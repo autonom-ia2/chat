@@ -1,10 +1,11 @@
-# Uma ligação atendida pela agente de IA (#3530, contrato v1 §2, §3 e §9): liga o áudio do motor WAHA à OpenAI
-# Realtime. Roda como uma tarefa no laço de eventos da ponte (Servidor), com uma fibra por sentido do áudio.
+# Uma ligação atendida pela agente de IA (#3530, contrato v1 §2, §3 e §9): liga o áudio do motor WAHA ao motor de voz
+# (#3656: hoje a OpenAI Realtime, MotorDeVoz::Realtime, que guarda tudo o que é do modelo). Roda como uma tarefa no laço
+# de eventos da ponte (Servidor), com uma fibra por sentido do áudio.
 #
-# 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação (SaudacaoDaRealtime).
+# 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação (Saudacao).
 # 2. Atende no motor (a reserva do Ia::Atendimento: quem da equipe atendeu antes vence) e abre o áudio.
-# 3. Conversa: o áudio do cliente sobe para a OpenAI (16 → 24 kHz); a fala da agente desce para o motor (Saida), com
-#    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaRealtime.
+# 3. Conversa: o áudio do cliente sobe para o motor de voz; a fala da agente desce para o motor (Saida), com
+#    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaVoz.
 # 4. Fim: o cliente desligou (o motor avisa e o StatusJob fecha o registro) ou a agente se despediu depois de conversar.
 #    Todo outro fim (a OpenAI ou o motor caiu, o crédito acabou, a voz do cliente não chegou, a ponte parou) fecha como
 #    "caiu" e passa pelo fim ruim (#3606, Ia::FimRuim): a equipe fica sabendo o motivo e que precisa chamar o cliente
@@ -17,13 +18,13 @@
 # Tudo que toca o Rails sai do laço para uma thread (`fora_do_laco`): as conexões do ActiveRecord são por thread, e
 # duas fibras na mesma thread disputariam a mesma conexão.
 class Waha::Ligacoes::Ia::Ponte
-  include Waha::Ligacoes::Ia::EventosDaRealtime
-  include Waha::Ligacoes::Ia::SaudacaoDaRealtime
+  include Waha::Ligacoes::Ia::EventosDaVoz
+  include Waha::Ligacoes::Ia::Saudacao
   include Waha::Ligacoes::Ia::MensagensNaLigacao
 
   Audio = Waha::Ligacoes::Ia::Audio
   Conexao = Waha::Ligacoes::Ia::Conexao
-  Sessao = Autonomia::Agents::Voz::Sessao
+  Realtime = Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   VOLTA_DO_MOTOR = 30
   # Como sai o registro quando quem desliga é a agente (o mesmo vocabulário do atendente, Atendimento#desligar).
   DESLIGOU = 'agent_hangup'.freeze
@@ -36,7 +37,6 @@ class Waha::Ligacoes::Ia::Ponte
     @call_id = pedido['call_id']
     @agent_id = pedido['agent_id']
     @saida = Waha::Ligacoes::Ia::Saida.new
-    @chamadas = []
     @ultima_atividade = relogio
   end
 
@@ -51,7 +51,7 @@ class Waha::Ligacoes::Ia::Ponte
     @atendida_em = relogio
     renovar_sinal
     @motor = abrir_motor_ou_marcar
-    @saida.acrescentar_pcm(saudacao)
+    @saida.acrescentar(saudacao)
     conversar
   rescue StandardError => e
     Rails.logger.error("[voz] ponte call=#{@call_id} #{e.class}")
@@ -62,16 +62,14 @@ class Waha::Ligacoes::Ia::Ponte
   private
 
   def abrir_sessao
-    chave = @ligacao.chave
-    @openai = abrir_openai(chave)
-    @openai.enviar_json(fora_do_laco { @ligacao.sessao })
-    @openai.enviar_json(Sessao.falar(fora_do_laco { @ligacao.saudacao }))
+    @voz = abrir_voz(@ligacao.chave)
+    @voz.configurar(**fora_do_laco { @ligacao.sessao })
   end
 
   # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento.
-  # O ApiBaseGuard (dentro de Sessao.endereco) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
-  def abrir_openai(chave)
-    Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
+  # O ApiBaseGuard (dentro do endereço) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
+  def abrir_voz(chave)
+    Realtime.new(Conexao.abrir(fora_do_laco { Realtime.endereco(chave) }, cabecalhos: Realtime.cabecalhos(chave)))
   rescue Async::WebSocket::ConnectionError => e
     fora_do_laco { @ligacao.nao_pode_atender(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA) } if e.response&.status == 401
     raise
@@ -96,7 +94,7 @@ class Waha::Ligacoes::Ia::Ponte
     fala('agente', @fala_da_saudacao)
     @acabou = Async::Notification.new
     tarefa = Async::Task.current
-    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_openai manter_vivo vigiar_mensagens].map { |parte| em_paralelo(tarefa, parte) }
+    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_voz manter_vivo vigiar_mensagens].map { |parte| em_paralelo(tarefa, parte) }
     @acabou.wait unless @fim
   ensure
     Array(@filhas).each(&:stop)
@@ -135,7 +133,7 @@ class Waha::Ligacoes::Ia::Ponte
   def ouvir_motor
     loop do
       dado = ler_do_motor
-      next enviar_ia(type: 'input_audio_buffer.append', audio: Base64.strict_encode64(Audio.subir(dado))) if dado.is_a?(String)
+      next para_a_voz { |voz| voz.enviar_audio(dado) } if dado.is_a?(String)
       next if dado.is_a?(Hash)
 
       volta = voltar_ao_motor
@@ -196,7 +194,7 @@ class Waha::Ligacoes::Ia::Ponte
   end
 
   def encerrar
-    @openai&.fechar
+    @voz&.fechar
     @motor&.fechar
     return unless @atendida_em
 
