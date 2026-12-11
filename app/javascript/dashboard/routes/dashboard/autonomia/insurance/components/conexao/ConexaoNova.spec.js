@@ -319,6 +319,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
     expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
   });
 
   it('primeira vez: o formulário e o que acontece depois; sem os dois campos, aponta o que falta e não envia', async () => {

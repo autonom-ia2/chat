@@ -71,7 +71,12 @@ function useConexao() {
     if (acompanhamento) clearTimeout(acompanhamento);
     acompanhamento = null;
   };
-  onScopeDispose(pararAcompanhamento);
+  // A pessoa saiu da aba: nenhum pedido que ainda volte depois disso agenda outra consulta.
+  let descartado = false;
+  onScopeDispose(() => {
+    descartado = true;
+    pararAcompanhamento();
+  });
 
   const aplicar = payload => {
     conexao.value = { ...buildConnection(), ...(payload || {}) };
@@ -91,7 +96,7 @@ function useConexao() {
   // Acompanha até assentar. Falha de rede numa consulta não para o acompanhamento: a próxima tenta de novo.
   const acompanhar = (consulta = 0) => {
     pararAcompanhamento();
-    if (!isTransientState(conexao.value.status)) return;
+    if (descartado || !isTransientState(conexao.value.status)) return;
     const minha = geracao;
     const espera =
       consulta < CONSULTAS_RAPIDAS ? INTERVALO_MS : INTERVALO_LONGO_MS;
@@ -150,7 +155,8 @@ function useConexao() {
       try {
         const { data } = await AutonomiaInsuranceAPI.getConnection();
         aplicar(data.payload);
-        acompanhar();
+        if (isTransientState(conexao.value.status)) acompanhar();
+        else lerAgente();
       } catch (erro) {
         // fica o aviso, com o que foi digitado
       }
@@ -182,7 +188,11 @@ function useConexao() {
     pararAcompanhamento();
     aplicar(payload);
   };
-  const retomar = () => acompanhar();
+  // Se ela já voltou assentada, o agente é lido de novo (o que ele cota depende dos produtos lidos).
+  const retomar = () => {
+    if (isTransientState(conexao.value.status)) acompanhar();
+    else lerAgente();
+  };
 
   const status = computed(() => conexao.value.status);
   const falha = computed(() => conexao.value.failure ?? null);
