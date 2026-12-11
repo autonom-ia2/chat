@@ -9,9 +9,12 @@
 # - `voz`: 'feminina' ou 'masculina' quando já escolhida (`config['voice']`); nil = escolhida na primeira ligação;
 # - `atende`: o agente está atendendo cliente agora (`atende_cliente?`). Desligado no topo da página, a ponte não o chama
 #   (Waha::Ligacoes::Ia::Decisao), e a linha não pode dizer que ele atende;
-# - `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação (Voz::Parada), senão nil.
+# - `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação (Voz::Parada), senão nil;
+# - `sotaques`: os sotaques que a conta pode escolher (Voz::Sotaque::ESCOLHIVEIS), na ordem da lista; nil sem a flag do
+#   GPT-Live (`agente_voz_live`), e a gaveta não mostra a escolha do sotaque (#3662).
 module Autonomia::Agents::LigacoesNaTela
   FLAG = 'agente_de_voz'.freeze
+  FLAG_DO_LIVE = 'agente_voz_live'.freeze
 
   module_function
 
@@ -20,7 +23,7 @@ module Autonomia::Agents::LigacoesNaTela
     return if conta.nil?
 
     { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => conta['chave_propria'], 'voz' => voz(agent),
-      'atende' => agent.atende_cliente?, 'parada' => conta['parada'] }
+      'atende' => agent.atende_cliente?, 'parada' => conta['parada'], 'sotaques' => conta['sotaques'] }
   end
 
   # nil sem as flags: nada é lido. Com elas, a chave e a parada da conta (Redis e hook) uma vez.
@@ -29,7 +32,8 @@ module Autonomia::Agents::LigacoesNaTela
     return unless ChatwootApp.enterprise?
     return unless account.feature_enabled?(FLAG) && account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
-    { 'chave_propria' => chave_propria?(account), 'parada' => Autonomia::Agents::Voz::Parada.motivo(account.id) }
+    { 'chave_propria' => chave_propria?(account), 'parada' => Autonomia::Agents::Voz::Parada.motivo(account.id),
+      'sotaques' => (Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS if account.feature_enabled?(FLAG_DO_LIVE)) }
   end
 
   # Sobre os vínculos já carregados (a lista os traz com `agent_inboxes: { inbox: :channel }`): sem consulta por agente.

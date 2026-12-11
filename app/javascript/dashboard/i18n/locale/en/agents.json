@@ -1748,6 +1748,7 @@
             "CAIU_CONTAGEM": "{lidas} of {total} pages",
             "CAIU_TENTANDO": "One page did not open. I'm trying again. | {caiu} pages did not open. I'm trying again.",
             "LIMITE": "There are already {n} files and sites, the maximum. To read the missing ones, tap ⋯ next to one you no longer need and then Remove. Then tap Read the missing ones.",
+            "NAO_LIDAS": "One address on the site had nothing to read and was left out. | {n} addresses on the site had nothing to read and were left out.",
             "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in a new line, at the top of the list. | I'm reading the {n} missing ones. They show up in a new line, at the top of the list."
           }
         },
@@ -2111,7 +2112,8 @@
             },
             "SITE_CAIU": {
               "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
-              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation."
+              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation.",
+              "TEXTO_SEM_CONVERSA": "{agente} already uses the rest of the site. If what is on it matters, tap Read again or send a file with it. | {agente} already uses the rest of the site. If what is on them matters, tap Read again or send a file with it."
             }
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."
@@ -2243,7 +2245,76 @@
             "VOZ_ACAO": "Change by chatting",
             "VOZ_TEXTO_SEM_ACAO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "You chose this voice for {nome}. To hear it, save and call {canal} from another phone.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone.",
+            "SOTAQUE": {
+              "TITULO": "{nome}'s accent",
+              "TEXTO": "How {nome} sounds on calls.",
+              "BETA": "Beta",
+              "PADRAO_TITULO": "Default",
+              "PADRAO_TEXTO": "{nome} speaks like someone from the city of São Paulo on every call.",
+              "ESCOLHER_TITULO": "Choose the accent",
+              "ESCOLHER_TEXTO": "You choose an accent and {nome} uses it on every call.",
+              "DDD_TITULO": "By the caller's area code",
+              "DDD_TEXTO": "{nome} speaks with the accent closest to the customer's region, based on their phone's area code. Where there is no accent, with a hidden number or a number outside Brazil, {nome} uses the default.",
+              "SO_FEMININA": "Only with the female voice, for now.",
+              "AVISO_BETA": "In testing: the accent may come out lighter on some calls. To really hear it, save and call from another phone.",
+              "LISTA_ROTULO": "Accents",
+              "FALTA": "Choose an accent from the list to save.",
+              "OUVIR": "Listen to the {sotaque} accent",
+              "OUVIR_PADRAO": "Listen to the default",
+              "PARAR": "Stop",
+              "SEM_SOM": "The sample couldn't play. Check that the device sound is on and tap ▶ again. You can choose anyway.",
+              "LISTA_DICA": "Tap ▶ to listen before choosing.",
+              "VER_REGIOES": "See the accent of each region",
+              "REGIOES_DO_PADRAO": "São Paulo city, Greater São Paulo and the coast, the North, Federal District, Mato Grosso, Mato Grosso do Sul and Tocantins",
+              "LISTA": {
+                "BELO_HORIZONTE": {
+                  "NOME": "Mineiro",
+                  "CIDADE": "Belo Horizonte",
+                  "REGIAO": "Minas Gerais, Espírito Santo and Goiás"
+                },
+                "PORTO_ALEGRE": {
+                  "NOME": "Gaúcho",
+                  "CIDADE": "Porto Alegre",
+                  "REGIAO": "Rio Grande do Sul"
+                },
+                "RIO_DE_JANEIRO": {
+                  "NOME": "Carioca",
+                  "CIDADE": "Rio de Janeiro",
+                  "REGIAO": "Rio de Janeiro"
+                },
+                "PIRACICABA": {
+                  "NOME": "Inland São Paulo",
+                  "CIDADE": "Piracicaba",
+                  "REGIAO": "Inland São Paulo"
+                },
+                "SALVADOR": {
+                  "NOME": "Baiano",
+                  "CIDADE": "Salvador",
+                  "REGIAO": "Bahia and Sergipe"
+                },
+                "FORTALEZA": {
+                  "NOME": "Cearense",
+                  "CIDADE": "Fortaleza",
+                  "REGIAO": "Ceará, Piauí and Maranhão"
+                },
+                "RECIFE": {
+                  "NOME": "Pernambucano",
+                  "CIDADE": "Recife",
+                  "REGIAO": "Pernambuco, Alagoas, Paraíba and Rio Grande do Norte"
+                },
+                "CURITIBA": {
+                  "NOME": "Curitibano",
+                  "CIDADE": "Curitiba",
+                  "REGIAO": "Paraná and Santa Catarina (except Greater Florianópolis)"
+                },
+                "FLORIANOPOLIS": {
+                  "NOME": "Manezinho",
+                  "CIDADE": "Florianópolis",
+                  "REGIAO": "Greater Florianópolis"
+                }
+              }
+            }
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "CAIXA": {

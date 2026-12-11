@@ -1,6 +1,13 @@
 <script setup>
 import { basicoDaTrilhaConcluido, passosPendentes } from './trilhaBasica';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -46,8 +53,8 @@ const { isAllowed, resolvePath, isCollapsed, sidebarWidth } =
 const { brandedColor } = useBrandedSidebar();
 const tema = computed(() => temaDoMenu(Boolean(brandedColor.value)));
 
-// Primeiros passos: a pílula diz quantos faltam, e o item sai do topo quando o básico da trilha está feito (vira
-// cartão em Configurações; ver trilhaBasica.js).
+// Primeiros passos mora num cartão em Configurações (#3661). Enquanto o básico da trilha não está feito, a pílula
+// "Falta N passos" vai no item Configurações, que leva ao cartão (ver trilhaBasica.js).
 const trilha = useOnboardingTrail();
 const temPrimeirosPassos = computed(() =>
   props.itens.some(item => item.name === 'FirstSteps')
@@ -68,7 +75,6 @@ const organizado = computed(() =>
   organizeForkMenu(props.itens, {
     t,
     accountScopedRoute,
-    basicoConcluido: basicoConcluido.value,
   })
 );
 
@@ -112,7 +118,10 @@ const contagemDe = item => {
   return chave ? Number(store.getters[chave]) || 0 : 0;
 };
 const pendenciaDe = item =>
-  item.name === 'FirstSteps' && pendentes.value > 0
+  item.name === 'Settings' &&
+  temPrimeirosPassos.value &&
+  !basicoConcluido.value &&
+  pendentes.value > 0
     ? t(
         'FORK_SIDEBAR.FALTAM_PASSOS',
         { count: pendentes.value },
@@ -204,6 +213,12 @@ useFocoDasSetas({
   lista,
   acima: setas.acima,
   abaixo: setas.abaixo,
+});
+
+// #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
+const temTopo = ref(false);
+onMounted(() => {
+  temTopo.value = Boolean(document.getElementById('fork-menu-topo'));
 });
 
 const navegou = () => {
@@ -367,15 +382,23 @@ const navegou = () => {
           :item="item"
           :ativa="ativa"
           :tema="tema"
+          :pendencia="pendenciaDe(item)"
         />
         <ForkSidebarItem
           v-else
           :item="item"
           :ativa="ativa"
           :tema="tema"
+          :pendencia="pendenciaDe(item)"
           @navegou="navegou"
         />
       </template>
+    </ul>
+    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta (alvo no Sidebar.vue). `defer`: o Teleport
+      só procura o alvo uma vez; sem ele, a carga direta numa tela (o menu montado antes de entrar na página)
+      achava null e o botão sumia com erro do Vue. -->
+    <Teleport to="#fork-menu-topo" :disabled="!temTopo" defer>
+      <!-- Fora da raiz no DOM (Teleport), então repete aqui os eventos que pausam o "recolher sozinho". -->
       <ForkSidebarRecolher
         :recolhido="isCollapsed"
         :controla="ID_DA_LISTA"
@@ -383,8 +406,12 @@ const navegou = () => {
         :progresso="recolherSozinho.progresso.value"
         :sem-animacao="recolherSozinho.reduzido.value"
         @alternar="alternarLargura"
+        @mouseover="recolherSozinho.entrar"
+        @mouseleave="recolherSozinho.sair"
+        @focusin="recolherSozinho.focoEntrou"
+        @focusout="recolherSozinho.focoSaiu"
       />
-    </ul>
+    </Teleport>
     <p class="sr-only" aria-live="polite">{{ anuncio ? t(anuncio) : '' }}</p>
   </div>
 </template>

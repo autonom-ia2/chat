@@ -106,8 +106,14 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   motor em que começou.
 - **Custo:** o Live cobra por minuto de sessão (aparece em Gestão de IA como `gpt-live-1.1`, recurso `agente_voz`), e
   o backend por token (`gpt-6-sol`). Os preços ficam em `Crm::Ai::PricingDaVoz` e `Crm::Ai::Pricing`.
-- **Sotaque (Beta, sem tela):** o padrão é o paulistano. Para outro, gravar `accent` no `config` do agente com uma das
-  chaves de `Autonomia::Agents::Voz::Sotaque::BLOCOS`. Só vale para a voz feminina.
+- **Sotaque (#3662):** escolhido na gaveta "Ligações" do agente (só aparece com a flag), gravado em
+  `config.calls.sotaque` do agente (`{ "modo": ..., "escolhido": ... }`). Três modos: `padrao` (o paulistano da
+  capital), `escolher` (Beta: um dos 9 sotaques de `Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS`) e `ddd` (Beta: o
+  sotaque da região de quem está na ligação, pelo DDD do contato, mapa em `Autonomia::Agents::Voz::SotaquePorDdd`).
+  No `ddd`, contato sem telefone visível (`@lid`), número de fora do Brasil, São Paulo capital/litoral e DDD sem
+  sotaque (DF, MT, MS, TO e Norte) ficam no padrão. Voz masculina: sempre o padrão. O sotaque é decidido uma vez por
+  ligação; no `ddd` cada região tem o seu clipe de saudação, gravado na primeira ligação de lá. Sem a flag, o modo
+  gravado não faz nada.
 - **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`. Instrução
   grande demais para o Live (16.384 tokens) não derruba a ligação: as mensagens antigas, o contexto e, se preciso, o
   maior bloco da base saem da voz, que delega ao backend (ele recebe tudo). Aparece como
@@ -117,10 +123,11 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   dele). Sem leitor de mídia, a agente só fica sabendo que chegou uma imagem e pede ao cliente para contar (#3673).
 - **Quando o Live não dá, a Realtime atende (#3673):** o Live que não abre (o `api_base` da conta sem o Live, por
   exemplo), recusa a sessão por um motivo que não é da conta (modelo sem acesso), ou não tem a saudação gravada a tempo
-  (15 s, na primeira ligação de uma agente) não deixa o cliente sem atendimento: a mesma ligação, ainda tocando, sai pela
-  Realtime. O clipe continua sendo gravado para as próximas. Sem crédito e chave inválida seguem para a equipe, como
-  antes (a Realtime falharia igual). Aparece no log como `[voz] GPT-Live caiu para a Realtime call=<id> motivo=<motivo>`
-  e fica no `meta` da ligação (`live_caiu_para_realtime`). Para contar:
+  (15 s, na primeira ligação de uma agente ou, no sotaque `ddd`, de cada região) não deixa o cliente sem atendimento:
+  a mesma ligação, ainda tocando, sai pela Realtime, sem o sotaque (ele é só do Live). O clipe continua sendo gravado
+  para as próximas. Sem crédito e chave inválida seguem para a equipe, como antes (a Realtime falharia igual). Aparece
+  no log como `[voz] GPT-Live caiu para a Realtime call=<id> motivo=<motivo>` e fica no `meta` da ligação
+  (`live_caiu_para_realtime`). Para contar:
   `SELECT meta->>'live_caiu_para_realtime' AS motivo, count(*) FROM calls WHERE meta ? 'live_caiu_para_realtime' GROUP BY 1;`
 
 ## Variáveis

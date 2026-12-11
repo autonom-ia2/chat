@@ -1,0 +1,23 @@
+{
+  "pasta": "docs/3661-menu-lateral/prints",
+  "conta": 1,
+  "larguras": [390],
+  "temas": ["light"],
+  "jornadas": [
+    {
+      "nome": "4-celular-gaveta",
+      "etapas": [
+        { "nome": "conversas", "url": "/app/accounts/{conta}/dashboard", "esperar": "button:has(.i-lucide-menu)", "pausa": 5000 },
+        { "nome": "gaveta-aberta", "passos": [{ "clicar": "button:has(.i-lucide-menu)" }], "pausa": 2000 },
+        { "nome": "lista-de-contas", "passos": [{ "clicar": "#sidebar-account-switcher" }], "pausa": 1500 }
+      ]
+    },
+    {
+      "nome": "5-celular-configuracoes",
+      "etapas": [
+        { "nome": "configuracoes", "url": "/app/accounts/{conta}/settings", "esperar": "button:has(.i-lucide-menu)", "pausa": 5000 },
+        { "nome": "gaveta-com-pilula", "passos": [{ "clicar": "button:has(.i-lucide-menu)" }], "pausa": 2000 }
+      ]
+    }
+  ]
+}

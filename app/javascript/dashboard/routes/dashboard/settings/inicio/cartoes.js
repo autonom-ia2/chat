@@ -23,11 +23,10 @@ export const GRUPOS_DE_CARTOES = [
     id: 'SUA_EMPRESA',
     cartoes: [
       {
-        // Sai do menu e vem para cá quando o básico da trilha está feito (trilhaBasica.js).
+        // Primeiros passos mora aqui desde #3661 (antes só depois do básico da trilha; o item saiu do menu).
         id: 'PRIMEIROS_PASSOS',
         rota: 'first_steps',
         icone: 'i-lucide-list-checks',
-        exige: 'basicoConcluido',
         trilha: true,
       },
       {

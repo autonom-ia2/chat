@@ -100,6 +100,28 @@ export const definirPacoteDoPainel = nome => {
   pacoteDoPainel = nome || null;
 };
 
+// #3664 — o painel nasce no idioma da página e só depois o App.vue baixa o da
+// conta. Texto montado nesse meio fica no idioma de partida (um aviso que já
+// saiu não se traduz de novo). Quem monta texto logo na carga espera este
+// sinal, que o App.vue dá depois de aplicar o idioma da conta, deu certo ou não.
+// Um sinal por conta: há troca de conta sem recarregar (seletor da Shopify).
+const sinaisDasContas = new Map();
+const sinalDaConta = accountId => {
+  const id = Number(accountId);
+  if (!sinaisDasContas.has(id)) {
+    let avisar;
+    const aplicado = new Promise(resolve => {
+      avisar = resolve;
+    });
+    sinaisDasContas.set(id, { aplicado, avisar });
+  }
+  return sinaisDasContas.get(id);
+};
+export const marcarIdiomaDaContaAplicado = accountId =>
+  sinalDaConta(accountId).avisar();
+export const idiomaDaContaAplicado = accountId =>
+  sinalDaConta(accountId).aplicado;
+
 // O pacote é composto numa cópia do catálogo e instalado com setLocaleMessage;
 // o catálogo base nunca é alterado. Reinstala quando o pacote aplicado muda e
 // devolve o base aos outros idiomas que tinham pacote.

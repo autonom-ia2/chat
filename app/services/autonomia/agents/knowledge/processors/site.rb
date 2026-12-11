@@ -10,6 +10,10 @@
 # Página de fora que não abre fica de fora (`caiu`), sem derrubar as outras, e é tentada de novo sozinha
 # (NovaTentativaDoSiteJob), uma vez, na hora que o site pediu (Retry-After) ou em NOVA_TENTATIVA.
 #
+# Nenhuma página some (#3665): cada uma termina lida, de fora (teto), caída ou em `nao_lidas`, com o motivo (o endereço
+# não existe, não é página, manda para outro lugar, ou a página não tem texto). Cada página é pedida pelo endereço como
+# veio no link ou no sitemap (Enderecos.limpar, com a barra do fim); o normalizado é só a chave contra repetição.
+#
 # O que a tela lê sai em Source#site, gravado no `metadata['site']` com o "pronto". Contrato campo a campo no topo de
 # app/javascript/dashboard/routes/dashboard/autonomia/agentes/utils/siteLido.js.
 #
@@ -21,6 +25,8 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
   # Marca do NovaTentativaDoSiteJob: esta leitura é a nova tentativa, e a página que cair de novo fica com a pessoa.
   TENTATIVA_SOZINHA = 'tentativa_sozinha'.freeze
   TETO_DE_PAGINAS = 20
+  # O motivo de `nao_lidas` da página que abriu sem texto; os outros vêm da busca (Site::Busca).
+  SEM_TEXTO = 'sem_texto'.freeze
   TETO_DE_CARACTERES = 300_000
   # A leitura do site inteiro tem prazo: o que não deu tempo cai e entra na nova tentativa.
   PRAZO_DO_SITE = 5.minutes
@@ -73,13 +79,14 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
     corpo = result.tempfile.read
     base = result.url.presence || target_url
     raiz = ENDERECOS.normalizar(base)
+    endereco = ENDERECOS.limpar(base)
     doc = Nokogiri::HTML(corpo, nil, codificacao(corpo, result.charset, html: true))
     # O link relativo se resolve contra o endereço como veio ("/guias/" + "precos" = "/guias/precos"); a raiz já perdeu a
     # barra do fim.
-    links = doc.css('a[href]').pluck('href').filter_map { |href| ENDERECOS.normalizar(href, base) }
-    colada = pagina_de(doc, raiz)
+    links = doc.css('a[href]').pluck('href').filter_map { |href| ENDERECOS.limpar(href, base) }
+    colada = pagina_de(doc, endereco)
     candidatos = so_a_colada? ? [] : DESCOBERTA.new(@busca, raiz: raiz).candidatos(links)
-    montar([colada].compact, candidatos)
+    montar([colada].compact, candidatos, colada ? [] : [nao_lida(endereco, SEM_TEXTO)])
   end
 
   # "Ler as que faltaram": um material novo só com as páginas que ficaram de fora do site de origem, sem a colada.
@@ -88,13 +95,14 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
     raiz = origem && ENDERECOS.normalizar(origem.reference)
     return '' if raiz.nil?
 
-    de_fora = Array(origem.metadata.to_h.dig(CHAVE, 'de_fora')).filter_map { |pagina| ENDERECOS.normalizar(pagina['url']) }
-    montar([], de_fora.select { |endereco| ENDERECOS.site(endereco) == ENDERECOS.site(raiz) }.uniq)
+    de_fora = Array(origem.metadata.to_h.dig(CHAVE, 'de_fora')).filter_map { |pagina| ENDERECOS.limpar(pagina['url']) }
+    do_site = de_fora.select { |endereco| ENDERECOS.site(endereco) == ENDERECOS.site(raiz) }
+    montar([], do_site.uniq { |endereco| ENDERECOS.normalizar(endereco) })
   end
 
-  def montar(lidas, candidatos)
+  def montar(lidas, candidatos, nao_lidas = [])
     plano = candidatos.first([TETO_DE_PAGINAS - lidas.size, 0].max)
-    leitura = { lidas: lidas, caiu: [], de_fora: [], motivo: nil, pausa: nil }
+    leitura = { lidas: lidas, caiu: [], de_fora: [], nao_lidas: nao_lidas, motivo: nil, pausa: nil }
     ler_o_plano(plano, leitura)
     alem = candidatos.drop(plano.size)
     leitura[:de_fora].concat(alem)
@@ -120,7 +128,9 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
   def ler_uma(endereco, leitura)
     resposta = @busca.pagina(endereco)
     case resposta.tipo
-    when :pagina then guardar(pagina_da_resposta(resposta, endereco), endereco, leitura)
+    # A lida fica com o endereço que respondeu (o https do destino, depois de um salto); as outras, com o do plano.
+    when :pagina then guardar(pagina_da_resposta(resposta, resposta.url.presence || endereco), endereco, leitura)
+    when :ignorar then leitura[:nao_lidas] << nao_lida(endereco, resposta.motivo)
     when :caiu then leitura[:caiu] << endereco
     when :pausa
       leitura[:caiu] << endereco
@@ -130,11 +140,15 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
 
   # A página que passaria do teto de caracteres fica de fora, com as seguintes do plano.
   def guardar(pagina, endereco, leitura)
-    return if pagina.nil?
+    return leitura[:nao_lidas] << nao_lida(endereco, SEM_TEXTO) if pagina.nil?
     return leitura[:lidas] << pagina if caracteres(leitura[:lidas]) + pagina[:texto].length <= TETO_DE_CARACTERES
 
     leitura[:de_fora] << endereco
     leitura[:motivo] = 'tamanho'
+  end
+
+  def nao_lida(endereco, motivo)
+    { 'titulo' => nil, 'url' => endereco, 'motivo' => motivo }
   end
 
   def pagina_da_resposta(resposta, endereco)
@@ -175,7 +189,7 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
   def site_lido(leitura, candidatos)
     {
       'lidas' => leitura[:lidas].map { |pagina| { 'titulo' => pagina[:titulo], 'url' => pagina[:url] } },
-      'de_fora' => sem_titulo(leitura[:de_fora]), 'caiu' => sem_titulo(leitura[:caiu]),
+      'de_fora' => sem_titulo(leitura[:de_fora]), 'caiu' => sem_titulo(leitura[:caiu]), 'nao_lidas' => leitura[:nao_lidas],
       'motivo_de_fora' => (leitura[:motivo] if leitura[:de_fora].any?), 'total' => total(leitura), 'teto' => TETO_DE_PAGINAS,
       'so_a_colada' => so_a_colada?, 'continua_de' => continua_de, 'so_achei_esta' => so_achei_esta?(leitura, candidatos)
     }.merge(caiu_de_novo(leitura)).compact_blank
@@ -186,7 +200,8 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
     enderecos.map { |endereco| { 'titulo' => nil, 'url' => endereco } }
   end
 
-  # Só a colada, por escolha da pessoa: o total é o que o site tinha na leitura de antes.
+  # As páginas do site, lidas ou não; a que não é página do site (`nao_lidas`) não conta. Só a colada, por escolha da
+  # pessoa: o total é o que o site tinha na leitura de antes.
   def total(leitura)
     return [@anterior['total'].to_i, 1].max if so_a_colada?
 

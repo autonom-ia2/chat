@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-# #3659 — a sessão do GPT-Live: as duas vozes de português, o sotaque e o que muda na instrução.
+# #3659 — a sessão do GPT-Live: as duas vozes de português e o que muda na instrução. O sotaque: sotaque_spec.rb.
 RSpec.describe Autonomia::Agents::Voz::SessaoLive do
   def agente(config)
     Struct.new(:name, :config).new('Bia', config)
@@ -48,35 +48,17 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
     expect(textos.last).to eq('obrigado')
   end
 
-  it 'o sotaque padrão é o paulistano, e a voz feminina pode escolher outro' do
-    sotaque = Autonomia::Agents::Voz::Sotaque
+  it 'a instrução que grava a saudação leva o nome do agente e o sotaque da ligação, e nada de se anunciar como IA' do
+    instrucao = Autonomia::Agents::Voz::Instrucao.da_saudacao(agente({}), '# Jeito de falar de Salvador')
 
-    expect(sotaque.para(agente({}))).to include('uma atendente', 'São Paulo')
-    expect(sotaque.para(agente('accent' => 'recife'))).to include('Recife')
-    expect(sotaque.para(agente('accent' => 'recife'))).not_to include('São Paulo')
-    expect(sotaque.para(agente('accent' => 'não existe'))).to eq(sotaque.para(agente({})))
-  end
-
-  it 'na voz masculina o sotaque escolhido não vale: fica o paulistano' do
-    sotaque = Autonomia::Agents::Voz::Sotaque
-
-    masculina = sotaque.para(agente('voice' => 'masculina', 'accent' => 'recife'))
-
-    expect(masculina).to include(sotaque::JEITO_MASCULINO, 'São Paulo')
-    expect(masculina).not_to include('Recife')
-  end
-
-  it 'a instrução que grava a saudação leva o nome e o sotaque do agente, e nada de se anunciar como IA' do
-    instrucao = Autonomia::Agents::Voz::Instrucao.da_saudacao(agente('accent' => 'salvador'))
-
-    expect(instrucao).to include('Você é Bia', 'Salvador')
+    expect(instrucao).to start_with('Você é Bia').and end_with('# Jeito de falar de Salvador')
     expect(instrucao).not_to include('assistente virtual')
   end
 
-  it 'a instrução do modelo de voz ganha quem faz as ferramentas e o sotaque, depois da instrução da ligação' do
-    instrucao = Autonomia::Agents::Voz::Instrucao.do_live('Você é a Bia.', agente('accent' => 'salvador'))
+  it 'a instrução do modelo de voz ganha quem faz as ferramentas e o sotaque da ligação, depois da instrução da ligação' do
+    instrucao = Autonomia::Agents::Voz::Instrucao.do_live('Você é a Bia.', '# Jeito de falar de Salvador')
 
-    expect(instrucao).to start_with('Você é a Bia.').and include('Você não executa ferramentas', 'Salvador')
+    expect(instrucao).to start_with('Você é a Bia.').and include('Você não executa ferramentas').and end_with('# Jeito de falar de Salvador')
   end
 
   it 'a instrução do backend das ferramentas traz a instrução inteira da agente' do

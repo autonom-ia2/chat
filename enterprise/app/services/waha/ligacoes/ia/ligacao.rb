@@ -39,6 +39,8 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation, call: call)
     @custo = 0.0
     @live = call.account.feature_enabled?(FLAG_DO_LIVE)
+    # O sotaque desta ligação (#3662), só no GPT-Live: decidido uma vez, para a saudação e a conversa saírem no mesmo.
+    @sotaque = Autonomia::Agents::Voz::Sotaque.para(agent, call.conversation) if @live
   end
 
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
@@ -75,7 +77,7 @@ class Waha::Ligacoes::Ia::Ligacao
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
   def instrucao_do_live(partes)
     instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
-      Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @agent)
+      Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
     Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
     instrucao
@@ -85,9 +87,10 @@ class Waha::Ligacoes::Ia::Ligacao
     @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: @call.account.name)
   end
 
-  # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um.
+  # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é
+  # do sotaque desta ligação (#3662): a primeira ligação de cada região grava o dela enquanto toca.
   def saudacao_gravada(texto)
-    gravada = Waha::Ligacoes::Ia::SaudacaoGravada.new(agent: @agent, chave: @chave, texto: texto)
+    gravada = Waha::Ligacoes::Ia::SaudacaoGravada.new(agent: @agent, chave: @chave, texto: texto, sotaque: @sotaque)
     gravada.audio.tap { custo(Autonomia::Agents::Voz::SessaoLive::MODELO, { 'seconds' => gravada.segundos }) if gravada.segundos }
   end
 

@@ -91,7 +91,7 @@ describe('organizeForkMenu', () => {
   it('organiza conforme o layout: grupos, ordem, nomes e filhos que mudam de lugar', () => {
     const menu = organizeForkMenu(upstream, ctx);
 
-    expect(nomes(menu.topo)).toEqual(['FirstSteps']);
+    expect(menu.topo).toEqual([]);
     expect(menu.grupos.map(grupo => grupo.id)).toEqual([
       'ATENDER',
       'ACOMPANHAR',
@@ -146,9 +146,10 @@ describe('organizeForkMenu', () => {
       ['Reports SLA', 'FORK_SIDEBAR.ITENS.RELATORIO_PRAZOS'],
     ]);
 
-    // Rodapé: Ajuda e Configurações, que abre a página de cartões e fica marcada nas telas que viraram cartão.
-    expect(nomes(menu.rodape)).toEqual(['CentralDeAjuda', 'Settings']);
-    const configuracoes = menu.rodape[1];
+    // Rodapé: só Configurações (#3661: Primeiros passos virou cartão e a Ajuda está no menu da foto), que abre a
+    // página de cartões e fica marcada nas telas que viraram cartão.
+    expect(nomes(menu.rodape)).toEqual(['Settings']);
+    const configuracoes = menu.rodape[0];
     expect(configuracoes.to).toEqual({ name: 'settings_inicio' });
     expect(configuracoes.children).toBeUndefined();
     expect(configuracoes.activeOn).toEqual(
@@ -185,11 +186,6 @@ describe('organizeForkMenu', () => {
     expect(outros.label).toBe('FORK_SIDEBAR.GRUPOS.OUTROS');
     expect(nomes(outros.itens)).toEqual(['Chatwoot Novidade']);
     expect(nomes(menu.configuracoesExtras)).toEqual(['Settings Coisa Nova']);
-  });
-
-  it('trilha concluída tira Primeiros passos do topo', () => {
-    const menu = organizeForkMenu(upstream, { ...ctx, basicoConcluido: true });
-    expect(menu.topo).toEqual([]);
   });
 
   it('sem o agendamento novo, a Agenda é o Calendário direto, e sem Relacionamentos chegam Contatos e Empresas', () => {
@@ -661,7 +657,7 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
     ).toEqual(MENU_DE_SEMPRE);
 
     const menu = organizeForkMenu(itens, ctx);
-    expect(nomes(menu.topo)).toEqual(['FirstSteps']);
+    expect(menu.topo).toEqual([]);
     expect(menu.grupos.map(grupo => [grupo.id, nomes(grupo.itens)])).toEqual([
       ['ATENDER', ['Conversation', 'Inbox', 'Calls', 'Prazos']],
       ['ACOMPANHAR', ['CRM', 'Prospecting', 'Contacts', 'Companies', 'Agenda']],
@@ -669,7 +665,7 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
       ['AUTOMATICO', ['Agents', 'Automacoes']],
       ['RESULTADOS', ['Reports']],
     ]);
-    expect(nomes(menu.rodape)).toEqual(['CentralDeAjuda', 'Settings']);
+    expect(nomes(menu.rodape)).toEqual(['Settings']);
     expect(menu.configuracoesExtras).toEqual([]);
   });
 

@@ -99,7 +99,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
 
     _, site = ler
 
-    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/guias", "#{raiz}/guias/precos"])
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/guias/", "#{raiz}/guias/precos"])
     expect(pedidos).not_to include("#{raiz}/guias/index.html")
   end
 
@@ -118,13 +118,66 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
 
   it 'reads one page at a time, saying who it is and refusing a redirect to another host' do
     servir(colada_em => colada, "#{raiz}/planos" => '<p>Planos.</p>',
-           "#{raiz}/contato" => SafeFetch::CrossOriginRedirectError.new)
+           "#{raiz}/contato" => SafeFetch::CrossOriginRedirectError.new(destino: 'https://outro.com.br/contato'))
 
     _, site = ler
 
     expect(site['lidas'].pluck('url')).to eq(["#{raiz}/", "#{raiz}/planos"])
+    expect(site['nao_lidas']).to eq([{ 'titulo' => nil, 'url' => "#{raiz}/contato", 'motivo' => 'redireciona' }])
+    expect(site['total']).to eq(2)
+    expect(pedidos).not_to include('https://outro.com.br/contato')
     expect(SafeFetch).to have_received(:fetch)
       .with("#{raiz}/planos", hash_including(cross_origin_redirects: false, headers: { 'User-Agent' => 'AutonomiaAgentBot/1.0' }))
+  end
+
+  # #3665 — o hub2you.ai: o sitemap lista "/sobre/", e "/sobre" (sem a barra) responde 301 para http://hub2you.ai/sobre/.
+  it 'asks for each page as the sitemap lists it, with the trailing slash, and every page of the plan is accounted for' do
+    sem_barra = SafeFetch::CrossOriginRedirectError.new(destino: 'http://93.184.216.34/sobre/')
+    servir(colada_em => colada, "#{raiz}/sitemap.xml" => sitemap('/', '/sobre/', '/agentes/seguro-auto/'),
+           "#{raiz}/sobre/" => '<title>Sobre</title><p>Quem somos.</p>', "#{raiz}/sobre" => sem_barra,
+           "#{raiz}/agentes/seguro-auto/" => '<title>Seguro auto</title><p>Cotação.</p>')
+
+    texto, site = ler
+
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/", "#{raiz}/sobre/", "#{raiz}/agentes/seguro-auto/"])
+    expect(site['total']).to eq(3)
+    expect(texto).to include('Quem somos.', 'Cotação.')
+    expect(pedidos).not_to include("#{raiz}/sobre", "#{raiz}/agentes/seguro-auto")
+  end
+
+  it 'reads the https of a redirect to http on the same host, and never asks in http' do
+    servir(colada_em => colada, "#{raiz}/planos/" => '<title>Planos</title><p>R$ 40.</p>', "#{raiz}/contato" => '<p>Fone.</p>',
+           "#{raiz}/planos" => SafeFetch::CrossOriginRedirectError.new(destino: 'http://93.184.216.34/planos/'))
+
+    texto, site = ler
+
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/", "#{raiz}/contato", "#{raiz}/planos/"])
+    expect(texto).to include('R$ 40.')
+    expect(pedidos).to include("#{raiz}/planos/")
+    expect(pedidos).not_to include('http://93.184.216.34/planos/')
+  end
+
+  it 'does not loop on a site that only lives in http: the page is not read, with the reason' do
+    servir(colada_em => colada, "#{raiz}/contato" => '<p>Fone.</p>',
+           "#{raiz}/planos" => SafeFetch::CrossOriginRedirectError.new(destino: 'http://93.184.216.34/planos'))
+
+    _, site = ler
+
+    expect(pedidos.count("#{raiz}/planos")).to eq(1)
+    expect(site['nao_lidas']).to eq([{ 'titulo' => nil, 'url' => "#{raiz}/planos", 'motivo' => 'redireciona' }])
+  end
+
+  it 'keeps the page that is not a page of the site, and the one without text, with the reason, out of the count' do
+    servir(colada_em => colada, "#{raiz}/contato" => '<html><body><script>var x = 1;</script></body></html>',
+           "#{raiz}/planos" => SafeFetch::UnsupportedContentTypeError.new('image/png'))
+
+    _, site = ler
+
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/"])
+    expect(site['nao_lidas']).to eq([{ 'titulo' => nil, 'url' => "#{raiz}/contato", 'motivo' => 'sem_texto' },
+                                     { 'titulo' => nil, 'url' => "#{raiz}/planos", 'motivo' => 'nao_e_pagina' }])
+    expect(site['total']).to eq(1)
+    expect(site).not_to include('so_achei_esta')
   end
 
   it 'stops at 20 pages and leaves the rest out, for the card "li 20 de N"' do
@@ -161,6 +214,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
 
       expect(texto).to include('Vendemos bolos caseiros.')
       expect(site['caiu']).to eq([{ 'titulo' => nil, 'url' => "#{raiz}/contato" }])
+      expect(site['nao_lidas']).to eq([{ 'titulo' => nil, 'url' => "#{raiz}/planos", 'motivo' => 'nao_existe' }])
       expect(site['nova_tentativa_em']).to eq(1.hour.from_now.iso8601)
       expect(site['total']).to eq(2)
     end

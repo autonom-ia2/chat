@@ -241,7 +241,7 @@ describe('ForkSidebarNav', () => {
       rodape
         .findAll('[data-menu-item]')
         .map(item => item.attributes('data-menu-item'))
-    ).toEqual(['CentralDeAjuda', 'Settings']);
+    ).toEqual(['Settings']);
     rota.path = '/crm_kanban_index';
     rota.name = 'crm_kanban_index';
   });

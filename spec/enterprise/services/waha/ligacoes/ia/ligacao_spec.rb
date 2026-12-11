@@ -98,4 +98,62 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
   end
+
+  # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.
+  describe 'o sotaque da ligação no GPT-Live' do
+    let(:bia) { criar_principal(account, nome: 'Bia') }
+
+    before do
+      account.enable_features!('agente_voz_live')
+      allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+    end
+
+    def com_sotaque(regra)
+      bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'sotaque' => regra }))
+    end
+
+    it 'sem escolha, é o paulistano' do
+      expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to include('sotaque paulistano da capital')
+    end
+
+    it 'pelo DDD de quem liga: a instrução e o clipe da saudação saem no sotaque da região do contato' do
+      com_sotaque('modo' => 'ddd')
+      conversation.contact.update!(phone_number: '+5551987654321')
+      gravada = instance_double(Waha::Ligacoes::Ia::SaudacaoGravada, audio: 'clipe', segundos: nil)
+      allow(Waha::Ligacoes::Ia::SaudacaoGravada).to receive(:new).and_return(gravada)
+      ligacao = described_class.new(call, bia, 'chave-de-teste')
+
+      instrucoes = ligacao.sessao[:instrucoes]
+
+      expect(instrucoes).to include('os clientes de Porto Alegre e região: quem está ligando agora é de lá',
+                                    'sotaque gaúcho urbano de Porto Alegre')
+      expect(instrucoes).not_to include('sotaque paulistano')
+      expect(ligacao.saudacao_gravada('Oi!')).to eq('clipe')
+      expect(Waha::Ligacoes::Ia::SaudacaoGravada).to have_received(:new)
+        .with(agent: bia, chave: 'chave-de-teste', texto: 'Oi!', sotaque: include('sotaque gaúcho urbano de Porto Alegre'))
+    end
+
+    it 'pelo DDD, com o contato sem telefone visível: o paulistano' do
+      com_sotaque('modo' => 'ddd')
+      conversation.contact.update!(phone_number: nil)
+
+      expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to include('sotaque paulistano da capital')
+    end
+
+    it 'o sotaque escolhido pela conta vale para todas as ligações; na voz masculina, fica o paulistano' do
+      com_sotaque('modo' => 'escolher', 'escolhido' => 'belo_horizonte')
+      expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to include('sotaque mineiro urbano de Belo Horizonte')
+
+      bia.update!(config: bia.config.merge('voice' => 'masculina'))
+      expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to include('sotaque paulistano da capital')
+    end
+  end
+
+  it 'sem a flag do GPT-Live o sotaque não entra na instrução, nem com o modo gravado' do
+    bia = criar_principal(account, nome: 'Bia')
+    bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'sotaque' => { 'modo' => 'ddd' } }))
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+
+    expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to eq('instrução')
+  end
 end

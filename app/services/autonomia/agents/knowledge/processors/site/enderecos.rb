@@ -11,16 +11,29 @@ module Autonomia::Agents::Knowledge::Processors::Site::Enderecos
   # A página de entrada de uma pasta: "/guias/index.html" é "/guias".
   INDICES = %w[index.html index.htm index.php].freeze
 
-  # O endereço sem âncora e sem parâmetros (o utm do Instagram, o "?ref=menu"), com o caminho sem a barra do fim e sem o
-  # index.html (a raiz fica "/"). Relativo, contra `base`. nil quando não é uma página http(s).
+  # A CHAVE da página, para não ler a mesma duas vezes: o endereço limpo (ver `limpar`) com o caminho sem a barra do fim e
+  # sem o index.html (a raiz fica "/"). Não é o endereço para pedir: "/sobre/" e "/sobre" são a mesma chave, e o site que
+  # mora em "/sobre/" pode mandar "/sobre" para outro lugar (#3665). Relativo, contra `base`. nil quando não é uma página
+  # http(s).
   def normalizar(endereco, base = nil)
-    uri = uri_de(endereco, base)
+    montar(uri_de(endereco, base)) { |uri| caminho_sem_barra(uri.path) }
+  rescue URI::Error, ArgumentError
+    nil
+  end
+
+  # O endereço PARA PEDIR: como veio no link ou no sitemap, com a barra do fim, só sem âncora e sem parâmetros (o utm do
+  # Instagram, o "?ref=menu"). Relativo, contra `base`. nil quando não é uma página http(s).
+  def limpar(endereco, base = nil)
+    montar(uri_de(endereco, base)) { |uri| uri.path.presence || BARRA }
+  rescue URI::Error, ArgumentError
+    nil
+  end
+
+  def montar(uri)
     return unless uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.blank?
 
     porta = uri.port unless uri.port == uri.default_port
-    URI::Generic.build(scheme: uri.scheme, host: uri.host.downcase, port: porta, path: caminho_sem_barra(uri.path)).to_s
-  rescue URI::Error, ArgumentError
-    nil
+    URI::Generic.build(scheme: uri.scheme, host: uri.host.downcase, port: porta, path: yield(uri)).to_s
   end
 
   # O endereço com acento ("/página") vira o escrito com %; o relativo, contra a base.

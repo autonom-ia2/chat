@@ -7,10 +7,7 @@ import { useMenuPublicado } from 'dashboard/components-next/sidebar/fork/menuPub
 import { FILHOS_CONHECIDOS } from 'dashboard/components-next/sidebar/forkSidebarMenu';
 import { GRUPOS_DE_CARTOES } from './cartoes';
 import { normalizar } from 'dashboard/helper/normalizarTexto';
-import {
-  basicoDaTrilhaConcluido,
-  passosPendentes,
-} from 'dashboard/components-next/sidebar/fork/trilhaBasica';
+import { passosPendentes } from 'dashboard/components-next/sidebar/fork/trilhaBasica';
 import { agenteIaPorCaixaLigado } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useAgenteIaPorCaixa';
 
 // Os cartões da página inicial de Configurações (#1617): quais a pessoa vê, para onde levam, e o estado de
@@ -32,7 +29,6 @@ const EXIGENCIAS = {
   campanhasPorEmail: () =>
     window.globalConfig?.EMAIL_CAMPAIGN_ENABLED === 'true' &&
     window.globalConfig?.CRM_KANBAN_ENABLED === 'true',
-  basicoConcluido: (_store, passos) => basicoDaTrilhaConcluido(passos),
   semAgenteIaPorCaixa: store =>
     !agenteIaPorCaixaLigado(
       store.getters['accounts/getAccount']?.(store.getters.getCurrentAccountId)
@@ -223,13 +219,20 @@ export function useCartoes() {
     )
   );
 
-  // "Comece por aqui": só a primeira pendência, na ordem dos cartões.
-  const primeiraPendencia = computed(
-    () =>
-      grupos.value
-        .flatMap(grupo => grupo.cartoes)
-        .find(cartao => ['erro', 'falta'].includes(cartao.estado?.tipo)) || null
-  );
+  // "Comece por aqui": só a primeira pendência, na ordem dos cartões. O cartão Primeiros passos (#3661, agora
+  // sempre na página) resume a trilha, então vem por último: primeiro o passo concreto; ele só aparece quando a
+  // pendência é um passo sem cartão próprio (ex.: a primeira campanha), para a página nunca dizer "tudo pronto"
+  // com passo faltando.
+  const primeiraPendencia = computed(() => {
+    const pendentes = grupos.value
+      .flatMap(grupo => grupo.cartoes)
+      .filter(cartao => ['erro', 'falta'].includes(cartao.estado?.tipo));
+    return (
+      pendentes.find(cartao => cartao.id !== 'PRIMEIROS_PASSOS') ||
+      pendentes[0] ||
+      null
+    );
+  });
 
   const carregado = computed(() => Boolean(menu.value));
 

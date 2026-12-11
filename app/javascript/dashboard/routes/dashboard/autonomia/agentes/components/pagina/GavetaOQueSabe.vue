@@ -28,8 +28,8 @@ import {
   continuadosNaLista,
   nomeDaPagina,
   siteLido,
-  sitesQueCairamDeNovo,
 } from '../../utils/siteLido';
+import { oQuePrecisaDeVoce } from '../../utils/oQuePrecisaDeVoce';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -99,25 +99,22 @@ const relogioDoParado = setInterval(() => {
   relogio.value = Date.now();
 }, RELOGIO_DO_PARADO_MS);
 onBeforeUnmount(() => clearInterval(relogioDoParado));
-const doServidor = computed(() =>
-  (props.conferencias?.problemas.value || []).flatMap(problema => {
-    const fonte =
-      problema.tipo === 'paginas_de_fora' && fontePorId(problema.fontes?.[0]);
-    const lido = fonte && siteLido(fonte);
-    if (!lido) return [problema];
-    if (continuados.value.includes(fonte.id)) return [];
-    return [{ ...problema, site: lido }];
-  })
-);
-// Também quando passou o prazo da nova tentativa sem notícia do servidor (utils/siteLido.js). A página do agente conta
-// com a mesma função.
-const caidosDeNovo = computed(() =>
-  sitesQueCairamDeNovo(lista.value, relogio.value)
-);
 const comContinuacao = computed(() => continuadosNaLista(lista.value));
-// #3543 (diretor de arte) — o site que não abriu nem na nova tentativa vem antes do cartão do teto: é ele que deixa
-// o agente sem uma parte do site.
-const problemas = computed(() => [...caidosDeNovo.value, ...doServidor.value]);
+// #3672 — a fila do "um problema por vez" é a mesma que a página conta (utils/oQuePrecisaDeVoce.js): o site que não
+// abriu de novo, o que as conferências acharam e o material que só a linha mostrava (não deu para ler, a revisão não
+// aprovou), com o passo da linha. O "1 de N" é o N da página.
+// O material do contratado é nosso (`somenteLeitura`): nada ali é passo da pessoa, e a página também não conta.
+const problemas = computed(() =>
+  props.somenteLeitura
+    ? []
+    : oQuePrecisaDeVoce({
+        fontes: lista.value,
+        problemas: props.conferencias?.problemas.value || [],
+        agora: relogio.value,
+        continuados: continuados.value,
+        fase2: props.fase2,
+      })
+);
 // O estado da linha é o da leitura e da revisão. Duplicado, contradição e páginas de fora não reprovam: o material
 // continua em uso e o que pede a pessoa fica no cartão "um problema por vez", não na linha.
 const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
@@ -481,6 +478,7 @@ const lerAsQueFaltaram = async (id, problemaId) => {
 };
 const lerDeNovoDoProblema = id => lerDeNovo(fontePorId(id));
 const tirarDoProblema = id => pedirTirar(fontePorId(id));
+const corrigirEnderecoDoProblema = id => corrigirEndereco(fontePorId(id));
 
 // "Tudo certo" só quando as conferências já leram, nada precisa da pessoa e nenhum material ainda está sendo lido ou
 // revisado (antes disso, "tudo certo" seria cedo).
@@ -626,23 +624,27 @@ const tudoCerto = computed(
       />
       {{ avisoDaContinuacao }}
     </p>
+    <!-- #3672 — a fila aparece onde a página conta, também sem as conferências (agente de cotação): o material que não
+         deu para ler e a página do site que não abriu de novo dão o passo do mesmo jeito. -->
+    <UmProblemaPorVez
+      v-if="problemas.length"
+      :problemas="problemas"
+      :nome="nome"
+      :pode-gerenciar="escreve"
+      :pode-contar="podeContar"
+      :resolvendo="resolvendo"
+      @resolver="resolver"
+      @mandar-outro="mandarOutroDoProblema"
+      @mandar-novo="escolherArquivo()"
+      @ler-as-que-faltaram="lerAsQueFaltaram"
+      @ler-de-novo="lerDeNovoDoProblema"
+      @tirar="tirarDoProblema"
+      @corrigir="emit('corrigir')"
+      @corrigir-endereco="corrigirEnderecoDoProblema"
+    />
     <template v-if="conferencias">
-      <UmProblemaPorVez
-        v-if="problemas.length"
-        :problemas="problemas"
-        :nome="nome"
-        :pode-gerenciar="escreve"
-        :resolvendo="resolvendo"
-        @resolver="resolver"
-        @mandar-outro="mandarOutroDoProblema"
-        @mandar-novo="escolherArquivo()"
-        @ler-as-que-faltaram="lerAsQueFaltaram"
-        @ler-de-novo="lerDeNovoDoProblema"
-        @tirar="tirarDoProblema"
-        @corrigir="emit('corrigir')"
-      />
       <p
-        v-else-if="tudoCerto"
+        v-if="tudoCerto"
         data-tudo-certo
         role="status"
         class="flex items-center gap-2 p-3 m-0 text-sm rounded-xl bg-n-teal-2 text-n-slate-12"
