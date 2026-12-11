@@ -195,6 +195,19 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(client).to have_received(:get_session).once
     end
 
+    # #3651: sem isto, depois do primeiro QR Code a lista guardada no painel seguia dizendo "nunca conectou".
+    it 'vista conectada pela primeira vez, renova a lista de canais que o painel guarda' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'WORKING' })
+      inbox
+      antes = account.cache_keys[:inbox]
+
+      travel_to(1.minute.from_now) { get path, headers: admin.create_new_auth_token, as: :json }
+
+      expect(response.parsed_body).to include('status' => 'connected')
+      expect(Waha::Conexao.aberta_da(inbox).conectada_em).to be_present
+      expect(account.cache_keys[:inbox]).not_to eq(antes)
+    end
+
     it 'asks the engine again a few seconds after it did not answer' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       respostas = [Waha::Client::Error.new('boom'), { 'status' => 'WORKING' }]
@@ -814,6 +827,12 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true,
                                                               'waha_sem_conversas' => true)
+
+      # A conversa técnica do conector existe desde o primeiro QR Code, e não conta como conversa do canal.
+      create(:conversation, account: account, inbox: caixa,
+                            contact: create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER))
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_sem_conversas' => true)
 
       # #3651: com conversa, a jornada de conectar não oferece "apagar e começar de novo" sem dizer o que vai junto.
       create(:conversation, account: account, inbox: caixa)

@@ -50,7 +50,8 @@ if resource.channel.try(:waha_provider?)
                             (resource.waha_conexao_aberta.conectada_em.nil? && !resource.waha_conexao_aberta.queda?)
   # #3651: nunca visto conectado e sem nenhuma conversa: só neste canal a jornada de conectar oferece "apagar e começar
   # de novo" sem a lista do que vai junto. Caixa antiga, que caiu antes de existir o registro da conexão, tem conversa.
-  json.waha_sem_conversas !resource.conversations.exists? if resource.waha_conexao_aberta&.conectada_em.nil?
+  # A conversa técnica do conector não conta: ela existe desde o primeiro QR Code (Waha::IntegracaoDoConector).
+  json.waha_sem_conversas !resource.conversations.fora_da_integracao_whatsapp.exists? if resource.waha_conexao_aberta&.conectada_em.nil?
   # #3502: a conta tem as ligações pelo painel (a aba Ligações aparece e diz se a caixa já pode ligar a chave).
   json.waha_ligacoes_na_conta Waha::Ligacoes::Chave.new(resource).na_conta? if ChatwootApp.enterprise?
 end
