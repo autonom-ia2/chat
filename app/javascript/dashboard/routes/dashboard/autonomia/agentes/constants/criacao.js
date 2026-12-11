@@ -92,9 +92,6 @@ export const perguntasDoAgente = (agente, ajudante = false) => {
 export const exemploDoModelo = modelo =>
   (MODELOS.find(item => item.chave === modelo) || MODELOS[0]).i18n;
 
-// Arquivo da base: mesmo teto do backend (Source::MAX_FILE_BYTES, 25 MB).
-export const MAX_ARQUIVO_BYTES = 25 * 1024 * 1024;
-
 // #1433 (tema 13) — agente da equipe: a página "Criar agente" manda `?papel=area` (só com a Fase 2). A
 // conversa é a de sempre; no Comece ele escolhe canais que já têm principal e entra como área. A
 // marca fica na query depois do rascunho (junto de `?agente=`), para o F5 continuar no mesmo papel.

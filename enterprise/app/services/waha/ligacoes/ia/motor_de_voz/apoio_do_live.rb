@@ -2,7 +2,7 @@
 # delega a um modelo de texto (Voz::SessaoLive::APOIO), e o que ele faz chega embrulhado (`response.event`), com os nomes
 # do Responses. Aqui isso vira os eventos da Ponte:
 # - as ferramentas pedidas saem juntas, quando a resposta do backend termina (seguir com uma saída faltando é
-#   recusado), com `sem_esperar`: a agente segue falando ("um momento") enquanto a Ponte as executa. Devolvida a
+#   recusado): a agente segue falando ("um momento", os lembretes da espera) enquanto a Ponte as executa. Devolvida a
 #   última saída (`devolveu`), o backend segue: a rodada se conclui sempre, também quando a ferramenta é a de encerrar;
 # - a resposta sem ferramenta é a final, que o modelo de voz fala: só o uso sai;
 # - o uso do backend é por token, com o nome do modelo dele.
@@ -62,7 +62,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
     chamadas = @chamadas
     @chamadas = []
     @a_devolver = chamadas.size
-    [custo, [:respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }]]
+    [custo, [:respondeu, { despedida: false, chamadas: chamadas }]]
   end
 
   def falhou(resposta)

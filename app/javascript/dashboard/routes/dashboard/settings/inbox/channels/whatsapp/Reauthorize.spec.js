@@ -187,6 +187,30 @@ describe('WhatsApp Reauthorize', () => {
       );
     });
 
+    // Tela nova: o cartão do topo diz a frase e não some; aqui só o motivo sobe, sem o aviso que some.
+    it('hands the refusal to the card on the top in the new screen', async () => {
+      vi.useFakeTimers();
+      whatsappChannel.reauthorizeWhatsApp.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 422'), {
+          response: { status: 422, data: { error: 'Phone number mismatch' } },
+        })
+      );
+      const wrapper = shallowMount(Reauthorize, {
+        props: {
+          inbox: { id: 7, reauthorization_ids: EXISTING_CONFIG },
+          avisoNoTopo: true,
+        },
+      });
+      await vi.runOnlyPendingTimersAsync();
+
+      const pending = wrapper.vm.requestAuthorization();
+      await vi.advanceTimersByTimeAsync(10 * 1000);
+      await pending;
+
+      expect(wrapper.emitted('falhou')).toEqual([['recusou']]);
+      expect(useAlert).not.toHaveBeenCalled();
+    });
+
     it('keeps the usual warning when the server fails for another reason', async () => {
       vi.useFakeTimers();
       whatsappChannel.reauthorizeWhatsApp.mockRejectedValue(

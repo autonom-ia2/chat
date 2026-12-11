@@ -4,7 +4,12 @@ import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import MaterialLinha from '../pagina/MaterialLinha.vue';
-import { MAX_ARQUIVO, MAX_FONTES, enderecoDoSite } from '../../utils/pagina';
+import {
+  MAX_FONTES,
+  enderecoDoSite,
+  passaDoTeto,
+  tetoEmMb,
+} from '../../utils/pagina';
 import { ocupaVaga } from '../../composables/useConversaDeCriacao';
 
 // #1503 — "Base de conhecimento de {nome}" na etapa Conte da criação (só no Conte): os arquivos e
@@ -83,7 +88,9 @@ const linhaDe = material => {
 
 const problemaDe = material => {
   const estado = props.estadoDoMaterial(material);
-  if (estado === 'grande') return t(`${NS}.GRANDE_TEXTO`);
+  if (estado === 'grande') {
+    return t(`${NS}.GRANDE_TEXTO`, { mb: tetoEmMb(material.nome) });
+  }
   if (estado === 'limite') return t(`${SABE}.LIMITE`, { n: MAX_FONTES });
   return '';
 };
@@ -137,8 +144,8 @@ const aoEscolherArquivo = evento => {
     aviso.value = t(`${SABE}.LIMITE_ARQUIVO`, { n: MAX_FONTES });
     return;
   }
-  if (arquivo.size > MAX_ARQUIVO) {
-    aviso.value = t(`${SABE}.GRANDE`);
+  if (passaDoTeto(arquivo)) {
+    aviso.value = t(`${SABE}.GRANDE_ATE`, { mb: tetoEmMb(arquivo.name) });
     return;
   }
   emit('anexar', arquivo, levarOSubstituido());
