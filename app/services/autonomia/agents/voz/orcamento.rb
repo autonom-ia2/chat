@@ -9,7 +9,7 @@
 #    último recurso, do fim do maior bloco, em fronteira de parágrafo (ou de linha, num parágrafo longo como uma
 #    tabela): nunca no meio de uma regra;
 # 3. a memória do cliente: a do CRM (#3713) e as ligações e notas da conversa. Fica à frente das mensagens até
-#    TETO_DA_MEMORIA; sai peça inteira, da menos recente;
+#    TETO_DA_MEMORIA; sai peça inteira, na ordem de Voz::Instrucao.memoria (o que veio antes desta conversa primeiro);
 # 4. as mensagens escritas antes da ligação: o que sobrar. Sai mensagem inteira, da mais antiga.
 # A base de conhecimento não entra: a voz pede ao backend (consultar_base). Tudo o que sai continua com o backend, que
 # recebe a instrução e a conversa inteiras, e a voz é avisada (AVISO) de que deve delegar o fato que não estiver com
@@ -55,10 +55,11 @@ module Autonomia::Agents::Voz::Orcamento
   end
 
   # Os tokens de cada seção e o total da instrução, o que saiu de cada seção (em tokens) e de onde veio a instrução
-  # do agente. Para o meta da call (Waha::Ligacoes::Ia::Ligacao::INSTRUCAO_DA_VOZ) e o log: nunca leva texto.
+  # do agente. `cabe`: dentro do orçamento (com a reserva); `cabe_no_live`: dentro do teto que o Live aceita. Para o meta
+  # da call (Waha::Ligacoes::Ia::Ligacao::INSTRUCAO_DA_VOZ) e o log: nunca leva texto.
   def registro(partes, antes, total)
     depois = por_secao(partes)
-    { 'origem' => partes[:voz] ? 'curada' : 'crua', 'cabe' => total <= TETO,
+    { 'origem' => partes[:voz] ? 'curada' : 'crua', 'cabe' => total <= TETO, 'cabe_no_live' => total <= LIMITE,
       'tokens' => depois.merge('fixo' => total - depois.values.sum, 'reserva' => RESERVA, 'total' => total),
       'cortes' => SECOES.index_with { |secao| antes[secao] - depois[secao] } }
   end
