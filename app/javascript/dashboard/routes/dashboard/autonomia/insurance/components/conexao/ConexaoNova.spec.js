@@ -1,0 +1,576 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { defineComponent, h } from 'vue';
+import { mount, flushPromises } from '@vue/test-utils';
+import TopoDaConexao from './TopoDaConexao.vue';
+import CorpoDaConexao from './CorpoDaConexao.vue';
+import { quando } from './quando';
+
+// #3703 PR 1 — o topo e o corpo da aba Conexão com o Aggilizador no desenho novo. Os dois leem a mesma conexão
+// (useConexaoDaCotacao): aqui sobem juntos, como na página.
+const api = vi.hoisted(() => ({
+  getConnection: vi.fn(),
+  getQuoteAgent: vi.fn(),
+  connect: vi.fn(),
+  rescan: vi.fn(),
+}));
+vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
+
+const permissoes = vi.hoisted(() => ({
+  insurance_manage: true,
+  autonomia_manage: true,
+}));
+vi.mock('dashboard/composables/useCanManage', async () => {
+  const { computed } = await import('vue');
+  return { useCanManage: chave => computed(() => permissoes[chave]) };
+});
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ params: { accountId: '7' } }),
+}));
+
+const seguradoras = (n, extra = {}) =>
+  Array.from({ length: n }, (_, i) => ({
+    code: `s${i}`,
+    name: `Seguradora ${i}`,
+    enabled: true,
+    integration_status: 'ready',
+    ...extra,
+  }));
+
+const produtosDaCorretora = [
+  {
+    product: 'auto',
+    label: 'Automóvel',
+    enabled: true,
+    insurers: seguradoras(12),
+  },
+  {
+    product: 'residencial',
+    label: 'Residencial',
+    enabled: true,
+    insurers: seguradoras(8),
+  },
+  {
+    product: 'empresarial',
+    label: 'Empresarial',
+    enabled: true,
+    insurers: seguradoras(6),
+  },
+  { product: 'vida', label: 'Vida', enabled: true, insurers: seguradoras(4) },
+  { product: 'consorcio', label: 'Consórcio', enabled: false, insurers: [] },
+];
+
+const pronta = (extra = {}) => ({
+  provider: 'agger',
+  status: 'ready',
+  username_hint: 'co***@exemplo.com.br',
+  external_account_label: 'Corretora Exemplo',
+  capabilities: { products: produtosDaCorretora },
+  last_authenticated_at: '2026-12-11T12:01:00Z',
+  last_healthcheck_at: '2026-12-11T12:00:00Z',
+  last_capability_scan_at: '2026-12-01T10:35:00Z',
+  encryption_available: true,
+  failure: null,
+  insurers_pending_auth: null,
+  ...extra,
+});
+
+const nuncaConectou = (extra = {}) => ({
+  provider: 'agger',
+  status: 'not_configured',
+  username_hint: '',
+  capabilities: [],
+  encryption_available: true,
+  failure: null,
+  ...extra,
+});
+
+const lia = (extra = {}) => ({
+  id: 9,
+  name: 'Lia',
+  enabled: true,
+  status: 'active',
+  tem_onde_trabalhar: true,
+  specialists: [
+    { slug: 'cotacao_auto', name: 'Cotação de automóvel', ramo: 'auto' },
+    {
+      slug: 'cotacao_residencial',
+      name: 'Cotação residencial',
+      ramo: 'residencial',
+    },
+    {
+      slug: 'cotacao_empresarial',
+      name: 'Cotação empresarial',
+      ramo: 'empresarial',
+    },
+  ],
+  channels: [{ id: 3, name: 'WhatsApp Vendas' }],
+  ...extra,
+});
+
+const AbaAntiga = defineComponent({
+  name: 'AbaAntiga',
+  template: '<div data-aba-antiga />',
+});
+
+const Pagina = defineComponent({
+  setup: () => () => h('div', [h(TopoDaConexao), h(CorpoDaConexao)]),
+});
+
+let wrapper;
+const montar = async () => {
+  wrapper = mount(Pagina, {
+    global: {
+      stubs: {
+        RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
+        InsuranceConnectionsTab: AbaAntiga,
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+};
+
+const frase = () => wrapper.get('[data-titulo-da-tela]').text();
+
+describe('Conexão com o Aggilizador no desenho novo', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    permissoes.insurance_manage = true;
+    permissoes.autonomia_manage = true;
+    api.getConnection.mockResolvedValue({ data: { payload: pronta() } });
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: lia() } });
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    vi.useRealTimers();
+  });
+
+  it('pronta e cotando: a frase conta os produtos que o agente cota, com a corretora, o usuário e o selo verde', async () => {
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    const apoio = wrapper.get('[data-topo-apoio]').text();
+    expect(apoio).toContain('Corretora Exemplo');
+    // O usuário mascarado fica só no cartão "Sua conexão".
+    expect(apoio).not.toContain('co***@exemplo.com.br');
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('ok');
+    expect(wrapper.find('[data-passo-do-agente]').exists()).toBe(false);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+  });
+
+  it('pronta: os produtos liberados, o que o agente cota primeiro, e "não cota" nos outros', async () => {
+    await montar();
+
+    const produtos = wrapper.findAll('[data-produto]');
+    expect(produtos).toHaveLength(4);
+    expect(produtos.map(p => p.attributes('data-cota'))).toEqual([
+      'sim',
+      'sim',
+      'sim',
+      'nao',
+    ]);
+    expect(produtos[3].text()).toContain('Vida');
+    expect(produtos[3].find('[data-nao-cota]').exists()).toBe(true);
+    // O "não cota" vem explicado, com o texto da aba Agente.
+    expect(wrapper.get('[data-outros-produtos]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.COTA.OUTROS'
+    );
+    expect(wrapper.find('[data-agente-cota]').exists()).toBe(true);
+    expect(wrapper.get('[data-usuario]').text()).toBe('co***@exemplo.com.br');
+  });
+
+  it('produto sem nome do Aggilizador: nenhum código nosso aparece cru', async () => {
+    const conexao = pronta();
+    conexao.capabilities.products = [
+      { product: 'ramo_100', enabled: true, insurers: seguradoras(2) },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    const produto = wrapper.get('[data-produto]').text();
+    expect(produto).toContain('INSURANCE.CAPABILITIES.UNNAMED_BRANCH');
+    expect(produto).not.toContain('ramo_100');
+  });
+
+  it('sem agente: o topo leva a criar o Agente de Cotação, na aba dele', async () => {
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
+      'sem-agente'
+    );
+    expect(wrapper.get('[data-passo-botao]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.PASSO.SEM_AGENTE.CRIAR'
+    );
+    await wrapper.get('[data-passo-botao]').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_agent',
+      query: { aba: 'agente' },
+    });
+    // Sem agente, ninguém sabe ainda o que ele vai cotar: nenhum produto ganha "não cota".
+    expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
+  });
+
+  it('agente sem canal: o passo é escolher onde ele atende, na página do agente', async () => {
+    api.getQuoteAgent.mockResolvedValue({
+      data: {
+        payload: lia({
+          tem_onde_trabalhar: false,
+          status: 'paused',
+          channels: [],
+        }),
+      },
+    });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
+      'sem-canal'
+    );
+    await wrapper.get('[data-passo-botao]').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_agent_panel',
+      params: { agentId: 9, tab: 'channels' },
+    });
+  });
+
+  it('agente sem canal, quem não mexe em agentes: o passo leva à aba do agente', async () => {
+    permissoes.autonomia_manage = false;
+    api.getQuoteAgent.mockResolvedValue({
+      data: { payload: lia({ tem_onde_trabalhar: false }) },
+    });
+    await montar();
+
+    expect(wrapper.get('[data-passo-botao]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.PASSO.VER_AGENTE'
+    );
+    await wrapper.get('[data-passo-botao]').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_agent',
+      query: { aba: 'agente' },
+    });
+  });
+
+  it('agente pausado: o topo não diz que está cotando e leva à aba do agente', async () => {
+    api.getQuoteAgent.mockResolvedValue({
+      data: { payload: lia({ status: 'paused' }) },
+    });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
+      'pausado'
+    );
+  });
+
+  it('o agente não veio: a tela fala só da conexão, sem passo e sem "não cota"', async () => {
+    api.getQuoteAgent.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    expect(wrapper.find('[data-passo-do-agente]').exists()).toBe(false);
+    expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
+  });
+
+  it('a causa decide antes do status: com falha registrada, a aba antiga cuida (PRs 2 a 5)', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          status: 'auth_required',
+          failure: { cause: 'credential_rejected', actor: 'broker' },
+        }),
+      },
+    });
+    await montar();
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+    expect(frase()).toBe('INSURANCE.CASCA.CONEXAO_FRASE');
+    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
+  });
+
+  it('pronta com alerta nos produtos (seguradora recusou, produto sem seguradora): a aba antiga cuida (PR 4)', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
+    });
+    await montar();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+    wrapper.unmount();
+
+    const semSeguradora = [
+      ...produtosDaCorretora,
+      { product: 'fianca', label: 'Fiança', enabled: true, insurers: [] },
+    ];
+    api.getConnection.mockResolvedValue({
+      data: { payload: pronta({ capabilities: { products: semSeguradora } }) },
+    });
+    await montar();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+  });
+
+  it('a aba antiga resolve o problema: a moldura nova passa a mostrar a tela nova', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          status: 'offline',
+          failure: { cause: 'portal_timeout' },
+        }),
+      },
+    });
+    await montar();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+
+    wrapper.findComponent(AbaAntiga).vm.$emit('mudou', pronta());
+    await flushPromises();
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it('primeira vez: o formulário e o que acontece depois; sem os dois campos, aponta o que falta e não envia', async () => {
+    api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRIMEIRA');
+    expect(wrapper.find('[data-o-que-acontece]').exists()).toBe(true);
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    expect(api.connect).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-campo-usuario]').attributes('aria-invalid')).toBe(
+      'true'
+    );
+    expect(wrapper.get('[data-campo-senha]').attributes('aria-invalid')).toBe(
+      'true'
+    );
+  });
+
+  it('primeira vez: conecta com o usuário sem espaço e passa a acompanhar as etapas', async () => {
+    api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
+    api.connect.mockResolvedValue({
+      data: {
+        payload: pronta({
+          status: 'discovering',
+          last_capability_scan_at: null,
+          capabilities: [],
+        }),
+      },
+    });
+    await montar();
+
+    await wrapper
+      .get('[data-campo-usuario]')
+      .setValue('  corretora@exemplo.com.br ');
+    await wrapper.get('[data-campo-senha]').setValue('segredo');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+
+    expect(api.connect).toHaveBeenCalledWith({
+      username: 'corretora@exemplo.com.br',
+      password: 'segredo',
+    });
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.CONECTANDO');
+    const etapas = wrapper.findAll('[data-etapa]');
+    expect(etapas.map(e => e.attributes('data-estado'))).toEqual([
+      'feito',
+      'agora',
+      'depois',
+    ]);
+  });
+
+  it('primeira vez: o envio não voltou, o que foi digitado fica e, na segunda, oferece o suporte', async () => {
+    api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
+    api.connect.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    await wrapper
+      .get('[data-campo-usuario]')
+      .setValue('corretora@exemplo.com.br');
+    await wrapper.get('[data-campo-senha]').setValue('segredo');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[data-erro-ao-conectar]').exists()).toBe(true);
+    // A resposta pode ter se perdido depois de guardar: a tela relê o estado antes de pedir de novo.
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('[data-campo-senha]').element.value).toBe('segredo');
+    expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(false);
+
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(true);
+  });
+
+  it('primeira vez, quem só vê ou sem cofre: a aba antiga cuida (PR 5)', async () => {
+    permissoes.insurance_manage = false;
+    api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
+    await montar();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+    wrapper.unmount();
+
+    permissoes.insurance_manage = true;
+    api.getConnection.mockResolvedValue({
+      data: { payload: nuncaConectou({ encryption_available: false }) },
+    });
+    await montar();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+  });
+
+  it('conectando: o 1º passo é "Preparando" antes do login, e a tela acompanha até ficar pronta', async () => {
+    vi.useFakeTimers();
+    api.getConnection
+      .mockResolvedValueOnce({
+        data: {
+          payload: pronta({
+            status: 'provisioning',
+            last_capability_scan_at: null,
+            capabilities: [],
+          }),
+        },
+      })
+      .mockResolvedValue({ data: { payload: pronta() } });
+    await montar();
+
+    expect(wrapper.get('[data-etapa]').attributes('data-etapa')).toBe(
+      'preparando'
+    );
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe(
+      'neutro'
+    );
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    // Assentou: o agente é lido de novo, porque o que ele cota depende dos produtos lidos agora.
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it('saiu da aba com a consulta em voo: a tela para de consultar a conexão', async () => {
+    vi.useFakeTimers();
+    const conectando = pronta({
+      status: 'provisioning',
+      last_capability_scan_at: null,
+      capabilities: [],
+    });
+    let responder;
+    api.getConnection
+      .mockResolvedValueOnce({ data: { payload: conectando } })
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      )
+      .mockResolvedValue({ data: { payload: conectando } });
+    await montar();
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+    responder({ data: { payload: conectando } });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
+    wrapper = null;
+  });
+
+  it('conferir agora: lê os produtos de novo, a lista de antes continua e a tela avisa que muda sozinha', async () => {
+    api.rescan.mockResolvedValue({
+      data: { payload: pronta({ status: 'discovering' }) },
+    });
+    await montar();
+
+    await wrapper.get('[data-conferir-agora]').trigger('click');
+    await flushPromises();
+
+    expect(api.rescan).toHaveBeenCalled();
+    expect(wrapper.find('[data-lendo-produtos]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-produto]')).toHaveLength(4);
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+  });
+
+  it('conferir agora sem resposta: avisa que a lista de antes vale', async () => {
+    api.rescan.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    await wrapper.get('[data-conferir-agora]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-conferir-falhou]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-produto]')).toHaveLength(4);
+  });
+
+  it('quem só vê a pronta: sem o "Conferir agora"', async () => {
+    permissoes.insurance_manage = false;
+    await montar();
+
+    expect(wrapper.find('[data-corpo-pronta]').exists()).toBe(true);
+    expect(wrapper.find('[data-conferir-agora]').exists()).toBe(false);
+  });
+
+  it('carregando: o topo e o corpo em esqueleto', async () => {
+    api.getConnection.mockReturnValue(new Promise(() => {}));
+    wrapper = mount(Pagina, {
+      global: { stubs: { InsuranceConnectionsTab: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-topo-carregando]').exists()).toBe(true);
+    expect(wrapper.find('[data-corpo-carregando]').exists()).toBe(true);
+  });
+
+  it('não abriu: o problema no topo com "Abrir de novo"; na segunda, o suporte', async () => {
+    api.getConnection.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.NAO_ABRIU');
+    expect(wrapper.find('[data-nao-abriu]').exists()).toBe(true);
+    expect(wrapper.find('[data-nao-abriu-de-novo]').exists()).toBe(false);
+
+    await wrapper.get('[data-abrir-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-nao-abriu-de-novo]').exists()).toBe(true);
+    await wrapper
+      .get('[data-nao-abriu-de-novo] [data-pedir-ajuda]')
+      .trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'central_de_ajuda',
+      params: { accountId: '7' },
+    });
+
+    api.getConnection.mockResolvedValue({ data: { payload: pronta() } });
+    await wrapper.get('[data-abrir-de-novo]').trigger('click');
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+  });
+});
+
+describe('quando', () => {
+  const t = (chave, valores) => `${chave} ${JSON.stringify(valores)}`;
+  const agora = new Date(2026, 11, 11, 15, 0);
+
+  it('hoje diz "hoje às", outro dia diz o dia e o mês', () => {
+    expect(
+      quando(t, new Date(2026, 11, 11, 12, 5).toISOString(), agora)
+    ).toContain('QUANDO.HOJE');
+    expect(
+      quando(t, new Date(2026, 11, 1, 10, 35).toISOString(), agora)
+    ).toContain('"d":"01","mes":"12"');
+  });
+
+  it('sem data ou com data inválida, nada', () => {
+    expect(quando(t, null, agora)).toBe('');
+    expect(quando(t, 'não é data', agora)).toBe('');
+  });
+});
