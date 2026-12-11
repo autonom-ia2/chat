@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- #3543 — o servidor de teste troca ORIGEM pelo endereço dele (http://127.0.0.1:<porta>) antes de servir. A política de
+     troca só está no sitemap, não nos links da página inicial. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>ORIGEM/cardapio.html</loc></url>
+  <url><loc>ORIGEM/encomendas.html</loc></url>
+  <url><loc>ORIGEM/entrega.html</loc></url>
+  <url><loc>ORIGEM/perguntas.html</loc></url>
+  <url><loc>ORIGEM/contato.html</loc></url>
+  <url><loc>ORIGEM/sobre.html</loc></url>
+  <url><loc>ORIGEM/politica-de-troca.html</loc></url>
+  <url><loc>ORIGEM/blog/bolo-de-pote.html</loc></url>
+</urlset>
