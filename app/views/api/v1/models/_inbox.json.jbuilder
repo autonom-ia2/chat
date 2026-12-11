@@ -197,6 +197,11 @@ if resource.whatsapp?
      whatsapp_config['source'] == 'embedded_signup'
     json.business_management_token_configured resource.channel.try(:business_management_token).present?
   end
+  # #3748: a caixa tem o WhatsApp Híbrido. Em coexistência a API oficial não tem Calling: a tela troca a Calling da Meta
+  # pelo bloco "Atender ligações" da página WhatsApp API, que aparece na conta com as ligações pelo painel.
+  hibrida = WhatsappHybrid::Config.hybrid_inbox?(resource.id)
+  json.whatsapp_hibrido hibrida
+  json.waha_ligacoes_na_conta Waha::Ligacoes::Chave.new(resource).na_conta? if hibrida && ChatwootApp.enterprise?
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth
   json.reauthorization_required(
     whatsapp_config['source'] == 'embedded_signup' &&
