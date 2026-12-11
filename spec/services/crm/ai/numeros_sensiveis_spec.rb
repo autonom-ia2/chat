@@ -19,7 +19,7 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
     it 'acha o cartão com espaço duplo, quebra de linha ou espaço não separável, e depois de um telefone', :aggregate_failures do
       expect(described_class.ocultar("4111  1111\n1111\u00A01111")).to eq(omitido)
       expect(described_class.ocultar('+55 11 98765-4321 4111 1111 1111 1111')).to eq("+55 11 98765-4321 #{omitido}")
-      expect(described_class.ocultar("4111 1111 1111 1111\n5555 5555 5555 4444")).to eq("#{omitido}\n#{omitido}")
+      expect(described_class.ocultar("4111  1111  1111  1111\n5555 5555 5555 4444")).to eq("#{omitido}\n#{omitido}")
       expect(described_class.ocultar('+55 11 98765-4374', cpf: true)).to eq('+55 11 98765-4374')
     end
 
@@ -37,7 +37,7 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
     end
 
     it 'não corta a linha digitável do boleto nem a chave da nota', :aggregate_failures do
-      boleto = 'linha 23790.12345 60000.123456 78901.234567 8 91230000012345'
+      boleto = 'linha 23793.38128  60007.827136  95000.063305  9 86150000010000'
       chave = 'chave 3526 1212 3456 7800 0195 5500 1000 0012 3410 0012 3459'
       expect(described_class.ocultar(boleto, cpf: true)).to eq(boleto)
       expect(described_class.ocultar(chave, cpf: true)).to eq(chave)

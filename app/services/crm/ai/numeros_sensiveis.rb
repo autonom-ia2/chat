@@ -47,7 +47,8 @@ module Crm::Ai::NumerosSensiveis
   end
 
   # Nada na sequência inteira: ela pode juntar dois números em linhas diferentes (dois cartões, um embaixo do outro).
-  # Corta nas quebras de linha e nos separadores duplos e examina cada pedaço.
+  # Corta nas quebras de linha e examina cada linha. Só nelas: cortar no espaço duplo deixaria pedaços de uma linha
+  # digitável testados um a um, e um em dez passaria no Luhn por acaso.
   def achados_em(letras, grupos, telefone, cpf)
     achado = candidatos(grupos, telefone).lazy.filter_map { |parte| achado(parte, cpf) }.first
     return [achado] if achado
@@ -59,7 +60,7 @@ module Crm::Ai::NumerosSensiveis
   def pedacos(letras, grupos)
     grupos.slice_when do |anterior, seguinte|
       entre = letras[anterior[1]...seguinte.first]
-      entre.size > 1 || entre.include?("\n") || entre.include?("\r")
+      entre.include?("\n") || entre.include?("\r")
     end.to_a
   end
 
