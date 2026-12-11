@@ -197,8 +197,10 @@ if resource.whatsapp?
      whatsapp_config['source'] == 'embedded_signup'
     json.business_management_token_configured resource.channel.try(:business_management_token).present?
   end
-  # #3748: a caixa tem o WhatsApp Híbrido. Em coexistência a API oficial não tem Calling: a tela troca a Calling da Meta
-  # pelo bloco "Atender ligações" da página WhatsApp API (que pergunta a chave: sem as ligações na conta, 404).
+  # #3748: em coexistência a Calling da Meta não é suportada: a tela mostra "Depois de 24 horas" e não a aba Ligações da
+  # Meta; no Cloud direto, o contrário. `whatsapp_hibrido`: a caixa tem o Híbrido (o bloco "Atender ligações" da página
+  # WhatsApp API pergunta a chave; sem as ligações na conta, 404).
+  json.coexistencia resource.channel.coexistencia?
   json.whatsapp_hibrido WhatsappHybrid::Config.hybrid_inbox?(resource.id)
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth
   json.reauthorization_required(
