@@ -1,0 +1,40 @@
+{
+  "pasta": "docs/3661-menu-lateral/prints",
+  "conta": 1,
+  "larguras": [1440],
+  "temas": ["light"],
+  "jornadas": [
+    {
+      "nome": "0-menu-e-configuracoes",
+      "etapas": [
+        { "nome": "menu-aberto", "url": "/app/accounts/{conta}/dashboard", "esperar": "[data-recolher-menu]", "pausa": 5000 },
+        { "nome": "configuracoes-com-primeiros-passos", "url": "/app/accounts/{conta}/settings", "pausa": 5000 }
+      ]
+    },
+    {
+      "nome": "1-aberto-pelo-nome",
+      "etapas": [
+        { "nome": "menu-aberto", "url": "/app/accounts/{conta}/dashboard", "esperar": "#sidebar-account-switcher", "pausa": 4000 },
+        { "nome": "lista-de-contas", "passos": [{ "clicar": "#sidebar-account-switcher" }], "pausa": 1500 },
+        { "nome": "na-outra-conta", "passos": [{ "clicar": "button:has-text(\"Corretora Alfa\")" }, { "esperar": "#sidebar-account-switcher" }], "pausa": 6000 }
+      ]
+    },
+    {
+      "nome": "2-recolhido-pela-foto",
+      "etapas": [
+        { "nome": "recolhido", "url": "/app/accounts/{conta}/dashboard", "passos": [{ "esperar": "[data-recolher-menu]" }, { "clicar": "[data-recolher-menu]" }], "pausa": 2500 },
+        { "nome": "menu-da-foto", "passos": [{ "clicar": "[data-menu-da-foto]" }], "pausa": 1500 },
+        { "nome": "alterar-conta", "passos": [{ "clicar": "[data-alterar-conta]" }], "pausa": 1500 },
+        { "nome": "na-outra-conta", "passos": [{ "clicar": "button:has-text(\"Seguros Delta\")" }, { "esperar": "[data-recolher-menu]" }], "pausa": 6000 }
+      ]
+    },
+    {
+      "nome": "3-recolhido-pelo-simbolo",
+      "etapas": [
+        { "nome": "recolhido", "url": "/app/accounts/{conta}/dashboard", "esperar": "[data-recolher-menu]", "pausa": 4000 },
+        { "nome": "menu-aberto", "passos": [{ "clicar": "[data-recolher-menu]" }], "pausa": 2500 },
+        { "nome": "lista-de-contas", "passos": [{ "clicar": "#sidebar-account-switcher" }], "pausa": 1500 }
+      ]
+    }
+  ]
+}
