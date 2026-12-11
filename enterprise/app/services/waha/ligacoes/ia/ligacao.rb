@@ -17,6 +17,8 @@ class Waha::Ligacoes::Ia::Ligacao
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
 
+  Chegada = Data.define(:itens, :quantas, :ultima_em)
+
   attr_reader :call, :agent, :chave
 
   # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou ou
@@ -128,15 +130,21 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
-  # As mensagens que o cliente mandou desde a última olhada, já como itens da Realtime (Voz::ChegouNaLigacao). Uma
+  # As mensagens que o cliente mandou desde a última olhada: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e
+  # quando chegou a última (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). Uma
   # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
   def mensagens_novas
     novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
                  .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
-    return [] if novas.empty?
+    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.empty?
 
     @vista = novas.last.id
-    novas.flat_map { |mensagem| itens_da(mensagem) }
+    Chegada.new(itens: novas.flat_map { |mensagem| itens_da(mensagem) }, quantas: novas.size, ultima_em: novas.last.created_at)
+  end
+
+  # O que a agente mandou por escrito nesta ligação chegou, foi visto ou ficou para trás (#3642 M2, Voz::EntregaNaLigacao).
+  def entregas
+    (@entrega ||= Autonomia::Agents::Voz::EntregaNaLigacao.new(@call)).novidades
   end
 
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto

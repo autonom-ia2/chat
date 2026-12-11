@@ -39,14 +39,17 @@ describe Waha::Ligacoes::Ia::Ligacao do
     allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao.sessao
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
+    durante = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
 
     primeira = ligacao.mensagens_novas
 
     expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
-    expect(primeira.size).to eq(1)
-    expect(primeira.first[:content].first[:text]).to include('"durante"')
-    expect(ligacao.mensagens_novas).to be_empty
+    expect(primeira.itens.size).to eq(1)
+    expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
+    # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
+    expect(primeira.quantas).to eq(1)
+    expect(primeira.ultima_em).to eq(durante.created_at)
+    expect(ligacao.mensagens_novas.itens).to be_empty
   end
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.

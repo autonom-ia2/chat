@@ -37,43 +37,130 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
     end.new(ligacao, Waha::Ligacoes::Ia::MotorDeVoz::Realtime.new(conexao))
   end
   let(:item) { { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'O cliente mandou…' }] } }
+  let(:orientadas) { conexao.enviadas.select { |mensagem| mensagem[:type] == 'response.create' } }
+  let(:itens_enviados) { conexao.enviadas.select { |mensagem| mensagem[:type] == 'conversation.item.create' } }
 
-  def uma_volta
-    voltas = 0
-    allow(ponte).to receive(:sleep) { (voltas += 1) > 1 ? raise(StopIteration) : nil }
+  before do
+    freeze_time
+    allow(ligacao).to receive(:entregas).and_return([])
+  end
+
+  def chegada(quantas = 1, quando: Time.current)
+    Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: Array.new(quantas) { item }, quantas: quantas, ultima_em: quando)
+  end
+
+  def nada
+    Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil)
+  end
+
+  # `n` voltas do vigia, cada uma A_CADA segundos depois da anterior.
+  def voltas(quantas)
+    feitas = 0
+    allow(ponte).to receive(:sleep) do
+      raise StopIteration if (feitas += 1) > quantas
+
+      travel described_class::A_CADA.seconds
+    end
     ponte.send(:vigiar_mensagens)
   end
 
-  it 'com todos calados, o item entra e a agente é orientada a comentar o que chegou' do
-    allow(ligacao).to receive(:mensagens_novas).and_return([item])
+  def orientacao(texto) = Autonomia::Agents::Voz::Sessao.orientar(texto)
 
-    uma_volta
+  def novidade(texto, falar:) = Autonomia::Agents::Voz::EntregaNaLigacao::Novidade.new(texto: texto, falar: falar)
 
-    expect(conexao.enviadas.first).to eq(type: 'conversation.item.create', item: item)
-    expect(conexao.enviadas.last).to eq(Autonomia::Agents::Voz::Sessao.orientar(described_class::CHEGOU))
+  it 'o item entra na hora, e o comentário espera o sossego: com todos calados, ela comenta o que chegou' do
+    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
+
+    voltas(1)
+    expect(conexao.enviadas).to eq([{ type: 'conversation.item.create', item: item }])
+
+    voltas(1)
+    expect(orientadas).to eq([orientacao(described_class::CHEGOU)])
   end
 
-  it 'com o cliente falando, o item entra sem pedir resposta (ninguém é cortado)' do
-    allow(ligacao).to receive(:mensagens_novas).and_return([item])
+  # #3642 M2: frente e verso da CNH viram um comentário só.
+  it 'duas fotos seguidas: os dois itens entram e ela comenta o conjunto uma vez só' do
+    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, chegada(quando: 2.seconds.from_now), nada, nada)
+
+    voltas(4)
+
+    expect(itens_enviados.size).to eq(2)
+    expect(orientadas).to eq([orientacao(format(described_class::CHEGARAM, quantas: 2))])
+  end
+
+  it 'quem manda sem parar ganha o comentário do que chegou no teto, sem esperar o fim' do
+    chegadas = Array.new(8) { |i| chegada(quando: (2 * (i + 1)).seconds.from_now) }
+    allow(ligacao).to receive(:mensagens_novas).and_return(*chegadas)
+
+    voltas(6)
+
+    expect(orientadas.size).to eq(1)
+    expect(orientadas.first[:response][:instructions]).to include('mensagens seguidas')
+  end
+
+  it 'com o cliente falando no fim da sequência, o item entra sem pedir resposta (ninguém é cortado)' do
+    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
     ponte.cliente_falando = true
 
-    uma_volta
+    voltas(2)
 
     expect(conexao.enviadas).to eq([{ type: 'conversation.item.create', item: item }])
   end
 
   it 'nada novo: não manda nada' do
-    allow(ligacao).to receive(:mensagens_novas).and_return([])
+    allow(ligacao).to receive(:mensagens_novas).and_return(nada)
 
-    uma_volta
+    voltas(2)
 
     expect(conexao.enviadas).to be_empty
   end
 
   it 'a consulta que falha não derruba a ligação' do
     allow(ligacao).to receive(:mensagens_novas).and_raise(ActiveRecord::ConnectionNotEstablished)
+    allow(ligacao).to receive(:entregas).and_raise(ActiveRecord::ConnectionNotEstablished)
 
-    expect { uma_volta }.not_to raise_error
+    expect { voltas(2) }.not_to raise_error
     expect(conexao.enviadas).to be_empty
+  end
+
+  describe 'o que a agente mandou por escrito (#3642 M2)' do
+    before { allow(ligacao).to receive(:mensagens_novas).and_return(nada) }
+
+    it 'o que só informa (chegou, foi visto) vira contexto, sem fala' do
+      allow(ligacao).to receive(:entregas).and_return([novidade('já chegou', falar: false)], [])
+
+      voltas(1)
+
+      expect(orientadas).to be_empty
+      expect(itens_enviados.sole[:item]).to eq(Autonomia::Agents::Voz::ChegouNaLigacao.sistema('já chegou'))
+    end
+
+    it 'o que dá outro caminho ao cliente vira fala quando todos estão calados' do
+      allow(ligacao).to receive(:entregas).and_return([novidade('ainda não apareceu', falar: true)], [])
+
+      voltas(1)
+
+      expect(orientadas).to eq([orientacao('ainda não apareceu')])
+    end
+
+    it 'com o cliente falando, o mesmo aviso vira contexto para a próxima fala' do
+      allow(ligacao).to receive(:entregas).and_return([novidade('ainda não apareceu', falar: true)], [])
+      ponte.cliente_falando = true
+
+      voltas(1)
+
+      expect(orientadas).to be_empty
+      expect(itens_enviados.size).to eq(1)
+    end
+
+    it 'uma fala por volta, no máximo: o comentário do que chegou vem primeiro e o aviso vira contexto' do
+      allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
+      allow(ligacao).to receive(:entregas).and_return([], [novidade('não saiu', falar: true)])
+
+      voltas(2)
+
+      expect(orientadas).to eq([orientacao(described_class::CHEGOU)])
+      expect(itens_enviados.last[:item]).to eq(Autonomia::Agents::Voz::ChegouNaLigacao.sistema('não saiu'))
+    end
   end
 end
