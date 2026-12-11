@@ -6,6 +6,9 @@
 //   endereco → o campo do site já preenchido com o endereço, para corrigir;
 //   ler      → ler de novo;
 //   foto     → mandar outra foto;
+//   ja_contei → #3675, tira o site que não deu para ler depois de a pessoa contar na conversa o que havia nele (sem
+//              isso, o site continua "não deu para ler" e o aviso nunca baixa). Não é uma das duas ações: vem à parte
+//              (`jaContei`), só no site que oferece "Contar na conversa", e quem mostra confirma antes de tirar;
 //   credito  → abre a cobrança da OpenAI (a chave da conta ficou sem crédito, #3202), só para quem cuida da chave
 //              (`podeColocarCredito`); os outros leem o passo de avisar o administrador da conta.
 // Onde a conversa não existe (agente que não aceita mudar conversando, material de post), "contar" vira "arquivo" e o
@@ -20,6 +23,7 @@ export const ACAO = {
   LER: 'ler',
   FOTO: 'foto',
   CREDITO: 'credito',
+  JA_CONTEI: 'ja_contei',
 };
 
 // #3202 — onde se põe crédito na chave da OpenAI. Um só destino: a conversa da criação (EtapaConte) usa este também.
@@ -64,13 +68,19 @@ const MOTIVOS = {
     acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
   }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
+  // #3542 — o PDF com senha: uma cópia sem senha resolve; quem não tem a senha conta o que tem nele.
+  pdf_protegido: m('PDF_PROTEGIDO', ACAO.ARQUIVO, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {
     agendavel: true,
     semConversa: true,
   }),
   // Releitura de um material já aceito que falhou: o agente segue com a versão anterior, nada sumiu.
+  // `emUso`: o material continua valendo, e "Já contei, pode tirar este site" tiraria o que funciona.
   ficou_a_anterior: m('FICOU_A_ANTERIOR', ACAO.LER, ACAO.CONTAR, {
     semConversa: true,
+    emUso: true,
   }),
   // A conferência não terminou (a IA não respondeu): o servidor confere de novo sozinho uma vez (`nova_leitura_em`).
   revisao_incompleta: m('REVISAO_INCOMPLETA', ACAO.LER, ACAO.CONTAR, {
@@ -104,6 +114,7 @@ export const ROTULO_DA_ACAO = {
   [ACAO.ENDERECO]: `${S}.ACAO.ENDERECO`,
   [ACAO.LER]: `${S}.ACAO.LER`,
   [ACAO.FOTO]: `${S}.ACAO.FOTO`,
+  [ACAO.JA_CONTEI]: `${S}.ACAO.JA_CONTEI`,
   // O mesmo texto do botão da conversa da criação (#3202).
   [ACAO.CREDITO]: 'AGENTS.JORNADA.CRIAR.CONTE.SEM_CREDITO_LINK',
 };
@@ -209,6 +220,11 @@ export const problemaDaFonte = (
     texto: `${S}.${motivo.chave}.${parte}${variante(fonte, motivo, onde, parte)}`,
     acoes,
     agendado,
+    jaContei:
+      fonte.source_type === 'link' &&
+      !motivo.emUso &&
+      !agendado &&
+      acoes.includes(ACAO.CONTAR),
   };
 };
 

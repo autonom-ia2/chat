@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import CanalPronto from '../CanalPronto.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
-import { ehRotaDaJornada } from '../jornada';
+import { ehRotaDaJornada, jornadaLigadaNaRota } from '../jornada';
 import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
 // #3651 — Pronto: o que ficou ligado e um botão principal. Sem o QR Code lido, a tela diz o passo que falta.
@@ -151,7 +151,7 @@ describe('CanalPronto', () => {
 });
 
 describe('ehRotaDaJornada', () => {
-  it('só as telas da jornada do WhatsApp do celular ficam sem o trilho antigo', () => {
+  it('só as telas da jornada dos dois WhatsApp ficam sem o trilho antigo', () => {
     const rotaDe = (name, params = {}) => ({ name, params });
     expect(ehRotaDaJornada(rotaDe('settings_inboxes_conectar'))).toBe(true);
     expect(ehRotaDaJornada(rotaDe('settings_inboxes_quem_atende'))).toBe(true);
@@ -161,11 +161,52 @@ describe('ehRotaDaJornada', () => {
         rotaDe('settings_inboxes_page_channel', { sub_page: 'whatsapp_api' })
       )
     ).toBe(true);
+    // #3651 PR 2: o formulário do WhatsApp oficial também.
     expect(
       ehRotaDaJornada(
         rotaDe('settings_inboxes_page_channel', { sub_page: 'whatsapp' })
       )
+    ).toBe(true);
+    expect(
+      ehRotaDaJornada(
+        rotaDe('settings_inboxes_page_channel', { sub_page: 'telegram' })
+      )
     ).toBe(false);
     expect(ehRotaDaJornada(rotaDe('settings_inboxes_add_agents'))).toBe(false);
+  });
+});
+
+describe('jornadaLigadaNaRota', () => {
+  const rotaDe = (name, params = {}) => ({ name, params });
+  const so = flag => nome => nome === flag;
+
+  it('cada formulário segue a flag do seu WhatsApp', () => {
+    const oficial = rotaDe('settings_inboxes_page_channel', {
+      sub_page: 'whatsapp',
+    });
+    const celular = rotaDe('settings_inboxes_page_channel', {
+      sub_page: 'whatsapp_api',
+    });
+    expect(
+      jornadaLigadaNaRota(oficial, so('conectar_whatsapp_oficial_novo'))
+    ).toBe(true);
+    expect(jornadaLigadaNaRota(oficial, so('conectar_whatsapp_novo'))).toBe(
+      false
+    );
+    expect(jornadaLigadaNaRota(celular, so('conectar_whatsapp_novo'))).toBe(
+      true
+    );
+    expect(
+      jornadaLigadaNaRota(celular, so('conectar_whatsapp_oficial_novo'))
+    ).toBe(false);
+  });
+
+  it('Quem atende e Pronto servem aos dois', () => {
+    const quem = rotaDe('settings_inboxes_quem_atende');
+    expect(jornadaLigadaNaRota(quem, so('conectar_whatsapp_novo'))).toBe(true);
+    expect(
+      jornadaLigadaNaRota(quem, so('conectar_whatsapp_oficial_novo'))
+    ).toBe(true);
+    expect(jornadaLigadaNaRota(quem, () => false)).toBe(false);
   });
 });

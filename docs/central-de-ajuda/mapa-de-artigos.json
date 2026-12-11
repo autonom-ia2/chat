@@ -1619,6 +1619,29 @@
      ],
      "revisar": false,
      "nota": "#3651. requer = a flag da jornada nova (conectar_whatsapp_novo), não o portão das rotas em GUIDE_ROUTE_FEATURES (inbox_management): sem a flag, as três telas mandam para as configurações do canal, e quem vale é o 07.08. As rotas levam :inbox_id, então o Me leve até lá abre a escolha do canal. O caminho usa os nomes da lista e da escolha novas (canais_de_atendimento e adicionar_canal_novo). Quando a flag valer para todas as contas, este artigo substitui o 07.08."
+    },
+    {
+     "id": "07.14",
+     "titulo": "Conectar o WhatsApp oficial pelo Facebook",
+     "para_que_serve": "Ligar o WhatsApp oficial pela jornada nova: entrar com o Facebook (ou com os dados da Meta, ou com a Twilio), marcar quem atende e ver o resumo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inboxes_quem_atende",
+      "settings_inboxes_pronto"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_new",
+      "destaque": null
+     },
+     "requer": "conectar_whatsapp_oficial_novo",
+     "prints": [],
+     "fontes": [
+      "porques: Criar caixa de entrada"
+     ],
+     "revisar": false,
+     "nota": "#3651 PR 2. requer = a flag da jornada nova do oficial (conectar_whatsapp_oficial_novo); sem ela, valem as telas de sempre e o 07.02. Quem atende e Pronto são as mesmas telas do 07.13, que mudam os textos para o oficial. O Conectar do oficial é o settings_inboxes_page_channel (sub_page whatsapp), que já pertence ao 07.02. Quando a flag valer para todas as contas, este artigo substitui o 07.02."
     }
    ]
   },

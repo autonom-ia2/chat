@@ -140,7 +140,25 @@ describe('siteLido', () => {
         reference: 'https://loja.com.br/x',
         metadata: {},
       })
-    ).toBe('https://loja.com.br/x');
+    ).toBe('loja.com.br/x');
+  });
+
+  // #3675 — o site que não foi lido inteiro aparece sem https://, www nem ?utm=; o caminho fica.
+  it('a site not read whole is shown by its short address', () => {
+    const curto = reference =>
+      nomeDaFonte({ source_type: 'link', reference, status: 'failed' });
+    expect(curto('https://www.loja.com.br/')).toBe('loja.com.br');
+    // A busca que muda a página fica: duas páginas do mesmo site não viram o mesmo nome.
+    expect(curto('https://loja.com.br/?page_id=2&fbclid=x')).toBe(
+      'loja.com.br?page_id=2'
+    );
+    expect(curto('https://loja.com.br/precos/?utm_source=ig')).toBe(
+      'loja.com.br/precos'
+    );
+    expect(curto('nao e endereco')).toBe('nao e endereco');
+    expect(nomeDaFonte({ source_type: 'file', reference: 'tabela.pdf' })).toBe(
+      'tabela.pdf'
+    );
   });
 
   it('promises the hour while the new try is ahead, says it is trying for 30 minutes, then gives the ways out', () => {

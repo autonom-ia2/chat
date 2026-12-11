@@ -36,22 +36,25 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')
     antes = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'antes')
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao.sessao
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
+    durante = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
 
     primeira = ligacao.mensagens_novas
 
     expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
-    expect(primeira.size).to eq(1)
-    expect(primeira.first[:content].first[:text]).to include('"durante"')
-    expect(ligacao.mensagens_novas).to be_empty
+    expect(primeira.itens.size).to eq(1)
+    expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
+    # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
+    expect(primeira.quantas).to eq(1)
+    expect(primeira.ultima_em).to eq(durante.reload.created_at)
+    expect(ligacao.mensagens_novas.itens).to be_empty
   end
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.
   it 'sem a flag do GPT-Live a ligação sai pela Realtime, com a sessão de sempre' do
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
 
     expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
@@ -59,9 +62,22 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(ligacao.sessao[:instrucoes]).to eq('instrução')
   end
 
+  # #3673 — o GPT-Live não deu: o resto da ligação sai pela Realtime, e a ligação guarda o motivo para o medidor contar.
+  it 'o GPT-Live que cai para a Realtime troca o motor e a sessão, e guarda o motivo na ligação' do
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+    account.enable_features!(described_class::FLAG_DO_LIVE)
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+
+    ligacao.cair_para_a_realtime('nao_abriu_404')
+
+    expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
+    expect(ligacao.sessao.keys).to eq(%i[agent instrucoes ferramentas])
+    expect(call.reload.meta[described_class::QUEDA_DO_LIVE]).to eq('nao_abriu_404')
+  end
+
   it 'com a flag do GPT-Live a ligação sai pelo Live, com as ferramentas e a instrução do backend' do
     account.enable_features!('agente_voz_live')
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
 
     sessao = ligacao.sessao
@@ -74,13 +90,25 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:ferramentas].pluck(:name)).to include(Autonomia::Agents::Voz::Ferramentas::ENCERRAR)
   end
 
+  # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
+  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend' do
+    account.enable_features!('agente_voz_live')
+    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa. #{'Detalhe do produto. ' * 4_500}")
+
+    sessao = described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(sessao[:instrucoes].bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
+    expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
+  end
+
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.
   describe 'o sotaque da ligação no GPT-Live' do
     let(:bia) { criar_principal(account, nome: 'Bia') }
 
     before do
       account.enable_features!('agente_voz_live')
-      allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+      allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     end
 
     def com_sotaque(regra)
@@ -127,7 +155,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
   it 'sem a flag do GPT-Live o sotaque não entra na instrução, nem com o modo gravado' do
     bia = criar_principal(account, nome: 'Bia')
     bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'sotaque' => { 'modo' => 'ddd' } }))
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
 
     expect(described_class.new(call, bia, 'chave-de-teste').sessao[:instrucoes]).to eq('instrução')
   end

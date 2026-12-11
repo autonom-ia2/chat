@@ -18,13 +18,21 @@ const props = defineProps({
   voltaParaAEscolha: { type: Boolean, default: false },
   // Passos que a pessoa pulou e ainda faltam (ex.: seguiu sem ler o QR Code): não ganham o ✓, ganham o aviso.
   pendentes: { type: Array, default: () => [] },
+  // #3651 PR 2: o WhatsApp oficial (Facebook, dados da Meta ou Twilio) leva o nome e o logo dele no topo.
+  oficial: { type: Boolean, default: false },
+  // Um "voltar" próprio ({ para, rotulo }): nos outros jeitos do oficial, volta para a tela do Facebook.
+  voltar: { type: Object, default: null },
 });
 
 const { t } = useI18n();
 const route = useRoute();
 
-// O logo só precisa saber que é o WhatsApp do celular.
-const CANAL_DO_LOGO = { channel_type: 'Channel::Api', waha_provider: true };
+// O logo só precisa saber qual dos dois WhatsApp é.
+const LOGO_DO_CELULAR = { channel_type: 'Channel::Api', waha_provider: true };
+const LOGO_DO_OFICIAL = { channel_type: 'Channel::Whatsapp' };
+const canalDoLogo = computed(() =>
+  props.oficial ? LOGO_DO_OFICIAL : LOGO_DO_CELULAR
+);
 const PASSOS = ['CONECTAR', 'QUEM', 'PRONTO'];
 
 const passos = computed(() =>
@@ -64,10 +72,21 @@ const faltaNoCelular = computed(() => {
     : '';
 });
 
-const voltar = computed(() => ({
-  name: props.voltaParaAEscolha ? 'settings_inbox_new' : 'settings_inbox_list',
-  params: { accountId: route.params.accountId },
-}));
+const destinoDoVoltar = computed(
+  () =>
+    props.voltar?.para || {
+      name: props.voltaParaAEscolha
+        ? 'settings_inbox_new'
+        : 'settings_inbox_list',
+      params: { accountId: route.params.accountId },
+    }
+);
+const rotuloDoVoltar = computed(() => {
+  if (props.voltar?.rotulo) return props.voltar.rotulo;
+  return props.voltaParaAEscolha
+    ? t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ROTULO')
+    : t('CANAIS_DE_ATENDIMENTO.TITULO');
+});
 
 const raiz = ref(null);
 onMounted(() => {
@@ -84,7 +103,7 @@ onMounted(() => {
   >
     <div class="flex flex-col gap-4">
       <router-link
-        :to="voltar"
+        :to="destinoDoVoltar"
         data-voltar
         class="inline-flex items-center self-start gap-1.5 px-1 text-sm font-medium rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
       >
@@ -92,20 +111,20 @@ onMounted(() => {
           class="i-lucide-arrow-left size-4 rtl:rotate-180"
           aria-hidden="true"
         />
-        {{
-          voltaParaAEscolha
-            ? $t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ROTULO')
-            : $t('CANAIS_DE_ATENDIMENTO.TITULO')
-        }}
+        {{ rotuloDoVoltar }}
       </router-link>
 
       <CanaisHeroi
         compacto
         :frase="titulo"
-        :rotulo="$t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR')"
+        :rotulo="
+          oficial
+            ? $t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_OFICIAL')
+            : $t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR')
+        "
       >
         <template #logo>
-          <LogoDoCanal :caixa="CANAL_DO_LOGO" no-escuro />
+          <LogoDoCanal :caixa="canalDoLogo" no-escuro />
         </template>
         <template v-if="$slots.apoio" #apoio>
           <slot name="apoio" />

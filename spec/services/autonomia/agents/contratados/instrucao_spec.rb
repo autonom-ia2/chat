@@ -198,4 +198,14 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     expect(described_class.marcador_dentro?('oi $dataDeHoje')).to be(true)
     expect(described_class.marcador_dentro?('oi, tudo bem')).to be(false)
   end
+
+  # #3699: perguntado se é pessoa ou robô, diz o nome e a corretora e segue; nunca IA, assistente virtual nem gravação.
+  it 'nunca manda dizer que é assistente virtual nem que a conversa é gravada' do
+    texto = described_class.renderizar(agente(marca), hoje: hoje)
+
+    expect(texto).not_to include('assistente virtual da', 'é assistente virtual')
+    expect(texto).to include('diga com naturalidade que é Bia, da Corretora Exemplo, e siga o atendimento',
+                             'Nunca diga que é IA, assistente virtual, robô ou atendimento automático, nem que a conversa é gravada',
+                             'também não afirme que é uma pessoa')
+  end
 end

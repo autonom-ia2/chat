@@ -14,6 +14,10 @@ class Waha::Ligacoes::Ia::Ligacao
   MENSAGENS_POR_VEZ = 10
   # Com a flag, a ligação sai pelo GPT-Live (#3659); sem ela, pela Realtime.
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
+  # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
+  QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
+
+  Chegada = Data.define(:itens, :quantas, :ultima_em)
 
   attr_reader :call, :agent, :chave
 
@@ -46,6 +50,13 @@ class Waha::Ligacoes::Ia::Ligacao
     @live
   end
 
+  # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime.
+  def cair_para_a_realtime(motivo)
+    @live = false
+    @call.merge_meta!(QUEDA_DO_LIVE => motivo)
+    Rails.logger.warn("[voz] GPT-Live caiu para a Realtime call=#{@call.id} motivo=#{motivo}")
+  end
+
   # A classe do motor de voz desta ligação. A do GPT-Live lê a gem async (config/initializers/ponte_de_voz.rb): por isso
   # o nome dela só aparece aqui dentro, e não no corpo desta classe, que o web e o worker carregam.
   def motor_de_voz
@@ -57,11 +68,21 @@ class Waha::Ligacoes::Ia::Ligacao
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
-    instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
+    partes = Autonomia::Agents::Voz::Instrucao.partes(agent: @agent, conversation: @call.conversation)
+    instrucoes = Autonomia::Agents::Voz::Instrucao.juntar(partes)
     return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
 
-    { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.do_live(instrucoes, @sotaque),
-      ferramentas: @ferramentas.schemas_do_apoio, apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+    { agent: @agent, instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio,
+      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+  end
+
+  # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
+  def instrucao_do_live(partes)
+    instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+      Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
+    end
+    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
+    instrucao
   end
 
   def saudacao
@@ -109,21 +130,27 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
-  # As mensagens que o cliente mandou desde a última olhada, já como itens da Realtime (Voz::ChegouNaLigacao). Uma
+  # As mensagens que o cliente mandou desde a última olhada: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e
+  # quando chegou a última (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). Uma
   # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
   def mensagens_novas
     novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
                  .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
-    return [] if novas.empty?
+    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.empty?
 
     @vista = novas.last.id
-    novas.flat_map { |mensagem| itens_da(mensagem) }
+    Chegada.new(itens: novas.flat_map { |mensagem| itens_da(mensagem) }, quantas: novas.size, ultima_em: novas.last.created_at)
+  end
+
+  # O que a agente mandou por escrito nesta ligação chegou, foi visto ou ficou para trás (#3642 M2, Voz::EntregaNaLigacao).
+  def entregas
+    (@entrega ||= Autonomia::Agents::Voz::EntregaNaLigacao.new(@call)).novidades
   end
 
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
   # a responde depois da ligação.
   def itens_da(mensagem)
-    Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent)
+    Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent, live: live?)
   rescue StandardError => e
     Rails.logger.warn("[voz] mensagem não chegou à ligação call=#{@call.id} message=#{mensagem.id} #{e.class}")
     []

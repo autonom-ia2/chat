@@ -14,8 +14,10 @@ require 'async'
 #    `comecou_a_falar` sai com SEM_CORTAR, porque no Live quem decide parar de falar é o modelo e a Ponte não esvazia a
 #    fila. O `parou_de_falar` sai depois de PAUSA_DO_CLIENTE sem transcrição nova, ou antes, quando a agente toma a vez
 #    (começa a falar ou delega): ele desfaz o pedido de encerrar na Ponte, e não pode chegar depois do encerrar que a
-#    própria fala do cliente provocou. Por isso, com a agente na vez, cada pedaço da transcrição do cliente (o atraso
-#    do que ele já tinha dito, ou ele falando por cima) sai como começo e fim juntos.
+#    própria fala do cliente provocou. Por isso, com a agente na vez, cada pedaço da transcrição do cliente (ele
+#    falando por cima) sai como começo e fim juntos. O pedaço que chega atrasado, dito antes de a agente tomar a vez,
+#    não conta (TempoDaSessao, #3673): ela já o tinha ouvido, e ele desfaria o encerrar e o "falou" da despedida. O
+#    texto dele vai para a transcrição, e a fala transcrita diz à Ponte que a voz do cliente chegou (não é "sem som").
 # 3. Quando a resposta termina. O Live não tem "resposta": o `respondeu` é montado aqui.
 #    - As ferramentas pedidas pelo backend saem juntas, quando a resposta dele termina (ApoioDoLive).
 #    - Na vez nova do cliente sai um `respondeu` vazio, que zera o "falou nesta resposta" da Ponte: quando o backend
@@ -27,7 +29,7 @@ require 'async'
 #      (a seguinte: a que estava no meio quando o pedido chegou não é a despedida). O cliente que fala antes desarma.
 # 4. A saudação. É um clipe gravado na voz do agente (SaudacaoGravada), que a Ponte toca. Enquanto ele toca, a sessão
 #    recebe silêncio no lugar do áudio do cliente e o que o modelo disser não passa; `saudou` conta ao modelo o que foi
-#    dito e abre a escuta.
+#    dito e abre a escuta. Enquanto o clipe é buscado, a conexão segue sendo lida (BuscaDaSaudacao, #3673).
 #
 # O uso: o Live cobra por segundo de sessão (UsoDoLive); o backend, por token (ApoioDoLive).
 class Waha::Ligacoes::Ia::MotorDeVoz::Live
@@ -65,6 +67,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     @uso = Waha::Ligacoes::Ia::MotorDeVoz::UsoDoLive.new(relogio)
     @do_cliente = +''
     @da_agente = +''
+    @tempo = Waha::Ligacoes::Ia::MotorDeVoz::TempoDaSessao.new
   end
 
   # `apoio`: a instrução do backend das ferramentas (Voz::Instrucao.do_apoio).
@@ -74,13 +77,13 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
 
   # Espera a sessão começar (chave recusada, sem crédito ou instrução grande demais aparecem aqui) e devolve a
   # saudação já gravada, que o bloco busca: { fala:, audio: } (sem `audio` se não há gravação), { recusa: } ou {}.
-  def saudar(texto)
+  def saudar(texto, &)
     recusa = esperar_o_inicio
     return recusa if recusa
 
     @saudando = true
     manter_a_entrada
-    { fala: texto, audio: yield }.compact
+    Waha::Ligacoes::Ia::MotorDeVoz::BuscaDaSaudacao.new(@conexao, @uso, @tempo).saudacao(texto, &)
   end
 
   # A saudação acabou de tocar para o cliente: o modelo fica sabendo o que "disse" e passa a ouvir.
@@ -114,7 +117,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
 
   # O que o cliente mandou no WhatsApp: o modelo fica sabendo, sem falar por causa disso (quem pede a fala é a Ponte).
   def chegou(itens)
-    itens.each { |item| @conexao.enviar_json(Sessao.chegou(item)) }
+    itens.flat_map { |item| Sessao.chegou(item) }.each { |mensagem| @conexao.enviar_json(mensagem) }
   end
 
   def ler
@@ -167,9 +170,11 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   end
 
   def audio_da_agente(evento)
+    pcm = @tempo.saida(evento)
     return [] if @saudando
 
-    pcm, marco = @fala.passar(Base64.decode64(evento['delta'].to_s))
+    pcm, marco = @fala.passar(pcm)
+    @tempo.agente_falou if marco == :comecou
     eventos = marco == :comecou ? cliente_calou + fala_do_cliente : []
     eventos << [:falou, pcm, "live-#{@fala.numero}"] if pcm
     marco == :terminou ? eventos + fala_terminou : eventos
@@ -190,6 +195,8 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
 
   def texto_do_cliente(evento)
     @do_cliente << evento['delta'].to_s
+    return [] if @tempo.atrasada?(evento['end_ms'])
+
     @despedida = nil
     return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?
 
@@ -229,7 +236,8 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     [[:fala, lado, dita]]
   end
 
-  def delegou(_evento)
+  def delegou(evento)
+    @tempo.agente_delegou(evento['offset_ms'])
     @apoio.delegou
     cliente_calou
   end

@@ -25,31 +25,77 @@ const site = (motivo, extra = {}) => ({
 });
 
 describe('problemaDaFonte', () => {
+  // #3675 — `jaContei`: o site que oferece contar na conversa também oferece tirá-lo depois de contar.
   it.each([
-    ['site_fechado', 'SITE_FECHADO', [ACAO.CONTAR, ACAO.ARQUIVO]],
-    ['site_sem_texto', 'SITE_SEM_TEXTO', [ACAO.CONTAR, ACAO.ARQUIVO]],
-    ['site_nao_existe', 'SITE_NAO_EXISTE', [ACAO.ENDERECO, ACAO.ARQUIVO]],
-    ['site_fora_do_ar', 'SITE_FORA_DO_AR', [ACAO.CONTAR, ACAO.ARQUIVO]],
-    ['site_nao_e_pagina', 'SITE_NAO_E_PAGINA', [ACAO.CONTAR, ACAO.ARQUIVO]],
-    ['arquivo_sem_texto', 'ARQUIVO_SEM_TEXTO', [ACAO.ARQUIVO, ACAO.CONTAR]],
-    ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
-    ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
-    ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR]],
-    ['cobre_pouco', 'COBRE_POUCO', [ACAO.ARQUIVO, ACAO.CONTAR]],
-    ['ocr', 'OCR', [ACAO.ARQUIVO, ACAO.CONTAR]],
-    ['arquivo_vazio', 'ARQUIVO_VAZIO', [ACAO.ARQUIVO, ACAO.CONTAR]],
-    ['ia_sem_credito', 'IA_SEM_CREDITO', [ACAO.CREDITO, ACAO.LER]],
+    ['site_fechado', 'SITE_FECHADO', [ACAO.CONTAR, ACAO.ARQUIVO], true],
+    ['site_sem_texto', 'SITE_SEM_TEXTO', [ACAO.CONTAR, ACAO.ARQUIVO], true],
+    [
+      'site_nao_existe',
+      'SITE_NAO_EXISTE',
+      [ACAO.ENDERECO, ACAO.ARQUIVO],
+      false,
+    ],
+    ['site_fora_do_ar', 'SITE_FORA_DO_AR', [ACAO.CONTAR, ACAO.ARQUIVO], true],
+    [
+      'site_nao_e_pagina',
+      'SITE_NAO_E_PAGINA',
+      [ACAO.CONTAR, ACAO.ARQUIVO],
+      true,
+    ],
+    [
+      'arquivo_sem_texto',
+      'ARQUIVO_SEM_TEXTO',
+      [ACAO.ARQUIVO, ACAO.CONTAR],
+      true,
+    ],
+    ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO], false],
+    ['pdf_protegido', 'PDF_PROTEGIDO', [ACAO.ARQUIVO, ACAO.CONTAR], true],
+    ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER], true],
+    // A versão anterior continua em uso: tirar o site tiraria o que funciona.
+    ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR], false],
+    ['cobre_pouco', 'COBRE_POUCO', [ACAO.ARQUIVO, ACAO.CONTAR], true],
+    ['ocr', 'OCR', [ACAO.ARQUIVO, ACAO.CONTAR], true],
+    ['arquivo_vazio', 'ARQUIVO_VAZIO', [ACAO.ARQUIVO, ACAO.CONTAR], true],
+    ['ia_sem_credito', 'IA_SEM_CREDITO', [ACAO.CREDITO, ACAO.LER], false],
   ])(
     'says what happened with %s and gives the step',
-    (motivo, chave, acoes) => {
+    (motivo, chave, acoes, jaContei) => {
       expect(problemaDaFonte(site(motivo), { ...TUDO, agora: AGORA })).toEqual({
         titulo: `${M}.${chave}.TITULO`,
         texto: `${M}.${chave}.TEXTO`,
         acoes,
         agendado: false,
+        jaContei,
       });
     }
   );
+
+  // #3542 — sem a conversa, quem não tem a senha pede uma cópia sem senha a quem mandou.
+  it('without the conversation, the PDF with a password only asks for a copy without it', () => {
+    expect(
+      problemaDaFonte(site('pdf_protegido', { source_type: 'pdf' }), {
+        ...TUDO,
+        podeContar: false,
+      })
+    ).toMatchObject({
+      texto: `${M}.PDF_PROTEGIDO.TEXTO_SEM_CONVERSA`,
+      acoes: [ACAO.ARQUIVO],
+    });
+  });
+
+  it('offers "Já contei" only on a site, never on a file or where there is no conversation', () => {
+    const arquivo = { ...site('arquivo_sem_texto'), source_type: 'file' };
+    expect(problemaDaFonte(arquivo, { ...TUDO, agora: AGORA }).jaContei).toBe(
+      false
+    );
+    expect(
+      problemaDaFonte(site('site_fechado'), {
+        ...TUDO,
+        podeContar: false,
+        agora: AGORA,
+      }).jaContei
+    ).toBe(false);
+  });
 
   it('keeps the old text when the server sent no known reason', () => {
     expect(problemaDaFonte(site(null), TUDO)).toBeNull();
@@ -66,6 +112,7 @@ describe('problemaDaFonte', () => {
       texto: `${M}.SITE_FORA_DO_AR.AGENDADO`,
       acoes: [ACAO.CONTAR],
       agendado: true,
+      jaContei: false,
     });
   });
 

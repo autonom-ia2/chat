@@ -1,10 +1,14 @@
-// #3651 — a jornada de conectar o WhatsApp do celular, depois da escolha do canal: Conectar (o número e o QR Code),
-// Quem atende e Pronto. A flag conectar_whatsapp_novo decide entre ela e as telas de sempre (o formulário com o trilho
-// de quatro passos e a aba Conexão). Lê a conta pelo número da rota: no F5, antes de a conta chegar, dá falso.
+// #3651 — a jornada de conectar o WhatsApp, depois da escolha do canal: Conectar, Quem atende e Pronto. O WhatsApp do
+// celular (PR 1) e o oficial (PR 2) têm cada um a sua flag, que decide entre a jornada e as telas de sempre; Quem atende e
+// Pronto servem aos dois. Lê a conta pelo número da rota: no F5, antes de a conta chegar, dá falso.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { INBOX_TYPES } from 'dashboard/helper/inbox';
+
+export const FLAG_DO_CELULAR = FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO;
+export const FLAG_DO_OFICIAL = FEATURE_FLAGS.CONECTAR_WHATSAPP_OFICIAL_NOVO;
 
 export const ROTAS = {
   CONECTAR: 'settings_inboxes_conectar',
@@ -13,22 +17,47 @@ export const ROTAS = {
 };
 const DA_JORNADA = Object.values(ROTAS);
 
-// As telas que trazem o próprio topo (o herói com os três passos), sem o cabeçalho e o trilho antigos em volta.
-export const ehRotaDaJornada = rota =>
-  DA_JORNADA.includes(rota.name) ||
-  (rota.name === 'settings_inboxes_page_channel' &&
-    rota.params.sub_page === 'whatsapp_api');
+// O formulário de cada WhatsApp na escolha do canal (o `sub_page` da rota) e a flag que o troca pela jornada.
+const FLAG_DO_FORMULARIO = {
+  whatsapp_api: FLAG_DO_CELULAR,
+  whatsapp: FLAG_DO_OFICIAL,
+};
 
-export const useConectarWhatsappNovo = () => {
+// As flags que abrem a jornada nesta rota: Quem atende e Pronto são dos dois WhatsApp.
+const flagsDaRota = rota => {
+  if (DA_JORNADA.includes(rota.name)) return [FLAG_DO_CELULAR, FLAG_DO_OFICIAL];
+  const doFormulario =
+    rota.name === 'settings_inboxes_page_channel' &&
+    FLAG_DO_FORMULARIO[rota.params?.sub_page];
+  return doFormulario ? [doFormulario] : [];
+};
+
+// As telas que trazem o próprio topo (o herói com os três passos), sem o cabeçalho e o trilho antigos em volta.
+export const ehRotaDaJornada = rota => flagsDaRota(rota).length > 0;
+// `ligada` diz se a flag está ligada na conta.
+export const jornadaLigadaNaRota = (rota, ligada) =>
+  flagsDaRota(rota).some(ligada);
+
+// O WhatsApp oficial: o da Meta (pelo Facebook ou com os dados à mão) e o da Twilio.
+export const ehDoOficial = caixa =>
+  caixa?.channel_type === INBOX_TYPES.WHATSAPP ||
+  (caixa?.channel_type === INBOX_TYPES.TWILIO && caixa?.medium === 'whatsapp');
+
+const useFlagLigada = () => {
   const route = useRoute();
   const ligadaNaConta = useMapGetter('accounts/isFeatureEnabledonAccount');
-  return computed(
-    () =>
-      !!ligadaNaConta.value(
-        Number(route.params.accountId),
-        FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO
-      )
-  );
+  return flag => !!ligadaNaConta.value(Number(route.params.accountId), flag);
+};
+
+export const useConectarWhatsappNovo = (flag = FLAG_DO_CELULAR) => {
+  const ligada = useFlagLigada();
+  return computed(() => ligada(flag));
+};
+
+export const useJornadaNaRota = () => {
+  const route = useRoute();
+  const ligada = useFlagLigada();
+  return computed(() => jornadaLigadaNaRota(route, ligada));
 };
 
 // O endereço de um passo da jornada: leva o canal e a escolha da IA de uma tela para a outra. O painel não lê do canal

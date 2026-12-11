@@ -10,6 +10,7 @@ import { soDigitosDoTelefone } from 'dashboard/components-next/conversa-canal/ma
 import AvisoDoEndereco from '../adicionar/AvisoDoEndereco.vue';
 import { abrirEmail } from '../adicionar/abrirEmail';
 import BotaoDaJornada from './BotaoDaJornada.vue';
+import { ehDoOficial } from './jornada';
 
 const props = defineProps({
   // Chave em CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO: o que aconteceu, para a equipe não precisar perguntar.
@@ -21,8 +22,13 @@ const props = defineProps({
   // Um link discreto no pé do quadro, em vez de botão.
   discreto: { type: Boolean, default: false },
   principal: { type: Boolean, default: false },
-  // Onde estão o assunto, a abertura e os motivos (ASSUNTO, INTRO, MOTIVO.*). A tela do canal usa os dela (#3669).
-  prefixo: { type: String, default: 'CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA' },
+  // #3651 PR 2: o pedido é do WhatsApp oficial. Com o canal criado, o tipo vem dele.
+  oficial: { type: Boolean, default: false },
+  // O endereço que recebe as mensagens da Meta, quando é ele que falta: a equipe confere sem precisar perguntar.
+  enderecoDasMensagens: { type: String, default: '' },
+  // Onde estão o assunto, a abertura e os motivos (ASSUNTO, INTRO, MOTIVO.*), quando a tela tem os dela (#3669).
+  // Vazio: os da jornada de conectar.
+  prefixo: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -36,6 +42,14 @@ const endereco = computed(
   () => globalConfig.value?.whatsappConnectionHelpEmail?.trim() || ''
 );
 const pediu = ref(false);
+const doOficial = computed(() => props.oficial || ehDoOficial(props.caixa));
+const raiz = computed(
+  () =>
+    props.prefixo ||
+    `CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA${doOficial.value ? '.OFICIAL' : ''}`
+);
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const ta = (chave, valores) => t(`${raiz.value}.${chave}`, valores);
 
 const pedir = () => {
   const conta = route.params.accountId;
@@ -44,15 +58,19 @@ const pedir = () => {
     return;
   }
   const digitos = soDigitosDoTelefone(
-    props.numero || props.caixa?.waha_phone_number || ''
+    props.numero ||
+      props.caixa?.waha_phone_number ||
+      props.caixa?.phone_number ||
+      ''
   );
   const linhas = [
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    t(`${props.prefixo}.INTRO`),
+    ta('INTRO'),
     '',
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE', {
       // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-      motivo: t(`${props.prefixo}.MOTIVO.${props.motivo}`),
+      motivo: t(
+        `${props.prefixo || 'CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA'}.MOTIVO.${props.motivo}`
+      ),
     }),
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CONTA', {
       nome: getAccount.value(Number(conta))?.name || '',
@@ -71,12 +89,18 @@ const pedir = () => {
           }),
         ]
       : []),
+    ...(props.enderecoDasMensagens
+      ? [
+          t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ENDERECO_DAS_MENSAGENS', {
+            endereco: props.enderecoDasMensagens,
+          }),
+        ]
+      : []),
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.QUEM', {
       quem: currentUser.value?.available_name || currentUser.value?.name || '',
     }),
   ];
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  const assunto = t(`${props.prefixo}.ASSUNTO`, { conta });
+  const assunto = ta('ASSUNTO', { conta });
   // O "+" do número e as quebras de linha só chegam inteiros codificados.
   abrirEmail(
     `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`
