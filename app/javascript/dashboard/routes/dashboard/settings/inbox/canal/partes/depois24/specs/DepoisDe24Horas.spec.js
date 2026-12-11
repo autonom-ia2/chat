@@ -66,6 +66,18 @@ describe('DepoisDe24Horas (#3669)', () => {
     }));
   });
 
+  it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {
+    const wrapper = montar(
+      { ...LIGADO, risk_accepted: false },
+      { whatsapp_hibrido: true }
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-celular-ligado]').exists()).toBe(false);
+    expect(wrapper.find('[data-ligacoes-stub]').exists()).toBe(false);
+    expect(wrapper.find('[data-o-que-sai]').exists()).toBe(false);
+    expect(wrapper.find('[data-desconectar]').exists()).toBe(true);
+  });
+
   it('sem celular: pede o aceite antes de conectar e grava o aceite logo depois', async () => {
     const wrapper = montar({ available: true, status: 'not_connected' });
     await flushPromises();

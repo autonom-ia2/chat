@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 import CartaoDaParte from '../../canal/partes/CartaoDaParte.vue';
 import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
 
@@ -26,6 +27,8 @@ const props = defineProps({
   // #3748 (D3): o número já atende ligações por outro canal { id, nome }, e se esta pessoa pode trocar.
   outraCaixa: { type: Object, default: null },
   podeTrocar: { type: Boolean, default: false },
+  // O canal, para o pedido de ajuda à equipe.
+  inbox: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -35,24 +38,40 @@ const emit = defineEmits([
   'mudarLimite',
   'tentarSalvarLimite',
   'trocar',
+  'religarCelular',
 ]);
 
 const { t } = useI18n();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
 
-const TEXTO_DO_MOTIVO = {
-  conta_sem_motor_proprio: 'MOTIVO_CONTA_SEM_MOTOR_PROPRIO',
-  motor_sem_ligacoes: 'MOTIVO_MOTOR_SEM_LIGACOES',
-  hibrido_pausado: 'MOTIVO_HIBRIDO_PAUSADO',
-  hibrido_desconectado: 'MOTIVO_HIBRIDO_DESCONECTADO',
-};
-const textoDoMotivo = computed(() =>
-  tx(TEXTO_DO_MOTIVO[props.motivo] || 'MOTIVO_MOTOR_SEM_LIGACOES')
-);
 const doCelularLaEmCima = computed(() =>
   ['hibrido_pausado', 'hibrido_desconectado'].includes(props.motivo)
 );
+// Por que não está pronta, no desenho da tela nova: o celular daqui (com o passo) ou a nossa equipe (com o pedido de ajuda).
+const pendencia = computed(() => {
+  if (props.motivo === 'hibrido_pausado') {
+    return {
+      titulo: tx('NOVA.PAUSADO_TITULO'),
+      texto: tx('NOVA.PAUSADO_TEXTO'),
+      religar: true,
+    };
+  }
+  if (props.motivo === 'hibrido_desconectado') {
+    return {
+      titulo: tx('NOVA.DESCONECTADO_TITULO'),
+      texto: tx('NOVA.DESCONECTADO_TEXTO'),
+    };
+  }
+  return {
+    titulo: tx('NOVA.PENDENTE_TITULO'),
+    texto:
+      props.motivo === 'conta_sem_motor_proprio'
+        ? tx('NOVA.MOTIVO_CONTA_SEM_MOTOR_PROPRIO')
+        : tx('NOVA.MOTIVO_MOTOR_SEM_LIGACOES'),
+    ajuda: true,
+  };
+});
 
 const trabalhando = computed(() =>
   ['ligando', 'desligando', 'trocando'].includes(props.situacao)
@@ -112,11 +131,30 @@ const aoSair = () => {
       <AvisoDaJornada
         data-ligacoes-motivo
         :tom="doCelularLaEmCima ? 'ambar' : 'azul'"
-        :icone="doCelularLaEmCima ? 'i-lucide-arrow-up' : 'i-lucide-clock-3'"
-        :titulo="tx('PENDENTE_TITULO')"
-        :texto="textoDoMotivo"
+        :icone="doCelularLaEmCima ? 'i-lucide-smartphone' : 'i-lucide-clock-3'"
+        :titulo="pendencia.titulo"
+        :texto="pendencia.texto"
       >
-        <p class="m-0 text-sm text-n-slate-11">{{ tx('ENQUANTO_ISSO') }}</p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
+        </p>
+        <template v-if="pendencia.religar && podeMudar" #acoes>
+          <BotaoDaJornada
+            data-religar-celular
+            icone="i-lucide-power"
+            :rotulo="tx('NOVA.RELIGAR')"
+            @click="emit('religarCelular')"
+          />
+        </template>
+        <template v-if="pendencia.ajuda" #rodape>
+          <PedirAjudaAEquipe
+            motivo="PENDENTE"
+            prefixo="LIGACAO_NO_PAINEL.CAIXA.AJUDA"
+            :caixa="inbox"
+            :oficial="hibrido"
+            discreto
+          />
+        </template>
       </AvisoDaJornada>
     </CartaoDaParte>
 
@@ -124,19 +162,23 @@ const aoSair = () => {
       v-else
       class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
     >
-      <header class="flex items-start justify-between gap-4">
-        <div class="flex flex-col gap-1">
-          <h3
-            id="ligacoes-chave-titulo"
-            class="m-0 text-lg font-semibold text-n-slate-12"
-          >
-            {{ titulo }}
-          </h3>
-          <p id="ligacoes-chave-texto" class="m-0 text-sm text-n-slate-11">
-            {{ tx('NOVA.CHAVE_TEXTO') }}
-          </p>
-        </div>
+      <header
+        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
+      >
+        <h3
+          id="ligacoes-chave-titulo"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ titulo }}
+        </h3>
+        <p
+          id="ligacoes-chave-texto"
+          class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
+        >
+          {{ tx('NOVA.CHAVE_TEXTO') }}
+        </p>
         <ChaveDaParte
+          class="col-start-2 row-start-1 -my-2"
           data-chave-ligacoes
           :ligada="ligado"
           rotulo-id="ligacoes-chave-titulo"
@@ -156,19 +198,19 @@ const aoSair = () => {
             nome: outraCaixa.nome,
           })
         "
-        :texto="tx('OUTRA_CAIXA.TEXTO')"
-      >
-        <p class="m-0 text-sm text-n-slate-12">
-          {{
+        :texto="
+          [
+            tx('OUTRA_CAIXA.TEXTO'),
             podeTrocar
               ? t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.TROCAR_TEXTO', {
                   nome: outraCaixa.nome,
                 })
               : t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.SEM_PERMISSAO', {
                   nome: outraCaixa.nome,
-                })
-          }}
-        </p>
+                }),
+          ].join(' ')
+        "
+      >
         <template v-if="podeTrocar" #acoes>
           <BotaoDaJornada
             data-trocar-caixa
@@ -230,15 +272,7 @@ const aoSair = () => {
         </span>
       </div>
       <p v-else role="status" class="m-0 text-sm text-n-slate-11">
-        {{ tx('DESLIGADO') }}
-      </p>
-
-      <p
-        v-if="!podeMudar"
-        class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
-      >
-        <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
-        {{ tx('SO_LEITURA') }}
+        {{ hibrido ? tx('NOVA.DESLIGADO') : tx('DESLIGADO') }}
       </p>
     </section>
 
@@ -247,19 +281,23 @@ const aoSair = () => {
       data-limite-de-ligacoes
       class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
     >
-      <header class="flex items-start justify-between gap-4">
-        <div class="flex flex-col gap-1">
-          <h3
-            id="ligacoes-limite-titulo"
-            class="m-0 text-lg font-semibold text-n-slate-12"
-          >
-            {{ tx('NOVA.LIMITE_TITULO') }}
-          </h3>
-          <p id="ligacoes-limite-texto" class="m-0 text-sm text-n-slate-11">
-            {{ tx('NOVA.LIMITE_TEXTO') }}
-          </p>
-        </div>
+      <header
+        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
+      >
+        <h3
+          id="ligacoes-limite-titulo"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ tx('NOVA.LIMITE_TITULO') }}
+        </h3>
+        <p
+          id="ligacoes-limite-texto"
+          class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
+        >
+          {{ tx('NOVA.LIMITE_TEXTO') }}
+        </p>
         <ChaveDaParte
+          class="col-start-2 row-start-1 -my-2"
           data-chave-limite
           :ligada="limiteLigado"
           rotulo-id="ligacoes-limite-titulo"
@@ -288,7 +326,7 @@ const aoSair = () => {
             inputmode="numeric"
             :aria-label="tx('LIMITE_POR_DIA')"
             :disabled="!podeMudar"
-            class="w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 tabular-nums min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
+            class="!w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 tabular-nums min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
             @input="aoDigitar"
             @blur="aoSair"
           />

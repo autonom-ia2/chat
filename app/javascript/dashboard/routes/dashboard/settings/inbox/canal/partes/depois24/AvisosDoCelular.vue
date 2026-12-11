@@ -24,6 +24,7 @@ const { currentAccount } = useAccount();
 const opcoesDeData = computed(() => ({
   locale: locale.value,
   timeZone: fusoDaConta(currentAccount.value),
+  longo: true,
 }));
 
 const statusDoCiclo = computed(() => props.estado.capping?.status || 'NONE');

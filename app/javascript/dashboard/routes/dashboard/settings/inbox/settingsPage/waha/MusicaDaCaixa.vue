@@ -10,6 +10,7 @@ import { LONGA, paraWav16k } from './paraWav16k';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  telaNova: { type: Boolean, default: false },
 });
 
 const dados = ref(null);
@@ -114,6 +115,7 @@ onBeforeUnmount(parar);
       :duracao="duracao"
       :tocando="tocando"
       :pode-ouvir="Boolean(dados.ouvir_url)"
+      :tela-nova="telaNova"
       @ouvir="ouvir"
       @trocar="trocar"
       @voltar-para-padrao="voltarParaPadrao"

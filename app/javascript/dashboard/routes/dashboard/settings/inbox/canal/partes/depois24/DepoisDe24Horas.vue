@@ -63,10 +63,14 @@ const {
   aoMudar: dados => emit('estado', dados),
 });
 
+// O número não quebra no meio da linha.
+const semQuebra = texto => texto.replaceAll(' ', '\u00a0');
 const numero = computed(() =>
-  phoneLabel(state.value.cloud_phone || props.inbox.phone_number || '')
+  semQuebra(
+    phoneLabel(state.value.cloud_phone || props.inbox.phone_number || '')
+  )
 );
-const lido = computed(() => phoneLabel(state.value.phone));
+const lido = computed(() => semQuebra(phoneLabel(state.value.phone)));
 
 // O que a parte mostra, a partir da fase da conexão.
 const venceuSemLer = computed(
@@ -269,11 +273,16 @@ const soPausar = () => mudarChave(false);
             : t('CANAL_24H.FORA_DO_AR.NAO_ABRIU_TEXTO')
         "
         :texto="
-          state.resuming === 'RESUME'
-            ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_RESUME')
-            : state.resuming
-              ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_QR')
-              : ''
+          [
+            state.resuming === 'RESUME'
+              ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_RESUME')
+              : state.resuming
+                ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_QR')
+                : '',
+            state.noAnswer ? t('CANAL_24H.FORA_DO_AR.ENQUANTO') : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
         "
       >
         <template #acoes>
@@ -350,10 +359,15 @@ const soPausar = () => mudarChave(false);
         :girando="isBusy"
         icone="i-lucide-smartphone"
         :titulo="
-          t('CANAL_24H.OUTRO_NUMERO.TEXTO', {
-            lido: lido || lidoErrado,
-            numero,
-          })
+          t('CANAL_24H.OUTRO_NUMERO.NADA_SAIU', { lido: lido || lidoErrado })
+        "
+        :texto="
+          t(
+            isBusy
+              ? 'CANAL_24H.OUTRO_NUMERO.TEXTO'
+              : 'CANAL_24H.OUTRO_NUMERO.PRONTO',
+            { numero }
+          )
         "
       >
         <template v-if="!isBusy" #acoes>
@@ -392,6 +406,13 @@ const soPausar = () => mudarChave(false);
       <p class="m-0 text-sm text-n-slate-11">
         {{ t('CANAL_24H.CAIU.MENSAGENS') }}
       </p>
+      <p
+        v-if="inbox.whatsapp_hibrido"
+        data-caiu-ligacoes
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ t('CANAL_24H.CAIU.LIGACOES') }}
+      </p>
     </CartaoDaParte>
 
     <QrDoCelular
@@ -416,48 +437,64 @@ const soPausar = () => mudarChave(false);
         tom="verde"
         :titulo="t('CANAL_24H.VOLTOU')"
       />
+      <!-- Falta o aceite (tela 38): só ele e o desconectar, para nada verde dizer que já está respondendo. -->
       <FaltaAceite
         v-if="faltaAceite"
         :ocupado="isBusy"
         :nao-salvou="aceiteNaoSalvou"
         @confirmar="confirmarAceite"
       />
-      <CelularLigado
-        v-else
-        :ligado="ligado"
-        :numero="numero"
-        :enviadas="enviadas"
-        :mudando="mudando"
-        :nao-mudou="naoMudou"
-        @update:ligado="mudarChave"
-      />
-      <AvisosDoCelular
-        :estado="state"
-        :agora="now"
-        :conta-id="route.params.accountId"
-      />
-      <LigacoesDaCaixa
-        v-if="mostraLigacoes && !semLigacoes"
-        :key="`ligacoes-${inbox.id}-${phase}`"
-        ref="blocoLigacoes"
-        data-hybrid-ligacoes
-        :inbox="inbox"
-        tela-nova
-        @sem-ligacoes="semLigacoes = true"
-      />
-      <OQuePodeSair
-        :disabled-origins="state.disabled_origins || []"
-        :salvar="salvar"
-      />
-      <RitmoDoCelular
-        :ritmo="state.rate_limit_per_minute"
-        :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
-        :salvar="salvar"
-      />
-      <UltimosSeteDias :por-origem="state.stats?.by_origin || {}" />
+      <template v-else>
+        <AvisosDoCelular
+          :estado="state"
+          :agora="now"
+          :conta-id="route.params.accountId"
+        />
+        <CelularLigado
+          :ligado="ligado"
+          :numero="numero"
+          :enviadas="enviadas"
+          :mudando="mudando"
+          :nao-mudou="naoMudou"
+          @update:ligado="mudarChave"
+        />
+        <h3
+          v-if="mostraLigacoes && !semLigacoes"
+          class="m-0 mt-2 text-sm font-semibold text-n-slate-11"
+        >
+          {{ t('CANAL_24H.GRUPO.LIGACOES') }}
+        </h3>
+        <LigacoesDaCaixa
+          v-if="mostraLigacoes && !semLigacoes"
+          :key="`ligacoes-${inbox.id}-${phase}`"
+          ref="blocoLigacoes"
+          data-hybrid-ligacoes
+          :inbox="inbox"
+          tela-nova
+          @sem-ligacoes="semLigacoes = true"
+          @religar-celular="mudarChave(true)"
+        />
+        <h3
+          v-if="mostraLigacoes && !semLigacoes"
+          class="m-0 mt-2 text-sm font-semibold text-n-slate-11"
+        >
+          {{ t('CANAL_24H.GRUPO.RESPOSTAS') }}
+        </h3>
+        <OQuePodeSair
+          :disabled-origins="state.disabled_origins || []"
+          :salvar="salvar"
+        />
+        <RitmoDoCelular
+          :ritmo="state.rate_limit_per_minute"
+          :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
+          :salvar="salvar"
+        />
+        <UltimosSeteDias :por-origem="state.stats?.by_origin || {}" />
+      </template>
       <DesconectarCelular
         :ocupado="isBusy && !mudando"
-        :pode-pausar="ligado"
+        :pode-pausar="ligado && !faltaAceite"
+        :com-ligacoes="mostraLigacoes && !semLigacoes && !faltaAceite"
         @desconectar="disconnect"
         @pausar="soPausar"
       />

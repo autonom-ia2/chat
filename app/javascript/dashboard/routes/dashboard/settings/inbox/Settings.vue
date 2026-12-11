@@ -267,10 +267,19 @@ export default {
       );
     },
     partesDoCanal() {
-      return partesDoCanal(this.tabs.map(tab => tab.key));
+      return partesDoCanal(
+        this.tabs.map(tab => tab.key),
+        { ligacoesNo24h: Boolean(this.inbox.whatsapp_hibrido) }
+      );
     },
     parteAtual() {
       return parteDoEndereco(this.partesDoCanal, this.$route.params.tab);
+    },
+    descricaoDaParte() {
+      return (
+        this.partesDoCanal.find(({ chave }) => chave === this.parteAtual)
+          ?.descricao || 'DESCRICAO'
+      );
     },
     ehVisaoGeral() {
       return this.parteAtual === VISAO_GERAL;
@@ -1793,7 +1802,9 @@ export default {
             </h2>
             <p class="m-0 text-base text-n-slate-11">
               {{
-                $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
+                $t(
+                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.${descricaoDaParte}`
+                )
               }}
             </p>
             <AvisoSoVer v-if="soPodeVer" class="mt-4" :quem-muda="quemMuda" />

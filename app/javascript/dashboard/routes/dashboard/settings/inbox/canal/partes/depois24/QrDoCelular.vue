@@ -31,11 +31,17 @@ const tempo = computed(() => {
   return minutos ? `${minutos} min ${segundos} s` : `${segundos} s`;
 });
 
-const titulo = computed(() =>
-  props.numero
+// No modo código (o padrão no celular), o título fala de código, não de QR Code.
+const titulo = computed(() => {
+  if (modo.value === 'codigo') {
+    return props.numero
+      ? t('CANAL_24H.QR.TITULO_CODIGO', { numero: props.numero })
+      : t('CANAL_24H.QR.TITULO_CODIGO_SEM_NUMERO');
+  }
+  return props.numero
     ? t('CANAL_24H.QR.TITULO', { numero: props.numero })
-    : t('CANAL_24H.QR.TITULO_SEM_NUMERO')
-);
+    : t('CANAL_24H.QR.TITULO_SEM_NUMERO');
+});
 const passos = computed(() => [
   props.numero
     ? t('CANAL_24H.QR.PASSO_1', { numero: props.numero })
@@ -66,14 +72,13 @@ const usarCodigo = () => {
 
 <template>
   <CartaoDaParte data-qr :titulo="titulo" :apoio="$t('CANAL_24H.QR.APOIO')">
-    <p
+    <AvisoDaJornada
       v-if="outroLido && numero"
       data-outro-saiu
-      role="status"
-      class="m-0 text-sm leading-relaxed text-n-slate-12"
-    >
-      {{ $t('CANAL_24H.QR.OUTRO_NUMERO', { lido: outroLido, numero }) }}
-    </p>
+      tom="ambar"
+      icone="i-lucide-smartphone"
+      :titulo="$t('CANAL_24H.QR.OUTRO_NUMERO', { lido: outroLido, numero })"
+    />
 
     <AvisoDaJornada
       v-if="parou"

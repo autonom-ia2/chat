@@ -12,7 +12,7 @@
       "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial."
     },
     "ACEITE": "Entendo que responder pelo celular não é um caminho oficial da Meta, e que a Meta pode restringir ou bloquear este número. Para diminuir o risco, as campanhas começam desligadas e, se o WhatsApp avisar, diminuímos o ritmo sozinhos.",
-    "ACEITE_TITULO": "Entendo o risco",
+    "ACEITE_TITULO": "Sei que tem risco",
     "CONECTAR": {
       "TITULO": "Conecte o celular deste número",
       "TEXTO": "Pela Meta, depois de 24 horas só dá para mandar mensagem aprovada, que é paga. Com o celular deste número conectado aqui, você responde normalmente, pelo mesmo número.",
@@ -49,7 +49,9 @@
       "PAROU_TITULO": "O QR Code venceu sem ser lido",
       "PAROU_TEXTO": "Paramos de trocar sozinhos para o WhatsApp não travar novas conexões. Quando estiver com o celular na mão, toque para ver outro.",
       "MOSTRAR_OUTRO": "Mostrar outro QR Code",
-      "OUTRO_NUMERO": "O celular que leu antes era do {lido}, outro número. Já tiramos ele daqui: leia com o celular do {numero}."
+      "OUTRO_NUMERO": "O celular que leu antes era do {lido}, outro número. Já tiramos ele daqui: leia com o celular do {numero}.",
+      "TITULO_CODIGO": "Conecte o celular do {numero} com um código",
+      "TITULO_CODIGO_SEM_NUMERO": "Conecte o celular deste número com um código"
     },
     "PREPARANDO": {
       "TITULO": "Preparando a conexão deste número",
@@ -59,15 +61,18 @@
     },
     "OUTRO_NUMERO": {
       "TITULO": "Esse celular é de outro número",
-      "TEXTO": "O celular que leu o QR Code é do {lido}. Para responder por este canal, ele precisa ser o do {numero}. Estamos tirando aquele celular daqui e preparando um QR Code novo.",
-      "BOTAO": "Mostrar o QR Code para o celular certo"
+      "TEXTO": "Esse celular é de outro número, e este canal é do {numero}. Estamos tirando ele daqui e preparando um QR Code novo.",
+      "BOTAO": "Ler com o celular certo",
+      "PRONTO": "Já tiramos ele daqui. Toque abaixo e leia o QR Code com o celular do {numero}.",
+      "NADA_SAIU": "Nada foi enviado pelo celular do {lido}"
     },
     "CAIU": {
       "TITULO": "O celular que responde depois de 24 horas desconectou",
       "TEXTO": "O WhatsApp oficial continua normal. Até você conectar o celular de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada. Leva 1 minuto.",
       "BOTAO": "Conectar o celular de novo",
       "CAUSA": "Costuma acontecer quando alguém tira a conexão em Aparelhos conectados, no celular, ou quando o WhatsApp Business fica 14 dias sem ser aberto nele.",
-      "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa."
+      "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa.",
+      "LIGACOES": "Se as ligações tocavam aqui no painel, agora elas tocam só no celular, até você conectar de novo."
     },
     "VOLTOU": "Pronto, o celular conectou de novo.",
     "LIGADO": {
@@ -105,7 +110,7 @@
       "TENTAR": "Tentar de novo"
     },
     "RITMO": {
-      "TITULO": "Ritmo",
+      "TITULO": "Ritmo das mensagens",
       "APOIO": "Quantas mensagens o celular manda por minuto, no máximo. Muda na hora.",
       "POR_MINUTO": "por minuto",
       "QUANTAS": "Mensagens por minuto",
@@ -136,14 +141,15 @@
       "MESMO_NUMERO_BOTAO": "Abrir Canais de atendimento"
     },
     "FORA_DO_AR": {
-      "TITULO": "O celular deste número está fora do ar do nosso lado",
-      "TEXTO": "Não é nada no seu celular. Estamos tentando de novo sozinhos, e a tela muda quando voltar. O WhatsApp oficial continua normal.",
+      "TITULO": "O caminho pelo celular parou do nosso lado",
+      "TEXTO": "Não é o seu celular. Já estamos tentando de novo, sozinhos.",
       "RETOMANDO_QR": "Quando voltar, mostramos o QR Code aqui sozinhos.",
       "RETOMANDO_RESUME": "Quando voltar, religamos o celular sozinhos, sem QR Code.",
       "DEMORANDO": "Está demorando? Peça ajuda ao suporte.",
       "NAO_ABRIU": "Não deu para abrir esta parte agora",
       "NAO_ABRIU_TEXTO": "Tentamos de novo sozinhos a cada poucos segundos. O WhatsApp oficial continua normal.",
-      "TENTAR": "Tentar agora"
+      "TENTAR": "Tentar agora",
+      "ENQUANTO": "Enquanto isso, quem escreveu há mais de 24 horas só recebe mensagem aprovada. O WhatsApp oficial continua normal."
     },
     "DESCONECTAR": {
       "TITULO": "Desconectar o celular",
@@ -159,7 +165,8 @@
       "PAUSAR": "Só pausar",
       "CONFIRMAR": "Desconectar",
       "CANCELAR": "Não desconectar",
-      "DESISTIR": "Desistir de conectar"
+      "DESISTIR": "Desistir de conectar",
+      "ITEM_LIGACOES": "As ligações param de tocar aqui no painel e tocam só no celular."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda com o celular que responde depois de 24 horas na conta {conta}",
@@ -177,6 +184,10 @@
       "OUTRO_TITULO": "O celular conectado para depois de 24 horas é de outro número",
       "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Quem escreveu há mais de 24 horas só recebe mensagem aprovada até o celular certo ler o QR Code.",
       "OUTRO_BOTAO": "Ler com o celular certo"
+    },
+    "GRUPO": {
+      "LIGACOES": "Ligações",
+      "RESPOSTAS": "Respostas pelo celular"
     }
   },
   "CANAL_LIGACOES": {
@@ -187,9 +198,8 @@
     "PEDINDO_TITULO": "Pedindo para a Meta liberar as ligações",
     "PEDINDO_TEXTO": "Leva alguns segundos. A chave fica ligada até a Meta responder.",
     "RECUSOU_TITULO": "A Meta ainda não liberou ligações neste número",
-    "RECUSOU_MOTIVO": "Motivo da Meta: {motivo}",
     "RECUSOU_SEM_MOTIVO": "A Meta não disse o motivo. Costuma ser o número que ainda não está cadastrado para ligações na Meta.",
-    "RECUSOU_PROXIMO": "Quando o número estiver pronto na Meta, toque em Pedir de novo. Se não souber o que fazer, peça ajuda ao suporte.",
+    "RECUSOU_PROXIMO": "Se você já arrumou isso na Meta, toque em Pedir de novo.",
     "PEDIR_DE_NOVO": "Pedir de novo",
     "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui",
     "PRONTO_TEXTO": "Na primeira ligação, o navegador pede para usar o microfone: toque em Permitir.",
@@ -211,6 +221,13 @@
       "MOTIVO": {
         "META_RECUSOU": "a Meta não liberou as ligações neste número"
       }
-    }
+    },
+    "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",
+    "DESLIGAR_TEXTO": "Para ligar de novo, vai precisar pedir à Meta outra vez. Para parar só por um tempo, pause as que chegam: a Meta continua liberando.",
+    "SO_PAUSAR": "Só pausar as que chegam",
+    "DESLIGAR_CONFIRMAR": "Desligar as ligações",
+    "DESLIGAR_CANCELAR": "Não desligar",
+    "NAO_PEDIU": "Não deu para falar com a Meta agora. Nada mudou. Toque em Pedir de novo.",
+    "ESCREVER_PRECISA_GRAVAR": "Para escrever o que foi falado, ligue Gravar as ligações."
   }
 }

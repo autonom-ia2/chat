@@ -47,12 +47,20 @@ export const PARTES = [
   },
 ];
 
-// As partes deste canal, a partir das abas que a tela de sempre mostraria para ele.
-export const partesDoCanal = chavesDasAbas => {
+// As partes deste canal, a partir das abas que a tela de sempre mostraria para ele. `ligacoesNo24h` (#3748): o bloco
+// Atender ligações mora em Depois de 24 horas, e o menu diz isso (`descricao`, a chave do texto da parte).
+export const partesDoCanal = (
+  chavesDasAbas,
+  { ligacoesNo24h = false } = {}
+) => {
   const tem = new Set(chavesDasAbas);
   return PARTES.map(parte => ({
     ...parte,
     abas: parte.abas.filter(aba => tem.has(aba)),
+    descricao:
+      ligacoesNo24h && parte.chave === 'depois-de-24-horas'
+        ? 'DESCRICAO_COM_LIGACOES'
+        : 'DESCRICAO',
   })).filter(parte => parte.chave === VISAO_GERAL || parte.abas.length);
 };
 

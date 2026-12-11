@@ -320,16 +320,33 @@
         "TITULO": "Este número já atende ligações pelo canal {nome}",
         "TEXTO": "Um número atende ligações por um canal só.",
         "TROCAR": "Atender por este canal",
-        "TROCAR_TEXTO": "O canal {nome} para de atender ligações. As conversas dele não mudam.",
+        "TROCAR_TEXTO": "Ao tocar abaixo, o canal {nome} para de atender ligações e este passa a atender. As conversas dele não mudam.",
         "SEM_PERMISSAO": "Quem gerencia o canal {nome} pode trocar: peça a um administrador."
       },
       "NOVA": {
-        "TITULO_HIBRIDO": "Atender ligações",
+        "TITULO_HIBRIDO": "Atender ligações pelo painel",
         "CHAVE_TEXTO": "Quando o cliente liga pelo WhatsApp, toca aqui no computador. Atenda com fone e microfone.",
         "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui",
         "PRONTO_TEXTO": "No celular do número, ela também toca. Quem atender primeiro fica com ela.",
         "LIMITE_TITULO": "Ligações que a equipe faz por dia",
-        "LIMITE_TEXTO": "Conta só as ligações que a equipe faz para os clientes. Um número que liga demais pode ser bloqueado pelo WhatsApp."
+        "LIMITE_TEXTO": "Conta só as ligações que a equipe faz para os clientes. Um número que liga demais pode ser bloqueado pelo WhatsApp.",
+        "PENDENTE_TITULO": "As ligações ainda não estão prontas neste canal",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta ativarmos o WhatsApp completo nesta conta. Quem resolve é a nossa equipe: toque abaixo e peça.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "O WhatsApp deste canal ainda não atende ligações. Quem resolve é a nossa equipe: toque abaixo e peça. Se a equipe acabou de ativar, espere 5 minutos e abra esta tela de novo.",
+        "PAUSADO_TITULO": "As ligações estão paradas porque o celular está desligado aqui",
+        "PAUSADO_TEXTO": "Ligue o celular de novo e a próxima ligação já toca no painel.",
+        "RELIGAR": "Ligar o celular de novo",
+        "DESCONECTADO_TITULO": "As ligações estão paradas porque o celular desconectou",
+        "DESCONECTADO_TEXTO": "Conecte o celular de novo, logo acima, e a próxima ligação já toca no painel.",
+        "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam só no celular do número.",
+        "DESLIGADO": "As ligações tocam só no celular do número, como antes."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda com as ligações pelo painel na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para atender ligações pelo painel.",
+        "MOTIVO": {
+          "PENDENTE": "as ligações ainda não estão prontas neste canal"
+        }
       }
     },
     "GRAVACAO": {

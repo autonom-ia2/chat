@@ -22,19 +22,24 @@ const { t } = useI18n();
     data-celular-ligado
     class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
   >
-    <header class="flex items-start justify-between gap-4">
-      <div class="flex flex-col gap-1">
-        <h3
-          id="d24-ligado-titulo"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ t('CANAL_24H.LIGADO.TITULO') }}
-        </h3>
-        <p id="d24-ligado-apoio" class="m-0 text-sm text-n-slate-11">
-          {{ t('CANAL_24H.LIGADO.APOIO') }}
-        </p>
-      </div>
-      <div class="flex items-center gap-1 shrink-0">
+    <header
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
+    >
+      <h3
+        id="d24-ligado-titulo"
+        class="m-0 text-lg font-semibold text-n-slate-12"
+      >
+        {{ t('CANAL_24H.LIGADO.TITULO') }}
+      </h3>
+      <p
+        id="d24-ligado-apoio"
+        class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
+      >
+        {{ t('CANAL_24H.LIGADO.APOIO') }}
+      </p>
+      <div
+        class="flex items-center col-start-2 row-start-1 gap-1 -my-2 shrink-0"
+      >
         <span class="text-sm font-semibold text-n-slate-12" aria-hidden="true">
           {{
             mudando

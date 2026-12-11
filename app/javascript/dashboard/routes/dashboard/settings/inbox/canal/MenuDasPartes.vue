@@ -63,7 +63,7 @@ const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
             >
               {{
                 $t(
-                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.DESCRICAO`
+                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.${parte.descricao || 'DESCRICAO'}`
                 )
               }}
             </span>

@@ -18,6 +18,8 @@ const props = defineProps({
   tocando: { type: Boolean, default: false },
   // A padrão mora no motor e o painel não tem o arquivo dela: só a própria dá para ouvir aqui.
   podeOuvir: { type: Boolean, default: true },
+  // #3669: na tela nova do canal, um cartão só, igual aos outros da parte.
+  telaNova: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['ouvir', 'trocar', 'voltarParaPadrao']);
@@ -47,16 +49,31 @@ const escolheu = evento => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 max-w-2xl">
+  <div
+    class="flex flex-col"
+    :class="
+      telaNova
+        ? 'gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6'
+        : 'gap-3 max-w-2xl'
+    "
+  >
     <div class="flex flex-col gap-1">
-      <h3 class="mb-0 text-base font-semibold text-n-slate-12">
+      <h3
+        class="mb-0 font-semibold text-n-slate-12"
+        :class="telaNova ? 'text-lg' : 'text-base'"
+      >
         {{ tx('MUSICA_TITULO') }}
       </h3>
       <p class="mb-0 text-sm text-n-slate-11">{{ tx('MUSICA_TEXTO') }}</p>
     </div>
 
     <div
-      class="flex flex-col gap-4 p-5 rounded-2xl bg-n-solid-1 outline outline-1 outline-n-weak"
+      class="flex flex-col gap-4"
+      :class="
+        telaNova
+          ? ''
+          : 'p-5 rounded-2xl bg-n-solid-1 outline outline-1 outline-n-weak'
+      "
     >
       <div class="flex items-center gap-4 min-w-0">
         <span

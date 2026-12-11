@@ -51,15 +51,19 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-pedindo]').exists()).toBe(false);
   });
 
-  it('a Meta recusou: mostra o motivo dela, "Pedir de novo" e a ajuda', async () => {
+  it('a Meta recusou: não mostra o texto do servidor; dá "Pedir de novo" e a ajuda', async () => {
     InboxesAPI.enableWhatsappCalling.mockRejectedValue({
-      response: { data: { message: 'Número sem verificação da empresa' } },
+      response: {
+        status: 422,
+        data: { message: 'Número sem verificação da empresa' },
+      },
     });
     const wrapper = montar();
     await wrapper.find('[data-chave-meta]').trigger('click');
     await flushPromises();
     const recusa = wrapper.find('[data-meta-recusou]');
     expect(recusa.exists()).toBe(true);
+    expect(recusa.text()).not.toContain('Número sem verificação');
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).exists()).toBe(
       true
@@ -79,5 +83,38 @@ describe('LigacoesDaMeta (#3669)', () => {
       wrapper.find('[data-chave-gravar]').attributes('aria-disabled')
     ).toBeUndefined();
     expect(wrapper.find('[data-meta-permissao]').exists()).toBe(true);
+  });
+
+  it('ligadas: pausar as que chegam salva na hora, sem botão Salvar', async () => {
+    InboxesAPI.setInboundCalls.mockResolvedValue({});
+    const wrapper = montar({ calling_enabled: true });
+    await wrapper.find('[data-chave-chegam]').trigger('click');
+    await flushPromises();
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, false);
+    expect(wrapper.find('[data-meta-salvar]').exists()).toBe(false);
+  });
+
+  it('desligar a de cima pergunta antes e oferece só pausar as que chegam', async () => {
+    InboxesAPI.setInboundCalls.mockResolvedValue({});
+    const wrapper = montar({ calling_enabled: true });
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    expect(wrapper.find('[data-meta-confirmar-desligar]').exists()).toBe(true);
+    expect(InboxesAPI.disableWhatsappCalling).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-so-pausar-meta]').trigger('click');
+    await flushPromises();
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, false);
+    expect(InboxesAPI.disableWhatsappCalling).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-meta-confirmar-desligar]').exists()).toBe(false);
+  });
+
+  it('sem resposta da Meta: não culpa a Meta, diz que nada mudou e oferece pedir de novo', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue(new Error('timeout'));
+    const wrapper = montar();
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
+    expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
   });
 });

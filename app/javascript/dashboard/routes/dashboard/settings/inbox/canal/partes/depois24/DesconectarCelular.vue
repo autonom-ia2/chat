@@ -1,21 +1,29 @@
 <script setup>
 // #3669 (tela 48) — desconectar tira o celular de Aparelhos conectados e exige QR Code para voltar. Confirma antes, com o
 // que muda e o caminho de só pausar (desligar a chave lá em cima).
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 
-defineProps({
+const props = defineProps({
   ocupado: { type: Boolean, default: false },
   // Ainda ligado: oferece "Só pausar".
   podePausar: { type: Boolean, default: false },
+  // As ligações tocam no painel por este celular: desconectar também as para.
+  comLigacoes: { type: Boolean, default: false },
 });
 const emit = defineEmits(['desconectar', 'pausar']);
 
 const { t } = useI18n();
 const dialogo = ref(null);
-const ITENS = ['ITEM_1', 'ITEM_2', 'ITEM_3', 'ITEM_4'];
+const ITENS = computed(() => [
+  'ITEM_1',
+  ...(props.comLigacoes ? ['ITEM_LIGACOES'] : []),
+  'ITEM_2',
+  'ITEM_3',
+  'ITEM_4',
+]);
 
 const confirmar = () => {
   emit('desconectar');
@@ -36,7 +44,7 @@ const pausar = () => {
       <h3 class="m-0 text-lg font-semibold text-n-slate-12">
         {{ t('CANAL_24H.DESCONECTAR.TITULO') }}
       </h3>
-      <p class="m-0 text-sm text-n-slate-11">
+      <p v-if="podePausar" class="m-0 text-sm text-n-slate-11">
         {{ t('CANAL_24H.DESCONECTAR.APOIO') }}
       </p>
     </div>

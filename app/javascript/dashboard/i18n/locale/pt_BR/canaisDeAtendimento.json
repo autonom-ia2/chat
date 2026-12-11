@@ -1014,7 +1014,8 @@
         },
         "depois-de-24-horas": {
           "NOME": "Depois de 24 horas",
-          "DESCRICAO": "Resposta pelo celular"
+          "DESCRICAO": "Resposta pelo celular",
+          "DESCRICAO_COM_LIGACOES": "Resposta e ligações pelo celular"
         },
         "no-seu-site": {
           "NOME": "No seu site",

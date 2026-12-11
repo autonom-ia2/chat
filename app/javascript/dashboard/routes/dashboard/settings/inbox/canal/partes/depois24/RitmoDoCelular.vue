@@ -120,7 +120,7 @@ const campanha = computed(() =>
           type="text"
           inputmode="numeric"
           :aria-label="t('CANAL_24H.RITMO.QUANTAS')"
-          class="w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
+          class="!w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
           @input="aoDigitar"
           @blur="aoSair"
         />

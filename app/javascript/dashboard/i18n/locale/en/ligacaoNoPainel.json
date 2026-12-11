@@ -320,16 +320,33 @@
         "TITULO": "This number already answers calls through the channel {nome}",
         "TEXTO": "A number answers calls through one channel only.",
         "TROCAR": "Answer through this channel",
-        "TROCAR_TEXTO": "The channel {nome} stops answering calls. Its conversations do not change.",
+        "TROCAR_TEXTO": "When you tap below, the channel {nome} stops answering calls and this one starts. Its conversations do not change.",
         "SEM_PERMISSAO": "Whoever manages the channel {nome} can switch it: ask an administrator."
       },
       "NOVA": {
-        "TITULO_HIBRIDO": "Answer calls",
+        "TITULO_HIBRIDO": "Answer calls in the dashboard",
         "CHAVE_TEXTO": "When the customer calls on WhatsApp, it rings here on the computer. Answer with a headset and microphone.",
         "PRONTO_TITULO": "Done: the next call already rings here",
         "PRONTO_TEXTO": "It also rings on the number's phone. Whoever answers first takes it.",
         "LIMITE_TITULO": "Calls the team makes per day",
-        "LIMITE_TEXTO": "Counts only the calls the team makes to customers. A number that calls too much can be blocked by WhatsApp."
+        "LIMITE_TEXTO": "Counts only the calls the team makes to customers. A number that calls too much can be blocked by WhatsApp.",
+        "PENDENTE_TITULO": "Calls are not ready in this channel yet",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "We still need to turn on full WhatsApp for this account. Our team handles it: tap below and ask.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "This channel's WhatsApp does not answer calls yet. Our team handles it: tap below and ask. If the team just turned it on, wait 5 minutes and open this screen again.",
+        "PAUSADO_TITULO": "Calls are stopped because the phone is turned off here",
+        "PAUSADO_TEXTO": "Turn the phone back on and the next call rings in the dashboard.",
+        "RELIGAR": "Turn the phone back on",
+        "DESCONECTADO_TITULO": "Calls are stopped because the phone disconnected",
+        "DESCONECTADO_TEXTO": "Connect the phone again, just above, and the next call rings in the dashboard.",
+        "ENQUANTO_ISSO": "Meanwhile, calls ring only on the number's phone.",
+        "DESLIGADO": "Calls ring only on the number’s phone, as before."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Help with dashboard calls in account {conta}",
+        "INTRO": "Hi! I need help to answer calls in the dashboard.",
+        "MOTIVO": {
+          "PENDENTE": "calls are not ready in this channel yet"
+        }
       }
     },
     "GRAVACAO": {

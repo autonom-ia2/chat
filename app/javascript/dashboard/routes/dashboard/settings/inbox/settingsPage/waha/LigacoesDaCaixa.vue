@@ -21,7 +21,7 @@ const props = defineProps({
 
 // #3748: o bloco "Atender ligações" do WhatsApp oficial com o celular conectado. Sem as ligações na conta, o servidor
 // responde 404 e o bloco não aparece.
-const emit = defineEmits(['semLigacoes']);
+const emit = defineEmits(['semLigacoes', 'religarCelular']);
 const hibrido = computed(() => Boolean(props.inbox.whatsapp_hibrido));
 const semLigacoes = ref(false);
 // #3748 (D3): o número já atende ligações por outro canal.
@@ -244,7 +244,9 @@ onMounted(ler);
         :hibrido="hibrido"
         :outra-caixa="outraCaixa"
         :pode-trocar="podeTrocar"
+        :inbox="inbox"
         @alternar="mudar(!ligado)"
+        @religar-celular="emit('religarCelular')"
         @trocar="trocar"
         @tentar-de-novo="tentarDeNovo"
         @alternar-limite="
@@ -278,7 +280,7 @@ onMounted(ler);
         @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
       />
       <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
-      <MusicaDaCaixa v-if="ligado" :inbox="inbox" />
+      <MusicaDaCaixa v-if="ligado" :inbox="inbox" :tela-nova="telaNova" />
     </div>
   </div>
 </template>

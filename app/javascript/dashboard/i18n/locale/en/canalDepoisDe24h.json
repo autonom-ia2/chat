@@ -12,7 +12,7 @@
       "MODELO_TEXTO": "Always goes out through the official WhatsApp."
     },
     "ACEITE": "I understand that replying through the phone is not an official Meta path, and that Meta may restrict or block this number. To lower the risk, campaigns start off and, if WhatsApp warns us, we slow down on our own.",
-    "ACEITE_TITULO": "I understand the risk",
+    "ACEITE_TITULO": "I know there is a risk",
     "CONECTAR": {
       "TITULO": "Connect this number's phone",
       "TEXTO": "On Meta, after 24 hours you can only send approved messages, which are paid. With this number's phone connected here, you reply normally, from the same number.",
@@ -49,7 +49,9 @@
       "PAROU_TITULO": "The QR code expired without being scanned",
       "PAROU_TEXTO": "We stopped renewing it on our own so WhatsApp does not lock new connections. When you have the phone in hand, tap to see another one.",
       "MOSTRAR_OUTRO": "Show another QR code",
-      "OUTRO_NUMERO": "The phone that scanned before was {lido}, another number. We already removed it here: scan with the phone of {numero}."
+      "OUTRO_NUMERO": "The phone that scanned before was {lido}, another number. We already removed it here: scan with the phone of {numero}.",
+      "TITULO_CODIGO": "Connect the phone of {numero} with a code",
+      "TITULO_CODIGO_SEM_NUMERO": "Connect this number's phone with a code"
     },
     "PREPARANDO": {
       "TITULO": "Preparing this number's connection",
@@ -59,15 +61,18 @@
     },
     "OUTRO_NUMERO": {
       "TITULO": "This phone belongs to another number",
-      "TEXTO": "The phone that scanned the QR code is {lido}. To reply through this channel, it must be the phone of {numero}. We are removing that phone here and preparing a new QR code.",
-      "BOTAO": "Show the QR code for the right phone"
+      "TEXTO": "That phone belongs to another number, and this channel is {numero}. We are removing it here and preparing a new QR code.",
+      "BOTAO": "Scan with the right phone",
+      "PRONTO": "We already removed it here. Tap below and scan the QR code with the phone of {numero}.",
+      "NADA_SAIU": "Nothing was sent through the phone of {lido}"
     },
     "CAIU": {
       "TITULO": "The phone that replies after 24 hours disconnected",
       "TEXTO": "The official WhatsApp keeps working. Until you connect the phone again, whoever wrote more than 24 hours ago can only receive approved messages. It takes 1 minute.",
       "BOTAO": "Connect the phone again",
       "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
-      "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation."
+      "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
+      "LIGACOES": "If calls rang here in the dashboard, now they ring only on the phone, until you connect again."
     },
     "VOLTOU": "Done, the phone connected again.",
     "LIGADO": {
@@ -105,7 +110,7 @@
       "TENTAR": "Try again"
     },
     "RITMO": {
-      "TITULO": "Pace",
+      "TITULO": "Message pace",
       "APOIO": "How many messages the phone sends per minute, at most. Changes right away.",
       "POR_MINUTO": "per minute",
       "QUANTAS": "Messages per minute",
@@ -136,14 +141,15 @@
       "MESMO_NUMERO_BOTAO": "Open Service channels"
     },
     "FORA_DO_AR": {
-      "TITULO": "This number's phone is down on our side",
-      "TEXTO": "It is nothing on your phone. We keep trying on our own, and the screen changes when it is back. The official WhatsApp keeps working.",
+      "TITULO": "The phone route stopped on our side",
+      "TEXTO": "It is not your phone. We are already trying again, on our own.",
       "RETOMANDO_QR": "When it is back, we show the QR code here on our own.",
       "RETOMANDO_RESUME": "When it is back, we turn the phone back on by ourselves, no QR code.",
       "DEMORANDO": "Taking too long? Ask support for help.",
       "NAO_ABRIU": "Could not open this part right now",
       "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
-      "TENTAR": "Try now"
+      "TENTAR": "Try now",
+      "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago only receives approved messages. The official WhatsApp keeps working."
     },
     "DESCONECTAR": {
       "TITULO": "Disconnect the phone",
@@ -159,7 +165,8 @@
       "PAUSAR": "Just pause",
       "CONFIRMAR": "Disconnect",
       "CANCELAR": "Do not disconnect",
-      "DESISTIR": "Give up connecting"
+      "DESISTIR": "Give up connecting",
+      "ITEM_LIGACOES": "Calls stop ringing here in the dashboard and ring only on the phone."
     },
     "AJUDA": {
       "ASSUNTO": "Help with the phone that replies after 24 hours on account {conta}",
@@ -177,6 +184,10 @@
       "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
       "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
       "OUTRO_BOTAO": "Scan with the right phone"
+    },
+    "GRUPO": {
+      "LIGACOES": "Calls",
+      "RESPOSTAS": "Replies from the phone"
     }
   },
   "CANAL_LIGACOES": {
@@ -187,9 +198,8 @@
     "PEDINDO_TITULO": "Asking Meta to enable calls",
     "PEDINDO_TEXTO": "It takes a few seconds. The switch stays on until Meta answers.",
     "RECUSOU_TITULO": "Meta has not enabled calls on this number yet",
-    "RECUSOU_MOTIVO": "Meta's reason: {motivo}",
     "RECUSOU_SEM_MOTIVO": "Meta did not say why. It is usually a number that is not registered for calls on Meta yet.",
-    "RECUSOU_PROXIMO": "When the number is ready on Meta, tap Ask again. If you are not sure what to do, ask support for help.",
+    "RECUSOU_PROXIMO": "If you already fixed this on Meta, tap Ask again.",
     "PEDIR_DE_NOVO": "Ask again",
     "PRONTO_TITULO": "Done: the next call already rings here",
     "PRONTO_TEXTO": "On the first call, the browser asks to use the microphone: tap Allow.",
@@ -211,6 +221,13 @@
       "MOTIVO": {
         "META_RECUSOU": "Meta did not enable calls on this number"
       }
-    }
+    },
+    "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",
+    "DESLIGAR_TEXTO": "To turn it on again, you will need to ask Meta again. To stop only for a while, pause incoming calls: Meta keeps them enabled.",
+    "SO_PAUSAR": "Just pause incoming calls",
+    "DESLIGAR_CONFIRMAR": "Turn calls off",
+    "DESLIGAR_CANCELAR": "Do not turn off",
+    "NAO_PEDIU": "Could not reach Meta right now. Nothing changed. Tap Ask again.",
+    "ESCREVER_PRECISA_GRAVAR": "To write down what was said, turn on Record calls."
   }
 }
