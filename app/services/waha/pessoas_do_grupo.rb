@@ -135,9 +135,10 @@ class Waha::PessoasDoGrupo
 
   def linhas_das_mensagens
     conversas = @account.conversations.where(inbox_id: @conversation.inbox_id, contact_id: @conversation.contact_id).select(:id)
-    Message.where(conversation_id: conversas, message_type: :incoming, private: false)
+    # account_id e created_at para o índice (conversation_id, account_id, message_type, created_at) cobrir filtro e ordem.
+    Message.where(conversation_id: conversas, account_id: @account.id, message_type: :incoming, private: false)
            .where('content LIKE ?', "#{Message.sanitize_sql_like(Waha::QuemFalouNoGrupo::INICIO)}%")
-           .order(id: :desc).limit(MENSAGENS_LIDAS)
+           .order(created_at: :desc, id: :desc).limit(MENSAGENS_LIDAS)
            .pluck(Arel.sql("split_part(content, E'\\n', 1)"))
   end
 
