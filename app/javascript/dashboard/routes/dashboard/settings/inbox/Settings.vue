@@ -666,6 +666,8 @@ export default {
     isEmbeddedSignupWhatsApp() {
       if (this.inbox.provider_config)
         return this.inbox.provider_config.source === 'embedded_signup';
+      // Quem tem integration_manage recebe os IDs só quando a caixa veio do cadastro incorporado (#3669, C1).
+      if (this.inbox.reauthorization_ids) return true;
       return this.inbox.reauthorization_required === true;
     },
     whatsappUnauthorized() {

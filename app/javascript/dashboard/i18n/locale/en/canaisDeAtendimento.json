@@ -721,7 +721,8 @@
         "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back.",
         "CONECTAR_DE_NOVO": "Reconnect the WhatsApp on {numero}",
         "DEMORANDO": "Taking too long? Ask support for help"
-      }
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "We couldn't sign this channel in again. Try again: in the Facebook window, sign in with the account that manages your company's WhatsApp and pick this channel's number. If the number doesn't show up, ask whoever manages your company's WhatsApp for help."
     }
   }
 }

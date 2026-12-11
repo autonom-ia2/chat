@@ -721,7 +721,8 @@
         "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta.",
         "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
         "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
-      }
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa."
     }
   }
 }

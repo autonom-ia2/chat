@@ -182,15 +182,24 @@ if resource.whatsapp?
   message_templates = resource.channel.try(:message_templates)
   json.message_templates message_templates.is_a?(Array) ? message_templates : []
   json.provider_config resource.channel.try(:provider_config) if Current.account_user&.administrator?
+  # #3669 (C1): quem tem integration_manage e não é administrador entra de novo no WhatsApp oficial pela caixa certa.
+  # Só os dois IDs da Meta, que não dão acesso a nada sozinhos; a chave e o resto do provider_config continuam só do
+  # administrador.
+  whatsapp_config = (resource.channel.try(:provider_config) || {}).to_h
+  if Current.account_user&.permission_granted?('integration_manage') &&
+     !Current.account_user.administrator? &&
+     whatsapp_config['source'] == 'embedded_signup'
+    json.reauthorization_ids whatsapp_config.slice('business_account_id', 'phone_number_id')
+  end
   # Only says whether it is set; whoever may paste it (integration_manage, #2027) needs to know.
   if Current.account_user&.permission_granted?('integration_manage') &&
      ChatwootApp.chatwoot_cloud? &&
-     (resource.channel.try(:provider_config) || {}).to_h['source'] == 'embedded_signup'
+     whatsapp_config['source'] == 'embedded_signup'
     json.business_management_token_configured resource.channel.try(:business_management_token).present?
   end
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth
   json.reauthorization_required(
-    (resource.channel.try(:provider_config) || {}).to_h['source'] == 'embedded_signup' &&
+    whatsapp_config['source'] == 'embedded_signup' &&
     resource.channel.try(:reauthorization_required?)
   )
 end

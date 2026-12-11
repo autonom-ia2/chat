@@ -130,6 +130,14 @@ describe('Inbox Settings', () => {
       { reauthorization_required: false },
       false,
     ],
+    [
+      'integration_manage, with the stored IDs',
+      {
+        reauthorization_ids: { business_account_id: 'w', phone_number_id: 'p' },
+        reauthorization_required: false,
+      },
+      true,
+    ],
   ])('embedded signup is known for %s', (_caso, inbox, esperado) => {
     expect(Settings.computed.isEmbeddedSignupWhatsApp.call({ inbox })).toBe(
       esperado
