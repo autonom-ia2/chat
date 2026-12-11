@@ -968,6 +968,62 @@
           }
         }
       }
+    },
+    "CANAL": {
+      "MENU": {
+        "ROTULO": "Partes do canal",
+        "PONTO_VERMELHO": "precisa de você",
+        "PONTO_AMBAR": "nossa equipe está consertando"
+      },
+      "PARTES": {
+        "visao-geral": {
+          "NOME": "Visão geral",
+          "DESCRICAO": "Como está e o resumo"
+        },
+        "quem-atende": {
+          "NOME": "Quem atende",
+          "DESCRICAO": "Agente de IA e pessoas"
+        },
+        "horario": {
+          "NOME": "Horário e mensagens",
+          "DESCRICAO": "Quando atende e o que responde sozinho"
+        },
+        "ligacoes": {
+          "NOME": "Ligações",
+          "DESCRICAO": "Atender pelo painel"
+        },
+        "depois-de-24-horas": {
+          "NOME": "Depois de 24 horas",
+          "DESCRICAO": "Resposta pelo celular"
+        },
+        "no-seu-site": {
+          "NOME": "No seu site",
+          "DESCRICAO": "O chat que aparece no seu site"
+        },
+        "mais-ajustes": {
+          "NOME": "Mais ajustes",
+          "DESCRICAO": "Nome, conversas e técnico"
+        }
+      },
+      "VISAO": {
+        "TITULO": "Visão geral",
+        "FRASE": "Como este canal está agora e o que ele faz.",
+        "FUNCIONANDO": "Está funcionando",
+        "FUNCIONANDO_APOIO": "As mensagens dos clientes chegam aqui no painel.",
+        "RESUMO": "O que dá para ajustar neste canal"
+      },
+      "CARREGANDO": "Carregando o canal",
+      "NAO_ABRIU": {
+        "TITULO": "Não conseguimos abrir este canal agora",
+        "TEXTO": "Nada foi mexido no canal. Toque em Carregar de novo para ver como ele está.",
+        "BOTAO": "Carregar de novo"
+      },
+      "NAO_EXISTE": {
+        "TITULO": "Este canal não existe mais",
+        "TEXTO": "Ele foi apagado ou o endereço está errado. Seus outros canais continuam na lista.",
+        "BOTAO": "Ver meus canais"
+      },
+      "ABRINDO": "Abrindo a página para entrar…"
     }
   }
 }
