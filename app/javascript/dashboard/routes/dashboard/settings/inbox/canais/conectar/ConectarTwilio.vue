@@ -150,8 +150,8 @@ const voltar = computed(() =>
         />
         <CampoDeTelefone
           v-if="!comServico"
-          alto
           v-model="telefone"
+          alto
           :label="tk('TELEFONE.ROTULO')"
           :rotulo-do-pais="tk('TELEFONE.PAIS')"
           :ajuda="tk('TELEFONE.AJUDA')"
