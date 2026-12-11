@@ -40,4 +40,110 @@ describe Waha::Ligacoes::Ia::Ponte do
     expect(Waha::Ligacoes::Ia::Conexao).to have_received(:abrir)
       .with('wss://api.openai.com/v1/live/sessions', cabecalhos: [['authorization', 'Bearer chave-de-teste']])
   end
+
+  # #3673 — o GPT-Live que não dá, por um motivo que não é da conta, não deixa o cliente sem atendimento: a mesma
+  # ligação sai pela Realtime. Crédito e chave inválida seguem para a equipe (a Realtime falharia igual).
+  describe 'a queda do GPT-Live para a Realtime' do
+    let(:pela_realtime) { { fala: 'Oi!', audio: 'saudação da Realtime' } }
+    let(:realtime) { motor_falso(pela_realtime) }
+    let(:quedas) { [] }
+    let(:http) { Struct.new(:status) }
+
+    def motor_falso(saudacao)
+      Class.new do
+        define_singleton_method(:endereco) { |_chave| 'wss://api.openai.com/x' }
+        define_singleton_method(:cabecalhos) { |_chave| [] }
+        define_method(:initialize) { |_conexao| nil }
+        define_method(:configurar) { |**| nil }
+        define_method(:saudar) { |_texto| saudacao.respond_to?(:call) ? saudacao.call : saudacao }
+        define_method(:fechar) { [] }
+      end
+    end
+
+    def ligacao_com(live)
+      ligacao = instance_double(Waha::Ligacoes::Ia::Ligacao, chave: { api_key: 'chave-de-teste' }, sessao: {}, saudacao: 'Oi!',
+                                                             saudacao_deu_certo: nil, nao_pode_atender: nil)
+      no_live = true
+      allow(ligacao).to receive(:live?) { no_live }
+      allow(ligacao).to receive(:motor_de_voz) { no_live ? live : realtime }
+      allow(ligacao).to receive(:cair_para_a_realtime) do |motivo|
+        quedas << motivo
+        no_live = false
+      end
+      ponte.instance_variable_set(:@ligacao, ligacao)
+      ligacao
+    end
+
+    def saudacao
+      Sync { ponte.send(:saudar) || ponte.send(:saudar_pela_realtime) }
+    end
+
+    it 'o api_base da conta sem o Live (404 na abertura): atende pela Realtime' do
+      live = motor_falso(pela_realtime)
+      allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir) do |url, **|
+        raise Async::WebSocket::ConnectionError.new("sem o Live em #{url}", http.new(404)) if quedas.empty?
+      end
+      ligacao_com(live)
+
+      expect(saudacao).to eq('saudação da Realtime')
+      expect(quedas).to eq(['nao_abriu_404'])
+    end
+
+    it 'a conexão com o Live cai na abertura (EOF no handshake): atende pela Realtime' do
+      allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir) { raise EOFError if quedas.empty? }
+      ligacao_com(motor_falso(pela_realtime))
+
+      expect(saudacao).to eq('saudação da Realtime')
+      expect(quedas).to eq(['nao_abriu_conexao'])
+    end
+
+    it 'o Live recusa a sessão por um motivo que não é da conta (modelo sem acesso): atende pela Realtime' do
+      ligacao_com(motor_falso({ recusa: { codigo: 'model_not_found', motivo: nil } }))
+
+      expect(saudacao).to eq('saudação da Realtime')
+      expect(quedas).to eq(['model_not_found'])
+    end
+
+    it 'o clipe da saudação não ficou pronto: atende pela Realtime' do
+      ligacao_com(motor_falso({ fala: 'Oi!' }))
+
+      expect(saudacao).to eq('saudação da Realtime')
+      expect(quedas).to eq(['sem_clipe'])
+    end
+
+    it 'a saudação do Live não chegou a tempo (o clipe ainda gravando): atende pela Realtime' do
+      ligacao_com(motor_falso(-> { raise Async::TimeoutError }))
+
+      expect(saudacao).to eq('saudação da Realtime')
+      expect(quedas).to eq(['saudacao_demorou'])
+    end
+
+    it 'sem crédito na conta: não cai para a Realtime, a ligação segue para a equipe' do
+      ligacao = ligacao_com(motor_falso({ recusa: { codigo: 'insufficient_quota', motivo: 'sem_credito' } }))
+
+      expect(saudacao).to be_nil
+      expect(quedas).to be_empty
+      expect(ligacao).to have_received(:nao_pode_atender).with('sem_credito')
+    end
+
+    it 'chave inválida (401 na abertura): não cai para a Realtime' do
+      allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir).and_raise(Async::WebSocket::ConnectionError.new('chave', http.new(401)))
+      ligacao = ligacao_com(motor_falso(pela_realtime))
+
+      expect { saudacao }.to raise_error(Async::WebSocket::ConnectionError)
+      expect(quedas).to be_empty
+      expect(ligacao).to have_received(:nao_pode_atender).with(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA)
+    end
+
+    context 'without a saudação da Realtime também' do
+      let(:pela_realtime) { { fala: 'Oi!' } }
+
+      it 'não tenta de novo: a ligação segue para a equipe' do
+        ligacao_com(motor_falso({ fala: 'Oi!' }))
+
+        expect(saudacao).to be_nil
+        expect(quedas).to eq(['sem_clipe'])
+      end
+    end
+  end
 end

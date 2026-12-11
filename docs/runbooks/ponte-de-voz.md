@@ -114,7 +114,21 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   sotaque (DF, MT, MS, TO e Norte) ficam no padrão. Voz masculina: sempre o padrão. O sotaque é decidido uma vez por
   ligação; no `ddd` cada região tem o seu clipe de saudação, gravado na primeira ligação de lá. Sem a flag, o modo
   gravado não faz nada.
-- **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`.
+- **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`. Instrução
+  grande demais para o Live (16.384 tokens) não derruba a ligação: as mensagens antigas, o contexto e, se preciso, o
+  maior bloco da base saem da voz, que delega ao backend (ele recebe tudo). Aparece como
+  `[voz] instrução do Live cortada call=<id> {…} bytes=<n>` (#3673).
+- **O que chega no WhatsApp durante a ligação (Live):** texto longo vai em partes de até 1.050 bytes, até 8.000
+  caracteres; imagem vira uma descrição curta pelo leitor de mídia (o mesmo da conversa por texto, com o teto do dia
+  dele). Sem leitor de mídia, a agente só fica sabendo que chegou uma imagem e pede ao cliente para contar (#3673).
+- **Quando o Live não dá, a Realtime atende (#3673):** o Live que não abre (o `api_base` da conta sem o Live, por
+  exemplo), recusa a sessão por um motivo que não é da conta (modelo sem acesso), ou não tem a saudação gravada a tempo
+  (15 s, na primeira ligação de uma agente ou, no sotaque `ddd`, de cada região) não deixa o cliente sem atendimento:
+  a mesma ligação, ainda tocando, sai pela Realtime, sem o sotaque (ele é só do Live). O clipe continua sendo gravado
+  para as próximas. Sem crédito e chave inválida seguem para a equipe, como antes (a Realtime falharia igual). Aparece
+  no log como `[voz] GPT-Live caiu para a Realtime call=<id> motivo=<motivo>` e fica no `meta` da ligação
+  (`live_caiu_para_realtime`). Para contar:
+  `SELECT meta->>'live_caiu_para_realtime' AS motivo, count(*) FROM calls WHERE meta ? 'live_caiu_para_realtime' GROUP BY 1;`
 
 ## Variáveis
 
