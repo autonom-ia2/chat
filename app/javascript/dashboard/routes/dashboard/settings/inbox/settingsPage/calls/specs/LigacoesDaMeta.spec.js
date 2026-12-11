@@ -117,4 +117,27 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
   });
+
+  it('ligar Gravar e falhar: mostra que não salvou e Tentar de novo, mesmo com Gravar voltando a desligada', async () => {
+    dispatch.mockImplementation(acao =>
+      acao === 'inboxes/updateInbox'
+        ? Promise.reject(new Error('falhou'))
+        : Promise.resolve()
+    );
+    const wrapper = mount(LigacoesDaMeta, {
+      props: {
+        inbox: {
+          id: 5,
+          recording_enabled: false,
+          provider_config: { calling_enabled: true },
+        },
+      },
+      global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
+    });
+    await wrapper.find('[data-chave-gravar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-situacao]').exists()).toBe(true);
+    expect(wrapper.find('[data-escrever-precisa-gravar]').exists()).toBe(true);
+    dispatch.mockImplementation(() => Promise.resolve());
+  });
 });

@@ -144,10 +144,11 @@ const salvarChaves = async onde => {
   ondeSalvou.value = onde;
   situacaoDasChaves.value = 'salvando';
   escolha = Object.fromEntries(CHAVES.map(chave => [chave, form.value[chave]]));
-  // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde.
-  const texto = form.value.permissionRequestBody;
+  // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
+  // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
+  const rascunho = form.value;
   const ok = await save({ semAviso: true, so: CHAVES });
-  form.value.permissionRequestBody = texto;
+  form.value.permissionRequestBody = rascunho.permissionRequestBody;
   situacaoDasChaves.value = ok ? 'salvo' : 'erro';
   if (!ok) {
     const salvo = savedValues();
@@ -422,7 +423,7 @@ const permissaoMudou = computed(() => changed(['permissionRequestBody']));
         {{ tl('ESCREVER_PRECISA_GRAVAR') }}
       </p>
       <SituacaoDoSalvar
-        v-else-if="ondeSalvou === 'depois'"
+        v-if="ligadas && ondeSalvou === 'depois'"
         data-meta-situacao
         :situacao="situacaoDasChaves"
         @tentar="tentarDeNovo"
