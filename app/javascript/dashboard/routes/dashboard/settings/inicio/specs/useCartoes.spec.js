@@ -123,7 +123,13 @@ describe('useCartoes', () => {
     expect(idsPorGrupo(montar())).toEqual([
       [
         'SUA_EMPRESA',
-        ['DADOS_EMPRESA', 'PLANO', 'CUSTOS_WHATSAPP', 'HORARIOS'],
+        [
+          'PRIMEIROS_PASSOS',
+          'DADOS_EMPRESA',
+          'PLANO',
+          'CUSTOS_WHATSAPP',
+          'HORARIOS',
+        ],
       ],
       ['CANAIS', ['CANAIS']],
       ['PESSOAS', ['USUARIOS']],
@@ -294,7 +300,7 @@ describe('useCartoes', () => {
     delete listas.getCurrentAccountId;
   });
 
-  it('Primeiros passos vira cartão só quando o básico da trilha está feito, com o que falta', () => {
+  it('Primeiros passos é sempre um cartão, com o que falta (#3661)', () => {
     publicar([...CONFIGURACOES]);
     const ids = () =>
       montar().grupos.value.flatMap(grupo => grupo.cartoes.map(c => c.id));
@@ -305,7 +311,7 @@ describe('useCartoes', () => {
       ...basico,
       { id: 'funil', etapa: 'organizar', status: 'pendente', pulavel: false },
     ];
-    expect(ids()).not.toContain('PRIMEIROS_PASSOS');
+    expect(ids()).toContain('PRIMEIROS_PASSOS');
     estado.passos = [
       ...basico,
       { id: 'funil', etapa: 'organizar', status: 'feito', pulavel: false },
@@ -323,6 +329,8 @@ describe('useCartoes', () => {
       grupo: 'SUA_EMPRESA',
       estado: { tipo: 'falta' },
     });
+    // Passo sem cartão próprio pendente: a página não pode dizer "tudo pronto" (sem "Comece por aqui").
+    expect(montar().primeiraPendencia.value).not.toBeNull();
   });
 
   it('configuração nova sem cartão aparece em "Outros"', () => {
