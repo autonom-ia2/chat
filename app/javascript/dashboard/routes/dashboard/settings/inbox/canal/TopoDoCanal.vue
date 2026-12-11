@@ -101,7 +101,7 @@ const conversas = computed(() => ({
           class="inline-flex items-center gap-2 px-4 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-white/10 ring-1 ring-inset ring-white/25 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <span class="i-lucide-message-square size-4" aria-hidden="true" />
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VER_CONVERSAS') }}
+          {{ $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS') }}
         </router-link>
       </template>
       <template v-if="comProblema" #destaque>
