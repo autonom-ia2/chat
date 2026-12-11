@@ -4,6 +4,7 @@ import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useStore } from 'dashboard/composables/store';
+import { idiomaInstalado } from 'dashboard/i18n/localeLoader';
 
 // O nome que o navegador dá para o fuso, se for um fuso de verdade.
 export const fusoDoNavegador = () => {
@@ -38,7 +39,8 @@ export const cidadeDoFuso = fuso =>
 // errada. Um aviso discreto conta o que foi feito e leva para trocar.
 // Quem escolheu na tela de Primeiros passos já tem fuso: vale o que escolheu.
 export function useFusoAutomatico() {
-  const { t } = useI18n();
+  const i18n = useI18n({ useScope: 'global' });
+  const { t } = i18n;
   const store = useStore();
   const { currentAccount, accountScopedRoute } = useAccount();
   const { isAdmin } = useAdmin();
@@ -59,6 +61,8 @@ export function useFusoAutomatico() {
         timezone: fuso,
         options: { silent: true },
       });
+      // #3664: na carga direta, o idioma da conta pode ainda estar chegando.
+      await idiomaInstalado(i18n);
       useAlert(t('FUSO_AUTOMATICO.AJUSTADO', { cidade: cidadeDoFuso(fuso) }), {
         type: 'link',
         to: accountScopedRoute('general_settings_index'),

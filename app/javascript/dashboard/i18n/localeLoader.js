@@ -103,7 +103,7 @@ export const definirPacoteDoPainel = nome => {
 // O pacote é composto numa cópia do catálogo e instalado com setLocaleMessage;
 // o catálogo base nunca é alterado. Reinstala quando o pacote aplicado muda e
 // devolve o base aos outros idiomas que tinham pacote.
-export const setDashboardLocale = async (composer, locale) => {
+const instalarIdioma = async (composer, locale) => {
   const request = Symbol();
   localeChanges.set(composer, request);
   const pacote = pacoteDoPainel;
@@ -139,4 +139,27 @@ export const setDashboardLocale = async (composer, locale) => {
   }
 
   composer.locale.value = resolvedLocale;
+};
+
+// #3664 — o painel nasce no idioma da página e só depois baixa o da conta. Texto
+// traduzido nesse meio fica no idioma de partida (um aviso que já saiu não se
+// traduz de novo). Quem monta texto logo na carga espera a troca terminar.
+const trocasEmCurso = new WeakMap();
+
+export const setDashboardLocale = (composer, locale) => {
+  const troca = instalarIdioma(composer, locale);
+  trocasEmCurso.set(composer, troca);
+  return troca;
+};
+
+// Resolve quando a última troca de idioma pedida terminou (na hora, se não há
+// nenhuma). Troca que falhou também libera: o painel segue no idioma que ficou.
+export const idiomaInstalado = async composer => {
+  let troca;
+  do {
+    troca = trocasEmCurso.get(composer);
+    // Uma troca pedida enquanto esta baixava passa a ser a que vale.
+    // eslint-disable-next-line no-await-in-loop
+    await troca?.catch(() => {});
+  } while (trocasEmCurso.get(composer) !== troca);
 };
