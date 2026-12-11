@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_180000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_180412) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1233,8 +1233,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_180000) do
     t.string "origem", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["agente", "liberado"], name: "idx_autonomia_planos_de_agente_agente_liberado"
     t.index ["account_id", "agente"], name: "idx_autonomia_planos_de_agente_conta_agente", unique: true
+    t.index ["agente", "liberado"], name: "idx_autonomia_planos_de_agente_agente_liberado"
     t.check_constraint "dias_gratis >= 0", name: "chk_autonomia_planos_de_agente_dias"
     t.check_constraint "liberado = (liberado_em IS NOT NULL)", name: "chk_autonomia_planos_de_agente_liberado_em"
     t.check_constraint "preco_mensal_centavos >= 0", name: "chk_autonomia_planos_de_agente_preco"
