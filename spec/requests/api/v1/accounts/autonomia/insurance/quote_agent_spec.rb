@@ -59,6 +59,8 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(payload['name']).to eq('Mia')
       expect(payload['agent_type']).to eq('insurance_quote')
       expect(payload['specialists'].map { |s| s['slug'] }).to eq(['cotacao_auto'])
+      # #3703: o produto do Aggilizador que cada especialista cota, para a aba Conexão marcar o que o agente cota.
+      expect(payload['specialists'].map { |s| s['ramo'] }).to eq(['auto'])
     end
 
     # A1 (#3709): a aba Cotação diz onde o agente atende a quem só tem `insurance_view`. Vínculo apagado não conta.

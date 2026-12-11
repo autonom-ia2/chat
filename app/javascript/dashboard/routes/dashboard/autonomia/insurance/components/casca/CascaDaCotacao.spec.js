@@ -13,7 +13,10 @@ const montar = (aba, slots = {}) =>
           template: '<div data-topo-agente><slot name="plano" /></div>',
         },
         CorpoDoAgente: { template: '<div data-corpo-agente />' },
-        InsuranceConnectionsTab: { template: '<div data-conexoes-de-hoje />' },
+        TopoDaConexao: {
+          template: '<div data-topo-conexao><slot name="plano" /></div>',
+        },
+        CorpoDaConexao: { template: '<div data-corpo-conexao />' },
       },
     },
   });
@@ -24,17 +27,21 @@ describe('CascaDaCotacao', () => {
 
     expect(wrapper.find('[data-topo-agente]').exists()).toBe(true);
     expect(wrapper.find('[data-corpo-agente]').exists()).toBe(true);
-    expect(wrapper.find('[data-conexoes-de-hoje]').exists()).toBe(false);
+    expect(wrapper.find('[data-corpo-conexao]').exists()).toBe(false);
     expect(wrapper.get('[data-aba="agente"]').attributes('aria-current')).toBe(
       'page'
     );
   });
 
-  it('aba Conexão: o topo da Cotação e a Conexões de hoje; trocar avisa a página', async () => {
-    const wrapper = montar('conexao');
+  it('aba Conexão: o topo e o corpo da conexão; trocar avisa a página', async () => {
+    const wrapper = montar('conexao', { plano: '<div data-plano />' });
 
-    expect(wrapper.find('[data-topo-da-conexao]').exists()).toBe(true);
-    expect(wrapper.find('[data-conexoes-de-hoje]').exists()).toBe(true);
+    expect(wrapper.find('[data-topo-conexao]').exists()).toBe(true);
+    expect(wrapper.find('[data-corpo-conexao]').exists()).toBe(true);
+    expect(wrapper.find('[data-corpo-agente]').exists()).toBe(false);
+    expect(
+      wrapper.get('[data-topo-conexao]').find('[data-plano]').exists()
+    ).toBe(true);
     await wrapper.get('[data-aba="agente"]').trigger('click');
     expect(wrapper.emitted('trocar')).toEqual([['agente']]);
   });

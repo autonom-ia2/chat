@@ -1,0 +1,259 @@
+import { computed, onScopeDispose, ref } from 'vue';
+import { createSharedComposable } from '@vueuse/core';
+import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
+import {
+  CONNECTION_STATES,
+  buildConnection,
+  isTransientState,
+} from '../../insuranceContract';
+
+// #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
+// e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
+// Cotação (GET /quote_agent), porque o topo fala do objetivo: o agente cotando para o cliente, não só a conexão.
+//
+// `tela` diz o que a aba mostra. A CAUSA DECIDE ANTES DO STATUS (achado do Codex r3): `failure.cause` chega com
+// `actor: broker` tanto para senha recusada quanto para vagas ocupadas, e cada uma tem a sua tela. Neste PR, qualquer
+// conexão com falha registrada cai em `antiga`; as telas de cada causa chegam nos PRs 2 a 5 da #3703.
+//   carregando — ainda lendo;
+//   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
+//   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
+//   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
+//   pronta     — pronta, sem falha e sem alerta nos produtos; inclui "lendo os produtos de novo" (`conferindo`);
+//   antiga     — os demais (senha, vagas, Aggilizador fora, seguradora recusou, produto sem seguradora, sem produto,
+//                quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
+//
+// `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
+//   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
+//   sem_agente | sem_canal | pausado | sem_produto | cotando.
+
+// Mesma cadência da aba de hoje: de 3 em 3 s enquanto conecta. Passadas 20 consultas, a tela não desiste (o esboço
+// pede acompanhar até um estado final): passa a olhar de 15 em 15 s, até a conexão assentar ou a pessoa sair da aba.
+const INTERVALO_MS = 3000;
+const INTERVALO_LONGO_MS = 15000;
+const CONSULTAS_RAPIDAS = 20;
+
+// O produto e as seguradoras dele, do jeito que a tela lê. `capabilities` é gravado cru pelo adapter (ver o comentário
+// longo em InsuranceConnectionsTab): produto sem `insurers` não pode derrubar a tela, e `enabled` é quem decide se cota.
+const normalizarProduto = item => {
+  const seguradoras = Array.isArray(item?.insurers) ? item.insurers : [];
+  return {
+    product: String(item?.product ?? ''),
+    label: item?.label || '',
+    seguradoras: seguradoras.length,
+    cotam: seguradoras.filter(seg => seg?.enabled === true).length,
+    recusaram: seguradoras.filter(
+      seg =>
+        (seg?.integration_status ?? seg?.integrationStatus) === 'auth_required'
+    ).length,
+  };
+};
+
+function useConexao() {
+  const conexao = ref(buildConnection());
+  const carregando = ref(true);
+  const falhou = ref(false);
+  // Quantas vezes seguidas a leitura falhou: na segunda, a tela oferece o suporte.
+  const falhas = ref(0);
+  // O agente: `undefined` enquanto não leu ou quando a leitura falhou; `null` quando não existe.
+  const agente = ref(undefined);
+  const agenteFalhou = ref(false);
+  // Conectar e "Conferir agora": o pedido em andamento e o que não deu certo nele.
+  const enviando = ref(false);
+  const erroAoConectar = ref(false);
+  const conferirFalhou = ref(false);
+
+  let acompanhamento = null;
+  const pararAcompanhamento = () => {
+    if (acompanhamento) clearTimeout(acompanhamento);
+    acompanhamento = null;
+  };
+  onScopeDispose(pararAcompanhamento);
+
+  const aplicar = payload => {
+    conexao.value = { ...buildConnection(), ...(payload || {}) };
+  };
+
+  // Acompanha até assentar. Falha de rede numa consulta não para o acompanhamento: a próxima tenta de novo.
+  const acompanhar = (consulta = 0) => {
+    pararAcompanhamento();
+    if (!isTransientState(conexao.value.status)) return;
+    const espera =
+      consulta < CONSULTAS_RAPIDAS ? INTERVALO_MS : INTERVALO_LONGO_MS;
+    acompanhamento = setTimeout(async () => {
+      try {
+        const { data } = await AutonomiaInsuranceAPI.getConnection();
+        aplicar(data.payload);
+      } catch (e) {
+        // segue olhando
+      }
+      acompanhar(consulta + 1);
+    }, espera);
+  };
+
+  const lerAgente = async () => {
+    agenteFalhou.value = false;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.getQuoteAgent();
+      agente.value = data.payload ?? null;
+    } catch (e) {
+      agente.value = undefined;
+      agenteFalhou.value = true;
+    }
+  };
+
+  // O agente não segura a tela: se ele não vier, a tela fala só da conexão.
+  const carregar = async () => {
+    pararAcompanhamento();
+    carregando.value = true;
+    falhou.value = false;
+    try {
+      const [{ data }] = await Promise.all([
+        AutonomiaInsuranceAPI.getConnection(),
+        lerAgente(),
+      ]);
+      aplicar(data.payload);
+      falhas.value = 0;
+      acompanhar();
+    } catch (e) {
+      falhou.value = true;
+      falhas.value += 1;
+    } finally {
+      carregando.value = false;
+    }
+  };
+
+  // A senha sai daqui uma vez só, no POST, e nunca volta do servidor. Quem chama limpa o campo quando der certo.
+  const conectar = async ({ username, password }) => {
+    enviando.value = true;
+    erroAoConectar.value = false;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.connect({
+        username,
+        password,
+      });
+      aplicar(data.payload);
+      acompanhar();
+      return true;
+    } catch (e) {
+      erroAoConectar.value = true;
+      return false;
+    } finally {
+      enviando.value = false;
+    }
+  };
+
+  const conferirAgora = async () => {
+    enviando.value = true;
+    conferirFalhou.value = false;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.rescan();
+      aplicar(data.payload);
+      acompanhar();
+    } catch (e) {
+      conferirFalhou.value = true;
+    } finally {
+      enviando.value = false;
+    }
+  };
+
+  // A aba antiga (telas que este PR ainda não desenhou) mexeu na conexão: a moldura nova passa a ler o mesmo estado,
+  // e a tela troca sozinha quando o problema se resolve lá.
+  const trocar = payload => {
+    if (!payload) return;
+    aplicar(payload);
+    acompanhar();
+  };
+
+  const status = computed(() => conexao.value.status);
+  const falha = computed(() => conexao.value.failure ?? null);
+  const temFalha = computed(() => Boolean(falha.value?.cause));
+
+  // Os produtos liberados no Aggilizador. O que não está liberado não ajuda ninguém na tela.
+  const produtos = computed(() =>
+    (conexao.value.capabilities?.products ?? [])
+      .filter(item => item?.enabled)
+      .map(normalizarProduto)
+  );
+
+  // Os ramos que o agente cota (`specialists[].ramo`, do GET /quote_agent). Vazio sem agente.
+  const ramosDoAgente = computed(
+    () =>
+      new Set(
+        (agente.value?.specialists ?? []).map(s => s?.ramo).filter(Boolean)
+      )
+  );
+  const agenteCota = produto => ramosDoAgente.value.has(produto.product);
+  // Os produtos que o agente cota, entre os que a corretora tem no Aggilizador.
+  const produtosDoAgente = computed(() => produtos.value.filter(agenteCota));
+
+  // Pronta de verdade: sem falha registrada, sem seguradora recusando e com seguradora em todo produto. Qualquer
+  // alerta nos produtos é tela do PR 4 (seguradora recusou, produto sem seguradora, sem produto).
+  const semAlerta = computed(
+    () =>
+      !temFalha.value &&
+      !conexao.value.insurers_pending_auth?.length &&
+      produtos.value.length > 0 &&
+      produtos.value.every(p => p.cotam > 0 && p.recusaram === 0)
+  );
+
+  // Lendo os produtos de novo ("Conferir agora"): a conexão já foi lida uma vez e continua valendo.
+  const conferindo = computed(
+    () =>
+      status.value === CONNECTION_STATES.DISCOVERING &&
+      Boolean(conexao.value.last_capability_scan_at)
+  );
+
+  const podeConectarAqui = podeGerenciar =>
+    podeGerenciar && conexao.value.encryption_available === true;
+
+  const telaPara = podeGerenciar => {
+    if (carregando.value) return 'carregando';
+    if (falhou.value) return 'nao_abriu';
+    if (temFalha.value) return 'antiga';
+    if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
+      return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
+    }
+    if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
+    if (isTransientState(status.value)) return 'conectando';
+    if (status.value === CONNECTION_STATES.READY && semAlerta.value) {
+      return 'pronta';
+    }
+    return 'antiga';
+  };
+
+  // O Agente de Cotação, na ordem do esboço: o agente nasce parado e sem canal, e o passo dele é escolher o canal.
+  const situacaoDoAgente = computed(() => {
+    if (agente.value === undefined) return 'desconhecido';
+    if (agente.value === null) return 'sem_agente';
+    if (!agente.value.tem_onde_trabalhar) return 'sem_canal';
+    if (!agente.value.enabled || agente.value.status !== 'active') {
+      return 'pausado';
+    }
+    return produtosDoAgente.value.length ? 'cotando' : 'sem_produto';
+  });
+
+  return {
+    conexao,
+    carregando,
+    falhou,
+    falhas,
+    agente,
+    agenteFalhou,
+    enviando,
+    erroAoConectar,
+    conferirFalhou,
+    status,
+    produtos,
+    produtosDoAgente,
+    agenteCota,
+    conferindo,
+    situacaoDoAgente,
+    telaPara,
+    carregar,
+    conectar,
+    conferirAgora,
+    trocar,
+  };
+}
+
+export const useConexaoDaCotacao = createSharedComposable(useConexao);

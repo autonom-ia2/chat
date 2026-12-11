@@ -1,13 +1,13 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
-import TopoDaCotacao from './TopoDaCotacao.vue';
 import TopoDoAgente from '../agente/TopoDoAgente.vue';
 import CorpoDoAgente from '../agente/CorpoDoAgente.vue';
-import InsuranceConnectionsTab from '../InsuranceConnectionsTab.vue';
+import TopoDaConexao from '../conexao/TopoDaConexao.vue';
+import CorpoDaConexao from '../conexao/CorpoDaConexao.vue';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
-// encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo. A aba
-// Conexão mostra a Conexões de hoje até a #3703 trazer TopoDaConexao/CorpoDaConexao.
+// encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
+// (TopoDoAgente/CorpoDoAgente; TopoDaConexao/CorpoDaConexao).
 // Slots:
 // - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano);
 // - `faixa`: a FaixaDoPlano, entre o topo e as abas.
@@ -39,16 +39,11 @@ const ABAS = [
           <slot name="plano" />
         </template>
       </TopoDoAgente>
-      <TopoDaCotacao
-        v-else
-        data-topo-da-conexao
-        :contexto="t('INSURANCE.CASCA.CONTEXTO')"
-        :frase="t('INSURANCE.CASCA.CONEXAO_FRASE')"
-      >
+      <TopoDaConexao v-else>
         <template v-if="$slots.plano" #plano>
           <slot name="plano" />
         </template>
-      </TopoDaCotacao>
+      </TopoDaConexao>
       <slot name="faixa" />
       <nav
         data-abas-da-cotacao
@@ -74,7 +69,7 @@ const ABAS = [
         </button>
       </nav>
       <CorpoDoAgente v-if="aba === 'agente'" />
-      <InsuranceConnectionsTab v-else />
+      <CorpoDaConexao v-else />
     </div>
   </div>
 </template>
