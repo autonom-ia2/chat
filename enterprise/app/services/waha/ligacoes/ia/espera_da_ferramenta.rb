@@ -57,10 +57,10 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
 
   # Como esperar esta ferramenta do dono (Tools::Bound; nil é uma das da voz): `janela`, os segundos até a agente avisar
   # que está demorando; `prazo`, o teto (o prazo da própria ferramenta mais a folga, até PRAZO); `escreve`, a que não
-  # pode rodar de novo (Voz::Ferramentas#espera).
+  # pode rodar de novo enquanto não confirmar. A janela e o repetir de cada nativa: PorFerramenta.
   def self.da(tool)
     prazo = tool&.timeout_seconds ? [tool.timeout_seconds + FOLGA, PRAZO].min : PRAZO
-    { janela: JANELA, prazo: prazo, escreve: tool&.escreve? || false }
+    { janela: PorFerramenta.janela(tool), prazo: prazo, escreve: PorFerramenta.escreve?(tool) }
   end
 
   private

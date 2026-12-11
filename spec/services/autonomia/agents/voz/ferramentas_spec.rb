@@ -414,7 +414,8 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     let(:espera) { Waha::Ligacoes::Ia::EsperaDaFerramenta }
 
     def com_a_ferramenta(**atributos)
-      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, escreve?: false, **atributos)
+      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, escreve?: false, native?: false, slug: 'a_ferramenta',
+                                                              **atributos)
       allow(ferramentas).to receive(:do_dono).and_return('a_ferramenta' => tool)
     end
 
@@ -428,6 +429,20 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       com_a_ferramenta(timeout_seconds: 300)
 
       expect(ferramentas.espera('a_ferramenta')[:prazo]).to eq(espera::PRAZO)
+    end
+
+    it 'a cotação lenta medida tem a janela dela e pode repetir; a emissão não repete' do
+      com_a_ferramenta(native?: true, slug: 'cotar_seguro_auto', escreve?: true)
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 20, prazo: espera::PRAZO, escreve: false)
+
+      com_a_ferramenta(native?: true, slug: 'gerar_proposta_seguro_auto', escreve?: true)
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 20, prazo: espera::PRAZO, escreve: true)
+    end
+
+    it 'a HTTP do dono com o nome de uma nativa não pega a medida dela' do
+      com_a_ferramenta(slug: 'cotar_seguro_auto')
+
+      expect(ferramentas.espera('a_ferramenta')[:janela]).to eq(espera::JANELA)
     end
 
     it 'as da voz (fora do dono) usam o padrão; a de chamar a equipe não roda duas vezes ao mesmo tempo' do
