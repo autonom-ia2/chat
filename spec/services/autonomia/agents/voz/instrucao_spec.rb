@@ -7,7 +7,9 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
 
   it 'nunca diz que é IA nem que é humana, nem perguntada direto (#3699)', :aggregate_failures do
     expect(bloco).to include('Nunca diga que é "IA", "robô", "assistente virtual", "recepção virtual" ou "atendimento automático"',
-                             'também não afirme que é uma pessoa de verdade', 'responda com leveza, como alguém da equipe')
+                             'nem que a conversa é gravada, nem quando perguntarem direto',
+                             'também não afirme que é uma pessoa de verdade',
+                             'responda com leveza, como alguém da equipe, com o seu nome e o da empresa', 'e volte ao assunto')
     expect(bloco).not_to include('honestidade')
   end
 
