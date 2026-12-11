@@ -1,0 +1,87 @@
+# OS PREÇOS DOS AGENTES COBRADOS (#3719, decisões 2 e 17): o preço por mês, os dias grátis e o interruptor da oferta
+# de cada agente (o Agente de Cotação e os contratados do catálogo), por instalação. O leitor único: a oferta, a faixa,
+# o aceite e a página "Preços dos agentes" do super admin leem daqui.
+#
+# A configuração da instalação `AUTONOMIA_PRECOS_DOS_AGENTES` é um JSON por agente, só com o que mudou do padrão:
+#   { "agente_de_cotacao": { "preco_mensal_centavos": 49700, "dias_gratis": 7, "oferta_ligada": true } }
+# Campo ausente ou inválido vale o padrão do código (o do contratado mora em `Contratados::MODELOS`). A moeda não é
+# editável. Sem Redis ou banco para ler a configuração, valem os padrões.
+#
+# Este é o preço de QUEM AINDA NÃO COMEÇOU. A conta que começou tem o preço e os dias gravados no plano
+# (`Autonomia::PlanoDeAgente`), que não mudam com a configuração.
+#
+# A oferta (decisão 17): desligada, nenhuma conta nova vê a oferta daquele agente; quem já começou segue normal. O
+# Agente de Cotação nasce desligado (a oferta é nova e entra com o OK do Rodrigo); os contratados nascem ligados,
+# porque o catálogo já os oferece hoje a quem tem a flag do modelo.
+module Autonomia::PrecosDosAgentes
+  CONFIG = 'AUTONOMIA_PRECOS_DOS_AGENTES'.freeze
+  AGENTE_DE_COTACAO = Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+  PADRAO_DA_COTACAO = { preco_mensal_centavos: 49_700, dias_gratis: 7, moeda: 'BRL', oferta_ligada: false }.freeze
+  ERROS_DA_LEITURA = [Redis::BaseError, RedisClient::Error, ConnectionPool::TimeoutError, ActiveRecord::ActiveRecordError,
+                      JSON::ParserError].freeze
+
+  Preco = Data.define(:agente, :preco_mensal_centavos, :dias_gratis, :moeda, :oferta_ligada) do
+    def oferta_ligada?
+      oferta_ligada
+    end
+  end
+
+  module_function
+
+  # -> o Preco do agente (uma das chaves de `Autonomia::PlanoDeAgente.agentes`). Agente fora da lista: KeyError.
+  def de(agente)
+    chave = agente.to_s
+    base = padrao(chave)
+    gravado = configurado.fetch(chave, {})
+    gravado = {} unless gravado.is_a?(Hash)
+
+    Preco.new(agente: chave,
+              preco_mensal_centavos: inteiro(gravado['preco_mensal_centavos'], minimo: 1) || base.fetch(:preco_mensal_centavos),
+              dias_gratis: inteiro(gravado['dias_gratis'], minimo: 0) || base.fetch(:dias_gratis),
+              moeda: base.fetch(:moeda),
+              oferta_ligada: booleano(gravado['oferta_ligada']).then { |valor| valor.nil? ? base.fetch(:oferta_ligada) : valor })
+  end
+
+  # -> { agente => Preco } de todos os agentes, na ordem de `PlanoDeAgente.agentes`.
+  def todos
+    Autonomia::PlanoDeAgente.agentes.index_with { |agente| de(agente) }
+  end
+
+  # -> o Preco do padrão do código, sem a configuração da instalação: o preço que as contas de antes do #3719 viram
+  # na tela (a tarefa das contas atuais o grava).
+  def padrao_de(agente)
+    Preco.new(agente: agente.to_s, **padrao(agente.to_s))
+  end
+
+  # O padrão do código: o do Agente de Cotação aqui, o do contratado no catálogo.
+  def padrao(agente)
+    return PADRAO_DA_COTACAO if agente == AGENTE_DE_COTACAO
+
+    modelo = Autonomia::Agents::Contratados::MODELOS.fetch(agente)
+    { preco_mensal_centavos: modelo.fetch(:preco_mensal_centavos), dias_gratis: modelo.fetch(:dias_gratis),
+      moeda: modelo.fetch(:moeda), oferta_ligada: true }
+  end
+
+  # -> o JSON da instalação como Hash de chaves texto; {} sem configuração ou sem como lê-la.
+  def configurado
+    bruto = GlobalConfig.get_value(CONFIG)
+    valor = bruto.is_a?(String) ? JSON.parse(bruto.presence || '{}') : bruto
+    valor.is_a?(Hash) ? valor.deep_stringify_keys : {}
+  rescue *ERROS_DA_LEITURA => e
+    Rails.logger.warn("[autonomia][precos_dos_agentes] configuração indisponível, valem os padrões #{e.class}")
+    {}
+  end
+
+  # Inteiro de verdade (número sem casa decimal, ou texto só com dígitos) e no mínimo `minimo`; senão nil.
+  def inteiro(valor, minimo:)
+    numero = case valor
+             when Integer then valor
+             when String then Integer(valor, 10, exception: false)
+             end
+    numero if numero && numero >= minimo
+  end
+
+  def booleano(valor)
+    valor if [true, false].include?(valor)
+  end
+end

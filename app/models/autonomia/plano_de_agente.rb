@@ -1,0 +1,58 @@
+# O PLANO DE UM AGENTE COBRADO NA CONTA (#3719, decisão 1): o Agente de Cotação e cada contratado do catálogo têm no
+# máximo uma linha por conta. Ela guarda:
+# - o preço por mês, a moeda e os dias grátis GRAVADOS quando a conta começa (oferta, contratação, contas atuais ou
+#   super admin), lidos de `PrecosDosAgentes` naquele momento. Depois de gravados não mudam: o preço novo da instalação
+#   só vale para quem ainda não começou (decisão 2);
+# - `gratis_desde`: quando os dias grátis começaram (a criação do primeiro agente daquele tipo na conta). Nulo enquanto
+#   o agente não existe; gravado uma vez, não muda (recontratar não reinicia a contagem);
+# - a liberação sem cobrança (`liberado` e `liberado_em`): conta liberada nunca pausa;
+# - `origem`: de onde a linha veio.
+#
+# O aceite da cobrança e a parada (PR 2) ficam num registro à parte, só de inserção, que aponta para esta linha: aqui
+# nunca se grava um aceite. `Contratados::Gratis` lê o plano quando ele existe.
+class Autonomia::PlanoDeAgente < ApplicationRecord
+  self.table_name = 'autonomia_planos_de_agente'
+
+  AGENTE_DE_COTACAO = 'agente_de_cotacao'.freeze
+  # A oferta do Agente de Cotação (PR 3), a contratação de um modelo do catálogo, a tarefa das contas atuais
+  # (decisão 4) e a liberação marcada pelo super admin.
+  ORIGENS = %w[oferta contratacao legado super_admin].freeze
+  # O que foi gravado no começo e não muda mais.
+  GRAVADOS = %w[account_id agente preco_mensal_centavos moeda dias_gratis].freeze
+
+  belongs_to :account
+
+  validates :agente, inclusion: { in: ->(_) { agentes } }
+  validates :origem, inclusion: { in: ORIGENS }
+  validates :moeda, presence: true
+  validates :preco_mensal_centavos, :dias_gratis, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validate :gravados_nao_mudam, on: :update
+
+  before_validation :carimbar_liberacao
+
+  scope :da_conta, ->(account) { where(account_id: account.id) }
+
+  # -> os agentes que têm plano: o Agente de Cotação e os modelos do catálogo dos contratados.
+  def self.agentes
+    [AGENTE_DE_COTACAO, *Autonomia::Agents::Contratados::MODELOS.keys]
+  end
+
+  def self.de(account, agente)
+    find_by(account_id: account.id, agente: agente.to_s)
+  end
+
+  private
+
+  # Quando a liberação foi ligada: o banco exige `liberado_em` com ela ligada e nulo com ela desligada.
+  def carimbar_liberacao
+    return unless will_save_change_to_liberado? || new_record?
+
+    self.liberado_em = liberado? ? (liberado_em || Time.current) : nil
+  end
+
+  # Preço, moeda, dias, conta e agente gravados no começo não mudam; `gratis_desde` só vai de nulo para uma data.
+  def gravados_nao_mudam
+    GRAVADOS.each { |campo| errors.add(campo, :invalid) if will_save_change_to_attribute?(campo) }
+    errors.add(:gratis_desde, :invalid) if gratis_desde_in_database.present? && will_save_change_to_gratis_desde?
+  end
+end

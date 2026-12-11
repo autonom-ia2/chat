@@ -111,6 +111,7 @@ class Autonomia::Agents::Contratados::Contratar
     agente = ActiveRecord::Base.transaction do
       novo = criar_agente!(valores)
       incluir_prontas!(novo)
+      gravar_plano!
       novo
     end
     Autonomia::Agents::Contratados::SemearBaseJob.perform_later(agente.id)
@@ -133,6 +134,17 @@ class Autonomia::Agents::Contratados::Contratar
     agente.instruction = Autonomia::Agents::Contratados::Instrucao.renderizar(agente)
     agente.save!(context: %i[create ativacao])
     agente
+  end
+
+  # #3719: a primeira contratação do modelo na conta grava o plano com o preço e os dias da instalação de agora, que
+  # não mudam mais, e o começo dos dias grátis (o primeiro contratado do modelo, que pode ser este). A conta liberada
+  # pelo super admin nasce com o plano liberado. Recontratar não muda o plano que já existe.
+  def gravar_plano!
+    Autonomia::PlanosDeAgente.comecar!(
+      account: @account, agente: @chave, origem: 'contratacao',
+      gratis_desde: Autonomia::Agents::Contratados::Gratis.inicio(@account, @chave),
+      liberado: Autonomia::Agents::Contratados::Liberacao.liberado?(@account, @chave)
+    )
   end
 
   # A pronta recusada aqui só acontece com a fonte desligada na conta entre a conferência e o "Incluir": a contratação
