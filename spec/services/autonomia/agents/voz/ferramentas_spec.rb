@@ -414,7 +414,7 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     let(:espera) { Waha::Ligacoes::Ia::EsperaDaFerramenta }
 
     def com_a_ferramenta(**atributos)
-      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, janela_na_voz: nil, escreve?: false, **atributos)
+      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, escreve?: false, **atributos)
       allow(ferramentas).to receive(:do_dono).and_return('a_ferramenta' => tool)
     end
 
@@ -430,14 +430,9 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       expect(ferramentas.espera('a_ferramenta')[:prazo]).to eq(espera::PRAZO)
     end
 
-    it 'a nativa que declara a janela na voz usa a dela' do
-      com_a_ferramenta(janela_na_voz: 15)
-
-      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 15, prazo: espera::PRAZO, escreve: false)
-    end
-
-    it 'as da voz (fora do dono) usam o padrão' do
+    it 'as da voz (fora do dono) usam o padrão; a de chamar a equipe não roda duas vezes ao mesmo tempo' do
       expect(ferramentas.espera('encerrar_ligacao')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: false)
+      expect(ferramentas.espera('chamar_alguem_da_equipe')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: true)
     end
 
     it 'na ligação, o turno das ferramentas do dono é marcado: a consulta não vai para segundo plano' do

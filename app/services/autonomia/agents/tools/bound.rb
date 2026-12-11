@@ -67,11 +67,8 @@ class Autonomia::Agents::Tools::Bound
     native? && @native.passa_a_conversa?
   end
 
-  # O prazo da HTTP cadastrada (a nativa cuida do dela) e a janela de espera que a nativa declara para a ligação
-  # (#3642 A1, Voz::Ferramentas#espera). nil quando não há.
+  # O prazo da HTTP cadastrada (a nativa cuida do dela), para a espera na ligação (#3642 A1, Voz::Ferramentas#espera).
   def timeout_seconds = @record&.timeout_seconds
-
-  def janela_na_voz = native? && @native.respond_to?(:janela_na_voz) ? @native.janela_na_voz : nil
 
   # #2918: a nativa declara se escreve (`Native::Base.escreve?`); a HTTP cadastrada escreve fora do GET; a pronta só
   # consulta. Com as rodadas das prontas, a que escreve roda uma vez por turno (`UmaEscritaPorTurno`).

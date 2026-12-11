@@ -91,8 +91,10 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   # A agente fala seguindo uma orientação do sistema. Com `despedida: true`, o `respondeu` dessa fala volta marcado.
-  def orientar(orientacao, despedida: false)
-    pedir(:orientar, Sessao.orientar(orientacao, despedida: despedida))
+  # `lembrete`: o lembrete de espera de uma ferramenta (EsperaDaFerramenta) espera a vez à parte, por último, e cai
+  # quando a ferramenta volta: nunca toma o lugar de outra orientação nem sai depois do resultado.
+  def orientar(orientacao, despedida: false, lembrete: false)
+    pedir(lembrete ? :lembrete : :orientar, Sessao.orientar(orientacao, despedida: despedida))
   end
 
   # O cliente falou por cima e a fila da Saida esvaziou. `fala` e `tocado` (ms) dizem qual fala tocava e quanto dela o
@@ -112,6 +114,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   def seguir
+    @na_vez.delete(:lembrete)
     pedir(:seguir, { type: 'response.create' })
   end
 
@@ -144,6 +147,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   # Sem resposta no ar, o pedido sai agora (e a resposta já conta como no ar, até a Realtime dizer o contrário); com
   # uma, espera a vez.
   def pedir(tipo, mensagem)
+    return if tipo == :lembrete && @na_vez.key?(:seguir)
     return @na_vez[tipo] = mensagem if @respondendo
 
     @respondendo = true
@@ -152,9 +156,10 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
     @conexao.enviar_json(mensagem)
   end
 
-  # O fim de uma resposta é a vez do próximo pedido: o `seguir` primeiro (a saída da ferramenta), depois a orientação.
+  # O fim de uma resposta é a vez do próximo pedido: o `seguir` primeiro (a saída da ferramenta), depois a orientação,
+  # e o lembrete de espera por último.
   def proximo_da_vez
-    tipo = %i[seguir orientar].find { |nome| @na_vez.key?(nome) }
+    tipo = %i[seguir orientar lembrete].find { |nome| @na_vez.key?(nome) }
     pedir(tipo, @na_vez.delete(tipo)) if tipo
   end
 

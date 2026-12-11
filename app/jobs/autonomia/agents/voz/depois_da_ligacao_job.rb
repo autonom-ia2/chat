@@ -10,8 +10,9 @@
 #   5. fala: o turno de evento (Operate::ResponderDepoisDaLigacao).
 #   6. E4: o combinado que depende da equipe vai para a Atribuição, com a nota "Combinado na ligação: …", depois da fala
 #      (sem a flag `agente_so_informa`, chamar a equipe passa a conversa, e o agente não falaria mais). Na mesma nota, a
-#      ferramenta que não respondeu até o fim da ligação (#3642 A1, DepoisDaLigacao#sem_confirmacao): a equipe confere,
-#      e nada a chama de novo.
+#      ferramenta da ligação sem retorno (#3642 A1): o pedido sem confirmação, que a equipe confere antes de fazer de
+#      novo, e a consulta que não respondeu, falhou ou (com o turno sem falar) não foi mandada, que a equipe responde.
+#      Nada a chama de novo. A conversa que tinha dona no toque (C6) fica com ela: a nota a menciona, sem a Atribuição.
 #
 # FALHA DO TURNO (IA falhou, resposta vazia): UMA nova tentativa, com espera; falhou de novo e o cliente ficou sem
 # resposta, a equipe é avisada com nota. Nunca frase pronta ao cliente (R19). Uma passada por vez (TRAVA).
@@ -95,8 +96,15 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     elsif sem_resposta && depois.pendentes.any?
       partes << ['sem_resposta', { agente: depois.agent.name }]
     end
-    partes << ['ferramenta_sem_confirmacao', { ferramentas: depois.sem_confirmacao.join(', ') }] if depois.sem_confirmacao.any?
-    partes
+    partes + motivos_das_ferramentas(depois, sem_resposta)
+  end
+
+  def motivos_das_ferramentas(depois, calou)
+    pedidos = depois.pedidos_incertos
+    consultas = depois.consultas_sem_retorno(calou: calou)
+    agente = depois.agent.name
+    [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: pedidos.join(', ') }] if pedidos.any?),
+     (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?)].compact
   end
 
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o
@@ -119,6 +127,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
       depois.equipe_chamada!
       return true
     end
+    return anotar_para_a_dona(depois, nota) if para_a_dona?(depois, partes)
 
     avisou, anotou = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(agent: depois.agent, conversation: conversa,
                                                                           reason: 'human_requested', nota: nota)
@@ -126,6 +135,20 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
                       "avisou=#{avisou} anotou=#{anotou}")
     return false unless anotou
 
+    depois.equipe_chamada!
+    true
+  end
+
+  # Sem o cliente sem resposta (esse vai para a equipe), o que a conversa com dona no toque precisa fica com ela.
+  def para_a_dona?(depois, partes)
+    partes.none? { |chave, _| chave == 'sem_resposta' } && dona_do_toque?(depois)
+  end
+
+  # #3606 C6: a conversa fica com a dona, e a nota a menciona.
+  def anotar_para_a_dona(depois, nota)
+    dona = Waha::Ligacoes::NotaParaADona.dona(depois.call)
+    Autonomia::Automacao::Nota.criar(conversa: depois.conversation, texto: nota, pessoas: [dona], marca: {})
+    Rails.logger.info("[voz] turno de depois anotou para a dona call=#{depois.call.id}")
     depois.equipe_chamada!
     true
   end

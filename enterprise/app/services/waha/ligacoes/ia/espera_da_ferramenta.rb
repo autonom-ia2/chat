@@ -26,30 +26,36 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   PRAZO = 50
   FOLGA = 5
   MUDA_ANTES = 4
-  MUDA_DEPOIS = 7
+  # Depois da janela, os lembretes se espaçam (7, 12 e 15 s de linha calada): mais que isso soa a gravação de espera.
+  MUDA_DEPOIS = [7, 12, 15].freeze
   # O lembrete que cairia em cima do aviso da janela não sai: as duas falas sairiam emendadas.
   PERTO_DA_JANELA = 2.5
-  # No fim da ligação, quanto a Ponte ainda espera as ferramentas que estão rodando, antes do turno de depois. Cabe na
-  # folga da varredura do turno esquecido (SemPonte::FOLGA, 45 s depois do fim), com a espera do motor antes.
+  # No fim da ligação, quanto a Ponte ainda espera as ferramentas que estão rodando, antes do turno de depois. Enquanto
+  # espera, a varredura do turno esquecido não pede o turno (Ligacao#esperar_tardios, SemPonte#depois_esquecido).
   ESPERA_NO_FIM = 20
+  # O resultado contado na ligação pouco antes do fim pode não ter sido ouvido (a fala na fila, o cliente que desligou):
+  # vai também por escrito.
+  OUVIDO = 10
   SAIDA_MAX = 2_000
   # A parte que vai como contexto ao motor de voz cabe numa parte só (Voz::SessaoLive::BYTES_DA_PARTE).
   TARDIO_MAX_BYTES = 1_000
   TARDIOS = 'resultados_tardios'.freeze
 
   include Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas
+  include Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
 
   # `tardia`: passou do teto (a agente já recebeu DEMOROU). `superada`: o cliente mudou o pedido (outra consulta da mesma
-  # ferramenta, com outros argumentos): o resultado velho não é contado nem mandado.
+  # ferramenta, com outros argumentos): o resultado velho não é contado nem mandado. `contada_em`: quando o resultado
+  # tardio foi contado na ligação. `incerta`: a que escreve e falhou no meio: pode ter feito o pedido.
   Pendente = Struct.new(:chamada, :thread, :desde, :janela, :prazo, :escreve, :janela_avisada, :lembretes, :tardia,
-                        :superada, keyword_init: true)
+                        :superada, :contada_em, :incerta, keyword_init: true)
 
   # Como esperar esta ferramenta do dono (Tools::Bound; nil é uma das da voz): `janela`, os segundos até a agente avisar
-  # que está demorando (a nativa pode declarar `janela_na_voz`); `prazo`, o teto (o prazo da própria ferramenta mais a
-  # folga, até PRAZO); `escreve`, a que não pode rodar de novo (Voz::Ferramentas#espera).
+  # que está demorando; `prazo`, o teto (o prazo da própria ferramenta mais a folga, até PRAZO); `escreve`, a que não
+  # pode rodar de novo (Voz::Ferramentas#espera).
   def self.da(tool)
     prazo = tool&.timeout_seconds ? [tool.timeout_seconds + FOLGA, PRAZO].min : PRAZO
-    { janela: tool&.janela_na_voz || JANELA, prazo: prazo, escreve: tool&.escreve? || false }
+    { janela: JANELA, prazo: prazo, escreve: tool&.escreve? || false }
   end
 
   private
@@ -75,21 +81,35 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     Rails.logger.info("[voz] ferramenta passou do teto call=#{@call_id} prazo=#{pendente.prazo}")
     [pendente.escreve ? DEMOROU_ESCREVE : DEMOROU, nil]
   rescue StandardError => e
-    pendentes.delete(chamada[:id])
     Rails.logger.error("[voz] ferramenta call=#{@call_id} #{e.class}")
-    [FALHOU, nil]
+    falhou(pendente, chamada)
   ensure
     @ultima_atividade = relogio
   end
 
+  # A que escreve e levantou no meio pode ter feito o pedido: fica como incerta (não roda de novo, e a equipe confere
+  # depois da ligação). A consulta que falhou sai da lista.
+  def falhou(pendente, chamada)
+    return [FALHOU, nil] unless pendente&.escreve && pendente.thread
+
+    pendente.tardia = pendente.incerta = true
+    [FALHOU_ESCREVE, nil]
+  ensure
+    pendentes.delete(chamada[:id]) unless pendente&.incerta
+  end
+
+  # O pendente entra na lista antes de a fibra ceder (a leitura da espera sai do laço): outra resposta que pede a mesma
+  # ferramenta nesse meio já a encontra. Até saber, vale como a que escreve.
   def comecar(chamada)
-    espera = fora_do_laco { @ligacao.espera_da_ferramenta(chamada[:nome]) }
-    thread = Thread.new do
+    pendente = pendentes[chamada[:id]] = Pendente.new(chamada: chamada, desde: relogio, janela: JANELA, prazo: PRAZO,
+                                                      escreve: true, lembretes: 0)
+    pendente.janela, pendente.prazo, pendente.escreve =
+      fora_do_laco { @ligacao.espera_da_ferramenta(chamada[:nome]) }.values_at(:janela, :prazo, :escreve)
+    pendente.thread = Thread.new do
       Thread.current.report_on_exception = false
       Rails.application.executor.wrap { @ligacao.executar(chamada[:nome], chamada[:argumentos], chamada[:id]) }
     end
-    pendentes[chamada[:id]] = Pendente.new(chamada: chamada, thread: thread, desde: relogio, janela: espera[:janela],
-                                           prazo: espera[:prazo], escreve: espera[:escreve], lembretes: 0)
+    pendente
   end
 
   # A mesma ferramenta já rodando: a que escreve não roda de novo enquanto não confirmar; a consulta igual, também não.
@@ -103,7 +123,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   end
 
   def da_mesma_ferramenta(nome)
-    pendentes.each_value.reject(&:superada).select { |pendente| pendente.chamada[:nome] == nome }
+    pendentes.each_value.reject { |pendente| pendente.superada || pendente.contada_em }.select { |pendente| pendente.chamada[:nome] == nome }
   end
 
   def superar(velhas)
@@ -134,7 +154,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     return if texto.nil?
 
     @ultima_atividade = relogio
-    para_a_voz { |voz| voz.orientar(texto) }
+    para_a_voz { |voz| voz.orientar(texto, lembrete: true) }
   end
 
   # A agente ou o cliente falando, ou a despedida a caminho: a orientação não sai por cima.
@@ -159,59 +179,46 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
 
   def lembrar?(pendente, rodando)
     calada = relogio - @ultima_atividade
-    return calada >= MUDA_DEPOIS if pendente.janela_avisada
+    return calada >= MUDA_DEPOIS[[pendente.lembretes, MUDA_DEPOIS.size - 1].min] if pendente.janela_avisada
 
     calada >= MUDA_ANTES && pendente.janela - rodando >= PERTO_DA_JANELA
   end
 
   # O que passou do teto e terminou com a ligação aberta: o resultado vai como contexto (dado) e a orientação pede a
-  # fala (ordem), separados. Com a despedida a caminho, fica para o fim (o turno de depois manda por escrito).
+  # fala (ordem), separados. Fica na lista por OUVIDO s (pode não ter sido ouvido se a ligação acabar logo). Com a
+  # despedida a caminho, fica para o fim (o turno de depois manda por escrito).
   def contar_as_tardias
     return if @despedir
 
-    pendentes.values.select { |pendente| pendente.tardia && !pendente.thread.alive? }.each do |pendente|
-      pendentes.delete(pendente.chamada[:id])
-      next if pendente.superada
-
-      contar(pendente.chamada[:nome], saida_de(pendente))
-    end
+    pendentes.values.select { |pendente| chegou_tarde?(pendente) }.each { |pendente| contar_ou_soltar(pendente) }
   end
 
+  def chegou_tarde?(pendente) = pendente.tardia && !pendente.incerta && !pendente.thread.alive?
+
+  # A contada há mais de OUVIDO s já foi ouvida, e a superada não conta: saem da lista.
+  def contar_ou_soltar(pendente)
+    return pendentes.delete(pendente.chamada[:id]) if pendente.superada || ouvida?(pendente)
+    return if pendente.contada_em
+
+    pendente.contada_em = relogio
+    contar(pendente.chamada[:nome], saida_de(pendente) || FALHOU)
+  end
+
+  def ouvida?(pendente) = pendente.contada_em && relogio - pendente.contada_em > OUVIDO
+
   def contar(nome, saida)
-    texto = format(TARDIO, nome: nome, saida: saida.to_s).truncate_bytes(TARDIO_MAX_BYTES)
+    saida = JSON.generate(saida.to_s.truncate_bytes(TARDIO_MAX_BYTES - 200))
+    texto = format(TARDIO, nome: nome, saida: saida).truncate_bytes(TARDIO_MAX_BYTES)
     para_a_voz { |voz| voz.chegou([Autonomia::Agents::Voz::ChegouNaLigacao.sistema(texto)]) }
     para_a_voz { |voz| voz.orientar(FALE_O_TARDIO) }
     Rails.logger.info("[voz] resultado tardio contado na ligação call=#{@call_id}")
   end
 
-  # A saída de uma thread que já terminou; a que levantou é a ferramenta que falhou.
+  # A saída de uma thread que já terminou; nil quando ela levantou (a ferramenta falhou).
   def saida_de(pendente)
     pendente.thread.value.first
-  rescue StandardError
-    FALHOU
-  end
-
-  # No fim da ligação, fora do laço: o que ainda roda tem até ESPERA_NO_FIM s, e o que não chegou à agente fica no
-  # registro da ligação (o turno de depois lê). Só então segue o fim (o turno de depois, o fim ruim).
-  def depois_das_ferramentas
-    restantes = pendentes.values.reject(&:superada)
-    pendentes.clear
-    guardar_tardios(restantes) if restantes.any?
-    yield
-  end
-
-  def guardar_tardios(restantes)
-    limite = relogio + ESPERA_NO_FIM
-    restantes.each { |pendente| pendente.thread.join([limite - relogio, 0].max) }
-    @ligacao.guardar_tardios(restantes.map { |pendente| tardio(pendente) })
   rescue StandardError => e
-    Rails.logger.error("[voz] resultados tardios não foram guardados call=#{@call_id} #{e.class}")
-  end
-
-  def tardio(pendente)
-    nome = pendente.chamada[:nome]
-    return { 'ferramenta' => nome, 'estado' => pendente.escreve ? 'incerta' : 'sem_resposta' } if pendente.thread.alive?
-
-    { 'ferramenta' => nome, 'estado' => 'saiu', 'saida' => saida_de(pendente).to_s.truncate(SAIDA_MAX) }
+    Rails.logger.error("[voz] ferramenta falhou depois do teto call=#{@call_id} #{e.class}")
+    nil
   end
 end

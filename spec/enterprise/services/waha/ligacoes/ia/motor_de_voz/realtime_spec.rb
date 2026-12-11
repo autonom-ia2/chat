@@ -76,6 +76,35 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Realtime do
       expect(conexao.enviadas.size).to eq(2)
     end
 
+    it 'o lembrete de espera não toma o lugar de outra orientação e cai quando a ferramenta volta' do
+      chega('response.created')
+      voz.orientar('fale o tardio')
+      voz.orientar('segue vendo', lembrete: true)
+      voz.seguir
+
+      chega('response.done', 'response' => { 'status' => 'completed' })
+      chega('response.created')
+      chega('response.done', 'response' => { 'status' => 'completed' })
+      chega('response.created')
+      chega('response.done', 'response' => { 'status' => 'completed' })
+
+      expect(conexao.enviadas.size).to eq(2)
+      expect(conexao.enviadas.first).to eq(type: 'response.create')
+      expect(conexao.enviadas.last.dig(:response, :instructions)).to include('fale o tardio')
+    end
+
+    it 'o lembrete que chega com a saída da ferramenta já na fila não entra' do
+      chega('response.created')
+      voz.seguir
+      voz.orientar('segue vendo', lembrete: true)
+
+      chega('response.done', 'response' => { 'status' => 'completed' })
+      chega('response.created')
+      chega('response.done', 'response' => { 'status' => 'completed' })
+
+      expect(conexao.enviadas).to eq([{ type: 'response.create' }])
+    end
+
     it 'o pedido recusado por haver resposta no ar volta para a vez e sai no fim dela' do
       voz.seguir
       chega('error', 'error' => { 'code' => described_class::NO_AR })

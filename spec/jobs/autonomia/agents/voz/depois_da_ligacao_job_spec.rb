@@ -374,8 +374,8 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   describe 'resultado de ferramenta que chegou tarde' do
     let(:tardios) { Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS }
 
-    def nota_da_ferramenta(nome)
-      I18n.with_locale(account.locale) { I18n.t('autonomia.voz.depois_da_ligacao.ferramenta_sem_confirmacao', ferramentas: nome) }
+    def nota_da_ferramenta(nome, chave = 'ferramenta_pedido_incerto')
+      I18n.with_locale(account.locale) { I18n.t("autonomia.voz.depois_da_ligacao.#{chave}", agente: bia.name, ferramentas: nome) }
     end
 
     describe 'que saiu depois do teto' do
@@ -390,6 +390,32 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         expect(queries_da_lia.sole).to include('consultar_pedido', '{\\"status\\":\\"enviado\\"}', 'Não chame a ferramenta de novo')
         expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
         expect(estado).to eq('falou')
+      end
+
+      it 'o turno não pode falar (uma pessoa assumiu): a equipe é chamada para responder, o resultado não some' do
+        conversation.update!(assignee: create(:user, account: account, role: :agent))
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        expect(publicas).to be_empty
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')))
+        expect(estado).to eq('inelegivel')
+      end
+    end
+
+    describe 'que falhou depois do teto' do
+      let(:meta) { { tardios => [{ 'ferramenta' => 'consultar_pedido', 'estado' => 'falhou' }] } }
+
+      it 'o modelo diz que alguém da equipe vê, sem detalhe técnico, e a equipe é chamada para responder' do
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        expect(queries_da_lia.sole).to include('consultar_pedido', 'não deu certo', 'Não chame de novo')
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')))
       end
     end
 
@@ -414,6 +440,19 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         nota = "#{nota_do_combinado}\n#{nota_da_ferramenta('emitir_apolice')}"
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar).once.with(hash_including(nota: nota))
+      end
+
+      it 'a conversa tinha dona no toque: a nota a menciona e a conversa fica com ela, sem a Atribuição' do
+        marina = create(:user, account: account, role: :agent, name: 'Marina')
+        create(:inbox_member, user: marina, inbox: inbox)
+        conversation.update!(assignee: marina)
+        call.update!(meta: call.meta.merge(Waha::Ligacoes::NotaParaADona::DONA => marina.id))
+
+        rodar
+
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
+        expect(notas.sole.content).to include(nota_da_ferramenta('emitir_apolice'), 'mention://user/')
+        expect(conversation.reload.assignee).to eq(marina)
       end
     end
 

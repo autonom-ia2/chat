@@ -1186,7 +1186,8 @@ en:
       depois_da_ligacao:
         combinado: 'Agreed on the call: %{combinado}'
         sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
-        ferramenta_sem_confirmacao: 'A tool used on the call did not answer before the call ended: %{ferramentas}. Check in the system whether the request went through and get back to the customer. Do not run it again before checking: it may duplicate the request.'
+        ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
+        ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

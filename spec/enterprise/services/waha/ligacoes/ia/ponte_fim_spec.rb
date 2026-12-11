@@ -76,7 +76,7 @@ describe Waha::Ligacoes::Ia::Ponte do
   # #3642 A1 — a ferramenta que ainda roda quando a ligação acaba: a ponte marca o fim no registro antes de esperá-la (a
   # varredura não toma a espera por queda) e só depois pede o turno de depois, já com o resultado guardado.
   it 'com uma ferramenta rodando no fim, marca o fim, guarda o que não chegou e só então pede o turno de depois' do
-    allow(ligacao).to receive_messages(fechar_na_ponte: nil, guardar_tardios: nil)
+    allow(ligacao).to receive_messages(fechar_na_ponte: nil, guardar_tardios: nil, esperar_tardios: nil)
     allow(Waha::Ligacoes::Ia::SinalDeVida).to receive(:apagar)
     stub_const('Waha::Ligacoes::Ia::EsperaDaFerramenta::ESPERA_NO_FIM', 0.05)
     fila = Queue.new

@@ -144,7 +144,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'falhou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, [], 0]])
       espera = enqueued_jobs.find { |job| job[:job] == described_class }[:at]
       expect(espera).to be_within(2).of(described_class::ESPERA_DA_NOVA_TENTATIVA.from_now.to_f)
     end
@@ -156,7 +156,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'concluida')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, [], 0]])
     end
 
     # O SINAL DE SILÊNCIO É DECISÃO, não falha (revisão da chat#588): sem nova tentativa e sem handoff, só a nota.
@@ -259,7 +259,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'comparativo_nao_saiu')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, []]])
+      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, [], 0]])
     end
   end
 
@@ -318,7 +318,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'cotacao_comecou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, []]])
+      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, [], 0]])
     end
 
     it 'o fecho espera a palavra do comeco' do
