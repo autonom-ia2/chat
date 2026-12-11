@@ -25,6 +25,27 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     expect(bloco).to include('Nunca prometa ligar de volta')
   end
 
+  describe '.partes (#3713)' do
+    let(:account) { conta_da_fase2 }
+    let(:conversation) { create(:conversation, account: account, contact: create(:contact, account: account, name: 'Carla')) }
+    let(:bia) { criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false }) }
+    let(:pedido) { linha_da_memoria(id: 9, rotulo: 'Pedido encerrado', valor: 'Higienização de 2 splits, R$ 360 no total') }
+
+    before { memoria_do_crm(leitura_da_memoria(antes: [pedido])) }
+
+    it 'a memória do CRM vai no contexto, para a voz e para o backend, e sai junto com ele no corte do Live' do
+      partes = described_class.partes(agent: bia, conversation: conversation)
+
+      expect(partes[:contexto]).to include('O QUE O CLIENTE JÁ CONTOU ANTES DESTA CONVERSA', 'R$ 360 no total')
+      expect(described_class.do_apoio(partes)).to include('R$ 360 no total')
+
+      cortadas = partes.merge(mensagens: [])
+      expect(Autonomia::Agents::Voz::CabeNoLive.cortar!(cortadas, 1)).to eq(['contexto', partes[:contexto].bytesize])
+      expect(described_class.juntar(cortadas)).not_to include('R$ 360')
+      expect(described_class.juntar(cortadas)).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO)
+    end
+  end
+
   # #3642 PR 0 — o contratado (e a Lia, quando voltar a ter ligação) atende com a instrução do modelo e, depois do jeito de falar ao telefone,
   # o que vale na ligação sobre ela: sem cotar nem emitir, o pedido coletado e a cotação pelo WhatsApp, com a equipe.
   describe 'a instrução mantida na ligação' do

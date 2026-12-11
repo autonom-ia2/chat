@@ -129,17 +129,22 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   end
 
   # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
-  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), quem cuida do cliente
-  # e, na Lia e no contratado sem instrução de voz, o que vale na ligação sobre a instrução do modelo (MANTIDA). Com a
-  # instrução de voz (`da_voz`, #3642), ela entra na base no lugar da do WhatsApp, e `voz` fica marcado: o backend
-  # (`do_apoio`) volta a montar a base com a do WhatsApp.
+  # mensagens escritas (da mais antiga à mais recente), o resto da memória (a do CRM, a mesma do texto, #3713, e as
+  # ligações e notas da LinhaDoTempo), quem cuida do cliente e, na Lia e no contratado sem instrução de voz, o que vale
+  # na ligação sobre a instrução do modelo (MANTIDA). Com a instrução de voz (`da_voz`, #3642), ela entra na base no
+  # lugar da do WhatsApp, e `voz` fica marcado: o backend (`do_apoio`) volta a montar a base com a do WhatsApp.
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
     voz = da_voz(agent)
     { base: new(agent: agent, query: '', instrucao: voz).instruction_blocks.compact_blank, conversa: conversation, agente: agent,
-      mensagens: linha.mensagens(conversation, agent), contexto: linha.contexto(conversation, agent: agent),
+      mensagens: linha.mensagens(conversation, agent), contexto: contexto(agent, conversation),
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
       mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present? }
+  end
+
+  def self.contexto(agent, conversation)
+    crm = Autonomia::Agents::Operate::MemoriaDoTurno.da_voz(conversation: conversation, agent: agent)
+    [crm, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact.join("\n\n").presence
   end
 
   # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
