@@ -75,16 +75,28 @@ class Autonomia::Agents::Material::Problemas
   end
 
   # O material vale com o que foi lido: o cartão só avisa o que ficou de fora e por quê.
-  # #3543 — o site cujas páginas de fora já viraram outro material ("Ler as que faltaram") não tem mais cartão.
+  # #3543 — o site cujas páginas de fora já viraram outro material ("Ler as que faltaram") não tem mais cartão; #3540, nem
+  # o arquivo cujo resto já veio em outro ("Mandar o resto em outro arquivo") ou foi contado na conversa ("Já contei").
   def paginas_de_fora
-    continuados = @fontes.filter_map { |fonte| fonte.metadata.to_h.dig('site', 'continua_de') }.to_set
+    continuados = fontes_continuadas
     @fontes.filter_map do |fonte|
       fora = fonte.metadata.to_h[Autonomia::Agents::Source::PAGINAS_DE_FORA]
-      next unless fonte.ready? && fora.is_a?(Hash) && fora.any? && continuados.exclude?(fonte.id)
+      next unless ainda_de_fora?(fonte, fora, continuados)
 
       { 'id' => "paginas-#{fonte.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [fonte.id], 'nome' => nome(fonte) }
         .merge(Autonomia::Agents::Material::PaginasDeFora.resumo(fora))
     end
+  end
+
+  def fontes_continuadas
+    @fontes.filter_map do |fonte|
+      fonte.metadata.to_h.dig('site', 'continua_de') || fonte.metadata.to_h[Autonomia::Agents::Source::CONTINUA_DE]
+    end.to_set
+  end
+
+  def ainda_de_fora?(fonte, fora, continuados)
+    fonte.ready? && fora.is_a?(Hash) && fora.any? && continuados.exclude?(fonte.id) &&
+      fonte.metadata.to_h[Autonomia::Agents::Source::RESTO_CONTADO].blank?
   end
 
   def conferencia

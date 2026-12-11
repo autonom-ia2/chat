@@ -7,7 +7,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
   let(:bytes) { "Plano,Valor\nOuro,90\n" }
-  let(:file) { double('attachment', attached?: true, download: bytes) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(bytes) }
   let(:fonte) do
     Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'precos.csv', source_type: 'csv', file: file, account: account, agent: agente)

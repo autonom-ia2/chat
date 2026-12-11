@@ -6,7 +6,8 @@
 # 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação (Saudacao).
 # 2. Atende no motor (a reserva do Ia::Atendimento: quem da equipe atendeu antes vence) e abre o áudio.
 # 3. Conversa: o áudio do cliente sobe para o motor de voz; a fala da agente desce para o motor (Saida), com
-#    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaVoz.
+#    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaVoz; a espera das
+#    ferramentas (a fala enquanto rodam, a janela, o teto e o resultado que chega tarde): EsperaDaFerramenta.
 # 4. Fim: o cliente desligou (o motor avisa e o StatusJob fecha o registro) ou a agente se despediu depois de conversar.
 #    Todo outro fim (a OpenAI ou o motor caiu, o crédito acabou, a voz do cliente não chegou, a ponte parou) fecha como
 #    "caiu" e passa pelo fim ruim (#3606, Ia::FimRuim): a equipe fica sabendo o motivo e que precisa chamar o cliente
@@ -14,7 +15,8 @@
 #    por até 30 s. Enquanto a ligação está em curso, a ponte renova o sinal de vida dela (SinalDeVida): se o processo
 #    morrer sem chegar ao fim, a varredura (SemPonte) encerra a ligação.
 # 5. O que o cliente escreve no WhatsApp durante a ligação vai para a voz (MensagensNaLigacao, #3606 C4). Depois do fim,
-#    o turno de depois (Voz::DepoisDaLigacao) manda por escrito o combinado e responde o que ficou sem resposta.
+#    o turno de depois (Voz::DepoisDaLigacao) manda por escrito o combinado, o resultado de ferramenta que chegou tarde e
+#    responde o que ficou sem resposta.
 #
 # Tudo que toca o Rails sai do laço para uma thread (`fora_do_laco`): as conexões do ActiveRecord são por thread, e
 # duas fibras na mesma thread disputariam a mesma conexão.
@@ -93,7 +95,8 @@ class Waha::Ligacoes::Ia::Ponte
     fala('agente', @fala_da_saudacao)
     @acabou = Async::Notification.new
     tarefa = Async::Task.current
-    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_voz manter_vivo vigiar_mensagens].map { |parte| em_paralelo(tarefa, parte) }
+    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_voz manter_vivo vigiar_mensagens vigiar_espera]
+              .map { |parte| em_paralelo(tarefa, parte) }
     @acabou.wait unless @fim
   ensure
     Array(@filhas).each(&:stop)
@@ -199,9 +202,10 @@ class Waha::Ligacoes::Ia::Ponte
     return unless @atendida_em
 
     fora_do_laco do
-      desligar_conforme_o_fim
+      seguir = desligar_conforme_o_fim
       @ligacao.fechar_na_ponte
       SinalDeVida.apagar(@call_id)
+      depois_das_ferramentas(&seguir)
     end
   rescue StandardError => e
     Rails.logger.error("[voz] fim da ponte call=#{@call_id} #{e.class}")
@@ -209,10 +213,12 @@ class Waha::Ligacoes::Ia::Ponte
 
   # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente, e o fim
   # ruim vale mesmo se o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o
-  # FimRuim só age uma vez por ligação. O fim bom pede o turno de depois aqui; o ruim, pelo FimRuim (#3606 C1/C4).
+  # FimRuim só age uma vez por ligação. O fim bom pede o turno de depois; o ruim, o FimRuim (#3606 C1/C4). Os dois são
+  # devolvidos para depois: a ponte marca o fim no registro (a varredura não toma a espera por queda) e só então espera a
+  # ferramenta que ainda roda (#3642 A1, EsperaDaFerramenta#depois_das_ferramentas).
   def desligar_conforme_o_fim
-    return @ligacao.depois if @fim == :cliente
-    return @ligacao.desligar(DESLIGOU).tap { @ligacao.depois } if @fim == :despedida && @cliente_falou
+    return -> { @ligacao.depois } if @fim == :cliente
+    return @ligacao.desligar(DESLIGOU).then { -> { @ligacao.depois } } if @fim == :despedida && @cliente_falou
 
     motivo = motivo_ruim
     case motivo
@@ -220,7 +226,7 @@ class Waha::Ligacoes::Ia::Ponte
     when :sem_som then @ligacao.desligar(SEM_SOM)
     else @ligacao.desligar(CAIU)
     end
-    @ligacao.fim_ruim(motivo)
+    -> { @ligacao.fim_ruim(motivo) }
   end
 
   # A despedida sem nada do cliente transcrito desde a saudação é a voz dele que não chegou (#3606 V6). Sem fim marcado,

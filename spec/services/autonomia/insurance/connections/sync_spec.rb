@@ -527,7 +527,7 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
                                         'layers' => { 'runtime' => 'ok' } })
 
       # Act — a cotacao registra a pendencia; so entao o healthcheck, que carregou antes, termina
-      conexao.record_insurers_pending_auth!(['5'], nomes: ['Allianz'])
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
       described_class.new(velha, connector: connector, scan_capabilities: false).call
 
       # Assert
@@ -654,6 +654,162 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
       # Assert
       expect(conexao.reload.status).to eq('degraded')
       expect(conexao.usable?).to be(false)
+    end
+  end
+
+  # #3703, S3: desde quando a conexão está fora e quantas vezes seguidas a senha foi recusada. É daqui que a
+  # tela tira "não responde desde as 8h00", o prazo para pedir ajuda e a terceira recusa.
+  describe 'o acompanhamento da queda' do
+    def recusando_senha
+      failure = { 'cause' => 'credential_rejected', 'actor' => 'broker' }
+      Class.new(Autonomia::Insurance::Connector::Client) do
+        define_method(:open_session) do |**|
+          raise Autonomia::Insurance::Connector::Error.new(:auth_required, 'recusada', { 'failure' => failure })
+        end
+      end.new
+    end
+
+    def fora_do_ar
+      Class.new(Autonomia::Insurance::Connector::Client) do
+        define_method(:open_session) { |**| raise Autonomia::Insurance::Connector::Error.new(:timeout, 'sem resposta') }
+      end.new
+    end
+
+    it 'grava a hora da primeira falha e não a empurra nas tentativas seguintes' do
+      # Arrange
+      record = connection
+      travel_to(Time.zone.parse('2026-12-11 08:00')) { described_class.new(record, connector: fora_do_ar).call }
+
+      # Act
+      travel_to(Time.zone.parse('2026-12-11 08:30')) { described_class.new(record.reload, connector: fora_do_ar).call }
+
+      # Assert
+      expect(Time.zone.parse(record.reload.fora_desde)).to eq(Time.zone.parse('2026-12-11 08:00'))
+      expect(record.public_payload[:fora_desde]).to eq(record.fora_desde)
+    end
+
+    # A recusa de um login fica visível por `RECUSA_VISIVEL` para quem chega depois: cada tentativa nova
+    # precisa passar desse prazo para chegar ao portal.
+    def depois_da_recusa_visivel
+      travel(Autonomia::Insurance::Connections::Session::RECUSA_VISIVEL + 1.second)
+    end
+
+    it 'conta só as recusas de senha, sem zerar numa falha de outro tipo no meio' do
+      # Arrange
+      record = connection
+      described_class.new(record, connector: recusando_senha).call
+      depois_da_recusa_visivel
+      described_class.new(record.reload, connector: fora_do_ar).call
+      depois_da_recusa_visivel
+
+      # Act
+      described_class.new(record.reload, connector: recusando_senha).call
+
+      # Assert
+      expect(record.reload.recusas_seguidas).to eq(2)
+      expect(record.public_payload[:recusas_seguidas]).to eq(2)
+    end
+
+    it 'não conta de novo a recusa de outro login relançada para quem chegou depois' do
+      # Arrange
+      record = connection
+      described_class.new(record, connector: recusando_senha).call
+
+      # Act — dentro do prazo, o segundo nem chega ao portal: recebe a recusa do primeiro
+      described_class.new(record.reload, connector: recusando_senha).call
+
+      # Assert
+      expect(record.reload.status).to eq('auth_required')
+      expect(record.recusas_seguidas).to eq(1)
+    end
+
+    it 'zera as recusas quando o portal aceita a senha, mesmo com a conexão ainda fora por outro motivo' do
+      # Arrange
+      record = connection
+      described_class.new(record, connector: recusando_senha).call
+      depois_da_recusa_visivel
+      connector = connector_answering({ 'status' => 'offline', 'reason' => 'portal fora' })
+
+      # Act
+      described_class.new(record.reload, connector: connector, scan_capabilities: false).call
+
+      # Assert
+      expect(record.reload.recusas_seguidas).to eq(0)
+      expect(record.fora_desde).to be_present
+    end
+
+    it 'apaga os dois quando a conexão volta a ficar pronta' do
+      # Arrange
+      record = connection
+      described_class.new(record, connector: recusando_senha).call
+      depois_da_recusa_visivel
+
+      # Act
+      described_class.new(record.reload, connector: Autonomia::Insurance::Connector::Mock.new, scan_capabilities: false).call
+
+      # Assert
+      expect(record.reload.status).to eq('ready')
+      expect(record.fora_desde).to be_nil
+      expect(record.recusas_seguidas).to eq(0)
+    end
+
+    it 'não dá data nova à queda quando o status volta pronto e a varredura falha de novo' do
+      # Arrange
+      record = connection
+      travel_to(Time.zone.parse('2026-12-11 08:00')) { described_class.new(record, connector: fora_do_ar).call }
+      sem_varredura = connector_answering({ 'status' => 'ready', 'account_label' => 'X' })
+      allow(sem_varredura).to receive(:capabilities).and_raise(Autonomia::Insurance::Connector::Error.new(:timeout, 'lento'))
+
+      # Act
+      travel_to(Time.zone.parse('2026-12-11 08:30')) { described_class.new(record.reload, connector: sem_varredura).call }
+
+      # Assert
+      expect(record.reload.status).to eq('offline')
+      expect(Time.zone.parse(record.fora_desde)).to eq(Time.zone.parse('2026-12-11 08:00'))
+    end
+
+    it 'apaga a queda só depois que a varredura termina' do
+      # Arrange
+      record = connection
+      travel_to(Time.zone.parse('2026-12-11 08:00')) { described_class.new(record, connector: fora_do_ar).call }
+
+      # Act
+      travel_to(Time.zone.parse('2026-12-11 08:30')) do
+        described_class.new(record.reload, connector: Autonomia::Insurance::Connector::Mock.new).call
+      end
+
+      # Assert
+      expect(record.reload.status).to eq('ready')
+      expect(record.fora_desde).to be_nil
+    end
+
+    it 'marca a queda também quando só esgotou a espera pelo login de outro processo' do
+      # Arrange
+      record = connection
+      Redis::LockManager.new.lock("autonomia:insurance:connection:#{record.id}:login", 95)
+      sync = described_class.new(record, connector: Autonomia::Insurance::Connector::Mock.new, espera_do_login: 0.seconds)
+
+      # Act
+      sync.call
+
+      # Assert
+      expect(record.reload.status).to eq('offline')
+      expect(record.fora_desde).to be_present
+      expect(record.recusas_seguidas).to eq(0)
+    ensure
+      Redis::LockManager.new.unlock("autonomia:insurance:connection:#{record.id}:login")
+    end
+
+    it 'grava a queda também quando o portal responde com status de falha, sem exceção' do
+      # Arrange
+      connector = connector_answering({ 'status' => 'offline', 'reason' => 'portal fora' })
+
+      # Act
+      result = described_class.new(connection, connector: connector, scan_capabilities: false).call
+
+      # Assert
+      expect(result.reload.fora_desde).to be_present
+      expect(result.recusas_seguidas).to eq(0)
     end
   end
 end

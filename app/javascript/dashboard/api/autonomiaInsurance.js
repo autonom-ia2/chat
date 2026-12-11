@@ -66,6 +66,11 @@ class AutonomiaInsuranceAPI extends ApiClient {
     });
   }
 
+  // #3704 — a medida da conta (os últimos 30 dias, sem janela): `quotes` é quantas cotações a conta fez.
+  getMeasurement() {
+    return axios.get(`${this.url}/measurement`);
+  }
+
   updateQuoteAgent(campos) {
     return axios.patch(`${this.url}/quote_agent`, {
       quote_agent: corpoDaLia(campos),

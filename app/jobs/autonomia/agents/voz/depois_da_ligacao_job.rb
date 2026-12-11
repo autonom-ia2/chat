@@ -9,7 +9,10 @@
 #      sem uma delas não fala; se o cliente ficou sem resposta, a equipe é avisada com nota;
 #   5. fala: o turno de evento (Operate::ResponderDepoisDaLigacao).
 #   6. E4: o combinado que depende da equipe vai para a Atribuição, com a nota "Combinado na ligação: …", depois da fala
-#      (sem a flag `agente_so_informa`, chamar a equipe passa a conversa, e o agente não falaria mais).
+#      (sem a flag `agente_so_informa`, chamar a equipe passa a conversa, e o agente não falaria mais). Na mesma nota, a
+#      ferramenta da ligação sem retorno (#3642 A1): o pedido sem confirmação, que a equipe confere antes de fazer de
+#      novo, e a consulta que não respondeu, falhou ou (com o turno sem falar) não foi mandada, que a equipe responde.
+#      Nada a chama de novo. A conversa que tinha dona no toque (C6) fica com ela: a nota a menciona, sem a Atribuição.
 #
 # FALHA DO TURNO (IA falhou, resposta vazia): UMA nova tentativa, com espera; falhou de novo e o cliente ficou sem
 # resposta, a equipe é avisada com nota. Nunca frase pronta ao cliente (R19). Uma passada por vez (TRAVA).
@@ -20,6 +23,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
   ESPERA_DA_NOVA_TENTATIVA = 30.seconds
   FALHAS = %w[ia_falhou vazio falhou].freeze
+  FALOU = %w[falou ja_falou].freeze
   TRAVA = 3.minutes.to_i
 
   def perform(call_id, adiamentos = 0, tentativa = 0)
@@ -67,24 +71,43 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   # resposta escrita (o agente não pôde falar). Nesta ordem, um job que morre no meio deixa o pedido em aberto, e a
   # varredura o retoma: a fala já publicada vira 'ja_falou', e a equipe é chamada uma vez (EQUIPE, e a nota que já está
   # na conversa não sai de novo). A nota que não entrou deixa o pedido em aberto, e a varredura tenta de novo.
+  # Sem a fala publicada (`calou`), o resultado tardio que chegou também não foi mandado: a equipe responde.
   def terminar(depois, desfecho, sem_resposta: false)
-    chamada = chamar_a_equipe_se_precisa(depois, sem_resposta)
+    calou = FALOU.exclude?(desfecho)
+    chamada = chamar_a_equipe_se_precisa(depois, sem_resposta, calou)
     return Rails.logger.warn("[voz] turno de depois: nota da equipe não entrou call=#{depois.call.id}") if chamada == false
 
     depois.marcar!(desfecho)
   end
 
   # true/false (a nota entrou ou não), nil quando não precisa chamar.
-  def chamar_a_equipe_se_precisa(depois, sem_resposta)
+  def chamar_a_equipe_se_precisa(depois, sem_resposta, calou)
     return if depois.equipe_chamada?
 
-    if depois.depende_da_equipe?
-      return dona_avisada(depois) if dona_do_toque?(depois)
+    partes = motivos_da_equipe(depois, sem_resposta, calou)
+    return dona_avisada(depois) if partes.empty? && depois.depende_da_equipe?
 
-      chamar_equipe(depois, 'combinado', combinado: depois.combinado)
+    chamar_equipe(depois, partes) if partes.any?
+  end
+
+  # [[chave do i18n, valores], ...]. O combinado com dona (C6) já está na nota para ela; a ferramenta sem confirmação,
+  # não: essa vem para a equipe mesmo assim.
+  def motivos_da_equipe(depois, sem_resposta, calou)
+    partes = []
+    if depois.depende_da_equipe?
+      partes << ['combinado', { combinado: depois.combinado }] unless dona_do_toque?(depois)
     elsif sem_resposta && depois.pendentes.any?
-      chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
+      partes << ['sem_resposta', { agente: depois.agent.name }]
     end
+    partes + motivos_das_ferramentas(depois, calou)
+  end
+
+  def motivos_das_ferramentas(depois, calou)
+    pedidos = depois.pedidos_incertos
+    consultas = depois.consultas_sem_retorno(calou: calou)
+    agente = depois.agent.name
+    [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: pedidos.join(', ') }] if pedidos.any?),
+     (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?)].compact
   end
 
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o
@@ -98,19 +121,37 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     true
   end
 
-  def chamar_equipe(depois, chave, **valores)
+  def chamar_equipe(depois, partes)
     conversa = depois.conversation
-    nota = I18n.with_locale(conversa.account.locale) { I18n.t("autonomia.voz.depois_da_ligacao.#{chave}", **valores) }
+    nota = I18n.with_locale(conversa.account.locale) do
+      partes.map { |chave, valores| I18n.t("autonomia.voz.depois_da_ligacao.#{chave}", **valores) }.join("\n")
+    end
     if depois.anotada?(nota)
       depois.equipe_chamada!
       return true
     end
+    return anotar_para_a_dona(depois, nota) if para_a_dona?(depois, partes)
 
     avisou, anotou = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(agent: depois.agent, conversation: conversa,
                                                                           reason: 'human_requested', nota: nota)
-    Rails.logger.info("[voz] turno de depois chamou a equipe call=#{depois.call.id} motivo=#{chave} avisou=#{avisou} anotou=#{anotou}")
+    Rails.logger.info("[voz] turno de depois chamou a equipe call=#{depois.call.id} motivo=#{partes.map(&:first).join('+')} " \
+                      "avisou=#{avisou} anotou=#{anotou}")
     return false unless anotou
 
+    depois.equipe_chamada!
+    true
+  end
+
+  # Sem o cliente sem resposta (esse vai para a equipe), o que a conversa com dona no toque precisa fica com ela.
+  def para_a_dona?(depois, partes)
+    partes.none? { |chave, _| chave == 'sem_resposta' } && dona_do_toque?(depois)
+  end
+
+  # #3606 C6: a conversa fica com a dona, e a nota a menciona.
+  def anotar_para_a_dona(depois, nota)
+    dona = Waha::Ligacoes::NotaParaADona.dona(depois.call)
+    Autonomia::Automacao::Nota.criar(conversa: depois.conversation, texto: nota, pessoas: [dona], marca: {})
+    Rails.logger.info("[voz] turno de depois anotou para a dona call=#{depois.call.id}")
     depois.equipe_chamada!
     true
   end
