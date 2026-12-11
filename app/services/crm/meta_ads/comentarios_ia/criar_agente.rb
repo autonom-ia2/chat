@@ -15,9 +15,10 @@ class Crm::MetaAds::ComentariosIa::CriarAgente
       true
     end
 
-    def download
+    # Com bloco, em pedaços (Processors::Base#with_tempfile).
+    def download(&)
       upload.rewind
-      upload.read
+      block_given? ? Autonomia::Agents::Knowledge::Processors::Base.em_pedacos(upload, &) : upload.read
     ensure
       upload.rewind
     end

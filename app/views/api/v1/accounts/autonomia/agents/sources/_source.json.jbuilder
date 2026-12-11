@@ -26,6 +26,9 @@ json.metadata do
   # topo de app/javascript/dashboard/routes/dashboard/autonomia/agentes/utils/siteLido.js. Ausente no site de antes.
   site = source.metadata['site']
   json.site site if site.present?
+  # #3540 — o arquivo que traz o resto de outro, lido em parte ("Mandar o resto em outro arquivo"): o id daquele.
+  continua_de = source.metadata[Autonomia::Agents::Source::CONTINUA_DE]
+  json.continua_de continua_de if continua_de.present?
 end
 # Revisor v2: parecer da IA Revisora por fonte (nota/confiança/recomendação/resumo). NUNCA expõe a
 # REVIEWER_INSTRUCTION. nil em fontes antigas / ainda não revisadas.

@@ -9,7 +9,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
-  let(:file) { double('attachment', attached?: true, download: planilha) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(planilha) }
   let(:fonte) do
     Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'planos.xlsx', source_type: 'xlsx', file: file, account: account, agent: agente)
