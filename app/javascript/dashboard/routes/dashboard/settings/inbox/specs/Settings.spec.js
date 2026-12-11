@@ -282,6 +282,61 @@ describe('Inbox Settings', () => {
     expect(cartao('ver_saude')).toBe(null);
   });
 
+  // #3669 (1c): cadastro por terminar (B6) e Instagram restrito pela Meta (A5) viram o cartão do topo, com um passo.
+  it('turns the unfinished registration and the Meta restriction into top notices', () => {
+    const aviso = contexto =>
+      Settings.computed.avisoDoTopo.call({
+        canalConectadoNovo: true,
+        estadoDoCanal: 'funcionando',
+        canManageIntegrations: true,
+        $t: chave => chave,
+        ...contexto,
+      });
+    expect(
+      aviso({
+        isAWhatsAppCloudChannel: true,
+        whatsappRegistrationIncomplete: true,
+      })
+    ).toMatchObject({
+      estado: 'com_alerta',
+      acao: 'entrar',
+      semPermissao: false,
+    });
+    expect(
+      aviso({
+        isAWhatsAppCloudChannel: true,
+        whatsappRegistrationIncomplete: true,
+        canManageIntegrations: false,
+      })
+    ).toMatchObject({ rotulo: '', semPermissao: true });
+    expect(
+      aviso({
+        showInstagramRestrictionSettingsBanner: true,
+        metaRestrictionStatusUrl: 'https://status.exemplo.test',
+      })
+    ).toMatchObject({
+      estado: 'com_alerta',
+      acao: 'link',
+      link: 'https://status.exemplo.test',
+    });
+  });
+
+  // #3669 (A9): o e-mail comum não afirma que funciona; diz como conferir.
+  it('gives a plain email inbox a neutral way to check', () => {
+    const frase = contexto =>
+      Settings.computed.fraseNeutra.call({
+        isAnEmailChannel: true,
+        inbox: { email: 'contato@exemplo.test' },
+        $t: (chave, valores) => `${chave} ${valores.email}`,
+        ...contexto,
+      });
+    expect(frase()).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO contato@exemplo.test'
+    );
+    expect(frase({ isAGoogleInbox: true })).toBe('');
+    expect(frase({ isAnEmailChannel: false })).toBe('');
+  });
+
   // Diretor de arte (1c, rodada 3): a falha que se repete leva à Ajuda; o contador zera quando o canal muda.
   it('counts the failed sign-ins and starts over when the channel changes', () => {
     const contexto = { erroDoLogin: '', falhasDoLogin: 0 };

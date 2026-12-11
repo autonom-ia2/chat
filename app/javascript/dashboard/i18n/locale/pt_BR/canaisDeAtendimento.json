@@ -705,7 +705,8 @@
         "FRASE": "Como este canal está agora e o que ele faz.",
         "FUNCIONANDO": "Está funcionando",
         "FUNCIONANDO_APOIO": "As mensagens dos clientes chegam aqui no painel.",
-        "RESUMO": "O que dá para ajustar neste canal"
+        "RESUMO": "O que dá para ajustar neste canal",
+        "EMAIL_NEUTRO": "Esta tela não consegue conferir a caixa de e-mail. Para ver se está tudo certo, mande um e-mail de teste para {email} e veja se ele chega em Conversas."
       },
       "CARREGANDO": "Carregando o canal",
       "NAO_ABRIU": {
@@ -762,7 +763,18 @@
           "TENTANDO": "Perguntando à Meta…"
         },
         "DETALHES": "Detalhes da Meta",
-        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta"
+        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta",
+        "WEBHOOK": {
+          "TITULO": "As mensagens deste número não estão chegando aqui",
+          "TEXTO": "A Meta não tem o endereço para onde mandar as mensagens dos clientes. Registre de novo: leva poucos segundos.",
+          "BOTAO": "Registrar agora",
+          "REGISTRANDO": "Registrando…"
+        },
+        "NUMERO": {
+          "TITULO": "A Meta limitou este número",
+          "TEXTO": "Enquanto isso, as mensagens podem não sair. O motivo que a Meta deu está nos detalhes. Para resolver, toque em Ajuda, no menu, e fale com a gente: a gente resolve com você.",
+          "BOTAO": "Ver o que a Meta informou"
+        }
       },
       "AVISO": {
         "BANDWIDTH": {
@@ -795,6 +807,16 @@
           "TITULO_MANUAL": "A Meta parou de aceitar a chave deste canal",
           "TEXTO_MANUAL": "Até a chave nova entrar, as mensagens podem não chegar nem sair. Pegue a chave nova na Meta e cole aqui.",
           "TEXTO_SEM_PERMISSAO": "Até alguém resolver, as mensagens podem não chegar nem sair."
+        },
+        "CADASTRO": {
+          "TITULO": "Falta terminar o cadastro deste número na Meta",
+          "TEXTO": "Sem isso, a Meta pode não entregar as mensagens deste número. Leva 1 minuto, com o Facebook de quem cuida do WhatsApp da empresa.",
+          "BOTAO": "Terminar o cadastro"
+        },
+        "META_RESTRINGIU": {
+          "TITULO": "A Meta está com problema no envio pelo Instagram",
+          "TEXTO": "Não é o seu canal: é na Meta, e vale para todo mundo. Algumas mensagens podem atrasar. Quando a Meta resolver, este aviso some sozinho.",
+          "BOTAO": "Ver o aviso da Meta"
         }
       },
       "CODIGO": {
@@ -811,6 +833,12 @@
         "DESCRICAO": "Para trocar os dados de acesso, cole aqui um Client ID e um Client Secret novos.",
         "SALVAR": "Conferir e salvar os dados novos",
         "SALVO": "Dados novos salvos. O SMS continua funcionando."
+      },
+      "MIGRAR": {
+        "TITULO": "Você pode deixar este WhatsApp mais protegido",
+        "TEXTO": "Hoje ele usa o aplicativo da Meta que é de todos os clientes da plataforma. Se a Meta restringir esse aplicativo, o canal para junto. Com um aplicativo da Meta só da sua empresa, isso não acontece.",
+        "BOTAO": "Passar para o aplicativo da empresa",
+        "GUIA": "Ver o passo a passo"
       }
     }
   }

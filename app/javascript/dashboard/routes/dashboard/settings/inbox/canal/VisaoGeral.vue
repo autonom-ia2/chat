@@ -15,6 +15,8 @@ const props = defineProps({
   // Sem sinal para afirmar (API, Telegram, SMS…) ou com a saúde logo abaixo (oficial, Twilio): "Está funcionando" não
   // aparece (#3669, A1).
   semFraseDeFuncionando: { type: Boolean, default: false },
+  // Sem sinal para afirmar, uma frase que diz como conferir (e-mail comum, #3669 A9).
+  fraseNeutra: { type: String, default: '' },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -72,6 +74,22 @@ const outrasPartes = computed(() =>
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO_APOIO') }}
         </p>
       </div>
+    </div>
+
+    <div
+      v-if="
+        estado === ESTADOS.FUNCIONANDO && semFraseDeFuncionando && fraseNeutra
+      "
+      class="flex items-start gap-4 p-5 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-frase-neutra
+    >
+      <span
+        class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-slate-11"
+        aria-hidden="true"
+      >
+        <span class="i-lucide-mail-check size-4" />
+      </span>
+      <p class="m-0 text-sm text-n-slate-11">{{ fraseNeutra }}</p>
     </div>
 
     <!-- As abas de antes trazem a própria margem; aqui elas alinham com a coluna. -->

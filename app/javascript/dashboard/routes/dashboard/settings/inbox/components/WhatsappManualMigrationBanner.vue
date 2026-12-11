@@ -4,12 +4,17 @@ import { useI18n } from 'vue-i18n';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 
+const props = defineProps({
+  // #3669 (A4): na tela nova do canal, o convite diz o porquê e o ganho, sem "aplicação compartilhada" nem "migração".
+  telaNova: { type: Boolean, default: false },
+});
+
 const emit = defineEmits(['start']);
 const { t } = useI18n();
 
 const WHATSAPP_MANUAL_MIGRATION_GUIDE_URL = 'https://chwt.app/migrate-whatsapp';
 
-const copy = computed(() => ({
+const copyAntigo = computed(() => ({
   title: t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_MANUAL_MIGRATION.BANNER.TITLE'),
   description: t(
     'INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_MANUAL_MIGRATION.BANNER.DESCRIPTION'
@@ -17,6 +22,16 @@ const copy = computed(() => ({
   start: t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_MANUAL_MIGRATION.BANNER.START'),
   guide: t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_MANUAL_MIGRATION.BANNER.GUIDE'),
 }));
+const copy = computed(() =>
+  props.telaNova
+    ? {
+        title: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.TITULO'),
+        description: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.TEXTO'),
+        start: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.BOTAO'),
+        guide: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.GUIA'),
+      }
+    : copyAntigo.value
+);
 </script>
 
 <template>

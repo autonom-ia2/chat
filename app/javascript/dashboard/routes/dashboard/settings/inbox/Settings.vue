@@ -65,7 +65,12 @@ import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
 import AvisoSoVer from './canal/AvisoSoVer.vue';
 import CodigoDoChat from './canal/CodigoDoChat.vue';
-import { VEREDITOS, vereditoDaMeta } from './canal/saudeDaMeta';
+import {
+  VEREDITOS,
+  numeroComProblema,
+  vereditoDaMeta,
+  webhookComProblema,
+} from './canal/saudeDaMeta';
 import { toLocaleTag } from 'dashboard/components-next/CampaignJourney/localeTag';
 import {
   VISAO_GERAL,
@@ -83,14 +88,6 @@ const PROBLEMAS_COM_PONTO = [
   ESTADOS.BLOQUEADO,
   ESTADOS.PEDE_LOGIN,
   ESTADOS.OUTRO_NUMERO,
-];
-// #3669 (A1): os status do número que a saúde do oficial mostra em vermelho (AccountHealth, STATUS_COLORS).
-const NUMERO_COM_PROBLEMA = [
-  'RESTRICTED',
-  'BANNED',
-  'DISCONNECTED',
-  'REJECTED',
-  'DECLINED',
 ];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
@@ -344,6 +341,32 @@ export default {
         };
       }
       if (this.estadoDoCanal !== ESTADOS.FUNCIONANDO) return null;
+      // B6: falta terminar o cadastro do número na Meta. O mesmo login do Facebook conclui.
+      if (this.isAWhatsAppCloudChannel && this.whatsappRegistrationIncomplete) {
+        return {
+          estado: ESTADOS.COM_ALERTA,
+          tom: 'ambar',
+          icone: 'i-lucide-clipboard-check',
+          titulo: texto('CADASTRO.TITULO'),
+          texto: texto('CADASTRO.TEXTO'),
+          rotulo: this.canManageIntegrations ? texto('CADASTRO.BOTAO') : '',
+          semPermissao: !this.canManageIntegrations,
+          acao: 'entrar',
+        };
+      }
+      // A5: a Meta restringiu o envio pelo Instagram para todos; não é o canal. O passo é o aviso oficial da Meta.
+      if (this.showInstagramRestrictionSettingsBanner) {
+        return {
+          estado: ESTADOS.COM_ALERTA,
+          tom: 'ambar',
+          icone: 'i-lucide-triangle-alert',
+          titulo: texto('META_RESTRINGIU.TITULO'),
+          texto: texto('META_RESTRINGIU.TEXTO'),
+          rotulo: texto('META_RESTRINGIU.BOTAO'),
+          acao: 'link',
+          link: this.metaRestrictionStatusUrl,
+        };
+      }
       if (this.isBandwidthInbox && !this.inbox.bandwidth_oauth_enabled) {
         return {
           estado: ESTADOS.COM_ALERTA,
@@ -429,15 +452,10 @@ export default {
         return this.healthData.status !== 'healthy';
       // O que a saúde do oficial pinta de vermelho: número restrito, banido, desconectado ou recusado. A qualidade baixa
       // tem o cartão próprio da Meta, com o que fazer (avisoDoTopo).
-      if (NUMERO_COM_PROBLEMA.includes(this.healthData.status)) return true;
-      const webhook = this.healthData.webhook_configuration;
-      if (webhook === undefined) return false;
-      // null: a Meta não mandou o webhook, e a saúde abaixo mostra "não registrado".
-      const endereco =
-        webhook?.phone_number ||
-        webhook?.whatsapp_business_account ||
-        webhook?.application;
-      return endereco !== this.healthData.expected_webhook_url;
+      return (
+        numeroComProblema(this.healthData) ||
+        webhookComProblema(this.healthData)
+      );
     },
     // Entrar de novo vale para quem tem integration_manage em todo canal, como no servidor (#3669, C1).
     podeEntrarNoCanal() {
@@ -703,11 +721,12 @@ export default {
         voiceEnabled
       );
     },
+    // Na tela nova a aba não muda (selectedTabKey fica parado): vale a parte aberta (#3669, B12).
     bannerMaxWidth() {
       const narrowTabs = ['collaborators', 'bot-configuration'];
       const wideIfWebWidget = ['configuration', 'inbox-settings'];
-      if (narrowTabs.includes(this.selectedTabKey)) return 'max-w-4xl';
-      if (wideIfWebWidget.includes(this.selectedTabKey)) {
+      if (narrowTabs.some(this.mostraAba)) return 'max-w-4xl';
+      if (wideIfWebWidget.some(this.mostraAba)) {
         return this.isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl';
       }
       return 'max-w-7xl';
@@ -829,6 +848,20 @@ export default {
         this.isAGoogleInbox ||
         this.isAMicrosoftInbox
       );
+    },
+    // #3669 (A9): o e-mail comum (IMAP) não diz à tela se a senha ainda vale. Sem afirmar nada, a Visão geral dá o jeito de
+    // conferir: um e-mail de teste. A falha de verdade vem do servidor (#3715).
+    fraseNeutra() {
+      if (
+        !this.isAnEmailChannel ||
+        this.isAGoogleInbox ||
+        this.isAMicrosoftInbox ||
+        !this.inbox.email
+      )
+        return '';
+      return this.$t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO', {
+        email: this.inbox.email,
+      });
     },
     // #3669: a Meta recusou o acesso de um canal conectado pelo Facebook. O login fica montado para o botão do topo.
     acessoRecusadoPeloFacebook() {
@@ -1232,6 +1265,10 @@ export default {
         this.$refs.codigoDoChat?.open();
         return;
       }
+      if (acao === 'link') {
+        window.open(this.avisoDoTopo.link, '_blank', 'noopener,noreferrer');
+        return;
+      }
       if (!aba) return;
       this.$router.push({
         ...this.destinoDaParte(aba),
@@ -1581,6 +1618,7 @@ export default {
                   destino: destinoDaParte,
                   conexaoComProblema,
                   semFraseDeFuncionando,
+                  fraseNeutra,
                 }
               : {}
           "
@@ -1683,7 +1721,11 @@ export default {
             />
             <WhatsappReauthorize
               v-show="!canalConectadoNovo"
-              v-if="whatsappUnauthorized || acessoRecusadoPeloFacebook"
+              v-if="
+                whatsappUnauthorized ||
+                acessoRecusadoPeloFacebook ||
+                (canalConectadoNovo && whatsappRegistrationIncomplete)
+              "
               ref="reautorizar"
               :aviso-no-topo="canalConectadoNovo"
               :whatsapp-registration-incomplete="whatsappRegistrationIncomplete"
@@ -1711,7 +1753,9 @@ export default {
               :class="bannerMaxWidth"
             />
             <Banner
-              v-if="showInstagramRestrictionSettingsBanner"
+              v-if="
+                showInstagramRestrictionSettingsBanner && !canalConectadoNovo
+              "
               color="amber"
               class="mx-6 mb-4 max-w-4xl"
             >
@@ -1737,6 +1781,7 @@ export default {
             </Banner>
             <WhatsappManualMigrationBanner
               v-if="canManage && showWhatsAppManualMigration"
+              :tela-nova="canalConectadoNovo"
               class="mx-6 mb-6"
               :class="bannerMaxWidth"
               @start="openWhatsAppManualMigrationDialog"
@@ -2376,32 +2421,37 @@ export default {
             <BotConfiguration v-else :inbox="inbox" />
           </div>
           <div v-if="mostraAba('whatsapp-health')">
-            <!-- #3669: na tela nova, a frase da Meta; os campos de antes ficam em "Detalhes da Meta", recolhido. -->
-            <component
-              :is="canalConectadoNovo ? 'SaudeDaMeta' : 'div'"
-              v-bind="
-                canalConectadoNovo
-                  ? {
-                      veredito: vereditoDaMeta,
-                      dados: healthData,
-                      tentando: isLoadingHealth,
-                    }
-                  : {}
-              "
-              @tentar="fetchHealthData"
+            <!-- #3669: na tela nova, a frase da Meta; os campos de antes ficam em "Detalhes da Meta", recolhido. O "Ver o
+                 que fazer" do topo desce até aqui, onde está o passo (o veredito), não até os detalhes fechados. -->
+            <div
+              ref="saudeDaConta"
+              tabindex="-1"
+              class="scroll-mt-6 focus:outline-none"
             >
-              <fieldset :disabled="soPodeVer" class="contents">
-                <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
-                <WhatsappSwitchAccount
-                  :inbox="inbox"
-                  :health-data="healthData"
-                  @switched="onWhatsAppAccountSwitched"
-                />
-                <div
-                  ref="saudeDaConta"
-                  tabindex="-1"
-                  class="scroll-mt-6 focus:outline-none"
-                >
+              <component
+                :is="canalConectadoNovo ? 'SaudeDaMeta' : 'div'"
+                v-bind="
+                  canalConectadoNovo
+                    ? {
+                        veredito: vereditoDaMeta,
+                        dados: healthData,
+                        tentando: isLoadingHealth,
+                        registrando: isRegisteringWebhook,
+                        podeMudar: podeConectar,
+                        quemMuda,
+                      }
+                    : {}
+                "
+                @tentar="fetchHealthData"
+                @registrar="registerWebhook"
+              >
+                <fieldset :disabled="soPodeVer" class="contents">
+                  <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
+                  <WhatsappSwitchAccount
+                    :inbox="inbox"
+                    :health-data="healthData"
+                    @switched="onWhatsAppAccountSwitched"
+                  />
                   <AccountHealth
                     :health-data="healthData"
                     :health-error="healthError"
@@ -2410,9 +2460,9 @@ export default {
                     @register-webhook="registerWebhook"
                     @go-to-configuration="goToWhatsAppConfiguration"
                   />
-                </div>
-              </fieldset>
-            </component>
+                </fieldset>
+              </component>
+            </div>
           </div>
           <div
             v-if="mostraAba('twilio-health')"

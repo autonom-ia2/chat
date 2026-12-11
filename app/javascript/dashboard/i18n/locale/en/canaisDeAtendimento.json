@@ -705,7 +705,8 @@
         "FRASE": "How this channel is doing and what it does.",
         "FUNCIONANDO": "It is working",
         "FUNCIONANDO_APOIO": "Customer messages arrive here in the dashboard.",
-        "RESUMO": "What you can adjust in this channel"
+        "RESUMO": "What you can adjust in this channel",
+        "EMAIL_NEUTRO": "This screen can't check the email inbox. To see that everything is fine, send a test email to {email} and check that it shows up in Conversations."
       },
       "CARREGANDO": "Loading the channel",
       "NAO_ABRIU": {
@@ -762,7 +763,18 @@
           "TENTANDO": "Asking Meta…"
         },
         "DETALHES": "Meta details",
-        "DETALHES_APOIO": "Number, name customers see, limits and the Meta account"
+        "DETALHES_APOIO": "Number, name customers see, limits and the Meta account",
+        "WEBHOOK": {
+          "TITULO": "Messages for this number aren't arriving here",
+          "TEXTO": "Meta doesn't have the address to send your customers' messages to. Register it again: it takes a few seconds.",
+          "BOTAO": "Register now",
+          "REGISTRANDO": "Registering…"
+        },
+        "NUMERO": {
+          "TITULO": "Meta limited this number",
+          "TEXTO": "Meanwhile, messages may not go out. The reason Meta gave is in the details. To fix it, tap Help in the menu and talk to us: we'll sort it out with you.",
+          "BOTAO": "See what Meta said"
+        }
       },
       "AVISO": {
         "BANDWIDTH": {
@@ -795,6 +807,16 @@
           "TITULO_MANUAL": "Meta stopped accepting this channel's key",
           "TEXTO_MANUAL": "Until the new key is in, messages may not arrive or go out. Get the new key from Meta and paste it here.",
           "TEXTO_SEM_PERMISSAO": "Until someone fixes it, messages may not arrive or go out."
+        },
+        "CADASTRO": {
+          "TITULO": "This number's registration with Meta isn't finished",
+          "TEXTO": "Without it, Meta may not deliver this number's messages. It takes 1 minute, with the Facebook account that looks after your company's WhatsApp.",
+          "BOTAO": "Finish the registration"
+        },
+        "META_RESTRINGIU": {
+          "TITULO": "Meta is having trouble sending through Instagram",
+          "TEXTO": "It isn't your channel: it's on Meta's side, for everyone. Some messages may be delayed. When Meta fixes it, this notice goes away on its own.",
+          "BOTAO": "See Meta's notice"
         }
       },
       "CODIGO": {
@@ -811,6 +833,12 @@
         "DESCRICAO": "To replace the access details, paste a new Client ID and Client Secret here.",
         "SALVAR": "Check and save the new details",
         "SALVO": "New details saved. SMS keeps working."
+      },
+      "MIGRAR": {
+        "TITULO": "You can make this WhatsApp safer",
+        "TEXTO": "Right now it uses the Meta app shared by every customer of the platform. If Meta restricts that app, this channel stops with it. With a Meta app of your company's own, that doesn't happen.",
+        "BOTAO": "Move to your company's app",
+        "GUIA": "See the step by step"
       }
     }
   }
