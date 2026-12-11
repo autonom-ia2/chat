@@ -179,6 +179,14 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
       expect(ChatwootExceptionTracker).to have_received(:new)
     end
 
+    it 'ativar ou ligar o agente enfileira a preparação' do
+      agent.update!(status: :paused, enabled: false)
+      Redis::Alfred.delete(described_class.trava(agent.id, described_class.hash_de(described_class.fonte(agent))))
+
+      expect { agent.update!(status: :active) }.not_to have_enqueued_job(Autonomia::Agents::Voz::PrepararJob)
+      expect { agent.update!(enabled: true) }.to have_enqueued_job(Autonomia::Agents::Voz::PrepararJob)
+    end
+
     it 'salvar outra coisa não enfileira, e agente sem ligação não prepara' do
       agent
       expect { agent.update!(name: 'Bia 2') }.not_to have_enqueued_job(Autonomia::Agents::Voz::PrepararJob)
