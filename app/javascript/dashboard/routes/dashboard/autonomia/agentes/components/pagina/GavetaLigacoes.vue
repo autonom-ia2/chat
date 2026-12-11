@@ -187,6 +187,13 @@ const avisoDeSalvo = () => {
   return t(`${NS}.SALVO`, { nome: props.nome });
 };
 
+// "Escolher" sem sotaque só chega aqui na voz masculina (a feminina pergunta qual antes), com o gravado fora do
+// catálogo: grava o padrão, que é o que ela fala, em vez de mandar uma regra que o servidor recusa.
+const modoParaGravar = () =>
+  modoDoSotaque.value === 'escolher' && !sotaqueEscolhido.value
+    ? 'padrao'
+    : modoDoSotaque.value;
+
 const regra = () => ({
   ...inicial,
   inbound: atender.value,
@@ -200,7 +207,7 @@ const regra = () => ({
   greeting: saudacao.value.trim(),
   ...(sotaques && {
     sotaque: {
-      modo: modoDoSotaque.value,
+      modo: modoParaGravar(),
       ...(sotaqueEscolhido.value && { escolhido: sotaqueEscolhido.value }),
     },
   }),

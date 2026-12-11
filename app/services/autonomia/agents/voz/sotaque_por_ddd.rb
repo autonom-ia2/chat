@@ -1,6 +1,8 @@
 # O sotaque da região de quem liga (#3662): do DDD do telefone do contato para uma chave de Voz::Sotaque::BLOCOS. O mapa
 # é o decidido pelo Rodrigo em 11/12/2026. O Nordeste vai por proximidade; Distrito Federal, Mato Grosso, Mato Grosso do
 # Sul, Tocantins e o Norte não têm sotaque aqui e ficam no padrão (não estão no mapa).
+# A gaveta das ligações mostra este mapa em palavras (i18n SOTAQUE.LISTA.<CHAVE>.REGIAO e REGIOES_DO_PADRAO): mudou
+# aqui, mude lá.
 module Autonomia::Agents::Voz::SotaquePorDdd
   BRASIL = '+55'.freeze
   DDDS = {

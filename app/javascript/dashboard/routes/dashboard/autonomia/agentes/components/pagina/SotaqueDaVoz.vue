@@ -113,6 +113,14 @@ watch(modoNaTela, () => {
 });
 
 const verRegioes = ref(false);
+// Recolher a lista some com o botão da amostra: a amostra para junto.
+const alternarRegioes = () => {
+  if (verRegioes.value) {
+    parar();
+    semSom.value = null;
+  }
+  verRegioes.value = !verRegioes.value;
+};
 
 // A lista do "Escolher o sotaque": grupo de rádio (setas andam e marcam), com o "Ouvir" de cada sotaque ao lado.
 const radios = ref([]);
@@ -334,7 +342,7 @@ const LISTA =
             :aria-expanded="verRegioes ? 'true' : 'false'"
             :aria-controls="`${base}-regioes`"
             class="inline-flex items-center gap-1 text-sm font-semibold rounded-lg min-h-11 w-fit text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="verRegioes = !verRegioes"
+            @click="alternarRegioes"
           >
             {{ t(`${NS}.VER_REGIOES`) }}
             <span

@@ -343,12 +343,39 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     );
   });
 
+  it('na voz masculina, com o sotaque gravado fora da lista, salva no padrão em vez de travar', async () => {
+    const wrapper = montarSotaque(
+      { ...REGRA, sotaque: { modo: 'escolher', escolhido: 'manaus' } },
+      { voz: 'masculina' }
+    );
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({ sotaque: { modo: 'padrao' } })
+    );
+  });
+
   it('pelo DDD mostra o sotaque de cada região, em palavras, com o padrão no fim', async () => {
     const wrapper = montarSotaque({ ...REGRA, sotaque: { modo: 'ddd' } });
     expect(wrapper.find('[data-regioes] li').exists()).toBe(false);
     await wrapper.get('[data-ver-regioes]').trigger('click');
     expect(wrapper.findAll('[data-regioes] li')).toHaveLength(4);
     expect(wrapper.find('[data-ouvir-regiao="sao_paulo"]').exists()).toBe(true);
+  });
+
+  it('recolher as regiões para a amostra que está tocando', async () => {
+    const pause = vi.fn();
+    vi.stubGlobal(
+      'Audio',
+      vi.fn(() => ({ play: vi.fn(() => Promise.resolve()), pause }))
+    );
+    const wrapper = montarSotaque({ ...REGRA, sotaque: { modo: 'ddd' } });
+    await wrapper.get('[data-ver-regioes]').trigger('click');
+    await wrapper.get('[data-ouvir-regiao="recife"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-ver-regioes]').trigger('click');
+    expect(pause).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('a amostra que não toca diz, na linha dela, que a escolha vale do mesmo jeito', async () => {
