@@ -414,7 +414,7 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
   describe 'Lia e contratado: sem as ferramentas de cotação na ligação (#3642)' do
     def ferramenta(slug, native: true)
       schema = { type: 'function', name: slug, description: slug, parameters: { type: 'object', properties: {} }, strict: true }
-      instance_double(Autonomia::Agents::Tools::Bound, slug: slug, native?: native, openai_schema: schema)
+      instance_double(Autonomia::Agents::Tools::Bound, slug: slug, native?: native, openai_schema: schema, timeout_seconds: nil, escreve?: true)
     end
 
     def contratado(modelo)
@@ -446,8 +446,9 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem situacao_do_pagamento],
       'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
     }.each do |modelo, do_modelo|
-      it "o contratado #{modelo}: tira as do modelo e deixa a do dono e a agenda", :aggregate_failures do
+      it "o contratado #{modelo} sem voz.md: tira as do modelo e deixa a do dono e a agenda", :aggregate_failures do
         agente = contratado(modelo)
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).with(agente).and_return(nil)
         tools = do_modelo.map { |slug| ferramenta(slug) } + [ferramenta('consultar_pedido', native: false), ferramenta('agendar_reuniao')]
         lista = nomes(agente, tools)
 
@@ -458,6 +459,23 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
         saida, acao = lista[:ferramentas].executar(do_modelo.first, '{}', call_id: 'c1')
         expect(saida).to eq(Autonomia::Agents::Tools::Recusa.saida('unknown_tool'))
         expect(acao).to be_nil
+      end
+    end
+
+    # #3642: com o voz.md, o contratado atende só no GPT-Live, e o backend cota e emite como no texto.
+    {
+      'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem],
+      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
+    }.each do |modelo, (cotar, proposta)|
+      it "o contratado #{modelo} com voz.md: fica com as do modelo, com a espera medida, e a proposta nunca roda duas vezes",
+         :aggregate_failures do
+        lista = nomes(contratado(modelo), [ferramenta(cotar), ferramenta(proposta), ferramenta('agendar_reuniao')])
+
+        expect(lista[:apoio]).to include(cotar, proposta, 'agendar_reuniao')
+        expect(lista[:realtime]).to include(cotar, proposta)
+        [cotar, proposta].each do |nome|
+          expect(lista[:ferramentas].espera(nome)).to eq(janela: 20, prazo: Waha::Ligacoes::Ia::EsperaDaFerramenta::PRAZO, escreve: true)
+        end
       end
     end
 

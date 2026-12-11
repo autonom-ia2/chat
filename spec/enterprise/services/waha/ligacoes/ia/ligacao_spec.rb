@@ -131,8 +131,46 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
     expect(sessao[:instrucoes]).to include(Autonomia::Agents::Contratados::Instrucao.da_voz(bia), 'Você não executa ferramentas')
     expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Voz::Instrucao::MANTIDA)
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
     expect(sessao[:apoio]).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
     expect(sessao[:apoio]).to end_with(Autonomia::Agents::Voz::Instrucao::ADENDO)
+  end
+
+  # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
+  describe 'o contratado com voz.md, só no GPT-Live' do
+    let(:bia) do
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    def preparar(agente)
+      call.update!(status: 'ringing')
+      allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return('chave-de-teste')
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).with(call).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: agente))
+      described_class.preparar(call.id, agente.id)
+    end
+
+    it 'a conta sem o GPT-Live: a agente não atende e o motivo fica na ligação', :aggregate_failures do
+      expect(preparar(bia)).to be_nil
+      expect(call.reload.meta[described_class::SO_NO_LIVE]).to eq('sem_live')
+    end
+
+    it 'a conta sem o GPT-Live, o agente comum: atende pela Realtime' do
+      expect(preparar(criar_principal(account, nome: 'Bia')).motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
+    end
+
+    it 'o GPT-Live não deu: não cai para a Realtime, e o motivo fica na ligação', :aggregate_failures do
+      account.enable_features!(described_class::FLAG_DO_LIVE)
+      ligacao = preparar(bia)
+
+      ligacao.cair_para_a_realtime('nao_abriu_404')
+
+      expect(ligacao).to be_live
+      expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Live)
+      expect(call.reload.meta[described_class::SO_NO_LIVE]).to eq('nao_abriu_404')
+      expect(call.meta).not_to have_key(described_class::QUEDA_DO_LIVE)
+    end
   end
 
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.

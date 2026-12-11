@@ -72,6 +72,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # O que vale na ligação sobre a instrução do WhatsApp, para o backend do contratado com instrução de voz (#3642): o
   # que ele devolve é falado pela voz, e a instrução dele continua a do WhatsApp, inteira. Vem no fim da dele (`do_apoio`).
+  # Texto da prova A/B (Universal e Justos); a linha da cotação de viagem só vale quando há uma.
   ADENDO = <<~ADENDO.strip
     # Na ligação, isto vale sobre as instruções acima
     - O que você devolve é falado pela atendente ao telefone, com as palavras dela: uma ou duas frases, só o que ela precisa dizer agora. Com a cotação de viagem, devolva os nomes dos planos, a faixa de preço total e o plano que você recomenda com o preço e a cobertura médica dele; o comparativo completo vai no PDF. Nada de balões, negrito, lista, link, emoji, colchetes ou a string de silêncio. Valores e datas como vieram da ferramenta.
@@ -83,13 +84,6 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - A atendente nunca diz que é IA, robô, assistente virtual ou atendimento automático, nem quando o cliente pergunta direto, e nunca diz que é humana: responde com leveza, como alguém da corretora, e volta ao atendimento. O que você devolve segue essa regra.
     - Em espera de ferramenta, devolva o resultado assim que tiver: a atendente não pode ficar mais de uns seis segundos calada. Depois que ela avisou que está demorando, ela pode adiantar um dado que ainda falta para o próximo passo.
   ADENDO
-
-  # Na Realtime não há backend: a própria voz chama as ferramentas. A instrução de voz do contratado fala em delegar ao
-  # backend, e isto diz o que isso quer dizer ali (`da_realtime`).
-  SEM_BACKEND = <<~SEM_BACKEND.strip
-    # Nesta ligação, quem faz é você
-    O que estas instruções chamam de backend são as suas ferramentas: delegar é chamar a ferramenta certa, e o que ela devolver é o que o backend diria. Nunca fale de backend, sistema ou ferramenta com o cliente.
-  SEM_BACKEND
 
   # A instrução da sessão curta que grava a saudação no GPT-Live (Waha::Ligacoes::Ia::SaudacaoGravada): só quem fala e
   # o sotaque, para a saudação sair na mesma voz e no mesmo jeito da ligação.
@@ -120,6 +114,14 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   # gerada da do WhatsApp entra aqui, atrás da escrita à mão, que sempre vale primeiro.
   def self.da_voz(agent)
     Autonomia::Agents::Contratados::Instrucao.da_voz(agent)
+  end
+
+  # O agente tem instrução de voz? Ele atende só no GPT-Live, com as ferramentas do modelo (#3642: a instrução fala em
+  # delegar ao backend, que a Realtime não tem). Sem os dados da marca, a instrução nem se monta: não tem.
+  def self.voz?(agent)
+    da_voz(agent).present?
+  rescue Autonomia::Agents::Contratados::DadosIncompletos
+    false
   end
 
   def self.para(agent:, conversation:)
@@ -153,13 +155,9 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     [instrucoes, DELEGAR, sotaque].compact_blank.join("\n\n")
   end
 
-  # Na Realtime, a instrução da ligação inteira; com a instrução de voz, o que delegar quer dizer sem backend.
-  def self.da_realtime(partes)
-    [juntar(partes), (SEM_BACKEND if partes[:voz])].compact.join("\n\n")
-  end
-
   # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele. Com a
-  # instrução de voz, o backend fica com a do WhatsApp, inteira, e o ADENDO no fim (#3642).
+  # instrução de voz, o backend fica com a do WhatsApp, inteira, e o ADENDO no fim (#3642). `partes` vem de `partes`, sem
+  # o corte do Live (CabeNoLive.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte.
   def self.do_apoio(partes)
     return "#{APOIO}\n#{juntar(partes)}" unless partes[:voz]
 

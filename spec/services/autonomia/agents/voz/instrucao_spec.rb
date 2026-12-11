@@ -117,21 +117,26 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
     end
 
-    # #3642 — com o voz.md no catálogo, a voz (Live e Realtime) recebe o voz.md no lugar da instrução do WhatsApp, sem o
-    # MANTIDA; o backend do Live recebe a do WhatsApp inteira e o ADENDO no fim.
+    # #3642 — com o voz.md no catálogo, a voz recebe o voz.md no lugar da instrução do WhatsApp, sem o MANTIDA; o backend
+    # do Live recebe a do WhatsApp inteira e o ADENDO no fim. Esse contratado atende só no GPT-Live (Ligacao).
     describe 'o contratado com voz.md' do
-      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+      pagamento = { 'seguro_viagem_universal' => 'o pagamento é só no link da seguradora',
+                    'seguro_auto_justos' => 'o pagamento é só no app da Justos' }.freeze
+
+      pagamento.each_key do |modelo|
         context "with #{modelo}" do
           let(:agente) { contratado(modelo) }
           let(:partes) { described_class.partes(agent: agente, conversation: conversation) }
           let(:voz_md) { Autonomia::Agents::Contratados::Instrucao.da_voz(agente) }
-          let(:do_whatsapp) { Autonomia::Agents::Contratados::Instrucao.renderizar(agente).lines.first.strip }
+          let(:do_whatsapp) { Autonomia::Agents::Contratados::Instrucao.renderizar(agente) }
 
           it 'a voz recebe o voz.md, sem a instrução do WhatsApp nem o MANTIDA', :aggregate_failures do
             voz = described_class.juntar(partes)
 
+            expect(described_class.voz?(agente)).to be(true)
             expect(voz).to include(voz_md, 'Você é Bia, da Corretora Exemplo')
-            expect(voz).not_to include(do_whatsapp)
+            expect(voz).not_to include(do_whatsapp.lines.first.strip)
+            expect(voz.bytesize).to be < do_whatsapp.bytesize
             expect(voz).not_to include(mantida)
             expect(voz).to end_with(bloco)
             expect(voz).not_to include('$nomeAgente')
@@ -155,18 +160,27 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(apoio).not_to include(mantida)
           end
 
-          it 'na Realtime, sem backend, a voz fica sabendo que delegar é chamar a ferramenta' do
-            expect(described_class.da_realtime(partes)).to start_with(described_class.juntar(partes))
-              .and end_with(described_class::SEM_BACKEND)
+          it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
+            expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
+                                      'Cartão por telefone: por segurança, não passa por aqui')
           end
         end
       end
 
-      it 'o agente comum não recebe o adendo nem o aviso da Realtime', :aggregate_failures do
-        partes = described_class.partes(agent: criar_principal(account), conversation: conversation)
+      it 'o agente comum não tem voz.md nem recebe o adendo', :aggregate_failures do
+        principal = criar_principal(account)
+        partes = described_class.partes(agent: principal, conversation: conversation)
 
+        expect(described_class.voz?(principal)).to be(false)
         expect(described_class.do_apoio(partes)).not_to include(described_class::ADENDO)
-        expect(described_class.da_realtime(partes)).to eq(described_class.juntar(partes))
+      end
+
+      it 'sem os dados da marca, não tem voz.md' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).with(agente)
+                                                                            .and_raise(Autonomia::Agents::Contratados::DadosIncompletos)
+
+        expect(described_class.voz?(agente)).to be(false)
       end
 
       it 'o adendo do backend: fala curta, dado só da ferramenta, nada de IA e a espera de até uns seis segundos', :aggregate_failures do
