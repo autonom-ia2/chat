@@ -33,21 +33,29 @@ class Autonomia::PlanosDeAgente::ContasAtuais
   def aplicar!
     contagem = { 'gravados' => 0, 'ja_existiam' => 0 }
     candidatos.each do |candidato|
-      account = Account.find_by(id: candidato.account_id)
-      liberado = account && liberado_agora?(account, candidato.agente)
-      next if liberado.nil?
-
-      plano = Autonomia::PlanosDeAgente.comecar!(
-        account: account, agente: candidato.agente, origem: 'legado',
-        liberado: liberado, gratis_desde: candidato.gratis_desde,
-        preco: Autonomia::PrecosDosAgentes.padrao_de(candidato.agente)
-      )
-      contagem[plano.previously_new_record? ? 'gravados' : 'ja_existiam'] += 1
+      plano = gravar(candidato)
+      contagem[plano.previously_new_record? ? 'gravados' : 'ja_existiam'] += 1 if plano
     end
     contagem
   end
 
   private
+
+  # Lê a liberação e grava o plano com a linha da conta travada: o formulário do super admin, que espelha a marca no
+  # plano ao salvar a conta, espera a gravação terminar, e o que ele mudou depois da lista vale. -> o plano, ou nil.
+  def gravar(candidato)
+    account = Account.find_by(id: candidato.account_id)
+    return if account.nil?
+
+    account.with_lock do
+      liberado = liberado_agora?(account, candidato.agente)
+      next if liberado.nil?
+
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: candidato.agente, origem: 'legado', liberado: liberado,
+                                         gratis_desde: candidato.gratis_desde,
+                                         preco: Autonomia::PrecosDosAgentes.padrao_de(candidato.agente))
+    end
+  end
 
   # A liberação relida na hora de gravar, da conta recém-lida: o super admin pode ter desmarcado depois da lista. ->
   # true/false, ou nil para pular (a Cotação desligada nesse meio-tempo não ganha plano).
