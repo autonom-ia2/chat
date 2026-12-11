@@ -34,8 +34,8 @@ const trocarDeConta = novoId => {
       v-for="account in contas"
       :id="`account-${account.id}`"
       :key="account.id"
-      class="cursor-pointer"
-      @click="trocarDeConta(account.id)"
+      class="cursor-pointer min-h-11"
+      :click="() => trocarDeConta(account.id)"
     >
       <template #label>
         <div

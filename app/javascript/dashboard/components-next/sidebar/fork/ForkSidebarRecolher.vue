@@ -79,11 +79,12 @@ const alternar = () => {
       @keydown.esc="esconder"
     >
       <template v-if="recolhido">
+        <!-- Tela de toque não tem "passar o mouse": lá o ícone de abrir fica sempre visível. -->
         <Logo
-          class="size-8 object-contain group-hover:hidden group-focus-visible:hidden"
+          class="size-8 object-contain group-hover:hidden group-focus-visible:hidden [@media(hover:none)]:hidden"
         />
         <span
-          class="hidden size-5 i-lucide-panel-left-open group-hover:block group-focus-visible:block"
+          class="hidden size-5 i-lucide-panel-left-open group-hover:block group-focus-visible:block [@media(hover:none)]:block"
           aria-hidden="true"
         />
       </template>

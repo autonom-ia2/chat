@@ -220,17 +220,19 @@ export function useCartoes() {
   );
 
   // "Comece por aqui": só a primeira pendência, na ordem dos cartões. O cartão Primeiros passos (#3661, agora
-  // sempre na página) fica de fora: ele resume a trilha, e o "Comece por aqui" aponta o passo concreto.
-  const primeiraPendencia = computed(
-    () =>
-      grupos.value
-        .flatMap(grupo => grupo.cartoes)
-        .find(
-          cartao =>
-            cartao.id !== 'PRIMEIROS_PASSOS' &&
-            ['erro', 'falta'].includes(cartao.estado?.tipo)
-        ) || null
-  );
+  // sempre na página) resume a trilha, então vem por último: primeiro o passo concreto; ele só aparece quando a
+  // pendência é um passo sem cartão próprio (ex.: a primeira campanha), para a página nunca dizer "tudo pronto"
+  // com passo faltando.
+  const primeiraPendencia = computed(() => {
+    const pendentes = grupos.value
+      .flatMap(grupo => grupo.cartoes)
+      .filter(cartao => ['erro', 'falta'].includes(cartao.estado?.tipo));
+    return (
+      pendentes.find(cartao => cartao.id !== 'PRIMEIROS_PASSOS') ||
+      pendentes[0] ||
+      null
+    );
+  });
 
   const carregado = computed(() => Boolean(menu.value));
 

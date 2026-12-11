@@ -398,6 +398,7 @@ const navegou = () => {
       só procura o alvo uma vez; sem ele, a carga direta numa tela (o menu montado antes de entrar na página)
       achava null e o botão sumia com erro do Vue. -->
     <Teleport to="#fork-menu-topo" :disabled="!temTopo" defer>
+      <!-- Fora da raiz no DOM (Teleport), então repete aqui os eventos que pausam o "recolher sozinho". -->
       <ForkSidebarRecolher
         :recolhido="isCollapsed"
         :controla="ID_DA_LISTA"
@@ -405,6 +406,10 @@ const navegou = () => {
         :progresso="recolherSozinho.progresso.value"
         :sem-animacao="recolherSozinho.reduzido.value"
         @alternar="alternarLargura"
+        @mouseover="recolherSozinho.entrar"
+        @mouseleave="recolherSozinho.sair"
+        @focusin="recolherSozinho.focoEntrou"
+        @focusout="recolherSozinho.focoSaiu"
       />
     </Teleport>
     <p class="sr-only" aria-live="polite">{{ anuncio ? t(anuncio) : '' }}</p>

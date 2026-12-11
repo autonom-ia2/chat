@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Auth from 'dashboard/api/auth';
 import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -49,6 +49,16 @@ const { currentAccount } = useAccount();
 const userAccounts = useMapGetter('getUserAccounts');
 const temVariasContas = computed(() => userAccounts.value.length > 1);
 const vendoContas = ref(false);
+// A vista troca inteira (v-if), então o foco do teclado vai para o primeiro item da vista nova.
+const verContas = async valor => {
+  vendoContas.value = valor;
+  await nextTick();
+  document
+    .querySelector(
+      valor ? '[data-voltar-do-alterar-conta]' : '[data-alterar-conta]'
+    )
+    ?.focus();
+};
 const fechar = () => {
   vendoContas.value = false;
   emit('close');
@@ -226,7 +236,7 @@ const sidebarDropdownStyle = computed(() =>
           :label="t('FORK_SIDEBAR.VOLTAR')"
           icon="i-lucide-chevron-left"
           preserve-open
-          :click="() => (vendoContas = false)"
+          :click="() => verContas(false)"
         />
         <DropdownSeparator />
         <SidebarListaDeContas />
@@ -241,7 +251,7 @@ const sidebarDropdownStyle = computed(() =>
           data-alterar-conta
           icon="i-lucide-arrow-left-right"
           preserve-open
-          :click="() => (vendoContas = true)"
+          :click="() => verContas(true)"
         >
           <template #label>
             <span class="flex-1 min-w-0">{{

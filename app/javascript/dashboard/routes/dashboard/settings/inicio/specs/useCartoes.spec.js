@@ -329,6 +329,8 @@ describe('useCartoes', () => {
       grupo: 'SUA_EMPRESA',
       estado: { tipo: 'falta' },
     });
+    // Passo sem cartão próprio pendente: a página não pode dizer "tudo pronto" (sem "Comece por aqui").
+    expect(montar().primeiraPendencia.value).not.toBeNull();
   });
 
   it('configuração nova sem cartão aparece em "Outros"', () => {
