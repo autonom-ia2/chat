@@ -474,4 +474,54 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       expect(nomes(agent, [ferramenta('agendar_reuniao')])[:realtime]).to include('agendar_reuniao')
     end
   end
+
+  # #3642 A1 — como a Ponte espera cada ferramenta na ligação.
+  describe 'a espera de cada ferramenta' do
+    let(:espera) { Waha::Ligacoes::Ia::EsperaDaFerramenta }
+
+    def com_a_ferramenta(**atributos)
+      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, escreve?: false, native?: false, slug: 'a_ferramenta',
+                                                              **atributos)
+      allow(ferramentas).to receive(:do_dono).and_return('a_ferramenta' => tool)
+    end
+
+    it 'a HTTP cadastrada: o prazo dela mais a folga, a janela padrão e se escreve' do
+      com_a_ferramenta(timeout_seconds: 10, escreve?: true)
+
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: espera::JANELA, prazo: 10 + espera::FOLGA, escreve: true)
+    end
+
+    it 'o prazo longo da ferramenta não passa do teto da ligação' do
+      com_a_ferramenta(timeout_seconds: 300)
+
+      expect(ferramentas.espera('a_ferramenta')[:prazo]).to eq(espera::PRAZO)
+    end
+
+    it 'a cotação lenta medida tem a janela dela e não roda duas ao mesmo tempo; a consulta da Universal repete' do
+      com_a_ferramenta(native?: true, slug: 'cotar_seguro_auto', escreve?: true)
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 20, prazo: espera::PRAZO, escreve: true)
+
+      com_a_ferramenta(native?: true, slug: 'situacao_do_pagamento', escreve?: true)
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: false)
+    end
+
+    it 'a HTTP do dono com o nome de uma nativa não pega a medida dela' do
+      com_a_ferramenta(slug: 'cotar_seguro_auto')
+
+      expect(ferramentas.espera('a_ferramenta')[:janela]).to eq(espera::JANELA)
+    end
+
+    it 'as da voz (fora do dono) usam o padrão; a de chamar a equipe não roda duas vezes ao mesmo tempo' do
+      expect(ferramentas.espera('encerrar_ligacao')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: false)
+      expect(ferramentas.espera('chamar_alguem_da_equipe')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: true)
+    end
+
+    it 'na ligação, o turno das ferramentas do dono é marcado: a consulta não vai para segundo plano' do
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C3642',
+                           status: 'in_progress', meta: { 'agente_ia' => agent.id })
+
+      expect(described_class.new(agent: agent, conversation: conversation, call: call).send(:delivery)).to be_na_ligacao
+      expect(ferramentas.send(:delivery)).not_to be_na_ligacao
+    end
+  end
 end

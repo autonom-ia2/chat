@@ -32,9 +32,12 @@ class Autonomia::Agents::Voz::Ferramentas
       description: 'Busca no material do negócio a resposta para uma dúvida do cliente. Use antes de dizer que não sabe.',
       parameters: { type: 'object', properties: { pergunta: { type: 'string', description: 'A dúvida, em uma frase' } },
                     required: ['pergunta'], additionalProperties: false } },
+    # #3642: na prova de 11/12, depois de uma ferramenta que falhou ou demorou, o modelo chamava a equipe sem perguntar.
     { type: 'function', name: CHAMAR,
-      description: 'Avisa a equipe que o cliente precisa de uma pessoa. Use quando o cliente pedir uma pessoa ou quando ' \
-                   'você não souber resolver. Depois, diga ao cliente que alguém vai retornar, sem prometer quem nem quando.',
+      description: 'Avisa a equipe que o cliente precisa de uma pessoa. Use quando o cliente pedir uma pessoa, ou quando ' \
+                   'ele aceitar que alguém da equipe veja algo que você não conseguiu resolver: se uma ferramenta falhou ' \
+                   'ou demorou, pergunte antes se ele quer, e só chame com o sim dele. Depois, diga ao cliente que alguém ' \
+                   'vai retornar, sem prometer quem nem quando.',
       parameters: { type: 'object', properties: { motivo: { type: 'string', description: 'O que o cliente precisa, em uma frase' } },
                     required: ['motivo'], additionalProperties: false } },
     { type: 'function', name: ESCREVER,
@@ -60,6 +63,7 @@ class Autonomia::Agents::Voz::Ferramentas
     @conversation = conversation
     @call = call
     @escritos = {}
+    @trava = Mutex.new # na ligação, as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo (#3642 A1)
   end
 
   # A Realtime não aceita `strict`: só o nome, a descrição e os parâmetros de cada uma.
@@ -73,10 +77,13 @@ class Autonomia::Agents::Voz::Ferramentas
     do_dono.values.map { |tool| tool.openai_schema.to_h.symbolize_keys } + DA_VOZ.map { |tool| tool.merge(strict: false) }
   end
 
+  # Como a Ponte espera a ferramenta na ligação (#3642 A1, EsperaDaFerramenta.da); a de chamar a equipe não roda duas vezes.
+  def espera(nome) = Waha::Ligacoes::Ia::EsperaDaFerramenta.da(do_dono[nome]).tap { |es| es[:escreve] ||= nome == CHAMAR }
+
   def executar(nome, argumentos, call_id:)
     case nome
     when ENCERRAR then [encerrar(argumentos), :encerrar]
-    when ESCREVER then [mandar_por_escrito(argumentos, call_id), nil]
+    when ESCREVER then [@trava.synchronize { mandar_por_escrito(argumentos, call_id) }, nil]
     when CHAMAR then [chamar_alguem(argumentos), nil]
     when BASE then [consultar_base(argumentos), nil]
     else [do_dono_executar(nome, argumentos, call_id), nil]
@@ -107,13 +114,16 @@ class Autonomia::Agents::Voz::Ferramentas
   end
 
   # Um turno por ligação: a chave de repetição das ferramentas HTTP (Idempotency-Key) é a mesma durante a ligação.
-  def delivery
-    @delivery ||= Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox)
+  def delivery = @trava.synchronize { @delivery ||= novo_turno }
+
+  # A chave do turno (`turno`) já sai fixada, antes de outra thread usar o turno.
+  def novo_turno
+    Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox).tap do |turno|
+      turno.na_ligacao! if @call
+    end.tap(&:turno)
   end
 
-  def agent_inbox
-    Autonomia::Agents::AgentInbox.kept.find_by(agent: @agent, inbox_id: @conversation.inbox_id)
-  end
+  def agent_inbox = Autonomia::Agents::AgentInbox.kept.find_by(agent: @agent, inbox_id: @conversation.inbox_id)
 
   VAI_FALAR_NO_WHATSAPP = 'A equipe foi avisada. Diga que alguém da equipe vai falar com o cliente aqui no WhatsApp, sem ' \
                           'prometer quem nem quando, e sem prometer ligação.'.freeze

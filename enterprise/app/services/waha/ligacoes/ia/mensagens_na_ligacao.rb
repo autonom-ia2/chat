@@ -10,6 +10,8 @@
 # Se a agente e o cliente estão calados, ela fala do que chegou; se alguém está falando, o item fica na conversa e ela o
 # usa na próxima fala, sem cortar ninguém.
 module Waha::Ligacoes::Ia::MensagensNaLigacao
+  include Waha::Ligacoes::Ia::EsperaDaFerramenta
+
   A_CADA = 2
   CHEGOU = 'O cliente acabou de mandar algo no WhatsApp (está na conversa). Comente com naturalidade, em uma ou duas frases, ' \
            'o que chegou e siga o assunto. Não leia o texto inteiro em voz alta.'.freeze
@@ -37,6 +39,6 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
   end
 
   def todos_calados?
-    !(@saida.tocando? || @cliente_falando || @despedir || @ferramenta_rodando)
+    !(@saida.tocando? || @cliente_falando || @despedir || ferramenta_rodando?)
   end
 end
