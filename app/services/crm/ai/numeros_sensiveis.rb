@@ -73,13 +73,17 @@ module Crm::Ai::NumerosSensiveis
     [parte.first.first, parte.last[1], troca] if troca
   end
 
-  # O cartão seguido de um grupo de até 3 dígitos (o código de segurança): os finais vêm do cartão, e o código some
-  # junto. Testado antes da sequência inteira, que passaria no Luhn por acaso uma vez em dez e daria os finais errados.
-  # Grupo de 4 fica de fora: seria o último grupo de um cartão comum.
+  # O cartão seguido do código de segurança (3 dígitos; 4 no cartão de 15, o Amex): os finais vêm do cartão, e o
+  # código some junto. Testado antes da sequência inteira, que passaria no Luhn por acaso uma vez em dez e daria os
+  # finais errados. Grupo de 4 depois de outro tamanho fica de fora: seria o último grupo de um cartão comum.
   def cartao_com_codigo(parte)
-    return if parte.size < 2 || parte.last.last.size > 3
+    return if parte.size < 2
 
-    troca = troca_de(parte[0...-1].map(&:last).join, false)
+    cartao = parte[0...-1].map(&:last).join
+    codigo = parte.last.last.size
+    return unless codigo <= 3 || (codigo == 4 && cartao.size == 15)
+
+    troca = troca_de(cartao, false)
     [parte.first.first, parte.last[1], troca] if troca
   end
 

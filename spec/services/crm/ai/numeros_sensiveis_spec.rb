@@ -14,6 +14,7 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
       expect(described_class.ocultar('4111 1111 1111 1111 123')).to eq('[cartão final 1111]')
       # Os 19 dígitos juntos também passam no Luhn: os finais continuam os do cartão.
       expect(described_class.ocultar('4111 1111 1111 1111 102, validade 12/28')).to eq('[cartão final 1111], validade 12/28')
+      expect(described_class.ocultar('Amex 3782 822463 10005 1230')).to eq('Amex [cartão final 0005]')
     end
 
     it 'acha o cartão com espaço duplo, quebra de linha ou espaço não separável, e depois de um telefone', :aggregate_failures do
