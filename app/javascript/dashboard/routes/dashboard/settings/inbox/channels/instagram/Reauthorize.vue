@@ -9,7 +9,10 @@ import { useAlert } from 'dashboard/composables';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  // #3669: a tela do canal no desenho novo mostra a falha no cartão do topo; o aviso que some sozinho só repetiria.
+  avisoNoTopo: { type: Boolean, default: false },
 });
+const emit = defineEmits(['falhou']);
 const { t } = useI18n();
 
 const isRequestingAuthorization = ref(false);
@@ -28,7 +31,8 @@ async function requestAuthorization() {
 
     window.location.href = url;
   } catch (error) {
-    useAlert(t('INBOX_MGMT.ADD.INSTAGRAM.ERROR_AUTH'));
+    if (!props.avisoNoTopo) useAlert(t('INBOX_MGMT.ADD.INSTAGRAM.ERROR_AUTH'));
+    emit('falhou');
   } finally {
     isRequestingAuthorization.value = false;
   }
