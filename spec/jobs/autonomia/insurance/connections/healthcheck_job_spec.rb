@@ -32,16 +32,33 @@ RSpec.describe Autonomia::Insurance::Connections::HealthcheckJob, type: :job do
     expect(record.status).to eq('ready')
   end
 
-  it 'never rediscovers products: that is the heavy scan and stays manual' do
+  it 'never rediscovers products of a connection already read: that is the heavy scan and stays manual' do
     # Arrange
+    lida_em = 2.days.ago.change(usec: 0)
     record = connection(status: 'ready')
+    record.update!(last_capability_scan_at: lida_em)
 
     # Act
     described_class.new.perform
 
     # Assert — o ping é barato de propósito
     expect(record.reload.capabilities).to eq({})
-    expect(record.last_capability_scan_at).to be_nil
+    expect(record.last_capability_scan_at).to eq(lida_em)
+  end
+
+  # #3703, S1: quem conectou com o Aggilizador fora não ganhou o ScanJob do Conectar. Sem esta leitura, a
+  # conexão voltava `ready` sem produto e a tela dizia "nenhum produto liberado" pelo motivo errado.
+  it 'lê os produtos da conexão que nunca foi lida, quando ela volta a responder' do
+    # Arrange
+    record = connection(status: 'offline')
+
+    # Act
+    described_class.new.perform
+
+    # Assert
+    expect(record.reload.status).to eq('ready')
+    expect(record.last_capability_scan_at).to be_present
+    expect(record.capabilities['products']).to be_present
   end
 
   it 'leaves auth_required alone when the broker has to act, so a refused password is not retried' do

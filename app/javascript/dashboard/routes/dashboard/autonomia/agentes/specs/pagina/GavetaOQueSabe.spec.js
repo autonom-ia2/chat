@@ -353,8 +353,18 @@ describe('GavetaOQueSabe', () => {
 
     escolherArquivo({ name: 'grande.pdf', size: MAX_ARQUIVO + 1 });
     await flushPromises();
-    expect(no('[data-erro-arquivo]').textContent).toContain('SABE.GRANDE');
+    expect(no('[data-erro-arquivo]').textContent).toContain('SABE.GRANDE_ATE');
     expect(store.dispatch).not.toHaveBeenCalled();
+
+    // #3540 — Word, PowerPoint e planilha vão até 50 MB; o servidor confere de novo.
+    const word = { name: 'manual.DOCX', size: MAX_ARQUIVO + 1 };
+    escolherArquivo(word);
+    await flushPromises();
+    expect(store.dispatch).toHaveBeenCalledWith('autonomiaSources/create', {
+      agentId: 7,
+      descriptor: { file: word, kind: 'knowledge' },
+    });
+    store.dispatch.mockClear();
 
     const arquivo = { name: 'precos.pdf', size: 10 };
     escolherArquivo(arquivo);
@@ -755,23 +765,60 @@ describe('GavetaOQueSabe', () => {
       wrapper.unmount();
     });
 
-    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido', async () => {
+    // #3540 — o arquivo novo leva o lido em parte (`continuaDe`), e o cartão sai assim que ele chega.
+    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido, e a página tira o cartão', async () => {
       preparar([PRONTA]);
       const conferencias = conferenciasCom({ problemas: [PAGINAS] });
       const wrapper = montar({ fase2: true, conferencias });
-      await clicar('[data-acao="mandar-novo"]');
+      await clicar('[data-acao="mandar-resto"]');
       escolherArquivo(
         new File(['x'], 'resto.pdf', { type: 'application/pdf' })
       );
       await flushPromises();
       expect(store.dispatch).toHaveBeenCalledWith(
         'autonomiaSources/create',
-        expect.objectContaining({ agentId: 7 })
+        expect.objectContaining({
+          agentId: 7,
+          descriptor: expect.objectContaining({
+            continuaDe: PAGINAS.fontes[0],
+          }),
+        })
       );
+      // A página tira o cartão da fila (`continuou`), como no site.
+      expect(wrapper.emitted('continuou')).toEqual([[PAGINAS.fontes[0]]]);
       expect(store.dispatch).not.toHaveBeenCalledWith(
         'autonomiaSources/remove',
         expect.anything()
       );
+      wrapper.unmount();
+    });
+
+    // #3540 — "Já contei o que falta" pede confirmação (o cartão sai até a próxima leitura), e o aviso vem sozinho, sem o
+    // "Tudo certo" ao lado.
+    it('páginas de fora: "já contei" confirma antes, tira o cartão e avisa com o que Bia responde', async () => {
+      preparar([PRONTA]);
+      const conferencias = conferenciasCom({ problemas: [PAGINAS] });
+      conferencias.resolver.mockImplementation(async () => {
+        conferencias.problemas.value = [];
+      });
+      const wrapper = montar({ fase2: true, conferencias, podeContar: true });
+      await clicar('[data-acao="ja-contei"]');
+      expect(conferencias.resolver).not.toHaveBeenCalled();
+      const sim = todos('[data-confirmar]').find(
+        botao =>
+          botao.textContent.trim() ===
+          'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.CONFIRMAR'
+      );
+      sim.click();
+      await flushPromises();
+      expect(conferencias.resolver).toHaveBeenCalledWith(
+        'paginas-4',
+        'ja_contei'
+      );
+      expect(no('[data-aviso-do-cartao]').textContent.trim()).toBe(
+        'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO'
+      );
+      expect(no('[data-tudo-certo]')).toBeNull();
       wrapper.unmount();
     });
 

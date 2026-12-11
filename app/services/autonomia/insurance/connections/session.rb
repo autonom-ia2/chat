@@ -205,7 +205,8 @@ class Autonomia::Insurance::Connections::Session
     recusa = JSON.parse(bruto)
     return unless recusa['credencial'] == impressao_da_credencial
 
-    raise ::Autonomia::Insurance::Connector::Error.new(recusa['kind'].to_sym, recusa['message'], recusa['details'].to_h)
+    raise ::Autonomia::Insurance::Connector::Error.new(recusa['kind'].to_sym, recusa['message'], recusa['details'].to_h,
+                                                       causa: :recusa_recente)
   end
 
   def chave_da_recusa

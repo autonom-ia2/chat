@@ -1,0 +1,31 @@
+<script setup>
+// #3669 — quem só pode ver o canal (inbox_view sem inbox_manage) lê isso no alto de cada parte, com o nome de quem muda.
+// Até o servidor deixar quem só vê conectar de novo o mesmo número (#3686) e avisar quem resolve (#3688), o nome é o
+// caminho: a pessoa sabe a quem pedir.
+defineProps({
+  // "Ana Souza ou Bruno Lima"; vazio quando a lista da equipe não chegou.
+  quemMuda: { type: String, default: '' },
+});
+</script>
+
+<template>
+  <p
+    class="flex items-start gap-3 px-4 py-3 m-0 text-sm rounded-xl bg-n-alpha-1 text-n-slate-11 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+    data-aviso-so-ver
+  >
+    <span
+      class="i-lucide-lock size-4 shrink-0 mt-0.5 text-n-slate-11"
+      aria-hidden="true"
+    />
+    <span>
+      <strong class="font-semibold text-n-slate-12">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO') }}
+      </strong>
+      {{
+        quemMuda
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', { nomes: quemMuda })
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+      }}
+    </span>
+  </p>
+</template>

@@ -1,9 +1,12 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import InsuranceConnectionsTab from '../components/InsuranceConnectionsTab.vue';
 import InsuranceAgentTab from '../components/InsuranceAgentTab.vue';
+import CascaDaCotacao from '../components/casca/CascaDaCotacao.vue';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { useFlags } from '../../agentes/composables/useAgentesDoPost';
 
 // Página "Cotação" (PRD §8): um cabeçalho e duas abas — Conexões e Agente. Sem páginas
 // adicionais no MVP. Cada aba é uma rota nomeada própria para o sidebar marcar o item ativo.
@@ -16,6 +19,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 
 const tabs = computed(() => [
@@ -38,6 +42,33 @@ const pillClass = key =>
     ? 'bg-n-solid-2 text-n-slate-12 shadow-sm'
     : 'text-n-slate-11 hover:text-n-slate-12';
 
+// #3703/#3704 — com a flag, a página ganha o desenho novo (CascaDaCotacao). Sem ela, a tela de sempre, sem mudança.
+// A aba escolhida vai na URL (`?aba=conexao|agente`), para um link da tela levar direto a ela; sem a query, vale a rota.
+const telaNova = useFlags(FEATURE_FLAGS.COTACAO_TELA_NOVA);
+const ABA_DA_ROTA = { connections: 'conexao', agent: 'agente' };
+const ROTA_DA_ABA = {
+  conexao: 'autonomia_insurance_connections',
+  agente: 'autonomia_insurance_agent',
+};
+const aba = computed(() =>
+  ROTA_DA_ABA[route.query.aba] ? route.query.aba : ABA_DA_ROTA[props.tab]
+);
+// Link com `?aba` de outra rota (feito à mão): a página vai para a rota da aba, e o menu lateral marca a certa.
+watch(
+  () => [telaNova.value, route.query.aba, route.name],
+  () => {
+    const destino = ROTA_DA_ABA[route.query.aba];
+    if (telaNova.value && destino && route.name && route.name !== destino) {
+      router.replace({ name: destino, query: { aba: route.query.aba } });
+    }
+  },
+  { immediate: true }
+);
+const trocarAba = chave => {
+  if (chave === aba.value) return;
+  router.push({ name: ROTA_DA_ABA[chave], query: { aba: chave } });
+};
+
 const onTabChanged = item => {
   if (item.key === props.tab) return;
   router.push({ name: item.route });
@@ -45,7 +76,11 @@ const onTabChanged = item => {
 </script>
 
 <template>
-  <div class="flex flex-col w-full h-full overflow-hidden bg-n-background">
+  <CascaDaCotacao v-if="telaNova" :aba="aba" @trocar="trocarAba" />
+  <div
+    v-else
+    class="flex flex-col w-full h-full overflow-hidden bg-n-background"
+  >
     <header
       class="flex flex-col flex-shrink-0 gap-4 px-6 py-4 border-b border-n-weak"
     >

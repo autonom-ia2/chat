@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Some material needs your attention before continuing.",
       "BLOCKED_REVIEWING": "Reviewing your materials… this only takes a moment.",
       "BLOCKED_EMPTY": "Add a material or use 'Skip' if Iris doesn't need a knowledge base.",
-      "FAILED_REASON": "We couldn't read this file. Check that it's under 25MB, not password-protected and in a supported format (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON), then upload it again.",
+      "FAILED_REASON": "We couldn't read this file. Check that it's up to 25 MB (Word, PowerPoint and spreadsheets, up to 50 MB), not password-protected and in a supported format (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON), then upload it again.",
       "STEP_PROMPT": "Can I use your materials so Iris can learn? Attach files or skip this step."
     },
     "CHANNELS": {
@@ -1569,6 +1569,7 @@
           "SITE_MANDAR": "Send",
           "SITE_ERRO": "Check the website address. E.g.: www.yourstore.com",
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
+          "GRANDE_ATE": "This file is over {mb} MB. Try a smaller one or send only the part that matters.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
           "LIMITE": "There are already {n} files and websites, the maximum. To send this one, tap ⋯ next to one you no longer need and then Remove. Then tap Send.",
           "LIMITE_ARQUIVO": "There are already {n} files and websites, the maximum. To send this file, tap ⋯ next to one you no longer need and then Remove. Then choose the file again.",
@@ -1587,7 +1588,7 @@
           "TIRAR": "Remove",
           "TIRAR_TITULO": "Remove {nome}?",
           "TIRAR_TEXTO": "{agente} stops using what is in it.",
-          "TIRAR_TEXTO_JA_CONTEI": "{agente} could not read this site, so nothing changes in the service. What you told it in the conversation stays.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} could not read this site, so removing it changes nothing in the service. What you told it in the conversation stays.",
           "TIRAR_O_SITE": "Remove the site",
           "ERRO": "Could not save right now.",
           "ERRO_GARANTIA": "Nothing changed.",
@@ -1646,7 +1647,8 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "This file is too big",
-              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules.",
+              "TEXTO": "{nome} still does not know what is in it. Tell the chat what matters, like prices and rules.",
+              "TEXTO_SEM_CONVERSA": "{nome} doesn't know what is in it yet. Send a smaller file with just the prices and rules. A photo of the price table works too.",
               "TEXTO_SITE": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Tell the chat what matters, like prices and rules. Or open the address, save only the pages about prices and rules, and send that file.",
               "TEXTO_SITE_SEM_CONVERSA": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Open the address, save only the pages about prices and rules, and send that file."
             },
@@ -1720,7 +1722,8 @@
               "ENDERECO": "Fix the address",
               "LER": "Read again",
               "FOTO": "Send another photo",
-              "JA_CONTEI": "I already told it, remove this site"
+              "JA_CONTEI": "I already told it, remove this site",
+              "JA_CONTEI_ARQUIVO": "I already told it, remove this file"
             },
             "FALTOU": {
               "PRECOS": "prices",
@@ -1759,7 +1762,9 @@
             "NAO_LIDAS": "One address on the site had nothing to read and was left out. | {n} addresses on the site had nothing to read and were left out.",
             "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in a new line, at the top of the list. | I'm reading the {n} missing ones. They show up in a new line, at the top of the list."
           },
-          "NO_CARTAO": "What to do is in the card above."
+          "NO_CARTAO": "What to do is in the card above.",
+          "TIRAR_TEXTO_JA_CONTEI_ARQUIVO": "{agente} could not read this file, so removing it changes nothing in the service. What you told it in the conversation stays.",
+          "TIRAR_O_ARQUIVO": "Remove the file"
         },
         "ONDE": {
           "TITULO": "Where and when {nome} answers",
@@ -2102,13 +2107,32 @@
               "TEXTO": "{agente} uses what was read. The rest was left out because {motivos}.",
               "TITULO_SEM_TOTAL": "Part of {nome} was left out",
               "TEXTO_SEM_TOTAL": "{agente} uses what was read. The rest was left out because {motivos}.",
+              "TITULO_SLIDES": "I read {lidas} of the {total} slides of {nome}",
+              "TEXTO_SLIDES": "{agente} already answers with the first slide. From slide 2 to {total}, {agente} does not know yet what is there. | {agente} already answers with slides 1 to {lidas}. From slide {proximo} to {total}, {agente} does not know yet what is there.",
+              "TITULO_PARTE": "I read only the beginning of {nome}",
+              "TEXTO_PARTE": "The file is too long for me to read in full. {agente} already answers with the beginning, but does not know yet what is at the end.",
               "MANDAR": "Send the rest in another file",
               "MOTIVO": {
                 "LIMITE": "the file has more pages than can be read at once",
                 "GRANDE": "some pages are too large to read",
                 "TEMPO": "the reading took longer than allowed",
                 "FALHA": "some pages could not be read"
-              }
+              },
+              "TEXTO_PARTE_ATE": "The file is too long for me to read in full. I stopped at “{ate}”. {agente} already answers with what comes before, but does not know yet what comes after.",
+              "MANDAR_SLIDES": "Send slides {proximo} to {total}",
+              "MANDAR_PARTE": "Send what is missing",
+              "JA_CONTEI": "I already told what is missing",
+              "PRONTO": "Done. {agente} uses the pages I read and what you told in the chat.",
+              "PRONTO_SLIDES": "Done. {agente} uses the first slide and what you told in the chat. | Done. {agente} uses slides 1 to {lidas} and what you told in the chat.",
+              "PRONTO_PARTE": "Done. {agente} uses the beginning of the file and what you told in the chat.",
+              "DICA_SLIDES": "A photo or a screenshot of the missing slides works too.",
+              "DICA_PARTE": "A photo or a screenshot of what is missing works too.",
+              "CONFIRMAR_TITULO": "Did you already tell the chat what is missing in {nome}?",
+              "CONFIRMAR_TEXTO": "{agente} starts answering with what I read and what you told, and this notice leaves the list. If you have not told it yet, tap Back and then “Tell in the chat”.",
+              "CONFIRMAR": "Yes, I told it",
+              "VOLTAR": "Back",
+              "ERRO": "Could not remove this notice right now.",
+              "ERRO_GARANTIA": "Nothing changed: {agente} keeps answering with what I already read. The notice stays in the list until it works."
             },
             "SITE": {
               "TITULO": "I read {lidas} of the {total} pages of {site}",
@@ -2132,7 +2156,7 @@
             },
             "QUEM_CUIDA": "{n} thing in the material needs whoever manages the account. {agente} keeps answering with the rest. | {n} things in the material need whoever manages the account. {agente} keeps answering with the rest."
           },
-          "TUDO_CERTO": "All good. {nome} uses all the material with your customers."
+          "TUDO_CERTO": "All good. {nome} already uses the material with your customers."
         },
         "ATENDIMENTO": {
           "TITULO": "Address and phone",
@@ -2455,7 +2479,7 @@
           "ATENCAO": "I could not read this file",
           "ATENCAO_SITE": "I could not read this site",
           "ATENCAO_TEXTO": "Send another file or tell me in the conversation.",
-          "GRANDE": "This file is over 25 MB. Try a smaller one.",
+          "GRANDE": "This file is over {mb} MB. Try a smaller one.",
           "MANDAR_OUTRO": "Send another",
           "TIRAR": "Remove",
           "TIRAR_ARIA": "Remove {nome}",
@@ -2574,7 +2598,7 @@
           "VAZIO": "Nothing here yet. Send a menu, a price list or your website address.",
           "ADICIONAR": "Add a file or website",
           "SITE_EXEMPLO": "www.yourstore.com",
-          "GRANDE_TEXTO": "This file is over 25 MB. Remove it and send a smaller one.",
+          "GRANDE_TEXTO": "This file is over {mb} MB. Remove it and send a smaller one.",
           "TIRAR_TITULO": "Remove {item}?",
           "TIRAR_TEXTO": "{nome} stops using what is in it. It leaves the conversation too.",
           "TIRAR": "Remove",
@@ -4909,7 +4933,7 @@
         "AJUDA": "Choose how the agent explains the insurance. Either way it only says what is in the official rules and quotes with the customer's data.",
         "AJUDA_DO_AGENTE": "Choose how {nome} explains the insurance. Either way, it only says what is in the official rules and quotes with the customer's data.",
         "CONSULTIVO": "Consultative",
-        "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
+        "CONSULTIVO_TEXTO": "When the customer has a doubt, explains the coverage before quoting.",
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
         "ERRO": "Choose one of the two ways of serving: consultative or objective.",
@@ -4986,7 +5010,7 @@
         },
         "ERRO": "This list changed while the screen was open. The new list is already here: check it and turn on what you want.",
         "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
-        "CONVITE": "Tap Change to choose others.",
+        "CONVITE": "Tap Change to choose other questions.",
         "ERRO_GRAVAR": "Couldn't save. The question went back to how it was. Tap it again.",
         "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account.",
         "ERRO_RELER": "This list changed while the screen was open, and we couldn't bring the new one. Tap Load the list again.",
