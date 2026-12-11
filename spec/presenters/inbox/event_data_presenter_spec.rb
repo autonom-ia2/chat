@@ -31,7 +31,7 @@ RSpec.describe Inbox::EventDataPresenter do
   it 'leaves the API channel credentials out' do
     channel = create(:channel_api, account: account, secret: 'api-secret-3726')
 
-    payloads(channel.inbox).each { |json| expect(json).not_to include(channel.hmac_token, 'api-secret-3726') }
+    payloads(channel.inbox).each { |json| expect(json).not_to include(channel.hmac_token, channel.secret) }
     serialized_channels(channel.inbox).each do |serialized|
       expect(serialized).not_to include('hmac_token', 'secret')
       expect(serialized).to include('webhook_url' => 'http://example.com')

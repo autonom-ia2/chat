@@ -10,7 +10,7 @@ module Channelable
     twitter_access_token twitter_access_token_secret
   ].freeze
   SENSITIVE_PROVIDER_CONFIG_KEYS = %w[
-    api_key api_secret app_secret access_token refresh_token webhook_verify_token webhook_token verification_pin
+    api_key api_secret client_secret app_secret access_token refresh_token webhook_verify_token webhook_token verification_pin
     callback_password
   ].freeze
 
