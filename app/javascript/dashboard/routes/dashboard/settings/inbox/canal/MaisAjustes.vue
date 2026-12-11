@@ -700,9 +700,7 @@ const BOTAO_CONTORNO =
         @tentar="nomeNasRespostas.tentar"
       />
 
-      <div
-        class="flex flex-col w-full max-w-xl gap-1.5 pt-5 border-t border-n-weak"
-      >
+      <div class="flex flex-col w-full max-w-xl gap-1.5">
         <label
           for="ajustes-nome-da-empresa"
           class="text-sm font-medium text-n-slate-12"
