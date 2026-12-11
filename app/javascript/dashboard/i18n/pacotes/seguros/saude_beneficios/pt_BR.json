@@ -692,7 +692,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
         },
         "TESTE": {
