@@ -61,6 +61,7 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import QuemAtende from './canal/partes/QuemAtende.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import {
   VISAO_GERAL,
@@ -118,6 +119,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    QuemAtende,
     ConexaoDoCelular,
     SettingsToggleSection,
     SettingsFieldSection,
@@ -978,7 +980,7 @@ export default {
       const parte = this.partesDoCanal.find(
         ({ chave: chaveDaParte }) => chaveDaParte === this.parteAtual
       );
-      return Boolean(parte?.abas.includes(chave));
+      return Boolean(parte && !parte.refeita && parte.abas.includes(chave));
     },
     destinoDaParte(chave) {
       return {
@@ -1363,6 +1365,11 @@ export default {
               }}
             </p>
           </header>
+          <QuemAtende
+            v-if="canalConectadoNovo && parteAtual === 'quem-atende'"
+            class="mx-6"
+            :inbox="inbox"
+          />
           <template v-if="!canalConectadoNovo || ehVisaoGeral">
             <InboxReconnectionRequired
               v-if="isBandwidthInbox && !inbox.bandwidth_oauth_enabled"

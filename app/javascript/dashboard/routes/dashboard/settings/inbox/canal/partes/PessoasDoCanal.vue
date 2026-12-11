@@ -1,0 +1,280 @@
+<script setup>
+// #3669 — "Pessoas da equipe neste canal": a aba "Agentes" (Usuários) virou uma lista com caixas de marcar, igual ao
+// passo Quem atende da jornada Conectar (#3651). Lista salva no botão do cartão (decisão 3A). Ninguém marcado: o botão
+// trava e diz por quê (tela 79). Não salvou: o aviso fica no cartão e as marcações continuam (tela 80).
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useStore, useMapGetter } from 'dashboard/composables/store';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
+import { usePodeAbrir } from 'dashboard/components-next/sidebar/fork/usePodeAbrir';
+import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import AvisoQuemVeNoCrm from '../../settingsPage/components/AvisoQuemVeNoCrm.vue';
+import CartaoDaParte from './CartaoDaParte.vue';
+import NaoCarregou from './NaoCarregou.vue';
+import NaoSalvou from './NaoSalvou.vue';
+import { useCarga } from './useCarga';
+
+const props = defineProps({
+  inbox: { type: Object, required: true },
+  podeMudar: { type: Boolean, default: false },
+});
+
+const { t } = useI18n();
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tp = (chave, valores) =>
+  t(`CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.${chave}`, valores);
+
+const store = useStore();
+const equipe = useMapGetter('agents/getAgents');
+const eu = useMapGetter('getCurrentUser');
+const { podeAbrir } = usePodeAbrir();
+
+// Quem atende hoje (salvo) e o que está marcado na tela.
+const salvos = ref([]);
+const marcados = ref([]);
+
+const buscar = async () => {
+  const [chegou, { data }] = await Promise.all([
+    store.dispatch('agents/get'),
+    InboxMembersAPI.show(props.inbox.id),
+  ]);
+  if (!chegou) throw new Error('agents');
+  salvos.value = (data.payload || []).map(pessoa => pessoa.id);
+  marcados.value = [...salvos.value];
+};
+const { estado: carga, parada, carregar } = useCarga(buscar);
+
+const STATUS = ['online', 'busy', 'offline'];
+const pessoas = computed(() =>
+  [...equipe.value]
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    .map(pessoa => ({
+      id: pessoa.id,
+      nome:
+        pessoa.id === eu.value?.id
+          ? tp('VOCE', { nome: pessoa.name })
+          : pessoa.name,
+      foto: pessoa.thumbnail || pessoa.avatar_url || '',
+      nomeDaFoto: pessoa.name,
+      papel:
+        pessoa.role === 'administrator'
+          ? tp('PAPEL.ADMIN')
+          : tp('PAPEL.ATENDENTE'),
+      status: STATUS.includes(pessoa.availability_status)
+        ? pessoa.availability_status
+        : 'offline',
+    }))
+);
+
+const todas = computed(
+  () =>
+    pessoas.value.length > 0 &&
+    pessoas.value.every(pessoa => marcados.value.includes(pessoa.id))
+);
+const algumas = computed(() => marcados.value.length > 0 && !todas.value);
+const ninguem = computed(
+  () => carga.value === 'pronta' && marcados.value.length === 0
+);
+const mudou = computed(
+  () =>
+    marcados.value.length !== salvos.value.length ||
+    marcados.value.some(id => !salvos.value.includes(id))
+);
+
+const salvando = ref(false);
+const naoSalvou = ref(false);
+const salvou = ref(false);
+
+const alternar = id => {
+  salvou.value = false;
+  marcados.value = marcados.value.includes(id)
+    ? marcados.value.filter(marcado => marcado !== id)
+    : [...marcados.value, id];
+};
+const alternarTodas = () => {
+  salvou.value = false;
+  marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
+};
+
+const salvar = async () => {
+  if (salvando.value || ninguem.value) return;
+  salvando.value = true;
+  naoSalvou.value = false;
+  try {
+    const lista = [...marcados.value];
+    await InboxMembersAPI.update({ inboxId: props.inbox.id, agentList: lista });
+    salvos.value = lista;
+    salvou.value = true;
+  } catch {
+    naoSalvou.value = true;
+  } finally {
+    salvando.value = false;
+  }
+};
+
+const rotaDeConvidar = { name: 'agent_list' };
+const podeConvidar = computed(
+  () => props.podeMudar && podeAbrir(rotaDeConvidar)
+);
+
+const SELO = {
+  online: 'bg-n-teal-3 text-n-teal-11',
+  busy: 'bg-n-amber-3 text-n-amber-11',
+  offline: 'bg-n-slate-3 text-n-slate-11',
+};
+</script>
+
+<template>
+  <CartaoDaParte
+    data-pessoas-do-canal
+    :titulo="tp('TITULO')"
+    :apoio="tp('APOIO')"
+  >
+    <template v-if="carga === 'carregando' && !salvos.length">
+      <p role="status" class="sr-only">{{ tp('CARREGANDO') }}</p>
+      <div
+        data-esqueleto
+        aria-hidden="true"
+        class="flex flex-col gap-px overflow-hidden rounded-xl ring-1 ring-inset ring-n-weak"
+      >
+        <span
+          v-for="n in 3"
+          :key="n"
+          class="flex items-center gap-3 px-4 h-16 bg-n-solid-1"
+        >
+          <span
+            class="rounded-full size-10 bg-n-slate-3 motion-safe:animate-pulse"
+          />
+          <span
+            class="w-1/3 h-4 rounded-lg bg-n-slate-3 motion-safe:animate-pulse"
+          />
+        </span>
+      </div>
+    </template>
+
+    <NaoCarregou
+      v-else-if="carga === 'falhou'"
+      :titulo="tp('NAO_CARREGOU')"
+      :caixa="inbox"
+      :parada="parada"
+      motivo="EQUIPE_NAO_CARREGOU"
+      @carregar="carregar"
+    />
+
+    <template v-else>
+      <AvisoDaJornada
+        v-if="ninguem && podeMudar"
+        data-ninguem
+        icone="i-lucide-user-x"
+        :titulo="tp('NINGUEM.TITULO')"
+        :texto="tp('NINGUEM.TEXTO')"
+      />
+      <NaoSalvou
+        v-if="naoSalvou"
+        :caixa="inbox"
+        :salvando="salvando"
+        @tentar="salvar"
+      />
+
+      <ul
+        data-pessoas
+        class="flex flex-col p-0 m-0 overflow-hidden list-none divide-y rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 divide-n-weak"
+      >
+        <li v-if="pessoas.length > 1" class="bg-n-alpha-1">
+          <label
+            data-todas
+            class="flex items-center gap-4 px-4 min-h-14 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+            :class="podeMudar ? 'cursor-pointer' : ''"
+          >
+            <Checkbox
+              :model-value="todas"
+              :indeterminate="algumas"
+              :disabled="!podeMudar"
+              @update:model-value="alternarTodas"
+            />
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ tp('TODAS') }}
+            </span>
+          </label>
+        </li>
+        <li v-for="pessoa in pessoas" :key="pessoa.id">
+          <label
+            :data-pessoa="pessoa.id"
+            class="flex items-center gap-4 px-4 py-2 min-h-16 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+            :class="podeMudar ? 'cursor-pointer hover:bg-n-alpha-1' : ''"
+          >
+            <Checkbox
+              :model-value="marcados.includes(pessoa.id)"
+              :disabled="!podeMudar"
+              @update:model-value="alternar(pessoa.id)"
+            />
+            <Avatar
+              :name="pessoa.nomeDaFoto"
+              :src="pessoa.foto"
+              :size="36"
+              rounded-full
+            />
+            <span class="flex flex-col flex-1 min-w-0">
+              <span class="text-base break-words text-n-slate-12">
+                {{ pessoa.nome }}
+              </span>
+              <span class="text-sm text-n-slate-11">{{ pessoa.papel }}</span>
+            </span>
+            <span
+              :data-status="pessoa.status"
+              class="px-2 py-0.5 text-xs font-semibold rounded-full shrink-0"
+              :class="SELO[pessoa.status]"
+            >
+              {{ tp(`STATUS.${pessoa.status.toUpperCase()}`) }}
+            </span>
+          </label>
+        </li>
+      </ul>
+
+      <div
+        v-if="podeMudar"
+        class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+      >
+        <BotaoDaJornada
+          data-salvar-pessoas
+          :carregando="salvando"
+          :aria-disabled="ninguem || undefined"
+          :class="ninguem ? 'opacity-50 cursor-not-allowed' : ''"
+          :rotulo="tp('SALVAR')"
+          @click="salvar"
+        />
+        <p
+          v-if="salvou && !mudou"
+          role="status"
+          data-pessoas-salvas
+          class="inline-flex items-center gap-1.5 m-0 text-sm font-medium text-n-teal-11"
+        >
+          <span class="i-lucide-check size-4" aria-hidden="true" />
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.SALVO') }}
+        </p>
+        <p
+          v-else-if="mudou && !ninguem && !naoSalvou"
+          data-falta-salvar
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ tp('FALTA_SALVAR') }}
+        </p>
+        <router-link
+          v-if="podeConvidar"
+          :to="rotaDeConvidar"
+          data-convidar
+          class="inline-flex items-center px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        >
+          {{ tp('CONVIDAR') }}
+        </router-link>
+      </div>
+      <AvisoQuemVeNoCrm
+        :inbox-id="inbox.id"
+        class="empty:hidden [&>aside]:mb-0"
+      />
+    </template>
+  </CartaoDaParte>
+</template>

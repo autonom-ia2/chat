@@ -991,6 +991,82 @@
         "PONTO_VERMELHO": "needs you",
         "PONTO_AMBAR": "our team is fixing it"
       },
+      "QUEM_ATENDE": {
+        "SALVANDO": "Saving…",
+        "SALVO": "Saved",
+        "DESFAZER": "Undo",
+        "DESFEITO": "Undone. It's back to how it was.",
+        "NAO_SALVOU": {
+          "TITULO": "Couldn't save",
+          "TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
+          "BOTAO": "Try again"
+        },
+        "NAO_CARREGOU": {
+          "TEXTO": "It may be the internet. We'll try again by ourselves in 10 seconds.",
+          "PARADA": "Tap Load now. If it doesn't open, ask support for help.",
+          "BOTAO": "Load now"
+        },
+        "PRIMEIRO": {
+          "TITULO": "Who answers first",
+          "APOIO": "When a customer sends a message through this channel.",
+          "CARREGANDO": "Loading who answers first",
+          "NAO_CARREGOU": "Couldn't see who answers first right now",
+          "IA_NOME": "{nome}, AI agent",
+          "IA_TEXTO": "Answers right away. Hands over to the team when needed.",
+          "SO_PESSOAS": "Only the team",
+          "SO_PESSOAS_TEXTO": "The conversation goes straight to the people checked below.",
+          "NAO_TROCOU": "Couldn't switch. Nothing changed in this channel.",
+          "SO_QUEM_CUIDA": "To switch this channel's AI agent, talk to whoever manages AI agents at your company.",
+          "ABRIR": "Open {nome}",
+          "SEM_IA": {
+            "TITULO": "You don't have an AI agent yet",
+            "TEXTO": "An AI agent answers right away and hands over to the team when needed. Meanwhile, the people checked below answer.",
+            "CRIAR": "Create an AI agent",
+            "QUEM_CRIA": "Whoever manages AI agents at your company can create one."
+          }
+        },
+        "PESSOAS": {
+          "TITULO": "Team members in this channel",
+          "APOIO": "Only the people checked see and answer this channel's conversations. Administrators always see everything.",
+          "CARREGANDO": "Loading the team",
+          "NAO_CARREGOU": "Couldn't see the team right now",
+          "TODAS": "Everyone on the team",
+          "VOCE": "{nome} (you)",
+          "PAPEL": {
+            "ADMIN": "Administrator",
+            "ATENDENTE": "Agent"
+          },
+          "STATUS": {
+            "ONLINE": "Online",
+            "BUSY": "Busy",
+            "OFFLINE": "Away"
+          },
+          "NINGUEM": {
+            "TITULO": "Check at least one person",
+            "TEXTO": "With nobody checked, this channel's conversations have no one to answer them."
+          },
+          "SALVAR": "Save team",
+          "FALTA_SALVAR": "You changed who is checked. Tap Save team.",
+          "CONVIDAR": "Someone missing? Invite them to the team"
+        },
+        "DIVISAO": {
+          "TITULO": "How conversations are split",
+          "SOZINHO": "Split conversations automatically",
+          "SOZINHO_TEXTO": "Each new conversation goes to one online person, one at a time. Off, whoever is free picks it up.",
+          "MAXIMO": "Maximum open conversations per person",
+          "MAXIMO_TEXTO": "Whoever reaches the limit stops receiving until they resolve one.",
+          "SEM_LIMITE": "No limit",
+          "MENOS": "Lower the maximum conversations per person",
+          "MAIS": "Raise the maximum conversations per person",
+          "REGRA": {
+            "NOME": "Rule in use: {nome}",
+            "PADRAO": "Rule in use: the account default"
+          },
+          "ONDE_FICA": "Rules for splitting across teams, limits per person and round robin live in",
+          "ATRIBUICAO": "Assignment",
+          "ATRIBUICAO_SEM_LINK": "Assignment, with whoever manages conversation distribution at your company."
+        }
+      },
       "PARTES": {
         "visao-geral": {
           "NOME": "Overview",

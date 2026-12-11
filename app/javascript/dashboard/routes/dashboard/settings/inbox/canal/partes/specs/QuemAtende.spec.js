@@ -1,0 +1,501 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import QuemAtende from '../QuemAtende.vue';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import QuemAtendeAPI from 'dashboard/api/autonomia/quemAtende';
+import AgentBotsAPI from 'dashboard/api/agentBots';
+import InboxesAPI from 'dashboard/api/inboxes';
+import assignmentPoliciesAPI from 'dashboard/api/assignmentPolicies';
+import { PAUSA_MS } from '../useSalvarNaHora';
+import { NOVA_TENTATIVA_MS } from '../useCarga';
+import { CANAL, EU, BRUNO, CARLA, criarLoja, global } from './apoio';
+
+// #3669 — a parte Quem atende: quem responde primeiro (piloto e robôs), as pessoas do canal e a divisão automática.
+
+vi.mock('vue-i18n', async () => {
+  const { traduzir } = await import('./apoio');
+  return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
+});
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { accountId: '7' }, query: {} }),
+  useRouter: () => ({
+    push: vi.fn(),
+    resolve: to => ({ meta: { permissions: [to.name] } }),
+  }),
+}));
+const { permissoes, rotasAbertas } = vi.hoisted(() => ({
+  permissoes: new Set(),
+  rotasAbertas: new Set(),
+}));
+vi.mock('dashboard/composables/useCanManage', async () => {
+  const { computed } = await import('vue');
+  return {
+    usePermissionGranted: chave => computed(() => permissoes.has(chave)),
+  };
+});
+vi.mock('dashboard/components-next/sidebar/fork/usePodeAbrir', () => ({
+  usePodeAbrir: () => ({ podeAbrir: to => rotasAbertas.has(to.name) }),
+}));
+vi.mock('dashboard/composables/useConfig', () => ({
+  useConfig: () => ({ isEnterprise: true }),
+}));
+vi.mock('dashboard/api/inboxMembers', () => ({
+  default: { show: vi.fn(), update: vi.fn() },
+}));
+vi.mock('dashboard/api/autonomia/quemAtende', () => ({
+  default: { daCaixa: vi.fn(), trocar: vi.fn() },
+}));
+vi.mock('dashboard/api/agentBots', () => ({ default: { get: vi.fn() } }));
+vi.mock('dashboard/api/inboxes', () => ({
+  default: { getAgentBot: vi.fn(), setAgentBot: vi.fn() },
+}));
+vi.mock('dashboard/api/assignmentPolicies', () => ({
+  default: { getInboxPolicy: vi.fn() },
+}));
+
+const BIA = { tipo: 'plataforma', id: 9, name: 'Bia', papel: 'porta' };
+const LEO = { tipo: 'plataforma', id: 10, name: 'Leo', recusa: null };
+const leitura = (agentes = [BIA], opcoes = [LEO]) => ({
+  data: { agentes, primeiro: agentes[0] || null, opcoes },
+});
+
+const estado = {};
+const atualizar = vi.fn();
+const montar = async (canal = CANAL) => {
+  const wrapper = mount(QuemAtende, {
+    props: { inbox: canal },
+    global: global(criarLoja(estado, { 'inboxes/updateInbox': atualizar })),
+  });
+  await flushPromises();
+  return wrapper;
+};
+const caixa = (wrapper, id) =>
+  wrapper.find(`[data-pessoa="${id}"] input[type="checkbox"]`);
+const opcao = (wrapper, chave) =>
+  wrapper.find(`[data-opcao="${chave}"] input[type="radio"]`);
+const esperarPausa = async () => {
+  vi.advanceTimersByTime(PAUSA_MS);
+  await flushPromises();
+};
+
+describe('Quem atende (canal conectado)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(estado, {
+      flags: ['agent_bots'],
+      piloto: true,
+      equipe: [EU, BRUNO, CARLA],
+      equipeChega: true,
+    });
+    permissoes.clear();
+    permissoes.add('inbox_manage').add('autonomia_manage');
+    rotasAbertas.clear();
+    ['autonomia_agent_panel', 'agent_list', 'assignment_policy_index'].forEach(
+      nome => rotasAbertas.add(nome)
+    );
+    atualizar.mockReset();
+    InboxMembersAPI.show.mockReset();
+    InboxMembersAPI.show.mockResolvedValue({
+      data: { payload: [{ id: EU.id }, { id: BRUNO.id }] },
+    });
+    InboxMembersAPI.update.mockReset();
+    InboxMembersAPI.update.mockResolvedValue({});
+    QuemAtendeAPI.daCaixa.mockReset();
+    QuemAtendeAPI.daCaixa.mockResolvedValue(leitura());
+    QuemAtendeAPI.trocar.mockReset();
+    AgentBotsAPI.get.mockReset();
+    InboxesAPI.getAgentBot.mockReset();
+    InboxesAPI.setAgentBot.mockReset();
+    assignmentPoliciesAPI.getInboxPolicy.mockReset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  describe('Quem responde primeiro', () => {
+    it('mostra o agente de IA marcado, as outras opções e o link para abrir', async () => {
+      const wrapper = await montar();
+      expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
+      expect(wrapper.find('[data-opcao="plataforma:9"]').text()).toContain(
+        'Bia, agente de IA'
+      );
+      expect(wrapper.find('[data-opcao="plataforma:10"]').exists()).toBe(true);
+      expect(wrapper.find('[data-opcao="ninguem"]').text()).toContain(
+        'Só as pessoas da equipe'
+      );
+      expect(wrapper.find('[data-abrir-agente]').text()).toBe('Abrir Bia');
+    });
+
+    it('escolher salva na hora, depois da pausa, e Desfazer volta como estava', async () => {
+      QuemAtendeAPI.trocar
+        .mockResolvedValueOnce(leitura([], [BIA, LEO]))
+        .mockResolvedValueOnce(leitura());
+      const wrapper = await montar();
+      await opcao(wrapper, 'ninguem').trigger('change');
+      expect(QuemAtendeAPI.trocar).not.toHaveBeenCalled();
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenCalledWith(42, null);
+      expect(wrapper.find('[data-salvo-desfazer]').text()).toContain('Salvo');
+
+      await wrapper.find('[data-desfazer]').trigger('click');
+      await flushPromises();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, {
+        tipo: 'plataforma',
+        id: 9,
+      });
+      expect(wrapper.find('[data-salvo-desfazer]').text()).toContain(
+        'Desfeito'
+      );
+      expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
+    });
+
+    it('não salvou: a escolha continua na tela e Tentar de novo grava de novo', async () => {
+      QuemAtendeAPI.trocar
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce(leitura([LEO], [BIA]));
+      const wrapper = await montar();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      expect(wrapper.find('[data-nao-salvou]').text()).toContain(
+        'Não deu para salvar'
+      );
+      expect(opcao(wrapper, 'plataforma:10').element.checked).toBe(true);
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(QuemAtendeAPI.trocar).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-nao-salvou]').exists()).toBe(false);
+    });
+
+    it('a recusa do servidor aparece na opção, antes do toque, e a opção trava', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(
+        leitura([BIA], [{ ...LEO, recusa: 'agente_parado' }])
+      );
+      const wrapper = await montar();
+      expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
+        'Este agente está parado'
+      );
+      expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
+    });
+
+    it('recusa na hora da troca: diz o motivo e volta a marcar quem atende', async () => {
+      QuemAtendeAPI.trocar.mockRejectedValueOnce({
+        response: { status: 422, data: { code: 'agente_rascunho' } },
+      });
+      const wrapper = await montar();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      expect(wrapper.find('[data-recusa]').text()).toContain(
+        'A criação deste agente ainda não terminou'
+      );
+      expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
+    });
+
+    it('a escolha mais nova não pula para trás quando a anterior responde', async () => {
+      let responder;
+      QuemAtendeAPI.trocar
+        .mockImplementationOnce(
+          () =>
+            new Promise(resolve => {
+              responder = resolve;
+            })
+        )
+        .mockResolvedValueOnce(leitura([], [BIA, LEO]));
+      const wrapper = await montar();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      await opcao(wrapper, 'ninguem').trigger('change');
+      await esperarPausa();
+      responder(leitura([{ ...LEO, papel: 'porta' }], [BIA]));
+      // Na fila: a opção não volta para o Leo enquanto "só as pessoas" espera a vez.
+      expect(opcao(wrapper, 'ninguem').element.checked).toBe(true);
+      await flushPromises();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, null);
+      expect(opcao(wrapper, 'ninguem').element.checked).toBe(true);
+    });
+
+    it('a opção que sumiu da lista no meio não vira só as pessoas', async () => {
+      let responder;
+      QuemAtendeAPI.trocar.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            responder = resolve;
+          })
+      );
+      const wrapper = await montar();
+      await opcao(wrapper, 'ninguem').trigger('change');
+      await esperarPausa();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      // A resposta da primeira troca já não traz o Leo.
+      responder(leitura([], [BIA]));
+      await flushPromises();
+      expect(QuemAtendeAPI.trocar).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-nao-salvou]').exists()).toBe(true);
+    });
+
+    it('sem agente de IA na conta: o caminho para criar um (tela 78)', async () => {
+      rotasAbertas.add('autonomia_agents_builder');
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], []));
+      const wrapper = await montar();
+      expect(wrapper.find('[data-sem-ia]').text()).toContain(
+        'Você ainda não tem um agente de IA'
+      );
+      expect(wrapper.find('[data-criar-agente]').exists()).toBe(true);
+      expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    });
+
+    it('sem autonomia_manage, não troca um agente da plataforma e diz com quem falar', async () => {
+      permissoes.delete('autonomia_manage');
+      const wrapper = await montar();
+      expect(opcao(wrapper, 'plataforma:9').element.disabled).toBe(true);
+      expect(wrapper.find('[data-so-quem-cuida]').exists()).toBe(true);
+    });
+
+    it('conta sem o piloto: os robôs da conta, com a mesma escolha que salva na hora', async () => {
+      estado.piloto = false;
+      AgentBotsAPI.get.mockResolvedValue({
+        data: [
+          { id: 5, name: 'Robô Vendas' },
+          { id: 6, name: 'Robô Suporte' },
+        ],
+      });
+      InboxesAPI.getAgentBot.mockResolvedValue({
+        data: { agent_bot: { id: 5 } },
+      });
+      InboxesAPI.setAgentBot.mockResolvedValue({});
+      const wrapper = await montar();
+      expect(opcao(wrapper, 'webhook:5').element.checked).toBe(true);
+      await opcao(wrapper, 'webhook:6').trigger('change');
+      await esperarPausa();
+      expect(InboxesAPI.setAgentBot).toHaveBeenCalledWith(42, 6);
+      await opcao(wrapper, 'ninguem').trigger('change');
+      await esperarPausa();
+      expect(InboxesAPI.setAgentBot).toHaveBeenLastCalledWith(42, null);
+    });
+
+    it('sem a flag de robôs, o cartão não aparece', async () => {
+      estado.flags = [];
+      const wrapper = await montar();
+      expect(wrapper.find('[data-quem-responde-primeiro]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-pessoas-do-canal]').exists()).toBe(true);
+    });
+
+    it('não abriu: tenta de novo sozinho em 10 segundos e oferece Carregar agora', async () => {
+      QuemAtendeAPI.daCaixa.mockRejectedValueOnce(new Error('rede'));
+      const wrapper = await montar();
+      const cartao = wrapper.find('[data-quem-responde-primeiro]');
+      expect(cartao.find('[data-nao-carregou]').text()).toContain(
+        'Tentamos de novo sozinhos em 10 segundos'
+      );
+      vi.advanceTimersByTime(NOVA_TENTATIVA_MS);
+      await flushPromises();
+      expect(QuemAtendeAPI.daCaixa).toHaveBeenCalledTimes(2);
+      expect(cartao.find('[data-opcoes]').exists()).toBe(true);
+    });
+  });
+
+  describe('Pessoas da equipe neste canal', () => {
+    it('lista a equipe em ordem, marca quem atende hoje e mostra quem está online', async () => {
+      const wrapper = await montar();
+      const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
+      expect(nomes[0]).toContain('Ana Souza (você)');
+      expect(nomes[0]).toContain('Administrador');
+      expect(nomes[2]).toContain('Atendente');
+      expect(caixa(wrapper, EU.id).element.checked).toBe(true);
+      expect(caixa(wrapper, CARLA.id).element.checked).toBe(false);
+      expect(
+        wrapper.find(`[data-pessoa="${CARLA.id}"] [data-status]`).text()
+      ).toBe('Ausente');
+    });
+
+    it('salva no botão do cartão e diz Salvo', async () => {
+      const wrapper = await montar();
+      await caixa(wrapper, CARLA.id).setValue(true);
+      expect(wrapper.find('[data-falta-salvar]').exists()).toBe(true);
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+        inboxId: 42,
+        agentList: [EU.id, BRUNO.id, CARLA.id],
+      });
+      expect(wrapper.find('[data-pessoas-salvas]').text()).toContain('Salvo');
+    });
+
+    it('ninguém marcado: diz o que falta e não salva (tela 79)', async () => {
+      const wrapper = await montar();
+      await wrapper.find('[data-todas] input').setValue(true);
+      await wrapper.find('[data-todas] input').setValue(false);
+      expect(wrapper.find('[data-ninguem]').text()).toContain(
+        'Marque pelo menos uma pessoa'
+      );
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+    });
+
+    it('não salvou: o aviso fica no cartão e as marcações continuam (tela 80)', async () => {
+      InboxMembersAPI.update.mockRejectedValueOnce(new Error('rede'));
+      const wrapper = await montar();
+      await caixa(wrapper, CARLA.id).setValue(true);
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      const cartao = wrapper.find('[data-pessoas-do-canal]');
+      expect(cartao.find('[data-nao-salvou]').exists()).toBe(true);
+      expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+      await cartao.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(InboxMembersAPI.update).toHaveBeenCalledTimes(2);
+      expect(cartao.find('[data-nao-salvou]').exists()).toBe(false);
+    });
+
+    it('a equipe não veio: tenta de novo e pede ajuda com o motivo certo', async () => {
+      estado.equipeChega = false;
+      const wrapper = await montar();
+      const cartao = wrapper.find('[data-pessoas-do-canal]');
+      expect(cartao.find('[data-nao-carregou]').exists()).toBe(true);
+      expect(cartao.find('[data-pedir-ajuda]').exists()).toBe(true);
+      estado.equipeChega = true;
+      await cartao.find('[data-carregar-agora]').trigger('click');
+      await flushPromises();
+      expect(cartao.find('[data-pessoas]').exists()).toBe(true);
+    });
+
+    it('convidar só aparece para quem pode abrir a equipe', async () => {
+      let wrapper = await montar();
+      expect(wrapper.find('[data-convidar]').exists()).toBe(true);
+      rotasAbertas.delete('agent_list');
+      wrapper = await montar();
+      expect(wrapper.find('[data-convidar]').exists()).toBe(false);
+    });
+  });
+
+  describe('Como as conversas são divididas', () => {
+    it('a chave salva na hora e Desfazer volta', async () => {
+      const wrapper = await montar();
+      const chave = wrapper.find('[data-dividir-sozinho]');
+      expect(chave.attributes('aria-checked')).toBe('true');
+      await chave.trigger('click');
+      await esperarPausa();
+      expect(atualizar).toHaveBeenCalledWith(expect.anything(), {
+        id: 42,
+        formData: false,
+        enable_auto_assignment: false,
+        auto_assignment_config: { max_assignment_limit: 8 },
+      });
+      await wrapper.find('[data-divisao] [data-desfazer]').trigger('click');
+      await flushPromises();
+      expect(atualizar).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ enable_auto_assignment: true })
+      );
+    });
+
+    it('o máximo por pessoa muda com − e +, grava uma vez só e chega a Sem limite', async () => {
+      const wrapper = await montar({
+        ...CANAL,
+        auto_assignment_config: { max_assignment_limit: 2 },
+      });
+      // Sem a atribuição nova, a tela de Atribuição não existe: nada aponta para ela.
+      expect(wrapper.find('[data-onde-fica]').exists()).toBe(false);
+      await wrapper.find('[data-menos]').trigger('click');
+      await wrapper.find('[data-menos]').trigger('click');
+      expect(wrapper.find('[data-valor]').text()).toBe('Sem limite');
+      await esperarPausa();
+      expect(atualizar).toHaveBeenCalledTimes(1);
+      expect(atualizar).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          auto_assignment_config: { max_assignment_limit: null },
+        })
+      );
+    });
+
+    it('mudar o máximo e a chave quase juntos não faz um pedido desfazer o outro', async () => {
+      let responder;
+      atualizar.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            responder = resolve;
+          })
+      );
+      const wrapper = await montar();
+      await wrapper.find('[data-mais]').trigger('click');
+      await esperarPausa();
+      await wrapper.find('[data-dividir-sozinho]').trigger('click');
+      await esperarPausa();
+      // O primeiro (máximo 9) ainda não respondeu: a chave espera a vez.
+      expect(atualizar).toHaveBeenCalledTimes(1);
+      responder();
+      await flushPromises();
+      expect(atualizar).toHaveBeenCalledTimes(2);
+      expect(atualizar).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          enable_auto_assignment: false,
+          auto_assignment_config: { max_assignment_limit: 9 },
+        })
+      );
+    });
+
+    it('a resposta de um pedido antigo não volta o contador para trás', async () => {
+      const respostas = [];
+      atualizar.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            respostas.push(resolve);
+          })
+      );
+      const responder = () => respostas.shift()();
+      const wrapper = await montar();
+      await wrapper.find('[data-mais]').trigger('click');
+      await esperarPausa();
+      await wrapper.find('[data-mais]').trigger('click');
+      await esperarPausa();
+      responder();
+      await flushPromises();
+      // O 9 respondeu e o 10 ainda está no ar: a tela continua no 10.
+      expect(wrapper.find('[data-valor]').text()).toBe('10');
+      responder();
+      await flushPromises();
+      expect(wrapper.find('[data-valor]').text()).toBe('10');
+      expect(atualizar).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          auto_assignment_config: { max_assignment_limit: 10 },
+        })
+      );
+    });
+
+    it('com a atribuição v2, mostra a regra em uso e leva à Atribuição, sem o contador', async () => {
+      estado.flags = ['agent_bots', 'assignment_v2', 'advanced_assignment'];
+      assignmentPoliciesAPI.getInboxPolicy.mockResolvedValue({
+        data: {
+          name: 'Equipe de vendas',
+          conversation_priority: 'longest_waiting',
+          assignment_order: 'balanced',
+        },
+      });
+      const wrapper = await montar();
+      expect(wrapper.find('[data-maximo]').exists()).toBe(false);
+      expect(wrapper.find('[data-regra]').text()).toContain(
+        'Regra em uso: Equipe de vendas'
+      );
+      expect(wrapper.find('[data-abrir-atribuicao]').exists()).toBe(true);
+    });
+  });
+
+  describe('quem só pode ver', () => {
+    it('vê tudo travado, sem salvar, sem Desfazer e sem convidar', async () => {
+      permissoes.clear();
+      const wrapper = await montar();
+      expect(opcao(wrapper, 'plataforma:9').element.disabled).toBe(true);
+      expect(caixa(wrapper, EU.id).element.disabled).toBe(true);
+      expect(wrapper.find('[data-salvar-pessoas]').exists()).toBe(false);
+      expect(wrapper.find('[data-convidar]').exists()).toBe(false);
+      expect(
+        wrapper.find('[data-dividir-sozinho]').attributes('aria-disabled')
+      ).toBe('true');
+      expect(wrapper.find('[data-menos]').element.disabled).toBe(true);
+      expect(wrapper.find('[data-salvo-desfazer]').exists()).toBe(false);
+      expect(wrapper.find('[data-so-quem-cuida]').exists()).toBe(false);
+    });
+  });
+});

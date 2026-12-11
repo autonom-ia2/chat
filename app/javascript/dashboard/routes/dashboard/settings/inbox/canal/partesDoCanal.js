@@ -1,6 +1,8 @@
 // #3669 — as partes da tela do canal conectado (menu à esquerda, pílulas no celular). Cada parte junta abas da tela de
 // sempre; a parte só aparece quando o canal tem ao menos uma das abas dela. A Visão geral aparece sempre.
 // Enquanto uma parte não é refeita (PRs 2 a 8 da #3669), ela mostra as abas de hoje, nesta ordem, dentro da moldura.
+// A parte refeita (`refeita: true`) tem componente próprio e não mostra mais as abas; elas continuam aqui para o menu,
+// para os endereços antigos e para a tela de sempre, sem a flag.
 export const VISAO_GERAL = 'visao-geral';
 
 export const PARTES = [
@@ -14,6 +16,7 @@ export const PARTES = [
     chave: 'quem-atende',
     icone: 'i-lucide-users',
     abas: ['collaborators', 'bot-configuration'],
+    refeita: true,
   },
   {
     chave: 'horario',
