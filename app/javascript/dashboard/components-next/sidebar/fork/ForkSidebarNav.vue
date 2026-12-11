@@ -394,8 +394,10 @@ const navegou = () => {
         />
       </template>
     </ul>
-    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta (alvo no Sidebar.vue). -->
-    <Teleport to="#fork-menu-topo" :disabled="!temTopo">
+    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta (alvo no Sidebar.vue). `defer`: o Teleport
+      só procura o alvo uma vez; sem ele, a carga direta numa tela (o menu montado antes de entrar na página)
+      achava null e o botão sumia com erro do Vue. -->
+    <Teleport to="#fork-menu-topo" :disabled="!temTopo" defer>
       <ForkSidebarRecolher
         :recolhido="isCollapsed"
         :controla="ID_DA_LISTA"

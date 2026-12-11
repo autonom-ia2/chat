@@ -17,6 +17,12 @@ const contas = computed(() =>
   )
 );
 
+// Papel no idioma do painel (antes saía "administrator" cru, em inglês); função personalizada mostra o nome dela.
+const funcaoDa = account =>
+  account.custom_role_id
+    ? account.custom_role.name
+    : t(`AGENT_MGMT.AGENT_TYPES.${account.role.toUpperCase()}`);
+
 const trocarDeConta = novoId => {
   window.location.href = `/app/accounts/${novoId}/dashboard`;
 };
@@ -45,11 +51,9 @@ const trocarDeConta = novoId => {
           <div class="flex-shrink-0 w-px h-3 bg-n-strong" />
           <span
             class="text-n-slate-11 max-w-24 truncate capitalize"
-            :title="account.name"
+            :title="funcaoDa(account)"
           >
-            {{
-              account.custom_role_id ? account.custom_role.name : account.role
-            }}
+            {{ funcaoDa(account) }}
           </span>
         </div>
         <Icon
