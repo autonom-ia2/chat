@@ -126,7 +126,7 @@
       "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
       "CONFERIR_DE_NOVO": "Conferir de novo",
       "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
-      "SAUDE_AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
       "CONFERINDO": "Conferindo…"
     },
     "RESUMO": {
@@ -745,7 +745,7 @@
         "DE_NOVO": "Entrar de novo com a conta certa",
         "CANCELOU": "Você fechou a janela de entrar. Nada mudou no canal. Quando quiser, toque no botão de novo.",
         "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo.",
-        "OUTRO_DE_NOVO": "Não deu para entrar de novo. Nada mudou no canal. Toque em Ajuda, no menu, e fale com a gente: a gente resolve com você."
+        "OUTRO_DE_NOVO": "Não deu para entrar de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
       },
       "META": {
         "CARREGANDO": "Perguntando à Meta como está este número…",
@@ -818,7 +818,8 @@
           "BOTAO": "Registrar agora",
           "REGISTRANDO": "Registrando…",
           "SUCESSO": "Pronto. As mensagens dos clientes voltam a chegar aqui.",
-          "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto. Se falhar outra vez, toque em Ajuda, no menu, e fale com a gente."
+          "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto.",
+          "ERRO_DE_NOVO": "Não deu de novo. Nada mudou no canal. Toque em “Pedir ajuda ao suporte”, no cartão: o pedido já vai com os dados do canal."
         },
         "NUMERO": {
           "TITULO": "A Meta limitou este número",
@@ -846,7 +847,16 @@
         "TEXTO": "Hoje ele usa um aplicativo da Meta que outros clientes também usam. Com um aplicativo só da sua empresa, uma restrição em outro cliente não afeta você. A troca pede alguém que cuide da tecnologia da empresa.",
         "BOTAO": "Fazer a troca"
       },
-      "ABRE_EM_OUTRA_ABA": "(abre em outra aba)"
+      "ABRE_EM_OUTRA_ABA": "(abre em outra aba)",
+      "SUPORTE": {
+        "ASSUNTO": "Ajuda com um canal de atendimento da conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda com um canal de atendimento.",
+        "MOTIVO": {
+          "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
+          "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
+          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)"
+        }
+      }
     }
   }
 }

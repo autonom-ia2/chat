@@ -224,6 +224,8 @@ export default {
       falhasDaSaude: 0,
       descerAoCarregarASaude: false,
       isRegisteringWebhook: false,
+      // Falhas seguidas do "Registrar agora": da segunda em diante, o cartão traz o pedido ao suporte.
+      falhasDoRegistro: 0,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
       widgetBubbleType: 'standard',
@@ -374,6 +376,7 @@ export default {
           texto: texto('WEBHOOK.TEXTO'),
           rotulo: this.podeConectar ? texto('WEBHOOK.BOTAO') : '',
           esperando: texto('WEBHOOK.REGISTRANDO'),
+          suporte: this.falhasDoRegistro > 1 ? 'REGISTRO' : '',
           semPermissao: !this.podeConectar,
           acao: 'registrar',
         };
@@ -1204,13 +1207,20 @@ export default {
             ? this.$t('CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.SUCESSO')
             : this.$t('INBOX_MGMT.ACCOUNT_HEALTH.WEBHOOK.REGISTER_SUCCESS')
         );
+        this.falhasDoRegistro = 0;
         await this.fetchHealthData();
       } catch (error) {
         // Na tela nova, a frase diz que nada mudou e o que fazer; a mensagem da Meta (em inglês) fica na tela antiga.
         if (this.canalConectadoNovo) {
-          useAlert(this.$t('CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.ERRO'), {
-            duration: 10000,
-          });
+          this.falhasDoRegistro += 1;
+          useAlert(
+            this.$t(
+              this.falhasDoRegistro > 1
+                ? 'CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.ERRO_DE_NOVO'
+                : 'CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.ERRO'
+            ),
+            { duration: 10000 }
+          );
           return;
         }
         // Same as the health fetch: the provider's own message is the actionable part.

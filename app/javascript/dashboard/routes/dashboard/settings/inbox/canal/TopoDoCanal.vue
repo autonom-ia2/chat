@@ -13,6 +13,7 @@ import CanaisHeroi from '../canais/CanaisHeroi.vue';
 import LogoDoCanal from '../canais/LogoDoCanal.vue';
 import NumeroComBandeira from '../canais/NumeroComBandeira.vue';
 import { useConsertoDoCanal } from '../canais/useConsertoDoCanal';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import {
   ESTADOS,
   SELOS,
@@ -51,6 +52,13 @@ const avisoEspera = computed(() =>
   ['entrar', 'registrar'].includes(props.aviso?.acao)
 );
 const avisoAbreFora = computed(() => props.aviso?.acao === 'link');
+// Quando tentar de novo não resolveu, o cartão traz o pedido ao suporte, já com os dados do canal (1 toque, sem menu).
+const suporte = computed(() => {
+  if (props.aviso?.suporte) return props.aviso.suporte;
+  if (props.erroDoLogin === 'outro' && props.falhasDoLogin > 1) return 'LOGIN';
+  if (props.ajuda) return 'SAUDE';
+  return '';
+});
 const route = useRoute();
 
 const exibicao = computed(() => nomeEEndereco(props.caixa));
@@ -255,6 +263,14 @@ const conversas = computed(() => ({
                 </span>
               </template>
             </button>
+            <PedirAjudaAEquipe
+              v-if="suporte"
+              discreto
+              prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+              :motivo="suporte"
+              :caixa="caixa"
+              :numero="caixa.phone_number || ''"
+            />
           </div>
           <div v-else class="flex flex-col flex-1 min-w-0 gap-3">
             <div class="flex flex-col gap-1">
@@ -305,6 +321,14 @@ const conversas = computed(() => ({
             <p v-if="ajuda" class="m-0 text-sm text-n-slate-11" data-ajuda>
               {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SAUDE_AJUDA') }}
             </p>
+            <PedirAjudaAEquipe
+              v-if="suporte"
+              discreto
+              prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+              :motivo="suporte"
+              :caixa="caixa"
+              :numero="caixa.phone_number || ''"
+            />
           </div>
         </div>
       </template>

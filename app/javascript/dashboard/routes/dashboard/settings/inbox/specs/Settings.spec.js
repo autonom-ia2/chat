@@ -370,6 +370,13 @@ describe('Inbox Settings', () => {
     expect(
       aviso({ vereditoDaMeta: 'webhook', podeConectar: false })
     ).toMatchObject({ rotulo: '', semPermissao: true });
+    // Da segunda falha do "Registrar agora" em diante, o cartão traz o pedido ao suporte.
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 1 }).suporte
+    ).toBe('');
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 2 }).suporte
+    ).toBe('REGISTRO');
     expect(aviso({ vereditoDaMeta: 'numero' })).toMatchObject({
       estado: 'ver_saude',
       acao: 'link',

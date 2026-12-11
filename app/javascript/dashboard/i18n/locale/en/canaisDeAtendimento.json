@@ -126,7 +126,7 @@
       "VER_SAUDE": "The account health below shows a problem. Messages may not arrive or go out.",
       "CONFERIR_DE_NOVO": "Check again",
       "SAUDE_SEM_RESPOSTA": "We couldn't check this channel's account right now. Messages may not be arriving.",
-      "SAUDE_AJUDA": "If it stays like this, tap Help in the menu and talk to us.",
+      "SAUDE_AJUDA": "If it keeps happening, ask support for help: the request already carries the channel's details.",
       "CONFERINDO": "Checking…"
     },
     "RESUMO": {
@@ -745,7 +745,7 @@
         "DE_NOVO": "Sign in again with the right account",
         "CANCELOU": "You closed the sign-in window. Nothing changed in the channel. Tap the button again whenever you want.",
         "OUTRO": "Signing in didn't work right now. Nothing changed in the channel. Tap the button to try again.",
-        "OUTRO_DE_NOVO": "Signing in didn't work again. Nothing changed in the channel. Tap Help in the menu and talk to us: we'll sort it out with you."
+        "OUTRO_DE_NOVO": "Couldn't sign in again. Nothing changed in the channel. Ask support for help right below: the request already carries the channel's details."
       },
       "META": {
         "CARREGANDO": "Asking Meta how this number is doing…",
@@ -818,7 +818,8 @@
           "BOTAO": "Register now",
           "REGISTRANDO": "Registering…",
           "SUCESSO": "Done. Customer messages will arrive here again.",
-          "ERRO": "Couldn't register right now. Nothing changed in the channel. Tap “Register now” again in a minute. If it fails again, tap Help in the menu and talk to us."
+          "ERRO": "Couldn't register right now. Nothing changed in the channel. Tap “Register now” again in a minute.",
+          "ERRO_DE_NOVO": "It didn't work again. Nothing changed in the channel. Tap “Ask support for help” on the card: the request already carries the channel's details."
         },
         "NUMERO": {
           "TITULO": "Meta limited this number",
@@ -846,7 +847,16 @@
         "TEXTO": "Right now it uses a Meta app that other customers also use. With an app of your company's own, a restriction on another customer doesn't affect you. The switch needs someone who looks after your company's technology.",
         "BOTAO": "Make the switch"
       },
-      "ABRE_EM_OUTRA_ABA": "(opens in a new tab)"
+      "ABRE_EM_OUTRA_ABA": "(opens in a new tab)",
+      "SUPORTE": {
+        "ASSUNTO": "Help with a channel in account {conta}",
+        "INTRO": "Hi! I need help with a channel.",
+        "MOTIVO": {
+          "LOGIN": "I couldn't sign in to the channel again (tried more than once)",
+          "SAUDE": "the screen couldn't read the account health from Meta",
+          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)"
+        }
+      }
     }
   }
 }

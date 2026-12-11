@@ -21,6 +21,8 @@ const props = defineProps({
   // Um link discreto no pé do quadro, em vez de botão.
   discreto: { type: Boolean, default: false },
   principal: { type: Boolean, default: false },
+  // Onde estão o assunto, a abertura e os motivos (ASSUNTO, INTRO, MOTIVO.*). A tela do canal usa os dela (#3669).
+  prefixo: { type: String, default: 'CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA' },
 });
 
 const { t } = useI18n();
@@ -45,11 +47,12 @@ const pedir = () => {
     props.numero || props.caixa?.waha_phone_number || ''
   );
   const linhas = [
-    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.INTRO'),
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    t(`${props.prefixo}.INTRO`),
     '',
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE', {
       // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-      motivo: t(`CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO.${props.motivo}`),
+      motivo: t(`${props.prefixo}.MOTIVO.${props.motivo}`),
     }),
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CONTA', {
       nome: getAccount.value(Number(conta))?.name || '',
@@ -72,7 +75,8 @@ const pedir = () => {
       quem: currentUser.value?.available_name || currentUser.value?.name || '',
     }),
   ];
-  const assunto = t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ASSUNTO', { conta });
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  const assunto = t(`${props.prefixo}.ASSUNTO`, { conta });
   // O "+" do número e as quebras de linha só chegam inteiros codificados.
   abrirEmail(
     `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`
