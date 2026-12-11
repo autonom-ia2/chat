@@ -65,7 +65,10 @@ describe('CascaDaCotacao', () => {
     expect(wrapper.emitted('trocar')).toEqual([['agente']]);
   });
 
-  it('lê o agente uma vez; voltando à aba Agente, relê só a conexão (desconectou na Conexão, não segue "Cotando")', async () => {
+  it('lê o agente ao abrir; voltando à aba Agente, relê agente e conexão em silêncio (o que mudou na Conexão aparece)', async () => {
+    AutonomiaInsuranceAPI.getQuoteAgent.mockResolvedValue({
+      data: { payload: { name: 'Lia', specialists: [] } },
+    });
     const wrapper = montar('conexao');
     await flushPromises();
     expect(AutonomiaInsuranceAPI.getQuoteAgent).toHaveBeenCalledTimes(1);
@@ -73,7 +76,7 @@ describe('CascaDaCotacao', () => {
 
     await wrapper.setProps({ aba: 'agente' });
     await flushPromises();
-    expect(AutonomiaInsuranceAPI.getQuoteAgent).toHaveBeenCalledTimes(1);
+    expect(AutonomiaInsuranceAPI.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(AutonomiaInsuranceAPI.getConnection).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });

@@ -25,14 +25,14 @@ const emit = defineEmits(['trocar']);
 const { t } = useI18n();
 
 // A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
-// nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê só a
-// conexão, em silêncio: quem desconectou o Aggilizador na aba Conexão não vê mais "Cotando".
-const { carregar, lerConexao } = useAgenteDaCotacao();
+// nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê o
+// agente e a conexão em silêncio: o que mudou na aba Conexão (desconectou, um ramo a mais) aparece sem piscar.
+const { carregar, atualizar } = useAgenteDaCotacao();
 onMounted(carregar);
 watch(
   () => props.aba,
   aba => {
-    if (aba === 'agente') lerConexao();
+    if (aba === 'agente') atualizar();
   }
 );
 
