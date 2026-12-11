@@ -706,7 +706,12 @@
         "FUNCIONANDO": "Está funcionando",
         "FUNCIONANDO_APOIO": "As mensagens dos clientes chegam aqui no painel.",
         "RESUMO": "O que dá para ajustar neste canal",
-        "EMAIL_NEUTRO": "Esta tela não consegue conferir a caixa de e-mail. Para ver se está tudo certo, mande um e-mail de teste para {email} e veja se ele chega em Conversas."
+        "EMAIL_NEUTRO": {
+          "SENHA": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, a senha do e-mail pode ter mudado.",
+          "BOTAO_SENHA": "Conferir a senha do e-mail",
+          "ENCAMINHAMENTO": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, confira se o e-mail da empresa encaminha as mensagens para o endereço do painel.",
+          "BOTAO_ENCAMINHAMENTO": "Ver o endereço do painel"
+        }
       },
       "CARREGANDO": "Carregando o canal",
       "NAO_ABRIU": {
@@ -763,18 +768,7 @@
           "TENTANDO": "Perguntando à Meta…"
         },
         "DETALHES": "Detalhes da Meta",
-        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta",
-        "WEBHOOK": {
-          "TITULO": "As mensagens deste número não estão chegando aqui",
-          "TEXTO": "A Meta não tem o endereço para onde mandar as mensagens dos clientes. Registre de novo: leva poucos segundos.",
-          "BOTAO": "Registrar agora",
-          "REGISTRANDO": "Registrando…"
-        },
-        "NUMERO": {
-          "TITULO": "A Meta limitou este número",
-          "TEXTO": "Enquanto isso, as mensagens podem não sair. O motivo que a Meta deu está nos detalhes. Para resolver, toque em Ajuda, no menu, e fale com a gente: a gente resolve com você.",
-          "BOTAO": "Ver o que a Meta informou"
-        }
+        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta"
       },
       "AVISO": {
         "BANDWIDTH": {
@@ -817,6 +811,19 @@
           "TITULO": "A Meta está com problema no envio pelo Instagram",
           "TEXTO": "Não é o seu canal: é na Meta, e vale para todo mundo. Algumas mensagens podem atrasar. Quando a Meta resolver, este aviso some sozinho.",
           "BOTAO": "Ver o aviso da Meta"
+        },
+        "WEBHOOK": {
+          "TITULO": "As mensagens dos clientes não estão chegando aqui",
+          "TEXTO": "A Meta ficou sem o endereço do painel. Registrar de novo leva poucos segundos e não muda mais nada no canal.",
+          "BOTAO": "Registrar agora",
+          "REGISTRANDO": "Registrando…",
+          "SUCESSO": "Pronto. As mensagens dos clientes voltam a chegar aqui.",
+          "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto. Se falhar outra vez, toque em Ajuda, no menu, e fale com a gente."
+        },
+        "NUMERO": {
+          "TITULO": "A Meta limitou este número",
+          "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Quem cuida do WhatsApp da empresa pede a revisão no Gerenciador do WhatsApp, em Qualidade da conta.",
+          "BOTAO": "Abrir o Gerenciador do WhatsApp"
         }
       },
       "CODIGO": {
@@ -835,11 +842,11 @@
         "SALVO": "Dados novos salvos. O SMS continua funcionando."
       },
       "MIGRAR": {
-        "TITULO": "Você pode deixar este WhatsApp mais protegido",
-        "TEXTO": "Hoje ele usa o aplicativo da Meta que é de todos os clientes da plataforma. Se a Meta restringir esse aplicativo, o canal para junto. Com um aplicativo da Meta só da sua empresa, isso não acontece.",
-        "BOTAO": "Passar para o aplicativo da empresa",
-        "GUIA": "Ver o passo a passo"
-      }
+        "TITULO": "Dá para deixar este WhatsApp mais protegido",
+        "TEXTO": "Hoje ele usa um aplicativo da Meta que outros clientes também usam. Com um aplicativo só da sua empresa, uma restrição em outro cliente não afeta você. A troca pede alguém que cuide da tecnologia da empresa.",
+        "BOTAO": "Fazer a troca"
+      },
+      "ABRE_EM_OUTRA_ABA": "(abre em outra aba)"
     }
   }
 }

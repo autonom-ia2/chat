@@ -29,13 +29,13 @@ const props = defineProps({
   // O login da plataforma está abrindo: o botão espera e diz isso.
   abrindo: { type: Boolean, default: false },
   // O último login não deu certo (cancelado, conta errada, erro da plataforma): uma linha diz isso no cartão.
-  // Motivo da última falha do login: '' | 'cancelou' | 'conta' | 'outro'.
+  // Motivo da última falha do login: '' | 'cancelou' | 'conta' | 'recusou' | 'outro'.
   erroDoLogin: { type: String, default: '' },
   // Falhas seguidas do login: da segunda em diante, "tentar de novo" vira o caminho da Ajuda.
   falhasDoLogin: { type: Number, default: 0 },
   // "Ana Souza ou Bruno Lima": a quem pedir, para quem não pode resolver.
   quemResolve: { type: String, default: '' },
-  // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao? }
+  // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao?, esperando?, secundario? }
   aviso: { type: Object, default: null },
   // A saúde da conta não abriu duas vezes seguidas: o cartão diz onde pedir ajuda.
   ajuda: { type: Boolean, default: false },
@@ -46,6 +46,11 @@ const emit = defineEmits(['resolver', 'aviso']);
 const { t } = useI18n();
 // O aviso que abre o login da plataforma: espera enquanto abre e diz quando não deu certo.
 const avisoEntra = computed(() => props.aviso?.acao === 'entrar');
+// Entrar e registrar esperam a resposta no próprio botão; o link abre outra aba.
+const avisoEspera = computed(() =>
+  ['entrar', 'registrar'].includes(props.aviso?.acao)
+);
+const avisoAbreFora = computed(() => props.aviso?.acao === 'link');
 const route = useRoute();
 
 const exibicao = computed(() => nomeEEndereco(props.caixa));
@@ -220,21 +225,35 @@ const conversas = computed(() => ({
               v-if="aviso.rotulo"
               type="button"
               data-acao-do-aviso
-              class="inline-flex items-center self-start justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 disabled:opacity-70 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
-              :disabled="avisoEntra && abrindo"
-              :aria-busy="avisoEntra && abrindo"
+              class="inline-flex items-center self-start justify-center gap-2 px-5 text-sm font-semibold transition min-h-11 rounded-xl disabled:opacity-70 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+              :class="
+                aviso.secundario
+                  ? 'bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2'
+                  : 'text-white bg-n-blue-9 hover:bg-n-blue-10'
+              "
+              :disabled="avisoEspera && abrindo"
+              :aria-busy="avisoEspera && abrindo"
               @click="emit('aviso')"
             >
               <span
-                v-if="avisoEntra && abrindo"
+                v-if="avisoEspera && abrindo"
                 class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
               />
               {{
-                avisoEntra && abrindo
-                  ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
+                avisoEspera && abrindo
+                  ? aviso.esperando || $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
                   : aviso.rotulo
               }}
+              <template v-if="avisoAbreFora">
+                <span
+                  class="i-lucide-external-link size-4"
+                  aria-hidden="true"
+                />
+                <span class="sr-only">
+                  {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRE_EM_OUTRA_ABA') }}
+                </span>
+              </template>
             </button>
           </div>
           <div v-else class="flex flex-col flex-1 min-w-0 gap-3">

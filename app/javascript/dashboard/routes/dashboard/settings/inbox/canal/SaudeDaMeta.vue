@@ -12,13 +12,9 @@ const props = defineProps({
   veredito: { type: String, default: null },
   dados: { type: Object, default: null },
   tentando: { type: Boolean, default: false },
-  // #3669 (A3): registrar de novo o endereço das mensagens. Só quem cuida das caixas; os outros leem a quem pedir.
-  registrando: { type: Boolean, default: false },
-  podeMudar: { type: Boolean, default: true },
-  quemMuda: { type: String, default: '' },
 });
 
-const emit = defineEmits(['tentar', 'registrar']);
+const emit = defineEmits(['tentar']);
 
 const { t, locale } = useI18n();
 
@@ -66,13 +62,6 @@ onBeforeUnmount(parar);
 
 const abertos = ref(false);
 
-const aQuemPedir = computed(() =>
-  props.quemMuda
-    ? t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_RESOLVE', { nomes: props.quemMuda })
-    : t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
-);
-const BOTAO =
-  'inline-flex items-center gap-2 px-4 text-sm font-semibold transition min-h-11 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:opacity-70 disabled:cursor-wait';
 const idDosDetalhes = useId();
 </script>
 
@@ -146,86 +135,6 @@ const idDosDetalhes = useId();
             {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.QUALIDADE.SOME_TEXTO') }}
           </p>
         </div>
-      </div>
-    </section>
-
-    <section
-      v-else-if="veredito === VEREDITOS.WEBHOOK"
-      class="flex items-start gap-4 p-5 rounded-2xl bg-n-amber-3 ring-1 ring-inset ring-n-amber-6"
-      data-meta="webhook"
-    >
-      <span
-        class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-amber-11"
-        aria-hidden="true"
-      >
-        <span class="i-lucide-inbox size-4" />
-      </span>
-      <div class="flex flex-col items-start gap-3">
-        <div class="flex flex-col gap-0.5">
-          <h3 class="m-0 text-base font-semibold text-n-slate-12">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.WEBHOOK.TITULO') }}
-          </h3>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.WEBHOOK.TEXTO') }}
-          </p>
-          <p v-if="!podeMudar" class="m-0 text-sm text-n-slate-11">
-            {{ aQuemPedir }}
-          </p>
-        </div>
-        <button
-          v-if="podeMudar"
-          type="button"
-          data-registrar
-          :class="BOTAO"
-          class="text-white bg-n-brand hover:bg-n-brand/90"
-          :disabled="registrando"
-          :aria-busy="registrando"
-          @click="emit('registrar')"
-        >
-          <span
-            v-if="registrando"
-            class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
-            aria-hidden="true"
-          />
-          {{
-            registrando
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.META.WEBHOOK.REGISTRANDO')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.META.WEBHOOK.BOTAO')
-          }}
-        </button>
-      </div>
-    </section>
-
-    <section
-      v-else-if="veredito === VEREDITOS.NUMERO"
-      class="flex items-start gap-4 p-5 rounded-2xl bg-n-amber-3 ring-1 ring-inset ring-n-amber-6"
-      data-meta="numero"
-    >
-      <span
-        class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-amber-11"
-        aria-hidden="true"
-      >
-        <span class="i-lucide-shield-alert size-4" />
-      </span>
-      <div class="flex flex-col items-start gap-3">
-        <div class="flex flex-col gap-0.5">
-          <h3 class="m-0 text-base font-semibold text-n-slate-12">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.NUMERO.TITULO') }}
-          </h3>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.NUMERO.TEXTO') }}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-ver-detalhes
-          :class="BOTAO"
-          class="bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2"
-          :aria-controls="idDosDetalhes"
-          @click="abertos = true"
-        >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.META.NUMERO.BOTAO') }}
-        </button>
       </div>
     </section>
 

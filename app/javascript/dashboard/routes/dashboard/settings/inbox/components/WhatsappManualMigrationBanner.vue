@@ -28,7 +28,8 @@ const copy = computed(() =>
         title: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.TITULO'),
         description: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.TEXTO'),
         start: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.BOTAO'),
-        guide: t('CANAIS_DE_ATENDIMENTO.CANAL.MIGRAR.GUIA'),
+        // O guia de fora é em inglês e de outra marca: na tela nova, o botão já abre a troca.
+        guide: '',
       }
     : copyAntigo.value
 );
@@ -46,6 +47,7 @@ const copy = computed(() =>
         <span>
           {{ copy.description }}
           <a
+            v-if="copy.guide"
             :href="WHATSAPP_MANUAL_MIGRATION_GUIDE_URL"
             target="_blank"
             rel="noopener noreferrer"

@@ -273,6 +273,13 @@ describe('Inbox Settings', () => {
     expect(
       topo({ avisoDoTopo: { estado: 'pede_login' }, saudeSemResposta: true })
     ).toBe('pede_login');
+    // O cadastro por terminar conserta o número: o passo dele vem antes da saúde.
+    expect(
+      topo({
+        avisoDoTopo: { estado: 'com_alerta', cadastro: true },
+        saudeComProblema: true,
+      })
+    ).toBe('com_alerta');
     const cartao = estadoNoTopo =>
       Settings.computed.avisoNoTopo.call({
         avisoDoTopo: qualidade,
@@ -322,19 +329,52 @@ describe('Inbox Settings', () => {
   });
 
   // #3669 (A9): o e-mail comum não afirma que funciona; diz como conferir.
-  it('gives a plain email inbox a neutral way to check', () => {
+  it('gives a plain email inbox a neutral way to check, with the next step', () => {
     const frase = contexto =>
       Settings.computed.fraseNeutra.call({
         isAnEmailChannel: true,
-        inbox: { email: 'contato@exemplo.test' },
-        $t: (chave, valores) => `${chave} ${valores.email}`,
+        inbox: { email: 'contato@exemplo.test', imap_enabled: true },
+        $t: (chave, valores) => (valores ? `${chave} ${valores.email}` : chave),
+        destinoDaParte: aba => ({ name: aba }),
         ...contexto,
       });
-    expect(frase()).toBe(
-      'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO contato@exemplo.test'
+    expect(frase()).toEqual({
+      texto:
+        'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.SENHA contato@exemplo.test',
+      rotulo: 'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.BOTAO_SENHA',
+      para: { name: 'configuration', hash: '#codigo-do-canal' },
+    });
+    expect(frase({ inbox: { email: 'contato@exemplo.test' } }).rotulo).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.BOTAO_ENCAMINHAMENTO'
     );
-    expect(frase({ isAGoogleInbox: true })).toBe('');
-    expect(frase({ isAnEmailChannel: false })).toBe('');
+    expect(frase({ isAGoogleInbox: true })).toBe(null);
+    expect(frase({ isAnEmailChannel: false })).toBe(null);
+  });
+
+  // Diretor de arte (1c, rodada 4): número limitado e recebimento perdido trazem o passo no topo, não no corpo.
+  it('puts the Meta number and webhook steps on the top card', () => {
+    const aviso = contexto =>
+      Settings.computed.avisoDoTopo.call({
+        canalConectadoNovo: true,
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        podeConectar: true,
+        $t: chave => chave,
+        ...contexto,
+      });
+    expect(aviso({ vereditoDaMeta: 'webhook' })).toMatchObject({
+      estado: 'ver_saude',
+      acao: 'registrar',
+      semPermissao: false,
+    });
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', podeConectar: false })
+    ).toMatchObject({ rotulo: '', semPermissao: true });
+    expect(aviso({ vereditoDaMeta: 'numero' })).toMatchObject({
+      estado: 'ver_saude',
+      acao: 'link',
+      link: 'https://business.facebook.com/wa/manage/home/',
+    });
   });
 
   // Diretor de arte (1c, rodada 3): a falha que se repete leva à Ajuda; o contador zera quando o canal muda.
@@ -343,6 +383,9 @@ describe('Inbox Settings', () => {
     Settings.methods.loginFalhou.call(contexto, 'outro');
     Settings.methods.loginFalhou.call(contexto);
     expect(contexto).toEqual({ erroDoLogin: 'outro', falhasDoLogin: 2 });
+    // Cancelar recomeça a conta: o próximo erro da plataforma é o primeiro.
+    Settings.methods.loginFalhou.call(contexto, 'cancelou');
+    expect(contexto.falhasDoLogin).toBe(0);
     Settings.watch.estadoDoCanal.call(contexto);
     expect(contexto).toEqual({ erroDoLogin: '', falhasDoLogin: 0 });
   });

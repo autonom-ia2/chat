@@ -15,8 +15,8 @@ const props = defineProps({
   // Sem sinal para afirmar (API, Telegram, SMS…) ou com a saúde logo abaixo (oficial, Twilio): "Está funcionando" não
   // aparece (#3669, A1).
   semFraseDeFuncionando: { type: Boolean, default: false },
-  // Sem sinal para afirmar, uma frase que diz como conferir (e-mail comum, #3669 A9).
-  fraseNeutra: { type: String, default: '' },
+  // Sem sinal para afirmar: { texto, rotulo, para }, a frase que diz como conferir e o passo se não der (e-mail, A9).
+  fraseNeutra: { type: Object, default: null },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -89,7 +89,16 @@ const outrasPartes = computed(() =>
       >
         <span class="i-lucide-mail-check size-4" />
       </span>
-      <p class="m-0 text-sm text-n-slate-11">{{ fraseNeutra }}</p>
+      <div class="flex flex-col items-start gap-3">
+        <p class="m-0 text-sm text-n-slate-11">{{ fraseNeutra.texto }}</p>
+        <router-link
+          :to="fraseNeutra.para"
+          data-passo-neutro
+          class="inline-flex items-center gap-2 px-4 text-sm font-semibold transition min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        >
+          {{ fraseNeutra.rotulo }}
+        </router-link>
+      </div>
     </div>
 
     <!-- As abas de antes trazem a própria margem; aqui elas alinham com a coluna. -->
