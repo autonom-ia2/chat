@@ -77,8 +77,8 @@ describe('useFusoAutomatico e o idioma da conta (#3664)', () => {
     expect(useAlert).not.toHaveBeenCalled();
 
     // Como no App.vue: a troca começa, o catálogo demora, nada de aviso em inglês.
-    const troca = setDashboardLocale(i18n.global, 'pt_BR').finally(
-      marcarIdiomaDaContaAplicado
+    const troca = setDashboardLocale(i18n.global, 'pt_BR').finally(() =>
+      marcarIdiomaDaContaAplicado(1)
     );
     await flush();
     expect(useAlert).not.toHaveBeenCalled();

@@ -61,7 +61,7 @@ export function useFusoAutomatico() {
         options: { silent: true },
       });
       // #3664: na carga direta, o idioma da conta pode ainda estar chegando.
-      await idiomaDaContaAplicado();
+      await idiomaDaContaAplicado(conta.id);
       useAlert(t('FUSO_AUTOMATICO.AJUSTADO', { cidade: cidadeDoFuso(fuso) }), {
         type: 'link',
         to: accountScopedRoute('general_settings_index'),

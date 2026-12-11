@@ -120,6 +120,7 @@ export default {
       }
     },
     async initializeAccount() {
+      const { currentAccountId } = this;
       await this.$store.dispatch('accounts/get');
       this.$store.dispatch('setActiveAccount', {
         accountId: this.currentAccountId,
@@ -135,7 +136,7 @@ export default {
         await this.setLocale(this.uiSettings?.locale || locale);
       } finally {
         // #3664: libera os avisos da carga (fuso automático) no idioma certo.
-        marcarIdiomaDaContaAplicado();
+        marcarIdiomaDaContaAplicado(currentAccountId);
       }
       this.latestChatwootVersion = latestChatwootVersion;
       vueActionCable.init(this.store, pubsubToken);
