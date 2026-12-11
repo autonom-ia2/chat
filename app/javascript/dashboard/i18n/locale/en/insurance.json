@@ -233,6 +233,126 @@
     "CASCA": {
       "CONTEXTO": "Quotes · Aggilizador",
       "CONEXAO_FRASE": "Your brokerage's connection to Aggilizador"
+    },
+    "CONEXAO_NOVA": {
+      "CARREGANDO": "Loading the Aggilizador connection…",
+      "QUANDO": {
+        "HORA": "{h}:{m}",
+        "HOJE": "today at {hora}",
+        "DIA": "{mes}/{d} at {hora}"
+      },
+      "TOPO": {
+        "NAO_ABRIU": "Quotes couldn't open right now",
+        "PRIMEIRA": "Connect your brokerage's Aggilizador",
+        "PRIMEIRA_APOIO": "With it, the Quote Agent quotes with your insurers and sends the price on WhatsApp.",
+        "CONECTANDO": "Connecting Aggilizador",
+        "PRONTA": "Aggilizador is ready to quote"
+      },
+      "SELO": {
+        "COTANDO": "Quoting",
+        "PRONTO": "Ready",
+        "CONECTANDO": "Connecting"
+      },
+      "NAO_ABRIU": {
+        "TITULO": "The screen didn't load, but nothing changed in the connection",
+        "TEXTO": "If the Quote Agent was quoting, it still is. Try opening it again.",
+        "ABRIR_DE_NOVO": "Open again",
+        "DE_NOVO": "Still not opening?",
+        "AJUDA": "Ask support for help"
+      },
+      "PASSO": {
+        "SEM_AGENTE": {
+          "TITULO": "The Quote Agent is missing",
+          "TEXTO": "It talks to the customer on WhatsApp and uses Aggilizador to quote. Just a few questions.",
+          "CRIAR": "Create the Quote Agent"
+        },
+        "SEM_CANAL": {
+          "TITULO": "{agente} doesn't answer on any WhatsApp yet",
+          "TEXTO": "Until then, it quotes for no one. Choose the WhatsApp where {agente} answers.",
+          "ESCOLHER": "Choose where {agente} answers"
+        },
+        "PAUSADO": {
+          "TITULO": "{agente} is paused",
+          "TEXTO": "Until then, it quotes for no one. The Quote Agent tab shows what's needed to resume."
+        },
+        "VER_AGENTE": "See the Quote Agent"
+      },
+      "FORM": {
+        "TITULO": "Sign in with your Aggilizador access",
+        "TEXTO": "The same username and password you use to sign in to Aggilizador.",
+        "USUARIO": "Aggilizador email or username",
+        "USUARIO_EXEMPLO": "brokerage{'@'}example.com",
+        "SENHA": "Aggilizador password",
+        "MOSTRAR": "Show password",
+        "ESCONDER": "Hide password",
+        "FALTA_USUARIO": "Enter the Aggilizador email or username.",
+        "FALTA_SENHA": "Enter the Aggilizador password.",
+        "CONECTAR": "Connect Aggilizador",
+        "CONECTANDO": "Connecting…",
+        "COFRE": "The password is kept in a vault. It won't show again, neither on this screen nor in conversations.",
+        "NAO_SABE": "Don't know the password? Whoever handles Aggilizador at your brokerage does.",
+        "ERRO": {
+          "TITULO": "Couldn't confirm the connection right now",
+          "TEXTO": "We didn't get the answer in time. What you typed is still here: tap Connect Aggilizador again.",
+          "DE_NOVO": "Still not working?"
+        }
+      },
+      "DEPOIS": {
+        "TITULO": "What happens next",
+        "ENTRAR": {
+          "TITULO": "We sign in to Aggilizador with this access",
+          "TEXTO": "Takes a few seconds."
+        },
+        "LER": {
+          "TITULO": "We read what you quote",
+          "TEXTO": "Your brokerage's products and insurers. Takes about a minute."
+        },
+        "PRONTO": {
+          "TITULO": "The Quote Agent is ready to quote",
+          "TEXTO": "Then you choose where it answers."
+        }
+      },
+      "CONECTANDO": {
+        "TITULO": "Almost there",
+        "TEXTO": "Takes about a minute. You can leave this screen: the connection keeps going on its own.",
+        "PREPARANDO": "Preparing the connection",
+        "ENTRANDO": "Signing in to Aggilizador",
+        "SEGUNDOS": "Takes a few seconds.",
+        "ENTROU": "We signed in to Aggilizador",
+        "ENTROU_QUANDO": "The brokerage's access was accepted {quando}.",
+        "LENDO": "Reading your products and insurers",
+        "LENDO_TEXTO": "One insurer at a time.",
+        "PRONTO": "Ready to quote",
+        "PRONTO_TEXTO": "The screen changes on its own when it's done."
+      },
+      "PRODUTOS": {
+        "TITULO": "What your brokerage has in Aggilizador",
+        "LIDOS": "{n} product · read from Aggilizador {quando} | {n} products · read from Aggilizador {quando}",
+        "COTA": "{agente} quotes {lista}. | {agente} quotes {n} of them: {lista}.",
+        "VAI_COTAR": "{agente} will quote {lista}. | {agente} will quote {n} of them: {lista}.",
+        "LISTA": "{primeiros} and {ultimo}",
+        "CONFERIR": "Check now",
+        "CONFERINDO": "Checking…",
+        "CONFERIR_FALHOU": "Couldn't check right now. The previous list still holds. Tap Check now again in a little while.",
+        "LENDO": {
+          "TITULO": "Reading the products in Aggilizador",
+          "TEXTO": "Takes about a minute and the screen changes on its own. You can leave this screen.",
+          "TEXTO_COTANDO": "Takes about a minute and the screen changes on its own. {agente} keeps quoting meanwhile."
+        },
+        "NAO_COTA": "{agente} doesn't quote",
+        "SEGURADORAS": "{n} insurer | {n} insurers",
+        "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
+        "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date."
+      },
+      "CONEXAO": {
+        "TITULO": "Your connection",
+        "TEXTO": "The access {agente}, your Quote Agent, uses to sign in to Aggilizador.",
+        "TEXTO_SEM_AGENTE": "The access the Quote Agent will use to sign in to Aggilizador.",
+        "USUARIO": "Brokerage user in Aggilizador",
+        "FUNCIONANDO": "Working",
+        "CONFERE": "We check the access on our own every 30 minutes.",
+        "CONFERE_QUANDO": "We check the access on our own every 30 minutes. Last time: {quando}."
+      }
     }
   }
 }
