@@ -14,7 +14,8 @@
       "EM_CONSERTO": "Being fixed",
       "PEDE_ENTRAR": "Needs sign-in again",
       "OUTRO_NUMERO": "Wrong number",
-      "VER_SAUDE": "Needs attention"
+      "VER_SAUDE": "Needs attention",
+      "CONFERINDO": "Checking…"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",

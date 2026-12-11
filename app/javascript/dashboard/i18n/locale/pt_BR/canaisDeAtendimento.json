@@ -14,7 +14,8 @@
       "EM_CONSERTO": "Em conserto",
       "PEDE_ENTRAR": "Precisa entrar de novo",
       "OUTRO_NUMERO": "Outro número",
-      "VER_SAUDE": "Precisa de atenção"
+      "VER_SAUDE": "Precisa de atenção",
+      "CONFERINDO": "Conferindo…"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",

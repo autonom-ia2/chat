@@ -26,6 +26,8 @@ export const ESTADOS = {
   VER_SAUDE: 'ver_saude',
   // Só no topo: a saúde da conta não abriu agora; não dá para dizer que funciona.
   SAUDE_SEM_RESPOSTA: 'saude_sem_resposta',
+  // Só no topo: a saúde da conta ainda não respondeu; o selo não afirma nada (nem verde, nem problema).
+  CONFERINDO_SAUDE: 'conferindo_saude',
 };
 
 export const estadoDoCanal = caixa => {
@@ -79,6 +81,11 @@ export const SELOS = {
     chave: 'VER_SAUDE',
     tom: 'bg-n-amber-3',
     ponto: 'bg-n-amber-9',
+  },
+  [ESTADOS.CONFERINDO_SAUDE]: {
+    chave: 'CONFERINDO',
+    tom: 'bg-n-slate-3',
+    ponto: 'bg-n-slate-9',
   },
   [ESTADOS.EM_CONSERTO]: {
     chave: 'EM_CONSERTO',

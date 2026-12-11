@@ -254,6 +254,12 @@ export default {
       if (this.estadoDoCanal !== ESTADOS.FUNCIONANDO) return this.estadoDoCanal;
       if (this.saudeSemResposta) return ESTADOS.SAUDE_SEM_RESPOSTA;
       if (this.saudeComProblema) return ESTADOS.VER_SAUDE;
+      // Oficial e Twilio: até a saúde responder pela primeira vez, o topo não diz "Funcionando" (#3669, A1).
+      if (
+        (this.isAWhatsAppCloudChannel || this.shouldShowTwilioHealth) &&
+        !this.healthData
+      )
+        return ESTADOS.CONFERINDO_SAUDE;
       return this.estadoDoCanal;
     },
     // A saúde do oficial ou do Twilio não abriu agora (erro que não é de acesso): o topo oferece conferir de novo.
@@ -309,7 +315,12 @@ export default {
     },
     // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
     pontosDasPartes() {
-      if (this.estadoNoTopo === ESTADOS.FUNCIONANDO) return {};
+      if (
+        [ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(
+          this.estadoNoTopo
+        )
+      )
+        return {};
       return {
         [VISAO_GERAL]: [
           ESTADOS.EM_CONSERTO,

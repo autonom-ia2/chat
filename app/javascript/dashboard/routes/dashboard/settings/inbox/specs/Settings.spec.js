@@ -228,6 +228,21 @@ describe('Inbox Settings', () => {
         saudeComProblema: true,
       })
     ).toBe('saude_sem_resposta');
+    // Primeira carga do oficial: a saúde ainda não respondeu; nada de "Funcionando".
+    expect(
+      topo({
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        healthData: null,
+      })
+    ).toBe('conferindo_saude');
+    expect(
+      topo({
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        healthData: { status: 'CONNECTED' },
+      })
+    ).toBe('funcionando');
   });
 
   // Diretor de arte (1b): enquanto pergunta de novo, o erro fica; o topo não pisca verde.
