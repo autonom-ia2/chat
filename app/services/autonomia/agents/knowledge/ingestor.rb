@@ -17,8 +17,8 @@ module Autonomia
         # PDF lê até 1000 páginas. No text-embedding-3-small (produção), 6 mil vetores são ~75 MB no pior caso. Zero
         # regressão: o que vem até a página MAX_PAGINAS_DE_ANTES (o teto de páginas de antes) nunca sai, mesmo passando de 6
         # mil (medido no M4: a tabela de 300 páginas com 20 fileiras por página dá 6.300 trechos; com 40, 12.600). O teto
-        # corta só o que passa disso, e o dono é avisado pelo cartão das páginas de fora. Só onde há o teto de páginas (Fase 2,
-        # fora da Lia), como ele.
+        # corta só o que passa disso, e o cartão das páginas de fora avisa quando o texto de alguma página saiu. Só onde há o
+        # teto de páginas (Fase 2, fora da Lia), como ele.
         MAX_TRECHOS = 6_000
         MAX_PAGINAS_DE_ANTES = 300
 
@@ -86,35 +86,51 @@ module Autonomia
         def trechos_que_cabem(entries)
           return entries if entries.size <= MAX_TRECHOS || !com_teto?
 
-          # O primeiro trecho de página além da de antes; sem página (o material que não é PDF), nenhum.
-          alem = entries.index { |entry| pagina_do(entry) > MAX_PAGINAS_DE_ANTES } || entries.size
-          ate = [MAX_TRECHOS, alem].max
+          # O corte é um começo da lista (o trecho de item aponta pelo índice o trecho da seção, que vem antes dele). Fica tudo
+          # até o último trecho da página de antes: a seção que passa dela põe os trechos dela antes dos itens, e o item da
+          # página 300 vem depois do trecho da 301. Sem página (o material que não é PDF), tudo fica.
+          ultimo = entries.rindex { |entry| paginas_do(entry).first.to_i <= MAX_PAGINAS_DE_ANTES }
+          ate = [MAX_TRECHOS, ultimo.to_i + 1].max
           return entries if ate >= entries.size
 
-          anotar_trechos_de_fora(pagina_do(entries[ate]) - 1, entries.size - ate)
-          entries.first(ate)
+          ficam = entries.first(ate)
+          anotar_trechos_de_fora(ficam, entries.drop(ate))
+          ficam
         end
 
-        def pagina_do(entry)
-          Array(entry[:paginas_do_trecho] || entry[:paginas]).first.to_i
+        def paginas_do(entry)
+          Array(entry[:paginas_do_trecho] || entry[:paginas]).map(&:to_i).select(&:positive?).minmax.compact
         end
 
         def com_teto?
           Autonomia::Agents::Fase2.ligada?(@account) && @agent&.instrucao_mantida? != true
         end
 
-        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava. `pagina`: a última lida inteira (a de
-        # antes do primeiro trecho de fora). Com ela e o total do arquivo (o PDF), as de depois contam como além do teto ("Li
-        # 400 das 1000 páginas"); sem elas, o cartão fala sem números (Material::PaginasDeFora).
-        def anotar_trechos_de_fora(pagina, alem)
-          return unless @source.respond_to?(:paginas_de_fora=)
+        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava, só com página cujo texto saiu de verdade:
+        # o trecho de item serve só para achar, e a página dele segue no trecho da seção que ficou. A página que o OCR já
+        # contou (grande, prazo, falha) não conta de novo. Sem página de fora, só o log: o texto todo entrou.
+        def anotar_trechos_de_fora(ficam, saem)
+          fora = (@source.paginas_de_fora || {}).dup
+          sem_texto = paginas_sem_texto(ficam, saem, fora)
+          medida = { source_id: @source.id, trechos_teto: MAX_TRECHOS, trechos_alem_do_teto: saem.size, paginas: sem_texto.size }
+          Rails.logger.warn("[autonomia] trechos_de_fora #{medida.to_json}")
+          return if sem_texto.empty? || !@source.respond_to?(:paginas_de_fora=)
 
-          fora = (@source.paginas_de_fora || {}).merge('trechos_teto' => MAX_TRECHOS, 'trechos_alem_do_teto' => alem)
-          total = (fora['paginas_total'] ||= @processor.paginas_total).to_i
-          fora.compact!
-          fora['texto_alem_do_teto'] = [fora['texto_alem_do_teto'].to_i, total - pagina].max if pagina.positive? && total > pagina
-          Rails.logger.warn("[autonomia] trechos_de_fora #{fora.merge('source_id' => @source.id).to_json}")
-          @source.paginas_de_fora = fora
+          fora['paginas_total'] ||= @processor.paginas_total
+          fora['texto_alem_do_teto'] = fora['texto_alem_do_teto'].to_i + sem_texto.size
+          @source.paginas_de_fora = fora.merge('trechos_teto' => MAX_TRECHOS, 'trechos_alem_do_teto' => saem.size).compact
+        end
+
+        def paginas_sem_texto(ficam, saem, fora)
+          contadas = Autonomia::Agents::Material::PaginasDeFora::LISTAS.values.flat_map { |chave| Array(fora[chave]) }
+          paginas_de(saem) - paginas_de(ficam) - contadas.map(&:to_i)
+        end
+
+        def paginas_de(entries)
+          entries.each_with_object(Set.new) do |entry, paginas|
+            primeira, ultima = paginas_do(entry)
+            paginas.merge(primeira..(ultima || primeira)) if primeira
+          end
         end
 
         # #1431 (F1) — o processor leu os blocos do formato: corte por seção, cada trecho com o caminho e as páginas dele
