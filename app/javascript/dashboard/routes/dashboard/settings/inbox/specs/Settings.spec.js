@@ -43,6 +43,7 @@ const mountSettings = ({
       'inboxes/getUIFlags': () => ({ isFetching: false }),
       'portals/allPortals': () => [],
       'inboxes/getInbox': () => () => webWidgetInbox,
+      'inboxes/getInboxes': () => [webWidgetInbox],
       'inboxes/getInstagramInboxByInstagramId': () => () => null,
     },
     actions: {},
