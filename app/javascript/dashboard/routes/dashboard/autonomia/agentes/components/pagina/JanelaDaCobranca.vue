@@ -143,6 +143,12 @@ const confirmarAgora = async () => {
     if (status === 403 || status === 422) {
       aviso.value = data?.message || '';
       estado.value = 'recusada';
+      // A situação mudou por fora (a conta foi liberada, a cobrança já não existe): a faixa atrás se atualiza.
+      if (status === 422) {
+        ContratadosAPI.plano(props.agenteId)
+          .then(({ data: atual }) => emit('atualizado', atual.payload))
+          .catch(() => {});
+      }
       return;
     }
     const resultado = await conferir(enviada);
@@ -178,6 +184,15 @@ onBeforeUnmount(() => {
 
 const guardando = computed(() => estado.value === 'guardando');
 
+// Enquanto a janela carrega ou não abriu, o título é o da ação, para ninguém ler uma janela sem nome.
+const tituloDaJanela = computed(
+  () =>
+    janela.value?.titulo ||
+    t(parar.value ? `${J}.TITULO_PARAR` : `${J}.TITULO_ACEITAR`, {
+      nome: props.nome,
+    })
+);
+
 const erroTitulo = computed(() => {
   if (falha.value === 'sem_resposta') return t(`${J}.SEM_RESPOSTA_TITULO`);
   return t(parar.value ? `${J}.ERRO_PARAR_TITULO` : `${J}.ERRO_ACEITAR_TITULO`);
@@ -207,7 +222,7 @@ defineExpose({ abrir, fechar });
     type="alert"
     width="md"
     mobile-margin
-    :title="janela?.titulo || ''"
+    :title="tituloDaJanela"
     :description="janela?.subtitulo || ''"
     :close-on-outside-click="!guardando"
     :disable-close="guardando"
@@ -256,7 +271,7 @@ defineExpose({ abrir, fechar });
           :key="indice"
           class="flex flex-col gap-0.5 text-sm text-n-slate-11"
         >
-          <strong class="text-base font-semibold text-n-slate-12">
+          <strong class="text-sm font-semibold text-n-slate-12">
             {{ item.titulo }}
           </strong>
           {{ item.texto }}
@@ -265,6 +280,7 @@ defineExpose({ abrir, fechar });
       <AgenteErro
         v-if="estado === 'falhou'"
         data-janela-falhou
+        :tom="vaiTentar || falha === 'sem_resposta' ? 'ambar' : undefined"
         :titulo="erroTitulo"
         :garantia="erroGarantia"
       />

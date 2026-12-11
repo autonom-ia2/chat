@@ -165,7 +165,7 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
     const erro = achar('[data-janela-falhou]').textContent;
     expect(erro).toContain('Nada foi cobrado e Bia continua atendendo.');
-    expect(erro).toContain('Estamos tentando de novo sozinhos');
+    expect(erro).toContain('Deixe esta janela aberta');
 
     await vi.advanceTimersByTimeAsync(5000);
     await flushPromises();
@@ -221,7 +221,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const erro = achar('[data-janela-falhou]').textContent;
-    expect(erro).toContain('Ainda não recebemos a confirmação');
+    expect(erro).toContain('Ainda não recebi a confirmação');
+    expect(erro).toContain('Tocar de novo é seguro');
     expect(erro).not.toContain('Nada foi cobrado');
   });
 
@@ -256,7 +257,7 @@ describe('JanelaDaCobranca (#3719)', () => {
     achar('[data-janela-confirmar]').click();
     await flushPromises();
     expect(achar('[data-janela-falhou]').textContent).toContain(
-      'Bia continua em pausa até guardarmos o seu OK.'
+      'Bia continua em pausa até o seu OK ficar guardado.'
     );
   });
 

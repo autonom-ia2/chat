@@ -143,6 +143,7 @@ describe('planoDoContratado (#3270)', () => {
   it('banner on the last free day (0 days left) is an alert: it pauses at midnight', () => {
     const faixa = faixaDoPlano(t, plano({ dias_restantes: 0 }), 'pt_BR', {
       nome: 'Bia',
+      admin: true,
     });
 
     expect(faixa.situacao).toBe('ultimo_dia');
@@ -197,7 +198,7 @@ describe('planoDoContratado (#3270)', () => {
     );
 
     expect(faixa.texto).toBe(
-      'Grátis até 14/12. Quem cuida do plano é quem administra a conta.'
+      'Grátis até 14/12. Quem cuida da cobrança é quem administra a conta.'
     );
   });
 
@@ -218,7 +219,9 @@ describe('planoDoContratado (#3270)', () => {
     );
 
     expect(faixa.discreta).toBe(true);
-    expect(semNbsp(faixa.texto)).toBe('Você paga R$ 197,00 por mês por Bia.');
+    expect(semNbsp(faixa.texto)).toBe(
+      'Bia: R$ 197,00 por mês na fatura da Hub2You.'
+    );
     expect(faixa.acao).toBe('parar');
   });
 
@@ -241,7 +244,7 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.situacao).toBe('parou');
     expect(faixa.titulo).toBe('Bia atende até 18/01 e depois pausa');
     expect(faixa.texto).toBe(
-      'Você parou a cobrança em 05/01. Mudou de ideia? Nada muda até 18/01, e a cobrança volta a partir de 19/01.'
+      'Ana parou a cobrança em 05/01: depois de 18/01, nada mais é cobrado. Mudou de ideia? Toque em continuar, e Bia segue sem pausa, com a cobrança a partir de 19/01.'
     );
     expect(faixa.acao).toBe('aceitar');
     expect(faixa.rotuloAcao).toBe('Continuar com Bia');
@@ -275,11 +278,37 @@ describe('planoDoContratado (#3270)', () => {
 
     expect(faixa.acao).toBeNull();
     expect(faixa.pedido).toBe(
-      'Quem toca em OK é Ana Souza e Bruno Lima, que administram a conta. Mande este recado:'
+      'Quem administra a conta é Ana Souza ou Bruno Lima. Mande este recado:'
+    );
+    expect(semNbsp(faixa.texto)).toBe(
+      'Para Bia continuar depois, quem administra a conta precisa tocar em OK: R$ 197,00 por mês na fatura da Hub2You.'
     );
     expect(faixa.recado).toBe(
       'Oi! Faltam 4 dias grátis de Bia. Para Bia continuar depois, é só tocar em "OK, quero continuar" na página de Bia, em Agentes.'
     );
+  });
+
+  it('#3719: right after the OK in the pause, says once that the agent is back', () => {
+    const faixa = faixaDoPlano(
+      t,
+      plano({
+        situacao: 'pagando',
+        dias_restantes: null,
+        aceite: {
+          por: 'Ana',
+          em: '2026-12-11T10:00:00Z',
+          cobra_desde: '2026-12-11',
+        },
+      }),
+      'pt_BR',
+      { nome: 'Bia', admin: true, voltou: true }
+    );
+
+    expect(faixa.situacao).toBe('voltou');
+    expect(faixa.cor).toBe('teal');
+    expect(faixa.discreta).toBe(false);
+    expect(faixa.titulo).toBe('Pronto: Bia voltou a atender');
+    expect(faixa.acao).toBe('parar');
   });
 
   it('banner when paused: what happened, with the OK for who manages the account', () => {

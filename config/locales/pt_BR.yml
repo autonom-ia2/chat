@@ -2318,7 +2318,7 @@ pt_BR:
         registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}, %{preco} por mês, na conta %{conta}.'
         preco:
           titulo: '%{preco} por mês'
-          texto: 'Na fatura da Hub2You, junto com o plano da conta.'
+          texto: 'Vem na mesma fatura que você já paga à Hub2You.'
         quando:
           dias_gratis:
             titulo: 'Você paga a partir de %{cobra}'
@@ -2364,7 +2364,7 @@ pt_BR:
         cofre_dos_dados_pessoais: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; os dados pessoais da cotação (CPF, placa, CEPs) não podem ser guardados."
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
-        nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."
+        nota: "O agente pronto está em pausa e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para o agente voltar, quem administra a conta toca em \"OK, quero continuar\" na página dele, em Agentes."
       # #3505: o que o agente contratado pergunta, na tela "O que {nome} pergunta" (Contratados::Perguntas).
       perguntas:
         blocos:

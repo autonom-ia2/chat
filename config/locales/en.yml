@@ -1199,7 +1199,7 @@ en:
         registro: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month, on the %{conta} account.'
         preco:
           titulo: '%{preco} per month'
-          texto: 'On the Hub2You invoice, together with the account plan.'
+          texto: 'It comes on the same invoice you already pay to Hub2You.'
         quando:
           dias_gratis:
             titulo: 'You pay from %{cobra}'
@@ -1245,7 +1245,7 @@ en:
         cofre_dos_dados_pessoais: "The credentials vault (ACTIVE_RECORD_ENCRYPTION) is not configured on this installation; the quote's personal data (CPF, plate, ZIP codes) cannot be saved."
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
-        nota: 'The free days are over. The agent is paused and does not answer customers. The conversation came to the team: answer it here. To release the agent, talk to Hub2You.'
+        nota: 'The ready-made agent is paused and does not answer customers. The conversation came to the team: answer it here. For the agent to come back, whoever manages the account taps "OK, I want to continue" on its page, under Agents.'
       # #3505: what the ready-made agent asks, on the "What {nome} asks" screen (Contratados::Perguntas).
       perguntas:
         blocos:

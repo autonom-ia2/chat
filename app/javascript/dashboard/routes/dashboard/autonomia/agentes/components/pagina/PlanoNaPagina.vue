@@ -4,7 +4,7 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import FaixaDoPlano from './FaixaDoPlano.vue';
 import JanelaDaCobranca from './JanelaDaCobranca.vue';
-import { mostraFaixa } from '../../utils/planoDoContratado';
+import { SITUACAO, mostraFaixa } from '../../utils/planoDoContratado';
 
 // #3719 PR 2 — o plano do agente contratado na página: a faixa (FaixaDoPlano) e a confirmação da cobrança
 // (JanelaDaCobranca). Começa com o plano que veio com o agente (`contratado.plano`) e troca pelo que o servidor devolve
@@ -20,6 +20,8 @@ const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
 const quemResolve = ref([]);
 const janela = ref(null);
+// O OK tocado na pausa: a faixa diz uma vez que o agente voltou, em vez de sumir na linha discreta.
+const voltou = ref(false);
 
 watch(
   () => props.plano,
@@ -29,6 +31,9 @@ watch(
 );
 
 const atualizar = payload => {
+  voltou.value =
+    atual.value.situacao === SITUACAO.PAUSADO &&
+    payload.situacao !== SITUACAO.PAUSADO;
   atual.value = payload;
   quemResolve.value = payload.quem_resolve || quemResolve.value;
 };
@@ -51,6 +56,7 @@ onMounted(async () => {
       :nome="nome"
       :admin="isAdmin"
       :quem-resolve="quemResolve"
+      :voltou="voltou"
       @acao="tipo => janela?.abrir(tipo)"
     />
     <JanelaDaCobranca

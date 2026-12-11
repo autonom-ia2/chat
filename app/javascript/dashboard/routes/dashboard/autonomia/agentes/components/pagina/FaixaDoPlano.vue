@@ -18,6 +18,7 @@ const props = defineProps({
   nome: { type: String, default: '' },
   admin: { type: Boolean, default: false },
   quemResolve: { type: Array, default: () => [] },
+  voltou: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['acao']);
@@ -29,6 +30,7 @@ const faixa = computed(() =>
     nome: props.nome,
     admin: props.admin,
     quemResolve: props.quemResolve,
+    voltou: props.voltou,
   })
 );
 

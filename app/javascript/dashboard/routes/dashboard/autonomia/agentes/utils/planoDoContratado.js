@@ -92,17 +92,19 @@ const diaSeguinte = iso => {
   return dia.toISOString().slice(0, 10);
 };
 
-// "Ana e Bruno" no idioma do painel.
+// "Ana ou Bruno" no idioma do painel: qualquer um deles resolve.
 export const nomesEmLista = (nomes, locale) =>
   new Intl.ListFormat(idiomaDoPainel(locale), {
     style: 'long',
-    type: 'conjunction',
+    type: 'disjunction',
   }).format(nomes);
 
 // Qual faixa: o que a pessoa lê e o que pode fazer. `acao`: 'aceitar' (o "OK, quero continuar", ou o "Continuar com
 // {nome}" depois de parar), 'parar' ou null.
-const tipoDaFaixa = plano => {
+// `voltou`: a pessoa acabou de tocar em OK na pausa, e a página mostra uma vez que o agente voltou a atender.
+const tipoDaFaixa = (plano, voltou) => {
   if (plano.situacao === SITUACAO.PAUSADO) return 'pausado';
+  if (voltou && plano.aceite) return 'voltou';
   if (plano.parada) return 'parou';
   if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
   if (plano.aceite) return 'aceito';
@@ -113,6 +115,7 @@ const COR = {
   gratis: 'blue',
   ultimo_dia: 'amber',
   aceito: 'teal',
+  voltou: 'teal',
   parou: 'amber',
   pausado: 'amber',
   pagando: 'slate',
@@ -122,6 +125,7 @@ const ICONE = {
   gratis: ICONE_GRATIS,
   ultimo_dia: ICONE_GRATIS,
   aceito: 'i-lucide-circle-check',
+  voltou: 'i-lucide-circle-check',
   parou: 'i-lucide-circle-pause',
   pausado: 'i-lucide-circle-pause',
   pagando: ICONE_PRECO,
@@ -131,6 +135,7 @@ const ACAO = {
   gratis: 'aceitar',
   ultimo_dia: 'aceitar',
   aceito: 'parar',
+  voltou: 'parar',
   parou: 'aceitar',
   pausado: 'aceitar',
   pagando: 'parar',
@@ -141,6 +146,7 @@ const titulos = (t, tipo, valores, plano) =>
     gratis: t(`${FAIXA}.GRATIS_TITULO`, valores, plano.dias_restantes),
     ultimo_dia: t(`${FAIXA}.ULTIMO_TITULO`),
     aceito: t(`${FAIXA}.ACEITO_TITULO`, valores),
+    voltou: t(`${FAIXA}.VOLTOU_TITULO`, valores),
     parou: t(`${FAIXA}.PAROU_TITULO`, valores),
     pausado: t(
       plano.parada
@@ -151,7 +157,11 @@ const titulos = (t, tipo, valores, plano) =>
     pagando: '',
   })[tipo];
 
-const textos = (t, tipo, valores, plano) => {
+// Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
+const textos = (t, tipo, valores, plano, admin) => {
+  if (!admin && ACAO[tipo] === 'aceitar') {
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
+  }
   if (tipo === 'parou') {
     const gratis = plano.situacao === SITUACAO.GRATIS;
     return t(
@@ -181,10 +191,10 @@ export const faixaDoPlano = (
   t,
   plano,
   locale,
-  { nome = '', admin = false, quemResolve = [] } = {}
+  { nome = '', admin = false, quemResolve = [], voltou = false } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
-  const tipo = tipoDaFaixa(plano);
+  const tipo = tipoDaFaixa(plano, voltou);
   const ate = plano.parada?.atende_ate;
   const valores = {
     nome,
@@ -197,6 +207,7 @@ export const faixaDoPlano = (
     ),
     ate: diaDoPlano(ate, locale),
     em: diaDoPlano(plano.parada?.em, locale),
+    por: plano.parada?.por || t(`${FAIXA}.POR_SEM_NOME`),
     quem: nomesEmLista(quemResolve, locale),
   };
   const acao = ACAO[tipo];
@@ -221,7 +232,7 @@ export const faixaDoPlano = (
               : `${FAIXA}.ACEITO_TEXTO_SO_VE_SEM_NOME`,
             valores
           )
-        : textos(t, tipo, valores, plano),
+        : textos(t, tipo, valores, plano, admin),
     acao: admin ? acao : null,
     rotuloAcao: admin ? rotuloAcao : '',
     discreta: tipo === 'pagando',
