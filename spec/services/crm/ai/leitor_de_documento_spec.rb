@@ -93,7 +93,7 @@ RSpec.describe Crm::Ai::LeitorDeDocumento do
       foto = leitor.conferir('tipo' => 'nao_e_documento', 'descricao' => 'print com o cartão 4111 1111 1111 1111', 'campos' => [])
       cartao = leitor.conferir('tipo' => 'cartao_ou_dado_bancario', 'descricao' => 'cartão Visa da Maria', 'campos' => [])
 
-      expect(foto['descricao']).to eq('print com o cartão [número de cartão omitido]')
+      expect(foto['descricao']).to eq('print com o cartão [cartão final 1111]')
       expect(cartao['descricao']).to eq('foto de um cartão ou de um dado bancário')
     end
   end
