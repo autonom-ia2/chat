@@ -152,11 +152,11 @@ class Waha::PessoasDoGrupo
     end
   end
 
-  # Uma conversa por vez: com uma só, o índice (conversation_id, account_id, message_type, created_at) dá a ordem e a
-  # leitura para no limite. Com todas num `IN`, o banco leria o grupo inteiro antes de ordenar.
+  # Uma conversa por vez, da que teve atividade por último: com uma só, o índice (conversation_id, account_id,
+  # message_type, created_at) dá a ordem e a leitura para no limite. Com todas num `IN`, o banco leria o grupo inteiro.
   def linhas_das_mensagens
     conversas = @account.conversations.where(inbox_id: @conversation.inbox_id, contact_id: @conversation.contact_id)
-    conversas.order(id: :desc).pluck(:id).each_with_object([]) do |conversa, linhas|
+    conversas.order(last_activity_at: :desc, id: :desc).pluck(:id).each_with_object([]) do |conversa, linhas|
       break linhas if linhas.size >= MENSAGENS_LIDAS
 
       linhas.concat(linhas_da_conversa(conversa, MENSAGENS_LIDAS - linhas.size))
