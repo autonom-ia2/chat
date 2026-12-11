@@ -48,8 +48,14 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(instrucao(lia)).to end_with("#{bloco}\n\n#{mantida}")
     end
 
+    # Um modelo sem `voz` no catálogo: o contratado volta à instrução do WhatsApp, com o MANTIDA.
+    def sem_voz_md
+      allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
+    end
+
     %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
-      it "o contratado #{modelo}: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
+      it "o contratado #{modelo} sem voz.md: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
+        sem_voz_md
         agente = contratado(modelo)
 
         expect(instrucao(agente)).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(agente).lines.first.strip)
@@ -75,7 +81,12 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     describe '.cabe?' do
       %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
         it "a instrução do WhatsApp do contratado #{modelo} não cabe" do
+          sem_voz_md
           expect(described_class.cabe?(contratado(modelo))).to be(false)
+        end
+
+        it "o voz.md do contratado #{modelo} cabe: o portão abre sozinho" do
+          expect(described_class.cabe?(contratado(modelo))).to be(true)
         end
       end
 
@@ -97,12 +108,73 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
 
     # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.
     it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
+      sem_voz_md
       partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
       instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
 
       expect(cortes).to include(:bloco)
       expect(instrucao.bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
       expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
+    end
+
+    # #3642 — com o voz.md no catálogo, a voz (Live e Realtime) recebe o voz.md no lugar da instrução do WhatsApp, sem o
+    # MANTIDA; o backend do Live recebe a do WhatsApp inteira e o ADENDO no fim.
+    describe 'o contratado com voz.md' do
+      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+        context "with #{modelo}" do
+          let(:agente) { contratado(modelo) }
+          let(:partes) { described_class.partes(agent: agente, conversation: conversation) }
+          let(:voz_md) { Autonomia::Agents::Contratados::Instrucao.da_voz(agente) }
+          let(:do_whatsapp) { Autonomia::Agents::Contratados::Instrucao.renderizar(agente).lines.first.strip }
+
+          it 'a voz recebe o voz.md, sem a instrução do WhatsApp nem o MANTIDA', :aggregate_failures do
+            voz = described_class.juntar(partes)
+
+            expect(voz).to include(voz_md, 'Você é Bia, da Corretora Exemplo')
+            expect(voz).not_to include(do_whatsapp)
+            expect(voz).not_to include(mantida)
+            expect(voz).to end_with(bloco)
+            expect(voz).not_to include('$nomeAgente')
+          end
+
+          it 'no GPT-Live, o voz.md cabe sem corte' do
+            _instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+              described_class.do_live(described_class.juntar(cabem), Autonomia::Agents::Voz::Sotaque.para(agente))
+            end
+
+            expect(cortes).to be_empty
+          end
+
+          it 'o backend recebe a instrução do WhatsApp inteira e o adendo no fim, sem o voz.md', :aggregate_failures do
+            apoio = described_class.do_apoio(partes)
+
+            expect(apoio).to start_with(described_class::APOIO)
+            expect(apoio).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(agente), bloco)
+            expect(apoio).to end_with(described_class::ADENDO)
+            expect(apoio).not_to include(voz_md)
+            expect(apoio).not_to include(mantida)
+          end
+
+          it 'na Realtime, sem backend, a voz fica sabendo que delegar é chamar a ferramenta' do
+            expect(described_class.da_realtime(partes)).to start_with(described_class.juntar(partes))
+              .and end_with(described_class::SEM_BACKEND)
+          end
+        end
+      end
+
+      it 'o agente comum não recebe o adendo nem o aviso da Realtime', :aggregate_failures do
+        partes = described_class.partes(agent: criar_principal(account), conversation: conversation)
+
+        expect(described_class.do_apoio(partes)).not_to include(described_class::ADENDO)
+        expect(described_class.da_realtime(partes)).to eq(described_class.juntar(partes))
+      end
+
+      it 'o adendo do backend: fala curta, dado só da ferramenta, nada de IA e a espera de até uns seis segundos', :aggregate_failures do
+        adendo = described_class::ADENDO
+
+        expect(adendo).to include('uma ou duas frases', 'só sai do resultado de uma ferramenta desta ligação')
+        expect(adendo).to include('nunca diz que é IA', 'mais de uns seis segundos calada')
+      end
     end
   end
 end

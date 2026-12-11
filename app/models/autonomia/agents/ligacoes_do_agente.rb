@@ -60,6 +60,7 @@ module Autonomia::Agents::LigacoesDoAgente
 
   # #3642: a voz só atende com a instrução inteira. O contratado sem a instrução de voz dele passa do teto da ligação e
   # atenderia com ela cortada: a gaveta aparece, mas a ponte não o chama até a instrução caber (Voz::Instrucao.cabe?).
+  # Com a instrução de voz no catálogo (`MODELOS[...][:voz]`), cabe, e ele atende sozinho.
   def voz_pronta?
     !contratado? || Autonomia::Agents::Voz::Instrucao.cabe?(self)
   end

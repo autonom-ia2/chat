@@ -62,16 +62,16 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # O que o motor de voz precisa para configurar a sessão: quem fala, a instrução e as ferramentas. No GPT-Live as
-  # ferramentas vão no formato do backend, com a instrução dele (`apoio`).
+  # ferramentas vão no formato do backend, com a instrução dele (`apoio`). O contratado com instrução de voz (#3642): a
+  # voz recebe a dela, e o backend, a do WhatsApp inteira (Voz::Instrucao.partes e .do_apoio).
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
     partes = Autonomia::Agents::Voz::Instrucao.partes(agent: @agent, conversation: @call.conversation)
-    instrucoes = Autonomia::Agents::Voz::Instrucao.juntar(partes)
-    return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
+    return { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.da_realtime(partes), ferramentas: @ferramentas.schemas } unless live?
 
     { agent: @agent, instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio,
-      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
   end
 
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.

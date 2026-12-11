@@ -99,6 +99,22 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
   end
 
+  # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.
+  it 'com a flag do GPT-Live, o contratado com voz.md: a voz recebe o voz.md e o backend, a instrução inteira e o adendo', :aggregate_failures do
+    account.enable_features!('agente_voz_live')
+    allow(Autonomia::Agents::Tools::Bound).to receive(:for_agent).and_return([])
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+
+    sessao = described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Contratados::Instrucao.da_voz(bia), 'Você não executa ferramentas')
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Voz::Instrucao::MANTIDA)
+    expect(sessao[:apoio]).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
+    expect(sessao[:apoio]).to end_with(Autonomia::Agents::Voz::Instrucao::ADENDO)
+  end
+
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.
   describe 'o sotaque da ligação no GPT-Live' do
     let(:bia) { criar_principal(account, nome: 'Bia') }
