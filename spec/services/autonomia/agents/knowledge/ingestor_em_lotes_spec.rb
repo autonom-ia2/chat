@@ -65,7 +65,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
     expect(entradas.pluck(:status).uniq).to eq(['ready'])
     expect(entradas.order(:chunk_index).pluck(:chunk_index)).to eq((0...count).to_a)
     expect(entradas.where(id: anterior.id)).to be_empty
-    expect(entradas.pluck(:metadata)).to all(exclude(described_class::LEITURA))
+    expect(entradas.pluck(:metadata).flat_map(&:keys)).not_to include(described_class::LEITURA)
   end
 
   it 'keeps the previous generation when the swap fails halfway', :aggregate_failures do
@@ -112,7 +112,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
                                               embedding: vetor)
     run!
 
-    expect(entradas.pluck(:content)).to all(exclude('interrompida'))
+    expect(entradas.pluck(:content)).not_to include(a_string_including('interrompida'))
   end
 
   it 'writes nothing and keeps the previous generation when every vector comes back empty', :aggregate_failures do
