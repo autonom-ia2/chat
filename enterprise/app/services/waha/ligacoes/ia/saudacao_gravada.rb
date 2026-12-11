@@ -1,8 +1,9 @@
 require 'async'
 
 # A saudação da agente na voz do GPT-Live (#3659). O Live demora para começar a falar e não repete uma frase com as
-# mesmas palavras, então a saudação é um clipe: gravado uma vez por agente, numa sessão curta do Live (~8 s, na chave da
-# conta), e guardado por VALE. Mudou o texto da saudação, a voz, o nome ou o sotaque, a chave muda e outro é gravado.
+# mesmas palavras, então a saudação é um clipe: gravado uma vez por agente e por sotaque da ligação (#3662: `sotaque` é a
+# seção de Voz::Sotaque da ligação), numa sessão curta do Live (~8 s, na chave da conta), e guardado por VALE. Mudou o
+# texto da saudação, a voz, o nome ou o sotaque, a chave muda e outro é gravado.
 #
 # Roda fora do laço da ponte (a thread de `fora_do_laco`), com um laço próprio só para a gravação. A primeira ligação
 # depois de uma mudança espera a gravação enquanto o telefone toca; as seguintes pegam o clipe guardado na hora.
@@ -22,10 +23,10 @@ class Waha::Ligacoes::Ia::SaudacaoGravada
   # Os segundos da sessão que gravou (o uso a cobrar); nil quando o clipe veio guardado.
   attr_reader :segundos
 
-  def initialize(agent:, chave:, texto:)
+  def initialize(agent:, chave:, texto:, sotaque:)
     @agent = agent
     @chave = chave
-    @pedido = Sessao.gravar(agent: agent, instrucoes: Autonomia::Agents::Voz::Instrucao.da_saudacao(agent), texto: texto)
+    @pedido = Sessao.gravar(agent: agent, instrucoes: Autonomia::Agents::Voz::Instrucao.da_saudacao(agent, sotaque), texto: texto)
   end
 
   # O clipe, PCM 16 kHz, ou nil se o Live não gravou (a ligação segue tocando para a equipe).

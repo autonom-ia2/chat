@@ -2245,7 +2245,76 @@
             "VOZ_ACAO": "Mudar conversando",
             "VOZ_TEXTO_SEM_ACAO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "SOTAQUE": {
+              "TITULO": "Sotaque de {nome}",
+              "TEXTO": "O jeito de falar de {nome} nas ligações.",
+              "BETA": "Beta",
+              "PADRAO_TITULO": "Padrão",
+              "PADRAO_TEXTO": "{nome} fala com o jeito da capital paulista em todas as ligações.",
+              "ESCOLHER_TITULO": "Escolher o sotaque",
+              "ESCOLHER_TEXTO": "Você escolhe um sotaque e {nome} fala com ele em todas as ligações.",
+              "DDD_TITULO": "Pelo DDD de quem liga",
+              "DDD_TEXTO": "{nome} fala com o sotaque mais perto da região do cliente, pelo DDD do número dele. Onde não há sotaque, com número escondido ou de fora do Brasil, {nome} fala no padrão.",
+              "SO_FEMININA": "Só com a voz feminina, por enquanto.",
+              "AVISO_BETA": "Em teste: o sotaque pode sair mais leve em algumas ligações. Para ouvir de verdade, salve e ligue de outro celular.",
+              "LISTA_ROTULO": "Sotaques",
+              "FALTA": "Escolha um sotaque na lista para salvar.",
+              "OUVIR": "Ouvir o sotaque {sotaque}",
+              "OUVIR_PADRAO": "Ouvir o padrão",
+              "PARAR": "Parar",
+              "SEM_SOM": "Não deu para tocar a amostra. Confira se o som do aparelho está ligado e toque em ▶ de novo. Você pode escolher assim mesmo.",
+              "LISTA_DICA": "Toque em ▶ para ouvir antes de escolher.",
+              "VER_REGIOES": "Ver o sotaque de cada região",
+              "REGIOES_DO_PADRAO": "Capital, Grande São Paulo e litoral paulista, Norte, Distrito Federal, Mato Grosso, Mato Grosso do Sul e Tocantins",
+              "LISTA": {
+                "BELO_HORIZONTE": {
+                  "NOME": "Mineiro",
+                  "CIDADE": "Belo Horizonte",
+                  "REGIAO": "Minas Gerais, Espírito Santo e Goiás"
+                },
+                "PORTO_ALEGRE": {
+                  "NOME": "Gaúcho",
+                  "CIDADE": "Porto Alegre",
+                  "REGIAO": "Rio Grande do Sul"
+                },
+                "RIO_DE_JANEIRO": {
+                  "NOME": "Carioca",
+                  "CIDADE": "Rio de Janeiro",
+                  "REGIAO": "Rio de Janeiro"
+                },
+                "PIRACICABA": {
+                  "NOME": "Interior paulista",
+                  "CIDADE": "Piracicaba",
+                  "REGIAO": "Interior de São Paulo"
+                },
+                "SALVADOR": {
+                  "NOME": "Baiano",
+                  "CIDADE": "Salvador",
+                  "REGIAO": "Bahia e Sergipe"
+                },
+                "FORTALEZA": {
+                  "NOME": "Cearense",
+                  "CIDADE": "Fortaleza",
+                  "REGIAO": "Ceará, Piauí e Maranhão"
+                },
+                "RECIFE": {
+                  "NOME": "Pernambucano",
+                  "CIDADE": "Recife",
+                  "REGIAO": "Pernambuco, Alagoas, Paraíba e Rio Grande do Norte"
+                },
+                "CURITIBA": {
+                  "NOME": "Curitibano",
+                  "CIDADE": "Curitiba",
+                  "REGIAO": "Paraná e Santa Catarina (menos a Grande Florianópolis)"
+                },
+                "FLORIANOPOLIS": {
+                  "NOME": "Manezinho",
+                  "CIDADE": "Florianópolis",
+                  "REGIAO": "Grande Florianópolis"
+                }
+              }
+            }
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "CAIXA": {

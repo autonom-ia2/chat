@@ -67,9 +67,9 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   end
 
   # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as
-  # ferramentas (DELEGAR) e o sotaque (Voz::Sotaque).
-  def self.do_live(instrucoes, agent)
-    [instrucoes, DELEGAR, Autonomia::Agents::Voz::Sotaque.para(agent)].compact_blank.join("\n\n")
+  # ferramentas (DELEGAR) e o sotaque desta ligação (`sotaque`, a seção de Voz::Sotaque.para).
+  def self.do_live(instrucoes, sotaque)
+    [instrucoes, DELEGAR, sotaque].compact_blank.join("\n\n")
   end
 
   # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele.
@@ -77,8 +77,9 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     "#{APOIO}\n#{instrucoes}"
   end
 
-  def self.da_saudacao(agent)
-    [format(SAUDAR, nome: agent.name), Autonomia::Agents::Voz::Sotaque.para(agent)].join("\n\n")
+  # `sotaque`: a mesma seção da ligação, para o clipe sair no sotaque em que a conversa segue.
+  def self.da_saudacao(agent, sotaque)
+    [format(SAUDAR, nome: agent.name), sotaque].join("\n\n")
   end
 
   # O formato da resposta escrita (JSON) não serve na voz: no lugar dele, de onde vêm os fatos. O jeito de falar ao

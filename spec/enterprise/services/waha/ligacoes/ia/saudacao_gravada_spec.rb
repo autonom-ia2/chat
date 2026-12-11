@@ -45,8 +45,8 @@ describe Waha::Ligacoes::Ia::SaudacaoGravada do
     allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir) { fabrica.new(eventos).tap { |conexao| conexoes << conexao } }
   end
 
-  def gravada(texto = 'Oi! Aqui é a Bia.')
-    described_class.new(agent: agent, chave: { api_key: 'chave-de-teste' }, texto: texto)
+  def gravada(texto = 'Oi! Aqui é a Bia.', sotaque: Autonomia::Agents::Voz::Sotaque.para(agent))
+    described_class.new(agent: agent, chave: { api_key: 'chave-de-teste' }, texto: texto, sotaque: sotaque)
   end
 
   it 'grava a saudação na voz do agente, sem o silêncio do começo e do fim, e conta os segundos da sessão' do
@@ -62,6 +62,7 @@ describe Waha::Ligacoes::Ia::SaudacaoGravada do
     expect(pedido[:type]).to eq('session.start')
     expect(pedido.dig(:session, :audio, :output, :voice)).to eq('bossa')
     expect(pedido.dig(:session, :input, 0, :content, 0, :text)).to include('Oi! Aqui é a Bia.')
+    expect(pedido.dig(:session, :instructions)).to include('Você é Bia', 'sotaque paulistano da capital')
   end
 
   it 'a segunda ligação usa o clipe guardado: não abre sessão nem cobra' do
@@ -88,13 +89,32 @@ describe Waha::Ligacoes::Ia::SaudacaoGravada do
   it 'a chave do clipe leva a conta e o agente, e muda com a voz e com o sotaque' do
     o_live_manda(sessao_que_grava)
     gravada.audio
-    agent.config = { 'accent' => 'salvador' }
+    agent.config = { 'calls' => { 'sotaque' => { 'modo' => 'escolher', 'escolhido' => 'salvador' } } }
     gravada.audio
     agent.config = { 'voice' => 'masculina' }
     gravada.audio
 
     expect(guardado.keys).to all(start_with('voz:saudacao:3:7:'))
     expect(guardado.size).to eq(3)
+  end
+
+  # #3662 — no modo do DDD o sotaque é o da ligação: cada região tem o clipe dela, gravado na primeira ligação de lá.
+  it 'pelo DDD de quem liga: a primeira ligação de cada região grava o clipe dela, e a seguinte de lá usa o guardado' do
+    o_live_manda(sessao_que_grava)
+    agent.config = { 'calls' => { 'sotaque' => { 'modo' => 'ddd' } } }
+    do_sul = Autonomia::Agents::Voz::Sotaque.para(agent, Struct.new(:contact).new(Struct.new(:phone_number).new('+5551987654321')))
+    da_bahia = Autonomia::Agents::Voz::Sotaque.para(agent, Struct.new(:contact).new(Struct.new(:phone_number).new('+5571987654321')))
+
+    gravada(sotaque: do_sul).audio
+    gravada(sotaque: da_bahia).audio
+    outra_do_sul = gravada(sotaque: do_sul)
+
+    expect(outra_do_sul.audio).to be_present
+    expect(outra_do_sul.segundos).to be_nil
+    expect(conexoes.size).to eq(2)
+    expect(guardado.size).to eq(2)
+    expect(conexoes.map { |conexao| conexao.enviadas.first.dig(:session, :instructions) })
+      .to match([include('sotaque gaúcho urbano de Porto Alegre'), include('sotaque baiano de Salvador')])
   end
 
   it 'o Live recusou (sem crédito): sem clipe, nada guardado, e o motivo vai ao log sem a chave' do

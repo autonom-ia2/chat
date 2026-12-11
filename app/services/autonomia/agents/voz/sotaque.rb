@@ -1,12 +1,19 @@
-# O sotaque da agente na ligação pelo GPT-Live (#3659). O padrão é o paulistano da capital. Como Beta, o agente de voz
-# feminina pode ter outro: `config['accent']`, uma das chaves de BLOCOS. Na voz masculina o pedido de sotaque não pega
-# (teste de ouvido de 10/12/2026: a `tempo` soa igual com qualquer pedido), e ela fica sempre no paulistano.
+# O sotaque da agente na ligação pelo GPT-Live (#3659, #3662). São três modos, gravados na regra de ligações do agente
+# (`config['calls']['sotaque']`, Autonomia::Agents::LigacoesDoAgente):
+#   - `padrao`: o paulistano da capital;
+#   - `escolher` (Beta): a conta escolhe um dos sotaques de ESCOLHIVEIS (`escolhido`);
+#   - `ddd` (Beta): o sotaque da região de quem liga, pelo DDD do contato (Voz::SotaquePorDdd). Contato sem telefone
+#     visível, número de fora do Brasil ou DDD sem sotaque: o padrão.
+# Na voz masculina o pedido de sotaque não pega (teste de ouvido de 10/12/2026: a `tempo` soa igual com qualquer
+# pedido), e ela fica sempre no padrão, em qualquer modo.
 #
-# Os textos são os da rodada 7 desse teste, os aprovados pelo ouvido do Rodrigo: cada bloco é um parágrafo só. Mexer
-# neles pede outro teste de ouvido. O sotaque só saiu bem com a empresa na cidade do sotaque; escolher o de outra região
-# soa mais fraco (a tela do sotaque, em PR próprio, diz isso a quem escolhe).
+# Os blocos são os da rodada 7 desse teste, os aprovados pelo ouvido do Rodrigo: cada um é um parágrafo só. A cena dos
+# modos `escolher` e `ddd` é a da rodada 10 (11/12/2026, variante c): o sotaque sai bem quando a cena não briga com
+# ele, ou seja, a agente atende os clientes da região, e a cidade da empresa não entra na identidade dela (aqui ela
+# nunca é escrita, nem inventada). Mexer nos blocos ou na cena pede outro teste de ouvido.
 module Autonomia::Agents::Voz::Sotaque
-  CHAVE = 'accent'.freeze
+  REGRA = 'sotaque'.freeze
+  MODOS = %w[padrao escolher ddd].freeze
   PADRAO = 'sao_paulo'.freeze
   # Só o padrão vale para a voz masculina.
   JEITO_MASCULINO = 'um atendente da capital paulista'.freeze
@@ -108,9 +115,25 @@ module Autonomia::Agents::Voz::Sotaque
     BLOCO
   }.freeze
 
+  # Os sotaques que a conta escolhe: o padrão não entra, porque já é a primeira opção.
+  ESCOLHIVEIS = (BLOCOS.keys - [PADRAO]).freeze
+
+  # A primeira frase da seção, por modo. Fora do padrão a agente atende os clientes da região do sotaque; só no `ddd`
+  # a instrução afirma que quem liga é de lá. A cidade orienta o jeito de falar e não é assunto da conversa: a agente
+  # não a cita, não diz de onde o cliente é e não põe a empresa lá.
+  SO_O_JEITO = 'Isso orienta só o seu jeito de falar: não comente de onde o cliente é, não cite a cidade na conversa e ' \
+               'não diga que a empresa fica lá. Onde a empresa fica só vem destas instruções.'.freeze
+  CENAS = {
+    'padrao' => 'Você fala como %<jeito>s fala.',
+    'escolher' => 'Você atende por telefone os clientes de %<cidade>s e região. Você fala como %<jeito>s fala, do ' \
+                  "jeito de quem é de lá. #{SO_O_JEITO}",
+    'ddd' => 'Você atende por telefone os clientes de %<cidade>s e região: quem está ligando agora é de lá. Você fala ' \
+             "como %<jeito>s fala, do jeito de quem é de lá. #{SO_O_JEITO}"
+  }.freeze
+
   SECAO = <<~SECAO.strip
     # Jeito de falar
-    Você fala como %<jeito>s fala.
+    %<cena>s
     %<bloco>s
     Sem gíria e sem tratamento íntimo com o cliente. Não conte história pessoal e não diga onde nasceu ou mora.
 
@@ -120,16 +143,28 @@ module Autonomia::Agents::Voz::Sotaque
 
   module_function
 
-  # A seção de sotaque da instrução de voz do agente.
-  def para(agent)
-    feminina = Autonomia::Agents::Voz::SessaoLive.feminina?(agent)
-    cidade, jeito, bloco = BLOCOS.fetch(feminina ? escolhido(agent) : PADRAO)
-    format(SECAO, jeito: feminina ? jeito : JEITO_MASCULINO, bloco: bloco, cidade: cidade)
+  # A seção de sotaque da instrução de voz do agente, para a ligação desta conversa.
+  def para(agent, conversation = nil)
+    return secao('padrao', PADRAO, JEITO_MASCULINO) unless Autonomia::Agents::Voz::SessaoLive.feminina?(agent)
+
+    secao(*da_ligacao(agent, conversation))
   end
 
-  # A chave do sotaque que vale para o agente: a escolhida, se existe; senão o padrão.
-  def escolhido(agent)
-    chave = agent.config.to_h[CHAVE].to_s
-    BLOCOS.key?(chave) ? chave : PADRAO
+  # [modo, chave do sotaque] que valem para a ligação (voz feminina). Sem sotaque para a ligação (nada escolhido, DDD
+  # sem sotaque ou o próprio paulistano), é o padrão, com a cena do padrão.
+  def da_ligacao(agent, conversation)
+    regra = agent.config.to_h[Autonomia::Agents::LigacoesDoAgente::CHAVE]
+    regra = regra.is_a?(Hash) && regra[REGRA].is_a?(Hash) ? regra[REGRA] : {}
+    chave = case regra['modo']
+            when 'escolher' then regra['escolhido']
+            when 'ddd' then Autonomia::Agents::Voz::SotaquePorDdd.do_contato(conversation&.contact)
+            end
+    ESCOLHIVEIS.include?(chave) ? [regra['modo'], chave] : ['padrao', PADRAO]
+  end
+
+  def secao(modo, chave, jeito = nil)
+    cidade, jeito_da_cidade, bloco = BLOCOS.fetch(chave)
+    cena = format(CENAS.fetch(modo), cidade: cidade, jeito: jeito || jeito_da_cidade)
+    format(SECAO, cena: cena, bloco: bloco, cidade: cidade)
   end
 end
