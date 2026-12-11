@@ -396,19 +396,21 @@ describe Whatsapp::IncomingCallService do
       expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
     end
 
-    it 'drops the porta leg when the customer hangs up on the agent' do
+    it 'drops the porta leg and asks for the summary when the customer hangs up on the agent' do
       allow(ActionCable.server).to receive(:broadcast)
       conversation = create(:conversation, account: account, inbox: inbox)
-      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
-                    provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id,
-                    meta: { 'agente_ia' => 7 })
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                           provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id,
+                           meta: { 'agente_ia' => 7, Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }] })
       porta = instance_double(Whatsapp::Ligacoes::PortaOficial, largar: nil)
       allow(Whatsapp::Ligacoes::PortaOficial).to receive_messages(configurada?: true, new: porta)
 
       params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
-      described_class.new(inbox: inbox, params: params).perform
+      expect { described_class.new(inbox: inbox, params: params).perform }
+        .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
 
       expect(porta).to have_received(:largar).with(provider_call_id)
+      expect(call.reload.status).to eq('completed')
     end
 
     it 'leaves the porta alone on a call the team answered' do

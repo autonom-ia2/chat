@@ -38,12 +38,16 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   # O cliente desligou (webhook `terminate`) a ligação que a agente atende ou está atendendo: a perna sai da porta já, e
-  # a ponte vê o fim na hora, em vez de esperar a porta notar a mídia parada.
+  # a ponte vê o fim na hora, em vez de esperar a porta notar a mídia parada. E o resumo sai das falas, como no WAHA
+  # (Waha::Ligacoes::Status): sem isso, a ligação que o cliente desligou ficava sem resumo.
   def self.cliente_desligou(call)
     meta = call.meta.to_h
     da_agente = meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? ||
                 meta.dig(Waha::Ligacoes::Atendimento::RESERVA, Waha::Ligacoes::Ia::Atendimento::MARCA).present?
-    new(call.inbox).largar(call.provider_call_id) if da_agente && configurada?
+    return unless da_agente
+
+    new(call.inbox).largar(call.provider_call_id) if configurada?
+    Waha::Ligacoes::Fim.pedir_o_resumo_das_falas(call)
   end
 
   # O segredo vale com 32+ caracteres, como a porta exige: com um curto ela nem sobe.
