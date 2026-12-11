@@ -949,4 +949,117 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
     pessoais = ['52998224725', 'Fulano', 'fulano@exemplo.test', '987654321', 'Beltrana', '11912345678']
     expect(linhas.join("\n")).not_to include(*pessoais)
   end
+
+  # #3697: a compra chegou à Universal e a resposta não voltou em 40 s. O carrinho pode existir sem que o número dele
+  # chegasse aqui; a venda não pode travar esperando a equipe descobrir por quê.
+  describe 'compra sem resposta (40 s)' do
+    def compras = "#{base}/v1/Compras"
+    def falhas = Autonomia::Agents::Tools::Native::SeguroViagem::Falhas
+    def sem_resposta = Autonomia::Agents::Tools::Native::SeguroViagem::CompraSemResposta
+    def notas = conversa.messages.where(private: true).pluck(:content)
+    def recusa = { status: 400, body: { 'status' => 400, 'message' => 'Já consta um voucher para essa viagem' }.to_json }
+    def compra_ok = { status: 200, body: file_fixture('../universal/compras_ok.json').read }
+    def marca = cotacao.reload.proposta.to_h[sem_resposta::CHAVE]
+
+    def estoura_e_depois(*respostas)
+      stub_request(:post, compras).to_raise(Net::ReadTimeout).then.to_return(*respostas)
+    end
+
+    it 'a leitura de 40 s estoura: a tentativa fica marcada na cotação, sem dado pessoal, e o modelo tenta uma vez de novo' do
+      stub_request(:post, compras).to_raise(Net::ReadTimeout)
+
+      expect(ferramenta(params).call).to eq(falhas::TEXTO_INDISPONIVEL)
+
+      expect(marca).to include('codigo_do_plano' => 'P1', 'tentada_em' => Time.current.iso8601)
+      expect(marca['chave']).to be_present
+      expect(cotacao.proposta).not_to include('link', 'codigo_carrinho')
+      expect(cotacao.proposta.to_json).not_to include('52998224725', 'Fulano', '@', 'Beltrana')
+    end
+
+    it 'a Universal não tinha criado o carrinho: a nova tentativa compra e a venda segue sozinha' do
+      estoura_e_depois(compra_ok)
+      ferramenta(params).call
+
+      saida = JSON.parse(ferramenta(params).call)
+
+      expect(saida['link_de_pagamento']).to eq('https://pagamento.universal-assistance.com/?IdCarrinho=c2VtLWRhZG8tcmVhbA==')
+      expect(cotacao.reload.proposta).not_to have_key(sem_resposta::CHAVE)
+      expect(a_request(:post, compras)).to have_been_made.twice
+    end
+
+    it 'a Universal segura o carrinho e recusa: a equipe sabe o que fazer, o modelo não passa a conversa nem pede dado' do
+      estoura_e_depois(recusa)
+      ferramenta(params).call
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar).with('compra_sem_resposta_presa', anything)
+
+      texto = ferramenta(params).call
+
+      expect(texto).to eq(sem_resposta::TEXTO_PRESA)
+      expect(texto).not_to include('Passe a conversa para a equipe agora', 'Já consta')
+      presa = notas.find { |nota| nota.include?('02/02/2027') }
+      expect(presa).to include('06/02/2027', '24/11/2026')
+      expect(notas.join).not_to include(I18n.t('autonomia.contratados.universal.notas.compra_recusada'), 'Já consta', 'Fulano',
+                                        '52998224725')
+    end
+
+    it 'depois que a equipe cancela o carrinho, o pedido seguinte com os mesmos dados compra sem pedir nada de novo' do
+      estoura_e_depois(recusa, compra_ok)
+      ferramenta(params).call
+      ferramenta(params).call
+
+      saida = JSON.parse(ferramenta(params).call)
+
+      expect(saida['numero_do_carrinho']).to eq(987_654)
+      expect(cotacao.reload.proposta).to include('codigo_carrinho' => 987_654).and(satisfy { |p| !p.key?(sem_resposta::CHAVE) })
+    end
+
+    it 'a recusa repetida na mesma tentativa não duplica a nota' do
+      estoura_e_depois(recusa)
+      ferramenta(params).call
+      2.times { ferramenta(params).call }
+
+      expect(notas.count { |nota| nota.include?('02/02/2027') }).to eq(1)
+    end
+
+    it 'a marca de outra cotação da mesma viagem também vale (o cliente cotou de novo)' do
+      stub_request(:post, compras).to_raise(Net::ReadTimeout)
+      ferramenta(params).call
+      Autonomia::Agents::CotacaoDeViagem.create!(account: account, conversation: conversa, agent: contratado,
+                                                 id_cotacao: 'COT-TESTE-2', planos: cotacao.planos, pedido: cotacao.pedido)
+      stub_request(:post, compras).to_return(recusa)
+
+      expect(ferramenta(params).call).to eq(sem_resposta::TEXTO_PRESA)
+    end
+
+    it 'a marca de outra cotação vencida por uma compra que saiu depois não vale (a recusa é outra coisa)' do
+      stub_request(:post, compras).to_raise(Net::ReadTimeout)
+      ferramenta(params).call
+      travel 1.minute
+      Autonomia::Agents::CotacaoDeViagem.create!(account: account, conversation: conversa, agent: contratado,
+                                                 id_cotacao: 'COT-TESTE-2', planos: cotacao.planos, pedido: cotacao.pedido,
+                                                 proposta: { 'chave' => 'outra', 'codigo_do_plano' => 'P1', 'codigo_carrinho' => 987_654,
+                                                             'link' => 'https://pagamento.universal-assistance.com/?IdCarrinho=YQ==',
+                                                             'gerada_em' => Time.current.iso8601 })
+      stub_request(:post, compras).to_return(recusa)
+
+      expect(ferramenta(params).call).to include(falhas::TEXTO_COMPRA_RECUSADA_COM_RESPOSTA)
+    end
+
+    it 'passadas 24 h, a recusa volta a ser a recusa de sempre' do
+      stub_request(:post, compras).to_raise(Net::ReadTimeout)
+      ferramenta(params).call
+      vencida = marca.merge('tentada_em' => 25.hours.ago.iso8601)
+      cotacao.update!(proposta: cotacao.reload.proposta.merge(sem_resposta::CHAVE => vencida))
+      stub_request(:post, compras).to_return(recusa)
+
+      expect(ferramenta(params).call).to start_with(falhas::TEXTO_COMPRA_RECUSADA_COM_RESPOSTA)
+    end
+
+    it 'a conexão que nem abriu não deixa marca' do
+      stub_request(:post, compras).to_raise(Net::OpenTimeout)
+
+      expect(ferramenta(params).call).to eq(falhas::TEXTO_INDISPONIVEL)
+      expect(cotacao.reload.proposta).to be_nil
+    end
+  end
 end
