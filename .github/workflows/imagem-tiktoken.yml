@@ -46,6 +46,20 @@ jobs:
           echo "### Peso das gems na imagem: $peso" >> "$GITHUB_STEP_SUMMARY"
           docker run --rm prova sh -c 'find /gems -name "*.so" -exec ls -la {} \;'
 
+      # Quanto o vocabulário custa ao processo que conta (VmRSS, no Linux da imagem): o require sozinho e a carga dele.
+      - name: Memória do processo que conta
+        run: |
+          docker run --rm -e GEM_PATH=/gems/ruby/3.4.0 prova ruby -e '
+            rss = -> { (File.foreach("/proc/self/status").find { |l| l.start_with?("VmRSS:") }.split[1].to_i / 1024.0).round(1) }
+            GC.start; inicio = rss.call
+            require "tiktoken_ruby"
+            GC.start; carregada = rss.call
+            encoding = Tiktoken.get_encoding("o200k_base")
+            encoding.encode("Olá. " * 20_000).size
+            GC.start; vocabulario = rss.call
+            puts "VmRSS: inicio #{inicio} MB, require #{carregada} MB, vocabulario #{vocabulario} MB (+#{(vocabulario - inicio).round(1)} MB)"' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
       # O passo arriscado do build: o bundle install do pre-builder (force_ruby_platform, sem cargo) tem de aceitar a gem
       # copiada do estágio, sem tentar compilá-la de novo. Aqui, também sem cargo, com --local (sem baixar nada).
       - name: O bundle install sem cargo aceita a gem compilada

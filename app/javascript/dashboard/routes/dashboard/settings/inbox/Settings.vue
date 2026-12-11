@@ -61,12 +61,22 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import {
   VISAO_GERAL,
   partesDoCanal,
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+
+// #3669 (A1): os status do número que a saúde do oficial mostra em vermelho (AccountHealth, STATUS_COLORS).
+const NUMERO_COM_PROBLEMA = [
+  'RESTRICTED',
+  'BANNED',
+  'DISCONNECTED',
+  'REJECTED',
+  'DECLINED',
+];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,
@@ -108,6 +118,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    ConexaoDoCelular,
     SettingsToggleSection,
     SettingsFieldSection,
     SettingsAccordion,
@@ -151,7 +162,6 @@ export default {
       canManageTokens: usePermissionGranted(TOKEN_MANAGE_PERMISSION),
       // #3669: o topo do canal no desenho novo diz quem pode resolver, igual ao cartão da lista de canais.
       podeConectar: usePermissionGranted('inbox_manage'),
-      ehAdministrador: usePermissionGranted('administrator'),
       agora: useAgora(),
     };
   },
@@ -180,11 +190,17 @@ export default {
       // #3669: a lista de canais carregou (ou já estava aqui) / a última tentativa de carregar falhou.
       listaCarregada: false,
       listaNaoCarregou: false,
+      // #3669: a conexão do celular, na Visão geral, pede algo (QR Code, número certo).
+      conexaoComProblema: false,
+      // #3669: o celular conectado é de outro número; o topo diz isso no lugar de "Funcionando".
+      conexaoOutroNumero: false,
       selectedPortalSlug: '',
       showBusinessNameInput: false,
       healthData: null,
       isLoadingHealth: false,
       healthError: null,
+      falhasDaSaude: 0,
+      descerAoCarregarASaude: false,
       isRegisteringWebhook: false,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
@@ -231,18 +247,88 @@ export default {
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
     },
-    // Mesma regra da lista de canais: o WhatsApp oficial entra de novo pelo Facebook só com o administrador.
+    // #3669: o que o topo e o menu dizem. A conexão ao vivo sabe do número errado; a lista de canais, não.
+    estadoNoTopo() {
+      if (!this.canalConectadoNovo) return this.estadoDoCanal;
+      if (this.conexaoOutroNumero) return ESTADOS.OUTRO_NUMERO;
+      if (this.estadoDoCanal !== ESTADOS.FUNCIONANDO) return this.estadoDoCanal;
+      if (this.saudeSemResposta) return ESTADOS.SAUDE_SEM_RESPOSTA;
+      if (this.saudeComProblema) return ESTADOS.VER_SAUDE;
+      // Oficial e Twilio: até a saúde responder pela primeira vez, o topo não diz "Funcionando" (#3669, A1).
+      if (
+        (this.isAWhatsAppCloudChannel || this.shouldShowTwilioHealth) &&
+        !this.healthData
+      )
+        return ESTADOS.CONFERINDO_SAUDE;
+      return this.estadoDoCanal;
+    },
+    // A saúde do oficial ou do Twilio não abriu agora (erro que não é de acesso): o topo oferece conferir de novo.
+    saudeSemResposta() {
+      return (
+        (this.isAWhatsAppCloudChannel || this.shouldShowTwilioHealth) &&
+        Boolean(this.healthError) &&
+        this.healthError.type !== 'authorization'
+      );
+    },
+    // #3669 (A1): a saúde da conta do WhatsApp oficial ou do Twilio mostra um problema logo abaixo; o topo não fica verde.
+    // Oficial: não abriu ou o webhook não está no endereço certo. Twilio: não abriu ou não está saudável.
+    saudeComProblema() {
+      if (!this.isAWhatsAppCloudChannel && !this.shouldShowTwilioHealth)
+        return false;
+      if (this.healthError) return true;
+      if (!this.healthData) return false;
+      if (this.shouldShowTwilioHealth)
+        return this.healthData.status !== 'healthy';
+      // O que a saúde do oficial pinta de vermelho: número restrito, banido, desconectado ou recusado, e qualidade baixa.
+      if (
+        NUMERO_COM_PROBLEMA.includes(this.healthData.status) ||
+        this.healthData.quality_rating === 'RED'
+      )
+        return true;
+      const webhook = this.healthData.webhook_configuration;
+      if (webhook === undefined) return false;
+      // null: a Meta não mandou o webhook, e a saúde abaixo mostra "não registrado".
+      const endereco =
+        webhook?.phone_number ||
+        webhook?.whatsapp_business_account ||
+        webhook?.application;
+      return endereco !== this.healthData.expected_webhook_url;
+    },
+    // Entrar de novo vale para quem tem integration_manage em todo canal, como no servidor (#3669, C1).
     podeEntrarNoCanal() {
-      return this.inbox.channel_type === INBOX_TYPES.WHATSAPP
-        ? this.ehAdministrador
-        : this.canManageIntegrations;
+      return this.canManageIntegrations;
+    },
+    // #3669 (auditoria A1): "Está funcionando" só onde há sinal para afirmar: a conexão do WhatsApp do celular e o login
+    // de Facebook, Instagram, TikTok, Google e Microsoft. O oficial e o Twilio já dizem como estão na própria saúde,
+    // logo abaixo (com erro, nunca aparece verde em cima); API, Telegram, LINE, SMS e e-mail comum não têm sinal, e a
+    // tela não afirma nada.
+    semFraseDeFuncionando() {
+      if (this.isAWhatsAppCloudChannel || this.isATwilioChannel) return true;
+      return !(
+        this.isWahaInbox ||
+        this.isAFacebookInbox ||
+        this.isAnInstagramChannel ||
+        this.isATiktokChannel ||
+        this.isAGoogleInbox ||
+        this.isAMicrosoftInbox
+      );
     },
     // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
     pontosDasPartes() {
-      if (this.estadoDoCanal === ESTADOS.FUNCIONANDO) return {};
+      if (
+        [ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(
+          this.estadoNoTopo
+        )
+      )
+        return {};
       return {
-        [VISAO_GERAL]:
-          this.estadoDoCanal === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
+        [VISAO_GERAL]: [
+          ESTADOS.EM_CONSERTO,
+          ESTADOS.VER_SAUDE,
+          ESTADOS.SAUDE_SEM_RESPOSTA,
+        ].includes(this.estadoNoTopo)
+          ? 'ambar'
+          : 'vermelho',
       };
     },
     // Antes da primeira carga da lista, a tela nova espera (não mostra erro).
@@ -575,8 +661,14 @@ export default {
         this.inbox.reauthorization_required
       );
     },
+    // O provider_config só vem para o administrador. Para quem entra de novo com integration_manage (#3669, C1), o
+    // pedido de login basta: o servidor só o liga em canal conectado pelo Facebook (_inbox.json.jbuilder).
     isEmbeddedSignupWhatsApp() {
-      return this.inbox.provider_config?.source === 'embedded_signup';
+      if (this.inbox.provider_config)
+        return this.inbox.provider_config.source === 'embedded_signup';
+      // Quem tem integration_manage recebe os IDs só quando a caixa veio do cadastro incorporado (#3669, C1).
+      if (this.inbox.reauthorization_ids) return true;
+      return this.inbox.reauthorization_required === true;
     },
     whatsappUnauthorized() {
       return (
@@ -614,6 +706,8 @@ export default {
       return (
         this.isAWhatsAppCloudChannel &&
         this.isEmbeddedSignupWhatsApp &&
+        // Salvar as credenciais da migração pede integration_manage (InboxCredentialGuard).
+        this.canManageIntegrations &&
         this.healthData?.is_on_biz_app === false &&
         this.healthError?.type !== 'authorization' &&
         this.isFeatureEnabledonAccount(
@@ -659,6 +753,11 @@ export default {
     },
   },
   mounted() {
+    // Vindo do "Ver o que fazer" de outra parte: desce já e de novo quando a saúde carregar (o que vem antes cresce).
+    if (this.$route.hash === '#saude-da-conta') {
+      this.descerAoCarregarASaude = true;
+      this.descerAteASaude();
+    }
     if (this.$store.getters['inboxes/getInboxes'].length) {
       this.listaCarregada = true;
     } else if (this.canalConectadoNovo) {
@@ -808,10 +907,13 @@ export default {
 
       try {
         this.isLoadingHealth = true;
-        this.healthError = null;
         const response = await InboxHealthAPI.getHealthStatus(this.inbox.id);
+        // O erro só sai quando a resposta chega certa: enquanto pergunta de novo, o topo não fica verde (#3669, A1).
+        this.healthError = null;
         this.healthData = response.data;
+        this.falhasDaSaude = 0;
       } catch (error) {
+        this.falhasDaSaude += 1;
         const apiError = error.response?.data?.error;
         this.healthError =
           typeof apiError === 'object'
@@ -822,6 +924,10 @@ export default {
               };
       } finally {
         this.isLoadingHealth = false;
+        if (this.descerAoCarregarASaude) {
+          this.descerAoCarregarASaude = false;
+          this.descerAteASaude();
+        }
       }
     },
     // chat#1217: a caixa ganhou conta e número novos na Meta; recarrega os dois.
@@ -907,8 +1013,28 @@ export default {
         }
         return;
       }
+      // A saúde não abriu: pergunta de novo ali mesmo.
+      if (this.estadoNoTopo === ESTADOS.SAUDE_SEM_RESPOSTA) {
+        await this.fetchHealthData();
+        return;
+      }
+      // A saúde mostra um problema: desce até ela, não até "Trocar de conta", que vem antes. Vindo de outra parte, o
+      // endereço novo monta outra tela (a chave do keep-alive é o endereço), e é ela que desce, pelo #saude-da-conta.
+      if (this.estadoNoTopo === ESTADOS.VER_SAUDE) {
+        if (this.ehVisaoGeral) this.descerAteASaude();
+        else await this.$router.push({ ...destino, hash: '#saude-da-conta' });
+        return;
+      }
       if (!this.ehVisaoGeral) await this.$router.push(destino);
       this.$nextTick(() => this.$refs.visaoGeral?.focarConexao?.());
+    },
+    descerAteASaude() {
+      this.$nextTick(() => {
+        const saude = this.$refs.saudeDaConta;
+        if (!saude) return;
+        saude.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        saude.focus({ preventScroll: true });
+      });
     },
     async carregarDeNovo() {
       const deu = await this.$store.dispatch('inboxes/get');
@@ -1173,11 +1299,12 @@ export default {
       >
         <TopoDoCanal
           :caixa="inbox"
-          :estado="estadoDoCanal"
+          :estado="estadoNoTopo"
           :pode-conectar="podeConectar"
           :pode-entrar="podeEntrarNoCanal"
           :agora="agora"
-          :abrindo="abrindoLogin"
+          :abrindo="abrindoLogin || (isLoadingHealth && saudeSemResposta)"
+          :ajuda="saudeSemResposta && falhasDaSaude > 1"
           @resolver="resolverProblema"
         />
         <MenuDasPartes
@@ -1212,6 +1339,8 @@ export default {
                   estado: estadoDoCanal,
                   partes: partesDoCanal,
                   destino: destinoDaParte,
+                  conexaoComProblema,
+                  semFraseDeFuncionando,
                 }
               : {}
           "
@@ -1919,7 +2048,16 @@ export default {
           </div>
 
           <div v-if="mostraAba('connection')" class="mx-6 max-w-4xl">
-            <ConnectionPage :key="inbox.id" :inbox="inbox" />
+            <!-- #3669: na tela nova, a conexão do celular na Visão geral, com o mesmo QR Code da jornada Conectar. -->
+            <ConexaoDoCelular
+              v-if="canalConectadoNovo"
+              :key="inbox.id"
+              :inbox="inbox"
+              :estado="estadoDoCanal"
+              @problema="conexaoComProblema = $event"
+              @outro-numero="conexaoOutroNumero = $event"
+            />
+            <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
           </div>
           <div v-if="mostraAba('ligacoes')" class="mx-6 max-w-4xl">
             <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />
@@ -1975,16 +2113,27 @@ export default {
               :health-data="healthData"
               @switched="onWhatsAppAccountSwitched"
             />
-            <AccountHealth
-              :health-data="healthData"
-              :health-error="healthError"
-              :is-embedded-signup="isEmbeddedSignupWhatsApp"
-              :is-registering-webhook="isRegisteringWebhook"
-              @register-webhook="registerWebhook"
-              @go-to-configuration="goToWhatsAppConfiguration"
-            />
+            <div
+              ref="saudeDaConta"
+              tabindex="-1"
+              class="scroll-mt-6 focus:outline-none"
+            >
+              <AccountHealth
+                :health-data="healthData"
+                :health-error="healthError"
+                :is-embedded-signup="isEmbeddedSignupWhatsApp"
+                :is-registering-webhook="isRegisteringWebhook"
+                @register-webhook="registerWebhook"
+                @go-to-configuration="goToWhatsAppConfiguration"
+              />
+            </div>
           </div>
-          <div v-if="mostraAba('twilio-health')">
+          <div
+            v-if="mostraAba('twilio-health')"
+            ref="saudeDaConta"
+            tabindex="-1"
+            class="scroll-mt-6 focus:outline-none"
+          >
             <TwilioHealth
               :health-data="healthData"
               :is-loading="isLoadingHealth"

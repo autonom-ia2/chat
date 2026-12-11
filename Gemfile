@@ -261,8 +261,9 @@ gem 'async-websocket', '~> 0.30', require: false
 ##-- autonomia: orçamento de contexto (#3714) --##
 # Conta os tokens de um texto pelo tokenizador do modelo (o200k_base), sem rede (Autonomia::Agents::OrcamentoDeContexto):
 # a instrução da voz no GPT-Live tem teto de 16.384 tokens. É o tiktoken-rs, em Rust, com o vocabulário embutido. A
-# imagem instala tudo do código-fonte (force_ruby_platform): ela é compilada num estágio próprio do docker/Dockerfile. MIT.
-gem 'tiktoken_ruby', '~> 0.0.18'
+# imagem instala tudo do código-fonte (force_ruby_platform): ela é compilada num estágio próprio do docker/Dockerfile. O
+# vocabulário pesa ~50 MB por processo: só quem conta (a ponte de voz) a carrega, no primeiro uso. MIT.
+gem 'tiktoken_ruby', '~> 0.0.18', require: false
 
 ### Gems required only in specific deployment environments ###
 ##############################################################

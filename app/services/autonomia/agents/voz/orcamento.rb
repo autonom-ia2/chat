@@ -39,6 +39,11 @@ module Autonomia::Agents::Voz::Orcamento
     Autonomia::Agents::OrcamentoDeContexto.tokens(texto)
   end
 
+  # `folga`: os tokens do que ainda vai entrar na instrução e não está em `texto` (Voz::Instrucao.cabe?).
+  def cabe?(texto, folga: 0)
+    Autonomia::Agents::OrcamentoDeContexto.cabe?(texto, TETO - folga)
+  end
+
   # `partes`: as de Voz::Instrucao.partes (não são alteradas). O bloco monta a instrução da voz com as partes que
   # ficaram. Devolve [a instrução, o registro]: o de `registro`, sem conteúdo. Sem nada mais para tirar, a instrução pode
   # sair acima do teto (`cabe` falso), e o Live a recusa (cai para a Realtime).

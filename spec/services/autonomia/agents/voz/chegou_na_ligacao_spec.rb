@@ -118,6 +118,114 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
       expect(Autonomia::Agents::Voz::SessaoLive.chegou(item).sole[:content]).to eq(Autonomia::Agents::Voz::SessaoLive::IMAGEM)
     end
 
+    # #3707: a foto do documento vira campos; a voz recebe o dado no aviso e a regra de usá-lo à parte.
+    describe 'documento' do
+      def leitor_de_documento_que_le(lido)
+        leitor = instance_double(Crm::Ai::LeitorDeDocumento)
+        allow(leitor).to receive(:ler) do |anexo|
+          anexo.update!(meta: anexo.meta.to_h.merge(Crm::Ai::LeitorDeDocumento::CHAVE => lido))
+        end
+        allow(Crm::Ai::LeitorDeDocumento).to receive(:new).and_return(leitor)
+        leitor
+      end
+
+      def regras(itens) = itens.drop(1).map { |item| item[:content].first[:text] }
+
+      it 'a CNH lida: os campos com a certeza no aviso e a regra de conferir ao contrário, sem descrever de novo', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'cnh', 'legivel' => true, 'problema' => 'nenhum',
+                                   'campos' => [{ 'nome' => 'nome', 'valor' => 'Maria Exemplo', 'certeza' => 'alta' },
+                                                { 'nome' => 'cpf', 'valor' => '11144477735', 'certeza' => 'media' }])
+        descricao = leitor_que_descreve(msg, 'foto de uma CNH')
+        allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(texto_do_aviso(itens)).to include('[carteira de motorista (CNH): nome Maria Exemplo (certeza alta); CPF 11144477735 (certeza media)]')
+        expect(regras(itens)).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:lido]])
+        expect(descricao).not_to have_received(:ler)
+        expect(Autonomia::Agents::Operate::MessageMedia).not_to have_received(:new)
+      end
+
+      it 'o documento que não deu para ler: o motivo no aviso e o caminho na regra', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'cnh', 'legivel' => false, 'problema' => 'reflexo', 'campos' => [])
+        leitor_que_descreve(msg, nil)
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(texto_do_aviso(itens)).to include('[carteira de motorista (CNH) que não deu para ler: tem um reflexo em cima dos dados]')
+        expect(regras(itens)).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:ilegivel]])
+      end
+
+      it 'a foto de cartão: só que chegou, sem dado nenhum, e a regra de não usar', :aggregate_failures do
+        msg = anexar(mensagem, :image, 'ai_caption' => 'Foto de um cartão de crédito Visa.')
+        leitor_de_documento_que_le('tipo' => 'cartao_ou_dado_bancario', 'legivel' => true, 'problema' => 'nenhum', 'campos' => [])
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(texto_do_aviso(itens)).to include('[foto de cartão ou de dado bancário]')
+        expect(texto_do_aviso(itens)).not_to include('Visa')
+        expect(regras(itens)).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:cartao]])
+      end
+
+      it 'a foto que não é documento segue com a descrição de sempre, sem regra' do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'nao_e_documento', 'legivel' => true, 'problema' => 'nenhum', 'campos' => [])
+        leitor_que_descreve(msg, 'foto de um para-choque amassado')
+
+        expect(described_class.itens(msg, agent: agent, live: true).map { |item| item[:content].first[:text] })
+          .to eq([format(described_class::AVISO, o_que: JSON.generate('[imagem: foto de um para-choque amassado]'))])
+      end
+
+      it 'a foto que não é documento vai com a descrição curta da mesma leitura, sem esperar a do leitor da chegada', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'nao_e_documento', 'descricao' => 'foto de um para-choque amassado',
+                                   'legivel' => true, 'problema' => 'nenhum', 'campos' => [])
+        descricao = leitor_que_descreve(msg, 'outra descrição')
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(itens.map { |item| item[:content].first[:text] })
+          .to eq([format(described_class::AVISO, o_que: JSON.generate('[imagem: foto de um para-choque amassado]'))])
+        expect(descricao).not_to have_received(:ler)
+      end
+
+      it 'só parte deu para ler: o que veio, o que faltou e a regra de pedir o resto', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'cnh', 'legivel' => true, 'problema' => 'falta_o_verso',
+                                   'campos' => [{ 'nome' => 'nome', 'valor' => 'Maria Exemplo', 'certeza' => 'alta' }])
+        leitor_que_descreve(msg, nil)
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(texto_do_aviso(itens)).to include('[carteira de motorista (CNH): nome Maria Exemplo (certeza alta) ' \
+                                                 '(faltou: veio só um lado, e o que falta está no verso)]')
+        expect(regras(itens)).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS.values_at(:lido, :parcial))
+      end
+
+      it 'o documento legível sem o dado da venda: diz qual é e a regra de pedir o dado', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor_de_documento_que_le('tipo' => 'comprovante_de_endereco', 'legivel' => true, 'problema' => 'nenhum', 'campos' => [])
+        leitor_que_descreve(msg, nil)
+
+        itens = described_class.itens(msg, agent: agent, live: true)
+
+        expect(texto_do_aviso(itens)).to include('[comprovante de endereço sem os dados que a venda usa]')
+        expect(regras(itens)).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_dado]])
+      end
+
+      it 'a leitura do documento que falha não cala o resto: a foto segue pelo caminho de sempre', :aggregate_failures do
+        msg = anexar(mensagem, :image)
+        leitor = instance_double(Crm::Ai::LeitorDeDocumento)
+        allow(leitor).to receive(:ler).and_raise(ArgumentError)
+        allow(Crm::Ai::LeitorDeDocumento).to receive(:new).and_return(leitor)
+        leitor_que_descreve(msg, 'foto de um RG')
+
+        expect(texto_do_aviso(described_class.itens(msg, agent: agent, live: true))).to include('[imagem: foto de um RG]')
+      end
+    end
+
     it 'o texto vai até MAX_TEXTO_DO_LIVE e, se passar, a agente sabe que o resto ficou de fora' do
       msg = mensagem(content: 'palavra ' * 1_500)
 
@@ -135,6 +243,9 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
     allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
       .and_return(instance_double(Autonomia::Agents::Operate::MessageMedia, extract: Autonomia::Agents::Operate::MessageMedia::EMPTY))
 
-    expect(texto_do_aviso(described_class.itens(msg, agent: agent))).to include('1 arquivo(s) que você não consegue ver na ligação')
+    itens = described_class.itens(msg, agent: agent)
+
+    expect(texto_do_aviso(itens)).to include('1 arquivo(s) que você não consegue ver na ligação')
+    expect(itens.last[:content].first[:text]).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
   end
 end

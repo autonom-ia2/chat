@@ -25,6 +25,9 @@ class Waha::Ligacoes::Ia::Ligacao
   # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
   # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
+  # Em toda ligação do GPT-Live (#3714): os tokens da instrução que foi e a contagem da frase de conferência
+  # (Agents::OrcamentoDeContexto::CONFERENCIA, 10 com o contador certo). A produção confere por SELECT, sem console.
+  MEDIDA_DO_LIVE = 'instrucao_do_live'.freeze
 
   Chegada = Data.define(:itens, :quantas, :ultima_em)
 
@@ -95,9 +98,10 @@ class Waha::Ligacoes::Ia::Ligacao
     instrucao, registro = Autonomia::Agents::Voz::Orcamento.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
+    medida = { 'tokens' => registro.dig('tokens', 'total'), 'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
     # Em sombra (#3729): se havia versão de voz preparada para a instrução de agora. A ligação ainda não a usa.
     registro = registro.merge('preparada' => Autonomia::Agents::Voz::Preparo.na_ligacao(@agent)).compact
-    @call.merge_meta!(INSTRUCAO_DA_VOZ => registro)
+    @call.merge_meta!(MEDIDA_DO_LIVE => medida, INSTRUCAO_DA_VOZ => registro)
     Rails.logger.info("[voz] instrução do Live call=#{@call.id} origem=#{registro['origem']} cabe=#{registro['cabe']} " \
                       "cabe_no_live=#{registro['cabe_no_live']} tokens=#{registro['tokens']} cortes=#{registro['cortes']}")
     instrucao
