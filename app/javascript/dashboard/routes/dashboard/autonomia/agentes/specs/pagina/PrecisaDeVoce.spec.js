@@ -92,6 +92,16 @@ describe('oQuePrecisaDeVoce', () => {
 });
 
 describe('a gaveta conta como a página', () => {
+  // O jsdom não abre <dialog>: o "Já contei" abre a confirmação.
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function abrir() {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function fechar() {
+      this.removeAttribute('open');
+    });
+  });
+
   beforeEach(() => {
     store.dispatch.mockReset();
     store.dispatch.mockResolvedValue({});
