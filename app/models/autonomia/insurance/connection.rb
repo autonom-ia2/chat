@@ -149,8 +149,25 @@ class Autonomia::Insurance::Connection < ApplicationRecord
       failure: last_failure,
       evidence: last_evidence,
       layers: layers,
-      insurers_pending_auth: insurers_pending_auth
+      insurers_pending_auth: insurers_pending_auth,
+      fora_desde: fora_desde,
+      recusas_seguidas: recusas_seguidas
     }
+  end
+
+  # Desde quando a conexão está fora, isto é, sem servir às ferramentas por uma falha (#3703, S3). Gravado
+  # na primeira falha e apagado quando ela volta a `ready`. `last_healthcheck_at` e `updated_at` não
+  # servem: mudam a cada tentativa. É dele que a tela tira "não responde desde as 8h00" e o prazo para
+  # pedir ajuda.
+  def fora_desde
+    metadata.to_h['fora_desde'].presence
+  end
+
+  # Quantas vezes seguidas o portal recusou a senha da corretora (`failure.cause = credential_rejected`).
+  # Zera quando a conexão volta a `ready`. Fica aqui, e não na aba do navegador, para recarregar a
+  # página não zerar a conta: na terceira, a tela para de oferecer a tentativa (decisão 10 da #3703).
+  def recusas_seguidas
+    metadata.to_h['recusas_seguidas'].to_i
   end
 
   # De quem e a acao nesta falha. Sem isso a tela so tem o `status`, e `auth_required` acabava
