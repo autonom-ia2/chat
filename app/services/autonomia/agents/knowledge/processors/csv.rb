@@ -21,8 +21,11 @@ class Autonomia::Agents::Knowledge::Processors::Csv < Autonomia::Agents::Knowled
   def extract
     linhas = linhas_do_arquivo
     texto = linhas.filter_map { |_, celulas| celulas.compact_blank.join(ENTRE_CELULAS).presence }.join("\n")
-    entregar_blocos(referencia: texto) { blocos_da_planilha([[nil, linhas]]) }
-    texto
+    # #3540 — o texto para em MAX_CARACTERES; cortado, os blocos (da planilha inteira) passariam do teto, e o corte vai pelo
+    # texto lido.
+    lido = no_teto_de_caracteres(texto)
+    entregar_blocos(referencia: texto) { blocos_da_planilha([[nil, linhas]]) } if lido.equal?(texto)
+    lido
   end
 
   private

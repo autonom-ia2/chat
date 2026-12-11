@@ -7,7 +7,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
   let(:markdown) { '' }
-  let(:file) { double('attachment', attached?: true, download: markdown.dup.force_encoding('ASCII-8BIT')) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(markdown.dup.force_encoding('ASCII-8BIT')) }
   let(:fonte) do
     Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'clinica.md', source_type: 'md', file: file, account: account, agent: agente)
@@ -176,7 +176,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
     end
 
     it 'returns the same text as before' do
-      fonte.file = double('attachment', attached?: true, download: "## Contato\n\nFale com **a gente**.") # rubocop:disable RSpec/VerifiedDoubles
+      fonte.file = anexo_de_teste("## Contato\n\nFale com **a gente**.")
       expect(described_class.new(fonte).extract).to eq("Contato\n\nFale com a gente.")
     end
 
