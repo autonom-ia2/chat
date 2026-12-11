@@ -822,7 +822,7 @@
         },
         "NUMERO": {
           "TITULO": "Meta limited this number",
-          "TEXTO": "Until Meta lifts it, this number's messages may not go out. Whoever looks after your company's WhatsApp asks for a review in WhatsApp Manager, under Account quality.",
+          "TEXTO": "Until Meta lifts it, this number's messages may not go out. Ask for a review in WhatsApp Manager, under Account quality. If someone else looks after your company's WhatsApp, send them this notice.",
           "BOTAO": "Open WhatsApp Manager"
         }
       },

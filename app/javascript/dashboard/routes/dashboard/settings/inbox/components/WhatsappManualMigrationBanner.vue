@@ -36,7 +36,40 @@ const copy = computed(() =>
 </script>
 
 <template>
-  <Banner color="blue" :action-label="copy.start" @action="emit('start')">
+  <!-- #3669 (A4): na tela nova, um cartão como os outros da Visão geral: título, texto e o botão embaixo. -->
+  <section
+    v-if="telaNova"
+    class="flex items-start gap-4 p-5 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+    data-migrar
+  >
+    <span
+      class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-blue-3 text-n-blue-11"
+      aria-hidden="true"
+    >
+      <span class="i-lucide-shield-check size-4" />
+    </span>
+    <div class="flex flex-col items-start gap-3">
+      <div class="flex flex-col gap-0.5">
+        <h3 class="m-0 text-base font-semibold text-n-slate-12">
+          {{ copy.title }}
+        </h3>
+        <p class="m-0 text-sm text-n-slate-11">{{ copy.description }}</p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 px-4 text-sm font-semibold transition min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        @click="emit('start')"
+      >
+        {{ copy.start }}
+      </button>
+    </div>
+  </section>
+  <Banner
+    v-else
+    color="blue"
+    :action-label="copy.start"
+    @action="emit('start')"
+  >
     <div class="flex items-start gap-2">
       <Icon
         icon="i-lucide-info"

@@ -822,7 +822,7 @@
         },
         "NUMERO": {
           "TITULO": "A Meta limitou este número",
-          "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Quem cuida do WhatsApp da empresa pede a revisão no Gerenciador do WhatsApp, em Qualidade da conta.",
+          "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Peça a revisão no Gerenciador do WhatsApp, em Qualidade da conta. Se outra pessoa cuida do WhatsApp da empresa, mande este aviso para ela.",
           "BOTAO": "Abrir o Gerenciador do WhatsApp"
         }
       },
