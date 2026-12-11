@@ -98,6 +98,9 @@ module Autonomia
       has_many :instruction_versions, class_name: 'Autonomia::Agents::InstructionVersion',
                                       foreign_key: :autonomia_agent_id, inverse_of: :agent,
                                       dependent: :delete_all
+      # #3729: a versão de voz preparada da instrução, por hash (Voz::Preparo). Em sombra até o PR 3.
+      has_many :voice_versions, class_name: 'Autonomia::Agents::VoiceVersion',
+                                foreign_key: :autonomia_agent_id, inverse_of: :agent, dependent: :delete_all
       has_many :tools, class_name: 'Autonomia::Agents::Tool',
                        foreign_key: :autonomia_agent_id, inverse_of: :agent,
                        dependent: :destroy

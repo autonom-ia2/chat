@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_141600) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_180000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -597,6 +597,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_141600) do
     t.index ["autonomia_agent_id", "slug"], name: "idx_autonomia_agent_tools_agent_slug", unique: true
     t.index ["autonomia_agent_id"], name: "index_autonomia_agent_tools_on_autonomia_agent_id"
     t.check_constraint "timeout_seconds > 0", name: "autonomia_agent_tools_timeout_seconds"
+  end
+
+  create_table "autonomia_agent_voice_versions", force: :cascade do |t|
+    t.bigint "autonomia_agent_id", null: false
+    t.bigint "account_id", null: false
+    t.string "source_hash", null: false
+    t.string "estagio", null: false
+    t.string "status", null: false
+    t.text "texto"
+    t.jsonb "relatorio", default: {}, null: false
+    t.string "modelo", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_agent_voice_versions_on_account_id"
+    t.index ["autonomia_agent_id", "source_hash"], name: "idx_autonomia_voice_versions_agent_hash", unique: true
+    t.check_constraint "estagio::text = ANY (ARRAY['e0'::character varying, 'e1'::character varying]::text[])", name: "autonomia_voice_versions_estagio"
+    t.check_constraint "status::text = ANY (ARRAY['valida'::character varying, 'invalida'::character varying]::text[])", name: "autonomia_voice_versions_status"
   end
 
   create_table "autonomia_agents", force: :cascade do |t|
@@ -5805,6 +5822,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_141600) do
   add_foreign_key "autonomia_agent_tool_runs", "accounts"
   add_foreign_key "autonomia_agent_tools", "accounts"
   add_foreign_key "autonomia_agent_tools", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_agents", "accounts"
   add_foreign_key "autonomia_agents", "users", column: "created_by_id"
   add_foreign_key "autonomia_agents", "users", column: "deleted_by_id", on_delete: :nullify
