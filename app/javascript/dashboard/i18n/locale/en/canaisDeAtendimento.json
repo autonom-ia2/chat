@@ -1002,7 +1002,7 @@
         "DESFEITO": "Undone. It's back to how it was.",
         "NAO_SALVOU": {
           "TITULO": "Couldn't save",
-          "TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
+          "TEXTO": "What you changed is still here. It may be the internet.",
           "BOTAO": "Try again"
         },
         "NAO_CARREGOU": {
@@ -1011,34 +1011,48 @@
           "BOTAO": "Load now"
         },
         "PRIMEIRO": {
-          "TITULO": "Who answers first",
-          "APOIO": "Choose who answers when a customer sends a message through this channel. The AI agent answers right away and hands over to the team when needed.",
-          "CARREGANDO": "Loading who answers first…",
-          "NAO_CARREGOU": "Couldn't see who answers first right now",
-          "SO_PESSOAS": "Only the team",
-          "SO_PESSOAS_TEXTO": "The conversation goes straight to the people checked below.",
-          "NAO_TROCOU": "Couldn't switch. Nothing changed in this channel.",
+          "TITULO": "Who answers here?",
+          "CARREGANDO": "Loading who answers here…",
+          "NAO_CARREGOU": "We couldn't show who answers here right now",
+          "NAO_TROCOU": "Couldn't change to {nome}.",
           "SO_QUEM_CUIDA": "To switch this channel's AI agent, talk to whoever manages AI agents at your company.",
           "ABRIR": "Open {nome}",
           "SEM_IA": {
             "TITULO": "You don't have an AI agent yet",
-            "TEXTO": "Until you create one, the people checked below answer.",
+            "TEXTO": "Meanwhile, the people checked below answer.",
             "CRIAR": "Create an AI agent",
             "QUEM_CRIA": "Whoever manages AI agents at your company can create one."
           },
-          "SELO_IA": "AI agent",
           "TAMBEM_RECEBEM": "When {agente} hands over the conversation, it can also go to: {nomes}.",
           "RECUSA": {
             "AGENTE_INTERNO": "{nome} only works inside the dashboard and doesn't answer customers. Choose another agent.",
-            "AGENTE_RASCUNHO": "{nome} isn't finished yet. Finish creating it and come back here to choose it.",
-            "AGENTE_PARADO": "{nome} is turned off. Open {nome}, turn the agent on and come back here to choose it.",
+            "AGENTE_RASCUNHO": "Still being created.",
+            "AGENTE_PARADO": "It is turned off. Turn the agent on and come back here to choose.",
             "AGENTE_JA_E_DA_EQUIPE": "{nome} already receives conversations another agent hands over in this channel. For {nome} to answer first, remove it from the channel's team in the CRM.",
             "MUDOU_AGORA": "Someone changed this channel just now. We are showing how it is now: choose again."
           },
-          "TERMINAR": "Finish creating {nome}",
+          "TERMINAR": "Finish creating",
           "ABRIR_NO_CRM": "Open the channel's team in the CRM",
-          "CONTINUA": "{nome} still answers first in this channel.",
-          "CONTINUA_PESSOAS": "The team still answers this channel."
+          "CONTINUA": "{nome} still answers here.",
+          "CONTINUA_PESSOAS": "The team still answers here.",
+          "MODO": {
+            "IA": "AI agent and team",
+            "IA_TEXTO": "{nome} answers right away and hands over to the team when needed.",
+            "IA_TEXTO_SEM_NOME": "The AI agent answers right away and hands over to the team when needed.",
+            "EQUIPE": "Team only",
+            "EQUIPE_TEXTO": "The people you check below answer.",
+            "FALTA_AGENTE": "Choose which agent. Until then, only the team answers."
+          },
+          "AGENTE": {
+            "ROTULO": "AI agent",
+            "ESCOLHA": "Choose the AI agent",
+            "TROCAR": "Change",
+            "DETALHES": "Details",
+            "FECHAR": "Close"
+          },
+          "NAO_TROCOU_SEM_NOME": "Couldn't change.",
+          "SALVO_IA": "Saved. {nome} now answers here.",
+          "SALVO_EQUIPE": "Saved. Only the team answers here now."
         },
         "PESSOAS": {
           "TITULO": "Team members in this channel",
@@ -1057,15 +1071,23 @@
             "OFFLINE": "Away"
           },
           "NINGUEM": {
-            "TITULO": "With nobody checked, this channel's conversations have no one to answer them."
+            "TITULO": "With nobody checked, this channel's conversations have no one to answer them.",
+            "TITULO_IA": "When {agente} hands over a conversation, nobody on the team will receive it."
           },
           "SALVAR": "Save team",
           "FALTA_SALVAR": "You changed who is checked. Tap Save team.",
           "CONVIDAR": "Someone missing? Invite them to the team",
           "NINGUEM_MOTIVO": "Check at least one person to save.",
           "CRM": {
-            "TITULO": "What each person sees in the funnels lives elsewhere",
-            "TEXTO": "This is where you set who answers this channel. What each person and each AI agent sees in the funnels is set in {lugar}."
+            "LINHA": "What each person sees in the pipelines:",
+            "SEM_LINK": "What each person sees in the pipelines is set in {lugar}, in the CRM."
+          },
+          "RESUMO": {
+            "NINGUEM": "Nobody checked",
+            "TODAS": "All {n} team members",
+            "DOIS": "{a} and {b}",
+            "MAIS": "{nomes} and {n} more",
+            "NAO_SALVO": "{quem} · not saved yet"
           }
         },
         "DIVISAO": {
@@ -1091,11 +1113,18 @@
           },
           "ONDE_FICA": "Rules for splitting across teams, limits per person and round robin live in",
           "ATRIBUICAO": "Assignment",
-          "ATRIBUICAO_SEM_LINK": "Assignment. Whoever manages conversation distribution at your company changes them there."
+          "ATRIBUICAO_SEM_LINK": "Assignment. Whoever manages conversation distribution at your company changes them there.",
+          "RESUMO": {
+            "LIGADA": "On · one person at a time",
+            "LIGADA_LIMITE": "On · up to {n} conversations per person",
+            "DESLIGADA": "Off · whoever is free picks it up"
+          }
         },
         "NAO_ABRIU": "Couldn't open who answers right now",
         "LIGADA": "On",
-        "DESLIGADA": "Off"
+        "DESLIGADA": "Off",
+        "AJUSTAR": "Adjust",
+        "MARCAR_PESSOAS": "Check people"
       },
       "PARTES": {
         "visao-geral": {
@@ -1104,7 +1133,7 @@
         },
         "quem-atende": {
           "NOME": "Who answers",
-          "DESCRICAO": "AI agent and people"
+          "DESCRICAO": "Who answers and who receives"
         },
         "horario": {
           "NOME": "Hours and messages",

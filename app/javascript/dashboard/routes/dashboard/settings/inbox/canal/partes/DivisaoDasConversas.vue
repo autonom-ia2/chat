@@ -9,7 +9,7 @@ import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useConfig } from 'dashboard/composables/useConfig';
 import assignmentPoliciesAPI from 'dashboard/api/assignmentPolicies';
 import { usePodeAbrir } from 'dashboard/components-next/sidebar/fork/usePodeAbrir';
-import CartaoDaParte from './CartaoDaParte.vue';
+import LinhaQueAbre from './LinhaQueAbre.vue';
 import ChaveDaParte from './ChaveDaParte.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import NaoSalvou from './NaoSalvou.vue';
@@ -163,6 +163,15 @@ const podeAbrirAtribuicao = computed(() => podeAbrir(rotaDaAtribuicao));
 
 // Um aviso só para o cartão: a última gravação que falhou.
 const falhou = computed(() => daChave.falhou.value || doLimite.falhou.value);
+
+// O resumo da linha fechada: ligada ou não, e o limite quando há.
+const resumo = computed(() => {
+  if (!ligada.value) return td('RESUMO.DESLIGADA');
+  if (mostraLimite.value && limite.value) {
+    return td('RESUMO.LIGADA_LIMITE', { n: limite.value });
+  }
+  return td('RESUMO.LIGADA');
+});
 const tentar = () => {
   if (daChave.falhou.value) daChave.tentar();
   if (doLimite.falhou.value) doLimite.tentar();
@@ -170,7 +179,12 @@ const tentar = () => {
 </script>
 
 <template>
-  <CartaoDaParte data-divisao :titulo="td('TITULO')">
+  <LinhaQueAbre
+    data-divisao
+    :titulo="td('TITULO')"
+    :resumo="resumo"
+    :presa="falhou"
+  >
     <div class="flex flex-col divide-y divide-n-weak">
       <div class="flex items-start justify-between gap-4 pb-4">
         <div class="flex flex-col gap-1">
@@ -291,5 +305,5 @@ const tentar = () => {
       </router-link>
       <template v-else>{{ td('ATRIBUICAO_SEM_LINK') }}</template>
     </p>
-  </CartaoDaParte>
+  </LinhaQueAbre>
 </template>

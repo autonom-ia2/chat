@@ -270,6 +270,9 @@ export default {
     ehVisaoGeral() {
       return this.parteAtual === VISAO_GERAL;
     },
+    ehQuemAtende() {
+      return this.canalConectadoNovo && this.parteAtual === 'quem-atende';
+    },
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
     },
@@ -1686,17 +1689,20 @@ export default {
           :destino="destinoDaParte"
         />
         <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
-             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles. -->
+             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles.
+             Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas). -->
         <component
           :is="
             canalConectadoNovo && ehVisaoGeral
               ? 'VisaoGeral'
-              : soPodeVer
+              : soPodeVer && !ehQuemAtende
                 ? 'fieldset'
                 : 'div'
           "
           ref="visaoGeral"
-          :disabled="soPodeVer && !ehVisaoGeral ? true : undefined"
+          :disabled="
+            soPodeVer && !ehVisaoGeral && !ehQuemAtende ? true : undefined
+          "
           v-bind="
             canalConectadoNovo && ehVisaoGeral
               ? {

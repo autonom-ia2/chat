@@ -45,8 +45,41 @@ const destino = computed(() => ({
 
 <template>
   <div>
+    <!-- #3669 — no canal conectado, o aviso é uma linha no fim da lista de pessoas: não pesa como a lista. -->
+    <p
+      v-if="ligado && doCanal"
+      data-aviso-quem-ve
+      data-linha-dos-funis
+      class="flex flex-wrap items-center m-0 text-sm gap-x-1 text-n-slate-11"
+    >
+      <template v-if="canAdminCrm">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.LINHA') }}
+        <router-link
+          :to="destino"
+          class="inline-flex items-center font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        >
+          <span>
+            {{ textoDoLink.inicio }}
+            <span class="whitespace-nowrap">
+              {{ textoDoLink.fim }}
+              <span
+                class="inline-block align-middle i-lucide-arrow-right size-4 ms-1 rtl:rotate-180"
+                aria-hidden="true"
+              />
+            </span>
+          </span>
+        </router-link>
+      </template>
+      <template v-else>
+        {{
+          $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.SEM_LINK', {
+            lugar,
+          })
+        }}
+      </template>
+    </p>
     <aside
-      v-if="ligado"
+      v-else-if="ligado"
       data-aviso-quem-ve
       class="mb-6 flex items-start gap-3 rounded-2xl border border-n-blue-6 bg-n-blue-2 p-4"
     >
@@ -56,23 +89,10 @@ const destino = computed(() => ({
       />
       <div class="flex min-w-0 flex-col gap-1">
         <p class="mb-0 text-sm font-medium text-n-slate-12">
-          {{
-            doCanal
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.TITULO')
-              : $t('CRM_CAIXAS.AVISO_AGENTES.TITULO')
-          }}
+          {{ $t('CRM_CAIXAS.AVISO_AGENTES.TITULO') }}
         </p>
         <p class="mb-0 text-sm text-n-slate-11">
-          {{
-            doCanal
-              ? $t(
-                  'CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.TEXTO',
-                  {
-                    lugar,
-                  }
-                )
-              : $t('CRM_CAIXAS.AVISO_AGENTES.TEXTO', { lugar })
-          }}
+          {{ $t('CRM_CAIXAS.AVISO_AGENTES.TEXTO', { lugar }) }}
         </p>
         <router-link
           v-if="canAdminCrm"

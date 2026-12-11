@@ -1002,7 +1002,7 @@
         "DESFEITO": "Desfeito. Voltou como estava.",
         "NAO_SALVOU": {
           "TITULO": "Não deu para salvar",
-          "TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TEXTO": "O que você mudou continua aqui. Pode ser a internet.",
           "BOTAO": "Tentar de novo"
         },
         "NAO_CARREGOU": {
@@ -1011,34 +1011,48 @@
           "BOTAO": "Carregar agora"
         },
         "PRIMEIRO": {
-          "TITULO": "Quem responde primeiro",
-          "APOIO": "Escolha quem responde quando um cliente manda mensagem por este canal. O agente de IA responde na hora e passa para a equipe quando precisa.",
-          "CARREGANDO": "Carregando quem responde primeiro…",
-          "NAO_CARREGOU": "Não deu para ver quem responde primeiro agora",
-          "SO_PESSOAS": "Só as pessoas da equipe",
-          "SO_PESSOAS_TEXTO": "A conversa vai direto para quem está marcado abaixo.",
-          "NAO_TROCOU": "Não deu para trocar. Nada mudou neste canal.",
+          "TITULO": "Quem responde aqui?",
+          "CARREGANDO": "Carregando quem responde aqui…",
+          "NAO_CARREGOU": "Não deu para ver quem responde aqui agora",
+          "NAO_TROCOU": "Não deu para trocar para {nome}.",
           "SO_QUEM_CUIDA": "Para trocar o agente de IA deste canal, fale com quem cuida dos agentes de IA na sua empresa.",
           "ABRIR": "Abrir {nome}",
           "SEM_IA": {
             "TITULO": "Você ainda não tem um agente de IA",
-            "TEXTO": "Enquanto você não cria um, as pessoas marcadas abaixo atendem.",
+            "TEXTO": "Enquanto isso, as pessoas marcadas abaixo atendem.",
             "CRIAR": "Criar um agente de IA",
             "QUEM_CRIA": "Quem cuida dos agentes de IA na sua empresa pode criar um."
           },
-          "SELO_IA": "Agente de IA",
           "TAMBEM_RECEBEM": "Quando {agente} passa a conversa, ela também pode ir para: {nomes}.",
           "RECUSA": {
             "AGENTE_INTERNO": "{nome} trabalha só dentro do painel e não atende clientes. Escolha outro agente.",
-            "AGENTE_RASCUNHO": "A criação de {nome} ainda não terminou. Termine de criar e volte aqui para escolher.",
-            "AGENTE_PARADO": "{nome} está parado. Abra {nome}, ligue o agente e volte aqui para escolher.",
+            "AGENTE_RASCUNHO": "Ainda em criação.",
+            "AGENTE_PARADO": "Está desligado. Ligue o agente e volte aqui para escolher.",
             "AGENTE_JA_E_DA_EQUIPE": "{nome} já recebe quando outro agente passa a conversa neste canal. Para {nome} responder primeiro, tire esse agente da equipe do canal no CRM.",
             "MUDOU_AGORA": "Alguém mudou este canal agora. Já mostramos como ficou: escolha de novo."
           },
-          "TERMINAR": "Terminar de criar {nome}",
+          "TERMINAR": "Terminar de criar",
           "ABRIR_NO_CRM": "Abrir a equipe do canal no CRM",
-          "CONTINUA": "{nome} continua respondendo primeiro neste canal.",
-          "CONTINUA_PESSOAS": "As pessoas da equipe continuam atendendo este canal."
+          "CONTINUA": "{nome} continua respondendo aqui.",
+          "CONTINUA_PESSOAS": "A equipe continua respondendo aqui.",
+          "MODO": {
+            "IA": "Agente de IA e equipe",
+            "IA_TEXTO": "{nome} responde na hora e passa para a equipe quando precisa.",
+            "IA_TEXTO_SEM_NOME": "O agente de IA responde na hora e passa para a equipe quando precisa.",
+            "EQUIPE": "Só a equipe",
+            "EQUIPE_TEXTO": "As pessoas que você marcar abaixo respondem.",
+            "FALTA_AGENTE": "Falta escolher qual agente. Até lá, só a equipe responde."
+          },
+          "AGENTE": {
+            "ROTULO": "Agente de IA",
+            "ESCOLHA": "Escolha o agente de IA",
+            "TROCAR": "Trocar",
+            "DETALHES": "Detalhes",
+            "FECHAR": "Fechar"
+          },
+          "NAO_TROCOU_SEM_NOME": "Não deu para trocar.",
+          "SALVO_IA": "Salvo. Agora {nome} responde aqui.",
+          "SALVO_EQUIPE": "Salvo. Agora só a equipe responde aqui."
         },
         "PESSOAS": {
           "TITULO": "Pessoas da equipe neste canal",
@@ -1057,15 +1071,23 @@
             "OFFLINE": "Ausente"
           },
           "NINGUEM": {
-            "TITULO": "Sem ninguém marcado, as conversas deste canal ficam sem quem responda."
+            "TITULO": "Sem ninguém marcado, as conversas deste canal ficam sem quem responda.",
+            "TITULO_IA": "Quando {agente} passar a conversa, ninguém da equipe vai receber."
           },
           "SALVAR": "Salvar pessoas",
           "FALTA_SALVAR": "Você mudou quem está marcado. Toque em Salvar pessoas.",
           "CONVIDAR": "Falta alguém? Convidar para a equipe",
           "NINGUEM_MOTIVO": "Marque pelo menos uma pessoa para salvar.",
           "CRM": {
-            "TITULO": "O que cada pessoa vê nos funis fica em outro lugar",
-            "TEXTO": "Aqui fica quem atende este canal. O que cada pessoa e cada agente de IA vê nos funis se ajusta em {lugar}."
+            "LINHA": "O que cada pessoa vê nos funis:",
+            "SEM_LINK": "O que cada pessoa vê nos funis se ajusta em {lugar}, no CRM."
+          },
+          "RESUMO": {
+            "NINGUEM": "Ninguém marcado",
+            "TODAS": "Todas as {n} pessoas da equipe",
+            "DOIS": "{a} e {b}",
+            "MAIS": "{nomes} e mais {n}",
+            "NAO_SALVO": "{quem} · ainda não salvo"
           }
         },
         "DIVISAO": {
@@ -1091,11 +1113,18 @@
           },
           "ONDE_FICA": "Regras de divisão para várias equipes, limite por pessoa e rodízio ficam em",
           "ATRIBUICAO": "Atribuição",
-          "ATRIBUICAO_SEM_LINK": "Atribuição. Quem cuida da distribuição das conversas na sua empresa muda lá."
+          "ATRIBUICAO_SEM_LINK": "Atribuição. Quem cuida da distribuição das conversas na sua empresa muda lá.",
+          "RESUMO": {
+            "LIGADA": "Ligado · uma pessoa de cada vez",
+            "LIGADA_LIMITE": "Ligado · até {n} conversas por pessoa",
+            "DESLIGADA": "Desligado · quem estiver livre pega"
+          }
         },
         "NAO_ABRIU": "Não deu para abrir quem atende agora",
         "LIGADA": "Ligado",
-        "DESLIGADA": "Desligado"
+        "DESLIGADA": "Desligado",
+        "AJUSTAR": "Ajustar",
+        "MARCAR_PESSOAS": "Marcar pessoas"
       },
       "PARTES": {
         "visao-geral": {
@@ -1104,7 +1133,7 @@
         },
         "quem-atende": {
           "NOME": "Quem atende",
-          "DESCRICAO": "Agente de IA e pessoas"
+          "DESCRICAO": "Quem responde e quem recebe"
         },
         "horario": {
           "NOME": "Horário e mensagens",

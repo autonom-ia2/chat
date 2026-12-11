@@ -70,6 +70,8 @@ const montar = async (canal = CANAL) => {
 };
 const caixa = (wrapper, id) =>
   wrapper.find(`[data-pessoa="${id}"] input[type="checkbox"]`);
+const modo = (wrapper, chave) =>
+  wrapper.find(`[data-modo="${chave}"] input[type="radio"]`);
 const opcao = (wrapper, chave) =>
   wrapper.find(`[data-opcao="${chave}"] input[type="radio"]`);
 const esperarPausa = async () => {
@@ -110,17 +112,92 @@ describe('Quem atende (canal conectado)', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('Quem responde primeiro', () => {
-    it('mostra o agente de IA marcado, as outras opções e o link para abrir', async () => {
+    it('abre com a resposta: agente de IA e equipe marcado, o nome do agente e a lista recolhida', async () => {
       const wrapper = await montar();
+      expect(modo(wrapper, 'ia').element.checked).toBe(true);
+      expect(wrapper.find('[data-modo="ia"]').text()).toContain(
+        'Bia responde na hora e passa para a equipe quando precisa.'
+      );
+      expect(wrapper.find('[data-agente-nome]').text()).toBe('Bia');
+      const lista = wrapper.find('[data-opcoes]').element.parentElement;
+      expect(lista.style.display).toBe('none');
+      await wrapper.find('[data-trocar-agente]').trigger('click');
+      expect(lista.style.display).toBe('');
       expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
-      expect(wrapper.find('[data-opcao="plataforma:9"]').text()).toContain(
-        'BiaAgente de IA'
-      );
-      expect(wrapper.find('[data-opcao="plataforma:10"]').exists()).toBe(true);
-      expect(wrapper.find('[data-opcao="ninguem"]').text()).toContain(
-        'Só as pessoas da equipe'
-      );
+      expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toBe('Leo');
       expect(wrapper.find('[data-abrir-agente]').text()).toBe('Abrir Bia');
+    });
+
+    it('só a equipe e de volta: um toque volta ao último agente, sem escolher de novo', async () => {
+      QuemAtendeAPI.trocar
+        .mockResolvedValueOnce(leitura([], [BIA, LEO]))
+        .mockResolvedValueOnce(leitura());
+      const wrapper = await montar();
+      await modo(wrapper, 'equipe').trigger('change');
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, null);
+      expect(modo(wrapper, 'equipe').element.checked).toBe(true);
+      await modo(wrapper, 'ia').trigger('change');
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, {
+        tipo: 'plataforma',
+        id: 9,
+      });
+    });
+
+    it('sem agente anterior e com vários livres: a lista abre para escolher qual', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
+      QuemAtendeAPI.trocar.mockResolvedValueOnce(
+        leitura([{ ...LEO, papel: 'porta' }], [BIA])
+      );
+      const wrapper = await montar();
+      expect(modo(wrapper, 'equipe').element.checked).toBe(true);
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      expect(QuemAtendeAPI.trocar).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-agente-nome]').text()).toBe(
+        'Escolha o agente de IA'
+      );
+      // O bloco do agente aparece com a lista, mesmo com "Só a equipe" ainda valendo.
+      expect(wrapper.find('[data-agente]').element.style.display).toBe('');
+      // Ainda não vale: o bloco do agente não fica marcado e diz o que falta.
+      expect(modo(wrapper, 'ia').element.checked).toBe(false);
+      expect(modo(wrapper, 'equipe').element.checked).toBe(true);
+      expect(wrapper.find('[data-modo="ia"]').text()).toContain(
+        'Falta escolher qual agente.'
+      );
+      expect(
+        wrapper.find('[data-opcoes]').element.parentElement.style.display
+      ).toBe('');
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenCalledWith(42, {
+        tipo: 'plataforma',
+        id: 10,
+      });
+    });
+
+    it('um agente só: no lugar de Trocar, o link direto para ele', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(
+        leitura([{ ...BIA, papel: 'porta' }], [])
+      );
+      const wrapper = await montar();
+      expect(wrapper.find('[data-trocar-agente]').exists()).toBe(false);
+      expect(wrapper.find('[data-abrir-agente]').text()).toContain('Abrir Bia');
+    });
+
+    it('sem agente anterior e um só livre: o toque já escolhe ele', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [LEO]));
+      QuemAtendeAPI.trocar.mockResolvedValueOnce(
+        leitura([{ ...LEO, papel: 'porta' }], [])
+      );
+      const wrapper = await montar();
+      await modo(wrapper, 'ia').trigger('change');
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenCalledWith(42, {
+        tipo: 'plataforma',
+        id: 10,
+      });
     });
 
     it('escolher salva na hora, depois da pausa, e Desfazer volta como estava', async () => {
@@ -132,7 +209,9 @@ describe('Quem atende (canal conectado)', () => {
       expect(QuemAtendeAPI.trocar).not.toHaveBeenCalled();
       await esperarPausa();
       expect(QuemAtendeAPI.trocar).toHaveBeenCalledWith(42, null);
-      expect(wrapper.find('[data-salvo-desfazer]').text()).toContain('Salvo');
+      expect(wrapper.find('[data-salvo-desfazer]').text()).toContain(
+        'Salvo. Agora só a equipe responde aqui.'
+      );
 
       await wrapper.find('[data-desfazer]').trigger('click');
       await flushPromises();
@@ -169,7 +248,7 @@ describe('Quem atende (canal conectado)', () => {
       );
       const wrapper = await montar();
       expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
-        'Leo está parado. Abra Leo, ligue o agente'
+        'Está desligado. Ligue o agente'
       );
       expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
       // A recusa tem saída: abrir o agente para ligar.
@@ -189,14 +268,25 @@ describe('Quem atende (canal conectado)', () => {
       await esperarPausa();
       // O aviso diz o que ficou valendo; o motivo e a saída ficam na opção recusada.
       expect(wrapper.find('[data-recusa]').text()).toContain(
-        'Bia continua respondendo primeiro neste canal.'
+        'Não deu para trocar para Leo.'
       );
+      expect(wrapper.find('[data-recusa]').text()).toContain(
+        'Bia continua respondendo aqui.'
+      );
+      // A lista abre sozinha para o motivo aparecer.
+      expect(
+        wrapper.find('[data-opcoes]').element.parentElement.style.display
+      ).toBe('');
       expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
-        'A criação de Leo ainda não terminou'
+        'Ainda em criação.'
       );
-      expect(wrapper.find('[data-saida-da-troca]').text()).toContain(
-        'Terminar de criar Leo'
-      );
+      // A saída fica na opção aberta; o aviso não repete o botão.
+      expect(
+        wrapper
+          .find('[data-opcao="plataforma:10"] [data-saida-da-recusa]')
+          .text()
+      ).toContain('Terminar de criar');
+      expect(wrapper.find('[data-saida-da-troca]').exists()).toBe(false);
       expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
       // A opção recusada fica travada, com a mesma saída, para não tocar de novo e ouvir o mesmo não.
       expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
@@ -381,8 +471,29 @@ describe('Quem atende (canal conectado)', () => {
       ).toBe('Ausente');
     });
 
+    it('fechada, a linha diz quem está marcado; com a lista mudada, fica aberta', async () => {
+      const wrapper = await montar();
+      const linha = wrapper.find('[data-pessoas-do-canal]');
+      expect(linha.find('[data-resumo]').text()).toBe('Ana Souza e Bruno Lima');
+      const detalhe = linha.find('[data-detalhe]').element;
+      // Marcado na tela e ainda não salvo: o resumo diz isso.
+      await caixa(wrapper, CARLA.id).setValue(true);
+      expect(linha.find('[data-resumo]').text()).toBe(
+        'Todas as 3 pessoas da equipe · ainda não salvo'
+      );
+      await caixa(wrapper, CARLA.id).setValue(false);
+      expect(detalhe.style.display).toBe('none');
+      await linha.find('[data-abrir-linha]').trigger('click');
+      expect(detalhe.style.display).toBe('');
+      await caixa(wrapper, CARLA.id).setValue(true);
+      await linha.find('[data-abrir-linha]').trigger('click');
+      expect(detalhe.style.display).toBe('');
+    });
+
     it('salva no botão do cartão e diz Salvo', async () => {
       const wrapper = await montar();
+      // Sem mudança, não há o que salvar: o botão não aparece.
+      expect(wrapper.find('[data-salvar-pessoas]').exists()).toBe(false);
       await caixa(wrapper, CARLA.id).setValue(true);
       expect(wrapper.find('[data-falta-salvar]').exists()).toBe(true);
       await wrapper.find('[data-salvar-pessoas]').trigger('click');
@@ -398,8 +509,16 @@ describe('Quem atende (canal conectado)', () => {
       const wrapper = await montar();
       await wrapper.find('[data-todas] input').setValue(true);
       await wrapper.find('[data-todas] input').setValue(false);
+      // Com agente de IA: o aviso diz o que acontece quando ele passar a conversa, e o cartão de cima também avisa.
       expect(wrapper.find('[data-ninguem]').text()).toContain(
-        'Sem ninguém marcado'
+        'Quando Bia passar a conversa, ninguém da equipe vai receber.'
+      );
+      expect(wrapper.find('[data-ninguem]').text()).not.toContain(
+        'Marque pelo menos'
+      );
+      expect(wrapper.find('[data-falta-marcar]').exists()).toBe(true);
+      expect(wrapper.find('[data-pessoas-do-canal] [data-resumo]').text()).toBe(
+        'Ninguém marcado'
       );
       expect(wrapper.find('[data-ninguem-motivo]').text()).toBe(
         'Marque pelo menos uma pessoa para salvar.'
@@ -445,6 +564,17 @@ describe('Quem atende (canal conectado)', () => {
   });
 
   describe('Como as conversas são divididas', () => {
+    it('fechada, a linha resume: ligado ou desligado, e o limite', async () => {
+      const wrapper = await montar({
+        ...CANAL,
+        enable_auto_assignment: true,
+        auto_assignment_config: { max_assignment_limit: 5 },
+      });
+      expect(wrapper.find('[data-divisao] [data-resumo]').text()).toBe(
+        'Ligado · até 5 conversas por pessoa'
+      );
+    });
+
     it('a chave salva na hora e Desfazer volta', async () => {
       const wrapper = await montar();
       const chave = wrapper.find('[data-dividir-sozinho]');

@@ -7,6 +7,8 @@ const props = defineProps({
   // '' (nada a dizer), 'salvando', 'salvo' ou 'desfeito'.
   estado: { type: String, default: '' },
   desfazendo: { type: Boolean, default: false },
+  // O que ficou salvo, em palavras ("Salvo. Agora Clara responde aqui."); vazio, só "Salvo".
+  texto: { type: String, default: '' },
 });
 defineEmits(['desfazer']);
 
@@ -52,7 +54,7 @@ onBeforeUnmount(() => clearTimeout(relogio));
     <template v-else-if="visivel && estado === 'salvo'">
       <span class="inline-flex items-center gap-1.5 font-medium text-n-teal-11">
         <span class="i-lucide-check size-4" aria-hidden="true" />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.SALVO') }}
+        {{ texto || $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.SALVO') }}
       </span>
       <button
         type="button"

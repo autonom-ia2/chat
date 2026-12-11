@@ -9,10 +9,9 @@ import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { usePodeAbrir } from 'dashboard/components-next/sidebar/fork/usePodeAbrir';
-import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import AvisoQuemVeNoCrm from '../../settingsPage/components/AvisoQuemVeNoCrm.vue';
-import CartaoDaParte from './CartaoDaParte.vue';
+import LinhaQueAbre from './LinhaQueAbre.vue';
 import NaoCarregou from './NaoCarregou.vue';
 import NaoSalvou from './NaoSalvou.vue';
 import { useCarga } from './useCarga';
@@ -22,8 +21,10 @@ const props = defineProps({
   podeMudar: { type: Boolean, default: false },
   // Os dois cartões que leem do servidor falharam juntos: a parte mostra um aviso só, no topo (QuemAtende).
   falhaNoTopo: { type: Boolean, default: false },
+  // Sem a escolha do agente de IA, as pessoas são a resposta da parte: a linha já vem aberta.
+  abertaDeInicio: { type: Boolean, default: false },
 });
-const emit = defineEmits(['carga']);
+const emit = defineEmits(['carga', 'ninguem']);
 
 const { t } = useI18n();
 const idDoCartao = useId();
@@ -57,7 +58,16 @@ watch(
     emit('carga', estado === 'falhou' && semVolta ? 'parada' : estado),
   { immediate: true }
 );
-defineExpose({ carregar });
+const raiz = ref(null);
+// "Marcar pessoas", no cartão de cima, traz a pessoa até a lista (a linha já está aberta: ninguém marcado a prende).
+const mostrar = () => {
+  const lugar = raiz.value?.$el;
+  lugar?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  lugar
+    ?.querySelector('input[type="checkbox"]')
+    ?.focus({ preventScroll: true });
+};
+defineExpose({ carregar, mostrar });
 
 const STATUS = ['online', 'busy', 'offline'];
 const pessoas = computed(() =>
@@ -129,6 +139,40 @@ const salvar = async () => {
   }
 };
 
+// O resumo da linha fechada: quem está marcado, em poucas palavras.
+const resumo = computed(() => {
+  if (carga.value === 'falhou') {
+    return props.falhaNoTopo ? '' : tp('NAO_CARREGOU');
+  }
+  if (carga.value !== 'pronta') return tp('CARREGANDO');
+  const nomes = pessoas.value
+    .filter(pessoa => marcados.value.includes(pessoa.id))
+    .map(pessoa => pessoa.nome);
+  if (!nomes.length) return tp('RESUMO.NINGUEM');
+  let quem = tp('RESUMO.MAIS', {
+    nomes: nomes.slice(0, 2).join(', '),
+    n: nomes.length - 2,
+  });
+  if (todas.value && nomes.length > 2) {
+    quem = tp('RESUMO.TODAS', { n: nomes.length });
+  } else if (nomes.length === 1) {
+    [quem] = nomes;
+  } else if (nomes.length === 2) {
+    quem = tp('RESUMO.DOIS', { a: nomes[0], b: nomes[1] });
+  }
+  // Marcado na tela e ainda não salvo: o resumo não pode parecer valendo.
+  return mudou.value ? tp('RESUMO.NAO_SALVO', { quem }) : quem;
+});
+// Algo pede atenção: a linha não fecha.
+watch(ninguem, valor => emit('ninguem', valor), { immediate: true });
+const presa = computed(
+  () =>
+    (carga.value === 'falhou' && !props.falhaNoTopo) ||
+    naoSalvou.value ||
+    ninguem.value ||
+    (carga.value === 'pronta' && mudou.value)
+);
+
 const rotaDeConvidar = { name: 'agent_list' };
 const podeConvidar = computed(
   () => props.podeMudar && podeAbrir(rotaDeConvidar)
@@ -142,11 +186,16 @@ const SELO = {
 </script>
 
 <template>
-  <CartaoDaParte
+  <LinhaQueAbre
+    ref="raiz"
     data-pessoas-do-canal
     :titulo="tp('TITULO')"
-    :apoio="tp('APOIO')"
+    :resumo="resumo"
+    :aberta-de-inicio="abertaDeInicio"
+    :presa="presa"
+    :alerta="ninguem"
   >
+    <p class="m-0 text-sm text-n-slate-11">{{ tp('APOIO') }}</p>
     <template v-if="carga === 'carregando' && !salvos.length">
       <p role="status" class="m-0 text-sm text-n-slate-11">
         {{ tp('CARREGANDO') }}
@@ -185,12 +234,6 @@ const SELO = {
     </p>
 
     <template v-else>
-      <AvisoDaJornada
-        v-if="ninguem && podeMudar"
-        data-ninguem
-        icone="i-lucide-user-x"
-        :titulo="tp('NINGUEM.TITULO')"
-      />
       <NaoSalvou
         v-if="naoSalvou"
         :caixa="inbox"
@@ -263,8 +306,9 @@ const SELO = {
         class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
       >
         <!-- Não salvou: a ação é o "Tentar de novo" do aviso; dois botões azuis para a mesma coisa confundem. -->
+        <!-- Só aparece quando há o que salvar: aceso sem mudança, parece faltar um passo. -->
         <BotaoDaJornada
-          v-if="!naoSalvou"
+          v-if="!naoSalvou && (mudou || ninguem)"
           data-salvar-pessoas
           :carregando="salvando"
           :aria-disabled="ninguem || undefined"
@@ -312,5 +356,5 @@ const SELO = {
         class="empty:hidden [&>aside]:mb-0"
       />
     </template>
-  </CartaoDaParte>
+  </LinhaQueAbre>
 </template>
