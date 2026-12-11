@@ -33,7 +33,7 @@ class Waha::Ligacoes::Ia::Ligacao
   # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou ou
   # deixou de atender ligações, outra agente passou a responder pela conversa).
   def self.preparar(call_id, agent_id)
-    call = Call.waha.find_by(id: call_id)
+    call = Call.da_agente_de_voz.find_by(id: call_id)
     return if call.nil? || call.status != 'ringing'
 
     chave = Sessao.chave(call.account)

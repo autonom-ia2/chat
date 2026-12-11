@@ -136,6 +136,14 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   `gpt-realtime-2.1`, e o preço de cada modelo fica em `Crm::Ai::PricingDaVoz`. Não muda o modelo do GPT-Live, que é fixo no código
   (`Autonomia::Agents::Voz::SessaoLive`).
 - `C2Y_CALLS_WS_SECRET`: o mesmo segredo que o painel já usa para abrir o áudio do motor.
+- **Caixas da API oficial (#3759):** a agente atende pela porta oficial (serviço do fork waha-c2y, `c2y/porta-oficial`),
+  com a flag `voz_porta_oficial` na conta (além da `agente_de_voz`) e as ligações ligadas na caixa. Variáveis do painel:
+  `PORTA_OFICIAL_URL` (o endereço interno da porta, por exemplo `http://porta-oficial:8090`; o áudio usa o mesmo
+  endereço, em `ws`), `PORTA_OFICIAL_API_SEGREDO` e `PORTA_OFICIAL_AUDIO_SEGREDO` (32+ caracteres cada, os mesmos
+  `PORTA_API_SEGREDO` e `PORTA_AUDIO_SEGREDO` da porta, diferentes entre si) e, opcional, `PORTA_OFICIAL_SESSAO` (o
+  `PORTA_SESSAO` da porta; padrão `porta-oficial`). Sem elas, a ligação da API oficial toca só para a equipe. Na API
+  oficial a agente atende no máximo aos 20 s de toque (a Meta derruba a ligação não atendida), e quem toca "Atender"
+  enquanto ela está atendendo recebe o aviso de que a ligação já foi atendida.
 - **A chave da OpenAI é sempre a da conta** (integração "IA do CRM"). Conta sem chave própria não tem agente nas
   ligações, e a chave da plataforma nunca é usada.
 

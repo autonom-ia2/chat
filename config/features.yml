@@ -1649,3 +1649,23 @@
   display_name: Configurações › tela do canal no desenho novo
   enabled: false
   column: feature_flags_ext_3
+# #3703 + #3704 Cotação no desenho novo: as abas Conexão com o Aggilizador e Agente de Cotação com o topo escuro da casa
+# (a frase do estado, um passo só) e as abas logo abaixo. Uma flag só para as duas abas, que sobem juntas. Desligada: a
+# tela Cotação de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta,
+# com o OK do Rodrigo.
+# Posição 11 da feature_flags_ext_3 (1 << 10 = 1024), reservada pela Orquestração; vem logo depois da 10 (canal_conectado_novo).
+- name: cotacao_tela_nova
+  display_name: Cotação › Conexão e Agente de Cotação no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3759 Agente de voz nas caixas da API oficial do WhatsApp: com a flag (e a agente_de_voz), a agente atende as ligações
+# das caixas da API oficial pela porta oficial (Whatsapp::Ligacoes::PortaOficial, serviço do fork waha-c2y), com a mesma
+# ponte de voz das caixas WAHA. Precisa da porta no ar (PORTA_OFICIAL_URL e os dois segredos). Desligada: a ligação toca
+# só para a equipe, como antes. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga
+# conta a conta, com o OK do Rodrigo, depois do PR Infra.
+# Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), a confirmar com a Orquestração: a 11 é da cotacao_tela_nova
+# (#3745), e a entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: voz_porta_oficial
+  display_name: Agentes › ligações de voz na API oficial do WhatsApp
+  enabled: false
+  column: feature_flags_ext_3

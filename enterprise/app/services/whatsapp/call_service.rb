@@ -53,10 +53,18 @@ class Whatsapp::CallService
     raise Voice::CallErrors::AlreadyAccepted, 'Call already accepted by another agent' if call.in_progress?
     raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' if call.terminal?
     raise Voice::CallErrors::NotRinging, 'Call is not in ringing state' unless call.ringing?
+    # A agente de voz está atendendo pela porta oficial (#3759, Ia::Atendimento#reservar): dois `accept` na Meta derrubariam
+    # a ligação. Quem tocou "Atender" recebe o mesmo aviso de quando outra pessoa atendeu.
+    raise Voice::CallErrors::AlreadyAccepted, 'Call is being answered by the AI agent' if reservada_pela_agente?
 
     forward_answer_to_meta!
     call.update!(status: 'in_progress', accepted_by_agent_id: agent.id, started_at: Time.current,
                  meta: (call.meta || {}).merge({ 'sdp_answer' => sdp_answer, 'agent_client' => agent_client }.compact))
+  end
+
+  def reservada_pela_agente?
+    reserva = call.meta.to_h[Waha::Ligacoes::Atendimento::RESERVA].to_h
+    reserva[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && reserva['ate'].to_i > Time.zone.now.to_i
   end
 
   def forward_answer_to_meta!

@@ -51,6 +51,8 @@ class Call < ApplicationRecord
   # waha (#3502): ligação de voz do WhatsApp atendida pelo motor da caixa WAHA (Waha::Ligacoes).
   enum :provider, { twilio: 0, whatsapp: 1, waha: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
+  # As ligações que a agente de voz pode atender (#3759): as das caixas WAHA (motor) e as da API oficial (porta oficial).
+  scope :da_agente_de_voz, -> { where(provider: %i[waha whatsapp]) }
 
   belongs_to :account
   belongs_to :inbox

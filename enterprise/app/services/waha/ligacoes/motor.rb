@@ -6,6 +6,11 @@ class Waha::Ligacoes::Motor
   # repetição do Net::HTTP (`max_retries: 0`), os 12 s não viram 24 dentro do pedido do painel.
   CONSULTA_DO_NUMERO = 12
 
+  # O motor da ligação: o da caixa WAHA, ou a porta oficial nas caixas da API oficial (#3759), com a mesma interface.
+  def self.da_ligacao(call)
+    call.whatsapp? ? Whatsapp::Ligacoes::PortaOficial.new(call.inbox) : new(call.inbox)
+  end
+
   def initialize(inbox, client: nil)
     @inbox = inbox
     @client = client

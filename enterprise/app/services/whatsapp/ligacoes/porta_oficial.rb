@@ -1,0 +1,177 @@
+# A porta oficial (#3759): o "motor" das ligações das caixas da API oficial do WhatsApp para a agente de voz. A Meta
+# manda a oferta SDP no webhook (`connect`); a porta (serviço em Go do fork waha-c2y, c2y/porta-oficial) faz a outra ponta
+# do WebRTC e entrega à ponte de voz o mesmo socket de áudio do motor WAHA (c2y-calls-1). Esta classe tem a interface do
+# Waha::Ligacoes::Motor que o Ia::Atendimento e a Ia::Ponte usam (aceitar, encerrar, ligacao, endereco_do_audio), então a
+# ponte, as ferramentas, as falas e o fim da ligação são os mesmos das caixas WAHA.
+#
+# Atender: a porta responde a oferta, a Meta recebe a resposta no `pre_accept` (a mídia sobe enquanto ainda toca), e só
+# com a mídia conectada vai o `accept`: o cliente não ouve a ligação atendida e muda.
+#
+# Erros sobem como Waha::Client::Error (Erro), o que o Ia::Atendimento já trata como "o motor falhou".
+class Whatsapp::Ligacoes::PortaOficial
+  Erro = Class.new(Waha::Client::Error)
+
+  URL = 'PORTA_OFICIAL_URL'.freeze
+  SEGREDO_DA_API = 'PORTA_OFICIAL_API_SEGREDO'.freeze
+  SEGREDO_DO_AUDIO = 'PORTA_OFICIAL_AUDIO_SEGREDO'.freeze
+  SESSAO = 'PORTA_OFICIAL_SESSAO'.freeze
+  SESSAO_PADRAO = 'porta-oficial'.freeze
+  FLAG = 'voz_porta_oficial'.freeze
+  EM_CURSO = 'in_progress'.freeze
+
+  # A Meta derruba a ligação que não é atendida em 30 a 60 s: a agente atende no máximo aos 20 s de toque.
+  TETO_DO_TOQUE = 20
+  # Do `pre_accept` até a mídia conectar. Cabe na reserva do atendimento (Waha::Ligacoes::Atendimento::RESERVA_VALE).
+  CONECTAR = 12
+  ESPERA_ENTRE_CONSULTAS = 0.25
+  TIMEOUT = 8
+
+  # A instalação tem a porta (endereço e os dois segredos).
+  def self.configurada?
+    ENV.fetch(URL, '').present? && segredo(SEGREDO_DA_API).present? && segredo(SEGREDO_DO_AUDIO).present?
+  end
+
+  # A agente pode atender esta ligação pela porta: ligação da API oficial, porta configurada, flag da conta e a caixa com
+  # ligações ligadas.
+  def self.atende?(call)
+    call.whatsapp? && configurada? && call.account.feature_enabled?(FLAG) && call.inbox.channel.voice_enabled?
+  end
+
+  # O cliente desligou (webhook `terminate`) a ligação que a agente atende ou está atendendo: a perna sai da porta já, e
+  # a ponte vê o fim na hora, em vez de esperar a porta notar a mídia parada.
+  def self.cliente_desligou(call)
+    meta = call.meta.to_h
+    da_agente = meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? ||
+                meta.dig(Waha::Ligacoes::Atendimento::RESERVA, Waha::Ligacoes::Ia::Atendimento::MARCA).present?
+    new(call.inbox).largar(call.provider_call_id) if da_agente && configurada?
+  end
+
+  # O segredo vale com 32+ caracteres, como a porta exige: com um curto ela nem sobe.
+  def self.segredo(nome)
+    valor = ENV.fetch(nome, '')
+    valor if valor.length >= Waha::Ligacoes::TokenDoAudio::MINIMO
+  end
+
+  def initialize(inbox)
+    @inbox = inbox
+  end
+
+  # Cria a perna com a oferta da Meta, entrega a resposta no `pre_accept`, espera a mídia e confirma no `accept`.
+  def aceitar(call_id)
+    resposta = criar_perna(call_id)
+    na_meta!(:pre_accept_call, call_id, resposta)
+    esperar_a_midia(call_id)
+    na_meta!(:accept_call, call_id, resposta)
+    true
+  rescue Waha::Client::Error
+    largar(call_id)
+    raise
+  end
+
+  def recusar(call_id)
+    na_meta!(:reject_call, call_id)
+  end
+
+  # A agente desligou: a Meta encerra a ligação, e a porta, a perna.
+  def encerrar(call_id)
+    na_meta!(:terminate_call, call_id)
+  ensure
+    largar(call_id)
+  end
+
+  # O cliente desligou (a Meta já sabe): só a perna sai da porta. Nunca levanta.
+  def largar(call_id)
+    pedir(Net::HTTP::Delete, "/pernas/#{caminho(call_id)}", aceita: [404])
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[voz] porta oficial não largou a perna #{e.class} status=#{e.status}")
+  end
+
+  # A ligação como a porta a vê (status no vocabulário do Call), ou nil se ela não a conhece mais.
+  def ligacao(call_id, **)
+    pedir(Net::HTTP::Get, "/pernas/#{caminho(call_id)}", aceita: [404])
+  end
+
+  def endereco_do_audio(call_id)
+    token = Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id, segredo: self.class.segredo(SEGREDO_DO_AUDIO))
+    uri = URI.parse(ENV.fetch(URL))
+    URI::Generic.build(scheme: uri.scheme == 'https' ? 'wss' : 'ws', host: uri.host, port: uri.port,
+                       path: "#{uri.path.to_s.chomp('/')}/audio", query: URI.encode_www_form(token: token)).to_s
+  end
+
+  def sessao
+    ENV.fetch(SESSAO, '').presence || SESSAO_PADRAO
+  end
+
+  private
+
+  def criar_perna(call_id)
+    oferta = Call.whatsapp.find_by(inbox_id: @inbox.id, provider_call_id: call_id)&.meta.to_h['sdp_offer']
+    raise Erro.new('ligação sem oferta da Meta', motivo: 'sem_oferta') if oferta.blank?
+
+    resposta = pedir(Net::HTTP::Post, '/pernas', corpo: { id: call_id, oferta: oferta }).to_h['resposta']
+    raise Erro.new('porta sem resposta SDP', motivo: 'sem_resposta') if resposta.blank?
+
+    resposta
+  end
+
+  def esperar_a_midia(call_id)
+    limite = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CONECTAR
+    loop do
+      status = ligacao(call_id).to_h['status']
+      return if status == EM_CURSO
+      raise Erro.new("perna #{status || 'sumiu'}", motivo: 'midia') unless status == 'ringing'
+      raise Erro.new('a mídia não conectou', motivo: 'midia') if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limite
+
+      sleep ESPERA_ENTRE_CONSULTAS
+    end
+  end
+
+  def na_meta!(acao, call_id, *)
+    return true if @inbox.channel.provider_service.public_send(acao, call_id, *)
+
+    raise Erro.new("Meta recusou #{acao}", motivo: acao.to_s)
+  rescue Erro
+    raise
+  rescue StandardError => e
+    raise Erro.new("Meta #{acao}: #{e.class}", motivo: acao.to_s)
+  end
+
+  def caminho(call_id)
+    ERB::Util.url_encode(call_id.to_s)
+  end
+
+  # nil quando a porta respondeu um dos códigos de `aceita` (404: ela não conhece a perna).
+  def pedir(classe, caminho, corpo: nil, aceita: [])
+    uri = URI.parse("#{ENV.fetch(URL).chomp('/')}#{caminho}")
+    pedido = classe.new(uri)
+    pedido['Authorization'] = "Bearer #{self.class.segredo(SEGREDO_DA_API)}"
+    if corpo
+      pedido['Content-Type'] = 'application/json'
+      pedido.body = corpo.to_json
+    end
+    resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: TIMEOUT, read_timeout: TIMEOUT,
+                                                   max_retries: 0) { |http| http.request(pedido) }
+    ler(resposta, aceita)
+  rescue Net::OpenTimeout, Net::ReadTimeout => e
+    raise Waha::Client::Timeout, "porta oficial: #{e.class}"
+  rescue IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError => e
+    raise Erro, "porta oficial: #{e.class}"
+  end
+
+  def ler(resposta, aceita)
+    codigo = resposta.code.to_i
+    return if aceita.include?(codigo)
+
+    corpo = json(resposta.body)
+    raise Erro.new("porta oficial #{codigo}", status: codigo, motivo: corpo.is_a?(Hash) ? corpo['erro'] : nil) unless resposta.is_a?(Net::HTTPSuccess)
+    raise Erro.new('porta oficial: resposta não é JSON', status: codigo) unless corpo.is_a?(Hash)
+
+    corpo
+  end
+
+  def json(texto)
+    JSON.parse(texto.to_s)
+  rescue JSON::ParserError
+    nil
+  end
+end

@@ -13,6 +13,8 @@ module Waha::Ligacoes::Fim
     call.update!(status: status, meta: meta, **atributos)
     conversa = call.conversation
     conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => call.display_status))
+    # A ligação da API oficial (#3759) tem a linha da conversa no registro do Voice, não a do conector WAHA.
+    Voice::CallMessageBuilder.new(call).update_status!(status: status, duration_seconds: call.duration_seconds) if call.whatsapp?
     call.broadcast_voice_call_event('ended', status: call.display_status, end_reason: call.end_reason,
                                              duration_seconds: call.duration_seconds,
                                              accepted_by_agent_id: call.accepted_by_agent_id,

@@ -66,6 +66,23 @@ describe Whatsapp::CallService do
         .to raise_error(StandardError) { |error| expect(error.class.name).to eq('Voice::CallErrors::AlreadyAccepted') }
     end
 
+    # #3759: a agente de voz reservou a ligação e está atendendo pela porta oficial: dois `accept` na Meta derrubariam a ligação.
+    it 'raises AlreadyAccepted while the AI agent holds the call' do
+      call.update!(meta: { 'atendendo' => { 'agente_ia' => 7, 'nome' => 'Bia', 'ate' => 20.seconds.from_now.to_i } })
+
+      expect { described_class.new(call: call, agent: agent, sdp_answer: sdp_answer).accept }
+        .to raise_error(StandardError) { |error| expect(error.class.name).to eq('Voice::CallErrors::AlreadyAccepted') }
+      expect(provider_service).not_to have_received(:pre_accept_call)
+    end
+
+    it 'accepts once the AI agent reservation has lapsed' do
+      call.update!(meta: { 'atendendo' => { 'agente_ia' => 7, 'nome' => 'Bia', 'ate' => 1.second.ago.to_i } })
+
+      described_class.new(call: call, agent: agent, sdp_answer: sdp_answer).accept
+
+      expect(call.reload.status).to eq('in_progress')
+    end
+
     it 'raises CallAlreadyEnded when the call has reached a terminal state' do
       call.update!(status: 'completed')
 
