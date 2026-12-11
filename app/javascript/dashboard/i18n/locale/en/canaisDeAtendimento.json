@@ -332,7 +332,8 @@
           "NAO_TERMINOU_AQUI": "Facebook approved it, but the connection did not finish",
           "NUMERO_EM_OUTRO_CANAL": "the number is already connected to a channel I could not find",
           "TWILIO_NAO_CONFERE": "Twilio did not accept the details",
-          "TWILIO_ENDERECO": "I need help with the address to paste in Twilio"
+          "TWILIO_ENDERECO": "I need help with the address to paste in Twilio",
+          "CADASTRO_DO_NUMERO": "the number registration on Facebook still needs to be finished"
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -660,7 +661,7 @@
           },
           "MODELO": {
             "TITULO": "Create a ready-made message",
-            "TEXTO": "To message first a customer who hasn't written in the last 24 hours, WhatsApp requires a ready-made message it approved."
+            "TEXTO": "To message a customer who hasn't written in the last 24 hours, WhatsApp only accepts a ready-made message it approved beforehand."
           }
         },
         "SEM_EQUIPE": {
@@ -684,8 +685,18 @@
             "APOIO": "The channel is created. Facebook still asks to finish registering the number.",
             "APOIO_DOIS": "The channel is created. Two steps left: finish registering the number and pick who answers.",
             "AVISO_TITULO": "Until then, messages don't arrive here",
-            "AVISO_TEXTO": "Tap Finish registration and sign in with Facebook again. It takes a minute.",
-            "VER": "Finish registration"
+            "AVISO_TEXTO": "Tap Finish the registration and sign in with the business Facebook again. It takes a minute.",
+            "VER": "Finish registration",
+            "JANELA_TITULO": "Finish in the Facebook window",
+            "JANELA_TEXTO": "When you finish there, this screen moves on by itself.",
+            "CONCLUINDO_TITULO": "Finishing the number registration",
+            "CONCLUINDO_TEXTO": "Facebook allowed it. Don't close this screen.",
+            "FECHOU_TITULO": "The Facebook window closed before the end",
+            "FECHOU_TEXTO": "Nothing changed in the channel. Tap Finish the registration to open the window again.",
+            "FALHOU_TITULO": "The number registration was not finished",
+            "FALHOU_TEXTO": "Most often, the Facebook account that signed in is not the business manager's. Try again with the right Facebook or ask support for help.",
+            "VER_RESPOSTA": "See what Facebook answered",
+            "SUPORTE_TEXTO": "Meta has not released this number yet. Support checks it with you and sorts it out."
           },
           "DO_APLICATIVO": {
             "TITULO": "Chats from the WhatsApp Business app are arriving",
@@ -713,6 +724,10 @@
               "PASSO_2": "Open Conversations. The message should show up in a few seconds.",
               "ABRIR": "Open Conversations",
               "NAO_CHEGOU": "It didn't arrive. See the step again"
+            },
+            "NAO_CHEGOU": {
+              "TITULO": "The message didn't arrive?",
+              "TEXTO": "In the Twilio console, check that the address below is pasted in \"When a message comes in\" and that you saved. Then run the test again."
             }
           }
         }
@@ -720,7 +735,7 @@
       "OFICIAL": {
         "TITULO": "Connect your business WhatsApp",
         "VOLTAR_AO_FACEBOOK": "Continue with Facebook",
-        "VER_CANAIS": "See my channels",
+        "VER_CANAIS": "Go to Service channels",
         "TENTAR_DE_NOVO": "Try again",
         "INICIO": {
           "APOIO": "You sign in with Facebook and pick the number. We set up the rest.",
@@ -751,7 +766,8 @@
           "TITULO_DA_TELA": "Finish in the Facebook window",
           "APOIO": "This screen waits for you.",
           "AVISO_TITULO": "Waiting for you to pick the number",
-          "AVISO_TEXTO": "The Facebook window opened on top of this screen. When you finish there, we move on by ourselves. If you close the window by mistake, we let you know here."
+          "AVISO_TEXTO": "The Facebook window opened. On a computer it sits on top of this screen; on a phone it opens in another tab. When you finish there, we move on by ourselves.",
+          "NAO_VE": "Can't see the window? It may be behind this screen."
         },
         "CONECTANDO": {
           "TITULO_DA_TELA": "Connecting the number",
@@ -765,7 +781,7 @@
           "AVISO_TEXTO": "It takes up to a minute. If the number was connected, this screen moves on without you tapping anything."
         },
         "NAO_CONFIRMOU": {
-          "APOIO": "Nothing was left half done here.",
+          "APOIO": "You didn't lose anything. You can try again.",
           "AVISO_TITULO": "Facebook did not confirm the connection",
           "AVISO_TEXTO": "Try again. If the number is already connected, we tell you instead of creating another channel.",
           "BOTAO": "Try again"
@@ -780,7 +796,7 @@
         "FALHOU": {
           "APOIO": "Nothing was created. You can try again.",
           "AVISO_TITULO": "This number could not be connected",
-          "AVISO_TEXTO": "Facebook did not allow the connection. Most often, the Facebook account used does not manage the business. Sign in with the Facebook of whoever manages the business and try again.",
+          "AVISO_TEXTO": "Facebook did not allow the connection. Most often, the Facebook account that signed in is not the one that manages the business page or ads. When you try again, if the window opens already signed in to your Facebook, sign out there and sign in with the right one.",
           "VER_RESPOSTA": "See what Facebook answered"
         },
         "NAO_TERMINOU": {
@@ -795,25 +811,27 @@
           "AVISO_TITULO_SEM_NUMERO": "This number is already connected to a channel",
           "AVISO_TEXTO": "A number works in only one channel at a time. Check whether it is already in your channel list, or pick another number on Facebook.",
           "OUTRO_NUMERO": "Pick another number",
-          "OUTRA_CONTA": "Can't find the number in your list? It may be in another account."
+          "OUTRA_CONTA": "Can't find it in your list? It may be connected in another account. Support checks it for you.",
+          "ABRIR_O_CANAL": "Open the {nome} channel"
         },
         "SEM_FACEBOOK": {
           "APOIO": "The Facebook window still needs to load.",
           "AVISO_TITULO": "The Facebook window did not load",
-          "AVISO_TEXTO": "Check the internet connection. If the browser has an ad blocker, allow this site and tap Load again.",
+          "AVISO_TEXTO": "Check the internet connection and tap Load again. If it doesn't open, try another browser, such as Google Chrome, or ask support for help.",
           "BOTAO": "Load again"
         },
         "FORA_DO_AR": {
           "APOIO": "The Facebook option is down right now.",
           "AVISO_TITULO": "For now, signing in with Facebook is not possible",
-          "AVISO_TEXTO": "The problem is on Facebook's side, not yours. Try later or ask support for help."
+          "AVISO_TEXTO": "The problem is on Facebook's side, not yours. Until it is back, you can start with WhatsApp from the phone or ask support for help.",
+          "USAR_O_DO_CELULAR": "Use WhatsApp from the phone for now"
         },
         "OUTRO_JEITO": {
           "BOTAO": "Connect another way",
           "APOIO": "Only for those who already have the details at hand. If in doubt, use the Facebook button.",
           "META": {
             "TITULO": "I already have the Meta details",
-            "TEXTO": "Meta is the company behind Facebook. For those who created the app there and have the codes."
+            "TEXTO": "For those who have an app in the Meta developer dashboard, or someone technical who handles it."
           },
           "TWILIO": {
             "TITULO": "My number is from Twilio",
@@ -875,7 +893,8 @@
             "VER_RESPOSTA": "See what Twilio answered"
           },
           "CONTINUAR": "Check and continue"
-        }
+        },
+        "META_PARTE": "Part {atual} of {total}"
       }
     }
   }

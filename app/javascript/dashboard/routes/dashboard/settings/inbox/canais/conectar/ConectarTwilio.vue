@@ -142,6 +142,7 @@ const voltar = computed(() =>
           v-model="nome"
           data-campo="nome"
           custom-input-class="!h-11"
+          wrap-message
           :label="tk('NOME.ROTULO')"
           :placeholder="tk('NOME.EXEMPLO')"
           :message="falta.nome ? tk('NOME.FALTA') : tk('NOME.AJUDA')"
@@ -149,6 +150,7 @@ const voltar = computed(() =>
         />
         <CampoDeTelefone
           v-if="!comServico"
+          alto
           v-model="telefone"
           :label="tk('TELEFONE.ROTULO')"
           :rotulo-do-pais="tk('TELEFONE.PAIS')"
@@ -160,6 +162,7 @@ const voltar = computed(() =>
           v-model="servicoSid"
           data-campo="servico"
           custom-input-class="!h-11"
+          wrap-message
           :label="tk('SERVICO.ROTULO')"
           :placeholder="tk('SERVICO.EXEMPLO')"
           :message="falta.servico ? tk('FALTA_CAMPO') : ''"
@@ -169,6 +172,7 @@ const voltar = computed(() =>
           v-model="accountSid"
           data-campo="account-sid"
           custom-input-class="!h-11"
+          wrap-message
           :label="tk('ACCOUNT_SID.ROTULO')"
           :placeholder="tk('ACCOUNT_SID.EXEMPLO')"
           :message="falta.accountSid ? tk('FALTA_CAMPO') : ''"
@@ -179,6 +183,7 @@ const voltar = computed(() =>
           v-model="apiKeySid"
           data-campo="api-key-sid"
           custom-input-class="!h-11"
+          wrap-message
           :label="tk('API_KEY.ROTULO')"
           :placeholder="tk('API_KEY.EXEMPLO')"
           :message="falta.apiKeySid ? tk('FALTA_CAMPO') : ''"
@@ -189,6 +194,7 @@ const voltar = computed(() =>
           data-campo="auth-token"
           type="password"
           custom-input-class="!h-11"
+          wrap-message
           :label="
             comApiKey
               ? tk('AUTH_TOKEN.ROTULO_API_KEY')

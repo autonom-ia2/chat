@@ -118,7 +118,7 @@ const avisoDaConexao = computed(() => AVISO_DA_CONEXAO[conexao.value]);
 const DO_OFICIAL = {
   conectado: { tom: 'verde', grupo: 'CONECTOU' },
   twilio: { tom: 'verde', grupo: 'CONFERIU' },
-  parada: { tom: 'azul', grupo: 'FALTA_REGISTRO', icone: 'i-lucide-unplug' },
+  parada: { tom: 'ambar', grupo: 'FALTA_REGISTRO', icone: 'i-lucide-unplug' },
 };
 const avisoDoOficial = computed(() => {
   const twilio = caixa.value?.channel_type === 'Channel::TwilioSms';

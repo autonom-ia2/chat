@@ -5,7 +5,14 @@
 // janela fechou (ou o navegador bloqueou), o Facebook não confirmou (confere a lista por um minuto e segue sozinha), o
 // Facebook devolveu um erro, a conexão não terminou do nosso lado, o número já está em um canal e a Meta fora do ar.
 // "Conectar de outro jeito" leva aos dados da Meta e à Twilio, para quem já tem conta lá.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
@@ -16,6 +23,10 @@ import {
 import { setupFacebookSdk } from '../../channels/whatsapp/utils';
 import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import {
+  soDigitosDoTelefone,
+  telefoneLegivel,
+} from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
 import BotaoDaJornada from './BotaoDaJornada.vue';
@@ -31,7 +42,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
+const { runEmbeddedSignup, cancelEmbeddedSignup } = useWhatsappEmbeddedSignup();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.${chave}`, valores);
@@ -63,6 +74,16 @@ const listaDeCanais = computed(() => ({
   name: 'settings_inbox_list',
   params: { accountId: route.params.accountId },
 }));
+// O número que já está num canal: se o canal é desta conta, o botão leva direto a ele.
+const canalDoNumero = computed(() => {
+  const digitos = soDigitosDoTelefone(numeroRepetido.value);
+  if (!digitos) return null;
+  return (
+    caixas.value.find(
+      caixa => soDigitosDoTelefone(caixa.phone_number || '') === digitos
+    ) || null
+  );
+});
 
 // Carregar o Facebook antes do toque: com ele já na página, o navegador abre a janela sem tratar como propaganda.
 const prepararFacebook = async () => {
@@ -126,9 +147,36 @@ const conferir = ({ antes = [], id = null }) => {
   };
   rodada();
 };
+// A janela do Facebook pode ficar atrás da tela (ou, no celular, em outra aba). Depois de um tempo, a tela oferece abrir
+// de novo: encerra a tentativa que ficou perdida e começa outra.
+const NAO_VE_A_JANELA = 20 * 1000;
+const naoVeAJanela = ref(false);
+let esperaDaJanela = null;
+let reabrindo = false;
+watch(estado, agora => {
+  clearTimeout(esperaDaJanela);
+  naoVeAJanela.value = false;
+  if (agora === 'janela')
+    esperaDaJanela = setTimeout(() => {
+      naoVeAJanela.value = true;
+    }, NAO_VE_A_JANELA);
+});
+const abrirAJanelaDeNovo = () => {
+  reabrindo = true;
+  cancelEmbeddedSignup();
+};
+
+// Quem usa o teclado não perde o lugar: quando a tela muda de estado, o foco vai para a primeira ação do aviso novo.
+const quadro = ref(null);
+watch(estado, async () => {
+  await nextTick();
+  quadro.value?.querySelector('[data-aviso] :is(a[href], button)')?.focus();
+});
+
 onBeforeUnmount(() => {
   naTela = false;
   pararDeConferir();
+  clearTimeout(esperaDaJanela);
 });
 
 const conectar = async () => {
@@ -143,6 +191,7 @@ const conectar = async () => {
   try {
     credenciais = await runEmbeddedSignup();
   } catch (erro) {
+    reabrindo = false;
     if (erro?.code === SIGNUP_TIMEOUT_CODE) {
       if (antes) conferir({ antes });
       else estado.value = 'nao-confirmou';
@@ -152,9 +201,12 @@ const conectar = async () => {
     estado.value = 'falhou';
     return;
   }
-  // A pessoa fechou a janela, ou o navegador não deixou abrir.
+  // A pessoa fechou a janela, ou o navegador não deixou abrir. Quem pediu para abrir de novo ganha outra janela.
+  const deNovo = reabrindo;
+  reabrindo = false;
   if (!credenciais) {
-    estado.value = 'fechou';
+    estado.value = deNovo ? 'inicio' : 'fechou';
+    if (deNovo) conectar();
     return;
   }
 
@@ -179,7 +231,8 @@ const conectar = async () => {
       estado.value = 'repetido';
       return;
     }
-    respostaDoFacebook.value = parseAPIErrorResponse(erro) || '';
+    respostaDoFacebook.value =
+      (erro?.response ? parseAPIErrorResponse(erro) : erro?.message) || '';
     estado.value = 'nao-terminou';
   }
 };
@@ -220,6 +273,7 @@ const comBotaoDoFacebook = computed(
     </template>
 
     <section
+      ref="quadro"
       data-conectar-oficial
       :data-estado="foraDoAr ? 'fora-do-ar' : estado"
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
@@ -232,13 +286,13 @@ const comBotaoDoFacebook = computed(
         :texto="tk('FORA_DO_AR.AVISO_TEXTO')"
       >
         <template #acoes>
-          <PedirAjudaAEquipe motivo="FACEBOOK_FORA" oficial principal />
           <BotaoDaJornada
-            data-dados-da-meta
-            secundario
-            :para="outroJeito('whatsapp_manual')"
-            :rotulo="tk('OUTRO_JEITO.META.TITULO')"
+            data-usar-o-do-celular
+            icone="i-lucide-smartphone"
+            :para="doCelular"
+            :rotulo="tk('FORA_DO_AR.USAR_O_DO_CELULAR')"
           />
+          <PedirAjudaAEquipe motivo="FACEBOOK_FORA" oficial />
         </template>
       </AvisoDaJornada>
 
@@ -250,7 +304,24 @@ const comBotaoDoFacebook = computed(
         girando
         :titulo="tk(`${grupo}.AVISO_TITULO`)"
         :texto="tk(`${grupo}.AVISO_TEXTO`)"
-      />
+      >
+        <template v-if="estado === 'janela' && naoVeAJanela" #rodape>
+          <div data-nao-ve-a-janela class="flex flex-col gap-3">
+            <p class="m-0 text-base leading-relaxed text-n-slate-12">
+              {{ tk('JANELA.NAO_VE') }}
+            </p>
+            <div class="flex flex-col sm:flex-row">
+              <BotaoDaJornada
+                data-abrir-de-novo
+                secundario
+                icone="i-ri-facebook-circle-fill"
+                :rotulo="tk('FECHOU.BOTAO')"
+                @click="abrirAJanelaDeNovo"
+              />
+            </div>
+          </div>
+        </template>
+      </AvisoDaJornada>
 
       <AvisoDaJornada
         v-else-if="estado === 'sem-facebook'"
@@ -371,13 +442,28 @@ const comBotaoDoFacebook = computed(
         alerta
         :titulo="
           numeroRepetido
-            ? tk('REPETIDO.AVISO_TITULO', { numero: numeroRepetido })
+            ? tk('REPETIDO.AVISO_TITULO', {
+                numero: telefoneLegivel(numeroRepetido),
+              })
             : tk('REPETIDO.AVISO_TITULO_SEM_NUMERO')
         "
         :texto="tk('REPETIDO.AVISO_TEXTO')"
       >
         <template #acoes>
           <BotaoDaJornada
+            v-if="canalDoNumero"
+            data-abrir-o-canal
+            :para="{
+              name: 'settings_inbox_show',
+              params: {
+                accountId: route.params.accountId,
+                inboxId: canalDoNumero.id,
+              },
+            }"
+            :rotulo="tk('REPETIDO.ABRIR_O_CANAL', { nome: canalDoNumero.name })"
+          />
+          <BotaoDaJornada
+            v-else
             data-ver-canais
             :para="listaDeCanais"
             :rotulo="tk('VER_CANAIS')"
@@ -390,7 +476,7 @@ const comBotaoDoFacebook = computed(
             @click="conectar"
           />
         </template>
-        <template #rodape>
+        <template v-if="!canalDoNumero" #rodape>
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('REPETIDO.OUTRA_CONTA') }}
           </p>
@@ -505,7 +591,7 @@ const comBotaoDoFacebook = computed(
               :key="forma.chave"
               :to="outroJeito(forma.provider)"
               :data-outra-forma="forma.provider"
-              class="flex items-start h-full gap-3 p-4 transition rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak hover:ring-n-slate-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+              class="flex items-start h-full gap-3 p-4 transition rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-6 hover:ring-n-slate-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
             >
               <span class="flex flex-col flex-1 min-w-0 gap-0.5">
                 <span class="text-base font-semibold text-n-slate-12">

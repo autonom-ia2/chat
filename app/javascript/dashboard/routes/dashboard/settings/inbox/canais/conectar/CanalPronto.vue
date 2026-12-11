@@ -2,13 +2,20 @@
 // #3651 — Pronto: o que ficou ligado (o canal, o número e quem atende) e um botão principal só, "Ver as conversas". O
 // resto é opcional e fica embaixo. Quem terminou sem ler o QR Code vê outra tela: a última etapa não ganha o ✓, o título
 // diz o que falta e o botão principal leva de volta ao QR Code. #3651 PR 2: no WhatsApp oficial não há QR Code. O que
-// pode faltar é o registro do número que a Meta ainda pede (o botão leva às configurações do canal, que pedem entrar com
-// o Facebook de novo); a Twilio tem a tela própria, com o endereço para colar no painel de lá.
-import { computed, onMounted, ref } from 'vue';
+// pode faltar é o cadastro do número que a Meta ainda pede: quem conectou pelo Facebook conclui aqui mesmo, entrando com o
+// Facebook de novo (a mesma reautorização das configurações do canal); quem conectou com os dados da Meta não tem como
+// concluir sozinho, e o botão principal é o suporte. A Twilio tem a tela própria, com o endereço para colar no painel de lá.
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import whatsappChannel from 'dashboard/api/channel/whatsappChannel';
+import { useWhatsappEmbeddedSignup } from 'dashboard/composables/useWhatsappEmbeddedSignup';
+import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
+import { telefoneComBandeira } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import { setupFacebookSdk } from '../../channels/whatsapp/utils';
+import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import { idiomaDoPainel } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
 import { enderecoDoCanal } from '../estadoDoCanal';
@@ -60,10 +67,10 @@ const oQueFalta = computed(() => {
   if (bloqueado.value) return 'BLOQUEADO';
   return parada.value ? 'PARADA' : 'FALTA';
 });
-// O número não quebra no meio da linha.
+// O número não quebra no meio da linha, e no texto vai do mesmo jeito que no resumo: (11) 90000-0007.
 const numero = computed(() => enderecoDoCanal(caixa.value));
 const numeroInteiro = computed(() =>
-  String(numero.value || '')
+  String(telefoneComBandeira(numero.value || '').numero || '')
     .replaceAll(' ', '\u00a0')
     .replaceAll('-', '\u2011')
 );
@@ -158,10 +165,89 @@ const proximos = computed(() =>
     },
   ].filter(Boolean)
 );
-// Onde resolver o que falta: no celular, a tela do QR Code; no oficial, as configurações do canal.
-const ondeResolver = computed(() =>
-  oficial.value ? configuracoes() : rotaDoPasso(route, ROTAS.CONECTAR)
+// Onde resolver o que falta no celular: a tela do QR Code.
+const ondeResolver = computed(() => rotaDoPasso(route, ROTAS.CONECTAR));
+
+// O cadastro do número que o Facebook ainda pede, concluído aqui: entra com o Facebook de novo e a tela segue sozinha.
+// 'parado' | 'janela' | 'concluindo' | 'fechou' | 'falhou'
+const store = useStore();
+const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
+const peloFacebook = computed(
+  () => caixa.value?.provider_config?.source === 'embedded_signup'
 );
+const concluiAqui = computed(
+  () => oficial.value && !conectado.value && peloFacebook.value
+);
+const cadastro = ref('parado');
+const respostaDoCadastro = ref('');
+const verResposta = ref(false);
+const concluindo = computed(() =>
+  ['janela', 'concluindo'].includes(cadastro.value)
+);
+// O Facebook já na página antes do toque: o navegador abre a janela sem tratar como propaganda.
+watch(
+  concluiAqui,
+  agora => {
+    if (agora)
+      setupFacebookSdk(
+        window.chatwootConfig?.whatsappAppId,
+        window.chatwootConfig?.whatsappApiVersion
+      ).catch(() => {});
+  },
+  { immediate: true }
+);
+const concluirCadastro = async () => {
+  if (concluindo.value) return;
+  respostaDoCadastro.value = '';
+  verResposta.value = false;
+  cadastro.value = 'janela';
+  let credenciais;
+  try {
+    credenciais = await runEmbeddedSignup();
+  } catch (erro) {
+    respostaDoCadastro.value = erro?.message || '';
+    cadastro.value = 'falhou';
+    return;
+  }
+  if (!credenciais) {
+    cadastro.value = 'fechou';
+    return;
+  }
+  cadastro.value = 'concluindo';
+  try {
+    const { data } = await whatsappChannel.reauthorizeWhatsApp({
+      inboxId: inboxId.value,
+      ...credenciais,
+    });
+    if (!data?.success) throw new Error(data?.message || '');
+    // Com a lista em dia, o canal deixa de pedir o cadastro e a tela vira o Pronto.
+    await store.dispatch('inboxes/get');
+    cadastro.value = 'parado';
+  } catch (erro) {
+    respostaDoCadastro.value =
+      (erro?.response ? parseAPIErrorResponse(erro) : erro?.message) || '';
+    cadastro.value = 'falhou';
+  }
+};
+// O aviso do que falta no oficial muda com o cadastro em andamento.
+const CADASTRO = {
+  janela: { titulo: 'JANELA_TITULO', texto: 'JANELA_TEXTO', espera: true },
+  concluindo: {
+    titulo: 'CONCLUINDO_TITULO',
+    texto: 'CONCLUINDO_TEXTO',
+    espera: true,
+  },
+  fechou: { titulo: 'FECHOU_TITULO', texto: 'FECHOU_TEXTO' },
+  falhou: { titulo: 'FALHOU_TITULO', texto: 'FALHOU_TEXTO' },
+};
+const avisoDoCadastro = computed(() => {
+  if (!oficial.value) return null;
+  if (!peloFacebook.value)
+    return { titulo: 'AVISO_TITULO', texto: 'SUPORTE_TEXTO' };
+  return (
+    CADASTRO[cadastro.value] || { titulo: 'AVISO_TITULO', texto: 'AVISO_TEXTO' }
+  );
+});
 </script>
 
 <template>
@@ -198,7 +284,44 @@ const ondeResolver = computed(() =>
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
       <AvisoDaJornada
-        v-if="!conectado"
+        v-if="!conectado && avisoDoCadastro"
+        data-falta-o-cadastro
+        :data-cadastro="cadastro"
+        :alerta="!avisoDoCadastro.espera"
+        :tom="avisoDoCadastro.espera ? 'azul' : 'ambar'"
+        :girando="avisoDoCadastro.espera"
+        :icone="avisoDoCadastro.espera ? '' : 'i-lucide-unplug'"
+        :titulo="tk(`OFICIAL.REGISTRO.${avisoDoCadastro.titulo}`)"
+        :texto="tk(`OFICIAL.REGISTRO.${avisoDoCadastro.texto}`)"
+      >
+        <template v-if="cadastro === 'falhou' && respostaDoCadastro" #rodape>
+          <button
+            type="button"
+            data-ver-resposta
+            :aria-expanded="verResposta"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="verResposta = !verResposta"
+          >
+            {{ tk('OFICIAL.REGISTRO.VER_RESPOSTA') }}
+            <span
+              class="size-4"
+              :class="
+                verResposta ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+              aria-hidden="true"
+            />
+          </button>
+          <p
+            v-if="verResposta"
+            data-resposta
+            class="p-3 m-0 text-sm break-words rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
+          >
+            {{ respostaDoCadastro }}
+          </p>
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="!conectado"
         :data-falta-o-qr="!parada || undefined"
         :data-conexao-parada="parada || undefined"
         alerta
@@ -207,7 +330,6 @@ const ondeResolver = computed(() =>
           {
             FALTA: 'i-lucide-qr-code',
             PARADA: 'i-lucide-unplug',
-            'OFICIAL.REGISTRO': 'i-lucide-unplug',
           }[oQueFalta] || ''
         "
         :titulo="tk(`${oQueFalta}.AVISO_TITULO`)"
@@ -282,6 +404,43 @@ const ondeResolver = computed(() =>
             icone="i-lucide-plus"
             :para="{ name: 'settings_inbox_new', params: { accountId } }"
             :rotulo="tk('OUTRO_CANAL')"
+          />
+        </template>
+        <template v-else-if="oficial">
+          <template v-if="peloFacebook">
+            <BotaoDaJornada
+              v-if="!concluindo"
+              data-concluir-cadastro
+              icone="i-ri-facebook-circle-fill"
+              :rotulo="tk('OFICIAL.REGISTRO.VER')"
+              @click="concluirCadastro"
+            />
+            <PedirAjudaAEquipe
+              v-if="cadastro === 'falhou'"
+              motivo="CADASTRO_DO_NUMERO"
+              :caixa="caixa"
+            />
+          </template>
+          <PedirAjudaAEquipe
+            v-else
+            motivo="CADASTRO_DO_NUMERO"
+            :caixa="caixa"
+            principal
+          />
+          <BotaoDaJornada
+            v-if="semEquipe && !concluindo"
+            data-escolher-quem-atende
+            secundario
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+          <BotaoDaJornada
+            v-else-if="!concluindo"
+            data-ir-para-canais
+            secundario
+            :para="listaDeCanais"
+            :rotulo="tk('FALTA.IR_CANAIS')"
           />
         </template>
         <template v-else>

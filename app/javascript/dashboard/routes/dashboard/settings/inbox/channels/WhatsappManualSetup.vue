@@ -17,7 +17,7 @@ import ManualSetupVideo from './whatsapp/ManualSetupVideo.vue';
 
 // #3651 PR 2: dentro da jornada nova do WhatsApp oficial, a moldura já traz o título, o fim leva a "Quem atende" e o
 // voltar do primeiro passo vai para onde vai o voltar da moldura (lá não existe mais a lista de provedores).
-defineProps({
+const props = defineProps({
   semCabecalho: { type: Boolean, default: false },
 });
 const destinoDoCanalCriado = inject('destinoDoCanalCriado', null);
@@ -30,6 +30,8 @@ const router = useRouter();
 const store = useStore();
 
 const TOTAL_STEPS = 5;
+// #3651: dentro da jornada de conectar, os botões têm a altura dos botões da jornada (48 px).
+const tamanhoDoBotao = computed(() => (props.semCabecalho ? 'lg' : undefined));
 const POLL_INTERVAL = 2000;
 const MAX_POLL_ATTEMPTS = 5;
 const META_APPS_URL = 'https://developers.facebook.com/apps/';
@@ -342,8 +344,26 @@ const continueToAgents = async () => {
       </div>
     </div>
 
-    <div class="rounded-2xl border border-n-weak bg-n-surface-2 p-5">
-      <div class="flex justify-end">
+    <div
+      :class="
+        semCabecalho
+          ? 'rounded-3xl bg-n-solid-1 p-5 shadow-sm ring-1 ring-inset ring-n-weak sm:p-8'
+          : 'rounded-2xl border border-n-weak bg-n-surface-2 p-5'
+      "
+    >
+      <p
+        v-if="semCabecalho"
+        data-parte
+        class="m-0 text-sm font-semibold text-n-slate-11"
+      >
+        {{
+          t('CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.META_PARTE', {
+            atual: currentStep,
+            total: TOTAL_STEPS,
+          })
+        }}
+      </p>
+      <div v-else class="flex justify-end">
         <div class="grid w-40 grid-cols-5 gap-1.5">
           <div
             v-for="step in TOTAL_STEPS"
@@ -418,12 +438,16 @@ const continueToAgents = async () => {
           class="flex items-center justify-between border-t border-n-weak pt-5 lg:col-span-2"
         >
           <Button
+            v-if="!semCabecalho"
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.BACK')"
             variant="outline"
             color="slate"
             @click="goBack"
           />
           <Button
+            :size="tamanhoDoBotao"
+            class="ms-auto"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.APP_READY')"
             trailing-icon
             icon="i-lucide-arrow-right"
@@ -518,12 +542,14 @@ const continueToAgents = async () => {
           class="flex items-center justify-between border-t border-n-weak pt-5 lg:col-span-2"
         >
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.BACK')"
             variant="outline"
             color="slate"
             @click="goBack"
           />
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.NEXT')"
             trailing-icon
             icon="i-lucide-arrow-right"
@@ -600,6 +626,7 @@ const continueToAgents = async () => {
               @update:model-value="errorMessage = ''"
             />
             <Button
+              :size="tamanhoDoBotao"
               :label="
                 showAccessToken
                   ? t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.HIDE_TOKEN')
@@ -642,12 +669,14 @@ const continueToAgents = async () => {
           class="flex items-center justify-between border-t border-n-weak pt-5 lg:col-span-2"
         >
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.BACK')"
             variant="outline"
             color="slate"
             @click="goBack"
           />
           <Button
+            :size="tamanhoDoBotao"
             :label="
               t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.VERIFY_DETAILS')
             "
@@ -698,12 +727,14 @@ const continueToAgents = async () => {
           class="flex items-center justify-between border-t border-n-weak pt-5"
         >
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.BACK')"
             variant="outline"
             color="slate"
             @click="goBack"
           />
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.CONNECT')"
             :is-loading="isLoading"
             :disabled="isLoading || !form.inboxName.trim()"
@@ -740,6 +771,7 @@ const continueToAgents = async () => {
               {{ connection.callbackUrl }}
             </code>
             <Button
+              :size="tamanhoDoBotao"
               :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.VERIFY.COPY')"
               icon="i-lucide-copy"
               variant="outline"
@@ -786,6 +818,7 @@ const continueToAgents = async () => {
           class="flex items-center justify-between border-t border-n-weak pt-5"
         >
           <Button
+            :size="tamanhoDoBotao"
             :label="
               t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.RETRY_WEBHOOK')
             "
@@ -796,6 +829,7 @@ const continueToAgents = async () => {
             @click="retryWebhookSetup"
           />
           <Button
+            :size="tamanhoDoBotao"
             :label="t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.ACTIONS.CONTINUE')"
             trailing-icon
             icon="i-lucide-arrow-right"

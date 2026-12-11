@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import { telefoneComBandeira } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
@@ -29,6 +30,8 @@ const tk = (chave, valores) =>
 const tp = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`);
 
 const testando = ref(false);
+// O teste não deu: a tela volta ao passo com o que conferir, e o suporte vira a saída principal.
+const naoChegou = ref(false);
 const endereco = computed(() => props.caixa.callback_webhook_url || '');
 const copiou = ref(false);
 // O navegador pode recusar a cópia: o endereço continua na tela, inteiro, para copiar à mão.
@@ -42,7 +45,7 @@ const copiar = async () => {
 };
 
 const numeroInteiro = computed(() =>
-  String(props.numero || '')
+  String(telefoneComBandeira(props.numero || '').numero || '')
     .replaceAll(' ', ' ')
     .replaceAll('-', '‑')
 );
@@ -73,6 +76,13 @@ const passosDoTeste = computed(() => [
       data-falta-um-passo
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
+      <AvisoDaJornada
+        v-if="naoChegou"
+        data-nao-chegou-aviso
+        alerta
+        :titulo="tk('NAO_CHEGOU.TITULO')"
+        :texto="tk('NAO_CHEGOU.TEXTO')"
+      />
       <AvisoDaJornada
         v-if="endereco"
         icone="i-lucide-clipboard-paste"
@@ -146,6 +156,7 @@ const passosDoTeste = computed(() => [
           data-fazer-teste
           seta
           :rotulo="tk('JA_COLEI')"
+          :secundario="naoChegou"
           @click="testando = true"
         />
         <BotaoDaJornada
@@ -159,7 +170,7 @@ const passosDoTeste = computed(() => [
         <PedirAjudaAEquipe
           motivo="TWILIO_ENDERECO"
           :caixa="caixa"
-          :principal="!endereco"
+          :principal="!endereco || naoChegou"
         />
       </div>
     </section>
@@ -197,7 +208,10 @@ const passosDoTeste = computed(() => [
           data-nao-chegou
           secundario
           :rotulo="tk('TESTE.NAO_CHEGOU')"
-          @click="testando = false"
+          @click="
+            testando = false;
+            naoChegou = true;
+          "
         />
       </div>
     </section>

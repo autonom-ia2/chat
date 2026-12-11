@@ -11,7 +11,7 @@ vi.mock('vue-i18n', async () => {
   return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
 });
 
-const { rota, replace, rodar, prepararSdk } = vi.hoisted(() => ({
+const { rota, replace, rodar, cancelar, prepararSdk } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_page_channel',
     params: { accountId: '7', sub_page: 'whatsapp' },
@@ -19,6 +19,7 @@ const { rota, replace, rodar, prepararSdk } = vi.hoisted(() => ({
   },
   replace: vi.fn(),
   rodar: vi.fn(),
+  cancelar: vi.fn(),
   prepararSdk: vi.fn(),
 }));
 vi.mock('vue-router', () => ({
@@ -27,7 +28,10 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('dashboard/composables/useWhatsappEmbeddedSignup', () => ({
   SIGNUP_TIMEOUT_CODE: 'WHATSAPP_SIGNUP_TIMEOUT',
-  useWhatsappEmbeddedSignup: () => ({ runEmbeddedSignup: rodar }),
+  useWhatsappEmbeddedSignup: () => ({
+    runEmbeddedSignup: rodar,
+    cancelEmbeddedSignup: cancelar,
+  }),
 }));
 vi.mock('../../../channels/whatsapp/utils', () => ({
   setupFacebookSdk: prepararSdk,
@@ -149,9 +153,50 @@ describe('ConectarPeloFacebook', () => {
     await conectar(wrapper);
     expect(estadoDaTela(wrapper)).toBe('repetido');
     expect(wrapper.find('[data-repetido]').text()).toContain(
-      'O número +5511900000002 já está conectado em um canal'
+      'O número +55 11 90000-0002 já está conectado em um canal'
     );
     expect(wrapper.find('[data-ver-canais]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Ele pode estar ligado em outra conta');
+  });
+
+  it('o número já está num canal desta conta: o botão abre esse canal', async () => {
+    rodar.mockResolvedValue(CREDENCIAIS);
+    criar.mockRejectedValue({
+      response: {
+        data: { code: 'phone_number_taken', phone_number: '+5511900000002' },
+      },
+    });
+    const wrapper = await montar();
+    estado.caixas = [{ ...OFICIAL, phone_number: '+5511900000002' }];
+    await conectar(wrapper);
+    const botao = wrapper.find('[data-abrir-o-canal]');
+    expect(botao.text()).toContain('Abrir o canal Loja WhatsApp');
+    expect(wrapper.find('[data-ver-canais]').exists()).toBe(false);
+  });
+
+  it('a janela do Facebook sumiu: depois de um tempo, abre de novo', async () => {
+    vi.useFakeTimers();
+    let primeira;
+    rodar.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          primeira = resolve;
+        })
+    );
+    rodar.mockImplementationOnce(() => new Promise(() => {}));
+    cancelar.mockImplementation(() => primeira(null));
+    const wrapper = await montar();
+    await conectar(wrapper);
+    expect(estadoDaTela(wrapper)).toBe('janela');
+    expect(wrapper.find('[data-nao-ve-a-janela]').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(20 * 1000);
+    await wrapper.find('[data-nao-ve-a-janela] button').trigger('click');
+    await flushPromises();
+    expect(cancelar).toHaveBeenCalled();
+    expect(rodar).toHaveBeenCalledTimes(2);
+    expect(estadoDaTela(wrapper)).toBe('janela');
+    expect(wrapper.find('[data-fechou]').exists()).toBe(false);
+    vi.useRealTimers();
   });
 
   it('a conexão não terminou do nosso lado: não culpa o Facebook', async () => {
@@ -276,6 +321,6 @@ describe('ConectarPeloFacebook', () => {
     expect(wrapper.find('[data-fora-do-ar]').text()).toContain(
       'Por enquanto, não dá para entrar com o Facebook'
     );
-    expect(wrapper.find('[data-dados-da-meta]').exists()).toBe(true);
+    expect(wrapper.find('[data-usar-o-do-celular]').exists()).toBe(true);
   });
 });

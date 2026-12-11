@@ -332,7 +332,8 @@
           "NAO_TERMINOU_AQUI": "o Facebook liberou, mas a conexão não terminou",
           "NUMERO_EM_OUTRO_CANAL": "o número já está conectado em um canal que não achei",
           "TWILIO_NAO_CONFERE": "a Twilio não aceitou os dados",
-          "TWILIO_ENDERECO": "preciso de ajuda com o endereço para colar na Twilio"
+          "TWILIO_ENDERECO": "preciso de ajuda com o endereço para colar na Twilio",
+          "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook"
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -660,7 +661,7 @@
           },
           "MODELO": {
             "TITULO": "Criar uma mensagem pronta",
-            "TEXTO": "Para chamar primeiro um cliente que não te escreveu nas últimas 24 horas, o WhatsApp exige uma mensagem pronta aprovada por ele."
+            "TEXTO": "Para chamar um cliente que não te escreveu nas últimas 24 horas, o WhatsApp só aceita mensagem pronta, aprovada por ele antes."
           }
         },
         "SEM_EQUIPE": {
@@ -684,8 +685,18 @@
             "APOIO": "O canal está criado. O Facebook ainda pede para concluir o cadastro do número.",
             "APOIO_DOIS": "O canal está criado. Faltam dois passos: concluir o cadastro do número e escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
-            "AVISO_TEXTO": "Toque em Concluir o cadastro e entre com o Facebook de novo. Leva um minuto.",
-            "VER": "Concluir o cadastro"
+            "AVISO_TEXTO": "Toque em Concluir o cadastro e entre com o Facebook da empresa de novo. Leva um minuto.",
+            "VER": "Concluir o cadastro",
+            "JANELA_TITULO": "Termine na janela do Facebook",
+            "JANELA_TEXTO": "Quando você terminar lá, esta tela segue sozinha.",
+            "CONCLUINDO_TITULO": "Concluindo o cadastro do número",
+            "CONCLUINDO_TEXTO": "O Facebook liberou. Não feche esta tela.",
+            "FECHOU_TITULO": "A janela do Facebook fechou antes do fim",
+            "FECHOU_TEXTO": "Nada mudou no canal. Toque em Concluir o cadastro para abrir a janela de novo.",
+            "FALHOU_TITULO": "O cadastro do número não foi concluído",
+            "FALHOU_TEXTO": "O mais comum: o Facebook que entrou não é o de quem cuida da empresa. Tente de novo com o Facebook certo ou peça ajuda ao suporte.",
+            "VER_RESPOSTA": "Ver o que o Facebook respondeu",
+            "SUPORTE_TEXTO": "A Meta ainda não liberou este número. O suporte confere com você e resolve."
           },
           "DO_APLICATIVO": {
             "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
@@ -713,6 +724,10 @@
               "PASSO_2": "Abra Conversas. A mensagem deve aparecer em alguns segundos.",
               "ABRIR": "Abrir Conversas",
               "NAO_CHEGOU": "Não chegou. Ver o passo de novo"
+            },
+            "NAO_CHEGOU": {
+              "TITULO": "A mensagem não chegou?",
+              "TEXTO": "Confira no painel da Twilio se o endereço abaixo está colado em \"When a message comes in\" e se você salvou. Depois, faça o teste de novo."
             }
           }
         }
@@ -720,7 +735,7 @@
       "OFICIAL": {
         "TITULO": "Conecte o WhatsApp da sua empresa",
         "VOLTAR_AO_FACEBOOK": "Entrar com o Facebook",
-        "VER_CANAIS": "Ver meus canais",
+        "VER_CANAIS": "Ir para Canais de atendimento",
         "TENTAR_DE_NOVO": "Tentar de novo",
         "INICIO": {
           "APOIO": "Você entra com o Facebook e escolhe o número. O resto a gente configura.",
@@ -751,7 +766,8 @@
           "TITULO_DA_TELA": "Termine na janela do Facebook",
           "APOIO": "Esta tela fica esperando por você.",
           "AVISO_TITULO": "Esperando você escolher o número",
-          "AVISO_TEXTO": "A janela do Facebook abriu por cima desta tela. Quando você terminar lá, seguimos sozinhos. Se fechar a janela sem querer, avisamos aqui."
+          "AVISO_TEXTO": "A janela do Facebook abriu. No computador, ela fica por cima desta tela; no celular, abre em outra aba. Quando você terminar lá, seguimos sozinhos.",
+          "NAO_VE": "Não está vendo a janela? Ela pode ter ficado atrás desta tela."
         },
         "CONECTANDO": {
           "TITULO_DA_TELA": "Conectando o número",
@@ -765,7 +781,7 @@
           "AVISO_TEXTO": "Leva até um minuto. Se o número já foi conectado, esta tela segue em frente sem você tocar em nada."
         },
         "NAO_CONFIRMOU": {
-          "APOIO": "Nada ficou pela metade aqui.",
+          "APOIO": "Você não perdeu nada. Dá para tentar de novo.",
           "AVISO_TITULO": "O Facebook não confirmou a conexão",
           "AVISO_TEXTO": "Tente de novo. Se o número já estiver conectado, avisamos em vez de criar outro canal.",
           "BOTAO": "Tentar de novo"
@@ -780,7 +796,7 @@
         "FALHOU": {
           "APOIO": "Nada foi criado. Você pode tentar de novo.",
           "AVISO_TITULO": "Não deu para conectar este número",
-          "AVISO_TEXTO": "O Facebook não liberou a conexão. O mais comum: o Facebook usado não administra a empresa. Entre com o Facebook de quem cuida da empresa e tente de novo.",
+          "AVISO_TEXTO": "O Facebook não liberou a conexão. O mais comum: o Facebook que entrou não é o de quem cuida da página ou dos anúncios da empresa. Ao tentar de novo, se a janela abrir já no seu Facebook, saia dele lá mesmo e entre com o Facebook certo.",
           "VER_RESPOSTA": "Ver o que o Facebook respondeu"
         },
         "NAO_TERMINOU": {
@@ -795,25 +811,27 @@
           "AVISO_TITULO_SEM_NUMERO": "Este número já está conectado em um canal",
           "AVISO_TEXTO": "Um número só funciona em um canal por vez. Veja se ele já está na sua lista de canais, ou escolha outro número no Facebook.",
           "OUTRO_NUMERO": "Escolher outro número",
-          "OUTRA_CONTA": "Não achou o número na sua lista? Ele pode estar em outra conta."
+          "OUTRA_CONTA": "Não achou na sua lista? Ele pode estar ligado em outra conta. O suporte confere para você.",
+          "ABRIR_O_CANAL": "Abrir o canal {nome}"
         },
         "SEM_FACEBOOK": {
           "APOIO": "Falta a janela do Facebook carregar.",
           "AVISO_TITULO": "A janela do Facebook não carregou",
-          "AVISO_TEXTO": "Confira a internet. Se o navegador tiver um bloqueador de anúncios, libere este site e toque em Carregar de novo.",
+          "AVISO_TEXTO": "Confira a internet e toque em Carregar de novo. Se não abrir, tente em outro navegador, como o Google Chrome, ou peça ajuda ao suporte.",
           "BOTAO": "Carregar de novo"
         },
         "FORA_DO_AR": {
           "APOIO": "O caminho pelo Facebook está fora do ar agora.",
           "AVISO_TITULO": "Por enquanto, não dá para entrar com o Facebook",
-          "AVISO_TEXTO": "O problema é do lado do Facebook, não do seu. Tente mais tarde ou peça ajuda ao suporte."
+          "AVISO_TEXTO": "O problema é do lado do Facebook, não do seu. Enquanto ele não volta, dá para começar pelo WhatsApp do celular ou pedir ajuda ao suporte.",
+          "USAR_O_DO_CELULAR": "Usar o WhatsApp do celular por enquanto"
         },
         "OUTRO_JEITO": {
           "BOTAO": "Conectar de outro jeito",
           "APOIO": "Só para quem já tem os dados em mãos. Na dúvida, use o botão do Facebook.",
           "META": {
             "TITULO": "Já tenho os dados da Meta",
-            "TEXTO": "A Meta é a empresa do Facebook. Para quem criou o aplicativo lá e tem os códigos."
+            "TEXTO": "Para quem tem um aplicativo no painel da Meta para desenvolvedores, ou alguém técnico que cuida disso."
           },
           "TWILIO": {
             "TITULO": "Meu número é da Twilio",
@@ -875,7 +893,8 @@
             "VER_RESPOSTA": "Ver o que a Twilio respondeu"
           },
           "CONTINUAR": "Conferir e continuar"
-        }
+        },
+        "META_PARTE": "Parte {atual} de {total}"
       }
     }
   }

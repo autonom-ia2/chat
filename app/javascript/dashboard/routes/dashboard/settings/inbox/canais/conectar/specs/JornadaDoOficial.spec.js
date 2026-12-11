@@ -12,7 +12,7 @@ vi.mock('vue-i18n', async () => {
   return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
 });
 
-const { rota, replace, conta } = vi.hoisted(() => ({
+const { rota, replace, conta, rodar, reautorizar } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_quem_atende',
     params: { accountId: '7', inbox_id: '50' },
@@ -20,6 +20,17 @@ const { rota, replace, conta } = vi.hoisted(() => ({
   },
   replace: vi.fn(),
   conta: { metaFora: false },
+  rodar: vi.fn(),
+  reautorizar: vi.fn(),
+}));
+vi.mock('dashboard/composables/useWhatsappEmbeddedSignup', () => ({
+  useWhatsappEmbeddedSignup: () => ({ runEmbeddedSignup: rodar }),
+}));
+vi.mock('dashboard/api/channel/whatsappChannel', () => ({
+  default: { reauthorizeWhatsApp: reautorizar },
+}));
+vi.mock('../../../channels/whatsapp/utils', () => ({
+  setupFacebookSdk: () => Promise.resolve(),
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
@@ -150,17 +161,53 @@ describe('Pronto no WhatsApp oficial', () => {
     );
   });
 
-  it('o Facebook ainda pede o cadastro do número: diz e leva às configurações', async () => {
+  it('o Facebook ainda pede o cadastro do número: conclui ali mesmo, entrando com o Facebook', async () => {
     rota.params.inbox_id = '50';
     estado.caixas[0].reauthorization_required = true;
+    estado.caixas[0].provider_config = { source: 'embedded_signup' };
+    rodar.mockResolvedValue({ code: 'c', waba_id: 'w' });
+    reautorizar.mockResolvedValue({ data: { success: true } });
     const wrapper = await montar(CanalPronto);
     expect(wrapper.find('h1').text()).toBe(
       'Quase lá. Falta concluir o cadastro do número'
     );
-    expect(destino(wrapper.find('[data-ler-agora]'))).toEqual({
-      name: 'settings_inbox_show',
-      params: { accountId: 7, inboxId: 50 },
+    expect(wrapper.find('[data-ler-agora]').exists()).toBe(false);
+    await wrapper.find('[data-concluir-cadastro]').trigger('click');
+    await flushPromises();
+    expect(reautorizar).toHaveBeenCalledWith({
+      inboxId: 50,
+      code: 'c',
+      waba_id: 'w',
     });
+  });
+
+  it('o cadastro não foi concluído: diz o que fazer e oferece o suporte', async () => {
+    rota.params.inbox_id = '50';
+    estado.caixas[0].reauthorization_required = true;
+    estado.caixas[0].provider_config = { source: 'embedded_signup' };
+    rodar.mockResolvedValue({ code: 'c', waba_id: 'w' });
+    reautorizar.mockRejectedValue({
+      response: { data: { error: 'Número não confere' } },
+    });
+    const wrapper = await montar(CanalPronto);
+    await wrapper.find('[data-concluir-cadastro]').trigger('click');
+    await flushPromises();
+    const aviso = wrapper.find('[data-falta-o-cadastro]');
+    expect(aviso.attributes('data-cadastro')).toBe('falhou');
+    expect(aviso.text()).toContain('O cadastro do número não foi concluído');
+    await wrapper.find('[data-ver-resposta]').trigger('click');
+    expect(wrapper.find('[data-resposta]').text()).toBe('Número não confere');
+  });
+
+  it('conectado com os dados da Meta e parado: o suporte é a saída', async () => {
+    rota.params.inbox_id = '50';
+    estado.caixas[0].reauthorization_required = true;
+    estado.caixas[0].provider_config = { source: 'manual_setup_v2' };
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('[data-concluir-cadastro]').exists()).toBe(false);
+    expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
+      'O suporte confere com você'
+    );
   });
 
   it('na Twilio, falta colar o endereço; o teste pede a mensagem chegando', async () => {
@@ -179,6 +226,9 @@ describe('Pronto no WhatsApp oficial', () => {
     expect(wrapper.find('[data-teste]').text()).toContain('0005');
     await wrapper.find('[data-nao-chegou]').trigger('click');
     expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(true);
+    expect(wrapper.find('[data-nao-chegou-aviso]').text()).toContain(
+      'A mensagem não chegou?'
+    );
   });
 });
 

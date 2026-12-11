@@ -45,6 +45,10 @@ export const SIGNUP_TIMEOUT_CODE = 'WHATSAPP_SIGNUP_TIMEOUT';
 export function useWhatsappEmbeddedSignup() {
   const { t } = useI18n();
   const isAuthenticating = ref(false);
+  // #3651: ends the run in progress as a cancel (resolves `null`), so the caller can open the popup again when the
+  // first one got lost behind the page.
+  let cancelCurrent = () => {};
+  const cancelEmbeddedSignup = () => cancelCurrent();
 
   const runEmbeddedSignup = () => {
     if (isAuthenticating.value) return Promise.resolve(null);
@@ -69,8 +73,10 @@ export function useWhatsappEmbeddedSignup() {
         clearTimeout(finishTimeoutId);
         window.removeEventListener('message', messageHandler);
         isAuthenticating.value = false;
+        cancelCurrent = () => {};
         fn(value);
       };
+      cancelCurrent = () => settle(resolve, null);
 
       const failWithTimeout = () => {
         // Name what is missing: this is the difference between a silent hang
@@ -168,5 +174,5 @@ export function useWhatsappEmbeddedSignup() {
     });
   };
 
-  return { isAuthenticating, runEmbeddedSignup };
+  return { isAuthenticating, runEmbeddedSignup, cancelEmbeddedSignup };
 }

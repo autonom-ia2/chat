@@ -127,6 +127,24 @@ describe('useWhatsappEmbeddedSignup', () => {
     });
   });
 
+  it('cancelEmbeddedSignup ends the run in progress as a cancel, and the next run starts clean', async () => {
+    initWhatsAppEmbeddedSignup.mockReturnValue(new Promise(() => {}));
+    const { runEmbeddedSignup, cancelEmbeddedSignup, isAuthenticating } =
+      useWhatsappEmbeddedSignup();
+
+    const first = runEmbeddedSignup();
+    cancelEmbeddedSignup();
+    await expect(first).resolves.toBeNull();
+    expect(isAuthenticating.value).toBe(false);
+
+    initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
+    const second = runEmbeddedSignup();
+    emit({ event: 'FINISH', data: VALID_BUSINESS });
+    await expect(second).resolves.toMatchObject({ code: 'auth-code' });
+    // Nothing left to cancel once it settled.
+    expect(() => cancelEmbeddedSignup()).not.toThrow();
+  });
+
   it('resolves a coexistence completion that only carries waba_id', async () => {
     initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
 

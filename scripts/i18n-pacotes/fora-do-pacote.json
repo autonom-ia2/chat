@@ -74,7 +74,8 @@
     "LIGACAO_NO_PAINEL.CAIXA.LIGANDO": "Ligar a chave de ligações não perde mensagem (#3502); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.CAIXA.DESLIGANDO": "Desligar a chave de ligações não perde mensagem (#3502); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.PAGINA.SELO_PERDIDA": "Selo da ligação que ninguém atendeu na página Ligações (#3508); não é resultado de venda.",
-    "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.ANTES.COMUM.RESPOSTA": "Apagar a conta do WhatsApp perde as conversas, regra da Meta ao conectar o WhatsApp oficial (#3651); não é resultado de venda."
+    "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.ANTES.COMUM.RESPOSTA": "Apagar a conta do WhatsApp perde as conversas, regra da Meta ao conectar o WhatsApp oficial (#3651); não é resultado de venda.",
+    "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.NAO_CONFIRMOU.APOIO": "\"Você não perdeu nada\" depois de o Facebook não confirmar a conexão (#3651): nada ficou pela metade; não é resultado de venda."
   },
   "servidor": {
     "autonomia.guide.avisos.whatsapp_proxy.sessao_instavel_trocada": "\"O número ganhou outro\" IP: aviso técnico do proxy do WhatsApp; não é resultado de venda.",
