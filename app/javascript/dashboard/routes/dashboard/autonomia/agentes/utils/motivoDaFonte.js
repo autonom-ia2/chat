@@ -245,11 +245,16 @@ export const horaDaNovaLeitura = (fonte, { fuso, idioma }) =>
 
 // Quanto falta (ms) para a próxima nova leitura sozinha da lista, com uma folga para ela começar; null se não há. Quem
 // mostra a lista a relê nessa hora: o material falho não é relido sozinho pela store, e sem isso a tela ficaria parada
-// em "vou tentar de novo às 15:40".
+// em "vou tentar de novo às 15:40". #3543 — vale também a nova tentativa das páginas de um site que não abriram
+// (`metadata.site.nova_tentativa_em`, utils/siteLido.js): o site está pronto e a store não o relê.
 const FOLGA_DA_NOVA_LEITURA_MS = 60 * 1000;
 export const esperaAteANovaLeitura = (fontes, agora = Date.now()) => {
   const horas = (fontes || [])
-    .map(fonte => fonte?.nova_leitura_em && Date.parse(fonte.nova_leitura_em))
+    .flatMap(fonte => [
+      fonte?.nova_leitura_em,
+      fonte?.metadata?.site?.nova_tentativa_em,
+    ])
+    .map(quando => quando && Date.parse(quando))
     .filter(hora => hora && hora > agora);
   return horas.length
     ? Math.min(...horas) - agora + FOLGA_DA_NOVA_LEITURA_MS

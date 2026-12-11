@@ -134,7 +134,7 @@ const aoEscolherArquivo = evento => {
   if (!arquivo) return;
   aviso.value = '';
   if (cheia.value) {
-    aviso.value = t(`${SABE}.LIMITE`, { n: MAX_FONTES });
+    aviso.value = t(`${SABE}.LIMITE_ARQUIVO`, { n: MAX_FONTES });
     return;
   }
   if (arquivo.size > MAX_ARQUIVO) {

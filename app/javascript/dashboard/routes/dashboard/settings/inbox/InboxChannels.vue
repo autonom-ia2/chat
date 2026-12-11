@@ -7,6 +7,10 @@ import { useBranding } from 'shared/composables/useBranding';
 
 import PageHeader from '../SettingsSubPageHeader.vue';
 import { useAdicionarCanalNovo } from './canais/adicionar/useAdicionarCanalNovo';
+import {
+  ehRotaDaJornada,
+  useConectarWhatsappNovo,
+} from './canais/conectar/jornada';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -14,7 +18,12 @@ const { replaceInstallationName } = useBranding();
 
 const globalConfig = useMapGetter('globalConfig/get');
 // #3649: a escolha nova do canal tem o próprio topo e ocupa a tela; os passos seguintes seguem no trilho de sempre.
-const telaNova = useAdicionarCanalNovo();
+const escolhaNova = useAdicionarCanalNovo();
+// #3651: a jornada de conectar o WhatsApp do celular também: ela mostra os próprios três passos.
+const conectarNovo = useConectarWhatsappNovo();
+const telaNova = computed(
+  () => escolhaNova.value || (conectarNovo.value && ehRotaDaJornada(route))
+);
 
 const createFlowSteps = computed(() => {
   const steps = ['CHANNEL', 'INBOX', 'AGENT', 'FINISH'];

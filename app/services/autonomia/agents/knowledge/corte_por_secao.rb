@@ -23,6 +23,8 @@
 #   seguinte, e cada fileira dele vira trecho de item que devolve o grupo; o bloco `sem_item` (o retrato da tabela e as
 #   linhas soltas da planilha) não vira trecho de item. As linhas da planilha que o trecho
 #   cobre (`linhas` do bloco) vão ao metadado do trecho, como as páginas.
+# - #3543: no site lido inteiro, cada página é uma seção de topo (título de nível 0) cujos blocos levam o `endereco` dela;
+#   ele vai ao metadado de cada trecho da página, e a página pequena não se junta à seguinte (seria outro endereço).
 # - #3626: o teto vale para o trecho inteiro, com caminho e títulos, e é o que o prompt entrega (CortePorSecao::Teto).
 # Nada aqui lê o texto da pessoa: a estrutura vem do formato.
 class Autonomia::Agents::Knowledge::CortePorSecao
@@ -51,7 +53,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   AMPLIACAO_MAXIMA = 20
   PISO_DO_ORCAMENTO = 200_000
 
-  Secao = Struct.new(:caminho, :paragrafos, :id, :pagina, keyword_init: true)
+  Secao = Struct.new(:caminho, :paragrafos, :id, :pagina, :endereco, keyword_init: true)
   # #3536 — o texto montado passou do orçamento (caracteres) de quem chamou: quem monta para ali, sem montar o resto.
   class AcimaDoOrcamento < StandardError; end
 
@@ -100,7 +102,8 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
       titulos.pop while titulos.any? && titulos.last[:nivel] >= bloco[:nivel]
       titulos << bloco
-      lista << Secao.new(caminho: titulos.pluck(:texto), paragrafos: [], id: "s#{lista.size}", pagina: bloco[:pagina])
+      lista << Secao.new(caminho: titulos.pluck(:texto), paragrafos: [], id: "s#{lista.size}", pagina: bloco[:pagina],
+                         endereco: bloco[:endereco])
     end
     com_titulos_soltos(lista).reject { |secao| secao.paragrafos.empty? }
   end
@@ -137,7 +140,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     { text: gastar!([rotulo.presence, corpo].compact.join(JUNTA_DO_ROTULO)), paginas: paginas,
       metadata: { section_heading: secao.caminho.last, material_type: tipo, char_span: corpo.length,
                   keywords: Autonomia::Agents::Knowledge::Chunker.keywords_for("#{secao.caminho.last} #{corpo}"),
-                  caminho: caminho, secao_id: secao.id } }
+                  caminho: caminho, secao_id: secao.id, **{ endereco: secao.endereco }.compact } }
   end
 
   def com_linhas(trecho, grupo)

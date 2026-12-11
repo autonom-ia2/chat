@@ -1595,6 +1595,30 @@
      ],
      "revisar": false,
      "nota": "WhatsApp Híbrido (#1067): aba WhatsApp API da caixa de WhatsApp Oficial. A aba só aparece nas contas liberadas pela instalação."
+    },
+    {
+     "id": "07.13",
+     "titulo": "Conectar o WhatsApp do celular em três passos",
+     "para_que_serve": "Ligar o WhatsApp do celular pela jornada nova: digitar o número, ler o QR Code, marcar quem atende e ver o resumo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inboxes_conectar",
+      "settings_inboxes_quem_atende",
+      "settings_inboxes_pronto"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_new",
+      "destaque": null
+     },
+     "requer": "conectar_whatsapp_novo",
+     "prints": [],
+     "fontes": [
+      "porques: Criar caixa de entrada"
+     ],
+     "revisar": false,
+     "nota": "#3651. requer = a flag da jornada nova (conectar_whatsapp_novo), não o portão das rotas em GUIDE_ROUTE_FEATURES (inbox_management): sem a flag, as três telas mandam para as configurações do canal, e quem vale é o 07.08. As rotas levam :inbox_id, então o Me leve até lá abre a escolha do canal. O caminho usa os nomes da lista e da escolha novas (canais_de_atendimento e adicionar_canal_novo). Quando a flag valer para todas as contas, este artigo substitui o 07.08."
     }
    ]
   },

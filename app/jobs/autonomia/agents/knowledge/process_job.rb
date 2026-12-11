@@ -26,6 +26,7 @@ module Autonomia
           ResumoPorSecao.new(source: source, token: token).resumir!
           source.mark_ready!(token, chunk_count: count)
           revisar(source, token)
+          agendar_nova_tentativa_do_site(source, token)
         rescue Ingestor::Superseded
           # Outra ingestão (re-sync) venceu o token enquanto extraíamos: este job vira no-op e NÃO
           # toca o conhecimento (que já pertence à geração nova). Nada a marcar.
@@ -68,6 +69,13 @@ module Autonomia
 
           quando = NOVA_LEITURA.from_now
           ConferirDeNovoJob.set(wait_until: quando).perform_later(source.id, token) if source.anotar_nova_conferencia!(token, quando)
+        end
+
+        # #3543 — as páginas do site que não abriram são tentadas de novo sozinhas, na hora que a leitura marcou (o Retry-After
+        # do site, ou uma hora depois).
+        def agendar_nova_tentativa_do_site(source, token)
+          quando = Time.zone.parse(source.site.to_h['nova_tentativa_em'].to_s)
+          NovaTentativaDoSiteJob.set(wait_until: quando).perform_later(source.id, token) if quando
         end
 
         def active?(source, token)

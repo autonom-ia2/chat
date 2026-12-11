@@ -6,9 +6,9 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Ações |
 |---|---|
 | No catálogo | 791 |
-| Sem corpo | 219 |
-| Com corpo | 572 |
-| Com corpo e formato completo | 479 (83,7%) |
+| Sem corpo | 218 |
+| Com corpo | 573 |
+| Com corpo e formato completo | 480 (83,8%) |
 | Com corpo e formato incompleto | 93 |
 
 ## Por dentro dos campos
@@ -16,7 +16,7 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 259 |
-| Leituras cruas tipadas | 258 de 354 |
+| Leituras cruas tipadas | 259 de 356 |
 
 ## Incompletas por motivo
 
@@ -47,7 +47,7 @@ Uma ação pode ter mais de um motivo.
 - `POST agentes_do_post/:id/materiais` — leitura crua sem tipo: file
 - `POST agents/bulk_create` — leitura crua sem tipo: emails
 - `POST assignment_policies/:assignment_policy_id/inboxes` — a rota não tem a action no controller: a chamada dá erro
-- `POST autonomia/agents/:agent_id/sources` — leitura crua sem tipo: descriptor.kind
+- `POST autonomia/agents/:agent_id/sources` — leitura crua sem tipo: continua_de (repassada a @agent.sources.da_agente.find_by), descriptor.kind
 - `POST autonomia/agents/:agent_id/tools/:id/test` — leitura crua sem tipo: params
 - `POST autonomia/automacoes/:id/ensaio` — leitura crua sem tipo: receita
 - `POST autonomia/automacoes/contar_lista` — leitura crua sem tipo: lista
@@ -137,6 +137,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/autonomia/agents/build_threads#create` type — repassada a @thread.persist_start_options!
 - `api/v1/accounts/autonomia/agents/build_threads#create` with_knowledge — repassada a @thread.persist_start_options!
 - `api/v1/accounts/autonomia/agents/build_threads#messages` message — repassada a @thread.append_message!
+- `api/v1/accounts/autonomia/agents/sources#create` continua_de — repassada a @agent.sources.da_agente.find_by
 - `api/v1/accounts/autonomia/agents/sources#create` descriptor.kind — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/agents/tools#test` params — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/automacoes#ensaio` receita — o código não converte nem compara o valor

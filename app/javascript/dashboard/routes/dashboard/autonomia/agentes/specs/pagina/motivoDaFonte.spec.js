@@ -322,5 +322,21 @@ describe('tentandoDeNovo', () => {
       ).toBe(20 * 60 * 1000 + 60 * 1000);
       expect(esperaAteANovaLeitura([{}], agora)).toBeNull();
     });
+
+    // #3543 — o site pronto com uma página que não abriu também é relido na hora da nova tentativa.
+    it('also waits for the new try of the site pages that did not open', () => {
+      const agora = Date.parse('2026-12-09T17:40:00Z');
+      expect(
+        esperaAteANovaLeitura(
+          [
+            { nova_leitura_em: '2026-12-09T18:40:00Z' },
+            {
+              metadata: { site: { nova_tentativa_em: '2026-12-09T17:50:00Z' } },
+            },
+          ],
+          agora
+        )
+      ).toBe(10 * 60 * 1000 + 60 * 1000);
+    });
   });
 });

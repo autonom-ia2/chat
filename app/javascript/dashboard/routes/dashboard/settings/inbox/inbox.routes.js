@@ -2,6 +2,7 @@ import { FEATURE_FLAGS } from '../../../../featureFlags';
 import { frontendURL } from '../../../../helper/URLHelper';
 import { INBOX_PERMISSIONS } from 'dashboard/constants/permissions.js';
 import store from 'dashboard/store';
+import { ROTAS, ehRotaDaJornada } from './canais/conectar/jornada';
 
 const ChannelFactory = () => import('./ChannelFactory.vue');
 const SettingsContent = () => import('../Wrapper.vue');
@@ -14,6 +15,10 @@ const InboxChannel = () => import('./InboxChannels.vue');
 const ChannelList = () => import('./canais/adicionar/EscolhaDoCanalPorta.vue');
 const AddAgents = () => import('./AddAgents.vue');
 const FinishSetup = () => import('./FinishSetup.vue');
+// #3651: a jornada de conectar o WhatsApp do celular (flag conectar_whatsapp_novo): QR Code, quem atende e pronto.
+const ConectarPeloQr = () => import('./canais/conectar/ConectarPeloQr.vue');
+const QuemAtende = () => import('./canais/conectar/QuemAtende.vue');
+const CanalPronto = () => import('./canais/conectar/CanalPronto.vue');
 
 export default {
   routes: [
@@ -44,12 +49,17 @@ export default {
       props: params => {
         // #3649: a escolha nova do canal traz o próprio topo (o herói e o "voltar"); sem o cabeçalho "Caixas de Entrada".
         // Lido na renderização, acompanha a conta quando ela chega depois do F5.
-        if (
-          params.name === 'settings_inbox_new' &&
+        const ligada = flag =>
           store.getters['accounts/isFeatureEnabledonAccount'](
             Number(params.params.accountId),
-            FEATURE_FLAGS.ADICIONAR_CANAL_NOVO
-          )
+            flag
+          );
+        // #3651: as telas de conectar o WhatsApp do celular também trazem o próprio topo.
+        if (
+          (params.name === 'settings_inbox_new' &&
+            ligada(FEATURE_FLAGS.ADICIONAR_CANAL_NOVO)) ||
+          (ehRotaDaJornada(params) &&
+            ligada(FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO))
         ) {
           return { headerTitle: '', icon: '', showBackButton: false };
         }
@@ -80,6 +90,33 @@ export default {
               path: ':inbox_id/finish',
               name: 'settings_inbox_finish',
               component: FinishSetup,
+              meta: {
+                featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
+                permissions: ['administrator', 'inbox_manage'],
+              },
+            },
+            {
+              path: ':inbox_id/conectar',
+              name: ROTAS.CONECTAR,
+              component: ConectarPeloQr,
+              meta: {
+                featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
+                permissions: ['administrator', 'inbox_manage'],
+              },
+            },
+            {
+              path: ':inbox_id/quem-atende',
+              name: ROTAS.QUEM,
+              component: QuemAtende,
+              meta: {
+                featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
+                permissions: ['administrator', 'inbox_manage'],
+              },
+            },
+            {
+              path: ':inbox_id/pronto',
+              name: ROTAS.PRONTO,
+              component: CanalPronto,
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],

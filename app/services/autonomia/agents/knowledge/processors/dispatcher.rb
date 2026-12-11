@@ -19,7 +19,10 @@ module Autonomia
             'foto' => Foto
           }.freeze
 
+          # #3543 — o site colado na base de um agente, com a flag rag_site_todo, é lido inteiro (Site); sem ela, só a página.
           def self.for(source)
+            return Site.new(source) if Site.aplica?(source)
+
             klass = MAP[source.source_type.to_s]
             raise Base::UnsupportedFormat, "unsupported_source_type: #{source.source_type}" if klass.nil?
 

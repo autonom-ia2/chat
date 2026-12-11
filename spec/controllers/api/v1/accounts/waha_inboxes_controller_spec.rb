@@ -292,6 +292,20 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       response.parsed_body
     end
 
+    # #3651: sem isto, depois do primeiro QR Code a lista guardada no painel seguia dizendo "nunca conectou".
+    it 'vista conectada pela primeira vez, renova a lista de canais que o painel guarda, e só nessa vez' do
+      conexao = Waha::Conexao.aberta_da(caixa)
+      antes = account.cache_keys[:inbox]
+
+      travel_to(1.minute.from_now) { conexao.conectada! }
+      renovada = account.cache_keys[:inbox]
+      expect(conexao.reload.conectada_em).to be_present
+      expect(renovada).not_to eq(antes)
+
+      travel_to(1.hour.from_now) { conexao.conectada! }
+      expect(account.cache_keys[:inbox]).to eq(renovada)
+    end
+
     it 'diz a cada pessoa como ela reconecta, ou a quem pedir' do
       caixa
       conferir!
@@ -812,12 +826,25 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       caixa
       caiu = 1.hour.ago.change(usec: 0)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
-      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true)
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true,
+                                                              'waha_sem_conversas' => true)
+
+      # A conversa técnica do conector existe desde o primeiro QR Code, e não conta como conversa do canal.
+      create(:conversation, account: account, inbox: caixa,
+                            contact: create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER))
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_sem_conversas' => true)
+
+      # #3651: com conversa, a jornada de conectar não oferece "apagar e começar de novo" sem dizer o que vai junto.
+      create(:conversation, account: account, inbox: caixa)
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_sem_conversas' => false)
 
       Waha::Conexao.aberta_da(caixa).update!(conectada_em: 2.hours.ago, caiu_em: caiu, confirmada_em: Time.current)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i,
                                                               'waha_nunca_conectada' => false)
+      expect(response.parsed_body['payload'].sole).not_to have_key('waha_sem_conversas')
     end
   end
 end

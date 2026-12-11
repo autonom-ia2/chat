@@ -258,4 +258,23 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     expect { described_class.perform_now(source.id, token, 2) }.not_to have_enqueued_job(described_class)
     expect(ingestor).not_to have_received(:perform)
   end
+
+  # #3543 — a página do site que não abriu é tentada de novo sozinha, na hora que a leitura marcou.
+  it 'schedules the retry of the site pages that did not open' do
+    quando = 10.minutes.from_now.change(usec: 0)
+    revisor = instance_double(Autonomia::Agents::Knowledge::Reviewer, review_source!: true)
+    allow(Autonomia::Agents::Knowledge::Reviewer).to receive_messages(new: revisor, recompute_overall!: true)
+    allow(Autonomia::Agents::Knowledge::Ingestor).to receive(:new) do |source:, **|
+      allow(ingestor).to receive(:perform) do
+        source.site = { 'caiu' => [{ 'url' => 'https://loja.com.br/contato' }], 'nova_tentativa_em' => quando.iso8601 }
+        1
+      end
+      ingestor
+    end
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }
+      .to have_enqueued_job(Autonomia::Agents::Knowledge::NovaTentativaDoSiteJob).with(source.id, token).at(quando)
+    expect(source.reload.metadata.dig('site', 'nova_tentativa_em')).to eq(quando.iso8601)
+  end
 end

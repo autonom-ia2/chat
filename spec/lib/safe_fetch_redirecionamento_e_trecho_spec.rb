@@ -79,5 +79,22 @@ RSpec.describe SafeFetch do
         .to raise_error(SafeFetch::HttpError) { |e| expect(e.body_excerpt).to be_nil }
     end
   end
+
+  # #3543 — o site que pede pausa (429/503) diz quando voltar; quem lê com educação espera esse tempo.
+  describe 'retry_after' do
+    it 'carries the Retry-After of an error answer as it came' do
+      stub_request(:get, url).to_return(status: 429, headers: { 'Retry-After' => '120' })
+
+      expect { described_class.fetch(url) { nil } }
+        .to raise_error(SafeFetch::HttpError) { |e| expect([e.status, e.retry_after]).to eq([429, '120']) }
+    end
+
+    it 'is nil without the header' do
+      stub_request(:get, url).to_return(status: 503)
+
+      expect { described_class.fetch(url) { nil } }
+        .to raise_error(SafeFetch::HttpError) { |e| expect(e.retry_after).to be_nil }
+    end
+  end
 end
 # rubocop:enable Style/RedundantFetchBlock
