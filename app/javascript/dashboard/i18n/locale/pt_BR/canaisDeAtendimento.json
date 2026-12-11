@@ -1203,6 +1203,8 @@
           "CONFIRMAR_TIRAR": "Se tirar a foto agora, não vai dar para trazer ela de volta. Tirar mesmo assim?",
           "MANTER_FOTO": "Manter a foto",
           "TIRAR_SEM_VOLTA": "Tirar a foto",
+          "CONFIRMAR_TROCAR": "Se trocar a foto agora, não vai dar para trazer a de antes de volta. Trocar mesmo assim?",
+          "TROCAR_SEM_VOLTA": "Trocar a foto",
           "NOME": "Nome do canal",
           "NOME_SITE": "Nome no topo do chat",
           "NOME_VAZIO": "Escreva um nome para o canal.",

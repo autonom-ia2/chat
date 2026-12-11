@@ -1203,6 +1203,8 @@
           "CONFIRMAR_TIRAR": "If you remove the photo now, you won't be able to bring it back. Remove it anyway?",
           "MANTER_FOTO": "Keep the photo",
           "TIRAR_SEM_VOLTA": "Remove the photo",
+          "CONFIRMAR_TROCAR": "If you change the photo now, you won't be able to bring the old one back. Change it anyway?",
+          "TROCAR_SEM_VOLTA": "Change the photo",
           "NOME": "Channel name",
           "NOME_SITE": "Name at the top of the chat",
           "NOME_VAZIO": "Write a name for the channel.",

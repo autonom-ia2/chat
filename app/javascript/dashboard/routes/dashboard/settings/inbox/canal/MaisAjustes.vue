@@ -198,6 +198,8 @@ const foto = reactive({
   falhas: 0,
   anterior: SEM_VOLTA,
   confirmarTirar: false,
+  // Foto nova que espera a confirmação: sem cópia da de antes, trocar também não tem volta.
+  confirmarTrocar: null,
 });
 const fotoPodeDesfazer = computed(() => foto.anterior !== SEM_VOLTA);
 let ultimaFoto = null;
@@ -238,19 +240,34 @@ const mandarFoto = async pedido => {
   }
 };
 const escolherFoto = () => entradaDaFoto.value?.click();
+// A cópia leva um instante: se a pessoa abriu outro canal nesse meio tempo, nada é enviado.
+const copiaNaMesmaCaixa = async () => {
+  const caixa = props.inbox.id;
+  const antes = await copiaDaFotoAtual();
+  return caixa === props.inbox.id ? antes : undefined;
+};
 const fotoEscolhida = async evento => {
   const [arquivo] = evento.target.files || [];
   evento.target.value = '';
   if (!arquivo || somenteVer.value || foto.estado === 'salvando') return;
   foto.confirmarTirar = false;
+  foto.confirmarTrocar = null;
   foto.estado = 'salvando';
-  const antes = await copiaDaFotoAtual();
+  const antes = await copiaNaMesmaCaixa();
+  if (antes === undefined) return;
+  if (antes === SEM_VOLTA) {
+    foto.estado = '';
+    foto.confirmarTrocar = arquivo;
+    return;
+  }
   mandarFoto({ arquivo, antes });
 };
 const tirarFoto = async () => {
   if (somenteVer.value || foto.estado === 'salvando') return;
+  foto.confirmarTrocar = null;
   foto.estado = 'salvando';
-  const antes = await copiaDaFotoAtual();
+  const antes = await copiaNaMesmaCaixa();
+  if (antes === undefined) return;
   if (antes === SEM_VOLTA) {
     foto.estado = '';
     foto.confirmarTirar = true;
@@ -262,8 +279,14 @@ const tirarFotoSemVolta = () => {
   foto.confirmarTirar = false;
   mandarFoto({ arquivo: null, antes: SEM_VOLTA });
 };
+const trocarFotoSemVolta = () => {
+  const arquivo = foto.confirmarTrocar;
+  foto.confirmarTrocar = null;
+  if (arquivo) mandarFoto({ arquivo, antes: SEM_VOLTA });
+};
 const manterFoto = () => {
   foto.confirmarTirar = false;
+  foto.confirmarTrocar = null;
 };
 const desfazerFoto = () =>
   fotoPodeDesfazer.value &&
@@ -329,7 +352,10 @@ const nomeDaConta = computed(() =>
 );
 // No chat do site o nome do canal é o do topo do chat, que o cliente também vê: o mesmo toque troca os dois, e o
 // Desfazer devolve os dois (o nome do canal volta ao que era antes do toque).
+// O "de antes" é o nome que o servidor tem, nunca um rascunho do campo.
 let nomeAntesDoAtalho = props.inbox.name || '';
+// Rascunho no nome do topo não é apagado pelo atalho: o campo só acompanha quando estava igual ao servidor.
+let topoAcompanha = false;
 const trocaOTopo = computed(() => ajustes.value.tipoDoNome === 'SITE');
 const empresaDaConta = escolhaNaHora(
   () => props.inbox.business_name || '',
@@ -339,32 +365,54 @@ const empresaDaConta = escolhaNaHora(
   }
 );
 watch(
-  () => empresaDaConta.valor,
-  valor => {
-    nomeDaEmpresa.value = valor;
-  }
-);
-// O nome do topo acompanha o que o atalho mandou de fato (inclusive o Desfazer).
-watch(
   () => empresaDaConta.salvo,
   (valor, antes) => {
     const doAtalho = ['salvo', 'desfeito'].includes(empresaDaConta.estado);
-    if (!trocaOTopo.value || !doAtalho || valor === antes) return;
+    if (!trocaOTopo.value || !topoAcompanha || !doAtalho || valor === antes)
+      return;
     nome.value = valor || nomeAntesDoAtalho;
   }
 );
-// Compara com o que a tela já mandou (o atalho "Usar" ou o último Salvar), não com a cópia da store, que pode chegar
-// depois: sem isso, "Salvo" e um "Salvar" aceso apareciam juntos.
+// O atalho (Usar, Desfazer, Tentar de novo) põe no campo o que ele manda; digitar não passa por aqui.
+const pelaEmpresaDaConta = acao => () => {
+  // Sem rascunho: o campo do topo está igual ao servidor ou ao que o próprio atalho pôs nele.
+  topoAcompanha =
+    !nomeMudou.value || nome.value.trim() === empresaDaConta.salvo;
+  acao();
+  nomeDaEmpresa.value = empresaDaConta.valor;
+};
+const desfazerEmpresaDaConta = pelaEmpresaDaConta(() =>
+  empresaDaConta.desfazer()
+);
+const tentarEmpresaDaConta = pelaEmpresaDaConta(() => empresaDaConta.tentar());
+// Compara com o que o servidor confirmou. Enquanto o atalho salva ou mostra o erro dele, o botão Salvar fica de fora:
+// um caminho só ("Salvo · Desfazer" ou "Tentar de novo"), nunca os dois.
 const empresaMudou = computed(
-  () => nomeDaEmpresa.value.trim() !== empresaDaConta.valor
+  () => nomeDaEmpresa.value.trim() !== empresaDaConta.salvo
+);
+const mostraSalvarEmpresa = computed(
+  () =>
+    empresaMudou.value && !['salvando', 'erro'].includes(empresaDaConta.estado)
+);
+// Mudou fora desta tela (outra aba, outra pessoa): o valor novo vale, e o campo acompanha se não tinha rascunho.
+watch(
+  () => props.inbox.business_name,
+  novo => {
+    const valor = novo || '';
+    if (empresaDaConta.estado === 'salvando' || valor === empresaDaConta.salvo)
+      return;
+    if (nomeDaEmpresa.value.trim() === empresaDaConta.salvo)
+      nomeDaEmpresa.value = valor;
+    Object.assign(empresaDaConta, { valor, salvo: valor, anterior: null });
+  }
 );
 const sugestaoDaEmpresa = computed(
   () => !somenteVer.value && semNomeDaEmpresa.value && !!nomeDaConta.value
 );
-const usarNomeDaConta = () => {
-  nomeAntesDoAtalho = nome.value.trim() || props.inbox.name || '';
+const usarNomeDaConta = pelaEmpresaDaConta(() => {
+  nomeAntesDoAtalho = props.inbox.name || '';
   empresaDaConta.escolher(nomeDaConta.value);
-};
+});
 const empresa = textoNoBotao(
   async () => {
     const valor = nomeDaEmpresa.value.trim();
@@ -501,6 +549,7 @@ watch(
       falhas: 0,
       anterior: SEM_VOLTA,
       confirmarTirar: false,
+      confirmarTrocar: null,
     });
     ultimaFoto = null;
     opcoesAbertas.value = false;
@@ -607,13 +656,17 @@ const BOTAO_CONTORNO =
         </template>
       </div>
       <div
-        v-if="foto.confirmarTirar"
+        v-if="foto.confirmarTirar || foto.confirmarTrocar"
         role="alert"
         class="flex flex-col gap-3 p-4 -mt-1 rounded-xl bg-n-alpha-1"
         data-confirmar-tirar-foto
       >
         <p class="m-0 text-sm text-n-slate-12">
-          {{ $t(`${P}.NOME_E_FOTO.CONFIRMAR_TIRAR`) }}
+          {{
+            foto.confirmarTrocar
+              ? $t(`${P}.NOME_E_FOTO.CONFIRMAR_TROCAR`)
+              : $t(`${P}.NOME_E_FOTO.CONFIRMAR_TIRAR`)
+          }}
         </p>
         <div class="flex flex-wrap gap-3">
           <button
@@ -628,9 +681,15 @@ const BOTAO_CONTORNO =
             type="button"
             class="inline-flex items-center px-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
             data-tirar-foto-sem-volta
-            @click="tirarFotoSemVolta"
+            @click="
+              foto.confirmarTrocar ? trocarFotoSemVolta() : tirarFotoSemVolta()
+            "
           >
-            {{ $t(`${P}.NOME_E_FOTO.TIRAR_SEM_VOLTA`) }}
+            {{
+              foto.confirmarTrocar
+                ? $t(`${P}.NOME_E_FOTO.TROCAR_SEM_VOLTA`)
+                : $t(`${P}.NOME_E_FOTO.TIRAR_SEM_VOLTA`)
+            }}
           </button>
         </div>
       </div>
@@ -784,16 +843,16 @@ const BOTAO_CONTORNO =
         :falhas="empresaDaConta.falhas"
         :caixa="inbox"
         data-empresa-da-conta
-        @desfazer="empresaDaConta.desfazer"
-        @tentar="empresaDaConta.tentar"
+        @desfazer="desfazerEmpresaDaConta"
+        @tentar="tentarEmpresaDaConta"
       />
       <div
-        v-if="!somenteVer && (empresaMudou || empresa.estado)"
+        v-if="!somenteVer && (mostraSalvarEmpresa || empresa.estado)"
         class="flex flex-col gap-3"
       >
         <div class="flex flex-wrap items-center gap-4">
           <button
-            v-if="empresaMudou || empresa.estado === 'salvando'"
+            v-if="mostraSalvarEmpresa || empresa.estado === 'salvando'"
             type="button"
             :class="BOTAO_PRINCIPAL"
             :disabled="empresa.estado === 'salvando'"

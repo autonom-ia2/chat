@@ -84,6 +84,8 @@ const escolher = (wrapper, cartao, opcao) =>
     .trigger('change');
 
 describe('MaisAjustes', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => push.mockReset());
 
   it('salva a escolha na hora, só com o campo dela, e desfaz', async () => {
@@ -191,11 +193,14 @@ describe('MaisAjustes', () => {
   it('foto salva ao escolher, e Desfazer traz a de antes', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:foto');
     URL.revokeObjectURL = vi.fn();
-    global.fetch = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
-      })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
+        })
+      )
     );
     const { wrapper, atualizar } = montar({
       caixa: { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' },
@@ -223,11 +228,14 @@ describe('MaisAjustes', () => {
   it('tirar a foto: sai na hora com Desfazer; sem cópia da foto, pede confirmação', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:copia');
     URL.revokeObjectURL = vi.fn();
-    global.fetch = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
-      })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
+        })
+      )
     );
     const comFoto = { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' };
     const { wrapper, atualizar, apagarFoto } = montar({ caixa: comFoto });
@@ -241,7 +249,10 @@ describe('MaisAjustes', () => {
     expect(atualizar.mock.calls.at(-1)[0].avatar).toBeInstanceOf(File);
     expect(wrapper.get('[data-foto] img').attributes('src')).toBe('blob:copia');
 
-    global.fetch = vi.fn(() => Promise.reject(new Error('sem rede')));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('sem rede')))
+    );
     const outro = montar({ caixa: comFoto });
     await outro.wrapper.get('[data-tirar-foto]').trigger('click');
     await flushPromises();
@@ -262,6 +273,70 @@ describe('MaisAjustes', () => {
     expect(
       outro.wrapper.find('[data-foto-salva] [data-desfazer]').exists()
     ).toBe(false);
+  });
+
+  it('trocar a foto sem cópia da de antes pede confirmação', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:nova');
+    URL.revokeObjectURL = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('sem rede')))
+    );
+    const { wrapper, atualizar } = montar({
+      caixa: { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' },
+    });
+    const entrada = wrapper.get('[data-entrada-da-foto]');
+    const arquivo = new File(['x'], 'foto.png', { type: 'image/png' });
+    Object.defineProperty(entrada.element, 'files', { value: [arquivo] });
+    await entrada.trigger('change');
+    await flushPromises();
+
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-confirmar-tirar-foto]').exists()).toBe(true);
+    await wrapper.get('[data-tirar-foto-sem-volta]').trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenCalledWith({ id: 9, avatar: arquivo });
+  });
+
+  it('nome da empresa: o que se digita durante o envio fica no campo', async () => {
+    let soltar;
+    const atualizar = vi.fn(
+      () =>
+        new Promise(resolver => {
+          soltar = resolver;
+        })
+    );
+    const { wrapper } = montar({
+      caixa: { id: 9, name: 'Mail', channel_type: 'Channel::Email' },
+      updateInbox: atualizar,
+    });
+    const campo = wrapper.get('[data-nome-da-empresa]');
+    await campo.setValue('Loja');
+    await wrapper.get('[data-salvar-empresa]').trigger('click');
+    await campo.setValue('Loja Centro');
+    soltar();
+    await flushPromises();
+
+    expect(campo.element.value).toBe('Loja Centro');
+    expect(wrapper.find('[data-salvar-empresa]').exists()).toBe(true);
+  });
+
+  it('"Usar" que falha: um caminho só, e o campo editado volta a ter Salvar', async () => {
+    const atualizar = vi.fn(() => Promise.reject(new Error('fora do ar')));
+    const { wrapper } = montar({
+      caixa: { id: 9, name: 'Mail', channel_type: 'Channel::Email' },
+      updateInbox: atualizar,
+    });
+    await wrapper.get('[data-usar-nome-da-conta]').trigger('click');
+    await flushPromises();
+
+    expect(
+      wrapper.find('[data-empresa-da-conta] [data-tentar-de-novo]').exists()
+    ).toBe(true);
+    expect(wrapper.find('[data-salvar-empresa]').exists()).toBe(false);
+
+    await wrapper.get('[data-nome-da-empresa]').setValue('Loja Exemplo ');
+    expect(wrapper.find('[data-salvar-empresa]').exists()).toBe(true);
   });
 
   it('chat do site sem central de ajuda: leva a criar uma, sem lista vazia', () => {
