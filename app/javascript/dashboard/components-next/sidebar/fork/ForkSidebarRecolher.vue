@@ -1,10 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Logo from 'next/icon/Logo.vue';
 import ForkDica from './ForkDica.vue';
 
-// Botão fixo no pé do menu novo (#1617): "Recolher menu" aberto; recolhido vira ícone com a dica "Abrir menu".
-// É sempre o mesmo botão, então o foco fica nele ao alternar. O atalho Ctrl/Cmd+\ aparece na dica.
+// Botão de recolher do menu novo (#1617). Desde #3661 fica no topo, ao lado do nome da conta (o ForkSidebarNav o
+// leva para lá por Teleport): aberto, ícone "Recolher menu"; recolhido, é o símbolo da marca, que vira o ícone de
+// abrir ao passar o mouse ou com o foco. É sempre o mesmo botão, então o foco fica nele ao alternar. O atalho
+// Ctrl/Cmd+\ aparece na dica.
 const props = defineProps({
   recolhido: { type: Boolean, default: false },
   controla: { type: String, required: true },
@@ -57,22 +60,17 @@ const alternar = () => {
 </script>
 
 <template>
-  <li class="max-md:hidden">
+  <div class="max-md:hidden flex-shrink-0">
     <button
       ref="botao"
       type="button"
       data-recolher-menu
       :aria-expanded="!recolhido"
       :aria-controls="controla"
-      :aria-label="recolhido ? rotulo : undefined"
+      :aria-label="rotulo"
       :aria-describedby="idDaDica"
-      class="relative flex items-center gap-3 text-[0.9375rem] leading-5 transition-colors duration-150 min-h-11 rounded-xl motion-reduce:transition-none"
-      :class="[
-        tema.foco,
-        tema.textoFilho,
-        tema.passar,
-        recolhido ? 'size-11 justify-center' : 'w-full px-3',
-      ]"
+      class="group relative flex items-center justify-center size-11 rounded-xl transition-colors duration-150 motion-reduce:transition-none"
+      :class="[tema.foco, tema.textoFilho, tema.passar]"
       @click="alternar"
       @mouseenter="mostrar"
       @mouseleave="esconder"
@@ -80,40 +78,42 @@ const alternar = () => {
       @blur="esconder"
       @keydown.esc="esconder"
     >
+      <template v-if="recolhido">
+        <Logo
+          class="size-8 object-contain group-hover:hidden group-focus-visible:hidden"
+        />
+        <span
+          class="hidden size-5 i-lucide-panel-left-open group-hover:block group-focus-visible:block"
+          aria-hidden="true"
+        />
+      </template>
       <span
-        class="size-5 shrink-0"
-        :class="
-          recolhido ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'
-        "
+        v-else
+        class="size-5 i-lucide-panel-left-close"
         aria-hidden="true"
       />
-      <template v-if="!recolhido">
-        <span class="flex-1 min-w-0 truncate text-start">{{ rotulo }}</span>
+      <span
+        v-if="!recolhido && progresso > 0"
+        data-barra-recolher
+        aria-hidden="true"
+        class="absolute bottom-1 h-0.5 overflow-hidden rounded-full pointer-events-none inset-x-2"
+        :class="tema.trilho"
+      >
         <span
-          v-if="progresso > 0"
-          data-barra-recolher
-          aria-hidden="true"
-          class="absolute bottom-1 h-0.5 overflow-hidden rounded-full pointer-events-none inset-x-3"
-          :class="tema.trilho"
-        >
-          <span
-            class="block h-full origin-left rtl:origin-right"
-            :class="[
-              tema.progresso,
-              semAnimacao
-                ? ''
-                : 'transition-transform duration-100 ease-linear',
-            ]"
-            :style="{ transform: `scaleX(${semAnimacao ? 1 : progresso})` }"
-          />
-        </span>
-      </template>
+          class="block h-full origin-left rtl:origin-right"
+          :class="[
+            tema.progresso,
+            semAnimacao ? '' : 'transition-transform duration-100 ease-linear',
+          ]"
+          :style="{ transform: `scaleX(${semAnimacao ? 1 : progresso})` }"
+        />
+      </span>
     </button>
     <ForkDica
       :id="idDaDica"
       :texto="textoDaDica"
-      :visivel="dicaVisivel && recolhido"
+      :visivel="dicaVisivel"
       :retangulo="retangulo"
     />
-  </li>
+  </div>
 </template>

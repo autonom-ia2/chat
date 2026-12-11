@@ -5,18 +5,22 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useBrandedSidebar } from 'dashboard/composables/useBrandedSidebar';
 import { useI18n } from 'vue-i18n';
 import ButtonNext from 'next/button/Button.vue';
-import Icon from 'next/icon/Icon.vue';
 import Logo from 'next/icon/Logo.vue';
+import SidebarListaDeContas from './SidebarListaDeContas.vue';
 
 import {
   DropdownContainer,
   DropdownBody,
-  DropdownSection,
   DropdownItem,
 } from 'next/dropdown-menu/base';
 
 defineProps({
   isCollapsed: {
+    type: Boolean,
+    default: false,
+  },
+  // Menu novo (#3661): símbolo e nome na mesma linha, com espaço para o Recolher à direita.
+  emLinha: {
     type: Boolean,
     default: false,
   },
@@ -26,7 +30,6 @@ const emit = defineEmits(['showCreateAccountModal']);
 
 const { t } = useI18n();
 const { accountId, currentAccount } = useAccount();
-const currentUser = useMapGetter('getCurrentUser');
 const globalConfig = useMapGetter('globalConfig/get');
 
 const userAccounts = useMapGetter('getUserAccounts');
@@ -34,12 +37,6 @@ const userAccounts = useMapGetter('getUserAccounts');
 const showAccountSwitcher = computed(
   () => userAccounts.value.length > 1 && currentAccount.value.name
 );
-
-const sortedCurrentUserAccounts = computed(() => {
-  return [...(currentUser.value.accounts || [])].sort((a, b) =>
-    a.name.localeCompare(b.name)
-  );
-});
 
 // Cor de marca efetiva (vazia no tema escuro). Ver dashboard/composables/useBrandedSidebar.
 const { brandedColor: sidebarBackgroundColor } = useBrandedSidebar();
@@ -49,11 +46,6 @@ const sidebarDropdownStyle = computed(() =>
     ? { '--sidebar-background-color': sidebarBackgroundColor.value }
     : {}
 );
-
-const onChangeAccount = newId => {
-  const accountUrl = `/app/accounts/${newId}/dashboard`;
-  window.location.href = accountUrl;
-};
 
 const emitNewAccount = () => {
   emit('showCreateAccountModal');
@@ -76,16 +68,30 @@ const emitNewAccount = () => {
       <!-- Expanded view: logo is branding; only the account row opens the switcher. -->
       <div
         v-else
-        class="flex w-full min-w-0 flex-col items-center gap-1.5 text-center"
+        class="flex w-full min-w-0"
+        :class="
+          emLinha
+            ? 'flex-row items-center gap-2'
+            : 'flex-col items-center gap-1.5 text-center'
+        "
       >
-        <Logo class="h-14 w-full max-w-[10rem] object-contain" />
+        <Logo
+          :class="
+            emLinha
+              ? 'size-8 flex-shrink-0 object-contain'
+              : 'h-14 w-full max-w-[10rem] object-contain'
+          "
+        />
         <button
           id="sidebar-account-switcher"
           :data-account-id="accountId"
           aria-haspopup="listbox"
           aria-controls="account-options"
-          class="flex h-7 w-full min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-center"
+          class="flex w-full min-w-0 items-center gap-1 rounded-lg px-2"
           :class="[
+            emLinha
+              ? 'h-11 justify-start text-start'
+              : 'h-7 justify-center text-center',
             isOpen && 'bg-n-alpha-1',
             showAccountSwitcher
               ? 'hover:bg-n-alpha-1 cursor-pointer'
@@ -94,7 +100,8 @@ const emitNewAccount = () => {
           @click="() => showAccountSwitcher && toggle()"
         >
           <span
-            class="min-w-0 truncate text-sm font-medium leading-5 text-n-slate-12"
+            class="min-w-0 truncate font-medium text-n-slate-12"
+            :class="emLinha ? 'text-base leading-6' : 'text-sm leading-5'"
             aria-live="polite"
           >
             {{ currentAccount.name }}
@@ -116,45 +123,7 @@ const emitNewAccount = () => {
       :solid-surface="Boolean(sidebarBackgroundColor)"
       :solid-background-color="sidebarBackgroundColor"
     >
-      <DropdownSection :title="t('SIDEBAR_ITEMS.SWITCH_ACCOUNT')">
-        <DropdownItem
-          v-for="account in sortedCurrentUserAccounts"
-          :id="`account-${account.id}`"
-          :key="account.id"
-          class="cursor-pointer"
-          @click="onChangeAccount(account.id)"
-        >
-          <template #label>
-            <div
-              :for="account.name"
-              class="text-left rtl:text-right flex gap-2 items-center"
-            >
-              <span
-                class="text-n-slate-12 max-w-36 truncate min-w-0"
-                :title="account.name"
-              >
-                {{ account.name }}
-              </span>
-              <div class="flex-shrink-0 w-px h-3 bg-n-strong" />
-              <span
-                class="text-n-slate-11 max-w-24 truncate capitalize"
-                :title="account.name"
-              >
-                {{
-                  account.custom_role_id
-                    ? account.custom_role.name
-                    : account.role
-                }}
-              </span>
-            </div>
-            <Icon
-              v-show="account.id === accountId"
-              icon="i-lucide-check"
-              class="text-n-teal-11 size-5"
-            />
-          </template>
-        </DropdownItem>
-      </DropdownSection>
+      <SidebarListaDeContas />
       <DropdownItem v-if="globalConfig.createNewAccountFromDashboard">
         <ButtonNext
           color="slate"

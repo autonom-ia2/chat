@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (319 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (321 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -8,11 +8,11 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 
 ### Ver os Primeiros passos
 - intent: Por onde eu comeco?; Onde vejo o que falta configurar na conta?; O que eu preciso fazer para a plataforma funcionar?; Cade a lista de primeiros passos?; Como sei se ja terminei a configuracao?
-- onde_fica: Menu lateral > Primeiros passos (e tambem a tela inicial da conta enquanto nao ha conversa aberta)
+- onde_fica: Configurações > Primeiros passos (o cartão em Sua empresa; e tambem a tela inicial da conta enquanto nao ha conversa aberta)
 - rota: `first_steps` - `/app/accounts/:accountId/primeiros-passos`
 - gate: papel `administrator`
 - pre_requisitos: nenhum
-- passos: 1. Abra Primeiros passos no menu lateral; 2. Leia o painel Seu proximo passo, que e sempre o primeiro que ainda falta; 3. Assista ao video curto ao lado, quando houver; 4. Clique no botao azul do painel (o nome dele e a acao do passo, por exemplo Conectar a chave) para ir direto a tela daquele passo; 5. Volte a lista e siga para o proximo.
+- passos: 1. Abra Configurações no menu lateral e clique no cartão Primeiros passos (enquanto falta passo do básico, Configurações mostra a pílula Falta N passos); 2. Leia o painel Seu proximo passo, que e sempre o primeiro que ainda falta; 3. Assista ao video curto ao lado, quando houver; 4. Clique no botao azul do painel (o nome dele e a acao do passo, por exemplo Conectar a chave) para ir direto a tela daquele passo; 5. Volte a lista e siga para o proximo.
 - gotchas: cada passo so fica Feito quando o estado real da conta muda, nunca por clique; os passos ficam em tres etapas (Ligar a plataforma, Organizar vendas e carteira, Crescer); passos opcionais trazem Pular por enquanto; o painel mostra os pre-requisitos externos (por exemplo, conta na OpenAI com credito) e o tempo estimado; passo que depende de outro mostra Precisa antes, sem bloquear; clicar num passo da lista abre ele no painel; Preciso de ajuda abre o Guia; a lista some do centro da tela quando o essencial termina, mas continua no menu.
 - nav_target: `first_steps`
 
@@ -1619,12 +1619,12 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 
 ### Ler a Central de Ajuda
 - intent: Onde fica a Central de Ajuda?; Tem um manual da plataforma?; Onde aprendo a usar a plataforma?; Como acho um artigo de ajuda?; Onde fica a documentacao?; Como aumento a letra da Central de Ajuda?; Como pergunto ao Guia pela Central?; Onde vejo os videos de ajuda?; Onde continuo os primeiros passos?; Onde acho ajuda quando algo nao funcionou?; Onde vejo os artigos de um assunto?; Onde vejo os videos de um assunto?; Como sei quais artigos ja li?; Como continuo de onde parei num assunto?; O que e a Melhor resposta da busca da Central?; Por que nao apareceu a Melhor resposta?
-- onde_fica: Menu lateral > Central de Ajuda (tambem no menu da sua foto > Central de Ajuda)
+- onde_fica: Menu da sua foto (no pé do menu lateral) > Central de Ajuda
 - rota: `central_de_ajuda` - `/app/accounts/:accountId/central-de-ajuda`
 - gate: papel `administrator` ou `agent` ou `custom_role`
 - cobre: central_de_ajuda_artigo, central_de_ajuda_assunto
 - pre_requisitos: nenhum
-- passos: 1. Abra Central de Ajuda no menu lateral; 2. Escreva na busca o que voce quer fazer ou o problema que tem, com as suas palavras (quando voce para de digitar, os artigos aparecem, com a Melhor resposta no topo e com destaque; Enter abre a Melhor resposta ou, sem ela, o primeiro da lista), ou escreva a duvida e clique em Perguntar ao Guia, ao lado da busca; 3. Para os pedidos comuns, use um atalho de Mais procurados, logo abaixo da busca; 4. Em Continue de onde parou, veja o proximo passo que falta na configuracao e clique em Assistir ou Ler o passo a passo; 5. Se algo deu errado, procure o caso em Algo nao funcionou?; 6. Em Por assunto, clique no assunto para abrir a pagina dele, com os artigos em ordem, o video de cada um e o que voce ja viu; 7. Na pagina do assunto, clique em Continuar para abrir o primeiro artigo que falta ver (Comecar quando nao viu nenhum, Rever do inicio quando viu todos), ou em Abrir com o nome do assunto para ir direto a tela dele; 8. Clique no artigo e use Me leve ate la para abrir a tela certa com o botao destacado; 9. Use A- e A+ para mudar o tamanho da letra.
+- passos: 1. Clique na sua foto, no pé do menu lateral, e em Central de Ajuda; 2. Escreva na busca o que voce quer fazer ou o problema que tem, com as suas palavras (quando voce para de digitar, os artigos aparecem, com a Melhor resposta no topo e com destaque; Enter abre a Melhor resposta ou, sem ela, o primeiro da lista), ou escreva a duvida e clique em Perguntar ao Guia, ao lado da busca; 3. Para os pedidos comuns, use um atalho de Mais procurados, logo abaixo da busca; 4. Em Continue de onde parou, veja o proximo passo que falta na configuracao e clique em Assistir ou Ler o passo a passo; 5. Se algo deu errado, procure o caso em Algo nao funcionou?; 6. Em Por assunto, clique no assunto para abrir a pagina dele, com os artigos em ordem, o video de cada um e o que voce ja viu; 7. Na pagina do assunto, clique em Continuar para abrir o primeiro artigo que falta ver (Comecar quando nao viu nenhum, Rever do inicio quando viu todos), ou em Abrir com o nome do assunto para ir direto a tela dele; 8. Clique no artigo e use Me leve ate la para abrir a tela certa com o botao destacado; 9. Use A- e A+ para mudar o tamanho da letra.
 - gotchas: cada pessoa ve so os artigos dos recursos que a conta tem, e artigo de configuracao aparece so para administrador; atalho ou assunto sem artigo visivel para a conta nao aparece; a Melhor resposta e escolhida por IA entre os artigos que a pessoa pode ler e entende o pedido em linguagem natural, enquanto a lista abaixo continua sendo a busca por palavras; a Melhor resposta some quando a busca nao tem certeza do artigo (o mais provavel vai entao para o topo da lista, sem destaque), quando nenhum artigo responde, quando o texto tem menos de tres letras ou quando a busca demora ou falha, e nesses casos a lista por palavras continua valendo; Perguntar ao Guia manda ao Guia o texto da busca, e com a busca vazia so abre o painel; Continue de onde parou mostra o primeiro passo pendente cujo artigo a conta enxerga, e some quando nao falta passo (todos feitos ou pulados), quando o que falta depende de um recurso que a conta nao tem, ou quando a lista de passos nao carrega; o link Ver todos os passos, que abre a tela Primeiros passos, aparece so para administrador; cada assunto mostra quantos artigos tem e, quando ha, quantos videos, e o video fica dentro do artigo; a pagina do assunto marca Visto em cada artigo que a pessoa ja abriu, guardado no usuario dela e valendo em todos os aparelhos; o botao Abrir com o nome do assunto some quando nenhuma tela do assunto existe para a conta; Perguntar ao Guia, no rodape da pagina do assunto, so abre o painel do Guia e aparece so quando o Guia esta disponivel; no topo do artigo, o nome do assunto leva de volta a pagina dele; o botao Me leve ate la some quando a tela nao existe para a conta; a letra escolhida vale em todos os aparelhos; os artigos sao da plataforma e ninguem edita pelo painel; logo depois de uma atualizacao da plataforma, a Central pode levar alguns minutos para mostrar o texto novo.
 - nav_target: `central_de_ajuda`
 
@@ -1920,6 +1920,26 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra o CRM e troque para Lista; 2. Escolha o funil, a aba de resultado, a busca, os filtros e a ordenacao que quer levar; 3. Clique em Exportar; 4. O navegador baixa um arquivo .xlsx que abre no Excel ou no Google Planilhas.
 - gotchas: so existe na Lista, nao no Kanban nem no Calendario; a planilha segue exatamente o recorte da Lista (funil, aba de resultado, busca, filtros e ordenacao) e traz todos os cards, nao so os carregados na tela; cards e campos que a pessoa nao ve na tela tambem nao saem no arquivo; o formato e Excel (.xlsx), nao CSV.
 - nav_target: `crm_kanban_index`
+
+### Trocar de conta
+- intent: Como troco de conta?; Como entro na outra empresa?; Tenho mais de uma conta, como mudo?; Onde escolho a conta?; Cadê a lista das minhas contas?
+- onde_fica: Topo do menu lateral > nome da conta (com a setinha); ou menu da sua foto (no pé do menu lateral) > Alterar conta
+- rota: `home` - `/app/accounts/:accountId/dashboard`
+- gate: papel `administrator` ou `agent` ou `conversation_manage` ou `conversation_unassigned_manage` ou `conversation_participating_manage` ou `conversation_view`
+- pre_requisitos: ter acesso a mais de uma conta (com uma conta só, o nome não abre lista e o Alterar conta não aparece)
+- passos: 1. Com o menu aberto, clique no nome da conta, no topo do menu; 2. Ou clique na sua foto, no pé do menu, e em Alterar conta; 3. Escolha a conta na lista (a conta em que você está tem o sinal de certo); 4. O painel abre na conta escolhida
+- gotchas: com o menu recolhido, o símbolo do topo abre o menu, e não a lista de contas: use a sua foto > Alterar conta, ou abra o menu e clique no nome; no Alterar conta da foto, Voltar leva de volta ao menu da foto
+- nav_target: `home`
+
+### Recolher e abrir o menu lateral
+- intent: Como recolho o menu?; Como deixo o menu menor?; Como abro o menu de novo?; O menu sumiu, só tem ícones; Como escondo o menu lateral?
+- onde_fica: Topo do menu lateral > ícone ao lado do nome da conta (Recolher menu); recolhido, o símbolo no topo abre o menu (Abrir menu)
+- rota: `home` - `/app/accounts/:accountId/dashboard`
+- gate: papel `administrator` ou `agent` ou `conversation_manage` ou `conversation_unassigned_manage` ou `conversation_participating_manage` ou `conversation_view`
+- pre_requisitos: menu novo ligado na conta; tela de computador (no celular o menu é a gaveta que abre pelo botão de menu)
+- passos: 1. Clique no ícone ao lado do nome da conta, no topo do menu, para recolher; 2. Para abrir, clique no símbolo no topo do menu recolhido; 3. Ou use o atalho Ctrl + \ (no Mac, Cmd + \) para recolher e abrir
+- gotchas: nas telas de trabalho (como uma conversa aberta) o menu aberto recolhe sozinho em 30 segundos, e a barrinha embaixo do ícone de recolher mostra o tempo; com o mouse dentro do menu a contagem para; recolher sozinho não muda a sua escolha nas outras telas; recolhido, passe o mouse num ícone para ver o nome
+- nav_target: `home`
 
 ### Ordenar e filtrar status da lista de conversas
 - intent: Como ordeno minhas conversas?; Onde mudo a ordem da lista?; Como mostro só conversas resolvidas/pendentes/adiadas?; Como vejo conversas por prioridade ou não lidas?
