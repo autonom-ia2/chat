@@ -158,16 +158,20 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
     Waha::Ligacoes::Ia::Ligacao::Novas.new(mensagens: [], a_abrir: nil)
   end
 
-  # A mensagem que não deu para ler fica de fora no Ligacao#itens_da; aqui, só a falha de tudo. Se a voz já ouviu que
-  # chegou e que ia ver, ela recebe o aviso de que não abriu (e pede o dado falado), em vez de ficar sem resposta.
+  # A mensagem que não deu para ler fica de fora no Ligacao#itens_da; aqui, a falha de tudo. A leitura que falhou ou
+  # voltou vazia depois do aviso de que chegou vira o aviso de que não abriu (ela pede o dado falado), em vez de a
+  # agente ficar sem resposta depois de dizer que ia ver.
   def ler(novas)
-    fora_do_laco { @ligacao.ler(novas) }
+    lida = fora_do_laco { @ligacao.ler(novas) }
+    lida.itens.empty? && @lendo ? nao_abriu(novas) : lida
   rescue StandardError => e
     Rails.logger.warn("[voz] não leu o que chegou na conversa call=#{@call_id} #{e.class}")
-    return Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil) unless @lendo
+    @lendo ? nao_abriu(novas) : Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil)
+  end
 
-    nao_abriu = Autonomia::Agents::Voz::ChegouNaLigacao.sistema(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
-    Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [nao_abriu], quantas: novas.mensagens.size, ultima_em: Time.current)
+  def nao_abriu(novas)
+    aviso = Autonomia::Agents::Voz::ChegouNaLigacao.sistema(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
+    Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [aviso], quantas: novas.mensagens.size, ultima_em: Time.current)
   end
 
   def entregas

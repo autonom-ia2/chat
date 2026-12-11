@@ -281,12 +281,15 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
       expect(voz).to have_received(:orientar).with(described_class::VISTO).once
     end
 
-    it 'a leitura que não trouxe nada não deixa a espera presa' do
-      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'))
+    it 'a leitura que volta vazia depois do "deixa eu ver": ela diz que não abriu, e a espera não fica presa', :aggregate_failures do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'), sem_novas)
       allow(ligacao).to receive(:ler).and_return(nada)
+      nao_abriu = contexto(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
 
-      voltas(1)
+      voltas(3)
 
+      expect(voz).to have_received(:chegou).with([nao_abriu])
+      expect(voz).to have_received(:orientar).with(described_class::VISTO).once
       expect(esperas).to be_empty
     end
   end
