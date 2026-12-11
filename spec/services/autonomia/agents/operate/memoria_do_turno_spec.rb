@@ -60,14 +60,15 @@ RSpec.describe Autonomia::Agents::Operate::MemoriaDoTurno do
     ligacao(anterior, ha_dias: 2)
 
     expect(described_class.blocos(conversation: conversation, agent: bia)).to be_vazio
-    expect(described_class.da_voz(conversation: conversation, agent: bia)).to be_nil
+    expect(Autonomia::Agents::Voz::Instrucao.memoria(bia, conversation)).to be_empty
   end
 
-  it 'a voz recebe os mesmos blocos num texto só: o que veio antes, os fatos e o estado com a regra' do
+  # #3727: em peças, para o orçamento da voz tirar uma inteira de cada vez.
+  it 'a voz recebe os mesmos blocos em peças: o que veio antes, os fatos e o estado com a regra' do
     memoria_do_crm(leitura_da_memoria(antes: [produto], agora_fatos: [linha_da_memoria(id: 5, rotulo: 'aparelhos', valor: '2 splits')]))
     blocos = described_class.blocos(conversation: conversation, agent: bia)
 
-    expect(described_class.da_voz(conversation: conversation, agent: bia)).to eq([blocos.antes, blocos.fatos, blocos.sistema].join("\n\n"))
+    expect(Autonomia::Agents::Voz::Instrucao.memoria(bia, conversation)).to eq([blocos.antes, blocos.fatos, blocos.sistema])
     expect(blocos.sistema).to include(Autonomia::Agents::PromptParts::Memoria::REGRA)
   end
 end

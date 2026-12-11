@@ -43,7 +43,8 @@ RSpec.describe Autonomia::Agents::Voz::Orcamento do
 
     expect(instrucao).to include('Atenda bem.', 'Cliente: oi', '# Ligações')
     expect(instrucao).not_to include(described_class::AVISO)
-    expect(registro).to include('origem' => 'crua', 'cabe' => true, 'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
+    expect(registro).to include('origem' => 'crua', 'cabe' => true, 'cabe_no_live' => true,
+                                'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
     expect(registro['tokens']).to include('mensagens' => described_class.tokens('Cliente: oi'), 'reserva' => described_class::RESERVA,
                                           'total' => described_class.tokens(instrucao))
     expect(registro['tokens'].values_at('instrucao', 'memoria', 'mensagens', 'fixo').sum).to eq(registro['tokens']['total'])
@@ -133,7 +134,7 @@ RSpec.describe Autonomia::Agents::Voz::Orcamento do
     end
 
     expect(instrucao).to eq(fixo_grande)
-    expect(registro['cabe']).to be(false)
+    expect(registro).to include('cabe' => false, 'cabe_no_live' => false)
     expect(registro['tokens']['total']).to be > described_class::TETO
   end
 
