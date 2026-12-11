@@ -59,6 +59,19 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(ligacao.sessao[:instrucoes]).to eq('instrução')
   end
 
+  # #3673 — o GPT-Live não deu: o resto da ligação sai pela Realtime, e a ligação guarda o motivo para o medidor contar.
+  it 'o GPT-Live que cai para a Realtime troca o motor e a sessão, e guarda o motivo na ligação' do
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+    account.enable_features!(described_class::FLAG_DO_LIVE)
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+
+    ligacao.cair_para_a_realtime('nao_abriu_404')
+
+    expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
+    expect(ligacao.sessao.keys).to eq(%i[agent instrucoes ferramentas])
+    expect(call.reload.meta[described_class::QUEDA_DO_LIVE]).to eq('nao_abriu_404')
+  end
+
   it 'com a flag do GPT-Live a ligação sai pelo Live, com as ferramentas e a instrução do backend' do
     account.enable_features!('agente_voz_live')
     allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')

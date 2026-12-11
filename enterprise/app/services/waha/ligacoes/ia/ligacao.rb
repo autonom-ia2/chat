@@ -14,6 +14,8 @@ class Waha::Ligacoes::Ia::Ligacao
   MENSAGENS_POR_VEZ = 10
   # Com a flag, a ligação sai pelo GPT-Live (#3659); sem ela, pela Realtime.
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
+  # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
+  QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
 
   attr_reader :call, :agent, :chave
 
@@ -42,6 +44,13 @@ class Waha::Ligacoes::Ia::Ligacao
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
   def live?
     @live
+  end
+
+  # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime.
+  def cair_para_a_realtime(motivo)
+    @live = false
+    @call.merge_meta!(QUEDA_DO_LIVE => motivo)
+    Rails.logger.warn("[voz] GPT-Live caiu para a Realtime call=#{@call.id} motivo=#{motivo}")
   end
 
   # A classe do motor de voz desta ligação. A do GPT-Live lê a gem async (config/initializers/ponte_de_voz.rb): por isso
