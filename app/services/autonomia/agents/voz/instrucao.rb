@@ -32,6 +32,20 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - Abertura: a saudação configurada já foi dita. Despedida: quando o assunto acabar, agradeça pelo nome, diga o que fica combinado em uma frase, se despeça e use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
   VOZ
 
+  # A Lia e o contratado (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`), escrita para o WhatsApp e
+  # com as ferramentas de cotação e emissão, que não vão à ligação até os PRs 1 a 3. Vem depois do jeito de falar ao
+  # telefone (BLOCO), fora da base: o GPT-Live corta a base que não cabe (Voz::CabeNoLive), e isto nunca sai.
+  MANTIDA = <<~MANTIDA.strip
+    # Esta ligação e as instruções da empresa
+    As instruções da empresa, acima, foram escritas para o atendimento por mensagem. Nesta ligação, estas regras valem sobre elas:
+    - O jeito de escrever no WhatsApp não vale aqui: balões, negrito, listas, links, botões, mensagens em partes e a resposta de silêncio. Fale do jeito de uma ligação, como acima. Enquanto uma ferramenta trabalha, diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera: na ligação, o silêncio parece que a ligação caiu.
+    - Nesta ligação você não cota, não simula, não faz proposta, não emite e não consulta pagamento: as ferramentas que as instruções da empresa citam para isso não existem aqui. Nunca diga que cotou, que está cotando ou que fez a proposta. Preço e plano só saem da cotação: não diga valor de cotação, nem estimado.
+    - O que você faz: tira as dúvidas com as instruções, com a consultar_base e com as ferramentas de consulta que tiver aqui, entende o que o cliente quer e, se ele quiser uma cotação, pede, um por vez, os dados que as instruções da empresa pedem para cotar, conferidos como acima. Os dados da proposta e do pagamento ficam para depois da cotação.
+    - Com o pedido de cotação completo, ou com o que o cliente quis dar, diga que a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo. Mande com mandar_por_escrito o resumo do pedido, com os dados que ele confirmou, e diga que mandou.
+    - Na despedida, se o cliente pediu cotação, use encerrar_ligacao com o pedido em uma frase curta no combinado (o resumo completo já foi por escrito) e depende_da_equipe verdadeiro: é assim que a cotação chega até ele. Se foi só uma dúvida, encerre como acima.
+    - Se o cliente pedir uma pessoa, ou se o pedido não couber nas instruções da empresa, use chamar_alguem_da_equipe.
+  MANTIDA
+
   # Só no GPT-Live (#3659): o modelo de voz não chama ferramenta, delega ao backend (Voz::SessaoLive::APOIO). O texto
   # segue o guia de prompt do Live: quando delegar, quando não, e não adivinhar o resultado enquanto espera.
   DELEGAR = <<~DELEGAR.strip
@@ -60,10 +74,43 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   SAUDAR = 'Você é %<nome>s e atende, por telefone, quem liga para a empresa. Fale em português do Brasil, com ' \
            'naturalidade de conversa, sem soar como roteiro.'.freeze
 
+  # O que entra na instrução da ligação e não sai no corte (Voz::CabeNoLive), além da instrução do agente, do BLOCO, do
+  # MANTIDA e do DELEGAR: os outros blocos da base (andaime, persona, limites, agenda, endereço, fontes), o sotaque
+  # (~2 KB) e quem cuida do cliente (~300 bytes).
+  FOLGA = 8192
+
+  # A instrução do contratado cabe inteira na ligação (#3642)? Mede a única parte sem teto, a instrução dele
+  # (`instrucao_do_sistema`, montada do arquivo do modelo, sem consulta ao banco: a lista de agentes pergunta por cada
+  # um), com o que a ligação soma e a FOLGA para o resto. Sem a conversa, que o corte tira primeiro. O teto do Live vale
+  # também para a Realtime, que não corta: lá a instrução do WhatsApp (56 a 64 KB) passaria inteira, mas pesada e
+  # escrita para mensagem. Sem os dados da marca, não cabe: a instrução nem se monta (Contratados::DadosIncompletos), e o
+  # texto também não responde.
+  def self.cabe?(agent)
+    fixo = [agent.instrucao_do_sistema, BLOCO, MANTIDA, DELEGAR].join("\n\n")
+    fixo.bytesize + FOLGA <= Autonomia::Agents::Voz::CabeNoLive::TETO
+  rescue Autonomia::Agents::Contratados::DadosIncompletos
+    false
+  end
+
   def self.para(agent:, conversation:)
-    memoria = Autonomia::Agents::LinhaDoTempo.da_voz(conversation, agent: agent)
-    dona = Autonomia::Agents::Voz::ConversaComDona.bloco(conversation)
-    [new(agent: agent, query: '').instructions, memoria, dona, BLOCO].compact_blank.join("\n\n")
+    juntar(partes(agent: agent, conversation: conversation))
+  end
+
+  # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
+  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), quem cuida do cliente
+  # e, na Lia e no contratado, o que vale na ligação sobre a instrução do modelo (MANTIDA).
+  def self.partes(agent:, conversation:)
+    linha = Autonomia::Agents::LinhaDoTempo
+    { base: new(agent: agent, query: '').instruction_blocks.compact_blank, conversa: conversation, agente: agent,
+      mensagens: linha.mensagens(conversation, agent), contexto: linha.contexto(conversation, agent: agent),
+      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation), mantida: (MANTIDA if agent.instrucao_mantida?) }
+  end
+
+  # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
+  def self.juntar(partes)
+    escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
+    memoria = [escritas, partes[:contexto]].compact.join("\n\n").presence
+    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida]].compact_blank.join("\n\n")
   end
 
   # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as

@@ -130,6 +130,8 @@ export const FEATURE_FLAGS = {
   ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
   // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
   CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
+  // #3651 PR 2 — a mesma jornada para o WhatsApp oficial (Facebook, dados da Meta e Twilio).
+  CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

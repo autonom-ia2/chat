@@ -112,7 +112,12 @@ export async function loadScript(src, options) {
       return;
     }
 
-    const handleError = () => reject(new ScriptLoaderError(src));
+    // The failed element is removed so the next call downloads the script again: an element that already fired
+    // `error` never fires `load`, and a retry that reused it would wait forever (#3651).
+    const handleError = () => {
+      el.remove();
+      reject(new ScriptLoaderError(src));
+    };
 
     el.addEventListener('error', handleError);
     el.addEventListener('abort', handleError);

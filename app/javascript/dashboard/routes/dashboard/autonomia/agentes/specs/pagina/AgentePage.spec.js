@@ -943,6 +943,21 @@ describe('AgentePage', () => {
             .findComponent({ name: 'PaginaBlocos' })
             .props('problemasNoMaterial')
         ).toBe(esperados.length);
+        // #3675 — a gaveta recebe a fila que a página contou, no mesmo relógio: os dois números não divergem.
+        wrapper
+          .findComponent({ name: 'PaginaBlocos' })
+          .vm.$emit('abrir', 'sabe');
+        await flushPromises();
+        const gaveta = wrapper.findComponent({ name: 'GavetaOQueSabe' });
+        expect(gaveta.props('fila').map(item => item.id)).toEqual(esperados);
+        // "Ler as que faltaram" num site: a página o tira da fila na hora, e o quadro acompanha.
+        gaveta.vm.$emit('continuou', 5);
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(gaveta.props('fila').length);
         wrapper.unmount();
       });
 

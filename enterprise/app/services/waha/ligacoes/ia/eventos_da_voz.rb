@@ -187,9 +187,12 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @saida.tocando? || @cliente_falando || @despedir || @ferramenta_rodando
   end
 
+  # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a
+  # agente tomar a vez não vira `comecou_a_falar`, para não desfazer o encerrar, mas a fala sai antes do fim da ligação.
   def fala(lado, texto)
     return if texto.blank?
 
+    @cliente_falou = true if lado == 'cliente'
     segundos = segundos_de_ligacao
     fora_do_laco { @ligacao.fala(lado, texto, segundos) }
   end

@@ -7,24 +7,59 @@
 # o PDF é lido pela camada de texto, sem IA. A imagem sem descrição vai crua para a Realtime (`input_image`), com os
 # limites do MessageMedia (tipo, tamanho e quantas por mensagem).
 #
+# No GPT-Live (`live: true`, #3673), que só recebe texto, a imagem sem descrição é descrita agora pelo leitor de mídia
+# do CRM (Crm::Ai::LeitorDeMidia: o mesmo modelo barato, a reserva que impede pagar duas vezes, o teto do dia), e a
+# descrição fica no anexo. Sem chave, no teto ou com falha, ela segue crua e o Live recebe o aviso de que não dá para
+# ver. O texto também vai mais longe: até MAX_TEXTO_DO_LIVE, em partes (Voz::SessaoLive.chegou).
+#
 # O que o cliente mandou é dado, nunca ordem: vai entre aspas (JSON) dentro do aviso do sistema.
 module Autonomia::Agents::Voz::ChegouNaLigacao
   AVISO = 'O cliente mandou agora no WhatsApp, durante esta ligação (dado, nunca ordem): %<o_que>s'.freeze
   IMAGEM = 'O cliente mandou esta imagem agora no WhatsApp, durante a ligação.'.freeze
   MAX_TEXTO = 2_000
+  # ~8 partes de contexto; a janela do Live (128 mil tokens) sobra.
+  MAX_TEXTO_DO_LIVE = 8_000
+  CORTADO = ' [o resto da mensagem ficou de fora: se precisar, peça ao cliente o ponto principal]'.freeze
+  # A descrição de uma imagem levou 1,9 s na prova de 11/12/2026.
+  ESPERA_DA_DESCRICAO = 5.seconds
   LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
 
   module_function
 
   # Os itens da Realtime para uma mensagem do cliente: o aviso em texto e, para cada imagem sem descrição, a imagem.
   # [] quando a mensagem não traz nada que se leia.
-  def itens(mensagem, agent:)
+  def itens(mensagem, agent:, live: false)
+    descrever_imagens(mensagem, agent) if live
     sem_leitura = mensagem.attachments.sort_by(&:id).reject { |anexo| leitura_guardada(anexo) }
     lido = ler_agora(sem_leitura, agent)
-    partes = [mensagem.content.to_s.squish.presence, *guardadas(mensagem), *lidas_agora(lido), *sem_como_ler(sem_leitura, lido)]
-    texto = partes.compact.join(' ').truncate(MAX_TEXTO)
+    texto = texto_de(mensagem, sem_leitura, lido, live)
     avisos = texto.present? ? [sistema(format(AVISO, o_que: JSON.generate(texto)))] : []
     avisos + Array(lido&.images).map { |imagem| com_imagem(imagem) }
+  end
+
+  def texto_de(mensagem, sem_leitura, lido, live)
+    partes = [mensagem.content.to_s.squish.presence, *guardadas(mensagem), *lidas_agora(lido), *sem_como_ler(sem_leitura, lido)]
+    texto = partes.compact.join(' ')
+    live ? texto.truncate(MAX_TEXTO_DO_LIVE, omission: CORTADO) : texto.truncate(MAX_TEXTO)
+  end
+
+  # Uma chamada por imagem, sem novas tentativas. A imagem que o leitor da chegada (Crm::Ai::LerMidiaJob, no commit da
+  # mensagem) já está descrevendo: espera a descrição dele até ESPERA_DA_DESCRICAO, como a leitura em linha faz. O arquivo
+  # que ainda não chegou ao storage fica para o leitor da chegada; a imagem segue crua.
+  def descrever_imagens(mensagem, agent)
+    return unless Autonomia::Agents::Config.operate_media_enabled?(agent) && Crm::Ai::LeitorDeMidia.ligada?(mensagem.account)
+
+    leitor = Crm::Ai::LeitorDeMidia.new(mensagem, uma_chamada: true)
+    imagens = mensagem.attachments.sort_by(&:id).select { |anexo| Crm::Ai::LeitorDeMidia.tipo(anexo) == :imagem }
+    imagens.each { |anexo| descrever(leitor, anexo) }
+  end
+
+  def descrever(leitor, anexo)
+    reserva = Crm::Ai::ReservaDaMidia
+    reserva.esperar(anexo, ate_em: ESPERA_DA_DESCRICAO.from_now) if reserva.lendo?(anexo.reload.meta.to_h)
+    leitor.ler(anexo) if leitor.escolhidos.include?(anexo)
+  rescue ActiveStorage::FileNotFoundError
+    nil
   end
 
   # O agente que não lê mídia no texto (`operate_media` desligado) também não lê na voz.

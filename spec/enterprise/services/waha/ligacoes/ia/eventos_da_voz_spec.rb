@@ -33,6 +33,11 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
 
       def relogio = 0
 
+      def segundos_de_ligacao = 0
+
+      # A fala escrita vai para a Ligacao, fora daqui.
+      def fora_do_laco; end
+
       def terminar(motivo)
         @fim = motivo if @fim.nil?
       end
@@ -217,6 +222,8 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
         end
 
         def ler = @a_ler.shift
+
+        def fechar; end
       end.new
     end
     let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
@@ -277,6 +284,25 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
       expect(tipos).to eq(%w[response.item.create response.create])
     end
 
+    # #3673 — a única fala do cliente chega transcrita depois de a agente tomar a vez: não desfaz o encerrar, e a fala
+    # dele, que sai ao fechar (antes de a Ponte decidir como desligar), diz que a voz chegou. Desliga como despedida.
+    it 'liguei errado, pode encerrar: a transcrição atrasada não desfaz o encerrar e a ligação não termina como sem som' do
+      Sync do
+        10.times { do_live('session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200)) }
+        do_live('session.delegation.created', 'offset_ms' => 900)
+        agente_fala
+        backend_pede_para_encerrar
+        do_live('session.input_transcript.delta', 'delta' => ' Liguei errado, pode encerrar', 'start_ms' => 200, 'end_ms' => 900)
+      end
+
+      expect(ponte.estado(:@encerrar)).to be(true)
+      expect(ponte.estado(:@cliente_falou)).to be_falsey
+
+      voz.fechar.each { |evento| ponte.send(:tratar, *evento) }
+
+      expect(ponte.estado(:@cliente_falou)).to be(true)
+    end
+
     it 'o backend encerra sem a agente ter falado desde a fala do cliente: a ponte pede a despedida e desliga no fim dela' do
       Sync do
         ponte.send(:tratar, :falou, 'ab' * 960, 'live-0')
@@ -297,6 +323,15 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
 
   # #3606 V6 — "sem som" é a ligação em que a detecção de voz nunca ouviu o cliente. A transcrição não decide: ela pode
   # falhar ou atrasar numa ligação em que o cliente falou o tempo todo.
+  it 'a fala transcrita do cliente também diz que ele falou; a da agente, não' do
+    ponte.send(:tratar, :fala, 'agente', 'Olá!')
+    expect(ponte.estado(:@cliente_falou)).to be_falsey
+
+    ponte.send(:tratar, :fala, 'cliente', 'Oi')
+
+    expect(ponte.estado(:@cliente_falou)).to be(true)
+  end
+
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
     expect(ponte.estado(:@cliente_falou)).to be_falsey
 

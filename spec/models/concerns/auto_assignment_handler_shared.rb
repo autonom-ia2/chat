@@ -26,6 +26,14 @@ shared_examples_for 'auto_assignment_handler' do
       expect(conversation.reload.assignee).to eq(agent)
     end
 
+    # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não é de cliente.
+    it 'does not assign the WhatsApp connector conversation' do
+      integracao = create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER)
+      conversa = create(:conversation, account: account, contact: integracao, inbox: inbox, assignee: nil)
+
+      expect(conversa.reload.assignee).to be_nil
+    end
+
     it 'will not auto assign agent if enable_auto_assignment is false' do
       inbox.update(enable_auto_assignment: false)
 

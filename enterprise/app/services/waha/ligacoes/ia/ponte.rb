@@ -44,8 +44,7 @@ class Waha::Ligacoes::Ia::Ponte
     @ligacao = fora_do_laco { Waha::Ligacoes::Ia::Ligacao.preparar(@call_id, @agent_id) }
     return if @ligacao.nil?
 
-    abrir_sessao
-    saudacao = gerar_saudacao
+    saudacao = saudar || saudar_pela_realtime
     return if saudacao.nil? || !fora_do_laco { @ligacao.atender }
 
     @atendida_em = relogio
@@ -62,19 +61,17 @@ class Waha::Ligacoes::Ia::Ponte
 
   private
 
-  def abrir_sessao
-    @voz = abrir_voz(@ligacao.chave)
-    @voz.configurar(**fora_do_laco { @ligacao.sessao })
-  end
-
-  # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento.
+  # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento. O Live
+  # que não abre por outro motivo (o api_base da conta sem o Live, 404, ou a conexão que cai na abertura) cai para a
+  # Realtime.
   # O ApiBaseGuard (dentro do endereço) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
   def abrir_voz(chave)
     motor_de_voz = @ligacao.motor_de_voz
     motor_de_voz.new(Conexao.abrir(fora_do_laco { motor_de_voz.endereco(chave) }, cabecalhos: motor_de_voz.cabecalhos(chave)))
   rescue Async::WebSocket::ConnectionError => e
-    fora_do_laco { @ligacao.nao_pode_atender(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA) } if e.response&.status == 401
-    raise
+    nao_abriu(e.response&.status || 'sem_resposta')
+  rescue IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError
+    nao_abriu('conexao')
   end
 
   def abrir_motor

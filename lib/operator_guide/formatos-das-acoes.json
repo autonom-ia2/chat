@@ -22465,12 +22465,12 @@
     "controller": "api/v1/accounts/whatsapp/authorizations#create",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:13",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:36",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:37",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:84",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:83",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:26",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:43"
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:38",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:39",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:96",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:28",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:45"
     ],
     "sem_corpo": false
   },

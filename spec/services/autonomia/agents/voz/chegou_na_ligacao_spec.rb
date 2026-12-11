@@ -62,6 +62,74 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
     expect(texto_do_aviso(described_class.itens(msg, agent: agent))).to include('[áudio: quero mudar o horário]')
   end
 
+  # #3673 — o GPT-Live só recebe texto: a imagem vira a descrição do leitor de mídia, e o texto vai mais longe.
+  describe 'no GPT-Live' do
+    before do
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(true)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:ligada?).and_return(true)
+    end
+
+    def leitor_que_descreve(msg, descricao)
+      leitor = instance_double(Crm::Ai::LeitorDeMidia, escolhidos: msg.attachments.to_a)
+      allow(leitor).to receive(:ler) do |anexo|
+        anexo.update!(meta: anexo.meta.to_h.merge('ai_caption' => descricao)) if descricao
+      end
+      allow(Crm::Ai::LeitorDeMidia).to receive(:new).with(msg, uma_chamada: true).and_return(leitor)
+      leitor
+    end
+
+    it 'a imagem sem descrição é descrita agora pelo leitor de mídia, e a descrição vai como texto' do
+      msg = anexar(mensagem(content: 'olha'), :image)
+      leitor = leitor_que_descreve(msg, 'foto de um boleto vencido')
+      allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
+
+      itens = described_class.itens(msg, agent: agent, live: true)
+
+      expect(itens.size).to eq(1)
+      expect(texto_do_aviso(itens)).to include('[imagem: foto de um boleto vencido]')
+      expect(leitor).to have_received(:ler).once
+      expect(Autonomia::Agents::Operate::MessageMedia).not_to have_received(:new)
+    end
+
+    it 'a imagem que o leitor da chegada está descrevendo: espera a descrição dele, sem pagar de novo' do
+      msg = anexar(mensagem, :image)
+      leitor = instance_double(Crm::Ai::LeitorDeMidia, escolhidos: [])
+      allow(leitor).to receive(:ler)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:new).with(msg, uma_chamada: true).and_return(leitor)
+      allow(Crm::Ai::ReservaDaMidia).to receive(:lendo?).and_return(true)
+      allow(Crm::Ai::ReservaDaMidia).to receive(:esperar) do |anexo, **|
+        anexo.update!(meta: anexo.meta.to_h.merge('ai_caption' => 'foto de um boleto vencido'))
+      end
+      allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
+
+      expect(texto_do_aviso(described_class.itens(msg, agent: agent, live: true))).to include('[imagem: foto de um boleto vencido]')
+      expect(leitor).not_to have_received(:ler)
+    end
+
+    it 'sem descrição (sem chave, no teto ou com falha), a imagem segue crua e o Live avisa que não dá para ver' do
+      msg = anexar(mensagem, :image)
+      leitor_que_descreve(msg, nil)
+      lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: ['data:image/png;base64,AAA'], transcripts: [], documents: [])
+      media = instance_double(Autonomia::Agents::Operate::MessageMedia, extract: lido)
+      allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new).and_return(media)
+
+      item = described_class.itens(msg, agent: agent, live: true).sole
+
+      expect(Autonomia::Agents::Voz::SessaoLive.chegou(item).sole[:content]).to eq(Autonomia::Agents::Voz::SessaoLive::IMAGEM)
+    end
+
+    it 'o texto vai até MAX_TEXTO_DO_LIVE e, se passar, a agente sabe que o resto ficou de fora' do
+      msg = mensagem(content: 'palavra ' * 1_500)
+
+      no_live = texto_do_aviso(described_class.itens(msg, agent: agent, live: true))
+      na_realtime = texto_do_aviso(described_class.itens(msg, agent: agent))
+
+      expect(no_live.size).to be_between(described_class::MAX_TEXTO_DO_LIVE, described_class::MAX_TEXTO_DO_LIVE + 200)
+      expect(no_live).to include('o resto da mensagem ficou de fora')
+      expect(na_realtime.size).to be < described_class::MAX_TEXTO + 200
+    end
+  end
+
   it 'o arquivo que não se consegue ler: a voz sabe que chegou' do
     msg = anexar(mensagem, :file)
     allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)

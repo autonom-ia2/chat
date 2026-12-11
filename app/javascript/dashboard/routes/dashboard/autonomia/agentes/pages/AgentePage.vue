@@ -60,6 +60,7 @@ import { useFerramentasDelegadas } from '../composables/useFerramentasDelegadas'
 import { useVitrineLigada } from '../vitrine/useVitrineLigada';
 import { useConferenciasDoMaterial } from '../composables/useConferenciasDoMaterial';
 import { oQuePrecisaDeVoce } from '../utils/oQuePrecisaDeVoce';
+import { continuadosNaLista } from '../utils/siteLido';
 import {
   ehAjudante,
   falaComCliente,
@@ -544,24 +545,41 @@ watch(marcaDasFontes, () => {
 
 // #1426 — "N coisas no material precisam de você" no quadro: só na Fase 2, que mostra o estado real de cada material.
 // #3672 — o número é o tamanho da fila que a gaveta percorre ("Precisa de você · 1 de N"): a mesma função
-// (utils/oQuePrecisaDeVoce.js), para o quadro e a gaveta contarem igual. O relógio anda a cada 30 s, como o da gaveta (a
-// página que não abriu e a nova leitura marcada dependem da hora).
+// (utils/oQuePrecisaDeVoce.js), para o quadro e a gaveta contarem igual. #3675 — a página calcula a fila e a passa para a
+// gaveta, num relógio só, que anda a cada 30 s (a página que não abriu e a nova leitura marcada dependem da hora).
 const RELOGIO_DA_PAGINA_MS = 30000;
 const relogioDaPagina = ref(Date.now());
 const relogioDosCartoes = setInterval(() => {
   relogioDaPagina.value = Date.now();
 }, RELOGIO_DA_PAGINA_MS);
 onBeforeUnmount(() => clearInterval(relogioDosCartoes));
+// Os sites que acabaram de receber "Ler as que faltaram": saem da fila na hora, antes de a continuação chegar na lista.
+// Chegada a continuação na lista, a lista já diz isso (continuadosNaLista) e o site sai daqui: se a continuação for
+// tirada depois, o cartão do site volta.
+const continuados = ref([]);
+const continuou = id => {
+  continuados.value = [...continuados.value, id];
+};
+watch(listaDeFontes, lista => {
+  const naLista = continuadosNaLista(lista);
+  continuados.value = continuados.value.filter(id => !naLista.has(id));
+});
+// O material que a gaveta pediu para ler de novo: sai da fila enquanto a leitura não volta (a gaveta avisa quando ela
+// volta ou desiste, e ao fechar).
+const relendo = ref([]);
 // O material do contratado é nosso: a gaveta não mostra a fila, e o quadro não conta.
-const problemasNoMaterial = computed(() =>
+const filaDoMaterial = computed(() =>
   fase2.value && !contratado.value
     ? oQuePrecisaDeVoce({
         fontes: listaDeFontes.value,
         problemas: comConferencias.value ? conferencias.problemas.value : [],
         agora: relogioDaPagina.value,
-      }).length
-    : 0
+        continuados: continuados.value,
+        relendo: relendo.value,
+      })
+    : []
 );
+const problemasNoMaterial = computed(() => filaDoMaterial.value.length);
 
 const lerFontes = async () => {
   fontesFalharam.value = false;
@@ -668,12 +686,12 @@ const alterarAtendimento = () => {
 };
 
 // #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
-// atende cliente pelo WhatsApp com a instrução do agente: o interno, o ajudante, a Lia e o contratado.
+// atende cliente: o interno e o ajudante. A Lia também fica fora por enquanto: o servidor não manda (#3642,
+// LigacoesDoAgente#ligacao_permitida?). O contratado atende desde o #3642 (PR 0), com a instrução do modelo adaptada
+// à ligação (Voz::Instrucao::MANTIDA), quando ela cabe (`pronta`).
 const LIGACOES = 'ligacoes';
 const ligacoes = computed(() => {
-  if (interno.value || ajudante.value || cotacao.value || contratado.value) {
-    return null;
-  }
+  if (interno.value || ajudante.value) return null;
   return lerLigacoes(agente.value);
 });
 // A OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não vale mais): a agente está ligada,
@@ -1213,9 +1231,13 @@ const tirarPergunta = id => {
         :fase2="fase2"
         :conferencias="comConferencias ? conferencias : null"
         :pode-contar="podeMudar"
+        :fila="filaDoMaterial"
+        :agora="relogioDaPagina"
         @fechar="fechar"
         @corrigir="corrigirDoMaterial"
         @reler="lerFontes"
+        @continuou="continuou"
+        @relendo="relendo = $event"
         @pergunta-resolvida="tirarPergunta"
       />
       <GavetaOndeQuandoFase2

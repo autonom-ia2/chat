@@ -31,18 +31,22 @@ export const criarLoja = (estado, acoes = {}) =>
   createStore({
     getters: {
       'accounts/isFeatureEnabledonAccount': () => (conta, nome) =>
-        conta === 7 && nome === 'conectar_whatsapp_novo' && estado.flag,
+        conta === 7 &&
+        ((nome === 'conectar_whatsapp_novo' && estado.flag) ||
+          (nome === 'conectar_whatsapp_oficial_novo' && !!estado.flagOficial)),
       'accounts/getAccount': () => id =>
         id === 7 && estado.contaCarregada !== false
           ? { id: 7, name: 'Loja', features: {} }
           : {},
       'inboxes/getInbox': () => id =>
         (estado.caixas || []).find(caixa => caixa.id === Number(id)) || {},
+      'inboxes/getInboxes': () => estado.caixas || [],
       'agents/getAgents': () => estado.equipe || [EU],
       'globalConfig/get': () => ({
         whatsappConnectionHelpEmail: estado.endereco || '',
       }),
       getCurrentUser: () => EU,
+      getCurrentRole: () => estado.papel || 'administrator',
     },
     actions: {
       'inboxes/get': () => true,
