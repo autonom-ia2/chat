@@ -125,6 +125,40 @@ describe('MaisAjustes', () => {
     );
   });
 
+  it('escolha feita enquanto a anterior salva vai depois, e só a última', async () => {
+    let soltar;
+    const updateInbox = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            soltar = resolve;
+          })
+      )
+      .mockResolvedValue();
+    const { wrapper } = montar({ updateInbox });
+
+    await escolher(wrapper, 'escreve-de-novo', 'true');
+    await escolher(wrapper, 'escreve-de-novo', 'false');
+    await escolher(wrapper, 'escreve-de-novo', 'true');
+    await escolher(wrapper, 'escreve-de-novo', 'false');
+    expect(updateInbox).toHaveBeenCalledTimes(1);
+    expect(
+      wrapper.get('[data-cartao="escreve-de-novo"] [data-opcao="false"] input')
+        .element.checked
+    ).toBe(true);
+
+    soltar();
+    await flushPromises();
+
+    expect(updateInbox).toHaveBeenCalledTimes(2);
+    expect(updateInbox).toHaveBeenLastCalledWith({
+      id: 9,
+      formData: false,
+      lock_to_single_conversation: false,
+    });
+  });
+
   it('nome e foto: não salva nome vazio e manda só nome (e foto)', async () => {
     const { wrapper, atualizar } = montar();
     const campo = wrapper.get('[data-nome-do-canal]');
@@ -138,6 +172,26 @@ describe('MaisAjustes', () => {
     await wrapper.get('[data-salvar-nome]').trigger('click');
     await flushPromises();
     expect(atualizar).toHaveBeenCalledWith({ id: 9, name: 'Vendas' });
+  });
+
+  it('foto salva e depois tirada some da tela', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:foto');
+    URL.revokeObjectURL = vi.fn();
+    const { wrapper, atualizar } = montar();
+    const entrada = wrapper.get('[data-entrada-da-foto]');
+    const arquivo = new File(['x'], 'foto.png', { type: 'image/png' });
+    Object.defineProperty(entrada.element, 'files', { value: [arquivo] });
+    await entrada.trigger('change');
+    expect(wrapper.get('[data-foto] img').attributes('src')).toBe('blob:foto');
+
+    await wrapper.get('[data-salvar-nome]').trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenCalledWith({
+      id: 9,
+      name: 'Atendimento',
+      avatar: arquivo,
+    });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto');
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {
@@ -227,6 +281,22 @@ describe('MaisAjustes', () => {
       id: 9,
       formData: false,
       channel: { webhook_url: 'https://exemplo.test/b' },
+    });
+
+    // Quem cuida das integrações salva o endereço mesmo sem poder mudar o resto do canal (update_connection?).
+    const soIntegracoes = montar({
+      caixa,
+      props: { podeMudar: false, podeIntegracoes: true, abrirTecnico: true },
+    });
+    await soIntegracoes.wrapper
+      .get('#ajustes-endereco-da-api')
+      .setValue('https://exemplo.test/c');
+    await soIntegracoes.wrapper.get('[data-salvar-endereco]').trigger('click');
+    await flushPromises();
+    expect(soIntegracoes.atualizar).toHaveBeenCalledWith({
+      id: 9,
+      formData: false,
+      channel: { webhook_url: 'https://exemplo.test/c' },
     });
 
     const semChave = montar({ caixa, props: { abrirTecnico: true } }).wrapper;

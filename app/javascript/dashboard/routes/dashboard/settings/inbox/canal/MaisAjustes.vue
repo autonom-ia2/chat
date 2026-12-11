@@ -5,7 +5,7 @@
 // Regra de salvar: escolha salva na hora, com "Salvo · Desfazer"; texto salva no botão do próprio cartão. Cada cartão
 // manda só os campos dele (#3669, A25): nada de mandar a tela inteira e desfazer o que outra parte acabou de salvar.
 // A saudação mora em "Horário e mensagens"; a aparência do chat do site, em "No seu site".
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
@@ -51,7 +51,9 @@ const enviar = campos =>
   });
 
 // Uma escolha que salva na hora. `salvo` é o que o servidor tem; `valor`, o que a tela mostra (fica o que a pessoa
-// escolheu mesmo quando não deu para salvar). "Desfazer" manda de volta o que era.
+// escolheu mesmo quando não deu para salvar). "Desfazer" manda de volta o que era. Escolha feita enquanto a anterior
+// ainda salva não se perde: fica na fila e vai assim que a anterior volta (só a última conta).
+const SEM_FILA = Symbol('sem fila');
 const escolhaNaHora = (ler, campos) => {
   const escolha = reactive({
     valor: ler(),
@@ -61,6 +63,7 @@ const escolhaNaHora = (ler, campos) => {
     falhas: 0,
   });
   let ultima = null;
+  let fila = SEM_FILA;
   const mandar = async pedido => {
     ultima = pedido;
     escolha.valor = pedido.novo;
@@ -75,9 +78,28 @@ const escolhaNaHora = (ler, campos) => {
       escolha.falhas += 1;
       escolha.estado = 'erro';
     }
+    const proxima = fila;
+    fila = SEM_FILA;
+    if (proxima === SEM_FILA) return;
+    // Não deu: a tela fica com a última escolha, e "Tentar de novo" manda ela.
+    if (escolha.estado === 'erro') {
+      ultima = { novo: proxima };
+      escolha.valor = proxima;
+      return;
+    }
+    if (proxima === escolha.salvo) {
+      escolha.valor = proxima;
+      return;
+    }
+    mandar({ novo: proxima });
   };
   escolha.escolher = novo => {
-    if (somenteVer.value || escolha.estado === 'salvando') return;
+    if (somenteVer.value) return;
+    if (escolha.estado === 'salvando') {
+      fila = novo;
+      escolha.valor = novo;
+      return;
+    }
     if (novo === escolha.salvo && escolha.estado !== 'erro') {
       escolha.valor = novo;
       return;
@@ -89,6 +111,7 @@ const escolhaNaHora = (ler, campos) => {
     mandar({ novo: escolha.anterior, desfazendo: true });
   escolha.tentar = () => ultima && mandar(ultima);
   escolha.recarregar = () => {
+    fila = SEM_FILA;
     Object.assign(escolha, {
       valor: ler(),
       salvo: ler(),
@@ -101,22 +124,29 @@ const escolhaNaHora = (ler, campos) => {
 };
 
 // Um texto que salva no botão do cartão. Sem "Desfazer": o que era continua no campo até a pessoa salvar.
-const textoNoBotao = salvarAgora => {
+// `pode`: quem pode salvar este texto. `sujo`: o campo ainda difere do que o servidor tem; se a pessoa digitou durante o
+// envio, a volta não diz "Salvo" e o botão continua valendo para o que falta.
+const textoNoBotao = (salvarAgora, { pode, sujo }) => {
   const texto = reactive({ estado: '', falhas: 0 });
   texto.salvar = async () => {
-    if (somenteVer.value || texto.estado === 'salvando') return;
+    if (!pode() || texto.estado === 'salvando') return;
     texto.estado = 'salvando';
     try {
       await salvarAgora();
       texto.falhas = 0;
-      texto.estado = 'salvo';
+      texto.estado = sujo() ? '' : 'salvo';
     } catch {
       texto.falhas += 1;
       texto.estado = 'erro';
     }
   };
+  // A pessoa mexeu no campo: some o "Salvo" (ou o erro), menos no meio do envio.
+  texto.editou = () => {
+    if (texto.estado !== 'salvando') texto.estado = '';
+  };
   return texto;
 };
+const podeMudarTexto = () => !somenteVer.value;
 
 // --- Nome e foto ---------------------------------------------------------------------------------------------------
 const nome = ref(props.inbox.name || '');
@@ -136,13 +166,26 @@ const fotoAtual = computed(() => {
 const nomeMudou = computed(
   () => nome.value.trim() !== (props.inbox.name || '') || !!arquivoDaFoto.value
 );
-const nomeEFoto = textoNoBotao(async () => {
-  const campos = { id: props.inbox.id, name: nome.value.trim() };
-  if (arquivoDaFoto.value) campos.avatar = arquivoDaFoto.value;
-  await store.dispatch('inboxes/updateInbox', campos);
-  arquivoDaFoto.value = null;
-  fotoTirada.value = false;
-});
+const trocarPrevia = url => {
+  if (previaDaFoto.value) URL.revokeObjectURL(previaDaFoto.value);
+  previaDaFoto.value = url;
+};
+onBeforeUnmount(() => trocarPrevia(''));
+const nomeEFoto = textoNoBotao(
+  async () => {
+    const arquivo = arquivoDaFoto.value;
+    const campos = { id: props.inbox.id, name: nome.value.trim() };
+    if (arquivo) campos.avatar = arquivo;
+    await store.dispatch('inboxes/updateInbox', campos);
+    fotoTirada.value = false;
+    // A foto enviada agora é a do canal; outra escolhida durante o envio continua esperando o Salvar.
+    if (arquivo && arquivoDaFoto.value === arquivo) {
+      arquivoDaFoto.value = null;
+      trocarPrevia('');
+    }
+  },
+  { pode: podeMudarTexto, sujo: () => nomeMudou.value }
+);
 const salvarNomeEFoto = () => {
   tocouNoNome.value = true;
   if (nomeVazio.value) return;
@@ -154,15 +197,15 @@ const fotoEscolhida = evento => {
   evento.target.value = '';
   if (!arquivo) return;
   arquivoDaFoto.value = arquivo;
-  previaDaFoto.value = URL.createObjectURL(arquivo);
-  nomeEFoto.estado = '';
+  trocarPrevia(URL.createObjectURL(arquivo));
+  nomeEFoto.editou();
 };
 const tirarFoto = async () => {
   if (somenteVer.value || tirandoFoto.value) return;
   // Foto escolhida e ainda não salva: só some da tela.
   if (arquivoDaFoto.value) {
     arquivoDaFoto.value = null;
-    previaDaFoto.value = '';
+    trocarPrevia('');
     return;
   }
   tirandoFoto.value = true;
@@ -228,8 +271,9 @@ const opcoesNomeNasRespostas = computed(() => [
 const empresaMudou = computed(
   () => nomeDaEmpresa.value.trim() !== (props.inbox.business_name || '')
 );
-const empresa = textoNoBotao(() =>
-  enviar({ business_name: nomeDaEmpresa.value.trim() || null })
+const empresa = textoNoBotao(
+  () => enviar({ business_name: nomeDaEmpresa.value.trim() || null }),
+  { pode: podeMudarTexto, sujo: () => empresaMudou.value }
 );
 
 // --- Central de ajuda (só no chat do site) -------------------------------------------------------------------------
@@ -271,11 +315,13 @@ const enderecoInvalido = computed(
 const enderecoMudou = computed(
   () => enderecoDaApi.value.trim() !== (props.inbox.webhook_url || '')
 );
-const endereco = textoNoBotao(() =>
-  enviar({ channel: { webhook_url: enderecoDaApi.value.trim() } })
+// O endereço é da conexão: quem cuida das integrações salva, mesmo sem poder mudar o resto (update_connection?, #2027).
+const endereco = textoNoBotao(
+  () => enviar({ channel: { webhook_url: enderecoDaApi.value.trim() } }),
+  { pode: () => props.podeIntegracoes, sujo: () => enderecoMudou.value }
 );
 const salvarEndereco = () => {
-  if (enderecoInvalido.value || !props.podeIntegracoes) return;
+  if (enderecoInvalido.value) return;
   endereco.salvar();
 };
 const copiarSegredo = async valor => {
@@ -316,8 +362,10 @@ watch(
     nome.value = props.inbox.name || '';
     tocouNoNome.value = false;
     arquivoDaFoto.value = null;
-    previaDaFoto.value = '';
+    trocarPrevia('');
     fotoTirada.value = false;
+    tirandoFoto.value = false;
+    erroAoTirarFoto.value = false;
     nomeDaEmpresa.value = props.inbox.business_name || '';
     enderecoDaApi.value = props.inbox.webhook_url || '';
     nomeEFoto.estado = '';
@@ -440,7 +488,7 @@ const BOTAO_CONTORNO =
           aria-describedby="ajustes-nome-ajuda"
           data-nome-do-canal
           @blur="tocouNoNome = true"
-          @input="nomeEFoto.estado = ''"
+          @input="nomeEFoto.editou"
         />
         <p
           v-if="tocouNoNome && nomeVazio"
@@ -654,7 +702,7 @@ const BOTAO_CONTORNO =
           :class="CAMPO"
           aria-describedby="ajustes-empresa-ajuda"
           data-nome-da-empresa
-          @input="empresa.estado = ''"
+          @input="empresa.editou"
         />
         <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
           {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`) }}
@@ -792,7 +840,7 @@ const BOTAO_CONTORNO =
                       'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.PLACEHOLDER'
                     )
                   "
-                  @input="endereco.estado = ''"
+                  @input="endereco.editou"
                 />
                 <button
                   v-if="podeIntegracoes"

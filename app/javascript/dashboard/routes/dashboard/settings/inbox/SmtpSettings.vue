@@ -3,7 +3,7 @@ import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFieldSection.vue';
 import { useVuelidate } from '@vuelidate/core';
-import { required, minLength, numeric } from '@vuelidate/validators';
+import { required, minLength, integer } from '@vuelidate/validators';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import SingleSelectDropdown from './components/SingleSelectDropdown.vue';
@@ -64,7 +64,7 @@ export default {
     address: { required },
     port: {
       required,
-      numeric,
+      integer,
       minLength: minLength(2),
     },
     login: { required },
