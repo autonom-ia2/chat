@@ -94,16 +94,16 @@ RSpec.describe Autonomia::Agents::Voz::CabeNoLive do
     expect(corte.to_json).not_to include('Detalhe', 'Cliente')
   end
 
-  it 'sem nada mais para tirar, a instrução sai acima do teto e o corte diz isso' do
+  it 'sem nada para tirar, a instrução sai acima do teto e o corte diz isso' do
     fixo_grande = 'Jeito de falar ao telefone. ' * 4_000
 
-    instrucao, corte = described_class.caber(partes(dono: 'Atenda.')) do |cabem|
+    instrucao, corte = described_class.caber({ base: [], mensagens: [], contexto: nil }) do |cabem|
       [*cabem[:base], cabem[:aviso], fixo_grande].compact.join("\n\n")
     end
 
-    expect(described_class.tokens(instrucao)).to be > described_class::TETO_EM_TOKENS
-    expect(corte['tokens']).to be > described_class::TETO_EM_TOKENS
-    expect(corte['bytes_que_sairam'].keys).to eq(['bloco'])
+    expect(instrucao).to eq(fixo_grande)
+    expect(corte['tokens']).to eq(corte['tokens_antes']).and be > described_class::TETO_EM_TOKENS
+    expect(corte['bytes_que_sairam']).to eq({})
   end
 
   it 'não mexe nas partes de quem chamou' do
