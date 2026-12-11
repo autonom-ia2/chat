@@ -20,6 +20,12 @@ module Autonomia
           # toda), e a gigante para a leitura ali.
           MAX_XML = 500_000_000
           MAX_DA_UNIDADE = 4_000_000
+          # A tabela acima de MAX_DA_UNIDADE (~2.500 linhas) e o XML que o leitor em fluxo não aceita (um byte de controle que o
+          # Word não grava, mas outro programa grava; a árvore se recupera dele) eram lidos pela árvore do documento inteiro. No
+          # Word de até este tamanho de XML, continuam assim, sem os blocos (o material vai ao Chunker, como sem a flag).
+          # Medido no M4 com uma tabela de preços sintética: 4 MB de XML (a tabela sozinha, no fluxo), 270–300 MB de pico; 8 MB
+          # em árvore, 370 MB; 12 MB, 450 MB, o que duas leituras juntas não cabem na VPS.
+          MAX_EM_ARVORE = 8_000_000
           # O styles.xml (o nível de cada estilo de título) é lido inteiro, até este tamanho; acima, os títulos saem pelos
           # nomes internos dos estilos.
           MAX_DOS_ESTILOS = 2_000_000
@@ -52,10 +58,23 @@ module Autonomia
             a_ler = [entry.size, MAX_CARACTERES].min
             entregar_blocos(referencia: '', a_ler: a_ler) do
               lido = true
-              percorrer(entry, ler_estilos(zip), blocos: true).tap { lido_para_o_orcamento('', a_ler) }
+              blocos = percorrer(entry, ler_estilos(zip), blocos: true)
+              lido_para_o_orcamento('', a_ler)
+              blocos unless em_arvore?(entry)
             end
             percorrer(entry, nil, blocos: false) unless lido
-            texto_lido
+            em_arvore?(entry) ? texto_em_arvore(entry) : texto_lido
+          end
+
+          def em_arvore?(entry)
+            %i[unidade xml_quebrado].include?(@cortado) && entry.size <= MAX_EM_ARVORE
+          end
+
+          def texto_em_arvore(entry)
+            medida = { source_id: (@source.id if @source.respond_to?(:id)), motivo: @cortado, xml: entry.size }
+            Rails.logger.warn("[autonomia] docx_em_arvore #{medida.to_json}")
+            @textos = nil
+            no_teto_de_caracteres(blocks_text(Nokogiri::XML(entry.get_input_stream.read)))
           end
 
           def percorrer(entry, estilos, blocos:)
@@ -152,13 +171,14 @@ module Autonomia
           end
 
           # O Word cortado: com a flag, lido em parte, com o aviso. Sem a flag (o anexo da conversa, a Lia, o Guia), grande
-          # demais; o XML quebrado ali fica com o que se leu, como no modo de recuperação de antes. Diferente de antes, o XML
-          # de 50 a 500 MB com pouco texto é percorrido em fluxo (memória limitada, alguns segundos), não recusado na hora.
+          # demais. O XML quebrado acima de MAX_EM_ARVORE fica com o que se leu, sem o aviso de "longo demais" (não é o
+          # caso). Diferente de antes, o XML de 50 a 500 MB com pouco texto é percorrido em fluxo (memória limitada, alguns
+          # segundos), não recusado na hora.
           def texto_lido
             texto = @textos.join("\n")
             return texto if @cortado.nil?
             raise ExtractionError, (@cortado == :xml_quebrado ? 'docx_parse_failed' : 'docx_too_large') if texto.empty?
-            return texto if @cortado == :xml_quebrado && !estrutura_ligada?
+            return texto if @cortado == :xml_quebrado
             raise ExtractionError, 'docx_too_large' unless estrutura_ligada?
 
             registrar_parte_lida('parte', ate: texto.lines.last.to_s.strip.gsub(' | ', ', ').truncate(MAX_DO_ATE, separator: ' '))

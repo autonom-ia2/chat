@@ -143,18 +143,46 @@ RSpec.describe 'Processadores: o arquivo maior que o teto' do # rubocop:disable 
         expect(material.paginas_de_fora).to be_nil
       end
 
-      # A tabela entra inteira na memória: a gigante para a leitura antes dela. O XML é lido aos pedaços, como o grande.
+      # A tabela acima do teto da unidade não entra sozinha na memória. No Word pequeno, o documento inteiro é lido em árvore,
+      # como antes, sem os blocos; no grande, a leitura para antes dela. O XML é lido aos pedaços, como o grande.
       context 'with a table above the unit limit' do
         let(:corpo) { para('Antes da tabela') + tabela((1..200).map { |numero| ["Plano #{numero}", "R$ #{numero}0,00"] }) + para('Depois') }
 
         before do
+          stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 5_000_000)
           stub_const("#{leitura}::PEDACO", 256)
           stub_const("#{docx}::MAX_DA_UNIDADE", 2_000)
         end
 
-        it 'stops before the table and tells where it stopped' do
+        it 'reads the whole small document as before, without the blocks', :aggregate_failures do
+          texto = docx.new(material).extract
+
+          expect(texto).to include('Plano 200 | R$ 2000,00')
+          expect(texto).to end_with('Depois')
+          expect(material.paginas_de_fora).to be_nil
+          expect(material.blocos).to be_nil
+        end
+
+        it 'stops before the table and tells where it stopped when the document is too big for the whole tree' do
+          stub_const("#{docx}::MAX_EM_ARVORE", 1_000)
+
           expect(docx.new(material).extract).to eq('Antes da tabela')
           expect(material.paginas_de_fora).to eq('unidade' => 'parte', 'ate' => 'Antes da tabela')
+        end
+      end
+
+      # Um byte de controle que o XML proíbe (outro programa grava, o Word não) derruba o leitor em fluxo; a árvore se
+      # recupera dele, como antes.
+      context 'with a control character inside the text' do
+        let(:corpo) { para('Um') + para("Dois\vtres") + para('Quatro') }
+
+        it 'reads the whole document', :aggregate_failures do
+          stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 5_000_000)
+          texto = docx.new(material).extract
+
+          expect(texto).to start_with('Um')
+          expect(texto).to end_with('Quatro')
+          expect(material.paginas_de_fora).to be_nil
         end
       end
 
@@ -179,6 +207,16 @@ RSpec.describe 'Processadores: o arquivo maior que o teto' do # rubocop:disable 
           expect(material.paginas_de_fora['ate']).to eq('Plano Família Nacional com cobertura ampla, R$ 290,00 por mês com reajuste...')
         end
       end
+    end
+
+    it 'reads the small document with a table above the unit limit with the flag off, as before' do
+      stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 5_000_000)
+      stub_const("#{docx}::MAX_DA_UNIDADE", 2_000)
+      stub_const("#{leitura}::PEDACO", 256)
+      corpo = para('Antes da tabela') + tabela((1..200).map { |numero| ["Plano #{numero}", "R$ #{numero}0,00"] })
+      material = fonte('docx', zipar('word/document.xml' => %(<?xml version="1.0"?><w:document #{w}><w:body>#{corpo}</w:body></w:document>)))
+
+      expect(docx.new(material).extract).to end_with('Plano 200 | R$ 2000,00')
     end
 
     it 'is too large with the flag off, as before' do
