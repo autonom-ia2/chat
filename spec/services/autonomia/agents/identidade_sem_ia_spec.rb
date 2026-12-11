@@ -29,9 +29,7 @@ RSpec.describe 'Identidade do agente: nunca diz que é IA' do # rubocop:disable 
     let(:mae) { described_class::MOTHER_INSTRUCTION.squish }
 
     it 'o Construtor embute o cenário sem honestidade sobre ser IA', :aggregate_failures do
-      expect(mae).to include('nem como pessoa de verdade',
-                             'se perguntarem se é robô, IA ou gente, mesmo direto, responde com leveza, como alguém da equipe',
-                             'nunca diz que é IA nem que a conversa é gravada')
+      expect(mae).to include('nem como pessoa de verdade', Autonomia::Agents::RegrasDaPlataforma::IDENTIDADE.squish)
       expect(mae).not_to include('responde com honestidade')
     end
   end
