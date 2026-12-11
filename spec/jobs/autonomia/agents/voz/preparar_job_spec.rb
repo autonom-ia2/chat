@@ -46,11 +46,26 @@ RSpec.describe Autonomia::Agents::Voz::PrepararJob, type: :job do
   end
 
   it 'falha passageira do provedor tenta de novo; a que não passa sozinha desiste sem nova tentativa' do
+    agent
     allow(instancia).to receive(:perform).and_raise(Crm::Ai::ResponsesClient::Error.new('fora', status: 503))
     expect { described_class.perform_now(agent.id, hash) }.to have_enqueued_job(described_class)
 
     allow(instancia).to receive(:perform).and_raise(Crm::Ai::ResponsesClient::Error.new('chave recusada', status: 401))
     expect { described_class.perform_now(agent.id, hash) }.not_to have_enqueued_job(described_class)
+
+    sem_credito = Crm::Ai::ResponsesClient::Error.new('sem crédito', status: 429, code: 'insufficient_quota')
+    allow(instancia).to receive(:perform).and_raise(sem_credito)
+    expect { described_class.perform_now(agent.id, hash) }.not_to have_enqueued_job(described_class)
+  end
+
+  it 'com o agente desligado na espera, não prepara e solta a trava, para o religar poder enfileirar' do
+    Redis::Alfred.set(preparo.trava(agent.id, hash), 1)
+    agent.update!(enabled: false)
+
+    described_class.perform_now(agent.id, hash)
+
+    expect(Redis::Alfred.get(preparo.trava(agent.id, hash))).to be_nil
+    expect(instancia).not_to have_received(:perform)
   end
 
   it 'sem a chave da conta, desiste e solta a trava' do

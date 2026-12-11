@@ -4,8 +4,9 @@
 #
 # Falha passageira do provedor (rede, tempo, 429, 5xx): uma nova tentativa. Falha que não passa sozinha (chave
 # recusada, sem crédito) e a esgotada: só o log e o rastreador, sem versão gravada, e a trava do hash (Preparo::TRAVA)
-# segura uma nova tentativa por umas horas. Sem a chave de IA da conta, ou com a instrução já mudada: o job não prepara
-# e solta a trava, para o hash poder voltar. O teto do dia conta cada preparação começada, deu certo ou não.
+# segura uma nova tentativa por umas horas. Sem a chave de IA da conta, com a instrução já mudada ou com o agente que
+# deixou de preparar (desligado, sem o Live): o job não prepara e solta a trava, para o hash poder voltar. O teto do dia
+# conta cada preparação começada, deu certo ou não.
 class Autonomia::Agents::Voz::PrepararJob < ApplicationJob
   queue_as :low
 
@@ -27,8 +28,7 @@ class Autonomia::Agents::Voz::PrepararJob < ApplicationJob
   def perform(agent_id, hash)
     preparo = Autonomia::Agents::Voz::Preparo
     agent = Autonomia::Agents::Agent.find_by(id: agent_id)
-    return unless agent && preparo.prepara?(agent)
-    return preparo.soltar(agent_id, hash) unless preparo.hash_de(preparo.fonte(agent)) == hash
+    return preparo.soltar(agent_id, hash) unless agent && preparo.prepara?(agent) && preparo.hash_de(preparo.fonte(agent)) == hash
     return if agent.voice_versions.exists?(source_hash: hash)
     return Rails.logger.warn("[voz][preparo] teto_do_dia agent=#{agent.id}") if preparo.passou_do_teto?(agent)
 
@@ -36,7 +36,7 @@ class Autonomia::Agents::Voz::PrepararJob < ApplicationJob
   end
 
   def self.desistir(job, erro)
-    Rails.logger.error("[voz][preparo] desistiu agent=#{job.arguments.first} erro=#{erro.class}")
+    Rails.logger.error("[voz][preparo] desistiu agent=#{job.arguments.first} erro=#{(erro.cause || erro).class} #{erro.message.truncate(200)}")
     ChatwootExceptionTracker.new(erro).capture_exception
   end
 
@@ -45,7 +45,7 @@ class Autonomia::Agents::Voz::PrepararJob < ApplicationJob
   def preparar(instancia)
     instancia.perform
   rescue Crm::Ai::ResponsesClient::Error => e
-    raise Passageira, e.message if e.passageira?
+    raise Passageira, e.message if e.passageira? && !e.sem_credito?
 
     raise
   end
