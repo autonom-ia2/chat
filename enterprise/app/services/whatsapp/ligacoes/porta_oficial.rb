@@ -19,10 +19,12 @@ class Whatsapp::Ligacoes::PortaOficial
   FLAG = 'voz_porta_oficial'.freeze
   EM_CURSO = 'in_progress'.freeze
 
-  # A Meta derruba a ligação que não é atendida em 30 a 60 s: a agente atende no máximo aos 20 s de toque.
-  TETO_DO_TOQUE = 20
-  # Do `pre_accept` até a mídia conectar. Cabe na reserva do atendimento (Waha::Ligacoes::Atendimento::RESERVA_VALE).
-  CONECTAR = 12
+  # A Meta derruba a ligação que não é atendida em 30 a 60 s: a agente começa a atender no máximo aos 15 s de toque e
+  # tem PRAZO_PARA_ATENDER para o `accept` sair, ~30 s no pior caso.
+  TETO_DO_TOQUE = 15
+  # Da criação da perna até o `accept`. Menor que a reserva da agente (Waha::Ligacoes::Atendimento::RESERVA_VALE, 25 s),
+  # com folga para o próprio `accept`: vencida a reserva, a equipe pode atender, e dois `accept` derrubariam a ligação.
+  PRAZO_PARA_ATENDER = 15
   ESPERA_ENTRE_CONSULTAS = 0.25
   TIMEOUT = 8
 
@@ -60,16 +62,15 @@ class Whatsapp::Ligacoes::PortaOficial
     @inbox = inbox
   end
 
-  # Cria a perna com a oferta da Meta, entrega a resposta no `pre_accept`, espera a mídia e confirma no `accept`.
+  # Cria a perna com a oferta da Meta, entrega a resposta no `pre_accept`, espera a mídia e confirma no `accept`, tudo
+  # dentro de PRAZO_PARA_ATENDER. Antes do `accept`, uma falha larga a perna (a Meta não atendeu ninguém). Se o próprio
+  # `accept` falha, a perna fica: a Meta pode ter atendido sem a resposta chegar, e o Ia::Atendimento#aceitar_no_motor
+  # pergunta à porta (`ligacao`) se a mídia está de pé antes de desistir.
   def aceitar(call_id)
-    resposta = criar_perna(call_id)
-    na_meta!(:pre_accept_call, call_id, resposta)
-    esperar_a_midia(call_id)
+    limite = agora + PRAZO_PARA_ATENDER
+    resposta = preparar_o_atendimento(call_id, limite)
     na_meta!(:accept_call, call_id, resposta)
     true
-  rescue Waha::Client::Error
-    largar(call_id)
-    raise
   end
 
   def recusar(call_id)
@@ -108,23 +109,41 @@ class Whatsapp::Ligacoes::PortaOficial
 
   private
 
-  def criar_perna(call_id)
+  def preparar_o_atendimento(call_id, limite)
+    resposta = criar_perna(call_id, limite)
+    na_meta!(:pre_accept_call, call_id, resposta)
+    esperar_a_midia(call_id, limite)
+    resposta
+  rescue Waha::Client::Error
+    largar(call_id)
+    raise
+  end
+
+  def agora
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+
+  # O que sobra do prazo para um pedido à porta, nunca mais que TIMEOUT.
+  def resta(limite)
+    (limite - agora).clamp(0.5, TIMEOUT)
+  end
+
+  def criar_perna(call_id, limite)
     oferta = Call.whatsapp.find_by(inbox_id: @inbox.id, provider_call_id: call_id)&.meta.to_h['sdp_offer']
     raise Erro.new('ligação sem oferta da Meta', motivo: 'sem_oferta') if oferta.blank?
 
-    resposta = pedir(Net::HTTP::Post, '/pernas', corpo: { id: call_id, oferta: oferta }).to_h['resposta']
+    resposta = pedir(Net::HTTP::Post, '/pernas', corpo: { id: call_id, oferta: oferta }, prazo: resta(limite)).to_h['resposta']
     raise Erro.new('porta sem resposta SDP', motivo: 'sem_resposta') if resposta.blank?
 
     resposta
   end
 
-  def esperar_a_midia(call_id)
-    limite = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CONECTAR
+  def esperar_a_midia(call_id, limite)
     loop do
-      status = ligacao(call_id).to_h['status']
+      status = pedir(Net::HTTP::Get, "/pernas/#{caminho(call_id)}", aceita: [404], prazo: resta(limite)).to_h['status']
       return if status == EM_CURSO
       raise Erro.new("perna #{status || 'sumiu'}", motivo: 'midia') unless status == 'ringing'
-      raise Erro.new('a mídia não conectou', motivo: 'midia') if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limite
+      raise Erro.new('a mídia não conectou no prazo', motivo: 'midia') if agora > limite
 
       sleep ESPERA_ENTRE_CONSULTAS
     end
@@ -145,7 +164,7 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   # nil quando a porta respondeu um dos códigos de `aceita` (404: ela não conhece a perna).
-  def pedir(classe, caminho, corpo: nil, aceita: [])
+  def pedir(classe, caminho, corpo: nil, aceita: [], prazo: TIMEOUT)
     uri = URI.parse("#{ENV.fetch(URL).chomp('/')}#{caminho}")
     pedido = classe.new(uri)
     pedido['Authorization'] = "Bearer #{self.class.segredo(SEGREDO_DA_API)}"
@@ -153,7 +172,7 @@ class Whatsapp::Ligacoes::PortaOficial
       pedido['Content-Type'] = 'application/json'
       pedido.body = corpo.to_json
     end
-    resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: TIMEOUT, read_timeout: TIMEOUT,
+    resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: prazo, read_timeout: prazo,
                                                    max_retries: 0) { |http| http.request(pedido) }
     ler(resposta, aceita)
   rescue Net::OpenTimeout, Net::ReadTimeout => e

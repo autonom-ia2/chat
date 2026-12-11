@@ -63,6 +63,16 @@ describe Whatsapp::Ligacoes::PortaOficial do
       expect(apagar).to have_been_requested
     end
 
+    it 'o accept que falha não larga a perna: a Meta pode ter atendido, e o atendimento pergunta à porta' do
+      stub_request(:get, "#{base}/pernas/wacid.1").to_return(perna('in_progress'))
+      allow(provider_service).to receive(:accept_call).and_raise(Net::ReadTimeout)
+      apagar = stub_request(:delete, "#{base}/pernas/wacid.1")
+
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::Erro)
+      expect(apagar).not_to have_been_requested
+      expect(porta.ligacao('wacid.1')).to include('status' => 'in_progress')
+    end
+
     it 'a Meta que recusa o pre_accept também larga a perna' do
       allow(provider_service).to receive(:pre_accept_call).and_return(false)
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)

@@ -290,14 +290,14 @@ describe Waha::Ligacoes::Ia::Decisao do
       expect(described_class.new(call).quem_atende).to be_nil
     end
 
-    it 'com a porta, atende no máximo aos 20 s de toque (a Meta derruba depois)' do
+    it 'com a porta, atende no máximo aos 15 s de toque (a Meta derruba depois)' do
       allow(Whatsapp::Ligacoes::PortaOficial).to receive(:atende?).and_return(true)
       regra({ 'business_hours' => 'after_rings', 'rings' => 8 })
       com_caixa(true)
 
       freeze_time do
         expect { described_class.new(call).agendar }
-          .to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, agent.id).at(20.seconds.from_now)
+          .to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, agent.id).at(15.seconds.from_now)
       end
     end
   end

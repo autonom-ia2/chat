@@ -17,7 +17,8 @@ class Whatsapp::CallService
 
   def reject
     call.with_lock do
-      next if call.terminal? || call.in_progress?
+      # A agente de voz está atendendo (#3759): recusar na Meta derrubaria o atendimento dela. O cartão some quando ela atende.
+      next if call.terminal? || call.in_progress? || reservada_pela_agente?
 
       invoke_provider!(:reject_call)
       call.update!(accepted_by_agent_id: agent.id) if call.accepted_by_agent_id.nil?

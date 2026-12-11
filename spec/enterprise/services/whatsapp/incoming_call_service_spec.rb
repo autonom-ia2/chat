@@ -384,6 +384,7 @@ describe Whatsapp::IncomingCallService do
     let(:sdp_offer) { "v=0\r\n...sdp..." }
 
     it 'lets the agent decide before ringing the team (Ia::Decisao)' do
+      create(:inbox_member, inbox: inbox, user: create(:user, account: account))
       allow(ActionCable.server).to receive(:broadcast)
       decisao = instance_double(Waha::Ligacoes::Ia::Decisao)
       allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)

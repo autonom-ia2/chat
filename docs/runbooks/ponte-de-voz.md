@@ -142,8 +142,8 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   endereço, em `ws`), `PORTA_OFICIAL_API_SEGREDO` e `PORTA_OFICIAL_AUDIO_SEGREDO` (32+ caracteres cada, os mesmos
   `PORTA_API_SEGREDO` e `PORTA_AUDIO_SEGREDO` da porta, diferentes entre si) e, opcional, `PORTA_OFICIAL_SESSAO` (o
   `PORTA_SESSAO` da porta; padrão `porta-oficial`). Sem elas, a ligação da API oficial toca só para a equipe. Na API
-  oficial a agente atende no máximo aos 20 s de toque (a Meta derruba a ligação não atendida), e quem toca "Atender"
-  enquanto ela está atendendo recebe o aviso de que a ligação já foi atendida.
+  oficial a agente começa a atender no máximo aos 15 s de toque (a Meta derruba a ligação não atendida), e quem toca "Atender"
+  enquanto ela está atendendo recebe o aviso de que a ligação já foi atendida ("Recusar" não derruba o atendimento dela).
 - **A chave da OpenAI é sempre a da conta** (integração "IA do CRM"). Conta sem chave própria não tem agente nas
   ligações, e a chave da plataforma nunca é usada.
 
