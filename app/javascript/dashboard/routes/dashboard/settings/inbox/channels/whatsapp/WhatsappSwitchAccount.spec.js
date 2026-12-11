@@ -20,7 +20,9 @@ vi.mock('dashboard/api/channel/whatsappChannel', () => ({
 vi.mock('dashboard/api/inboxHealth', () => ({
   default: { registerWebhook: vi.fn() },
 }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: key => key, locale: { value: 'en' } }),
+}));
 
 const stubs = {
   Dialog: {

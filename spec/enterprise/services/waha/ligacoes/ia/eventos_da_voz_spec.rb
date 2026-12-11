@@ -167,18 +167,19 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     expect(conexao.enviadas).to be_empty
   end
 
-  # #3659 — no GPT-Live a agente segue falando enquanto a ferramenta roda: as ferramentas rodam ao lado da leitura.
-  it 'as ferramentas de uma resposta marcada "sem esperar" rodam ao lado, e as saídas voltam ao motor de voz' do
+  # #3659 / #3642 — nos dois motores a agente segue falando e ouvindo enquanto a ferramenta roda: as ferramentas rodam ao
+  # lado da leitura.
+  it 'as ferramentas de uma resposta rodam ao lado, e as saídas voltam ao motor de voz' do
     allow(ponte).to receive(:executar).and_return(['{"ok":true}', nil])
     chamadas = [{ nome: 'consultar_base', argumentos: '{}', id: 'c1' }]
 
-    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas }) }
 
     expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create response.create])
   end
 
   # Como a conversa anda enquanto a ferramenta roda, o encerrar vale pelo que aconteceu até ela voltar.
-  it 'sem esperar, o cliente que fala enquanto a ferramenta de encerrar roda desfaz o encerramento' do
+  it 'o cliente que fala enquanto a ferramenta de encerrar roda desfaz o encerramento' do
     allow(ponte).to receive(:executar) do
       ponte.send(:tratar, :comecou_a_falar, described_class::SEM_CORTAR)
       ['{"ok":true}', :encerrar]
@@ -186,20 +187,20 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
     chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
 
-    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas }) }
 
     expect(ponte.estado(:@encerrar)).to be_falsey
     expect(ponte.estado(:@despedir)).to be_falsey
   end
 
-  it 'sem esperar, a despedida dita enquanto a ferramenta de encerrar roda conta: a ponte não pede outra' do
+  it 'a despedida dita enquanto a ferramenta de encerrar roda conta: a ponte não pede outra' do
     allow(ponte).to receive(:executar) do
       ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
       ['{"ok":true}', :encerrar]
     end
     chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
 
-    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas }) }
 
     expect(ponte.estado(:@encerrar)).to be(true)
     expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create])

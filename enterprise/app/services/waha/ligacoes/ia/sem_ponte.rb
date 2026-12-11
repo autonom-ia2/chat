@@ -13,6 +13,9 @@
 #    rodou, ou o processo morreu entre o fim e o job): pede de novo. É o que garante que a mensagem que o texto segurou
 #    durante a ligação não fica sem resposta. Só a ligação que guardou o ponto de partida (Ligacao::DESDE).
 #
+# Nos casos 2 e 3, a ligação em que a Ponte ainda espera as ferramentas no fim (Ligacao::TARDIOS_ATE, #3642 A1) fica
+# para a próxima varredura: o turno de depois sairia sem os resultados.
+#
 # Só a ligação da agente: a de uma pessoa da equipe, ou a que uma pessoa assumiu, não passa pela ponte.
 module Waha::Ligacoes::Ia::SemPonte
   # O primeiro sinal sai logo depois de atender; até lá a ligação não é varrida.
@@ -21,6 +24,7 @@ module Waha::Ligacoes::Ia::SemPonte
   JANELA = 10.minutes
   MARCA = Waha::Ligacoes::Ia::Atendimento::MARCA
   CAIU = Waha::Ligacoes::Ia::Ponte::CAIU
+  SEM_TARDIOS_A_CAMINHO = "COALESCE((calls.meta ->> '#{Waha::Ligacoes::Ia::Ligacao::TARDIOS_ATE}')::bigint, 0) < ?".freeze
 
   module_function
 
@@ -35,7 +39,7 @@ module Waha::Ligacoes::Ia::SemPonte
     agora = Time.zone.now.to_i
     marca = Autonomia::Agents::Voz::DepoisDaLigacao::MARCA
     parado = agora - Autonomia::Agents::Voz::DepoisDaLigacao::PARADO.to_i
-    da_agente.where(status: Call::TERMINAL_STATUSES)
+    da_agente.where(status: Call::TERMINAL_STATUSES).where(SEM_TARDIOS_A_CAMINHO, agora)
              .where("calls.meta ->> '#{Waha::Ligacoes::Ia::Ligacao::DESDE}' IS NOT NULL")
              .where("(calls.meta ->> 'ended_at')::bigint BETWEEN ? AND ?", agora - JANELA.to_i, agora - FOLGA.to_i)
              .where("calls.meta -> '#{marca}' IS NULL OR (calls.meta -> '#{marca}' ->> 'estado' = ? " \
@@ -53,7 +57,7 @@ module Waha::Ligacoes::Ia::SemPonte
 
   def encerradas_sem_fim
     agora = Time.zone.now.to_i
-    da_agente.where(status: Call::TERMINAL_STATUSES)
+    da_agente.where(status: Call::TERMINAL_STATUSES).where(SEM_TARDIOS_A_CAMINHO, agora)
              .where("calls.meta ->> '#{Waha::Ligacoes::Ia::FimRuim::MARCA}' IS NULL")
              .where("(calls.meta ->> 'ended_at')::bigint BETWEEN ? AND ?", agora - JANELA.to_i, agora - FOLGA.to_i)
   end
