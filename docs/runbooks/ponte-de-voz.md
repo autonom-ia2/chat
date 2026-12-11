@@ -98,7 +98,7 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
 - **Sem a flag (padrão):** OpenAI Realtime, como sempre.
 - **Com a flag:** GPT-Live (`gpt-live-1.1`). As ferramentas do agente rodam num backend (`gpt-6-sol`), a voz é `bossa`
   (feminina) ou `tempo` (masculina), e a saudação é um clipe gravado uma vez por agente e guardado no Redis por 30
-  dias (chave `voz:saudacao:<agente>:<resumo>`). Mudou o texto da saudação, a voz, o nome ou o sotaque do agente, a
+  dias (chave `voz:saudacao:<conta>:<agente>:<resumo>`). Mudou o texto da saudação, a voz, o nome ou o sotaque do agente, a
   próxima ligação grava outro clipe enquanto o telefone toca (cerca de 8 s; se não der tempo, essa ligação segue
   tocando para a equipe e a seguinte já encontra o clipe pronto). Para gravar de novo um clipe que saiu ruim, mudar
   o texto da saudação do agente (um ponto a mais basta) ou apagar a chave dele no Redis.

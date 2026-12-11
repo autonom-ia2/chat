@@ -28,6 +28,22 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua do
     expect(fala.numero).to eq(1)
   end
 
+  # O colchão é do tamanho pedido: o que falta do pedaço anterior vai em silêncio, na frente dele.
+  it 'com um colchão maior, o começo da fala leva silêncio antes do pedaço anterior' do
+    fala = described_class.new(colchao_ms: 300)
+    fala.passar(mudo)
+
+    pcm, = fala.passar(voz)
+
+    expect(pcm).to eq(("\x00".b * 6400) + mudo + voz)
+  end
+
+  it 'sem pedaço anterior, o colchão é só silêncio' do
+    pcm, = fala.passar(voz)
+
+    expect(pcm).to eq(mudo + voz)
+  end
+
   it 'a pausa entre duas frases passa junto, e a fala segue a mesma' do
     fala.passar(voz)
 

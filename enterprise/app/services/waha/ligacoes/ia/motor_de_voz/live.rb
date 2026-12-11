@@ -5,8 +5,12 @@ require 'async'
 # (montadas em Voz::SessaoLive) e as quatro coisas que o Live não diz e a Ponte espera ouvir.
 #
 # 1. Onde a fala começa e termina. A saída do Live é contínua, com o silêncio junto e sem nome de fala: a FalaContinua
-#    deixa passar só a fala, e cada uma ganha um número (`live-1`, `live-2`…).
-# 2. Quando o cliente fala. O Live não avisa: a transcrição dele (que chega ~1 s depois da fala) é o sinal. O
+#    deixa passar só a fala, e cada uma ganha um número (`live-1`, `live-2`…). O áudio chega em tempo real, em pedaços
+#    de 100 ms que atrasam: nas provas de 10 e 11/12/2026 (73 sessões, 10,5 mil pedaços com voz) o intervalo entre dois
+#    pedaços foi de 100 ms na mediana, 173 no p95 e 263 no p99. Com 100 ms de colchão, 79% das falas teriam uma pausa
+#    no meio da voz; com COLCHAO_MS, 23%, ao custo de 200 ms a mais no começo de cada fala.
+# 2. Quando o cliente fala. O Live não avisa: a transcrição dele é o sinal (nas provas, cada pedaço chegou de 0,5 a
+#    0,7 s depois do áudio, e nenhum com a entrada em silêncio ou só com ruído). O
 #    `comecou_a_falar` sai com SEM_CORTAR, porque no Live quem decide parar de falar é o modelo e a Ponte não esvazia a
 #    fila. O `parou_de_falar` sai depois de PAUSA_DO_CLIENTE sem transcrição nova, ou antes, quando a agente toma a vez
 #    (começa a falar ou delega): ele desfaz o pedido de encerrar na Ponte, e não pode chegar depois do encerrar que a
@@ -15,7 +19,10 @@ require 'async'
 # 3. Quando a resposta termina. O Live não tem "resposta": o `respondeu` é montado aqui.
 #    - As ferramentas pedidas pelo backend saem juntas, quando a resposta dele termina (ApoioDoLive).
 #    - Na vez nova do cliente sai um `respondeu` vazio, que zera o "falou nesta resposta" da Ponte: quando o backend
-#      pede para encerrar, "falou" quer dizer "a agente falou desde que o cliente falou" (a despedida).
+#      pede para encerrar, "falou" quer dizer "a agente falou desde que o cliente falou" (a despedida). Nas provas de
+#      11/12/2026 a ordem foi: o cliente se despede, a voz delega, começa a se despedir (0,1 a 0,4 s depois) e só então
+#      o backend pede o encerrar (0,5 a 0,9 s depois de delegado). A outra ordem (despede-se e depois delega) dá no
+#      mesmo: o que zera é a fala do cliente, não a delegação.
 #    - Depois de `orientar(..., despedida: true)`, o fim da fala seguinte da agente sai como `respondeu` de despedida
 #      (a seguinte: a que estava no meio quando o pedido chegou não é a despedida). O cliente que fala antes desarma.
 # 4. A saudação. É um clipe gravado na voz do agente (SaudacaoGravada), que a Ponte toca. Enquanto ele toca, a sessão
@@ -29,6 +36,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   ApoioDoLive = Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
   SEM_CORTAR = Waha::Ligacoes::Ia::EventosDaVoz::SEM_CORTAR
   PAUSA_DO_CLIENTE = 1.5
+  COLCHAO_MS = 300
   RELOGIO = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
   EVENTOS = {
     'session.output_audio.delta' => :audio_da_agente,
@@ -52,7 +60,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   def initialize(conexao, relogio: RELOGIO)
     @conexao = conexao
     @relogio = relogio
-    @fala = FalaContinua.new
+    @fala = FalaContinua.new(colchao_ms: COLCHAO_MS)
     @apoio = ApoioDoLive.new
     @uso = Waha::Ligacoes::Ia::MotorDeVoz::UsoDoLive.new(relogio)
     @do_cliente = +''

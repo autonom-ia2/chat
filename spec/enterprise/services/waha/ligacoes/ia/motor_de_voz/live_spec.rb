@@ -131,7 +131,8 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   it 'do áudio contínuo só a fala vai para a ponte, cada fala com o seu número' do
     expect(audio(0)).to be_empty
 
-    expect(audio(2000)).to eq([[:falou, ("\x00".b * 3200) + ([2000] * 1600).pack('s<*'), 'live-1']])
+    # 300 ms de colchão (o pedaço anterior e 200 ms de silêncio antes dele) e a voz.
+    expect(audio(2000)).to eq([[:falou, ("\x00".b * 9600) + ([2000] * 1600).pack('s<*'), 'live-1']])
     expect(audio(0)).to eq([[:falou, "\x00".b * 3200, 'live-1']])
   end
 

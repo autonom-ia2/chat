@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #3659 — a saudação na voz do GPT-Live é um clipe: gravado uma vez por agente, numa sessão curta, e guardado.
 describe Waha::Ligacoes::Ia::SaudacaoGravada do
-  let(:agent) { Struct.new(:id, :name, :config).new(7, 'Bia', {}) }
+  let(:agent) { Struct.new(:account_id, :id, :name, :config).new(3, 7, 'Bia', {}) }
   let(:guardado) { {} }
   let(:conexoes) { [] }
   let(:voz) { Base64.strict_encode64(([2000] * 1600).pack('s<*')) }
@@ -82,6 +82,19 @@ describe Waha::Ligacoes::Ia::SaudacaoGravada do
 
     expect(conexoes.size).to eq(2)
     expect(guardado.size).to eq(2)
+  end
+
+  # O clipe é da conta e do agente, e muda com a voz e o sotaque: a saudação não sai num jeito e a conversa em outro.
+  it 'a chave do clipe leva a conta e o agente, e muda com a voz e com o sotaque' do
+    o_live_manda(sessao_que_grava)
+    gravada.audio
+    agent.config = { 'accent' => 'salvador' }
+    gravada.audio
+    agent.config = { 'voice' => 'masculina' }
+    gravada.audio
+
+    expect(guardado.keys).to all(start_with('voz:saudacao:3:7:'))
+    expect(guardado.size).to eq(3)
   end
 
   it 'o Live recusou (sem crédito): sem clipe, nada guardado, e o motivo vai ao log sem a chave' do

@@ -43,7 +43,7 @@ class Waha::Ligacoes::Ia::SaudacaoGravada
   private
 
   def onde
-    "voz:saudacao:#{@agent.id}:#{Digest::SHA256.hexdigest(@pedido.to_json).first(20)}"
+    "voz:saudacao:#{@agent.account_id}:#{@agent.id}:#{Digest::SHA256.hexdigest(@pedido.to_json).first(20)}"
   end
 
   def gravar

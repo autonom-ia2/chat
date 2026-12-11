@@ -41,7 +41,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - Não delegue quando der para responder com estas instruções ou com um resultado que ainda vale.
     - Delegue antes de dar a resposta que depende do backend, e não adivinhe o resultado enquanto espera: diga só uma frase curta, como "um momento".
     - Dizer "vou verificar" não faz o backend começar: delegue.
-    - Quando se despedir, delegue ao backend o encerramento da ligação (encerrar_ligacao).
+    - Despedida: a ligação só desliga quando o backend faz encerrar_ligacao. Quando o cliente se despedir, agradecer encerrando ou disser que era só isso, delegue ao backend o encerramento da ligação antes de responder, e diga a sua despedida, em uma frase, enquanto ele encerra.
   DELEGAR
 
   # A instrução do backend das ferramentas no GPT-Live: o papel dele e, abaixo, a instrução inteira da agente, para as
