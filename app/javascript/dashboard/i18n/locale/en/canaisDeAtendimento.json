@@ -1022,7 +1022,7 @@
         },
         "mais-ajustes": {
           "NOME": "More settings",
-          "DESCRICAO": "Name, photo and what rarely changes"
+          "DESCRICAO": "Name, photo and other settings"
         }
       },
       "VISAO": {
@@ -1241,6 +1241,11 @@
           "SEM_CENTRAL": "You don't have a help center yet.",
           "CRIAR": "Create the help center"
         },
+        "OPCOES": {
+          "TITULO": "More options",
+          "RESUMO_NOME": "In replies: {nome}",
+          "RESUMO_CENTRAL": "Help center: {central}"
+        },
         "TECNICO": {
           "TITULO": "For whoever looks after the technology",
           "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
@@ -1250,9 +1255,7 @@
           "CODIGO_SECRETO": "Secret code"
         },
         "APAGAR": {
-          "TITULO": "Delete this channel",
           "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
-          "FRASE_CELULAR": "This channel's conversations disappear from the dashboard. Contacts stay. Changing phone or number? No need to delete.",
           "TROCAR": "Change phone or number",
           "BOTAO": "Delete channel"
         }

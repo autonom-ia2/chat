@@ -1022,7 +1022,7 @@
         },
         "mais-ajustes": {
           "NOME": "Mais ajustes",
-          "DESCRICAO": "Nome, foto e o que muda menos"
+          "DESCRICAO": "Nome, foto e outros ajustes"
         }
       },
       "VISAO": {
@@ -1241,6 +1241,11 @@
           "SEM_CENTRAL": "Você ainda não tem uma central de ajuda.",
           "CRIAR": "Criar a central de ajuda"
         },
+        "OPCOES": {
+          "TITULO": "Mais opções",
+          "RESUMO_NOME": "Nas respostas: {nome}",
+          "RESUMO_CENTRAL": "Central de ajuda: {central}"
+        },
         "TECNICO": {
           "TITULO": "Para quem cuida da tecnologia",
           "FRASE": "Códigos, endereços e contas ligadas. Não precisa mexer no dia a dia.",
@@ -1250,9 +1255,7 @@
           "CODIGO_SECRETO": "Código secreto"
         },
         "APAGAR": {
-          "TITULO": "Apagar este canal",
           "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
-          "FRASE_CELULAR": "As conversas deste canal somem do painel. Os contatos continuam. Vai trocar de celular ou de número? Não precisa apagar.",
           "TROCAR": "Trocar de celular ou de número",
           "BOTAO": "Apagar canal"
         }

@@ -299,6 +299,38 @@ const opcoesDaCentral = computed(() => [
   ...portais.value.map(portal => ({ value: portal.slug, label: portal.name })),
 ]);
 
+// --- Mais opções (recolhido) -----------------------------------------------------------------------------------------
+const temOpcoes = computed(
+  () =>
+    ajustes.value.escreveDeNovo ||
+    ajustes.value.nomeNasRespostas ||
+    ajustes.value.centralDeAjuda
+);
+const opcoesAbertas = ref(false);
+const tituloDa = (opcoes, valor) =>
+  opcoes.find(opcao => opcao.valor === valor)?.titulo || '';
+// Fechado, o cartão diz o que vale hoje: a pessoa só abre se quiser mudar.
+const resumoDasOpcoes = computed(() =>
+  [
+    ajustes.value.escreveDeNovo &&
+      tituloDa(opcoesEscreveDeNovo.value, escreveDeNovo.valor),
+    ajustes.value.nomeNasRespostas &&
+      t(`${P}.OPCOES.RESUMO_NOME`, {
+        nome:
+          opcoesNomeNasRespostas.value.find(
+            opcao => opcao.valor === nomeNasRespostas.valor
+          )?.apoio || '',
+      }),
+    ajustes.value.centralDeAjuda &&
+      t(`${P}.OPCOES.RESUMO_CENTRAL`, {
+        central:
+          opcoesDaCentral.value.find(
+            opcao => opcao.value === centralDeAjuda.valor
+          )?.label || '',
+      }),
+  ].filter(Boolean)
+);
+
 // --- Para quem cuida da tecnologia ---------------------------------------------------------------------------------
 const tecnicoAberto = ref(props.abrirTecnico);
 watch(
@@ -376,6 +408,7 @@ watch(
     trocarPrevia('');
     fotoTirada.value = false;
     removerFoto.value = false;
+    opcoesAbertas.value = false;
     nomeDaEmpresa.value = props.inbox.business_name || '';
     enderecoDaApi.value = props.inbox.webhook_url || '';
     nomeEFoto.estado = '';
@@ -389,6 +422,7 @@ watch(
 
 const CARTAO =
   'relative flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6';
+const SUBBLOCO = 'relative flex flex-col gap-5 pt-6 border-t border-n-weak';
 const CAMPO =
   'reset-base w-full px-3 text-base border-0 min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-strong placeholder:text-n-slate-10 focus:outline-none focus:ring-2 focus:ring-n-blue-9 disabled:bg-n-alpha-1 disabled:text-n-slate-11 disabled:cursor-not-allowed !mb-0';
 const BOTAO_PRINCIPAL =
@@ -413,7 +447,7 @@ const BOTAO_CONTORNO =
       </h3>
       <div class="flex flex-wrap items-center gap-4">
         <span
-          class="grid overflow-hidden rounded-full size-16 shrink-0 place-items-center bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+          class="grid overflow-hidden rounded-full size-20 shrink-0 place-items-center bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
           data-foto
         >
           <img
@@ -540,276 +574,318 @@ const BOTAO_CONTORNO =
       </div>
     </section>
 
-    <!-- Quando o cliente escreve de novo -->
+    <!-- Mais opções: o que quase ninguém muda, recolhido, com o que vale hoje à vista -->
     <section
-      v-if="ajustes.escreveDeNovo"
-      :class="CARTAO"
-      aria-labelledby="ajustes-escreve-de-novo"
-      data-cartao="escreve-de-novo"
+      v-if="temOpcoes"
+      class="relative flex flex-col shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-cartao="mais-opcoes"
     >
-      <div class="flex flex-col gap-1">
-        <h3
-          id="ajustes-escreve-de-novo"
-          class="m-0 text-lg font-semibold text-n-slate-12"
+      <h3 class="m-0">
+        <button
+          type="button"
+          class="flex items-center w-full gap-4 p-6 text-start rounded-2xl min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-expanded="opcoesAbertas ? 'true' : 'false'"
+          aria-controls="ajustes-opcoes"
+          data-abrir-opcoes
+          @click="opcoesAbertas = !opcoesAbertas"
         >
-          {{ $t(`${P}.ESCREVE_DE_NOVO.TITULO`) }}
-        </h3>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ $t(`${P}.ESCREVE_DE_NOVO.FRASE`) }}
-        </p>
-      </div>
-      <div
-        role="radiogroup"
-        aria-labelledby="ajustes-escreve-de-novo"
-        class="grid gap-3 sm:grid-cols-2"
-      >
-        <label
-          v-for="opcao in opcoesEscreveDeNovo"
-          :key="String(opcao.valor)"
-          class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
-          :class="[
-            escreveDeNovo.valor === opcao.valor
-              ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
-              : 'ring-1 ring-n-weak dark:ring-n-slate-6',
-            somenteVer
-              ? 'cursor-not-allowed'
-              : 'cursor-pointer hover:ring-n-blue-8',
-          ]"
-          :data-opcao="String(opcao.valor)"
-        >
-          <input
-            type="radio"
-            name="ajustes-escreve-de-novo"
-            class="sr-only peer"
-            :checked="escreveDeNovo.valor === opcao.valor"
-            :disabled="somenteVer"
-            @change="escreveDeNovo.escolher(opcao.valor)"
-          />
-          <span
-            class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
-            :class="
-              escreveDeNovo.valor === opcao.valor
-                ? 'ring-n-blue-9'
-                : 'ring-n-slate-8'
-            "
-            aria-hidden="true"
-          >
-            <span
-              v-if="escreveDeNovo.valor === opcao.valor"
-              class="rounded-full size-2.5 bg-n-blue-9"
-            />
-          </span>
-          <span class="flex flex-col gap-0.5">
+          <span class="flex flex-col flex-1 min-w-0 gap-1">
             <span class="text-base font-semibold text-n-slate-12">
-              {{ opcao.titulo }}
+              {{ $t(`${P}.OPCOES.TITULO`) }}
             </span>
-            <span class="text-sm text-n-slate-11">{{ opcao.apoio }}</span>
-          </span>
-        </label>
-      </div>
-      <SalvoComDesfazer
-        v-if="!somenteVer"
-        :estado="escreveDeNovo.estado"
-        :pode-desfazer="escreveDeNovo.anterior !== null"
-        :falhas="escreveDeNovo.falhas"
-        :caixa="inbox"
-        @desfazer="escreveDeNovo.desfazer"
-        @tentar="escreveDeNovo.tentar"
-      />
-    </section>
-
-    <!-- Nome que o cliente vê nas respostas (chat do site e e-mail) -->
-    <section
-      v-if="ajustes.nomeNasRespostas"
-      :class="CARTAO"
-      aria-labelledby="ajustes-nome-nas-respostas"
-      data-cartao="nome-nas-respostas"
-    >
-      <div class="flex flex-col gap-1">
-        <h3
-          id="ajustes-nome-nas-respostas"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.TITULO`) }}
-        </h3>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.FRASE`) }}
-        </p>
-      </div>
-      <div
-        role="radiogroup"
-        aria-labelledby="ajustes-nome-nas-respostas"
-        class="grid gap-3 sm:grid-cols-2"
-      >
-        <label
-          v-for="opcao in opcoesNomeNasRespostas"
-          :key="opcao.valor"
-          class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
-          :class="[
-            nomeNasRespostas.valor === opcao.valor
-              ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
-              : 'ring-1 ring-n-weak dark:ring-n-slate-6',
-            somenteVer
-              ? 'cursor-not-allowed'
-              : 'cursor-pointer hover:ring-n-blue-8',
-          ]"
-          :data-opcao="opcao.valor"
-        >
-          <input
-            type="radio"
-            name="ajustes-nome-nas-respostas"
-            class="sr-only peer"
-            :checked="nomeNasRespostas.valor === opcao.valor"
-            :disabled="somenteVer"
-            @change="nomeNasRespostas.escolher(opcao.valor)"
-          />
-          <span
-            class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
-            :class="
-              nomeNasRespostas.valor === opcao.valor
-                ? 'ring-n-blue-9'
-                : 'ring-n-slate-8'
-            "
-            aria-hidden="true"
-          >
             <span
-              v-if="nomeNasRespostas.valor === opcao.valor"
-              class="rounded-full size-2.5 bg-n-blue-9"
-            />
-          </span>
-          <span class="flex flex-col min-w-0 gap-0.5">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ opcao.titulo }}
-            </span>
-            <span class="text-sm break-words text-n-slate-11">
-              {{ opcao.apoio }}
+              v-for="linha in resumoDasOpcoes"
+              :key="linha"
+              class="text-sm font-normal break-words text-n-slate-11"
+              data-resumo-opcao
+            >
+              {{ linha }}
             </span>
           </span>
-        </label>
-      </div>
-      <SalvoComDesfazer
-        v-if="!somenteVer"
-        :estado="nomeNasRespostas.estado"
-        :pode-desfazer="nomeNasRespostas.anterior !== null"
-        :falhas="nomeNasRespostas.falhas"
-        :caixa="inbox"
-        @desfazer="nomeNasRespostas.desfazer"
-        @tentar="nomeNasRespostas.tentar"
-      />
-
-      <div class="flex flex-col gap-1.5 pt-5 border-t border-n-weak">
-        <label
-          for="ajustes-nome-da-empresa"
-          class="text-sm font-medium text-n-slate-12"
+          <span
+            class="i-lucide-chevron-down size-5 shrink-0 text-n-slate-11 transition-transform motion-reduce:transition-none"
+            :class="{ 'rotate-180': opcoesAbertas }"
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+      <div
+        v-show="opcoesAbertas"
+        id="ajustes-opcoes"
+        class="flex flex-col gap-6 px-6 pb-6"
+      >
+        <!-- Quando o cliente escreve de novo -->
+        <section
+          v-if="ajustes.escreveDeNovo"
+          :class="SUBBLOCO"
+          aria-labelledby="ajustes-escreve-de-novo"
+          data-cartao="escreve-de-novo"
         >
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_NOME`) }}
-        </label>
-        <input
-          id="ajustes-nome-da-empresa"
-          v-model="nomeDaEmpresa"
-          type="text"
-          maxlength="255"
-          :placeholder="inbox.name"
-          :disabled="somenteVer"
-          :class="CAMPO"
-          aria-describedby="ajustes-empresa-ajuda"
-          data-nome-da-empresa
-          @input="empresa.editou"
-        />
-        <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
-          {{
-            semNomeDaEmpresa
-              ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
-                  canal: inbox.name,
-                })
-              : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
-          }}
-        </p>
-      </div>
-      <div v-if="!somenteVer" class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            :class="BOTAO_PRINCIPAL"
-            :disabled="!empresaMudou || empresa.estado === 'salvando'"
-            data-salvar-empresa
-            @click="empresa.salvar"
+          <div class="flex flex-col gap-1">
+            <h3
+              id="ajustes-escreve-de-novo"
+              class="m-0 text-base font-semibold text-n-slate-12"
+            >
+              {{ $t(`${P}.ESCREVE_DE_NOVO.TITULO`) }}
+            </h3>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ $t(`${P}.ESCREVE_DE_NOVO.FRASE`) }}
+            </p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-labelledby="ajustes-escreve-de-novo"
+            class="grid gap-3 sm:grid-cols-2"
           >
-            {{ $t(`${P}.NOME_NAS_RESPOSTAS.SALVAR_EMPRESA`) }}
-          </button>
+            <label
+              v-for="opcao in opcoesEscreveDeNovo"
+              :key="String(opcao.valor)"
+              class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+              :class="[
+                escreveDeNovo.valor === opcao.valor
+                  ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
+                  : 'ring-1 ring-n-weak dark:ring-n-slate-6',
+                somenteVer
+                  ? 'cursor-not-allowed'
+                  : 'cursor-pointer hover:ring-n-blue-8',
+              ]"
+              :data-opcao="String(opcao.valor)"
+            >
+              <input
+                type="radio"
+                name="ajustes-escreve-de-novo"
+                class="sr-only peer"
+                :checked="escreveDeNovo.valor === opcao.valor"
+                :disabled="somenteVer"
+                @change="escreveDeNovo.escolher(opcao.valor)"
+              />
+              <span
+                class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
+                :class="
+                  escreveDeNovo.valor === opcao.valor
+                    ? 'ring-n-blue-9'
+                    : 'ring-n-slate-8'
+                "
+                aria-hidden="true"
+              >
+                <span
+                  v-if="escreveDeNovo.valor === opcao.valor"
+                  class="rounded-full size-2.5 bg-n-blue-9"
+                />
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <span class="text-base font-semibold text-n-slate-12">
+                  {{ opcao.titulo }}
+                </span>
+                <span class="text-sm text-n-slate-11">{{ opcao.apoio }}</span>
+              </span>
+            </label>
+          </div>
           <SalvoComDesfazer
-            v-if="empresa.estado !== 'erro'"
-            :estado="empresa.estado"
-            :pode-desfazer="false"
+            v-if="!somenteVer"
+            :estado="escreveDeNovo.estado"
+            :pode-desfazer="escreveDeNovo.anterior !== null"
+            :falhas="escreveDeNovo.falhas"
+            :caixa="inbox"
+            @desfazer="escreveDeNovo.desfazer"
+            @tentar="escreveDeNovo.tentar"
           />
-        </div>
-        <SalvoComDesfazer
-          v-if="empresa.estado === 'erro'"
-          estado="erro"
-          :falhas="empresa.falhas"
-          :caixa="inbox"
-          @tentar="empresa.salvar"
-        />
-      </div>
-    </section>
+        </section>
 
-    <!-- Central de ajuda (chat do site) -->
-    <section
-      v-if="ajustes.centralDeAjuda"
-      :class="CARTAO"
-      aria-labelledby="ajustes-central"
-      data-cartao="central-de-ajuda"
-    >
-      <div
-        class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-      >
-        <div class="flex flex-col gap-1">
-          <h3
-            id="ajustes-central"
-            class="m-0 text-lg font-semibold text-n-slate-12"
-          >
-            {{ $t(`${P}.CENTRAL_DE_AJUDA.TITULO`) }}
-          </h3>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t(`${P}.CENTRAL_DE_AJUDA.FRASE`) }}
-          </p>
-          <p
-            v-if="semCentral && !centralDeAjuda.valor"
-            class="m-0 text-sm text-n-slate-11"
-            data-sem-central
-          >
-            {{ $t(`${P}.CENTRAL_DE_AJUDA.SEM_CENTRAL`) }}
-          </p>
-        </div>
-        <router-link
-          v-if="semCentral && !centralDeAjuda.valor"
-          :to="criarCentral"
-          class="shrink-0"
-          :class="BOTAO_CONTORNO"
-          data-criar-central
+        <!-- Nome que o cliente vê nas respostas (chat do site e e-mail) -->
+        <section
+          v-if="ajustes.nomeNasRespostas"
+          :class="SUBBLOCO"
+          aria-labelledby="ajustes-nome-nas-respostas"
+          data-cartao="nome-nas-respostas"
         >
-          <span class="i-lucide-plus size-4" aria-hidden="true" />
-          {{ $t(`${P}.CENTRAL_DE_AJUDA.CRIAR`) }}
-        </router-link>
-        <ChoiceSelect
-          v-else
-          :model-value="centralDeAjuda.valor"
-          class="sm:w-60 shrink-0"
-          :aria-label="$t(`${P}.CENTRAL_DE_AJUDA.TITULO`)"
-          :options="opcoesDaCentral"
-          :disabled="somenteVer"
-          @update:model-value="centralDeAjuda.escolher"
-        />
+          <div class="flex flex-col gap-1">
+            <h3
+              id="ajustes-nome-nas-respostas"
+              class="m-0 text-base font-semibold text-n-slate-12"
+            >
+              {{ $t(`${P}.NOME_NAS_RESPOSTAS.TITULO`) }}
+            </h3>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ $t(`${P}.NOME_NAS_RESPOSTAS.FRASE`) }}
+            </p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-labelledby="ajustes-nome-nas-respostas"
+            class="grid gap-3 sm:grid-cols-2"
+          >
+            <label
+              v-for="opcao in opcoesNomeNasRespostas"
+              :key="opcao.valor"
+              class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+              :class="[
+                nomeNasRespostas.valor === opcao.valor
+                  ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
+                  : 'ring-1 ring-n-weak dark:ring-n-slate-6',
+                somenteVer
+                  ? 'cursor-not-allowed'
+                  : 'cursor-pointer hover:ring-n-blue-8',
+              ]"
+              :data-opcao="opcao.valor"
+            >
+              <input
+                type="radio"
+                name="ajustes-nome-nas-respostas"
+                class="sr-only peer"
+                :checked="nomeNasRespostas.valor === opcao.valor"
+                :disabled="somenteVer"
+                @change="nomeNasRespostas.escolher(opcao.valor)"
+              />
+              <span
+                class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
+                :class="
+                  nomeNasRespostas.valor === opcao.valor
+                    ? 'ring-n-blue-9'
+                    : 'ring-n-slate-8'
+                "
+                aria-hidden="true"
+              >
+                <span
+                  v-if="nomeNasRespostas.valor === opcao.valor"
+                  class="rounded-full size-2.5 bg-n-blue-9"
+                />
+              </span>
+              <span class="flex flex-col min-w-0 gap-0.5">
+                <span class="text-base font-semibold text-n-slate-12">
+                  {{ opcao.titulo }}
+                </span>
+                <span class="text-sm break-words text-n-slate-11">
+                  {{ opcao.apoio }}
+                </span>
+              </span>
+            </label>
+          </div>
+          <SalvoComDesfazer
+            v-if="!somenteVer"
+            :estado="nomeNasRespostas.estado"
+            :pode-desfazer="nomeNasRespostas.anterior !== null"
+            :falhas="nomeNasRespostas.falhas"
+            :caixa="inbox"
+            @desfazer="nomeNasRespostas.desfazer"
+            @tentar="nomeNasRespostas.tentar"
+          />
+
+          <div class="flex flex-col gap-1.5 pt-5 border-t border-n-weak">
+            <label
+              for="ajustes-nome-da-empresa"
+              class="text-sm font-medium text-n-slate-12"
+            >
+              {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_NOME`) }}
+            </label>
+            <input
+              id="ajustes-nome-da-empresa"
+              v-model="nomeDaEmpresa"
+              type="text"
+              maxlength="255"
+              :placeholder="inbox.name"
+              :disabled="somenteVer"
+              :class="CAMPO"
+              aria-describedby="ajustes-empresa-ajuda"
+              data-nome-da-empresa
+              @input="empresa.editou"
+            />
+            <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
+              {{
+                semNomeDaEmpresa
+                  ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
+                      canal: inbox.name,
+                    })
+                  : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
+              }}
+            </p>
+          </div>
+          <div v-if="!somenteVer" class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                :class="BOTAO_PRINCIPAL"
+                :disabled="!empresaMudou || empresa.estado === 'salvando'"
+                data-salvar-empresa
+                @click="empresa.salvar"
+              >
+                {{ $t(`${P}.NOME_NAS_RESPOSTAS.SALVAR_EMPRESA`) }}
+              </button>
+              <SalvoComDesfazer
+                v-if="empresa.estado !== 'erro'"
+                :estado="empresa.estado"
+                :pode-desfazer="false"
+              />
+            </div>
+            <SalvoComDesfazer
+              v-if="empresa.estado === 'erro'"
+              estado="erro"
+              :falhas="empresa.falhas"
+              :caixa="inbox"
+              @tentar="empresa.salvar"
+            />
+          </div>
+        </section>
+
+        <!-- Central de ajuda (chat do site) -->
+        <section
+          v-if="ajustes.centralDeAjuda"
+          :class="SUBBLOCO"
+          aria-labelledby="ajustes-central"
+          data-cartao="central-de-ajuda"
+        >
+          <div
+            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+          >
+            <div class="flex flex-col gap-1">
+              <h3
+                id="ajustes-central"
+                class="m-0 text-base font-semibold text-n-slate-12"
+              >
+                {{ $t(`${P}.CENTRAL_DE_AJUDA.TITULO`) }}
+              </h3>
+              <p class="m-0 text-sm text-n-slate-11">
+                {{ $t(`${P}.CENTRAL_DE_AJUDA.FRASE`) }}
+              </p>
+              <p
+                v-if="semCentral && !centralDeAjuda.valor"
+                class="m-0 text-sm text-n-slate-11"
+                data-sem-central
+              >
+                {{ $t(`${P}.CENTRAL_DE_AJUDA.SEM_CENTRAL`) }}
+              </p>
+            </div>
+            <router-link
+              v-if="semCentral && !centralDeAjuda.valor"
+              :to="criarCentral"
+              class="shrink-0"
+              :class="BOTAO_CONTORNO"
+              data-criar-central
+            >
+              <span class="i-lucide-plus size-4" aria-hidden="true" />
+              {{ $t(`${P}.CENTRAL_DE_AJUDA.CRIAR`) }}
+            </router-link>
+            <ChoiceSelect
+              v-else
+              :model-value="centralDeAjuda.valor"
+              class="sm:w-60 shrink-0"
+              :aria-label="$t(`${P}.CENTRAL_DE_AJUDA.TITULO`)"
+              :options="opcoesDaCentral"
+              :disabled="somenteVer"
+              @update:model-value="centralDeAjuda.escolher"
+            />
+          </div>
+          <SalvoComDesfazer
+            v-if="!somenteVer"
+            :estado="centralDeAjuda.estado"
+            :pode-desfazer="centralDeAjuda.anterior !== null"
+            :falhas="centralDeAjuda.falhas"
+            :caixa="inbox"
+            @desfazer="centralDeAjuda.desfazer"
+            @tentar="centralDeAjuda.tentar"
+          />
+        </section>
       </div>
-      <SalvoComDesfazer
-        v-if="!somenteVer"
-        :estado="centralDeAjuda.estado"
-        :pode-desfazer="centralDeAjuda.anterior !== null"
-        :falhas="centralDeAjuda.falhas"
-        :caixa="inbox"
-        @desfazer="centralDeAjuda.desfazer"
-        @tentar="centralDeAjuda.tentar"
-      />
     </section>
 
     <!-- Para quem cuida da tecnologia -->
@@ -945,46 +1021,33 @@ const BOTAO_CONTORNO =
       </div>
     </section>
 
-    <!-- Apagar o canal -->
-    <section
+    <!-- Apagar o canal: no fim, discreto -->
+    <div
       v-if="podeMudar"
-      class="flex flex-col gap-4 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-ruby-6 sm:flex-row sm:items-start sm:justify-between"
-      aria-labelledby="ajustes-apagar"
+      class="flex flex-col gap-1 px-2 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
       data-cartao="apagar"
     >
-      <div class="flex flex-col gap-1">
-        <h3
-          id="ajustes-apagar"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ $t(`${P}.APAGAR.TITULO`) }}
-        </h3>
-        <template v-if="ajustes.doCelular">
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t(`${P}.APAGAR.FRASE_CELULAR`) }}
-          </p>
-          <router-link
-            :to="trocarDeCelular"
-            class="inline-flex items-center self-start text-sm font-medium underline rounded min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            data-trocar-de-celular
-          >
-            {{ $t(`${P}.APAGAR.TROCAR`) }}
-          </router-link>
-        </template>
-        <p v-else class="m-0 text-sm text-n-slate-11">
-          {{ $t(`${P}.APAGAR.FRASE`) }}
-        </p>
-      </div>
       <button
         type="button"
-        class="inline-flex items-center justify-center self-start gap-2 px-4 text-sm font-semibold transition shrink-0 min-h-11 rounded-xl bg-n-solid-1 text-n-ruby-11 ring-1 ring-inset ring-n-ruby-7 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-ruby-9"
+        class="inline-flex items-center self-start gap-2 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
         data-apagar-canal
         @click="pedirParaApagar"
       >
         <span class="i-lucide-trash-2 size-4" aria-hidden="true" />
         {{ $t(`${P}.APAGAR.BOTAO`) }}
       </button>
+      <p class="m-0 text-sm text-n-slate-11">
+        {{ $t(`${P}.APAGAR.FRASE`) }}
+      </p>
+      <router-link
+        v-if="ajustes.doCelular"
+        :to="trocarDeCelular"
+        class="inline-flex items-center self-start text-sm font-medium underline rounded min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        data-trocar-de-celular
+      >
+        {{ $t(`${P}.APAGAR.TROCAR`) }}
+      </router-link>
       <ApagarCanalDialog ref="janelaDeApagar" @apagou="apagou" />
-    </section>
+    </div>
   </div>
 </template>

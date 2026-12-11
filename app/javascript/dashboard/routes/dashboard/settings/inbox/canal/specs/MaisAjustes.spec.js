@@ -242,6 +242,28 @@ describe('MaisAjustes', () => {
     expect(central.find('choice-select-stub').exists()).toBe(false);
   });
 
+  it('na frente só nome e foto; o resto em Mais opções, recolhido, dizendo o que vale hoje', async () => {
+    const { wrapper } = montar({
+      caixa: {
+        id: 9,
+        name: 'Site',
+        channel_type: 'Channel::WebWidget',
+        sender_name_type: 'professional',
+      },
+    });
+    const botao = wrapper.get('[data-abrir-opcoes]');
+
+    expect(botao.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('#ajustes-opcoes').isVisible()).toBe(false);
+    const resumo = wrapper.findAll('[data-resumo-opcao]').map(r => r.text());
+    expect(resumo).toEqual([
+      'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.OPCOES.RESUMO_NOME|{"nome":"Site"}',
+      'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.OPCOES.RESUMO_CENTRAL|{"central":"CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.CENTRAL_DE_AJUDA.NENHUMA"}',
+    ]);
+    await botao.trigger('click');
+    expect(botao.attributes('aria-expanded')).toBe('true');
+  });
+
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {
     const { wrapper } = montar({ props: { podeMudar: false } });
 
@@ -263,7 +285,7 @@ describe('MaisAjustes', () => {
     const { wrapper } = montar();
     const apagar = wrapper.get('[data-cartao="apagar"]');
 
-    expect(apagar.text()).toContain('APAGAR.FRASE_CELULAR');
+    expect(apagar.text()).toContain('APAGAR.FRASE');
     expect(apagar.get('[data-trocar-de-celular]').attributes('data-para')).toBe(
       'connection'
     );
