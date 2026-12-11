@@ -29,7 +29,6 @@ import {
   nomeDaPagina,
   siteLido,
 } from '../../utils/siteLido';
-import { oQuePrecisaDeVoce } from '../../utils/oQuePrecisaDeVoce';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -57,9 +56,22 @@ const props = defineProps({
   // #3532 — o agente aceita mudar conversando: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir`). Sem isso,
   // o caminho de cada material é o arquivo.
   podeContar: { type: Boolean, default: false },
+  // #3672/#3675 — a fila do "um problema por vez", calculada pela página (utils/oQuePrecisaDeVoce.js), que conta o
+  // tamanho dela no quadro "O que sabe": um cálculo só, num relógio só, e os dois números nunca divergem. Vazia no
+  // contratado e fora da Fase 2.
+  fila: { type: Array, default: () => [] },
+  // O relógio da página (ms): a página que não abriu e o material parado além do teto dependem da hora.
+  agora: { type: Number, default: () => Date.now() },
 });
 
-const emit = defineEmits(['fechar', 'perguntaResolvida', 'reler', 'corrigir']);
+const emit = defineEmits([
+  'fechar',
+  'perguntaResolvida',
+  'reler',
+  'corrigir',
+  // #3543 — "Ler as que faltaram" deu certo: a página tira o site da fila na hora (a continuação ainda não está na lista).
+  'continuou',
+]);
 
 const { t } = useI18n();
 const store = useStore();
@@ -89,32 +101,17 @@ const escreve = computed(() => props.podeGerenciar && !props.somenteLeitura);
 const fontePorId = id => lista.value.find(fonte => fonte.id === id) || null;
 // #3543 — o cartão das páginas de fora de um site lido inteiro leva o site (utils/siteLido.js): o texto e a ação são os
 // do site, não os do PDF. Pedido o "Ler as que faltaram", o cartão sai: o site novo já aparece na lista, lendo.
-// A página que não abriu nem na nova tentativa (`metadata.site.desistiu`, ou o prazo dela passou sem notícia) ganha o
-// cartão `site_caiu`, montado aqui: antes disso, ela fica só no relógio da linha.
-const continuados = ref([]);
-// O relógio da gaveta anda a cada 30 s (o material parado além do teto e a página que não abriu dependem da hora).
-const RELOGIO_DO_PARADO_MS = 30000;
-const relogio = ref(Date.now());
-const relogioDoParado = setInterval(() => {
-  relogio.value = Date.now();
-}, RELOGIO_DO_PARADO_MS);
-onBeforeUnmount(() => clearInterval(relogioDoParado));
 const comContinuacao = computed(() => continuadosNaLista(lista.value));
-// #3672 — a fila do "um problema por vez" é a mesma que a página conta (utils/oQuePrecisaDeVoce.js): o site que não
-// abriu de novo, o que as conferências acharam e o material que só a linha mostrava (não deu para ler, a revisão não
-// aprovou), com o passo da linha. O "1 de N" é o N da página.
-// O material do contratado é nosso (`somenteLeitura`): nada ali é passo da pessoa, e a página também não conta.
-const problemas = computed(() =>
-  props.somenteLeitura
-    ? []
-    : oQuePrecisaDeVoce({
-        fontes: lista.value,
-        problemas: props.conferencias?.problemas.value || [],
-        agora: relogio.value,
-        continuados: continuados.value,
-        fase2: props.fase2,
-      })
+// #3675 — quem só vê não ganha a fila: os cartões mandam agir, e essa pessoa não tem os botões (a página também não
+// mostra o número para ela). No lugar, uma linha diz quem resolve.
+const problemas = computed(() => (escreve.value ? props.fila : []));
+const quemCuida = computed(() =>
+  escreve.value || props.somenteLeitura ? 0 : props.fila.length
 );
+// #3675 — os materiais do cartão que está na tela: a linha deles não repete o texto e os botões.
+const mostrando = ref([]);
+const noCartao = fonte =>
+  problemas.value.length > 0 && mostrando.value.includes(fonte.id);
 // O estado da linha é o da leitura e da revisão. Duplicado, contradição e páginas de fora não reprovam: o material
 // continua em uso e o que pede a pessoa fica no cartão "um problema por vez", não na linha.
 const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
@@ -125,7 +122,7 @@ const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
 const ESTADOS_QUE_PARAM = [ESTADO_MATERIAL.LENDO, ESTADO_MATERIAL.REVISANDO];
 const paradoAlemDoTeto = fonte =>
   ESTADOS_QUE_PARAM.includes(estadoDe(fonte)) &&
-  relogio.value - Date.parse(fonte.updated_at || '') > TETO_DA_RELEITURA_MS;
+  props.agora - Date.parse(fonte.updated_at || '') > TETO_DA_RELEITURA_MS;
 
 // "Além da conversa, {nome} usa estes arquivos e sites…" só quando há arquivo ou site; sem eles, o
 // vazio já diz que sabe só o que foi contado.
@@ -248,8 +245,24 @@ const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
   });
 };
 
-const escolherArquivo = (fonteASubstituir = null) => {
+// O aviso do cartão: o que a saída escolhida fez. O cartão passa para o próximo (ou some), e sem o aviso a pessoa não
+// saberia se deu certo: ele fica no lugar do cartão, é anunciado (role="status") e recebe o foco, que senão cairia no
+// começo da página. #3543 — "Ler as que faltaram"; #3675 — "Ler de novo" e o arquivo mandado pelo cartão.
+const avisoDoCartao = ref(null);
+const textoDoAviso = ref(null);
+const avisar = async (texto, icone) => {
+  avisoDoCartao.value = { texto, icone };
+  await nextTick();
+  textoDoAviso.value?.focus();
+};
+// #3675 — o arquivo pedido pelo cartão: ao subir, um aviso diz o que acontece, porque o cartão passa para o próximo.
+const arquivoDoCartao = ref(false);
+const escolherArquivo = (
+  fonteASubstituir = null,
+  { doCartao = false } = {}
+) => {
   substituir.value = fonteASubstituir;
+  arquivoDoCartao.value = doCartao;
   seletor.value?.click();
 };
 
@@ -259,6 +272,7 @@ const aoEscolherArquivo = evento => {
   if (!arquivo) return;
   erroArquivo.value = '';
   const trocando = substituir.value;
+  const doCartao = arquivoDoCartao.value;
   if (arquivo.size > MAX_ARQUIVO) {
     erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.GRANDE');
     return;
@@ -273,7 +287,16 @@ const aoEscolherArquivo = evento => {
     });
     return;
   }
-  trocarNaGaveta(trocando, { file: arquivo });
+  trocarNaGaveta(trocando, { file: arquivo }, () => {
+    if (doCartao) {
+      avisar(
+        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO', {
+          agente: props.nome,
+        }),
+        'i-lucide-file-check'
+      );
+    }
+  });
 };
 
 const mandarSite = () => {
@@ -444,13 +467,11 @@ const resolver = async (problemaId, escolha) => {
     resolvendo.value = '';
   }
 };
-const mandarOutroDoProblema = id => escolherArquivo(fontePorId(id));
+const mandarOutroDoProblema = id =>
+  escolherArquivo(fontePorId(id), { doCartao: true });
+const mandarNovoDoProblema = () => escolherArquivo(null, { doCartao: true });
 // #3543 — "Ler as que faltaram": um site novo, só com as páginas que ficaram de fora deste, entra na lista sem tirar o
-// lido. Conta uma vaga, como qualquer site.
-// O cartão sai da tela e o site novo entra no fim da lista: o aviso fica no lugar do cartão, é anunciado e recebe o foco
-// (sem ele, o foco cairia no começo da página e a pessoa não saberia se deu certo).
-const avisoDaContinuacao = ref('');
-const textoDaContinuacao = ref(null);
+// lido. Conta uma vaga, como qualquer site. A página tira o site da fila na hora (`continuou`).
 const lerAsQueFaltaram = async (id, problemaId) => {
   const fonte = fontePorId(id);
   if (!fonte || resolvendo.value) return;
@@ -465,18 +486,31 @@ const lerAsQueFaltaram = async (id, problemaId) => {
   resolvendo.value = problemaId;
   await salvar(async () => {
     await criar({ url: fonte.reference, continuaDe: fonte.id });
-    continuados.value = [...continuados.value, fonte.id];
-    avisoDaContinuacao.value = t(
-      'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LENDO_AS_QUE_FALTARAM',
-      { n: faltaram },
-      faltaram
+    emit('continuou', fonte.id);
+    await avisar(
+      t(
+        'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LENDO_AS_QUE_FALTARAM',
+        { n: faltaram },
+        faltaram
+      ),
+      'i-lucide-globe'
     );
-    await nextTick();
-    textoDaContinuacao.value?.focus();
   });
   resolvendo.value = '';
 };
-const lerDeNovoDoProblema = id => lerDeNovo(fontePorId(id));
+const lerDeNovoDoProblema = id => {
+  const fonte = fontePorId(id);
+  if (!fonte) return;
+  salvar(async () => {
+    await relerSite(fonte);
+    await avisar(
+      t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.LER', {
+        material: nomeDaFonte(fonte),
+      }),
+      'i-lucide-rotate-cw'
+    );
+  });
+};
 const tirarDoProblema = id => pedirTirar(fontePorId(id));
 const corrigirEnderecoDoProblema = id => corrigirEndereco(fontePorId(id));
 
@@ -486,7 +520,7 @@ const tudoCerto = computed(
   () =>
     Boolean(props.conferencias?.lido.value) &&
     lista.value.length > 0 &&
-    !problemas.value.length &&
+    !props.fila.length &&
     lista.value.every(fonte => estadoDe(fonte) === ESTADO_MATERIAL.PRONTO)
 );
 </script>
@@ -611,18 +645,37 @@ const tudoCerto = computed(
     </div>
     <!-- Recebe o foco ao aparecer: é o que o leitor de tela lê, e a pessoa vê onde estava o cartão. -->
     <p
-      v-if="avisoDaContinuacao"
-      ref="textoDaContinuacao"
-      data-aviso-continuacao
+      v-if="avisoDoCartao"
+      ref="textoDoAviso"
+      data-aviso-do-cartao
       role="status"
       tabindex="-1"
       class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-teal-2 text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
     >
       <span
-        class="i-lucide-globe size-4 shrink-0 mt-0.5 text-n-teal-11"
+        :class="avisoDoCartao.icone"
+        class="size-4 shrink-0 mt-0.5 text-n-teal-11"
         aria-hidden="true"
       />
-      {{ avisoDaContinuacao }}
+      {{ avisoDoCartao.texto }}
+    </p>
+    <!-- #3675 — quem só vê: quem resolve, em vez de cartões que mandam agir sem botão. -->
+    <p
+      v-if="quemCuida"
+      data-quem-cuida
+      class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-alpha-2 text-n-slate-12"
+    >
+      <span
+        class="i-lucide-user-cog size-4 shrink-0 mt-0.5 text-n-slate-11"
+        aria-hidden="true"
+      />
+      {{
+        t(
+          'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.QUEM_CUIDA',
+          { n: quemCuida, agente: nome },
+          quemCuida
+        )
+      }}
     </p>
     <!-- #3672 — a fila aparece onde a página conta, também sem as conferências (agente de cotação): o material que não
          deu para ler e a página do site que não abriu de novo dão o passo do mesmo jeito. -->
@@ -635,12 +688,13 @@ const tudoCerto = computed(
       :resolvendo="resolvendo"
       @resolver="resolver"
       @mandar-outro="mandarOutroDoProblema"
-      @mandar-novo="escolherArquivo()"
+      @mandar-novo="mandarNovoDoProblema"
       @ler-as-que-faltaram="lerAsQueFaltaram"
       @ler-de-novo="lerDeNovoDoProblema"
       @tirar="tirarDoProblema"
       @corrigir="emit('corrigir')"
       @corrigir-endereco="corrigirEnderecoDoProblema"
+      @mostrando="mostrando = $event"
     />
     <template v-if="conferencias">
       <p
@@ -693,8 +747,9 @@ const tudoCerto = computed(
         :relendo="fonte.id in relendo"
         :estado="estadoDe(fonte)"
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
-        :agora="relogio"
+        :agora="agora"
         :continuado="comContinuacao.has(fonte.id)"
+        :no-cartao="noCartao(fonte)"
         :pode-gerenciar="escreve"
         :pode-contar="podeContar"
         :mantido="somenteLeitura"

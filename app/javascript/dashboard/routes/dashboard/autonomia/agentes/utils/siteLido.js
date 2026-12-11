@@ -49,6 +49,19 @@ export const dominioDoSite = endereco => {
   }
 };
 
+// #3675 — "https://www.loja.com.br/precos/?utm_source=ig" → "loja.com.br/precos": o site que não foi lido inteiro (não
+// deu para ler, ou foi lido antes do #3543) aparece sem https://, www nem ?utm=. O caminho fica, para duas páginas do
+// mesmo site não virarem o mesmo nome.
+export const enderecoCurto = endereco => {
+  try {
+    const { pathname } = new URL(endereco);
+    const caminho = pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+    return `${dominioDoSite(endereco)}${caminho}`;
+  } catch {
+    return endereco || '';
+  }
+};
+
 // A última parte do caminho como está, sem inventar maiúscula (ajuste 4 do Rodrigo, 10/12/2026):
 // "/blog/whatsapp-oficial" → "whatsapp-oficial". O mesmo nome que o servidor dá à seção da página sem título.
 const ultimaParteDe = url => {

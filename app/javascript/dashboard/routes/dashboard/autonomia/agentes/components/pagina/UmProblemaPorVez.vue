@@ -52,6 +52,8 @@ const emit = defineEmits([
   'tirar',
   'corrigir',
   'corrigirEndereco',
+  // #3675 — os materiais do cartão que está na tela: a linha deles, na lista abaixo, não repete o passo.
+  'mostrando',
 ]);
 
 const { t, locale } = useI18n();
@@ -68,7 +70,9 @@ watch(
   () => atual.value?.id,
   () => {
     escolha.value = null;
-  }
+    emit('mostrando', atual.value?.fontes || []);
+  },
+  { immediate: true }
 );
 
 const pular = () => {
@@ -212,6 +216,8 @@ const textoDoMaterial = computed(() => {
   }
   return t('AGENTS.JORNADA.PAGINA.SABE.FALHA_TEXTO', { nome: props.nome });
 });
+// #3675 — o site que não deixa ler: depois de contar na conversa, "Já contei, pode tirar este site".
+const jaContei = computed(() => Boolean(motivoDoMaterial.value?.jaContei));
 const acoesDoMaterial = computed(() =>
   motivoDoMaterial.value
     ? motivoDoMaterial.value.acoes.map(acao => ({
@@ -249,8 +255,21 @@ const TEXTOS_DO_SITE = {
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.TEXTO_TAMANHO', d, d.fora),
   caiuTitulo: d =>
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TITULO', d, d.caiu),
+  // #3675 — "{agente} já usa as outras 4" ou, com uma só lida, "já usa a página que você colou" (plural pelas lidas, como
+  // na linha); o resto do texto, pelas que não abriram.
   caiuTexto: d =>
-    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO', d, d.caiu),
+    t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO',
+      {
+        ...d,
+        usa: t(
+          'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.JA_USA',
+          { nome: d.agente, lidas: d.lidas },
+          d.lidas
+        ),
+      },
+      d.caiu
+    ),
   // #3672 — onde não há conversa (agente de cotação), o passo é ler de novo ou mandar um arquivo.
   caiuTextoSemConversa: d =>
     t(
@@ -428,6 +447,15 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             @click="agirNoMaterial(item.acao)"
           >
             {{ item.rotulo }}
+          </AgenteBotao>
+          <AgenteBotao
+            v-if="jaContei"
+            :data-acao="ACAO.JA_CONTEI"
+            variante="fantasma"
+            icone="i-lucide-trash-2"
+            @click="emit('tirar', material.id)"
+          >
+            {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
           </AgenteBotao>
         </template>
         <template v-else-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
