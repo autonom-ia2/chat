@@ -111,7 +111,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
-  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend' do
+  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend', :aggregate_failures do
     account.enable_features!('agente_voz_live')
     bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa.\n#{"Detalhe do produto.\n" * 4_500}")
 
