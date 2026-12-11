@@ -32,6 +32,26 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
+  # #3642 A1: o que as ferramentas devolveram depois que a agente deixou de esperar fica no registro, sem apagar o resto.
+  it 'marca até quando a Ponte espera as ferramentas no fim, para a varredura não pedir o turno antes' do
+    call = create(:call, account: account, inbox: inbox, provider: :waha, provider_call_id: 'C3642b', meta: {})
+
+    freeze_time do
+      described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').esperar_tardios(20)
+
+      expect(call.reload.meta[described_class::TARDIOS_ATE]).to eq(Time.zone.now.to_i + 20 + described_class::MARGEM_DOS_TARDIOS)
+    end
+  end
+
+  it 'guarda os resultados tardios no registro da ligação, ao lado do que já estava lá' do
+    call.merge_meta!('custo_ia' => 0.1)
+    tardios = [{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }]
+
+    described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').guardar_tardios(tardios)
+
+    expect(call.reload.meta).to include('custo_ia' => 0.1, Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+  end
+
   it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')
