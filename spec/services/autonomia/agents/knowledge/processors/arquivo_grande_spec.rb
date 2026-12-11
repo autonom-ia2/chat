@@ -131,7 +131,9 @@ RSpec.describe 'Processadores: o arquivo maior que o teto' do # rubocop:disable 
       it 'gives the blocks of what was read' do
         docx.new(material).extract
 
-        expect(material.blocos.pluck(:texto)).to include('Item 30 do manual').and(exclude('Item 31 do manual'))
+        textos = material.blocos.pluck(:texto).join("\n")
+        expect(textos).to include('Item 30 do manual')
+        expect(textos).not_to include('Item 31 do manual')
       end
 
       it 'leaves nothing out of a document that fits' do
@@ -161,7 +163,9 @@ RSpec.describe 'Processadores: o arquivo maior que o teto' do # rubocop:disable 
         stub_const("#{leitura}::PEDACO", 256)
         stub_const("#{docx}::MAX_XML", documento.index('Item 21 '))
 
-        expect(docx.new(material).extract).to include('Item 19 do manual').and(exclude('Item 21 do manual'))
+        texto = docx.new(material).extract
+        expect(texto).to include('Item 19 do manual')
+        expect(texto).not_to include('Item 21 do manual')
         expect(material.paginas_de_fora).to include('unidade' => 'parte')
       end
 
@@ -200,7 +204,7 @@ RSpec.describe 'Processadores: o arquivo maior que o teto' do # rubocop:disable 
     end
 
     def tamanho_do_que_o_roo_le(bytes)
-      Zip::File.open_buffer(bytes) { |zip| zip.entries.select { |entry| entry.name.end_with?('.xml', '.rels') }.sum(&:size) }
+      Zip::File.open_buffer(StringIO.new(bytes)).entries.select { |entry| entry.name.end_with?('.xml', '.rels') }.sum(&:size)
     end
 
     # A foto dentro da planilha não é aberta pelo Roo: não conta no teto.
