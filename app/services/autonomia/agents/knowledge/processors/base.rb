@@ -15,8 +15,10 @@ module Autonomia
           MAX_CARACTERES = 5_000_000
           # #3540 — o "Parei em …" do cartão: o último trecho lido, até este tamanho.
           MAX_DO_ATE = 80
-          # #3540 — bytes de XML lidos entre um GC menor e outro (#aliviar_memoria).
-          GC_A_CADA = 50_000
+          # #3540 — bytes de XML lidos entre um GC menor e outro (#aliviar_memoria). Medido no M4 com um Word sintético de 50 MB
+          # (300 MB de XML, lido até o teto de texto): 50 KB dá ~25 s e pico de ~145 MB; 100 KB, ~19,5 s e ~120–145 MB; sem GC
+          # forçado (ou de 1 MB para cima), ~19,5 s e ~250 MB.
+          GC_A_CADA = 100_000
           # #3540 — o anexo que não é o ActiveStorage (o arquivo do link, o anexo do Guia, o upload do agente do post) também
           # entrega em pedaços no `download` com bloco (#with_tempfile), por aqui.
           PEDACO_DO_DOWNLOAD = 64 * 1024
