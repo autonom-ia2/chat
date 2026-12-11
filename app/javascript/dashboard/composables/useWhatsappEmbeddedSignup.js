@@ -45,10 +45,11 @@ export const SIGNUP_TIMEOUT_CODE = 'WHATSAPP_SIGNUP_TIMEOUT';
 export function useWhatsappEmbeddedSignup() {
   const { t } = useI18n();
   const isAuthenticating = ref(false);
-  // #3651: ends the run in progress as a cancel (resolves `null`), so the caller can open the popup again when the
-  // first one got lost behind the page.
-  let cancelCurrent = () => {};
-  const cancelEmbeddedSignup = () => cancelCurrent();
+  // #3651: opens Meta's popup again inside the run in progress, for when the first one got lost behind the page. Both
+  // popups stay valid: the first auth code to arrive, from either of them, is the one used, so finishing the old popup
+  // still connects the number.
+  let reopenCurrent = () => {};
+  const reopenEmbeddedSignup = () => reopenCurrent();
 
   const runEmbeddedSignup = () => {
     if (isAuthenticating.value) return Promise.resolve(null);
@@ -73,10 +74,13 @@ export function useWhatsappEmbeddedSignup() {
         clearTimeout(finishTimeoutId);
         window.removeEventListener('message', messageHandler);
         isAuthenticating.value = false;
-        cancelCurrent = () => {};
+        reopenCurrent = () => {};
         fn(value);
       };
-      cancelCurrent = () => settle(resolve, null);
+
+      // Popups opened in this run and not answered yet: closing one while another is still open is not a cancel.
+      let openPopups = 0;
+      let reopened = false;
 
       const failWithTimeout = () => {
         // Name what is missing: this is the difference between a silent hang
@@ -131,6 +135,9 @@ export function useWhatsappEmbeddedSignup() {
           isCoexistence = coexistenceSignal(result);
           resolveIfReady();
         } else if (result.type === SIGNUP_RESULT.CANCEL) {
+          // After a reopen, a bare CANCEL may come from the popup the person abandoned: the FB.login callbacks decide
+          // the cancel then, once no popup of this run is left open.
+          if (reopened) return;
           settle(resolve, null);
         } else if (result.type === SIGNUP_RESULT.ERROR) {
           // classifySignupEvent reads Meta's reason from data.data.error_message.
@@ -143,20 +150,22 @@ export function useWhatsappEmbeddedSignup() {
 
       window.addEventListener('message', messageHandler);
 
-      (async () => {
+      const askForCode = async () => {
+        openPopups += 1;
         try {
-          await setupFacebookSdk(
-            window.chatwootConfig?.whatsappAppId,
-            window.chatwootConfig?.whatsappApiVersion
-          );
-          authCode = await initWhatsAppEmbeddedSignup(
+          const code = await initWhatsAppEmbeddedSignup(
             window.chatwootConfig?.whatsappConfigurationId
           );
+          openPopups -= 1;
+          if (settled || authCode) return;
+          authCode = code;
           resolveIfReady();
           if (!settled) {
             finishTimeoutId = setTimeout(failWithTimeout, FINISH_AFTER_CODE_MS);
           }
         } catch (error) {
+          openPopups -= 1;
+          if (settled || authCode || openPopups > 0) return;
           // FB.login() rejects with 'Login cancelled' when the user dismisses
           // the popup — treat it as a cancel rather than an error.
           if (error.message === 'Login cancelled' && businessData) {
@@ -170,9 +179,28 @@ export function useWhatsappEmbeddedSignup() {
             settle(reject, error);
           }
         }
+      };
+
+      (async () => {
+        try {
+          await setupFacebookSdk(
+            window.chatwootConfig?.whatsappAppId,
+            window.chatwootConfig?.whatsappApiVersion
+          );
+        } catch (error) {
+          settle(reject, error);
+          return;
+        }
+        if (settled) return;
+        reopenCurrent = () => {
+          if (settled || authCode) return;
+          reopened = true;
+          askForCode();
+        };
+        askForCode();
       })();
     });
   };
 
-  return { isAuthenticating, runEmbeddedSignup, cancelEmbeddedSignup };
+  return { isAuthenticating, runEmbeddedSignup, reopenEmbeddedSignup };
 }

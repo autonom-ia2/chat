@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
-import { telefoneComBandeira } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import { telefoneNoTexto } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
@@ -45,7 +45,7 @@ const copiar = async () => {
 };
 
 const numeroInteiro = computed(() =>
-  String(telefoneComBandeira(props.numero || '').numero || '')
+  String(telefoneNoTexto(props.numero || '') || '')
     .replaceAll(' ', ' ')
     .replaceAll('-', '‑')
 );
@@ -76,18 +76,14 @@ const passosDoTeste = computed(() => [
       data-falta-um-passo
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
-      <AvisoDaJornada
-        v-if="naoChegou"
-        data-nao-chegou-aviso
-        alerta
-        :titulo="tk('NAO_CHEGOU.TITULO')"
-        :texto="tk('NAO_CHEGOU.TEXTO')"
-      />
+      <!-- O teste que não deu vira o mesmo aviso, em alerta: um só, com o endereço a conferir logo abaixo. -->
       <AvisoDaJornada
         v-if="endereco"
-        icone="i-lucide-clipboard-paste"
-        :titulo="tk('COLE.TITULO')"
-        :texto="tk('COLE.TEXTO')"
+        :data-nao-chegou-aviso="naoChegou || null"
+        :alerta="naoChegou"
+        :icone="naoChegou ? '' : 'i-lucide-clipboard-paste'"
+        :titulo="naoChegou ? tk('NAO_CHEGOU.TITULO') : tk('COLE.TITULO')"
+        :texto="naoChegou ? tk('NAO_CHEGOU.TEXTO') : tk('COLE.TEXTO')"
       >
         <div
           data-endereco-da-twilio

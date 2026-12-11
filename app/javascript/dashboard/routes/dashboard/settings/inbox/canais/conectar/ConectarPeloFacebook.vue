@@ -29,6 +29,7 @@ import {
 } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
+import { useJanelaEscondida } from './useJanelaEscondida';
 import BotaoDaJornada from './BotaoDaJornada.vue';
 import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
@@ -42,7 +43,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { runEmbeddedSignup, cancelEmbeddedSignup } = useWhatsappEmbeddedSignup();
+const { runEmbeddedSignup, reopenEmbeddedSignup } = useWhatsappEmbeddedSignup();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.${chave}`, valores);
@@ -79,8 +80,11 @@ const canalDoNumero = computed(() => {
   const digitos = soDigitosDoTelefone(numeroRepetido.value);
   if (!digitos) return null;
   return (
+    // Só o oficial: é ele que a Meta recusa repetir. O do celular com o mesmo número não é "este canal".
     caixas.value.find(
-      caixa => soDigitosDoTelefone(caixa.phone_number || '') === digitos
+      caixa =>
+        caixa.channel_type === INBOX_TYPES.WHATSAPP &&
+        soDigitosDoTelefone(caixa.phone_number || '') === digitos
     ) || null
   );
 });
@@ -147,24 +151,10 @@ const conferir = ({ antes = [], id = null }) => {
   };
   rodada();
 };
-// A janela do Facebook pode ficar atrás da tela (ou, no celular, em outra aba). Depois de um tempo, a tela oferece abrir
-// de novo: encerra a tentativa que ficou perdida e começa outra.
-const NAO_VE_A_JANELA = 20 * 1000;
-const naoVeAJanela = ref(false);
-let esperaDaJanela = null;
-let reabrindo = false;
-watch(estado, agora => {
-  clearTimeout(esperaDaJanela);
-  naoVeAJanela.value = false;
-  if (agora === 'janela')
-    esperaDaJanela = setTimeout(() => {
-      naoVeAJanela.value = true;
-    }, NAO_VE_A_JANELA);
-});
-const abrirAJanelaDeNovo = () => {
-  reabrindo = true;
-  cancelEmbeddedSignup();
-};
+const { naoVeAJanela, abrirAJanelaDeNovo } = useJanelaEscondida(
+  computed(() => estado.value === 'janela'),
+  reopenEmbeddedSignup
+);
 
 // Quem usa o teclado não perde o lugar: quando a tela muda de estado, o foco vai para a primeira ação do aviso novo.
 const quadro = ref(null);
@@ -176,7 +166,6 @@ watch(estado, async () => {
 onBeforeUnmount(() => {
   naTela = false;
   pararDeConferir();
-  clearTimeout(esperaDaJanela);
 });
 
 const conectar = async () => {
@@ -191,7 +180,6 @@ const conectar = async () => {
   try {
     credenciais = await runEmbeddedSignup();
   } catch (erro) {
-    reabrindo = false;
     if (erro?.code === SIGNUP_TIMEOUT_CODE) {
       if (antes) conferir({ antes });
       else estado.value = 'nao-confirmou';
@@ -201,12 +189,9 @@ const conectar = async () => {
     estado.value = 'falhou';
     return;
   }
-  // A pessoa fechou a janela, ou o navegador não deixou abrir. Quem pediu para abrir de novo ganha outra janela.
-  const deNovo = reabrindo;
-  reabrindo = false;
+  // A pessoa fechou a janela, ou o navegador não deixou abrir.
   if (!credenciais) {
-    estado.value = deNovo ? 'inicio' : 'fechou';
-    if (deNovo) conectar();
+    estado.value = 'fechou';
     return;
   }
 
@@ -447,7 +432,13 @@ const comBotaoDoFacebook = computed(
               })
             : tk('REPETIDO.AVISO_TITULO_SEM_NUMERO')
         "
-        :texto="tk('REPETIDO.AVISO_TEXTO')"
+        :texto="
+          canalDoNumero
+            ? tk('REPETIDO.AVISO_TEXTO_DESTA_CONTA', {
+                nome: canalDoNumero.name,
+              })
+            : tk('REPETIDO.AVISO_TEXTO_OUTRA_CONTA')
+        "
       >
         <template #acoes>
           <BotaoDaJornada
@@ -462,11 +453,12 @@ const comBotaoDoFacebook = computed(
             }"
             :rotulo="tk('REPETIDO.ABRIR_O_CANAL', { nome: canalDoNumero.name })"
           />
-          <BotaoDaJornada
+          <PedirAjudaAEquipe
             v-else
-            data-ver-canais
-            :para="listaDeCanais"
-            :rotulo="tk('VER_CANAIS')"
+            motivo="NUMERO_EM_OUTRO_CANAL"
+            oficial
+            principal
+            :numero="numeroRepetido"
           />
           <BotaoDaJornada
             data-escolher-outro
@@ -474,17 +466,6 @@ const comBotaoDoFacebook = computed(
             icone="i-ri-facebook-circle-fill"
             :rotulo="tk('REPETIDO.OUTRO_NUMERO')"
             @click="conectar"
-          />
-        </template>
-        <template v-if="!canalDoNumero" #rodape>
-          <p class="m-0 text-base leading-relaxed text-n-slate-12">
-            {{ tk('REPETIDO.OUTRA_CONTA') }}
-          </p>
-          <PedirAjudaAEquipe
-            motivo="NUMERO_EM_OUTRO_CANAL"
-            oficial
-            discreto
-            :numero="numeroRepetido"
           />
         </template>
       </AvisoDaJornada>

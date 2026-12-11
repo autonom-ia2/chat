@@ -661,7 +661,7 @@
           },
           "MODELO": {
             "TITULO": "Create a ready-made message",
-            "TEXTO": "To message a customer who hasn't written in the last 24 hours, WhatsApp only accepts a ready-made message it approved beforehand."
+            "TEXTO": "To message first a customer who hasn't written in over a day, WhatsApp asks for a ready-made message, approved beforehand."
           }
         },
         "SEM_EQUIPE": {
@@ -684,6 +684,8 @@
             "TITULO": "Almost there. The number registration still needs to be finished",
             "APOIO": "The channel is created. Facebook still asks to finish registering the number.",
             "APOIO_DOIS": "The channel is created. Two steps left: finish registering the number and pick who answers.",
+            "APOIO_SUPORTE": "The channel is created. Meta still needs to release the number, and support handles it with you.",
+            "APOIO_SUPORTE_DOIS": "The channel is created. Meta still needs to release the number, with support, and you need to pick who answers.",
             "AVISO_TITULO": "Until then, messages don't arrive here",
             "AVISO_TEXTO": "Tap Finish the registration and sign in with the business Facebook again. It takes a minute.",
             "VER": "Finish registration",
@@ -696,7 +698,12 @@
             "FALHOU_TITULO": "The number registration was not finished",
             "FALHOU_TEXTO": "Most often, the Facebook account that signed in is not the business manager's. Try again with the right Facebook or ask support for help.",
             "VER_RESPOSTA": "See what Facebook answered",
-            "SUPORTE_TEXTO": "Meta has not released this number yet. Support checks it with you and sorts it out."
+            "SUPORTE_TEXTO": "Meta has not released this number yet. Support checks it with you and sorts it out.",
+            "SEM_FACEBOOK_TITULO": "The Facebook window didn't load",
+            "SEM_FACEBOOK_TEXTO": "Check your internet and tap Finish the registration again. If it doesn't open, try another browser, like Google Chrome, or ask support for help.",
+            "LISTA_TITULO": "The number registration is done",
+            "LISTA_TEXTO": "This screen still needs to refresh. Tap Refresh the screen.",
+            "ATUALIZAR": "Refresh the screen"
           },
           "DO_APLICATIVO": {
             "TITULO": "Chats from the WhatsApp Business app are arriving",
@@ -726,8 +733,8 @@
               "NAO_CHEGOU": "It didn't arrive. See the step again"
             },
             "NAO_CHEGOU": {
-              "TITULO": "The message didn't arrive?",
-              "TEXTO": "In the Twilio console, check that the address below is pasted in \"When a message comes in\" and that you saved. Then run the test again."
+              "TITULO": "The message didn't arrive. Check the address in Twilio",
+              "TEXTO": "In the Twilio console, the address below must be pasted in \"When a message comes in\", and saved. Check it, save, and run the test again."
             }
           }
         }
@@ -809,10 +816,10 @@
           "APOIO": "Nothing was created.",
           "AVISO_TITULO": "The number {numero} is already connected to a channel",
           "AVISO_TITULO_SEM_NUMERO": "This number is already connected to a channel",
-          "AVISO_TEXTO": "A number works in only one channel at a time. Check whether it is already in your channel list, or pick another number on Facebook.",
           "OUTRO_NUMERO": "Pick another number",
-          "OUTRA_CONTA": "Can't find it in your list? It may be connected in another account. Support checks it for you.",
-          "ABRIR_O_CANAL": "Open the {nome} channel"
+          "ABRIR_O_CANAL": "Open the {nome} channel",
+          "AVISO_TEXTO_DESTA_CONTA": "It is already in the {nome} channel, in this account. Open the channel to use it, or pick another number on Facebook.",
+          "AVISO_TEXTO_OUTRA_CONTA": "We didn't find this number in this account's channels: it must be connected in another account. Support checks it and releases it for you."
         },
         "SEM_FACEBOOK": {
           "APOIO": "The Facebook window still needs to load.",
@@ -894,7 +901,36 @@
           },
           "CONTINUAR": "Check and continue"
         },
-        "META_PARTE": "Part {atual} of {total}"
+        "META_PARTE": "Part {atual} of {total}",
+        "MANUAL": {
+          "DETAILS": {
+            "PHONE_ID_LABEL": "Phone number ID",
+            "WABA_PLACEHOLDER": "Paste the WhatsApp Business account ID"
+          },
+          "REVIEW": {
+            "TITLE": "Name the channel",
+            "DESCRIPTION": "Check the number and choose how your team will see this channel.",
+            "PHONE_ID": "Phone number ID",
+            "INBOX_NAME": "Channel name",
+            "INBOX_NAME_HELP": "We suggest the business name on Meta. You can change it."
+          },
+          "VERIFY": {
+            "TITLE": "Checking the connection",
+            "DESCRIPTION": "We check with Meta that the number already sends and receives messages. It takes a few seconds.",
+            "NUMBER_ACCESS": "Number",
+            "TEMPLATE_ACCESS": "Message templates",
+            "CALLBACK": "Incoming messages",
+            "WEBHOOK_URL": "Address that receives Meta's messages",
+            "COMPLETE": "Ready",
+            "PENDING": "Checking…",
+            "SUCCESS": "The number is connected. Next, choose who answers."
+          },
+          "ACTIONS": {
+            "CONNECT": "Create the channel",
+            "RETRY_WEBHOOK": "Check again",
+            "CONTINUE": "Continue"
+          }
+        }
       }
     }
   }

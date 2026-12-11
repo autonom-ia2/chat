@@ -661,7 +661,7 @@
           },
           "MODELO": {
             "TITULO": "Criar uma mensagem pronta",
-            "TEXTO": "Para chamar um cliente que não te escreveu nas últimas 24 horas, o WhatsApp só aceita mensagem pronta, aprovada por ele antes."
+            "TEXTO": "Para falar primeiro com um cliente que não escreve há mais de um dia, o WhatsApp pede uma mensagem pronta, aprovada antes."
           }
         },
         "SEM_EQUIPE": {
@@ -684,6 +684,8 @@
             "TITULO": "Quase lá. Falta concluir o cadastro do número",
             "APOIO": "O canal está criado. O Facebook ainda pede para concluir o cadastro do número.",
             "APOIO_DOIS": "O canal está criado. Faltam dois passos: concluir o cadastro do número e escolher quem atende.",
+            "APOIO_SUPORTE": "O canal está criado. A Meta ainda precisa liberar o número, e o suporte cuida disso com você.",
+            "APOIO_SUPORTE_DOIS": "O canal está criado. Falta a Meta liberar o número, com o suporte, e escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
             "AVISO_TEXTO": "Toque em Concluir o cadastro e entre com o Facebook da empresa de novo. Leva um minuto.",
             "VER": "Concluir o cadastro",
@@ -696,7 +698,12 @@
             "FALHOU_TITULO": "O cadastro do número não foi concluído",
             "FALHOU_TEXTO": "O mais comum: o Facebook que entrou não é o de quem cuida da empresa. Tente de novo com o Facebook certo ou peça ajuda ao suporte.",
             "VER_RESPOSTA": "Ver o que o Facebook respondeu",
-            "SUPORTE_TEXTO": "A Meta ainda não liberou este número. O suporte confere com você e resolve."
+            "SUPORTE_TEXTO": "A Meta ainda não liberou este número. O suporte confere com você e resolve.",
+            "SEM_FACEBOOK_TITULO": "A janela do Facebook não carregou",
+            "SEM_FACEBOOK_TEXTO": "Confira a internet e toque em Concluir o cadastro de novo. Se não abrir, tente em outro navegador, como o Google Chrome, ou peça ajuda ao suporte.",
+            "LISTA_TITULO": "O cadastro do número foi concluído",
+            "LISTA_TEXTO": "Falta esta tela se atualizar. Toque em Atualizar a tela.",
+            "ATUALIZAR": "Atualizar a tela"
           },
           "DO_APLICATIVO": {
             "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
@@ -726,8 +733,8 @@
               "NAO_CHEGOU": "Não chegou. Ver o passo de novo"
             },
             "NAO_CHEGOU": {
-              "TITULO": "A mensagem não chegou?",
-              "TEXTO": "Confira no painel da Twilio se o endereço abaixo está colado em \"When a message comes in\" e se você salvou. Depois, faça o teste de novo."
+              "TITULO": "A mensagem não chegou. Confira o endereço na Twilio",
+              "TEXTO": "No painel da Twilio, o endereço abaixo precisa estar colado em \"When a message comes in\", e salvo. Confira, salve e faça o teste de novo."
             }
           }
         }
@@ -809,10 +816,10 @@
           "APOIO": "Nada foi criado.",
           "AVISO_TITULO": "O número {numero} já está conectado em um canal",
           "AVISO_TITULO_SEM_NUMERO": "Este número já está conectado em um canal",
-          "AVISO_TEXTO": "Um número só funciona em um canal por vez. Veja se ele já está na sua lista de canais, ou escolha outro número no Facebook.",
           "OUTRO_NUMERO": "Escolher outro número",
-          "OUTRA_CONTA": "Não achou na sua lista? Ele pode estar ligado em outra conta. O suporte confere para você.",
-          "ABRIR_O_CANAL": "Abrir o canal {nome}"
+          "ABRIR_O_CANAL": "Abrir o canal {nome}",
+          "AVISO_TEXTO_DESTA_CONTA": "Ele já está no canal {nome}, nesta conta. Abra o canal para usar, ou escolha outro número no Facebook.",
+          "AVISO_TEXTO_OUTRA_CONTA": "Não achamos este número nos canais desta conta: ele deve estar ligado em outra conta. O suporte confere e libera para você."
         },
         "SEM_FACEBOOK": {
           "APOIO": "Falta a janela do Facebook carregar.",
@@ -894,7 +901,36 @@
           },
           "CONTINUAR": "Conferir e continuar"
         },
-        "META_PARTE": "Parte {atual} de {total}"
+        "META_PARTE": "Parte {atual} de {total}",
+        "MANUAL": {
+          "DETAILS": {
+            "PHONE_ID_LABEL": "ID do número de telefone",
+            "WABA_PLACEHOLDER": "Cole o ID da conta do WhatsApp Business"
+          },
+          "REVIEW": {
+            "TITLE": "Dê um nome ao canal",
+            "DESCRIPTION": "Confira o número e escolha como sua equipe vai ver este canal.",
+            "PHONE_ID": "ID do número de telefone",
+            "INBOX_NAME": "Nome do canal",
+            "INBOX_NAME_HELP": "Sugerimos o nome da empresa na Meta. Você pode trocar."
+          },
+          "VERIFY": {
+            "TITLE": "Conferindo a conexão",
+            "DESCRIPTION": "Conferimos com a Meta se o número já manda e recebe mensagens. Leva poucos segundos.",
+            "NUMBER_ACCESS": "Número",
+            "TEMPLATE_ACCESS": "Mensagens prontas",
+            "CALLBACK": "Mensagens que chegam",
+            "WEBHOOK_URL": "Endereço que recebe as mensagens da Meta",
+            "COMPLETE": "Pronto",
+            "PENDING": "Conferindo…",
+            "SUCCESS": "O número está conectado. Falta escolher quem atende."
+          },
+          "ACTIONS": {
+            "CONNECT": "Criar o canal",
+            "RETRY_WEBHOOK": "Conferir de novo",
+            "CONTINUE": "Continuar"
+          }
+        }
       }
     }
   }

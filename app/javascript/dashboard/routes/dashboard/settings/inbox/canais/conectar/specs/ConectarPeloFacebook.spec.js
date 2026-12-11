@@ -11,7 +11,7 @@ vi.mock('vue-i18n', async () => {
   return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
 });
 
-const { rota, replace, rodar, cancelar, prepararSdk } = vi.hoisted(() => ({
+const { rota, replace, rodar, reabrir, prepararSdk } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_page_channel',
     params: { accountId: '7', sub_page: 'whatsapp' },
@@ -19,7 +19,7 @@ const { rota, replace, rodar, cancelar, prepararSdk } = vi.hoisted(() => ({
   },
   replace: vi.fn(),
   rodar: vi.fn(),
-  cancelar: vi.fn(),
+  reabrir: vi.fn(),
   prepararSdk: vi.fn(),
 }));
 vi.mock('vue-router', () => ({
@@ -30,7 +30,7 @@ vi.mock('dashboard/composables/useWhatsappEmbeddedSignup', () => ({
   SIGNUP_TIMEOUT_CODE: 'WHATSAPP_SIGNUP_TIMEOUT',
   useWhatsappEmbeddedSignup: () => ({
     runEmbeddedSignup: rodar,
-    cancelEmbeddedSignup: cancelar,
+    reopenEmbeddedSignup: reabrir,
   }),
 }));
 vi.mock('../../../channels/whatsapp/utils', () => ({
@@ -155,8 +155,34 @@ describe('ConectarPeloFacebook', () => {
     expect(wrapper.find('[data-repetido]').text()).toContain(
       'O número +55 11 90000-0002 já está conectado em um canal'
     );
-    expect(wrapper.find('[data-ver-canais]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Ele pode estar ligado em outra conta');
+    // Sem canal desta conta com o número, a saída principal é o suporte.
+    expect(wrapper.find('[data-repetido] [data-pedir-ajuda]').exists()).toBe(
+      true
+    );
+    expect(wrapper.text()).toContain('deve estar ligado em outra conta');
+  });
+
+  it('o número está no WhatsApp do celular desta conta: não é "este canal"', async () => {
+    rodar.mockResolvedValue(CREDENCIAIS);
+    criar.mockRejectedValue({
+      response: {
+        data: { code: 'phone_number_taken', phone_number: '+5511900000002' },
+      },
+    });
+    const wrapper = await montar();
+    estado.caixas = [
+      {
+        id: 51,
+        name: 'Celular da loja',
+        channel_type: 'Channel::Api',
+        phone_number: '+5511900000002',
+      },
+    ];
+    await conectar(wrapper);
+    expect(wrapper.find('[data-abrir-o-canal]').exists()).toBe(false);
+    expect(wrapper.find('[data-repetido] [data-pedir-ajuda]').exists()).toBe(
+      true
+    );
   });
 
   it('o número já está num canal desta conta: o botão abre esse canal', async () => {
@@ -171,20 +197,24 @@ describe('ConectarPeloFacebook', () => {
     await conectar(wrapper);
     const botao = wrapper.find('[data-abrir-o-canal]');
     expect(botao.text()).toContain('Abrir o canal Loja WhatsApp');
-    expect(wrapper.find('[data-ver-canais]').exists()).toBe(false);
+    expect(wrapper.find('[data-repetido]').text()).toContain(
+      'Ele já está no canal Loja WhatsApp, nesta conta'
+    );
+    expect(wrapper.find('[data-repetido] [data-pedir-ajuda]').exists()).toBe(
+      false
+    );
   });
 
-  it('a janela do Facebook sumiu: depois de um tempo, abre de novo', async () => {
+  it('a janela do Facebook sumiu: depois de um tempo, abre de novo na mesma tentativa', async () => {
     vi.useFakeTimers();
-    let primeira;
+    let terminar;
     rodar.mockImplementationOnce(
       () =>
         new Promise(resolve => {
-          primeira = resolve;
+          terminar = resolve;
         })
     );
-    rodar.mockImplementationOnce(() => new Promise(() => {}));
-    cancelar.mockImplementation(() => primeira(null));
+    reabrir.mockReset();
     const wrapper = await montar();
     await conectar(wrapper);
     expect(estadoDaTela(wrapper)).toBe('janela');
@@ -192,10 +222,18 @@ describe('ConectarPeloFacebook', () => {
     await vi.advanceTimersByTimeAsync(20 * 1000);
     await wrapper.find('[data-nao-ve-a-janela] button').trigger('click');
     await flushPromises();
-    expect(cancelar).toHaveBeenCalled();
-    expect(rodar).toHaveBeenCalledTimes(2);
+    expect(reabrir).toHaveBeenCalledTimes(1);
+    expect(rodar).toHaveBeenCalledTimes(1);
     expect(estadoDaTela(wrapper)).toBe('janela');
-    expect(wrapper.find('[data-fechou]').exists()).toBe(false);
+    expect(wrapper.find('[data-nao-ve-a-janela]').exists()).toBe(false);
+    // A janela nova também pode se perder: a oferta volta.
+    await vi.advanceTimersByTimeAsync(20 * 1000);
+    expect(wrapper.find('[data-nao-ve-a-janela]').exists()).toBe(true);
+    // Terminar em qualquer uma das janelas conecta.
+    criar.mockResolvedValue({ id: 50 });
+    terminar(CREDENCIAIS);
+    await flushPromises();
+    expect(replace).toHaveBeenCalled();
     vi.useRealTimers();
   });
 
