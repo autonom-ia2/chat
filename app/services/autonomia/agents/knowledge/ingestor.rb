@@ -30,8 +30,9 @@ module Autonomia
         # sai e a nova vira `ready`, de uma vez. A falha no meio apaga os pendentes desta leitura, e a geração anterior fica
         # como estava, como antes. 480 são 5 chamadas cheias da API (EmbeddingService::EMBED_BATCH_SIZE, 96).
         LOTE = 480
-        # A leitura dona do trecho pendente (o sync_token dela), no metadata, até a promoção: duas leituras da mesma fonte
-        # (a releitura pedida no meio de outra) gravam pendentes ao mesmo tempo, e cada uma só promove ou apaga os seus.
+        # A execução dona do trecho pendente, no metadata, até a promoção: duas leituras da mesma fonte (a releitura pedida no
+        # meio de outra, ou o mesmo job entregue duas vezes, com o mesmo token) gravam pendentes ao mesmo tempo, e cada uma só
+        # promove ou apaga os seus.
         LEITURA = 'leitura'.freeze
 
         def initialize(source:, token:)
@@ -42,6 +43,7 @@ module Autonomia
           # Resolve o modelo/coluna UMA vez por ingestão: embed e write usam o MESMO modelo, mesmo se a
           # config global virar no meio (coerência dimensão↔coluna). Backfill pode injetar override aqui.
           @model = Config.active_embedding_model
+          @leitura = SecureRandom.hex(8)
         end
 
         def perform
@@ -225,7 +227,7 @@ module Autonomia
             raise Superseded unless @source.sync_token == @token && @source.processing?
 
             KnowledgeEntry.where(source_id: @source.id)
-                          .where("status <> ? OR metadata->>'#{LEITURA}' IS DISTINCT FROM ?", KnowledgeEntry.statuses[:pending], @token)
+                          .where("status <> ? OR metadata->>'#{LEITURA}' IS DISTINCT FROM ?", KnowledgeEntry.statuses[:pending], @leitura)
                           .delete_all
             # update_all: troca só o status e tira a marca da leitura, sem validação a rodar.
             pendentes.update_all(["status = ?, metadata = metadata - '#{LEITURA}', updated_at = ?", # rubocop:disable Rails/SkipsModelValidations
@@ -236,7 +238,7 @@ module Autonomia
         end
 
         def pendentes
-          KnowledgeEntry.pending.where(source_id: @source.id).where("metadata->>'#{LEITURA}' = ?", @token)
+          KnowledgeEntry.pending.where(source_id: @source.id).where("metadata->>'#{LEITURA}' = ?", @leitura)
         end
 
         # B1 + B2 combinados. COLUNA do modelo ativo (B1): 3-small -> :embedding (a gem neighbor casta o
@@ -248,7 +250,7 @@ module Autonomia
           record = KnowledgeEntry.create!(
             autonomia_agent_id: @agent.id, account_id: @account.id, source_id: @source.id,
             content: entry[:text], chunk_index: index, status: :pending,
-            metadata: metadata_for(entry, index).merge(LEITURA => @token),
+            metadata: metadata_for(entry, index).merge(LEITURA => @leitura),
             **small_embedding_attr(vector)
           )
           write_large_embedding!(record, vector) if large_embedding?
