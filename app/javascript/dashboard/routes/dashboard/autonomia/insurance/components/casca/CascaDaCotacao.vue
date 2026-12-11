@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue';
+import { onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import TopoDaCotacao from './TopoDaCotacao.vue';
 import TopoDoAgente from '../agente/TopoDoAgente.vue';
@@ -13,7 +13,7 @@ import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
 // Slots:
 // - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano);
 // - `faixa`: a FaixaDoPlano, entre o topo e as abas.
-defineProps({
+const props = defineProps({
   aba: {
     type: String,
     required: true,
@@ -25,9 +25,16 @@ const emit = defineEmits(['trocar']);
 const { t } = useI18n();
 
 // A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
-// nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler.
-const { carregar } = useAgenteDaCotacao();
+// nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê só a
+// conexão, em silêncio: quem desconectou o Aggilizador na aba Conexão não vê mais "Cotando".
+const { carregar, lerConexao } = useAgenteDaCotacao();
 onMounted(carregar);
+watch(
+  () => props.aba,
+  aba => {
+    if (aba === 'agente') lerConexao();
+  }
+);
 
 // No celular, o rótulo curto cabe numa linha; do md para cima, o longo.
 const ABAS = [

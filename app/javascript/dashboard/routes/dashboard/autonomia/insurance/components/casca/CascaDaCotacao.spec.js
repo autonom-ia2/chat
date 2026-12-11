@@ -1,6 +1,25 @@
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import CascaDaCotacao from './CascaDaCotacao.vue';
+
+vi.mock('dashboard/api/autonomiaInsurance', () => ({
+  default: {
+    getQuoteAgent: vi.fn(),
+    getConnection: vi.fn(),
+    getMeasurement: vi.fn(),
+  },
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  AutonomiaInsuranceAPI.getQuoteAgent.mockResolvedValue({
+    data: { payload: null },
+  });
+  AutonomiaInsuranceAPI.getConnection.mockResolvedValue({
+    data: { payload: { status: 'ready' } },
+  });
+});
 
 // #3703/#3704 — a casca: o topo e o corpo da aba escolhida, a faixa entre o topo e as abas, e as abas.
 const montar = (aba, slots = {}) =>
@@ -37,6 +56,19 @@ describe('CascaDaCotacao', () => {
     expect(wrapper.find('[data-conexoes-de-hoje]').exists()).toBe(true);
     await wrapper.get('[data-aba="agente"]').trigger('click');
     expect(wrapper.emitted('trocar')).toEqual([['agente']]);
+  });
+
+  it('lê o agente uma vez; voltando à aba Agente, relê só a conexão (desconectou na Conexão, não segue "Cotando")', async () => {
+    const wrapper = montar('conexao');
+    await flushPromises();
+    expect(AutonomiaInsuranceAPI.getQuoteAgent).toHaveBeenCalledTimes(1);
+    expect(AutonomiaInsuranceAPI.getConnection).toHaveBeenCalledTimes(1);
+
+    await wrapper.setProps({ aba: 'agente' });
+    await flushPromises();
+    expect(AutonomiaInsuranceAPI.getQuoteAgent).toHaveBeenCalledTimes(1);
+    expect(AutonomiaInsuranceAPI.getConnection).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
   });
 
   it('a faixa fica entre o topo e as abas; o plano vai para o topo', () => {
