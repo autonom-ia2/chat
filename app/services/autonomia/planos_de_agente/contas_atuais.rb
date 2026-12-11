@@ -34,11 +34,12 @@ class Autonomia::PlanosDeAgente::ContasAtuais
     contagem = { 'gravados' => 0, 'ja_existiam' => 0 }
     candidatos.each do |candidato|
       account = Account.find_by(id: candidato.account_id)
-      next if account.nil?
+      liberado = account && liberado_agora?(account, candidato.agente)
+      next if liberado.nil?
 
       plano = Autonomia::PlanosDeAgente.comecar!(
         account: account, agente: candidato.agente, origem: 'legado',
-        liberado: candidato.liberado, gratis_desde: candidato.gratis_desde,
+        liberado: liberado, gratis_desde: candidato.gratis_desde,
         preco: Autonomia::PrecosDosAgentes.padrao_de(candidato.agente)
       )
       contagem[plano.previously_new_record? ? 'gravados' : 'ja_existiam'] += 1
@@ -47,6 +48,16 @@ class Autonomia::PlanosDeAgente::ContasAtuais
   end
 
   private
+
+  # A liberação relida na hora de gravar, da conta recém-lida: o super admin pode ter desmarcado depois da lista. ->
+  # true/false, ou nil para pular (a Cotação desligada nesse meio-tempo não ganha plano).
+  def liberado_agora?(account, agente)
+    if agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+      Autonomia::Insurance::Config.account_enabled?(account) || nil
+    else
+      Autonomia::Agents::Contratados::Liberacao.liberado?(account, agente)
+    end
+  end
 
   def cotacao
     contas_com(Autonomia::Insurance::Config::INTERNAL_ATTR_KEY).filter_map do |account|

@@ -88,7 +88,9 @@ RSpec.describe Autonomia::PlanosDeAgente::ContasAtuais do
     tarefa.aplicar!
 
     expect(Account.order(:id).pluck(:id, :internal_attributes)).to eq(marcas)
-    expect(Autonomia::PlanoDeAgente.column_names.grep(/aceite|aceito|cobranca|parad/)).to be_empty
+    expect(Autonomia::PlanoDeAgente.column_names).to match_array(
+      %w[id account_id agente preco_mensal_centavos moeda dias_gratis gratis_desde liberado liberado_em origem created_at updated_at]
+    )
   end
 
   it 'idempotente: rodar de novo não grava nem muda nada' do
@@ -98,6 +100,19 @@ RSpec.describe Autonomia::PlanosDeAgente::ContasAtuais do
     expect(described_class.new.aplicar!).to eq('gravados' => 0, 'ja_existiam' => 4)
     expect(described_class.new.previa).to include('novos' => 0, 'ja_existiam' => 4)
     expect(Autonomia::PlanoDeAgente.order(:id).map(&:attributes)).to eq(retrato)
+  end
+
+  it 'relê a liberação na hora de gravar: o que o super admin mudou depois da lista vale' do
+    lista = tarefa.candidatos
+    allow(tarefa).to receive(:candidatos).and_return(lista)
+    Autonomia::Agents::Contratados::Liberacao.atribuir(liberada, [])
+    liberada.save!
+    Autonomia::Insurance::Config.disable_for!(com_cotacao)
+
+    tarefa.aplicar!
+
+    expect(Autonomia::PlanoDeAgente.de(liberada, universal)).to have_attributes(liberado: false)
+    expect(Autonomia::PlanoDeAgente.de(com_cotacao, 'agente_de_cotacao')).to be_nil
   end
 
   it 'o plano que já existia (a conta contratou depois do deploy) fica como está' do

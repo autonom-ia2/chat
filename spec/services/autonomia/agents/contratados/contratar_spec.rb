@@ -152,6 +152,18 @@ RSpec.describe Autonomia::Agents::Contratados::Contratar do
       expect(Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal')).to have_attributes(liberado: true)
     end
 
+    it 'quem contratou antes do plano existir grava o preço que a tela mostrava, não o novo da instalação' do
+      antigo = contratar.call
+      Autonomia::PlanoDeAgente.where(account: account).delete_all
+      InstallationConfig.create!(name: config, value: { 'seguro_viagem_universal' => { 'preco_mensal_centavos' => 39_900 } })
+      GlobalConfig.clear_cache(config)
+
+      contratar(nome_corretora: 'Outra Corretora').call
+
+      expect(Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal'))
+        .to have_attributes(preco_mensal_centavos: 19_700, gratis_desde: antigo.reload.created_at)
+    end
+
     it 'a recusa não grava plano' do
       expect { contratar(nome_agente: '').call }.to raise_error(described_class::Recusado)
       expect(Autonomia::PlanoDeAgente.count).to eq(0)

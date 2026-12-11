@@ -35,8 +35,9 @@ module Autonomia::ContratadosLiberados
       if plano
         plano.update!(liberado: marcado) unless plano.liberado? == marcado
       elsif marcado
-        Autonomia::PlanosDeAgente.comecar!(account: self, agente: chave, origem: 'super_admin', liberado: true,
-                                           gratis_desde: Autonomia::Agents::Contratados::Gratis.inicio(self, chave))
+        comeco = Autonomia::Agents::Contratados::Gratis.inicio(self, chave)
+        Autonomia::PlanosDeAgente.comecar!(account: self, agente: chave, origem: 'super_admin', liberado: true, gratis_desde: comeco,
+                                           preco: Autonomia::Agents::Contratados::Gratis.preco_sem_plano(chave, comeco))
       end
     end
   end
