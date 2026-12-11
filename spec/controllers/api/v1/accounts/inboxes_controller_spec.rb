@@ -794,6 +794,38 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(whatsapp_channel.reload.provider_config['app_secret']).to eq('test_app_secret')
       end
 
+      # #3748: as configurações de ligação da caixa oficial com o Híbrido são do servidor; a tela manda o provider_config que tem.
+      it 'keeps the call settings the server wrote when the form sends an older provider_config' do
+        stub_request(:get, %r{graph\.facebook\.com/v14\.0/.*/message_templates})
+          .to_return(status: 200, body: { data: [] }.to_json, headers: { 'Content-Type' => 'application/json' })
+        stub_request(:get, %r{graph\.facebook\.com/v14\.0/.*/phone_numbers})
+          .to_return(status: 200, body: { data: [{ id: '123456' }] }.to_json,
+                     headers: { 'Content-Type' => 'application/json' })
+        da_tela = { 'api_key' => 'test_key', 'phone_number_id' => '123456', 'source' => 'manual_setup_v2' }
+        whatsapp_channel = build(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                                    validate_provider_config: false,
+                                                    provider_config: da_tela.merge('c2y_calls' => true, 'c2y_calls_limite_por_dia' => 5))
+        whatsapp_channel.save!(validate: false)
+        whatsapp_inbox = create(:inbox, channel: whatsapp_channel, account: account)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { provider_config: da_tela.merge('app_secret' => 'test_app_secret', 'c2y_calls' => false) } },
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(whatsapp_channel.reload.provider_config)
+          .to include('app_secret' => 'test_app_secret', 'c2y_calls' => true, 'c2y_calls_limite_por_dia' => 5)
+
+        whatsapp_channel.update!(provider_config: da_tela.merge('app_secret' => 'test_app_secret'))
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { provider_config: da_tela.merge('app_secret' => 'test_app_secret', 'c2y_calls' => true) } },
+              as: :json
+
+        expect(whatsapp_channel.reload.provider_config).not_to have_key('c2y_calls')
+      end
+
       it 'updates twitter inbox when administrator' do
         twitter_channel = create(:channel_twitter_profile, account: account, tweets_enabled: true)
         twitter_inbox = create(:inbox, channel: twitter_channel, account: account)

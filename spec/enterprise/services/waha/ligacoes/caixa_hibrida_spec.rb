@@ -24,7 +24,9 @@ describe Waha::Ligacoes::Caixa do
 
   describe '.da_sessao' do
     it 'acha a caixa WAHA pela sessão dela e a caixa oficial pela sessão do Híbrido' do
-      expect(described_class.da_sessao('5511900000002')).to eq(waha.inbox)
+      caixa_waha = waha.inbox
+
+      expect(described_class.da_sessao('5511900000002')).to eq(caixa_waha)
       expect(described_class.da_sessao('hybrid-5511900000001')).to eq(inbox)
       expect(described_class.da_sessao('5511900000009')).to be_nil
     end
@@ -37,7 +39,11 @@ describe Waha::Ligacoes::Caixa do
       expect(described_class.sessao(inbox)).to eq('hybrid-5511900000001')
       expect(described_class.motor(inbox)).to eq("#{motor_padrao}/")
 
+      allow(inbox).to receive(:update_account_cache).and_call_original
+
       described_class.gravar!(inbox) { |atributos| atributos.merge(described_class::CHAVE => true) }
+
+      expect(inbox).to have_received(:update_account_cache)
 
       expect(canal.reload.provider_config).to include('c2y_calls' => true, 'api_key' => canal.provider_config['api_key'])
       expect(described_class.ligada?(inbox.reload)).to be(true)

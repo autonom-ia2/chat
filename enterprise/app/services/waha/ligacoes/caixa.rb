@@ -24,8 +24,10 @@ module Waha::Ligacoes::Caixa
     waha?(inbox) || hibrida?(inbox)
   end
 
+  # A chave, já carregada com o canal, vem antes: a lista de agentes pergunta por todas as caixas da conta, e só as com a
+  # chave ligada pagam a conferência do Híbrido.
   def ligada?(inbox)
-    de_ligacao?(inbox) && atributos(inbox)[CHAVE] == true
+    atributos(inbox)[CHAVE] == true && de_ligacao?(inbox)
   end
 
   def waha?(inbox)
@@ -72,5 +74,7 @@ module Waha::Ligacoes::Caixa
       canal.provider_config = yield(canal.provider_config.to_h)
       canal.save!(validate: false)
     end
+    # A lista de caixas do painel traz o provider_config: sem renovar, a tela segue com o de antes.
+    inbox.update_account_cache
   end
 end
