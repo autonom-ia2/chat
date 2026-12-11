@@ -4,7 +4,8 @@
 # da agenda do celular; o que a pessoa pôs no perfil; o que o conector gravou na última mensagem dela no grupo (#3743: no
 # grupo só com `@lid`, sem telefone, não há agenda, e era o único nome que a conversa mostrava). Waha::NomeAutomatico diz o
 # que não é nome. Sem nome, vai o telefone; sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do
-# WhatsApp.
+# WhatsApp. Quando o nome que a conversa mostra (o da mensagem) é outro, ele vai também, em `nome_no_grupo`: o painel pode
+# ter um nome velho ou errado, e quem digita o que vê na conversa acha a pessoa do mesmo jeito.
 #
 # `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
 # para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
@@ -85,22 +86,35 @@ class Waha::PessoasDoGrupo
 
     contato = contato_de(participante)
     telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
-    nome = nome_de(participante, contato, telefone)
-    { id: participante['id'], name: nome, phone_number: telefone } if nome || telefone
+    ficha = contato || Contact.new(phone_number: telefone)
+    nome = nome_de(participante, contato, telefone, ficha)
+    return unless nome || telefone
+
+    pessoa = { id: participante['id'], name: nome, phone_number: telefone }
+    no_grupo = de_verdade(nome_nas_mensagens(participante), ficha)
+    pessoa[:nome_no_grupo] = no_grupo if no_grupo && !no_grupo.casecmp?(nome.to_s)
+    pessoa
   end
 
   def a_caixa(participante)
     { id: participante['id'], name: @conversation.inbox.name, phone_number: "+#{numero(participante)}", da_caixa: true }
   end
 
-  def nome_de(participante, contato, telefone)
-    ficha = contato || Contact.new(phone_number: telefone)
+  def nome_de(participante, contato, telefone, ficha)
     na_agenda = da_agenda(participante, telefone)
-    nas_mensagens = -> { nomes_das_mensagens.values_at(*codigos_de(participante)).compact.min_by(&:first)&.last }
-    [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, nas_mensagens]
-      .lazy.map { |nome| nome.call.to_s.squish }.find do |nome|
-      nome.delete(Waha::QuemFalouNoGrupo::INVISIVEIS).present? && !Waha::NomeAutomatico.automatico?(nome, ficha)
-    end
+    [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, -> { nome_nas_mensagens(participante) }]
+      .lazy.filter_map { |nome| de_verdade(nome.call, ficha) }.first
+  end
+
+  # O nome limpo, ou nil quando não é nome: vazio, só caracteres que não aparecem, o código ou o próprio telefone.
+  def de_verdade(nome, ficha)
+    nome = nome.to_s.squish
+    nome if nome.delete(Waha::QuemFalouNoGrupo::INVISIVEIS).present? && !Waha::NomeAutomatico.automatico?(nome, ficha)
+  end
+
+  # O que a conversa mostra: o nome da mensagem mais recente da pessoa no grupo.
+  def nome_nas_mensagens(participante)
+    nomes_das_mensagens.values_at(*codigos_de(participante)).compact.min_by(&:first)&.last
   end
 
   # Pelo telefone e, quando o celular guardou a pessoa só pelo código, pelo `@lid`.

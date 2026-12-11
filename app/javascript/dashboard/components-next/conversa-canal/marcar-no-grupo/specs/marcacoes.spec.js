@@ -72,6 +72,37 @@ describe('prepararPessoas', () => {
   });
 });
 
+describe('o nome que a conversa mostra (#3743)', () => {
+  const comNoGrupo = (numero, name, noGrupo) => ({
+    ...pessoa(numero, name),
+    nome_no_grupo: noGrupo,
+  });
+  const lista = preparar(
+    comNoGrupo(1, 'Marcos Antigo AKAD', 'Críscian Lima'),
+    comNoGrupo(2, 'Bia Souza Loja', 'bia souza'),
+    pessoa(3, 'Cristina Dias'),
+    comNoGrupo(4, 'Davi', null)
+  );
+  const achar = busca => filtrarPessoas(lista, busca).map(({ nome }) => nome);
+
+  it('fica junto do nome do painel, menos quando já está dentro dele', () => {
+    expect(lista.map(({ nome, noGrupo }) => [nome, noGrupo])).toEqual([
+      ['Bia Souza Loja', ''],
+      ['Cristina Dias', ''],
+      ['Davi', ''],
+      ['Marcos Antigo AKAD', 'Críscian Lima'],
+    ]);
+    expect(lista[3].rotulo).toBe('@Marcos Antigo AKAD');
+  });
+
+  it('acha a pessoa por ele, sem acento, e por quem começa com o que foi digitado', () => {
+    expect(achar('crisc')).toEqual(['Marcos Antigo AKAD']);
+    expect(achar('cris')).toEqual(['Cristina Dias', 'Marcos Antigo AKAD']);
+    expect(achar('lima')).toEqual(['Marcos Antigo AKAD']);
+    expect(achar('marcos')).toEqual(['Marcos Antigo AKAD']);
+  });
+});
+
 describe('filtrarPessoas', () => {
   const lista = preparar(
     pessoa(1, 'Mariana Alves'),

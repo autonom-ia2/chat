@@ -96,6 +96,25 @@ describe Waha::PessoasDoGrupo do
       expect(nomes).to eq(['Ana do painel', 'Bruno da agenda'])
     end
 
+    it 'quando o painel tem outro nome, o da conversa vai também, para a tela achar a pessoa pelos dois' do
+      create(:contact, account: account, name: 'Marcos Antigo', phone_number: '+5511900000001')
+      create(:contact, account: account, name: 'Bia Souza', phone_number: '+5511900000002')
+      create(:contact, account: account, name: 'Caio', phone_number: '+5511900000003')
+      falou('Ciro Lima (100000000000001@lid)')
+      falou('bia souza (100000000000002@lid)')
+      falou('5511900000003 (100000000000003@lid)')
+      falou('Dani (100000000000004@lid)')
+      no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003'), pelo_lid(4)])
+
+      expect(lista).to eq([
+                            { id: '100000000000001@lid', name: 'Marcos Antigo', phone_number: '+5511900000001',
+                              nome_no_grupo: 'Ciro Lima' },
+                            { id: '100000000000002@lid', name: 'Bia Souza', phone_number: '+5511900000002' },
+                            { id: '100000000000003@lid', name: 'Caio', phone_number: '+5511900000003' },
+                            { id: '100000000000004@lid', name: 'Dani', phone_number: nil }
+                          ])
+    end
+
     it 'não vale a linha sem nome, a nota, a mensagem enviada nem a de outro grupo' do
       outro_grupo = create(:conversation, account: account, inbox: channel.inbox,
                                           contact: create(:contact, account: account, identifier: '120363000000000002@g.us'))

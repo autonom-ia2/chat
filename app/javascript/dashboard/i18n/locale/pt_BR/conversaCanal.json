@@ -1004,6 +1004,7 @@
       "ACHADAS": "{n} pessoa encontrada | {n} pessoas encontradas",
       "NINGUEM": "Ninguém com esse nome no grupo.",
       "SEGUIR": "Continuar escrevendo",
+      "NO_GRUPO": "No grupo: {nome}",
       "REPETIDO": "{nome} (final {final})",
       "NAO_CARREGOU": "A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite {'@'}."
     },

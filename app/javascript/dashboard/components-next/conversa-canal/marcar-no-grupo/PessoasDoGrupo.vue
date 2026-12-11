@@ -26,6 +26,15 @@ const semHtml = texto => {
   return no.innerHTML;
 };
 
+// Embaixo do nome: o que a conversa mostra, quando é outro (#3743), e o telefone.
+const embaixo = ({ nome, noGrupo, telefone }) =>
+  [
+    noGrupo && t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NO_GRUPO', { nome: noGrupo }),
+    nome && telefone,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 const carregada = computed(() => Boolean(props.grupo.pessoas));
 const achadas = computed(() =>
   filtrarPessoas(props.grupo.pessoas || [], busca.value)
@@ -39,7 +48,7 @@ const itens = computed(() => {
     id: pessoa.id,
     pessoa,
     title: semHtml(pessoa.nome || pessoa.telefone),
-    subtitle: pessoa.nome ? pessoa.telefone : '',
+    subtitle: semHtml(embaixo(pessoa)),
   }));
 });
 

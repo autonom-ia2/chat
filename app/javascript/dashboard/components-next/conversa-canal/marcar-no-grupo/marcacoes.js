@@ -42,18 +42,35 @@ const semRotuloRepetido = pessoas => {
     .map(pessoa => ({ ...pessoa, rotulo: unico(pessoa.rotulo) }));
 };
 
+// O nome que a conversa mostra, quando o do painel é outro (#3743). Fica de fora o que já está dentro do nome do painel:
+// quem digita uma parte dele já acha a pessoa.
+const outroNome = (nome, noGrupo) =>
+  noGrupo && !semAcento(nome).includes(semAcento(noGrupo)) ? noGrupo : '';
+
 // Com nome primeiro, em ordem alfabética; quem só tem telefone fica no fim. Nome repetido no grupo entra na mensagem com o
-// fim do telefone: `repetido({ nome, final })`.
+// fim do telefone: `repetido({ nome, final })`. Na mensagem vai sempre o nome do painel; o da conversa só ajuda a achar.
 export const prepararPessoas = (lista, repetido) => {
   const vezes = new Map();
-  const pessoas = lista.map(({ id, name, phone_number: numero }) => {
-    const limpo = nomeNoTexto(name);
-    const chave = semAcento(limpo);
-    vezes.set(chave, (vezes.get(chave) || 0) + 1);
-    const telefone = telefoneLegivel(numero);
-    const digitos = soDigitosDoTelefone(numero);
-    return { id, nome: name || '', telefone, digitos, limpo, chave };
-  });
+  const pessoas = lista.map(
+    ({ id, name, phone_number: numero, nome_no_grupo: noGrupo }) => {
+      const limpo = nomeNoTexto(name);
+      const chave = semAcento(limpo);
+      vezes.set(chave, (vezes.get(chave) || 0) + 1);
+      const telefone = telefoneLegivel(numero);
+      const digitos = soDigitosDoTelefone(numero);
+      const nome = name || '';
+      const noGrupoOutro = outroNome(nome, noGrupo);
+      return {
+        id,
+        nome,
+        noGrupo: noGrupoOutro,
+        telefone,
+        digitos,
+        limpo,
+        chave,
+      };
+    }
+  );
   const rotuladas = pessoas
     .map(({ limpo, chave, ...pessoa }) => {
       const final = pessoa.digitos.slice(-DIGITOS_DO_FINAL);
@@ -91,18 +108,26 @@ const telefoneProcurado = busca => {
   return digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
 };
 
+// Pelo nome do painel e pelo que a conversa mostra (#3743): vale o que estiver mais perto do que foi digitado.
 export const filtrarPessoas = (pessoas, busca) => {
   const procurado = semAcento(busca.trim());
   if (!procurado) return pessoas;
   const digitos = telefoneProcurado(busca);
   return pessoas
-    .map(pessoa => ({ pessoa, nome: semAcento(pessoa.nome) }))
-    .filter(
-      ({ pessoa, nome }) =>
-        nome.includes(procurado) ||
-        (digitos && pessoa.digitos.includes(digitos))
-    )
-    .sort((a, b) => posto(a.nome, procurado) - posto(b.nome, procurado))
+    .map(pessoa => {
+      const nomes = [pessoa.nome, pessoa.noGrupo]
+        .filter(Boolean)
+        .map(semAcento)
+        .filter(nome => nome.includes(procurado));
+      return {
+        pessoa,
+        achou:
+          nomes.length > 0 || (digitos && pessoa.digitos.includes(digitos)),
+        lugar: Math.min(2, ...nomes.map(nome => posto(nome, procurado))),
+      };
+    })
+    .filter(({ achou }) => achou)
+    .sort((a, b) => a.lugar - b.lugar)
     .map(({ pessoa }) => pessoa);
 };
 
