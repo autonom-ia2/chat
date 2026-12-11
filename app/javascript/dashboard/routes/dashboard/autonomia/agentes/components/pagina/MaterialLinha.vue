@@ -66,11 +66,21 @@ const props = defineProps({
   agora: { type: Number, default: null },
   // #3543 — a continuação deste site ("Ler as que faltaram") já está na lista: a linha conta só as lidas.
   continuado: { type: Boolean, default: false },
+  // #3675 — o passo deste material que o cartão "um problema por vez" logo acima mostra: a linha fica com o nome e o
+  // estado, e diz que o passo está no cartão (o mesmo texto e os mesmos botões, duas vezes, confundiam). `motivo`: a
+  // leitura que não serviu; `caiu`: a página do site que não abriu. Só esse passo sai da linha.
+  noCartao: {
+    type: String,
+    default: '',
+    validator: v => ['', 'motivo', 'caiu'].includes(v),
+  },
 });
 
 const emit = defineEmits([
   'lerDeNovo',
   'tirar',
+  // #3675 — "Já contei, pode tirar este site": quem usa confirma, com um texto que diz que nada se perde.
+  'jaContei',
   'mandarOutro',
   'contar',
   'corrigirEndereco',
@@ -283,6 +293,8 @@ const motivo = computed(() =>
         podeCorrigirEndereco: props.podeCorrigirEndereco,
         podeReler: props.podeReler,
         podeColocarCredito: podeColocarCredito.value,
+        // O mesmo relógio da página: passada a hora da nova leitura, a linha deixa de esperar quando a página conta.
+        agora: new Date(props.agora ?? Date.now()),
       })
     : null
 );
@@ -293,6 +305,22 @@ const aviso = computed(() =>
         mantido: props.mantido,
       })
     : null
+);
+// #3675 — amarelo é "precisa de você", o mesmo que a página conta (utils/oQuePrecisaDeVoce.js): a nova leitura marcada
+// (o sistema ainda está tentando) fica neutra, e o site cuja página não abriu nem na nova tentativa fica amarelo.
+const fundoAmarelo = computed(
+  () =>
+    (amarelo.value && !motivo.value?.agendado) || caiu.value === CAIU.DESISTIU
+);
+// O que o cartão acima já mostra (o texto e os botões do passo) sai da linha.
+const caiuNoCartao = computed(
+  () => props.noCartao === 'caiu' && Boolean(caiu.value)
+);
+const motivoNoCartao = computed(
+  () => props.noCartao === 'motivo' && amarelo.value
+);
+const passoNoCartao = computed(
+  () => caiuNoCartao.value || motivoNoCartao.value
 );
 const textoDoMotivo = computed(() =>
   t(motivo.value.texto, {
@@ -402,8 +430,9 @@ const escolher = chave => AO_ESCOLHER[chave]();
     data-fonte
     :data-estado="estado"
     class="flex flex-col gap-2 p-3 rounded-xl ring-1 ring-inset"
+    :data-no-cartao="passoNoCartao ? '' : undefined"
     :class="
-      amarelo ? 'bg-n-amber-2 ring-n-amber-6' : 'bg-n-solid-1 ring-n-weak'
+      fundoAmarelo ? 'bg-n-amber-2 ring-n-amber-6' : 'bg-n-solid-1 ring-n-weak'
     "
   >
     <div class="flex items-center gap-3">
@@ -523,7 +552,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
       class="flex flex-col items-start gap-1 ps-[3.25rem]"
     >
       <p
-        v-if="caiu"
+        v-if="caiu && !caiuNoCartao"
         data-caiu-texto
         :data-caiu="caiu"
         class="m-0 text-sm text-n-slate-12"
@@ -531,7 +560,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
         {{ textoDoCaiu }}
       </p>
       <div
-        v-if="acoesDoCaiu.length"
+        v-if="acoesDoCaiu.length && !caiuNoCartao"
         data-acoes-do-caiu
         class="flex flex-wrap items-center gap-x-4 gap-y-1"
       >
@@ -655,11 +684,19 @@ const escolher = chave => AO_ESCOLHER[chave]();
         />
         {{ t(motivo.titulo) }}
       </p>
-      <p data-problema class="m-0 text-sm text-n-slate-12 ps-6">
+      <p
+        v-if="!motivoNoCartao"
+        data-problema
+        class="m-0 text-sm text-n-slate-12 ps-6"
+      >
         {{ textoDoMotivo }}
       </p>
       <div
-        v-if="podeGerenciar && motivo.acoes.length"
+        v-if="
+          !motivoNoCartao &&
+          podeGerenciar &&
+          (motivo.acoes.length || motivo.jaContei)
+        "
         class="flex flex-wrap items-center mt-1 gap-x-4 gap-y-1 ps-6"
       >
         <AgenteBotao
@@ -675,9 +712,23 @@ const escolher = chave => AO_ESCOLHER[chave]();
         >
           {{ t(ROTULO_DA_ACAO[acao]) }}
         </AgenteBotao>
+        <!-- #3675 — depois de contar na conversa, o site que não deixa ler sai por aqui (quem usa confirma antes). -->
+        <AgenteBotao
+          v-if="motivo.jaContei"
+          :data-acao="ACAO.JA_CONTEI"
+          variante="fantasma"
+          class="-ms-4"
+          icone="i-lucide-trash-2"
+          @click="emit('jaContei', fonte)"
+        >
+          {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
+        </AgenteBotao>
       </div>
     </div>
-    <div v-else-if="amarelo" class="flex flex-col items-start gap-2">
+    <div
+      v-else-if="amarelo && !motivoNoCartao"
+      class="flex flex-col items-start gap-2"
+    >
       <p data-problema class="m-0 text-sm text-n-slate-12">
         {{ textoDoProblema }}
       </p>
@@ -712,6 +763,14 @@ const escolher = chave => AO_ESCOLHER[chave]();
         {{ t(ROTULO_DA_ACAO[aviso.acao]) }}
       </AgenteBotao>
     </div>
+    <p
+      v-if="passoNoCartao"
+      data-passo-no-cartao
+      class="flex items-center gap-2 m-0 text-sm text-n-slate-11 ps-[3.25rem]"
+    >
+      <span class="i-lucide-arrow-up size-4 shrink-0" aria-hidden="true" />
+      {{ t('AGENTS.JORNADA.PAGINA.SABE.NO_CARTAO') }}
+    </p>
     <slot />
   </li>
 </template>

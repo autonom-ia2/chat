@@ -4,6 +4,8 @@ import MaterialLinha from '../../components/pagina/MaterialLinha.vue';
 import UmProblemaPorVez from '../../components/pagina/UmProblemaPorVez.vue';
 import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
 import { siteLido } from '../../utils/siteLido';
+import { comFila } from './filaDaPagina';
+import { oQuePrecisaDeVoce } from '../../utils/oQuePrecisaDeVoce';
 
 // #3543 — o site lido inteiro na gaveta "O que {nome} sabe": nenhuma escolha antes de mandar, o nome curto com a
 // contagem, "Ver as 12 páginas", a página que não abriu no relógio da linha (sem cartão), o cartão do teto com "Ler as
@@ -354,7 +356,7 @@ describe('site lido inteiro', () => {
       wrapper.findAll('[data-acao]').map(acao => acao.attributes('data-acao'))
     ).toEqual(['contar', 'ler']);
     await wrapper.get('[data-acao="ler"]').trigger('click');
-    expect(wrapper.emitted('lerDeNovo')[0]).toEqual([9]);
+    expect(wrapper.emitted('lerDeNovo')[0]).toEqual([9, 'site-caiu-9']);
     expect(wrapper.find('[data-continua]').exists()).toBe(false);
   });
 
@@ -362,14 +364,14 @@ describe('site lido inteiro', () => {
     const montar = (fontes, props = {}) =>
       mount(GavetaOQueSabe, {
         attachTo: document.body,
-        props: {
+        props: comFila({
           agente: { id: 7, name: 'Bia' },
           nome: 'Bia',
           podeGerenciar: true,
           fase2: true,
           fontes,
           ...props,
-        },
+        }),
       });
 
     it('before sending there is no choice: only the field, Mandar and the line tied to the field', async () => {
@@ -446,8 +448,17 @@ describe('site lido inteiro', () => {
           kind: 'knowledge',
         },
       });
+      // #3675 — a página tira o site da fila na hora (`continuou`) e passa a fila nova para a gaveta.
+      expect(wrapper.emitted('continuou')).toEqual([[9]]);
+      await wrapper.setProps({
+        fila: oQuePrecisaDeVoce({
+          fontes: [fonte],
+          problemas: conferencias.problemas.value,
+          continuados: [9],
+        }),
+      });
       expect(no('[data-um-problema]')).toBeNull();
-      const aviso = no('[data-aviso-continuacao]');
+      const aviso = no('[data-aviso-do-cartao]');
       expect(aviso.textContent.trim()).toBe(
         `${S}.SITE_LIDO.LENDO_AS_QUE_FALTARAM`
       );
