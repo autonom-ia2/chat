@@ -76,7 +76,7 @@ const salvar = async (campos, { onde, desfazer = null, texto, antes }) => {
   if (erro.value?.onde === onde) erro.value = { ...erro.value, tentando: true };
   try {
     await gravar(antes ? await antes() : campos);
-    erro.value = null;
+    if (erro.value?.onde === onde) erro.value = null;
     salvo.value = { onde, texto, desfazer };
     return true;
   } catch {
@@ -173,7 +173,10 @@ const ligarHorario = () =>
     },
     {
       onde: 'fora',
-      desfazer: { working_hours_enabled: false },
+      desfazer: {
+        working_hours_enabled: false,
+        out_of_office_message: foraTexto.value,
+      },
       texto: 'LIGOU_HORARIO',
     }
   );

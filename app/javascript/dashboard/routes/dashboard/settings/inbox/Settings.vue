@@ -1083,8 +1083,14 @@ export default {
           name: this.selectedInboxName?.trim(),
           enable_email_collect: this.emailCollectEnabled,
           allow_messages_after_resolved: this.allowMessagesAfterResolved,
-          greeting_enabled: this.greetingEnabled,
-          greeting_message: this.greetingMessage || '',
+          // #3669: na tela nova, as boas-vindas moram em Horário e mensagens e salvam lá; daqui iria o valor de quando a
+          // tela abriu, por cima do que a pessoa acabou de mudar.
+          ...(this.canalConectadoNovo
+            ? {}
+            : {
+                greeting_enabled: this.greetingEnabled,
+                greeting_message: this.greetingMessage || '',
+              }),
           portal_id: this.selectedPortalSlug
             ? this.portals.find(
                 portal => portal.slug === this.selectedPortalSlug
@@ -1930,6 +1936,7 @@ export default {
                 class="mt-6"
               >
                 <SettingsToggleSection
+                  v-if="!canalConectadoNovo"
                   v-model="greetingEnabled"
                   :header="
                     $t(

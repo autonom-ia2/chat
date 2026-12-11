@@ -87,7 +87,12 @@ const alternar = async novo => {
     : { working_hours_enabled: false };
   await props.salvar(campos, {
     onde: 'horario',
-    desfazer: { working_hours_enabled: !novo },
+    desfazer: novo
+      ? {
+          working_hours_enabled: false,
+          working_hours: JSON.parse(gravados.value),
+        }
+      : { working_hours_enabled: true },
     texto: novo ? 'LIGOU_HORARIO' : 'DESLIGOU_HORARIO',
   });
   salvandoChave.value = false;
@@ -152,7 +157,9 @@ const meuErro = computed(() =>
           data-chave-do-horario
           :ligada="ligado"
           :rotulo="$t(`${NS}.LIGAR`)"
-          :travada="!podeMudar || salvandoChave || (!ligado && temErro)"
+          :travada="
+            !podeMudar || salvandoChave || (!ligado && (temErro || nenhumDia))
+          "
           :ocupada="salvandoChave"
           @alternar="alternar"
         />

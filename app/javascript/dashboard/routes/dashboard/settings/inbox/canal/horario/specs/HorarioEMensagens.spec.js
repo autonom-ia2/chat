@@ -317,6 +317,61 @@ describe('HorarioEMensagens', () => {
       });
     });
 
+    it('no "Tentar de novo", reusa o modelo que a Meta já recebeu', async () => {
+      let vez = 0;
+      const atualizar = () => {
+        vez += 1;
+        return vez === 1
+          ? Promise.reject(new Error('rede'))
+          : Promise.resolve();
+      };
+      const { wrapper, dispatch } = montar({
+        inbox: { ...CAIXA, channel_type: 'Channel::Whatsapp' },
+        atualizar,
+      });
+      await flushPromises();
+      await wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-chave]')
+        .trigger('click');
+      await flushPromises();
+      await wrapper.find('[data-tentar]').trigger('click');
+      await flushPromises();
+
+      const criados = dispatch.mock.calls.filter(
+        ([acao]) => acao === 'inboxes/createCSATTemplate'
+      );
+      expect(criados).toHaveLength(1);
+      expect(salvos(dispatch)).toHaveLength(2);
+      expect(salvos(dispatch)[1].csat_config.template.name).toBe('pesquisa_7');
+    });
+
+    it('salvar a pesquisa sem mudar a pergunta não manda outro modelo à Meta', async () => {
+      const { wrapper, dispatch } = montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: { template: { name: 'pesquisa_7', language: 'pt_BR' } },
+        },
+        modelo: { template_exists: true, status: 'APPROVED' },
+      });
+      await flushPromises();
+      await wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-editar]')
+        .trigger('click');
+      await wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-edicao]')
+        .trigger('submit');
+      await flushPromises();
+
+      expect(
+        dispatch.mock.calls.some(
+          ([acao]) => acao === 'inboxes/createCSATTemplate'
+        )
+      ).toBe(false);
+      expect(salvos(dispatch)[0].csat_config.template.name).toBe('pesquisa_7');
+    });
+
     it('no chat do site, a edição escolhe carinhas ou estrelas e em quais conversas perguntar', async () => {
       const { wrapper, dispatch } = montar({
         inbox: {

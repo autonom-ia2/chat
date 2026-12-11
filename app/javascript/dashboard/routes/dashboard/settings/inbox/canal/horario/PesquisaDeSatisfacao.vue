@@ -168,13 +168,25 @@ const configCompleta = mudancas => ({
 
 const salvandoChave = ref(false);
 
+// Sem leitura da Meta, vale o que está gravado: sem modelo na caixa, manda um.
 const precisaDeModeloNovo = computed(
   () =>
     doModelo.value &&
-    [SITUACAO_DO_MODELO.SEM_MODELO, SITUACAO_DO_MODELO.RECUSADO].includes(
+    ([SITUACAO_DO_MODELO.SEM_MODELO, SITUACAO_DO_MODELO.RECUSADO].includes(
       situacao.value
-    )
+    ) ||
+      (Boolean(leitura.value?.erro) && !config.value.template))
 );
+
+// O modelo vai uma vez por salvar: no "Tentar de novo" (a Meta aceitou, mas a caixa não gravou), reusa o que já foi,
+// em vez de apagar e criar outro.
+const modeloUmaVez = base => {
+  let enviado = null;
+  return async () => {
+    enviado = enviado || (await mandarModelo(base));
+    return enviado;
+  };
+};
 
 // `antes` (a mandar o modelo) roda dentro do salvar: se a Meta recusar, o erro aparece no cartão com Tentar de novo.
 const alternar = async novo => {
@@ -188,11 +200,12 @@ const alternar = async novo => {
     await props.salvar({ csat_survey_enabled: false }, opcoes);
   } else if (precisaDeModeloNovo.value) {
     const base = configCompleta();
+    const modelo = modeloUmaVez(base);
     await props.salvar(null, {
       ...opcoes,
       antes: async () => ({
         csat_survey_enabled: true,
-        csat_config: { ...base, template: await mandarModelo(base) },
+        csat_config: { ...base, template: await modelo() },
       }),
     });
     lerModelo();
@@ -223,11 +236,13 @@ const salvarTexto = async texto => {
     desfazer: { csat_config: configCompleta() },
     texto: 'SALVOU_PESQUISA',
   };
+  // Compara com o que vale hoje (o padrão quando não há texto gravado). Desligada também manda: o modelo é o que vai
+  // quando ligar.
   const mudouOModelo =
     doModelo.value &&
-    (texto !== config.value.message ||
-      mudancas.button_text !== config.value.button_text);
-  if (!mudouOModelo || !ligada.value) {
+    (texto !== (config.value.message || padrao.value) ||
+      mudancas.button_text !== (config.value.button_text || botaoPadrao.value));
+  if (!mudouOModelo) {
     return props.salvar(
       { csat_config: configCompleta(mudancas) },
       // Desfazer o texto do modelo também mandaria um modelo novo: fica só o salvo.
@@ -235,11 +250,12 @@ const salvarTexto = async texto => {
     );
   }
   const base = configCompleta(mudancas);
+  const modelo = modeloUmaVez(base);
   const deu = await props.salvar(null, {
     ...opcoes,
     desfazer: null,
     antes: async () => ({
-      csat_config: { ...base, template: await mandarModelo(base) },
+      csat_config: { ...base, template: await modelo() },
     }),
   });
   lerModelo();
