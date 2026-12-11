@@ -30,8 +30,8 @@ module Autonomia::Agents::RegrasDaPlataforma
                 'que é preciso agora.'.freeze
 
   # P7 (Rodrigo, 11/12/2026): várias opções na ligação.
-  OPCOES = 'Com várias opções (planos, horários, produtos), fale a recomendada e no máximo mais uma, com o valor quando ' \
-           'houver, e mande todas por escrito. Se o cliente pedir as opções, fale todas.'.freeze
+  OPCOES = 'Com mais de duas opções (planos, horários, produtos), fale a recomendada e no máximo mais uma, com o valor ' \
+           'quando houver, e mande todas por escrito. Se o cliente pedir as opções, fale todas.'.freeze
 
   NA_LIGACAO = {
     'P1' => IDENTIDADE, 'P2' => CANAL, 'P3' => FERRAMENTA, 'P4' => NAO_LIGA, 'P5' => SIGILO, 'P6' => POR_ESCRITO,
