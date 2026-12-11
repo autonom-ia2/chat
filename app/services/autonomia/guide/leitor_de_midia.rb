@@ -27,8 +27,9 @@ class Autonomia::Guide::LeitorDeMidia
 
   INSTRUCOES_DA_IMAGEM = 'Você lê imagens para um assistente que trabalha numa plataforma de atendimento.'.freeze
   PEDIDO_DA_IMAGEM = 'Transcreva todo o texto visível nesta imagem, na ordem em que aparece, e depois descreva em ' \
-                     'poucas linhas o que ela mostra. Número de cartão de crédito ou débito, código de segurança e ' \
-                     'senha nunca entram: no lugar, escreva [omitido]. Não invente nada que não esteja na imagem.'.freeze
+                     'poucas linhas o que ela mostra. Do número de cartão de crédito ou débito, só os quatro últimos ' \
+                     'dígitos ([cartão final 1234]); código de segurança e senha nunca entram. Não invente nada que ' \
+                     'não esteja na imagem.'.freeze
 
   # O extrator lê `file.download` e `file.attached?`; o blob solto não tem o segundo.
   Arquivo = Struct.new(:blob) do

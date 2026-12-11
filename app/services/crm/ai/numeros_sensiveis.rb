@@ -4,18 +4,19 @@
 # Um número é uma sequência de dígitos que pode ter até MAX_SEPARADORES separadores (espaço, espaço não separável,
 # quebra de linha, tabulação, hífen ou ponto) entre os grupos, como se escreve um cartão ("4111 1111 1111 1111") ou
 # um CPF ("123.456.789-09"):
-#   - 14 a 19 dígitos que passam no Luhn: número de cartão. Vira OMITIDO. (O cartão de 13 dígitos é raro e se
-#     confundiria com o telefone com DDI.)
+#   - 14 a 19 dígitos que passam no Luhn: número de cartão. Vira "[cartão final NNNN]", os quatro últimos, que
+#     bastam para a equipe e a IA saberem de qual cartão se fala. (O cartão de 13 dígitos é raro e se confundiria
+#     com o telefone com DDI.)
 #   - com `cpf: true`, 11 dígitos com os dois dígitos verificadores do CPF certos: vira "[número terminado em NN]".
 #     Pode pegar um telefone por acaso (1 em 100); o texto não diz que é CPF, só esconde.
 # Sequência que começa depois de "+" começa com um telefone, que fica; o resto dela ainda é examinado. Sem regex:
 # percorre os caracteres.
 module Crm::Ai::NumerosSensiveis
-  OMITIDO = '[número de cartão omitido]'.freeze
+  CARTAO_FINAL = '[cartão final %<final>s]'.freeze
   FINAL = '[número terminado em %<final>s]'.freeze
   SEPARADORES = [' ', "\u00A0", "\u202F", "\n", "\r", "\t", '-', '.'].freeze
   MAX_SEPARADORES = 3
-  CARTAO = (14..19).freeze
+  CARTAO = (14..19)
   # O texto que a visão gravou no anexo: a descrição (esconde cartão e CPF) e a transcrição do Guia (só cartão).
   GRAVADOS = { 'ai_caption' => true, 'guia_texto_da_imagem' => false }.freeze
 
@@ -104,7 +105,7 @@ module Crm::Ai::NumerosSensiveis
   end
 
   def troca_de(digitos, cpf)
-    return OMITIDO if CARTAO.cover?(digitos.size) && luhn?(digitos)
+    return format(CARTAO_FINAL, final: digitos[-4..]) if CARTAO.cover?(digitos.size) && luhn?(digitos)
 
     format(FINAL, final: digitos[-2..]) if cpf && digitos.size == 11 && cpf?(digitos)
   end

@@ -15,7 +15,8 @@ module Crm
                'a entender o que o cliente quer (produto, valor, data, endereço, placa, mensagem de erro). ' \
                'Se for um documento ou cartão, diga qual é (CNH, RG, CPF, documento do carro, comprovante de ' \
                'endereço, boleto, cartão de crédito) e o que dá para ler nele, sem copiar os números: de cartão de ' \
-               'crédito ou débito, nunca o número, o código de segurança nem a validade, só a bandeira; de CPF, RG, ' \
+               'crédito ou débito, a bandeira e só os quatro últimos dígitos ("cartão Visa final 1234"), nunca o ' \
+               'número inteiro, o código de segurança nem a validade; de CPF, RG, ' \
                'CNH, RENAVAM, chassi ou conta bancária, só os dois últimos dígitos ("CPF terminado em 09"); de boleto ' \
                'ou Pix, o valor e o vencimento, sem o código de barras, a linha digitável nem a chave. Senha ou código ' \
                'de acesso nunca entra. Não invente conteúdo que não esteja na imagem.'.freeze

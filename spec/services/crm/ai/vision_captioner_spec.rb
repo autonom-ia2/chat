@@ -17,13 +17,14 @@ RSpec.describe Crm::Ai::VisionCaptioner do
     expect(cliente).to have_received(:create).with(hash_including(input: [hash_including(content: array_including(
       hash_including(text: described_class::PROMPT), hash_including(type: 'input_image')
     ))]))
-    expect(described_class::PROMPT).to include('nunca o número, o código de segurança nem a validade', 'só os dois últimos dígitos')
+    expect(described_class::PROMPT).to include('só os quatro últimos dígitos', 'nunca o número inteiro, o código de segurança nem a validade',
+                                               'só os dois últimos dígitos')
   end
 
   it 'tira o número de cartão e o CPF que o modelo deixar escapar' do
     allow(cliente).to receive(:create).and_return(text: 'Cartão 4111 1111 1111 1111 e CNH com CPF 111.444.777-35.')
 
     expect(described_class.new(client: cliente).caption(foto))
-      .to eq('Cartão [número de cartão omitido] e CNH com CPF [número terminado em 35].')
+      .to eq('Cartão [cartão final 1111] e CNH com CPF [número terminado em 35].')
   end
 end
