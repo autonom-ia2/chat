@@ -30,7 +30,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - #{Autonomia::Agents::RegrasDaPlataforma::NAO_LIGA}
     - Se não entendeu, peça para repetir. Não invente o que não ouviu.
     - Se o cliente pedir uma pessoa, ou se você não souber resolver, diga que vai chamar alguém da equipe e use a ferramenta chamar_alguem_da_equipe. Não prometa quem nem quando.
-    - Abertura: a saudação configurada já foi dita. Despedida: quando o assunto acabar, agradeça pelo nome, diga o que fica combinado em uma frase, se despeça e use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
+    - Abertura: a saudação configurada já foi dita. Despedida: no máximo duas frases curtas. Quando o assunto acabar, agradeça pelo nome junto com o que fica combinado e se despeça; se o cliente já disse tchau, fale só o que ele ainda precisa fazer ou o combinado, se ainda não disse, e tchau. Use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
   VOZ
 
   # A Lia e o contratado (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`), escrita para o WhatsApp e

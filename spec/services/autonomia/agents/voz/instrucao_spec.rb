@@ -19,6 +19,14 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     expect(bloco).not_to include('duas ou três')
   end
 
+  # #3734: a linha de despedida pedia três partes (agradecer, combinado, despedida) e, no fim da instrução, vencia o
+  # "no máximo duas frases" do voz.md; o juiz cego achou despedida longa nas 9 ligações da rodada.
+  it 'a despedida cabe em duas frases curtas, e depois do tchau do cliente só o que falta e tchau', :aggregate_failures do
+    expect(bloco).to include('Despedida: no máximo duas frases curtas.',
+                             'se o cliente já disse tchau, fale só o que ele ainda precisa fazer ou o combinado, se ainda não disse, e tchau')
+    expect(bloco).not_to include('agradeça pelo nome, diga o que fica combinado em uma frase, se despeça')
+  end
+
   it 'não promete mandar nada depois da ligação nem ligar de volta' do
     expect(bloco).not_to include('mande depois da ligação')
     expect(bloco).to include('Nunca prometa mandar nada depois que a ligação acabar.')
