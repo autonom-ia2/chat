@@ -1,12 +1,14 @@
 # Um número atende ligações por uma caixa só da conta (#3748, D3). A caixa WAHA comum e a caixa oficial com o WhatsApp
 # Híbrido podem estar no mesmo celular (duas sessões no mesmo aparelho): com as duas chaves ligadas, a ligação tocaria
 # e seria escrita duas vezes. A chave grava o número que atende ao ligar (`c2y_calls_numero`, sem o nono dígito antigo);
-# a caixa ligada antes disso responde pelo nome da sessão (a WAHA comum nasce com o nome igual ao número) ou, no
-# Híbrido, pelo número da caixa oficial.
+# a caixa ligada antes disso responde pelo nome da sessão (a WAHA comum nasce com o nome igual ao número), pelo
+# aparelho conectado na sessão dela (a caixa migrada pode ter outro nome) ou, no Híbrido, pelo número da caixa oficial.
 module Waha::Ligacoes::DonoDoNumero
   CHAVE = "#{Waha::Ligacoes::Caixa::CHAVE}_numero".freeze
   # 55 + DDD + 8 dígitos, o menor número brasileiro; o nome de sessão com poucos dígitos não é número.
   MENOR_NUMERO = 10
+  # A pergunta ao motor da outra caixa (só a ligada antes do número gravado e com sessão sem número no nome).
+  LEITURA = 5
 
   module_function
 
@@ -23,7 +25,16 @@ module Waha::Ligacoes::DonoDoNumero
   end
 
   def numero_de(inbox)
-    Waha::Ligacoes::Caixa.atributos(inbox)[CHAVE].presence || do_cadastro(inbox)
+    Waha::Ligacoes::Caixa.atributos(inbox)[CHAVE].presence || do_cadastro(inbox) || do_aparelho(inbox)
+  end
+
+  # Motor fora: o número fica sem resposta e a troca segue (nunca uma dona inventada).
+  def do_aparelho(inbox)
+    motor = Waha::Ligacoes::Motor.new(inbox)
+    canonico(WhatsappHybrid::Connection.phone_of(motor.client.get_session(motor.sessao, timeout: LEITURA).to_h['me']))
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[waha calls] número da caixa #{inbox.id} sem resposta do motor: #{e.class}")
+    nil
   end
 
   def do_cadastro(inbox)

@@ -75,6 +75,21 @@ describe Waha::Ligacoes::DonoDoNumero do
     expect(described_class.outra(inbox, nil)).to be_nil
   end
 
+  it 'a caixa antiga com a sessão sem número no nome responde pelo aparelho conectado nela' do
+    waha.update!(additional_attributes: waha.additional_attributes.merge('session' => 'loja-centro'))
+    cliente_da_outra = instance_double(Waha::Client)
+    allow(cliente_da_outra).to receive(:get_session).with('loja-centro', timeout: described_class::LEITURA)
+                                                    .and_return({ 'me' => { 'id' => '5511987650001@c.us' } })
+    allow(Waha::Ligacoes::Motor).to receive(:new).and_call_original
+    allow(Waha::Ligacoes::Motor).to receive(:new).with(waha.inbox)
+                                                 .and_return(Waha::Ligacoes::Motor.new(waha.inbox, client: cliente_da_outra))
+
+    expect(described_class.outra(inbox, '551187650001')).to eq(waha.inbox)
+
+    allow(cliente_da_outra).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+    expect(described_class.outra(inbox, '551187650001')).to be_nil
+  end
+
   it 'desligar apaga o número gravado' do
     chave.mudar!(true, trocar: ->(_outra) { true })
     allow(client).to receive(:get_session).and_return(
