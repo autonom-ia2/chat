@@ -377,6 +377,16 @@ describe('Inbox Settings', () => {
     expect(
       aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 2 }).suporte
     ).toBe('REGISTRO');
+    // O erro fica no cartão: a primeira falha diz para tentar de novo, a segunda aponta o suporte.
+    expect(aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 0 }).erro).toBe(
+      ''
+    );
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 1 }).erro
+    ).toContain('WEBHOOK.ERRO');
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 3 }).erro
+    ).toContain('WEBHOOK.ERRO_DE_NOVO');
     expect(aviso({ vereditoDaMeta: 'numero' })).toMatchObject({
       estado: 'ver_saude',
       acao: 'link',

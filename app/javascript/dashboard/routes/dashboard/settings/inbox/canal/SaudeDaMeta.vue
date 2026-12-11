@@ -12,6 +12,8 @@ const props = defineProps({
   veredito: { type: String, default: null },
   dados: { type: Object, default: null },
   tentando: { type: Boolean, default: false },
+  // O topo já diz que a Meta não respondeu e tem o botão: o corpo não repete o cartão (o relógio de 1 minuto segue).
+  noTopo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['tentar']);
@@ -139,7 +141,7 @@ const idDosDetalhes = useId();
     </section>
 
     <div
-      v-else-if="veredito === VEREDITOS.SEM_RESPOSTA"
+      v-else-if="veredito === VEREDITOS.SEM_RESPOSTA && !noTopo"
       role="status"
       class="flex items-start gap-4 p-5 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
       data-meta="sem-resposta"

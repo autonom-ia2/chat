@@ -273,6 +273,10 @@ export default {
     },
     // #3669: o que o topo e o menu dizem. A conexão ao vivo sabe do número errado; a lista de canais, não. Os avisos que só
     // esta tela conhece (Meta, chat do site, Bandwidth) entram quando o canal funciona.
+    // O topo já diz que a Meta não respondeu: a saúde, no corpo, não repete o cartão.
+    saudeSemRespostaNoTopo() {
+      return this.estadoNoTopo === ESTADOS.SAUDE_SEM_RESPOSTA;
+    },
     estadoNoTopo() {
       if (!this.canalConectadoNovo) return this.estadoDoCanal;
       if (this.conexaoOutroNumero) return ESTADOS.OUTRO_NUMERO;
@@ -377,6 +381,10 @@ export default {
           rotulo: this.podeConectar ? texto('WEBHOOK.BOTAO') : '',
           esperando: texto('WEBHOOK.REGISTRANDO'),
           suporte: this.falhasDoRegistro > 1 ? 'REGISTRO' : '',
+          // O erro fica no cartão, não num aviso que some: a pessoa volta e ainda sabe o que aconteceu.
+          erro: ['', texto('WEBHOOK.ERRO'), texto('WEBHOOK.ERRO_DE_NOVO')][
+            Math.min(this.falhasDoRegistro, 2)
+          ],
           semPermissao: !this.podeConectar,
           acao: 'registrar',
         };
@@ -1212,15 +1220,8 @@ export default {
       } catch (error) {
         // Na tela nova, a frase diz que nada mudou e o que fazer; a mensagem da Meta (em inglês) fica na tela antiga.
         if (this.canalConectadoNovo) {
+          // A linha do erro e, da segunda falha em diante, o pedido ao suporte aparecem no próprio cartão.
           this.falhasDoRegistro += 1;
-          useAlert(
-            this.$t(
-              this.falhasDoRegistro > 1
-                ? 'CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.ERRO_DE_NOVO'
-                : 'CANAIS_DE_ATENDIMENTO.CANAL.AVISO.WEBHOOK.ERRO'
-            ),
-            { duration: 10000 }
-          );
           return;
         }
         // Same as the health fetch: the provider's own message is the actionable part.
@@ -2521,6 +2522,7 @@ export default {
                         veredito: vereditoDaMeta,
                         dados: healthData,
                         tentando: isLoadingHealth,
+                        noTopo: saudeSemRespostaNoTopo,
                       }
                     : {}
                 "

@@ -125,7 +125,7 @@
       "CONECTAR_CERTO": "Connect the right phone",
       "VER_SAUDE": "The account health below shows a problem. Messages may not arrive or go out.",
       "CONFERIR_DE_NOVO": "Check again",
-      "SAUDE_SEM_RESPOSTA": "We couldn't check this channel's account right now. Messages may not be arriving.",
+      "SAUDE_SEM_RESPOSTA": "Meta didn't answer just now. The channel keeps working; we just don't know Meta's rating. The screen asks again on its own every minute.",
       "SAUDE_AJUDA": "If it keeps happening, ask support for help: the request already carries the channel's details.",
       "CONFERINDO": "Checking…"
     },
@@ -819,7 +819,7 @@
           "REGISTRANDO": "Registering…",
           "SUCESSO": "Done. Customer messages will arrive here again.",
           "ERRO": "Couldn't register right now. Nothing changed in the channel. Tap “Register now” again in a minute.",
-          "ERRO_DE_NOVO": "It didn't work again. Nothing changed in the channel. Tap “Ask support for help” on the card: the request already carries the channel's details."
+          "ERRO_DE_NOVO": "It didn't work again. Nothing changed in the channel. Ask support for help right below: the request already carries the channel's details."
         },
         "NUMERO": {
           "TITULO": "Meta limited this number",

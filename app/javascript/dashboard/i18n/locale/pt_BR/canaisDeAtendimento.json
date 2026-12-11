@@ -125,7 +125,7 @@
       "CONECTAR_CERTO": "Conectar o celular certo",
       "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
       "CONFERIR_DE_NOVO": "Conferir de novo",
-      "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
+      "SAUDE_SEM_RESPOSTA": "A Meta não respondeu agora. O canal continua funcionando; só não sabemos a nota da Meta. A tela pergunta de novo sozinha a cada minuto.",
       "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
       "CONFERINDO": "Conferindo…"
     },
@@ -819,7 +819,7 @@
           "REGISTRANDO": "Registrando…",
           "SUCESSO": "Pronto. As mensagens dos clientes voltam a chegar aqui.",
           "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto.",
-          "ERRO_DE_NOVO": "Não deu de novo. Nada mudou no canal. Toque em “Pedir ajuda ao suporte”, no cartão: o pedido já vai com os dados do canal."
+          "ERRO_DE_NOVO": "Não deu de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
         },
         "NUMERO": {
           "TITULO": "A Meta limitou este número",

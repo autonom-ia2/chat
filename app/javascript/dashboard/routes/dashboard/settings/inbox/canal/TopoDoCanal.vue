@@ -218,6 +218,18 @@ const conversas = computed(() => ({
               </p>
             </div>
             <p
+              v-if="aviso.erro"
+              role="alert"
+              class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
+              data-erro-do-aviso
+            >
+              <span
+                class="i-lucide-circle-x size-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              {{ aviso.erro }}
+            </p>
+            <p
               v-if="avisoEntra && erroDoLogin"
               role="alert"
               class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
