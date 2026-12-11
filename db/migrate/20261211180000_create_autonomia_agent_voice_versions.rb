@@ -4,7 +4,7 @@
 #
 # Tabela nova e vazia; nenhuma outra muda. As travas de valor (estágio e situação) são da tabela vazia, sem varredura.
 class CreateAutonomiaAgentVoiceVersions < ActiveRecord::Migration[7.2]
-  def change # rubocop:disable Metrics/MethodLength -- uma tabela, uma coluna por linha
+  def change
     create_table :autonomia_agent_voice_versions do |t|
       t.references :autonomia_agent, null: false, foreign_key: { on_delete: :cascade }, index: false
       t.references :account, null: false, foreign_key: { on_delete: :cascade }
