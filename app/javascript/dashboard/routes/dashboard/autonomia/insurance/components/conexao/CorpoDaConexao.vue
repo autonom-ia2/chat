@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
@@ -17,6 +17,13 @@ import { quando } from './quando';
 // para nada ficar sem caminho com a flag ligada numa conta de teste.
 const { t, te } = useI18n();
 const route = useRoute();
+const router = useRouter();
+// A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
+const pedirAjuda = () =>
+  router.push({
+    name: 'central_de_ajuda',
+    params: { accountId: route.params.accountId },
+  });
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 const base = `conexao-${useId()}`;
@@ -172,7 +179,7 @@ const conferidaEm = computed(() =>
 );
 
 const CARTAO =
-  'flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 md:p-6';
+  'flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6';
 const CAMPO = CLASSE_DO_CAMPO;
 </script>
 
@@ -233,23 +240,23 @@ const CAMPO = CLASSE_DO_CAMPO;
           <p class="m-0 text-sm text-n-slate-12">
             {{ t(`${NS}.FORM.ERRO.TEXTO`) }}
           </p>
-          <p
+          <div
             v-if="enviosFalhos > 1"
             data-erro-de-novo
-            class="m-0 text-sm text-n-slate-12"
+            class="flex flex-col items-start gap-2 mt-1"
           >
-            {{ t(`${NS}.FORM.ERRO.DE_NOVO`) }}
-            <router-link
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.FORM.ERRO.DE_NOVO`) }}
+            </p>
+            <AgenteBotao
               data-pedir-ajuda
-              class="font-medium underline text-n-blue-11 underline-offset-2"
-              :to="{
-                name: 'central_de_ajuda',
-                params: { accountId: route.params.accountId },
-              }"
+              variante="contorno"
+              tamanho="lg"
+              @click="pedirAjuda"
             >
               {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </router-link>
-          </p>
+            </AgenteBotao>
+          </div>
         </div>
       </div>
 
@@ -593,6 +600,14 @@ const CAMPO = CLASSE_DO_CAMPO;
           </span>
         </li>
       </ul>
+      <!-- O "não cota" explicado, com o mesmo texto da aba Agente: a pessoa não acha que quebrou nem procura um botão. -->
+      <p
+        v-if="comAgente && produtosDoAgente.length < produtos.length"
+        data-outros-produtos
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ t('INSURANCE.AGENTE_NOVO.COTA.OUTROS', { agente: nome }) }}
+      </p>
       <p v-if="canManage" class="m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.PRODUTOS.RODAPE`) }}
       </p>

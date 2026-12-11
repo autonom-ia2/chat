@@ -244,10 +244,8 @@
       "TOPO": {
         "NAO_ABRIU": "Quotes couldn't open right now",
         "PRIMEIRA": "Connect your brokerage's Aggilizador",
-        "PRIMEIRA_APOIO": "With it, the Quote Agent quotes with your insurers and sends the price to the customer on WhatsApp.",
+        "PRIMEIRA_APOIO": "With it, the Quote Agent quotes with your insurers and sends the price on WhatsApp.",
         "CONECTANDO": "Connecting Aggilizador",
-        "COTANDO": "{agente} is quoting in {n} product | {agente} is quoting in {n} products",
-        "PRONTA_EM": "Aggilizador is ready to quote in {n} product | Aggilizador is ready to quote in {n} products",
         "PRONTA": "Aggilizador is ready to quote"
       },
       "SELO": {
@@ -291,7 +289,7 @@
         "FALTA_SENHA": "Enter the Aggilizador password.",
         "CONECTAR": "Connect Aggilizador",
         "CONECTANDO": "Connecting…",
-        "COFRE": "The password is kept in a vault. It won't show on this screen again and doesn't go to the Quote Agent.",
+        "COFRE": "The password is kept in a vault. It won't show again, neither on this screen nor in conversations.",
         "NAO_SABE": "Don't know the password? Whoever handles Aggilizador at your brokerage does.",
         "ERRO": {
           "TITULO": "Couldn't confirm the connection right now",

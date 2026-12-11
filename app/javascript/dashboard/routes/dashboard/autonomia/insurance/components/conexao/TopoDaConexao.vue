@@ -47,10 +47,16 @@ const frase = computed(() => {
     case 'pronta': {
       const n = produtosDoAgente.value.length;
       if (situacaoDoAgente.value === 'cotando') {
-        return t(`${NS}.TOPO.COTANDO`, { agente: nome.value, n }, n);
+        // A mesma frase da aba Agente: trocar de aba não muda uma palavra do título.
+        return t(
+          'INSURANCE.AGENTE_NOVO.TOPO.COTANDO',
+          { agente: nome.value, n },
+          n
+        );
       }
-      // Sem agente não há como saber quais produtos ele vai cotar: a frase não inventa número.
-      return n ? t(`${NS}.TOPO.PRONTA_EM`, { n }, n) : t(`${NS}.TOPO.PRONTA`);
+      // Sem o agente cotando, a frase não conta produto: o cartão abaixo diz quantos a corretora tem, e dois números
+      // diferentes na mesma tela confundem.
+      return t(`${NS}.TOPO.PRONTA`);
     }
     default:
       return t('INSURANCE.CASCA.CONEXAO_FRASE');
@@ -59,12 +65,10 @@ const frase = computed(() => {
 
 const linha = computed(() => {
   if (tela.value === 'primeira') return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
-  // Na `antiga` também: o topo fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
+  // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão". Na `antiga` também: o topo
+  // fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
   if (['conectando', 'pronta', 'antiga'].includes(tela.value)) {
-    return [
-      conexao.value?.external_account_label,
-      conexao.value?.username_hint,
-    ];
+    return [conexao.value?.external_account_label];
   }
   return [];
 });
@@ -78,6 +82,13 @@ const selo = computed(() => {
     ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
     : { texto: t(`${NS}.SELO.PRONTO`), tom: 'ok' };
 });
+
+// A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
+const pedirAjuda = () =>
+  router.push({
+    name: 'central_de_ajuda',
+    params: { accountId: route.params.accountId },
+  });
 
 // O passo que falta para o agente cotar, com a conexão pronta.
 const irParaOAgente = () =>
@@ -166,23 +177,23 @@ const passo = computed(() => {
               {{ t(`${NS}.NAO_ABRIU.ABRIR_DE_NOVO`) }}
             </AgenteBotao>
           </div>
-          <p
+          <div
             v-if="falhas > 1"
             data-nao-abriu-de-novo
-            class="m-0 mt-1 text-sm text-n-slate-11"
+            class="flex flex-col items-start gap-2 mt-1"
           >
-            {{ t(`${NS}.NAO_ABRIU.DE_NOVO`) }}
-            <router-link
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.NAO_ABRIU.DE_NOVO`) }}
+            </p>
+            <AgenteBotao
               data-pedir-ajuda
-              class="font-medium underline text-n-blue-11 underline-offset-2"
-              :to="{
-                name: 'central_de_ajuda',
-                params: { accountId: route.params.accountId },
-              }"
+              variante="contorno"
+              tamanho="lg"
+              @click="pedirAjuda"
             >
               {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </router-link>
-          </p>
+            </AgenteBotao>
+          </div>
         </div>
       </div>
     </template>

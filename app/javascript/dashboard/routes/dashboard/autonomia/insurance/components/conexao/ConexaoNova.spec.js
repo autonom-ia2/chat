@@ -152,10 +152,11 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
   it('pronta e cotando: a frase conta os produtos que o agente cota, com a corretora, o usuário e o selo verde', async () => {
     await montar();
 
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
     const apoio = wrapper.get('[data-topo-apoio]').text();
     expect(apoio).toContain('Corretora Exemplo');
-    expect(apoio).toContain('co***@exemplo.com.br');
+    // O usuário mascarado fica só no cartão "Sua conexão".
+    expect(apoio).not.toContain('co***@exemplo.com.br');
     expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('ok');
     expect(wrapper.find('[data-passo-do-agente]').exists()).toBe(false);
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
@@ -174,6 +175,10 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     ]);
     expect(produtos[3].text()).toContain('Vida');
     expect(produtos[3].find('[data-nao-cota]').exists()).toBe(true);
+    // O "não cota" vem explicado, com o texto da aba Agente.
+    expect(wrapper.get('[data-outros-produtos]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.COTA.OUTROS'
+    );
     expect(wrapper.find('[data-agente-cota]').exists()).toBe(true);
     expect(wrapper.get('[data-usuario]').text()).toBe('co***@exemplo.com.br');
   });
@@ -223,7 +228,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     });
     await montar();
 
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA_EM');
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
     expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
       'sem-canal'
     );
@@ -257,7 +262,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     });
     await montar();
 
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA_EM');
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
     expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
       'pausado'
     );
@@ -331,7 +336,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
   });
 
@@ -446,7 +451,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
     await vi.advanceTimersByTimeAsync(3000);
     await flushPromises();
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
     // Assentou: o agente é lido de novo, porque o que ele cota depende dos produtos lidos agora.
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
   });
@@ -492,7 +497,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(api.rescan).toHaveBeenCalled();
     expect(wrapper.find('[data-lendo-produtos]').exists()).toBe(true);
     expect(wrapper.findAll('[data-produto]')).toHaveLength(4);
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
   });
 
   it('conferir agora sem resposta: avisa que a lista de antes vale', async () => {
@@ -536,11 +541,18 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await wrapper.get('[data-abrir-de-novo]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-nao-abriu-de-novo]').exists()).toBe(true);
+    await wrapper
+      .get('[data-nao-abriu-de-novo] [data-pedir-ajuda]')
+      .trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'central_de_ajuda',
+      params: { accountId: '7' },
+    });
 
     api.getConnection.mockResolvedValue({ data: { payload: pronta() } });
     await wrapper.get('[data-abrir-de-novo]').trigger('click');
     await flushPromises();
-    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
   });
 });
 

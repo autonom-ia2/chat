@@ -244,10 +244,8 @@
       "TOPO": {
         "NAO_ABRIU": "Não deu para abrir a Cotação agora",
         "PRIMEIRA": "Conecte o Aggilizador da sua corretora",
-        "PRIMEIRA_APOIO": "Com ele, o Agente de Cotação cota nas seguradoras de vocês e manda o preço para o cliente no WhatsApp.",
+        "PRIMEIRA_APOIO": "Com ele, o Agente de Cotação cota nas seguradoras de vocês e manda o preço no WhatsApp.",
         "CONECTANDO": "Conectando o Aggilizador",
-        "COTANDO": "{agente} está cotando em {n} produto | {agente} está cotando em {n} produtos",
-        "PRONTA_EM": "O Aggilizador está pronto para cotar em {n} produto | O Aggilizador está pronto para cotar em {n} produtos",
         "PRONTA": "O Aggilizador está pronto para cotar"
       },
       "SELO": {
@@ -291,7 +289,7 @@
         "FALTA_SENHA": "Escreva a senha do Aggilizador.",
         "CONECTAR": "Conectar o Aggilizador",
         "CONECTANDO": "Conectando…",
-        "COFRE": "A senha fica guardada num cofre. Ela não aparece de novo nesta tela e não vai para o Agente de Cotação.",
+        "COFRE": "A senha fica guardada num cofre. Ela não aparece de novo, nem nesta tela nem nas conversas.",
         "NAO_SABE": "Não sabe a senha? Quem cuida do Aggilizador na sua corretora sabe.",
         "ERRO": {
           "TITULO": "Não deu para confirmar a conexão agora",
