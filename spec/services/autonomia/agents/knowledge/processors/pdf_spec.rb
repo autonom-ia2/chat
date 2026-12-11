@@ -379,7 +379,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         relogio = 0
         allow(pdf_ocr).to receive(:agora) { relogio }
         allow(rasterizacao).to receive(:pagina) do |_pdf, indice, **, &bloco|
-          relogio = 250 if indice.zero?
+          relogio = described_class::PRAZO_OCR - 50 if indice.zero?
           bloco.call("/tmp/pagina-#{indice}.png")
         end
 
@@ -600,11 +600,12 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
           expect(rasterizacao).to have_received(:pagina).once
         end
 
-        it 'reads 30 of 31 pages and leaves the last one out' do
-          ler(pdf_em_memoria([a4] * 31))
+        it 'reads up to the OCR ceiling and leaves the next page out' do
+          teto = pdf_ocr::MAX_PAGINAS_OCR
+          ler(pdf_em_memoria([a4] * (teto + 1)))
 
-          expect(rasterizacao).to have_received(:pagina).exactly(30).times
-          expect(rasterizacao).not_to have_received(:pagina).with(anything, 30, any_args)
+          expect(rasterizacao).to have_received(:pagina).exactly(teto).times
+          expect(rasterizacao).not_to have_received(:pagina).with(anything, teto, any_args)
           expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_alem_do_teto' => 1))
         end
       end
@@ -633,5 +634,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
       expect { processor.extract }.to raise_error(described_class::ExtractionError, /pdf_parse_failed/)
     end
+  end
+
+  # #3540 — os tetos e prazos da decisão do Rodrigo (11/12); os números medidos estão no comentário de cada constante.
+  it 'reads up to 1000 typed pages and 100 scanned ones, with room in the deadlines', :aggregate_failures do
+    expect(described_class::MAX_PAGINAS_TEXTO).to eq(1000)
+    expect(pdf_ocr::MAX_PAGINAS_OCR).to eq(100)
+    expect(pdf_ocr::PRAZO_OCR).to eq(900)
+    expect(Autonomia::Agents::Knowledge::ResumoPorSecao::PRAZO).to eq(20.minutes)
   end
 end

@@ -17,9 +17,14 @@ module Autonomia
           OCR_MIN_CHARS = 20
           # #1426 (revisão adversarial) — na Fase 2, teto de páginas da extração de TEXTO. Ler a camada de texto é barato
           # (milissegundos por página), mas sem teto um PDF de milhares de páginas vira uma base enorme de um material só.
-          # 300 páginas cobrem manual, catálogo e tabela completos; o que passar fica de fora e o dono é avisado. Fora
-          # da Fase 2 e na Lia (agente protegido), sem teto, como antes.
-          MAX_PAGINAS_TEXTO = 300
+          # O que passar fica de fora e o dono é avisado. Fora da Fase 2 e na Lia (agente protegido), sem teto, como antes.
+          # #3540 — 300 → 1000 (decisão do Rodrigo, 11/12). Medido no M4 num PDF sintético de 1000 páginas densas, só a extração
+          # base do pdf-reader (page.text e runs): 48 MB de memória e 113 s (a VPS leva 1,5 a 3 vezes isso, estimado), ~4,7
+          # milhões de caracteres, ~3 mil trechos. Os parágrafos e os blocos por cima disso não foram medidos.
+          MAX_PAGINAS_TEXTO = 1000
+          # #3540 — a cada tantas páginas lidas, a extração anota "página X de N" no material (PdfOcr#anotar_progresso): o PDF
+          # de 1000 páginas leva minutos, e sem progresso o painel o daria por parado depois de Source::TETO_DA_RELEITURA.
+          PAGINAS_POR_PROGRESSO = 25
           # #1426 (t4e) — material grande: acima disto, na Fase 2 e fora da Lia, o texto também sai em seções de
           # PAGINAS_POR_SECAO páginas (Source#secoes), para cada trecho saber de que páginas veio e o resumo cobrir o
           # material inteiro, não só o começo. O material pequeno fica como antes.
@@ -77,6 +82,17 @@ module Autonomia
             textos.map { |texto| texto.force_encoding('UTF-8').scrub('') }
           end
 
+          # #3540 — as linhas de cada página saem uma vez por leitura: o texto (PdfParagrafos) e os blocos (PdfBlocos) leem as
+          # mesmas, e o PDF grande não é lido duas vezes. Cada PAGINAS_POR_PROGRESSO páginas novas, o progresso.
+          def linhas_da_pagina(page)
+            @linhas_por_pagina ||= {}.compare_by_identity
+            @linhas_por_pagina.fetch(page) do
+              lidas = @linhas_por_pagina.size
+              anotar_progresso(lidas + 1, @paginas_a_ler) if @paginas_a_ler && (lidas % PAGINAS_POR_PROGRESSO).zero?
+              @linhas_por_pagina[page] = super
+            end
+          end
+
           def fase2_na_conta?
             @source.respond_to?(:account) && Autonomia::Agents::Fase2.ligada?(@source.account)
           end
@@ -86,8 +102,11 @@ module Autonomia
             @source.respond_to?(:agent) && @source.agent&.instrucao_mantida? == true
           end
 
+          # #3540 — o progresso da extração (linhas_da_pagina) conta as páginas a ler, como o do OCR: só onde há teto.
           def paginas_do_texto(pages)
-            return pages unless fase2_na_conta? && !agente_protegido? && pages.size > MAX_PAGINAS_TEXTO
+            com_teto = fase2_na_conta? && !agente_protegido?
+            @paginas_a_ler = [pages.size, MAX_PAGINAS_TEXTO].min if com_teto
+            return pages unless com_teto && pages.size > MAX_PAGINAS_TEXTO
 
             alem = pages.size - MAX_PAGINAS_TEXTO
             @paginas_de_fora = @paginas_de_fora.merge('texto_teto' => MAX_PAGINAS_TEXTO, 'texto_alem_do_teto' => alem)
