@@ -58,6 +58,16 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
     expect(textos.join(' ')).to eq(tabela.split.join(' '))
   end
 
+  it 'o aviso do sistema em partes não é atribuído ao cliente' do
+    aviso = { role: 'system', content: [{ type: 'input_text', text: (1..400).map { |i| "#{i * 7}: R$ #{i * 13}," }.join(' ') }] }
+
+    partes = described_class.chegou(aviso)
+
+    expect(partes.size).to be > 1
+    expect(partes.first[:content]).to start_with(format(described_class::PARTE_DO_SISTEMA, parte: 1, total: partes.size))
+    expect(partes.pluck(:content).join).not_to include('do que o cliente mandou')
+  end
+
   it 'o texto curto vai numa mensagem só, sem cabeçalho de parte' do
     expect(described_class.chegou({ content: [{ type: 'input_text', text: 'segue o endereço' }] }))
       .to eq([{ type: 'session.thinking.append', delegation_id: nil, content: 'segue o endereço' }])

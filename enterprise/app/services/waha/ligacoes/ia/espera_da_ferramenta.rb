@@ -42,7 +42,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   # vai também por escrito.
   OUVIDO = 10
   SAIDA_MAX = 2_000
-  # O que vai como contexto ao motor de voz; acima de uma parte, vai em partes (Voz::SessaoLive::TOKENS_DA_PARTE).
+  # A parte que vai como contexto ao motor de voz cabe numa parte só (Voz::SessaoLive::BYTES_DA_PARTE).
   TARDIO_MAX_BYTES = 1_000
   TARDIOS = 'resultados_tardios'.freeze
 
