@@ -377,6 +377,10 @@ describe('HorarioEMensagens', () => {
         'A Meta recusou a pergunta'
       );
       await pesquisa.find('[data-trocar-a-pergunta]').trigger('click');
+      // Com o editor aberto, o aviso segue falando com quem troca, sem o botão.
+      const aviso = pesquisa.find('[data-aviso-do-modelo]');
+      expect(aviso.text()).toContain('Troque o texto da pergunta e salve');
+      expect(pesquisa.find('[data-trocar-a-pergunta]').exists()).toBe(false);
       await pesquisa.find('[data-edicao]').trigger('submit');
       await flushPromises();
       expect(

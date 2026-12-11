@@ -10,6 +10,8 @@ const props = defineProps({
   avisoDoModelo: { type: String, required: true },
   // Recusada: o botão "Trocar a pergunta" abre o editor ali mesmo.
   podeTrocar: { type: Boolean, default: false },
+  // Com o editor aberto, o botão some (ela já está trocando); o texto continua o de quem pode trocar.
+  editando: { type: Boolean, default: false },
 });
 const emit = defineEmits(['lerDeNovo', 'trocar']);
 const { t } = useI18n();
@@ -72,7 +74,7 @@ const titulo = computed(() =>
         {{ t(`${NS}.META.LER_DE_NOVO`) }}
       </button>
       <NextButton
-        v-if="recusado && podeTrocar"
+        v-if="recusado && podeTrocar && !editando"
         data-trocar-a-pergunta
         :label="t(`${NS}.META.TROCAR`)"
         class="self-start mt-2 min-h-11"

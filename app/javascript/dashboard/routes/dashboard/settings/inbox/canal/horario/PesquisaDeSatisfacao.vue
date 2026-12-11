@@ -332,7 +332,8 @@ onUnmounted(parar);
       <AvisoDoModelo
         v-if="avisoEmCima"
         :aviso-do-modelo="avisoDoModelo"
-        :pode-trocar="podeMudar && !editando"
+        :pode-trocar="podeMudar"
+        :editando="editando"
         @ler-de-novo="lerModelo"
         @trocar="mensagem?.abrir()"
       />
