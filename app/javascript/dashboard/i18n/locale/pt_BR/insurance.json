@@ -181,9 +181,8 @@
     },
     "AGENTE_NOVO": {
       "TOPO": {
-        "ROTULO": "Cotação · Agente de Cotação",
         "TITULO": "Agente de Cotação",
-        "COTANDO": "{nome} está cotando em {n} produto | {nome} está cotando em {n} produtos",
+        "COTANDO": "{agente} está cotando em {n} produto | {agente} está cotando em {n} produtos",
         "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora",
         "ATENDE_EM": "Atende no canal {canal}",
         "ATENDE_EM_VARIOS": "Atende no canal {canal} e em mais {n} | Atende no canal {canal} e em mais {n}"
@@ -200,10 +199,10 @@
         "AJUDA": "Pedir ajuda ao suporte"
       },
       "INDO": {
-        "TITULO": "Como {nome} está indo",
+        "TITULO": "Como {agente} está indo",
         "ONDE": "Onde atende",
         "NUM_CANAL": "Num canal da conta",
-        "ONDE_TEXTO": "O cliente fala com {nome} por aqui.",
+        "ONDE_TEXTO": "O cliente fala com {agente} por aqui.",
         "MUDAR": "Mudar onde atende",
         "PERIODO": "Últimos 30 dias",
         "COTACOES": "{n} cotação | {n} cotações",
@@ -211,21 +210,26 @@
         "NENHUMA": "Nenhuma cotação nos últimos 30 dias",
         "NENHUMA_TEXTO": "As cotações feitas nesta conta aparecem aqui.",
         "SEM_LEITURA": "Não deu para ler as cotações agora",
-        "SEM_LEITURA_TEXTO": "Isso não muda o que {nome} faz. O número volta quando você abrir a tela de novo."
+        "SEM_LEITURA_TEXTO": "Isso não muda o que {agente} faz. O número volta quando você abrir a tela de novo."
       },
       "COTA": {
-        "TITULO": "O que {nome} cota",
+        "TITULO": "O que {agente} cota",
         "TEXTO": "Nas seguradoras de vocês no Aggilizador."
       },
       "ATENDE": {
-        "TITULO": "Como {nome} atende",
+        "TITULO": "Como {agente} atende",
         "TEXTO": "O que o agente conta da corretora, o jeito de atender, o horário da equipe e as perguntas."
       },
       "RODAPE": {
-        "TEXTO": "Para pausar {nome} ou ver as conversas, abra a página do agente.",
-        "ABRIR": "Abrir a página de {nome}"
+        "TEXTO": "Para pausar {agente} ou ver as conversas, abra a página do agente.",
+        "ABRIR": "Abrir a página de {agente}"
       },
-      "SALVO": "Pronto. O que você mudou foi salvo e vale nas próximas respostas de {nome}."
+      "SALVO": "Pronto. O que você mudou foi salvo e vale nas próximas respostas de {agente}.",
+      "SEM_NOME": "o Agente de Cotação"
+    },
+    "CASCA": {
+      "CONTEXTO": "Cotação · Aggilizador",
+      "CONEXAO_FRASE": "A conexão da corretora com o Aggilizador"
     }
   }
 }

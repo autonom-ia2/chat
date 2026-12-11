@@ -3,8 +3,10 @@ import { mount } from '@vue/test-utils';
 import InsurancePage from './InsurancePage.vue';
 
 const push = vi.fn();
+const rota = vi.hoisted(() => ({ query: {} }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push }),
+  useRoute: () => rota,
 }));
 // #3704: a flag cotacao_tela_nova (desligada por padrão) decide o desenho da aba Agente.
 const flags = vi.hoisted(() => ({ ligadas: [] }));
@@ -30,8 +32,12 @@ describe('InsurancePage', () => {
             template: '<div data-tab="connections" />',
           },
           InsuranceAgentTab: { template: '<div data-tab="agent" />' },
-          TopoDoAgente: { template: '<div data-topo-novo />' },
-          CorpoDoAgente: { template: '<div data-corpo-novo />' },
+          CascaDaCotacao: {
+            props: ['aba'],
+            emits: ['trocar'],
+            template:
+              '<div data-casca :data-aba="aba"><button data-trocar @click="$emit(`trocar`, `conexao`)" /></div>',
+          },
         },
       },
     });
@@ -56,24 +62,27 @@ describe('InsurancePage', () => {
     );
   });
 
-  it('with cotacao_tela_nova on, the agent tab gets the new top, tabs and body', async () => {
+  it('with cotacao_tela_nova on, the page is the new shell, on the tab from the route or from ?aba', async () => {
     flags.ligadas = ['cotacao_tela_nova'];
     const wrapper = mountPage('agent');
 
-    expect(wrapper.find('[data-topo-novo]').exists()).toBe(true);
-    expect(wrapper.find('[data-corpo-novo]').exists()).toBe(true);
+    expect(wrapper.get('[data-casca]').attributes('data-aba')).toBe('agente');
+    expect(wrapper.find('[role="tab"]').exists()).toBe(false);
     expect(wrapper.find('[data-tab="agent"]').exists()).toBe(false);
-    const abas = wrapper.findAll('nav button');
-    expect(abas[1].attributes('aria-current')).toBe('page');
-    await abas[0].trigger('click');
+    await wrapper.get('[data-trocar]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
+      query: { aba: 'conexao' },
     });
 
-    // A aba Conexão segue a de sempre até a #3703.
-    const conexao = mountPage('connections');
-    expect(conexao.find('[data-tab="connections"]').exists()).toBe(true);
-    expect(conexao.find('[data-topo-novo]').exists()).toBe(false);
+    expect(
+      mountPage('connections').get('[data-casca]').attributes('data-aba')
+    ).toBe('conexao');
+    rota.query = { aba: 'agente' };
+    expect(
+      mountPage('connections').get('[data-casca]').attributes('data-aba')
+    ).toBe('agente');
+    rota.query = {};
     flags.ligadas = [];
     push.mockClear();
   });

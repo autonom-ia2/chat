@@ -108,8 +108,11 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-topo-apoio]').text()).toContain(
       'Corretora Exemplo'
     );
-    expect(wrapper.find('[data-topo-canal]').exists()).toBe(true);
-    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(true);
+    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
+      'INSURANCE.AGENTE_NOVO.TOPO.ATENDE_EM'
+    );
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('ok');
+    expect(wrapper.get('[data-logo-aggilizador]').attributes('alt')).toBe('');
   });
 
   it('cotando: o corpo mostra onde atende, as cotações, os produtos e como atende', async () => {
@@ -184,7 +187,7 @@ describe('Agente de Cotação no desenho novo', () => {
       const wrapper = await montar();
 
       expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-      expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+      expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
       expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
         'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
       );
@@ -211,7 +214,7 @@ describe('Agente de Cotação no desenho novo', () => {
     await wrapper.get('[data-abrir-de-novo]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-nao-abriu]').exists()).toBe(false);
-    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(true);
+    expect(wrapper.find('[data-topo-selo]').exists()).toBe(true);
   });
 
   it('sem os canais no payload (antes do A1), não inventa o nome: diz que atende num canal da conta', async () => {
@@ -220,7 +223,7 @@ describe('Agente de Cotação no desenho novo', () => {
     });
     const wrapper = await montar();
 
-    expect(wrapper.find('[data-topo-canal]').exists()).toBe(false);
+    expect(wrapper.get('[data-topo-apoio]').text()).not.toContain('ATENDE_EM');
     expect(wrapper.get('[data-onde-atende]').text()).toContain(
       'INSURANCE.AGENTE_NOVO.INDO.NUM_CANAL'
     );
@@ -238,7 +241,7 @@ describe('Agente de Cotação no desenho novo', () => {
       api.getConnection.mockResolvedValue(resposta);
       const wrapper = await montar();
 
-      expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+      expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
       expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
         'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
       );
@@ -249,7 +252,7 @@ describe('Agente de Cotação no desenho novo', () => {
     api.getConnection.mockRejectedValue(new Error('rede'));
     const wrapper = await montar();
 
-    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
   });
 
   it('a medida demora: a tela abre e só o número espera', async () => {
@@ -281,7 +284,7 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-topo-apoio]').text()).toContain(
       'Corretora Exemplo'
     );
-    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
   });
 
   it('a gaveta só releu depois de uma recusa: ao fechar, não diz que salvou', async () => {

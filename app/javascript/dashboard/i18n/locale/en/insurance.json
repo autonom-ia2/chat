@@ -181,9 +181,8 @@
     },
     "AGENTE_NOVO": {
       "TOPO": {
-        "ROTULO": "Quotes · Quote Agent",
         "TITULO": "Quote Agent",
-        "COTANDO": "{nome} is quoting {n} product | {nome} is quoting {n} products",
+        "COTANDO": "{agente} is quoting {n} product | {agente} is quoting {n} products",
         "NAO_ABRIU": "We couldn't open the Quote Agent right now",
         "ATENDE_EM": "Answers on the {canal} channel",
         "ATENDE_EM_VARIOS": "Answers on the {canal} channel and {n} more | Answers on the {canal} channel and {n} more"
@@ -200,10 +199,10 @@
         "AJUDA": "Ask support for help"
       },
       "INDO": {
-        "TITULO": "How {nome} is doing",
+        "TITULO": "How {agente} is doing",
         "ONDE": "Where it answers",
         "NUM_CANAL": "On a channel of this account",
-        "ONDE_TEXTO": "Customers talk to {nome} here.",
+        "ONDE_TEXTO": "Customers talk to {agente} here.",
         "MUDAR": "Change where it answers",
         "PERIODO": "Last 30 days",
         "COTACOES": "{n} quote | {n} quotes",
@@ -211,21 +210,26 @@
         "NENHUMA": "No quotes in the last 30 days",
         "NENHUMA_TEXTO": "Quotes made in this account show up here.",
         "SEM_LEITURA": "We couldn't read the quotes right now",
-        "SEM_LEITURA_TEXTO": "This doesn't change what {nome} does. The number comes back when you open this screen again."
+        "SEM_LEITURA_TEXTO": "This doesn't change what {agente} does. The number comes back when you open this screen again."
       },
       "COTA": {
-        "TITULO": "What {nome} quotes",
+        "TITULO": "What {agente} quotes",
         "TEXTO": "With your insurers on Aggilizador."
       },
       "ATENDE": {
-        "TITULO": "How {nome} answers",
+        "TITULO": "How {agente} answers",
         "TEXTO": "What the agent says about the brokerage, how it answers, your team's hours and the questions."
       },
       "RODAPE": {
-        "TEXTO": "To pause {nome} or see the conversations, open the agent's page.",
-        "ABRIR": "Open {nome}'s page"
+        "TEXTO": "To pause {agente} or see the conversations, open the agent's page.",
+        "ABRIR": "Open {agente}'s page"
       },
-      "SALVO": "Done. Your change was saved and applies to {nome}'s next replies."
+      "SALVO": "Done. Your change was saved and applies to {agente}'s next replies.",
+      "SEM_NOME": "the Quote Agent"
+    },
+    "CASCA": {
+      "CONTEXTO": "Quotes · Aggilizador",
+      "CONEXAO_FRASE": "Your brokerage's connection to Aggilizador"
     }
   }
 }

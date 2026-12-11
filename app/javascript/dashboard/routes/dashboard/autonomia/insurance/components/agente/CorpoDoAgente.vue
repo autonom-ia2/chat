@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -24,8 +24,9 @@ const canManageAgents = useCanManage('autonomia_manage');
 const {
   agente,
   estado,
+  nome,
   produtos,
-  canais,
+  canal,
   cotacoes,
   cotacoesFalhou,
   carregar,
@@ -33,9 +34,6 @@ const {
 } = useAgenteDaCotacao();
 
 onMounted(carregar);
-
-const nome = computed(() => agente.value?.name || '');
-const canal = computed(() => canais.value[0]?.name || '');
 
 // A parte aberta de "Como o agente atende" (null = nenhuma gaveta) e se algo foi salvo enquanto ela esteve aberta.
 const parte = ref(null);
@@ -55,7 +53,7 @@ const alterado = (payload, { relido = false } = {}) => {
 // A gaveta fecha sozinha ao salvar (e a das perguntas salva a cada marca): o aviso sai uma vez, quando ela fecha.
 const fecharParte = () => {
   parte.value = null;
-  if (salvou.value) useAlert(t(`${NS}.SALVO`, { nome: nome.value }));
+  if (salvou.value) useAlert(t(`${NS}.SALVO`, { agente: nome.value }));
   salvou.value = false;
 };
 
@@ -107,7 +105,7 @@ const QUADRO =
         id="como-esta-indo-titulo"
         class="m-0 text-lg font-semibold text-n-slate-12"
       >
-        {{ t(`${NS}.INDO.TITULO`, { nome }) }}
+        {{ t(`${NS}.INDO.TITULO`, { agente: nome }) }}
       </h2>
       <div class="grid gap-3 md:grid-cols-2">
         <div data-onde-atende :class="QUADRO">
@@ -118,7 +116,7 @@ const QUADRO =
             {{ canal || t(`${NS}.INDO.NUM_CANAL`) }}
           </span>
           <span class="text-sm text-n-slate-11">
-            {{ t(`${NS}.INDO.ONDE_TEXTO`, { nome }) }}
+            {{ t(`${NS}.INDO.ONDE_TEXTO`, { agente: nome }) }}
           </span>
           <AgenteBotao
             v-if="canManageAgents"
@@ -139,7 +137,7 @@ const QUADRO =
               {{ t(`${NS}.INDO.SEM_LEITURA`) }}
             </span>
             <span class="text-sm text-n-slate-11">
-              {{ t(`${NS}.INDO.SEM_LEITURA_TEXTO`, { nome }) }}
+              {{ t(`${NS}.INDO.SEM_LEITURA_TEXTO`, { agente: nome }) }}
             </span>
           </template>
           <span
@@ -178,7 +176,7 @@ const QUADRO =
           id="o-que-cota-titulo"
           class="m-0 text-lg font-semibold text-n-slate-12"
         >
-          {{ t(`${NS}.COTA.TITULO`, { nome }) }}
+          {{ t(`${NS}.COTA.TITULO`, { agente: nome }) }}
         </h2>
         <p class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.COTA.TEXTO`) }}
@@ -203,7 +201,7 @@ const QUADRO =
       v-if="agente.cotacao"
       :cotacao="agente.cotacao"
       :nome="nome"
-      :titulo="t(`${NS}.ATENDE.TITULO`, { nome })"
+      :titulo="t(`${NS}.ATENDE.TITULO`, { agente: nome })"
       :texto="t(`${NS}.ATENDE.TEXTO`)"
       :pode-gerenciar="canManage"
       @alterar="abrirParte"
@@ -215,10 +213,10 @@ const QUADRO =
       class="flex flex-wrap items-center gap-3"
     >
       <span class="text-sm text-n-slate-11">
-        {{ t(`${NS}.RODAPE.TEXTO`, { nome }) }}
+        {{ t(`${NS}.RODAPE.TEXTO`, { agente: nome }) }}
       </span>
       <AgenteBotao data-abrir-pagina variante="contorno" @click="abrirPagina">
-        {{ t(`${NS}.RODAPE.ABRIR`, { nome }) }}
+        {{ t(`${NS}.RODAPE.ABRIR`, { agente: nome }) }}
       </AgenteBotao>
     </div>
 

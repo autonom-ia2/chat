@@ -2,31 +2,29 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import CanaisHeroi from 'dashboard/routes/dashboard/settings/inbox/canais/CanaisHeroi.vue';
+import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
-// #3704 — o topo da página Cotação quando a aba é o Agente de Cotação, no desenho da casa (o mesmo topo escuro de
-// Canais): o estado do agente numa frase, a corretora, onde ele atende e o selo. Quando a leitura falha, o problema
-// vem no topo, com o passo que resolve (abrir de novo; na segunda vez, o suporte).
+// #3704 — o topo da página Cotação quando a aba é o Agente de Cotação: o estado do agente numa frase, a corretora,
+// onde ele atende e o selo. Quando a leitura falha, o problema vem no topo, com o passo que resolve (abrir de novo; na
+// segunda vez, o suporte).
 const { t } = useI18n();
 const route = useRoute();
 const NS = 'INSURANCE.AGENTE_NOVO';
-const { agente, estado, falhas, produtos, canais, carregar } =
+const { agente, nome, estado, falhas, produtos, canais, canal, carregar } =
   useAgenteDaCotacao();
 
-const nome = computed(() => agente.value?.name || '');
 const corretora = computed(
   () => agente.value?.cotacao?.nome_corretora?.trim() || ''
 );
-const canal = computed(() => canais.value[0]?.name || '');
 const outrosCanais = computed(() => Math.max(canais.value.length - 1, 0));
 
 const frase = computed(() => {
   if (estado.value === 'falhou') return t(`${NS}.TOPO.NAO_ABRIU`);
   if (estado.value === 'cotando') {
     const n = produtos.value.length;
-    return t(`${NS}.TOPO.COTANDO`, { nome: nome.value, n }, n);
+    return t(`${NS}.TOPO.COTANDO`, { agente: nome.value, n }, n);
   }
   return t(`${NS}.TOPO.TITULO`);
 });
@@ -41,48 +39,30 @@ const ondeAtende = computed(() => {
       )
     : t(`${NS}.TOPO.ATENDE_EM`, { canal: canal.value });
 });
+
+const linha = computed(() =>
+  estado.value === 'cotando' || corretora.value
+    ? [corretora.value, ondeAtende.value]
+    : []
+);
+const selo = computed(() =>
+  estado.value === 'cotando'
+    ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
+    : null
+);
 </script>
 
 <template>
-  <CanaisHeroi
+  <TopoDaCotacao
     data-topo-do-agente
-    compacto
-    :rotulo="t(`${NS}.TOPO.ROTULO`)"
+    :contexto="t('INSURANCE.CASCA.CONTEXTO')"
     :frase="frase"
+    :linha="linha"
+    :selo="selo"
+    :carregando="estado === 'carregando' ? t(`${NS}.CARREGANDO`) : ''"
   >
-    <template #logo>
-      <span class="i-lucide-bot size-4" aria-hidden="true" />
-    </template>
-    <template v-if="estado === 'carregando'" #apoio>
-      <p data-topo-carregando role="status" class="flex flex-col gap-2">
-        <span class="sr-only">{{ t(`${NS}.CARREGANDO`) }}</span>
-        <span
-          aria-hidden="true"
-          class="block h-4 rounded-full w-72 max-w-full bg-white/15 animate-pulse"
-        />
-      </p>
-    </template>
-    <template v-else-if="estado === 'cotando' || corretora" #apoio>
-      <p
-        data-topo-apoio
-        class="flex flex-wrap items-center gap-x-3 gap-y-2 !text-base"
-      >
-        <span v-if="corretora">{{ corretora }}</span>
-        <span
-          v-if="corretora && ondeAtende"
-          aria-hidden="true"
-          class="rounded-full size-1 bg-white/50"
-        />
-        <span v-if="ondeAtende" data-topo-canal>{{ ondeAtende }}</span>
-        <span
-          v-if="estado === 'cotando'"
-          data-selo-cotando
-          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-sm font-semibold rounded-full bg-white text-n-teal-11"
-        >
-          <span class="rounded-full size-2 bg-n-teal-9" aria-hidden="true" />
-          {{ t(`${NS}.SELO.COTANDO`) }}
-        </span>
-      </p>
+    <template v-if="$slots.plano" #plano>
+      <slot name="plano" />
     </template>
     <template v-if="estado === 'falhou'" #destaque>
       <div
@@ -128,5 +108,5 @@ const ondeAtende = computed(() => {
         </div>
       </div>
     </template>
-  </CanaisHeroi>
+  </TopoDaCotacao>
 </template>

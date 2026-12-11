@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
+import { useI18n } from 'vue-i18n';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import { CONNECTION_STATES } from '../../insuranceContract';
 
@@ -14,6 +15,7 @@ import { CONNECTION_STATES } from '../../insuranceContract';
 //   outro      — os demais (sem agente, sem canal, pausado, sem produto, conexão com problema ou não lida). Ganham
 //                tela própria nos PRs seguintes da #3704; até lá, a aba antiga mostra esses casos dentro da moldura nova.
 function useAgente() {
+  const { t } = useI18n();
   const agente = ref(null);
   const carregando = ref(true);
   const falhou = ref(false);
@@ -71,8 +73,19 @@ function useAgente() {
   };
 
   const produtos = computed(() => agente.value?.specialists || []);
-  // A1 (#3704): os canais em que o agente atende, quando o servidor já os manda.
+  // A1 (#3709): os canais em que o agente atende, quando o servidor já os manda.
   const canais = computed(() => agente.value?.channels || []);
+  // O nome que a conta deu ao agente; sem agente, "o Agente de Cotação". Nenhum texto fixa um nome.
+  const nome = computed(
+    () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
+  );
+  // O primeiro canal em que ele atende ('' antes do A1 ou sem canal).
+  const canal = computed(() => canais.value[0]?.name || '');
+  const pausado = computed(
+    () =>
+      Boolean(agente.value) &&
+      (!agente.value.enabled || agente.value.status === 'paused')
+  );
 
   const estado = computed(() => {
     if (carregando.value) return 'carregando';
@@ -97,8 +110,13 @@ function useAgente() {
     agente,
     estado,
     falhas,
+    nome,
     produtos,
+    especialistas: produtos,
     canais,
+    canal,
+    pausado,
+    conexao,
     cotacoes,
     cotacoesFalhou,
     carregar,
