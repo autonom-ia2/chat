@@ -25,6 +25,8 @@ const props = defineProps({
   agora: { type: Number, required: true },
   // O login da plataforma está abrindo: o botão espera e diz isso.
   abrindo: { type: Boolean, default: false },
+  // A saúde da conta não abriu duas vezes seguidas: o cartão diz onde pedir ajuda.
+  ajuda: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['resolver']);
@@ -38,8 +40,15 @@ const tipo = computed(() =>
   t(`CANAIS_DE_ATENDIMENTO.TIPO.${tipoDoCanal(props.caixa)}`)
 );
 const selo = computed(() => SELOS[props.estado]);
-const comProblema = computed(() => props.estado !== ESTADOS.FUNCIONANDO);
+// Conferindo a saúde não é problema: o selo fica neutro e não há cartão.
+const comProblema = computed(
+  () => ![ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(props.estado)
+);
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
+// Atenção, não queda: a saúde da conta mostra um problema ou não abriu agora (#3669, A1). Âmbar, como o selo.
+const atencao = computed(() =>
+  [ESTADOS.VER_SAUDE, ESTADOS.SAUDE_SEM_RESPOSTA].includes(props.estado)
+);
 
 const { frase, acao, temPermissao, conserto } = useConsertoDoCanal(() => props);
 
@@ -113,7 +122,7 @@ const conversas = computed(() => ({
           <span
             class="grid shrink-0 rounded-xl size-10 place-items-center"
             :class="
-              emConserto
+              emConserto || atencao
                 ? 'bg-n-amber-3 text-n-amber-11'
                 : 'bg-n-ruby-3 text-n-ruby-11'
             "
@@ -121,7 +130,13 @@ const conversas = computed(() => ({
           >
             <span
               class="size-5"
-              :class="emConserto ? 'i-lucide-wrench' : 'i-lucide-circle-alert'"
+              :class="
+                emConserto
+                  ? 'i-lucide-wrench'
+                  : atencao
+                    ? 'i-lucide-triangle-alert'
+                    : 'i-lucide-circle-alert'
+              "
             />
           </span>
           <div class="flex flex-col flex-1 min-w-0 gap-3">
@@ -149,10 +164,15 @@ const conversas = computed(() => ({
               />
               {{
                 abrindo
-                  ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
+                  ? estado === ESTADOS.SAUDE_SEM_RESPOSTA
+                    ? $t('CANAIS_DE_ATENDIMENTO.CARTAO.CONFERINDO')
+                    : $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
                   : conserto.rotulo
               }}
             </button>
+            <p v-if="ajuda" class="m-0 text-sm text-n-slate-11" data-ajuda>
+              {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SAUDE_AJUDA') }}
+            </p>
           </div>
         </div>
       </template>

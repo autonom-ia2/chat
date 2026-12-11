@@ -39,14 +39,17 @@ describe Waha::Ligacoes::Ia::Ligacao do
     allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao.sessao
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
+    durante = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
 
     primeira = ligacao.mensagens_novas
 
     expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
-    expect(primeira.size).to eq(1)
-    expect(primeira.first[:content].first[:text]).to include('"durante"')
-    expect(ligacao.mensagens_novas).to be_empty
+    expect(primeira.itens.size).to eq(1)
+    expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
+    # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
+    expect(primeira.quantas).to eq(1)
+    expect(primeira.ultima_em).to eq(durante.reload.created_at)
+    expect(ligacao.mensagens_novas.itens).to be_empty
   end
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.
@@ -94,9 +97,26 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
     sessao = described_class.new(call, bia, 'chave-de-teste').sessao
 
-    expect(sessao[:instrucoes].bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+    expect(Autonomia::Agents::Voz::CabeNoLive.tokens(sessao[:instrucoes])).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
     expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
+    # #3714 — o corte fica no registro da ligação, sem conteúdo, para medir em produção.
+    corte = call.reload.meta[described_class::CORTE_DO_LIVE]
+    expect(corte['tokens']).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
+    expect(corte['bytes_que_sairam']['bloco']).to be > 0
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(corte['tokens'])
+  end
+
+  it 'com a flag do GPT-Live, a instrução que cabe não deixa marca de corte, mas deixa a medida e a conferência' do
+    account.enable_features!('agente_voz_live')
+
+    sessao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
+
+    meta = call.reload.meta.to_h
+    expect(meta).not_to have_key(described_class::CORTE_DO_LIVE)
+    expect(meta[described_class::MEDIDA_DO_LIVE]).to eq(
+      'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(sessao[:instrucoes]), 'conferencia' => 10
+    )
   end
 
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.

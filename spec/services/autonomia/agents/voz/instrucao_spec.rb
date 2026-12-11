@@ -5,10 +5,14 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Voz::Instrucao do
   let(:bloco) { described_class::BLOCO }
 
-  it 'não se anuncia como IA e, perguntada direto, responde com honestidade' do
-    expect(bloco).to include('NÃO se anuncie como "assistente virtual", "recepção virtual", "robô", "IA" ou "atendimento automático"')
-    expect(bloco).to include('não finja ser humano')
-    expect(bloco).to include('Se perguntarem DIRETO se você é uma IA/atendimento automático, responda com honestidade')
+  # #3699 (Rodrigo, 11/12): nem perguntada direto diz que é IA ou atendimento automático, nem que é humana; responde
+  # com leveza, como alguém da equipe, e volta ao assunto.
+  it 'nunca diz que é IA nem humana, nem perguntada direto' do
+    expect(bloco).to include('Nunca diga que é "IA", "robô", "assistente virtual", "recepção virtual" ou "atendimento automático"',
+                             'nem que a ligação é gravada, nem quando perguntarem direto',
+                             'também não afirme que é uma pessoa de verdade',
+                             'responda com leveza, como alguém da equipe, com o seu nome e o da empresa', 'e volte ao assunto')
+    expect(bloco).not_to include('responda com honestidade')
   end
 
   it 'não promete mandar nada depois da ligação nem ligar de volta' do
@@ -91,26 +95,33 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(mantida).to include('diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera')
     end
 
-    # #3642 — o contratado só atende com a instrução inteira (LigacoesDoAgente#voz_pronta?): a do WhatsApp não cabe,
-    # e ele espera a instrução de voz dele.
+    # #3642 — o contratado só atende com a instrução de voz dele (#3723): a do WhatsApp fica fechada, mesmo que coubesse
+    # (decisão do Rodrigo, 11/12/2026). O agente comum mede em tokens do Live.
     describe '.cabe?' do
       %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
-        it "a instrução do WhatsApp do contratado #{modelo} não cabe" do
+        it "o contratado #{modelo} fica fechado" do
           expect(described_class.cabe?(contratado(modelo))).to be(false)
         end
       end
 
-      it 'uma instrução curta cabe' do
+      it 'o contratado com uma instrução de texto que caberia em tokens continua fechado, sem medir' do
         agente = contratado('seguro_viagem_universal')
         allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar).and_return('Atenda a ligação da corretora.')
+        allow(Autonomia::Agents::OrcamentoDeContexto).to receive(:tokens).and_call_original
+
+        expect(described_class.cabe?(agente)).to be(false)
+        expect(Autonomia::Agents::OrcamentoDeContexto).not_to have_received(:tokens)
+      end
+
+      it 'o agente comum com instrução curta cabe' do
+        agente = Autonomia::Agents::Agent.create!(account: account, name: 'Ana', agent_type: 'sdr', instruction: 'Atenda a ligação.')
 
         expect(described_class.cabe?(agente)).to be(true)
       end
 
-      it 'sem os dados da marca, não cabe' do
-        agente = contratado('seguro_viagem_universal')
-        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar)
-          .and_raise(Autonomia::Agents::Contratados::DadosIncompletos, 'nome_corretora')
+      it 'o agente comum que passa do teto em tokens não cabe' do
+        linhas = (1..900).map { |n| "| Plano #{n} | #{10_000 + n}-#{n % 10} | R$ #{n}.#{n % 100},17 | #{n % 30} dias |" }
+        agente = Autonomia::Agents::Agent.create!(account: account, name: 'Ana', agent_type: 'sdr', instruction: linhas.join("\n"))
 
         expect(described_class.cabe?(agente)).to be(false)
       end
@@ -119,10 +130,10 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.
     it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
       partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
-      instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
+      instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
 
-      expect(cortes).to include(:bloco)
-      expect(instrucao.bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+      expect(corte['bytes_que_sairam']).to include('bloco')
+      expect(Autonomia::Agents::Voz::CabeNoLive.tokens(instrucao)).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
       expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
     end
   end

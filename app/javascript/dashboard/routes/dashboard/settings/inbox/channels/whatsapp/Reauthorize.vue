@@ -59,6 +59,12 @@ const description = computed(() => {
   return '';
 });
 
+// A frase da recusa tem o caminho em três partes: fica 15 s na tela para dar tempo de ler (#3669, C1).
+const avisarRecusa = () =>
+  useAlert(t('CANAIS_DE_ATENDIMENTO.CANAL.ENTRAR_DE_NOVO_RECUSADO'), {
+    duration: 15000,
+  });
+
 const reauthorizeWhatsApp = async params => {
   isRequestingAuthorization.value = true;
 
@@ -71,10 +77,13 @@ const reauthorizeWhatsApp = async params => {
     if (response.data.success) {
       useAlert(t('INBOX.REAUTHORIZE.SUCCESS'));
     } else {
-      useAlert(response.data.message || t('INBOX.REAUTHORIZE.ERROR'));
+      avisarRecusa();
     }
   } catch (error) {
-    useAlert(error.message || t('INBOX.REAUTHORIZE.ERROR'));
+    // #3669 (C1): o servidor recusou a conta escolhida (422: número que não é o desta caixa, conta do Facebook sem
+    // acesso ao WhatsApp da empresa): uma frase com o caminho, nunca o texto do axios. O resto, o aviso de sempre.
+    if (error.response?.status === 422) avisarRecusa();
+    else useAlert(t('INBOX.REAUTHORIZE.ERROR'));
   } finally {
     isRequestingAuthorization.value = false;
   }
@@ -233,7 +242,9 @@ const handleLoginAndReauthorize = async () => {
   }
 
   // Check if this is a reauthorization scenario where we already have the business data
-  const existingConfig = props.inbox.provider_config;
+  // O administrador recebe o provider_config; quem tem integration_manage, só os dois IDs (#3669, C1).
+  const existingConfig =
+    props.inbox.provider_config || props.inbox.reauthorization_ids;
   const hasExistingConfig = Boolean(
     existingConfig &&
       existingConfig.business_account_id &&
