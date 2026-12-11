@@ -1571,6 +1571,7 @@
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
           "LIMITE": "Já são {n} arquivos e sites, o máximo. Para mandar este, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Mandar.",
+          "LIMITE_ARQUIVO": "Já são {n} arquivos e sites, o máximo. Para mandar este arquivo, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois escolha o arquivo de novo.",
           "LIMITE_TROCA": "A base já tem {n} arquivos e sites, o máximo. Para trocar {item}, tire antes um que não serve mais. Até lá, {nome} continua usando {item}.",
           "LENDO": "Lendo…",
           "PRONTO": "Pronto",

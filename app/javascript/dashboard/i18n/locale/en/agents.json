@@ -1571,6 +1571,7 @@
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
           "LIMITE": "There are already {n} files and websites, the maximum. To send this one, tap ⋯ next to one you no longer need and then Remove. Then tap Send.",
+          "LIMITE_ARQUIVO": "There are already {n} files and websites, the maximum. To send this file, tap ⋯ next to one you no longer need and then Remove. Then choose the file again.",
           "LIMITE_TROCA": "The base already has {n} files and sites, the maximum. To replace {item}, first take out one that is no longer useful. Until then, {nome} keeps using {item}.",
           "LENDO": "Reading…",
           "PRONTO": "Ready",

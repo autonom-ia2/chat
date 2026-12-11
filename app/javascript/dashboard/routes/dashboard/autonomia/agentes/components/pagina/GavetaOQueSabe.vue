@@ -271,7 +271,7 @@ const aoEscolherArquivo = evento => {
     return;
   }
   if (!trocando && lista.value.length >= MAX_FONTES) {
-    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE', {
+    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE_ARQUIVO', {
       n: MAX_FONTES,
     });
     return;
