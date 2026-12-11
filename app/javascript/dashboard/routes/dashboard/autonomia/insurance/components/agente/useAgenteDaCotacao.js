@@ -126,6 +126,7 @@ function useAgente() {
     cotacoes,
     cotacoesFalhou,
     carregar,
+    lerConexao,
     trocar,
   };
 }
