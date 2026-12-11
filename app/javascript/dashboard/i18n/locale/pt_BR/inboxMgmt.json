@@ -1186,8 +1186,8 @@
       },
       "BUSINESS_HOURS": {
         "LABEL": "Usar o horário de atendimento nas ligações",
-        "DESCRIPTION": "Fora do horário desta caixa, as ligações não tocam para a equipe. Quem liga ouve a sua mensagem fora do horário, e a ligação fica registrada como perdida.",
-        "HOURS_NOT_ENABLED": "O horário de atendimento está desligado nesta caixa, então as ligações continuam tocando. Ligue o horário na aba Horário de funcionamento.",
+        "DESCRIPTION": "Fora do horário de atendimento deste canal, as ligações não tocam para a equipe. Quem liga ouve a sua mensagem fora do horário, e a ligação fica registrada como perdida.",
+        "HOURS_NOT_ENABLED": "O horário de atendimento está desligado neste canal, então as ligações continuam tocando. Ligue o horário na aba Horário de atendimento.",
         "MESSAGE": {
           "LABEL": "Mensagem fora do horário",
           "PLACEHOLDER": "Nosso atendimento funciona de segunda a sexta, das 9h às 18h. Ligue de novo nesse horário.",
@@ -1280,7 +1280,7 @@
         "WRAP_UP_HELP": "Durante a pausa, a pessoa termina de anotar e não recebe ligação nova. Resolver a conversa encerra a pausa antes.",
         "RECORD": "Gravar as ligações",
         "TRANSCRIBE": "Transcrever as gravações",
-        "TRANSCRIBE_HELP": "Viram texto com o Captain e aparecem junto da ligação. Precisa da gravação ligada.",
+        "TRANSCRIBE_HELP": "Viram texto com o Captain e aparecem junto da ligação. Precisa de Gravar as ligações marcado.",
         "RECORD_HELP": "Você ouve a gravação depois, dentro da conversa. Desmarque onde gravar ligação não for permitido."
       },
       "PLAY": "Ouvir",
@@ -1362,7 +1362,7 @@
         },
         "QUALITY_RATING": {
           "LABEL": "Qualidade do número no WhatsApp",
-          "TOOLTIP": "A qualidade do remetente no WhatsApp, informada pelo Twilio"
+          "TOOLTIP": "A nota que o WhatsApp dá a este número, informada pelo Twilio. Nota baixa pode limitar os envios."
         },
         "MESSAGING_LIMIT": {
           "LABEL": "Limite de mensagens",
