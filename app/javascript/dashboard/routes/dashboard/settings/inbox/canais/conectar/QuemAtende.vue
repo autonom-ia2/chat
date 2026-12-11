@@ -1,0 +1,337 @@
+<script setup>
+// #3651 — Quem atende: quem da equipe vê e responde as conversas deste canal. Uma lista com caixas de marcar no lugar do
+// campo de etiquetas; quem está criando já vem marcada, e "Todas as pessoas" marca a lista inteira. O WhatsApp do celular
+// não perguntava isso: o canal nascia sem ninguém, e os atendentes não viam as conversas. Salvar falhou: o aviso fica
+// aqui, com as marcações. Quem ainda não leu o QR Code também passa por esta tela, e o "Pronto" diz o passo que falta.
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useStore, useMapGetter } from 'dashboard/composables/store';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
+import NumeroComBandeira from '../NumeroComBandeira.vue';
+import { nomeEEndereco } from '../estadoDoCanal';
+import { conexaoDoCanal } from './conexaoDoCanal';
+import { useCanalDaJornada } from './useCanalDaJornada';
+import MolduraDaJornada from './MolduraDaJornada.vue';
+import AvisoDaJornada from './AvisoDaJornada.vue';
+import BotaoDaJornada from './BotaoDaJornada.vue';
+import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
+import SemCanal from './SemCanal.vue';
+import { ROTAS, rotaDoPasso } from './jornada';
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const store = useStore();
+const { inboxId, comIa, caixa, buscando, falhou, buscarCanais, listaDeCanais } =
+  useCanalDaJornada();
+
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tk = (chave, valores) =>
+  t(`CANAIS_DE_ATENDIMENTO.CONECTAR.QUEM.${chave}`, valores);
+
+const equipe = useMapGetter('agents/getAgents');
+const eu = useMapGetter('getCurrentUser');
+const marcados = ref([]);
+
+// 'buscando' | 'pronta' | 'falhou': a lista de pessoas e quem já atende por este canal.
+const carga = ref('buscando');
+const buscarEquipe = async () => {
+  carga.value = 'buscando';
+  try {
+    const [chegou, { data }] = await Promise.all([
+      store.dispatch('agents/get'),
+      InboxMembersAPI.show(inboxId.value),
+    ]);
+    if (!chegou) throw new Error('agents');
+    const jaAtendem = (data.payload || []).map(pessoa => pessoa.id);
+    marcados.value = [...new Set([eu.value.id, ...jaAtendem])];
+    carga.value = 'pronta';
+  } catch {
+    carga.value = 'falhou';
+  }
+};
+onMounted(buscarEquipe);
+
+// Quem está criando vem primeiro, como "Você".
+const pessoas = computed(() =>
+  [...equipe.value]
+    .sort((a, b) => (b.id === eu.value.id) - (a.id === eu.value.id))
+    .map(pessoa => ({
+      id: pessoa.id,
+      nome:
+        pessoa.id === eu.value.id
+          ? tk('VOCE', { nome: pessoa.name })
+          : pessoa.name,
+      foto: pessoa.thumbnail || pessoa.avatar_url || '',
+      nomeDaFoto: pessoa.name,
+      papel:
+        pessoa.role === 'administrator'
+          ? tk('PAPEL.ADMIN')
+          : tk('PAPEL.ATENDENTE'),
+    }))
+);
+const soEu = computed(
+  () => carga.value === 'pronta' && pessoas.value.length <= 1
+);
+const todas = computed(
+  () =>
+    pessoas.value.length > 0 &&
+    pessoas.value.every(pessoa => marcados.value.includes(pessoa.id))
+);
+const algumas = computed(() => marcados.value.length > 0 && !todas.value);
+
+const alternar = id => {
+  marcados.value = marcados.value.includes(id)
+    ? marcados.value.filter(marcado => marcado !== id)
+    : [...marcados.value, id];
+};
+const alternarTodas = () => {
+  marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
+};
+
+// 'conectado', 'falta-qr', 'bloqueado' ou 'parada' (nos dois últimos, ler o QR Code não resolve, e o aviso não promete).
+const conexao = computed(() => conexaoDoCanal(caixa.value));
+const AVISO_DA_CONEXAO = {
+  'falta-qr': { icone: 'i-lucide-qr-code', titulo: 'TITULO', texto: 'TEXTO' },
+  bloqueado: {
+    icone: 'i-lucide-shield-alert',
+    titulo: 'TITULO_BLOQUEADO',
+    texto: 'TEXTO_BLOQUEADO',
+  },
+  parada: { icone: 'i-lucide-unplug', titulo: 'TITULO', texto: 'TEXTO_PARADA' },
+};
+const avisoDaConexao = computed(() => AVISO_DA_CONEXAO[conexao.value]);
+const canal = computed(() => nomeEEndereco(caixa.value));
+
+const titulo = computed(() => {
+  if (soEu.value) return tk('TITULO_SO_EU');
+  return comIa.value ? tk('TITULO_IA') : tk('TITULO');
+});
+const apoio = computed(() => {
+  if (soEu.value) return tk('APOIO_SO_EU');
+  return comIa.value ? tk('APOIO_IA') : tk('APOIO');
+});
+
+const tentou = ref(false);
+const salvando = ref(false);
+const naoSalvou = ref(false);
+const ninguem = computed(() => tentou.value && !marcados.value.length);
+const salvar = async () => {
+  if (salvando.value) return;
+  tentou.value = true;
+  if (!marcados.value.length) return;
+  salvando.value = true;
+  naoSalvou.value = false;
+  try {
+    await InboxMembersAPI.update({
+      inboxId: inboxId.value,
+      agentList: marcados.value,
+    });
+    router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+  } catch {
+    naoSalvou.value = true;
+  } finally {
+    salvando.value = false;
+  }
+};
+</script>
+
+<template>
+  <SemCanal
+    v-if="!caixa"
+    :passo="2"
+    :titulo="tk('TITULO')"
+    :buscando="buscando"
+    :falhou="falhou"
+    :lista-de-canais="listaDeCanais"
+    @tentar="buscarCanais"
+  />
+  <MolduraDaJornada
+    v-else
+    :passo="2"
+    :titulo="titulo"
+    :pendentes="conexao === 'conectado' ? [] : [1]"
+  >
+    <template #apoio>
+      <p>{{ apoio }}</p>
+      <p data-canal-da-jornada>
+        {{
+          $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
+        }}
+        <template v-if="canal.endereco">
+          <span aria-hidden="true" class="mx-1 before:content-['·']" />
+          <NumeroComBandeira :texto="canal.endereco" />
+        </template>
+      </p>
+    </template>
+
+    <form
+      data-quem-atende
+      novalidate
+      class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
+      @submit.prevent="salvar"
+    >
+      <!-- Sem a lista de pessoas, o aviso da conexão sai: ele fala em escolher a equipe, e aqui não dá. -->
+      <AvisoDaJornada
+        v-if="carga !== 'falhou' && conexao === 'conectado'"
+        data-conexao="conectou"
+        tom="verde"
+        :titulo="tk('CONECTOU.TITULO')"
+        :texto="tk('CONECTOU.TEXTO')"
+      />
+      <AvisoDaJornada
+        v-else-if="carga !== 'falhou'"
+        :data-conexao="conexao === 'falta-qr' ? 'falta' : conexao"
+        :tom="conexao === 'bloqueado' ? 'rubi' : 'azul'"
+        :icone="avisoDaConexao.icone"
+        :titulo="tk(`NAO_CONECTOU.${avisoDaConexao.titulo}`)"
+        :texto="tk(`NAO_CONECTOU.${avisoDaConexao.texto}`)"
+      />
+
+      <AvisoDaJornada
+        v-if="carga === 'buscando'"
+        data-buscando-equipe
+        tom="azul"
+        girando
+        :titulo="tk('BUSCANDO')"
+      />
+      <AvisoDaJornada
+        v-else-if="carga === 'falhou'"
+        data-nao-buscou
+        alerta
+        :titulo="tk('NAO_BUSCOU.TITULO')"
+        :texto="tk('NAO_BUSCOU.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-buscar-de-novo
+            icone="i-lucide-refresh-cw"
+            :rotulo="tk('NAO_BUSCOU.BOTAO')"
+            @click="buscarEquipe"
+          />
+          <BotaoDaJornada
+            data-escolher-depois
+            secundario
+            :para="rotaDoPasso(route, ROTAS.PRONTO)"
+            :rotulo="tk('NAO_BUSCOU.DEPOIS')"
+          />
+          <PedirAjudaAEquipe motivo="EQUIPE_NAO_CARREGOU" :caixa="caixa" />
+        </template>
+      </AvisoDaJornada>
+
+      <template v-else>
+        <div v-if="!soEu" class="flex flex-col gap-1.5">
+          <h2 class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12">
+            {{ tk('MARQUE') }}
+          </h2>
+          <p class="m-0 text-base leading-relaxed text-n-slate-11">
+            {{ tk('MARQUE_APOIO') }}
+          </p>
+        </div>
+
+        <ul class="flex flex-col gap-2 p-0 m-0 list-none" data-pessoas>
+          <li v-if="!soEu">
+            <label
+              data-todas
+              class="flex items-center gap-4 px-4 cursor-pointer min-h-14 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak hover:bg-n-alpha-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+            >
+              <Checkbox
+                :model-value="todas"
+                :indeterminate="algumas"
+                @update:model-value="alternarTodas"
+              />
+              <span class="text-base font-semibold text-n-slate-12">
+                {{ tk('TODAS') }}
+              </span>
+            </label>
+          </li>
+          <li v-for="pessoa in pessoas" :key="pessoa.id">
+            <label
+              :data-pessoa="pessoa.id"
+              class="flex items-center gap-4 px-4 py-2 min-h-16 rounded-2xl ring-1 ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+              :class="[
+                marcados.includes(pessoa.id)
+                  ? 'bg-n-blue-2 ring-n-blue-7'
+                  : 'bg-n-solid-1 ring-n-weak',
+                soEu ? '' : 'cursor-pointer hover:ring-n-slate-7',
+              ]"
+            >
+              <Checkbox
+                :model-value="marcados.includes(pessoa.id)"
+                :disabled="soEu"
+                @update:model-value="alternar(pessoa.id)"
+              />
+              <Avatar
+                :name="pessoa.nomeDaFoto"
+                :src="pessoa.foto"
+                :size="40"
+                rounded-full
+              />
+              <span class="flex flex-col min-w-0">
+                <span class="text-base font-semibold truncate text-n-slate-12">
+                  {{ pessoa.nome }}
+                </span>
+                <span class="text-sm text-n-slate-11">{{ pessoa.papel }}</span>
+              </span>
+            </label>
+          </li>
+        </ul>
+
+        <p class="m-0 text-base leading-relaxed text-n-slate-11">
+          {{ soEu ? tk('SO_EU_DEPOIS') : tk('FALTA_ALGUEM') }}
+        </p>
+
+        <AvisoDaJornada
+          v-if="naoSalvou"
+          data-nao-salvou
+          alerta
+          :titulo="tk('NAO_SALVOU.TITULO')"
+          :texto="tk('NAO_SALVOU.TEXTO')"
+        >
+          <template #acoes>
+            <BotaoDaJornada
+              data-salvar-de-novo
+              tipo="submit"
+              icone="i-lucide-refresh-cw"
+              :carregando="salvando"
+              :rotulo="tk('NAO_SALVOU.BOTAO')"
+            />
+            <PedirAjudaAEquipe motivo="QUEM_ATENDE" :caixa="caixa" />
+          </template>
+        </AvisoDaJornada>
+
+        <!-- Com a equipe grande, o botão acompanha a rolagem: ninguém precisa descer a lista inteira para continuar. -->
+        <div
+          v-if="!naoSalvou || ninguem"
+          data-barra-de-continuar
+          class="sticky bottom-0 z-10 flex flex-col gap-3 py-4 -mb-5 border-t rounded-b-3xl bg-n-solid-1 border-n-weak sm:-mb-8"
+        >
+          <p
+            v-if="ninguem"
+            role="alert"
+            data-ninguem
+            class="flex items-start gap-2 m-0 text-base font-semibold text-n-ruby-11"
+          >
+            <span
+              class="i-lucide-circle-alert size-5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            {{ tk('NINGUEM') }}
+          </p>
+          <div v-if="!naoSalvou" class="flex flex-col sm:flex-row">
+            <BotaoDaJornada
+              data-continuar
+              tipo="submit"
+              seta
+              :carregando="salvando"
+              :rotulo="tk('CONTINUAR')"
+            />
+          </div>
+        </div>
+      </template>
+    </form>
+  </MolduraDaJornada>
+</template>

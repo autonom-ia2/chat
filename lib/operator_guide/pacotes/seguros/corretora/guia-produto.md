@@ -31,10 +31,10 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - onde_fica: Configurações > Canais de atendimento > Adicionar canal. Na conta sem a lista nova (flag canais_de_atendimento desligada), a tela se chama Caixas de Entrada e o botão Adicionar Caixa de Entrada.
 - rota: `settings_inbox_new` - `/app/accounts/:accountId/settings/inboxes/new`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_manage`
-- cobre: settings_inbox_finish, settings_inboxes_add_agents
+- cobre: settings_inbox_finish, settings_inboxes_add_agents, settings_inboxes_conectar, settings_inboxes_quem_atende, settings_inboxes_pronto
 - pre_requisitos: ter credenciais/dados do canal escolhido quando o canal exigir
 - passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Clique em Adicionar canal; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
-- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão Conectar meu WhatsApp leva direto ao WhatsApp do celular (QR Code).
+- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão Conectar meu WhatsApp leva direto ao WhatsApp do celular (QR Code); no WhatsApp do celular, com a flag conectar_whatsapp_novo ligada, os passos são três (Conectar, Quem atende e Pronto): a pessoa digita o número e lê o QR Code na mesma jornada (ou digita um código no WhatsApp, se estiver no próprio celular do número), marca quem da equipe atende e vê o resumo; quem não está com o celular pode escolher a equipe e ler o QR Code depois, pelo botão Conectar do canal na lista; quem digitou o número errado apaga o canal ali mesmo e recomeça; com a flag desligada, o WhatsApp do celular abre o formulário antigo e segue para a aba Conexão do canal.
 - leitura: caixas
 - nav_target: `settings_inbox_new`
 

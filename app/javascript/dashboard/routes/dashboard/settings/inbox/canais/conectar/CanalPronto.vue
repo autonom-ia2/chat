@@ -1,0 +1,302 @@
+<script setup>
+// #3651 — Pronto: o que ficou ligado (o canal, o número e quem atende) e um botão principal só, "Ver as conversas". O
+// resto é opcional e fica embaixo. Quem terminou sem ler o QR Code vê outra tela: a última etapa não ganha o ✓, o título
+// diz o que falta e o botão principal leva de volta ao QR Code.
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { idiomaDoPainel } from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import NumeroComBandeira from '../NumeroComBandeira.vue';
+import { enderecoDoCanal } from '../estadoDoCanal';
+import { conexaoDoCanal } from './conexaoDoCanal';
+import { useCanalDaJornada } from './useCanalDaJornada';
+import MolduraDaJornada from './MolduraDaJornada.vue';
+import AvisoDaJornada from './AvisoDaJornada.vue';
+import BotaoDaJornada from './BotaoDaJornada.vue';
+import SemCanal from './SemCanal.vue';
+import { ROTAS, rotaDoPasso } from './jornada';
+
+const { t, locale } = useI18n();
+const route = useRoute();
+const {
+  accountId,
+  inboxId,
+  caixa,
+  buscando,
+  falhou,
+  buscarCanais,
+  listaDeCanais,
+} = useCanalDaJornada();
+
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tk = (chave, valores) =>
+  t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`, valores);
+
+const eu = useMapGetter('getCurrentUser');
+const conexao = computed(() => conexaoDoCanal(caixa.value));
+const conectado = computed(() => conexao.value === 'conectado');
+// Número bloqueado pelo WhatsApp ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão
+// abre a conexão do canal, que explica o que fazer. O bloqueio é dito com o nome dele.
+const bloqueado = computed(() => conexao.value === 'bloqueado');
+const parada = computed(() => bloqueado.value || conexao.value === 'parada');
+// 'FALTA' (ler o QR Code), 'BLOQUEADO' ou 'PARADA': o grupo de textos do que falta para conectar.
+const oQueFalta = computed(() => {
+  if (bloqueado.value) return 'BLOQUEADO';
+  return parada.value ? 'PARADA' : 'FALTA';
+});
+// O número não quebra no meio da linha.
+const numero = computed(() => enderecoDoCanal(caixa.value));
+const numeroInteiro = computed(() =>
+  String(numero.value || '')
+    .replaceAll(' ', '\u00a0')
+    .replaceAll('-', '\u2011')
+);
+
+// Quem atende, como se fala: "Você e Bruno Lima". Se a busca falhar, a linha some: o resto do resumo continua certo.
+// Os nomes são montados na hora de mostrar: no F5 o idioma do painel chega depois desta tela.
+const pessoas = ref(null);
+onMounted(async () => {
+  try {
+    const { data } = await InboxMembersAPI.show(inboxId.value);
+    pessoas.value = data.payload || [];
+  } catch {
+    pessoas.value = null;
+  }
+});
+// Ninguém marcado (quem veio direto para cá, sem passar por "Quem atende"): a tela não diz que a equipe está escolhida.
+const semEquipe = computed(() => pessoas.value?.length === 0);
+const quemAtende = computed(() => {
+  if (!pessoas.value) return '';
+  if (semEquipe.value) return tk('RESUMO.NINGUEM');
+  const nomes = [
+    ...(pessoas.value.some(pessoa => pessoa.id === eu.value.id)
+      ? [tk('RESUMO.VOCE')]
+      : []),
+    ...pessoas.value
+      .filter(pessoa => pessoa.id !== eu.value.id)
+      .map(pessoa => pessoa.name),
+  ];
+  return new Intl.ListFormat(idiomaDoPainel(locale.value), {
+    style: 'long',
+    type: 'conjunction',
+  }).format(nomes);
+});
+
+const titulo = computed(() => {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (!conectado.value) return tk(`${oQueFalta.value}.TITULO`);
+  return semEquipe.value ? tk('SEM_EQUIPE.TITULO') : tk('TITULO');
+});
+// O subtítulo diz o mesmo que o título e o trilho: o que falta, uma coisa ou as duas.
+const apoio = computed(() => {
+  if (!conectado.value)
+    return tk(`${oQueFalta.value}.${semEquipe.value ? 'APOIO_DOIS' : 'APOIO'}`);
+  return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
+});
+const pendentes = computed(() => [
+  ...(conectado.value ? [] : [1]),
+  ...(semEquipe.value ? [2] : []),
+]);
+
+const verConversas = computed(() => ({
+  name: 'inbox_dashboard',
+  params: { accountId: accountId.value, inbox_id: inboxId.value },
+}));
+const configuracoes = aba => ({
+  name: 'settings_inbox_show',
+  params: {
+    accountId: accountId.value,
+    inboxId: inboxId.value,
+    ...(aba ? { tab: aba } : {}),
+  },
+});
+const proximos = computed(() => [
+  { chave: 'TESTE', icone: 'i-lucide-send', destino: verConversas.value },
+  {
+    chave: 'ANTIGAS',
+    icone: 'i-lucide-history',
+    destino: configuracoes('connection'),
+  },
+  {
+    chave: 'AJUSTAR',
+    icone: 'i-lucide-sliders-horizontal',
+    destino: configuracoes(),
+  },
+]);
+</script>
+
+<template>
+  <SemCanal
+    v-if="!caixa"
+    :passo="3"
+    :titulo="tk('TITULO')"
+    :buscando="buscando"
+    :falhou="falhou"
+    :lista-de-canais="listaDeCanais"
+    @tentar="buscarCanais"
+  />
+  <MolduraDaJornada
+    v-else
+    :passo="conectado && !semEquipe ? 4 : 3"
+    :titulo="titulo"
+    :pendentes="pendentes"
+  >
+    <template #apoio>
+      <p>{{ apoio }}</p>
+    </template>
+
+    <section
+      data-canal-pronto
+      :data-conectado="conectado"
+      class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
+    >
+      <AvisoDaJornada
+        v-if="!conectado"
+        :data-falta-o-qr="!parada || undefined"
+        :data-conexao-parada="parada || undefined"
+        alerta
+        :tom="bloqueado ? 'rubi' : 'ambar'"
+        :icone="
+          { FALTA: 'i-lucide-qr-code', PARADA: 'i-lucide-unplug' }[oQueFalta] ||
+          ''
+        "
+        :titulo="tk(`${oQueFalta}.AVISO_TITULO`)"
+        :texto="tk(`${oQueFalta}.AVISO_TEXTO`)"
+      />
+      <AvisoDaJornada
+        v-else-if="semEquipe"
+        data-sem-equipe
+        alerta
+        icone="i-lucide-users"
+        :titulo="tk('SEM_EQUIPE.AVISO_TITULO')"
+        :texto="tk('SEM_EQUIPE.AVISO_TEXTO')"
+      />
+
+      <dl
+        data-resumo
+        class="grid grid-cols-1 gap-3 p-0 m-0"
+        :class="quemAtende ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
+      >
+        <div class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1">
+          <dt class="text-sm text-n-slate-11">{{ tk('RESUMO.CANAL') }}</dt>
+          <dd class="m-0 text-lg font-semibold break-words text-n-slate-12">
+            {{ caixa.name }}
+          </dd>
+        </div>
+        <div class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1">
+          <dt class="text-sm text-n-slate-11">{{ tk('RESUMO.NUMERO') }}</dt>
+          <dd class="m-0 text-lg font-semibold text-n-slate-12">
+            <NumeroComBandeira :texto="numero" />
+          </dd>
+        </div>
+        <div
+          v-if="quemAtende"
+          class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1"
+          data-quem
+        >
+          <dt class="text-sm text-n-slate-11">{{ tk('RESUMO.QUEM') }}</dt>
+          <dd class="m-0 text-lg font-semibold break-words text-n-slate-12">
+            {{ quemAtende }}
+          </dd>
+        </div>
+      </dl>
+
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <template v-if="conectado">
+          <BotaoDaJornada
+            v-if="semEquipe"
+            data-escolher-quem-atende
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+          <BotaoDaJornada
+            data-ver-conversas
+            :secundario="semEquipe"
+            :seta="!semEquipe"
+            :para="verConversas"
+            :rotulo="tk('VER_CONVERSAS')"
+          />
+          <BotaoDaJornada
+            v-if="!semEquipe"
+            data-outro-canal
+            secundario
+            icone="i-lucide-plus"
+            :para="{ name: 'settings_inbox_new', params: { accountId } }"
+            :rotulo="tk('OUTRO_CANAL')"
+          />
+        </template>
+        <template v-else>
+          <BotaoDaJornada
+            data-ler-agora
+            :icone="parada ? '' : 'i-lucide-qr-code'"
+            :seta="parada"
+            :para="rotaDoPasso(route, ROTAS.CONECTAR)"
+            :rotulo="parada ? tk(`${oQueFalta}.VER`) : tk('FALTA.LER_AGORA')"
+          />
+          <BotaoDaJornada
+            v-if="semEquipe"
+            data-escolher-quem-atende
+            secundario
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+          <BotaoDaJornada
+            v-else
+            data-ir-para-canais
+            secundario
+            :para="listaDeCanais"
+            :rotulo="tk('FALTA.IR_CANAIS')"
+          />
+        </template>
+      </div>
+    </section>
+
+    <section
+      v-if="conectado"
+      data-proximos
+      aria-labelledby="canal-pronto-proximos"
+      class="flex flex-col gap-4"
+    >
+      <h2
+        id="canal-pronto-proximos"
+        class="m-0 text-xl font-semibold tracking-tight text-n-slate-12"
+      >
+        {{ tk('SE_QUISER') }}
+      </h2>
+      <ul class="grid grid-cols-1 gap-3 p-0 m-0 list-none md:grid-cols-3">
+        <li v-for="item in proximos" :key="item.chave">
+          <router-link
+            :to="item.destino"
+            :data-proximo="item.chave"
+            class="flex items-start h-full gap-3 p-4 transition shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak hover:ring-n-slate-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          >
+            <span
+              class="grid shrink-0 place-items-center rounded-xl size-10 bg-n-alpha-2 text-n-slate-11"
+              aria-hidden="true"
+            >
+              <span class="size-5" :class="item.icone" />
+            </span>
+            <span class="flex flex-col flex-1 min-w-0 gap-0.5">
+              <span class="text-base font-semibold text-n-slate-12">
+                {{ tk(`PROXIMOS.${item.chave}.TITULO`) }}
+              </span>
+              <span class="text-sm leading-relaxed text-n-slate-11">
+                {{
+                  tk(`PROXIMOS.${item.chave}.TEXTO`, { numero: numeroInteiro })
+                }}
+              </span>
+            </span>
+            <span
+              class="i-lucide-arrow-right size-5 shrink-0 mt-0.5 text-n-slate-10 rtl:rotate-180"
+              aria-hidden="true"
+            />
+          </router-link>
+        </li>
+      </ul>
+    </section>
+  </MolduraDaJornada>
+</template>
