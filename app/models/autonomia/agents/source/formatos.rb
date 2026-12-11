@@ -8,6 +8,21 @@ module Autonomia::Agents::Source::Formatos
   # Teto de tamanho do ANEXO comprimido (defesa contra upload gigante / zip-bomb). O cap do tamanho DESCOMPRIMIDO de
   # docx/xlsx/pptx é aplicado no processor. O CSV chega como text/csv ou, do Windows, como application/vnd.ms-excel.
   MAX_FILE_BYTES = 25.megabytes
+  # #3540 — Word, PowerPoint e planilha têm teto de leitura em qualquer conta (5 milhões de caracteres, ou 50 MB
+  # descomprimidos) e aceitam 50 MB. O PDF e o texto (txt, md, json, csv) ficam em 25 MB: o PDF sobe com a gravação dos
+  # trechos em lotes. A tela confere o mesmo pela extensão (utils/pagina.js, tetoEmMb), mas a regra é esta.
+  MAX_FILE_BYTES_COM_TETO = 50.megabytes
+  COM_TETO_DE_LEITURA = %w[docx pptx xlsx].freeze
+
+  def self.teto_do_arquivo(source_type)
+    COM_TETO_DE_LEITURA.include?(source_type.to_s) ? MAX_FILE_BYTES_COM_TETO : MAX_FILE_BYTES
+  end
+
+  # A mensagem da recusa (com o teto do formato, em MB) ou nil.
+  def self.recusa_de_tamanho(source_type, bytes)
+    teto = teto_do_arquivo(source_type)
+    I18n.t('autonomia.source.arquivo_grande', mb: teto / 1.megabyte) if bytes > teto
+  end
   ALLOWED_CONTENT_TYPES = %w[
     application/pdf
     application/vnd.openxmlformats-officedocument.spreadsheetml.sheet

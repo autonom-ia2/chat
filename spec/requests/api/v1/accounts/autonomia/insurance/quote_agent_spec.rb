@@ -62,7 +62,7 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
     end
 
     # A1 (#3709): a aba Cotação diz onde o agente atende a quem só tem `insurance_view`. Vínculo apagado não conta.
-    it 'responde os canais em que o agente atende, pelo mesmo recorte de tem_onde_trabalhar' do
+    it 'responde os canais em que o agente atende, sem o vínculo apagado' do
       post base, params: dados, headers: admin.create_new_auth_token, as: :json
       agente = Autonomia::Agents::Agent.find_by(account: account, agent_type: 'insurance_quote')
       espelho = create(:agent_bot, account: account)
@@ -79,8 +79,11 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(response.parsed_body['payload']['tem_onde_trabalhar']).to be(true)
     end
 
-    it 'responde lista vazia de canais quando o agente ainda nao atende em nenhum' do
+    it 'responde lista vazia de canais quando o agente só tem vínculo apagado' do
       post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      agente = Autonomia::Agents::Agent.find_by(account: account, agent_type: 'insurance_quote')
+      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: create(:inbox, account: account), account: account,
+                                            agent_bot: create(:agent_bot, account: account), papel: 'porta', deleted_at: 1.day.ago)
       get base, headers: admin.create_new_auth_token, as: :json
 
       expect(response.parsed_body['payload']['channels']).to eq([])

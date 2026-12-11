@@ -321,6 +321,49 @@ describe('Pronto no WhatsApp oficial', () => {
     expect(wrapper.text()).toContain('O cadastro do número foi concluído.');
     expect(aviso.text()).toContain('Esta tela não se atualizou sozinha');
     expect(wrapper.find('[data-concluir-cadastro]').exists()).toBe(false);
+    // O cadastro está feito: o trilho não acusa a conexão.
+    expect(
+      wrapper.findAll('[data-trilho] li')[0].attributes('data-passo')
+    ).toBe('feito');
+    // Atualizar a tela não volta a dizer que falta concluir o cadastro: o título e o trilho ficam, e o botão carrega.
+    buscar.mockClear();
+    await wrapper.find('[data-atualizar-a-tela]').trigger('click');
+    await flushPromises();
+    expect(
+      wrapper.find('[data-falta-o-cadastro]').attributes('data-cadastro')
+    ).toBe('lista');
+    expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
+      'Atualizando a tela'
+    );
+    expect(
+      wrapper.find('[data-atualizar-a-tela]').attributes('aria-busy')
+    ).toBe('true');
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Só falta atualizar a tela'
+    );
+    expect(
+      wrapper.findAll('[data-trilho] li')[0].attributes('data-passo')
+    ).toBe('feito');
+    // A lista não veio de novo: diz que tentou, e o suporte vira o principal.
+    await vi.advanceTimersByTimeAsync(3 * 2000);
+    await flushPromises();
+    expect(buscar).toHaveBeenCalledTimes(4);
+    expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
+      'Tentamos de novo e a tela ainda não atualizou'
+    );
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Só falta atualizar a tela'
+    );
+    expect(wrapper.findAll('[data-pedir-ajuda-a-equipe]')).toHaveLength(1);
+    // Atualizar a tela fica como o segundo botão.
+    expect(wrapper.find('[data-atualizar-a-tela]').classes()).toContain(
+      'ring-n-slate-7'
+    );
+    const html = wrapper.html();
+    expect(html.indexOf('data-pedir-ajuda-a-equipe')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-pedir-ajuda-a-equipe')).toBeLessThan(
+      html.indexOf('data-atualizar-a-tela')
+    );
     buscar.mockImplementation(() => {
       estado.caixas[0].reauthorization_required = false;
       return true;
@@ -431,10 +474,38 @@ describe('Pronto no WhatsApp oficial', () => {
       const wrapper = await montar(CanalPronto, ajuda);
       await wrapper.find('[data-conferir-de-novo]').trigger('click');
       await flushPromises();
-      expect(wrapper.find('[data-nao-chegam]').exists()).toBe(true);
+      expect(wrapper.find('[data-nao-chegam]').text()).toContain(
+        'Conferimos agora e a Meta ainda não confirmou'
+      );
+      // Depois de conferir sem resolver, o suporte vem primeiro, uma vez só.
+      expect(wrapper.findAll('[data-pedir-ajuda]')).toHaveLength(1);
+      const html = wrapper.html();
+      expect(html.indexOf('data-pedir-ajuda')).toBeLessThan(
+        html.indexOf('data-conferir-de-novo')
+      );
       await wrapper.find('[data-ver-resposta-da-meta]').trigger('click');
       expect(wrapper.find('[data-resposta-da-meta]').text()).toBe(
         '(#2200) Callback verification failed'
+      );
+    });
+
+    it('a conferência de novo não chegou ao servidor: não diz que conferiu, e conferir segue como principal', async () => {
+      lerEndereco.mockResolvedValue({
+        data: { callback_configured: false, subscription_verified: false },
+      });
+      conferirEndereco.mockRejectedValue(new Error('Network Error'));
+      const wrapper = await montar(CanalPronto, ajuda);
+      await wrapper.find('[data-conferir-de-novo]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-nao-chegam]').text()).not.toContain(
+        'Conferimos agora'
+      );
+      // O erro da internet não aparece como resposta da Meta.
+      expect(wrapper.find('[data-ver-resposta-da-meta]').exists()).toBe(false);
+      expect(wrapper.findAll('[data-pedir-ajuda]')).toHaveLength(1);
+      const html = wrapper.html();
+      expect(html.indexOf('data-conferir-de-novo')).toBeLessThan(
+        html.indexOf('data-pedir-ajuda')
       );
     });
 

@@ -14,7 +14,8 @@ module Autonomia
           include Blocos
 
           def extract
-            text = utf8(download_bytes.to_s)
+            # #3540 — o txt e o md sem teto de leitura davam dezenas de milhares de trechos: param em MAX_CARACTERES.
+            text = no_teto_de_caracteres(utf8(download_bytes.to_s))
             return strip_markdown(text) if @source.source_type == 'md'
 
             entregar_blocos(referencia: text) { blocos_do_texto(text) }

@@ -560,8 +560,12 @@ const continuados = ref([]);
 const continuou = id => {
   continuados.value = [...continuados.value, id];
 };
+// #3540 — o mesmo para o arquivo que mandou o resto em outro (`metadata.continua_de`).
 watch(listaDeFontes, lista => {
   const naLista = continuadosNaLista(lista);
+  (lista || []).forEach(fonte => {
+    if (fonte.metadata?.continua_de) naLista.add(fonte.metadata.continua_de);
+  });
   continuados.value = continuados.value.filter(id => !naLista.has(id));
 });
 // O material que a gaveta pediu para ler de novo: sai da fila enquanto a leitura não volta (a gaveta avisa quando ela

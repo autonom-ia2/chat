@@ -42,7 +42,8 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
     alvos = relacoes(zip.find_entry(RELACOES_DA_APRESENTACAO))
     lista = ler_parte(zip.find_entry(APRESENTACAO))&.xpath('//p:sldIdLst/p:sldId/@r:id', NS_BLOCOS)
     # O mesmo slide listado mais de uma vez entra uma vez só: a lista vem do arquivo e não pode multiplicar a leitura.
-    nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }.uniq.first(slides.size)
+    # #3540 — só os slides lidos (`slides` pode ser o começo da apresentação): filtra antes de contar.
+    nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }.uniq
     por_nome = slides.index_by(&:name)
     ordenados = nomes.filter_map { |nome| por_nome[nome] }
     ordenados.any? ? ordenados : slides
@@ -186,9 +187,11 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
     ler_xml(entrada)
   end
 
+  # #3540 — cada XML vira árvore sozinho, até MAX_DO_SLIDE; a árvore do anterior sai no GC menor (Base#aliviar_memoria).
   def ler_xml(entrada)
-    return if entrada.nil? || entrada.size > self.class::MAX_DECOMPRESSED_BYTES
+    return if entrada.nil? || entrada.size > self.class::MAX_DO_SLIDE
 
-    Nokogiri::XML(entrada.get_input_stream.read(self.class::MAX_DECOMPRESSED_BYTES).to_s.force_encoding('UTF-8'))
+    aliviar_memoria(entrada.size)
+    Nokogiri::XML(entrada.get_input_stream.read(self.class::MAX_DO_SLIDE).to_s.force_encoding('UTF-8'))
   end
 end

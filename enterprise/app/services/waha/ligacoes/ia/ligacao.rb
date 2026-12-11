@@ -6,6 +6,9 @@ class Waha::Ligacoes::Ia::Ligacao
   FALAS = 'falas_ao_vivo'.freeze
   # A ponte chegou ao fim da ligação (#3606): sem esta marca no registro encerrado, a ponte morreu antes (SemPonte).
   PONTE_FIM = 'ponte_fim'.freeze
+  # Até quando a Ponte ainda espera as ferramentas no fim (#3642 A1); a margem cobre a gravação.
+  TARDIOS_ATE = 'tardios_ate'.freeze
+  MARGEM_DOS_TARDIOS = 15
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
   # A última mensagem da conversa que a instrução da ligação já leu (#3606 C4): o que chega depois vai para a voz durante a
@@ -16,6 +19,14 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
+  # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
+  # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
+  CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
+  # Em toda ligação do GPT-Live (#3714): os tokens da instrução que foi e a contagem da frase de conferência
+  # (Agents::OrcamentoDeContexto::CONFERENCIA, 10 com o contador certo). A produção confere por SELECT, sem console.
+  MEDIDA_DO_LIVE = 'instrucao_do_live'.freeze
+
+  Chegada = Data.define(:itens, :quantas, :ultima_em)
 
   attr_reader :call, :agent, :chave
 
@@ -76,10 +87,13 @@ class Waha::Ligacoes::Ia::Ligacao
 
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
   def instrucao_do_live(partes)
-    instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+    instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
+    medida = { 'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(instrucao),
+               'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
+    @call.merge_meta!({ MEDIDA_DO_LIVE => medida, CORTE_DO_LIVE => corte }.compact)
+    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}") if corte
     instrucao
   end
 
@@ -128,15 +142,21 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
-  # As mensagens que o cliente mandou desde a última olhada, já como itens da Realtime (Voz::ChegouNaLigacao). Uma
+  # As mensagens que o cliente mandou desde a última olhada: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e
+  # quando chegou a última (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). Uma
   # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
   def mensagens_novas
     novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
                  .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
-    return [] if novas.empty?
+    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.empty?
 
     @vista = novas.last.id
-    novas.flat_map { |mensagem| itens_da(mensagem) }
+    Chegada.new(itens: novas.flat_map { |mensagem| itens_da(mensagem) }, quantas: novas.size, ultima_em: novas.last.created_at)
+  end
+
+  # O que a agente mandou por escrito nesta ligação chegou, foi visto ou ficou para trás (#3642 M2, Voz::EntregaNaLigacao).
+  def entregas
+    (@entrega ||= Autonomia::Agents::Voz::EntregaNaLigacao.new(@call)).novidades
   end
 
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
@@ -169,6 +189,24 @@ class Waha::Ligacoes::Ia::Ligacao
 
   def executar(nome, argumentos, call_id)
     @ferramentas.executar(nome, argumentos, call_id: call_id)
+  end
+
+  # A janela, o teto e se a ferramenta escreve (Voz::Ferramentas#espera), para a espera dela na Ponte (#3642 A1).
+  def espera_da_ferramenta(nome)
+    @ferramentas.espera(nome)
+  end
+
+  # O que as ferramentas devolveram depois que a agente deixou de esperar, e o que nem chegou a voltar (#3642 A1): o
+  # turno de depois (Voz::DepoisDaLigacao) manda por escrito, sem chamar a ferramenta de novo.
+  # Enquanto a Ponte espera as ferramentas no fim, a varredura (SemPonte) não pede o turno de depois nem o fim ruim:
+  # eles sairiam sem os resultados.
+  def esperar_tardios(segundos)
+    @call.merge_meta!(TARDIOS_ATE => Time.zone.now.to_i + segundos + MARGEM_DOS_TARDIOS)
+  end
+
+  def guardar_tardios(tardios)
+    @call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+    Rails.logger.info("[voz] resultados tardios guardados call=#{@call.id} #{tardios.pluck('estado').tally}")
   end
 
   # A OpenAI recusou a saudação por falta de crédito ou chave inválida (Voz::Parada): a página da agente mostra que ela

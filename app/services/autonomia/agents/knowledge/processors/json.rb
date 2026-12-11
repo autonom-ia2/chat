@@ -18,8 +18,11 @@ module Autonomia
             data = JSON.parse(raw)
             # #1431 (PR 2a) — com a flag, os blocos pelas chaves (JsonBlocos); o texto é o de antes.
             texto = lines(data).reject(&:empty?).join("\n")
-            entregar_blocos(referencia: texto) { blocos_do_json(data) }
-            texto
+            # #3540 — o texto para em MAX_CARACTERES; cortado, os blocos (do JSON inteiro) passariam do teto, e o corte vai
+            # pelo texto lido.
+            lido = no_teto_de_caracteres(texto)
+            entregar_blocos(referencia: texto) { blocos_do_json(data) } if lido.equal?(texto)
+            lido
           rescue JSON::ParserError => e
             raise ExtractionError, "invalid_json: #{e.message}"
           end

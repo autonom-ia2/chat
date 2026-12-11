@@ -65,6 +65,16 @@ RSpec.describe Autonomia::Agents::Tools::ConsultaNoTurno do
       expect(runs.count).to eq(0)
     end
 
+    # #3642 A1: na ligação, quem espera, fala enquanto espera e entrega o resultado tardio é a Ponte. Com a consulta em
+    # segundo plano, a voz ouviria "em andamento" aos 8 s e o resultado só sairia por escrito.
+    it 'numa ligação de voz continua sincrona' do
+      sistema_responde('{"status":"enviado"}')
+
+      expect(bound.execute(chamada, delivery: turno.tap(&:na_ligacao!))).to eq('{"status":"enviado"}')
+      expect(runs.count).to eq(0)
+      expect(job).not_to have_been_enqueued
+    end
+
     it 'abre a execucao running com a ferramenta, a chave do turno e o tempo, e enfileira o job na agent_tools' do
       relogio_do_turno
       entrega = turno
