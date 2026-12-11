@@ -336,7 +336,8 @@
           "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook",
           "META_ENDERECO": "a Meta não confirmou o endereço que recebe as mensagens",
           "META_LIBERAR": "a Meta ainda não liberou o número (conectei com os dados da Meta)",
-          "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir"
+          "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir",
+          "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela"
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -712,7 +713,10 @@
             "AINDA_PEDE_TITULO": "O Facebook aceitou, mas a Meta ainda não liberou o número",
             "AINDA_PEDE_TEXTO": "Entrar de novo não resolve. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal. É só enviar.",
             "LISTA_TITULO_TELA": "Quase lá. Só falta atualizar a tela",
-            "LISTA_APOIO": "O cadastro do número foi concluído."
+            "LISTA_APOIO": "O cadastro do número foi concluído.",
+            "LISTA_ATUALIZANDO_TITULO": "Atualizando a tela",
+            "LISTA_ATUALIZANDO_TEXTO": "Leva poucos segundos. Seu cadastro continua salvo.",
+            "LISTA_TEXTO_DE_NOVO": "Tentamos de novo e a tela ainda não atualizou. Seu cadastro continua salvo. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
           },
           "DO_APLICATIVO": {
             "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
@@ -749,14 +753,15 @@
           },
           "ENDERECO": {
             "TITULO": "Quase lá. Falta a Meta confirmar o endereço das mensagens",
-            "APOIO": "O canal está criado e já envia. As mensagens dos clientes só chegam aqui depois disso.",
-            "APOIO_DOIS": "O canal está criado e já envia. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
+            "APOIO": "O canal está criado e já envia mensagens.",
+            "APOIO_DOIS": "O canal está criado e já envia mensagens. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens dos clientes não chegam aqui",
             "AVISO_TEXTO": "Toque em Conferir de novo. Se continuar assim, toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal.",
             "CONFERINDO_TITULO": "Conferindo com a Meta",
             "CONFERINDO_TEXTO": "Leva poucos segundos. Não feche esta tela.",
             "CONFERIR": "Conferir de novo",
-            "VER_RESPOSTA": "Ver o que a Meta respondeu"
+            "VER_RESPOSTA": "Ver o que a Meta respondeu",
+            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
           }
         }
       },

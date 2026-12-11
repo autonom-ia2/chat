@@ -336,7 +336,8 @@
           "CADASTRO_DO_NUMERO": "the number registration on Facebook still needs to be finished",
           "META_ENDERECO": "Meta did not confirm the address that receives messages",
           "META_LIBERAR": "Meta hasn't released the number yet (I connected with the Meta details)",
-          "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it"
+          "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it",
+          "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen"
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -712,7 +713,10 @@
             "AINDA_PEDE_TITULO": "Facebook accepted, but Meta hasn't released the number yet",
             "AINDA_PEDE_TEXTO": "Signing in again won't fix it. Tap Ask support for help: it opens an email already written with the channel details. Just send it.",
             "LISTA_TITULO_TELA": "Almost there. Just refresh the screen",
-            "LISTA_APOIO": "The number registration is done."
+            "LISTA_APOIO": "The number registration is done.",
+            "LISTA_ATUALIZANDO_TITULO": "Refreshing the screen",
+            "LISTA_ATUALIZANDO_TEXTO": "It takes a few seconds. Your registration is still saved.",
+            "LISTA_TEXTO_DE_NOVO": "We tried again and the screen still didn't refresh. Your registration is still saved. Tap Ask support for help: it opens an email already written with the channel details."
           },
           "DO_APLICATIVO": {
             "TITULO": "Chats from the WhatsApp Business app are arriving",
@@ -749,14 +753,15 @@
           },
           "ENDERECO": {
             "TITULO": "Almost there. Meta still needs to confirm the message address",
-            "APOIO": "The channel is created and can already send. Customer messages only arrive here after that.",
-            "APOIO_DOIS": "The channel is created and can already send. Two steps left: Meta confirming the message address and you picking who answers.",
+            "APOIO": "The channel is created and can already send messages.",
+            "APOIO_DOIS": "The channel is created and can already send messages. Two steps left: Meta confirming the message address and you picking who answers.",
             "AVISO_TITULO": "Until then, customer messages don't arrive here",
             "AVISO_TEXTO": "Tap Check again. If it stays like this, tap Ask support for help: it opens an email already written with the channel details.",
             "CONFERINDO_TITULO": "Checking with Meta",
             "CONFERINDO_TEXTO": "It takes a few seconds. Don't close this screen.",
             "CONFERIR": "Check again",
-            "VER_RESPOSTA": "See what Meta answered"
+            "VER_RESPOSTA": "See what Meta answered",
+            "AVISO_TEXTO_DE_NOVO": "We just checked and Meta hasn't confirmed yet. Tap Ask support for help: it opens an email already written with the channel details."
           }
         }
       },
