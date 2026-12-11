@@ -316,7 +316,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const janela = wrapper.find('[data-dialog]');
     expect(janela.text()).toContain('Apagar o canal Atendimento?');
     expect(janela.find('[data-trocar-celular]').text()).toContain(
-      'Vai trocar de celular? Não precisa apagar.'
+      'Vai trocar de celular ou de número? Não precisa apagar.'
     );
     expect(janela.find('[data-vai-junto]').text()).toContain(
       'Todas as conversas deste canal'

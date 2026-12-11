@@ -17,7 +17,7 @@ defineEmits(['desfazer', 'tentar']);
 </script>
 
 <template>
-  <div aria-live="polite" class="min-h-6" data-salvo-com-desfazer>
+  <div aria-live="polite" class="empty:sr-only" data-salvo-com-desfazer>
     <p
       v-if="estado === 'salvando'"
       class="flex items-center gap-2 m-0 text-sm text-n-slate-11"

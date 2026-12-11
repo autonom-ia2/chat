@@ -155,16 +155,19 @@ const tocouNoNome = ref(false);
 const arquivoDaFoto = ref(null);
 const previaDaFoto = ref('');
 const fotoTirada = ref(false);
+// "Remover foto" só marca: a foto sai do canal no Salvar do cartão, como a nova entra. Até lá, "Desfazer" volta atrás.
+const removerFoto = ref(false);
 const entradaDaFoto = ref(null);
-const tirandoFoto = ref(false);
-const erroAoTirarFoto = ref(false);
 const fotoAtual = computed(() => {
   if (previaDaFoto.value) return previaDaFoto.value;
-  if (fotoTirada.value) return '';
+  if (fotoTirada.value || removerFoto.value) return '';
   return props.inbox.avatar_url || '';
 });
 const nomeMudou = computed(
-  () => nome.value.trim() !== (props.inbox.name || '') || !!arquivoDaFoto.value
+  () =>
+    nome.value.trim() !== (props.inbox.name || '') ||
+    !!arquivoDaFoto.value ||
+    removerFoto.value
 );
 const trocarPrevia = url => {
   if (previaDaFoto.value) URL.revokeObjectURL(previaDaFoto.value);
@@ -174,10 +177,15 @@ onBeforeUnmount(() => trocarPrevia(''));
 const nomeEFoto = textoNoBotao(
   async () => {
     const arquivo = arquivoDaFoto.value;
+    const remover = removerFoto.value && !arquivo;
     const campos = { id: props.inbox.id, name: nome.value.trim() };
     if (arquivo) campos.avatar = arquivo;
     await store.dispatch('inboxes/updateInbox', campos);
-    fotoTirada.value = false;
+    if (remover) {
+      await store.dispatch('inboxes/deleteInboxAvatar', props.inbox.id);
+      fotoTirada.value = true;
+      removerFoto.value = false;
+    } else if (arquivo) fotoTirada.value = false;
     // A foto enviada agora é a do canal; outra escolhida durante o envio continua esperando o Salvar.
     if (arquivo && arquivoDaFoto.value === arquivo) {
       arquivoDaFoto.value = null;
@@ -197,27 +205,24 @@ const fotoEscolhida = evento => {
   evento.target.value = '';
   if (!arquivo) return;
   arquivoDaFoto.value = arquivo;
+  removerFoto.value = false;
   trocarPrevia(URL.createObjectURL(arquivo));
   nomeEFoto.editou();
 };
-const tirarFoto = async () => {
-  if (somenteVer.value || tirandoFoto.value) return;
+const tirarFoto = () => {
+  if (somenteVer.value) return;
   // Foto escolhida e ainda não salva: só some da tela.
   if (arquivoDaFoto.value) {
     arquivoDaFoto.value = null;
     trocarPrevia('');
     return;
   }
-  tirandoFoto.value = true;
-  erroAoTirarFoto.value = false;
-  try {
-    await store.dispatch('inboxes/deleteInboxAvatar', props.inbox.id);
-    fotoTirada.value = true;
-  } catch {
-    erroAoTirarFoto.value = true;
-  } finally {
-    tirandoFoto.value = false;
-  }
+  removerFoto.value = true;
+  nomeEFoto.editou();
+};
+const desfazerRemover = () => {
+  removerFoto.value = false;
+  nomeEFoto.editou();
 };
 
 // --- Quando o cliente escreve de novo ------------------------------------------------------------------------------
@@ -243,6 +248,7 @@ const nomeDaEmpresa = ref(props.inbox.business_name || '');
 const empresaNoExemplo = computed(
   () => nomeDaEmpresa.value.trim() || props.inbox.name || ''
 );
+const semNomeDaEmpresa = computed(() => !nomeDaEmpresa.value.trim());
 const pessoaNoExemplo = computed(
   () =>
     (usuario.value?.available_name || usuario.value?.name || '').split(' ')[0]
@@ -283,6 +289,11 @@ const centralDeAjuda = escolhaNaHora(
     portal_id: portais.value.find(portal => portal.slug === slug)?.id || null,
   })
 );
+const semCentral = computed(() => !portais.value.length);
+const criarCentral = computed(() => ({
+  name: 'portals_new',
+  params: { accountId: router.currentRoute.value.params.accountId },
+}));
 const opcoesDaCentral = computed(() => [
   { value: '', label: t(`${P}.CENTRAL_DE_AJUDA.NENHUMA`) },
   ...portais.value.map(portal => ({ value: portal.slug, label: portal.name })),
@@ -364,8 +375,7 @@ watch(
     arquivoDaFoto.value = null;
     trocarPrevia('');
     fotoTirada.value = false;
-    tirandoFoto.value = false;
-    erroAoTirarFoto.value = false;
+    removerFoto.value = false;
     nomeDaEmpresa.value = props.inbox.business_name || '';
     enderecoDaApi.value = props.inbox.webhook_url || '';
     nomeEFoto.estado = '';
@@ -378,9 +388,9 @@ watch(
 );
 
 const CARTAO =
-  'flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6';
+  'relative flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6';
 const CAMPO =
-  'w-full px-3 text-base border-0 min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-strong placeholder:text-n-slate-10 focus:outline-none focus:ring-2 focus:ring-n-blue-9 disabled:bg-n-alpha-1 disabled:text-n-slate-11 disabled:cursor-not-allowed !mb-0';
+  'reset-base w-full px-3 text-base border-0 min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-strong placeholder:text-n-slate-10 focus:outline-none focus:ring-2 focus:ring-n-blue-9 disabled:bg-n-alpha-1 disabled:text-n-slate-11 disabled:cursor-not-allowed !mb-0';
 const BOTAO_PRINCIPAL =
   'inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11';
 const BOTAO_CONTORNO =
@@ -442,25 +452,27 @@ const BOTAO_CONTORNO =
             v-if="fotoAtual"
             type="button"
             class="inline-flex items-center px-2 text-sm font-medium underline rounded min-h-11 text-n-slate-11 underline-offset-2 hover:text-n-ruby-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            :disabled="tirandoFoto"
             data-tirar-foto
             @click="tirarFoto"
           >
-            {{ $t(`${P}.NOME_E_FOTO.TIRAR_FOTO`) }}
+            {{ $t(`${P}.NOME_E_FOTO.REMOVER_FOTO`) }}
           </button>
         </template>
       </div>
       <p
-        v-if="erroAoTirarFoto"
-        role="alert"
-        class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
-        data-erro-da-foto
+        v-if="removerFoto && !somenteVer"
+        class="flex flex-wrap items-center gap-x-3 m-0 -mt-2 text-sm text-n-slate-11"
+        data-foto-vai-sair
       >
-        <span
-          class="i-lucide-circle-alert size-4 shrink-0 mt-0.5"
-          aria-hidden="true"
-        />
-        {{ $t(`${P}.NOME_E_FOTO.FOTO_NAO_TIROU`) }}
+        {{ $t(`${P}.NOME_E_FOTO.FOTO_VAI_SAIR`) }}
+        <button
+          type="button"
+          class="inline-flex items-center font-semibold underline rounded min-h-11 text-n-blue-11 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          data-desfazer-remover
+          @click="desfazerRemover"
+        >
+          {{ $t(`${P}.SALVO.DESFAZER`) }}
+        </button>
       </p>
       <p
         v-if="arquivoDaFoto"
@@ -554,7 +566,7 @@ const BOTAO_CONTORNO =
         <label
           v-for="opcao in opcoesEscreveDeNovo"
           :key="String(opcao.valor)"
-          class="flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+          class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
           :class="[
             escreveDeNovo.valor === opcao.valor
               ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
@@ -632,7 +644,7 @@ const BOTAO_CONTORNO =
         <label
           v-for="opcao in opcoesNomeNasRespostas"
           :key="opcao.valor"
-          class="flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+          class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
           :class="[
             nomeNasRespostas.valor === opcao.valor
               ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
@@ -705,7 +717,13 @@ const BOTAO_CONTORNO =
           @input="empresa.editou"
         />
         <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`) }}
+          {{
+            semNomeDaEmpresa
+              ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
+                  canal: inbox.name,
+                })
+              : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
+          }}
         </p>
       </div>
       <div v-if="!somenteVer" class="flex flex-col gap-3">
@@ -755,8 +773,26 @@ const BOTAO_CONTORNO =
           <p class="m-0 text-sm text-n-slate-11">
             {{ $t(`${P}.CENTRAL_DE_AJUDA.FRASE`) }}
           </p>
+          <p
+            v-if="semCentral && !centralDeAjuda.valor"
+            class="m-0 text-sm text-n-slate-11"
+            data-sem-central
+          >
+            {{ $t(`${P}.CENTRAL_DE_AJUDA.SEM_CENTRAL`) }}
+          </p>
         </div>
+        <router-link
+          v-if="semCentral && !centralDeAjuda.valor"
+          :to="criarCentral"
+          class="shrink-0"
+          :class="BOTAO_CONTORNO"
+          data-criar-central
+        >
+          <span class="i-lucide-plus size-4" aria-hidden="true" />
+          {{ $t(`${P}.CENTRAL_DE_AJUDA.CRIAR`) }}
+        </router-link>
         <ChoiceSelect
+          v-else
           :model-value="centralDeAjuda.valor"
           class="sm:w-60 shrink-0"
           :aria-label="$t(`${P}.CENTRAL_DE_AJUDA.TITULO`)"
@@ -822,9 +858,7 @@ const BOTAO_CONTORNO =
                 for="ajustes-endereco-da-api"
                 class="text-sm font-medium text-n-slate-12"
               >
-                {{
-                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.LABEL')
-                }}
+                {{ $t(`${P}.TECNICO.ENDERECO_DA_API`) }}
               </label>
               <div class="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -885,11 +919,7 @@ const BOTAO_CONTORNO =
               data-segredo-da-api
             >
               <p class="m-0 text-sm font-medium text-n-slate-12">
-                {{
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.LABEL'
-                  )
-                }}
+                {{ $t(`${P}.TECNICO.CODIGO_SECRETO`) }}
               </p>
               <AccessToken
                 :value="inbox.secret"

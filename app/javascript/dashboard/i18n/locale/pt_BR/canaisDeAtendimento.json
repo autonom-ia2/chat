@@ -74,9 +74,9 @@
       "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
       "TITULO": "Apagar o canal {nome}?",
       "TROCAR_CELULAR": {
-        "TITULO": "Vai trocar de celular? Não precisa apagar.",
+        "TITULO": "Vai trocar de celular ou de número? Não precisa apagar.",
         "TEXTO": "Conecte o celular novo neste mesmo canal. As conversas continuam aqui.",
-        "BOTAO": "Conectar outro celular"
+        "BOTAO": "Trocar de celular ou de número"
       },
       "VAI_JUNTO": "Se apagar, vai junto:",
       "ITENS": {
@@ -90,7 +90,7 @@
       "ENTENDI": "Entendi que as conversas deste canal vão sumir",
       "NAO_APAGAR": "Não apagar",
       "CONFIRMAR": "Apagar canal",
-      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo.",
       "MARQUE_PARA_APAGAR": "Marque a caixa acima para poder apagar.",
       "CONSERTAR": {
         "TITULO": "Está com problema? Não precisa apagar.",
@@ -1022,7 +1022,7 @@
         },
         "mais-ajustes": {
           "NOME": "Mais ajustes",
-          "DESCRICAO": "Nome, conversas e técnico"
+          "DESCRICAO": "Nome, foto e o que muda menos"
         }
       },
       "VISAO": {
@@ -1180,7 +1180,8 @@
           "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
           "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
           "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
-          "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)"
+          "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
+          "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)"
         }
       },
       "MAIS_AJUSTES": {
@@ -1197,26 +1198,26 @@
           "TITULO": "Nome e foto",
           "TROCAR_FOTO": "Trocar foto",
           "POR_FOTO": "Pôr uma foto",
-          "TIRAR_FOTO": "Tirar a foto",
-          "FOTO_NAO_TIROU": "Não deu para tirar a foto. Ela continua no canal. Toque em Tirar a foto de novo.",
+          "REMOVER_FOTO": "Remover foto",
+          "FOTO_VAI_SAIR": "A foto vai sair do canal quando você tocar em Salvar.",
           "FOTO_NOVA": "Foto nova escolhida. Toque em Salvar para ela ficar no canal.",
           "NOME": "Nome do canal",
           "NOME_VAZIO": "Escreva um nome para o canal.",
           "SALVAR": "Salvar",
           "AJUDA": {
-            "WHATSAPP": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no WhatsApp.",
-            "OFICIAL": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no WhatsApp.",
+            "WHATSAPP": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no WhatsApp.",
+            "OFICIAL": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no WhatsApp.",
             "SITE": "Aparece no topo do chat do seu site.",
-            "EMAIL": "Aparece como remetente nas respostas por e-mail.",
-            "INSTAGRAM": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no Instagram.",
-            "FACEBOOK": "Só a sua equipe vê este nome. O cliente vê o nome da sua página no Facebook.",
-            "TELEGRAM": "Só a sua equipe vê este nome. O cliente vê o nome do seu robô no Telegram.",
-            "OUTRO": "Só a sua equipe vê este nome, na lista de canais e nas conversas."
+            "EMAIL": "Sua equipe vê este nome na lista de canais. O nome que o cliente vê fica logo abaixo.",
+            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no Instagram.",
+            "FACEBOOK": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto da sua página no Facebook.",
+            "TELEGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu robô no Telegram.",
+            "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
           }
         },
         "ESCREVE_DE_NOVO": {
           "TITULO": "Quando o cliente escreve de novo",
-          "FRASE": "Depois que a conversa anterior foi encerrada.",
+          "FRASE": "Depois que a conversa anterior foi resolvida.",
           "NOVA": "Começar uma conversa nova",
           "NOVA_APOIO": "Fica mais fácil ver o que é assunto novo.",
           "MESMA": "Continuar a mesma conversa",
@@ -1226,29 +1227,34 @@
           "TITULO": "Nome que o cliente vê nas respostas",
           "FRASE": "Como as respostas da sua equipe aparecem para o cliente.",
           "PESSOA": "O nome de quem respondeu",
-          "PESSOA_EXEMPLO": "{pessoa}, da {empresa}",
+          "PESSOA_EXEMPLO": "{pessoa} de {empresa}",
           "EMPRESA": "Só o nome da empresa",
           "EMPRESA_NOME": "Nome da empresa",
-          "EMPRESA_AJUDA": "Vazio, usa o nome do canal.",
+          "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê o nome do canal ({canal}). Escreva o nome da sua empresa abaixo.",
           "SALVAR_EMPRESA": "Salvar nome da empresa"
         },
         "CENTRAL_DE_AJUDA": {
           "TITULO": "Central de ajuda no chat",
           "FRASE": "Os artigos aparecem no chat do site, para o cliente achar a resposta sozinho.",
-          "NENHUMA": "Nenhuma"
+          "NENHUMA": "Nenhuma",
+          "SEM_CENTRAL": "Você ainda não tem uma central de ajuda.",
+          "CRIAR": "Criar a central de ajuda"
         },
         "TECNICO": {
           "TITULO": "Para quem cuida da tecnologia",
           "FRASE": "Códigos, endereços e contas ligadas. Não precisa mexer no dia a dia.",
           "SALVAR_ENDERECO": "Salvar endereço",
-          "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta."
+          "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta.",
+          "ENDERECO_DA_API": "Endereço que recebe as mensagens",
+          "CODIGO_SECRETO": "Código secreto"
         },
         "APAGAR": {
           "TITULO": "Apagar este canal",
           "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
           "FRASE_CELULAR": "As conversas deste canal somem do painel. Os contatos continuam. Vai trocar de celular ou de número? Não precisa apagar.",
           "TROCAR": "Trocar de celular ou de número",
-          "BOTAO": "Apagar o canal"
+          "BOTAO": "Apagar canal"
         }
       }
     }

@@ -12,6 +12,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { INBOX_TYPES, ehWhatsappDoCelular } from 'dashboard/helper/inbox';
 import { nomeEEndereco } from './estadoDoCanal';
+import PedirAjudaAEquipe from './conectar/PedirAjudaAEquipe.vue';
 
 // #3651: quem apaga o canal no meio da jornada de conectar volta para o começo dela.
 const emit = defineEmits(['apagou']);
@@ -24,6 +25,8 @@ const caixa = ref(null);
 const entendi = ref(false);
 const apagando = ref(false);
 const erro = ref(false);
+// Da segunda falha seguida em diante, o pedido de ajuda à equipe aparece junto do aviso: nunca fica sem saída.
+const falhas = ref(0);
 
 const nome = computed(() =>
   caixa.value ? nomeEEndereco(caixa.value).nome : ''
@@ -52,6 +55,7 @@ const abrir = (alvo, comConserto = null, opcoes = {}) => {
   recomecar.value = Boolean(opcoes.recomecar);
   entendi.value = false;
   erro.value = false;
+  falhas.value = 0;
   apagando.value = false;
   dialogRef.value?.open();
 };
@@ -93,6 +97,7 @@ const apagar = async () => {
     emit('apagou', id);
   } catch {
     erro.value = true;
+    falhas.value += 1;
   } finally {
     apagando.value = false;
   }
@@ -135,6 +140,13 @@ const apagar = async () => {
         />
         {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.ERRO') }}
       </p>
+      <PedirAjudaAEquipe
+        v-if="erro && falhas > 1"
+        discreto
+        prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+        motivo="APAGAR"
+        :caixa="caixa"
+      />
     </div>
     <div v-else-if="caixa" class="flex flex-col gap-4" data-apagar-canal>
       <div
@@ -252,6 +264,13 @@ const apagar = async () => {
         />
         {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.ERRO') }}
       </p>
+      <PedirAjudaAEquipe
+        v-if="erro && falhas > 1"
+        discreto
+        prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+        motivo="APAGAR"
+        :caixa="caixa"
+      />
     </div>
 
     <template #footer>

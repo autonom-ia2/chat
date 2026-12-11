@@ -27,16 +27,24 @@ const CAIXA = {
   lock_to_single_conversation: false,
 };
 
-const montar = ({ caixa = CAIXA, props = {}, updateInbox, slots } = {}) => {
+const PORTAIS = [{ id: 3, slug: 'ajuda', name: 'Ajuda' }];
+const montar = ({
+  caixa = CAIXA,
+  props = {},
+  updateInbox,
+  slots,
+  portais = PORTAIS,
+} = {}) => {
   const atualizar = updateInbox || vi.fn();
+  const apagarFoto = vi.fn();
   const store = createStore({
     getters: {
-      'portals/allPortals': () => [{ id: 3, slug: 'ajuda', name: 'Ajuda' }],
+      'portals/allPortals': () => portais,
       getCurrentUser: () => ({ name: 'Ana Souza' }),
     },
     actions: {
       'inboxes/updateInbox': (_contexto, dados) => atualizar(dados),
-      'inboxes/deleteInboxAvatar': vi.fn(),
+      'inboxes/deleteInboxAvatar': (_contexto, id) => apagarFoto(id),
       'inboxes/resetSecret': vi.fn(),
     },
   });
@@ -61,12 +69,12 @@ const montar = ({ caixa = CAIXA, props = {}, updateInbox, slots } = {}) => {
         ChoiceSelect: true,
         RouterLink: {
           props: ['to'],
-          template: '<a :data-para="to.params.tab"><slot /></a>',
+          template: '<a :data-para="to.params.tab || to.name"><slot /></a>',
         },
       },
     },
   });
-  return { wrapper, atualizar };
+  return { wrapper, atualizar, apagarFoto };
 };
 
 const escolher = (wrapper, cartao, opcao) =>
@@ -192,6 +200,46 @@ describe('MaisAjustes', () => {
       avatar: arquivo,
     });
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto');
+  });
+
+  it('remover a foto só marca: sai no Salvar, e Desfazer volta atrás', async () => {
+    const { wrapper, atualizar, apagarFoto } = montar({
+      caixa: { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' },
+    });
+    await wrapper.get('[data-tirar-foto]').trigger('click');
+    expect(apagarFoto).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-foto] img').exists()).toBe(false);
+    expect(wrapper.find('[data-foto-vai-sair]').exists()).toBe(true);
+
+    await wrapper.get('[data-desfazer-remover]').trigger('click');
+    expect(wrapper.get('[data-foto] img').attributes('src')).toBe(
+      'https://exemplo.test/foto.png'
+    );
+    expect(wrapper.get('[data-salvar-nome]').attributes()).toHaveProperty(
+      'disabled'
+    );
+
+    await wrapper.get('[data-tirar-foto]').trigger('click');
+    await wrapper.get('[data-salvar-nome]').trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenCalledWith({ id: 9, name: 'Atendimento' });
+    expect(apagarFoto).toHaveBeenCalledWith(9);
+    expect(wrapper.find('[data-foto] img').exists()).toBe(false);
+    expect(wrapper.find('[data-foto-vai-sair]').exists()).toBe(false);
+  });
+
+  it('chat do site sem central de ajuda: leva a criar uma, sem lista vazia', () => {
+    const { wrapper } = montar({
+      caixa: { id: 9, name: 'Site', channel_type: 'Channel::WebWidget' },
+      portais: [],
+    });
+    const central = wrapper.get('[data-cartao="central-de-ajuda"]');
+
+    expect(central.find('[data-sem-central]').exists()).toBe(true);
+    expect(central.get('[data-criar-central]').attributes('data-para')).toBe(
+      'portals_new'
+    );
+    expect(central.find('choice-select-stub').exists()).toBe(false);
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {
