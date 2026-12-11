@@ -3,13 +3,14 @@
 // "Agente de IA" com a divisão automática: quem responde primeiro, as pessoas da equipe neste canal e como as conversas
 // são divididas. Só aparece com a flag canal_conectado_novo; sem ela, as abas de antes continuam (rollback).
 // Quem só pode ver (sem inbox_manage) vê tudo travado; o aviso de quem muda fica no cabeçalho da parte.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import QuemRespondePrimeiro from './QuemRespondePrimeiro.vue';
 import PessoasDoCanal from './PessoasDoCanal.vue';
 import DivisaoDasConversas from './DivisaoDasConversas.vue';
+import NaoCarregou from './NaoCarregou.vue';
 
 defineProps({
   inbox: { type: Object, required: true },
@@ -22,20 +23,51 @@ const podeMudar = usePermissionGranted('inbox_manage');
 const comIa = computed(() =>
   temFlag.value(conta.value, FEATURE_FLAGS.AGENT_BOTS)
 );
+
+// Quando a internet cai, os dois cartões que leem do servidor falham juntos: em vez de dois avisos iguais, um só no topo,
+// e "Carregar agora" recarrega os dois.
+const cargaDoPrimeiro = ref('');
+const cargaDasPessoas = ref('');
+const primeiro = ref(null);
+const pessoas = ref(null);
+const falhouTudo = computed(
+  () =>
+    comIa.value &&
+    cargaDoPrimeiro.value === 'falhou' &&
+    cargaDasPessoas.value === 'falhou'
+);
+const carregarTudo = () => {
+  primeiro.value?.carregar();
+  pessoas.value?.carregar();
+};
 </script>
 
 <template>
   <div class="flex flex-col gap-6" data-parte-quem-atende>
+    <NaoCarregou
+      v-if="falhouTudo"
+      data-nao-abriu
+      :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.NAO_ABRIU')"
+      :caixa="inbox"
+      motivo="QUEM_ATENDE"
+      @carregar="carregarTudo"
+    />
     <QuemRespondePrimeiro
       v-if="comIa"
       :key="`ia-${inbox.id}`"
+      ref="primeiro"
       :inbox="inbox"
       :pode-mudar="podeMudar"
+      :falha-no-topo="falhouTudo"
+      @carga="cargaDoPrimeiro = $event"
     />
     <PessoasDoCanal
       :key="`pessoas-${inbox.id}`"
+      ref="pessoas"
       :inbox="inbox"
       :pode-mudar="podeMudar"
+      :falha-no-topo="falhouTudo"
+      @carga="cargaDasPessoas = $event"
     />
     <DivisaoDasConversas
       :key="`divisao-${inbox.id}`"

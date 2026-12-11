@@ -10,6 +10,8 @@ import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/us
 // só aparece com o CRM e a tela nova ligados na conta.
 const props = defineProps({
   inboxId: { type: [Number, String], required: true },
+  // #3669 — na parte "Quem atende" do canal conectado, o texto fala de canal e de funis, a língua da tela nova.
+  doCanal: { type: Boolean, default: false },
 });
 
 const store = useStore();
@@ -46,10 +48,23 @@ const destino = computed(() => ({
       />
       <div class="flex min-w-0 flex-col gap-1">
         <p class="mb-0 text-sm font-medium text-n-slate-12">
-          {{ $t('CRM_CAIXAS.AVISO_AGENTES.TITULO') }}
+          {{
+            doCanal
+              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.TITULO')
+              : $t('CRM_CAIXAS.AVISO_AGENTES.TITULO')
+          }}
         </p>
         <p class="mb-0 text-sm text-n-slate-11">
-          {{ $t('CRM_CAIXAS.AVISO_AGENTES.TEXTO', { lugar }) }}
+          {{
+            doCanal
+              ? $t(
+                  'CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.CRM.TEXTO',
+                  {
+                    lugar,
+                  }
+                )
+              : $t('CRM_CAIXAS.AVISO_AGENTES.TEXTO', { lugar })
+          }}
         </p>
         <router-link
           v-if="canAdminCrm"

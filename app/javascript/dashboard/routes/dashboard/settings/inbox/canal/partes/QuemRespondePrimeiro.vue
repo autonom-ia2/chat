@@ -25,7 +25,10 @@ import { useSalvarNaHora } from './useSalvarNaHora';
 const props = defineProps({
   inbox: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
+  // Os dois cartões que leem do servidor falharam juntos: a parte mostra um aviso só, no topo (QuemAtende).
+  falhaNoTopo: { type: Boolean, default: false },
 });
+const emit = defineEmits(['carga']);
 
 const NINGUEM = 'ninguem';
 const RECUSAS = [
@@ -37,8 +40,8 @@ const RECUSAS = [
 ];
 
 const { t } = useI18n();
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tq = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PRIMEIRO.${chave}`, valores);
 
 const conta = useMapGetter('getCurrentAccountId');
@@ -72,6 +75,8 @@ const buscar = async () => {
   roboDoCanal.value = doCanal?.agent_bot?.id ?? null;
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
+watch(carga, estado => emit('carga', estado), { immediate: true });
+defineExpose({ carregar });
 
 // Quem atende primeiro agora (piloto).
 const principal = computed(
@@ -93,6 +98,9 @@ const rotaDoAgente = agente => {
     query: { origem: 'webhook' },
   };
 };
+
+// Ordem pelo nome, sempre a mesma: a opção tocada não pula de lugar quando vira a salva.
+const porNome = (a, b) => (a.nome || '').localeCompare(b.nome || '');
 
 // Todas as opções de agente: { chave, nome, recusa, rota, tipo, id }.
 const agentes = computed(() => {
@@ -117,16 +125,19 @@ const agentes = computed(() => {
         rota: rotaDoAgente(agente),
         tipo: agente.tipo,
         id: agente.id,
-      }));
+      }))
+      .sort(porNome);
   }
-  return robos.value.map(robo => ({
-    chave: chave({ tipo: 'webhook', id: robo.id }),
-    nome: robo.name,
-    recusa: null,
-    rota: { name: 'agent_bots' },
-    tipo: 'webhook',
-    id: robo.id,
-  }));
+  return robos.value
+    .map(robo => ({
+      chave: chave({ tipo: 'webhook', id: robo.id }),
+      nome: robo.name,
+      recusa: null,
+      rota: { name: 'agent_bots' },
+      tipo: 'webhook',
+      id: robo.id,
+    }))
+    .sort(porNome);
 });
 
 const chaveSalva = () => {
@@ -162,9 +173,32 @@ const recusaDaTroca = ref(null);
 
 const textoDaRecusa = (codigo, nome) =>
   RECUSAS.includes(codigo)
-    ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-      t(`AGENTS.CAIXA_AGENTE_IA.RECUSA.${codigo.toUpperCase()}`, { nome })
+    ? tq(`RECUSA.${codigo.toUpperCase()}`, { nome })
     : '';
+
+// A saída de cada recusa: onde a pessoa resolve e volta para escolher. Sem saída útil (agente interno, mudou agora),
+// o texto já diz o que fazer.
+const saidaDaRecusa = (codigo, agente) => {
+  if (!agente) return null;
+  const saidas = {
+    agente_rascunho: {
+      rota: agente.rota,
+      rotulo: tq('TERMINAR', { nome: agente.nome }),
+    },
+    agente_parado: {
+      rota: agente.rota,
+      rotulo: tq('ABRIR', { nome: agente.nome }),
+    },
+    agente_ja_e_da_equipe: {
+      rota: { name: 'crm_caixa', params: { inboxId: inboxId.value } },
+      rotulo: tq('ABRIR_NO_CRM'),
+    },
+  };
+  const saida = saidas[codigo];
+  return saida && podeAbrir(saida.rota) ? saida : null;
+};
+// Recusas que vieram na hora da troca ficam na opção, como as que já vêm na leitura.
+const recusadas = ref({});
 
 const gravar = async valor => {
   recusaDaTroca.value = null;
@@ -189,9 +223,13 @@ const salvar = useSalvarNaHora({
   aoFalhar: (erro, valor) => {
     const codigo = erro?.response?.data?.code;
     if (!RECUSAS.includes(codigo)) return true;
-    const nome = agentes.value.find(agente => agente.chave === valor)?.nome;
-    recusaDaTroca.value = textoDaRecusa(codigo, nome);
+    const agente = agentes.value.find(item => item.chave === valor);
+    recusaDaTroca.value = {
+      texto: textoDaRecusa(codigo, agente?.nome),
+      saida: saidaDaRecusa(codigo, agente),
+    };
     if (codigo === 'mudou_agora') carregar();
+    else recusadas.value = { ...recusadas.value, [valor]: codigo };
     return false;
   },
 });
@@ -217,27 +255,37 @@ const escolher = valor => {
 };
 
 const opcoes = computed(() => [
-  ...agentes.value.map(agente => ({
-    ...agente,
-    titulo: tq('IA_NOME', { nome: agente.nome }),
-    texto: tq('IA_TEXTO'),
-    textoDaRecusa: textoDaRecusa(agente.recusa, agente.nome),
-  })),
+  ...agentes.value.map(agente => {
+    const codigo = agente.recusa || recusadas.value[agente.chave];
+    return {
+      ...agente,
+      titulo: agente.nome,
+      selo: tq('SELO_IA'),
+      texto: '',
+      textoDaRecusa: textoDaRecusa(codigo, agente.nome),
+      saida: saidaDaRecusa(codigo, agente),
+    };
+  }),
   {
     chave: NINGUEM,
     titulo: tq('SO_PESSOAS'),
+    selo: '',
     texto: tq('SO_PESSOAS_TEXTO'),
     textoDaRecusa: '',
+    saida: null,
   },
 ]);
+// Opção que não dá para escolher agora (só ver, ou recusada): aparência de travada, sem parecer apertável.
+const travada = opcao => !podeTrocar.value || Boolean(opcao.textoDaRecusa);
 
 // O agente que atende agora, para abrir a página dele.
 const agenteSalvo = computed(() =>
   agentes.value.find(agente => agente.chave === chaveSalva())
 );
 const tambemRecebem = computed(() =>
-  equipe.value.length
-    ? t('AGENTS.CAIXA_AGENTE_IA.TAMBEM_RECEBEM', {
+  equipe.value.length && principal.value
+    ? tq('TAMBEM_RECEBEM', {
+        agente: principal.value.name,
         nomes: equipe.value.map(agente => agente.name).join(', '),
       })
     : ''
@@ -251,7 +299,9 @@ const tambemRecebem = computed(() =>
     :apoio="tq('APOIO')"
   >
     <template v-if="carga === 'carregando' && !leitura && !robos.length">
-      <p role="status" class="sr-only">{{ tq('CARREGANDO') }}</p>
+      <p role="status" class="m-0 text-sm text-n-slate-11">
+        {{ tq('CARREGANDO') }}
+      </p>
       <div data-esqueleto aria-hidden="true" class="grid gap-3 sm:grid-cols-2">
         <span
           v-for="n in 2"
@@ -262,13 +312,16 @@ const tambemRecebem = computed(() =>
     </template>
 
     <NaoCarregou
-      v-else-if="carga === 'falhou'"
+      v-else-if="carga === 'falhou' && !falhaNoTopo"
       :titulo="tq('NAO_CARREGOU')"
       :caixa="inbox"
       :parada="parada"
       motivo="QUEM_ATENDE"
       @carregar="carregar"
     />
+    <p v-else-if="carga === 'falhou'" class="sr-only">
+      {{ tq('NAO_CARREGOU') }}
+    </p>
 
     <div
       v-else-if="semIa"
@@ -306,10 +359,12 @@ const tambemRecebem = computed(() =>
           :class="[
             escolhido === opcao.chave
               ? 'bg-n-blue-2 ring-2 ring-n-blue-9'
-              : 'bg-n-solid-1 ring-1 ring-n-weak dark:ring-n-slate-6',
-            podeTrocar && !opcao.textoDaRecusa
-              ? 'cursor-pointer hover:ring-n-blue-8'
-              : 'cursor-default',
+              : travada(opcao)
+                ? 'bg-n-slate-2 ring-1 ring-n-slate-6'
+                : 'bg-n-solid-1 ring-1 ring-n-weak dark:ring-n-slate-6',
+            travada(opcao)
+              ? 'cursor-default'
+              : 'cursor-pointer [@media(hover:hover)]:hover:ring-n-blue-8',
           ]"
         >
           <input
@@ -318,7 +373,7 @@ const tambemRecebem = computed(() =>
             :name="`quem-responde-primeiro-${inbox.id}`"
             :value="opcao.chave"
             :checked="escolhido === opcao.chave"
-            :disabled="!podeTrocar || Boolean(opcao.textoDaRecusa)"
+            :disabled="travada(opcao)"
             @change="escolher(opcao.chave)"
           />
           <span
@@ -326,7 +381,9 @@ const tambemRecebem = computed(() =>
             :class="
               escolhido === opcao.chave
                 ? 'ring-n-blue-9'
-                : 'ring-n-slate-8 bg-n-solid-1'
+                : travada(opcao)
+                  ? 'ring-n-slate-9 bg-n-slate-3'
+                  : 'ring-n-slate-8 bg-n-solid-1'
             "
             aria-hidden="true"
           >
@@ -336,10 +393,20 @@ const tambemRecebem = computed(() =>
             />
           </span>
           <span class="flex flex-col min-w-0 gap-1">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ opcao.titulo }}
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="text-base font-semibold text-n-slate-12">
+                {{ opcao.titulo }}
+              </span>
+              <span
+                v-if="opcao.selo"
+                class="px-2 py-0.5 text-xs font-semibold rounded-full bg-n-slate-3 text-n-slate-11"
+              >
+                {{ opcao.selo }}
+              </span>
             </span>
-            <span class="text-sm text-n-slate-11">{{ opcao.texto }}</span>
+            <span v-if="opcao.texto" class="text-sm text-n-slate-11">
+              {{ opcao.texto }}
+            </span>
             <span
               v-if="opcao.textoDaRecusa"
               data-recusa-da-opcao
@@ -351,6 +418,18 @@ const tambemRecebem = computed(() =>
               />
               {{ opcao.textoDaRecusa }}
             </span>
+            <router-link
+              v-if="opcao.saida"
+              :to="opcao.saida.rota"
+              data-saida-da-recusa
+              class="relative z-10 inline-flex items-center self-start gap-1.5 text-sm font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            >
+              {{ opcao.saida.rotulo }}
+              <span
+                class="i-lucide-arrow-right size-4 rtl:rotate-180"
+                aria-hidden="true"
+              />
+            </router-link>
           </span>
         </label>
       </div>
@@ -360,8 +439,17 @@ const tambemRecebem = computed(() =>
         data-recusa
         alerta
         :titulo="tq('NAO_TROCOU')"
-        :texto="recusaDaTroca"
-      />
+        :texto="recusaDaTroca.texto"
+      >
+        <template v-if="recusaDaTroca.saida" #acoes>
+          <BotaoDaJornada
+            data-saida-da-troca
+            icone="i-lucide-arrow-right"
+            :para="recusaDaTroca.saida.rota"
+            :rotulo="recusaDaTroca.saida.rotulo"
+          />
+        </template>
+      </AvisoDaJornada>
       <NaoSalvou
         v-else-if="salvar.falhou.value"
         :caixa="inbox"

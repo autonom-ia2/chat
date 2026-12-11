@@ -114,7 +114,7 @@ describe('Quem atende (canal conectado)', () => {
       const wrapper = await montar();
       expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
       expect(wrapper.find('[data-opcao="plataforma:9"]').text()).toContain(
-        'Bia, agente de IA'
+        'BiaAgente de IA'
       );
       expect(wrapper.find('[data-opcao="plataforma:10"]').exists()).toBe(true);
       expect(wrapper.find('[data-opcao="ninguem"]').text()).toContain(
@@ -169,9 +169,15 @@ describe('Quem atende (canal conectado)', () => {
       );
       const wrapper = await montar();
       expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
-        'Este agente está parado'
+        'Leo está parado. Abra Leo, ligue o agente'
       );
       expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
+      // A recusa tem saída: abrir o agente para ligar.
+      expect(
+        wrapper
+          .find('[data-opcao="plataforma:10"] [data-saida-da-recusa]')
+          .text()
+      ).toBe('Abrir Leo');
     });
 
     it('recusa na hora da troca: diz o motivo e volta a marcar quem atende', async () => {
@@ -182,9 +188,14 @@ describe('Quem atende (canal conectado)', () => {
       await opcao(wrapper, 'plataforma:10').trigger('change');
       await esperarPausa();
       expect(wrapper.find('[data-recusa]').text()).toContain(
-        'A criação deste agente ainda não terminou'
+        'A criação de Leo ainda não terminou'
+      );
+      expect(wrapper.find('[data-saida-da-troca]').text()).toContain(
+        'Terminar de criar Leo'
       );
       expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
+      // A opção recusada fica travada, com a mesma saída, para não tocar de novo e ouvir o mesmo não.
+      expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
     });
 
     it('a escolha mais nova não pula para trás quando a anterior responde', async () => {
@@ -279,6 +290,24 @@ describe('Quem atende (canal conectado)', () => {
       expect(wrapper.find('[data-pessoas-do-canal]').exists()).toBe(true);
     });
 
+    it('os dois cartões não abriram: um aviso só, e Carregar agora recarrega os dois', async () => {
+      QuemAtendeAPI.daCaixa.mockRejectedValueOnce(new Error('rede'));
+      InboxMembersAPI.show.mockRejectedValueOnce(new Error('rede'));
+      const wrapper = await montar();
+      expect(wrapper.findAll('[data-nao-carregou]')).toHaveLength(1);
+      expect(wrapper.find('[data-nao-abriu]').text()).toContain(
+        'Não deu para abrir quem atende agora'
+      );
+      await wrapper
+        .find('[data-nao-abriu] [data-carregar-agora]')
+        .trigger('click');
+      await flushPromises();
+      expect(QuemAtendeAPI.daCaixa).toHaveBeenCalledTimes(2);
+      expect(InboxMembersAPI.show).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-nao-carregou]').exists()).toBe(false);
+      expect(wrapper.find('[data-opcoes]').exists()).toBe(true);
+    });
+
     it('não abriu: tenta de novo sozinho em 10 segundos e oferece Carregar agora', async () => {
       QuemAtendeAPI.daCaixa.mockRejectedValueOnce(new Error('rede'));
       const wrapper = await montar();
@@ -297,8 +326,8 @@ describe('Quem atende (canal conectado)', () => {
     it('lista a equipe em ordem, marca quem atende hoje e mostra quem está online', async () => {
       const wrapper = await montar();
       const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
-      expect(nomes[0]).toContain('Ana Souza (você)');
-      expect(nomes[0]).toContain('Administrador');
+      expect(nomes[0]).toContain('Ana Souza');
+      expect(nomes[0]).toContain('Administrador · você');
       expect(nomes[2]).toContain('Atendente');
       expect(caixa(wrapper, EU.id).element.checked).toBe(true);
       expect(caixa(wrapper, CARLA.id).element.checked).toBe(false);

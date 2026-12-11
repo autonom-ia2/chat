@@ -2,7 +2,7 @@
 // #3669 — "Pessoas da equipe neste canal": a aba "Agentes" (Usuários) virou uma lista com caixas de marcar, igual ao
 // passo Quem atende da jornada Conectar (#3651). Lista salva no botão do cartão (decisão 3A). Ninguém marcado: o botão
 // trava e diz por quê (tela 79). Não salvou: o aviso fica no cartão e as marcações continuam (tela 80).
-import { computed, ref } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
@@ -20,11 +20,15 @@ import { useCarga } from './useCarga';
 const props = defineProps({
   inbox: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
+  // Os dois cartões que leem do servidor falharam juntos: a parte mostra um aviso só, no topo (QuemAtende).
+  falhaNoTopo: { type: Boolean, default: false },
 });
+const emit = defineEmits(['carga']);
 
 const { t } = useI18n();
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const idDoCartao = useId();
 const tp = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.PESSOAS.${chave}`, valores);
 
 const store = useStore();
@@ -46,6 +50,8 @@ const buscar = async () => {
   marcados.value = [...salvos.value];
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
+watch(carga, estado => emit('carga', estado), { immediate: true });
+defineExpose({ carregar });
 
 const STATUS = ['online', 'busy', 'offline'];
 const pessoas = computed(() =>
@@ -53,16 +59,18 @@ const pessoas = computed(() =>
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     .map(pessoa => ({
       id: pessoa.id,
-      nome:
-        pessoa.id === eu.value?.id
-          ? tp('VOCE', { nome: pessoa.name })
-          : pessoa.name,
+      nome: pessoa.name,
       foto: pessoa.thumbnail || pessoa.avatar_url || '',
       nomeDaFoto: pessoa.name,
-      papel:
+      // "você" vai na linha do papel: no celular o nome não quebra em três linhas.
+      papel: [
         pessoa.role === 'administrator'
           ? tp('PAPEL.ADMIN')
           : tp('PAPEL.ATENDENTE'),
+        pessoa.id === eu.value?.id ? tp('VOCE') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       status: STATUS.includes(pessoa.availability_status)
         ? pessoa.availability_status
         : 'offline',
@@ -134,7 +142,9 @@ const SELO = {
     :apoio="tp('APOIO')"
   >
     <template v-if="carga === 'carregando' && !salvos.length">
-      <p role="status" class="sr-only">{{ tp('CARREGANDO') }}</p>
+      <p role="status" class="m-0 text-sm text-n-slate-11">
+        {{ tp('CARREGANDO') }}
+      </p>
       <div
         data-esqueleto
         aria-hidden="true"
@@ -156,13 +166,17 @@ const SELO = {
     </template>
 
     <NaoCarregou
-      v-else-if="carga === 'falhou'"
+      v-else-if="carga === 'falhou' && !falhaNoTopo"
       :titulo="tp('NAO_CARREGOU')"
       :caixa="inbox"
       :parada="parada"
       motivo="EQUIPE_NAO_CARREGOU"
       @carregar="carregar"
     />
+
+    <p v-else-if="carga === 'falhou'" class="sr-only">
+      {{ tp('NAO_CARREGOU') }}
+    </p>
 
     <template v-else>
       <AvisoDaJornada
@@ -193,6 +207,7 @@ const SELO = {
               :model-value="todas"
               :indeterminate="algumas"
               :disabled="!podeMudar"
+              grande
               @update:model-value="alternarTodas"
             />
             <span class="text-base font-semibold text-n-slate-12">
@@ -209,6 +224,7 @@ const SELO = {
             <Checkbox
               :model-value="marcados.includes(pessoa.id)"
               :disabled="!podeMudar"
+              grande
               @update:model-value="alternar(pessoa.id)"
             />
             <Avatar
@@ -238,14 +254,25 @@ const SELO = {
         v-if="podeMudar"
         class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
       >
+        <!-- Não salvou: a ação é o "Tentar de novo" do aviso; dois botões azuis para a mesma coisa confundem. -->
         <BotaoDaJornada
+          v-if="!naoSalvou"
           data-salvar-pessoas
           :carregando="salvando"
           :aria-disabled="ninguem || undefined"
+          :aria-describedby="ninguem ? `${idDoCartao}-ninguem` : undefined"
           :class="ninguem ? 'opacity-50 cursor-not-allowed' : ''"
           :rotulo="tp('SALVAR')"
           @click="salvar"
         />
+        <p
+          v-if="ninguem"
+          :id="`${idDoCartao}-ninguem`"
+          data-ninguem-motivo
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ tp('NINGUEM_MOTIVO') }}
+        </p>
         <p
           v-if="salvou && !mudou"
           role="status"
@@ -272,6 +299,7 @@ const SELO = {
         </router-link>
       </div>
       <AvisoQuemVeNoCrm
+        do-canal
         :inbox-id="inbox.id"
         class="empty:hidden [&>aside]:mb-0"
       />

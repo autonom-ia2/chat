@@ -21,8 +21,8 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const td = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DIVISAO.${chave}`, valores);
 
 const store = useStore();
@@ -130,13 +130,14 @@ onMounted(async () => {
     lendoRegra.value = false;
   }
 });
+// Frases da regra na língua da tela, não os rótulos técnicos da Atribuição.
 const PRIORIDADE = {
-  earliest_created: 'INBOX_MGMT.ASSIGNMENT.PRIORITY.EARLIEST_CREATED',
-  longest_waiting: 'INBOX_MGMT.ASSIGNMENT.PRIORITY.LONGEST_WAITING',
+  earliest_created: 'REGRA.PRIORIDADE.EARLIEST_CREATED',
+  longest_waiting: 'REGRA.PRIORIDADE.LONGEST_WAITING',
 };
 const ORDEM = {
-  round_robin: 'INBOX_MGMT.ASSIGNMENT.METHOD.ROUND_ROBIN',
-  balanced: 'INBOX_MGMT.ASSIGNMENT.METHOD.BALANCED',
+  round_robin: 'REGRA.ORDEM.ROUND_ROBIN',
+  balanced: 'REGRA.ORDEM.BALANCED',
 };
 const regraEmUso = computed(() => {
   if (!comV2.value || !ligada.value || lendoRegra.value) return null;
@@ -148,15 +149,12 @@ const regraEmUso = computed(() => {
         ORDEM[regra.value.assignment_order],
       ]
         .filter(Boolean)
-        .map(chave => t(chave)),
+        .map(chave => td(chave)),
     };
   }
   return {
     titulo: td('REGRA.PADRAO'),
-    itens: [
-      t('INBOX_MGMT.ASSIGNMENT.DEFAULT_RULE_1'),
-      t('INBOX_MGMT.ASSIGNMENT.DEFAULT_RULE_2'),
-    ],
+    itens: [td(PRIORIDADE.earliest_created), td(ORDEM.round_robin)],
   };
 });
 
