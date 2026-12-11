@@ -165,8 +165,10 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   end
 
   # A nota desta ligação já está na conversa (um job que morreu depois de anotar e antes de marcar EQUIPE).
+  # Pelo começo do texto: a nota para a dona do toque leva a menção dela no fim.
   def anotada?(nota)
-    conversation.messages.where(private: true, content: nota).exists?(['messages.id > ?', meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i])
+    conversation.messages.where(private: true).where('content LIKE ?', "#{Message.sanitize_sql_like(nota)}%")
+                .exists?(['messages.id > ?', meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i])
   end
 
   def tem_o_que_dizer?

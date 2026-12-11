@@ -3,32 +3,35 @@
 # desistia, o resultado que chegava depois se perdia e o modelo chamava a equipe sem perguntar. Aqui:
 #
 # 1. A conversa não fica muda. Enquanto a ferramenta roda, a Ponte orienta a agente (`orientar`) a dizer, com as palavras
-#    dela, que continua vendo: depois de MUDA_ANTES s de linha calada, e de MUDA_DEPOIS s depois da janela. A frase é do
-#    modelo (R19); a orientação pede palavras diferentes a cada vez e proíbe dizer resultado. Nas provas (11/12, Live) a
-#    agente falou ~1,5 s depois de cada orientação, sempre com outra frase, sem adivinhar nada, com a delegação aberta.
+#    dela, que continua vendo: nunca mais de ~6 s calada (SILENCIO_MAX, o lembrete aos FALA_DEPOIS s do fim da última
+#    fala), antes e depois da janela. A frase é do modelo (R19); a orientação pede palavras diferentes a cada vez, varia o
+#    tipo depois da janela e proíbe dizer resultado. Nas provas (11/12, Live) a agente falou 1,0 a 1,8 s depois de cada
+#    orientação, sempre com outra frase, sem adivinhar nada, com a delegação aberta (segura até 40 s: o PRAZO).
 # 2. A janela de cada ferramenta (Voz::Ferramentas#espera; JANELA por padrão). Passou dela, a agente avisa uma vez que
 #    está demorando: se a pessoa esperar, conta ali mesmo; se desligar, o resultado chega por escrito no WhatsApp.
 # 3. O teto (o prazo da ferramenta mais uma folga, até PRAZO). Passou dele, a agente recebe DEMOROU e a conversa segue
 #    livre. A thread da ferramenta continua: o que ela devolver depois é contado na ligação (contexto + orientação), ou,
 #    se a ligação acabou, guardado no registro para o turno de depois mandar por escrito (Voz::DepoisDaLigacao). Nunca
-#    se perde.
+#    se perde (com o processo da ponte de pé; ver o A2 abaixo).
 # 4. Nada chama a equipe por conta própria: DEMOROU diz para não chamar, e a ferramenta da equipe pede o sim do cliente.
 # 5. A mesma consulta pedida de novo enquanto roda não roda duas vezes (AINDA_RODANDO). A ferramenta que escreve
 #    (Bound#escreve?, a emissão) nunca roda de novo enquanto a anterior não confirmou (NAO_REPETE); a que não confirmou
-#    até o fim da ligação fica "incerta", e o turno de depois chama a equipe para conferir.
+#    até o fim da ligação, ou falhou no meio, fica "incerta", e o turno de depois chama a equipe para conferir.
 #
 # A ferramenta roda numa thread nossa (como `fora_do_laco`), guardada em @pendentes: a tarefa que espera por ela pode
 # parar (o teto, o fim da ligação) sem levar o resultado junto. A durabilidade além do processo da ponte (deploy no meio,
 # processo morto) é o PR seguinte (A2, a tarefa gravada). As orientações à agente: EsperaDaFerramenta::Falas.
 module Waha::Ligacoes::Ia::EsperaDaFerramenta
   JANELA = 8
-  # O teto da Ponte. A prova de 11/12 segurou a delegação do Live aberta por 40 s sem problema.
-  PRAZO = 50
+  # O teto da Ponte: o que a prova de 11/12 mediu o Live segurando a delegação aberta (40 s) sem problema.
+  PRAZO = 40
   FOLGA = 5
-  MUDA_ANTES = 4
-  # Depois da janela, os lembretes se espaçam (7, 12 e 15 s de linha calada): mais que isso soa a gravação de espera.
-  MUDA_DEPOIS = [7, 12, 15].freeze
-  # O lembrete que cairia em cima do aviso da janela não sai: as duas falas sairiam emendadas.
+  # Durante toda a espera, antes e depois da janela, a agente nunca fica mais de ~6 s calada, contados do fim da última
+  # fala dela (decisão do Rodrigo, 11/12). A fala chega 1,0 a 1,8 s depois do lembrete (prova de 11/12): o lembrete sai
+  # aos 4,5 s de linha calada. A Ponte conta a linha calada do último quadro tocado (Ponte#tocar) ou da fala do cliente.
+  SILENCIO_MAX = 6
+  FALA_DEPOIS = 4.5
+  # O lembrete que cairia em cima do aviso da janela vira o próprio aviso, adiantado: as duas falas sairiam emendadas.
   PERTO_DA_JANELA = 2.5
   # No fim da ligação, quanto a Ponte ainda espera as ferramentas que estão rodando, antes do turno de depois. Enquanto
   # espera, a varredura do turno esquecido não pede o turno (Ligacao#esperar_tardios, SemPonte#depois_esquecido).
@@ -163,8 +166,9 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   end
 
   def lembrete(pendente, rodando)
-    return avisar_a_janela(pendente) if !pendente.janela_avisada && rodando >= pendente.janela
-    return unless lembrar?(pendente, rodando)
+    falta = pendente.janela - rodando
+    return avisar_a_janela(pendente) if !pendente.janela_avisada && (falta <= 0 || (calada? && falta < PERTO_DA_JANELA))
+    return unless calada?
 
     lista = pendente.janela_avisada ? DEPOIS_DA_JANELA : ESPERA
     pendente.lembretes += 1
@@ -177,12 +181,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     JANELA_PASSOU
   end
 
-  def lembrar?(pendente, rodando)
-    calada = relogio - @ultima_atividade
-    return calada >= MUDA_DEPOIS[[pendente.lembretes, MUDA_DEPOIS.size - 1].min] if pendente.janela_avisada
-
-    calada >= MUDA_ANTES && pendente.janela - rodando >= PERTO_DA_JANELA
-  end
+  def calada? = relogio - @ultima_atividade >= FALA_DEPOIS
 
   # O que passou do teto e terminou com a ligação aberta: o resultado vai como contexto (dado) e a orientação pede a
   # fala (ordem), separados. Fica na lista por OUVIDO s (pode não ter sido ouvido se a ligação acabar logo). Com a
@@ -195,13 +194,17 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
 
   def chegou_tarde?(pendente) = pendente.tardia && !pendente.incerta && !pendente.thread.alive?
 
-  # A contada há mais de OUVIDO s já foi ouvida, e a superada não conta: saem da lista.
+  # A contada há mais de OUVIDO s já foi ouvida, e a superada não conta: saem da lista. A que escreve e falhou depois do
+  # teto pode ter feito o pedido: fica incerta (não roda de novo, a equipe confere no fim).
   def contar_ou_soltar(pendente)
     return pendentes.delete(pendente.chamada[:id]) if pendente.superada || ouvida?(pendente)
     return if pendente.contada_em
 
+    saida = saida_de(pendente)
+    return pendente.incerta = true if saida.nil? && pendente.escreve
+
     pendente.contada_em = relogio
-    contar(pendente.chamada[:nome], saida_de(pendente) || FALHOU)
+    contar(pendente.chamada[:nome], saida || FALHOU)
   end
 
   def ouvida?(pendente) = pendente.contada_em && relogio - pendente.contada_em > OUVIDO

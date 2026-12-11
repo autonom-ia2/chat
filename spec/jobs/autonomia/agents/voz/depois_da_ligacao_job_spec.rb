@@ -461,6 +461,17 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         { Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito', tardios => [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }] }
       end
 
+      it 'o resultado que chegou e não foi mandado também vai para a equipe responder' do
+        call.merge_meta!(tardios => [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' },
+                                     { 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{}' }])
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        nota = "#{nota_da_ferramenta('emitir_apolice')}\n#{nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')}"
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar).with(hash_including(nota: nota))
+      end
+
       it 'não escreve, mas a equipe é chamada para conferir' do
         allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
 

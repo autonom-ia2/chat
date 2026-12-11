@@ -34,7 +34,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
     return { 'ferramenta' => nome, 'estado' => 'sem_resposta' } if pendente.thread.alive?
 
     saida = saida_de(pendente)
-    return { 'ferramenta' => nome, 'estado' => 'falhou' } if saida.nil?
+    return { 'ferramenta' => nome, 'estado' => pendente.escreve ? 'incerta' : 'falhou' } if saida.nil?
 
     { 'ferramenta' => nome, 'estado' => 'saiu', 'saida' => saida.to_s.truncate(Waha::Ligacoes::Ia::EsperaDaFerramenta::SAIDA_MAX) }
   end

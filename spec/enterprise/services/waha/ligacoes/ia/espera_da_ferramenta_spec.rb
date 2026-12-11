@@ -165,6 +165,25 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
       expect(executar(chamada.merge(argumentos: '{"numero":99}', id: 'c2'))).to eq([described_class::NAO_REPETE, nil])
       expect(ligacao).to have_received(:executar).once
     end
+
+    it 'falhou depois do teto: não conta "não deu", continua sem repetir e vai como incerta para a equipe conferir' do
+      executar
+      fila << :levanta
+      pendentes.each_value do |pendente|
+        pendente.thread = Thread.new do
+          Thread.current.report_on_exception = false
+          raise 'caiu depois do teto'
+        end
+        sleep 0.01 while pendente.thread.alive?
+      end
+
+      host.send(:contar_as_tardias)
+
+      expect(voz).not_to have_received(:chegou)
+      expect(executar(chamada.merge(id: 'c2'))).to eq([described_class::NAO_REPETE, nil])
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+      expect(ligacao).to have_received(:guardar_tardios).with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'incerta' }])
+    end
   end
 
   it 'a mesma consulta pedida de novo enquanto roda não roda duas vezes' do
@@ -202,22 +221,38 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
       textos
     end
 
-    it 'com a linha calada, lembra que segue vendo; na janela avisa uma vez que demora; depois segue, sempre com outra frase' do
+    it 'com a linha calada, lembra que segue vendo; na janela avisa uma vez que demora; depois varia o tipo de fala' do
       falas = orientacoes do
-        no_segundo(3)
-        no_segundo(4.5)
-        no_segundo(6)
-        no_segundo(8.6)
-        no_segundo(14)
-        no_segundo(15.7)
-        no_segundo(23)
-        no_segundo(28)
-        no_segundo(40)
-        no_segundo(43)
+        [3, 4.5, 6, 8.6, 12, 13.2, 17.8, 22.4, 27, 31.6].each { |segundo| no_segundo(segundo) }
       end
 
-      expect(falas).to eq([described_class::ESPERA[0], described_class::JANELA_PASSOU, described_class::DEPOIS_DA_JANELA[0],
-                           described_class::DEPOIS_DA_JANELA[1], described_class::DEPOIS_DA_JANELA[0]])
+      expect(falas).to eq([described_class::ESPERA[0], described_class::JANELA_PASSOU, *described_class::DEPOIS_DA_JANELA,
+                           described_class::DEPOIS_DA_JANELA[0]])
+    end
+
+    # Decisão do Rodrigo (11/12): nunca mais de ~6 s calada, antes e depois da janela, contados do fim da última fala.
+    it 'a agente nunca fica mais de ~6 s calada: o lembrete sai a tempo de a fala (1,0 a 1,8 s depois) começar antes' do
+      expect(described_class::FALA_DEPOIS + 1.8).to be <= described_class::SILENCIO_MAX
+
+      momentos = []
+      allow(voz).to receive(:orientar) { momentos << host.agora }
+      (1..80).each { |meio| no_segundo(meio * 0.5) }
+
+      intervalos = [momentos.first, *momentos.each_cons(2).map { |antes, depois| depois - antes }]
+      expect(intervalos.max).to be <= described_class::FALA_DEPOIS + 0.5
+    end
+
+    it 'a fala da agente zera a contagem: o lembrete conta do fim da última fala, não do lembrete anterior' do
+      no_segundo(4.5)
+      no_segundo(8)
+      host.instance_variable_set(:@ultima_atividade, 11)
+
+      falas = orientacoes do
+        no_segundo(12.5)
+        no_segundo(15.5)
+      end
+
+      expect(falas).to eq([described_class::DEPOIS_DA_JANELA[0]])
     end
 
     it 'o lembrete vai marcado como lembrete (a Realtime o descarta quando a ferramenta volta)' do
@@ -226,7 +261,7 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
       expect(voz).to have_received(:orientar).with(described_class::ESPERA[0], lembrete: true)
     end
 
-    it 'o lembrete que cairia em cima do aviso da janela não sai' do
+    it 'o lembrete que cairia em cima do aviso da janela vira o aviso, adiantado' do
       falas = orientacoes do
         no_segundo(5.6)
         no_segundo(8)

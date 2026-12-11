@@ -23,6 +23,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
   ESPERA_DA_NOVA_TENTATIVA = 30.seconds
   FALHAS = %w[ia_falhou vazio falhou].freeze
+  FALOU = %w[falou ja_falou].freeze
   TRAVA = 3.minutes.to_i
 
   def perform(call_id, adiamentos = 0, tentativa = 0)
@@ -70,18 +71,20 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   # resposta escrita (o agente não pôde falar). Nesta ordem, um job que morre no meio deixa o pedido em aberto, e a
   # varredura o retoma: a fala já publicada vira 'ja_falou', e a equipe é chamada uma vez (EQUIPE, e a nota que já está
   # na conversa não sai de novo). A nota que não entrou deixa o pedido em aberto, e a varredura tenta de novo.
+  # Sem a fala publicada (`calou`), o resultado tardio que chegou também não foi mandado: a equipe responde.
   def terminar(depois, desfecho, sem_resposta: false)
-    chamada = chamar_a_equipe_se_precisa(depois, sem_resposta)
+    calou = FALOU.exclude?(desfecho)
+    chamada = chamar_a_equipe_se_precisa(depois, sem_resposta, calou)
     return Rails.logger.warn("[voz] turno de depois: nota da equipe não entrou call=#{depois.call.id}") if chamada == false
 
     depois.marcar!(desfecho)
   end
 
   # true/false (a nota entrou ou não), nil quando não precisa chamar.
-  def chamar_a_equipe_se_precisa(depois, sem_resposta)
+  def chamar_a_equipe_se_precisa(depois, sem_resposta, calou)
     return if depois.equipe_chamada?
 
-    partes = motivos_da_equipe(depois, sem_resposta)
+    partes = motivos_da_equipe(depois, sem_resposta, calou)
     return dona_avisada(depois) if partes.empty? && depois.depende_da_equipe?
 
     chamar_equipe(depois, partes) if partes.any?
@@ -89,14 +92,14 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
   # [[chave do i18n, valores], ...]. O combinado com dona (C6) já está na nota para ela; a ferramenta sem confirmação,
   # não: essa vem para a equipe mesmo assim.
-  def motivos_da_equipe(depois, sem_resposta)
+  def motivos_da_equipe(depois, sem_resposta, calou)
     partes = []
     if depois.depende_da_equipe?
       partes << ['combinado', { combinado: depois.combinado }] unless dona_do_toque?(depois)
     elsif sem_resposta && depois.pendentes.any?
       partes << ['sem_resposta', { agente: depois.agent.name }]
     end
-    partes + motivos_das_ferramentas(depois, sem_resposta)
+    partes + motivos_das_ferramentas(depois, calou)
   end
 
   def motivos_das_ferramentas(depois, calou)
