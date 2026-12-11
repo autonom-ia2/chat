@@ -35,8 +35,8 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # A Lia e o contratado sem instrução de voz (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`),
   # escrita para o WhatsApp e com as ferramentas de cotação e emissão, que não vão à ligação até os PRs 1 a 3. Vem depois
-  # do jeito de falar ao telefone (BLOCO), fora da base: o GPT-Live corta a base que não cabe (Voz::CabeNoLive), e isto
-  # nunca sai. O contratado com instrução de voz (`da_voz`) não leva isto: o texto dele já é o da ligação.
+  # do jeito de falar ao telefone (BLOCO), fora da base: no GPT-Live, a base é a seção que pode encolher (Voz::Orcamento),
+  # e isto nunca sai. O contratado com instrução de voz (`da_voz`) não leva isto: o texto dele já é o da ligação.
   MANTIDA = <<~MANTIDA.strip
     # Esta ligação e as instruções da empresa
     As instruções da empresa, acima, foram escritas para o atendimento por mensagem. Nesta ligação, estas regras valem sobre elas:
@@ -91,22 +91,22 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   SAUDAR = 'Você é %<nome>s e atende, por telefone, quem liga para a empresa. Fale em português do Brasil, com ' \
            'naturalidade de conversa, sem soar como roteiro.'.freeze
 
-  # O que entra na instrução da ligação e não sai no corte (Voz::CabeNoLive), além da instrução do agente, do BLOCO e do
-  # DELEGAR: os outros blocos da base (andaime, persona, limites, agenda, endereço, fontes), o sotaque (~2 KB) e quem cuida
-  # do cliente (~300 bytes). São ~8 KB de prosa, contados em tokens do Live (~3,3 bytes por token).
+  # O que entra na instrução da ligação, além da instrução do agente, do BLOCO e do DELEGAR, em tokens do Live: os
+  # outros blocos da base (andaime, persona, limites, agenda, endereço, fontes), o sotaque (~2 KB) e quem cuida do
+  # cliente (~300 bytes). São ~8 KB de prosa (~3,3 bytes por token).
   FOLGA = 2_500
 
   # A instrução cabe inteira na ligação (#3642)? A Lia e o contratado (`instrucao_mantida?`) ficam fechados sem medir, a
   # não ser pela instrução de voz do contratado (`voz?`, o único portão, #3723): a do WhatsApp foi escrita para mensagem
-  # e, mesmo que coubesse, não é a de telefone (decisão do Rodrigo, 11/12/2026). O resto mede, em tokens do Live, a
-  # única parte sem teto (a instrução que a voz recebe: a de voz ou a do agente, montadas sem consulta ao banco, porque a
-  # lista de agentes pergunta por cada um), o jeito de falar e o DELEGAR, com a FOLGA para o resto. Sem a conversa, que
-  # o corte tira primeiro.
+  # e, mesmo que coubesse, não é a de telefone (decisão do Rodrigo, 11/12/2026). O resto mede, no orçamento do Live
+  # (Voz::Orcamento), a única parte sem teto (a instrução que a voz recebe: a de voz ou a do agente, montadas sem
+  # consulta ao banco, porque a lista de agentes pergunta por cada um), o jeito de falar e o DELEGAR, com a FOLGA para o
+  # resto. Sem a conversa, que o orçamento tira antes da instrução.
   def self.cabe?(agent)
     return false if agent.instrucao_mantida? && !voz?(agent)
 
     fixo = [da_voz(agent) || agent.instrucao_do_sistema, BLOCO, DELEGAR].join("\n\n")
-    Autonomia::Agents::Voz::CabeNoLive.cabe?(fixo, folga: FOLGA)
+    Autonomia::Agents::Voz::Orcamento.cabe?(fixo, folga: FOLGA)
   end
 
   # A instrução da voz do agente, no lugar da do WhatsApp (#3642), ou nil (a voz recebe a do WhatsApp). O único ponto
@@ -128,29 +128,32 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     juntar(partes(agent: agent, conversation: conversation))
   end
 
-  # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
-  # mensagens escritas (da mais antiga à mais recente), o resto da memória (a do CRM, a mesma do texto, #3713, e as
-  # ligações e notas da LinhaDoTempo), quem cuida do cliente e, na Lia e no contratado sem instrução de voz, o que vale
-  # na ligação sobre a instrução do modelo (MANTIDA). Com a instrução de voz (`da_voz`, #3642), ela entra na base no
-  # lugar da do WhatsApp, e `voz` fica marcado: o backend (`do_apoio`) volta a montar a base com a do WhatsApp.
+  # A instrução da ligação em partes, para o GPT-Live montar por orçamento (Voz::Orcamento): os blocos da base, as
+  # mensagens escritas (da mais antiga à mais recente), a memória do cliente (`memoria`, peça por peça), quem cuida do
+  # cliente e, na Lia e no contratado sem instrução de voz, o que vale na ligação sobre a instrução do modelo (MANTIDA).
+  # Com a instrução de voz (`da_voz`, #3642), ela entra na base no lugar da do WhatsApp, e `voz` fica marcado: o backend
+  # (`do_apoio`) volta a montar a base com a do WhatsApp.
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
     voz = da_voz(agent)
     { base: new(agent: agent, query: '', instrucao: voz).instruction_blocks.compact_blank, conversa: conversation, agente: agent,
-      mensagens: linha.mensagens(conversation, agent), contexto: contexto(agent, conversation),
+      mensagens: linha.mensagens(conversation, agent), memoria: memoria(agent, conversation),
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
       mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present? }
   end
 
-  def self.contexto(agent, conversation)
-    crm = Autonomia::Agents::Operate::MemoriaDoTurno.da_voz(conversation: conversation, agent: agent)
-    [crm, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact.join("\n\n").presence
+  # A memória do cliente em peças, na ordem de sempre, que é também a ordem em que o orçamento as tira: o que ele contou
+  # antes desta conversa (a do CRM, a mesma do texto, #3713, com a última ligação de outra conversa), os dados do
+  # pedido, o estado da conversa dito pelo CRM e as ligações e notas desta conversa (LinhaDoTempo).
+  def self.memoria(agent, conversation)
+    crm = Autonomia::Agents::Operate::MemoriaDoTurno.blocos(conversation: conversation, agent: agent)
+    [crm.antes, crm.fatos, crm.sistema, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact_blank
   end
 
-  # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
+  # `aviso`: o de Voz::Orcamento, quando alguma parte saiu.
   def self.juntar(partes)
     escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
-    memoria = [escritas, partes[:contexto]].compact.join("\n\n").presence
+    memoria = [escritas, *partes[:memoria]].compact.join("\n\n").presence
     [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida]].compact_blank.join("\n\n")
   end
 
@@ -162,7 +165,7 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele. Com a
   # instrução de voz, o backend fica com a do WhatsApp, inteira, e o ADENDO no fim (#3642). `partes` vem de `partes`, sem
-  # o corte do Live (CabeNoLive.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte.
+  # o corte do Live (Orcamento.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte.
   def self.do_apoio(partes)
     return "#{APOIO}\n#{juntar(partes)}" unless partes[:voz]
 
