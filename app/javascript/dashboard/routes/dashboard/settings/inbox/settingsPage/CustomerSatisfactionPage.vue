@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useInbox } from 'dashboard/composables/useInbox';
-import { useAccount } from 'dashboard/composables/useAccount';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { CSAT_DISPLAY_TYPES } from 'shared/constants/messages';
 
@@ -19,23 +18,27 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import languages from 'dashboard/components/widgets/conversation/advancedFilterItems/languages.js';
+import { IDIOMAS_WHATSAPP } from 'dashboard/routes/dashboard/crm/components/card/campos/idiomasWhatsApp';
 import ConfirmTemplateUpdateDialog from './components/ConfirmTemplateUpdateDialog.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const store = useStore();
 const labels = useMapGetter('labels/getLabels');
 const { captainEnabled } = useCaptain();
-const { currentAccount } = useAccount();
 
-// New surveys start in the account's language, not in English.
+// New surveys start in the panel's language, not in English. The button text
+// and the template language come from the same locale so they always agree.
 const defaultButtonText = t('INBOX_MGMT.CSAT.BUTTON_TEXT.DEFAULT');
-const accountLocale = currentAccount.value?.locale;
-const defaultTemplateLanguage = languages.some(({ id }) => id === accountLocale)
-  ? accountLocale
+// Only a code WhatsApp accepts for templates (the panel's "pt" is not one)
+// that the language picker below can also show.
+const canBeTemplateLanguage = code =>
+  IDIOMAS_WHATSAPP.includes(code) && languages.some(({ id }) => id === code);
+const defaultTemplateLanguage = canBeTemplateLanguage(locale.value)
+  ? locale.value
   : 'en';
 
 const { isAWhatsAppChannel, isATwilioWhatsAppChannel } = useInbox(
