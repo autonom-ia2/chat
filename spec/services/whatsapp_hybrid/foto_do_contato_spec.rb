@@ -143,13 +143,36 @@ describe WhatsappHybrid::FotoDoContato do
       expect(client).not_to have_received(:profile_picture)
     end
 
-    it 'contato que já tem foto não consulta' do
-      contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
-      allow(client).to receive(:profile_picture)
+    context 'when the contact already has a photo (#3677)' do
+      let(:url) { 'https://pps.whatsapp.net/v/t61/123_n.jpg?oh=a&oe=1' }
 
-      foto.perform
+      before do
+        contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
+        contact.update!(additional_attributes: { 'last_avatar_sync_at' => 1.second.from_now.iso8601, 'avatar_url_hash' => 'x' })
+      end
 
-      expect(client).not_to have_received(:profile_picture)
+      it 'a mesma foto do WhatsApp não é baixada de novo' do
+        Whatsapp::PerfilDoContato.registrar_foto(contact, url)
+        allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/t61/123_n.jpg?oh=b&oe=2' })
+
+        expect { foto.perform }.not_to have_enqueued_job(Avatar::AvatarFromUrlJob)
+      end
+
+      it 'foto diferente no WhatsApp troca a do contato' do
+        Whatsapp::PerfilDoContato.registrar_foto(contact, url)
+        allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/t61/456_n.jpg' })
+
+        expect { foto.perform }.to have_enqueued_job(Avatar::AvatarFromUrlJob).with(contact, 'https://pps.whatsapp.net/v/t61/456_n.jpg')
+        expect(Whatsapp::PerfilDoContato.mesma_foto?(contact.reload, 'https://pps.whatsapp.net/v/t61/456_n.jpg')).to be(true)
+      end
+
+      it 'sem foto no WhatsApp, a que veio dele sai' do
+        allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => nil })
+
+        foto.perform
+
+        expect(contact.reload.avatar).not_to be_attached
+      end
     end
 
     it 'contato sem telefone não consulta e fica 30 dias sem tentar' do
@@ -189,6 +212,13 @@ describe WhatsappHybrid::FotoDoContato do
 
     it 'mensagem recebida de contato sem foto, com a flag: agenda a busca' do
       account.enable_features!(described_class::FLAG)
+
+      expect { recebida }.to have_enqueued_job(WhatsappHybrid::FotoDoContatoJob).with(contact.id, inbox.id)
+    end
+
+    it 'contato que já tem foto também: a foto acompanha o perfil (#3677)' do
+      account.enable_features!(described_class::FLAG)
+      contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
 
       expect { recebida }.to have_enqueued_job(WhatsappHybrid::FotoDoContatoJob).with(contact.id, inbox.id)
     end

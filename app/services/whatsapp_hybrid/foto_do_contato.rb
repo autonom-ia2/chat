@@ -1,14 +1,16 @@
 # Foto de perfil do contato na caixa híbrida (#1934). A Cloud não manda a foto e não tem endpoint para buscar; a sessão
 # WAHA da própria caixa (o mesmo número) vê a foto como o WhatsApp do celular vê. Decisão do Rodrigo (20/10): buscar
 # só no híbrido; a Cloud pura fica sem foto.
-# - Gatilho (`after_commit` de Message): mensagem recebida numa caixa híbrida, de contato sem foto, com a flag ligada.
+# - Gatilho (`after_commit` de Message): mensagem recebida numa caixa híbrida, com a flag ligada. Desde o #3677 também
+#   de contato que já tem foto: a foto acompanha o perfil do WhatsApp (Whatsapp::PerfilDoContato). Foto igual à que já
+#   está não é baixada de novo; diferente troca; sem foto no WhatsApp, sai a que veio dele.
 #   O histórico importado pela coexistência (`history_import`) não dispara, como os outros efeitos da Message.
 # - A busca (WhatsappHybrid::FotoDoContatoJob): só com a sessão em uso pelo Híbrido (`routable?`: conectada, no mesmo
 #   número, roteamento ligado, risco aceito, não pausada) e com as chaves gerais do Híbrido ligadas. Desligar o
 #   WhatsApp API da caixa ou da plataforma desliga também a busca da foto.
 # - Por contato: 1 tentativa a cada 7 dias (marca no Redis, gravada antes de consultar o motor). Achou:
 #   Avatar::AvatarFromUrlJob baixa o arquivo (a URL do WhatsApp expira). Sem foto, escondida pela privacidade ou sem
-#   telefone: 30 dias, sem aviso nem erro.
+#   telefone: 30 dias, sem aviso nem erro. A caixa WAHA usa a mesma busca (Waha::FotoDoContato).
 # - Por sessão: 1 consulta a cada 15 s e 300 por dia. Sem vaga, desiste sem marcar o contato: a próxima mensagem dele
 #   tenta de novo. Uma rajada (campanha recebendo respostas) não vira rajada no motor.
 # - Erro do MOTOR (sem resposta, conexão, limite de consultas 429, 5xx) pausa as buscas da sessão por 1 hora e devolve o
@@ -35,11 +37,11 @@ class WhatsappHybrid::FotoDoContato
     Rails.logger.error("[whatsapp_hybrid] foto do contato (gatilho) #{e.class}")
   end
 
-  # Do mais barato ao mais caro: a foto já anexada é a única consulta ao banco.
+  # Do mais barato ao mais caro.
   def self.buscar_para?(message)
     message.incoming? && message.sender_type == 'Contact' && !message.content_attributes.to_h['history_import'] &&
       message.account.feature_enabled?(FLAG) && WhatsappHybrid::Config.hybrid_inbox?(message.inbox_id) &&
-      !::Redis::Alfred.exists?(chave_do_contato(message.sender_id)) && !message.sender.avatar.attached?
+      !::Redis::Alfred.exists?(chave_do_contato(message.sender_id))
   end
 
   def self.chave_do_contato(contact_id)
@@ -85,7 +87,7 @@ class WhatsappHybrid::FotoDoContato
   end
 
   def perform
-    return unless sessao_pronta? && !@contact.avatar.attached?
+    return unless sessao_pronta?
     # SET NX: dois jobs do mesmo contato (mensagens seguidas) não consultam o motor duas vezes.
     return unless ::Redis::Alfred.set(self.class.chave_do_contato(@contact.id), 1, nx: true, ex: INTERVALO.to_i)
 
@@ -101,7 +103,19 @@ class WhatsappHybrid::FotoDoContato
     return devolver_o_contato unless vaga_na_sessao?
 
     url = url_da_foto
-    url ? Avatar::AvatarFromUrlJob.perform_later(@contact, url) : marcar(SEM_FOTO)
+    url ? trocar_a_foto(url) : sem_foto
+  end
+
+  def trocar_a_foto(url)
+    return if Whatsapp::PerfilDoContato.mesma_foto?(@contact, url)
+
+    Whatsapp::PerfilDoContato.registrar_foto(@contact, url)
+    Avatar::AvatarFromUrlJob.perform_later(@contact, url)
+  end
+
+  def sem_foto
+    Whatsapp::PerfilDoContato.tirar_foto(@contact)
+    marcar(SEM_FOTO)
   end
 
   def sessao_pronta?

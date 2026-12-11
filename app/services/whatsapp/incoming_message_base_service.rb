@@ -250,15 +250,13 @@ class Whatsapp::IncomingMessageBaseService
     content_attrs
   end
 
+  # #3677: the name that came from WhatsApp follows the profile name sent with every message (Whatsapp::PerfilDoContato).
+  # A name written by a person is never replaced.
   def update_contact_with_profile_name(contact_params)
     profile_name = contact_params.dig(:profile, :name)
     return if profile_name.blank?
-    return if @contact.name == profile_name
 
-    # Only update if current name exactly matches a phone number candidate
-    return unless contact_name_matches_phone_number?
-
-    @contact.update!(name: profile_name)
+    Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: contact_name_matches_phone_number?)
   end
 
   def contact_name_matches_phone_number?
