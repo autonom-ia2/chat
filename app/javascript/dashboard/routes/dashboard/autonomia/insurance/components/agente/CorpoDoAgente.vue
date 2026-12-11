@@ -46,9 +46,10 @@ const abrirParte = qual => {
   parte.value = qual;
 };
 
-const alterado = payload => {
+// `relido`: a gaveta só releu o agente depois de uma recusa, e nada foi salvo.
+const alterado = (payload, { relido = false } = {}) => {
   trocar(payload);
-  salvou.value = true;
+  if (!relido) salvou.value = true;
 };
 
 // A gaveta fecha sozinha ao salvar (e a das perguntas salva a cada marca): o aviso sai uma vez, quando ela fecha.
@@ -94,7 +95,7 @@ const QUADRO =
   <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
   <template v-else-if="estado === 'falhou'" />
 
-  <InsuranceAgentTab v-else-if="estado === 'outro'" />
+  <InsuranceAgentTab v-else-if="estado === 'outro'" @mudou="trocar" />
 
   <div v-else data-corpo-cotando class="flex flex-col gap-6">
     <section
@@ -141,6 +142,12 @@ const QUADRO =
               {{ t(`${NS}.INDO.SEM_LEITURA_TEXTO`, { nome }) }}
             </span>
           </template>
+          <span
+            v-else-if="cotacoes === null"
+            data-cotacoes-carregando
+            aria-hidden="true"
+            class="block w-32 h-5 my-1 rounded-full bg-n-alpha-2 animate-pulse"
+          />
           <template v-else-if="cotacoes">
             <span class="text-lg font-semibold text-n-slate-12">
               {{ t(`${NS}.INDO.COTACOES`, { n: cotacoes }, cotacoes) }}

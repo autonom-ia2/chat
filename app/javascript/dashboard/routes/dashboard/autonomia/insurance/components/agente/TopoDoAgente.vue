@@ -68,7 +68,11 @@ const ondeAtende = computed(() => {
         class="flex flex-wrap items-center gap-x-3 gap-y-2 !text-base"
       >
         <span v-if="corretora">{{ corretora }}</span>
-        <span v-if="corretora && ondeAtende" aria-hidden="true">·</span>
+        <span
+          v-if="corretora && ondeAtende"
+          aria-hidden="true"
+          class="rounded-full size-1 bg-white/50"
+        />
         <span v-if="ondeAtende" data-topo-canal>{{ ondeAtende }}</span>
         <span
           v-if="estado === 'cotando'"
@@ -88,9 +92,9 @@ const ondeAtende = computed(() => {
       >
         <span
           aria-hidden="true"
-          class="flex items-center justify-center font-bold rounded-xl shrink-0 size-10 bg-n-amber-3 text-n-amber-11"
+          class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-amber-3 text-n-amber-11"
         >
-          !
+          <span class="i-lucide-triangle-alert size-5" />
         </span>
         <div class="flex flex-col gap-2 min-w-0">
           <p class="m-0 text-base font-semibold">

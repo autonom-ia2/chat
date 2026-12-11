@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
+import { CONNECTION_STATES } from '../../insuranceContract';
 
 // #3704 — o Agente de Cotação da conta, lido uma vez e dividido entre o topo da página (TopoDoAgente) e o corpo da aba
 // (CorpoDoAgente), que ficam em lugares diferentes: o topo vem antes das abas.
@@ -8,9 +9,10 @@ import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 // `estado` diz o que a tela mostra:
 //   carregando — ainda lendo;
 //   falhou     — a leitura não voltou: a tela não sabe se o agente existe e não oferece criar por engano;
-//   cotando    — existe, está ligado, tem onde atender e sabe cotar ao menos um produto;
-//   outro      — os demais (sem agente, sem canal, pausado, sem produto). Ganham tela própria nos PRs seguintes da
-//                #3704; até lá, a aba antiga mostra esses casos dentro da moldura nova.
+//   cotando    — existe, está ligado, tem onde atender, sabe cotar ao menos um produto e a conexão com o Aggilizador
+//                está pronta (o selo verde só quando ele cota de verdade);
+//   outro      — os demais (sem agente, sem canal, pausado, sem produto, conexão com problema ou não lida). Ganham
+//                tela própria nos PRs seguintes da #3704; até lá, a aba antiga mostra esses casos dentro da moldura nova.
 function useAgente() {
   const agente = ref(null);
   const carregando = ref(true);
@@ -20,26 +22,45 @@ function useAgente() {
   // A medida da conta: um número, ou null quando ainda não leu ou não deu para ler (`cotacoesFalhou`).
   const cotacoes = ref(null);
   const cotacoesFalhou = ref(false);
+  // O status da conexão com o Aggilizador (null quando não deu para ler).
+  const conexao = ref(null);
 
   const lerCotacoes = async () => {
     cotacoesFalhou.value = false;
     try {
       const { data } = await AutonomiaInsuranceAPI.getMeasurement();
-      cotacoes.value = Number(data.payload?.quotes) || 0;
+      const n = data.payload?.quotes;
+      if (!Number.isInteger(n)) throw new Error('medida sem quotes');
+      cotacoes.value = n;
     } catch (e) {
       cotacoes.value = null;
       cotacoesFalhou.value = true;
     }
   };
 
+  const lerConexao = async () => {
+    try {
+      const { data } = await AutonomiaInsuranceAPI.getConnection();
+      conexao.value = data.payload?.status || null;
+    } catch (e) {
+      conexao.value = null;
+    }
+  };
+
+  // A medida não segura a tela: o quadro das cotações mostra o número quando ele chegar.
   const carregar = async () => {
     carregando.value = true;
     falhou.value = false;
+    cotacoes.value = null;
+    cotacoesFalhou.value = false;
     try {
-      const { data } = await AutonomiaInsuranceAPI.getQuoteAgent();
+      const [{ data }] = await Promise.all([
+        AutonomiaInsuranceAPI.getQuoteAgent(),
+        lerConexao(),
+      ]);
       agente.value = data.payload;
       falhas.value = 0;
-      if (agente.value) await lerCotacoes();
+      if (agente.value) lerCotacoes();
     } catch (e) {
       agente.value = null;
       falhou.value = true;
@@ -62,7 +83,8 @@ function useAgente() {
       a.enabled &&
       a.status === 'active' &&
       a.tem_onde_trabalhar &&
-      produtos.value.length > 0;
+      produtos.value.length > 0 &&
+      conexao.value === CONNECTION_STATES.READY;
     return cota ? 'cotando' : 'outro';
   });
 

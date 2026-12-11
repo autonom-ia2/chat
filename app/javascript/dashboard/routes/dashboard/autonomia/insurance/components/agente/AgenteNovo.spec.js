@@ -9,6 +9,7 @@ import CorpoDoAgente from './CorpoDoAgente.vue';
 const api = vi.hoisted(() => ({
   getQuoteAgent: vi.fn(),
   getMeasurement: vi.fn(),
+  getConnection: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
 
@@ -56,6 +57,13 @@ const Pagina = defineComponent({
   setup: () => () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]),
 });
 
+const AbaAntiga = defineComponent({
+  template: '<div data-aba-antiga />',
+});
+const Gaveta = defineComponent({
+  template: '<div data-gaveta />',
+});
+
 const montar = async () => {
   const wrapper = mount(Pagina, {
     global: {
@@ -64,13 +72,14 @@ const montar = async () => {
           props: ['to'],
           template: '<a data-link><slot /></a>',
         },
-        InsuranceAgentTab: { template: '<div data-aba-antiga />' },
+        InsuranceAgentTab: AbaAntiga,
         CotacaoNaPagina: {
           props: ['titulo', 'podeGerenciar'],
+          emits: ['alterar'],
           template:
-            '<section data-como-atende>{{ titulo }} {{ podeGerenciar }}</section>',
+            "<section data-como-atende @click=\"$emit('alterar', 'perguntas')\">{{ titulo }} {{ podeGerenciar }}</section>",
         },
-        GavetaDaCotacao: true,
+        GavetaDaCotacao: Gaveta,
       },
     },
   });
@@ -85,6 +94,9 @@ describe('Agente de Cotação no desenho novo', () => {
     permissoes.autonomia_manage = true;
     api.getQuoteAgent.mockResolvedValue({ data: { payload: cotando } });
     api.getMeasurement.mockResolvedValue({ data: { payload: { quotes: 42 } } });
+    api.getConnection.mockResolvedValue({
+      data: { payload: { status: 'ready' } },
+    });
   });
 
   it('cotando: o topo diz em quantos produtos, onde atende e o selo verde', async () => {
@@ -212,5 +224,81 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-onde-atende]').text()).toContain(
       'INSURANCE.AGENTE_NOVO.INDO.NUM_CANAL'
     );
+  });
+
+  it.each([
+    [
+      'a senha foi recusada',
+      { data: { payload: { status: 'auth_required' } } },
+    ],
+    ['sem conexão', { data: { payload: null } }],
+  ])(
+    '%s: não diz que está cotando nem mostra o selo verde',
+    async (_caso, resposta) => {
+      api.getConnection.mockResolvedValue(resposta);
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+      expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
+        'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
+      );
+    }
+  );
+
+  it('a conexão não leu: não declara que está cotando', async () => {
+    api.getConnection.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+  });
+
+  it('a medida demora: a tela abre e só o número espera', async () => {
+    api.getMeasurement.mockReturnValue(new Promise(() => {}));
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-corpo-cotando]').exists()).toBe(true);
+    expect(wrapper.find('[data-cotacoes-carregando]').exists()).toBe(true);
+  });
+
+  it('a medida sem o número não vira "nenhuma cotação"', async () => {
+    api.getMeasurement.mockResolvedValue({ data: { payload: {} } });
+    const wrapper = await montar();
+
+    expect(wrapper.get('[data-cotacoes]').text()).toContain(
+      'INSURANCE.AGENTE_NOVO.INDO.SEM_LEITURA'
+    );
+  });
+
+  it('a aba antiga criou ou mudou o agente: o topo passa a mostrar o novo', async () => {
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+    const wrapper = await montar();
+    expect(wrapper.text()).not.toContain('Corretora Exemplo');
+
+    const aba = wrapper.findComponent(AbaAntiga);
+    aba.vm.$emit('mudou', { ...cotando, enabled: false, status: 'draft' });
+    await flushPromises();
+
+    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
+      'Corretora Exemplo'
+    );
+    expect(wrapper.find('[data-selo-cotando]').exists()).toBe(false);
+  });
+
+  it('a gaveta só releu depois de uma recusa: ao fechar, não diz que salvou', async () => {
+    const wrapper = await montar();
+    await wrapper.get('[data-como-atende]').trigger('click');
+    const gaveta = wrapper.findComponent(Gaveta);
+
+    gaveta.vm.$emit('atualizado', cotando, { relido: true });
+    gaveta.vm.$emit('fechar');
+    await flushPromises();
+    expect(useAlert).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-como-atende]').trigger('click');
+    const outra = wrapper.findComponent(Gaveta);
+    outra.vm.$emit('atualizado', cotando);
+    outra.vm.$emit('fechar');
+    await flushPromises();
+    expect(useAlert).toHaveBeenCalledWith('INSURANCE.AGENTE_NOVO.SALVO');
   });
 });
