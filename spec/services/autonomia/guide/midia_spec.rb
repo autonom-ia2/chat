@@ -46,6 +46,18 @@ RSpec.describe 'Guia: leitura de mídia' do
         hash_including(text: Autonomia::Guide::LeitorDeMidia::PEDIDO_DA_IMAGEM), hash_including(type: 'input_image')
       ))]))
     end
+
+    # #3700: o contrato vem inteiro, menos o número de cartão (o pedido manda omitir; a trava pega o que escapar).
+    it 'não grava o número de cartão que a visão transcrever', :aggregate_failures do
+      cliente = instance_double(Crm::Ai::ResponsesClient)
+      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
+      allow(cliente).to receive(:create).and_return(text: 'Pagamento no cartão 4111 1111 1111 1111.')
+
+      texto = leitor.ler(blob('png', nome: 'comprovante.png', tipo: 'image/png'))
+
+      expect(texto).to eq('Pagamento no cartão [número de cartão omitido].')
+      expect(Autonomia::Guide::LeitorDeMidia::PEDIDO_DA_IMAGEM).to include('Número de cartão de crédito ou débito')
+    end
   end
 
   # Áudio e imagem custam IA; anexo de conversa vive para sempre. O texto fica gravado no anexo e é

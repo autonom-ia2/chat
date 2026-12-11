@@ -4,7 +4,8 @@
 # - documento (PDF, Word, Excel, PowerPoint, CSV, texto, JSON): os extratores da base de conhecimento;
 # - áudio: o mesmo transcritor da IA do CRM;
 # - imagem: o mesmo leitor de imagem da IA do CRM, pedindo TODO o texto visível — um contrato
-#   fotografado tem que chegar inteiro, não como legenda de uma frase.
+#   fotografado tem que chegar inteiro, não como legenda de uma frase. Menos número de cartão, código de
+#   segurança e senha (#3700): o pedido manda omitir, e Crm::Ai::NumerosSensiveis tira o cartão que escapar.
 #
 # Documento é lido no nosso servidor, sem IA: fica no cache (Redis) por um dia, pelo blob.
 # Áudio e imagem custam IA. Num anexo de conversa — que vive para sempre — o texto fica gravado no
@@ -26,7 +27,8 @@ class Autonomia::Guide::LeitorDeMidia
 
   INSTRUCOES_DA_IMAGEM = 'Você lê imagens para um assistente que trabalha numa plataforma de atendimento.'.freeze
   PEDIDO_DA_IMAGEM = 'Transcreva todo o texto visível nesta imagem, na ordem em que aparece, e depois descreva em ' \
-                     'poucas linhas o que ela mostra. Não invente nada que não esteja na imagem.'.freeze
+                     'poucas linhas o que ela mostra. Número de cartão de crédito ou débito, código de segurança e ' \
+                     'senha nunca entram: no lugar, escreva [omitido]. Não invente nada que não esteja na imagem.'.freeze
 
   # O extrator lê `file.download` e `file.attached?`; o blob solto não tem o segundo.
   Arquivo = Struct.new(:blob) do
@@ -123,7 +125,7 @@ class Autonomia::Guide::LeitorDeMidia
       input: [{ role: 'user', content: [{ type: 'input_text', text: PEDIDO_DA_IMAGEM },
                                         { type: 'input_image', image_url: data_url }] }],
       reasoning_effort: ::Crm::Ai::Config::VISION_REASONING_EFFORT
-    )[:text]
+    )[:text].then { |texto| ::Crm::Ai::NumerosSensiveis.ocultar(texto.to_s) }
   end
 
   def credencial
