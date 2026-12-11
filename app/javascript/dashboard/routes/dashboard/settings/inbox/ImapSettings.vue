@@ -3,13 +3,15 @@ import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFieldSection.vue';
 import { useVuelidate } from '@vuelidate/core';
-import { required, minLength } from '@vuelidate/validators';
+import { required, minLength, numeric } from '@vuelidate/validators';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import SingleSelectDropdown from './components/SingleSelectDropdown.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 export default {
   components: {
+    Checkbox,
     SettingsFieldSection,
     NextButton,
     SingleSelectDropdown,
@@ -41,7 +43,7 @@ export default {
   },
   validations: {
     address: { required },
-    port: { required, minLength: minLength(2) },
+    port: { required, numeric, minLength: minLength(2) },
     login: { required },
     password: { required },
   },
@@ -123,13 +125,10 @@ export default {
     class="[&>div]:!items-start [&>div>label]:mt-1 mb-4"
   >
     <form @submit.prevent="updateInbox">
-      <label for="toggle-imap-enable">
-        <input
-          v-model="isIMAPEnabled"
-          type="checkbox"
-          class="ltr:mr-1 rtl:ml-1"
-          name="toggle-imap-enable"
-        />
+      <label
+        class="flex items-center gap-3 cursor-pointer min-h-11 w-fit text-body-main text-n-slate-12"
+      >
+        <Checkbox v-model="isIMAPEnabled" />
         {{ $t('INBOX_MGMT.IMAP.TOGGLE_AVAILABILITY') }}
       </label>
       <p>{{ $t('INBOX_MGMT.IMAP.TOGGLE_HELP') }}</p>
@@ -147,7 +146,8 @@ export default {
         />
         <woot-input
           v-model="port"
-          type="number"
+          type="text"
+          inputmode="numeric"
           :class="{ error: v$.port.$error }"
           class="w-full"
           :label="$t('INBOX_MGMT.IMAP.PORT.LABEL')"
@@ -171,13 +171,10 @@ export default {
           type="password"
           @blur="v$.password.$touch"
         />
-        <label for="toggle-enable-ssl">
-          <input
-            v-model="isSSLEnabled"
-            type="checkbox"
-            class="ltr:mr-2 rtl:ml-2"
-            name="toggle-enable-ssl"
-          />
+        <label
+          class="flex items-center gap-3 cursor-pointer min-h-11 w-fit text-body-main text-n-slate-12 mb-4"
+        >
+          <Checkbox v-model="isSSLEnabled" />
           {{ $t('INBOX_MGMT.IMAP.ENABLE_SSL') }}
         </label>
         <SingleSelectDropdown

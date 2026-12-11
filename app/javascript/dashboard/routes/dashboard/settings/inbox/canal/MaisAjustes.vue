@@ -1,0 +1,912 @@
+<script setup>
+// #3669 — a parte "Mais ajustes" da tela do canal conectado: o que sobrou da aba "Configurações" (nome e foto, quando o
+// cliente escreve de novo, o nome que o cliente vê, a central de ajuda), a aba "Configuração" inteira recolhida em
+// "Para quem cuida da tecnologia" e apagar o canal, com a mesma janela da lista.
+// Regra de salvar: escolha salva na hora, com "Salvo · Desfazer"; texto salva no botão do próprio cartão. Cada cartão
+// manda só os campos dele (#3669, A25): nada de mandar a tela inteira e desfazer o que outra parte acabou de salvar.
+// A saudação mora em "Horário e mensagens"; a aparência do chat do site, em "No seu site".
+import { computed, reactive, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
+import { shouldBeUrl } from 'shared/helpers/Validators';
+import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
+import LogoDoCanal from '../canais/LogoDoCanal.vue';
+import ApagarCanalDialog from '../canais/ApagarCanalDialog.vue';
+import SalvoComDesfazer from './SalvoComDesfazer.vue';
+import { ajustesDoCanal } from './ajustesDoCanal';
+
+const props = defineProps({
+  inbox: { type: Object, required: true },
+  // inbox_manage (ou administrador): muda nome, foto, escolhas e apaga o canal.
+  podeMudar: { type: Boolean, default: false },
+  // integration_manage: troca o endereço que recebe as mensagens da API e as credenciais do técnico (#2027).
+  podeIntegracoes: { type: Boolean, default: false },
+  // token_manage: troca o segredo da API (#2027).
+  podeSegredos: { type: Boolean, default: false },
+  // O canal tem a aba "Configuração" de sempre (vem no slot "tecnico").
+  temTecnico: { type: Boolean, default: false },
+  // Quem chega por um link do técnico (aviso do topo, link antigo da aba "Configuração") já encontra o técnico aberto.
+  abrirTecnico: { type: Boolean, default: false },
+});
+
+const P = 'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES';
+const { t } = useI18n();
+const store = useStore();
+const router = useRouter();
+const portais = useMapGetter('portals/allPortals');
+const usuario = useMapGetter('getCurrentUser');
+
+const ajustes = computed(() => ajustesDoCanal(props.inbox));
+const somenteVer = computed(() => !props.podeMudar);
+
+const enviar = campos =>
+  store.dispatch('inboxes/updateInbox', {
+    id: props.inbox.id,
+    formData: false,
+    ...campos,
+  });
+
+// Uma escolha que salva na hora. `salvo` é o que o servidor tem; `valor`, o que a tela mostra (fica o que a pessoa
+// escolheu mesmo quando não deu para salvar). "Desfazer" manda de volta o que era.
+const escolhaNaHora = (ler, campos) => {
+  const escolha = reactive({
+    valor: ler(),
+    salvo: ler(),
+    anterior: null,
+    estado: '',
+    falhas: 0,
+  });
+  let ultima = null;
+  const mandar = async pedido => {
+    ultima = pedido;
+    escolha.valor = pedido.novo;
+    escolha.estado = 'salvando';
+    try {
+      await enviar(campos(pedido.novo));
+      escolha.falhas = 0;
+      escolha.anterior = pedido.desfazendo ? null : escolha.salvo;
+      escolha.salvo = pedido.novo;
+      escolha.estado = pedido.desfazendo ? 'desfeito' : 'salvo';
+    } catch {
+      escolha.falhas += 1;
+      escolha.estado = 'erro';
+    }
+  };
+  escolha.escolher = novo => {
+    if (somenteVer.value || escolha.estado === 'salvando') return;
+    if (novo === escolha.salvo && escolha.estado !== 'erro') {
+      escolha.valor = novo;
+      return;
+    }
+    mandar({ novo });
+  };
+  escolha.desfazer = () =>
+    escolha.anterior !== null &&
+    mandar({ novo: escolha.anterior, desfazendo: true });
+  escolha.tentar = () => ultima && mandar(ultima);
+  escolha.recarregar = () => {
+    Object.assign(escolha, {
+      valor: ler(),
+      salvo: ler(),
+      anterior: null,
+      estado: '',
+      falhas: 0,
+    });
+  };
+  return escolha;
+};
+
+// Um texto que salva no botão do cartão. Sem "Desfazer": o que era continua no campo até a pessoa salvar.
+const textoNoBotao = salvarAgora => {
+  const texto = reactive({ estado: '', falhas: 0 });
+  texto.salvar = async () => {
+    if (somenteVer.value || texto.estado === 'salvando') return;
+    texto.estado = 'salvando';
+    try {
+      await salvarAgora();
+      texto.falhas = 0;
+      texto.estado = 'salvo';
+    } catch {
+      texto.falhas += 1;
+      texto.estado = 'erro';
+    }
+  };
+  return texto;
+};
+
+// --- Nome e foto ---------------------------------------------------------------------------------------------------
+const nome = ref(props.inbox.name || '');
+const nomeVazio = computed(() => !nome.value.trim());
+const tocouNoNome = ref(false);
+const arquivoDaFoto = ref(null);
+const previaDaFoto = ref('');
+const fotoTirada = ref(false);
+const entradaDaFoto = ref(null);
+const tirandoFoto = ref(false);
+const erroAoTirarFoto = ref(false);
+const fotoAtual = computed(() => {
+  if (previaDaFoto.value) return previaDaFoto.value;
+  if (fotoTirada.value) return '';
+  return props.inbox.avatar_url || '';
+});
+const nomeMudou = computed(
+  () => nome.value.trim() !== (props.inbox.name || '') || !!arquivoDaFoto.value
+);
+const nomeEFoto = textoNoBotao(async () => {
+  const campos = { id: props.inbox.id, name: nome.value.trim() };
+  if (arquivoDaFoto.value) campos.avatar = arquivoDaFoto.value;
+  await store.dispatch('inboxes/updateInbox', campos);
+  arquivoDaFoto.value = null;
+  fotoTirada.value = false;
+});
+const salvarNomeEFoto = () => {
+  tocouNoNome.value = true;
+  if (nomeVazio.value) return;
+  nomeEFoto.salvar();
+};
+const escolherFoto = () => entradaDaFoto.value?.click();
+const fotoEscolhida = evento => {
+  const [arquivo] = evento.target.files || [];
+  evento.target.value = '';
+  if (!arquivo) return;
+  arquivoDaFoto.value = arquivo;
+  previaDaFoto.value = URL.createObjectURL(arquivo);
+  nomeEFoto.estado = '';
+};
+const tirarFoto = async () => {
+  if (somenteVer.value || tirandoFoto.value) return;
+  // Foto escolhida e ainda não salva: só some da tela.
+  if (arquivoDaFoto.value) {
+    arquivoDaFoto.value = null;
+    previaDaFoto.value = '';
+    return;
+  }
+  tirandoFoto.value = true;
+  erroAoTirarFoto.value = false;
+  try {
+    await store.dispatch('inboxes/deleteInboxAvatar', props.inbox.id);
+    fotoTirada.value = true;
+  } catch {
+    erroAoTirarFoto.value = true;
+  } finally {
+    tirandoFoto.value = false;
+  }
+};
+
+// --- Quando o cliente escreve de novo ------------------------------------------------------------------------------
+const escreveDeNovo = escolhaNaHora(
+  () => Boolean(props.inbox.lock_to_single_conversation),
+  valor => ({ lock_to_single_conversation: valor })
+);
+const opcoesEscreveDeNovo = computed(() => [
+  {
+    valor: false,
+    titulo: t(`${P}.ESCREVE_DE_NOVO.NOVA`),
+    apoio: t(`${P}.ESCREVE_DE_NOVO.NOVA_APOIO`),
+  },
+  {
+    valor: true,
+    titulo: t(`${P}.ESCREVE_DE_NOVO.MESMA`),
+    apoio: t(`${P}.ESCREVE_DE_NOVO.MESMA_APOIO`),
+  },
+]);
+
+// --- Nome que o cliente vê nas respostas ---------------------------------------------------------------------------
+const nomeDaEmpresa = ref(props.inbox.business_name || '');
+const empresaNoExemplo = computed(
+  () => nomeDaEmpresa.value.trim() || props.inbox.name || ''
+);
+const pessoaNoExemplo = computed(
+  () =>
+    (usuario.value?.available_name || usuario.value?.name || '').split(' ')[0]
+);
+const nomeNasRespostas = escolhaNaHora(
+  () => props.inbox.sender_name_type || 'friendly',
+  valor => ({ sender_name_type: valor })
+);
+const opcoesNomeNasRespostas = computed(() => [
+  {
+    valor: 'friendly',
+    titulo: t(`${P}.NOME_NAS_RESPOSTAS.PESSOA`),
+    apoio: pessoaNoExemplo.value
+      ? t(`${P}.NOME_NAS_RESPOSTAS.PESSOA_EXEMPLO`, {
+          pessoa: pessoaNoExemplo.value,
+          empresa: empresaNoExemplo.value,
+        })
+      : empresaNoExemplo.value,
+  },
+  {
+    valor: 'professional',
+    titulo: t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA`),
+    apoio: empresaNoExemplo.value,
+  },
+]);
+const empresaMudou = computed(
+  () => nomeDaEmpresa.value.trim() !== (props.inbox.business_name || '')
+);
+const empresa = textoNoBotao(() =>
+  enviar({ business_name: nomeDaEmpresa.value.trim() || null })
+);
+
+// --- Central de ajuda (só no chat do site) -------------------------------------------------------------------------
+const centralDeAjuda = escolhaNaHora(
+  () => props.inbox.help_center?.slug || '',
+  slug => ({
+    portal_id: portais.value.find(portal => portal.slug === slug)?.id || null,
+  })
+);
+const opcoesDaCentral = computed(() => [
+  { value: '', label: t(`${P}.CENTRAL_DE_AJUDA.NENHUMA`) },
+  ...portais.value.map(portal => ({ value: portal.slug, label: portal.name })),
+]);
+
+// --- Para quem cuida da tecnologia ---------------------------------------------------------------------------------
+const tecnicoAberto = ref(props.abrirTecnico);
+watch(
+  () => props.abrirTecnico,
+  abrir => {
+    if (abrir) tecnicoAberto.value = true;
+  }
+);
+const mostraTecnico = computed(
+  () => props.temTecnico || ajustes.value.apiDeSempre
+);
+// O WhatsApp oficial só manda os códigos (provider_config) para o administrador: os outros leem a quem pedir.
+const codigosSoDoAdministrador = computed(
+  () =>
+    props.inbox.channel_type === 'Channel::Whatsapp' &&
+    !props.inbox.provider_config
+);
+const travaDoTecnico = computed(
+  () => !props.podeMudar && !props.podeIntegracoes
+);
+const enderecoDaApi = ref(props.inbox.webhook_url || '');
+const enderecoInvalido = computed(
+  () => Boolean(enderecoDaApi.value) && !shouldBeUrl(enderecoDaApi.value)
+);
+const enderecoMudou = computed(
+  () => enderecoDaApi.value.trim() !== (props.inbox.webhook_url || '')
+);
+const endereco = textoNoBotao(() =>
+  enviar({ channel: { webhook_url: enderecoDaApi.value.trim() } })
+);
+const salvarEndereco = () => {
+  if (enderecoInvalido.value || !props.podeIntegracoes) return;
+  endereco.salvar();
+};
+const copiarSegredo = async valor => {
+  await copyTextToClipboard(valor);
+  useAlert(
+    t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.COPY_SUCCESS')
+  );
+};
+const trocarSegredo = async () => {
+  const deu = await store.dispatch('inboxes/resetSecret', props.inbox.id);
+  useAlert(
+    t(
+      deu
+        ? 'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.RESET_SUCCESS'
+        : 'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.RESET_ERROR'
+    )
+  );
+};
+
+// --- Apagar ---------------------------------------------------------------------------------------------------------
+const janelaDeApagar = ref(null);
+const pedirParaApagar = () => janelaDeApagar.value?.abrir(props.inbox);
+// Apagou: volta para a lista, onde o aviso "apagado" aparece.
+const apagou = () =>
+  router.push({
+    name: 'settings_inbox_list',
+    params: { accountId: router.currentRoute.value.params.accountId },
+  });
+const trocarDeCelular = computed(() => ({
+  name: 'settings_inbox_show',
+  params: { ...router.currentRoute.value.params, tab: 'connection' },
+}));
+
+// Outro canal na mesma tela (o endereço mudou de id): tudo volta ao que o servidor tem.
+watch(
+  () => props.inbox.id,
+  () => {
+    nome.value = props.inbox.name || '';
+    tocouNoNome.value = false;
+    arquivoDaFoto.value = null;
+    previaDaFoto.value = '';
+    fotoTirada.value = false;
+    nomeDaEmpresa.value = props.inbox.business_name || '';
+    enderecoDaApi.value = props.inbox.webhook_url || '';
+    nomeEFoto.estado = '';
+    empresa.estado = '';
+    endereco.estado = '';
+    [escreveDeNovo, nomeNasRespostas, centralDeAjuda].forEach(escolha =>
+      escolha.recarregar()
+    );
+  }
+);
+
+const CARTAO =
+  'flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6';
+const CAMPO =
+  'w-full px-3 text-base border-0 min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-strong placeholder:text-n-slate-10 focus:outline-none focus:ring-2 focus:ring-n-blue-9 disabled:bg-n-alpha-1 disabled:text-n-slate-11 disabled:cursor-not-allowed !mb-0';
+const BOTAO_PRINCIPAL =
+  'inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11';
+const BOTAO_CONTORNO =
+  'inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-strong hover:bg-n-alpha-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11';
+</script>
+
+<template>
+  <div class="flex flex-col gap-6 mx-6 max-w-4xl" data-mais-ajustes>
+    <!-- Nome e foto -->
+    <section
+      :class="CARTAO"
+      aria-labelledby="ajustes-nome-e-foto"
+      data-cartao="nome"
+    >
+      <h3
+        id="ajustes-nome-e-foto"
+        class="m-0 text-lg font-semibold text-n-slate-12"
+      >
+        {{ $t(`${P}.NOME_E_FOTO.TITULO`) }}
+      </h3>
+      <div class="flex flex-wrap items-center gap-4">
+        <span
+          class="grid overflow-hidden rounded-full size-16 shrink-0 place-items-center bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+          data-foto
+        >
+          <img
+            v-if="fotoAtual"
+            :src="fotoAtual"
+            alt=""
+            class="object-cover size-full"
+          />
+          <LogoDoCanal v-else :caixa="inbox" class="!bg-transparent !ring-0" />
+        </span>
+        <template v-if="!somenteVer">
+          <input
+            ref="entradaDaFoto"
+            type="file"
+            accept="image/png, image/jpeg, image/gif, image/webp"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            data-entrada-da-foto
+            @change="fotoEscolhida"
+          />
+          <button
+            type="button"
+            :class="BOTAO_CONTORNO"
+            data-trocar-foto
+            @click="escolherFoto"
+          >
+            <span class="i-lucide-image-up size-4" aria-hidden="true" />
+            {{
+              fotoAtual
+                ? $t(`${P}.NOME_E_FOTO.TROCAR_FOTO`)
+                : $t(`${P}.NOME_E_FOTO.POR_FOTO`)
+            }}
+          </button>
+          <button
+            v-if="fotoAtual"
+            type="button"
+            class="inline-flex items-center px-2 text-sm font-medium underline rounded min-h-11 text-n-slate-11 underline-offset-2 hover:text-n-ruby-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="tirandoFoto"
+            data-tirar-foto
+            @click="tirarFoto"
+          >
+            {{ $t(`${P}.NOME_E_FOTO.TIRAR_FOTO`) }}
+          </button>
+        </template>
+      </div>
+      <p
+        v-if="erroAoTirarFoto"
+        role="alert"
+        class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
+        data-erro-da-foto
+      >
+        <span
+          class="i-lucide-circle-alert size-4 shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        {{ $t(`${P}.NOME_E_FOTO.FOTO_NAO_TIROU`) }}
+      </p>
+      <p
+        v-if="arquivoDaFoto"
+        class="m-0 -mt-2 text-sm text-n-slate-11"
+        data-foto-nova
+      >
+        {{ $t(`${P}.NOME_E_FOTO.FOTO_NOVA`) }}
+      </p>
+
+      <div class="flex flex-col gap-1.5">
+        <label
+          for="ajustes-nome-do-canal"
+          class="text-sm font-medium text-n-slate-12"
+        >
+          {{ $t(`${P}.NOME_E_FOTO.NOME`) }}
+        </label>
+        <input
+          id="ajustes-nome-do-canal"
+          v-model="nome"
+          type="text"
+          maxlength="255"
+          :disabled="somenteVer"
+          :class="[CAMPO, tocouNoNome && nomeVazio ? '!ring-n-ruby-9' : '']"
+          :aria-invalid="tocouNoNome && nomeVazio ? 'true' : undefined"
+          aria-describedby="ajustes-nome-ajuda"
+          data-nome-do-canal
+          @blur="tocouNoNome = true"
+          @input="nomeEFoto.estado = ''"
+        />
+        <p
+          v-if="tocouNoNome && nomeVazio"
+          class="m-0 text-sm text-n-ruby-11"
+          data-nome-vazio
+        >
+          {{ $t(`${P}.NOME_E_FOTO.NOME_VAZIO`) }}
+        </p>
+        <p id="ajustes-nome-ajuda" class="m-0 text-sm text-n-slate-11">
+          {{ $t(`${P}.NOME_E_FOTO.AJUDA.${ajustes.tipoDoNome}`) }}
+        </p>
+      </div>
+      <div v-if="!somenteVer" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            :class="BOTAO_PRINCIPAL"
+            :disabled="!nomeMudou || nomeEFoto.estado === 'salvando'"
+            data-salvar-nome
+            @click="salvarNomeEFoto"
+          >
+            {{ $t(`${P}.NOME_E_FOTO.SALVAR`) }}
+          </button>
+          <SalvoComDesfazer
+            v-if="nomeEFoto.estado !== 'erro'"
+            :estado="nomeEFoto.estado"
+            :pode-desfazer="false"
+          />
+        </div>
+        <SalvoComDesfazer
+          v-if="nomeEFoto.estado === 'erro'"
+          estado="erro"
+          :falhas="nomeEFoto.falhas"
+          :caixa="inbox"
+          @tentar="salvarNomeEFoto"
+        />
+      </div>
+    </section>
+
+    <!-- Quando o cliente escreve de novo -->
+    <section
+      v-if="ajustes.escreveDeNovo"
+      :class="CARTAO"
+      aria-labelledby="ajustes-escreve-de-novo"
+      data-cartao="escreve-de-novo"
+    >
+      <div class="flex flex-col gap-1">
+        <h3
+          id="ajustes-escreve-de-novo"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ $t(`${P}.ESCREVE_DE_NOVO.TITULO`) }}
+        </h3>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ $t(`${P}.ESCREVE_DE_NOVO.FRASE`) }}
+        </p>
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby="ajustes-escreve-de-novo"
+        class="grid gap-3 sm:grid-cols-2"
+      >
+        <label
+          v-for="opcao in opcoesEscreveDeNovo"
+          :key="String(opcao.valor)"
+          class="flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+          :class="[
+            escreveDeNovo.valor === opcao.valor
+              ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
+              : 'ring-1 ring-n-weak dark:ring-n-slate-6',
+            somenteVer
+              ? 'cursor-not-allowed'
+              : 'cursor-pointer hover:ring-n-blue-8',
+          ]"
+          :data-opcao="String(opcao.valor)"
+        >
+          <input
+            type="radio"
+            name="ajustes-escreve-de-novo"
+            class="sr-only peer"
+            :checked="escreveDeNovo.valor === opcao.valor"
+            :disabled="somenteVer"
+            @change="escreveDeNovo.escolher(opcao.valor)"
+          />
+          <span
+            class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
+            :class="
+              escreveDeNovo.valor === opcao.valor
+                ? 'ring-n-blue-9'
+                : 'ring-n-slate-8'
+            "
+            aria-hidden="true"
+          >
+            <span
+              v-if="escreveDeNovo.valor === opcao.valor"
+              class="rounded-full size-2.5 bg-n-blue-9"
+            />
+          </span>
+          <span class="flex flex-col gap-0.5">
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ opcao.titulo }}
+            </span>
+            <span class="text-sm text-n-slate-11">{{ opcao.apoio }}</span>
+          </span>
+        </label>
+      </div>
+      <SalvoComDesfazer
+        v-if="!somenteVer"
+        :estado="escreveDeNovo.estado"
+        :pode-desfazer="escreveDeNovo.anterior !== null"
+        :falhas="escreveDeNovo.falhas"
+        :caixa="inbox"
+        @desfazer="escreveDeNovo.desfazer"
+        @tentar="escreveDeNovo.tentar"
+      />
+    </section>
+
+    <!-- Nome que o cliente vê nas respostas (chat do site e e-mail) -->
+    <section
+      v-if="ajustes.nomeNasRespostas"
+      :class="CARTAO"
+      aria-labelledby="ajustes-nome-nas-respostas"
+      data-cartao="nome-nas-respostas"
+    >
+      <div class="flex flex-col gap-1">
+        <h3
+          id="ajustes-nome-nas-respostas"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.TITULO`) }}
+        </h3>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.FRASE`) }}
+        </p>
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby="ajustes-nome-nas-respostas"
+        class="grid gap-3 sm:grid-cols-2"
+      >
+        <label
+          v-for="opcao in opcoesNomeNasRespostas"
+          :key="opcao.valor"
+          class="flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+          :class="[
+            nomeNasRespostas.valor === opcao.valor
+              ? 'ring-2 ring-n-blue-9 bg-n-blue-2'
+              : 'ring-1 ring-n-weak dark:ring-n-slate-6',
+            somenteVer
+              ? 'cursor-not-allowed'
+              : 'cursor-pointer hover:ring-n-blue-8',
+          ]"
+          :data-opcao="opcao.valor"
+        >
+          <input
+            type="radio"
+            name="ajustes-nome-nas-respostas"
+            class="sr-only peer"
+            :checked="nomeNasRespostas.valor === opcao.valor"
+            :disabled="somenteVer"
+            @change="nomeNasRespostas.escolher(opcao.valor)"
+          />
+          <span
+            class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
+            :class="
+              nomeNasRespostas.valor === opcao.valor
+                ? 'ring-n-blue-9'
+                : 'ring-n-slate-8'
+            "
+            aria-hidden="true"
+          >
+            <span
+              v-if="nomeNasRespostas.valor === opcao.valor"
+              class="rounded-full size-2.5 bg-n-blue-9"
+            />
+          </span>
+          <span class="flex flex-col min-w-0 gap-0.5">
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ opcao.titulo }}
+            </span>
+            <span class="text-sm break-words text-n-slate-11">
+              {{ opcao.apoio }}
+            </span>
+          </span>
+        </label>
+      </div>
+      <SalvoComDesfazer
+        v-if="!somenteVer"
+        :estado="nomeNasRespostas.estado"
+        :pode-desfazer="nomeNasRespostas.anterior !== null"
+        :falhas="nomeNasRespostas.falhas"
+        :caixa="inbox"
+        @desfazer="nomeNasRespostas.desfazer"
+        @tentar="nomeNasRespostas.tentar"
+      />
+
+      <div class="flex flex-col gap-1.5 pt-5 border-t border-n-weak">
+        <label
+          for="ajustes-nome-da-empresa"
+          class="text-sm font-medium text-n-slate-12"
+        >
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_NOME`) }}
+        </label>
+        <input
+          id="ajustes-nome-da-empresa"
+          v-model="nomeDaEmpresa"
+          type="text"
+          maxlength="255"
+          :placeholder="inbox.name"
+          :disabled="somenteVer"
+          :class="CAMPO"
+          aria-describedby="ajustes-empresa-ajuda"
+          data-nome-da-empresa
+          @input="empresa.estado = ''"
+        />
+        <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`) }}
+        </p>
+      </div>
+      <div v-if="!somenteVer" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            :class="BOTAO_PRINCIPAL"
+            :disabled="!empresaMudou || empresa.estado === 'salvando'"
+            data-salvar-empresa
+            @click="empresa.salvar"
+          >
+            {{ $t(`${P}.NOME_NAS_RESPOSTAS.SALVAR_EMPRESA`) }}
+          </button>
+          <SalvoComDesfazer
+            v-if="empresa.estado !== 'erro'"
+            :estado="empresa.estado"
+            :pode-desfazer="false"
+          />
+        </div>
+        <SalvoComDesfazer
+          v-if="empresa.estado === 'erro'"
+          estado="erro"
+          :falhas="empresa.falhas"
+          :caixa="inbox"
+          @tentar="empresa.salvar"
+        />
+      </div>
+    </section>
+
+    <!-- Central de ajuda (chat do site) -->
+    <section
+      v-if="ajustes.centralDeAjuda"
+      :class="CARTAO"
+      aria-labelledby="ajustes-central"
+      data-cartao="central-de-ajuda"
+    >
+      <div
+        class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+      >
+        <div class="flex flex-col gap-1">
+          <h3
+            id="ajustes-central"
+            class="m-0 text-lg font-semibold text-n-slate-12"
+          >
+            {{ $t(`${P}.CENTRAL_DE_AJUDA.TITULO`) }}
+          </h3>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ $t(`${P}.CENTRAL_DE_AJUDA.FRASE`) }}
+          </p>
+        </div>
+        <ChoiceSelect
+          :model-value="centralDeAjuda.valor"
+          class="sm:w-60 shrink-0"
+          :aria-label="$t(`${P}.CENTRAL_DE_AJUDA.TITULO`)"
+          :options="opcoesDaCentral"
+          :disabled="somenteVer"
+          @update:model-value="centralDeAjuda.escolher"
+        />
+      </div>
+      <SalvoComDesfazer
+        v-if="!somenteVer"
+        :estado="centralDeAjuda.estado"
+        :pode-desfazer="centralDeAjuda.anterior !== null"
+        :falhas="centralDeAjuda.falhas"
+        :caixa="inbox"
+        @desfazer="centralDeAjuda.desfazer"
+        @tentar="centralDeAjuda.tentar"
+      />
+    </section>
+
+    <!-- Para quem cuida da tecnologia -->
+    <section
+      v-if="mostraTecnico"
+      class="flex flex-col shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-cartao="tecnico"
+    >
+      <h3 class="m-0">
+        <button
+          type="button"
+          class="flex items-center w-full gap-4 p-6 text-start rounded-2xl min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-expanded="tecnicoAberto ? 'true' : 'false'"
+          aria-controls="ajustes-tecnico"
+          data-abrir-tecnico
+          @click="tecnicoAberto = !tecnicoAberto"
+        >
+          <span class="flex flex-col flex-1 gap-1">
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ $t(`${P}.TECNICO.TITULO`) }}
+            </span>
+            <span class="text-sm font-normal text-n-slate-11">
+              {{ $t(`${P}.TECNICO.FRASE`) }}
+            </span>
+          </span>
+          <span
+            class="i-lucide-chevron-down size-5 shrink-0 text-n-slate-11 transition-transform motion-reduce:transition-none"
+            :class="{ 'rotate-180': tecnicoAberto }"
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+      <div
+        v-show="tecnicoAberto"
+        id="ajustes-tecnico"
+        class="flex flex-col gap-6 px-6 pb-6"
+        data-tecnico
+      >
+        <fieldset
+          :disabled="travaDoTecnico"
+          class="flex flex-col min-w-0 gap-6 p-0 m-0 border-0"
+        >
+          <template v-if="ajustes.apiDeSempre">
+            <div class="flex flex-col gap-1.5" data-endereco-da-api>
+              <label
+                for="ajustes-endereco-da-api"
+                class="text-sm font-medium text-n-slate-12"
+              >
+                {{
+                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.LABEL')
+                }}
+              </label>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="ajustes-endereco-da-api"
+                  v-model="enderecoDaApi"
+                  type="url"
+                  inputmode="url"
+                  :readonly="!podeIntegracoes"
+                  :class="[CAMPO, enderecoInvalido ? '!ring-n-ruby-9' : '']"
+                  :aria-invalid="enderecoInvalido ? 'true' : undefined"
+                  :placeholder="
+                    $t(
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.PLACEHOLDER'
+                    )
+                  "
+                  @input="endereco.estado = ''"
+                />
+                <button
+                  v-if="podeIntegracoes"
+                  type="button"
+                  :class="BOTAO_PRINCIPAL"
+                  class="shrink-0"
+                  :disabled="
+                    !enderecoMudou ||
+                    enderecoInvalido ||
+                    endereco.estado === 'salvando'
+                  "
+                  data-salvar-endereco
+                  @click="salvarEndereco"
+                >
+                  {{ $t(`${P}.TECNICO.SALVAR_ENDERECO`) }}
+                </button>
+              </div>
+              <p v-if="enderecoInvalido" class="m-0 text-sm text-n-ruby-11">
+                {{
+                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ERROR')
+                }}
+              </p>
+              <p v-if="!podeIntegracoes" class="m-0 text-sm text-n-slate-11">
+                {{
+                  $t(
+                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ONLY_INTEGRATIONS'
+                  )
+                }}
+              </p>
+              <SalvoComDesfazer
+                v-if="podeIntegracoes"
+                :estado="endereco.estado"
+                :pode-desfazer="false"
+                :falhas="endereco.falhas"
+                :caixa="inbox"
+                @tentar="salvarEndereco"
+              />
+            </div>
+            <div
+              v-if="inbox.secret"
+              class="flex flex-col gap-1.5"
+              data-segredo-da-api
+            >
+              <p class="m-0 text-sm font-medium text-n-slate-12">
+                {{
+                  $t(
+                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.LABEL'
+                  )
+                }}
+              </p>
+              <AccessToken
+                :value="inbox.secret"
+                :show-reset-button="podeSegredos"
+                @on-copy="copiarSegredo"
+                @on-reset="trocarSegredo"
+              />
+            </div>
+          </template>
+          <p
+            v-if="codigosSoDoAdministrador"
+            class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
+            data-codigos-so-do-administrador
+          >
+            <span
+              class="i-lucide-lock size-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            {{ $t(`${P}.TECNICO.SO_ADMINISTRADOR`) }}
+          </p>
+          <slot name="tecnico" />
+        </fieldset>
+      </div>
+    </section>
+
+    <!-- Apagar o canal -->
+    <section
+      v-if="podeMudar"
+      class="flex flex-col gap-4 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-ruby-6 sm:flex-row sm:items-start sm:justify-between"
+      aria-labelledby="ajustes-apagar"
+      data-cartao="apagar"
+    >
+      <div class="flex flex-col gap-1">
+        <h3
+          id="ajustes-apagar"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ $t(`${P}.APAGAR.TITULO`) }}
+        </h3>
+        <template v-if="ajustes.doCelular">
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ $t(`${P}.APAGAR.FRASE_CELULAR`) }}
+          </p>
+          <router-link
+            :to="trocarDeCelular"
+            class="inline-flex items-center self-start text-sm font-medium underline rounded min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            data-trocar-de-celular
+          >
+            {{ $t(`${P}.APAGAR.TROCAR`) }}
+          </router-link>
+        </template>
+        <p v-else class="m-0 text-sm text-n-slate-11">
+          {{ $t(`${P}.APAGAR.FRASE`) }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex items-center justify-center self-start gap-2 px-4 text-sm font-semibold transition shrink-0 min-h-11 rounded-xl bg-n-solid-1 text-n-ruby-11 ring-1 ring-inset ring-n-ruby-7 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-ruby-9"
+        data-apagar-canal
+        @click="pedirParaApagar"
+      >
+        <span class="i-lucide-trash-2 size-4" aria-hidden="true" />
+        {{ $t(`${P}.APAGAR.BOTAO`) }}
+      </button>
+      <ApagarCanalDialog ref="janelaDeApagar" @apagou="apagou" />
+    </section>
+  </div>
+</template>

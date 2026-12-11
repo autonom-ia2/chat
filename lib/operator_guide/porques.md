@@ -67,6 +67,16 @@
 - passos: 1. Abra Configurações > Canais de atendimento e toque no canal; 2. O topo escuro mostra o tipo, o nome, o número e o selo (Funcionando, Desconectado, Precisa entrar de novo, Falta conectar, Bloqueado ou Em conserto); 3. Se algo parou, o cartão branco no topo diz o que aconteceu e traz o botão que resolve; 4. A Visão geral diz se o canal está funcionando e mostra a conexão; 5. No menu à esquerda (no celular, nas pílulas), escolha a parte: Quem atende, Horário e mensagens, Ligações, Depois de 24 horas, No seu site ou Mais ajustes.
 - gotchas: só com a flag canal_conectado_novo; desligada, a tela é a de abas de sempre; as partes só aparecem quando o canal tem o que mostrar nelas; um ponto vermelho no menu marca a parte que precisa de você, âmbar quando a nossa equipe está consertando; links antigos de aba (como `connection`) abrem a parte certa; Ver as conversas, no topo, abre as conversas do canal; se o canal foi apagado, a tela diz que ele não existe mais e leva de volta à lista.
 
+### mais_ajustes_do_canal
+- titulo: Mudar nome e foto do canal, o que fazer quando o cliente escreve de novo, ou apagar o canal
+- leitura: caixas
+- rota: settings_inbox_show
+- intent: Como mudo o nome ou a foto do canal?; Quando o cliente escreve de novo, abre conversa nova ou continua a mesma?; Como escolho o nome que o cliente vê nas respostas do chat do site ou do e-mail?; Como ligo a central de ajuda no chat do site?; Onde ficam os códigos e endereços técnicos do canal?; Como apago um canal?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal > Mais ajustes
+- pre_requisitos: canal já criado; mudar e apagar pedem editar Caixas de entrada; o endereço da API pede integrações e trocar o segredo pede tokens
+- passos: 1. Abra o canal e escolha Mais ajustes no menu (no celular, nas pílulas); 2. Em Nome e foto, troque o nome ou a foto e toque em Salvar; 3. Em Quando o cliente escreve de novo, escolha Começar uma conversa nova ou Continuar a mesma conversa: salva na hora, com Desfazer; 4. No chat do site e no e-mail, escolha o nome que o cliente vê nas respostas e, no site, a central de ajuda; 5. Códigos, endereços e contas ligadas ficam recolhidos em Para quem cuida da tecnologia; 6. Para apagar, toque em Apagar o canal e confirme na janela.
+- gotchas: só com a flag canal_conectado_novo; desligada, isso fica nas abas Configurações e Configuração de sempre; a saudação fica em Horário e mensagens e a aparência do chat do site em No seu site; o nome do canal só a equipe vê no WhatsApp, Instagram, Facebook e Telegram (o cliente vê o nome do perfil); se não der para salvar, o que a pessoa mudou continua na tela com Tentar de novo, e da segunda falha em diante aparece o pedido de ajuda à equipe; quem só pode ver lê tudo, sem salvar nem apagar; no WhatsApp do celular, antes de apagar a tela oferece trocar de celular ou de número; apagar tira as conversas do canal do painel, os contatos continuam; os códigos da conta na Meta só aparecem para o administrador; links antigos da aba `configuration` abrem Mais ajustes com a parte técnica aberta.
+
 ### atender_ligacao_pelo_painel
 - titulo: Atender ligação do WhatsApp pelo painel
 - leitura: caixas

@@ -1179,7 +1179,76 @@
         "MOTIVO": {
           "LOGIN": "I couldn't sign in to the channel again (tried more than once)",
           "SAUDE": "the screen couldn't read the account health from Meta",
-          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)"
+          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)",
+          "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Saving…",
+          "SALVO": "Saved",
+          "DESFAZER": "Undo",
+          "DESFEITO": "Back to how it was",
+          "ERRO_TITULO": "Couldn't save",
+          "ERRO_TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
+          "TENTAR": "Try again"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Name and photo",
+          "TROCAR_FOTO": "Change photo",
+          "POR_FOTO": "Add a photo",
+          "TIRAR_FOTO": "Remove photo",
+          "FOTO_NAO_TIROU": "Couldn't remove the photo. It is still on the channel. Tap Remove photo again.",
+          "FOTO_NOVA": "New photo chosen. Tap Save to keep it on the channel.",
+          "NOME": "Channel name",
+          "NOME_VAZIO": "Write a name for the channel.",
+          "SALVAR": "Save",
+          "AJUDA": {
+            "WHATSAPP": "Only your team sees this name. The customer sees your WhatsApp profile name.",
+            "OFICIAL": "Only your team sees this name. The customer sees your WhatsApp profile name.",
+            "SITE": "Shown at the top of the chat on your website.",
+            "EMAIL": "Shown as the sender of email replies.",
+            "INSTAGRAM": "Only your team sees this name. The customer sees your Instagram profile name.",
+            "FACEBOOK": "Only your team sees this name. The customer sees your Facebook page name.",
+            "TELEGRAM": "Only your team sees this name. The customer sees your Telegram bot name.",
+            "OUTRO": "Only your team sees this name, in the channel list and in conversations."
+          }
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "When the customer writes again",
+          "FRASE": "After the previous conversation was resolved.",
+          "NOVA": "Start a new conversation",
+          "NOVA_APOIO": "Makes it easier to spot a new subject.",
+          "MESMA": "Continue the same conversation",
+          "MESMA_APOIO": "Everything with the customer stays in one conversation."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Name the customer sees in replies",
+          "FRASE": "How your team's replies appear to the customer.",
+          "PESSOA": "The name of who replied",
+          "PESSOA_EXEMPLO": "{pessoa}, from {empresa}",
+          "EMPRESA": "Only the company name",
+          "EMPRESA_NOME": "Company name",
+          "EMPRESA_AJUDA": "If empty, the channel name is used.",
+          "SALVAR_EMPRESA": "Save company name"
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Help center in the chat",
+          "FRASE": "Articles show in the website chat, so the customer finds the answer on their own.",
+          "NENHUMA": "None"
+        },
+        "TECNICO": {
+          "TITULO": "For whoever looks after the technology",
+          "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
+          "SALVAR_ENDERECO": "Save address",
+          "SO_ADMINISTRADOR": "The Meta account codes are only shown to the account administrator."
+        },
+        "APAGAR": {
+          "TITULO": "Delete this channel",
+          "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
+          "FRASE_CELULAR": "This channel's conversations disappear from the dashboard. Contacts stay. Changing phone or number? No need to delete.",
+          "TROCAR": "Change phone or number",
+          "BOTAO": "Delete channel"
         }
       }
     }

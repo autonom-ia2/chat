@@ -65,6 +65,7 @@ import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
 import AvisoSoVer from './canal/AvisoSoVer.vue';
 import CodigoDoChat from './canal/CodigoDoChat.vue';
+import MaisAjustes from './canal/MaisAjustes.vue';
 import {
   VEREDITOS,
   numeroComProblema,
@@ -135,6 +136,7 @@ export default {
     ConexaoDoCelular,
     SaudeDaMeta,
     CodigoDoChat,
+    MaisAjustes,
     AvisoSoVer,
     SettingsToggleSection,
     SettingsFieldSection,
@@ -461,6 +463,19 @@ export default {
       return null;
     },
     // #3669: quem só pode ver o canal lê, em cada parte, que não muda e quem muda.
+    // #3669: o canal tem a aba "Configuração" de sempre; em Mais ajustes ela vai para "Para quem cuida da tecnologia".
+    temConfiguracao() {
+      return this.partesDoCanal.some(({ abas }) =>
+        abas.includes('configuration')
+      );
+    },
+    // Quem chega pelo botão do topo (#codigo-do-canal) ou por um link antigo da aba "Configuração" já o encontra aberto.
+    abrirTecnico() {
+      return (
+        this.$route.hash === BLOCO_DA_CONFIGURACAO ||
+        this.$route.params.tab === 'configuration'
+      );
+    },
     soPodeVer() {
       return this.canalConectadoNovo && !this.podeConectar;
     },
@@ -1253,7 +1268,7 @@ export default {
       const parte = this.partesDoCanal.find(
         ({ chave: chaveDaParte }) => chaveDaParte === this.parteAtual
       );
-      return Boolean(parte?.abas.includes(chave));
+      return Boolean(parte && !parte.refeita && parte.abas.includes(chave));
     },
     destinoDaParte(chave) {
       return {
@@ -1694,7 +1709,11 @@ export default {
                 : 'div'
           "
           ref="visaoGeral"
-          :disabled="soPodeVer && !ehVisaoGeral ? true : undefined"
+          :disabled="
+            soPodeVer && !ehVisaoGeral && parteAtual !== 'mais-ajustes'
+              ? true
+              : undefined
+          "
           v-bind="
             canalConectadoNovo && ehVisaoGeral
               ? {
@@ -1738,6 +1757,33 @@ export default {
             </p>
             <AvisoSoVer v-if="soPodeVer" class="mt-4" :quem-muda="quemMuda" />
           </header>
+          <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
+               "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->
+          <MaisAjustes
+            v-if="canalConectadoNovo && parteAtual === 'mais-ajustes'"
+            :inbox="inbox"
+            :pode-mudar="podeConectar"
+            :pode-integracoes="canManageIntegrations"
+            :pode-segredos="canManageTokens"
+            :tem-tecnico="temConfiguracao"
+            :abrir-tecnico="abrirTecnico"
+          >
+            <template v-if="temConfiguracao" #tecnico>
+              <div
+                ref="blocoDaConfiguracao"
+                tabindex="-1"
+                class="scroll-mt-6 rounded-2xl focus:outline-none data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-8 data-[destaque]:ring-offset-n-background"
+              >
+                <BandwidthConfiguration
+                  v-if="isBandwidthInbox"
+                  :key="inbox.id"
+                  :inbox="inbox"
+                  tela-nova
+                />
+                <ConfigurationPage v-else :inbox="inbox" />
+              </div>
+            </template>
+          </MaisAjustes>
           <!-- #3669: na tela nova, as credenciais antigas do Bandwidth são um aviso no cartão do topo. -->
           <template v-if="!canalConectadoNovo">
             <InboxReconnectionRequired

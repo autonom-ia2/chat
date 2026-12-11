@@ -1179,7 +1179,76 @@
         "MOTIVO": {
           "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
           "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
-          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)"
+          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
+          "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Salvando…",
+          "SALVO": "Salvo",
+          "DESFAZER": "Desfazer",
+          "DESFEITO": "Voltou ao que era",
+          "ERRO_TITULO": "Não deu para salvar",
+          "ERRO_TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TENTAR": "Tentar de novo"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Nome e foto",
+          "TROCAR_FOTO": "Trocar foto",
+          "POR_FOTO": "Pôr uma foto",
+          "TIRAR_FOTO": "Tirar a foto",
+          "FOTO_NAO_TIROU": "Não deu para tirar a foto. Ela continua no canal. Toque em Tirar a foto de novo.",
+          "FOTO_NOVA": "Foto nova escolhida. Toque em Salvar para ela ficar no canal.",
+          "NOME": "Nome do canal",
+          "NOME_VAZIO": "Escreva um nome para o canal.",
+          "SALVAR": "Salvar",
+          "AJUDA": {
+            "WHATSAPP": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no WhatsApp.",
+            "OFICIAL": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no WhatsApp.",
+            "SITE": "Aparece no topo do chat do seu site.",
+            "EMAIL": "Aparece como remetente nas respostas por e-mail.",
+            "INSTAGRAM": "Só a sua equipe vê este nome. O cliente vê o nome do seu perfil no Instagram.",
+            "FACEBOOK": "Só a sua equipe vê este nome. O cliente vê o nome da sua página no Facebook.",
+            "TELEGRAM": "Só a sua equipe vê este nome. O cliente vê o nome do seu robô no Telegram.",
+            "OUTRO": "Só a sua equipe vê este nome, na lista de canais e nas conversas."
+          }
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "Quando o cliente escreve de novo",
+          "FRASE": "Depois que a conversa anterior foi encerrada.",
+          "NOVA": "Começar uma conversa nova",
+          "NOVA_APOIO": "Fica mais fácil ver o que é assunto novo.",
+          "MESMA": "Continuar a mesma conversa",
+          "MESMA_APOIO": "Tudo com o cliente fica numa conversa só."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Nome que o cliente vê nas respostas",
+          "FRASE": "Como as respostas da sua equipe aparecem para o cliente.",
+          "PESSOA": "O nome de quem respondeu",
+          "PESSOA_EXEMPLO": "{pessoa}, da {empresa}",
+          "EMPRESA": "Só o nome da empresa",
+          "EMPRESA_NOME": "Nome da empresa",
+          "EMPRESA_AJUDA": "Vazio, usa o nome do canal.",
+          "SALVAR_EMPRESA": "Salvar nome da empresa"
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Central de ajuda no chat",
+          "FRASE": "Os artigos aparecem no chat do site, para o cliente achar a resposta sozinho.",
+          "NENHUMA": "Nenhuma"
+        },
+        "TECNICO": {
+          "TITULO": "Para quem cuida da tecnologia",
+          "FRASE": "Códigos, endereços e contas ligadas. Não precisa mexer no dia a dia.",
+          "SALVAR_ENDERECO": "Salvar endereço",
+          "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta."
+        },
+        "APAGAR": {
+          "TITULO": "Apagar este canal",
+          "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
+          "FRASE_CELULAR": "As conversas deste canal somem do painel. Os contatos continuam. Vai trocar de celular ou de número? Não precisa apagar.",
+          "TROCAR": "Trocar de celular ou de número",
+          "BOTAO": "Apagar o canal"
         }
       }
     }
