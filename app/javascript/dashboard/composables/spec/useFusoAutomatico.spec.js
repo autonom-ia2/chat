@@ -18,6 +18,9 @@ vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useAccount');
 vi.mock('dashboard/composables/useAdmin');
 vi.mock('dashboard/composables/store');
+vi.mock('dashboard/i18n/localeLoader', () => ({
+  idiomaDaContaAplicado: () => Promise.resolve(),
+}));
 
 const flush = () =>
   new Promise(resolve => {
