@@ -23,6 +23,7 @@ const base = `senha-nova-${useId()}`;
 const {
   conexao,
   nivelDaSenha,
+  recusas,
   foraDesde,
   enviando,
   erroAoTrocar,
@@ -31,8 +32,9 @@ const {
 
 // "Também não aceitou" já abre o formulário: a pessoa acabou de digitar e quer corrigir.
 const aberto = ref(nivelDaSenha.value === 'de_novo');
-watch(nivelDaSenha, nivel => {
-  aberto.value = nivel === 'de_novo';
+// Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já entrei no Aggilizador".
+watch(recusas, () => {
+  aberto.value = nivelDaSenha.value === 'de_novo';
 });
 
 const senha = ref('');
@@ -92,6 +94,7 @@ const salvar = async () => {
   if (await trocarSenha({ username, password })) {
     senha.value = '';
     usuario.value = '';
+    trocarUsuario.value = false;
   }
 };
 

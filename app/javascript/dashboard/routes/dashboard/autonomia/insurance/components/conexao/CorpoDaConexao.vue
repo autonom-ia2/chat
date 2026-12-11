@@ -42,6 +42,7 @@ const {
   conferirFalhou,
   erroAoTrocar,
   nivelDaSenha,
+  recusas,
   foraDesde,
   trocarSenha,
   telaPara,
@@ -82,6 +83,10 @@ const mexeu = campo => {
 const senhaPrimeira = computed(() => tela.value === 'senha_primeira');
 // Na 3ª recusa seguida, os campos só voltam depois de a pessoa conferir no próprio Aggilizador (decisão 10).
 const conferiuNoAggilizador = ref(false);
+// Cada recusa nova volta a travar: a liberação vale para uma tentativa, não para todas.
+watch(recusas, () => {
+  conferiuNoAggilizador.value = false;
+});
 const travado = computed(
   () =>
     senhaPrimeira.value &&
@@ -215,7 +220,7 @@ const etapasDaSenha = computed(() => {
     {
       chave: 'pronto',
       estado: 'depois',
-      titulo: comAgente.value
+      titulo: cotando.value
         ? t(`${NS}.SENHA.CONFERINDO.PRONTO`, { agente: nome.value })
         : t(`${NS}.SENHA.CONFERINDO.PRONTO_SEM_AGENTE`),
     },
@@ -313,7 +318,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       </div>
 
       <div
-        v-if="erroAoConectar || (senhaPrimeira && erroAoTrocar)"
+        v-if="senhaPrimeira ? erroAoTrocar : erroAoConectar"
         data-erro-ao-conectar
         role="alert"
         class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
@@ -692,7 +697,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             }}
           </p>
           <p
-            v-if="comAgente && produtosDoAgente.length"
+            v-if="comAgente && produtosDoAgente.length && !parado"
             data-agente-cota
             class="m-0 text-sm text-n-slate-11"
           >

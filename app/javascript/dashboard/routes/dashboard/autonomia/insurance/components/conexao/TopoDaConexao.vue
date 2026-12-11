@@ -37,12 +37,8 @@ const tela = computed(() => telaPara(canManage.value));
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
-// #3703 PR 2 — "{agente} parou de cotar" só quando há um agente que cotaria; sem ele, a frase fala da conexão.
-const temAgente = computed(() =>
-  ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
-    situacaoDoAgente.value
-  )
-);
+// #3703 PR 2 — "{agente} parou de cotar" só quando ele estava cotando; agente pausado ou sem canal não volta a cotar
+// com a senha nova, e a frase fala da conexão.
 const cotando = computed(() => situacaoDoAgente.value === 'cotando');
 
 const frase = computed(() => {
@@ -53,7 +49,7 @@ const frase = computed(() => {
     case 'senha_primeira':
       return t(`${NS}.TOPO.PRIMEIRA`);
     case 'senha_recusada':
-      return temAgente.value
+      return cotando.value
         ? t(`${NS}.TOPO.PAROU`, { agente: nome.value })
         : t(`${NS}.TOPO.PAROU_SEM_AGENTE`);
     case 'conferindo_senha':
@@ -236,7 +232,7 @@ const senhaOk = computed(
       </div>
     </template>
     <template v-else-if="tela === 'senha_recusada'" #destaque>
-      <SenhaNova :agente="temAgente ? nome : ''" />
+      <SenhaNova :agente="cotando ? nome : ''" />
     </template>
     <template v-else-if="passo" #destaque>
       <div

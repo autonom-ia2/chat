@@ -714,6 +714,42 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(destaque.find('[data-form-senha-nova]').exists()).toBe(false);
   });
 
+  it('agente pausado: a frase não diz que ele parou de cotar nem promete que volta', async () => {
+    api.getQuoteAgent.mockResolvedValue({
+      data: { payload: lia({ enabled: false, status: 'paused' }) },
+    });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PAROU_SEM_AGENTE');
+    expect(wrapper.get('[data-senha-recusada]').text()).toContain(
+      'SENHA.MUDOU.TEXTO_SEM_AGENTE'
+    );
+  });
+
+  it('parado: o cartão dos produtos não diz que o agente cota', async () => {
+    await montar();
+
+    expect(wrapper.find('[data-agente-cota]').exists()).toBe(false);
+  });
+
+  it('depois do "Já entrei no Aggilizador", a recusa seguinte trava de novo', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: recusada({ recusas_seguidas: 3 }) },
+    });
+    api.connect.mockResolvedValue({
+      data: { payload: recusada({ recusas_seguidas: 4 }) },
+    });
+    await montar();
+
+    await wrapper.get('[data-digitar-senha]').trigger('click');
+    await wrapper.get('[data-campo-senha-nova]').setValue('errada');
+    await wrapper.get('[data-form-senha-nova]').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+    expect(wrapper.find('[data-digitar-senha]').exists()).toBe(true);
+  });
+
   it('2 recusas seguidas no servidor: já abre no "também não aceitou"', async () => {
     api.getConnection.mockResolvedValue({
       data: { payload: recusada({ recusas_seguidas: 2 }) },

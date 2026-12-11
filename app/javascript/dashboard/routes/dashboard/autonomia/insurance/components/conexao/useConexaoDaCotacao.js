@@ -378,6 +378,7 @@ function useConexao() {
     erroAoTrocar,
     senhaAceita,
     nivelDaSenha,
+    recusas,
     foraDesde,
     status,
     produtos,
