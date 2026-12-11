@@ -2112,7 +2112,8 @@
             },
             "SITE_CAIU": {
               "TITULO": "A página “{pagina}” não abriu de novo | {caiu} páginas não abriram de novo",
-              "TEXTO": "{agente} já usa as outras {lidas}. Se o que está nela importa, conte na conversa. | {agente} já usa as outras {lidas}. Se o que está nelas importa, conte na conversa."
+              "TEXTO": "{agente} já usa as outras {lidas}. Se o que está nela importa, conte na conversa. | {agente} já usa as outras {lidas}. Se o que está nelas importa, conte na conversa.",
+              "TEXTO_SEM_CONVERSA": "{agente} já usa o resto do site. Se o que está nela importa, toque em Ler de novo ou mande um arquivo com isso. | {agente} já usa o resto do site. Se o que está nelas importa, toque em Ler de novo ou mande um arquivo com isso."
             }
           },
           "TUDO_CERTO": "Tudo certo. {nome} usa todo o material com seus clientes."

@@ -2112,7 +2112,8 @@
             },
             "SITE_CAIU": {
               "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
-              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation."
+              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation.",
+              "TEXTO_SEM_CONVERSA": "{agente} already uses the rest of the site. If what is on it matters, tap Read again or send a file with it. | {agente} already uses the rest of the site. If what is on them matters, tap Read again or send a file with it."
             }
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."
