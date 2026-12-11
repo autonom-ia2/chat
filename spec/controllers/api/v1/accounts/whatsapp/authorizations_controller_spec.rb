@@ -263,6 +263,24 @@ RSpec.describe 'WhatsApp Authorization API', type: :request do
           expect(response).to have_http_status(:unprocessable_entity)
           expect(response.parsed_body['error']).to eq('Channel already exists')
         end
+
+        it 'tells the panel when the number is already in a channel (#3651)' do
+          allow(Whatsapp::EmbeddedSignupService).to receive(:new)
+            .and_raise(Whatsapp::ChannelCreationService::PhoneNumberTaken.new('+5511900000000'))
+
+          post "/api/v1/accounts/#{account.id}/whatsapp/authorization",
+               params: { code: 'test_code', business_id: 'test_business_id', waba_id: 'test_waba_id' },
+               headers: administrator.create_new_auth_token,
+               as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body).to include(
+            'success' => false,
+            'code' => 'phone_number_taken',
+            'phone_number' => '+5511900000000',
+            'error' => I18n.t('errors.whatsapp.phone_number_already_exists', phone_number: '+5511900000000')
+          )
+        end
       end
 
       context 'when user is not authorized for the account' do

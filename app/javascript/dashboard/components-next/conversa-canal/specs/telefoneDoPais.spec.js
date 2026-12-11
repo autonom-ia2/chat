@@ -11,6 +11,7 @@ import {
   nomeEhTelefone,
   nomeDoContatoNaTela,
   telefoneComBandeira,
+  telefoneNoTexto,
 } from '../mais/telefoneDoPais';
 
 describe('telefone do contato com país (#1702)', () => {
@@ -194,5 +195,16 @@ describe('telefone do canal com bandeira e sem DDI (#3614)', () => {
       numero: '+800 1234 5678',
     });
     expect(telefoneComBandeira('')).toEqual({ pais: '', numero: '' });
+  });
+});
+
+describe('telefoneNoTexto (#3651)', () => {
+  it('do Brasil, como se escreve aqui; de fora, com o DDI, para discar daqui', () => {
+    expect(telefoneNoTexto('+5511900000007')).toBe('(11) 90000-0007');
+    expect(telefoneNoTexto('+14155550100')).toBe(
+      telefoneLegivel('+14155550100')
+    );
+    expect(telefoneNoTexto('+14155550100')).toContain('+1');
+    expect(telefoneNoTexto('')).toBe('');
   });
 });

@@ -1587,6 +1587,8 @@
           "TIRAR": "Remove",
           "TIRAR_TITULO": "Remove {nome}?",
           "TIRAR_TEXTO": "{agente} stops using what is in it.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} could not read this site, so nothing changes in the service. What you told it in the conversation stays.",
+          "TIRAR_O_SITE": "Remove the site",
           "ERRO": "Could not save right now.",
           "ERRO_GARANTIA": "Nothing changed.",
           "LER_ERRO": "Could not show the files and websites right now.",
@@ -1712,7 +1714,8 @@
               "ARQUIVO": "Send a file",
               "ENDERECO": "Fix the address",
               "LER": "Read again",
-              "FOTO": "Send another photo"
+              "FOTO": "Send another photo",
+              "JA_CONTEI": "I already told it, remove this site"
             },
             "FALTOU": {
               "PRECOS": "prices",
@@ -1750,7 +1753,8 @@
             "LIMITE": "There are already {n} files and sites, the maximum. To read the missing ones, tap ⋯ next to one you no longer need and then Remove. Then tap Read the missing ones.",
             "NAO_LIDAS": "One address on the site had nothing to read and was left out. | {n} addresses on the site had nothing to read and were left out.",
             "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in a new line, at the top of the list. | I'm reading the {n} missing ones. They show up in a new line, at the top of the list."
-          }
+          },
+          "NO_CARTAO": "What to do is in the card above."
         },
         "ONDE": {
           "TITULO": "Where and when {nome} answers",
@@ -2112,9 +2116,16 @@
             },
             "SITE_CAIU": {
               "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
-              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation.",
+              "TEXTO": "{usa} If what is on it matters, tell it in the conversation. | {usa} If what is on them matters, tell it in the conversation.",
               "TEXTO_SEM_CONVERSA": "{agente} already uses the rest of the site. If what is on it matters, tap Read again or send a file with it. | {agente} already uses the rest of the site. If what is on them matters, tap Read again or send a file with it."
-            }
+            },
+            "AVISO": {
+              "LER": "I asked to read {material} again. The list below shows when it is done.",
+              "ARQUIVO": "I got the file. I am reading it, and {agente} starts using it as soon as I finish.",
+              "ARQUIVO_NO_LUGAR": "I got the file, and it takes the place of {material}. I am reading it, and {agente} starts using it as soon as I finish.",
+              "TIRADO": "I removed {material}. {agente} keeps what you told it in the conversation."
+            },
+            "QUEM_CUIDA": "{n} thing in the material needs whoever manages the account. {agente} keeps answering with the rest. | {n} things in the material need whoever manages the account. {agente} keeps answering with the rest."
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."
         },

@@ -45,6 +45,16 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     chega('session.input_transcript.delta', 'delta' => texto)
   end
 
+  # O pedaço da transcrição com o intervalo em que foi dito, no relógio da sessão (`end_ms`).
+  def cliente_diz_em(texto, fim_ms)
+    chega('session.input_transcript.delta', 'delta' => texto, 'start_ms' => fim_ms - 200, 'end_ms' => fim_ms)
+  end
+
+  # O relógio da sessão é a saída contínua: cada pedaço de 100 ms anda 100 ms.
+  def sessao_anda(milissegundos)
+    Array.new(milissegundos / 100) { audio(0) }
+  end
+
   def agente_fala_e_cala
     audio(2000)
     Array.new(15) { audio(0) }.flatten(1)
@@ -176,6 +186,37 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(nomes(audio(2000))).to eq([:falou])
   end
 
+  # #3673 — a transcrição chega de 0,5 a 2,4 s depois da fala. O que o cliente disse antes de a agente tomar a vez
+  # ela já tinha ouvido: não é fala nova.
+  it 'o pedaço dito antes de a agente começar a falar chega atrasado: não conta como fala nova, mas fica na transcrição' do
+    cliente_diz_em(' alô', 300)
+    sessao_anda(1_000)
+    audio(2000)
+
+    expect(cliente_diz_em(' sábado', 900)).to be_empty
+    expect(cliente_diz_em(' espera', 1_300)).to eq([[:comecou_a_falar, :sem_cortar], [:parou_de_falar]])
+    expect(agente_fala_e_cala).to include([:fala, 'cliente', 'sábado espera'])
+  end
+
+  it 'a transcrição atrasada não desarma a despedida que a agente já está dizendo' do
+    cliente_diz_em(' alô', 300)
+    sessao_anda(1_000)
+    voz.orientar('Despeça-se em uma frase.', despedida: true)
+    audio(2000)
+
+    cliente_diz_em(' obrigado', 800)
+
+    expect(sessao_anda(1_500).flatten(1).last).to eq([:respondeu, { despedida: true, chamadas: [] }])
+  end
+
+  it 'a delegação marca a vez da agente no instante que o Live informa' do
+    cliente_diz_em(' alô', 300)
+    chega('session.delegation.created', 'offset_ms' => 2_000)
+
+    expect(cliente_diz_em(' sábado', 1_800)).to be_empty
+    expect(nomes(cliente_diz_em(' e domingo?', 2_400))).to eq(%i[comecou_a_falar parou_de_falar])
+  end
+
   it 'as ferramentas pedidas pelo backend saem juntas quando a resposta dele termina, sem prender a leitura' do
     chega('session.delegation.created')
     do_apoio('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'consultar_base',
@@ -289,6 +330,80 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(tipos_enviados).to eq(%w[session.thinking.append session.thinking.append])
     expect(conexao.enviadas.first[:content]).to eq('O cliente mandou: "segue o endereço"')
     expect(conexao.enviadas.last[:content]).to eq(Autonomia::Agents::Voz::SessaoLive::IMAGEM)
+  end
+
+  it 'o texto longo do WhatsApp vai em partes, uma por acréscimo, sem perder nada' do
+    longo = (['palavra'] * 400).join(' ')
+
+    voz.chegou([{ type: 'message', role: 'system', content: [{ type: 'input_text', text: longo }] }])
+
+    expect(tipos_enviados.uniq).to eq(%w[session.thinking.append])
+    expect(conexao.enviadas.size).to be > 1
+    expect(conexao.enviadas.pluck(:content)).to all(satisfy { |parte| parte.size <= Autonomia::Agents::Voz::SessaoLive::MAX_DO_ACRESCIMO })
+    expect(conexao.enviadas.pluck(:content).join(' ').scan('palavra').size).to eq(400)
+  end
+
+  # #3673 — enquanto a saudação gravada é buscada, a conexão é lida (o Live manda um pedaço a cada 100 ms; aqui, a
+  # cada 10 ms). A sessão que cai nesse intervalo vira recusa antes de atender.
+  describe 'enquanto a saudação gravada é buscada' do
+    let(:conexao) do
+      Class.new do
+        attr_reader :enviadas, :a_ler
+
+        def initialize
+          @enviadas = []
+          @a_ler = []
+        end
+
+        def enviar_json(mensagem)
+          @enviadas << mensagem
+        end
+
+        def ler
+          sleep 0.01
+          evento = @a_ler.shift
+          raise evento if evento.is_a?(Exception)
+
+          evento || { 'type' => 'session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200) }
+        end
+
+        def fechar; end
+      end.new
+    end
+
+    def saudar_buscando(*eventos)
+      conexao.a_ler.push({ 'type' => 'session.started' }, *eventos)
+      Sync do
+        saudacao = voz.saudar('Oi!') do
+          sleep 0.1
+          'clipe'
+        end
+        voz.fechar
+        saudacao
+      end
+    end
+
+    it 'a conexão segue sendo lida e a saudação sai normal' do
+      expect(saudar_buscando).to eq(fala: 'Oi!', audio: 'clipe')
+    end
+
+    it 'o crédito que acaba durante a busca vira recusa antes de atender' do
+      expect(saudar_buscando({ 'type' => 'error', 'error' => { 'code' => 'insufficient_quota' } }))
+        .to eq(recusa: { codigo: 'insufficient_quota', motivo: Autonomia::Agents::Voz::Parada::SEM_CREDITO })
+    end
+
+    it 'a sessão que o Live fecha durante a busca vira recusa, com o uso dela' do
+      expect(saudar_buscando({ 'type' => 'session.closed', 'usage' => { 'seconds' => 9 } }))
+        .to eq(recusa: { codigo: 'session_closed', motivo: nil }, custo: ['gpt-live-1.1', { 'seconds' => 9.0 }])
+    end
+
+    it 'um evento que não se lê para a leitura, mas não derruba a saudação' do
+      expect(saudar_buscando(JSON::ParserError.new('quadro inválido'))).to eq(fala: 'Oi!', audio: 'clipe')
+    end
+
+    it 'um erro que não para a agente só vai ao log' do
+      expect(saudar_buscando({ 'type' => 'error', 'error' => { 'code' => 'invalid_event' } })).to eq(fala: 'Oi!', audio: 'clipe')
+    end
   end
 
   it 'o corte da ponte não manda nada: no Live quem para de falar é o modelo' do
