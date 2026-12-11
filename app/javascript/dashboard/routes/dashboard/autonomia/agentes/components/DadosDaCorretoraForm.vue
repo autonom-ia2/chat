@@ -431,7 +431,12 @@ defineExpose({ enviar, temMudanca });
       data-jeito-de-atender
       class="relative flex flex-col gap-2"
     >
-      <p :id="`${base}-jeito`" class="m-0 text-sm font-medium text-n-slate-12">
+      <!-- Na gaveta só do jeito, o título dela já diz "Jeito de atender": o rótulo fica para o leitor de tela. -->
+      <p
+        :id="`${base}-jeito`"
+        class="m-0 text-sm font-medium text-n-slate-12"
+        :class="{ 'sr-only': !contratar && parte === 'jeito' }"
+      >
         {{ t('AGENTS.CONTRATADOS.JEITO.ROTULO') }}
       </p>
       <p :id="`${base}-jeito-ajuda`" class="m-0 text-sm text-n-slate-11">
