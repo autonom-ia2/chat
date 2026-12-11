@@ -36,7 +36,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')
     antes = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'antes')
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao.sessao
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
@@ -51,7 +51,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.
   it 'sem a flag do GPT-Live a ligação sai pela Realtime, com a sessão de sempre' do
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
 
     expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
@@ -61,7 +61,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
   it 'com a flag do GPT-Live a ligação sai pelo Live, com as ferramentas e a instrução do backend' do
     account.enable_features!('agente_voz_live')
-    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
 
     sessao = ligacao.sessao
@@ -72,5 +72,17 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:apoio]).to end_with("# Instruções da atendente\ninstrução")
     expect(sessao[:apoio]).not_to include('Você não executa ferramentas')
     expect(sessao[:ferramentas].pluck(:name)).to include(Autonomia::Agents::Voz::Ferramentas::ENCERRAR)
+  end
+
+  # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
+  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend' do
+    account.enable_features!('agente_voz_live')
+    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa. #{'Detalhe do produto. ' * 4_500}")
+
+    sessao = described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(sessao[:instrucoes].bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
+    expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
   end
 end

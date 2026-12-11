@@ -61,9 +61,23 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
            'naturalidade de conversa, sem soar como roteiro.'.freeze
 
   def self.para(agent:, conversation:)
-    memoria = Autonomia::Agents::LinhaDoTempo.da_voz(conversation, agent: agent)
-    dona = Autonomia::Agents::Voz::ConversaComDona.bloco(conversation)
-    [new(agent: agent, query: '').instructions, memoria, dona, BLOCO].compact_blank.join("\n\n")
+    juntar(partes(agent: agent, conversation: conversation))
+  end
+
+  # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
+  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), e quem cuida do cliente.
+  def self.partes(agent:, conversation:)
+    linha = Autonomia::Agents::LinhaDoTempo
+    { base: new(agent: agent, query: '').instruction_blocks.compact_blank, conversa: conversation, agente: agent,
+      mensagens: linha.mensagens(conversation, agent), contexto: linha.contexto(conversation, agent: agent),
+      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation) }
+  end
+
+  # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
+  def self.juntar(partes)
+    escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
+    memoria = [escritas, partes[:contexto]].compact.join("\n\n").presence
+    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO].compact_blank.join("\n\n")
   end
 
   # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as

@@ -108,7 +108,13 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   o backend por token (`gpt-6-sol`). Os preços ficam em `Crm::Ai::PricingDaVoz` e `Crm::Ai::Pricing`.
 - **Sotaque (Beta, sem tela):** o padrão é o paulistano. Para outro, gravar `accent` no `config` do agente com uma das
   chaves de `Autonomia::Agents::Voz::Sotaque::BLOCOS`. Só vale para a voz feminina.
-- **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`.
+- **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`. Instrução
+  grande demais para o Live (16.384 tokens) não derruba a ligação: as mensagens antigas, o contexto e, se preciso, o
+  maior bloco da base saem da voz, que delega ao backend (ele recebe tudo). Aparece como
+  `[voz] instrução do Live cortada call=<id> {…} bytes=<n>` (#3673).
+- **O que chega no WhatsApp durante a ligação (Live):** texto longo vai em partes de até 1.050 bytes, até 8.000
+  caracteres; imagem vira uma descrição curta pelo leitor de mídia (o mesmo da conversa por texto, com o teto do dia
+  dele). Sem leitor de mídia, a agente só fica sabendo que chegou uma imagem e pede ao cliente para contar (#3673).
 
 ## Variáveis
 

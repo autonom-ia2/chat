@@ -55,11 +55,21 @@ class Waha::Ligacoes::Ia::Ligacao
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
-    instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
+    partes = Autonomia::Agents::Voz::Instrucao.partes(agent: @agent, conversation: @call.conversation)
+    instrucoes = Autonomia::Agents::Voz::Instrucao.juntar(partes)
     return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
 
-    { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.do_live(instrucoes, @agent),
-      ferramentas: @ferramentas.schemas_do_apoio, apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+    { agent: @agent, instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio,
+      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+  end
+
+  # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
+  def instrucao_do_live(partes)
+    instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+      Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @agent)
+    end
+    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
+    instrucao
   end
 
   def saudacao
@@ -120,7 +130,7 @@ class Waha::Ligacoes::Ia::Ligacao
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
   # a responde depois da ligação.
   def itens_da(mensagem)
-    Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent)
+    Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent, live: live?)
   rescue StandardError => e
     Rails.logger.warn("[voz] mensagem não chegou à ligação call=#{@call.id} message=#{mensagem.id} #{e.class}")
     []

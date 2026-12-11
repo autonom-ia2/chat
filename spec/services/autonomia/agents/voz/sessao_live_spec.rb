@@ -16,6 +16,33 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
     expect(described_class.orientar('a' * 5_000)[:content].size).to eq(described_class::MAX_DO_ACRESCIMO)
   end
 
+  # #3673 — o Live recusa o acréscimo acima de 500 tokens: o que o cliente manda vai em partes, cada uma com o aviso de
+  # que é dado.
+  it 'o que o cliente manda no WhatsApp vai inteiro, em partes que cabem no acréscimo do Live' do
+    texto = (['ação'] * 900).join(' ')
+
+    partes = described_class.chegou({ content: [{ type: 'input_text', text: texto }] })
+
+    expect(partes.size).to eq(6)
+    expect(partes.pluck(:type).uniq).to eq(['session.thinking.append'])
+    expect(partes.first[:content]).to start_with("#{format(described_class::PARTE, parte: 1, total: 6)}ação")
+    expect(partes.first[:content]).to include('só fique sabendo, não fale nada por causa disto')
+    expect(partes.pluck(:content)).to all(satisfy { |parte| parte.size <= described_class::MAX_DO_ACRESCIMO })
+    expect(partes.sum { |parte| parte[:content].scan('ação').size }).to eq(900)
+  end
+
+  it 'o texto curto vai numa mensagem só, sem cabeçalho de parte' do
+    expect(described_class.chegou({ content: [{ type: 'input_text', text: 'segue o endereço' }] }))
+      .to eq([{ type: 'session.thinking.append', delegation_id: nil, content: 'segue o endereço' }])
+  end
+
+  it 'a palavra maior que uma parte (um link) é cortada no meio, sem passar do limite' do
+    partes = described_class.chegou({ content: [{ type: 'input_text', text: "https://exemplo.invalid/#{'a' * 3_000}" }] })
+
+    expect(partes.size).to be > 1
+    expect(partes.pluck(:content)).to all(satisfy { |parte| parte.size <= described_class::MAX_DO_ACRESCIMO })
+  end
+
   it 'o sotaque padrão é o paulistano, e a voz feminina pode escolher outro' do
     sotaque = Autonomia::Agents::Voz::Sotaque
 

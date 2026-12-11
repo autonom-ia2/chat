@@ -189,6 +189,11 @@ module Autonomia
       # A instrução vem de `Agent#instrucao_do_sistema`, não da coluna: para o Agente de Cotação é o
       # arquivo do deploy com as escolhas da corretora (#380); para os demais é a própria coluna.
       def instructions
+        instruction_blocks.compact_blank.join("\n\n")
+      end
+
+      # Os blocos da instrução, na ordem. A voz do GPT-Live corta os maiores quando a instrução não cabe (Voz::CabeNoLive).
+      def instruction_blocks
         [
           @agent.scaffold,
           @agent.instrucao_do_sistema,
@@ -204,7 +209,7 @@ module Autonomia
           output_format,
           (::Autonomia::Agents::Interacao::INSTRUCAO if @interacao),
           (::Autonomia::Agents::Interacao::PedidoDeLocalizacao::INSTRUCAO if @localizacao)
-        ].compact_blank.join("\n\n")
+        ]
       end
 
       # Seletor de formato: v2 (humanizado + audiência + mídia) quando o kill-switch global está ON
