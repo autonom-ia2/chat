@@ -99,6 +99,8 @@ class Waha::Ligacoes::Ia::Ligacao
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
     medida = { 'tokens' => registro.dig('tokens', 'total'), 'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
+    # Em sombra (#3729): se havia versão de voz preparada para a instrução de agora. A ligação ainda não a usa.
+    registro = registro.merge('preparada' => Autonomia::Agents::Voz::Preparo.na_ligacao(@agent)).compact
     @call.merge_meta!(MEDIDA_DO_LIVE => medida, INSTRUCAO_DA_VOZ => registro)
     Rails.logger.info("[voz] instrução do Live call=#{@call.id} origem=#{registro['origem']} cabe=#{registro['cabe']} " \
                       "cabe_no_live=#{registro['cabe_no_live']} tokens=#{registro['tokens']} cortes=#{registro['cortes']}")

@@ -143,6 +143,17 @@ describe Waha::Ligacoes::Ia::Ligacao do
     )
   end
 
+  # #3729 — em sombra: o registro diz se havia versão de voz preparada da instrução de agora; sem ela, a ligação a
+  # enfileira e segue com a composição de hoje.
+  it 'com a flag do GPT-Live, o registro diz se a versão de voz da instrução estava preparada' do
+    account.enable_features!('agente_voz_live')
+    bia = criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false, 'calls' => { 'inbound' => true } })
+
+    described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]['preparada']).to include('status' => 'pendente')
+  end
+
   # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.
   it 'com a flag do GPT-Live, o contratado com voz.md: a voz recebe o voz.md e o backend, a instrução inteira e o adendo', :aggregate_failures do
     account.enable_features!('agente_voz_live')

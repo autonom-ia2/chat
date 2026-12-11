@@ -122,6 +122,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::AgentEvent', :por_conta],
     ['Autonomia::Agents::FaqSuggestion', :por_conta],
     ['Autonomia::Agents::InstructionVersion', :por_conta],
+    ['Autonomia::Agents::VoiceVersion', :por_conta],
     ['Autonomia::Agents::KnowledgeEntry', :por_conta],
     ['Autonomia::Agents::Source', :por_conta],
     # O material só de um post ou anúncio (#2487) aponta para o cuidado: a fonte sai antes, com o arquivo.
