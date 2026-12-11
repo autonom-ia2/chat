@@ -95,7 +95,7 @@ class Waha::Ligacoes::Ia::Ligacao
     end
     @call.merge_meta!(INSTRUCAO_DA_VOZ => registro)
     Rails.logger.info("[voz] instrução do Live call=#{@call.id} origem=#{registro['origem']} cabe=#{registro['cabe']} " \
-                      "tokens=#{registro['tokens']} cortes=#{registro['cortes']}")
+                      "cabe_no_live=#{registro['cabe_no_live']} tokens=#{registro['tokens']} cortes=#{registro['cortes']}")
     instrucao
   end
 
