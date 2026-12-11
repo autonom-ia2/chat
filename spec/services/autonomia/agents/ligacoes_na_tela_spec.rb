@@ -39,11 +39,14 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
 
     # #3642 — o contratado sem a instrução de voz dele aparece, mas `pronta` diz que ele ainda não atende; com ela, a
     # tela sai do "preparando".
-    it 'diz se a voz está pronta: o agente comum e o contratado com voz.md sim, sem voz.md não', :aggregate_failures do
+    it 'diz se a voz está pronta: o agente comum e o contratado com voz.md no GPT-Live sim, sem voz.md não', :aggregate_failures do
       expect(described_class.para(agent)['pronta']).to be(true)
 
       marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
       agent.update!(config: agent.config.merge('contratado' => marca))
+      expect(described_class.para(agent)['pronta']).to be(false)
+
+      account.enable_features!(described_class::FLAG_DO_LIVE)
       expect(described_class.para(agent)['pronta']).to be(true)
 
       allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)

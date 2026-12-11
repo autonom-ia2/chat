@@ -19,8 +19,8 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
-  # O agente com instrução de voz atende só no GPT-Live (#3642): quando o Live não deu, a ligação segue tocando para a
-  # equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
+  # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
+  # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
 
   attr_reader :call, :agent, :chave
@@ -35,8 +35,7 @@ class Waha::Ligacoes::Ia::Ligacao
     agent = Waha::Ligacoes::Ia::Decisao.new(call).quem_atende
     return if chave.nil? || agent.nil? || agent.id != agent_id.to_i
 
-    ligacao = new(call, agent, chave)
-    ligacao unless ligacao.live_nao_deu?
+    new(call, agent, chave)
   end
 
   def initialize(call, agent, chave)
@@ -54,14 +53,6 @@ class Waha::Ligacoes::Ia::Ligacao
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
   def live?
     @live
-  end
-
-  # A conta sem o GPT-Live e o agente só nele (SO_NO_LIVE): a agente não atende, e a ligação segue tocando para a equipe.
-  def live_nao_deu?
-    return false if live? || !@so_no_live
-
-    tocou_para_a_equipe('sem_live')
-    true
   end
 
   # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime. O agente

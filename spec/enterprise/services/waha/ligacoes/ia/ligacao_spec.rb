@@ -151,15 +151,6 @@ describe Waha::Ligacoes::Ia::Ligacao do
       described_class.preparar(call.id, agente.id)
     end
 
-    it 'a conta sem o GPT-Live: a agente não atende e o motivo fica na ligação', :aggregate_failures do
-      expect(preparar(bia)).to be_nil
-      expect(call.reload.meta[described_class::SO_NO_LIVE]).to eq('sem_live')
-    end
-
-    it 'a conta sem o GPT-Live, o agente comum: atende pela Realtime' do
-      expect(preparar(criar_principal(account, nome: 'Bia')).motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
-    end
-
     it 'o GPT-Live não deu: não cai para a Realtime, e o motivo fica na ligação', :aggregate_failures do
       account.enable_features!(described_class::FLAG_DO_LIVE)
       ligacao = preparar(bia)

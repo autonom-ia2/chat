@@ -184,10 +184,18 @@ describe Waha::Ligacoes::Ia::Decisao do
         allow(Autonomia::Agents::Contratados::Gratis).to receive(:pausado?).and_return(false)
         marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
         agent.update!(config: agent.config.merge('contratado' => marca))
+        account.enable_features!(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
       end
 
       it 'com a instrução de voz do modelo, atende sozinho' do
         expect(described_class.new(call).quem_atende).to eq(agent)
+      end
+
+      # A instrução de voz delega ao backend do GPT-Live: sem ele, o cartão não promete a agente.
+      it 'com a instrução de voz, na conta sem o GPT-Live, a ligação toca só para a equipe' do
+        account.disable_features!(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+
+        expect(described_class.new(call).quem_atende).to be_nil
       end
 
       it 'sem instrução de voz, com a do WhatsApp, que não cabe, a ligação toca só para a equipe' do

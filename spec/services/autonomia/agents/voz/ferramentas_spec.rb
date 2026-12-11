@@ -434,8 +434,10 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       { realtime: ferramentas.schemas.pluck(:name), apoio: ferramentas.schemas_do_apoio.pluck(:name), ferramentas: ferramentas }
     end
 
-    it 'a Universal: as coberturas dos planos (só lê, a instrução manda usar antes de cotar) ficam', :aggregate_failures do
-      lista = nomes(contratado('seguro_viagem_universal'), [ferramenta('coberturas_dos_planos'), ferramenta('cotar_seguro_viagem')])
+    it 'a Universal sem voz.md: as coberturas dos planos (só lê, a instrução manda usar antes de cotar) ficam', :aggregate_failures do
+      agente = contratado('seguro_viagem_universal')
+      allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).with(agente).and_return(nil)
+      lista = nomes(agente, [ferramenta('coberturas_dos_planos'), ferramenta('cotar_seguro_viagem')])
 
       expect(lista[:realtime]).to include('coberturas_dos_planos')
       expect(lista[:apoio]).to include('coberturas_dos_planos')
