@@ -1,4 +1,5 @@
 require 'rails_helper'
+require 'async'
 
 # #3530 — o que a ponte faz com os eventos do motor de voz (#3656: os da Realtime, traduzidos pelo MotorDeVoz::Realtime):
 # a despedida que falha encerra, e a fala do cliente não é silêncio.
@@ -138,6 +139,160 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
 
     expect(ponte.estado(:@fim)).to be_nil
     expect(Rails.logger).to have_received(:warn).with(include('item_truncate_invalid'))
+  end
+
+  # #3659 — o corte é o padrão: na Realtime, o cliente que fala por cima esvazia a fila e o motor corta a resposta.
+  it 'na Realtime o cliente que fala por cima continua cortando a fala da agente' do
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+
+    expect(ponte.estado(:@saida)).not_to be_tocando
+    expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.truncate])
+  end
+
+  # #3659 — no GPT-Live quem para de falar é o modelo: o motor de voz avisa que o cliente falou sem pedir o corte.
+  it 'o cliente ouvido por um motor que não corta: a ponte sabe que ele falou, e a fila da agente não esvazia' do
+    ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+
+    ponte.send(:tratar, :comecou_a_falar, described_class::SEM_CORTAR)
+
+    expect(ponte.estado(:@cliente_falou)).to be(true)
+    expect(ponte.estado(:@saida)).to be_tocando
+    expect(conexao.enviadas).to be_empty
+  end
+
+  # #3659 — no GPT-Live a agente segue falando enquanto a ferramenta roda: as ferramentas rodam ao lado da leitura.
+  it 'as ferramentas de uma resposta marcada "sem esperar" rodam ao lado, e as saídas voltam ao motor de voz' do
+    allow(ponte).to receive(:executar).and_return(['{"ok":true}', nil])
+    chamadas = [{ nome: 'consultar_base', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create response.create])
+  end
+
+  # Como a conversa anda enquanto a ferramenta roda, o encerrar vale pelo que aconteceu até ela voltar.
+  it 'sem esperar, o cliente que fala enquanto a ferramenta de encerrar roda desfaz o encerramento' do
+    allow(ponte).to receive(:executar) do
+      ponte.send(:tratar, :comecou_a_falar, described_class::SEM_CORTAR)
+      ['{"ok":true}', :encerrar]
+    end
+    ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+    chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(ponte.estado(:@encerrar)).to be_falsey
+    expect(ponte.estado(:@despedir)).to be_falsey
+  end
+
+  it 'sem esperar, a despedida dita enquanto a ferramenta de encerrar roda conta: a ponte não pede outra' do
+    allow(ponte).to receive(:executar) do
+      ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+      ['{"ok":true}', :encerrar]
+    end
+    chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(ponte.estado(:@encerrar)).to be(true)
+    expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create])
+  end
+
+  # #3659 — a despedida no GPT-Live. O que vale é "a agente falou desde a última fala do cliente": quem zera é a fala do
+  # cliente, e não a delegação. As duas ordens dão no mesmo, sem segunda despedida.
+  describe 'com o motor do GPT-Live, quando o cliente se despede' do
+    let(:conexao) do
+      Class.new do
+        attr_reader :enviadas, :a_ler
+
+        def initialize
+          @enviadas = []
+          @a_ler = []
+        end
+
+        def enviar_json(mensagem)
+          @enviadas << mensagem
+        end
+
+        def ler = @a_ler.shift
+      end.new
+    end
+    let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
+    let(:encerrar) { { 'type' => 'function_call', 'name' => 'encerrar_ligacao', 'arguments' => '{}', 'call_id' => 'c1' } }
+
+    before { allow(ponte).to receive(:executar).and_return(['{"ok":true}', :encerrar]) }
+
+    # Um evento do Live chega: o motor monta e a ponte trata (a fala escrita e o custo vão para a Ligacao, fora daqui).
+    def do_live(tipo, dados = {})
+      conexao.a_ler << { 'type' => tipo }.merge(dados)
+      voz.ler.each { |evento| ponte.send(:tratar, *evento) unless %i[fala custo].include?(evento.first) }
+    end
+
+    def cliente_se_despede
+      do_live('session.input_transcript.delta', 'delta' => ' Obrigado, tchau')
+    end
+
+    def agente_fala
+      do_live('session.output_audio.delta', 'delta' => Base64.strict_encode64(([2000] * 1600).pack('s<*')))
+    end
+
+    def agente_cala
+      16.times { do_live('session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200)) }
+    end
+
+    def backend_pede_para_encerrar
+      do_live('response.event', 'event' => { 'type' => 'response.output_item.done', 'item' => encerrar })
+      do_live('response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } })
+    end
+
+    def tipos
+      conexao.enviadas.pluck(:type)
+    end
+
+    it 'a agente delega, se despede e o backend encerra (a ordem das provas): desliga sem pedir outra despedida' do
+      Sync do
+        ponte.send(:tratar, :falou, 'ab' * 960, 'live-0')
+        cliente_se_despede
+        do_live('session.delegation.created')
+        agente_fala
+        backend_pede_para_encerrar
+      end
+
+      expect(ponte.estado(:@encerrar)).to be(true)
+      expect(tipos).to eq(%w[response.item.create response.create])
+    end
+
+    it 'a agente se despede e só depois delega: também desliga sem pedir outra despedida' do
+      Sync do
+        cliente_se_despede
+        agente_fala
+        agente_cala
+        do_live('session.delegation.created')
+        backend_pede_para_encerrar
+      end
+
+      expect(ponte.estado(:@encerrar)).to be(true)
+      expect(tipos).to eq(%w[response.item.create response.create])
+    end
+
+    it 'o backend encerra sem a agente ter falado desde a fala do cliente: a ponte pede a despedida e desliga no fim dela' do
+      Sync do
+        ponte.send(:tratar, :falou, 'ab' * 960, 'live-0')
+        cliente_se_despede
+        do_live('session.delegation.created')
+        backend_pede_para_encerrar
+      end
+
+      expect(ponte.estado(:@encerrar)).to be_falsey
+      expect(tipos).to eq(%w[response.item.create response.create session.instructions.append])
+
+      agente_fala
+      agente_cala
+
+      expect(ponte.estado(:@encerrar)).to be(true)
+    end
   end
 
   # #3606 V6 — "sem som" é a ligação em que a detecção de voz nunca ouviu o cliente. A transcrição não decide: ela pode

@@ -1617,3 +1617,13 @@
   display_name: Configurações › Conectar o WhatsApp no desenho novo
   enabled: false
   column: feature_flags_ext_3
+# #3659 Agente de voz no GPT-Live: com a flag, a ligação atendida pela agente de IA usa o segundo motor de voz
+# (Waha::Ligacoes::Ia::MotorDeVoz::Live: `gpt-live-1.1`, com as ferramentas pelo backend `gpt-6-sol`), a saudação gravada
+# na voz do Live (uma vez por agente) e as vozes `bossa` (feminina) e `tempo` (masculina). Vale junto com a
+# agente_de_voz. Desligada: a OpenAI Realtime, como antes. Rollback: desligar a flag na conta; a próxima ligação já sai
+# pela Realtime. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 8 da feature_flags_ext_3 (1 << 7 = 128), reservada pela Orquestração: a 7 é da conectar_whatsapp_novo (#3651).
+- name: agente_voz_live
+  display_name: Agentes › ligações de voz pelo GPT-Live
+  enabled: false
+  column: feature_flags_ext_3
