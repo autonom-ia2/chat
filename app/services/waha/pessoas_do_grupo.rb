@@ -1,8 +1,10 @@
 # As pessoas de um grupo da caixa WAHA comum, para marcar com @ (#3329).
 #
 # O motor diz quem está no grupo, sem o nome. O nome vem, nesta ordem: o do contato no painel, quando alguém o escreveu; o
-# da agenda do celular; o que a pessoa pôs no perfil. Waha::NomeAutomatico diz o que não é nome. Sem nome, vai o telefone;
-# sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do WhatsApp.
+# da agenda do celular; o que a pessoa pôs no perfil; o que o conector gravou na última mensagem dela no grupo (#3743: no
+# grupo só com `@lid`, sem telefone, não há agenda, e era o único nome que a conversa mostrava). Waha::NomeAutomatico diz o
+# que não é nome. Sem nome, vai o telefone; sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do
+# WhatsApp.
 #
 # `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
 # para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
@@ -18,6 +20,8 @@ class Waha::PessoasDoGrupo
   VALIDADE = 5.minutes
   SAIU = 'left'.freeze
   ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
+  # As mensagens mais recentes do grupo, para achar o nome de quem falou: quem fala pouco ainda aparece, e a leitura é curta.
+  MENSAGENS_LIDAS = 500
 
   def initialize(conversation)
     @conversation = conversation
@@ -80,7 +84,7 @@ class Waha::PessoasDoGrupo
 
     contato = contato_de(participante)
     telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
-    nome = nome_de(contato, telefone)
+    nome = nome_de(participante, contato, telefone)
     { id: participante['id'], name: nome, phone_number: telefone } if nome || telefone
   end
 
@@ -88,10 +92,12 @@ class Waha::PessoasDoGrupo
     { id: participante['id'], name: @conversation.inbox.name, phone_number: "+#{numero(participante)}", da_caixa: true }
   end
 
-  def nome_de(contato, telefone)
+  def nome_de(participante, contato, telefone)
     ficha = contato || Contact.new(phone_number: telefone)
     na_agenda = agenda[telefone.to_s.delete_prefix('+')].to_h
-    [contato&.name, na_agenda['name'], na_agenda['pushname']].lazy.map { |nome| nome.to_s.squish }.find do |nome|
+    nas_mensagens = -> { nomes_das_mensagens.values_at(*codigos_de(participante)).compact.first }
+    [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, nas_mensagens]
+      .lazy.map { |nome| nome.call.to_s.squish }.find do |nome|
       nome.delete(Waha::QuemFalouNoGrupo::INVISIVEIS).present? && !Waha::NomeAutomatico.automatico?(nome, ficha)
     end
   end
@@ -110,6 +116,29 @@ class Waha::PessoasDoGrupo
     telefones = telefones_de(participante)
     codigos = [participante['id'], participante['pn']].compact
     contatos.values_at(*codigos, *telefones).compact.first
+  end
+
+  def codigos_de(participante)
+    [participante['id'], participante['pn']].compact.map(&:downcase)
+  end
+
+  # { código => nome } de quem falou no grupo, pela 1ª linha que o conector grava na mensagem recebida
+  # (Waha::QuemFalouNoGrupo). Vale o nome da mensagem mais recente: a pessoa pode ter trocado o do perfil.
+  def nomes_das_mensagens
+    @nomes_das_mensagens ||= linhas_das_mensagens.each_with_object({}) do |linha, por_codigo|
+      quem = Waha::QuemFalouNoGrupo.quem_da_linha(linha.to_s.chomp)
+      next if quem.nil? || Waha::QuemFalouNoGrupo.sem_nome?(quem)
+
+      por_codigo[quem[:codigo].downcase] ||= quem[:nome]
+    end
+  end
+
+  def linhas_das_mensagens
+    conversas = @account.conversations.where(inbox_id: @conversation.inbox_id, contact_id: @conversation.contact_id).select(:id)
+    Message.where(conversation_id: conversas, message_type: :incoming, private: false)
+           .where('content LIKE ?', "#{Message.sanitize_sql_like(Waha::QuemFalouNoGrupo::INICIO)}%")
+           .order(id: :desc).limit(MENSAGENS_LIDAS)
+           .pluck(Arel.sql("split_part(content, E'\\n', 1)"))
   end
 
   def telefones_de(participante)
