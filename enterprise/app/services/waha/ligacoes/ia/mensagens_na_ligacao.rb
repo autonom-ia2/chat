@@ -18,6 +18,12 @@
 # - o que a agente mandou por escrito chegou, foi visto ou ficou para trás (Voz::EntregaNaLigacao): o que só informa
 #   vira contexto; o que dá outro caminho ao cliente (não saiu) vira fala se todos estão calados (senão, contexto, para
 #   a próxima fala). Uma fala pedida por volta, no máximo: a segunda vira contexto.
+#
+# #3711: a foto, o arquivo e o áudio que vão ser lidos ganham o aviso de que chegaram antes da leitura (o documento
+# leva até ~20 s): o contexto vai na hora, e a fala ("chegou, deixa eu ver aqui") sai se todos estão calados, uma vez
+# por sequência. Enquanto a leitura roda e até o comentário da sequência, a espera dela entra no vigia da espera da
+# ferramenta (EsperaDaFerramenta#lembrar_a_espera, com os textos de Leitura): a linha nunca fica mais de ~6 s calada e,
+# passada a janela, ela diz que está demorando um pouco. No comentário, ela não repete que chegou.
 module Waha::Ligacoes::Ia::MensagensNaLigacao
   include Waha::Ligacoes::Ia::EsperaDaFerramenta
 
@@ -34,6 +40,11 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
              '"chegou tudo aqui"). Não faça uma frase por foto e não diga quantas foram se não tiver certeza. Se alguma ' \
              'mensagem for pergunta, responda a pergunta. Se ficou claro que falta uma parte (o verso do documento, uma ' \
              'página), peça só essa parte. Não leia o texto em voz alta, nem número de documento ou de cartão.'.freeze
+  # Depois da leitura (#3711): ela já ouviu que chegou e que a agente ia ver.
+  VISTO = 'Agora, uma vez só: você terminou de ver o que o cliente mandou no WhatsApp (está na conversa). Não comece ' \
+          'dizendo que chegou: vá direto ao que viu, em uma frase, seguindo a regra do que chegou (documento: confira só ' \
+          'o final, um dado por vez). Se ele fez uma pergunta na mensagem, responda. Se ficou claro que falta uma parte, ' \
+          'peça só essa parte. Não leia o texto em voz alta, nem número de documento ou de cartão.'.freeze
 
   private
 
@@ -41,11 +52,36 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
     loop do
       sleep A_CADA
       @falou_nesta_volta = false
-      recebeu = receber(mensagens_novas)
+      recebeu = receber(chegada)
       comentar_a_sequencia if sequencia_acabou?(recebeu)
+      @lendo = nil if @sequencia.nil?
       entregas.each { |novidade| avisar(novidade) }
     end
   end
+
+  # As mensagens novas e a leitura delas. O que vai ser aberto ganha o aviso antes da leitura (#3711).
+  def chegada
+    novas = mensagens_novas
+    return Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.mensagens.empty?
+
+    abrindo(novas.a_abrir) if novas.a_abrir
+    ler(novas)
+  end
+
+  # O contexto vai sempre (se o cliente perguntar, ela sabe); a fala, uma vez por sequência e só com todos calados.
+  # Falando alguém, o vigia da espera dá a fala aos ~3,5 s de linha calada (Leitura::ESPERA).
+  def abrindo(o_que)
+    @lendo ||= Leitura::Espera.comecar(relogio)
+    para_a_voz { |voz| voz.chegou([Autonomia::Agents::Voz::ChegouNaLigacao.sistema(format(Leitura::CHEGANDO, o_que: o_que))]) }
+    return if @lendo.avisada || !todos_calados?
+
+    @lendo.avisada = true
+    @ultima_atividade = relogio
+    falar(format(Leitura::CHEGOU, o_que: o_que))
+  end
+
+  # A espera da leitura, para o vigia da espera (EsperaDaFerramenta#lembrar_a_espera) e para o vigia do silêncio.
+  def esperas = [*super, @lendo].compact
 
   # Verdadeiro quando chegou algo nesta volta.
   def receber(chegada)
@@ -74,8 +110,14 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
   def comentar_a_sequencia
     quantas = @sequencia[:quantas]
     @sequencia = nil
-    falar(quantas > 1 ? format(CHEGARAM, quantas: quantas) : CHEGOU) if todos_calados?
+    lida = @lendo
+    @lendo = nil
+    return unless todos_calados?
+
+    falar(lida ? VISTO : comentario(quantas))
   end
+
+  def comentario(quantas) = quantas > 1 ? format(CHEGARAM, quantas: quantas) : CHEGOU
 
   def avisar(novidade)
     return falar(novidade.texto) if novidade.falar && todos_calados? && !@falou_nesta_volta
@@ -93,6 +135,14 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
     fora_do_laco { @ligacao.mensagens_novas }
   rescue StandardError => e
     Rails.logger.warn("[voz] não leu as mensagens da conversa call=#{@call_id} #{e.class}")
+    Waha::Ligacoes::Ia::Ligacao::Novas.new(mensagens: [], a_abrir: nil)
+  end
+
+  # A mensagem que não deu para ler fica de fora no Ligacao#itens_da; aqui, só a falha de tudo.
+  def ler(novas)
+    fora_do_laco { @ligacao.ler(novas) }
+  rescue StandardError => e
+    Rails.logger.warn("[voz] não leu o que chegou na conversa call=#{@call_id} #{e.class}")
     Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil)
   end
 

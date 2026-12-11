@@ -27,6 +27,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
         @ligacao = ligacao
         @voz = voz
         @saida = Waha::Ligacoes::Ia::Saida.new
+        @ultima_atividade = relogio
       end
 
       private
@@ -34,8 +35,11 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
       def fora_do_laco = yield
 
       def para_a_voz = yield(@voz)
-    end.new(ligacao, Waha::Ligacoes::Ia::MotorDeVoz::Realtime.new(conexao))
+
+      def relogio = Time.current.to_f
+    end.new(ligacao, voz)
   end
+  let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Realtime.new(conexao) }
   let(:item) { { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'O cliente mandou…' }] } }
   let(:orientadas) { conexao.enviadas.select { |mensagem| mensagem[:type] == 'response.create' } }
   let(:itens_enviados) { conexao.enviadas.select { |mensagem| mensagem[:type] == 'conversation.item.create' } }
@@ -43,7 +47,13 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
   before do
     freeze_time
     allow(ligacao).to receive(:entregas).and_return([])
+    # A consulta acha mensagens só de texto (nada a abrir); o que chegou é o que a leitura devolve (`ler`).
+    allow(ligacao).to receive(:mensagens_novas).and_return(novas)
   end
+
+  def novas(a_abrir = nil) = Waha::Ligacoes::Ia::Ligacao::Novas.new(mensagens: [:mensagem], a_abrir: a_abrir)
+
+  def sem_novas = Waha::Ligacoes::Ia::Ligacao::Novas.new(mensagens: [], a_abrir: nil)
 
   def chegada(quantas = 1, quando: Time.current)
     Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: Array.new(quantas) { item }, quantas: quantas, ultima_em: quando)
@@ -69,7 +79,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
   def novidade(texto, falar:) = Autonomia::Agents::Voz::EntregaNaLigacao::Novidade.new(texto: texto, falar: falar)
 
   it 'o item entra na hora, e o comentário espera o sossego: com todos calados, ela comenta o que chegou' do
-    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
+    allow(ligacao).to receive(:ler).and_return(chegada, nada)
 
     voltas(1)
     expect(conexao.enviadas).to eq([{ type: 'conversation.item.create', item: item }])
@@ -80,7 +90,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
   # #3642 M2: frente e verso da CNH viram um comentário só.
   it 'duas fotos seguidas: os dois itens entram e ela comenta o conjunto uma vez só' do
-    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, chegada(quando: 2.seconds.from_now), nada, nada)
+    allow(ligacao).to receive(:ler).and_return(chegada, chegada(quando: 2.seconds.from_now), nada, nada)
 
     voltas(4)
 
@@ -90,7 +100,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
   # A leitura da frente levou mais que o sossego: o verso, que chegou nesse meio tempo, entra no mesmo comentário.
   it 'a foto que chega enquanto a anterior é lida entra no mesmo comentário' do
-    allow(ligacao).to receive(:mensagens_novas).and_return(chegada(quando: 4.seconds.ago), chegada(quando: 1.second.from_now), nada, nada)
+    allow(ligacao).to receive(:ler).and_return(chegada(quando: 4.seconds.ago), chegada(quando: 1.second.from_now), nada, nada)
 
     voltas(4)
 
@@ -99,7 +109,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
   it 'quem manda sem parar ganha o comentário do que chegou no teto, sem esperar o fim' do
     chegadas = Array.new(10) { |i| chegada(quando: (2 * (i + 1)).seconds.from_now) }
-    allow(ligacao).to receive(:mensagens_novas).and_return(*chegadas)
+    allow(ligacao).to receive(:ler).and_return(*chegadas)
 
     voltas(9)
 
@@ -108,7 +118,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
   end
 
   it 'com o cliente falando no fim da sequência, o item entra sem pedir resposta (ninguém é cortado)' do
-    allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
+    allow(ligacao).to receive(:ler).and_return(chegada, nada)
     ponte.cliente_falando = true
 
     voltas(2)
@@ -117,7 +127,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
   end
 
   it 'nada novo: não manda nada' do
-    allow(ligacao).to receive(:mensagens_novas).and_return(nada)
+    allow(ligacao).to receive(:ler).and_return(nada)
 
     voltas(2)
 
@@ -133,7 +143,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
   end
 
   describe 'o que a agente mandou por escrito (#3642 M2)' do
-    before { allow(ligacao).to receive(:mensagens_novas).and_return(nada) }
+    before { allow(ligacao).to receive(:ler).and_return(nada) }
 
     it 'o que só informa (chegou, foi visto) vira contexto, sem fala' do
       allow(ligacao).to receive(:entregas).and_return([novidade('já chegou', falar: false)], [])
@@ -163,13 +173,83 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
     end
 
     it 'uma fala por volta, no máximo: o comentário do que chegou vem primeiro e o aviso vira contexto' do
-      allow(ligacao).to receive(:mensagens_novas).and_return(chegada, nada)
+      allow(ligacao).to receive(:ler).and_return(chegada, nada)
       allow(ligacao).to receive(:entregas).and_return([], [novidade('não saiu', falar: true)])
 
       voltas(2)
 
       expect(orientadas).to eq([orientacao(described_class::CHEGOU)])
       expect(itens_enviados.last[:item]).to eq(Autonomia::Agents::Voz::ChegouNaLigacao.sistema('não saiu'))
+    end
+  end
+
+  # #3711 — a leitura do documento leva até ~20 s: ela diz na hora que chegou e não deixa a linha calada enquanto lê.
+  describe 'o que vai ser aberto (#3711)' do
+    let(:voz) { instance_double(Waha::Ligacoes::Ia::MotorDeVoz::Live, orientar: nil, chegou: nil) }
+    let(:leitura) { Waha::Ligacoes::Ia::MensagensNaLigacao::Leitura }
+
+    def esperas = ponte.send(:esperas)
+
+    def contexto(texto) = Autonomia::Agents::Voz::ChegouNaLigacao.sistema(texto)
+
+    it 'frente e verso: diz uma vez, antes da leitura, que chegou e vai ver; no comentário, não repete que chegou', :aggregate_failures do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'), novas('uma foto'), sem_novas, sem_novas)
+      chegadas = [chegada, chegada(quando: 2.seconds.from_now)]
+      allow(ligacao).to receive(:ler) do
+        # Antes da leitura, a fala já foi pedida.
+        expect(voz).to have_received(:orientar).with(format(leitura::CHEGOU, o_que: 'uma foto'))
+        chegadas.shift
+      end
+
+      voltas(4)
+
+      expect(voz).to have_received(:orientar).with(format(leitura::CHEGOU, o_que: 'uma foto')).once
+      expect(voz).to have_received(:orientar).with(described_class::VISTO).once
+      expect(voz).to have_received(:orientar).twice
+      expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'uma foto'))]).twice
+      expect(esperas).to be_empty
+    end
+
+    it 'com o cliente falando, só o contexto; a leitura segura o silêncio e a fala sai aos ~3,5 s de linha calada', :aggregate_failures do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('um arquivo'), sem_novas)
+      ponte.cliente_falando = true
+      allow(ligacao).to receive(:ler) do
+        expect(ponte.send(:esperando_o_sistema?)).to be(true)
+        ponte.send(:lembrar_a_espera)
+        ponte.cliente_falando = false
+        travel described_class::FALA_DEPOIS.seconds
+        ponte.send(:lembrar_a_espera)
+        chegada
+      end
+
+      voltas(1)
+
+      expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'um arquivo'))])
+      expect(voz).not_to have_received(:orientar).with(format(leitura::CHEGOU, o_que: 'um arquivo'))
+      expect(voz).to have_received(:orientar).with(leitura::ESPERA[0], lembrete: true).once
+    end
+
+    it 'a leitura que passa da janela: ela diz uma vez que está demorando um pouco, sem jargão' do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'), sem_novas)
+      allow(ligacao).to receive(:ler) do
+        travel leitura::JANELA.seconds
+        2.times { ponte.send(:lembrar_a_espera) }
+        chegada
+      end
+
+      voltas(1)
+
+      expect(voz).to have_received(:orientar).with(leitura::JANELA_PASSOU, lembrete: true).once
+      expect(leitura::JANELA_PASSOU).to include('Sem falar em sistema, leitura')
+    end
+
+    it 'a leitura que não trouxe nada não deixa a espera presa' do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'))
+      allow(ligacao).to receive(:ler).and_return(nada)
+
+      voltas(1)
+
+      expect(esperas).to be_empty
     end
   end
 end

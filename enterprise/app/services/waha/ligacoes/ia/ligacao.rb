@@ -24,6 +24,8 @@ class Waha::Ligacoes::Ia::Ligacao
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
 
   Chegada = Data.define(:itens, :quantas, :ultima_em)
+  # As mensagens novas, ainda sem ler, e o que delas vai ser aberto agora ("uma foto"; nil sem nada a abrir, #3711).
+  Novas = Data.define(:mensagens, :a_abrir)
 
   attr_reader :call, :agent, :chave
 
@@ -140,16 +142,27 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
-  # As mensagens que o cliente mandou desde a última olhada: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e
-  # quando chegou a última (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). Uma
-  # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
+  # As mensagens que o cliente mandou desde a última olhada, ainda sem ler: uma consulta pelo índice da conversa. Junto,
+  # o que delas vai ser aberto agora (Voz::ChegouNaLigacao.a_abrir): a Ponte avisa a voz antes da leitura, que pode
+  # levar até ~20 s (#3711).
   def mensagens_novas
     novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
                  .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
-    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.empty?
+    return Novas.new(mensagens: [], a_abrir: nil) if novas.empty?
 
     @vista = novas.last.id
-    Chegada.new(itens: novas.flat_map { |mensagem| itens_da(mensagem) }, quantas: novas.size, ultima_em: novas.last.created_at)
+    Novas.new(mensagens: novas, a_abrir: Autonomia::Agents::Voz::ChegouNaLigacao.a_abrir(novas, agent: @agent))
+  end
+
+  # A leitura das mensagens novas: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e quando chegou a última
+  # (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). A leitura de mídia que faltar
+  # acontece aqui, fora do laço.
+  def ler(novas)
+    mensagens = novas.mensagens
+    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if mensagens.empty?
+
+    Chegada.new(itens: mensagens.flat_map { |mensagem| itens_da(mensagem) }, quantas: mensagens.size,
+                ultima_em: mensagens.last.created_at)
   end
 
   # O que a agente mandou por escrito nesta ligação chegou, foi visto ou ficou para trás (#3642 M2, Voz::EntregaNaLigacao).
@@ -158,12 +171,14 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
-  # a responde depois da ligação.
+  # a responde depois da ligação. A que trazia anexo vira o aviso de que não abriu (#3711): a voz já disse que chegou e
+  # que ia ver, e assim pede o dado falado em vez de ficar sem resposta.
   def itens_da(mensagem)
     Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent, live: live?)
   rescue StandardError => e
     Rails.logger.warn("[voz] mensagem não chegou à ligação call=#{@call.id} message=#{mensagem.id} #{e.class}")
-    []
+    nao_abriu = Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura]
+    mensagem.attachments.any? ? [Autonomia::Agents::Voz::ChegouNaLigacao.sistema(nao_abriu)] : []
   end
 
   # A ligação terminou bem (a agente se despediu ou o cliente desligou): o turno de depois manda por escrito o combinado e
