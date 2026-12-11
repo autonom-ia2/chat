@@ -191,7 +191,8 @@ const motivoDoMaterial = computed(
 const atencao = computed(
   () => estadoDoMaterial(material.value) === ESTADO_MATERIAL.ATENCAO
 );
-// Sem motivo conhecido (material de antes do #3532): o texto e o "Mandar outro" de sempre da linha.
+// Sem motivo conhecido (material de antes do #3532): o texto de sempre da linha, com as duas saídas que ele cita
+// ("Mandar arquivo" e, onde há conversa, "Contar na conversa").
 const tituloDoMaterial = computed(() => {
   if (motivoDoMaterial.value) return t(motivoDoMaterial.value.titulo);
   if (atencao.value) return t('AGENTS.JORNADA.PAGINA.SABE.ATENCAO');
@@ -217,12 +218,10 @@ const acoesDoMaterial = computed(() =>
         acao,
         rotulo: t(ROTULO_DA_ACAO[acao]),
       }))
-    : [
-        {
-          acao: ACAO.ARQUIVO,
-          rotulo: t('AGENTS.JORNADA.PAGINA.SABE.MANDAR_OUTRO'),
-        },
-      ]
+    : [ACAO.ARQUIVO, ...(props.podeContar ? [ACAO.CONTAR] : [])].map(acao => ({
+        acao,
+        rotulo: t(ROTULO_DA_ACAO[acao]),
+      }))
 );
 const AO_AGIR = {
   [ACAO.CONTAR]: () => emit('corrigir'),
@@ -252,6 +251,13 @@ const TEXTOS_DO_SITE = {
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TITULO', d, d.caiu),
   caiuTexto: d =>
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO', d, d.caiu),
+  // #3672 — onde não há conversa (agente de cotação), o passo é ler de novo ou mandar um arquivo.
+  caiuTextoSemConversa: d =>
+    t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO_SEM_CONVERSA',
+      d,
+      d.caiu
+    ),
 };
 const dadosDoSite = computed(() => ({
   site: site.value.dominio,
@@ -274,7 +280,11 @@ const titulo = computed(() => {
 const texto = computed(() => {
   if (material.value) return textoDoMaterial.value;
   if (!site.value) return textos.value.texto(dados.value);
-  if (caiuDeNovo.value) return TEXTOS_DO_SITE.caiuTexto(dadosDoSite.value);
+  if (caiuDeNovo.value) {
+    return props.podeContar
+      ? TEXTOS_DO_SITE.caiuTexto(dadosDoSite.value)
+      : TEXTOS_DO_SITE.caiuTextoSemConversa(dadosDoSite.value);
+  }
   return site.value.peloTamanho
     ? TEXTOS_DO_SITE.tamanho(dadosDoSite.value)
     : TEXTOS_DO_SITE.paginas(dadosDoSite.value);
@@ -483,7 +493,7 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             }}
           </AgenteBotao>
         </template>
-        <template v-else-if="caiuDeNovo">
+        <template v-else-if="caiuDeNovo && podeContar">
           <AgenteBotao data-acao="contar" @click="emit('corrigir')">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.ACAO.CONTAR') }}
           </AgenteBotao>
@@ -494,6 +504,22 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             @click="emit('lerDeNovo', fonte)"
           >
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
+          </AgenteBotao>
+        </template>
+        <template v-else-if="caiuDeNovo">
+          <AgenteBotao
+            data-acao="ler"
+            icone="i-lucide-rotate-cw"
+            @click="emit('lerDeNovo', fonte)"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
+          </AgenteBotao>
+          <AgenteBotao
+            data-acao="mandar-novo"
+            variante="contorno"
+            @click="emit('mandarNovo')"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.ACAO.ARQUIVO') }}
           </AgenteBotao>
         </template>
         <div v-else-if="site" class="flex flex-col items-start gap-1">

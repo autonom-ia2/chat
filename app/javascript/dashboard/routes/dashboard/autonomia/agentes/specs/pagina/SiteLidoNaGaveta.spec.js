@@ -344,6 +344,7 @@ describe('site lido inteiro', () => {
         ],
         nome: 'Bia',
         podeGerenciar: true,
+        podeContar: true,
       },
     });
     expect(wrapper.get('[data-titulo]').text()).toBe(

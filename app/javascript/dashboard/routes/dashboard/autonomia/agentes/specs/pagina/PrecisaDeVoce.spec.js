@@ -191,21 +191,55 @@ describe('o cartão do material que só a linha mostrava', () => {
     wrapper.unmount();
   });
 
-  it('without a known reason, the text and the "Mandar outro" of the line', async () => {
-    const wrapper = cartao({
+  it('without a known reason, the text of the line and the two ways out it names', async () => {
+    const fonte = {
       id: 21,
       source_type: 'file',
       reference: 'antigo.pdf',
       status: 'failed',
-    });
+    };
+    const wrapper = cartao(fonte);
     expect(wrapper.get('[data-titulo]').text()).toBe(
       'AGENTS.JORNADA.PAGINA.SABE.FALHA_ARQUIVO'
     );
-    expect(wrapper.get('[data-acoes]').text()).toBe(
-      'AGENTS.JORNADA.PAGINA.SABE.MANDAR_OUTRO'
-    );
+    expect(
+      wrapper
+        .findAll('[data-acoes] button')
+        .map(botao => botao.attributes('data-acao'))
+    ).toEqual(['arquivo', 'contar']);
     await wrapper.get('[data-acao="arquivo"]').trigger('click');
     expect(wrapper.emitted('mandarOutro')).toEqual([[21]]);
+    wrapper.unmount();
+    // Sem a conversa, só o arquivo.
+    const semConversa = cartao(fonte, { podeContar: false });
+    expect(
+      semConversa
+        .findAll('[data-acoes] button')
+        .map(botao => botao.attributes('data-acao'))
+    ).toEqual(['arquivo']);
+    semConversa.unmount();
+  });
+
+  // Codex — no agente de cotação não há conversa: "Contar na conversa" não levaria a lugar nenhum.
+  it('the site page that did not open again, without the conversation: read again or send a file', async () => {
+    const { fontes } = cenarioPrecisaDeVoce(AGORA);
+    const [caiu] = oQuePrecisaDeVoce({ fontes, agora: AGORA });
+    const wrapper = mount(UmProblemaPorVez, {
+      props: { problemas: [caiu], nome: 'Bia', podeGerenciar: true },
+    });
+    expect(wrapper.get('[data-texto]').text()).toBe(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO_SEM_CONVERSA'
+    );
+    expect(
+      wrapper
+        .findAll('[data-acoes] button')
+        .map(botao => botao.attributes('data-acao'))
+    ).toEqual(['ler', 'mandar-novo']);
+    await wrapper.get('[data-acao="ler"]').trigger('click');
+    await wrapper.get('[data-acao="mandar-novo"]').trigger('click');
+    expect(wrapper.emitted('lerDeNovo')).toEqual([[5]]);
+    expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
+    expect(wrapper.emitted('corrigir')).toBeUndefined();
     wrapper.unmount();
   });
 
