@@ -36,7 +36,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(described_class.do_apoio(described_class.juntar(partes))).to include('R$ 360 no total')
 
       cortadas = partes.merge(mensagens: [])
-      expect(Autonomia::Agents::Voz::CabeNoLive.cortar!(cortadas, 1)).to eq(:contexto)
+      expect(Autonomia::Agents::Voz::CabeNoLive.cortar!(cortadas, 1)).to eq(['contexto', partes[:contexto].bytesize])
       expect(described_class.juntar(cortadas)).not_to include('R$ 360')
       expect(described_class.juntar(cortadas)).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO)
     end
