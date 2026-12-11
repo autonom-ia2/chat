@@ -38,7 +38,7 @@ describe('MaterialLinha com o motivo do servidor', () => {
     expect(wrapper.find('[data-mandar-outro]').exists()).toBe(false);
     // #3675 — depois de contar, o site sai por "Já contei, pode tirar este site" (quem usa confirma).
     await acoes[2].trigger('click');
-    expect(wrapper.emitted('tirar')[0]).toEqual([site('site_fechado')]);
+    expect(wrapper.emitted('jaContei')[0]).toEqual([site('site_fechado')]);
   });
 
   // #3675 — amarelo é "precisa de você": a nova leitura marcada é o sistema tentando, e a linha fica neutra.
@@ -58,7 +58,7 @@ describe('MaterialLinha com o motivo do servidor', () => {
   it('when the card above shows this material, the line keeps the name and points to the card', () => {
     const wrapper = montar(site('site_fechado'), {
       podeContar: true,
-      noCartao: true,
+      noCartao: 'motivo',
     });
     expect(wrapper.get('[data-estado-texto]').text()).toBe(
       `${M}.SITE_FECHADO.TITULO`
@@ -70,6 +70,13 @@ describe('MaterialLinha com o motivo do servidor', () => {
     );
     expect(wrapper.text()).toContain('rodrigovictor.ai');
     expect(wrapper.text()).not.toContain('https://');
+    // O cartão acima é de outro passo (a página do site que não abriu): o motivo fica na linha.
+    const outro = montar(site('site_fechado'), {
+      podeContar: true,
+      noCartao: 'caiu',
+    });
+    expect(outro.find('[data-problema]').exists()).toBe(true);
+    expect(outro.find('[data-passo-no-cartao]').exists()).toBe(false);
   });
 
   it('without the conversation, no button leads to it and the text says to send a file', () => {

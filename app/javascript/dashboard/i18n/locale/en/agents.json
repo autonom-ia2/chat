@@ -1587,6 +1587,8 @@
           "TIRAR": "Remove",
           "TIRAR_TITULO": "Remove {nome}?",
           "TIRAR_TEXTO": "{agente} stops using what is in it.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} could not read this site, so nothing changes in the service. What you told it in the conversation stays.",
+          "TIRAR_O_SITE": "Remove the site",
           "ERRO": "Could not save right now.",
           "ERRO_GARANTIA": "Nothing changed.",
           "LER_ERRO": "Could not show the files and websites right now.",
@@ -2119,7 +2121,9 @@
             },
             "AVISO": {
               "LER": "I asked to read {material} again. The list below shows when it is done.",
-              "ARQUIVO": "I got the file. I am reading it, and {agente} starts using it as soon as I finish."
+              "ARQUIVO": "I got the file. I am reading it, and {agente} starts using it as soon as I finish.",
+              "ARQUIVO_NO_LUGAR": "I got the file, and it takes the place of {material}. I am reading it, and {agente} starts using it as soon as I finish.",
+              "TIRADO": "I removed {material}. {agente} keeps what you told it in the conversation."
             },
             "QUEM_CUIDA": "{n} thing in the material needs whoever manages the account. {agente} keeps answering with the rest. | {n} things in the material need whoever manages the account. {agente} keeps answering with the rest."
           },

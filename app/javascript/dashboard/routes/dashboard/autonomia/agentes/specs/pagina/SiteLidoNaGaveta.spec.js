@@ -356,7 +356,7 @@ describe('site lido inteiro', () => {
       wrapper.findAll('[data-acao]').map(acao => acao.attributes('data-acao'))
     ).toEqual(['contar', 'ler']);
     await wrapper.get('[data-acao="ler"]').trigger('click');
-    expect(wrapper.emitted('lerDeNovo')[0]).toEqual([9]);
+    expect(wrapper.emitted('lerDeNovo')[0]).toEqual([9, 'site-caiu-9']);
     expect(wrapper.find('[data-continua]').exists()).toBe(false);
   });
 

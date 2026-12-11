@@ -51,12 +51,19 @@ export const dominioDoSite = endereco => {
 
 // #3675 — "https://www.loja.com.br/precos/?utm_source=ig" → "loja.com.br/precos": o site que não foi lido inteiro (não
 // deu para ler, ou foi lido antes do #3543) aparece sem https://, www nem ?utm=. O caminho fica, para duas páginas do
-// mesmo site não virarem o mesmo nome.
+// mesmo site não virarem o mesmo nome. Pelo mesmo motivo a busca fica (`?page_id=2` e `?page_id=5` são páginas
+// diferentes); só saem as marcas de campanha, que não mudam a página.
+const MARCAS_DE_CAMPANHA = ['fbclid', 'gclid'];
+const ehMarcaDeCampanha = nome =>
+  nome.startsWith('utm_') || MARCAS_DE_CAMPANHA.includes(nome);
 export const enderecoCurto = endereco => {
   try {
-    const { pathname } = new URL(endereco);
+    const { pathname, searchParams } = new URL(endereco);
     const caminho = pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
-    return `${dominioDoSite(endereco)}${caminho}`;
+    const busca = new URLSearchParams(
+      [...searchParams].filter(([nome]) => !ehMarcaDeCampanha(nome))
+    ).toString();
+    return `${dominioDoSite(endereco)}${caminho}${busca ? `?${busca}` : ''}`;
   } catch {
     return endereco || '';
   }

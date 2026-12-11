@@ -50,9 +50,11 @@ const emit = defineEmits([
   'lerAsQueFaltaram',
   'lerDeNovo',
   'tirar',
+  // #3675 — "Já contei, pode tirar este site": quem mostra confirma com um texto próprio (nada se perde).
+  'jaContei',
   'corrigir',
   'corrigirEndereco',
-  // #3675 — os materiais do cartão que está na tela: a linha deles, na lista abaixo, não repete o passo.
+  // #3675 — o cartão que está na tela (tipo e materiais): a linha deles, na lista abaixo, não repete o passo.
   'mostrando',
 ]);
 
@@ -70,7 +72,10 @@ watch(
   () => atual.value?.id,
   () => {
     escolha.value = null;
-    emit('mostrando', atual.value?.fontes || []);
+    emit('mostrando', {
+      tipo: atual.value?.tipo || '',
+      fontes: atual.value?.fontes || [],
+    });
   },
   { immediate: true }
 );
@@ -234,7 +239,7 @@ const AO_AGIR = {
   [ACAO.ARQUIVO]: id => emit('mandarOutro', id),
   [ACAO.FOTO]: id => emit('mandarOutro', id),
   [ACAO.ENDERECO]: id => emit('corrigirEndereco', id),
-  [ACAO.LER]: id => emit('lerDeNovo', id),
+  [ACAO.LER]: id => emit('lerDeNovo', id, atual.value.id),
   [ACAO.CREDITO]: () =>
     window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer'),
 };
@@ -444,6 +449,7 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             :key="item.acao"
             :data-acao="item.acao"
             :variante="posicao === 0 ? 'primario' : 'contorno'"
+            :carregando="salvando && item.acao === ACAO.LER"
             @click="agirNoMaterial(item.acao)"
           >
             {{ item.rotulo }}
@@ -452,8 +458,9 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             v-if="jaContei"
             :data-acao="ACAO.JA_CONTEI"
             variante="fantasma"
+            class="-ms-4"
             icone="i-lucide-trash-2"
-            @click="emit('tirar', material.id)"
+            @click="emit('jaContei', material.id)"
           >
             {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
           </AgenteBotao>
@@ -529,7 +536,8 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             data-acao="ler"
             variante="contorno"
             icone="i-lucide-rotate-cw"
-            @click="emit('lerDeNovo', fonte)"
+            :carregando="salvando"
+            @click="emit('lerDeNovo', fonte, atual.id)"
           >
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
           </AgenteBotao>
@@ -538,7 +546,8 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
           <AgenteBotao
             data-acao="ler"
             icone="i-lucide-rotate-cw"
-            @click="emit('lerDeNovo', fonte)"
+            :carregando="salvando"
+            @click="emit('lerDeNovo', fonte, atual.id)"
           >
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
           </AgenteBotao>
@@ -589,7 +598,7 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
       <div class="flex flex-wrap items-center justify-between gap-2">
         <!-- No site, o texto do cartão já diz o que {agente} usa: o rodapé repetiria. -->
         <span v-if="site" aria-hidden="true" />
-        <p v-else data-continua class="m-0 text-xs text-n-slate-11">
+        <p v-else data-continua class="m-0 text-sm text-n-slate-11">
           {{
             atual.aviso
               ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA_AVISO', {

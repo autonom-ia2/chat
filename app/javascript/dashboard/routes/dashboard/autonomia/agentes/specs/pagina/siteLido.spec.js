@@ -148,6 +148,10 @@ describe('siteLido', () => {
     const curto = reference =>
       nomeDaFonte({ source_type: 'link', reference, status: 'failed' });
     expect(curto('https://www.loja.com.br/')).toBe('loja.com.br');
+    // A busca que muda a página fica: duas páginas do mesmo site não viram o mesmo nome.
+    expect(curto('https://loja.com.br/?page_id=2&fbclid=x')).toBe(
+      'loja.com.br?page_id=2'
+    );
     expect(curto('https://loja.com.br/precos/?utm_source=ig')).toBe(
       'loja.com.br/precos'
     );

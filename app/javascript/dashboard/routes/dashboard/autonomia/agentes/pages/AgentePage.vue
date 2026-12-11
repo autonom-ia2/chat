@@ -564,6 +564,9 @@ watch(listaDeFontes, lista => {
   const naLista = continuadosNaLista(lista);
   continuados.value = continuados.value.filter(id => !naLista.has(id));
 });
+// O material que a gaveta pediu para ler de novo: sai da fila enquanto a leitura não volta (a gaveta avisa quando ela
+// volta ou desiste, e ao fechar).
+const relendo = ref([]);
 // O material do contratado é nosso: a gaveta não mostra a fila, e o quadro não conta.
 const filaDoMaterial = computed(() =>
   fase2.value && !contratado.value
@@ -572,6 +575,7 @@ const filaDoMaterial = computed(() =>
         problemas: comConferencias.value ? conferencias.problemas.value : [],
         agora: relogioDaPagina.value,
         continuados: continuados.value,
+        relendo: relendo.value,
       })
     : []
 );
@@ -1233,6 +1237,7 @@ const tirarPergunta = id => {
         @corrigir="corrigirDoMaterial"
         @reler="lerFontes"
         @continuou="continuou"
+        @relendo="relendo = $event"
         @pergunta-resolvida="tirarPergunta"
       />
       <GavetaOndeQuandoFase2

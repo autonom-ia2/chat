@@ -1587,6 +1587,8 @@
           "TIRAR": "Tirar",
           "TIRAR_TITULO": "Tirar {nome}?",
           "TIRAR_TEXTO": "{agente} deixa de usar o que está nele.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} não conseguia ler este site, então nada muda no atendimento. O que você contou na conversa continua valendo.",
+          "TIRAR_O_SITE": "Tirar o site",
           "ERRO": "Não deu para salvar agora.",
           "ERRO_GARANTIA": "Nada mudou.",
           "LER_ERRO": "Não deu para mostrar os arquivos e sites agora.",
@@ -2119,7 +2121,9 @@
             },
             "AVISO": {
               "LER": "Pedi para ler {material} de novo. A lista abaixo mostra quando terminar.",
-              "ARQUIVO": "Recebi o arquivo. Estou lendo, e {agente} passa a usar assim que eu terminar."
+              "ARQUIVO": "Recebi o arquivo. Estou lendo, e {agente} passa a usar assim que eu terminar.",
+              "ARQUIVO_NO_LUGAR": "Recebi o arquivo, e ele fica no lugar de {material}. Estou lendo, e {agente} passa a usar assim que eu terminar.",
+              "TIRADO": "Tirei {material}. {agente} segue com o que você contou na conversa."
             },
             "QUEM_CUIDA": "{n} coisa no material precisa de quem cuida da conta. {agente} continua atendendo com o resto. | {n} coisas no material precisam de quem cuida da conta. {agente} continua atendendo com o resto."
           },

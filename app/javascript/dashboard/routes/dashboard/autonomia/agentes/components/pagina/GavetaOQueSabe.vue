@@ -71,6 +71,9 @@ const emit = defineEmits([
   'corrigir',
   // #3543 — "Ler as que faltaram" deu certo: a página tira o site da fila na hora (a continuação ainda não está na lista).
   'continuou',
+  // #3675 — os materiais que a pessoa pediu para ler de novo e ainda não voltaram: a página os tira da fila (a leitura é
+  // o sistema trabalhando), e o cartão avança na hora.
+  'relendo',
 ]);
 
 const { t } = useI18n();
@@ -108,10 +111,21 @@ const problemas = computed(() => (escreve.value ? props.fila : []));
 const quemCuida = computed(() =>
   escreve.value || props.somenteLeitura ? 0 : props.fila.length
 );
-// #3675 — os materiais do cartão que está na tela: a linha deles não repete o texto e os botões.
-const mostrando = ref([]);
+// #3675 — o cartão que está na tela: a linha do material dele não repete o texto e os botões. Só sai da linha o passo que
+// o cartão traz: o da leitura que não serviu (`motivo`) ou o da página do site que não abriu (`caiu`). Um cartão de
+// outro problema (duplicado, contradição, páginas de fora) deixa a linha inteira, com as saídas dela.
+const PASSO_DO_CARTAO = {
+  material: 'motivo',
+  ocr: 'motivo',
+  vazio: 'motivo',
+  sem_cabecalho: 'motivo',
+  site_caiu: 'caiu',
+};
+const cartao = ref({ tipo: '', fontes: [] });
 const noCartao = fonte =>
-  problemas.value.length > 0 && mostrando.value.includes(fonte.id);
+  problemas.value.length > 0 && cartao.value.fontes.includes(fonte.id)
+    ? PASSO_DO_CARTAO[cartao.value.tipo] || ''
+    : '';
 // O estado da linha é o da leitura e da revisão. Duplicado, contradição e páginas de fora não reprovam: o material
 // continua em uso e o que pede a pessoa fica no cartão "um problema por vez", não na linha.
 const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
@@ -141,9 +155,23 @@ const resumo = computed(() => {
     : '';
 });
 
+// O aviso do cartão: o que a saída escolhida fez. O cartão passa para o próximo (ou some), e sem o aviso a pessoa não
+// saberia se deu certo: ele fica no lugar do cartão, é anunciado (role="status") e recebe o foco, que senão cairia no
+// começo da página. #3543 — "Ler as que faltaram"; #3675 — "Ler de novo", o arquivo mandado pelo cartão e o site tirado
+// pelo "Já contei". Toda ação nova o apaga.
+const avisoDoCartao = ref(null);
+const textoDoAviso = ref(null);
+const avisar = async (texto, icone) => {
+  avisoDoCartao.value = { texto, icone };
+  await nextTick();
+  textoDoAviso.value?.focus();
+};
+
 const salvar = async acao => {
   salvando.value = true;
   falhaSalvar.value = null;
+  // Uma ação nova: o aviso da anterior já não vale (e não fica ao lado de um erro desta).
+  avisoDoCartao.value = null;
   try {
     await acao();
     adicionando.value = false;
@@ -245,16 +273,6 @@ const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
   });
 };
 
-// O aviso do cartão: o que a saída escolhida fez. O cartão passa para o próximo (ou some), e sem o aviso a pessoa não
-// saberia se deu certo: ele fica no lugar do cartão, é anunciado (role="status") e recebe o foco, que senão cairia no
-// começo da página. #3543 — "Ler as que faltaram"; #3675 — "Ler de novo" e o arquivo mandado pelo cartão.
-const avisoDoCartao = ref(null);
-const textoDoAviso = ref(null);
-const avisar = async (texto, icone) => {
-  avisoDoCartao.value = { texto, icone };
-  await nextTick();
-  textoDoAviso.value?.focus();
-};
 // #3675 — o arquivo pedido pelo cartão: ao subir, um aviso diz o que acontece, porque o cartão passa para o próximo.
 const arquivoDoCartao = ref(false);
 const escolherArquivo = (
@@ -288,14 +306,19 @@ const aoEscolherArquivo = evento => {
     return;
   }
   trocarNaGaveta(trocando, { file: arquivo }, () => {
-    if (doCartao) {
-      avisar(
-        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO', {
-          agente: props.nome,
-        }),
-        'i-lucide-file-check'
-      );
-    }
+    if (!doCartao) return;
+    // Mandado no lugar de um material, o aviso diz qual saiu: senão ele sumiria da lista sem explicação.
+    avisar(
+      trocando
+        ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO_NO_LUGAR', {
+            agente: props.nome,
+            material: nomeDaFonte(trocando),
+          })
+        : t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO', {
+            agente: props.nome,
+          }),
+      'i-lucide-file-check'
+    );
   });
 };
 
@@ -386,6 +409,15 @@ const acompanharLeitura = () => {
 
 watch(lista, acompanharLeitura);
 onBeforeUnmount(() => clearTimeout(relogioReleitura));
+// A página tira da fila o que está sendo lido de novo; fechada a gaveta, a marca some e o material volta a contar.
+const idsRelendo = computed(() =>
+  lista.value.filter(fonte => fonte.id in relendo.value).map(({ id }) => id)
+);
+watch(
+  () => idsRelendo.value.join(),
+  () => emit('relendo', idsRelendo.value)
+);
+onBeforeUnmount(() => emit('relendo', []));
 
 // #3532 — na hora da nova leitura sozinha, a página relê a lista: sem isso a linha ficaria em "vou tentar de novo às
 // 15:40" depois de o material já ter sido lido (a store não relê sozinha um material que falhou).
@@ -442,12 +474,31 @@ const pedirSoAColada = fonte => {
 };
 const usarSoAColada = () => relerSite(soAColada.value, { soAColada: true });
 
-const pedirTirar = fonte => {
+// #3675 — `jaContei`: o site que não deixava ler, tirado depois de a pessoa contar na conversa o que havia nele. O
+// diálogo diz que nada muda no atendimento (o "Tirar" comum diz que {agente} deixa de usar o que está nele), e depois um
+// aviso confirma, porque o cartão e a linha somem.
+const tirandoJaContei = ref(false);
+const pedirTirar = (fonte, { jaContei = false } = {}) => {
+  avisoDoCartao.value = null;
   tirando.value = fonte;
+  tirandoJaContei.value = jaContei;
   dialogoTirar.value?.abrir();
 };
+const pedirJaContei = fonte => pedirTirar(fonte, { jaContei: true });
 
-const tirar = () => remover(tirando.value);
+const tirar = async () => {
+  const fonte = tirando.value;
+  const jaContei = tirandoJaContei.value;
+  await remover(fonte);
+  if (!jaContei) return;
+  avisar(
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.TIRADO', {
+      agente: props.nome,
+      material: nomeDaFonte(fonte),
+    }),
+    'i-lucide-check'
+  );
+};
 
 // #1426 (4b) — as saídas do cartão "um problema por vez". Mandar outro troca o material (como no "Mandar outro" da
 // linha); mandar novo (páginas de fora) acrescenta um arquivo sem tirar o lido. Escolha que o servidor recusa (o
@@ -457,6 +508,7 @@ const erroConferencia = ref('');
 const resolver = async (problemaId, escolha) => {
   resolvendo.value = problemaId;
   erroConferencia.value = '';
+  avisoDoCartao.value = null;
   try {
     await props.conferencias.resolver(problemaId, escolha);
   } catch (erro) {
@@ -498,10 +550,13 @@ const lerAsQueFaltaram = async (id, problemaId) => {
   });
   resolvendo.value = '';
 };
-const lerDeNovoDoProblema = id => {
+// O botão mostra que está pedindo (um segundo toque não pede outra leitura); pedida, o material sai da fila (`relendo`)
+// e o cartão avança, com o aviso no lugar dele.
+const lerDeNovoDoProblema = async (id, problemaId) => {
   const fonte = fontePorId(id);
-  if (!fonte) return;
-  salvar(async () => {
+  if (!fonte || resolvendo.value) return;
+  resolvendo.value = problemaId;
+  await salvar(async () => {
     await relerSite(fonte);
     await avisar(
       t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.LER', {
@@ -510,8 +565,10 @@ const lerDeNovoDoProblema = id => {
       'i-lucide-rotate-cw'
     );
   });
+  resolvendo.value = '';
 };
 const tirarDoProblema = id => pedirTirar(fontePorId(id));
+const jaConteiDoProblema = id => pedirJaContei(fontePorId(id));
 const corrigirEnderecoDoProblema = id => corrigirEndereco(fontePorId(id));
 
 // "Tudo certo" só quando as conferências já leram, nada precisa da pessoa e nenhum material ainda está sendo lido ou
@@ -692,9 +749,10 @@ const tudoCerto = computed(
       @ler-as-que-faltaram="lerAsQueFaltaram"
       @ler-de-novo="lerDeNovoDoProblema"
       @tirar="tirarDoProblema"
+      @ja-contei="jaConteiDoProblema"
       @corrigir="emit('corrigir')"
       @corrigir-endereco="corrigirEnderecoDoProblema"
-      @mostrando="mostrando = $event"
+      @mostrando="cartao = $event"
     />
     <template v-if="conferencias">
       <p
@@ -756,6 +814,7 @@ const tudoCerto = computed(
         pode-corrigir-endereco
         @ler-de-novo="lerDeNovo"
         @tirar="pedirTirar"
+        @ja-contei="pedirJaContei"
         @mandar-outro="escolherArquivo"
         @contar="emit('corrigir')"
         @corrigir-endereco="corrigirEndereco"
@@ -806,9 +865,19 @@ const tudoCerto = computed(
           nome: nomeDaFonte(tirando),
         })
       "
-      :texto="t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO', { agente: nome })"
-      :confirmar="t('AGENTS.JORNADA.PAGINA.SABE.TIRAR')"
-      variante="perigo"
+      :texto="
+        tirandoJaContei
+          ? t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO_JA_CONTEI', {
+              agente: nome,
+            })
+          : t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO', { agente: nome })
+      "
+      :confirmar="
+        tirandoJaContei
+          ? t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_O_SITE')
+          : t('AGENTS.JORNADA.PAGINA.SABE.TIRAR')
+      "
+      :variante="tirandoJaContei ? 'primario' : 'perigo'"
       :erro-titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
       :erro-garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
       :executar="tirar"

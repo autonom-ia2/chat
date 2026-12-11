@@ -49,6 +49,18 @@ describe('oQuePrecisaDeVoce', () => {
     ).toEqual([]);
   });
 
+  // #3675 — o material pedido para ler de novo é o sistema trabalhando: sai da fila até a leitura voltar.
+  it('leaves out what is being read again', () => {
+    const { fontes, problemas, esperados } = cenarioPrecisaDeVoce(AGORA);
+    expect(
+      ids(
+        oQuePrecisaDeVoce({ fontes, problemas, agora: AGORA, relendo: [5, 2] })
+      )
+    ).toEqual(
+      esperados.filter(id => !['site-caiu-5', 'material-2'].includes(id))
+    );
+  });
+
   it('drops the card of the pages left out once the rest of the site is being read', () => {
     const fonte = {
       id: 11,
@@ -175,7 +187,84 @@ describe('a gaveta conta como a página', () => {
     await flushPromises();
     expect(
       document.querySelector('[data-aviso-do-cartao]').textContent.trim()
-    ).toBe('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO');
+    ).toBe('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.ARQUIVO_NO_LUGAR');
+    wrapper.unmount();
+  });
+
+  // #3675 — "Já contei": o diálogo diz que nada se perde, e um aviso confirma depois de tirar.
+  it('"Já contei" confirms that nothing is lost and says what it did', async () => {
+    const wrapper = montar({ conferencias: null });
+    document.querySelector('[data-pular]').click();
+    await flushPromises();
+    document.querySelector('[data-pular]').click();
+    await flushPromises();
+    document
+      .querySelector('[data-um-problema] [data-acao="ja_contei"]')
+      .click();
+    await flushPromises();
+    const dialogo = wrapper.findAllComponents({ name: 'DialogoAcao' })[0];
+    expect(dialogo.props('texto')).toBe(
+      'AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO_JA_CONTEI'
+    );
+    expect(dialogo.props('variante')).toBe('primario');
+    await dialogo.props('executar')();
+    await flushPromises();
+    expect(store.dispatch).toHaveBeenCalledWith(
+      'autonomiaSources/remove',
+      expect.objectContaining({ sourceId: 2 })
+    );
+    expect(
+      document.querySelector('[data-aviso-do-cartao]').textContent.trim()
+    ).toBe('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.AVISO.TIRADO');
+    wrapper.unmount();
+  });
+
+  // #3675 — pedido "Ler de novo", a gaveta diz à página o que está sendo lido (a página tira da fila).
+  it('tells the page what is being read again', async () => {
+    const wrapper = montar({ podeContar: false, conferencias: null });
+    document.querySelector('[data-um-problema] [data-acao="ler"]').click();
+    await flushPromises();
+    expect(wrapper.emitted('relendo').at(-1)).toEqual([[5]]);
+    wrapper.unmount();
+    expect(wrapper.emitted('relendo').at(-1)).toEqual([[]]);
+  });
+
+  // #3675 — um cartão de outro passo (páginas de fora) não esconde as saídas da página que não abriu.
+  it('a card about another step keeps the line whole', async () => {
+    const site = {
+      id: 21,
+      source_type: 'link',
+      reference: 'https://loja.com.br',
+      status: 'ready',
+      metadata: {
+        site: {
+          lidas: [{ titulo: 'Loja', url: 'https://loja.com.br' }],
+          caiu: [{ titulo: 'Preços', url: 'https://loja.com.br/precos' }],
+          desistiu: true,
+        },
+      },
+    };
+    const problemas = [
+      { id: 'paginas-21', tipo: 'paginas_de_fora', fontes: [21], total: 9 },
+    ];
+    const wrapper = mount(GavetaOQueSabe, {
+      attachTo: document.body,
+      props: comFila({
+        agente: { id: 7, name: 'Bia' },
+        nome: 'Bia',
+        podeGerenciar: true,
+        podeContar: true,
+        fase2: true,
+        fontes: [site],
+        conferencias: { problemas: ref(problemas), lido: ref(true) },
+      }),
+    });
+    await flushPromises();
+    expect(document.querySelector('[data-acoes-do-caiu]')).toBeNull();
+    document.querySelector('[data-pular]').click();
+    await flushPromises();
+    expect(document.querySelector('[data-no-cartao]')).toBeNull();
+    expect(document.querySelector('[data-acoes-do-caiu]')).not.toBeNull();
     wrapper.unmount();
   });
 
@@ -243,7 +332,7 @@ describe('o cartão do material que só a linha mostrava', () => {
     expect(wrapper.emitted('mandarOutro')).toEqual([[2]]);
     // #3675 — depois de contar, "Já contei, pode tirar este site" (a gaveta confirma antes de tirar).
     await wrapper.get('[data-acao="ja_contei"]').trigger('click');
-    expect(wrapper.emitted('tirar')).toEqual([[2]]);
+    expect(wrapper.emitted('jaContei')).toEqual([[2]]);
     wrapper.unmount();
   });
 
@@ -309,7 +398,7 @@ describe('o cartão do material que só a linha mostrava', () => {
     ).toEqual(['ler', 'mandar-novo']);
     await wrapper.get('[data-acao="ler"]').trigger('click');
     await wrapper.get('[data-acao="mandar-novo"]').trigger('click');
-    expect(wrapper.emitted('lerDeNovo')).toEqual([[5]]);
+    expect(wrapper.emitted('lerDeNovo')).toEqual([[5, 'site-caiu-5']]);
     expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
     expect(wrapper.emitted('corrigir')).toBeUndefined();
     wrapper.unmount();
