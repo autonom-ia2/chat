@@ -4609,7 +4609,8 @@
           "ESGOTOU": "Tap again to try again.",
           "MUDOU_TITULO": "The confirmation changed",
           "SEM_RESPOSTA_TITULO": "We have not received the confirmation yet",
-          "SEM_RESPOSTA": "The connection dropped before the answer, so we do not know yet whether it was saved."
+          "SEM_RESPOSTA": "The connection dropped before the answer, so we do not know yet whether it was saved.",
+          "MUDOU": "The price, the dates or the situation changed. Check again before confirming."
         }
       },
       "CARTAO": {

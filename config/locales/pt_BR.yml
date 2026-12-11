@@ -2349,7 +2349,7 @@ pt_BR:
           texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'
       errors:
         somente_administrador: 'Só quem administra a conta confirma ou para a cobrança. Peça para essa pessoa.'
-        aviso_mudou: 'O preço ou as datas mudaram enquanto a janela estava aberta. Confira de novo e toque em OK.'
+        aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
         liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
         nada_a_parar: 'Não há cobrança confirmada para parar.'
     # #3211 — o agente pronto contratado do catálogo.

@@ -189,6 +189,27 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(achar('[data-janela-falhou]')).toBeNull();
   });
 
+  it('lost answer and the window changed meanwhile: shows the new one and does not send it by itself', async () => {
+    vi.useFakeTimers();
+    const nova = payload({
+      janelas: { aceitar: janela({ versao: 'v1:aceitar:depois-da-parada' }) },
+    });
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({ data: { payload: nova } });
+    api.aceitar.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(api.aceitar).toHaveBeenCalledTimes(1);
+    expect(achar('[data-janela-mudou]').textContent).toContain(
+      'Confira de novo antes de confirmar'
+    );
+  });
+
   it('no answer at all: does not promise nothing changed, says we do not know yet', async () => {
     api.plano
       .mockResolvedValueOnce({ data: { payload: payload() } })

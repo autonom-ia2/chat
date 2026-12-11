@@ -1230,7 +1230,7 @@ en:
           texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'
       errors:
         somente_administrador: 'Only the account administrator confirms or stops the charge. Ask that person.'
-        aviso_mudou: 'The price or the dates changed while the window was open. Check it again and tap OK.'
+        aviso_mudou: 'The price, the dates or the situation changed while the window was open. Check it again before confirming.'
         liberado: 'This account is already released at no charge. There is nothing to confirm.'
         nada_a_parar: 'There is no confirmed charge to stop.'
     # #3211 — the ready-made agent hired from the catalog.

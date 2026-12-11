@@ -97,7 +97,7 @@ const vaiTentar = ref(false);
 // A resposta não chegou (rede, 5xx): o pedido pode ter sido gravado. Antes de dizer o que aconteceu, a janela
 // confere com o servidor. Sem a janela deste tipo, o pedido valeu (ou a situação mudou): a página se atualiza e a
 // janela fecha. Com ela, nada foi gravado. Sem resposta de novo, ainda não sabemos.
-const conferir = async () => {
+const conferir = async enviada => {
   try {
     const { data } = await ContratadosAPI.plano(props.agenteId);
     if (!data.payload.janelas?.[tipo.value]) {
@@ -106,6 +106,12 @@ const conferir = async () => {
       return 'feito';
     }
     receber(data.payload);
+    // Outra versão (o preço, as datas, ou outra pessoa mudou o registro): a nova tentativa sozinha confirmaria o que
+    // a pessoa não leu. A janela nova aparece, como no 409, e só um toque novo confirma.
+    if (janela.value.versao !== enviada) {
+      emit('atualizado', data.payload);
+      return 'mudou';
+    }
     return 'nao_feito';
   } catch {
     return 'sem_resposta';
@@ -118,12 +124,9 @@ const confirmarAgora = async () => {
   vaiTentar.value = false;
   estado.value = 'guardando';
   const enviar = parar.value ? ContratadosAPI.parar : ContratadosAPI.aceitar;
+  const enviada = janela.value.versao;
   try {
-    const { data } = await enviar.call(
-      ContratadosAPI,
-      props.agenteId,
-      janela.value.versao
-    );
+    const { data } = await enviar.call(ContratadosAPI, props.agenteId, enviada);
     estado.value = 'pronta';
     emit('atualizado', data.payload);
     fechar();
@@ -142,8 +145,13 @@ const confirmarAgora = async () => {
       estado.value = 'recusada';
       return;
     }
-    const resultado = await conferir();
+    const resultado = await conferir(enviada);
     if (resultado === 'feito' || !ativa()) return;
+    if (resultado === 'mudou') {
+      aviso.value = t(`${J}.MUDOU`);
+      estado.value = 'pronta';
+      return;
+    }
     falha.value = resultado;
     estado.value = 'falhou';
     // Tentar de novo é seguro: o servidor não grava duas vezes o que já vale.
