@@ -2,6 +2,7 @@ import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
 import { MAX_ARQUIVO, MAX_FONTES, MAX_FOTO } from '../../utils/pagina';
+import { comFila } from './filaDaPagina';
 
 // T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 MB) ou site,
 // ler de novo, tirar com confirmação, erro padrão e as perguntas de clientes (FAQ que já existe).
@@ -44,13 +45,13 @@ const preparar = (fontes = []) => {
 const montar = props =>
   mount(GavetaOQueSabe, {
     attachTo: document.body,
-    props: {
+    props: comFila({
       agente: { id: 7, name: 'Bia' },
       nome: 'Bia',
       podeGerenciar: true,
       fontes: store.state['autonomiaSources/getKnowledgeSources'],
       ...props,
-    },
+    }),
   });
 
 const escolherArquivo = arquivo => {
@@ -155,11 +156,18 @@ describe('GavetaOQueSabe', () => {
       const wrapper = montar({ fase2: true });
       await nextTick();
 
-      const problemas = todos('[data-problema]').map(p => p.textContent);
-      expect(problemas[0]).toContain('A foto saiu cortada.');
-      expect(problemas[1]).toContain('SABE.ATENCAO_TEXTO');
-      expect(todos('[data-mandar-outro]')).toHaveLength(2);
-      expect(no('[data-fonte]').textContent).not.toContain('SABE.FALHA_TEXTO');
+      // #3675 — o primeiro está no cartão: o motivo e o botão ficam lá, e a linha dele aponta para o cartão.
+      expect(no('[data-um-problema] [data-texto]').textContent).toContain(
+        'A foto saiu cortada.'
+      );
+      const [primeira, segunda] = todos('[data-fonte]');
+      expect(primeira.querySelector('[data-problema]')).toBeNull();
+      expect(primeira.querySelector('[data-passo-no-cartao]')).not.toBeNull();
+      expect(segunda.querySelector('[data-problema]').textContent).toContain(
+        'SABE.ATENCAO_TEXTO'
+      );
+      expect(todos('[data-fonte] [data-mandar-outro]')).toHaveLength(1);
+      expect(primeira.textContent).not.toContain('SABE.FALHA_TEXTO');
       wrapper.unmount();
     });
 
@@ -748,7 +756,7 @@ describe('GavetaOQueSabe', () => {
     });
 
     // #3540 — o arquivo novo leva o lido em parte (`continuaDe`), e o cartão sai assim que ele chega.
-    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido, e o cartão sai', async () => {
+    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido, e a página tira o cartão', async () => {
       preparar([PRONTA]);
       const conferencias = conferenciasCom({ problemas: [PAGINAS] });
       const wrapper = montar({ fase2: true, conferencias });
@@ -766,7 +774,8 @@ describe('GavetaOQueSabe', () => {
           }),
         })
       );
-      expect(no('[data-um-problema]')).toBeNull();
+      // A página tira o cartão da fila (`continuou`), como no site.
+      expect(wrapper.emitted('continuou')).toEqual([[PAGINAS.fontes[0]]]);
       expect(store.dispatch).not.toHaveBeenCalledWith(
         'autonomiaSources/remove',
         expect.anything()

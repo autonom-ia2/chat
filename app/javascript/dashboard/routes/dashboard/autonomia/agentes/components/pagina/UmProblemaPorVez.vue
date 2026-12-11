@@ -51,8 +51,12 @@ const emit = defineEmits([
   'lerAsQueFaltaram',
   'lerDeNovo',
   'tirar',
+  // #3675 — "Já contei, pode tirar este site": quem mostra confirma com um texto próprio (nada se perde).
+  'jaContei',
   'corrigir',
   'corrigirEndereco',
+  // #3675 — o cartão que está na tela (tipo e materiais): a linha deles, na lista abaixo, não repete o passo.
+  'mostrando',
 ]);
 
 const { t, locale } = useI18n();
@@ -69,7 +73,12 @@ watch(
   () => atual.value?.id,
   () => {
     escolha.value = null;
-  }
+    emit('mostrando', {
+      tipo: atual.value?.tipo || '',
+      fontes: atual.value?.fontes || [],
+    });
+  },
+  { immediate: true }
 );
 
 const pular = () => {
@@ -238,6 +247,8 @@ const textoDoMaterial = computed(() => {
   }
   return t('AGENTS.JORNADA.PAGINA.SABE.FALHA_TEXTO', { nome: props.nome });
 });
+// #3675 — o site que não deixa ler: depois de contar na conversa, "Já contei, pode tirar este site".
+const jaContei = computed(() => Boolean(motivoDoMaterial.value?.jaContei));
 const acoesDoMaterial = computed(() =>
   motivoDoMaterial.value
     ? motivoDoMaterial.value.acoes.map(acao => ({
@@ -254,7 +265,7 @@ const AO_AGIR = {
   [ACAO.ARQUIVO]: id => emit('mandarOutro', id),
   [ACAO.FOTO]: id => emit('mandarOutro', id),
   [ACAO.ENDERECO]: id => emit('corrigirEndereco', id),
-  [ACAO.LER]: id => emit('lerDeNovo', id),
+  [ACAO.LER]: id => emit('lerDeNovo', id, atual.value.id),
   [ACAO.CREDITO]: () =>
     window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer'),
 };
@@ -275,8 +286,21 @@ const TEXTOS_DO_SITE = {
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.TEXTO_TAMANHO', d, d.fora),
   caiuTitulo: d =>
     t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TITULO', d, d.caiu),
+  // #3675 — "{agente} já usa as outras 4" ou, com uma só lida, "já usa a página que você colou" (plural pelas lidas, como
+  // na linha); o resto do texto, pelas que não abriram.
   caiuTexto: d =>
-    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO', d, d.caiu),
+    t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO',
+      {
+        ...d,
+        usa: t(
+          'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.JA_USA',
+          { nome: d.agente, lidas: d.lidas },
+          d.lidas
+        ),
+      },
+      d.caiu
+    ),
   // #3672 — onde não há conversa (agente de cotação), o passo é ler de novo ou mandar um arquivo.
   caiuTextoSemConversa: d =>
     t(
@@ -479,9 +503,20 @@ const rodape = computed(() => {
             :key="item.acao"
             :data-acao="item.acao"
             :variante="posicao === 0 ? 'primario' : 'contorno'"
+            :carregando="salvando && item.acao === ACAO.LER"
             @click="agirNoMaterial(item.acao)"
           >
             {{ item.rotulo }}
+          </AgenteBotao>
+          <AgenteBotao
+            v-if="jaContei"
+            :data-acao="ACAO.JA_CONTEI"
+            variante="fantasma"
+            class="-ms-4"
+            icone="i-lucide-trash-2"
+            @click="emit('jaContei', material.id)"
+          >
+            {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
           </AgenteBotao>
         </template>
         <template v-else-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
@@ -555,7 +590,8 @@ const rodape = computed(() => {
             data-acao="ler"
             variante="contorno"
             icone="i-lucide-rotate-cw"
-            @click="emit('lerDeNovo', fonte)"
+            :carregando="salvando"
+            @click="emit('lerDeNovo', fonte, atual.id)"
           >
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
           </AgenteBotao>
@@ -564,7 +600,8 @@ const rodape = computed(() => {
           <AgenteBotao
             data-acao="ler"
             icone="i-lucide-rotate-cw"
-            @click="emit('lerDeNovo', fonte)"
+            :carregando="salvando"
+            @click="emit('lerDeNovo', fonte, atual.id)"
           >
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
           </AgenteBotao>
@@ -627,7 +664,7 @@ const rodape = computed(() => {
         <!-- No site, o texto do cartão já diz o que {agente} usa: o rodapé repetiria. -->
         <span v-if="site" aria-hidden="true" />
         <span v-else-if="!rodape" aria-hidden="true" />
-        <p v-else data-continua class="m-0 text-xs text-n-slate-11">
+        <p v-else data-continua class="m-0 text-sm text-n-slate-11">
           {{ rodape }}
         </p>
         <button

@@ -14,6 +14,8 @@ import { continuadosNaLista, siteLido, sitesQueCairamDeNovo } from './siteLido';
 //                    aprovou): o cartão traz o motivo e o passo da linha. Com a nova leitura marcada
 //                    (`nova_leitura_em` no futuro, a mesma regra da linha em utils/motivoDaFonte.js) o sistema ainda
 //                    está tentando: não conta.
+// #3675 — o material que a pessoa acabou de pedir para ler de novo (`relendo`, pelo cartão ou pela linha) também sai:
+// a leitura é o sistema trabalhando. Se ela falhar, ele volta.
 // Só na Fase 2, que mostra o estado real de cada material: sem ela, a página não conta e a gaveta não mostra a fila.
 // As páginas do site sem o que ler (`nao_lidas`, #3665) nunca contam: a linha só diz quantas são.
 export const oQuePrecisaDeVoce = ({
@@ -21,6 +23,7 @@ export const oQuePrecisaDeVoce = ({
   problemas = [],
   agora = Date.now(),
   continuados = [],
+  relendo = [],
   fase2 = true,
 } = {}) => {
   if (!fase2) return [];
@@ -44,12 +47,19 @@ export const oQuePrecisaDeVoce = ({
     return [{ ...problema, site: lido }];
   });
   // O site que não abriu nem na nova tentativa vem antes: é ele que deixa o agente sem uma parte do site.
-  const cartoes = [...sitesQueCairamDeNovo(lista, agora), ...doServidor];
+  const lendo = new Set(relendo);
+  const cartoes = [
+    ...sitesQueCairamDeNovo(lista, agora).filter(
+      cartao => !cartao.fontes.some(id => lendo.has(id))
+    ),
+    ...doServidor,
+  ];
   const comCartao = new Set(cartoes.flatMap(problema => problema.fontes || []));
   const materiais = lista
     .filter(
       fonte =>
         !comCartao.has(fonte.id) &&
+        !lendo.has(fonte.id) &&
         precisaDeVoce(fonte) &&
         !problemaDaFonte(fonte, { agora: new Date(agora) })?.agendado
     )
