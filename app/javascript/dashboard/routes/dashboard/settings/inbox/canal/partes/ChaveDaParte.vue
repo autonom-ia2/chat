@@ -48,7 +48,7 @@ const alternar = () => {
     <span
       v-if="travada"
       data-estado-da-chave
-      class="order-first text-sm font-medium text-n-slate-11"
+      class="hidden order-first text-sm font-medium text-n-slate-11 sm:inline"
       aria-hidden="true"
     >
       {{

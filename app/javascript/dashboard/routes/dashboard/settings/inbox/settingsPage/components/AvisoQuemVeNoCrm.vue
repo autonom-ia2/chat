@@ -21,6 +21,14 @@ const { canAdminCrm } = useCrmPermissions();
 const { t } = useI18n();
 // O nome da tela de caixas sai de uma chave só (o título dela).
 const lugar = computed(() => t('CRM_CAIXAS.LISTA.TITULO'));
+const textoDoLink = computed(() => {
+  const texto = t('CRM_CAIXAS.AVISO_AGENTES.LINK', { lugar: lugar.value });
+  const espaco = texto.lastIndexOf(' ');
+  return {
+    inicio: texto.slice(0, Math.max(espaco, 0)),
+    fim: texto.slice(espaco + 1),
+  };
+});
 const accountId = computed(() => store.getters.getCurrentAccountId);
 const ligado = computed(
   () =>
@@ -69,13 +77,19 @@ const destino = computed(() => ({
         <router-link
           v-if="canAdminCrm"
           :to="destino"
-          class="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+          class="inline-flex min-h-11 w-fit items-center text-sm font-medium text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
         >
-          {{ $t('CRM_CAIXAS.AVISO_AGENTES.LINK', { lugar }) }}
-          <span
-            class="i-lucide-arrow-right size-4 rtl:rotate-180"
-            aria-hidden="true"
-          />
+          <!-- A seta fica grudada na última palavra: quando o texto quebra, ela não cai sozinha na linha de baixo. -->
+          <span>
+            {{ textoDoLink.inicio }}
+            <span class="whitespace-nowrap">
+              {{ textoDoLink.fim }}
+              <span
+                class="inline-block align-middle i-lucide-arrow-right size-4 ms-1 rtl:rotate-180"
+                aria-hidden="true"
+              />
+            </span>
+          </span>
         </router-link>
       </div>
     </aside>

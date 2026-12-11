@@ -183,6 +183,19 @@ const tentar = () => {
           <p :id="`${id}-chave-texto`" class="m-0 text-sm text-n-slate-11">
             {{ td('SOZINHO_TEXTO') }}
           </p>
+          <!-- No celular, a palavra da chave travada vai numa linha própria: ao lado dela, espremeria o texto. -->
+          <p
+            v-if="!podeMudar"
+            data-estado-da-chave-celular
+            class="m-0 text-sm font-semibold text-n-slate-12 sm:hidden"
+            aria-hidden="true"
+          >
+            {{
+              ligada
+                ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
+                : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+            }}
+          </p>
         </div>
         <ChaveDaParte
           data-dividir-sozinho

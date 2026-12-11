@@ -59,6 +59,14 @@ const leitura = ref(null);
 const robos = ref([]);
 const roboDoCanal = ref(null);
 
+// A seta do link fica grudada na última palavra: quando o texto quebra, ela não cai sozinha na linha de baixo.
+const comSeta = texto => {
+  const espaco = texto.lastIndexOf(' ');
+  return {
+    inicio: texto.slice(0, Math.max(espaco, 0)),
+    fim: texto.slice(espaco + 1),
+  };
+};
 const chave = agente => `${agente.tipo}:${agente.id}`;
 // Nome acessível de cada opção: só o título; selo, recusa e link ficam de fora (o link é um controle à parte).
 const idBase = useId();
@@ -457,11 +465,14 @@ const tambemRecebem = computed(() =>
               class="relative z-10 inline-flex items-center self-start text-sm font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               <span>
-                {{ opcao.saida.rotulo }}
-                <span
-                  class="inline-block align-middle i-lucide-arrow-right size-4 ms-1 rtl:rotate-180"
-                  aria-hidden="true"
-                />
+                {{ comSeta(opcao.saida.rotulo).inicio }}
+                <span class="whitespace-nowrap">
+                  {{ comSeta(opcao.saida.rotulo).fim }}
+                  <span
+                    class="inline-block align-middle i-lucide-arrow-right size-4 ms-1 rtl:rotate-180"
+                    aria-hidden="true"
+                  />
+                </span>
               </span>
             </router-link>
           </span>
