@@ -56,6 +56,38 @@ RSpec.describe Autonomia::Seguradoras::Universal::Cliente do
     expect(saida.string).to include('chamada=cotar status=sem_resposta')
   end
 
+  # #3697: a compra que chegou à Universal e ficou sem resposta pode ter criado o carrinho; a que nem abriu a conexão, não.
+  describe 'pode_ter_feito?' do
+    def erro_da_compra
+      cliente.comprar({})
+    rescue described_class::Erro => e
+      e
+    end
+
+    it 'tempo de leitura, conexão cortada, 5xx e 2xx ilegível: pode ter feito' do
+      [Net::ReadTimeout, Errno::ECONNRESET, EOFError].each do |falha|
+        stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
+        expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', true])
+      end
+      [{ status: 500, body: '' }, { status: 200, body: '<html>' }].each do |resposta|
+        stub_request(:post, "#{base}/v1/Compras").to_return(resposta)
+        expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', true])
+      end
+    end
+
+    it 'conexão que não abriu: não fez' do
+      [Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError].each do |falha|
+        stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
+        expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', false])
+      end
+    end
+
+    it 'a recusa da seguradora (400) não é "pode ter feito"' do
+      stub_request(:post, "#{base}/v1/Compras").to_return(status: 400, body: file_fixture('../universal/compras_400.json').read)
+      expect(erro_da_compra.pode_ter_feito?).to be(false)
+    end
+  end
+
   it 'host ou rede inalcançável, conexão que esgota e IO cortado viram indisponivel (nunca 500 na conferência)' do
     [Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ETIMEDOUT, IOError].each do |falha|
       stub_request(:get, "#{base}/v1/Emissor/Setup").to_raise(falha)

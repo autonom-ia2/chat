@@ -1257,6 +1257,7 @@ en:
           anterior_cancelado_sem_link: 'The previous payment link of this conversation was cancelled at the insurer, and the new purchase (cart %{carrinho}) came back without a payment link. The customer has no valid payment link now. Get the link for cart %{carrinho} in the insurer portal.'
           compra_recusada: 'The insurer refused the travel insurance purchase, so no payment link was created. Check it in the insurer portal.'
           compra_recusada_com_anterior: 'The insurer refused the travel insurance purchase, so no payment link was created. Check it in the insurer portal, together with the previous cart of this conversation (%{carrinhos}).'
+          compra_sem_resposta: 'The travel insurance purchase got no answer from the insurer at %{hora}, and the insurer may have created a cart the agent never received, so it refused the next purchase. In the insurer portal, cancel the unpaid cart of this conversation''s main traveler for the trip from %{saida} to %{volta}. After that the sale resumes on its own: tell the customer in the conversation they can go on, and the agent creates the payment link with the same details, without asking anything again. If the portal has no cart for this trip, the refusal is something else: take over this conversation.'
           aviso_de_pagamento:
             pagamento_confirmado:
               cabecalho: 'Travel insurance payment confirmed: %{fatos}'

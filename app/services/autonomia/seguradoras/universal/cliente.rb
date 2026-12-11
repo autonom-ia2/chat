@@ -21,6 +21,10 @@ class Autonomia::Seguradoras::Universal::Cliente
   FALHAS_DE_REDE = [Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, Errno::ECONNRESET,
                     Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ETIMEDOUT, EOFError, IOError,
                     OpenSSL::SSL::SSLError, Net::HTTPBadResponse].freeze
+  # #3697: as falhas em que o pedido nem chegou à Universal (a conexão não abriu). Qualquer outra falha de rede, o 5xx e
+  # o 2xx ilegível podem ter chegado depois de ela fazer o que o pedido pedia (`Erro#pode_ter_feito?`).
+  CONEXAO_NAO_ABERTA = [Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH,
+                        Errno::ETIMEDOUT].freeze
   # O voucher pedido pelo carrinho, em português, no formato que a Universal imprime (`b`) (#3246).
   CONSULTA_DO_VOUCHER = 'tipoParametro=idCarrinho&tipoImpressao=b&idioma=portugues'.freeze
   DIGITOS = ('0'..'9')
@@ -32,14 +36,19 @@ class Autonomia::Seguradoras::Universal::Cliente
   CHAVE_DOS_BENEFICIOS = 'autonomia:universal:beneficios:v1:'.freeze
   VALIDADE_DOS_BENEFICIOS = 1.day
 
+  # `pode_ter_feito?` (#3697): sem resposta legível depois de o pedido chegar (tempo de leitura, conexão cortada, 5xx,
+  # 2xx ilegível). Numa compra, o carrinho pode existir na Universal sem que o número dele tenha chegado aqui.
   class Erro < StandardError
     attr_reader :codigo, :mensagem_da_seguradora
 
-    def initialize(codigo, mensagem_da_seguradora: nil)
+    def initialize(codigo, mensagem_da_seguradora: nil, pode_ter_feito: false)
       super(codigo)
       @codigo = codigo
       @mensagem_da_seguradora = mensagem_da_seguradora
+      @pode_ter_feito = pode_ter_feito
     end
+
+    def pode_ter_feito? = @pode_ter_feito
   end
 
   def self.base_url
@@ -128,9 +137,10 @@ class Autonomia::Seguradoras::Universal::Cliente
     resposta = executar(nome, montar(metodo, caminho, corpo))
     registrar(nome, resposta.code, inicio)
     interpretar(resposta)
-  rescue *FALHAS_DE_REDE
+  rescue *FALHAS_DE_REDE => e
     registrar(nome, 'sem_resposta', inicio)
-    raise Erro, Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL
+    chegou = CONEXAO_NAO_ABERTA.none? { |nao_abriu| e.is_a?(nao_abriu) }
+    raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: chegou)
   end
 
   def montar(metodo, caminho, corpo)
@@ -163,13 +173,13 @@ class Autonomia::Seguradoras::Universal::Cliente
                      mensagem_da_seguradora: mensagem_do(resposta.body))
     end
 
-    raise Erro, Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL
+    raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: true)
   end
 
   def lido(texto)
     JSON.parse(texto.to_s)
   rescue JSON::ParserError
-    raise Erro, Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL
+    raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: true)
   end
 
   def mensagem_do(texto)
