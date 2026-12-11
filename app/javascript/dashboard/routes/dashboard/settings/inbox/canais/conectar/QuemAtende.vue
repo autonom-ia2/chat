@@ -25,8 +25,16 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { inboxId, comIa, caixa, buscando, falhou, buscarCanais, listaDeCanais } =
-  useCanalDaJornada();
+const {
+  inboxId,
+  comIa,
+  caixa,
+  oficial,
+  buscando,
+  falhou,
+  buscarCanais,
+  listaDeCanais,
+} = useCanalDaJornada();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
@@ -104,6 +112,18 @@ const AVISO_DA_CONEXAO = {
   parada: { icone: 'i-lucide-unplug', titulo: 'TITULO', texto: 'TEXTO_PARADA' },
 };
 const avisoDaConexao = computed(() => AVISO_DA_CONEXAO[conexao.value]);
+// #3651 PR 2: no oficial não há QR Code. Pelo Facebook ou com os dados da Meta, o número já conectou; na Twilio, os dados
+// conferiram, e o Pronto diz o passo que só dá para fazer no painel de lá. O registro do número que a Meta ainda pede
+// ('parada') o Pronto também explica.
+const DO_OFICIAL = {
+  conectado: { tom: 'verde', grupo: 'CONECTOU' },
+  twilio: { tom: 'verde', grupo: 'CONFERIU' },
+  parada: { tom: 'ambar', grupo: 'FALTA_REGISTRO', icone: 'i-lucide-unplug' },
+};
+const avisoDoOficial = computed(() => {
+  const twilio = caixa.value?.channel_type === 'Channel::TwilioSms';
+  return DO_OFICIAL[twilio ? 'twilio' : conexao.value] || DO_OFICIAL.parada;
+});
 const canal = computed(() => nomeEEndereco(caixa.value));
 
 const titulo = computed(() => {
@@ -153,6 +173,7 @@ const salvar = async () => {
     v-else
     :passo="2"
     :titulo="titulo"
+    :oficial="oficial"
     :pendentes="conexao === 'conectado' ? [] : [1]"
   >
     <template #apoio>
@@ -176,7 +197,15 @@ const salvar = async () => {
     >
       <!-- Sem a lista de pessoas, o aviso da conexão sai: ele fala em escolher a equipe, e aqui não dá. -->
       <AvisoDaJornada
-        v-if="carga !== 'falhou' && conexao === 'conectado'"
+        v-if="carga !== 'falhou' && oficial"
+        :data-conexao="avisoDoOficial.grupo"
+        :tom="avisoDoOficial.tom"
+        :icone="avisoDoOficial.icone || ''"
+        :titulo="tk(`OFICIAL.${avisoDoOficial.grupo}.TITULO`)"
+        :texto="tk(`OFICIAL.${avisoDoOficial.grupo}.TEXTO`)"
+      />
+      <AvisoDaJornada
+        v-else-if="carga !== 'falhou' && conexao === 'conectado'"
         data-conexao="conectou"
         tom="verde"
         :titulo="tk('CONECTOU.TITULO')"

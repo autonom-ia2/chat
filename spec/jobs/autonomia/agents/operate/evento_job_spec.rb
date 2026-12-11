@@ -176,7 +176,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
     # FALHOU DE NOVO: o atendente é avisado pela notificação do Chatwoot (`bot_handoff!`, sob o lock, com o
     # espelho no comando) e por uma NOTA PRIVADA com o evento. Nenhuma mensagem pública de sistema. O espelho
     # segue como ai_assignee até uma pessoa assumir (#1377).
-    it 'falhou de novo: handoff, nota privada com o evento, e nenhuma mensagem publica' do
+    it 'falhou de novo: handoff, nota privada com o evento, e nenhuma mensagem publica', :aggregate_failures do
       lia_responde(nil)
       conversation.update!(ai_assignee: agent_bot, status: :pending)
       run = execucao

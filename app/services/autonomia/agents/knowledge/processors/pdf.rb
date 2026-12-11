@@ -63,10 +63,17 @@ module Autonomia
             registrar_paginas_de_fora
             texto
           rescue PDF::Reader::MalformedPDFError, PDF::Reader::UnsupportedFeatureError => e
-            raise ExtractionError, "pdf_parse_failed: #{e.message}"
+            raise ExtractionError, erro_do_leitor(e)
           end
 
           private
+
+          # #3542 — PDF com senha (ou uma proteção que o leitor não abre; o EncryptedPDFError é filho do
+          # UnsupportedFeatureError) não é arquivo estragado: a pessoa salva uma cópia sem senha. Sem a mensagem do leitor,
+          # que repete a senha tentada.
+          def erro_do_leitor(erro)
+            erro.is_a?(PDF::Reader::EncryptedPDFError) ? 'pdf_protegido' : "pdf_parse_failed: #{erro.message}"
+          end
 
           # #1426 (#2425) — no material da base de conhecimento, de qualquer conta, cada página sai em parágrafos pela posição
           # das linhas (PdfParagrafos): é conserto de defeito, não novidade da Fase 2. Fica com o `page.text` da main o que não é
