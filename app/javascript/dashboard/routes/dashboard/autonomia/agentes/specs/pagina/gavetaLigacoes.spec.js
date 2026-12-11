@@ -9,6 +9,9 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ resolve: () => ({ href: '/app/quem-recebe' }) }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('shared/composables/useBranding', () => ({
+  useBranding: () => ({ installationName: ref('Hub2You') }),
+}));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({ currentAccount: ref({ name: 'Vendas Centro' }) }),
 }));
@@ -393,5 +396,67 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     await modos(wrapper)[1].trigger('click');
     expect(wrapper.find('[data-sem-som]').exists()).toBe(false);
     vi.unstubAllGlobals();
+  });
+
+  // #3642 PR 0: o contratado atende, mas ainda não cota na ligação: o quadro do topo diz o que acontece com o pedido, e
+  // "Depois da ligação" só chama o cliente quando a ligação cai. A Lia não tem a gaveta (o servidor não manda).
+  describe('contratado (#3642)', () => {
+    const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+    const abrir = (agente, extra = {}) =>
+      mount(GavetaLigacoes, {
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: { inbound: true }, ...extra },
+        },
+        global: {
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: { template: '<button><slot /></button>' },
+          },
+        },
+      });
+
+    it('o agente comum: sem o quadro, com o "depois" de sempre', () => {
+      const wrapper = abrir({ id: 7 });
+      expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
+      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
+      expect(wrapper.text()).not.toContain('_COTACAO');
+    });
+
+    const contratado = {
+      id: 7,
+      contratado: { modelo: 'seguro_viagem_universal' },
+    };
+
+    it('o quadro de que ainda não cota e o "depois" próprio', () => {
+      const wrapper = abrir(contratado, { pronta: true });
+      expect(wrapper.get('[data-nao-cota]').text()).toContain(
+        `${G}.COTACAO_TEXTO`
+      );
+      expect(wrapper.find('[data-preparando]').exists()).toBe(false);
+      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA_COTACAO`);
+      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_COTACAO`);
+    });
+
+    it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {
+      const wrapper = abrir(contratado, { pronta: false });
+      expect(wrapper.get('[data-preparando]').text()).toContain(
+        `${G}.PREPARANDO_TEXTO`
+      );
+      expect(wrapper.text()).toContain(`${G}.ATENDER_TEXTO_PREPARANDO`);
+      expect(wrapper.text()).toContain(
+        `${G}.VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO`
+      );
+    });
+
+    it('em preparo e sem a chave: um quadro só, o da chave, com o texto dos dois', () => {
+      const wrapper = abrir(contratado, {
+        pronta: false,
+        chave_propria: false,
+      });
+      expect(wrapper.find('[data-preparando]').exists()).toBe(false);
+      expect(wrapper.get('[data-aviso-chave]').text()).toContain('_PREPARANDO');
+    });
   });
 });

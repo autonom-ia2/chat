@@ -150,6 +150,17 @@ describe('useLigacoesDoAgente', () => {
     expect(paradaDaAgente({ ...ligacoes, chave_propria: false })).toBeNull();
     expect(paradaDaAgente({ ...ligacoes, parada: null })).toBeNull();
   });
+
+  it('#3642: a voz do contratado ainda em preparo: não diz que atende, e o que a pessoa resolve vem antes', () => {
+    const regra = { ...REGRA_PADRAO };
+    const ligacoes = { canal, regra, chave_propria: true, pronta: false };
+
+    expect(estadoDasLigacoes(ligacoes)).toBe('preparando');
+    expect(estadoDasLigacoes({ ...ligacoes, chave_propria: false })).toBe(
+      'sem_chave'
+    );
+    expect(estadoDasLigacoes({ ...ligacoes, pronta: true })).toBe('ligado');
+  });
 });
 
 describe('useCaminhosDasLigacoes · resolverAChave (#3530, o mesmo caminho da gravação #3508)', () => {
