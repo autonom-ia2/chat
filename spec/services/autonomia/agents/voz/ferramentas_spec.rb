@@ -458,4 +458,70 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       expect(ferramentas.send(:delivery)).not_to be_na_ligacao
     end
   end
+
+  # #3642 PR 0 — a Lia e o contratado atendem ligação sem as ferramentas de cotação e emissão do modelo (vêm nos PRs 1 a
+  # 3). As do dono e a agenda continuam, nos dois motores, e o nome tirado, chamado mesmo assim, é recusado.
+  describe 'Lia e contratado: sem as ferramentas de cotação na ligação (#3642)' do
+    def ferramenta(slug, native: true)
+      schema = { type: 'function', name: slug, description: slug, parameters: { type: 'object', properties: {} }, strict: true }
+      instance_double(Autonomia::Agents::Tools::Bound, slug: slug, native?: native, openai_schema: schema)
+    end
+
+    def contratado(modelo)
+      marca = { 'modelo' => modelo, 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    let(:lia) do
+      Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
+                                       enabled: true, instruction: 'Cote o seguro.')
+    end
+
+    def nomes(agente, tools)
+      allow(Autonomia::Agents::Tools::Bound).to receive(:for_agent).with(agente).and_return(tools)
+      ferramentas = described_class.new(agent: agente, conversation: conversation)
+      { realtime: ferramentas.schemas.pluck(:name), apoio: ferramentas.schemas_do_apoio.pluck(:name), ferramentas: ferramentas }
+    end
+
+    it 'a Universal: as coberturas dos planos (só lê, a instrução manda usar antes de cotar) ficam', :aggregate_failures do
+      lista = nomes(contratado('seguro_viagem_universal'), [ferramenta('coberturas_dos_planos'), ferramenta('cotar_seguro_viagem')])
+
+      expect(lista[:realtime]).to include('coberturas_dos_planos')
+      expect(lista[:apoio]).to include('coberturas_dos_planos')
+      expect(lista[:realtime]).not_to include('cotar_seguro_viagem')
+    end
+
+    {
+      'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem situacao_do_pagamento],
+      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
+    }.each do |modelo, do_modelo|
+      it "o contratado #{modelo}: tira as do modelo e deixa a do dono e a agenda", :aggregate_failures do
+        agente = contratado(modelo)
+        tools = do_modelo.map { |slug| ferramenta(slug) } + [ferramenta('consultar_pedido', native: false), ferramenta('agendar_reuniao')]
+        lista = nomes(agente, tools)
+
+        [lista[:realtime], lista[:apoio]].each do |nomes_do_motor|
+          expect(nomes_do_motor).not_to include(*do_modelo)
+          expect(nomes_do_motor).to include('consultar_pedido', 'agendar_reuniao', 'mandar_por_escrito', 'chamar_alguem_da_equipe')
+        end
+        saida, acao = lista[:ferramentas].executar(do_modelo.first, '{}', call_id: 'c1')
+        expect(saida).to eq(Autonomia::Agents::Tools::Recusa.saida('unknown_tool'))
+        expect(acao).to be_nil
+      end
+    end
+
+    it 'a Lia: tira as do deploy e deixa as condições gerais', :aggregate_failures do
+      lista = nomes(lia, [ferramenta('consultar_produtos_cotacao'), ferramenta('enviar_proposta_da_seguradora'),
+                          ferramenta('consultar_condicoes_gerais'), ferramenta('consultar_pedido', native: false)])
+
+      expect(lista[:realtime]).not_to include('consultar_produtos_cotacao', 'enviar_proposta_da_seguradora')
+      expect(lista[:apoio]).not_to include('consultar_produtos_cotacao', 'enviar_proposta_da_seguradora')
+      expect(lista[:realtime]).to include('consultar_pedido', 'consultar_condicoes_gerais')
+    end
+
+    it 'o agente comum segue com as nativas dele' do
+      expect(nomes(agent, [ferramenta('agendar_reuniao')])[:realtime]).to include('agendar_reuniao')
+    end
+  end
 end

@@ -1,0 +1,120 @@
+<script setup>
+// #3669 — a Visão geral do canal conectado. Diz primeiro se o canal funciona; o que deu errado já está no topo, com o passo
+// para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte.
+// Neste PR o cartão diz o que a parte tem; o resumo com os dados de cada parte entra no PR que refaz aquela parte.
+import { computed, ref } from 'vue';
+import { ESTADOS } from '../canais/estadoDoCanal';
+import { VISAO_GERAL } from './partesDoCanal';
+
+const props = defineProps({
+  estado: { type: String, required: true },
+  partes: { type: Array, required: true },
+  destino: { type: Function, required: true },
+});
+
+// O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
+const conexao = ref(null);
+const focarConexao = () => {
+  const menosMovimento = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+  conexao.value?.scrollIntoView({
+    block: 'start',
+    behavior: menosMovimento ? 'auto' : 'smooth',
+  });
+  conexao.value?.focus({ preventScroll: true });
+};
+defineExpose({ focarConexao });
+
+const outrasPartes = computed(() =>
+  props.partes.filter(({ chave }) => chave !== VISAO_GERAL)
+);
+</script>
+
+<template>
+  <div class="flex flex-col gap-6" data-visao-geral>
+    <header class="flex flex-col gap-1">
+      <h2 class="m-0 text-2xl font-semibold text-n-slate-12">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.TITULO') }}
+      </h2>
+      <p class="m-0 text-base text-n-slate-11">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FRASE') }}
+      </p>
+    </header>
+
+    <div
+      v-if="estado === ESTADOS.FUNCIONANDO"
+      class="p-4 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-funcionando
+    >
+      <div class="flex items-start gap-4 p-4 rounded-xl bg-n-teal-3">
+        <span
+          class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-teal-11"
+          aria-hidden="true"
+        >
+          <span class="i-lucide-check size-4" />
+        </span>
+        <div class="flex flex-col gap-0.5">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO') }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO_APOIO') }}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- As abas de antes trazem a própria margem; aqui elas alinham com a coluna. -->
+    <div
+      ref="conexao"
+      tabindex="-1"
+      class="-mx-6 outline-none empty:hidden scroll-mt-6"
+    >
+      <slot />
+    </div>
+
+    <section
+      v-if="outrasPartes.length"
+      class="flex flex-col gap-3"
+      data-resumo-das-partes
+    >
+      <h3 class="m-0 text-sm font-semibold text-n-slate-11">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.RESUMO') }}
+      </h3>
+      <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
+        <li v-for="parte in outrasPartes" :key="parte.chave">
+          <router-link
+            :to="destino(parte.chave)"
+            :data-resumo="parte.chave"
+            class="flex items-start h-full gap-3 p-4 transition shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 hover:ring-n-blue-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          >
+            <span
+              class="size-5 shrink-0 mt-0.5 text-n-slate-11"
+              :class="parte.icone"
+              aria-hidden="true"
+            />
+            <span class="flex flex-col flex-1 min-w-0 gap-0.5">
+              <span class="text-base font-semibold text-n-slate-12">
+                {{
+                  $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.NOME`)
+                }}
+              </span>
+              <span class="text-sm text-n-slate-11">
+                {{
+                  $t(
+                    `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.DESCRICAO`
+                  )
+                }}
+              </span>
+            </span>
+            <span
+              class="i-lucide-chevron-right size-4 shrink-0 mt-1 text-n-blue-11 rtl:rotate-180"
+              aria-hidden="true"
+            />
+          </router-link>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>

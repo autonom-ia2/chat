@@ -44,6 +44,29 @@ describe NotificationListener do
     end
   end
 
+  # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não avisa ninguém de conversa nova nem de
+  # mensagem nova; a citação numa nota continua avisando.
+  describe 'the WhatsApp connector conversation' do
+    let(:integracao) { create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER) }
+    let!(:conversa) { create(:conversation, account: account, inbox: inbox, contact: integracao, assignee: user) }
+
+    before { create(:inbox_member, user: first_agent, inbox: inbox) }
+
+    it 'does not notify the inbox members of a new conversation' do
+      expect(NotificationBuilder).not_to receive(:new)
+      listener.conversation_created(Events::Base.new(:'conversation.created', Time.zone.now, conversation: conversa))
+    end
+
+    it 'checks mentions but does not notify the assignee of a new message' do
+      message = build(:message, conversation: conversa, account: account, content: 'QR', message_type: :incoming)
+      allow(Messages::MentionService).to receive(:new).and_call_original
+
+      expect(Messages::NewMessageNotificationService).not_to receive(:new)
+      listener.message_created(Events::Base.new(:'message.created', Time.zone.now, message: message))
+      expect(Messages::MentionService).to have_received(:new).with(message: message)
+    end
+  end
+
   describe 'message_created' do
     let(:event_name) { :'message.created' }
 
