@@ -195,19 +195,6 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(client).to have_received(:get_session).once
     end
 
-    # #3651: sem isto, depois do primeiro QR Code a lista guardada no painel seguia dizendo "nunca conectou".
-    it 'vista conectada pela primeira vez, renova a lista de canais que o painel guarda' do
-      allow(client).to receive(:get_session).and_return({ 'status' => 'WORKING' })
-      inbox
-      antes = account.cache_keys[:inbox]
-
-      travel_to(1.minute.from_now) { get path, headers: admin.create_new_auth_token, as: :json }
-
-      expect(response.parsed_body).to include('status' => 'connected')
-      expect(Waha::Conexao.aberta_da(inbox).conectada_em).to be_present
-      expect(account.cache_keys[:inbox]).not_to eq(antes)
-    end
-
     it 'asks the engine again a few seconds after it did not answer' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       respostas = [Waha::Client::Error.new('boom'), { 'status' => 'WORKING' }]
@@ -303,6 +290,20 @@ RSpec.describe 'WAHA inboxes API', type: :request do
     def connection
       get "#{base}/connection", headers: admin.create_new_auth_token, as: :json
       response.parsed_body
+    end
+
+    # #3651: sem isto, depois do primeiro QR Code a lista guardada no painel seguia dizendo "nunca conectou".
+    it 'vista conectada pela primeira vez, renova a lista de canais que o painel guarda, e só nessa vez' do
+      conexao = Waha::Conexao.aberta_da(caixa)
+      antes = account.cache_keys[:inbox]
+
+      travel_to(1.minute.from_now) { conexao.conectada! }
+      renovada = account.cache_keys[:inbox]
+      expect(conexao.reload.conectada_em).to be_present
+      expect(renovada).not_to eq(antes)
+
+      travel_to(1.hour.from_now) { conexao.conectada! }
+      expect(account.cache_keys[:inbox]).to eq(renovada)
     end
 
     it 'diz a cada pessoa como ela reconecta, ou a quem pedir' do
