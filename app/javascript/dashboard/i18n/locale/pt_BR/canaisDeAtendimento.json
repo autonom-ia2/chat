@@ -333,7 +333,8 @@
           "NUMERO_EM_OUTRO_CANAL": "o número já está conectado em um canal que não achei",
           "TWILIO_NAO_CONFERE": "a Twilio não aceitou os dados",
           "TWILIO_ENDERECO": "preciso de ajuda com o endereço para colar na Twilio",
-          "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook"
+          "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook",
+          "META_ENDERECO": "a Meta não confirmou o endereço que recebe as mensagens"
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -924,12 +925,18 @@
             "WEBHOOK_URL": "Endereço que recebe as mensagens da Meta",
             "COMPLETE": "Pronto",
             "PENDING": "Conferindo…",
+            "MISSING": "Ainda não",
             "SUCCESS": "O número está conectado. Falta escolher quem atende."
           },
           "ACTIONS": {
             "CONNECT": "Criar o canal",
             "RETRY_WEBHOOK": "Conferir de novo",
             "CONTINUE": "Continuar"
+          },
+          "NAO_CHEGAM": {
+            "TITULO": "As mensagens ainda não chegam aqui",
+            "TEXTO": "O número está conectado, mas a Meta ainda não confirmou o endereço que recebe as mensagens. Toque em Conferir de novo. Se continuar assim, peça ajuda ao suporte: ele resolve com você.",
+            "VER_RESPOSTA": "Ver o que a Meta respondeu"
           }
         }
       }

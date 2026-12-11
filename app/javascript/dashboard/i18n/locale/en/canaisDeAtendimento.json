@@ -333,7 +333,8 @@
           "NUMERO_EM_OUTRO_CANAL": "the number is already connected to a channel I could not find",
           "TWILIO_NAO_CONFERE": "Twilio did not accept the details",
           "TWILIO_ENDERECO": "I need help with the address to paste in Twilio",
-          "CADASTRO_DO_NUMERO": "the number registration on Facebook still needs to be finished"
+          "CADASTRO_DO_NUMERO": "the number registration on Facebook still needs to be finished",
+          "META_ENDERECO": "Meta did not confirm the address that receives messages"
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -924,12 +925,18 @@
             "WEBHOOK_URL": "Address that receives Meta's messages",
             "COMPLETE": "Ready",
             "PENDING": "Checking…",
+            "MISSING": "Not yet",
             "SUCCESS": "The number is connected. Next, choose who answers."
           },
           "ACTIONS": {
             "CONNECT": "Create the channel",
             "RETRY_WEBHOOK": "Check again",
             "CONTINUE": "Continue"
+          },
+          "NAO_CHEGAM": {
+            "TITULO": "Messages don't arrive here yet",
+            "TEXTO": "The number is connected, but Meta has not confirmed the address that receives messages yet. Tap Check again. If it stays like this, ask support for help: they sort it out with you.",
+            "VER_RESPOSTA": "See what Meta answered"
           }
         }
       }

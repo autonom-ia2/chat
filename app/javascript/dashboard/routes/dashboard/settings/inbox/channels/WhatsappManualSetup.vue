@@ -14,6 +14,8 @@ import { useAlert } from 'dashboard/composables';
 import { useBranding } from 'shared/composables/useBranding';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import ManualSetupVideo from './whatsapp/ManualSetupVideo.vue';
+import AvisoDaJornada from '../canais/conectar/AvisoDaJornada.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 
 // #3651 PR 2: dentro da jornada nova do WhatsApp oficial, a moldura já traz o título, o fim leva a "Quem atende" e o
 // voltar do primeiro passo vai para onde vai o voltar da moldura (lá não existe mais a lista de provedores).
@@ -275,7 +277,11 @@ const refreshWebhookStatus = async ({ showError = true } = {}) => {
   }
 };
 
-const { resume: resumePolling, pause: pausePolling } = useTimeoutPoll(
+const {
+  resume: resumePolling,
+  pause: pausePolling,
+  isActive: conferindo,
+} = useTimeoutPoll(
   async () => {
     await refreshWebhookStatus({ showError: false });
     pollAttempts.value += 1;
@@ -286,6 +292,19 @@ const { resume: resumePolling, pause: pausePolling } = useTimeoutPoll(
   POLL_INTERVAL,
   { immediate: false }
 );
+
+// #3651: na jornada, a conferência que acabou sem a Meta confirmar o endereço vira um aviso com o que fazer, no lugar
+// do erro cru da Meta (que fica em "Ver o que a Meta respondeu") e do "Conferindo…" que não confere mais.
+const naoChegam = computed(
+  () =>
+    props.semCabecalho &&
+    currentStep.value === 5 &&
+    !connectionReady.value &&
+    !conferindo.value &&
+    !isLoading.value
+);
+const verRespostaDaMeta = ref(false);
+const tj = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.MANUAL.${chave}`);
 
 const startPolling = () => {
   pollAttempts.value = 0;
@@ -390,7 +409,7 @@ const continueToAgents = async () => {
       </div>
 
       <Banner
-        v-if="errorMessage && currentStep !== 3"
+        v-if="errorMessage && currentStep !== 3 && !naoChegam"
         color="ruby"
         class="mt-6"
       >
@@ -762,11 +781,19 @@ const continueToAgents = async () => {
             >
               <Icon
                 :icon="
-                  status.complete ? 'i-lucide-check-circle' : 'i-lucide-clock-3'
+                  status.complete
+                    ? 'i-lucide-check-circle'
+                    : naoChegam
+                      ? 'i-lucide-circle-alert'
+                      : 'i-lucide-clock-3'
                 "
               />
               {{
-                status.complete ? tx('VERIFY.COMPLETE') : tx('VERIFY.PENDING')
+                status.complete
+                  ? tx('VERIFY.COMPLETE')
+                  : naoChegam
+                    ? tj('VERIFY.MISSING')
+                    : tx('VERIFY.PENDING')
               }}
             </span>
           </div>
@@ -776,14 +803,47 @@ const continueToAgents = async () => {
           {{ tx('VERIFY.SUCCESS') }}
         </Banner>
 
+        <AvisoDaJornada
+          v-if="naoChegam"
+          data-nao-chegam
+          alerta
+          :titulo="tj('NAO_CHEGAM.TITULO')"
+          :texto="tj('NAO_CHEGAM.TEXTO')"
+        >
+          <template #acoes>
+            <PedirAjudaAEquipe
+              motivo="META_ENDERECO"
+              oficial
+              :numero="preview?.display_phone_number || ''"
+            />
+          </template>
+          <template v-if="errorMessage" #rodape>
+            <button
+              type="button"
+              data-ver-resposta-da-meta
+              class="self-start p-0 text-sm font-medium underline bg-transparent border-0 text-n-slate-11 hover:text-n-slate-12"
+              :aria-expanded="verRespostaDaMeta"
+              @click="verRespostaDaMeta = !verRespostaDaMeta"
+            >
+              {{ tj('NAO_CHEGAM.VER_RESPOSTA') }}
+            </button>
+            <code
+              v-if="verRespostaDaMeta"
+              class="block p-3 text-sm break-all rounded-lg bg-n-alpha-1 text-n-slate-12"
+            >
+              {{ errorMessage }}
+            </code>
+          </template>
+        </AvisoDaJornada>
+
         <div
           class="flex items-center justify-between border-t border-n-weak pt-5"
         >
           <Button
             :size="tamanhoDoBotao"
             :label="tx('ACTIONS.RETRY_WEBHOOK')"
-            variant="outline"
-            color="slate"
+            :variant="naoChegam ? undefined : 'outline'"
+            :color="naoChegam ? undefined : 'slate'"
             :is-loading="isLoading"
             :disabled="isLoading"
             @click="retryWebhookSetup"
@@ -793,6 +853,8 @@ const continueToAgents = async () => {
             :label="tx('ACTIONS.CONTINUE')"
             trailing-icon
             icon="i-lucide-arrow-right"
+            :variant="naoChegam ? 'outline' : undefined"
+            :color="naoChegam ? 'slate' : undefined"
             :disabled="isLoading"
             @click="continueToAgents"
           />
