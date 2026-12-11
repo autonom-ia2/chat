@@ -319,9 +319,6 @@ const opcoesNomeNasRespostas = computed(() => [
     apoio: empresaNoExemplo.value,
   },
 ]);
-const empresaMudou = computed(
-  () => nomeDaEmpresa.value.trim() !== (props.inbox.business_name || '')
-);
 // O padrão óbvio do nome da empresa é o nome da conta: um toque e ele vale, com "Salvo · Desfazer".
 const getConta = useMapGetter('accounts/getAccount');
 const nomeDaConta = computed(() =>
@@ -330,9 +327,16 @@ const nomeDaConta = computed(() =>
       ?.name || ''
   ).trim()
 );
+// No chat do site o nome do canal é o do topo do chat, que o cliente também vê: o mesmo toque troca os dois, e o
+// Desfazer devolve os dois (o nome do canal volta ao que era antes do toque).
+let nomeAntesDoAtalho = props.inbox.name || '';
+const trocaOTopo = computed(() => ajustes.value.tipoDoNome === 'SITE');
 const empresaDaConta = escolhaNaHora(
   () => props.inbox.business_name || '',
-  valor => ({ business_name: valor || null })
+  valor => {
+    if (!trocaOTopo.value) return { business_name: valor || null };
+    return { business_name: valor || null, name: valor || nomeAntesDoAtalho };
+  }
 );
 watch(
   () => empresaDaConta.valor,
@@ -340,10 +344,27 @@ watch(
     nomeDaEmpresa.value = valor;
   }
 );
+// O nome do topo acompanha o que o atalho mandou de fato (inclusive o Desfazer).
+watch(
+  () => empresaDaConta.salvo,
+  (valor, antes) => {
+    const doAtalho = ['salvo', 'desfeito'].includes(empresaDaConta.estado);
+    if (!trocaOTopo.value || !doAtalho || valor === antes) return;
+    nome.value = valor || nomeAntesDoAtalho;
+  }
+);
+// Compara com o que a tela já mandou (o atalho "Usar" ou o último Salvar), não com a cópia da store, que pode chegar
+// depois: sem isso, "Salvo" e um "Salvar" aceso apareciam juntos.
+const empresaMudou = computed(
+  () => nomeDaEmpresa.value.trim() !== empresaDaConta.valor
+);
 const sugestaoDaEmpresa = computed(
   () => !somenteVer.value && semNomeDaEmpresa.value && !!nomeDaConta.value
 );
-const usarNomeDaConta = () => empresaDaConta.escolher(nomeDaConta.value);
+const usarNomeDaConta = () => {
+  nomeAntesDoAtalho = nome.value.trim() || props.inbox.name || '';
+  empresaDaConta.escolher(nomeDaConta.value);
+};
 const empresa = textoNoBotao(
   async () => {
     const valor = nomeDaEmpresa.value.trim();
@@ -488,6 +509,7 @@ watch(
     nomeEFoto.estado = '';
     empresa.estado = '';
     empresaDaConta.recarregar();
+    nomeAntesDoAtalho = props.inbox.name || '';
     endereco.estado = '';
     [escreveDeNovo, nomeNasRespostas, centralDeAjuda].forEach(escolha =>
       escolha.recarregar()
@@ -730,9 +752,12 @@ const BOTAO_CONTORNO =
         <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
           {{
             semNomeDaEmpresa
-              ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
-                  canal: inbox.name,
-                })
+              ? $t(
+                  trocaOTopo
+                    ? `${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA_SITE`
+                    : `${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`,
+                  { canal: inbox.name }
+                )
               : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
           }}
         </p>

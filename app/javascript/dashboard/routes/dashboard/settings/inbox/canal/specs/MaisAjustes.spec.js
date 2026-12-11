@@ -315,12 +315,18 @@ describe('MaisAjustes', () => {
 
     await wrapper.get('[data-usar-nome-da-conta]').trigger('click');
     await flushPromises();
+    // No chat do site, o topo do chat leva o mesmo nome.
     expect(atualizar).toHaveBeenCalledWith({
       id: 9,
       formData: false,
       business_name: 'Loja Exemplo',
+      name: 'Loja Exemplo',
     });
     expect(campo.element.value).toBe('Loja Exemplo');
+    expect(wrapper.get('[data-nome-do-canal]').element.value).toBe(
+      'Loja Exemplo'
+    );
+    expect(wrapper.find('[data-salvar-empresa]').exists()).toBe(false);
     expect(wrapper.find('[data-usar-nome-da-conta]').exists()).toBe(false);
 
     await wrapper
@@ -331,8 +337,10 @@ describe('MaisAjustes', () => {
       id: 9,
       formData: false,
       business_name: null,
+      name: 'Site',
     });
     expect(campo.element.value).toBe('');
+    expect(wrapper.get('[data-nome-do-canal]').element.value).toBe('Site');
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {

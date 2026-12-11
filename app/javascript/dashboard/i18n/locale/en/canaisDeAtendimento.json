@@ -1241,7 +1241,8 @@
           "EMPRESA": "Only the company name",
           "EMPRESA_NOME": "Company name",
           "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
-          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name here or use the account name.",
+          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name or tap the button below.",
+          "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies. Write your company name or tap the button below to use it in both.",
           "USAR_CONTA": "Use “{conta}”",
           "SALVAR_EMPRESA": "Save company name",
           "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance"

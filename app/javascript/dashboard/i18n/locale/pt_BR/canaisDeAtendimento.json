@@ -1241,7 +1241,8 @@
           "EMPRESA": "Só o nome da empresa",
           "EMPRESA_NOME": "Nome da empresa",
           "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
-          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”. Escreva aqui o nome da sua empresa ou use o da conta.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”. Escreva o nome da sua empresa ou toque no botão abaixo.",
+          "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas. Escreva o nome da sua empresa ou toque no botão abaixo para usar o nome nos dois.",
           "USAR_CONTA": "Usar “{conta}”",
           "SALVAR_EMPRESA": "Salvar nome da empresa",
           "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva"
