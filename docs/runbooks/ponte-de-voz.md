@@ -129,6 +129,12 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   no log como `[voz] GPT-Live caiu para a Realtime call=<id> motivo=<motivo>` e fica no `meta` da ligação
   (`live_caiu_para_realtime`). Para contar:
   `SELECT meta->>'live_caiu_para_realtime' AS motivo, count(*) FROM calls WHERE meta ? 'live_caiu_para_realtime' GROUP BY 1;`
+- **O contratado com instrução de voz atende só no Live (#3642):** a Bia e o Justos com o voz.md delegam ao backend do
+  Live, que a Realtime não tem. Na conta sem a flag `agente_voz_live`, a gaveta mostra "preparando" e o cartão não
+  promete a agente. Quando o Live não dá numa ligação dele, a ligação não cai para a Realtime: segue tocando para a
+  equipe. Aparece no log como `[voz] GPT-Live não deu, a ligação segue para a equipe call=<id> motivo=<motivo>` e fica no
+  `meta` (`live_nao_deu_tocou_para_a_equipe`). Para contar:
+  `SELECT meta->>'live_nao_deu_tocou_para_a_equipe' AS motivo, count(*) FROM calls WHERE meta ? 'live_nao_deu_tocou_para_a_equipe' GROUP BY 1;`
 
 ## Variáveis
 
