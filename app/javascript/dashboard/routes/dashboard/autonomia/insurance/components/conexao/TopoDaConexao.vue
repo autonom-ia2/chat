@@ -59,8 +59,12 @@ const frase = computed(() => {
 
 const linha = computed(() => {
   if (tela.value === 'primeira') return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
-  if (['conectando', 'pronta'].includes(tela.value)) {
-    return [conexao.value.external_account_label, conexao.value.username_hint];
+  // Na `antiga` também: o topo fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
+  if (['conectando', 'pronta', 'antiga'].includes(tela.value)) {
+    return [
+      conexao.value?.external_account_label,
+      conexao.value?.username_hint,
+    ];
   }
   return [];
 });
