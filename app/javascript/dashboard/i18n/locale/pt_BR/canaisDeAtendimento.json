@@ -1199,19 +1199,20 @@
           "TROCAR_FOTO": "Trocar foto",
           "POR_FOTO": "Pôr uma foto",
           "REMOVER_FOTO": "Remover foto",
-          "FOTO_VAI_SAIR": "A foto vai sair do canal quando você tocar em Salvar.",
-          "FOTO_NOVA": "Foto nova escolhida. Toque em Salvar para ela ficar no canal.",
+          "CONFIRMAR_TIRAR": "Se tirar a foto agora, não vai dar para trazer ela de volta. Tirar mesmo assim?",
+          "MANTER_FOTO": "Manter a foto",
+          "TIRAR_SEM_VOLTA": "Tirar a foto",
           "NOME": "Nome do canal",
           "NOME_VAZIO": "Escreva um nome para o canal.",
           "SALVAR": "Salvar",
           "AJUDA": {
-            "WHATSAPP": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no WhatsApp.",
+            "WHATSAPP": "Só a sua equipe vê este nome e esta foto. O cliente vê o perfil do seu WhatsApp. Para mudar, abra o WhatsApp no celular da empresa e troque o nome e a foto do perfil.",
             "OFICIAL": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no WhatsApp.",
             "SITE": "Aparece no topo do chat do seu site.",
-            "EMAIL": "Sua equipe vê este nome na lista de canais. O nome que o cliente vê fica logo abaixo.",
-            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no Instagram.",
-            "FACEBOOK": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto da sua página no Facebook.",
-            "TELEGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu robô no Telegram.",
+            "EMAIL": "Só a sua equipe vê este nome, na lista de canais.",
+            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o seu perfil no Instagram. Para mudar, troque no aplicativo do Instagram.",
+            "FACEBOOK": "Só a sua equipe vê este nome e esta foto. O cliente vê a sua página no Facebook. Para mudar, troque na página, pelo Facebook.",
+            "TELEGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto da sua conta no Telegram.",
             "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
           }
         },
@@ -1231,8 +1232,9 @@
           "EMPRESA": "Só o nome da empresa",
           "EMPRESA_NOME": "Nome da empresa",
           "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
-          "EMPRESA_VAZIA": "Hoje o cliente vê o nome do canal ({canal}). Escreva o nome da sua empresa abaixo.",
-          "SALVAR_EMPRESA": "Salvar nome da empresa"
+          "EMPRESA_VAZIA": "Hoje o cliente vê o nome do canal, {canal}. Escreva aqui o nome da sua empresa.",
+          "SALVAR_EMPRESA": "Salvar nome da empresa",
+          "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva"
         },
         "CENTRAL_DE_AJUDA": {
           "TITULO": "Central de ajuda no chat",
@@ -1243,7 +1245,9 @@
         },
         "OPCOES": {
           "TITULO": "Mais opções",
-          "RESUMO_NOME": "Nas respostas: {nome}",
+          "RESUMO_ESCREVE": "Cliente que volta: {opcao}",
+          "ESCREVE_NOVA": "começa uma conversa nova",
+          "ESCREVE_MESMA": "continua a mesma conversa",
           "RESUMO_CENTRAL": "Central de ajuda: {central}"
         },
         "TECNICO": {

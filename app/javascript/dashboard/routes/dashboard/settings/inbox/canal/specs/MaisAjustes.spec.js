@@ -167,9 +167,10 @@ describe('MaisAjustes', () => {
     });
   });
 
-  it('nome e foto: não salva nome vazio e manda só nome (e foto)', async () => {
+  it('nome: o Salvar só aparece com mudança, não salva nome vazio e manda só o nome', async () => {
     const { wrapper, atualizar } = montar();
     const campo = wrapper.get('[data-nome-do-canal]');
+    expect(wrapper.find('[data-salvar-nome]').exists()).toBe(false);
 
     await campo.setValue('  ');
     await wrapper.get('[data-salvar-nome]').trigger('click');
@@ -179,53 +180,87 @@ describe('MaisAjustes', () => {
     await campo.setValue('Vendas');
     await wrapper.get('[data-salvar-nome]').trigger('click');
     await flushPromises();
-    expect(atualizar).toHaveBeenCalledWith({ id: 9, name: 'Vendas' });
+    expect(atualizar).toHaveBeenCalledWith({
+      id: 9,
+      formData: false,
+      name: 'Vendas',
+    });
   });
 
-  it('foto salva e depois tirada some da tela', async () => {
+  it('foto salva ao escolher, e Desfazer traz a de antes', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:foto');
     URL.revokeObjectURL = vi.fn();
-    const { wrapper, atualizar } = montar();
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
+      })
+    );
+    const { wrapper, atualizar } = montar({
+      caixa: { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' },
+    });
     const entrada = wrapper.get('[data-entrada-da-foto]');
     const arquivo = new File(['x'], 'foto.png', { type: 'image/png' });
     Object.defineProperty(entrada.element, 'files', { value: [arquivo] });
     await entrada.trigger('change');
-    expect(wrapper.get('[data-foto] img').attributes('src')).toBe('blob:foto');
-
-    await wrapper.get('[data-salvar-nome]').trigger('click');
     await flushPromises();
-    expect(atualizar).toHaveBeenCalledWith({
-      id: 9,
-      name: 'Atendimento',
-      avatar: arquivo,
-    });
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto');
+
+    expect(atualizar).toHaveBeenCalledWith({ id: 9, avatar: arquivo });
+    expect(wrapper.get('[data-foto] img').attributes('src')).toBe('blob:foto');
+    expect(wrapper.find('[data-salvar-nome]').exists()).toBe(false);
+
+    await wrapper.get('[data-foto-salva] [data-desfazer]').trigger('click');
+    await flushPromises();
+    const [volta] = atualizar.mock.calls.at(-1);
+    expect(volta.avatar).toBeInstanceOf(File);
+    expect(volta.avatar).not.toBe(arquivo);
+    expect(wrapper.find('[data-foto-salva] [data-desfeito]').exists()).toBe(
+      true
+    );
   });
 
-  it('remover a foto só marca: sai no Salvar, e Desfazer volta atrás', async () => {
-    const { wrapper, atualizar, apagarFoto } = montar({
-      caixa: { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' },
-    });
-    await wrapper.get('[data-tirar-foto]').trigger('click');
-    expect(apagarFoto).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-foto] img').exists()).toBe(false);
-    expect(wrapper.find('[data-foto-vai-sair]').exists()).toBe(true);
-
-    await wrapper.get('[data-desfazer-remover]').trigger('click');
-    expect(wrapper.get('[data-foto] img').attributes('src')).toBe(
-      'https://exemplo.test/foto.png'
+  it('tirar a foto: sai na hora com Desfazer; sem cópia da foto, pede confirmação', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:copia');
+    URL.revokeObjectURL = vi.fn();
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
+      })
     );
-    expect(wrapper.get('[data-salvar-nome]').attributes()).toHaveProperty(
-      'disabled'
-    );
+    const comFoto = { ...CAIXA, avatar_url: 'https://exemplo.test/foto.png' };
+    const { wrapper, atualizar, apagarFoto } = montar({ caixa: comFoto });
 
     await wrapper.get('[data-tirar-foto]').trigger('click');
-    await wrapper.get('[data-salvar-nome]').trigger('click');
     await flushPromises();
-    expect(atualizar).toHaveBeenCalledWith({ id: 9, name: 'Atendimento' });
     expect(apagarFoto).toHaveBeenCalledWith(9);
     expect(wrapper.find('[data-foto] img').exists()).toBe(false);
-    expect(wrapper.find('[data-foto-vai-sair]').exists()).toBe(false);
+    await wrapper.get('[data-foto-salva] [data-desfazer]').trigger('click');
+    await flushPromises();
+    expect(atualizar.mock.calls.at(-1)[0].avatar).toBeInstanceOf(File);
+    expect(wrapper.get('[data-foto] img').attributes('src')).toBe('blob:copia');
+
+    global.fetch = vi.fn(() => Promise.reject(new Error('sem rede')));
+    const outro = montar({ caixa: comFoto });
+    await outro.wrapper.get('[data-tirar-foto]').trigger('click');
+    await flushPromises();
+    expect(outro.apagarFoto).not.toHaveBeenCalled();
+    await outro.wrapper.get('[data-manter-foto]').trigger('click');
+    expect(outro.wrapper.find('[data-confirmar-tirar-foto]').exists()).toBe(
+      false
+    );
+
+    await outro.wrapper.get('[data-tirar-foto]').trigger('click');
+    await flushPromises();
+    await outro.wrapper.get('[data-tirar-foto-sem-volta]').trigger('click');
+    await flushPromises();
+    expect(outro.apagarFoto).toHaveBeenCalledWith(9);
+    expect(outro.wrapper.find('[data-foto-salva] [data-salvo]').exists()).toBe(
+      true
+    );
+    expect(
+      outro.wrapper.find('[data-foto-salva] [data-desfazer]').exists()
+    ).toBe(false);
   });
 
   it('chat do site sem central de ajuda: leva a criar uma, sem lista vazia', () => {
@@ -242,7 +277,7 @@ describe('MaisAjustes', () => {
     expect(central.find('choice-select-stub').exists()).toBe(false);
   });
 
-  it('na frente só nome e foto; o resto em Mais opções, recolhido, dizendo o que vale hoje', async () => {
+  it('na frente nome, foto e o nome que o cliente vê; o resto em Mais opções, recolhido, dizendo o que vale hoje', async () => {
     const { wrapper } = montar({
       caixa: {
         id: 9,
@@ -255,9 +290,16 @@ describe('MaisAjustes', () => {
 
     expect(botao.attributes('aria-expanded')).toBe('false');
     expect(wrapper.get('#ajustes-opcoes').isVisible()).toBe(false);
+    expect(
+      wrapper
+        .find('#ajustes-opcoes [data-cartao="nome-nas-respostas"]')
+        .exists()
+    ).toBe(false);
+    expect(wrapper.find('[data-cartao="nome-nas-respostas"]').isVisible()).toBe(
+      true
+    );
     const resumo = wrapper.findAll('[data-resumo-opcao]').map(r => r.text());
     expect(resumo).toEqual([
-      'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.OPCOES.RESUMO_NOME|{"nome":"Site"}',
       'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.OPCOES.RESUMO_CENTRAL|{"central":"CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.CENTRAL_DE_AJUDA.NENHUMA"}',
     ]);
     await botao.trigger('click');
@@ -281,14 +323,13 @@ describe('MaisAjustes', () => {
       );
   });
 
-  it('WhatsApp do celular: apagar oferece trocar de celular antes', () => {
+  it('apagar fica no fim, discreto: o botão e a frase, sem link concorrendo', () => {
     const { wrapper } = montar();
     const apagar = wrapper.get('[data-cartao="apagar"]');
 
     expect(apagar.text()).toContain('APAGAR.FRASE');
-    expect(apagar.get('[data-trocar-de-celular]').attributes('data-para')).toBe(
-      'connection'
-    );
+    expect(apagar.find('[data-trocar-de-celular]').exists()).toBe(false);
+    expect(apagar.find('[data-apagar-canal]').exists()).toBe(true);
   });
 
   it('o técnico vem recolhido e abre no toque; chega aberto quando pedido', async () => {

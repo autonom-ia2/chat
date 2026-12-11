@@ -1199,19 +1199,20 @@
           "TROCAR_FOTO": "Change photo",
           "POR_FOTO": "Add a photo",
           "REMOVER_FOTO": "Remove photo",
-          "FOTO_VAI_SAIR": "The photo leaves the channel when you tap Save.",
-          "FOTO_NOVA": "New photo chosen. Tap Save to keep it on the channel.",
+          "CONFIRMAR_TIRAR": "If you remove the photo now, you won't be able to bring it back. Remove it anyway?",
+          "MANTER_FOTO": "Keep the photo",
+          "TIRAR_SEM_VOLTA": "Remove the photo",
           "NOME": "Channel name",
           "NOME_VAZIO": "Write a name for the channel.",
           "SALVAR": "Save",
           "AJUDA": {
-            "WHATSAPP": "Only your team sees this name and photo. The customer sees your WhatsApp profile name and photo.",
+            "WHATSAPP": "Only your team sees this name and photo. The customer sees your WhatsApp profile. To change it, open WhatsApp on the company phone and change the profile name and photo.",
             "OFICIAL": "Only your team sees this name and photo. The customer sees your WhatsApp profile name and photo.",
             "SITE": "Shown at the top of the chat on your website.",
-            "EMAIL": "Your team sees this name in the channel list. The name the customer sees is just below.",
-            "INSTAGRAM": "Only your team sees this name and photo. The customer sees your Instagram profile name and photo.",
-            "FACEBOOK": "Only your team sees this name and photo. The customer sees your Facebook page name and photo.",
-            "TELEGRAM": "Only your team sees this name and photo. The customer sees your Telegram bot name and photo.",
+            "EMAIL": "Only your team sees this name, in the channel list.",
+            "INSTAGRAM": "Only your team sees this name and photo. The customer sees your Instagram profile. To change it, use the Instagram app.",
+            "FACEBOOK": "Only your team sees this name and photo. The customer sees your Facebook page. To change it, edit the page on Facebook.",
+            "TELEGRAM": "Only your team sees this name and photo. The customer sees your Telegram account name and photo.",
             "OUTRO": "Only your team sees this name and photo, in the channel list and in conversations."
           }
         },
@@ -1231,8 +1232,9 @@
           "EMPRESA": "Only the company name",
           "EMPRESA_NOME": "Company name",
           "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
-          "EMPRESA_VAZIA": "Today the customer sees the channel name ({canal}). Write your company name below.",
-          "SALVAR_EMPRESA": "Save company name"
+          "EMPRESA_VAZIA": "Today the customer sees the channel name, {canal}. Write your company name here.",
+          "SALVAR_EMPRESA": "Save company name",
+          "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance"
         },
         "CENTRAL_DE_AJUDA": {
           "TITULO": "Help center in the chat",
@@ -1243,7 +1245,9 @@
         },
         "OPCOES": {
           "TITULO": "More options",
-          "RESUMO_NOME": "In replies: {nome}",
+          "RESUMO_ESCREVE": "Returning customer: {opcao}",
+          "ESCREVE_NOVA": "starts a new conversation",
+          "ESCREVE_MESMA": "continues the same conversation",
           "RESUMO_CENTRAL": "Help center: {central}"
         },
         "TECNICO": {
