@@ -26,6 +26,9 @@ const props = defineProps({
   oficial: { type: Boolean, default: false },
   // O endereço que recebe as mensagens da Meta, quando é ele que falta: a equipe confere sem precisar perguntar.
   enderecoDasMensagens: { type: String, default: '' },
+  // Onde estão o assunto, a abertura e os motivos (ASSUNTO, INTRO, MOTIVO.*), quando a tela tem os dela (#3669).
+  // Vazio: os da jornada de conectar.
+  prefixo: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -40,12 +43,13 @@ const endereco = computed(
 );
 const pediu = ref(false);
 const doOficial = computed(() => props.oficial || ehDoOficial(props.caixa));
+const raiz = computed(
+  () =>
+    props.prefixo ||
+    `CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA${doOficial.value ? '.OFICIAL' : ''}`
+);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-const ta = (chave, valores) =>
-  t(
-    `CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.${doOficial.value ? 'OFICIAL.' : ''}${chave}`,
-    valores
-  );
+const ta = (chave, valores) => t(`${raiz.value}.${chave}`, valores);
 
 const pedir = () => {
   const conta = route.params.accountId;
@@ -64,7 +68,9 @@ const pedir = () => {
     '',
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE', {
       // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-      motivo: t(`CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO.${props.motivo}`),
+      motivo: t(
+        `${props.prefixo || 'CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA'}.MOTIVO.${props.motivo}`
+      ),
     }),
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CONTA', {
       nome: getAccount.value(Number(conta))?.name || '',

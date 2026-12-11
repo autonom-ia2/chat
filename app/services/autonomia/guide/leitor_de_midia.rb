@@ -37,9 +37,12 @@ class Autonomia::Guide::LeitorDeMidia
       true
     end
 
-    # Passa pelo tempfile do ActiveStorage em vez de baixar direto para a memória.
-    def download
-      blob.open(&:read)
+    # Passa pelo tempfile do ActiveStorage em vez de baixar direto para a memória. Com bloco, em pedaços
+    # (Processors::Base#with_tempfile).
+    def download(&)
+      return blob.open(&:read) unless block_given?
+
+      blob.open { |arquivo| Autonomia::Agents::Knowledge::Processors::Base.em_pedacos(arquivo, &) }
     end
   end
   Fonte = Struct.new(:file, :reference, :source_type)

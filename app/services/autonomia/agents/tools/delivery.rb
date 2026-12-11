@@ -55,6 +55,16 @@ class Autonomia::Agents::Tools::Delivery
     @evento.present?
   end
 
+  # #3642 A1: as ferramentas de uma ligação de voz (Voz::Ferramentas). A consulta HTTP roda na hora, sem ir para segundo
+  # plano (`ConsultaNoTurno.aplica?`): quem espera por ela, fala enquanto espera e entrega o resultado tardio é a Ponte.
+  def na_ligacao!
+    @na_ligacao = true
+  end
+
+  def na_ligacao?
+    @na_ligacao == true
+  end
+
   # -> o que identifica ESTE TURNO nos dois caminhos (revisão da chat#718): a mensagem do cliente que o abriu, ou, no
   # turno de evento, que não tem mensagem de origem, a marca do evento (a execução e o tipo, a mesma de
   # `Tools::Evento#marca`). A nova tentativa do mesmo turno (o retry do `ReplyJob`, a segunda do `EventoJob`) dá o

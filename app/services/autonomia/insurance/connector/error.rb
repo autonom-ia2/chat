@@ -19,6 +19,8 @@
 #   :timeout          — estourou o tempo de leitura ou de conexão.
 #   :espera_do_login  — nem chegou ao portal: esgotou a espera pelo login que OUTRO processo fazia
 #                       (`connections/session.rb`).
+#   :recusa_recente   — nem chegou ao portal: é a recusa de um login desta conexão feito há menos de
+#                       `Session::RECUSA_VISIVEL`, relançada para quem chegou depois. Já foi contada.
 class Autonomia::Insurance::Connector::Error < StandardError
   # A invocação foi recusada pelo próprio serviço: o código do adapter não chegou a rodar, então
   # nenhuma cotação foi criada no portal. É o que separa "não fez" de "pode ter feito".

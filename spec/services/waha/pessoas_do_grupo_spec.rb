@@ -62,6 +62,75 @@ describe Waha::PessoasDoGrupo do
     expect(lista.pluck(:phone_number)).to eq(['+5511900000001', '+5511900000002', '+5511900000003'])
   end
 
+  describe 'o nome que o conector gravou nas mensagens do grupo (#3743)' do
+    def falou(quem, texto = 'oi', conversa: conversation, **extras)
+      create(:message, account: account, conversation: conversa, inbox: conversa.inbox, message_type: :incoming,
+                       content: "👥 *#{quem}*\n\n#{texto}", **extras)
+    end
+
+    it 'quem só tem o código, sem telefone, contato nem agenda, aparece com o nome da mensagem mais recente' do
+      falou('Dani Antigo (100000000000001@lid)')
+      falou('Dani Lima (100000000000001@lid)')
+      no_motor([pelo_lid(1)])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Dani Lima', phone_number: nil }])
+    end
+
+    it 'lê também as conversas antigas do mesmo grupo, e a mais nova vale' do
+      antiga = create(:conversation, account: account, inbox: channel.inbox, contact: grupo)
+      falou('Fabi Antiga (100000000000006@lid)', conversa: antiga)
+      falou('Gil (100000000000007@lid)', conversa: antiga)
+      falou('Fabi Nova (100000000000006@lid)')
+      no_motor([pelo_lid(6), pelo_lid(7)])
+
+      expect(nomes).to eq(['Fabi Nova', 'Gil'])
+    end
+
+    it 'o painel e a agenda valem antes da mensagem' do
+      create(:contact, account: account, name: 'Ana do painel', phone_number: '+5511900000001')
+      falou('Ana da mensagem (100000000000001@lid)')
+      falou('Bruno da mensagem (100000000000002@lid)')
+      no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002')],
+               [{ 'id' => '5511900000002@c.us', 'name' => 'Bruno da agenda' }])
+
+      expect(nomes).to eq(['Ana do painel', 'Bruno da agenda'])
+    end
+
+    it 'não vale a linha sem nome, a nota, a mensagem enviada nem a de outro grupo' do
+      outro_grupo = create(:conversation, account: account, inbox: channel.inbox,
+                                          contact: create(:contact, account: account, identifier: '120363000000000002@g.us'))
+      falou('100000000000001@lid')
+      falou('De outro grupo (100000000000001@lid)', conversa: outro_grupo)
+      falou('Nota (100000000000001@lid)', private: true)
+      falou('Enviada (100000000000001@lid)', message_type: :outgoing)
+      no_motor([pelo_lid(1, '5511900000001')])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: nil, phone_number: '+5511900000001' }])
+    end
+
+    it 'entre o código e o telefone da mesma pessoa, vale a mensagem mais recente' do
+      falou('Hel (100000000000008@lid)')
+      falou('Helena Souza (5511900000008@c.us)')
+      no_motor([pelo_lid(8, '5511900000008')])
+
+      expect(nomes).to eq(['Helena Souza'])
+    end
+
+    it 'acha pelo telefone quando a mensagem veio com ele, em qualquer formato do código' do
+      falou('Carla (5511900000003@s.whatsapp.net)')
+      falou('Davi (100000000000004:12@lid)')
+      no_motor([pelo_lid(3, '5511900000003'), pelo_lid(4)])
+
+      expect(nomes).to eq(%w[Carla Davi])
+    end
+  end
+
+  it 'a agenda que guardou a pessoa só pelo código também vale (#3743)' do
+    no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Eva do perfil' }])
+
+    expect(lista).to eq([{ id: '100000000000001@lid', name: 'Eva do perfil', phone_number: nil }])
+  end
+
   it 'acha o contato do painel pelo código, e pelo telefone com ou sem o nono dígito' do
     create(:contact, account: account, name: 'Ana', phone_number: '+5511900000001',
                      custom_attributes: { 'waha_whatsapp_lid' => '100000000000001@lid' })

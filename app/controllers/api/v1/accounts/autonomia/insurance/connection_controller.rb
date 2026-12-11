@@ -16,8 +16,14 @@ class Api::V1::Accounts::Autonomia::Insurance::ConnectionController < Api::V1::A
   # como no `#scan`: rodando aqui, ela estourava o Rack::Timeout de 15 s (500 duas vezes na conta 16
   # em 19/09/2026) e deixava a conexão em `discovering`, sem capacidades (#469).
   def create
+    trocou = connection.persisted?
     connection.assign_attributes(credential_params)
     connection.save!
+    # TROCA DE SENHA (#3703, S2): a sessão guardada é da senha anterior, e o `Sync` a reusaria sem
+    # mandar a nova ao portal. A tela diria "o Aggilizador aceitou a senha nova" sem ninguém tê-la
+    # testado, e uma senha errada só apareceria quando a sessão vencesse. Sem a sessão, o login é feito
+    # com o que a corretora acabou de digitar.
+    connection.forget_session! if trocou
     sincronizar!
     enqueue_scan! if connection.ready?
     render json: { payload: connection.public_payload }

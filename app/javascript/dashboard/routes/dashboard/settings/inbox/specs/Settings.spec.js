@@ -225,10 +225,11 @@ describe('Inbox Settings', () => {
       { isAWhatsAppCloudChannel: true, healthData: { status: 'RESTRICTED' } },
       true,
     ],
+    // A qualidade baixa tem o cartão próprio da Meta (avisoDoTopo), com o que fazer; não é o aviso genérico.
     [
       'official, quality red',
       { isAWhatsAppCloudChannel: true, healthData: { quality_rating: 'RED' } },
-      true,
+      false,
     ],
     [
       'twilio, unhealthy',
@@ -282,6 +283,159 @@ describe('Inbox Settings', () => {
         healthData: { status: 'CONNECTED' },
       })
     ).toBe('funcionando');
+  });
+
+  // 1c + 1b: a Meta pedindo login vem antes de tudo; um problema na saúde vem antes do aviso de qualidade, e o cartão do
+  // aviso só aparece quando é ele que o topo mostra.
+  it('orders the Meta notices with the account health on the top', () => {
+    const qualidade = { estado: 'qualidade_baixa' };
+    const base = {
+      canalConectadoNovo: true,
+      estadoDoCanal: 'funcionando',
+      isAWhatsAppCloudChannel: true,
+      healthData: { quality_rating: 'RED' },
+    };
+    const topo = contexto =>
+      Settings.computed.estadoNoTopo.call({ ...base, ...contexto });
+    expect(topo({ avisoDoTopo: qualidade })).toBe('qualidade_baixa');
+    expect(topo({ avisoDoTopo: qualidade, saudeComProblema: true })).toBe(
+      'ver_saude'
+    );
+    expect(
+      topo({ avisoDoTopo: { estado: 'pede_login' }, saudeSemResposta: true })
+    ).toBe('pede_login');
+    // O cadastro por terminar conserta o número: o passo dele vem antes da saúde.
+    expect(
+      topo({
+        avisoDoTopo: { estado: 'com_alerta', cadastro: true },
+        saudeComProblema: true,
+      })
+    ).toBe('com_alerta');
+    const cartao = estadoNoTopo =>
+      Settings.computed.avisoNoTopo.call({
+        avisoDoTopo: qualidade,
+        estadoNoTopo,
+      });
+    expect(cartao('qualidade_baixa')).toBe(qualidade);
+    expect(cartao('ver_saude')).toBe(null);
+  });
+
+  // #3669 (1c): cadastro por terminar (B6) e Instagram restrito pela Meta (A5) viram o cartão do topo, com um passo.
+  it('turns the unfinished registration and the Meta restriction into top notices', () => {
+    const aviso = contexto =>
+      Settings.computed.avisoDoTopo.call({
+        canalConectadoNovo: true,
+        estadoDoCanal: 'funcionando',
+        canManageIntegrations: true,
+        $t: chave => chave,
+        ...contexto,
+      });
+    expect(
+      aviso({
+        isAWhatsAppCloudChannel: true,
+        whatsappRegistrationIncomplete: true,
+      })
+    ).toMatchObject({
+      estado: 'com_alerta',
+      acao: 'entrar',
+      semPermissao: false,
+    });
+    expect(
+      aviso({
+        isAWhatsAppCloudChannel: true,
+        whatsappRegistrationIncomplete: true,
+        canManageIntegrations: false,
+      })
+    ).toMatchObject({ rotulo: '', semPermissao: true });
+    expect(
+      aviso({
+        showInstagramRestrictionSettingsBanner: true,
+        metaRestrictionStatusUrl: 'https://status.exemplo.test',
+      })
+    ).toMatchObject({
+      estado: 'com_alerta',
+      acao: 'link',
+      link: 'https://status.exemplo.test',
+    });
+  });
+
+  // #3669 (A9): o e-mail comum não afirma que funciona; diz como conferir.
+  it('gives a plain email inbox a neutral way to check, with the next step', () => {
+    const frase = contexto =>
+      Settings.computed.fraseNeutra.call({
+        isAnEmailChannel: true,
+        inbox: { email: 'contato@exemplo.test', imap_enabled: true },
+        $t: (chave, valores) => (valores ? `${chave} ${valores.email}` : chave),
+        destinoDaParte: aba => ({ name: aba }),
+        ...contexto,
+      });
+    expect(frase()).toEqual({
+      texto:
+        'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.SENHA contato@exemplo.test',
+      rotulo: 'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.BOTAO_SENHA',
+      para: { name: 'configuration', hash: '#codigo-do-canal' },
+    });
+    expect(frase({ inbox: { email: 'contato@exemplo.test' } }).rotulo).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.VISAO.EMAIL_NEUTRO.BOTAO_ENCAMINHAMENTO'
+    );
+    expect(frase({ isAGoogleInbox: true })).toBe(null);
+    expect(frase({ isAnEmailChannel: false })).toBe(null);
+  });
+
+  // Diretor de arte (1c, rodada 4): número limitado e recebimento perdido trazem o passo no topo, não no corpo.
+  it('puts the Meta number and webhook steps on the top card', () => {
+    const aviso = contexto =>
+      Settings.computed.avisoDoTopo.call({
+        canalConectadoNovo: true,
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        podeConectar: true,
+        $t: chave => chave,
+        ...contexto,
+      });
+    expect(aviso({ vereditoDaMeta: 'webhook' })).toMatchObject({
+      estado: 'ver_saude',
+      acao: 'registrar',
+      semPermissao: false,
+    });
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', podeConectar: false })
+    ).toMatchObject({ rotulo: '', semPermissao: true });
+    // Da segunda falha do "Registrar agora" em diante, o cartão traz o pedido ao suporte.
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 1 }).suporte
+    ).toBe('');
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 2 }).suporte
+    ).toBe('REGISTRO');
+    // O erro fica no cartão: a primeira falha diz para tentar de novo, a segunda aponta o suporte.
+    expect(aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 0 }).erro).toBe(
+      ''
+    );
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 1 }).erro
+    ).toContain('WEBHOOK.ERRO');
+    expect(
+      aviso({ vereditoDaMeta: 'webhook', falhasDoRegistro: 3 }).erro
+    ).toContain('WEBHOOK.ERRO_DE_NOVO');
+    expect(aviso({ vereditoDaMeta: 'numero' })).toMatchObject({
+      estado: 'ver_saude',
+      acao: 'link',
+      link: 'https://business.facebook.com/wa/manage/home/',
+    });
+  });
+
+  // Diretor de arte (1c, rodada 3): a falha que se repete leva à Ajuda; o contador zera quando o canal muda.
+  it('counts the failed sign-ins and starts over when the channel changes', () => {
+    const contexto = { erroDoLogin: '', falhasDoLogin: 0 };
+    Settings.methods.loginFalhou.call(contexto, 'outro');
+    Settings.methods.loginFalhou.call(contexto);
+    expect(contexto).toEqual({ erroDoLogin: 'outro', falhasDoLogin: 2 });
+    // Cancelar recomeça a conta: o próximo erro da plataforma é o primeiro.
+    Settings.methods.loginFalhou.call(contexto, 'cancelou');
+    expect(contexto.falhasDoLogin).toBe(0);
+    Settings.watch.estadoDoCanal.call(contexto);
+    expect(contexto).toEqual({ erroDoLogin: '', falhasDoLogin: 0 });
   });
 
   // Diretor de arte (1b): enquanto pergunta de novo, o erro fica; o topo não pisca verde.

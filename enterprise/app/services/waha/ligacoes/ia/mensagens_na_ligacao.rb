@@ -19,6 +19,8 @@
 #   vira contexto; o que dá outro caminho ao cliente (não saiu) vira fala se todos estão calados (senão, contexto, para
 #   a próxima fala). Uma fala pedida por volta, no máximo: a segunda vira contexto.
 module Waha::Ligacoes::Ia::MensagensNaLigacao
+  include Waha::Ligacoes::Ia::EsperaDaFerramenta
+
   A_CADA = 2
   # Calibrar na prova (desenho 4.5.5) com fotos da galeria no 4G durante a ligação: elas sobem uma de cada vez.
   SOSSEGO = 4.seconds
@@ -102,6 +104,6 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
   end
 
   def todos_calados?
-    !(@saida.tocando? || @cliente_falando || @despedir || @ferramenta_rodando)
+    !(@saida.tocando? || @cliente_falando || @despedir || ferramenta_rodando?)
   end
 end

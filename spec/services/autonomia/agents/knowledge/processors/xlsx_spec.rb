@@ -6,7 +6,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
   # Fonte com anexo ActiveStorage falso: with_tempfile (real) escreve o download num tempfile.
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'planilha.xlsx', source_type: 'xlsx', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: planilha) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(planilha) }
   # Uma planilha de verdade: o teto do tamanho descomprimido lê o zip antes do Roo (stubado nos exemplos de texto).
   let(:planilha) { Axlsx::Package.new.tap { |pacote| pacote.workbook.add_worksheet { |aba| aba.add_row(%w[a b]) } }.to_stream.read }
   let(:book) { instance_double(Roo::Excelx) }
@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
     end
 
     it 'says a file that is not a zip did not open' do
-      allow(file).to receive(:download).and_return('xlsx-bytes')
+      entregar_no_anexo(file, 'xlsx-bytes')
 
       expect { processor.extract }.to raise_error(described_class::ExtractionError, /xlsx_parse_failed/)
     end

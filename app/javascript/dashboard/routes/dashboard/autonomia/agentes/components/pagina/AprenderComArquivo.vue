@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
-import { MAX_ARQUIVO } from '../../utils/pagina';
+import { passaDoTeto, tetoEmMb } from '../../utils/pagina';
 
 // #1427 (mockup 18 e 19) — o arquivo mandado no Testar não é lido no teste (decisão do Rodrigo, 19/10): a pessoa diz
 // se o agente aprende com ele. "Sim, aprender" manda pela mesma API do que o agente sabe (autonomiaSources/create), e o
@@ -34,8 +34,12 @@ const aprender = async () => {
   const arquivo = atual.value;
   if (!arquivo || enviando.value) return;
   erro.value = null;
-  if (arquivo.size > MAX_ARQUIVO) {
-    erro.value = { mensagem: t('AGENTS.JORNADA.PAGINA.SABE.GRANDE') };
+  if (passaDoTeto(arquivo)) {
+    erro.value = {
+      mensagem: t('AGENTS.JORNADA.PAGINA.SABE.GRANDE_ATE', {
+        mb: tetoEmMb(arquivo.name),
+      }),
+    };
     return;
   }
   enviando.value = true;

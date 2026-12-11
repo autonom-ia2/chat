@@ -6,6 +6,9 @@ class Waha::Ligacoes::Ia::Ligacao
   FALAS = 'falas_ao_vivo'.freeze
   # A ponte chegou ao fim da ligação (#3606): sem esta marca no registro encerrado, a ponte morreu antes (SemPonte).
   PONTE_FIM = 'ponte_fim'.freeze
+  # Até quando a Ponte ainda espera as ferramentas no fim (#3642 A1); a margem cobre a gravação.
+  TARDIOS_ATE = 'tardios_ate'.freeze
+  MARGEM_DOS_TARDIOS = 15
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
   # A última mensagem da conversa que a instrução da ligação já leu (#3606 C4): o que chega depois vai para a voz durante a
@@ -186,6 +189,24 @@ class Waha::Ligacoes::Ia::Ligacao
 
   def executar(nome, argumentos, call_id)
     @ferramentas.executar(nome, argumentos, call_id: call_id)
+  end
+
+  # A janela, o teto e se a ferramenta escreve (Voz::Ferramentas#espera), para a espera dela na Ponte (#3642 A1).
+  def espera_da_ferramenta(nome)
+    @ferramentas.espera(nome)
+  end
+
+  # O que as ferramentas devolveram depois que a agente deixou de esperar, e o que nem chegou a voltar (#3642 A1): o
+  # turno de depois (Voz::DepoisDaLigacao) manda por escrito, sem chamar a ferramenta de novo.
+  # Enquanto a Ponte espera as ferramentas no fim, a varredura (SemPonte) não pede o turno de depois nem o fim ruim:
+  # eles sairiam sem os resultados.
+  def esperar_tardios(segundos)
+    @call.merge_meta!(TARDIOS_ATE => Time.zone.now.to_i + segundos + MARGEM_DOS_TARDIOS)
+  end
+
+  def guardar_tardios(tardios)
+    @call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+    Rails.logger.info("[voz] resultados tardios guardados call=#{@call.id} #{tardios.pluck('estado').tally}")
   end
 
   # A OpenAI recusou a saudação por falta de crédito ou chave inválida (Voz::Parada): a página da agente mostra que ela

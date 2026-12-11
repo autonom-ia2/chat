@@ -14,6 +14,10 @@
       "EM_CONSERTO": "Em conserto",
       "PEDE_ENTRAR": "Precisa entrar de novo",
       "OUTRO_NUMERO": "Outro número",
+      "FUNCIONANDO_COM_ALERTA": "Funcionando, com alerta",
+      "EM_ANALISE": "Em análise na Meta",
+      "PRONTO_PARA_O_SITE": "Pronto para o site",
+      "QUALIDADE_BAIXA": "Funcionando, qualidade baixa",
       "VER_SAUDE": "Precisa de atenção",
       "CONFERINDO": "Conferindo…"
     },
@@ -121,8 +125,8 @@
       "CONECTAR_CERTO": "Conectar o celular certo",
       "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
       "CONFERIR_DE_NOVO": "Conferir de novo",
-      "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
-      "SAUDE_AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "SAUDE_SEM_RESPOSTA": "A Meta não respondeu agora. O canal continua funcionando; só não sabemos a nota da Meta. A tela pergunta de novo sozinha a cada minuto.",
+      "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
       "CONFERINDO": "Conferindo…"
     },
     "RESUMO": {
@@ -1125,7 +1129,13 @@
         "FRASE": "Como este canal está agora e o que ele faz.",
         "FUNCIONANDO": "Está funcionando",
         "FUNCIONANDO_APOIO": "As mensagens dos clientes chegam aqui no painel.",
-        "RESUMO": "O que dá para ajustar neste canal"
+        "RESUMO": "O que dá para ajustar neste canal",
+        "EMAIL_NEUTRO": {
+          "SENHA": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, a senha do e-mail pode ter mudado.",
+          "BOTAO_SENHA": "Conferir a senha do e-mail",
+          "ENCAMINHAMENTO": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, confira se o e-mail da empresa encaminha as mensagens para o endereço do painel.",
+          "BOTAO_ENCAMINHAMENTO": "Ver o endereço do painel"
+        }
       },
       "CARREGANDO": "Carregando o canal",
       "NAO_ABRIU": {
@@ -1146,7 +1156,131 @@
         "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
         "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
       },
-      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa."
+      "QUEM_RESOLVE": "Para resolver, fale com {nomes}.",
+      "SO_VER": {
+        "TITULO": "Você pode ver este canal, mas não mudar.",
+        "QUEM": "Para mudar algo, fale com {nomes}.",
+        "QUEM_SEM_NOME": "Para mudar algo, fale com quem cuida da conta na sua empresa.",
+        "E_MAIS": "{nomes} ou mais {mais}"
+      },
+      "LOGIN": {
+        "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
+        "ERRO": "Não deu para entrar. Nada mudou no canal. A conta do Facebook que você usou não cuida deste WhatsApp. Entre com a conta que cuida dele. Se não souber qual é, pergunte a quem conectou o canal.",
+        "DE_NOVO": "Entrar de novo com a conta certa",
+        "CANCELOU": "Você fechou a janela de entrar. Nada mudou no canal. Quando quiser, toque no botão de novo.",
+        "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo.",
+        "OUTRO_DE_NOVO": "Não deu para entrar de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
+      },
+      "META": {
+        "CARREGANDO": "Perguntando à Meta como está este número…",
+        "BOM_QUALIDADE": "A Meta avalia este número como bom.",
+        "LIMITE": "Você pode começar conversas com até {limite} clientes por dia.",
+        "SEM_LIMITE": "Você pode começar conversas com quantos clientes quiser por dia.",
+        "QUALIDADE": {
+          "TITULO": "Como melhorar a qualidade",
+          "FRASE": "A Meta mede quantos clientes bloqueiam ou denunciam as suas mensagens.",
+          "DICA_1": "Mande campanhas só para quem pediu para receber",
+          "DICA_2": "Diga quem você é logo na primeira mensagem",
+          "DICA_3": "Dê um jeito fácil de parar de receber (por exemplo, \"responda SAIR\")",
+          "SOME_TITULO": "Se melhorar, o alerta some sozinho",
+          "SOME_TEXTO": "A Meta reavalia todos os dias. Esta tela mostra a avaliação mais recente."
+        },
+        "SEM_RESPOSTA": {
+          "TITULO": "A Meta não respondeu agora",
+          "TEXTO": "O canal continua funcionando. Só não sabemos a nota da Meta. Perguntamos de novo sozinhos a cada minuto.",
+          "BOTAO": "Tentar agora",
+          "TENTANDO": "Perguntando à Meta…"
+        },
+        "DETALHES": "Detalhes da Meta",
+        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta"
+      },
+      "AVISO": {
+        "BANDWIDTH": {
+          "TITULO": "O Bandwidth pediu dados de acesso novos",
+          "TEXTO": "Sem eles, o SMS pode parar. No painel do Bandwidth, copie o Client ID e o Client Secret e cole nos dois campos que vamos mostrar.",
+          "BOTAO": "Colar os dados novos"
+        },
+        "QUALIDADE_ALERTA": {
+          "TITULO": "A Meta marcou este número com qualidade em alerta",
+          "TEXTO": "Muitos clientes bloquearam ou denunciaram mensagens nos últimos dias. Você ainda manda normalmente. Veja abaixo como melhorar."
+        },
+        "QUALIDADE_BAIXA": {
+          "TITULO": "A Meta marcou este número com qualidade baixa",
+          "TEXTO": "Se continuar assim, a Meta pode diminuir quantos clientes você atende por dia. Veja abaixo como melhorar."
+        },
+        "EM_ANALISE": {
+          "TITULO": "A Meta está analisando o nome deste número",
+          "TEXTO": "Você já recebe e responde mensagens. Não precisa fazer nada: quando a Meta terminar, este aviso some sozinho."
+        },
+        "SITE": {
+          "TITULO": "Já colou o código no seu site?",
+          "TEXTO": "Abra o seu site e veja se o chat aparece no canto. Se não aparecer, o código do chat está aqui, pronto para mandar a quem cuida do site.",
+          "BOTAO": "Ver o código do chat"
+        },
+        "ACESSO": {
+          "TITULO": "A Meta pediu para entrar de novo neste canal",
+          "TEXTO": "Até lá, as mensagens podem não chegar nem sair. Leva 1 minuto.",
+          "BOTAO": "Entrar de novo com o Facebook",
+          "BOTAO_MANUAL": "Trocar a chave da Meta",
+          "TITULO_MANUAL": "A Meta parou de aceitar a chave deste canal",
+          "TEXTO_MANUAL": "Até a chave nova entrar, as mensagens podem não chegar nem sair. Pegue a chave nova na Meta e cole aqui.",
+          "TEXTO_SEM_PERMISSAO": "Até alguém resolver, as mensagens podem não chegar nem sair."
+        },
+        "CADASTRO": {
+          "TITULO": "Falta terminar o cadastro deste número na Meta",
+          "TEXTO": "Sem isso, a Meta pode não entregar as mensagens deste número. Leva 1 minuto, com o Facebook de quem cuida do WhatsApp da empresa.",
+          "BOTAO": "Terminar o cadastro"
+        },
+        "META_RESTRINGIU": {
+          "TITULO": "A Meta está com problema no envio pelo Instagram",
+          "TEXTO": "Não é o seu canal: é na Meta, e vale para todo mundo. Algumas mensagens podem atrasar. Quando a Meta resolver, este aviso some sozinho.",
+          "BOTAO": "Ver o aviso da Meta"
+        },
+        "WEBHOOK": {
+          "TITULO": "As mensagens dos clientes não estão chegando aqui",
+          "TEXTO": "A Meta ficou sem o endereço do painel. Registrar de novo leva poucos segundos e não muda mais nada no canal.",
+          "BOTAO": "Registrar agora",
+          "REGISTRANDO": "Registrando…",
+          "SUCESSO": "Pronto. As mensagens dos clientes voltam a chegar aqui.",
+          "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto.",
+          "ERRO_DE_NOVO": "Não deu de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
+        },
+        "NUMERO": {
+          "TITULO": "A Meta limitou este número",
+          "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Peça a revisão no Gerenciador do WhatsApp, em Qualidade da conta. Se outra pessoa cuida do WhatsApp da empresa, mande este aviso para ela.",
+          "BOTAO": "Abrir o Gerenciador do WhatsApp"
+        }
+      },
+      "CODIGO": {
+        "TITULO": "Este é o código do chat",
+        "TEXTO": "Copie e mande para quem cuida do seu site. A pessoa cola uma vez, e o chat aparece no canto.",
+        "COPIAR": "Copiar o código",
+        "FECHAR": "Fechar",
+        "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. Toque e segure no código e escolha Copiar."
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa.",
+      "BANDWIDTH": {
+        "TITULO": "Dados de acesso do Bandwidth",
+        "DESCRICAO": "Para trocar os dados de acesso, cole aqui um Client ID e um Client Secret novos.",
+        "SALVAR": "Conferir e salvar os dados novos",
+        "SALVO": "Dados novos salvos. O SMS continua funcionando."
+      },
+      "MIGRAR": {
+        "TITULO": "Dá para deixar este WhatsApp mais protegido",
+        "TEXTO": "Hoje ele usa um aplicativo da Meta que outros clientes também usam. Com um aplicativo só da sua empresa, uma restrição em outro cliente não afeta você. A troca pede alguém que cuide da tecnologia da empresa.",
+        "BOTAO": "Fazer a troca"
+      },
+      "ABRE_EM_OUTRA_ABA": "(abre em outra aba)",
+      "SUPORTE": {
+        "ASSUNTO": "Ajuda com um canal de atendimento da conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda com um canal de atendimento.",
+        "MOTIVO": {
+          "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
+          "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
+          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)"
+        }
+      }
     }
   }
 }
