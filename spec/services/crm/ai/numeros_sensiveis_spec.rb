@@ -19,6 +19,8 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
     it 'acha o cartão com espaço duplo, quebra de linha ou espaço não separável, e depois de um telefone', :aggregate_failures do
       expect(described_class.ocultar("4111  1111\n1111\u00A01111")).to eq(omitido)
       expect(described_class.ocultar('+55 11 98765-4321 4111 1111 1111 1111')).to eq("+55 11 98765-4321 #{omitido}")
+      expect(described_class.ocultar("4111 1111 1111 1111\n5555 5555 5555 4444")).to eq("#{omitido}\n#{omitido}")
+      expect(described_class.ocultar('+55 11 98765-4374', cpf: true)).to eq('+55 11 98765-4374')
     end
 
     it 'esconde o CPF só quando pedido, deixando os dois últimos dígitos', :aggregate_failures do

@@ -39,10 +39,28 @@ module Crm::Ai::NumerosSensiveis
   # segurança depois do cartão ("4111 1111 1111 1111 123"), o DDD antes de um número. Pedaços do meio de uma sequência
   # longa (linha digitável, chave da nota) não são testados: um em dez passaria no Luhn por acaso.
   def trechos(letras, cpf)
-    sequencias(letras).filter_map do |grupos|
+    sequencias(letras).flat_map do |grupos|
       telefone = grupos.first.first.positive? && letras[grupos.first.first - 1] == '+'
-      candidatos(grupos, telefone).lazy.filter_map { |parte| achado(parte, cpf) }.first
+      # Depois de um telefone, um CPF colado nele seria parte do telefone: só cartão.
+      achados_em(letras, grupos, telefone, cpf && !telefone)
     end
+  end
+
+  # Nada na sequência inteira: ela pode juntar dois números em linhas diferentes (dois cartões, um embaixo do outro).
+  # Corta nas quebras de linha e nos separadores duplos e examina cada pedaço.
+  def achados_em(letras, grupos, telefone, cpf)
+    achado = candidatos(grupos, telefone).lazy.filter_map { |parte| achado(parte, cpf) }.first
+    return [achado] if achado
+
+    pedacos = pedacos(letras, grupos)
+    pedacos.size > 1 ? pedacos.flat_map { |pedaco| achados_em(letras, pedaco, false, cpf) } : []
+  end
+
+  def pedacos(letras, grupos)
+    grupos.slice_when do |anterior, seguinte|
+      entre = letras[anterior[1]...seguinte.first]
+      entre.size > 1 || entre.include?("\n") || entre.include?("\r")
+    end.to_a
   end
 
   def achado(parte, cpf)
