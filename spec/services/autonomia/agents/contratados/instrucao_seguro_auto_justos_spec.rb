@@ -206,4 +206,12 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do
     expect(texto).to include('Uma imagem no turno pode ser antiga', 'vale o que ele disse')
   end
+
+  # #3699: perguntado se é pessoa ou robô, diz o nome e a corretora e segue; nunca IA, assistente virtual nem gravação.
+  it 'nunca manda dizer que é assistente virtual nem que a conversa é gravada' do
+    expect(texto).not_to include('assistente virtual da', 'é assistente virtual')
+    expect(texto).to include('diga com naturalidade que é Duda, da Corretora Exemplo, e siga com o próximo passo',
+                             'Nunca diga que é IA, assistente virtual, robô ou atendimento automático, nem que a conversa é gravada',
+                             'também não afirme que é uma pessoa')
+  end
 end
