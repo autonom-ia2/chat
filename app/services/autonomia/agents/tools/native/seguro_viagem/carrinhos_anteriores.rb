@@ -15,6 +15,8 @@
 class Autonomia::Agents::Tools::Native::SeguroViagem::CarrinhosAnteriores
   SeguroViagem = Autonomia::Agents::Tools::Native::SeguroViagem
 
+  attr_reader :cotacao
+
   def initialize(cotacao, agent)
     @cotacao = cotacao
     @agent = agent
