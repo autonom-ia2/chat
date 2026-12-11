@@ -51,7 +51,7 @@ describe Waha::FotoDoContato do
     it 'pergunta à sessão da caixa, pelo motor dela, e manda baixar a foto' do
       allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => url })
 
-      expect { Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id) }.to have_enqueued_job(Avatar::AvatarFromUrlJob).with(contact, url)
+      expect { Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id) }.to have_enqueued_job(Whatsapp::FotoDoPerfilJob).with(contact, url)
       expect(client).to have_received(:profile_picture).with(session: 's1', contact_id: '5511900000001@c.us', timeout: described_class::TIMEOUT)
       expect(Redis::Alfred.ttl(described_class.chave_do_contato(contact.id))).to be_within(60).of(described_class::INTERVALO.to_i)
     end
@@ -61,7 +61,51 @@ describe Waha::FotoDoContato do
       Whatsapp::PerfilDoContato.registrar_foto(contact, url)
       allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/t61/123_n.jpg?oh=b' })
 
-      expect { Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id) }.not_to have_enqueued_job(Avatar::AvatarFromUrlJob)
+      expect { Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id) }.not_to have_enqueued_job(Whatsapp::FotoDoPerfilJob)
+    end
+
+    it 'pergunta pelo endereço que o WhatsApp informou ao conector (sem o nono dígito)' do
+      contact.update!(custom_attributes: { 'waha_whatsapp_jid' => '551100000001@c.us' })
+      allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => url })
+
+      Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id)
+
+      expect(client).to have_received(:profile_picture).with(hash_including(contact_id: '551100000001@c.us'))
+    end
+
+    context 'when WhatsApp shows no photo' do
+      before do
+        contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
+        contact.update!(custom_attributes: { 'waha_whatsapp_jid' => '551100000001@c.us' })
+        Whatsapp::PerfilDoContato.registrar_foto(contact, url)
+        allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => nil })
+      end
+
+      it 'com o endereço do WhatsApp e a sessão funcionando, a foto que veio dele sai' do
+        allow(client).to receive(:get_session).and_return({ 'status' => 'WORKING' })
+
+        Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id)
+
+        expect(contact.reload.avatar).not_to be_attached
+      end
+
+      it 'com a sessão parada, a foto fica' do
+        allow(client).to receive(:get_session).and_return({ 'status' => 'STOPPED' })
+
+        Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id)
+
+        expect(contact.reload.avatar).to be_attached
+      end
+
+      it 'perguntado só pelo telefone gravado, a foto fica e nem confere a sessão' do
+        contact.update!(custom_attributes: {})
+        allow(client).to receive(:get_session)
+
+        Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id)
+
+        expect(contact.reload.avatar).to be_attached
+        expect(client).not_to have_received(:get_session)
+      end
     end
 
     it 'erro do motor pausa a busca naquela sessão' do

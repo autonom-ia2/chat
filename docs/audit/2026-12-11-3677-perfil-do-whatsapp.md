@@ -20,11 +20,17 @@ painel continua protegido.
   `Whatsapp::IncomingMessageBaseService#update_contact_with_profile_name`. A chamada recebida (enterprise) só cria contato
   e não foi mexida: a próxima mensagem acerta o nome.
 - **Foto.** Troca quando o WhatsApp mostra uma diferente, também para quem já tem foto. "Igual" compara o endereço sem os
-  parâmetros de validade (`foto_no_whatsapp`). Sem foto no WhatsApp (tirada ou escondida), sai a que veio dele; a que uma
-  pessoa subiu depois da última sincronização fica.
-- **Foto na caixa WAHA.** Antes, só na criação do contato. Agora a mesma busca da híbrida (`Waha::FotoDoContato`, subclasse
+  parâmetros de validade (`foto_no_whatsapp`), gravado só depois que o `Whatsapp::FotoDoPerfilJob` anexou a foto: download
+  que falhou é tentado de novo na próxima busca. Sem foto no WhatsApp (tirada ou escondida), sai só a foto que essa busca
+  anexou (`foto_no_whatsapp_anexo` = id do anexo); foto subida por pessoa, ou de antes da regra, fica.
+- **"Sem foto" na caixa WAHA só vale com resposta confiável:** perguntado pelo endereço que o WhatsApp informou ao conector
+  (`waha_whatsapp_jid`, que acerta o nono dígito) e com a sessão `WORKING`. Pelo telefone gravado ou com a sessão parada, a
+  foto fica.
+- **Foto na caixa WAHA.** Antes, só na criação do contato. Agora a mesma busca da híbrida, perguntando pelo endereço que o
+  WhatsApp informou ao conector (`Waha::FotoDoContato`, subclasse
   de `WhatsappHybrid::FotoDoContato`) com os mesmos limites: 1 consulta por contato a cada 7 dias, por sessão 1 a cada 15 s
   e 300 por dia, pausa de 1 hora em erro do motor. Sem flag.
+- **Nome automático conferido de novo com o contato travado** (a Cloud passa um bloco, não o valor de antes da trava).
 - **Registros direto na coluna**, com merge no banco: não disparam o "contato atualizado" (webhook, tela) a cada mensagem.
 
 ## Validação
@@ -32,4 +38,5 @@ painel continua protegido.
 - rubocop dos arquivos tocados (M4, config do repositório): sem ofensas.
 - rspec só na CI: `spec/services/whatsapp/perfil_do_contato_spec.rb`, `spec/services/waha/nome_do_contato_spec.rb`,
   `spec/services/waha/foto_do_contato_spec.rb`, `spec/services/whatsapp_hybrid/foto_do_contato_spec.rb`,
+  `spec/jobs/whatsapp/foto_do_perfil_job_spec.rb`,
   `spec/services/whatsapp/incoming_message_service_spec.rb`.

@@ -26,4 +26,21 @@ class Waha::FotoDoContato < WhatsappHybrid::FotoDoContato
   def self.sessao_pronta?(sessao)
     sessao.session_name.present? && !::Redis::Alfred.exists?(chave_da_sessao(sessao.session_name))
   end
+
+  private
+
+  # O endereço que o próprio WhatsApp informou ao conector (com ou sem o nono dígito); sem ele, o telefone gravado.
+  def contact_id
+    jid || super
+  end
+
+  # A foto só sai quando a resposta vazia é confiável: perguntada pelo endereço que o WhatsApp informou, com a sessão
+  # funcionando. Telefone sem o nono dígito certo ou sessão parada respondem "sem foto" para quem tem.
+  def pode_tirar_a_foto?
+    jid.present? && @client.get_session(@connection.session_name, timeout: TIMEOUT).to_h['status'] == 'WORKING'
+  end
+
+  def jid
+    Waha::ContactChatId.values(@contact, :jid).first
+  end
 end

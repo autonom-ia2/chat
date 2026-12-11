@@ -256,7 +256,7 @@ class Whatsapp::IncomingMessageBaseService
     profile_name = contact_params.dig(:profile, :name)
     return if profile_name.blank?
 
-    Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: contact_name_matches_phone_number?)
+    Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: -> { contact_name_matches_phone_number? })
   end
 
   def contact_name_matches_phone_number?

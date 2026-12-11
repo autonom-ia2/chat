@@ -58,9 +58,18 @@ describe Whatsapp::PerfilDoContato do
     end
 
     it 'quem chama pode dizer que o nome é automático' do
-      described_class.acompanhar_nome(contact, 'Ana', automatico: true)
+      described_class.acompanhar_nome(contact, 'Ana', automatico: -> { true })
 
       expect(contact.reload.name).to eq('Ana')
+    end
+
+    it 'o nome automático de quem chama é conferido de novo com o contato travado' do
+      contact.update!(name: '+1 202-555-0100')
+      Contact.find(contact.id).update!(name: 'Dona Maria')
+
+      described_class.acompanhar_nome(contact, 'Ana', automatico: -> { contact.name == '+1 202-555-0100' })
+
+      expect(contact.reload.name).to eq('Dona Maria')
     end
 
     it 'perfil vazio ou que é o próprio telefone não muda nada' do
@@ -130,11 +139,6 @@ describe Whatsapp::PerfilDoContato do
       contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
     end
 
-    def sincronizada_agora
-      contact.update!(additional_attributes: contact.additional_attributes.merge(described_class::SINCRONIZADA_EM => 1.second.from_now.iso8601,
-                                                                                 described_class::RESUMO_DA_URL => 'x'))
-    end
-
     it 'a mesma foto, com outros parâmetros de validade, é a mesma' do
       anexar_foto
       described_class.registrar_foto(contact, url)
@@ -151,17 +155,18 @@ describe Whatsapp::PerfilDoContato do
 
     it 'sem foto no WhatsApp, sai a que veio dele' do
       anexar_foto
-      sincronizada_agora
       described_class.registrar_foto(contact, url)
 
       described_class.tirar_foto(contact.reload)
 
       expect(contact.reload.avatar).not_to be_attached
-      expect(contact.additional_attributes.keys).not_to include(described_class::FOTO, described_class::RESUMO_DA_URL)
+      expect(contact.additional_attributes.keys).not_to include(described_class::FOTO, described_class::ANEXO, described_class::RESUMO_DA_URL)
     end
 
-    it 'a foto que uma pessoa subiu depois da sincronização fica' do
-      contact.update!(additional_attributes: { described_class::SINCRONIZADA_EM => 1.day.ago.iso8601, described_class::RESUMO_DA_URL => 'x' })
+    it 'a foto que uma pessoa subiu depois fica' do
+      anexar_foto
+      described_class.registrar_foto(contact, url)
+      contact.reload
       anexar_foto
 
       described_class.tirar_foto(contact.reload)
@@ -169,7 +174,7 @@ describe Whatsapp::PerfilDoContato do
       expect(contact.reload.avatar).to be_attached
     end
 
-    it 'a foto que nunca veio de um endereço fica' do
+    it 'a foto que não foi anexada pela busca do WhatsApp fica' do
       anexar_foto
 
       described_class.tirar_foto(contact.reload)

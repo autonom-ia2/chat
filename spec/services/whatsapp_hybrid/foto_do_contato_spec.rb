@@ -26,7 +26,7 @@ describe WhatsappHybrid::FotoDoContato do
     it 'busca a foto pela sessão da caixa e manda baixar' do
       allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/foto.jpg' })
 
-      expect { foto.perform }.to have_enqueued_job(Avatar::AvatarFromUrlJob).with(contact, 'https://pps.whatsapp.net/v/foto.jpg')
+      expect { foto.perform }.to have_enqueued_job(Whatsapp::FotoDoPerfilJob).with(contact, 'https://pps.whatsapp.net/v/foto.jpg')
       expect(client).to have_received(:profile_picture)
         .with(session: connection.session_name, contact_id: '5511988887777@c.us', timeout: described_class::TIMEOUT)
       expect(Redis::Alfred.ttl(described_class.chave_do_contato(contact.id))).to be_within(60).of(described_class::INTERVALO.to_i)
@@ -148,25 +148,24 @@ describe WhatsappHybrid::FotoDoContato do
 
       before do
         contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
-        contact.update!(additional_attributes: { 'last_avatar_sync_at' => 1.second.from_now.iso8601, 'avatar_url_hash' => 'x' })
       end
 
       it 'a mesma foto do WhatsApp não é baixada de novo' do
         Whatsapp::PerfilDoContato.registrar_foto(contact, url)
         allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/t61/123_n.jpg?oh=b&oe=2' })
 
-        expect { foto.perform }.not_to have_enqueued_job(Avatar::AvatarFromUrlJob)
+        expect { foto.perform }.not_to have_enqueued_job(Whatsapp::FotoDoPerfilJob)
       end
 
       it 'foto diferente no WhatsApp troca a do contato' do
         Whatsapp::PerfilDoContato.registrar_foto(contact, url)
         allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => 'https://pps.whatsapp.net/v/t61/456_n.jpg' })
 
-        expect { foto.perform }.to have_enqueued_job(Avatar::AvatarFromUrlJob).with(contact, 'https://pps.whatsapp.net/v/t61/456_n.jpg')
-        expect(Whatsapp::PerfilDoContato.mesma_foto?(contact.reload, 'https://pps.whatsapp.net/v/t61/456_n.jpg')).to be(true)
+        expect { foto.perform }.to have_enqueued_job(Whatsapp::FotoDoPerfilJob).with(contact, 'https://pps.whatsapp.net/v/t61/456_n.jpg')
       end
 
       it 'sem foto no WhatsApp, a que veio dele sai' do
+        Whatsapp::PerfilDoContato.registrar_foto(contact, url)
         allow(client).to receive(:profile_picture).and_return({ 'profilePictureURL' => nil })
 
         foto.perform

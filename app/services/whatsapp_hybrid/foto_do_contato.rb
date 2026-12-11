@@ -9,7 +9,7 @@
 #   número, roteamento ligado, risco aceito, não pausada) e com as chaves gerais do Híbrido ligadas. Desligar o
 #   WhatsApp API da caixa ou da plataforma desliga também a busca da foto.
 # - Por contato: 1 tentativa a cada 7 dias (marca no Redis, gravada antes de consultar o motor). Achou:
-#   Avatar::AvatarFromUrlJob baixa o arquivo (a URL do WhatsApp expira). Sem foto, escondida pela privacidade ou sem
+#   Whatsapp::FotoDoPerfilJob baixa o arquivo (a URL do WhatsApp expira). Sem foto, escondida pela privacidade ou sem
 #   telefone: 30 dias, sem aviso nem erro. A caixa WAHA usa a mesma busca (Waha::FotoDoContato).
 # - Por sessão: 1 consulta a cada 15 s e 300 por dia. Sem vaga, desiste sem marcar o contato: a próxima mensagem dele
 #   tenta de novo. Uma rajada (campanha recebendo respostas) não vira rajada no motor.
@@ -107,15 +107,17 @@ class WhatsappHybrid::FotoDoContato
   end
 
   def trocar_a_foto(url)
-    return if Whatsapp::PerfilDoContato.mesma_foto?(@contact, url)
-
-    Whatsapp::PerfilDoContato.registrar_foto(@contact, url)
-    Avatar::AvatarFromUrlJob.perform_later(@contact, url)
+    Whatsapp::FotoDoPerfilJob.perform_later(@contact, url) unless Whatsapp::PerfilDoContato.mesma_foto?(@contact, url)
   end
 
   def sem_foto
-    Whatsapp::PerfilDoContato.tirar_foto(@contact)
+    Whatsapp::PerfilDoContato.tirar_foto(@contact) if pode_tirar_a_foto?
     marcar(SEM_FOTO)
+  end
+
+  # Na Cloud, o telefone do contato é o próprio número do WhatsApp (o `wa_id`): a resposta vazia é do contato certo.
+  def pode_tirar_a_foto?
+    true
   end
 
   def sessao_pronta?

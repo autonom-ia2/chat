@@ -13,22 +13,23 @@
 #
 # Foto. Troca sempre que o WhatsApp mostra uma foto diferente (`FOTO`: resumo do endereço da foto sem os parâmetros, que
 # expiram e mudam a cada consulta). Sem foto no WhatsApp (tirada ou escondida pela privacidade), sai a foto que veio do
-# WhatsApp; a que uma pessoa subiu no painel depois fica.
+# WhatsApp: a anexada pelo Whatsapp::FotoDoPerfilJob, cujo anexo fica em `ANEXO`. Outra foto (subida por pessoa, ou de antes
+# desta regra) fica.
 #
 # Os registros são gravados direto na coluna, com merge no banco: não disparam o "contato atualizado" (webhook, tela) a cada
 # mensagem e não apagam outro atributo gravado ao mesmo tempo.
 module Whatsapp::PerfilDoContato
   NOME = 'nome_no_whatsapp'.freeze
   FOTO = 'foto_no_whatsapp'.freeze
-  # Gravados pelo Avatar::AvatarFromUrlJob.
-  SINCRONIZADA_EM = 'last_avatar_sync_at'.freeze
+  ANEXO = 'foto_no_whatsapp_anexo'.freeze
+  # Gravado pelo Avatar::AvatarFromUrlJob: sai com a foto, para o mesmo endereço poder ser baixado de novo.
   RESUMO_DA_URL = 'avatar_url_hash'.freeze
 
   module_function
 
-  # O nome de perfil que o WhatsApp mostra agora. `automatico`: quem chama já sabe que o nome atual é automático (a Cloud
-  # compara com os formatos de telefone dela).
-  def acompanhar_nome(contato, perfil, automatico: false)
+  # O nome de perfil que o WhatsApp mostra agora. `automatico`: bloco de quem chama que diz se o nome atual é automático (a
+  # Cloud compara com os formatos de telefone dela); é chamado de novo com o contato travado e recarregado.
+  def acompanhar_nome(contato, perfil, automatico: -> { false })
     perfil = limpo(perfil)
     return if perfil.blank? || Waha::NomeAutomatico.automatico?(perfil, contato)
     return unless mudanca?(contato, perfil, automatico)
@@ -48,17 +49,18 @@ module Whatsapp::PerfilDoContato
     contato.avatar.attached? && contato.additional_attributes.to_h[FOTO] == resumo(url)
   end
 
+  # Depois de anexar: qual foto é e qual anexo a guarda.
   def registrar_foto(contato, url)
-    gravar_atributos(contato, FOTO => resumo(url))
+    gravar_atributos(contato, FOTO => resumo(url), ANEXO => contato.avatar.attachment.id)
   end
 
-  # O WhatsApp não mostra mais foto: sai a que veio dele. A que uma pessoa subiu depois da última sincronização fica.
+  # O WhatsApp não mostra mais foto: sai a que veio dele.
   def tirar_foto(contato)
-    return unless contato.avatar.attached? && foto_do_whatsapp?(contato)
+    return unless contato.avatar.attached? && contato.additional_attributes.to_h[ANEXO] == contato.avatar.attachment.id
 
     contato.avatar.purge
-    na_coluna(contato, contato.additional_attributes.to_h.except(FOTO, RESUMO_DA_URL),
-              "COALESCE(additional_attributes, '{}'::jsonb) - ? - ?", FOTO, RESUMO_DA_URL)
+    na_coluna(contato, contato.additional_attributes.to_h.except(FOTO, ANEXO, RESUMO_DA_URL),
+              "COALESCE(additional_attributes, '{}'::jsonb) - ? - ? - ?", FOTO, ANEXO, RESUMO_DA_URL)
   end
 
   # O endereço da foto sem a consulta: a mesma foto volta com outros parâmetros de validade.
@@ -76,7 +78,7 @@ module Whatsapp::PerfilDoContato
   def do_whatsapp?(contato, perfil, automatico)
     atual = contato.name.to_s.squish
     registro = contato.additional_attributes.to_h[NOME]
-    automatico || Waha::NomeAutomatico.automatico?(atual, contato) || atual == registro || (registro.nil? && atual == perfil)
+    automatico.call || Waha::NomeAutomatico.automatico?(atual, contato) || atual == registro || (registro.nil? && atual == perfil)
   end
 
   def mudanca?(contato, perfil, automatico)
@@ -110,16 +112,5 @@ module Whatsapp::PerfilDoContato
     Contact.where(id: contato.id).update_all(["additional_attributes = #{expressao}", *valores]) # rubocop:disable Rails/SkipsModelValidations
     contato.additional_attributes = em_memoria
     contato.clear_attribute_changes([:additional_attributes])
-  end
-
-  # A foto anexada não é mais nova que a última sincronização por endereço (a do WhatsApp): ninguém subiu outra no painel.
-  def foto_do_whatsapp?(contato)
-    sincronizada = contato.additional_attributes.to_h[SINCRONIZADA_EM]
-    return false if sincronizada.blank? || contato.additional_attributes.to_h[RESUMO_DA_URL].blank?
-
-    # A sincronização é gravada em segundos inteiros (iso8601), depois de anexar.
-    contato.avatar.attachment.created_at.change(usec: 0) <= Time.zone.parse(sincronizada.to_s)
-  rescue ArgumentError
-    false
   end
 end
