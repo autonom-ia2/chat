@@ -29,13 +29,21 @@ export const oQuePrecisaDeVoce = ({
   if (!fase2) return [];
   const lista = fontes || [];
   const fontePorId = id => lista.find(fonte => fonte.id === id) || null;
-  const jaContinuados = new Set([...continuadosNaLista(lista), ...continuados]);
+  // #3540 — também o arquivo cujo resto já veio em outro (`metadata.continua_de`, "Mandar o resto em outro arquivo").
+  const arquivosContinuados = lista.flatMap(fonte =>
+    fonte.metadata?.continua_de ? [fonte.metadata.continua_de] : []
+  );
+  const jaContinuados = new Set([
+    ...continuadosNaLista(lista),
+    ...arquivosContinuados,
+    ...continuados,
+  ]);
   const doServidor = (problemas || []).flatMap(problema => {
     const fonte =
       problema.tipo === 'paginas_de_fora' && fontePorId(problema.fontes?.[0]);
+    if (fonte && jaContinuados.has(fonte.id)) return [];
     const lido = fonte && siteLido(fonte);
     if (!lido) return [problema];
-    if (jaContinuados.has(fonte.id)) return [];
     return [{ ...problema, site: lido }];
   });
   // O site que não abriu nem na nova tentativa vem antes: é ele que deixa o agente sem uma parte do site.

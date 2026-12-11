@@ -28,26 +28,14 @@ module Autonomia::Agents::Knowledge::Processors::DocxBlocos
 
   private
 
-  def blocos_do_docx(doc, estilos_xml)
+  # #3540 — os estilos e a lista aberta; o Docx lê o corpo em fluxo e entrega aqui cada parágrafo ou tabela, na ordem
+  # (acrescentar_elemento), e fecha com fechar_lista. Devolve a lista dos blocos, vazia.
+  def preparar_blocos(estilos_xml)
     estilos = Nokogiri::XML(estilos_xml) if estilos_xml
     @estilos = estilos_do(estilos)
     @tabelas_com_cabecalho = tabelas_com_cabecalho(estilos)
-    corpo = doc.at_xpath('/w:document/w:body', NS_BLOCOS)
-    return [] if corpo.nil?
-
     @lista_aberta = []
-    blocos = elementos(corpo).each_with_object([]) { |nodo, lista| acrescentar_elemento(lista, nodo) }
-    fechar_lista(blocos)
-    blocos
-  end
-
-  # Os parágrafos e as tabelas do corpo, na ordem; o controle de conteúdo (`w:sdt`) e o XML próprio só os embrulham.
-  def elementos(nodo)
-    nodo.element_children.flat_map do |filho|
-      next elementos(filho) if ENVOLTORIOS.include?(filho.name)
-
-      %w[p tbl].include?(filho.name) ? [filho] : []
-    end
+    []
   end
 
   def acrescentar_elemento(blocos, nodo)

@@ -7,7 +7,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
-  let(:file) { double('attachment', attached?: true, download: docx) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(docx) }
   let(:fonte) do
     Struct.new(:reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'manual.docx', source_type: 'docx', file: file, account: account, agent: agente)
@@ -238,11 +238,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
-    context 'with a styles part bigger than what is left of the cap' do
+    context 'with a styles part bigger than its limit' do
       let(:estilos) { estilo('Ttulo1', 'heading 1', nivel: 0) + ('<!-- folga -->' * 200) }
       let(:corpo) { para('Planos', estilo: 'Heading1') + para('Texto.') }
 
-      before { stub_const('Autonomia::Agents::Knowledge::Processors::Docx::MAX_DECOMPRESSED_BYTES', 1500) }
+      before { stub_const('Autonomia::Agents::Knowledge::Processors::Docx::MAX_DOS_ESTILOS', 1500) }
 
       it 'reads the document without the styles instead of failing' do
         expect(blocos.first).to eq({ tipo: :titulo, nivel: 1, texto: 'Planos' })

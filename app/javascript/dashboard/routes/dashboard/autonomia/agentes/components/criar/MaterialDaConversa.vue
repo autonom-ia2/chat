@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import { nomeSemExtensao } from '../../utils/nomeDoArquivo';
-import { MAX_FONTES } from '../../utils/pagina';
+import { MAX_FONTES, tetoEmMb } from '../../utils/pagina';
 import {
   ACAO,
   COBRANCA_DA_OPENAI,
@@ -177,7 +177,12 @@ const icone = computed(() => {
     </p>
     <template v-else-if="problema">
       <p class="m-0 text-n-slate-12">
-        {{ t(`${NS}.${TEXTO_DO_PROBLEMA[estado]}`, { n: MAX_FONTES }) }}
+        {{
+          t(`${NS}.${TEXTO_DO_PROBLEMA[estado]}`, {
+            n: MAX_FONTES,
+            mb: tetoEmMb(material.nome),
+          })
+        }}
       </p>
       <p class="flex flex-wrap gap-3 m-0">
         <button

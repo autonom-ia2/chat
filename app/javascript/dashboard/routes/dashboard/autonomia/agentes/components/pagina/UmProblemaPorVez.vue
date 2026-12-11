@@ -14,6 +14,7 @@ import {
   ACAO,
   COBRANCA_DA_OPENAI,
   ROTULO_DA_ACAO,
+  rotuloDoJaContei,
   problemaDaFonte,
 } from '../../utils/motivoDaFonte';
 import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
@@ -47,11 +48,13 @@ const emit = defineEmits([
   'resolver',
   'mandarOutro',
   'mandarNovo',
+  'mandarResto',
   'lerAsQueFaltaram',
   'lerDeNovo',
   'tirar',
   // #3675 — "Já contei, pode tirar este site": quem mostra confirma com um texto próprio (nada se perde).
   'jaContei',
+  'jaConteiOResto',
   'corrigir',
   'corrigirEndereco',
   // #3675 — o cartão que está na tela (tipo e materiais): a linha deles, na lista abaixo, não repete o passo.
@@ -120,15 +123,18 @@ const dados = computed(() => ({
   ...atual.value,
   agente: props.nome,
   motivos: motivos.value,
+  proximo: (atual.value?.lidas || 0) + 1,
 }));
 
-// Variantes do texto: a leitura ruim de um arquivo (não foto) e as páginas de fora sem o total conhecido.
+// Variantes do texto: a leitura ruim de um arquivo (não foto), as páginas de fora sem o total conhecido e, #3540, o
+// arquivo lido até o teto em outra unidade (`slides` do PowerPoint, `parte` do Word, que não tem página no arquivo).
+const SUFIXO_DA_UNIDADE = { slides: '_SLIDES', parte: '_PARTE' };
 const sufixo = computed(() => {
   if (atual.value?.tipo === 'ocr' && !atual.value.foto) return '_ARQUIVO';
-  if (atual.value?.tipo === 'paginas_de_fora' && !atual.value.total) {
-    return '_SEM_TOTAL';
-  }
-  return '';
+  if (atual.value?.tipo !== 'paginas_de_fora') return '';
+  const daUnidade = SUFIXO_DA_UNIDADE[atual.value.unidade];
+  if (daUnidade) return daUnidade;
+  return atual.value.total ? '' : '_SEM_TOTAL';
 });
 const TEXTOS = {
   VAZIO: {
@@ -171,6 +177,28 @@ const TEXTOS = {
       t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TITULO_SEM_TOTAL', d),
     texto: d =>
       t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_SEM_TOTAL', d),
+  },
+  PAGINAS_SLIDES: {
+    titulo: d =>
+      t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TITULO_SLIDES', d),
+    texto: d =>
+      t(
+        'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_SLIDES',
+        d,
+        d.lidas
+      ),
+  },
+  PAGINAS_PARTE: {
+    titulo: d =>
+      t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TITULO_PARTE', d),
+    // O último trecho lido ("Parei em …") diz até onde foi; sem ele (nada de texto antes do corte), "o começo".
+    texto: d =>
+      d.ate
+        ? t(
+            'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_PARTE_ATE',
+            d
+          )
+        : t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_PARTE', d),
   },
 };
 // #3672 — o cartão do material: o motivo e as ações da linha, na gaveta (onde se relê e se corrige o endereço).
@@ -334,6 +362,56 @@ const opcoesDaContradicao = computed(() =>
 const salvando = computed(() => props.resolvendo === atual.value?.id);
 const resolver = valor => emit('resolver', atual.value.id, valor);
 const fonte = computed(() => atual.value?.fontes?.[0]);
+
+// #3540 — o que ficou de fora de um arquivo: o botão diz o que mandar ("os slides 13 a 40", "o final"). Onde há conversa,
+// contar o que importa vem antes: quem não sabe cortar o arquivo ainda chega ao fim.
+const mandarResto = computed(() => {
+  if (atual.value?.unidade === 'slides')
+    return t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR_SLIDES',
+      dados.value
+    );
+  if (atual.value?.unidade === 'parte')
+    return t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR_PARTE');
+  return t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR');
+});
+// #3540 — "Já contei o que falta": quem contou na conversa o que ficou de fora tira o cartão de vez (o servidor guarda,
+// Material::Resolver), e o aviso diz com o que {agente} responde agora.
+const PRONTO_DA_UNIDADE = {
+  slides: d =>
+    t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO_SLIDES',
+      d,
+      d.lidas
+    ),
+  parte: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO_PARTE', d),
+};
+const jaConteiOResto = () => {
+  const pronto =
+    PRONTO_DA_UNIDADE[atual.value.unidade] ||
+    (d => t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO', d));
+  emit('jaConteiOResto', atual.value.id, pronto(dados.value));
+};
+// O rodapé: no arquivo lido em parte, o texto do cartão já diz com o que {agente} responde; fica a dica de que a foto ou o
+// print do que falta também serve, para quem não sabe cortar o arquivo.
+const DICA_DA_UNIDADE = {
+  slides: 'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.DICA_SLIDES',
+  parte: 'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.DICA_PARTE',
+};
+const rodape = computed(() => {
+  const dica =
+    atual.value?.tipo === 'paginas_de_fora' &&
+    DICA_DA_UNIDADE[atual.value.unidade];
+  if (dica) return t(dica);
+  return atual.value?.aviso
+    ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA_AVISO', {
+        agente: props.nome,
+      })
+    : t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA', {
+        agente: props.nome,
+      });
+});
 </script>
 
 <template>
@@ -462,7 +540,7 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             icone="i-lucide-trash-2"
             @click="emit('jaContei', material.id)"
           >
-            {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
+            {{ t(rotuloDoJaContei(material)) }}
           </AgenteBotao>
         </template>
         <template v-else-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
@@ -577,13 +655,34 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.LER_NOTA') }}
           </p>
         </div>
-        <AgenteBotao
-          v-else-if="atual.tipo === 'paginas_de_fora'"
-          data-acao="mandar-novo"
-          @click="emit('mandarNovo')"
-        >
-          {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR') }}
-        </AgenteBotao>
+        <!-- #3540 — as duas saídas do que ficou de fora: contar o que importa (onde há conversa) e o resto em outro
+             arquivo, que tira o cartão quando chega (GavetaOQueSabe, `continua_de`). -->
+        <template v-else-if="atual.tipo === 'paginas_de_fora'">
+          <AgenteBotao
+            v-if="podeContar"
+            data-acao="contar"
+            @click="emit('corrigir')"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.ACAO.CONTAR') }}
+          </AgenteBotao>
+          <AgenteBotao
+            data-acao="mandar-resto"
+            :variante="podeContar ? 'contorno' : 'primario'"
+            @click="emit('mandarResto', fonte)"
+          >
+            {{ mandarResto }}
+          </AgenteBotao>
+          <AgenteBotao
+            v-if="podeContar"
+            data-acao="ja-contei"
+            variante="fantasma"
+            class="-ms-4"
+            :carregando="salvando"
+            @click="jaConteiOResto"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.JA_CONTEI') }}
+          </AgenteBotao>
+        </template>
         <AgenteBotao
           v-else-if="atual.tipo === 'contradicao'"
           data-acao="usar"
@@ -598,16 +697,9 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
       <div class="flex flex-wrap items-center justify-between gap-2">
         <!-- No site, o texto do cartão já diz o que {agente} usa: o rodapé repetiria. -->
         <span v-if="site" aria-hidden="true" />
+        <span v-else-if="!rodape" aria-hidden="true" />
         <p v-else data-continua class="m-0 text-sm text-n-slate-11">
-          {{
-            atual.aviso
-              ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA_AVISO', {
-                  agente: nome,
-                })
-              : t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA', {
-                  agente: nome,
-                })
-          }}
+          {{ rodape }}
         </p>
         <button
           type="button"

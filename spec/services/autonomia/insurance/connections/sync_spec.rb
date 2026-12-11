@@ -527,7 +527,7 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
                                         'layers' => { 'runtime' => 'ok' } })
 
       # Act — a cotacao registra a pendencia; so entao o healthcheck, que carregou antes, termina
-      conexao.record_insurers_pending_auth!(['5'], nomes: ['Allianz'])
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
       described_class.new(velha, connector: connector, scan_capabilities: false).call
 
       # Assert
