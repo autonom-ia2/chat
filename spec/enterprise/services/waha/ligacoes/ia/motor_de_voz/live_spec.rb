@@ -227,7 +227,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     custo, respondeu = do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 900 } })
 
     expect(custo).to eq([:custo, 'gpt-6-sol', { 'input_tokens' => 900 }])
-    expect(respondeu).to eq([:respondeu, { despedida: false, sem_esperar: true,
+    expect(respondeu).to eq([:respondeu, { despedida: false,
                                            chamadas: [{ nome: 'consultar_base', argumentos: '{"pergunta":"sábado"}', id: 'c1' },
                                                       { nome: 'encerrar_ligacao', argumentos: '{}', id: 'c2' }] }])
   end

@@ -98,7 +98,8 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
   end
 
-  def orientar(orientacao, despedida: false)
+  # `lembrete` não muda nada aqui: no Live a orientação entra na hora, sem fila.
+  def orientar(orientacao, despedida: false, lembrete: false) # rubocop:disable Lint/UnusedMethodArgument
     @despedida = @fala.numero + 1 if despedida
     @conexao.enviar_json(Sessao.orientar(orientacao))
   end
