@@ -2,17 +2,20 @@
 // #3669 — a conexão do WhatsApp do celular na Visão geral do canal conectado. O que aconteceu e o passo para resolver já
 // estão no cartão do topo; aqui fica o que a pessoa faz com o celular na mão: o QR Code ou o código para digitar, com a
 // mesma lógica e os mesmos caminhos da jornada Conectar (ConexaoPorQr), e o "Pronto" com as conversas que faltaram.
-// Bloqueado e em conserto não se resolvem com o celular: o topo diz tudo, e aqui não repete.
-import { computed, ref, watch } from 'vue';
+// Em conserto não se resolve com o celular: o topo diz tudo, e aqui não repete.
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import { useConexaoPorQr } from '../settingsPage/useConexaoPorQr';
 import ConexaoPorQr from '../canais/conectar/ConexaoPorQr.vue';
 import { telaDaConexao } from '../canais/conectar/telaDaConexao';
+import { ESTADOS } from '../canais/estadoDoCanal';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  // O estado do canal, o mesmo do topo: só não repete aqui o que o topo já está dizendo.
+  estado: { type: String, required: true },
 });
 // `problema`: a conexão está falando (pede o QR Code, o número certo, ou diz "Pronto"). A Visão geral não diz "Está
 // funcionando" junto.
@@ -41,9 +44,11 @@ const conectado = computed(
     (connected.value && !wrongPhone.value) ||
     (escolhendo.value && noAnswer.value)
 );
-const NO_TOPO = ['bloqueado', 'nosso-lado', 'preparando'];
+// Em conserto é nosso: o topo diz, sem botão, e aqui não repete. Se o topo ainda não sabe (diz outra coisa), o aviso
+// aparece aqui. O bloqueio aparece sempre: o "Ver o que fazer" do topo leva até ele (trocar de número, voltar ao antigo).
+const NO_TOPO = { 'nosso-lado': ESTADOS.EM_CONSERTO };
 const mostraConexao = computed(
-  () => !conectado.value && !NO_TOPO.includes(tela.value)
+  () => !conectado.value && NO_TOPO[tela.value] !== props.estado
 );
 // O "Pronto" de quem acabou de voltar já diz que funciona: "Está funcionando" também não aparece junto dele.
 watch(
@@ -51,6 +56,8 @@ watch(
   agora => emit('problema', agora),
   { immediate: true }
 );
+// Saiu da Visão geral ou foi para outro canal: o aviso deste celular não vale mais lá.
+onBeforeUnmount(() => emit('problema', false));
 
 // Voltou: o canal fica em dia, e o topo troca "Desconectado" por "Funcionando" sem recarregar a página. Só este canal:
 // recarregar a lista inteira põe a tela em "carregando" e apaga o "Pronto". Se falhar, o topo se acerta na próxima vez
@@ -138,6 +145,7 @@ const titulo = computed(() => TITULOS[tela.value]);
     data-conexao-do-celular
     :inbox="inbox"
     :conexao="conexao"
+    :pode-apagar="false"
   >
     <template v-if="titulo" #topo>
       <header class="flex flex-col gap-1">

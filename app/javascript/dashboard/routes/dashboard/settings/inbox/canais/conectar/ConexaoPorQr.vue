@@ -20,6 +20,8 @@ const props = defineProps({
   conexao: { type: Object, required: true },
   // Para onde vão "Continuar" e "seguir sem ler" (na jornada, Quem atende). Sem destino, esses botões não aparecem.
   seguir: { type: [Object, String], default: null },
+  // A jornada apaga o canal vazio (quem abre o diálogo é a rota). Um canal que já tem conversas não se apaga daqui.
+  podeApagar: { type: Boolean, default: true },
 });
 // `apagar`: quem digitou o número errado apaga o canal vazio. Quem abre o diálogo é a rota (ConectarPeloQr), que continua
 // na tela depois de o canal sair da lista.
@@ -423,6 +425,7 @@ watch(pairingCode, () => {
             @click="openOther"
           />
           <BotaoDaJornada
+            v-if="podeApagar"
             data-apagar-este
             :secundario="canOpenOther"
             icone="i-lucide-trash-2"

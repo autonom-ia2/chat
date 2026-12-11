@@ -1929,6 +1929,7 @@ export default {
               v-if="canalConectadoNovo"
               :key="inbox.id"
               :inbox="inbox"
+              :estado="estadoDoCanal"
               @problema="conexaoComProblema = $event"
             />
             <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
