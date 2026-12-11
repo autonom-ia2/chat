@@ -108,6 +108,14 @@ describe Waha::PessoasDoGrupo do
       expect(lista).to eq([{ id: '100000000000001@lid', name: nil, phone_number: '+5511900000001' }])
     end
 
+    it 'entre o código e o telefone da mesma pessoa, vale a mensagem mais recente' do
+      falou('Hel (100000000000008@lid)')
+      falou('Helena Souza (5511900000008@c.us)')
+      no_motor([pelo_lid(8, '5511900000008')])
+
+      expect(nomes).to eq(['Helena Souza'])
+    end
+
     it 'acha pelo telefone quando a mensagem veio com ele, em qualquer formato do código' do
       falou('Carla (5511900000003@s.whatsapp.net)')
       falou('Davi (100000000000004:12@lid)')

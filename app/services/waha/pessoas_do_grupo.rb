@@ -96,7 +96,7 @@ class Waha::PessoasDoGrupo
   def nome_de(participante, contato, telefone)
     ficha = contato || Contact.new(phone_number: telefone)
     na_agenda = da_agenda(participante, telefone)
-    nas_mensagens = -> { nomes_das_mensagens.values_at(*codigos_de(participante)).compact.first }
+    nas_mensagens = -> { nomes_das_mensagens.values_at(*codigos_de(participante)).compact.min_by(&:first)&.last }
     [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, nas_mensagens]
       .lazy.map { |nome| nome.call.to_s.squish }.find do |nome|
       nome.delete(Waha::QuemFalouNoGrupo::INVISIVEIS).present? && !Waha::NomeAutomatico.automatico?(nome, ficha)
@@ -140,14 +140,15 @@ class Waha::PessoasDoGrupo
     "#{usuario.split(':').first}@#{servidor}"
   end
 
-  # { código => nome } de quem falou no grupo, pela 1ª linha que o conector grava na mensagem recebida
-  # (Waha::QuemFalouNoGrupo). Vale o nome da mensagem mais recente: a pessoa pode ter trocado o do perfil.
+  # { código => [posição, nome] } de quem falou no grupo, pela 1ª linha que o conector grava na mensagem recebida
+  # (Waha::QuemFalouNoGrupo). Vale o nome da mensagem mais recente (a menor posição), mesmo quando a pessoa falou ora
+  # pelo `@lid`, ora pelo telefone: ela pode ter trocado o do perfil.
   def nomes_das_mensagens
-    @nomes_das_mensagens ||= linhas_das_mensagens.each_with_object({}) do |linha, por_codigo|
+    @nomes_das_mensagens ||= linhas_das_mensagens.each_with_index.each_with_object({}) do |(linha, posicao), por_codigo|
       quem = Waha::QuemFalouNoGrupo.quem_da_linha(linha.to_s.chomp)
       next if quem.nil? || Waha::QuemFalouNoGrupo.sem_nome?(quem)
 
-      por_codigo[chave_do_codigo(quem[:codigo])] ||= quem[:nome]
+      por_codigo[chave_do_codigo(quem[:codigo])] ||= [posicao, quem[:nome]]
     end
   end
 
@@ -165,7 +166,7 @@ class Waha::PessoasDoGrupo
   def linhas_da_conversa(conversa, quantas)
     Message.where(conversation_id: conversa, account_id: @account.id, message_type: :incoming, private: false)
            .where('content LIKE ?', "#{Message.sanitize_sql_like(Waha::QuemFalouNoGrupo::INICIO)}%")
-           .order(created_at: :desc, id: :desc).limit(quantas)
+           .reorder(created_at: :desc, id: :desc).limit(quantas)
            .pluck(Arel.sql("split_part(content, E'\\n', 1)"))
   end
 
