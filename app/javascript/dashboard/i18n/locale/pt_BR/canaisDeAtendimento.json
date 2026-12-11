@@ -12,7 +12,10 @@
       "NAO_CONECTADO": "Falta conectar",
       "BLOQUEADO": "Bloqueado",
       "EM_CONSERTO": "Em conserto",
-      "PEDE_ENTRAR": "Precisa entrar de novo"
+      "PEDE_ENTRAR": "Precisa entrar de novo",
+      "OUTRO_NUMERO": "Outro número",
+      "VER_SAUDE": "Precisa de atenção",
+      "CONFERINDO": "Conferindo…"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -113,7 +116,14 @@
       "VER_O_QUE_FAZER": "Ver o que fazer",
       "ENTRAR": "Entrar no {plataforma}",
       "ENTRAR_DE_NOVO": "Entrar de novo",
-      "ROTULO_DA_ACAO": "{acao}: {nome}"
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "OUTRO_NUMERO": "O celular conectado é de outro número. As mensagens deste canal não estão chegando.",
+      "CONECTAR_CERTO": "Conectar o celular certo",
+      "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
+      "CONFERIR_DE_NOVO": "Conferir de novo",
+      "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
+      "SAUDE_AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "CONFERINDO": "Conferindo…"
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
@@ -336,7 +346,8 @@
           "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook",
           "META_ENDERECO": "a Meta não confirmou o endereço que recebe as mensagens",
           "META_LIBERAR": "a Meta ainda não liberou o número (conectei com os dados da Meta)",
-          "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir"
+          "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir",
+          "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela"
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -466,6 +477,7 @@
         "OUTRO_NUMERO": {
           "TITULO": "Este não é o número do canal",
           "TEXTO": "Foi de propósito? Toque em Continuar. Foi sem querer? Pegue o celular do número {numero} e toque em Conectar o celular certo.",
+          "TEXTO_NO_CANAL": "Este canal é do número {numero}. Pegue o celular desse número e toque em Conectar o celular certo. As mensagens do número conectado agora não entram aqui.",
           "CONECTADO": "Conectado agora",
           "DO_CANAL": "Número deste canal",
           "CERTO": "Conectar o celular certo",
@@ -712,7 +724,10 @@
             "AINDA_PEDE_TITULO": "O Facebook aceitou, mas a Meta ainda não liberou o número",
             "AINDA_PEDE_TEXTO": "Entrar de novo não resolve. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal. É só enviar.",
             "LISTA_TITULO_TELA": "Quase lá. Só falta atualizar a tela",
-            "LISTA_APOIO": "O cadastro do número foi concluído."
+            "LISTA_APOIO": "O cadastro do número foi concluído.",
+            "LISTA_ATUALIZANDO_TITULO": "Atualizando a tela",
+            "LISTA_ATUALIZANDO_TEXTO": "Leva poucos segundos. Seu cadastro continua salvo.",
+            "LISTA_TEXTO_DE_NOVO": "Tentamos de novo e a tela ainda não atualizou. Seu cadastro continua salvo. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
           },
           "DO_APLICATIVO": {
             "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
@@ -749,14 +764,15 @@
           },
           "ENDERECO": {
             "TITULO": "Quase lá. Falta a Meta confirmar o endereço das mensagens",
-            "APOIO": "O canal está criado e já envia. As mensagens dos clientes só chegam aqui depois disso.",
-            "APOIO_DOIS": "O canal está criado e já envia. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
+            "APOIO": "O canal está criado e já envia mensagens.",
+            "APOIO_DOIS": "O canal está criado e já envia mensagens. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens dos clientes não chegam aqui",
             "AVISO_TEXTO": "Toque em Conferir de novo. Se continuar assim, toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal.",
             "CONFERINDO_TITULO": "Conferindo com a Meta",
             "CONFERINDO_TEXTO": "Leva poucos segundos. Não feche esta tela.",
             "CONFERIR": "Conferir de novo",
-            "VER_RESPOSTA": "Ver o que a Meta respondeu"
+            "VER_RESPOSTA": "Ver o que a Meta respondeu",
+            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
           }
         }
       },
@@ -1023,7 +1039,15 @@
         "TEXTO": "Ele foi apagado ou o endereço está errado. Seus outros canais continuam na lista.",
         "BOTAO": "Ver meus canais"
       },
-      "ABRINDO": "Abrindo a página para entrar…"
+      "ABRINDO": "Abrindo a página para entrar…",
+      "CONEXAO": {
+        "LER_QR": "Leia o QR Code com o celular do {numero}",
+        "DIGITAR_CODIGO": "Digite o código no WhatsApp do {numero}",
+        "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta.",
+        "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
+        "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa."
     }
   }
 }

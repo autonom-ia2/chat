@@ -22,6 +22,12 @@ class Waha::Ligacoes::Ia::Ligacao
   # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
   # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
+  # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
+  # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
+  CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
+  # Em toda ligação do GPT-Live (#3714): os tokens da instrução que foi e a contagem da frase de conferência
+  # (Agents::OrcamentoDeContexto::CONFERENCIA, 10 com o contador certo). A produção confere por SELECT, sem console.
+  MEDIDA_DO_LIVE = 'instrucao_do_live'.freeze
 
   Chegada = Data.define(:itens, :quantas, :ultima_em)
 
@@ -88,10 +94,13 @@ class Waha::Ligacoes::Ia::Ligacao
 
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
   def instrucao_do_live(partes)
-    instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+    instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
+    medida = { 'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(instrucao),
+               'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
+    @call.merge_meta!({ MEDIDA_DO_LIVE => medida, CORTE_DO_LIVE => corte }.compact)
+    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}") if corte
     instrucao
   end
 

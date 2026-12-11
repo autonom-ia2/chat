@@ -80,11 +80,11 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(mantida).to include('diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera')
     end
 
-    # #3642 — o contratado só atende com a instrução inteira (LigacoesDoAgente#voz_pronta?): a do WhatsApp não cabe,
-    # e ele espera a instrução de voz dele.
+    # #3642 — o contratado só atende com a instrução de voz dele (#3723): a do WhatsApp fica fechada, mesmo que coubesse
+    # (decisão do Rodrigo, 11/12/2026). O agente comum mede em tokens do Live.
     describe '.cabe?' do
       %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
-        it "a instrução do WhatsApp do contratado #{modelo} não cabe" do
+        it "o contratado #{modelo} sem voz.md fica fechado" do
           sem_voz_md
           expect(described_class.cabe?(contratado(modelo))).to be(false)
         end
@@ -94,17 +94,25 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
         end
       end
 
-      it 'uma instrução curta cabe' do
+      it 'o contratado sem voz.md, com uma instrução de texto que caberia em tokens, continua fechado, sem medir' do
+        sem_voz_md
         agente = contratado('seguro_viagem_universal')
         allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar).and_return('Atenda a ligação da corretora.')
+        allow(Autonomia::Agents::OrcamentoDeContexto).to receive(:tokens).and_call_original
+
+        expect(described_class.cabe?(agente)).to be(false)
+        expect(Autonomia::Agents::OrcamentoDeContexto).not_to have_received(:tokens)
+      end
+
+      it 'o agente comum com instrução curta cabe' do
+        agente = Autonomia::Agents::Agent.create!(account: account, name: 'Ana', agent_type: 'sdr', instruction: 'Atenda a ligação.')
 
         expect(described_class.cabe?(agente)).to be(true)
       end
 
-      it 'sem os dados da marca, não cabe' do
-        agente = contratado('seguro_viagem_universal')
-        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar)
-          .and_raise(Autonomia::Agents::Contratados::DadosIncompletos, 'nome_corretora')
+      it 'o agente comum que passa do teto em tokens não cabe' do
+        linhas = (1..900).map { |n| "| Plano #{n} | #{10_000 + n}-#{n % 10} | R$ #{n}.#{n % 100},17 | #{n % 30} dias |" }
+        agente = Autonomia::Agents::Agent.create!(account: account, name: 'Ana', agent_type: 'sdr', instruction: linhas.join("\n"))
 
         expect(described_class.cabe?(agente)).to be(false)
       end
@@ -114,10 +122,10 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
       sem_voz_md
       partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
-      instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
+      instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
 
-      expect(cortes).to include(:bloco)
-      expect(instrucao.bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+      expect(corte['bytes_que_sairam']).to include('bloco')
+      expect(Autonomia::Agents::Voz::CabeNoLive.tokens(instrucao)).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
       expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
     end
 
@@ -147,11 +155,11 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
           end
 
           it 'no GPT-Live, o voz.md cabe sem corte' do
-            _instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+            _instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
               described_class.do_live(described_class.juntar(cabem), Autonomia::Agents::Voz::Sotaque.para(agente))
             end
 
-            expect(cortes).to be_empty
+            expect(corte).to be_nil
           end
 
           it 'o backend recebe a instrução do WhatsApp inteira e o adendo no fim, sem o voz.md', :aggregate_failures do
