@@ -13,7 +13,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
 
   it 'na ligação, não pede falado o que vai por escrito e fala só a opção recomendada e mais uma (P6 e P7, #3734)', :aggregate_failures do
     expect(bloco).to include('O que o cliente vai completar depois, por escrito ou num link, não se pede falado')
-    expect(bloco).to include('fale a recomendada e no máximo uma alternativa, com o total, e mande todas por escrito')
+    expect(bloco).to include('fale a recomendada e no máximo mais uma, com o valor quando houver, e mande todas por escrito')
     expect(bloco).not_to include('duas ou três')
   end
 

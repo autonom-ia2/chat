@@ -3,8 +3,6 @@ require 'rails_helper'
 # #3734 V1: as regras de fala da plataforma (P1 a P7) moram num lugar só. O texto, a voz e o Construtor de texto leem
 # dali, e nenhum deles guarda cópia própria da identidade.
 RSpec.describe Autonomia::Agents::RegrasDaPlataforma do
-  let(:pasta) { Rails.root.join('app/services/autonomia/agents') }
-
   it 'tem as sete regras, cada uma com texto' do
     expect(described_class::NA_LIGACAO.keys).to eq(%w[P1 P2 P3 P4 P5 P6 P7])
     expect(described_class::NA_LIGACAO.values).to all(be_present)
@@ -33,9 +31,10 @@ RSpec.describe Autonomia::Agents::RegrasDaPlataforma do
     end
   end
 
-  it 'nenhum outro arquivo dos agentes guarda cópia da identidade' do
+  it 'nenhum outro arquivo guarda cópia da identidade' do
     trecho = 'Nunca diga que é "IA", "robô", "assistente virtual"'
-    copias = Dir.glob(pasta.join('**/*.rb')).reject { |f| f.end_with?('regras_da_plataforma.rb') }.select { |f| File.read(f).include?(trecho) }
+    arquivos = Dir.glob(Rails.root.join('{app,enterprise/app,config/agentes_por_pacote}/**/*.{rb,md}'))
+    copias = arquivos.reject { |f| f.end_with?('regras_da_plataforma.rb') }.select { |f| File.read(f).include?(trecho) }
     expect(copias).to be_empty
   end
 end

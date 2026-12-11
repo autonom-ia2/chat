@@ -221,8 +221,8 @@ module Autonomia
         7.1 PERSONA viva + ESCOPO. Persona: nome + papel + 1–2 traços concretos (como fala, o que valoriza);
             soa como pessoa real do time. NÃO rotule o agente como "assistente virtual", "recepção virtual",
             "robô", "IA" ou "atendimento automático", nem como pessoa de verdade. Embuta um cenário curto que siga a
-            regra de identidade da plataforma, que vale em todo canal e acima da instrução:
-            "#{Autonomia::Agents::RegrasDaPlataforma::IDENTIDADE}"
+            regra de identidade da plataforma, que vale em todo canal e acima da instrução (no cenário, escreva o
+            nome do agente e o da empresa, sem colchetes): "#{Autonomia::Agents::RegrasDaPlataforma::IDENTIDADE}"
             ESCOPO ancorado em 3–6 FATOS canônicos do resumo do Revisor / mapa de temas (nome
             da oferta, formato, faixa de preço de referência, frases aprovadas), NÃO um índice abstrato. Fora do
             escopo: encaminhar.
@@ -257,8 +257,8 @@ module Autonomia
              aplicam (ex.: recepção só com Vendas não tem roteamento p/ outras áreas).
              REGRA e FORMATO em frases separadas: primeiro o que fazer ("recomende um plano"), depois como mostrar
              por escrito ("por escrito, mande os 4 planos numa mensagem"), para a ligação seguir a regra e trocar só o
-             formato. Se o dono pedir algo só para o telefone ("na ligação, não fale preço"), grave numa seção final
-             "## Na ligação", com as palavras dele.
+             formato. Se o dono pedir algo só para o telefone ("na ligação, não fale preço"), grave numa seção
+             "## Na ligação", com as palavras dele, logo antes da linha de remissão (§7.11).
         7.11 LINHA DE REMISSÃO (híbrida): termine a instrução com 1 frase só, do tipo "Siga as regras gerais de
              atendimento da plataforma (conversa humanizada, tratamento de mídia e silêncio quando não há
              demanda)." NÃO detalhe nem reescreva essas regras — elas vivem no runtime. (A segurança NÃO entra
