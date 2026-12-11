@@ -7,6 +7,9 @@ class Waha::Ligacoes::Chave
   FLAG = 'ligacoes_no_painel'.freeze
   WORKING = 'WORKING'.freeze
   LEITURA = 8
+  # Cobre as duas leituras e a gravação no motor (até ~30 s com o motor lento).
+  PRAZO_DA_TRAVA = 60
+  TRAVA_DO_NUMERO = 'waha:ligacoes:dono_do_numero:%<conta>s:%<numero>s'.freeze
 
   Recusada = Class.new(StandardError)
 
@@ -61,12 +64,16 @@ class Waha::Ligacoes::Chave
     sessao = client.get_session(@motor.sessao, timeout: LEITURA)
     raise Recusada, "session #{sessao['status']}" unless sessao['status'] == WORKING
 
+    return desligar!(sessao) unless ligar
+
     numero = Waha::Ligacoes::DonoDoNumero.da_sessao(@inbox, sessao)
-    outra = dona_do_numero(numero, trocar) if ligar
-    gravar_no_motor!(sessao, ligar)
-    gravar!(ligar, numero)
-    # Só depois de esta ligar: se o motor desta recusar, a outra segue atendendo.
-    self.class.new(outra).largar! if outra
+    com_o_numero(numero) do
+      outra = dona_do_numero(numero, trocar)
+      gravar_no_motor!(sessao, true)
+      gravar!(true, numero)
+      # Só depois de esta ligar: se o motor desta recusar, a outra segue atendendo.
+      self.class.new(outra).largar! if outra
+    end
   rescue Waha::Client::Error => e
     raise Recusada, e.class.name
   end
@@ -100,6 +107,26 @@ class Waha::Ligacoes::Chave
     return 'hibrido_pausado' if conexao.paused?
 
     'hibrido_desconectado' unless conexao.status == 'connected'
+  end
+
+  def desligar!(sessao)
+    gravar_no_motor!(sessao, false)
+    gravar!(false, nil)
+  end
+
+  # Duas caixas do mesmo número ligando ao mesmo tempo: uma de cada vez, para a segunda ver a primeira (D3).
+  def com_o_numero(numero)
+    return yield if numero.nil?
+
+    trava = Redis::LockManager.new
+    chave = format(TRAVA_DO_NUMERO, conta: @inbox.account_id, numero: numero)
+    raise Recusada, 'number busy' unless trava.lock(chave, PRAZO_DA_TRAVA)
+
+    begin
+      yield
+    ensure
+      trava.unlock(chave)
+    end
   end
 
   # A outra caixa que larga o número para esta, ou nil quando o número é só desta.

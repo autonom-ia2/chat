@@ -52,10 +52,20 @@ describe Waha::Ligacoes::DonoDoNumero do
   end
 
   it 'na troca, se o motor desta recusar, a outra segue atendendo' do
+    waha
     allow(client).to receive(:update_session).and_raise(Waha::Client::Timeout, 'x')
 
     expect { chave.mudar!(true, trocar: ->(_outra) { true }) }.to raise_error(Waha::Ligacoes::Chave::Recusada)
     expect(waha.reload.additional_attributes['c2y_calls']).to be(true)
+  end
+
+  it 'outra caixa do mesmo número ligando agora: recusa, para não haver duas donas' do
+    Redis::LockManager.new.lock(format(Waha::Ligacoes::Chave::TRAVA_DO_NUMERO, conta: account.id, numero: '551187650001'), 60)
+
+    expect { chave.mudar!(true) }.to raise_error(Waha::Ligacoes::Chave::Recusada, 'number busy')
+    expect(canal.reload.provider_config).not_to have_key('c2y_calls')
+  ensure
+    Redis::LockManager.new.unlock(format(Waha::Ligacoes::Chave::TRAVA_DO_NUMERO, conta: account.id, numero: '551187650001'))
   end
 
   it 'sem permissão de trocar, segue recusado' do
