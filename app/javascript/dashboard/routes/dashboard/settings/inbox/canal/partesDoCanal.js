@@ -1,0 +1,62 @@
+// #3669 — as partes da tela do canal conectado (menu à esquerda, pílulas no celular). Cada parte junta abas da tela de
+// sempre; a parte só aparece quando o canal tem ao menos uma das abas dela. A Visão geral aparece sempre.
+// Enquanto uma parte não é refeita (PRs 2 a 8 da #3669), ela mostra as abas de hoje, nesta ordem, dentro da moldura.
+export const VISAO_GERAL = 'visao-geral';
+
+export const PARTES = [
+  {
+    chave: VISAO_GERAL,
+    icone: 'i-lucide-activity',
+    // A conexão do WhatsApp do celular e a saúde da conta (oficial e Twilio) moram na Visão geral.
+    abas: ['connection', 'whatsapp-health', 'twilio-health'],
+  },
+  {
+    chave: 'quem-atende',
+    icone: 'i-lucide-users',
+    abas: ['collaborators', 'bot-configuration'],
+  },
+  {
+    chave: 'horario',
+    icone: 'i-lucide-clock',
+    abas: ['business-hours', 'csat'],
+  },
+  {
+    chave: 'ligacoes',
+    icone: 'i-lucide-phone',
+    abas: ['ligacoes', 'voice-configuration', 'calls-configuration'],
+  },
+  {
+    chave: 'depois-de-24-horas',
+    icone: 'i-lucide-refresh-cw',
+    abas: ['whatsapp-api'],
+  },
+  {
+    chave: 'no-seu-site',
+    icone: 'i-lucide-globe',
+    abas: ['pre-chat-form'],
+  },
+  {
+    chave: 'mais-ajustes',
+    icone: 'i-lucide-sliders-horizontal',
+    abas: ['inbox-settings', 'configuration'],
+  },
+];
+
+// As partes deste canal, a partir das abas que a tela de sempre mostraria para ele.
+export const partesDoCanal = chavesDasAbas => {
+  const tem = new Set(chavesDasAbas);
+  return PARTES.map(parte => ({
+    ...parte,
+    abas: parte.abas.filter(aba => tem.has(aba)),
+  })).filter(parte => parte.chave === VISAO_GERAL || parte.abas.length);
+};
+
+// O endereço pode trazer o nome de uma parte ou de uma aba antiga (links de antes, o botão "Conectar de novo" da lista
+// leva a "connection"): os dois abrem a parte certa. Nome desconhecido abre a Visão geral.
+export const parteDoEndereco = (partes, nome) => {
+  if (!nome) return VISAO_GERAL;
+  const parte = partes.find(
+    ({ chave, abas }) => chave === nome || abas.includes(nome)
+  );
+  return parte ? parte.chave : VISAO_GERAL;
+};
