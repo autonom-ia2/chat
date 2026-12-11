@@ -7,6 +7,7 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useStore } from 'dashboard/composables/store';
 import {
   buildDashboardI18nMessages,
+  marcarIdiomaDaContaAplicado,
   setDashboardLocale,
 } from 'dashboard/i18n/localeLoader';
 
@@ -34,6 +35,13 @@ const flush = () =>
   });
 
 describe('useFusoAutomatico e o idioma da conta (#3664)', () => {
+  let app;
+
+  afterEach(() => {
+    app?.unmount();
+    vi.restoreAllMocks();
+  });
+
   it('na carga direta, o aviso espera o idioma da conta e sai em português', async () => {
     // O painel nasce em inglês (idioma da página) e a conta é em português.
     const i18n = createI18n({
@@ -51,9 +59,9 @@ describe('useFusoAutomatico e o idioma da conta (#3664)', () => {
       resolvedOptions: () => ({ timeZone: 'America/Sao_Paulo' }),
     }));
 
-    // Como no App.vue: a troca para o idioma da conta começa e fica baixando.
-    const troca = setDashboardLocale(i18n.global, 'pt_BR');
-    const app = createApp({
+    // Uma guarda de rota já trouxe a conta: o fuso grava antes de o App.vue
+    // sequer começar a trocar o idioma.
+    app = createApp({
       setup() {
         useFusoAutomatico();
         return () => h('div');
@@ -61,13 +69,18 @@ describe('useFusoAutomatico e o idioma da conta (#3664)', () => {
     });
     app.use(i18n);
     app.mount(document.createElement('div'));
-
-    // A gravação do fuso volta antes do catálogo: nada de aviso em inglês.
     await flush();
     expect(dispatch).toHaveBeenCalledWith('accounts/update', {
       timezone: 'America/Sao_Paulo',
       options: { silent: true },
     });
+    expect(useAlert).not.toHaveBeenCalled();
+
+    // Como no App.vue: a troca começa, o catálogo demora, nada de aviso em inglês.
+    const troca = setDashboardLocale(i18n.global, 'pt_BR').finally(
+      marcarIdiomaDaContaAplicado
+    );
+    await flush();
     expect(useAlert).not.toHaveBeenCalled();
 
     catalogo.liberar();
@@ -82,7 +95,5 @@ describe('useFusoAutomatico e o idioma da conta (#3664)', () => {
         message: 'Trocar',
       }
     );
-    app.unmount();
-    vi.restoreAllMocks();
   });
 });

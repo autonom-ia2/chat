@@ -28,6 +28,7 @@ import { useUISettings } from 'dashboard/composables/useUISettings';
 import {
   definirPacoteDoPainel,
   setDashboardLocale,
+  marcarIdiomaDaContaAplicado,
 } from 'dashboard/i18n/localeLoader';
 
 export default {
@@ -130,7 +131,12 @@ export default {
         account;
       const { pubsub_token: pubsubToken } = this.currentUser || {};
       // If user locale is set, use it; otherwise use account locale
-      await this.setLocale(this.uiSettings?.locale || locale);
+      try {
+        await this.setLocale(this.uiSettings?.locale || locale);
+      } finally {
+        // #3664: libera os avisos da carga (fuso automático) no idioma certo.
+        marcarIdiomaDaContaAplicado();
+      }
       this.latestChatwootVersion = latestChatwootVersion;
       vueActionCable.init(this.store, pubsubToken);
       this.reconnectService = new ReconnectService(this.store, this.router);

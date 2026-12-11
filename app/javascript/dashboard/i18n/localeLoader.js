@@ -100,10 +100,21 @@ export const definirPacoteDoPainel = nome => {
   pacoteDoPainel = nome || null;
 };
 
+// #3664 — o painel nasce no idioma da página e só depois o App.vue baixa o da
+// conta. Texto montado nesse meio fica no idioma de partida (um aviso que já
+// saiu não se traduz de novo). Quem monta texto logo na carga espera este
+// sinal, que o App.vue dá depois de aplicar o idioma da conta, deu certo ou não.
+let avisarIdiomaDaConta;
+const idiomaDaConta = new Promise(resolve => {
+  avisarIdiomaDaConta = resolve;
+});
+export const marcarIdiomaDaContaAplicado = () => avisarIdiomaDaConta();
+export const idiomaDaContaAplicado = () => idiomaDaConta;
+
 // O pacote é composto numa cópia do catálogo e instalado com setLocaleMessage;
 // o catálogo base nunca é alterado. Reinstala quando o pacote aplicado muda e
 // devolve o base aos outros idiomas que tinham pacote.
-const instalarIdioma = async (composer, locale) => {
+export const setDashboardLocale = async (composer, locale) => {
   const request = Symbol();
   localeChanges.set(composer, request);
   const pacote = pacoteDoPainel;
@@ -139,27 +150,4 @@ const instalarIdioma = async (composer, locale) => {
   }
 
   composer.locale.value = resolvedLocale;
-};
-
-// #3664 — o painel nasce no idioma da página e só depois baixa o da conta. Texto
-// traduzido nesse meio fica no idioma de partida (um aviso que já saiu não se
-// traduz de novo). Quem monta texto logo na carga espera a troca terminar.
-const trocasEmCurso = new WeakMap();
-
-export const setDashboardLocale = (composer, locale) => {
-  const troca = instalarIdioma(composer, locale);
-  trocasEmCurso.set(composer, troca);
-  return troca;
-};
-
-// Resolve quando a última troca de idioma pedida terminou (na hora, se não há
-// nenhuma). Troca que falhou também libera: o painel segue no idioma que ficou.
-export const idiomaInstalado = async composer => {
-  let troca;
-  do {
-    troca = trocasEmCurso.get(composer);
-    // Uma troca pedida enquanto esta baixava passa a ser a que vale.
-    // eslint-disable-next-line no-await-in-loop
-    await troca?.catch(() => {});
-  } while (trocasEmCurso.get(composer) !== troca);
 };
