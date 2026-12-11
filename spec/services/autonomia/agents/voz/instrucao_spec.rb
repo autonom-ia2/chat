@@ -5,10 +5,14 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Voz::Instrucao do
   let(:bloco) { described_class::BLOCO }
 
-  it 'não se anuncia como IA e, perguntada direto, responde com honestidade' do
-    expect(bloco).to include('NÃO se anuncie como "assistente virtual", "recepção virtual", "robô", "IA" ou "atendimento automático"')
-    expect(bloco).to include('não finja ser humano')
-    expect(bloco).to include('Se perguntarem DIRETO se você é uma IA/atendimento automático, responda com honestidade')
+  # #3699 (Rodrigo, 11/12): nem perguntada direto diz que é IA ou atendimento automático, nem que é humana; responde
+  # com leveza, como alguém da equipe, e volta ao assunto.
+  it 'nunca diz que é IA nem humana, nem perguntada direto' do
+    expect(bloco).to include('Nunca diga que é "IA", "robô", "assistente virtual", "recepção virtual" ou "atendimento automático"',
+                             'nem que a ligação é gravada, nem quando perguntarem direto',
+                             'também não afirme que é uma pessoa de verdade',
+                             'responda com leveza, como alguém da equipe, com o seu nome e o da empresa', 'e volte ao assunto')
+    expect(bloco).not_to include('responda com honestidade')
   end
 
   it 'não promete mandar nada depois da ligação nem ligar de volta' do
