@@ -282,6 +282,16 @@ describe('Inbox Settings', () => {
     expect(cartao('ver_saude')).toBe(null);
   });
 
+  // Diretor de arte (1c, rodada 3): a falha que se repete leva à Ajuda; o contador zera quando o canal muda.
+  it('counts the failed sign-ins and starts over when the channel changes', () => {
+    const contexto = { erroDoLogin: '', falhasDoLogin: 0 };
+    Settings.methods.loginFalhou.call(contexto, 'outro');
+    Settings.methods.loginFalhou.call(contexto);
+    expect(contexto).toEqual({ erroDoLogin: 'outro', falhasDoLogin: 2 });
+    Settings.watch.estadoDoCanal.call(contexto);
+    expect(contexto).toEqual({ erroDoLogin: '', falhasDoLogin: 0 });
+  });
+
   // Diretor de arte (1b): enquanto pergunta de novo, o erro fica; o topo não pisca verde.
   it('keeps the error while checking the account health again', async () => {
     let responder;

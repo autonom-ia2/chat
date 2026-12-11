@@ -735,10 +735,11 @@
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Sign in with the Facebook account that looks after this WhatsApp. It takes 1 minute.",
-        "ERRO": "Signing in didn't work. Nothing changed in the channel. Sign in with the account that connected this channel.",
+        "ERRO": "Signing in didn't work. Nothing changed in the channel. The Facebook account you used doesn't look after this WhatsApp. Sign in with the account that does. If you don't know which one it is, ask whoever connected the channel.",
         "DE_NOVO": "Sign in again with the right account",
         "CANCELOU": "You closed the sign-in window. Nothing changed in the channel. Tap the button again whenever you want.",
-        "OUTRO": "Signing in didn't work right now. Nothing changed in the channel. Tap the button to try again."
+        "OUTRO": "Signing in didn't work right now. Nothing changed in the channel. Tap the button to try again.",
+        "OUTRO_DE_NOVO": "Signing in didn't work again. Nothing changed in the channel. Tap Help in the menu and talk to us: we'll sort it out with you."
       },
       "META": {
         "CARREGANDO": "Asking Meta how this number is doing…",
@@ -801,9 +802,16 @@
         "TEXTO": "Copy it and send it to whoever looks after your website. They paste it once, and the chat shows up in the corner.",
         "COPIAR": "Copy the code",
         "FECHAR": "Close",
-        "COPIADO": "Code copied. Now just send it to whoever looks after the website."
+        "COPIADO": "Code copied. Now just send it to whoever looks after the website.",
+        "NAO_COPIOU": "Couldn't copy it automatically. Press and hold the code and choose Copy."
       },
-      "ENTRAR_DE_NOVO_RECUSADO": "We couldn't sign this channel in again. Try again: in the Facebook window, sign in with the account that manages your company's WhatsApp and pick this channel's number. If the number doesn't show up, ask whoever manages your company's WhatsApp for help."
+      "ENTRAR_DE_NOVO_RECUSADO": "We couldn't sign this channel in again. Try again: in the Facebook window, sign in with the account that manages your company's WhatsApp and pick this channel's number. If the number doesn't show up, ask whoever manages your company's WhatsApp for help.",
+      "BANDWIDTH": {
+        "TITULO": "Bandwidth access details",
+        "DESCRICAO": "To replace the access details, paste a new Client ID and Client Secret here.",
+        "SALVAR": "Check and save the new details",
+        "SALVO": "New details saved. SMS keeps working."
+      }
     }
   }
 }

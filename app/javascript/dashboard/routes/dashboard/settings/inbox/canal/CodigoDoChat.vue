@@ -15,7 +15,15 @@ const { t } = useI18n();
 const dialogo = ref(null);
 
 const copiar = async () => {
-  await copyTextToClipboard(props.codigo);
+  try {
+    await copyTextToClipboard(props.codigo);
+  } catch {
+    // O navegador recusou a cópia: o diálogo fica aberto, e o código já se seleciona com um toque.
+    useAlert(t('CANAIS_DE_ATENDIMENTO.CANAL.CODIGO.NAO_COPIOU'), {
+      duration: 10000,
+    });
+    return;
+  }
   useAlert(t('CANAIS_DE_ATENDIMENTO.CANAL.CODIGO.COPIADO'));
   dialogo.value?.close();
 };

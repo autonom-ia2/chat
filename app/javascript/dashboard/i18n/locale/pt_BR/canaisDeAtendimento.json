@@ -735,10 +735,11 @@
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
-        "ERRO": "Não deu para entrar. Nada mudou no canal. Entre com a conta que conectou este canal.",
+        "ERRO": "Não deu para entrar. Nada mudou no canal. A conta do Facebook que você usou não cuida deste WhatsApp. Entre com a conta que cuida dele. Se não souber qual é, pergunte a quem conectou o canal.",
         "DE_NOVO": "Entrar de novo com a conta certa",
         "CANCELOU": "Você fechou a janela de entrar. Nada mudou no canal. Quando quiser, toque no botão de novo.",
-        "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo."
+        "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo.",
+        "OUTRO_DE_NOVO": "Não deu para entrar de novo. Nada mudou no canal. Toque em Ajuda, no menu, e fale com a gente: a gente resolve com você."
       },
       "META": {
         "CARREGANDO": "Perguntando à Meta como está este número…",
@@ -801,9 +802,16 @@
         "TEXTO": "Copie e mande para quem cuida do seu site. A pessoa cola uma vez, e o chat aparece no canto.",
         "COPIAR": "Copiar o código",
         "FECHAR": "Fechar",
-        "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site."
+        "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. Toque e segure no código e escolha Copiar."
       },
-      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa."
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa.",
+      "BANDWIDTH": {
+        "TITULO": "Dados de acesso do Bandwidth",
+        "DESCRICAO": "Para trocar os dados de acesso, cole aqui um Client ID e um Client Secret novos.",
+        "SALVAR": "Conferir e salvar os dados novos",
+        "SALVO": "Dados novos salvos. O SMS continua funcionando."
+      }
     }
   }
 }

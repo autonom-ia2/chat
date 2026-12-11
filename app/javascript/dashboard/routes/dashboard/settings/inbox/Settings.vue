@@ -206,8 +206,10 @@ export default {
       selectedTabIndex: 0,
       abrindoLogin: false,
       // #3669: o último login da plataforma não deu certo; o cartão do topo diz isso até a próxima tentativa.
-      // #3669: o motivo da última falha do login: '' | 'cancelou' | 'conta' | 'outro'.
+      // #3669: o motivo da última falha do login: '' | 'cancelou' | 'conta' | 'recusou' | 'outro'.
       erroDoLogin: '',
+      // Quantas vezes seguidas o login falhou: da segunda em diante, o cartão leva à Ajuda.
+      falhasDoLogin: 0,
       // #3669: a lista de canais carregou (ou já estava aqui) / a última tentativa de carregar falhou.
       listaCarregada: false,
       listaNaoCarregou: false,
@@ -880,6 +882,7 @@ export default {
     // O login deu certo (o canal não pede mais) ou o canal mudou: a linha de erro sai.
     estadoDoCanal() {
       this.erroDoLogin = '';
+      this.falhasDoLogin = 0;
     },
     // Depois do F5 a conta (e a flag) pode chegar depois da tela montar.
     canalConectadoNovo(novo) {
@@ -1178,6 +1181,10 @@ export default {
       }
       if (!this.ehVisaoGeral) await this.$router.push(destino);
       this.$nextTick(() => this.$refs.visaoGeral?.focarConexao?.());
+    },
+    loginFalhou(motivo) {
+      this.erroDoLogin = motivo || 'outro';
+      this.falhasDoLogin += 1;
     },
     // O login da plataforma, aberto no próprio toque. Canal sem login pela plataforma (WhatsApp oficial configurado à mão,
     // por exemplo): a credencial se troca em Mais ajustes.
@@ -1519,6 +1526,7 @@ export default {
           :agora="agora"
           :abrindo="abrindoLogin || (isLoadingHealth && saudeSemResposta)"
           :erro-do-login="erroDoLogin"
+          :falhas-do-login="falhasDoLogin"
           :quem-resolve="quemMuda"
           :aviso="avisoNoTopo"
           :ajuda="saudeSemResposta && falhasDaSaude > 1"
@@ -1581,7 +1589,12 @@ export default {
           "
         >
           <template
-            v-if="canalConectadoNovo && ehVisaoGeral && soPodeVer"
+            v-if="
+              canalConectadoNovo &&
+              ehVisaoGeral &&
+              soPodeVer &&
+              !avisoNoTopo?.semPermissao
+            "
             #aviso
           >
             <AvisoSoVer :quem-muda="quemMuda" />
@@ -1626,7 +1639,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
             />
             <FacebookReauthorize
               v-show="!canalConectadoNovo"
@@ -1636,7 +1649,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
             />
             <GoogleReauthorize
               v-show="!canalConectadoNovo"
@@ -1646,7 +1659,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
             />
             <InstagramReauthorize
               v-show="!canalConectadoNovo"
@@ -1656,7 +1669,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
             />
             <TiktokReauthorize
               v-show="!canalConectadoNovo"
@@ -1666,7 +1679,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
             />
             <WhatsappReauthorize
               v-show="!canalConectadoNovo"
@@ -1677,7 +1690,7 @@ export default {
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
-              @falhou="erroDoLogin = $event || 'outro'"
+              @falhou="loginFalhou"
               @entrou="onWhatsAppAccountSwitched"
             />
           </template>
@@ -2322,13 +2335,14 @@ export default {
             v-if="mostraAba('configuration')"
             ref="blocoDaConfiguracao"
             tabindex="-1"
-            class="mx-6 scroll-mt-6 rounded-2xl focus:outline-none data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-8"
+            class="mx-6 scroll-mt-6 rounded-2xl focus:outline-none data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-8 data-[destaque]:ring-offset-n-background"
             :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
           >
             <BandwidthConfiguration
               v-if="isBandwidthInbox"
               :key="inbox.id"
               :inbox="inbox"
+              :tela-nova="canalConectadoNovo"
             />
             <ConfigurationPage v-else :inbox="inbox" />
           </div>

@@ -228,7 +228,7 @@ const handleBlur = e => emit('blur', e);
         type="button"
         :disabled="disabled"
         :aria-label="t('COMPONENTS.TAG_INPUT.REMOVE', { tag })"
-        class="grid flex-shrink-0 p-1.5 -m-1.5 rounded cursor-pointer place-items-center text-n-slate-11 disabled:hidden"
+        class="relative grid flex-shrink-0 p-1.5 -m-1.5 rounded cursor-pointer place-items-center text-n-slate-11 disabled:hidden after:absolute after:-inset-2.5 after:content-['']"
         @click.stop="removeTag(index)"
       >
         <span class="i-lucide-x size-3.5" aria-hidden="true" />

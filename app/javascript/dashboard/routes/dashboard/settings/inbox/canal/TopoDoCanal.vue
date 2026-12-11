@@ -31,6 +31,8 @@ const props = defineProps({
   // O último login não deu certo (cancelado, conta errada, erro da plataforma): uma linha diz isso no cartão.
   // Motivo da última falha do login: '' | 'cancelou' | 'conta' | 'outro'.
   erroDoLogin: { type: String, default: '' },
+  // Falhas seguidas do login: da segunda em diante, "tentar de novo" vira o caminho da Ajuda.
+  falhasDoLogin: { type: Number, default: 0 },
   // "Ana Souza ou Bruno Lima": a quem pedir, para quem não pode resolver.
   quemResolve: { type: String, default: '' },
   // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao? }
@@ -99,6 +101,8 @@ const textoDoErro = computed(() => {
   // O servidor recusou a conta escolhida: a frase diz com qual conta entrar e a quem pedir (#3669, C1).
   if (props.erroDoLogin === 'recusou')
     return t('CANAIS_DE_ATENDIMENTO.CANAL.ENTRAR_DE_NOVO_RECUSADO');
+  if (props.erroDoLogin === 'outro' && props.falhasDoLogin > 1)
+    return t('CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.OUTRO_DE_NOVO');
   return t(
     `CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.${ERRO_DO_LOGIN[props.erroDoLogin] || 'OUTRO'}`
   );
