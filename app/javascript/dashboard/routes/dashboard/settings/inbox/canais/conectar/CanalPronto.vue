@@ -109,11 +109,15 @@ const conferirDeNovo = async () => {
   try {
     const { data } = await whatsappChannel.setupManualWebhook(inboxId.value);
     lerEndereco(data);
+    conferiu.value = true;
   } catch (erro) {
-    respostaDaMeta.value = parseAPIErrorResponse(erro) || '';
+    // Só a resposta do servidor conta como conferência feita (e como resposta da Meta); a internet que caiu no meio não.
+    respostaDaMeta.value = erro?.response
+      ? parseAPIErrorResponse(erro) || ''
+      : '';
+    conferiu.value = !!erro?.response;
   } finally {
     conferindoEndereco.value = false;
-    conferiu.value = true;
   }
 };
 const naoChegam = computed(
@@ -256,18 +260,27 @@ let saiu = false;
 onUnmounted(() => {
   saiu = true;
 });
-const atualizarLista = async () => {
-  cadastro.value = 'concluindo';
+// O toque em "Atualizar a tela" não volta para 'concluindo': o cadastro está salvo, e a tela não pode dizer que falta
+// concluí-lo. Ela continua em 'lista', com o botão carregando. Se a lista não vier de novo, o suporte passa a ser o
+// principal, como no "Conferir de novo" dos dados da Meta.
+const atualizandoLista = ref(false);
+const atualizouSemLista = ref(false);
+const atualizarLista = async ({ manual = false } = {}) => {
+  if (manual) atualizandoLista.value = true;
+  else cadastro.value = 'concluindo';
   for (let tentativa = 0; tentativa <= NOVAS_TENTATIVAS; tentativa += 1) {
     // eslint-disable-next-line no-await-in-loop
     if (tentativa) await esperar(ENTRE_TENTATIVAS);
     if (saiu) return;
     // eslint-disable-next-line no-await-in-loop
     if (await store.dispatch('inboxes/get')) {
+      atualizandoLista.value = false;
       cadastro.value = concluiAqui.value ? 'ainda-pede' : 'parado';
       return;
     }
   }
+  atualizandoLista.value = false;
+  atualizouSemLista.value = manual;
   cadastro.value = 'lista';
 };
 const concluirCadastro = async () => {
@@ -343,6 +356,14 @@ const avisoDoCadastro = computed(() => {
   if (!oficial.value) return null;
   if (!peloFacebook.value)
     return { titulo: 'AVISO_TITULO', texto: 'SUPORTE_TEXTO' };
+  if (cadastro.value === 'lista' && atualizandoLista.value)
+    return {
+      titulo: 'LISTA_ATUALIZANDO_TITULO',
+      texto: 'LISTA_ATUALIZANDO_TEXTO',
+      espera: true,
+    };
+  if (cadastro.value === 'lista' && atualizouSemLista.value)
+    return { ...CADASTRO.lista, texto: 'LISTA_TEXTO_DE_NOVO' };
   return (
     CADASTRO[cadastro.value] || { titulo: 'AVISO_TITULO', texto: 'AVISO_TEXTO' }
   );
@@ -650,12 +671,20 @@ const pendentes = computed(() => [
         </template>
         <template v-else-if="oficial">
           <template v-if="peloFacebook && cadastro !== 'ainda-pede'">
+            <PedirAjudaAEquipe
+              v-if="cadastro === 'lista' && atualizouSemLista"
+              motivo="LISTA_NAO_VEIO"
+              :caixa="caixa"
+              principal
+            />
             <BotaoDaJornada
               v-if="cadastro === 'lista'"
               data-atualizar-a-tela
               icone="i-lucide-refresh-cw"
+              :secundario="atualizouSemLista"
+              :carregando="atualizandoLista"
               :rotulo="tk('OFICIAL.REGISTRO.ATUALIZAR')"
-              @click="atualizarLista"
+              @click="atualizarLista({ manual: true })"
             />
             <BotaoDaJornada
               v-else-if="!concluindo"
