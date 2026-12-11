@@ -19,6 +19,9 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
+  # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
+  # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
+  SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
   # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
   # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
   CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
@@ -50,6 +53,7 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation, call: call)
     @custo = 0.0
     @live = call.account.feature_enabled?(FLAG_DO_LIVE)
+    @so_no_live = Autonomia::Agents::Voz::Instrucao.voz?(agent)
     # O sotaque desta ligação (#3662), só no GPT-Live: decidido uma vez, para a saudação e a conversa saírem no mesmo.
     @sotaque = Autonomia::Agents::Voz::Sotaque.para(agent, call.conversation) if @live
   end
@@ -59,8 +63,11 @@ class Waha::Ligacoes::Ia::Ligacao
     @live
   end
 
-  # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime.
+  # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime. O agente
+  # só do Live (SO_NO_LIVE) não cai: `live?` continua verdadeiro, e a Ponte deixa a ligação tocando para a equipe.
   def cair_para_a_realtime(motivo)
+    return tocou_para_a_equipe(motivo) if @so_no_live
+
     @live = false
     @call.merge_meta!(QUEDA_DO_LIVE => motivo)
     Rails.logger.warn("[voz] GPT-Live caiu para a Realtime call=#{@call.id} motivo=#{motivo}")
@@ -73,16 +80,16 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # O que o motor de voz precisa para configurar a sessão: quem fala, a instrução e as ferramentas. No GPT-Live as
-  # ferramentas vão no formato do backend, com a instrução dele (`apoio`).
+  # ferramentas vão no formato do backend, com a instrução dele (`apoio`). O contratado com instrução de voz (#3642): a
+  # voz recebe a dela, e o backend, a do WhatsApp inteira (Voz::Instrucao.partes e .do_apoio).
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
     partes = Autonomia::Agents::Voz::Instrucao.partes(agent: @agent, conversation: @call.conversation)
-    instrucoes = Autonomia::Agents::Voz::Instrucao.juntar(partes)
-    return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
+    return { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.juntar(partes), ferramentas: @ferramentas.schemas } unless live?
 
     { agent: @agent, instrucoes: instrucao_do_live(partes), ferramentas: @ferramentas.schemas_do_apoio,
-      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
+      apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
   end
 
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
@@ -239,6 +246,11 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   private
+
+  def tocou_para_a_equipe(motivo)
+    @call.merge_meta!(SO_NO_LIVE => motivo)
+    Rails.logger.warn("[voz] GPT-Live não deu, a ligação segue para a equipe call=#{@call.id} motivo=#{motivo}")
+  end
 
   def atendimento
     @atendimento ||= Waha::Ligacoes::Ia::Atendimento.new(call: @call, agent: @agent)
