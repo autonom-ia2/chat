@@ -329,6 +329,7 @@
           "OUTRA_CONTA": "the number is already in a channel of another account",
           "OUTRO_SISTEMA": "the number is connected to another system",
           "NAO_CRIOU": "I couldn't create the channel",
+          "HORARIO_NAO_SALVOU": "I could not save the channel hours or automatic messages",
           "NAO_CONECTA": "I couldn't connect the channel's WhatsApp",
           "NAO_CONFERE": "the WhatsApp saved on the channel needs to be checked",
           "QUEM_ATENDE": "I couldn't save who answers on the channel",

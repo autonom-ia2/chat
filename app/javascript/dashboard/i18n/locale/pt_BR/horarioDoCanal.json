@@ -85,6 +85,115 @@
       "MUDAR": "Mudar o horário do canal",
       "DEFINIR": "Definir o horário do canal",
       "NOVA_ABA": "(abre em nova aba)"
+    },
+    "PARTE": {
+      "DESFAZER": "Desfazer",
+      "SALVO": {
+        "LIGOU_HORARIO": "Salvo: o horário vale neste canal",
+        "DESLIGOU_HORARIO": "Salvo: o canal atende a qualquer hora",
+        "SALVOU_DIAS": "Horário salvo",
+        "LIGOU_BOAS_VINDAS": "Salvo: as boas-vindas estão ligadas",
+        "DESLIGOU_BOAS_VINDAS": "Salvo: as boas-vindas estão desligadas",
+        "LIGOU_FORA": "Salvo: a mensagem de fora do horário está ligada",
+        "DESLIGOU_FORA": "Salvo: a mensagem de fora do horário está desligada",
+        "LIGOU_PESQUISA": "Salvo: a pesquisa de satisfação está ligada",
+        "DESLIGOU_PESQUISA": "Salvo: a pesquisa de satisfação está desligada",
+        "SALVOU_TEXTO": "Mensagem salva",
+        "SALVOU_PESQUISA": "Pesquisa salva",
+        "DESFEITO": "Pronto, voltou como estava"
+      },
+      "ERRO": {
+        "TITULO": "Não deu para salvar",
+        "TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+        "TENTAR": "Tentar de novo"
+      },
+      "HORARIO": {
+        "TITULO": "Horário da equipe",
+        "LIGAR": "Usar horário neste canal",
+        "FUSO": "Horário de {fuso}, o mesmo da conta.",
+        "FUSO_SEM_NOME": "No fuso da conta.",
+        "MUDAR_FUSO": "Mudar",
+        "SALVAR": "Salvar horário",
+        "COPIAR": "Usar o horário de {dia} nos outros dias abertos",
+        "FALTA_SALVAR": "Falta salvar o que você mudou.",
+        "NENHUM_DIA": "Marque ao menos um dia. Para atender a qualquer hora, desligue o horário acima.",
+        "SEM_HORARIO": "Sem horário, o canal atende a qualquer hora e a mensagem de fora do horário não vai.",
+        "VALE_PARA": "Este horário vale para as pessoas da equipe e para a mensagem de fora do horário.",
+        "VALE_PARA_QUANDO_LIGAR": "Ligado, o horário vale para as pessoas da equipe e para a mensagem de fora do horário.",
+        "DIA_MODELO": {
+          "D0": "domingo",
+          "D1": "segunda",
+          "D2": "terça",
+          "D3": "quarta",
+          "D4": "quinta",
+          "D5": "sexta",
+          "D6": "sábado"
+        },
+        "AGENTE": {
+          "SEMPRE": "{nome} responde a qualquer hora.",
+          "NO_HORARIO": "{nome} responde só dentro deste horário.",
+          "FORA_DO_HORARIO": "{nome} responde só fora deste horário, quando a equipe não está."
+        }
+      },
+      "MENSAGENS": {
+        "TITULO": "Mensagens automáticas",
+        "FRASE": "O canal manda sozinho, no seu nome. Ligar ou desligar salva na hora.",
+        "COMO_VE": "Como o cliente vê",
+        "SE_LIGAR": "Se ligar, o cliente vê",
+        "EDITAR": "Editar a mensagem",
+        "TEXTO": "Texto da mensagem",
+        "SALVAR": "Salvar mensagem",
+        "CANCELAR": "Cancelar"
+      },
+      "BOAS_VINDAS": {
+        "TITULO": "Boas-vindas",
+        "QUANDO_VAI": "Quando um cliente começa uma conversa nova.",
+        "PADRAO": "Oi! Que bom falar com você. Em que podemos ajudar?"
+      },
+      "FORA": {
+        "TITULO": "Fora do horário",
+        "QUANDO_VAI": "Quando chega mensagem fora do horário acima.",
+        "PADRAO": "Oi! Estamos fora do horário agora. Respondemos no próximo horário de atendimento.",
+        "PRECISA_DO_HORARIO": "Esta mensagem só vai com o horário da equipe ligado.",
+        "LIGAR_HORARIO": "Ligar o horário"
+      },
+      "PESQUISA": {
+        "TITULO": "Pesquisa de satisfação",
+        "QUANDO_VAI": "No fim da conversa, pergunta ao cliente como foi o atendimento.",
+        "PADRAO": "Como foi o seu atendimento? Toque para responder.",
+        "BOTAO_PADRAO": "Avaliar o atendimento",
+        "BOTAO": "Texto do botão",
+        "JEITO": {
+          "ROTULO": "Como o cliente responde",
+          "EMOJI": "Com carinhas",
+          "STAR": "Com estrelas"
+        },
+        "QUANDO": {
+          "ROTULO": "Em quais conversas perguntar",
+          "TODAS": "Em todas as conversas encerradas",
+          "COM": "Só nas conversas com a etiqueta",
+          "SEM": "Menos nas conversas com a etiqueta"
+        },
+        "RESUMO": {
+          "TODAS": "Pergunta em todas as conversas encerradas.",
+          "COM": "Pergunta só nas conversas com a etiqueta: {etiquetas}.",
+          "SEM": "Não pergunta nas conversas com a etiqueta: {etiquetas}."
+        },
+        "ADICIONAR_ETIQUETA": "Escolher etiqueta",
+        "TIRAR_ETIQUETA": "Tirar a etiqueta {etiqueta}",
+        "SEM_ETIQUETA": "Escolha ao menos uma etiqueta. Sem etiqueta, a pesquisa vai em todas as conversas.",
+        "VAI_PARA_A_META": "Ao salvar, a pergunta nova vai para a Meta aprovar. Até ela aprovar, a pesquisa não vai.",
+        "META": {
+          "TITULO": "No WhatsApp, a Meta aprova a pergunta antes",
+          "SEM_MODELO": "Quando você ligar, mandamos a pergunta para a Meta. Este aviso mostra quando ela aprovar.",
+          "EM_ANALISE": "A Meta está analisando a pergunta. Costuma levar alguns minutos; até lá, a pesquisa não vai.",
+          "APROVADO": "A Meta aprovou a pergunta. Ela já vai no fim das conversas.",
+          "RECUSADO": "A Meta recusou a pergunta. Mude o texto em Editar a mensagem e salve: mandamos de novo para ela.",
+          "LENDO": "Vendo com a Meta se a pergunta já foi aprovada…",
+          "SEM_LEITURA": "Não deu para ver agora se a Meta aprovou a pergunta.",
+          "LER_DE_NOVO": "Ver de novo"
+        }
+      }
     }
   }
 }

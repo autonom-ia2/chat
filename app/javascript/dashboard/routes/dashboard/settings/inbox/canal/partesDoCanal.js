@@ -19,6 +19,7 @@ export const PARTES = [
     chave: 'horario',
     icone: 'i-lucide-clock',
     abas: ['business-hours', 'csat'],
+    refeita: true,
   },
   {
     chave: 'ligacoes',

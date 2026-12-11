@@ -61,6 +61,7 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import {
   VISAO_GERAL,
@@ -118,6 +119,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    HorarioEMensagens,
     ConexaoDoCelular,
     SettingsToggleSection,
     SettingsFieldSection,
@@ -978,7 +980,7 @@ export default {
       const parte = this.partesDoCanal.find(
         ({ chave: chaveDaParte }) => chaveDaParte === this.parteAtual
       );
-      return Boolean(parte?.abas.includes(chave));
+      return Boolean(parte && !parte.refeita && parte.abas.includes(chave));
     },
     destinoDaParte(chave) {
       return {
@@ -2091,6 +2093,13 @@ export default {
           </div>
           <div v-if="mostraAba('whatsapp-api')" class="mx-6 max-w-4xl">
             <WhatsappHybridPage :inbox="inbox" />
+          </div>
+          <!-- #3669: no desenho novo, Horário, saudação e pesquisa de satisfação são uma parte só. -->
+          <div
+            v-if="canalConectadoNovo && parteAtual === 'horario'"
+            class="mx-6"
+          >
+            <HorarioEMensagens :inbox="inbox" />
           </div>
           <div v-if="mostraAba('csat')">
             <CustomerSatisfactionPage :inbox="inbox" />

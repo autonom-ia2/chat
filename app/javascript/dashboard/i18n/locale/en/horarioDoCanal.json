@@ -85,6 +85,115 @@
       "MUDAR": "Change the channel's hours",
       "DEFINIR": "Set the channel's hours",
       "NOVA_ABA": "(opens in a new tab)"
+    },
+    "PARTE": {
+      "DESFAZER": "Undo",
+      "SALVO": {
+        "LIGOU_HORARIO": "Saved: business hours apply to this channel",
+        "DESLIGOU_HORARIO": "Saved: the channel answers at any time",
+        "SALVOU_DIAS": "Business hours saved",
+        "LIGOU_BOAS_VINDAS": "Saved: the welcome message is on",
+        "DESLIGOU_BOAS_VINDAS": "Saved: the welcome message is off",
+        "LIGOU_FORA": "Saved: the out-of-hours message is on",
+        "DESLIGOU_FORA": "Saved: the out-of-hours message is off",
+        "LIGOU_PESQUISA": "Saved: the satisfaction survey is on",
+        "DESLIGOU_PESQUISA": "Saved: the satisfaction survey is off",
+        "SALVOU_TEXTO": "Message saved",
+        "SALVOU_PESQUISA": "Survey saved",
+        "DESFEITO": "Done, it is back as it was"
+      },
+      "ERRO": {
+        "TITULO": "Could not save",
+        "TEXTO": "What you changed is still here. It may be the internet. Tap Try again.",
+        "TENTAR": "Try again"
+      },
+      "HORARIO": {
+        "TITULO": "Team hours",
+        "LIGAR": "Use business hours on this channel",
+        "FUSO": "{fuso} time, the same as the account.",
+        "FUSO_SEM_NOME": "In the account time zone.",
+        "MUDAR_FUSO": "Change",
+        "SALVAR": "Save hours",
+        "COPIAR": "Use the {dia} hours on the other open days",
+        "FALTA_SALVAR": "Your changes are not saved yet.",
+        "NENHUM_DIA": "Select at least one day. To answer at any time, turn off business hours above.",
+        "SEM_HORARIO": "Without business hours, the channel answers at any time and the out-of-hours message is not sent.",
+        "VALE_PARA": "These hours apply to the team and to the out-of-hours message.",
+        "VALE_PARA_QUANDO_LIGAR": "When on, the hours apply to the team and to the out-of-hours message.",
+        "DIA_MODELO": {
+          "D0": "Sunday",
+          "D1": "Monday",
+          "D2": "Tuesday",
+          "D3": "Wednesday",
+          "D4": "Thursday",
+          "D5": "Friday",
+          "D6": "Saturday"
+        },
+        "AGENTE": {
+          "SEMPRE": "{nome} answers at any time.",
+          "NO_HORARIO": "{nome} answers only within these hours.",
+          "FORA_DO_HORARIO": "{nome} answers only outside these hours, when the team is away."
+        }
+      },
+      "MENSAGENS": {
+        "TITULO": "Automatic messages",
+        "FRASE": "The channel sends them by itself, on your behalf. Turning them on or off saves right away.",
+        "COMO_VE": "What the customer sees",
+        "SE_LIGAR": "If turned on, the customer sees",
+        "EDITAR": "Edit the message",
+        "TEXTO": "Message text",
+        "SALVAR": "Save message",
+        "CANCELAR": "Cancel"
+      },
+      "BOAS_VINDAS": {
+        "TITULO": "Welcome",
+        "QUANDO_VAI": "When a customer starts a new conversation.",
+        "PADRAO": "Hi! Great to hear from you. How can we help?"
+      },
+      "FORA": {
+        "TITULO": "Out of hours",
+        "QUANDO_VAI": "When a message arrives outside the hours above.",
+        "PADRAO": "Hi! We are out of office right now. We will reply during our next business hours.",
+        "PRECISA_DO_HORARIO": "This message is only sent with team hours turned on.",
+        "LIGAR_HORARIO": "Turn on business hours"
+      },
+      "PESQUISA": {
+        "TITULO": "Satisfaction survey",
+        "QUANDO_VAI": "At the end of the conversation, asks the customer how the service went.",
+        "PADRAO": "How was our service? Tap to answer.",
+        "BOTAO_PADRAO": "Rate the service",
+        "BOTAO": "Button text",
+        "JEITO": {
+          "ROTULO": "How the customer answers",
+          "EMOJI": "With faces",
+          "STAR": "With stars"
+        },
+        "QUANDO": {
+          "ROTULO": "Which conversations to ask in",
+          "TODAS": "In every resolved conversation",
+          "COM": "Only in conversations with the label",
+          "SEM": "Except in conversations with the label"
+        },
+        "RESUMO": {
+          "TODAS": "Asks in every resolved conversation.",
+          "COM": "Asks only in conversations with the label: {etiquetas}.",
+          "SEM": "Does not ask in conversations with the label: {etiquetas}."
+        },
+        "ADICIONAR_ETIQUETA": "Choose a label",
+        "TIRAR_ETIQUETA": "Remove the label {etiqueta}",
+        "SEM_ETIQUETA": "Choose at least one label. Without a label, the survey goes to every conversation.",
+        "VAI_PARA_A_META": "When you save, the new question goes to Meta for approval. Until Meta approves it, the survey is not sent.",
+        "META": {
+          "TITULO": "On WhatsApp, Meta approves the question first",
+          "SEM_MODELO": "When you turn it on, we send the question to Meta. This notice shows when Meta approves it.",
+          "EM_ANALISE": "Meta is reviewing the question. It usually takes a few minutes; until then, the survey is not sent.",
+          "APROVADO": "Meta approved the question. It is sent at the end of conversations.",
+          "RECUSADO": "Meta rejected the question. Change the text in Edit the message and save: we send it to Meta again.",
+          "LENDO": "Checking with Meta whether the question is approved…",
+          "SEM_LEITURA": "Could not check with Meta right now.",
+          "LER_DE_NOVO": "Check again"
+        }
+      }
     }
   }
 }

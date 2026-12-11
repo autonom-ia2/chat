@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (322 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (323 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -110,6 +110,18 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: caixa criada
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Horario de atendimento; 3. Ligue o horário de atendimento do canal e escreva a mensagem para quem chamar fora do horário; 4. Marque os dias e escolha as horas de abrir e fechar (ou o dia todo); 5. Salve o horário.
 - gotchas: a mensagem de fora do horário segue este horário; nas contas com o horário único (#1619), o agente de IA que atende "só no horário" e os prazos do SLA também usam este horário, no fuso da conta (que se muda em Configurações > Conta, só administrador), e a tela não tem campo de fuso; nas demais contas, a caixa usa o fuso escolhido nesta tela (a caixa herda o fuso da conta ao ser criada, e a tela mostra o fuso salvo, inclusive UTC), e o calendário de caixa do CRM SLA, se existir, vale antes deste horário para a IA e o SLA; sem horário ligado, o agente de IA atende a qualquer hora e o prazo do SLA conta o tempo corrido; cada dia tem uma faixa só, que fecha no máximo às 23:59.
+- leitura: horario
+- nav_target: `settings_inbox_show`
+
+### Ajustar o horário e as mensagens automáticas de um canal (parte Horário e mensagens)
+- intent: Onde mudo o horário deste canal?; Como ligo a mensagem de boas-vindas?; Como mudo a mensagem de fora do horário?; Como ligo a pesquisa de satisfação?; O que o cliente recebe quando chama fora do horário?; Por que a mensagem de fora do horário está travada?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal > Horário e mensagens
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- perfil: ver: quem abre o canal; mudar: administrador ou função com Caixas de entrada em Editar (inbox_manage); quem só vê enxerga tudo travado e o nome de quem pode mudar
+- pre_requisitos: a tela nova do canal ligada na conta (flag canal_conectado_novo); para a pesquisa no WhatsApp oficial, a Meta aprovar o modelo
+- passos: 1. Abra o canal e entre em Horário e mensagens; 2. Em Horário da equipe, ligue Usar horário neste canal, ajuste os dias e toque em Salvar horário (o link copia o horário do primeiro dia para os outros dias abertos); 3. Em Mensagens automáticas, ligue ou desligue Boas-vindas, Fora do horário e Pesquisa de satisfação; cada balão mostra a mensagem como o cliente vê; 4. Toque em Editar a mensagem para mudar o texto e salve no botão do cartão.
+- gotchas: ligar ou desligar salva na hora e mostra Salvo com Desfazer; texto e dias só salvam no botão; Fora do horário só liga com o horário ligado (o botão Ligar o horário resolve os dois de uma vez); desligar Fora do horário guarda o texto para quando ligar de novo; quando o agente de IA atende primeiro, a tela diz se ele responde a qualquer hora ou só no horário (isso se muda no agente); a pesquisa no WhatsApp oficial vai como modelo da Meta, que precisa de aprovação, e a tela diz em que pé está; no site ela aparece no chat (carinhas ou estrelas), nos outros canais vai como link; a pesquisa pode ir em todas as conversas ou só nas que têm (ou não têm) certas etiquetas; o fuso é o da conta e se muda em Configurações > Conta (só administrador); com a tela nova desligada, valem as abas Horário de atendimento, Configurações (saudação) e CSAT.
 - leitura: horario
 - nav_target: `settings_inbox_show`
 
