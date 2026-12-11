@@ -78,11 +78,11 @@ module Whatsapp::PerfilDoContato
   def do_whatsapp?(contato, perfil, automatico)
     atual = contato.name.to_s.squish
     registro = contato.additional_attributes.to_h[NOME]
-    automatico.call || Waha::NomeAutomatico.automatico?(atual, contato) || atual == registro || (registro.nil? && atual == perfil)
+    atual == registro || (registro.nil? && atual == perfil) || automatico.call || Waha::NomeAutomatico.automatico?(atual, contato)
   end
 
   def mudanca?(contato, perfil, automatico)
-    contato.additional_attributes.to_h[NOME] != perfil || (do_whatsapp?(contato, perfil, automatico) && contato.name != perfil)
+    contato.additional_attributes.to_h[NOME] != perfil || (contato.name != perfil && do_whatsapp?(contato, perfil, automatico))
   end
 
   # Conferido de novo com o contato travado: o nome que uma pessoa acabou de escrever fica.
