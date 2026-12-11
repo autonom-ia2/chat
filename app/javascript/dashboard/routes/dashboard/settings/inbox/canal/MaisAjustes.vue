@@ -16,6 +16,7 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 import LogoDoCanal from '../canais/LogoDoCanal.vue';
 import ApagarCanalDialog from '../canais/ApagarCanalDialog.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import SalvoComDesfazer from './SalvoComDesfazer.vue';
 import { ajustesDoCanal } from './ajustesDoCanal';
 
@@ -41,6 +42,17 @@ const portais = useMapGetter('portals/allPortals');
 const usuario = useMapGetter('getCurrentUser');
 
 const ajustes = computed(() => ajustesDoCanal(props.inbox));
+// Onde o cliente vê o perfil de outro lugar: a resposta ("onde eu mudo?") vem no subtítulo do cartão, antes do campo.
+const PERFIL_DE_FORA = [
+  'WHATSAPP',
+  'OFICIAL',
+  'INSTAGRAM',
+  'FACEBOOK',
+  'TELEGRAM',
+];
+const perfilDeFora = computed(() =>
+  PERFIL_DE_FORA.includes(ajustes.value.tipoDoNome)
+);
 const somenteVer = computed(() => !props.podeMudar);
 
 const enviar = campos =>
@@ -310,10 +322,46 @@ const opcoesNomeNasRespostas = computed(() => [
 const empresaMudou = computed(
   () => nomeDaEmpresa.value.trim() !== (props.inbox.business_name || '')
 );
+// O padrão óbvio do nome da empresa é o nome da conta: um toque e ele vale, com "Salvo · Desfazer".
+const getConta = useMapGetter('accounts/getAccount');
+const nomeDaConta = computed(() =>
+  (
+    getConta.value?.(Number(router.currentRoute.value.params.accountId))
+      ?.name || ''
+  ).trim()
+);
+const empresaDaConta = escolhaNaHora(
+  () => props.inbox.business_name || '',
+  valor => ({ business_name: valor || null })
+);
+watch(
+  () => empresaDaConta.valor,
+  valor => {
+    nomeDaEmpresa.value = valor;
+  }
+);
+const sugestaoDaEmpresa = computed(
+  () => !somenteVer.value && semNomeDaEmpresa.value && !!nomeDaConta.value
+);
+const usarNomeDaConta = () => empresaDaConta.escolher(nomeDaConta.value);
 const empresa = textoNoBotao(
-  () => enviar({ business_name: nomeDaEmpresa.value.trim() || null }),
+  async () => {
+    const valor = nomeDaEmpresa.value.trim();
+    await enviar({ business_name: valor || null });
+    // O texto salvo passa a ser o "de antes" do atalho: o Desfazer dele não traz de volta um valor velho.
+    Object.assign(empresaDaConta, {
+      valor,
+      salvo: valor,
+      anterior: null,
+      estado: '',
+    });
+  },
   { pode: podeMudarTexto, sujo: () => empresaMudou.value }
 );
+const editouEmpresa = () => {
+  empresa.editou();
+  if (empresaDaConta.estado !== 'salvando') empresaDaConta.estado = '';
+};
 
 // --- Central de ajuda (só no chat do site) -------------------------------------------------------------------------
 const centralDeAjuda = escolhaNaHora(
@@ -439,6 +487,7 @@ watch(
     enderecoDaApi.value = props.inbox.webhook_url || '';
     nomeEFoto.estado = '';
     empresa.estado = '';
+    empresaDaConta.recarregar();
     endereco.estado = '';
     [escreveDeNovo, nomeNasRespostas, centralDeAjuda].forEach(escolha =>
       escolha.recarregar()
@@ -465,12 +514,28 @@ const BOTAO_CONTORNO =
       aria-labelledby="ajustes-nome-e-foto"
       data-cartao="nome"
     >
-      <h3
-        id="ajustes-nome-e-foto"
-        class="m-0 text-lg font-semibold text-n-slate-12"
-      >
-        {{ $t(`${P}.NOME_E_FOTO.TITULO`) }}
-      </h3>
+      <div class="flex flex-col gap-1">
+        <h3
+          id="ajustes-nome-e-foto"
+          class="m-0 text-lg font-semibold text-n-slate-12"
+        >
+          {{ $t(`${P}.NOME_E_FOTO.TITULO`) }}
+        </h3>
+        <p
+          v-if="perfilDeFora"
+          class="m-0 text-sm text-n-slate-11"
+          data-cliente-ve
+        >
+          {{ $t(`${P}.NOME_E_FOTO.CLIENTE_VE.${ajustes.tipoDoNome}`) }}
+        </p>
+        <PedirAjudaAEquipe
+          v-if="ajustes.tipoDoNome === 'OFICIAL' && !somenteVer"
+          discreto
+          prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+          motivo="PERFIL"
+          :caixa="inbox"
+        />
+      </div>
       <div class="flex flex-wrap items-center gap-4">
         <span
           class="grid overflow-hidden rounded-full size-20 shrink-0 place-items-center bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
@@ -564,7 +629,11 @@ const BOTAO_CONTORNO =
           for="ajustes-nome-do-canal"
           class="text-sm font-medium text-n-slate-12"
         >
-          {{ $t(`${P}.NOME_E_FOTO.NOME`) }}
+          {{
+            ajustes.tipoDoNome === 'SITE'
+              ? $t(`${P}.NOME_E_FOTO.NOME_SITE`)
+              : $t(`${P}.NOME_E_FOTO.NOME`)
+          }}
         </label>
         <input
           id="ajustes-nome-do-canal"
@@ -639,6 +708,90 @@ const BOTAO_CONTORNO =
           {{ $t(`${P}.NOME_NAS_RESPOSTAS.FRASE`) }}
         </p>
       </div>
+      <div class="flex flex-col w-full max-w-xl gap-1.5">
+        <label
+          for="ajustes-nome-da-empresa"
+          class="text-sm font-medium text-n-slate-12"
+        >
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_NOME`) }}
+        </label>
+        <input
+          id="ajustes-nome-da-empresa"
+          v-model="nomeDaEmpresa"
+          type="text"
+          maxlength="255"
+          :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
+          :disabled="somenteVer"
+          :class="CAMPO"
+          aria-describedby="ajustes-empresa-ajuda"
+          data-nome-da-empresa
+          @input="editouEmpresa"
+        />
+        <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
+          {{
+            semNomeDaEmpresa
+              ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
+                  canal: inbox.name,
+                })
+              : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
+          }}
+        </p>
+      </div>
+      <div
+        v-if="sugestaoDaEmpresa"
+        class="flex flex-wrap items-center gap-3 -mt-2"
+        data-sugestao-empresa
+      >
+        <button
+          type="button"
+          :class="BOTAO_CONTORNO"
+          data-usar-nome-da-conta
+          @click="usarNomeDaConta"
+        >
+          {{ $t(`${P}.NOME_NAS_RESPOSTAS.USAR_CONTA`, { conta: nomeDaConta }) }}
+        </button>
+      </div>
+      <SalvoComDesfazer
+        v-if="!somenteVer"
+        class="-mt-2"
+        :estado="empresaDaConta.estado"
+        :pode-desfazer="empresaDaConta.anterior !== null"
+        :falhas="empresaDaConta.falhas"
+        :caixa="inbox"
+        data-empresa-da-conta
+        @desfazer="empresaDaConta.desfazer"
+        @tentar="empresaDaConta.tentar"
+      />
+      <div
+        v-if="!somenteVer && (empresaMudou || empresa.estado)"
+        class="flex flex-col gap-3"
+      >
+        <div class="flex flex-wrap items-center gap-4">
+          <button
+            v-if="empresaMudou || empresa.estado === 'salvando'"
+            type="button"
+            :class="BOTAO_PRINCIPAL"
+            :disabled="empresa.estado === 'salvando'"
+            data-salvar-empresa
+            @click="empresa.salvar"
+          >
+            {{ $t(`${P}.NOME_NAS_RESPOSTAS.SALVAR_EMPRESA`) }}
+          </button>
+          <SalvoComDesfazer
+            v-if="empresa.estado !== 'erro'"
+            :estado="empresa.estado"
+            :pode-desfazer="false"
+          />
+        </div>
+        <SalvoComDesfazer
+          v-if="empresa.estado === 'erro'"
+          estado="erro"
+          :falhas="empresa.falhas"
+          :caixa="inbox"
+          @tentar="empresa.salvar"
+        />
+      </div>
+
       <div
         role="radiogroup"
         aria-labelledby="ajustes-nome-nas-respostas"
@@ -699,65 +852,6 @@ const BOTAO_CONTORNO =
         @desfazer="nomeNasRespostas.desfazer"
         @tentar="nomeNasRespostas.tentar"
       />
-
-      <div class="flex flex-col w-full max-w-xl gap-1.5">
-        <label
-          for="ajustes-nome-da-empresa"
-          class="text-sm font-medium text-n-slate-12"
-        >
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_NOME`) }}
-        </label>
-        <input
-          id="ajustes-nome-da-empresa"
-          v-model="nomeDaEmpresa"
-          type="text"
-          maxlength="255"
-          :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
-          :disabled="somenteVer"
-          :class="CAMPO"
-          aria-describedby="ajustes-empresa-ajuda"
-          data-nome-da-empresa
-          @input="empresa.editou"
-        />
-        <p id="ajustes-empresa-ajuda" class="m-0 text-sm text-n-slate-11">
-          {{
-            semNomeDaEmpresa
-              ? $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_VAZIA`, {
-                  canal: inbox.name,
-                })
-              : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
-          }}
-        </p>
-      </div>
-      <div
-        v-if="!somenteVer && (empresaMudou || empresa.estado)"
-        class="flex flex-col gap-3"
-      >
-        <div class="flex flex-wrap items-center gap-4">
-          <button
-            v-if="empresaMudou || empresa.estado === 'salvando'"
-            type="button"
-            :class="BOTAO_PRINCIPAL"
-            :disabled="empresa.estado === 'salvando'"
-            data-salvar-empresa
-            @click="empresa.salvar"
-          >
-            {{ $t(`${P}.NOME_NAS_RESPOSTAS.SALVAR_EMPRESA`) }}
-          </button>
-          <SalvoComDesfazer
-            v-if="empresa.estado !== 'erro'"
-            :estado="empresa.estado"
-            :pode-desfazer="false"
-          />
-        </div>
-        <SalvoComDesfazer
-          v-if="empresa.estado === 'erro'"
-          estado="erro"
-          :falhas="empresa.falhas"
-          :caixa="inbox"
-          @tentar="empresa.salvar"
-        />
-      </div>
     </section>
 
     <!-- Mais opções: o que quase ninguém muda, recolhido, com o que vale hoje à vista -->

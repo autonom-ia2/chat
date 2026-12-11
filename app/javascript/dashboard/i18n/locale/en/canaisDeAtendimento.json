@@ -1181,7 +1181,8 @@
           "SAUDE": "the screen couldn't read the account health from Meta",
           "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)",
           "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)",
-          "APAGAR": "I couldn't delete a channel (tried more than once)"
+          "APAGAR": "I couldn't delete a channel (tried more than once)",
+          "PERFIL": "I want to change the name or photo of the official WhatsApp profile"
         }
       },
       "MAIS_AJUSTES": {
@@ -1203,16 +1204,24 @@
           "MANTER_FOTO": "Keep the photo",
           "TIRAR_SEM_VOLTA": "Remove the photo",
           "NOME": "Channel name",
+          "NOME_SITE": "Name at the top of the chat",
           "NOME_VAZIO": "Write a name for the channel.",
           "SALVAR": "Save",
+          "CLIENTE_VE": {
+            "WHATSAPP": "The customer sees your WhatsApp profile name and photo. To change it, update it in WhatsApp on the company phone.",
+            "OFICIAL": "The customer sees your WhatsApp profile name and photo. To change it, ask our team.",
+            "INSTAGRAM": "The customer sees your Instagram profile. To change it, use the Instagram app.",
+            "FACEBOOK": "The customer sees your Facebook page. To change it, edit the page on Facebook.",
+            "TELEGRAM": "The customer sees your Telegram account name and photo. To change it, update it in Telegram."
+          },
           "AJUDA": {
-            "WHATSAPP": "Only your team sees this name and photo. The customer sees your WhatsApp profile. To change it, open WhatsApp on the company phone and change the profile name and photo.",
-            "OFICIAL": "Only your team sees this name and photo. The customer sees your WhatsApp profile name and photo.",
+            "WHATSAPP": "Only your team sees this name and photo.",
+            "OFICIAL": "Only your team sees this name and photo.",
             "SITE": "Shown at the top of the chat on your website.",
             "EMAIL": "Only your team sees this name, in the channel list.",
-            "INSTAGRAM": "Only your team sees this name and photo. The customer sees your Instagram profile. To change it, use the Instagram app.",
-            "FACEBOOK": "Only your team sees this name and photo. The customer sees your Facebook page. To change it, edit the page on Facebook.",
-            "TELEGRAM": "Only your team sees this name and photo. The customer sees your Telegram account name and photo.",
+            "INSTAGRAM": "Only your team sees this name and photo.",
+            "FACEBOOK": "Only your team sees this name and photo.",
+            "TELEGRAM": "Only your team sees this name and photo.",
             "OUTRO": "Only your team sees this name and photo, in the channel list and in conversations."
           }
         },
@@ -1232,7 +1241,8 @@
           "EMPRESA": "Only the company name",
           "EMPRESA_NOME": "Company name",
           "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
-          "EMPRESA_VAZIA": "Today the customer sees the channel name, {canal}. Write your company name here.",
+          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name here or use the account name.",
+          "USAR_CONTA": "Use “{conta}”",
           "SALVAR_EMPRESA": "Save company name",
           "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance"
         },

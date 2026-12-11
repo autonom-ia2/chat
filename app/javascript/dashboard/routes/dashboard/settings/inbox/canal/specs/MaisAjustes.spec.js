@@ -41,6 +41,7 @@ const montar = ({
     getters: {
       'portals/allPortals': () => portais,
       getCurrentUser: () => ({ name: 'Ana Souza' }),
+      'accounts/getAccount': () => () => ({ id: 1, name: 'Loja Exemplo' }),
     },
     actions: {
       'inboxes/updateInbox': (_contexto, dados) => atualizar(dados),
@@ -304,6 +305,34 @@ describe('MaisAjustes', () => {
     ]);
     await botao.trigger('click');
     expect(botao.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('nome da empresa vazio: um toque usa o nome da conta, e Desfazer volta', async () => {
+    const { wrapper, atualizar } = montar({
+      caixa: { id: 9, name: 'Site', channel_type: 'Channel::WebWidget' },
+    });
+    const campo = wrapper.get('[data-nome-da-empresa]');
+
+    await wrapper.get('[data-usar-nome-da-conta]').trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenCalledWith({
+      id: 9,
+      formData: false,
+      business_name: 'Loja Exemplo',
+    });
+    expect(campo.element.value).toBe('Loja Exemplo');
+    expect(wrapper.find('[data-usar-nome-da-conta]').exists()).toBe(false);
+
+    await wrapper
+      .get('[data-empresa-da-conta] [data-desfazer]')
+      .trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenLastCalledWith({
+      id: 9,
+      formData: false,
+      business_name: null,
+    });
+    expect(campo.element.value).toBe('');
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {

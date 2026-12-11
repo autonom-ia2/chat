@@ -1181,7 +1181,8 @@
           "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
           "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
           "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
-          "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)"
+          "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
+          "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial"
         }
       },
       "MAIS_AJUSTES": {
@@ -1203,16 +1204,24 @@
           "MANTER_FOTO": "Manter a foto",
           "TIRAR_SEM_VOLTA": "Tirar a foto",
           "NOME": "Nome do canal",
+          "NOME_SITE": "Nome no topo do chat",
           "NOME_VAZIO": "Escreva um nome para o canal.",
           "SALVAR": "Salvar",
+          "CLIENTE_VE": {
+            "WHATSAPP": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, troque no WhatsApp do celular da empresa.",
+            "OFICIAL": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, peça à nossa equipe.",
+            "INSTAGRAM": "O cliente vê o seu perfil no Instagram. Para mudar, troque no aplicativo do Instagram.",
+            "FACEBOOK": "O cliente vê a sua página no Facebook. Para mudar, troque na página, pelo Facebook.",
+            "TELEGRAM": "O cliente vê o nome e a foto da sua conta no Telegram. Para mudar, troque no Telegram."
+          },
           "AJUDA": {
-            "WHATSAPP": "Só a sua equipe vê este nome e esta foto. O cliente vê o perfil do seu WhatsApp. Para mudar, abra o WhatsApp no celular da empresa e troque o nome e a foto do perfil.",
-            "OFICIAL": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto do seu perfil no WhatsApp.",
+            "WHATSAPP": "Só a sua equipe vê este nome e esta foto.",
+            "OFICIAL": "Só a sua equipe vê este nome e esta foto.",
             "SITE": "Aparece no topo do chat do seu site.",
             "EMAIL": "Só a sua equipe vê este nome, na lista de canais.",
-            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o seu perfil no Instagram. Para mudar, troque no aplicativo do Instagram.",
-            "FACEBOOK": "Só a sua equipe vê este nome e esta foto. O cliente vê a sua página no Facebook. Para mudar, troque na página, pelo Facebook.",
-            "TELEGRAM": "Só a sua equipe vê este nome e esta foto. O cliente vê o nome e a foto da sua conta no Telegram.",
+            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto.",
+            "FACEBOOK": "Só a sua equipe vê este nome e esta foto.",
+            "TELEGRAM": "Só a sua equipe vê este nome e esta foto.",
             "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
           }
         },
@@ -1232,7 +1241,8 @@
           "EMPRESA": "Só o nome da empresa",
           "EMPRESA_NOME": "Nome da empresa",
           "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
-          "EMPRESA_VAZIA": "Hoje o cliente vê o nome do canal, {canal}. Escreva aqui o nome da sua empresa.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”. Escreva aqui o nome da sua empresa ou use o da conta.",
+          "USAR_CONTA": "Usar “{conta}”",
           "SALVAR_EMPRESA": "Salvar nome da empresa",
           "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva"
         },
