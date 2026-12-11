@@ -1,0 +1,42 @@
+<script setup>
+// #3669 — a chave de ligar e desligar das partes do canal: 44 px para o dedo, o nome vem de quem a usa (aria-labelledby).
+const props = defineProps({
+  ligada: { type: Boolean, default: false },
+  rotuloId: { type: String, required: true },
+  textoId: { type: String, default: '' },
+  travada: { type: Boolean, default: false },
+});
+const emit = defineEmits(['update:ligada']);
+
+const alternar = () => {
+  if (!props.travada) emit('update:ligada', !props.ligada);
+};
+</script>
+
+<template>
+  <button
+    type="button"
+    role="switch"
+    :aria-checked="ligada"
+    :aria-labelledby="rotuloId"
+    :aria-describedby="textoId || undefined"
+    :aria-disabled="travada || undefined"
+    class="grid shrink-0 rounded-full place-items-center min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+    :class="travada ? 'cursor-not-allowed' : 'cursor-pointer'"
+    @click="alternar"
+  >
+    <span
+      class="relative flex items-center h-7 transition-colors rounded-full w-12 ring-1 ring-inset"
+      :class="[
+        ligada ? 'bg-n-brand ring-n-brand' : 'bg-n-slate-5 ring-n-slate-7',
+        travada ? 'opacity-60' : '',
+      ]"
+      aria-hidden="true"
+    >
+      <span
+        class="absolute bg-white rounded-full shadow size-5 transition-transform ltr:left-1 rtl:right-1"
+        :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
+      />
+    </span>
+  </button>
+</template>

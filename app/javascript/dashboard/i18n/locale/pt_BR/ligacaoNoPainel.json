@@ -313,7 +313,24 @@
       "SEM_LIMITE": "Sem limite: a equipe liga quantas vezes precisar.",
       "DICA_LIGAR": "Para ligar, toque em Ligar na conversa ou na ficha do contato.",
       "LIMITE_SALVO": "Salvo.",
-      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo."
+      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo.",
+      "MOTIVO_HIBRIDO_PAUSADO": "O celular deste número está desligado aqui. Ligue Responder pelo celular conectado, logo acima, para as ligações tocarem no painel.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "O celular deste número desconectou. Conecte de novo, logo acima, para as ligações tocarem no painel.",
+      "OUTRA_CAIXA": {
+        "TITULO": "Este número já atende ligações pelo canal {nome}",
+        "TEXTO": "Um número atende ligações por um canal só.",
+        "TROCAR": "Atender por este canal",
+        "TROCAR_TEXTO": "O canal {nome} para de atender ligações. As conversas dele não mudam.",
+        "SEM_PERMISSAO": "Quem gerencia o canal {nome} pode trocar: peça a um administrador."
+      },
+      "NOVA": {
+        "TITULO_HIBRIDO": "Atender ligações",
+        "CHAVE_TEXTO": "Quando o cliente liga pelo WhatsApp, toca aqui no computador. Atenda com fone e microfone.",
+        "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui",
+        "PRONTO_TEXTO": "No celular do número, ela também toca. Quem atender primeiro fica com ela.",
+        "LIMITE_TITULO": "Ligações que a equipe faz por dia",
+        "LIMITE_TEXTO": "Conta só as ligações que a equipe faz para os clientes. Um número que liga demais pode ser bloqueado pelo WhatsApp."
+      }
     },
     "GRAVACAO": {
       "A_CAMINHO": "A gravação chega em instantes",

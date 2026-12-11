@@ -24,6 +24,23 @@ describe('partesDoCanal', () => {
     expect(parteDoEndereco(partes, 'connection')).toBe(VISAO_GERAL);
   });
 
+  // #3748: na coexistência não há a parte Ligações; o link antigo dela abre Depois de 24 horas.
+  it('opens Depois de 24 horas from an old calls address when the channel has no Ligações part', () => {
+    const coexistencia = partesDoCanal(['connection', 'whatsapp-api']);
+    expect(parteDoEndereco(coexistencia, 'calls-configuration')).toBe(
+      'depois-de-24-horas'
+    );
+    expect(parteDoEndereco(coexistencia, 'ligacoes')).toBe(
+      'depois-de-24-horas'
+    );
+
+    const cloudDireto = partesDoCanal(['connection', 'calls-configuration']);
+    expect(parteDoEndereco(cloudDireto, 'calls-configuration')).toBe(
+      'ligacoes'
+    );
+    expect(parteDoEndereco(cloudDireto, 'whatsapp-api')).toBe(VISAO_GERAL);
+  });
+
   it('falls back to the Overview for an empty or unknown address', () => {
     const partes = partesDoCanal(['collaborators']);
 

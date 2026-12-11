@@ -14,6 +14,7 @@ import CallSettingsOption from './calls/CallSettingsOption.vue';
 import CallWhoRings from './calls/CallWhoRings.vue';
 import CallAfterCall from './calls/CallAfterCall.vue';
 import CallBusinessHours from './calls/CallBusinessHours.vue';
+import LigacoesDaMeta from './calls/LigacoesDaMeta.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -25,6 +26,8 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  // #3669: o desenho da tela nova do canal (LigacoesDaMeta).
+  telaNova: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['openBusinessHours']);
@@ -165,7 +168,9 @@ const applyInboxHours = async () => {
 </script>
 
 <template>
+  <LigacoesDaMeta v-if="telaNova" :inbox="inbox" />
   <div
+    v-else
     class="flex flex-col divide-y outline outline-1 -outline-offset-1 outline-n-weak rounded-xl divide-n-weak"
   >
     <CallSettingsSection

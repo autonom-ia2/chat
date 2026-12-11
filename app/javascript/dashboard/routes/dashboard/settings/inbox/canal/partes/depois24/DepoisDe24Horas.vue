@@ -1,0 +1,466 @@
+<script setup>
+// #3669 — a parte "Depois de 24 horas" da tela nova do canal (telas 21 e 30 a 48 do esboço): o celular deste número que
+// responde quem escreveu há mais de 24 horas (WhatsApp Híbrido, chat#1067). A lógica é a mesma da aba antiga
+// (useCelularDe24h); o desenho é o da parte. Cada resposta do servidor sobe em `estado`, para o topo da tela avisar
+// quando o celular cai.
+import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import AvisoDaJornada from '../../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../../../canais/conectar/PedirAjudaAEquipe.vue';
+import {
+  useCelularDe24h,
+  HELP_AFTER,
+} from '../../../settingsPage/useCelularDe24h';
+import { phoneLabel } from '../../../settingsPage/whatsappHybridState';
+import LigacoesDaCaixa from '../../../settingsPage/waha/LigacoesDaCaixa.vue';
+import CartaoDaParte from '../CartaoDaParte.vue';
+import ConectarCelular from './ConectarCelular.vue';
+import QrDoCelular from './QrDoCelular.vue';
+import CelularLigado from './CelularLigado.vue';
+import FaltaAceite from './FaltaAceite.vue';
+import AvisosDoCelular from './AvisosDoCelular.vue';
+import OQuePodeSair from './OQuePodeSair.vue';
+import RitmoDoCelular from './RitmoDoCelular.vue';
+import UltimosSeteDias from './UltimosSeteDias.vue';
+import DesconectarCelular from './DesconectarCelular.vue';
+
+const props = defineProps({
+  inbox: { type: Object, required: true },
+});
+const emit = defineEmits(['estado']);
+
+// O QR Code se renova sozinho até 3 vezes; depois, só com a pessoa pedindo (o WhatsApp trava quem pede QR demais).
+const RENOVACOES = 3;
+
+const { t } = useI18n();
+const route = useRoute();
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
+
+const {
+  state,
+  phase,
+  stoppedKey,
+  helpToo,
+  now,
+  qrDataUrl,
+  pairingCode,
+  timeLeft,
+  isBusy,
+  retrying,
+  retry,
+  connect,
+  requestCode,
+  reconnect,
+  save,
+  resume,
+  disconnect,
+} = useCelularDe24h({
+  inbox: props.inbox,
+  tk,
+  aoMudar: dados => emit('estado', dados),
+});
+
+const numero = computed(() =>
+  phoneLabel(state.value.cloud_phone || props.inbox.phone_number || '')
+);
+const lido = computed(() => phoneLabel(state.value.phone));
+
+// O que a parte mostra, a partir da fase da conexão.
+const venceuSemLer = computed(
+  () => phase.value === 'stopped' && stoppedKey.value === 'EXPIRED'
+);
+const caiu = computed(() => phase.value === 'stopped' && !venceuSemLer.value);
+const temCelular = computed(() =>
+  ['connected', 'paused'].includes(phase.value)
+);
+const ligado = computed(
+  () =>
+    phase.value === 'connected' &&
+    state.value.routing_enabled !== false &&
+    Boolean(state.value.risk_accepted)
+);
+const faltaAceite = computed(
+  () => temCelular.value && !state.value.risk_accepted
+);
+const enviadas = computed(() =>
+  Object.values(state.value.stats?.by_origin || {}).reduce(
+    (total, conta) => total + (conta?.sent || 0),
+    0
+  )
+);
+const semLigacoes = ref(false);
+// #3748: quem chega pelo link antigo das ligações vê a parte já no bloco Atender ligações.
+const veioDasLigacoes = ['ligacoes', 'calls-configuration'].includes(
+  route.params.tab
+);
+const blocoLigacoes = ref(null);
+watch(blocoLigacoes, bloco => {
+  if (bloco && veioDasLigacoes) {
+    bloco.$el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }
+});
+const mostraLigacoes = computed(
+  () => Boolean(props.inbox.whatsapp_hibrido) && temCelular.value
+);
+
+// Conectar (tela 33): o aceite vai logo depois do pedido; se não gravar, a tela 38 pede de novo quando o celular conectar.
+const conectar = async () => {
+  const ok = await connect();
+  if (ok && !state.value.risk_accepted) {
+    await save({ risk_accepted: true }, { semAviso: true });
+  }
+};
+
+// QR Code (telas 34 e 35): renova sozinho quando a rodada vence com a tela aberta; no modo código, pede o código novo.
+const modo = ref(
+  typeof window !== 'undefined' &&
+    window.matchMedia?.('(max-width: 639px)').matches
+    ? 'codigo'
+    : 'qr'
+);
+const renovacoes = ref(0);
+const pareouNestaVisita = ref(false);
+// Venceu com a aba do navegador escondida: não renova sozinho (ninguém está olhando); ao voltar, a tela oferece outro.
+const venceuEscondido = ref(false);
+const renovar = async () => {
+  const ok = await reconnect();
+  if (ok && modo.value === 'codigo') await requestCode();
+};
+const mostrarOutro = () => {
+  renovacoes.value = 0;
+  venceuEscondido.value = false;
+  renovar();
+};
+const parou = computed(
+  () =>
+    venceuSemLer.value &&
+    (!pareouNestaVisita.value ||
+      venceuEscondido.value ||
+      renovacoes.value >= RENOVACOES)
+);
+watch(phase, (atual, antes) => {
+  if (atual === 'pairing') {
+    pareouNestaVisita.value = true;
+    if (modo.value === 'codigo' && !pairingCode.value && !isBusy.value) {
+      requestCode();
+    }
+  }
+  if (
+    antes === 'pairing' &&
+    venceuSemLer.value &&
+    renovacoes.value < RENOVACOES
+  ) {
+    if (document.hidden) {
+      venceuEscondido.value = true;
+      return;
+    }
+    renovacoes.value += 1;
+    renovar();
+  }
+});
+
+// Celular de outro número (tela 37): tira ele uma vez por visita, sozinho, e mostra o QR Code para o certo.
+const lidoErrado = ref('');
+const tirouOErrado = ref(false);
+const tirarOErrado = async () => {
+  lidoErrado.value = lido.value;
+  tirouOErrado.value = true;
+  await renovar();
+};
+watch(
+  phase,
+  atual => {
+    if (atual === 'wrong_number' && !tirouOErrado.value) tirarOErrado();
+  },
+  { immediate: true }
+);
+
+// Caiu e voltou (tela 40): o aviso verde só nesta visita.
+const reconectandoDeCaiu = ref(false);
+const voltou = ref(false);
+const conectarDeNovo = () => {
+  reconectandoDeCaiu.value = true;
+  voltou.value = false;
+  renovar();
+};
+watch(phase, atual => {
+  if (atual === 'connected' && reconectandoDeCaiu.value) {
+    voltou.value = true;
+    reconectandoDeCaiu.value = false;
+  }
+});
+
+// Preparando (tela 36) há muito tempo: a Ajuda aparece junto.
+const preparandoDesde = ref(0);
+watch(phase, atual => {
+  if (atual === 'preparing' && !preparandoDesde.value) {
+    preparandoDesde.value = Date.now();
+  } else if (atual !== 'preparing') {
+    preparandoDesde.value = 0;
+  }
+});
+const ajudaNoPreparo = computed(
+  () =>
+    preparandoDesde.value > 0 && now.value - preparandoDesde.value >= HELP_AFTER
+);
+
+// A chave (tela 21). Desligar mantém o celular conectado (routing_enabled); ligar retoma a sessão pausada e liga o envio.
+const mudando = ref(false);
+const naoMudou = ref(false);
+const mudarChave = async valor => {
+  mudando.value = true;
+  naoMudou.value = false;
+  let ok = true;
+  if (valor) {
+    if (phase.value === 'paused') ok = await resume();
+    if (ok && state.value.routing_enabled === false) {
+      ok = await save({ routing_enabled: true }, { semAviso: true });
+    }
+  } else {
+    ok = await save({ routing_enabled: false }, { semAviso: true });
+  }
+  naoMudou.value = !ok;
+  mudando.value = false;
+};
+
+const aceiteNaoSalvou = ref(false);
+const confirmarAceite = async () => {
+  aceiteNaoSalvou.value = false;
+  const ok = await save({ risk_accepted: true }, { semAviso: true });
+  aceiteNaoSalvou.value = !ok;
+};
+
+const salvar = configuracoes => save(configuracoes, { semAviso: true });
+const soPausar = () => mudarChave(false);
+</script>
+
+<template>
+  <div data-parte-depois-24h class="flex flex-col gap-4">
+    <p
+      v-if="phase === 'loading'"
+      role="status"
+      class="flex items-center gap-2 m-0 text-sm text-n-slate-11"
+    >
+      <span
+        class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-4"
+        aria-hidden="true"
+      />
+      {{ t('CANAL_24H.CARREGANDO') }}
+    </p>
+
+    <CartaoDaParte
+      v-else-if="phase === 'unavailable'"
+      data-fora-do-ar
+      :titulo="
+        state.noAnswer
+          ? t('CANAL_24H.FORA_DO_AR.TITULO')
+          : t('CANAL_24H.FORA_DO_AR.NAO_ABRIU')
+      "
+    >
+      <AvisoDaJornada
+        tom="azul"
+        girando
+        :titulo="
+          state.noAnswer
+            ? t('CANAL_24H.FORA_DO_AR.TEXTO')
+            : t('CANAL_24H.FORA_DO_AR.NAO_ABRIU_TEXTO')
+        "
+        :texto="
+          state.resuming === 'RESUME'
+            ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_RESUME')
+            : state.resuming
+              ? t('CANAL_24H.FORA_DO_AR.RETOMANDO_QR')
+              : ''
+        "
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-tentar-agora
+            secundario
+            icone="i-lucide-refresh-cw"
+            :rotulo="t('CANAL_24H.FORA_DO_AR.TENTAR')"
+            :carregando="retrying"
+            @click="retry"
+          />
+        </template>
+        <template v-if="helpToo" #rodape>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ t('CANAL_24H.FORA_DO_AR.DEMORANDO') }}
+          </p>
+          <PedirAjudaAEquipe
+            motivo="FORA_DO_AR"
+            prefixo="CANAL_24H.AJUDA"
+            :caixa="inbox"
+            oficial
+          />
+        </template>
+      </AvisoDaJornada>
+    </CartaoDaParte>
+
+    <ConectarCelular
+      v-else-if="phase === 'not_connected'"
+      :inbox="inbox"
+      :numero="numero"
+      :ocupado="isBusy"
+      @conectar="conectar"
+    />
+
+    <CartaoDaParte
+      v-else-if="phase === 'preparing'"
+      data-preparando
+      :titulo="t('CANAL_24H.PREPARANDO.TITULO')"
+    >
+      <AvisoDaJornada
+        tom="azul"
+        girando
+        :titulo="t('CANAL_24H.PREPARANDO.TEXTO')"
+        :texto="t('CANAL_24H.PREPARANDO.OFICIAL')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-desistir
+            secundario
+            :rotulo="t('CANAL_24H.PREPARANDO.DESISTIR')"
+            :carregando="isBusy"
+            @click="disconnect"
+          />
+        </template>
+        <template v-if="ajudaNoPreparo" #rodape>
+          <PedirAjudaAEquipe
+            motivo="PREPARANDO"
+            prefixo="CANAL_24H.AJUDA"
+            :caixa="inbox"
+            oficial
+            discreto
+          />
+        </template>
+      </AvisoDaJornada>
+    </CartaoDaParte>
+
+    <CartaoDaParte
+      v-else-if="phase === 'wrong_number'"
+      data-outro-numero
+      :titulo="t('CANAL_24H.OUTRO_NUMERO.TITULO')"
+    >
+      <AvisoDaJornada
+        tom="ambar"
+        :girando="isBusy"
+        icone="i-lucide-smartphone"
+        :titulo="
+          t('CANAL_24H.OUTRO_NUMERO.TEXTO', {
+            lido: lido || lidoErrado,
+            numero,
+          })
+        "
+      >
+        <template v-if="!isBusy" #acoes>
+          <BotaoDaJornada
+            data-celular-certo
+            icone="i-lucide-qr-code"
+            :rotulo="t('CANAL_24H.OUTRO_NUMERO.BOTAO')"
+            @click="tirarOErrado"
+          />
+        </template>
+      </AvisoDaJornada>
+    </CartaoDaParte>
+
+    <CartaoDaParte
+      v-else-if="caiu"
+      data-caiu
+      :titulo="t('CANAL_24H.LIGADO.TITULO')"
+    >
+      <AvisoDaJornada
+        tom="ambar"
+        alerta
+        :titulo="t('CANAL_24H.CAIU.TITULO')"
+        :texto="t('CANAL_24H.CAIU.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-conectar-de-novo
+            icone="i-lucide-qr-code"
+            :rotulo="t('CANAL_24H.CAIU.BOTAO')"
+            :carregando="isBusy"
+            @click="conectarDeNovo"
+          />
+        </template>
+      </AvisoDaJornada>
+      <p class="m-0 text-sm text-n-slate-11">{{ t('CANAL_24H.CAIU.CAUSA') }}</p>
+      <p class="m-0 text-sm text-n-slate-11">
+        {{ t('CANAL_24H.CAIU.MENSAGENS') }}
+      </p>
+    </CartaoDaParte>
+
+    <QrDoCelular
+      v-else-if="phase === 'pairing' || venceuSemLer"
+      v-model:modo="modo"
+      :inbox="inbox"
+      :numero="numero"
+      :qr-data-url="qrDataUrl"
+      :time-left="timeLeft"
+      :pairing-code="pairingCode"
+      :ocupado="isBusy"
+      :parou="parou"
+      :outro-lido="tirouOErrado ? lidoErrado : ''"
+      @pedir-codigo="requestCode"
+      @mostrar-outro="mostrarOutro"
+    />
+
+    <template v-else-if="temCelular">
+      <AvisoDaJornada
+        v-if="voltou"
+        data-voltou
+        tom="verde"
+        :titulo="t('CANAL_24H.VOLTOU')"
+      />
+      <FaltaAceite
+        v-if="faltaAceite"
+        :ocupado="isBusy"
+        :nao-salvou="aceiteNaoSalvou"
+        @confirmar="confirmarAceite"
+      />
+      <CelularLigado
+        v-else
+        :ligado="ligado"
+        :numero="numero"
+        :enviadas="enviadas"
+        :mudando="mudando"
+        :nao-mudou="naoMudou"
+        @update:ligado="mudarChave"
+      />
+      <AvisosDoCelular
+        :estado="state"
+        :agora="now"
+        :conta-id="route.params.accountId"
+      />
+      <LigacoesDaCaixa
+        v-if="mostraLigacoes && !semLigacoes"
+        :key="`ligacoes-${inbox.id}-${phase}`"
+        ref="blocoLigacoes"
+        data-hybrid-ligacoes
+        :inbox="inbox"
+        tela-nova
+        @sem-ligacoes="semLigacoes = true"
+      />
+      <OQuePodeSair
+        :disabled-origins="state.disabled_origins || []"
+        :salvar="salvar"
+      />
+      <RitmoDoCelular
+        :ritmo="state.rate_limit_per_minute"
+        :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
+        :salvar="salvar"
+      />
+      <UltimosSeteDias :por-origem="state.stats?.by_origin || {}" />
+      <DesconectarCelular
+        :ocupado="isBusy && !mudando"
+        :pode-pausar="ligado"
+        @desconectar="disconnect"
+        @pausar="soPausar"
+      />
+    </template>
+  </div>
+</template>

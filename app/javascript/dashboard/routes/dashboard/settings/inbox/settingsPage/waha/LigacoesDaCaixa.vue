@@ -10,11 +10,23 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
+import LigacoesDaCaixaCartao from './LigacoesDaCaixaCartao.vue';
 import MusicaDaCaixa from './MusicaDaCaixa.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  // #3669: o desenho da tela nova do canal (LigacoesDaCaixaCartao).
+  telaNova: { type: Boolean, default: false },
 });
+
+// #3748: o bloco "Atender ligações" do WhatsApp oficial com o celular conectado. Sem as ligações na conta, o servidor
+// responde 404 e o bloco não aparece.
+const emit = defineEmits(['semLigacoes']);
+const hibrido = computed(() => Boolean(props.inbox.whatsapp_hibrido));
+const semLigacoes = ref(false);
+// #3748 (D3): o número já atende ligações por outro canal.
+const outraCaixa = ref(null);
+const podeTrocar = ref(false);
 
 const ligado = ref(false);
 const situacao = ref('desligado');
@@ -102,8 +114,13 @@ const ler = async () => {
   try {
     const { data } = await LigacoesWahaAPI.chave(props.inbox.id);
     mostrar(data);
-  } catch (_) {
+  } catch (erro) {
     lida.value = true;
+    if (hibrido.value && erro?.response?.status === 404) {
+      semLigacoes.value = true;
+      emit('semLigacoes');
+      return;
+    }
     situacao.value = 'erro_leitura';
   }
 };
@@ -135,17 +152,35 @@ const voltarSeVeioDeFora = () => {
   router.push(caminhoDeVolta.value);
 };
 
-const mudar = async ligar => {
+const mudar = async (ligar, { trocar = false } = {}) => {
   pedido.value = ligar;
   situacao.value = ligar ? 'ligando' : 'desligando';
+  if (trocar) situacao.value = 'trocando';
   try {
-    const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar);
+    const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar, {
+      trocar,
+    });
+    outraCaixa.value = null;
     mostrar(data);
     if (data.ligada && !chegouLigada) voltarSeVeioDeFora();
-  } catch (_) {
+  } catch (erro) {
+    const resposta = erro?.response?.data;
+    // #3748: o servidor diz que nada mudou (outra pessoa mexeu ao mesmo tempo): mostra o que vale agora e oferece tentar de novo.
+    if (resposta?.error === 'not_changed') {
+      await ler();
+      situacao.value = 'erro';
+      return;
+    }
+    if (resposta?.error === 'numero_ja_atendido' && resposta.caixa) {
+      outraCaixa.value = resposta.caixa;
+      podeTrocar.value = resposta.pode_trocar === true;
+      situacao.value = ligado.value ? 'ligado' : 'desligado';
+      return;
+    }
     situacao.value = 'erro';
   }
 };
+const trocar = () => mudar(true, { trocar: true });
 
 const tentarDeNovo = () => {
   if (situacao.value === 'erro_leitura') {
@@ -162,7 +197,7 @@ onMounted(ler);
 <template>
   <div>
     <div
-      v-if="caminhoDeVolta && nomeDoAgente"
+      v-if="caminhoDeVolta && nomeDoAgente && !semLigacoes"
       class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 mb-4 rounded-xl bg-n-teal-2 outline outline-1 outline-n-teal-5"
       data-veio-do-agente
     >
@@ -188,8 +223,13 @@ onMounted(ler);
       />
     </div>
     <Spinner v-if="!lida" class="size-6 text-n-slate-11" />
-    <div v-else class="flex flex-col gap-8">
-      <LigacoesDaCaixaVisual
+    <div
+      v-else-if="!semLigacoes"
+      class="flex flex-col"
+      :class="telaNova ? 'gap-4' : 'gap-8'"
+    >
+      <LigacoesDaCaixaCartao
+        v-if="telaNova"
         :situacao="situacao"
         :ligado="ligado"
         :disponivel="disponivel"
@@ -201,7 +241,35 @@ onMounted(ler);
         :feitas-hoje="feitasHoje"
         :limite-salvo="limiteSalvo"
         :limite-nao-salvo="limiteNaoSalvo"
+        :hibrido="hibrido"
+        :outra-caixa="outraCaixa"
+        :pode-trocar="podeTrocar"
         @alternar="mudar(!ligado)"
+        @trocar="trocar"
+        @tentar-de-novo="tentarDeNovo"
+        @alternar-limite="
+          salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
+        "
+        @mudar-limite="salvarLimite"
+        @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
+      />
+      <LigacoesDaCaixaVisual
+        v-else
+        :situacao="situacao"
+        :ligado="ligado"
+        :disponivel="disponivel"
+        :motivo="motivo"
+        :pode-mudar="podeMudar"
+        :liga="liga"
+        :limite-ligado="limitePorDia !== null"
+        :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
+        :feitas-hoje="feitasHoje"
+        :limite-salvo="limiteSalvo"
+        :limite-nao-salvo="limiteNaoSalvo"
+        :outra-caixa="outraCaixa"
+        :pode-trocar="podeTrocar"
+        @alternar="mudar(!ligado)"
+        @trocar="trocar"
         @tentar-de-novo="tentarDeNovo"
         @alternar-limite="
           salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)

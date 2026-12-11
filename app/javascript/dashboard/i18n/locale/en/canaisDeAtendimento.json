@@ -1010,7 +1010,7 @@
         },
         "ligacoes": {
           "NOME": "Calls",
-          "DESCRICAO": "Answer from the dashboard"
+          "DESCRICAO": "Receive and make calls"
         },
         "depois-de-24-horas": {
           "NOME": "After 24 hours",

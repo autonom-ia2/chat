@@ -51,6 +51,9 @@
       "file": "horarioDoCanal.json"
     },
     {
+      "file": "canalDepoisDe24h.json"
+    },
+    {
       "file": "novaConversa.json"
     },
     {
