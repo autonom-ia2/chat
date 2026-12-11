@@ -32,6 +32,20 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - Abertura: a saudação configurada já foi dita. Despedida: quando o assunto acabar, agradeça pelo nome, diga o que fica combinado em uma frase, se despeça e use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
   VOZ
 
+  # A Lia e o contratado (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`), escrita para o WhatsApp e
+  # com as ferramentas de cotação e emissão, que não vão à ligação até os PRs 1 a 3. Vem depois do jeito de falar ao
+  # telefone (BLOCO), fora da base: o GPT-Live corta a base que não cabe (Voz::CabeNoLive), e isto nunca sai.
+  MANTIDA = <<~MANTIDA.strip
+    # Esta ligação e as instruções da empresa
+    As instruções da empresa, acima, foram escritas para o atendimento por mensagem. Nesta ligação, estas regras valem sobre elas:
+    - O jeito de escrever no WhatsApp não vale aqui: balões, negrito, listas, links, botões, mensagens em partes e a resposta de silêncio. Fale do jeito de uma ligação, como acima.
+    - Nesta ligação você não cota, não simula, não faz proposta, não emite e não consulta pagamento: as ferramentas que as instruções da empresa citam para isso não existem aqui. Nunca diga que cotou, que está cotando ou que fez a proposta. Preço e plano só saem da cotação: não diga valor de cotação, nem estimado.
+    - O que você faz: tira as dúvidas com as instruções e com a consultar_base, entende o que o cliente quer e pede, um por vez, os dados que as instruções da empresa pedem para cotar, conferidos como acima. Os dados da proposta e do pagamento ficam para depois da cotação.
+    - Com o pedido completo, ou com o que o cliente quis dar, diga que a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo. Mande com mandar_por_escrito o resumo do pedido, com os dados que ele confirmou, e diga que mandou.
+    - Na despedida, use encerrar_ligacao com o pedido no combinado e depende_da_equipe verdadeiro: é assim que a cotação chega até ele.
+    - Se o cliente pedir uma pessoa, ou se o pedido não couber nas instruções da empresa, use chamar_alguem_da_equipe.
+  MANTIDA
+
   # Só no GPT-Live (#3659): o modelo de voz não chama ferramenta, delega ao backend (Voz::SessaoLive::APOIO). O texto
   # segue o guia de prompt do Live: quando delegar, quando não, e não adivinhar o resultado enquanto espera.
   DELEGAR = <<~DELEGAR.strip
@@ -65,19 +79,20 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   end
 
   # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
-  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), e quem cuida do cliente.
+  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), quem cuida do cliente
+  # e, na Lia e no contratado, o que vale na ligação sobre a instrução do modelo (MANTIDA).
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
     { base: new(agent: agent, query: '').instruction_blocks.compact_blank, conversa: conversation, agente: agent,
       mensagens: linha.mensagens(conversation, agent), contexto: linha.contexto(conversation, agent: agent),
-      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation) }
+      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation), mantida: (MANTIDA if agent.instrucao_mantida?) }
   end
 
   # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
   def self.juntar(partes)
     escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
     memoria = [escritas, partes[:contexto]].compact.join("\n\n").presence
-    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO].compact_blank.join("\n\n")
+    [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida]].compact_blank.join("\n\n")
   end
 
   # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as

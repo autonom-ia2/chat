@@ -2206,6 +2206,7 @@
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
             "ATENDER_TEXTO": "{nome} atende as ligações de voz do {canal}, com a mesma instrução que usa nas mensagens.",
+            "ATENDER_TEXTO_COTACAO": "{nome} atende as ligações de voz do {canal}. Durante a ligação, {nome} ainda não cota: tira as dúvidas, anota o pedido e manda ao cliente o resumo por escrito. A equipe recebe o pedido na conversa para mandar a cotação.",
             "NO_HORARIO": "No horário da equipe",
             "FORA": "Fora do horário da equipe",
             "QUANDO_TOCAR": "Quando tocar",

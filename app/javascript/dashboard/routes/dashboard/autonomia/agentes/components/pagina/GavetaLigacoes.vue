@@ -12,6 +12,7 @@ import EscolhaRadio from '../EscolhaRadio.vue';
 import SotaqueDaVoz from './SotaqueDaVoz.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { recusaDoServidor } from '../../composables/useDadosDoAtendimento';
+import { ehContratado, ehCotacao } from '../../utils/pagina';
 import {
   MAX_SAUDACAO,
   MAX_TOQUES,
@@ -41,6 +42,8 @@ import {
 //   quando o cliente pede na ligação e responder no fim o que ele escreveu.
 // - #3662: o sotaque da voz (SotaqueDaVoz), logo abaixo da voz, só no GPT-Live (a lista `sotaques` vem do servidor só
 //   com a flag `agente_voz_live`). Sem a lista, o sotaque gravado volta para o servidor como estava.
+// - #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação. A frase do topo diz o que acontece:
+//   tira as dúvidas, anota o pedido, manda o resumo por escrito, e a equipe recebe o pedido para mandar a cotação.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -64,6 +67,10 @@ const primeiraVez = !props.ligacoes.regra;
 const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
+const naoCotaNaLigacao = ehCotacao(props.agente) || ehContratado(props.agente);
+const chaveDoTopo = naoCotaNaLigacao
+  ? 'ATENDER_TEXTO_COTACAO'
+  : 'ATENDER_TEXTO';
 
 const noHorario = ref(
   inicial.inbound ? inicial.answer.business_hours : 'never'
@@ -276,7 +283,7 @@ const CONTADOR =
 
       <section class="flex flex-col gap-4" :aria-labelledby="`${base}-atender`">
         <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.ATENDER_TEXTO`, { nome, canal }) }}
+          {{ t(`${NS}.${chaveDoTopo}`, { nome, canal }) }}
         </p>
 
         <div class="flex flex-col gap-2">

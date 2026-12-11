@@ -2206,6 +2206,7 @@
           "GAVETA": {
             "TITULO": "How {nome} answers calls",
             "ATENDER_TEXTO": "{nome} answers the voice calls of {canal}, with the same instruction used for messages.",
+            "ATENDER_TEXTO_COTACAO": "{nome} answers the voice calls on {canal}. During the call, {nome} does not quote yet: answers questions, takes down the request and sends the customer a written summary. Your team gets the request in the conversation to send the quote.",
             "NO_HORARIO": "During team hours",
             "FORA": "Outside team hours",
             "QUANDO_TOCAR": "When it rings",

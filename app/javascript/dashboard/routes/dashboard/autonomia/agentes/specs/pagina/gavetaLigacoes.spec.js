@@ -394,4 +394,45 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     expect(wrapper.find('[data-sem-som]').exists()).toBe(false);
     vi.unstubAllGlobals();
   });
+
+  // #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação; o topo diz o que acontece com o pedido.
+  describe('Lia e contratado (#3642)', () => {
+    const topo = agente =>
+      mount(GavetaLigacoes, {
+        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        global: {
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: { template: '<button><slot /></button>' },
+          },
+        },
+      })
+        .findAll('p')
+        .map(p => p.text());
+
+    it('o agente comum: a frase de sempre', () => {
+      expect(topo({ id: 7 })).toContain(
+        'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO'
+      );
+    });
+
+    it.each([
+      ['a Lia', { id: 7, agent_type: 'insurance_quote' }],
+      [
+        'o contratado',
+        { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
+      ],
+    ])(
+      '%s: diz que ainda não cota e que a equipe recebe o pedido',
+      (_, agente) => {
+        const textos = topo(agente);
+        expect(textos).toContain(
+          'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO_COTACAO'
+        );
+        expect(textos).not.toContain(
+          'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO'
+        );
+      }
+    );
+  });
 });

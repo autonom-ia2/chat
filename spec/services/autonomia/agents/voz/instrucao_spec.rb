@@ -16,4 +16,62 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     expect(bloco).to include('Nunca prometa mandar nada depois que a ligação acabar.')
     expect(bloco).to include('Nunca prometa ligar de volta')
   end
+
+  # #3642 PR 0 — a Lia e o contratado atendem ligação com a instrução do modelo e, depois do jeito de falar ao telefone,
+  # o que vale na ligação sobre ela: sem cotar nem emitir, o pedido coletado e a cotação pelo WhatsApp, com a equipe.
+  describe 'a instrução mantida na ligação' do
+    let(:account) { conta_da_fase2 }
+    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1' }).inbox }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+    let(:mantida) { described_class::MANTIDA }
+
+    def contratado(modelo)
+      marca = { 'modelo' => modelo, 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    def instrucao(agente)
+      described_class.para(agent: agente, conversation: conversation)
+    end
+
+    it 'o agente comum segue sem ela, com o jeito de falar no fim' do
+      expect(instrucao(criar_principal(account))).to end_with(bloco)
+      expect(instrucao(criar_principal(account))).not_to include(mantida)
+    end
+
+    it 'a Lia: a instrução dela e, no fim, o que vale na ligação', :aggregate_failures do
+      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
+                                             enabled: true, instruction: 'Cote o seguro.')
+
+      expect(instrucao(lia)).to include('Cote o seguro.')
+      expect(instrucao(lia)).to end_with("#{bloco}\n\n#{mantida}")
+    end
+
+    %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+      it "o contratado #{modelo}: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
+        agente = contratado(modelo)
+
+        expect(instrucao(agente)).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(agente).lines.first.strip)
+        expect(instrucao(agente)).to end_with("#{bloco}\n\n#{mantida}")
+      end
+    end
+
+    it 'não cota nem emite e leva o pedido à equipe, sem prometer quem nem quando', :aggregate_failures do
+      expect(mantida).to include('você não cota, não simula, não faz proposta, não emite e não consulta pagamento')
+      expect(mantida).to include('a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo')
+      expect(mantida).to include('mandar_por_escrito', 'chamar_alguem_da_equipe')
+      expect(mantida).to include('encerrar_ligacao com o pedido no combinado e depende_da_equipe verdadeiro')
+    end
+
+    # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.
+    it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
+      partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
+      instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
+
+      expect(cortes).to include(:bloco)
+      expect(instrucao.bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+      expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
+    end
+  end
 end

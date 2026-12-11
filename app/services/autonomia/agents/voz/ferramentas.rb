@@ -83,7 +83,19 @@ class Autonomia::Agents::Voz::Ferramentas
   private
 
   def do_dono
-    @do_dono ||= Autonomia::Agents::Tools::Bound.for_agent(@agent).index_by { |tool| tool.openai_schema.to_h.symbolize_keys[:name].to_s }
+    @do_dono ||= Autonomia::Agents::Tools::Bound.for_agent(@agent).reject { |tool| do_modelo?(tool) }
+                                                .index_by { |tool| tool.openai_schema.to_h.symbolize_keys[:name].to_s }
+  end
+
+  # #3642 PR 0: as ferramentas de cotação e emissão da Lia (as do deploy) e do contratado (as do modelo) ficam fora da
+  # ligação até os PRs 1 a 3, que as trazem com espera, entrega e instrução de voz; até lá a agente anota o pedido
+  # (Voz::Instrucao::MANTIDA). As do dono (HTTP), a agenda e os cartões da página continuam. Fora das listas (`schemas`,
+  # `schemas_do_apoio`), o nome chamado mesmo assim cai na recusa `unknown_tool`.
+  def do_modelo?(tool)
+    return false unless @agent.instrucao_mantida? && tool.native?
+
+    @do_modelo ||= Array(@agent.ferramentas_da_base).map(&:to_s)
+    @do_modelo.include?(tool.slug)
   end
 
   def do_dono_executar(nome, argumentos, call_id)

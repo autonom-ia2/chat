@@ -686,12 +686,11 @@ const alterarAtendimento = () => {
 };
 
 // #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
-// atende cliente pelo WhatsApp com a instrução do agente: o interno, o ajudante, a Lia e o contratado.
+// atende cliente: o interno e o ajudante. A Lia e o contratado atendem desde o #3642 (PR 0), com a instrução do
+// modelo adaptada à ligação (Voz::Instrucao::MANTIDA).
 const LIGACOES = 'ligacoes';
 const ligacoes = computed(() => {
-  if (interno.value || ajudante.value || cotacao.value || contratado.value) {
-    return null;
-  }
+  if (interno.value || ajudante.value) return null;
   return lerLigacoes(agente.value);
 });
 // A OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não vale mais): a agente está ligada,
