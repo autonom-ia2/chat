@@ -162,6 +162,55 @@ describe Waha::Ligacoes::Ia::Decisao do
       expect(described_class.new(call).quem_atende).to be_nil
     end
 
+    # #3642 — a Lia fica sem ligação por enquanto (decisão do Rodrigo, 11/12/2026), mesmo com um `calls` antigo gravado.
+    context 'with a Lia' do
+      let(:agent) do
+        Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active, enabled: true,
+                                         instruction: 'Cote o seguro.', config: { 'with_knowledge' => false })
+      end
+
+      it 'não atende, mesmo com "Atender ligações" gravado de antes', :aggregate_failures do
+        # Ela é quem responde a conversa no texto: só a regra da Lia segura a voz.
+        expect(Autonomia::Agents::Operate.authorized_agent_inbox(conversation)&.agent).to eq(agent)
+        expect(described_class.new(call).quem_atende).to be_nil
+        expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+      end
+    end
+
+    # #3642 — o contratado só atende com a instrução inteira: a do WhatsApp (56 a 64 KB) não cabe na ligação, e a de voz
+    # (`MODELOS[...][:voz]`) cabe.
+    context 'with um contratado' do
+      before do
+        allow(Autonomia::Agents::Contratados::Gratis).to receive(:pausado?).and_return(false)
+        marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+        agent.update!(config: agent.config.merge('contratado' => marca))
+        account.enable_features!(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+      end
+
+      it 'com a instrução de voz do modelo, atende sozinho' do
+        expect(described_class.new(call).quem_atende).to eq(agent)
+      end
+
+      # A instrução de voz delega ao backend do GPT-Live: sem ele, o cartão não promete a agente.
+      it 'com a instrução de voz, na conta sem o GPT-Live, a ligação toca só para a equipe' do
+        account.disable_features!(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+
+        expect(described_class.new(call).quem_atende).to be_nil
+      end
+
+      it 'sem instrução de voz, com a do WhatsApp, que não cabe, a ligação toca só para a equipe' do
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
+
+        expect(described_class.new(call).quem_atende).to be_nil
+      end
+
+      it 'com a instrução cabendo, atende' do
+        allow(Autonomia::Agents::Voz::Instrucao).to receive(:cabe?).and_return(true)
+
+        expect(described_class.new(call).quem_atende).to eq(agent)
+      end
+    end
+
     it 'com o número na lista de teste, a agente atende' do
       agent.update!(config: agent.config.merge('test_allowlist_phones' => ['+5511900000001']))
       conversation.contact.update!(phone_number: '+5511900000001')

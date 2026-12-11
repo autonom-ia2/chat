@@ -144,7 +144,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'falhou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, [], 0]])
       espera = enqueued_jobs.find { |job| job[:job] == described_class }[:at]
       expect(espera).to be_within(2).of(described_class::ESPERA_DA_NOVA_TENTATIVA.from_now.to_f)
     end
@@ -156,7 +156,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'concluida')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, [], 0]])
     end
 
     # O SINAL DE SILÊNCIO É DECISÃO, não falha (revisão da chat#588): sem nova tentativa e sem handoff, só a nota.
@@ -259,7 +259,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'comparativo_nao_saiu')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, []]])
+      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, [], 0]])
     end
   end
 
@@ -318,7 +318,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'cotacao_comecou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, []]])
+      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, [], 0]])
     end
 
     it 'o fecho espera a palavra do comeco' do
@@ -421,6 +421,37 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'cotacao_comecou')
 
       expect(publicas.where('content_attributes::text LIKE ?', "%#{evento::CHAVE}%")).to be_empty
+    end
+  end
+
+  # #3642 A1: enquanto a agente de voz está na ligação desta conversa, o evento não fala por escrito por cima da voz.
+  describe 'na ligacao de voz' do
+    it 'espera a ligacao acabar, sem falar' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida')
+
+      expect(publicas).to be_empty
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 0, [], 1]])
+    end
+
+    it 'acabou a ligacao: o evento fala' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(false)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], 3)
+
+      expect(publicas.count).to eq(1)
+    end
+
+    it 'a ligacao que passa do teto nao segura o evento para sempre' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], described_class::MAX_NA_LIGACAO)
+
+      expect(publicas.count).to eq(1)
     end
   end
 end

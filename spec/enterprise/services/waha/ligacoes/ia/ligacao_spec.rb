@@ -32,6 +32,26 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
+  # #3642 A1: o que as ferramentas devolveram depois que a agente deixou de esperar fica no registro, sem apagar o resto.
+  it 'marca até quando a Ponte espera as ferramentas no fim, para a varredura não pedir o turno antes' do
+    call = create(:call, account: account, inbox: inbox, provider: :waha, provider_call_id: 'C3642b', meta: {})
+
+    freeze_time do
+      described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').esperar_tardios(20)
+
+      expect(call.reload.meta[described_class::TARDIOS_ATE]).to eq(Time.zone.now.to_i + 20 + described_class::MARGEM_DOS_TARDIOS)
+    end
+  end
+
+  it 'guarda os resultados tardios no registro da ligação, ao lado do que já estava lá' do
+    call.merge_meta!('custo_ia' => 0.1)
+    tardios = [{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }]
+
+    described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').guardar_tardios(tardios)
+
+    expect(call.reload.meta).to include('custo_ia' => 0.1, Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+  end
+
   it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')
@@ -109,6 +129,51 @@ describe Waha::Ligacoes::Ia::Ligacao do
     described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
 
     expect(call.reload.meta.to_h).not_to have_key(described_class::CORTE_DO_LIVE)
+  end
+
+  # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.
+  it 'com a flag do GPT-Live, o contratado com voz.md: a voz recebe o voz.md e o backend, a instrução inteira e o adendo', :aggregate_failures do
+    account.enable_features!('agente_voz_live')
+    allow(Autonomia::Agents::Tools::Bound).to receive(:for_agent).and_return([])
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+
+    sessao = described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Contratados::Instrucao.da_voz(bia), 'Você não executa ferramentas')
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Voz::Instrucao::MANTIDA)
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
+    expect(sessao[:apoio]).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
+    expect(sessao[:apoio]).to end_with(Autonomia::Agents::Voz::Instrucao::ADENDO)
+  end
+
+  # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
+  describe 'o contratado com voz.md, só no GPT-Live' do
+    let(:bia) do
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    def preparar(agente)
+      call.update!(status: 'ringing')
+      allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return('chave-de-teste')
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).with(call).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: agente))
+      described_class.preparar(call.id, agente.id)
+    end
+
+    it 'o GPT-Live não deu: não cai para a Realtime, e o motivo fica na ligação', :aggregate_failures do
+      account.enable_features!(described_class::FLAG_DO_LIVE)
+      ligacao = preparar(bia)
+
+      ligacao.cair_para_a_realtime('nao_abriu_404')
+
+      expect(ligacao).to be_live
+      expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Live)
+      expect(call.reload.meta[described_class::SO_NO_LIVE]).to eq('nao_abriu_404')
+      expect(call.meta).not_to have_key(described_class::QUEDA_DO_LIVE)
+    end
   end
 
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.

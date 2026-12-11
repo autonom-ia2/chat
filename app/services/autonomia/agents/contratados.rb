@@ -31,12 +31,16 @@ module Autonomia::Agents::Contratados
   # - `contexto_da_cotacao` (opcional; ausente = nada): o nome do módulo que devolve, em todo turno, a cotação em
   #   andamento na conversa como dado do sistema (`texto(conversation:, agent:)`, nil sem cotação), porque o retorno das
   #   ferramentas não volta ao modelo no turno seguinte (#3281). Lido por `Operate::Responder#contexto_do_turno_com_passagem`.
+  # - `voz` (opcional; ausente = o contratado não atende ligação): `{ instrucao: 'voz.md' }`, o texto da pasta do modelo
+  #   que a voz recebe no lugar da instrução do WhatsApp, que não cabe na ligação (#3642). Lido por
+  #   `Contratados::Instrucao.da_voz`; o backend da ligação continua com a instrução inteira (`Voz::Instrucao.do_apoio`).
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_viagem_universal'),
       arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
       # A `reference` da fonte de sistema da base oficial (`Contratados::Base`).
       referencia_da_base: 'Base oficial Universal',
       ferramentas_nativas: %w[cotar_seguro_viagem detalhes_da_cotacao gerar_proposta_seguro_viagem situacao_do_pagamento
@@ -59,6 +63,7 @@ module Autonomia::Agents::Contratados
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_auto_justos'),
       arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
       referencia_da_base: 'Base oficial Justos',
       ferramentas_nativas: %w[cotar_seguro_auto simular_seguro_auto escolher_plano_seguro_auto gerar_proposta_seguro_auto],
       prontas: [],

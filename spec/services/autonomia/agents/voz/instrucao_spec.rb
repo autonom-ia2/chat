@@ -29,12 +29,187 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       partes = described_class.partes(agent: bia, conversation: conversation)
 
       expect(partes[:contexto]).to include('O QUE O CLIENTE JÁ CONTOU ANTES DESTA CONVERSA', 'R$ 360 no total')
-      expect(described_class.do_apoio(described_class.juntar(partes))).to include('R$ 360 no total')
+      expect(described_class.do_apoio(partes)).to include('R$ 360 no total')
 
       cortadas = partes.merge(mensagens: [])
       expect(Autonomia::Agents::Voz::CabeNoLive.cortar!(cortadas, 1)).to eq(:contexto)
       expect(described_class.juntar(cortadas)).not_to include('R$ 360')
       expect(described_class.juntar(cortadas)).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO)
+    end
+  end
+
+  # #3642 PR 0 — o contratado (e a Lia, quando voltar a ter ligação) atende com a instrução do modelo e, depois do jeito de falar ao telefone,
+  # o que vale na ligação sobre ela: sem cotar nem emitir, o pedido coletado e a cotação pelo WhatsApp, com a equipe.
+  describe 'a instrução mantida na ligação' do
+    let(:account) { conta_da_fase2 }
+    let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1' }).inbox }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+    let(:mantida) { described_class::MANTIDA }
+
+    def contratado(modelo)
+      marca = { 'modelo' => modelo, 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    def instrucao(agente)
+      described_class.para(agent: agente, conversation: conversation)
+    end
+
+    it 'o agente comum segue sem ela, com o jeito de falar no fim' do
+      expect(instrucao(criar_principal(account))).to end_with(bloco)
+      expect(instrucao(criar_principal(account))).not_to include(mantida)
+    end
+
+    it 'a Lia: a instrução dela e, no fim, o que vale na ligação', :aggregate_failures do
+      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
+                                             enabled: true, instruction: 'Cote o seguro.')
+
+      expect(instrucao(lia)).to include('Cote o seguro.')
+      expect(instrucao(lia)).to end_with("#{bloco}\n\n#{mantida}")
+    end
+
+    # Um modelo sem `voz` no catálogo: o contratado volta à instrução do WhatsApp, com o MANTIDA.
+    def sem_voz_md
+      allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
+    end
+
+    %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+      it "o contratado #{modelo} sem voz.md: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
+        sem_voz_md
+        agente = contratado(modelo)
+
+        expect(instrucao(agente)).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(agente).lines.first.strip)
+        expect(instrucao(agente)).to end_with("#{bloco}\n\n#{mantida}")
+      end
+    end
+
+    it 'não cota nem emite e leva o pedido à equipe, sem prometer quem nem quando', :aggregate_failures do
+      expect(mantida).to include('você não cota, não simula, não faz proposta, não emite e não consulta pagamento')
+      expect(mantida).to include('a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo')
+      expect(mantida).to include('mandar_por_escrito', 'chamar_alguem_da_equipe')
+      expect(mantida).to include('se o cliente pediu cotação, use encerrar_ligacao', 'depende_da_equipe verdadeiro')
+      expect(mantida).to include('Se foi só uma dúvida, encerre como acima.')
+    end
+
+    # A instrução do contratado proíbe aviso de espera (Universal e Justos, 7.5); na ligação, o silêncio parece queda.
+    it 'o aviso de espera vale na ligação, por cima da instrução da empresa' do
+      expect(mantida).to include('diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera')
+    end
+
+    # #3642 — o contratado só atende com a instrução inteira (LigacoesDoAgente#voz_pronta?): a do WhatsApp não cabe,
+    # e ele espera a instrução de voz dele.
+    describe '.cabe?' do
+      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+        it "a instrução do WhatsApp do contratado #{modelo} não cabe" do
+          sem_voz_md
+          expect(described_class.cabe?(contratado(modelo))).to be(false)
+        end
+
+        it "o voz.md do contratado #{modelo} cabe: o portão abre sozinho" do
+          expect(described_class.cabe?(contratado(modelo))).to be(true)
+        end
+      end
+
+      it 'uma instrução curta cabe' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar).and_return('Atenda a ligação da corretora.')
+
+        expect(described_class.cabe?(agente)).to be(true)
+      end
+
+      it 'sem os dados da marca, não cabe' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar)
+          .and_raise(Autonomia::Agents::Contratados::DadosIncompletos, 'nome_corretora')
+
+        expect(described_class.cabe?(agente)).to be(false)
+      end
+    end
+
+    # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.
+    it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
+      sem_voz_md
+      partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
+      instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
+
+      expect(cortes).to include(:bloco)
+      expect(instrucao.bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+      expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
+    end
+
+    # #3642 — com o voz.md no catálogo, a voz recebe o voz.md no lugar da instrução do WhatsApp, sem o MANTIDA; o backend
+    # do Live recebe a do WhatsApp inteira e o ADENDO no fim. Esse contratado atende só no GPT-Live (Ligacao).
+    describe 'o contratado com voz.md' do
+      pagamento = { 'seguro_viagem_universal' => 'o pagamento é só no link da seguradora',
+                    'seguro_auto_justos' => 'o pagamento é só no app da Justos' }.freeze
+
+      pagamento.each_key do |modelo|
+        context "with #{modelo}" do
+          let(:agente) { contratado(modelo) }
+          let(:partes) { described_class.partes(agent: agente, conversation: conversation) }
+          let(:voz_md) { Autonomia::Agents::Contratados::Instrucao.da_voz(agente) }
+          let(:do_whatsapp) { Autonomia::Agents::Contratados::Instrucao.renderizar(agente) }
+
+          it 'a voz recebe o voz.md, sem a instrução do WhatsApp nem o MANTIDA', :aggregate_failures do
+            voz = described_class.juntar(partes)
+
+            expect(described_class.voz?(agente)).to be(true)
+            expect(voz).to include(voz_md, 'Você é Bia, da Corretora Exemplo')
+            expect(voz).not_to include(do_whatsapp.lines.first.strip)
+            expect(voz.bytesize).to be < do_whatsapp.bytesize
+            expect(voz).not_to include(mantida)
+            expect(voz).to end_with(bloco)
+            expect(voz).not_to include('$nomeAgente')
+          end
+
+          it 'no GPT-Live, o voz.md cabe sem corte' do
+            _instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+              described_class.do_live(described_class.juntar(cabem), Autonomia::Agents::Voz::Sotaque.para(agente))
+            end
+
+            expect(cortes).to be_empty
+          end
+
+          it 'o backend recebe a instrução do WhatsApp inteira e o adendo no fim, sem o voz.md', :aggregate_failures do
+            apoio = described_class.do_apoio(partes)
+
+            expect(apoio).to start_with(described_class::APOIO)
+            expect(apoio).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(agente), bloco)
+            expect(apoio).to end_with(described_class::ADENDO)
+            expect(apoio).not_to include(voz_md)
+            expect(apoio).not_to include(mantida)
+          end
+
+          it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
+            expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
+                                      'Cartão por telefone: por segurança, não passa por aqui')
+          end
+        end
+      end
+
+      it 'o agente comum não tem voz.md nem recebe o adendo', :aggregate_failures do
+        principal = criar_principal(account)
+        partes = described_class.partes(agent: principal, conversation: conversation)
+
+        expect(described_class.voz?(principal)).to be(false)
+        expect(described_class.do_apoio(partes)).not_to include(described_class::ADENDO)
+      end
+
+      it 'sem os dados da marca, não tem voz.md' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).with(agente)
+                                                                            .and_raise(Autonomia::Agents::Contratados::DadosIncompletos)
+
+        expect(described_class.voz?(agente)).to be(false)
+      end
+
+      it 'o adendo do backend: fala curta, dado só da ferramenta, nada de IA e a espera de até uns seis segundos', :aggregate_failures do
+        adendo = described_class::ADENDO
+
+        expect(adendo).to include('uma ou duas frases', 'só sai do resultado de uma ferramenta desta ligação')
+        expect(adendo).to include('nunca diz que é IA', 'mais de uns seis segundos calada')
+      end
     end
   end
 end

@@ -158,6 +158,16 @@ describe Waha::Ligacoes::Ia::SemPonte do
       expect(depois).to have_received(:pedir).with(call)
     end
 
+    it 'a Ponte ainda espera as ferramentas no fim: fica para a próxima varredura' do
+      agora = Time.zone.now.to_i
+      encerrada('C14', encerrou_ha: 1.minute, meta: base.merge(Waha::Ligacoes::Ia::Ligacao::TARDIOS_ATE => agora + 10))
+      passou = encerrada('C15', encerrou_ha: 1.minute, meta: base.merge(Waha::Ligacoes::Ia::Ligacao::TARDIOS_ATE => agora - 1))
+
+      described_class.varrer
+
+      expect(depois).to have_received(:pedir).once.with(passou)
+    end
+
     it 'pedido agora há pouco, ou já com desfecho: não mexe' do
       encerrada('C9', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'pedido', 'em' => 10.seconds.ago.to_i }))
       encerrada('C10', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'falou', 'em' => 1.minute.ago.to_i }))
