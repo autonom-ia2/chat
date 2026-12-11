@@ -1595,7 +1595,24 @@ const menuItems = computed(() => {
       class="grid"
       :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-2 mb-4 gap-2'"
     >
+      <!-- #3661: no menu novo o topo é uma linha só, símbolo + nome da conta + Recolher (o botão vem do
+        ForkSidebarNav por Teleport). Recolhido, sobra o símbolo, que abre o menu; trocar de conta fica no
+        nome (aberto) e em "Alterar conta" no menu da foto. -->
       <div
+        v-if="forkMenuOn"
+        class="flex gap-1 items-center min-w-0"
+        :class="isEffectivelyCollapsed ? 'justify-center px-1' : 'ps-3 pe-2'"
+      >
+        <SidebarAccountSwitcher
+          v-if="!isEffectivelyCollapsed"
+          em-linha
+          class="flex-grow min-w-0"
+          @show-create-account-modal="emit('showCreateAccountModal')"
+        />
+        <div id="fork-menu-topo" class="contents" />
+      </div>
+      <div
+        v-else
         class="flex gap-2 items-center min-w-0"
         :class="{
           'justify-center px-1': isEffectivelyCollapsed,

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Auth from 'dashboard/api/auth';
 import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -7,6 +7,8 @@ import { useBrandedSidebar } from 'dashboard/composables/useBrandedSidebar';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'next/avatar/Avatar.vue';
 import SidebarProfileMenuStatus from './SidebarProfileMenuStatus.vue';
+import SidebarListaDeContas from './SidebarListaDeContas.vue';
+import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { isVoiceCallEnabled } from 'dashboard/helper/inbox';
 
@@ -40,6 +42,27 @@ const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'
 );
 const inviteConnectionAvailable = ref(false);
+
+// "Alterar conta" (#3661): quem tem mais de uma conta troca por aqui também, com o menu recolhido (o símbolo do
+// topo passou a abrir o menu). A lista abre dentro deste mesmo menu, com Voltar.
+const { currentAccount } = useAccount();
+const userAccounts = useMapGetter('getUserAccounts');
+const temVariasContas = computed(() => userAccounts.value.length > 1);
+const vendoContas = ref(false);
+// A vista troca inteira (v-if), então o foco do teclado vai para o primeiro item da vista nova.
+const verContas = async valor => {
+  vendoContas.value = valor;
+  await nextTick();
+  document
+    .querySelector(
+      valor ? '[data-voltar-do-alterar-conta]' : '[data-alterar-conta]'
+    )
+    ?.focus();
+};
+const fechar = () => {
+  vendoContas.value = false;
+  emit('close');
+};
 
 const fetchInviteConnection = async () => {
   if (!accountId.value) return;
@@ -170,10 +193,11 @@ const sidebarDropdownStyle = computed(() =>
   <DropdownContainer
     class="relative min-w-0"
     :class="isCollapsed ? 'w-auto' : 'w-full'"
-    @close="emit('close')"
+    @close="fechar"
   >
     <template #trigger="{ toggle, isOpen }">
       <button
+        data-menu-da-foto
         class="flex gap-2 items-center p-1 text-left rounded-lg cursor-pointer hover:bg-n-alpha-1"
         :class="[
           { 'bg-n-alpha-1': isOpen },
@@ -206,16 +230,49 @@ const sidebarDropdownStyle = computed(() =>
       :solid-surface="Boolean(sidebarBackgroundColor)"
       :solid-background-color="sidebarBackgroundColor"
     >
-      <SidebarProfileMenuStatus
-        :has-voice-inbox="showWorkPreferences && hasVoiceInbox"
-      />
-      <DropdownSeparator />
-      <template v-for="item in allowedMenuItems" :key="item.label">
-        <CustomBrandPolicyWrapper
-          :show-on-custom-branded-instance="item.showOnCustomBrandedInstance"
+      <template v-if="vendoContas">
+        <DropdownItem
+          data-voltar-do-alterar-conta
+          :label="t('FORK_SIDEBAR.VOLTAR')"
+          icon="i-lucide-chevron-left"
+          preserve-open
+          :click="() => verContas(false)"
+        />
+        <DropdownSeparator />
+        <SidebarListaDeContas />
+      </template>
+      <template v-else>
+        <SidebarProfileMenuStatus
+          :has-voice-inbox="showWorkPreferences && hasVoiceInbox"
+        />
+        <DropdownSeparator />
+        <DropdownItem
+          v-if="temVariasContas"
+          data-alterar-conta
+          icon="i-lucide-arrow-left-right"
+          preserve-open
+          :click="() => verContas(true)"
         >
-          <DropdownItem v-if="item.show" v-bind="item" />
-        </CustomBrandPolicyWrapper>
+          <template #label>
+            <span class="flex-1 min-w-0">{{
+              t('SIDEBAR_ITEMS.SWITCH_ACCOUNT')
+            }}</span>
+            <span class="max-w-32 truncate text-n-slate-11">
+              {{ currentAccount.name }}
+            </span>
+            <span
+              class="i-lucide-chevron-right size-4 flex-shrink-0 text-n-slate-11"
+              aria-hidden="true"
+            />
+          </template>
+        </DropdownItem>
+        <template v-for="item in allowedMenuItems" :key="item.label">
+          <CustomBrandPolicyWrapper
+            :show-on-custom-branded-instance="item.showOnCustomBrandedInstance"
+          >
+            <DropdownItem v-if="item.show" v-bind="item" />
+          </CustomBrandPolicyWrapper>
+        </template>
       </template>
     </DropdownBody>
   </DropdownContainer>

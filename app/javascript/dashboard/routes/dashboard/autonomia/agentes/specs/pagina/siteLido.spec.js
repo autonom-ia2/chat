@@ -55,6 +55,19 @@ describe('siteLido', () => {
     expect(siteLido(site(undefined, { metadata: {} }))).toBeNull();
   });
 
+  it('keeps the addresses with nothing to read apart, out of the total (#3665)', () => {
+    const lido = siteLido(
+      site({
+        lidas: lidas(1),
+        nao_lidas: [{ ...pagina('/sobre/'), motivo: 'sem_texto' }],
+        total: 1,
+      })
+    );
+    expect(lido.naoLidas).toHaveLength(1);
+    expect(lido.total).toBe(1);
+    expect(siteLido(site({ lidas: lidas(1) })).naoLidas).toEqual([]);
+  });
+
   it('counts the pages read, left out and that did not open', () => {
     const lido = siteLido(
       site({

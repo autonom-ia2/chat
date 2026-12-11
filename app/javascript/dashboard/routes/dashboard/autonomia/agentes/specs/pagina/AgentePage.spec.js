@@ -2,6 +2,7 @@ import { nextTick, reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgentePage from '../../pages/AgentePage.vue';
 import { comNotaDaGaveta, semMensagens } from './i18nDaNota';
+import { cenarioPrecisaDeVoce } from './cenarioPrecisaDeVoce';
 
 // T07 · página do agente: estados (carregando, erro, não existe, parado, sem canal, escrito à mão,
 // sem números, sem conversas), permissões, gavetas pelo :tab antigo, Parar/Voltar a atender,
@@ -920,6 +921,28 @@ describe('AgentePage', () => {
             .findComponent({ name: 'PaginaBlocos' })
             .props('problemasNoMaterial')
         ).toBe(1);
+        wrapper.unmount();
+      });
+
+      // #3672 — o mesmo cenário do PrecisaDeVoce.spec.js: o quadro diz o N que a gaveta percorre ("1 de N"). O site que
+      // não deixa ler conta; o que o sistema ainda vai tentar e as páginas sem o que ler (#3665) não.
+      it('counts the same queue the drawer walks', async () => {
+        const { fontes, problemas, esperados } = cenarioPrecisaDeVoce(
+          Date.now()
+        );
+        materialApi.get.mockResolvedValue({ data: { problemas } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = fontes;
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(esperados.length);
         wrapper.unmount();
       });
 

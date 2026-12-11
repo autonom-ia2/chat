@@ -15,7 +15,7 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
 
     expect(agent.ligacoes).to eq(
       'inbound' => true, 'outbound' => false, 'escreve_depois' => false, 'greeting' => '',
-      'answer' => { 'business_hours' => 'now', 'outside' => 'now', 'rings' => 4 }
+      'answer' => { 'business_hours' => 'now', 'outside' => 'now', 'rings' => 4 }, 'sotaque' => { 'modo' => 'padrao' }
     )
     expect(agent.config['handoff_strategy']).to eq('none')
   end
@@ -46,6 +46,40 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
 
     gravar('inbound' => true, 'escreve_depois' => true)
     expect(agent.ligacoes['escreve_depois']).to be(true)
+  end
+
+  # #3662 — o sotaque da voz (só vale no GPT-Live): o padrão, o que a conta escolhe ou o do DDD de quem liga.
+  describe 'o sotaque' do
+    it 'grava o modo e o sotaque escolhido, e tira o que não é dele' do
+      gravar('inbound' => true, 'sotaque' => { 'modo' => 'escolher', 'escolhido' => 'porto_alegre', 'x' => 1 })
+
+      expect(agent.config['calls']['sotaque']).to eq('modo' => 'escolher', 'escolhido' => 'porto_alegre')
+      expect(agent.ligacoes['sotaque']).to eq('modo' => 'escolher', 'escolhido' => 'porto_alegre')
+    end
+
+    it 'no modo do DDD, guarda o sotaque da última escolha para quando a pessoa voltar a ele' do
+      gravar('inbound' => true, 'sotaque' => { 'modo' => 'ddd', 'escolhido' => 'recife' })
+
+      expect(agent.ligacoes['sotaque']).to eq('modo' => 'ddd', 'escolhido' => 'recife')
+    end
+
+    it 'recusa modo desconhecido, escolher sem sotaque, sotaque que não existe e o paulistano como escolha (já é o padrão)' do
+      [{ 'modo' => 'regiao' }, { 'modo' => 'escolher' }, { 'modo' => 'escolher', 'escolhido' => 'lisboa' },
+       { 'modo' => 'escolher', 'escolhido' => 'sao_paulo' }, { 'modo' => 'padrao', 'escolhido' => 'lisboa' }, 'gaúcho'].each do |sotaque|
+        agent.reload
+        agent.config = agent.config.merge('calls' => { 'inbound' => true, 'sotaque' => sotaque })
+
+        expect(agent).not_to be_valid, sotaque.inspect
+        expect(agent.errors[:base]).to include(I18n.t('autonomia.agents.ligacoes.invalido'))
+      end
+    end
+
+    it 'lê o sotaque gravado torto com o padrão, sem quebrar a página' do
+      torta = agent.config.merge('calls' => { 'inbound' => true, 'sotaque' => 'gaúcho' })
+      agent.update_columns(config: torta) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(agent.reload.ligacoes['sotaque']).to eq('modo' => 'padrao')
+    end
   end
 
   it 'recusa saudação longa demais' do

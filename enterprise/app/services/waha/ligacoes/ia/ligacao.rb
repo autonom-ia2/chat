@@ -37,6 +37,8 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation, call: call)
     @custo = 0.0
     @live = call.account.feature_enabled?(FLAG_DO_LIVE)
+    # O sotaque desta ligação (#3662), só no GPT-Live: decidido uma vez, para a saudação e a conversa saírem no mesmo.
+    @sotaque = Autonomia::Agents::Voz::Sotaque.para(agent, call.conversation) if @live
   end
 
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
@@ -58,7 +60,7 @@ class Waha::Ligacoes::Ia::Ligacao
     instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
     return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
 
-    { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.do_live(instrucoes, @agent),
+    { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.do_live(instrucoes, @sotaque),
       ferramentas: @ferramentas.schemas_do_apoio, apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
   end
 
@@ -66,9 +68,10 @@ class Waha::Ligacoes::Ia::Ligacao
     @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: @call.account.name)
   end
 
-  # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um.
+  # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é
+  # do sotaque desta ligação (#3662): a primeira ligação de cada região grava o dela enquanto toca.
   def saudacao_gravada(texto)
-    gravada = Waha::Ligacoes::Ia::SaudacaoGravada.new(agent: @agent, chave: @chave, texto: texto)
+    gravada = Waha::Ligacoes::Ia::SaudacaoGravada.new(agent: @agent, chave: @chave, texto: texto, sotaque: @sotaque)
     gravada.audio.tap { custo(Autonomia::Agents::Voz::SessaoLive::MODELO, { 'seconds' => gravada.segundos }) if gravada.segundos }
   end
 

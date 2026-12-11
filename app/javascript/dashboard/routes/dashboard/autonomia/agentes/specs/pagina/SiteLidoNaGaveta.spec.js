@@ -101,6 +101,30 @@ describe('site lido inteiro', () => {
       wrapper.unmount();
     });
 
+    it('says how many addresses of the site had nothing to read, so "1 página" never hides the others (#3665)', () => {
+      const semTexto = n =>
+        Array.from({ length: n }, (_, i) => ({
+          titulo: null,
+          url: `https://hub2you.ai/p${i}/`,
+          motivo: 'redireciona',
+        }));
+      const wrapper = linha(
+        site({ lidas: paginas(1), nao_lidas: semTexto(11), total: 1 })
+      );
+      expect(wrapper.get('[data-uma-pagina]').text()).toBe(
+        `${S}.SITE_LIDO.UMA`
+      );
+      expect(wrapper.get('[data-nao-lidas]').text()).toBe(
+        `${S}.SITE_LIDO.NAO_LIDAS`
+      );
+      wrapper.unmount();
+      const lendo = linha(site({ lidas: [], nao_lidas: semTexto(2) }), {
+        estado: 'lendo',
+      });
+      expect(lendo.find('[data-nao-lidas]').exists()).toBe(false);
+      lendo.unmount();
+    });
+
     const caida = (extra = {}) =>
       site({
         lidas: paginas(11),
@@ -320,6 +344,7 @@ describe('site lido inteiro', () => {
         ],
         nome: 'Bia',
         podeGerenciar: true,
+        podeContar: true,
       },
     });
     expect(wrapper.get('[data-titulo]').text()).toBe(

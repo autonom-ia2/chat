@@ -62,9 +62,13 @@ module SafeFetch
 
   # `cross_origin_redirects: false` e o servidor mandou para outra origem (outro host, porta ou
   # esquema, inclusive https -> http). Recusado ANTES de ir até lá: nem cabeçalho nem corpo saem.
+  # `destino` é para onde o salto recusado ia (absoluto), para quem decide o que fazer com ele; nil quando ilegível.
   class CrossOriginRedirectError < Error
-    def initialize(message = 'o endereço redireciona para outro domínio')
-      super
+    attr_reader :destino
+
+    def initialize(message = 'o endereço redireciona para outro domínio', destino: nil)
+      @destino = destino
+      super(message)
     end
   end
 
