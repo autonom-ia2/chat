@@ -17,7 +17,7 @@ module Autonomia::Agents::Voz::CabeNoLive
   LIMITE = 16_384
   # Folga pequena, para um ajuste do lado da OpenAI no que ela conta (a medida de 11/12 bateu token a token).
   MARGEM = 64
-  TETO = LIMITE - MARGEM
+  TETO_EM_TOKENS = LIMITE - MARGEM
   OMISSAO = ' [...]'.freeze
   AVISO = <<~AVISO.strip
     # Parte das instruções está só com o seu backend
@@ -31,23 +31,24 @@ module Autonomia::Agents::Voz::CabeNoLive
   end
 
   def cabe?(texto)
-    Autonomia::Agents::OrcamentoDeContexto.cabe?(texto, TETO)
+    Autonomia::Agents::OrcamentoDeContexto.cabe?(texto, TETO_EM_TOKENS)
   end
 
   # `partes`: as de Voz::Instrucao.partes. O bloco monta a instrução da voz com as partes que ficaram. Devolve
   # [a instrução, o corte]: nil quando coube inteira; senão, sem conteúdo, quantos tokens havia e ficaram e quantos
-  # bytes saíram de cada parte (para medir em produção, Waha::Ligacoes::Ia::Ligacao::CORTE_DO_LIVE).
+  # bytes saíram de cada parte (para medir em produção, Waha::Ligacoes::Ia::Ligacao::CORTE_DO_LIVE). Sem nada mais para
+  # tirar, a instrução pode sair acima do teto: o corte diz isso também, e o Live a recusa (cai para a Realtime).
   def caber(partes)
     partes = partes.merge(base: partes[:base].dup, mensagens: partes[:mensagens].dup)
     instrucao = yield(partes)
     antes = total = tokens(instrucao)
     saiu = Hash.new(0)
-    while total > TETO && (parte, bytes = cortar!(partes, total - TETO))
+    while total > TETO_EM_TOKENS && (parte, bytes = cortar!(partes, total - TETO_EM_TOKENS))
       saiu[parte] += bytes
       instrucao = yield(partes)
       total = tokens(instrucao)
     end
-    [instrucao, (corte(antes, total, saiu) if saiu.any?)]
+    [instrucao, (corte(antes, total, saiu) if saiu.any? || total > TETO_EM_TOKENS)]
   end
 
   def corte(antes, total, saiu)

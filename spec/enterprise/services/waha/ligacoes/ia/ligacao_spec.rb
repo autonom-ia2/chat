@@ -94,12 +94,12 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
     sessao = described_class.new(call, bia, 'chave-de-teste').sessao
 
-    expect(Autonomia::Agents::Voz::CabeNoLive.tokens(sessao[:instrucoes])).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+    expect(Autonomia::Agents::Voz::CabeNoLive.tokens(sessao[:instrucoes])).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
     expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
     # #3714 — o corte fica no registro da ligação, sem conteúdo, para medir em produção.
     corte = call.reload.meta[described_class::CORTE_DO_LIVE]
-    expect(corte['tokens']).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
+    expect(corte['tokens']).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
     expect(corte['bytes_que_sairam']['bloco']).to be > 0
   end
 

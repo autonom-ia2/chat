@@ -45,3 +45,14 @@ jobs:
           peso=$(docker run --rm prova du -sh /gems | cut -f1)
           echo "### Peso das gems na imagem: $peso" >> "$GITHUB_STEP_SUMMARY"
           docker run --rm prova sh -c 'find /gems -name "*.so" -exec ls -la {} \;'
+
+      # O passo arriscado do build: o bundle install do pre-builder (force_ruby_platform, sem cargo) tem de aceitar a gem
+      # copiada do estágio, sem tentar compilá-la de novo. Aqui, também sem cargo, com --local (sem baixar nada).
+      - name: O bundle install sem cargo aceita a gem compilada
+        run: |
+          versao=$(sed -n 's/^ARG TIKTOKEN_VERSION=//p' docker/Dockerfile)
+          mkdir -p "$RUNNER_TEMP/bundle"
+          printf 'source "https://rubygems.org"\ngem "tiktoken_ruby", "%s"\n' "$versao" > "$RUNNER_TEMP/bundle/Gemfile"
+          docker run --rm -v "$RUNNER_TEMP/bundle:/b" -w /b -e BUNDLE_FORCE_RUBY_PLATFORM=1 -e BUNDLE_PATH=/gems prova \
+            sh -c 'gem install bundler -v 2.5.16 --no-document --silent && bundle _2.5.16_ install --local \
+              && bundle _2.5.16_ exec ruby -e "require %q(tiktoken_ruby); puts %q(bundle ok)"'
