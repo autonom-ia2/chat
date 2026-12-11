@@ -42,8 +42,8 @@ module Autonomia::Agents::Material::Motivo
     'arquivo_vazio' => 'o arquivo veio sem nada escrito; peça que confira se é o arquivo certo e mande de novo',
     'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
-    'pdf_protegido' => 'o PDF tem senha; peça que abra com a senha, salve uma cópia sem senha (Imprimir, Salvar como PDF) e mande, ' \
-                       'ou conte na conversa o que tem nele',
+    'pdf_protegido' => 'o PDF tem senha; peça uma cópia sem senha (no computador: abrir com a senha, Imprimir, Salvar como PDF; ' \
+                       'se não der, pedir a cópia a quem mandou o PDF) ou que conte na conversa o que importa nele',
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e peça que conte na conversa o que tem nele',
     'ficou_a_anterior' => 'a versão nova não abriu e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
     'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); peça que conte na conversa o que tem nele',

@@ -1654,8 +1654,8 @@
             },
             "PDF_PROTEGIDO": {
               "TITULO": "Este PDF tem senha",
-              "TEXTO": "Ele está protegido por senha, e {nome} ainda não sabe o que tem nele. Abra o PDF com a senha, toque em Imprimir, escolha Salvar como PDF e mande essa cópia, que sai sem senha. Se você não tem a senha, conte na conversa o que tem nele.",
-              "TEXTO_SEM_CONVERSA": "Ele está protegido por senha, e {nome} ainda não sabe o que tem nele. Abra o PDF com a senha, toque em Imprimir, escolha Salvar como PDF e mande essa cópia, que sai sem senha. Se você não tem a senha, peça a quem mandou uma cópia sem senha."
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF, ou conte na conversa o que importa nele.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF."
             },
             "ERRO_NOSSO": {
               "TITULO": "Deu um problema do meu lado",
