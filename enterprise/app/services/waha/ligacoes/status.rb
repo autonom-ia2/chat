@@ -4,6 +4,8 @@
 #   tocar no painel. Sem a linha ainda, devolve :espera: o StatusJob guarda o toque e a linha, quando chega, o dispara
 #   (Waha::Ligacoes::ToquePendente, #3506). O painel nunca cria contato nem conversa por conta própria (o conector cria,
 #   e dois criando duplicariam o contato). Sem linha dentro do tempo do toque, a ligação toca só no celular, como antes.
+#   Exceção (#3748): a caixa oficial com o WhatsApp Híbrido não tem conector, e o painel cria a linha pelo caminho da
+#   caixa oficial (Waha::Ligacoes::LinhaDoHibrido).
 # - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
 #   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
 #   o toque atrasado não fazer tocar uma ligação que já acabou.
@@ -67,8 +69,8 @@ class Waha::Ligacoes::Status
     return unless Waha::Ligacoes::Caixa.ligada?(@inbox)
     return if registro.present? || terminou_antes?
 
-    linha = Waha::Ligacoes::LinhaDaConversa.achar(@inbox, call_id)
-    return :espera if linha.nil?
+    linha = linha_da_ligacao
+    return linha unless linha.is_a?(Message)
 
     call = criar(linha)
     return if call.nil?
@@ -183,9 +185,25 @@ class Waha::Ligacoes::Status
     # (Espera#conferir_dono!), e a ligação da IA não tem atendente da equipe.
     agente_ia = Waha::Ligacoes::Ia::Atendimento.nome_na_linha(call)
     return atendida_na_linha(call, agente_ia, em_espera: nil) if agente_ia
-    return unless call.end_reason == 'accepted_elsewhere'
+    return Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true) if call.end_reason == 'accepted_elsewhere'
 
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
+    # Na caixa WAHA comum, o conector escreve "perdida" ou "recusada"; o Híbrido não tem conector (#3748).
+    Waha::Ligacoes::LinhaDoHibrido.terminou!(@inbox, call) if hibrida?
+  end
+
+  # A linha desta ligação. Sem ela: :espera (o conector ainda vai entregá-la) ou nil. #3748: na caixa oficial com o
+  # Híbrido, ninguém mais cria a linha, e o painel a cria no toque com o contato e a conversa da caixa oficial; sem o
+  # telefone de quem liga, nil, e a ligação toca só no celular.
+  def linha_da_ligacao
+    linha = Waha::Ligacoes::LinhaDaConversa.achar(@inbox, call_id)
+    return linha if linha
+    return :espera unless hibrida?
+
+    Waha::Ligacoes::LinhaDoHibrido.criar!(@inbox, call_id, @evento['from'])
+  end
+
+  def hibrida?
+    Waha::Ligacoes::Caixa.hibrida?(@inbox)
   end
 
   def atendida_na_linha(call, agente, em_espera:)
