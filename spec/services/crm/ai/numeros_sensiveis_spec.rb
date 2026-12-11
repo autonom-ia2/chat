@@ -16,6 +16,11 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
       expect(described_class.ocultar('4111 1111 1111 1111 123')).to eq("#{omitido} 123")
     end
 
+    it 'acha o cartão com espaço duplo, quebra de linha ou espaço não separável, e depois de um telefone', :aggregate_failures do
+      expect(described_class.ocultar("4111  1111\n1111\u00A01111")).to eq(omitido)
+      expect(described_class.ocultar('+55 11 98765-4321 4111 1111 1111 1111')).to eq("+55 11 98765-4321 #{omitido}")
+    end
+
     it 'esconde o CPF só quando pedido, deixando os dois últimos dígitos', :aggregate_failures do
       expect(described_class.ocultar('CNH com CPF 111.444.777-35', cpf: true)).to eq('CNH com CPF [número terminado em 35]')
       expect(described_class.ocultar('CNH com CPF 111.444.777-35')).to eq('CNH com CPF 111.444.777-35')

@@ -1,17 +1,20 @@
 # A trava que não depende do modelo (#3700): o texto que a visão escreve sobre uma foto passa por aqui antes de ser
 # gravado no anexo. O pedido já manda não copiar número de cartão nem CPF; isto pega o que escapar.
 #
-# Um número é uma sequência de dígitos que pode ter um separador (espaço, hífen ou ponto) entre os grupos, como se
-# escreve um cartão ("4111 1111 1111 1111") ou um CPF ("123.456.789-09"):
+# Um número é uma sequência de dígitos que pode ter até MAX_SEPARADORES separadores (espaço, espaço não separável,
+# quebra de linha, tabulação, hífen ou ponto) entre os grupos, como se escreve um cartão ("4111 1111 1111 1111") ou
+# um CPF ("123.456.789-09"):
 #   - 14 a 19 dígitos que passam no Luhn: número de cartão. Vira OMITIDO. (O cartão de 13 dígitos é raro e se
 #     confundiria com o telefone com DDI.)
 #   - com `cpf: true`, 11 dígitos com os dois dígitos verificadores do CPF certos: vira "[número terminado em NN]".
 #     Pode pegar um telefone por acaso (1 em 100); o texto não diz que é CPF, só esconde.
-# Sequência que começa depois de "+" é telefone e fica. Sem regex: percorre os caracteres.
+# Sequência que começa depois de "+" começa com um telefone, que fica; o resto dela ainda é examinado. Sem regex:
+# percorre os caracteres.
 module Crm::Ai::NumerosSensiveis
   OMITIDO = '[número de cartão omitido]'.freeze
   FINAL = '[número terminado em %<final>s]'.freeze
-  SEPARADORES = [' ', '-', '.'].freeze
+  SEPARADORES = [' ', "\u00A0", "\u202F", "\n", "\r", "\t", '-', '.'].freeze
+  MAX_SEPARADORES = 3
   CARTAO = (14..19).freeze
   # O texto que a visão gravou no anexo: a descrição (esconde cartão e CPF) e a transcrição do Guia (só cartão).
   GRAVADOS = { 'ai_caption' => true, 'guia_texto_da_imagem' => false }.freeze
@@ -37,9 +40,8 @@ module Crm::Ai::NumerosSensiveis
   # longa (linha digitável, chave da nota) não são testados: um em dez passaria no Luhn por acaso.
   def trechos(letras, cpf)
     sequencias(letras).filter_map do |grupos|
-      next if grupos.first.first.positive? && letras[grupos.first.first - 1] == '+'
-
-      candidatos(grupos).lazy.filter_map { |parte| achado(parte, cpf) }.first
+      telefone = grupos.first.first.positive? && letras[grupos.first.first - 1] == '+'
+      candidatos(grupos, telefone).lazy.filter_map { |parte| achado(parte, cpf) }.first
     end
   end
 
@@ -48,7 +50,16 @@ module Crm::Ai::NumerosSensiveis
     [parte.first.first, parte.last[1], troca] if troca
   end
 
-  def candidatos(grupos)
+  # Depois de "+", o começo é o telefone: só os finais da sequência que deixam o telefone de fora, primeiro os que vão
+  # até o fim (o cartão inteiro depois do telefone), depois os sem o grupo curto do fim.
+  def candidatos(grupos, telefone)
+    return aparados(grupos) unless telefone
+
+    finais = (1...grupos.size).map { |inicio| grupos[inicio..] }
+    finais + finais.filter_map { |final| final[0...-1] if final.size > 1 && final.last.last.size <= 4 }
+  end
+
+  def aparados(grupos)
     lista = [grupos]
     return lista if grupos.size < 2
 
@@ -101,9 +112,11 @@ module Crm::Ai::NumerosSensiveis
       fim = inicio
       fim += 1 while digito?(letras[fim])
       grupos << [inicio, fim, letras[inicio...fim].join]
-      break unless SEPARADORES.include?(letras[fim]) && digito?(letras[fim + 1])
+      proximo = fim
+      proximo += 1 while proximo - fim < MAX_SEPARADORES && SEPARADORES.include?(letras[proximo])
+      break if proximo == fim || !digito?(letras[proximo])
 
-      inicio = fim + 1
+      inicio = proximo
     end
     grupos
   end
