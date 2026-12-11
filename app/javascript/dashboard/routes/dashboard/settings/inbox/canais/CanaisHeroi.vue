@@ -4,6 +4,8 @@
 // "Comece por aqui" logo abaixo, com o botão que resolve.
 defineProps({
   frase: { type: String, required: true },
+  // #3649: o nome pequeno em cima da frase. Na lista é "Canais de atendimento"; em Adicionar canal, o nome dessa tela.
+  rotulo: { type: String, default: '' },
 });
 </script>
 
@@ -30,7 +32,7 @@ defineProps({
             class="inline-flex items-center gap-2 text-sm font-semibold text-n-blue-6 dark:text-n-blue-11"
           >
             <span class="i-lucide-messages-square size-4" aria-hidden="true" />
-            {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
+            {{ rotulo || $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
           </span>
           <h1
             data-titulo-da-tela

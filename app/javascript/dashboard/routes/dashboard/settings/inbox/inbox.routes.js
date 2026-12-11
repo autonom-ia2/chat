@@ -1,6 +1,7 @@
 import { FEATURE_FLAGS } from '../../../../featureFlags';
 import { frontendURL } from '../../../../helper/URLHelper';
 import { INBOX_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import store from 'dashboard/store';
 
 const ChannelFactory = () => import('./ChannelFactory.vue');
 const SettingsContent = () => import('../Wrapper.vue');
@@ -9,7 +10,8 @@ const SettingsWrapper = () => import('../SettingsWrapper.vue');
 const InboxHome = () => import('./canais/CanaisDeAtendimentoPorta.vue');
 const Settings = () => import('./Settings.vue');
 const InboxChannel = () => import('./InboxChannels.vue');
-const ChannelList = () => import('./ChannelList.vue');
+// #3649: a porta escolhe a escolha nova do canal (flag adicionar_canal_novo) ou a grade de sempre.
+const ChannelList = () => import('./canais/adicionar/EscolhaDoCanalPorta.vue');
 const AddAgents = () => import('./AddAgents.vue');
 const FinishSetup = () => import('./FinishSetup.vue');
 
@@ -40,6 +42,17 @@ export default {
       path: frontendURL('accounts/:accountId/settings/inboxes'),
       component: SettingsContent,
       props: params => {
+        // #3649: a escolha nova do canal traz o próprio topo (o herói e o "voltar"); sem o cabeçalho "Caixas de Entrada".
+        // Lido na renderização, acompanha a conta quando ela chega depois do F5.
+        if (
+          params.name === 'settings_inbox_new' &&
+          store.getters['accounts/isFeatureEnabledonAccount'](
+            Number(params.params.accountId),
+            FEATURE_FLAGS.ADICIONAR_CANAL_NOVO
+          )
+        ) {
+          return { headerTitle: '', icon: '', showBackButton: false };
+        }
         const showBackButton = params.name !== 'settings_inbox_list';
         const fullWidth = params.name === 'settings_inbox_show';
         return {

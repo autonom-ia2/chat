@@ -60,6 +60,41 @@ describe CallFinder do
     end
   end
 
+  # #3606 (P4): a ligação que a agente de IA atendeu não tem pessoa da equipe; quem vê a conversa vê a ligação.
+  describe 'ligação que a agente de IA atendeu' do
+    let!(:da_ia) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                    accepted_by_agent: nil, status: 'completed', meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => 7 })
+    end
+    let!(:de_pessoa) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact, accepted_by_agent: agent)
+    end
+
+    it 'aparece para o agente que vê a conversa, junto com as que ele atendeu, e a contagem bate com a lista' do
+      result = perform(agent)
+      expect(result[:calls].map(&:id)).to contain_exactly(da_ia.id, de_pessoa.id)
+      expect(result[:count]).to eq(2)
+    end
+
+    it 'não aparece para o agente sem acesso à caixa da conversa' do
+      sem_caixa = create(:user, account: account, role: :agent)
+
+      expect(perform(sem_caixa)[:calls]).to be_empty
+    end
+
+    it 'a perdida, sem agente de IA nem pessoa, continua fora para o agente' do
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                    accepted_by_agent: nil, status: 'no_answer')
+
+      expect(perform(agent)[:calls].map(&:id)).to contain_exactly(da_ia.id, de_pessoa.id)
+    end
+
+    it 'o filtro agente_ia deixa só as da agente de IA' do
+      expect(perform(admin, agente_ia: 'true')[:calls].map(&:id)).to contain_exactly(da_ia.id)
+      expect(perform(agent, agente_ia: 'true')[:calls].map(&:id)).to contain_exactly(da_ia.id)
+    end
+  end
+
   describe 'ringing calls' do
     let(:other_agent) { create(:user, account: account, role: :agent) }
     let(:other_inbox) { create(:channel_twilio_sms, :with_voice, account: account).inbox }

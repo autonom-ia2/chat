@@ -120,8 +120,19 @@ module Autonomia::Agents::LinhaDoTempo
     conversaram, sem_conversa = recentes.partition { |call| conversou?(call) }
     calls = conversaram.first(MAX_LIGACOES) + sem_conversa.first(MAX_SEM_CONVERSA)
     agentes = nomes_dos_agentes(calls, conversation.account_id, agent)
-    calls.map { |call| [call.created_at, [cabeca(call, agentes), resumo(call)].compact.join(' ')] }
+    calls.map { |call| [call.created_at, linha(call, agentes)] }
   end
+
+  # O texto de uma ligação encerrada: quem ligou ou atendeu, quanto durou e o resumo (ou as últimas falas). Nunca vazio.
+  # Também é o que a IA do CRM e a da Automação leem da ligação (Crm::Ai::Ligacoes, #3637).
+  def linha(call, agentes)
+    [cabeca(call, agentes), resumo(call)].compact.join(' ')
+  end
+
+  # Só o que veio do cliente na ligação: do resumo pronto, só o que ele quis (o combinado pode trazer a oferta do
+  # atendente: "enviar proposta de R$ 350"); sem resumo, só as falas do cliente; nil sem nada. É o que a memória do CRM
+  # aceita como prova (Crm::Memoria::Normal, #3637): a fala do atendente é eco nosso, nunca prova fato.
+  def do_cliente(call) = resumo(call, so_do_cliente: true)
 
   # O nome de cada agente que atendeu uma das ligações, numa consulta só; o próprio agente é "você".
   def nomes_dos_agentes(calls, account_id, agent)
@@ -184,13 +195,19 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # O resumo pronto (Waha::Ligacoes::Resumo) ou, sem ele, as últimas falas guardadas.
-  def resumo(call)
+  def resumo(call, so_do_cliente: false)
     pronto = call.meta.to_h['resumo'].to_h
-    return falas(call) unless pronto['estado'] == 'pronto'
+    return falas(call, so_do_cliente: so_do_cliente) unless pronto['estado'] == 'pronto'
 
     quis = citado(pronto['quis'].to_s.squish.delete_suffix('.'))
-    combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.'))
+    combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.')) unless so_do_cliente
     [("O cliente quis: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
+  end
+
+  def guardadas(call, so_do_cliente)
+    meta = call.meta.to_h
+    todas = Array(meta['falas']).presence || Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
+    so_do_cliente ? todas.select { |fala| fala['lado'] == 'cliente' } : todas
   end
 
   # O texto de alguém, entre aspas (JSON), ou nil quando vazio.
@@ -200,11 +217,9 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # As últimas falas (as guardadas depois da ligação ou, da agente, as ao vivo), cortadas pelo começo: o fim da
-  # ligação é o que ficou combinado.
-  def falas(call)
-    meta = call.meta.to_h
-    guardadas = Array(meta['falas']).presence || Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
-    texto = guardadas.last(MAX_FALAS).filter_map do |fala|
+  # ligação é o que ficou combinado. so_do_cliente: só as do cliente.
+  def falas(call, so_do_cliente: false)
+    texto = guardadas(call, so_do_cliente).last(MAX_FALAS).filter_map do |fala|
       dito = fala['texto'].to_s.squish.presence
       "#{fala['lado'] == 'cliente' ? 'Cliente' : 'Atendente'}: #{dito}" if dito
     end.join(' / ')

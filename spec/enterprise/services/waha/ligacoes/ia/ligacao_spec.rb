@@ -30,4 +30,22 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(streams_da_fala).to contain_exactly(membro.pubsub_token, admin.pubsub_token)
     expect(call.reload.meta['falas_ao_vivo']).to eq([{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 3 }])
   end
+
+  # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
+  it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
+    bia = criar_principal(account, nome: 'Bia')
+    ligacao = described_class.new(call, bia, 'chave-de-teste')
+    antes = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'antes')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    ligacao.sessao
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
+
+    primeira = ligacao.mensagens_novas
+
+    expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
+    expect(primeira.size).to eq(1)
+    expect(primeira.first[:content].first[:text]).to include('"durante"')
+    expect(ligacao.mensagens_novas).to be_empty
+  end
 end

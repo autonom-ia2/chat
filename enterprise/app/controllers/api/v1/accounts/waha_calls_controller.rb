@@ -12,7 +12,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   TAMANHO_DO_REF = 64
 
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin] + ESPERA_E_PASSAGEM
+  before_action :set_call, only: %i[accept reject terminate audio_token agente segurar_agente resumir avisar_admin] + ESPERA_E_PASSAGEM
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
   before_action :set_inbox, only: %i[chave mudar_chave mudar_limite musica trocar_musica apagar_musica]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite trocar_musica apagar_musica]
@@ -76,14 +76,23 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     agente = decisao.quem_atende
     return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
 
-    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
+    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id, agora: true)
     head :accepted
   end
 
-  # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já
+  # "Vou atender no celular" (#3606, E1): a agente de IA espera a pessoa pegar o celular. `agente_ate` (epoch, s) é a
+  # hora em que ela atende, para o cartão contar. 409 quando a ligação já parou de tocar ou a agente já foi chamada.
+  def segurar_agente
+    ate = Waha::Ligacoes::Ia::Decisao.new(@call).segurar!
+    return render json: { error: 'not_ringing' }, status: :conflict if ate.nil?
+
+    render json: { agente_ate: ate }
+  end
+
+  # #3508: "Tentar de novo" o resumo da ligação gravada ou, sem gravação, das falas da agente de IA (#3606). O que já
   # tem resumo, ou está sendo feito agora, não começa outro: a conta pagaria duas vezes.
   def resumir
-    return head :unprocessable_entity unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(@call))
+    return head :unprocessable_entity unless Waha::Ligacoes::Resumo.pode_refazer?(@call)
     return head :conflict if Waha::Ligacoes::Resumo.feito_ou_fazendo?(@call)
 
     Waha::Ligacoes::Resumo.new(@call).marcar!(estado: 'fazendo')
@@ -230,9 +239,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { error: 'already_accepted', accepted_by_agent_name: nome }, status: :conflict
   end
 
-  def render_unknown_state
-    render json: { error: 'unknown_state' }, status: :unprocessable_entity
-  end
+  def render_unknown_state = render(json: { error: 'unknown_state' }, status: :unprocessable_entity)
 
   # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326).
   def render_nao_ligou(erro)
@@ -251,7 +258,5 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
   end
 
-  def render_ended
-    render json: { error: 'already_ended' }, status: :conflict
-  end
+  def render_ended = render(json: { error: 'already_ended' }, status: :conflict)
 end

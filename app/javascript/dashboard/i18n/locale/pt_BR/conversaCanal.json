@@ -1104,7 +1104,8 @@
         "AUDIO": "Áudio de {nome}",
         "SUA_MENSAGEM": "Sua mensagem",
         "SEU_AUDIO": "Seu áudio",
-        "NOTA": "Nota interna"
+        "NOTA": "Nota interna",
+        "LIGACAO": "Ligação"
       },
       "VOLTAR_AOS_RESULTADOS": "Voltar aos resultados de “{texto}”"
     },

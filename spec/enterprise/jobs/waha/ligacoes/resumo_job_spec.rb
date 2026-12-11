@@ -69,6 +69,8 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
 
     expect { described_class.perform_now(call.id, 0, 1) }.not_to change(Notification, :count)
     expect { described_class.perform_now(call.id, 0, described_class::SEM_CREDITO_TENTATIVAS) }.not_to have_enqueued_job(described_class)
+    # Depois de um dia, não fica "sem crédito" para sempre: "Não deu", com o caminho de tentar de novo (#3606).
+    expect(estado).to eq('nao_deu')
   end
 
   it 'chave recusada: para e avisa, sem tentar de novo' do
@@ -125,6 +127,27 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
 
       described_class.perform_now(call.id, 0, 1, 'nova')
       expect(resumo).to have_received(:perform)
+    end
+  end
+
+  # #3637: com o resumo pronto, a ligação passa pelo opt-out da primeira resposta à campanha; sem resumo, não.
+  describe 'o opt-out da campanha' do
+    before { allow(CampaignJourney::OptOutReply).to receive(:ligacao_resumida) }
+
+    it 'resumo pronto: avisa o opt-out com a ligação' do
+      allow(resumo).to receive(:perform) { resumo.marcar!(estado: 'pronto', quis: 'Cotar seguro auto') }
+
+      described_class.perform_now(call.id)
+
+      expect(CampaignJourney::OptOutReply).to have_received(:ligacao_resumida).with(call)
+    end
+
+    it 'resumo que não saiu: não avisa' do
+      falha(Waha::Ligacoes::Resumo::Parou.new('sem_chave'))
+
+      described_class.perform_now(call.id)
+
+      expect(CampaignJourney::OptOutReply).not_to have_received(:ligacao_resumida)
     end
   end
 end

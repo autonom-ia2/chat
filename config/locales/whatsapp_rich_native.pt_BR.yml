@@ -15,6 +15,15 @@ pt_BR:
       painel_atendida: "Ligação atendida por %{nome}"
       painel_caiu: "A ligação caiu · %{nome}"
       painel_feita: "Ligação feita por %{nome}"
+      leitura:
+        ligacao: "Ligação"
+        quis: "O cliente quis: %{texto}"
+        combinado: "Ficou combinado: %{texto}"
+        ultimas_falas: "Últimas falas da ligação:"
+        cliente: "Cliente"
+        atendente: "Atendente"
+        menos_de_um_minuto: "menos de 1 min"
+        minutos: "%{minutos} min"
     hidden:
       reaction: "Reação registrada na mensagem"
       edit: "Edição registrada na mensagem"

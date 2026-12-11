@@ -31,6 +31,11 @@
 # da execução), nunca menos que as `max_mensagens` de sempre e no máximo `teto`, as mais recentes. As do período que o
 # teto deixou de fora viram `omitted_older_messages`, para a IA saber que houve corte. Sem ele, igual.
 #
+# Ligações (#3637): nas mensagens do cliente e nas dos dois lados, cada ligação encerrada entra como um item, na ordem do
+# tempo e dentro da mesma janela, com o texto da memória dos agentes (Crm::Ai::Ligacoes): quem atendeu, quanto durou, o
+# que o cliente quis e o que ficou combinado. A linha já diz que é uma ligação, então vai sem "Customer"/"Team" na frente;
+# com `papeis`, leva a hora e "Phone call" (Crm::Ai::FatosDaConversa::Rotulo#da_ligacao). Conversa sem ligação: igual.
+#
 # `anuncio: true` (#2558): o card leva o anúncio de origem do formulário da Meta (formulário, anúncio e campanha em
 # metadata.meta_lead_form). Sem ele, só a hora da captura (Crm::MetaAds::LeadForms::Answers): fechado por padrão. Só a
 # resposta de opção fechada recebe o anúncio, pela chave do responsável (Crm::AnuncioDeOrigem.ve?): a rodada do Decisor
@@ -258,11 +263,19 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
   # #2500: com `fuso`, cada texto começa pela data e hora da mensagem nesse fuso, para a IA resolver "ontem" e
   # "sexta passada". Sem ele (o Decisor), o texto vai como sempre foi.
   def textos(lista, com_autor: false)
+    ligacoes.carregar(lista)
     com_texto = lista.map { |mensagem| [mensagem, texto_de(mensagem)] }.reject { |(_, texto)| texto.empty? }
     com_texto.each_with_index.map do |(mensagem, inteiro), posicao|
       texto = inteiro.first(posicao < com_texto.size - MAX_MENSAGENS ? @max_caracteres_anteriores : MAX_CARACTERES)
-      com_data(mensagem, com_autor || email_autoria.de(mensagem) ? "#{quem(mensagem)}: #{texto}" : texto)
+      com_data(mensagem, com_autor?(mensagem, com_autor) ? "#{quem(mensagem)}: #{texto}" : texto)
     end
+  end
+
+  # A linha da ligação (#3637) já diz que é uma ligação e quem atendeu: sem autor na frente, a não ser com `papeis`.
+  def com_autor?(mensagem, com_autor)
+    return com_autor && @rotulo.present? if ligacoes.ligacao?(mensagem)
+
+    com_autor || email_autoria.de(mensagem).present?
   end
 
   def com_data(mensagem, texto)
@@ -270,13 +283,19 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
   end
 
   def texto_de(mensagem)
+    return ligacoes.texto(mensagem) if ligacoes.ligacao?(mensagem)
+
     texto = email_autoria.texto(mensagem).strip
     return texto unless @com_midia
 
     [texto, *mensagem.attachments.map { |anexo| Crm::Ai::TextoDaMidia.lido(anexo) }].compact_blank.join("\n")
   end
 
-  def quem(mensagem) = @rotulo ? @rotulo.de(mensagem, autor(mensagem)) : autor(mensagem)
+  def quem(mensagem)
+    return autor(mensagem) unless @rotulo
+
+    ligacoes.ligacao?(mensagem) ? @rotulo.da_ligacao(mensagem) : @rotulo.de(mensagem, autor(mensagem))
+  end
 
   # #1807: e-mail de outro endereço que não o do cliente diz quem escreveu, sem o endereço (o e-mail não vai ao Jev).
   def autor(mensagem)
@@ -287,14 +306,23 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
 
   def email_autoria = (@email_autoria ||= Crm::Email::Autoria.new(conversation&.account))
 
+  def ligacoes = (@ligacoes ||= Crm::Ai::Ligacoes::Leitura.new(conversation&.account_id))
+
   def recebidas
-    ultimas(conversation&.messages&.incoming, periodo: true)
+    ultimas(com_ligacoes(%i[incoming]), periodo: true)
   end
 
   def dos_dois_lados
-    escopo = conversation&.messages&.where(message_type: %i[incoming outgoing], private: false)
+    escopo = com_ligacoes(%i[incoming outgoing])&.where(private: false)
     escopo = escopo&.where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed]) if @rotulo
     ultimas(escopo, periodo: true)
+  end
+
+  # #3637: as mensagens desses tipos e as linhas das ligações encerradas da conversa.
+  def com_ligacoes(tipos)
+    return if conversation.nil?
+
+    Crm::Ai::Ligacoes.com_linhas(conversation.messages, conversation.account_id, conversation.id, tipos: tipos)
   end
 
   # `periodo` (G67): só as mensagens ao cliente e dele leem o período; as notas seguem na janela de sempre.

@@ -5,6 +5,8 @@
 // O cartão é uma subgrade da grade de fora (grid-rows-subgrid), em três faixas: quem é o canal; o que aconteceu e o botão
 // que resolve; o selo. Assim o texto, o botão e o selo caem na mesma altura em todos os cartões da fileira, mesmo
 // quando um tem o número e o outro não, ou quando uma frase quebra em mais linhas.
+// A coluna do cartão é grid-cols-1 (minmax(0, 1fr)): sem ela a coluna seria "auto" e cresceria até o nome inteiro, que
+// não quebra, empurrando o "⋯" e a seta para fora do cartão. Com ela o nome encurta com reticências.
 // Teclado do menu no padrão WAI-ARIA: Enter/Espaço/↓ abrem e focam o primeiro item, ↑/↓ andam, Esc fecha e volta o foco.
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -99,7 +101,7 @@ const apagar = () => {
 
 <template>
   <li
-    class="relative grid p-5 transition grid-rows-subgrid row-span-3 gap-y-0 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset hover:shadow-md focus-within:shadow-md"
+    class="relative grid grid-cols-1 p-5 transition grid-rows-subgrid row-span-3 gap-y-0 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset hover:shadow-md focus-within:shadow-md"
     :class="
       comProblema && !emConserto
         ? 'ring-n-ruby-6 hover:ring-n-ruby-8'
@@ -131,7 +133,7 @@ const apagar = () => {
           :id="`${id}-tipo`"
           class="flex flex-col min-w-0 text-sm text-n-slate-11"
         >
-          <span class="truncate" data-tipo>{{ tipo }}</span>
+          <span class="break-words" data-tipo>{{ tipo }}</span>
           <bdi
             v-if="exibicao.endereco"
             dir="auto"

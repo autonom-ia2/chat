@@ -8,6 +8,10 @@ class Waha::Ligacoes::Ia::Ligacao
   PONTE_FIM = 'ponte_fim'.freeze
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
+  # A última mensagem da conversa que a instrução da ligação já leu (#3606 C4): o que chega depois vai para a voz durante a
+  # ligação e, o que ficou sem resposta, para o turno de depois (Voz::DepoisDaLigacao).
+  DESDE = 'mensagens_desde'.freeze
+  MENSAGENS_POR_VEZ = 10
 
   attr_reader :call, :agent, :chave
 
@@ -28,11 +32,13 @@ class Waha::Ligacoes::Ia::Ligacao
     @call = call
     @agent = agent
     @chave = chave
-    @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation)
+    @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation, call: call)
     @custo = 0.0
   end
 
   def sessao
+    @vista = @call.conversation.messages.maximum(:id).to_i
+    @call.merge_meta!(DESDE => @vista)
     instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
     Sessao.configurar(agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas)
   end
@@ -75,6 +81,32 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
+  # As mensagens que o cliente mandou desde a última olhada, já como itens da Realtime (Voz::ChegouNaLigacao). Uma
+  # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
+  def mensagens_novas
+    novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
+                 .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
+    return [] if novas.empty?
+
+    @vista = novas.last.id
+    novas.flat_map { |mensagem| itens_da(mensagem) }
+  end
+
+  # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
+  # a responde depois da ligação.
+  def itens_da(mensagem)
+    Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent)
+  rescue StandardError => e
+    Rails.logger.warn("[voz] mensagem não chegou à ligação call=#{@call.id} message=#{mensagem.id} #{e.class}")
+    []
+  end
+
+  # A ligação terminou bem (a agente se despediu ou o cliente desligou): o turno de depois manda por escrito o combinado e
+  # responde o que o cliente escreveu durante ela. O fim ruim pede o turno pelo FimRuim.
+  def depois
+    Autonomia::Agents::Voz::DepoisDaLigacao.pedir(@call)
+  end
+
   def custo(modelo, usage)
     return if usage.blank?
 
@@ -101,6 +133,13 @@ class Waha::Ligacoes::Ia::Ligacao
 
   def saudacao_deu_certo
     Autonomia::Agents::Voz::Parada.limpar(@call.account_id)
+  end
+
+  # A ligação que a agente de IA atendeu, já terminada, com as falas guardadas (#3606): o resumo sai delas, sem a
+  # gravação. A que ainda está em curso ganharia um resumo do começo, e o fim (Fim.pedir_o_resumo_das_falas) não pediria outro.
+  def self.terminou_com_falas?(call)
+    meta = call.meta.to_h
+    call.terminal? && meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && meta[FALAS].present?
   end
 
   def self.contar_que_nao_atendeu(call, agent, motivo)

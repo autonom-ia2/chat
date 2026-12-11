@@ -24,6 +24,16 @@ json.inbox do
   json.medium call.inbox.channel.try(:medium)
 end
 
+# #3606 (P4): a agente de IA que atendeu (sem pessoa da equipe): o nome vem carregado pelo controller, uma vez por página.
+agente_ia_id = call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA]
+agente_ia_nome = local_assigns.fetch(:agentes_ia, {})[agente_ia_id] if agente_ia_id
+if agente_ia_nome
+  json.agente_ia do
+    json.id agente_ia_id
+    json.name agente_ia_nome
+  end
+end
+
 if call.accepted_by_agent
   json.agent do
     json.id call.accepted_by_agent.id

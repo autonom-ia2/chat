@@ -147,3 +147,68 @@ describe('GavetaLigacoes e a origem da voz (#3622)', () => {
     );
   });
 });
+
+// #3606 C1 — "Depois da ligação, mandar no WhatsApp o que ficou combinado" (`escreve_depois`): opção do dono,
+// desligada por padrão, só à vista quando o agente atende alguma ligação.
+describe('GavetaLigacoes e o combinado por escrito (#3606)', () => {
+  beforeEach(() => gravar.mockClear());
+
+  const caixa = wrapper =>
+    wrapper.get('[data-escreve-depois] [role="checkbox"]');
+  const salvar = async wrapper => {
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+  };
+
+  it('da primeira vez vem desmarcada e grava escreve_depois: false', async () => {
+    const wrapper = montar(null);
+    expect(caixa(wrapper).attributes('aria-checked')).toBe('false');
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({ escreve_depois: false })
+    );
+  });
+
+  it('marcar grava escreve_depois: true', async () => {
+    const wrapper = montar(null);
+    await caixa(wrapper).trigger('click');
+    expect(caixa(wrapper).attributes('aria-checked')).toBe('true');
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({ escreve_depois: true })
+    );
+  });
+
+  it('a regra gravada com a opção abre marcada, e desmarcar grava false', async () => {
+    const wrapper = montar({
+      inbound: true,
+      answer: { business_hours: 'now', outside: 'now', rings: 4 },
+      escreve_depois: true,
+    });
+    expect(caixa(wrapper).attributes('aria-checked')).toBe('true');
+    await caixa(wrapper).trigger('click');
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({ escreve_depois: false })
+    );
+  });
+
+  it('a caixa é descrita pela dica (o que vale mesmo sem marcar)', () => {
+    const wrapper = montar(null);
+    const dica = caixa(wrapper).attributes('aria-describedby');
+    expect(
+      wrapper.get(`[data-escreve-depois] [id="${dica}"]`).text()
+    ).toContain('DEPOIS_DICA');
+  });
+
+  it('com "Não atende" no horário e fora dele, a seção some', () => {
+    const wrapper = montar({
+      inbound: false,
+      answer: { business_hours: 'never', outside: 'never', rings: 4 },
+    });
+    expect(wrapper.find('[data-escreve-depois]').exists()).toBe(false);
+  });
+});

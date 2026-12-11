@@ -18,10 +18,16 @@ module Autonomia::Agents::Voz::AvisoAEquipe
   end
 
   # [avisou, anotou]: se a equipe foi avisada e se a nota DESTE pedido entrou na conversa (sem aviso, a agente só diz
-  # que o pedido "ficou registrado" quando a nota dele existe).
-  def avisar_e_anotar(agent:, conversation:, reason:, motivo: nil)
+  # que o pedido "ficou registrado" quando a nota dele existe). `nota`: o texto pronto da nota, no lugar do pedido de
+  # pessoa (o turno de depois da ligação, #3606: "Combinado na ligação: …", ou o cliente que ficou sem resposta).
+  def avisar_e_anotar(agent:, conversation:, reason:, motivo: nil, nota: nil)
     avisou = avisar_quem_cuida(agent, conversation, reason)
-    [avisou, anotar(agent, conversation, motivo).present?]
+    [avisou, anotar(agent, conversation, nota.presence || pedido_de_pessoa(motivo)).present?]
+  end
+
+  def pedido_de_pessoa(motivo)
+    motivo = motivo.to_s.squish
+    format(NOTA, motivo: motivo) if motivo.present?
   end
 
   def avisar_quem_cuida(agent, conversation, reason)
@@ -78,14 +84,13 @@ module Autonomia::Agents::Voz::AvisoAEquipe
   end
 
   # Nunca levanta: a nota não pode impedir o aviso à equipe.
-  def anotar(agent, conversation, motivo)
-    motivo = motivo.to_s.squish
-    return if motivo.empty?
+  def anotar(agent, conversation, texto)
+    return if texto.blank?
 
     agent_inbox = Autonomia::Agents::AgentInbox.kept.find_by(agent: agent, inbox_id: conversation.inbox_id)
     Messages::MessageBuilder.new(
       nil, conversation,
-      ActionController::Parameters.new(content: format(NOTA, motivo: motivo), message_type: 'outgoing', private: true,
+      ActionController::Parameters.new(content: texto, message_type: 'outgoing', private: true,
                                        sender_type: 'AgentBot', sender_id: agent_inbox&.agent_bot_id,
                                        content_attributes: { MARCA_DA_NOTA => true })
     ).perform

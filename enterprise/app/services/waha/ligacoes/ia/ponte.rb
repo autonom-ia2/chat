@@ -11,12 +11,15 @@
 #    por escrito. O áudio do motor que cai volta com senha nova enquanto o motor disser que a ligação segue,
 #    por até 30 s. Enquanto a ligação está em curso, a ponte renova o sinal de vida dela (SinalDeVida): se o processo
 #    morrer sem chegar ao fim, a varredura (SemPonte) encerra a ligação.
+# 5. O que o cliente escreve no WhatsApp durante a ligação vai para a voz (MensagensNaLigacao, #3606 C4). Depois do fim,
+#    o turno de depois (Voz::DepoisDaLigacao) manda por escrito o combinado e responde o que ficou sem resposta.
 #
 # Tudo que toca o Rails sai do laço para uma thread (`fora_do_laco`): as conexões do ActiveRecord são por thread, e
 # duas fibras na mesma thread disputariam a mesma conexão.
 class Waha::Ligacoes::Ia::Ponte
   include Waha::Ligacoes::Ia::EventosDaRealtime
   include Waha::Ligacoes::Ia::SaudacaoDaRealtime
+  include Waha::Ligacoes::Ia::MensagensNaLigacao
 
   Audio = Waha::Ligacoes::Ia::Audio
   Conexao = Waha::Ligacoes::Ia::Conexao
@@ -93,7 +96,7 @@ class Waha::Ligacoes::Ia::Ponte
     fala('agente', @fala_da_saudacao)
     @acabou = Async::Notification.new
     tarefa = Async::Task.current
-    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_openai manter_vivo].map { |parte| em_paralelo(tarefa, parte) }
+    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_openai manter_vivo vigiar_mensagens].map { |parte| em_paralelo(tarefa, parte) }
     @acabou.wait unless @fim
   ensure
     Array(@filhas).each(&:stop)
@@ -208,10 +211,10 @@ class Waha::Ligacoes::Ia::Ponte
 
   # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente, e o fim
   # ruim vale mesmo se o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o
-  # FimRuim só age uma vez por ligação.
+  # FimRuim só age uma vez por ligação. O fim bom pede o turno de depois aqui; o ruim, pelo FimRuim (#3606 C1/C4).
   def desligar_conforme_o_fim
-    return if @fim == :cliente
-    return @ligacao.desligar(DESLIGOU) if @fim == :despedida && @cliente_falou
+    return @ligacao.depois if @fim == :cliente
+    return @ligacao.desligar(DESLIGOU).tap { @ligacao.depois } if @fim == :despedida && @cliente_falou
 
     motivo = motivo_ruim
     case motivo

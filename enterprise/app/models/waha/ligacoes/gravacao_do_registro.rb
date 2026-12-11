@@ -23,7 +23,10 @@ module Waha::Ligacoes::GravacaoDoRegistro
     resumo = Waha::Ligacoes::Resumo.visivel(self)&.except('cadeia')
     # #3530: o administrador já foi avisado de que a agente de IA não pôde atender (a linha diz "Avisamos…").
     admin_avisado = (true if dados[Waha::Ligacoes::AvisoAoAdmin::MARCA].present?)
-    { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'], admin_avisado: admin_avisado }.compact
+    # #3606 (P6): `falas_ao_vivo` é o que a agente de IA e o cliente disseram, para quem abre a conversa no meio ou
+    # depois da ligação ("Tudo o que foi dito"), com ou sem gravação.
+    { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'],
+      falas_ao_vivo: dados[Waha::Ligacoes::Ia::Ligacao::FALAS].presence, admin_avisado: admin_avisado }.compact
   end
 
   private

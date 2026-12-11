@@ -175,6 +175,30 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 
+  it('#3606 C6: o toque traz a dona da conversa, e o aviso da agente a mantém ou troca', () => {
+    ligacoes.tocou(
+      toque(1, { agente: 'Bia', agente_dona: 'Marina', agente_dona_id: 9 })
+    );
+    expect(ligacoes.ligacoes[0]).toMatchObject({ dona: 'Marina', donaId: 9 });
+
+    ligacoes.agenteVaiAtender({ id: 1, agente: 'Bia', segundos: 20 });
+    expect(ligacoes.ligacoes[0].dona).toBe('Marina');
+
+    ligacoes.agenteVaiAtender({
+      id: 1,
+      agente: 'Bia',
+      segundos: 20,
+      dona: 'Ana',
+    });
+    expect(ligacoes.ligacoes[0].dona).toBe('Ana');
+
+    ligacoes.tocou(toque(2));
+    expect(ligacoes.ligacoes.find(l => l.id === 2)).toMatchObject({
+      dona: '',
+      donaId: null,
+    });
+  });
+
   it('#3530: conta os toques até a agente de IA e mostra quem atendeu quando é ela', () => {
     ligacoes.tocou(toque(1));
     const antes = Date.now();
@@ -203,7 +227,7 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 
-  it('#3530: guarda as falas ao vivo por ligação e solta no fim', () => {
+  it('#3530/#3606: guarda as falas ao vivo por ligação e mantém depois do fim', () => {
     ligacoes.fala({
       id: 1,
       call_id: 'abc',
@@ -226,7 +250,7 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
 
     ligacoes.terminou({ id: 1, call_id: 'abc', end_reason: 'agent_hangup' });
 
-    expect(ligacoes.falas.abc).toBeUndefined();
+    expect(ligacoes.falas.abc).toHaveLength(2);
   });
 });
 

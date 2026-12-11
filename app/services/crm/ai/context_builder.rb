@@ -88,6 +88,7 @@ module Crm
         return {} unless anterior
 
         mensagens = Crm::Ai::PedidoAnterior.mensagens(anterior, fora: recent_records.map(&:id))
+        ligacoes.carregar(mensagens)
         { previous_card: Crm::Ai::PedidoAnterior.payload(anterior).merge(messages: mensagens.map { |m| format_message(m, numerar: false) }) }
       end
 
@@ -170,7 +171,17 @@ module Crm
       def espera_do_cliente
         return {} unless fatos_da_ordem?
 
-        { customer_waiting_since: FatosDaConversa.cliente_espera_desde(recent_records.map { |m| [m.conversation_id, role_for(m), m.created_at] }) }
+        trios = recent_records.filter_map { |m| (papel = papel_na_espera(m)) && [m.conversation_id, papel, m.created_at] }
+        { customer_waiting_since: FatosDaConversa.cliente_espera_desde(trios) }
+      end
+
+      # #3637: a ligação atendida responde o cliente (acaba a espera); a que ele fez sem ninguém atender é a vez dele, como
+      # uma mensagem; a nossa que ele não atendeu não muda quem espera.
+      def papel_na_espera(message)
+        return role_for(message) unless ligacoes.ligacao?(message)
+        return Crm::Ai::Ligacoes::PAPEL if ligacoes.atendida?(message)
+
+        'customer' if ligacoes.call(message).incoming?
       end
 
       def fatos_da_ordem?
@@ -253,10 +264,21 @@ module Crm
       end
 
       def recent_records
-        @recent_records ||= conversation_ids.flat_map { |conversation_id| latest_for(conversation_id) }
+        @recent_records ||= conversation_ids.flat_map { |conversation_id| ate_o_fim(latest_for(conversation_id).to_a) }
                                             .sort_by(&:id)
                                             .last(MAX_MESSAGES_CAP)
       end
+
+      # #3637: as ligações encerradas entram como itens da conversa (Crm::Ai::Ligacoes), lidas de uma vez por conversa.
+      # Com `ate` (#1920), só a ligação que já tinha terminado naquele instante: a que ainda corria não era fato ainda.
+      def ate_o_fim(mensagens)
+        ligacoes.carregar(mensagens)
+        return mensagens unless @ate
+
+        mensagens.reject { |message| ligacoes.ligacao?(message) && ligacoes.fim(message) > @ate }
+      end
+
+      def ligacoes = (@ligacoes ||= Crm::Ai::Ligacoes::Leitura.new(@card.account_id))
 
       # reorder (not order) to override Message's default_scope(created_at: :asc), and by id (arrival
       # order) so just-arrived messages/media are always in the recent window even if provider
@@ -267,11 +289,12 @@ module Crm
       # Com `ate` (#1920) o status lido é o de agora, não o daquele instante (a coluna não guarda histórico): aceito,
       # porque mensagem que falhou não chegou ao cliente e não serve de evidência do que ele disse.
       # A mensagem trazida do histórico (#3326) fica fora: pela ordem do id, ela ocuparia a janela como se fosse a mais nova.
+      # #3637: das atividades, só a linha da ligação encerrada (Crm::Ai::Ligacoes.com_linhas).
       def latest_for(conversation_id)
         escopo = Message.sem_importadas.where(conversation_id: conversation_id, private: false)
         escopo = escopo.where(created_at: ..@ate) if @ate
-        escopo.where.not(message_type: :activity)
-              .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
+        escopo = Crm::Ai::Ligacoes.com_linhas(escopo, @card.account_id, conversation_id)
+        escopo.where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
               .includes(:attachments)
               .reorder(id: :desc)
               .limit(janela_por_conversa)
@@ -293,6 +316,8 @@ module Crm
       # #1807 (flag `email_autoria`): e-mail de outro endereço que não o do cliente ganha o aviso na frente e
       # "email_autoria" (outra_pessoa, equipe, automatica); o papel continua `customer` (é a resposta da conversa).
       def format_message(message, numerar: true)
+        return format_ligacao(message, numerar) if ligacoes.ligacao?(message)
+
         forwarded = forwarded_by_team?(message)
         content, marca_do_email = email_autoria.marcar(message, message_content(message).truncate(2000))
         payload = {
@@ -304,6 +329,15 @@ module Crm
         payload[:forwarded] = true if forwarded
         payload.merge!(marca_do_email)
         # Só desambigua a origem quando há mais de uma conversa; senão é ruído no prompt.
+        payload[:conversation_id] = message.conversation_id if conversation_ids.size > 1
+        payload
+      end
+
+      # #3637: a ligação, com o papel "call" e o texto da memória dos agentes (quem atendeu, duração, o que o cliente quis
+      # e o que ficou combinado). Também leva o id local da memória: a ligação prova fato (Crm::Memoria::Origem).
+      def format_ligacao(message, numerar)
+        payload = @numeracao && numerar ? @numeracao.ref_de(message) : {}
+        payload.merge!(role: Crm::Ai::Ligacoes::PAPEL, content: ligacoes.texto(message).truncate(2000), created_at: message.created_at.iso8601)
         payload[:conversation_id] = message.conversation_id if conversation_ids.size > 1
         payload
       end

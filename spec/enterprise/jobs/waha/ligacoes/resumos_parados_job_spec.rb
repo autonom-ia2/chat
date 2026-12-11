@@ -27,4 +27,19 @@ RSpec.describe Waha::Ligacoes::ResumosParadosJob do
     enfileiradas = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == Waha::Ligacoes::ResumoJob }
     expect(enfileiradas.map { |job| job[:args].first }).to contain_exactly(sem_resumo.id, sem_chave.id, parcial_que_nao_deu.id, presa_fazendo.id)
   end
+
+  # #3606 (P6): a ligação da agente de IA se resume pelas falas, sem gravação.
+  it 'refaz também o resumo da ligação da agente de IA sem gravação, pelas falas' do
+    falas = [{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 1 }]
+    da_ia = create(:call, conversation: conversation, provider: :waha, status: 'completed',
+                          meta: { 'agente_ia' => 7, 'falas_ao_vivo' => falas, 'resumo' => { 'estado' => 'sem_chave' } })
+    create(:call, conversation: conversation, provider: :waha, status: 'completed', meta: { 'agente_ia' => 7 })
+    # Ainda em curso: o resumo sai no fim, com a ligação inteira.
+    create(:call, conversation: conversation, provider: :waha, status: 'in_progress', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => falas })
+
+    described_class.perform_now(account.id)
+
+    enfileiradas = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == Waha::Ligacoes::ResumoJob }
+    expect(enfileiradas.map { |job| job[:args].first }).to contain_exactly(da_ia.id)
+  end
 end

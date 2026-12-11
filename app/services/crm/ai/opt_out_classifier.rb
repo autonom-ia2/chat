@@ -17,6 +17,9 @@ class Crm::Ai::OptOutClassifier
   EFFORT = Crm::Ai::Config::CLASSIFY_REASONING_EFFORT
   TIMEOUT = 30
   MAX_TEXT = 1000
+  # O resumo da ligação (#3637): o que o cliente quis e o que ficou combinado, até 600 caracteres cada
+  # (Waha::Ligacoes::Resumo::MAX_TEXTO), inteiros: o pedido de parar costuma estar no fim.
+  MAX_RESUMO = 1500
   DECISIONS = %w[sim nao nao_se_aplica].freeze
   MOTIVOS = %w[pedido_explicito_de_parar recusa_de_contato resposta_ao_assunto ambigua sem_texto_interpretavel].freeze
   INSTRUCTIONS = <<~TEXT.freeze
@@ -37,16 +40,18 @@ class Crm::Ai::OptOutClassifier
 
   # previous_message: quem chama já sabe qual mensagem foi respondida (a campanha gravada na resposta tem id maior que
   # ela, #1449). Sem ele, vale a última enviada antes da resposta, como no follow-up.
-  def initialize(account:, message:, feature: FEATURE, previous_message: nil)
+  # reply_text: a resposta que não é o texto da mensagem (#3637: o resumo da ligação que o cliente fez).
+  def initialize(account:, message:, feature: FEATURE, previous_message: nil, reply_text: nil)
     @account = account
     @message = message
     @feature = feature
     @previous_message = previous_message
+    @reply_text = reply_text
   end
 
   # { decision: 'sim' | 'nao' | 'nao_se_aplica', motivo: <MOTIVOS> }. Sem texto não há o que perguntar ao modelo.
   def perform
-    return { decision: 'nao_se_aplica', motivo: 'sem_texto_interpretavel' } if @message.content.blank?
+    return { decision: 'nao_se_aplica', motivo: 'sem_texto_interpretavel' } if @reply_text.blank? && @message.content.blank?
 
     response = client.create(model: MODEL, instructions: instructions, input: input.to_json, schema: SCHEMA,
                              reasoning_effort: EFFORT, timeout: TIMEOUT)
@@ -73,7 +78,16 @@ class Crm::Ai::OptOutClassifier
   def email_autoria = (@email_autoria ||= Crm::Email::Autoria.new(@account))
 
   def input
-    { reply: email_autoria.para_ia(@message).first(MAX_TEXT), previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
+    { reply: resposta, previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
+  end
+
+  # #3637: o resumo da ligação que quem chama passou (ResumoJob), inteiro até MAX_RESUMO; a linha da ligação, só com o
+  # que veio do cliente nela (a fala do atendente nunca é a resposta dele); senão o texto da mensagem.
+  def resposta
+    return @reply_text.first(MAX_RESUMO) if @reply_text.present?
+    return Crm::Ai::Ligacoes.texto_do_cliente(@message).to_s.first(MAX_RESUMO) if Crm::Ai::Ligacoes.linha?(@message)
+
+    email_autoria.para_ia(@message).first(MAX_TEXT)
   end
 
   def previous_outgoing

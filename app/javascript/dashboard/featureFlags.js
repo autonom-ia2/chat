@@ -124,6 +124,8 @@ export const FEATURE_FLAGS = {
   AUTOMACAO_NO_CRM: 'automacao_no_crm',
   // #3614 — a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada").
   CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
+  // #3649 — Adicionar canal (a escolha do canal) no desenho da casa.
+  ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

@@ -60,16 +60,8 @@ module Autonomia
 
         # -> Result
         def perform
-          # C4 (custo): recheck BARATO de elegibilidade ANTES da chamada cara de IA (LLM + embedding).
-          # Entre o debounce e este ponto um humano pode ter assumido a conversa (ou o agente foi
-          # desligado/movido de caixa) — sem esta guarda o custo da geração já teria sido pago à toa.
-          # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
-          return silencio_por_inelegibilidade unless still_eligible?
-
-          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
-          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
-          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
-          return skip_for_humans(blocked) if blocked
+          parado = parado_antes_da_ia
+          return parado if parado
           # #1669: uma pessoa da equipe já respondeu esta mensagem do cliente -> nem chama a IA (não gasta).
           return silencio_por_pessoa('antes_da_ia').tap { evento_da_pessoa } if pessoa_respondeu?
 
@@ -567,7 +559,8 @@ module Autonomia
             agent: @agent,
             query: question,
             history: turns,
-            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: question, history: historico_da_busca(turns)).call,
+            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
+                                                                     history: historico_da_busca(turns)).call,
             images: media.images,
             documents: media.documents,
             trust_instruction: true,
@@ -582,6 +575,11 @@ module Autonomia
         # meio da rajada, e ela nem sempre é a cauda da janela. Sem a P1 (a Lia), a rajada é a cauda e o resultado é o de
         # antes. `history` tem um item por mensagem de `recent_messages`, na mesma ordem (os prepends que reescrevem item
         # contam com o mesmo par).
+        # O que a busca na base procura: a pergunta do turno. O turno de depois da ligação troca pelo que o cliente escreveu.
+        def pergunta_da_busca(question)
+          question
+        end
+
         def historico_da_busca(turns)
           da_rajada = current_turn_incoming.to_set(&:id)
           turns.zip(recent_messages).reject { |_item, message| da_rajada.include?(message&.id) }.map(&:first)
@@ -668,6 +666,31 @@ module Autonomia
         def turno_superado?
           ::Autonomia::Agents::Operate::ReplyJob.turno_superado?(@conversation, @reply_to_message_id, @agent,
                                                                  lidas: @delivery&.lidas_no_turno.to_a)
+        end
+
+        # As guardas baratas antes da IA; nil quando o turno segue.
+        def parado_antes_da_ia
+          # #3606 C4: o cliente está numa ligação com a agente de voz. A mensagem vai para a voz, e o turno de depois da
+          # ligação (Voz::DepoisDaLigacaoJob) responde por escrito o que ficou sem resposta. Sem IA, sem custo.
+          return silencio_na_ligacao if ::Autonomia::Agents::Voz::NaLigacao.segura?(@conversation)
+
+          # C4 (custo): recheck BARATO de elegibilidade ANTES da chamada cara de IA (LLM + embedding).
+          # Entre o debounce e este ponto um humano pode ter assumido a conversa (ou o agente foi
+          # desligado/movido de caixa) — sem esta guarda o custo da geração já teria sido pago à toa.
+          # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
+          return silencio_por_inelegibilidade unless still_eligible?
+
+          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
+          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
+          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
+          skip_for_humans(blocked) if blocked
+        end
+
+        # O turno acaba aqui (o ReplyJob solta a marca dele). Quem responde esta mensagem é o turno de depois da ligação, que
+        # a acha como pendente (Voz::DepoisDaLigacao#pendentes).
+        def silencio_na_ligacao
+          registrar_silencio('na_ligacao')
+          Result.silenced
         end
 
         def silencio_por_turno_superado

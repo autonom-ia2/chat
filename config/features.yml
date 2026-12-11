@@ -1574,11 +1574,13 @@
 # estado de cada canal, o "Precisa da sua atenção" e o apagar que diz o que se perde. O menu e a busca de comandos passam
 # a dizer "Canais de atendimento". Desligada: tudo como antes, menos duas melhorias que valem para todos (o número do
 # WhatsApp do celular com o nono dígito e o campo waha_nunca_conectada da caixa, que o cartão do Início também conta).
-# Rollback: desligar a flag. Sem migration. Nasce desligada;
-# a Orquestração liga conta a conta, com o OK do Rodrigo. Posição 4 da feature_flags_ext_3 (1 << 3 = 8).
+# Posição 4 da feature_flags_ext_3 (1 << 3 = 8). As contas que já existem são ligadas pela Orquestração, com o OK do
+# Rodrigo. Conta nova nasce ligada pela migration 20261210141600 (Rodrigo, 10/12): só este arquivo não basta, porque o
+# ConfigLoader do deploy preserva o `enabled` já gravado. Rollback: desligar a flag na conta; para a conta nova voltar a
+# nascer desligada, o down da migration.
 - name: canais_de_atendimento
   display_name: Configurações › lista nova de Canais de atendimento
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3543: o site colado na base de um agente é lido inteiro (a página colada e até 19 outras do mesmo site, abaixo do
 # caminho colado, pelo sitemap ou pelos links da página; teto de 20 páginas e ~300 mil caracteres; 1 material, uma seção
@@ -1592,5 +1594,16 @@
 # Esta fica sempre DEPOIS dela no arquivo.
 - name: rag_site_todo
   display_name: Agentes › ler o site todo na base
+  enabled: false
+  column: feature_flags_ext_3
+# #3649 Adicionar canal: a escolha do canal (Configurações > Canais de atendimento > Adicionar canal) no desenho da casa.
+# Herói escuro com o canal que falta à conta em "Comece por aqui", o WhatsApp em dois cartões (do celular, com QR Code,
+# e oficial, pela Meta), Instagram, Messenger, e-mail e chat do site em cartões, e os outros canais recolhidos. Os
+# formulários de cada canal não mudam. Desligada: a escolha de sempre, com o trilho de passos. Rollback: desligar a
+# flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 6 da feature_flags_ext_3 (1 << 5 = 32), reservada pela Orquestração: a 5 é da rag_site_todo (#3543), e a
+# entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: adicionar_canal_novo
+  display_name: Configurações › Adicionar canal no desenho novo
   enabled: false
   column: feature_flags_ext_3

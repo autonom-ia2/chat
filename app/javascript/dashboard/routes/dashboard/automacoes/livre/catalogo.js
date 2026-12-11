@@ -49,14 +49,16 @@ export const comAnuncios = dados => {
   };
 };
 
-// O catálogo fica na memória pela vida da página; só a lista de anúncios muda
-// com o tempo (um anúncio novo chega), então o editor pede `renovarAnuncios` e
-// só ela é trocada, sem refazer o resto do catálogo.
+// O catálogo fica na memória pela vida da página; só a lista de anúncios e o
+// resumo das ligações (#3637: a chave colada noutra aba) mudam com o tempo,
+// então o editor pede `renovarAnuncios` e só eles são trocados, sem refazer o
+// resto do catálogo.
 const renovarOsAnuncios = () =>
   AutomacoesAPI.passos().then(({ data }) => {
     catalogo.value = comAnuncios({
       ...catalogo.value,
       anuncios: data.anuncios,
+      resumo_das_ligacoes: data.resumo_das_ligacoes,
     });
     return catalogo.value;
   });

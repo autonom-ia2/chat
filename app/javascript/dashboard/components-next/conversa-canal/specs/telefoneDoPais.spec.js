@@ -152,13 +152,13 @@ describe('nome do contato na tela (#2255)', () => {
 
 describe('telefone do canal com bandeira e sem DDI (#3614)', () => {
   it('celular do Brasil no formato nacional, com o nono dígito', () => {
-    expect(telefoneComBandeira('+55 11 97654-3210')).toEqual({
+    expect(telefoneComBandeira('+55 11 90000-0001')).toEqual({
       pais: 'BR',
-      numero: '(11) 97654-3210',
+      numero: '(11) 90000-0001',
     });
-    expect(telefoneComBandeira('+555196569128')).toEqual({
+    expect(telefoneComBandeira('+551190000001')).toEqual({
       pais: 'BR',
-      numero: '(51) 99656-9128',
+      numero: '(11) 99000-0001',
     });
   });
 

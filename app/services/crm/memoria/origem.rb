@@ -24,6 +24,9 @@
 # celular" (`is_unsupported`, incoming_message_base_service.rb), a visualização única que não abre
 # (`view_once_unavailable`), o marcador de mídia do histórico importado (`is_history_media_placeholder`) e a mensagem
 # sem texto nem anexo com conteúdo.
+#
+# LIGAÇÃO (#3637): a linha da ligação encerrada (Crm::Ai::Ligacoes) é `ligacao`, não `sistema`: o que o cliente quis e o
+# que ficou combinado nela provam fato como a fala do cliente. A outra atividade continua `sistema`.
 module Crm::Memoria::Origem
   MARCAS_INDISPONIVEL = %w[is_unsupported view_once_unavailable is_history_media_placeholder].freeze
   PESSOAS = %w[pessoa_painel pessoa_celular].freeze
@@ -67,7 +70,7 @@ module Crm::Memoria::Origem
 
   # -> [autor_tipo, [ref_type, ref_id] | nil, regra]
   def autor_de(message)
-    return ['sistema', nil, 'atividade'] if message.activity?
+    return autor_da_atividade(message) if message.activity?
     return ['cliente', ref(message), 'entrada'] if message.incoming?
     return ['sistema', nil, 'template'] if message.template?
 
@@ -77,6 +80,10 @@ module Crm::Memoria::Origem
     when nil, '' then autor_sem_remetente(message)
     else ['desconhecido', ref(message), 'remetente_desconhecido']
     end
+  end
+
+  def autor_da_atividade(message)
+    Crm::Ai::Ligacoes.linha?(message) ? ['ligacao', nil, 'ligacao'] : ['sistema', nil, 'atividade']
   end
 
   def autor_pessoa(message)
@@ -148,21 +155,22 @@ module Crm::Memoria::Origem
            .where(id: ...message.id).minimum(:id)
   end
 
-  # Da mais nova para a mais antiga, dentro da janela: para na primeira mensagem do outro lado.
+  # Da mais nova para a mais antiga, dentro da janela: para na primeira mensagem do outro lado. A ligação no meio (#3637)
+  # é dos dois lados: o "sim" repetido depois dela é resposta, não duplicata.
   def mesmo_conteudo(message, hash)
     anteriores(message).each do |anterior|
-      break unless anterior.incoming? == message.incoming?
+      break if anterior.activity? || anterior.incoming? != message.incoming?
       return anterior.id if conteudo_hash(anterior) == hash
     end
     nil
   end
 
   def anteriores(message)
-    Message.where(conversation_id: message.conversation_id, private: false)
-           .where.not(message_type: :activity)
-           .where(id: ...message.id, created_at: (message.created_at - JANELA_DUPLICATA)..)
-           .includes(attachments: { file_attachment: :blob })
-           .reorder(id: :desc).limit(LIMITE_DUPLICATA)
+    escopo = Message.where(conversation_id: message.conversation_id, private: false)
+    escopo = Crm::Ai::Ligacoes.com_linhas(escopo, message.account_id, message.conversation_id)
+    escopo.where(id: ...message.id, created_at: (message.created_at - JANELA_DUPLICATA)..)
+          .includes(attachments: { file_attachment: :blob })
+          .reorder(id: :desc).limit(LIMITE_DUPLICATA)
   end
 
   def pessoa_da_equipe

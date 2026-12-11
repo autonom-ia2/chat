@@ -234,4 +234,209 @@ RSpec.describe CampaignJourney::OptOutReply do
       expect(described_class.new(second)).not_to be_applicable
     end
   end
+
+  # #3637: a ligação que o cliente fez passa pelo opt-out só com o resumo pronto, e é o resumo que vai ao modelo.
+  describe 'ligação recebida' do
+    let(:waha) { create_whatsapp_api_inbox(account: account) }
+    let(:conversa) { create(:conversation, account: account, inbox: waha, contact: contact) }
+    let(:resumo_pronto) { { 'estado' => 'pronto', 'quis' => 'Não quer mais receber ofertas', 'combinado' => 'Tirar da lista' } }
+
+    def campanha_waha(at: 1.hour.ago)
+      outgoing(campaign_text, attributes: { 'whatsapp_api_campaign_id' => 9 }, at: at, to: conversa)
+    end
+
+    def ligacao(resumo: nil, at: 10.minutes.ago, direcao: nil)
+      atributos = { 'call_id' => SecureRandom.hex(4), 'outcome' => 'accepted', 'ended' => true, 'at' => at.iso8601,
+                    'direcao' => direcao }.compact
+      linha = build(:message, account: account, inbox: waha, conversation: conversa, message_type: :activity, content: 'Ligação',
+                              content_attributes: { 'waha_call_summary' => atributos }, created_at: at, updated_at: at)
+      Waha::RichNative::InternalWrite.mark!(linha).save!
+      create(:call, conversation: conversa, message: linha, provider: :waha, direction: direcao == 'saida' ? :outgoing : :incoming,
+                    status: 'completed', started_at: at, duration_seconds: 60, meta: resumo ? { 'resumo' => resumo } : {})
+      linha
+    end
+
+    it 'com o resumo pronto, o modelo recebe o resumo como a resposta e o "sim" marca o contato' do
+      campanha_waha
+      linha = ligacao(resumo: resumo_pronto)
+      model_answers('sim', 'pedido_explicito_de_parar')
+
+      described_class.new(linha).perform
+
+      expect(client).to have_received(:create) do |args|
+        expect(JSON.parse(args[:input])).to eq(
+          'reply' => 'Ligação do cliente. O cliente quis: "Não quer mais receber ofertas". Ficou combinado: "Tirar da lista".',
+          'previous_message' => campaign_text
+        )
+      end
+      expect(contact.reload).to be_opted_out
+    end
+
+    it 'sem resumo (ainda fazendo, sem chave, curta demais), a ligação não vai ao modelo' do
+      campanha_waha
+
+      expect(described_class.new(ligacao)).not_to be_applicable
+      expect(described_class.new(ligacao(resumo: { 'estado' => 'fazendo' }))).not_to be_applicable
+    end
+
+    it 'a ligação com resumo é a primeira resposta: o texto depois dela não vai ao modelo' do
+      campanha_waha
+      ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+      texto = incoming('pode me ligar amanhã?', to: conversa)
+
+      expect(described_class.new(texto)).not_to be_applicable
+    end
+
+    it 'o resumo longo vai inteiro: o pedido de parar no fim não se perde' do
+      campanha_waha
+      longo = { 'estado' => 'pronto', 'quis' => "#{'a' * 590} parar", 'combinado' => "#{'b' * 590} tirar da lista" }
+      linha = ligacao(resumo: longo)
+      model_answers('sim', 'pedido_explicito_de_parar')
+
+      described_class.new(linha).perform
+
+      expect(client).to have_received(:create) do |args|
+        expect(JSON.parse(args[:input])['reply']).to end_with('tirar da lista".')
+      end
+    end
+
+    it 'o resumo pronto mas vazio não vai ao modelo nem toma a vez do texto' do
+      campanha_waha
+      vazia = ligacao(resumo: { 'estado' => 'pronto', 'quis' => ' . ', 'combinado' => nil }, at: 20.minutes.ago)
+
+      expect(described_class.new(vazia)).not_to be_applicable
+      expect(described_class.new(incoming('SAIR', to: conversa))).to be_applicable
+    end
+
+    it 'a ligação sem resumo não conta como primeira resposta: o texto depois dela vai ao modelo' do
+      campanha_waha
+      ligacao(at: 20.minutes.ago)
+      texto = incoming('SAIR', to: conversa)
+
+      expect(described_class.new(texto)).to be_applicable
+    end
+
+    it 'a ligação do WhatsApp Oficial (só diz "ligação") não vai ao modelo nem toma a vez do texto' do
+      campaign_message
+      chamada = conversation.messages.create!(account_id: account.id, inbox_id: inbox.id, message_type: :incoming,
+                                              content_type: :voice_call, content: 'Chamada de voz', sender: contact,
+                                              created_at: 20.minutes.ago, updated_at: 20.minutes.ago)
+
+      expect(described_class.new(chamada)).not_to be_applicable
+      expect(described_class.new(incoming('não quero mais'))).to be_applicable
+    end
+
+    describe '.ligacao_resumida' do
+      around { |example| with_modified_env(CAMPAIGN_JOURNEY_ENABLED: 'true') { example.run } }
+
+      it 'põe o opt-out na fila para a ligação recebida com resumo' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto)
+
+        expect { described_class.ligacao_resumida(linha.call) }.to have_enqueued_job(CampaignJourney::OptOutReplyJob).with(linha.id)
+      end
+
+      it 'a ligação feita pela equipe não passa pelo opt-out' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto, direcao: 'saida')
+
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+      end
+
+      it 'o resumo refeito dias depois (fora da janela dos eventos da ligação) não avalia a ligação velha' do
+        campanha_waha(at: 3.days.ago)
+        linha = ligacao(resumo: resumo_pronto, at: 2.days.ago)
+        linha.call.update!(meta: linha.call.meta.merge('ended_at' => 2.days.ago.to_i))
+
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+      end
+
+      # A vez de ir ao modelo é uma por mensagem da campanha: a primeira resposta avaliada fica com ela.
+      it 'o texto avaliado antes do resumo ficar pronto fica com a vez: a ligação não vai ao modelo' do
+        campanha_waha
+        model_answers('nao', 'ambigua')
+        linha = ligacao(resumo: { 'estado' => 'fazendo' }, at: 20.minutes.ago)
+        texto = incoming('quero saber o preço', at: 10.minutes.ago, to: conversa)
+        described_class.new(texto).perform
+
+        linha.call.update!(meta: { 'resumo' => resumo_pronto })
+        linha.reload
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+        described_class.new(linha).perform
+
+        expect(client).to have_received(:create).once
+      end
+
+      it 'o resumo pronto antes do job do texto rodar: a ligação vai ao modelo, uma vez, e o texto não' do
+        campanha_waha
+        model_answers('sim', 'pedido_explicito_de_parar')
+        linha = ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+
+        described_class.new(texto).perform
+        expect(client).not_to have_received(:create)
+
+        described_class.new(linha).perform
+        expect(client).to have_received(:create).once
+        expect(contact.reload).to be_opted_out
+      end
+
+      it 'o texto que falhou no provedor não segura a vez: a ligação anterior, resumida antes da nova tentativa, vai ao modelo' do
+        campanha_waha
+        linha = ligacao(resumo: { 'estado' => 'fazendo' }, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+        allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora')
+        expect { described_class.new(texto).perform }.to raise_error(Crm::Ai::ResponsesClient::Error)
+
+        linha.call.update!(meta: { 'resumo' => resumo_pronto })
+        linha.reload
+        model_answers('sim', 'pedido_explicito_de_parar')
+        expect { described_class.ligacao_resumida(linha.call) }.to have_enqueued_job(CampaignJourney::OptOutReplyJob).with(linha.id)
+        described_class.new(linha).perform
+        expect(contact.reload).to be_opted_out
+
+        # A nova tentativa do texto: já há resposta antes dele, e ele não vai ao modelo.
+        described_class.new(texto).perform
+        expect(client).to have_received(:create).twice
+      end
+
+      # O MockRedis dos testes não aborta o EXEC: a disputa é simulada pela primeira tentativa, que volta nil depois que o
+      # texto mais novo gravou a vez entre a leitura e a gravação.
+      it 'a vez gravada por outra resposta no meio da troca: lê de novo e a ligação mais antiga fica com ela' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+        model_answers('sim', 'pedido_explicito_de_parar')
+        avaliacao = described_class.new(linha)
+        disputou = false
+        allow(avaliacao).to receive(:tentar_tomar_a_vez).and_wrap_original do |original|
+          next original.call if disputou
+
+          disputou = true
+          Redis::Alfred.set(avaliacao.send(:vez_key), texto.id.to_s)
+          nil
+        end
+
+        avaliacao.perform
+
+        expect(client).to have_received(:create).once
+        expect(contact.reload).to be_opted_out
+      end
+
+      it 'de duas ligações resumidas, só uma vai ao modelo, a que ficou pronta e foi avaliada primeiro' do
+        campanha_waha
+        model_answers('nao', 'ambigua')
+        primeira = ligacao(resumo: { 'estado' => 'fazendo' }, at: 30.minutes.ago)
+        segunda = ligacao(resumo: resumo_pronto, at: 15.minutes.ago)
+        described_class.new(segunda).perform
+
+        primeira.call.update!(meta: { 'resumo' => resumo_pronto })
+        primeira.reload
+        expect(described_class.new(primeira)).not_to be_applicable
+        described_class.new(primeira).perform
+
+        expect(client).to have_received(:create).once
+      end
+    end
+  end
 end

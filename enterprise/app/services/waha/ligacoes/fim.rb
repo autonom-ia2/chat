@@ -17,6 +17,22 @@ module Waha::Ligacoes::Fim
                                              duration_seconds: call.duration_seconds,
                                              accepted_by_agent_id: call.accepted_by_agent_id,
                                              accepted_by_agent_name: call.accepted_by_agent&.available_name)
+    pedir_o_resumo_das_falas(call)
+  end
+
+  # #3606 (P6): a ligação da agente de IA já tem as falas dos dois lados: o resumo sai delas logo depois do fim, sem
+  # esperar a gravação (que pode nem vir). "fazendo" já, para a conversa dizer que ele vem; a espera deixa chegar a
+  # última fala. Sem chave, o job grava `sem_chave`; o que travar vira `nao_deu` (Resumo.preso?). A gravação que chega
+  # depois não pede outro (Gravacao#confirmar_guardada só pede sem estado).
+  ESPERA_DO_RESUMO = 20.seconds
+
+  def pedir_o_resumo_das_falas(call)
+    meta = call.meta.to_h
+    return if meta[Waha::Ligacoes::Ia::Atendimento::MARCA].blank? || meta[Waha::Ligacoes::Ia::Ligacao::FALAS].blank?
+    return if Waha::Ligacoes::Resumo.estado(call).present?
+
+    Waha::Ligacoes::Resumo.new(call).marcar!(estado: 'fazendo')
+    Waha::Ligacoes::ResumoJob.set(wait: ESPERA_DO_RESUMO).perform_later(call.id)
   end
 
   # Quem passou a ligação sumiu e ninguém da caixa a pegou com o cliente na música (#3512): o painel encerra no motor

@@ -54,6 +54,20 @@ const textoSemAudio = computed(() => {
   return t(avisada ? `${chave}_AVISADA` : chave, { marca: marca.value });
 });
 
+// #3606: a ligação da agente de IA sem a gravação guardada.
+const TEXTO_DA_IA = computed(() => ({
+  ia_ao_vivo: t('LIGACAO_NO_PAINEL.PAGINA.IA_NA_LIGACAO_AGORA', {
+    nome: linha.value?.nome || '',
+  }),
+  ia_fazendo: t('LIGACAO_NO_PAINEL.PAGINA.RESUMO_EM_INSTANTES'),
+  ia_na_conversa: t('LIGACAO_NO_PAINEL.PAGINA.DITO_NA_CONVERSA'),
+}));
+const ICONE_DA_IA = {
+  ia_ao_vivo: 'i-lucide-phone-call',
+  ia_fazendo: 'i-lucide-sparkles',
+  ia_na_conversa: 'i-lucide-message-circle',
+};
+
 const naConversa = computed(() => ({
   name: 'inbox_conversation',
   params: {
@@ -89,9 +103,14 @@ const naConversa = computed(() => ({
           icon="i-lucide-sparkles"
           class="size-4 mt-0.5 shrink-0 text-n-teal-11"
         />
-        <span class="min-w-0 flex-1 text-n-slate-12" data-resumo-na-linha>
+        <span
+          class="min-w-0 flex-1 max-w-prose text-n-slate-12"
+          data-resumo-na-linha
+        >
+          <b class="font-medium">{{ t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS') }}</b>
           {{ linha.quis }}
           <template v-if="linha.combinado">
+            <span aria-hidden="true" class="before:content-['·']" />
             <b class="font-medium">{{
               t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO')
             }}</b>
@@ -103,6 +122,31 @@ const naConversa = computed(() => ({
             data-ver-na-conversa
           >
             {{ t('LIGACAO_NO_PAINEL.GRAVACAO.VER_NA_CONVERSA') }}
+          </RouterLink>
+        </span>
+      </template>
+
+      <!-- #3606: a ligação da agente de IA sem a gravação guardada: o resumo em instantes, ou o caminho para a conversa. -->
+      <template v-else-if="linha.tipo.startsWith('ia_')">
+        <Icon
+          :icon="ICONE_DA_IA[linha.tipo]"
+          class="size-4 mt-0.5 shrink-0 text-n-teal-11"
+        />
+        <span
+          class="min-w-0 flex-1 max-w-prose text-n-slate-11"
+          role="status"
+          data-ligacao-da-ia-na-linha
+        >
+          {{ TEXTO_DA_IA[linha.tipo] }}
+          <RouterLink
+            :to="naConversa"
+            class="inline-flex items-center min-h-11 -my-3 ms-1 font-medium text-n-blue-11"
+          >
+            {{
+              linha.tipo === 'ia_ao_vivo'
+                ? t('LIGACAO_NO_PAINEL.CARTAO.ACOMPANHAR_NA_CONVERSA')
+                : t('LIGACAO_NO_PAINEL.GRAVACAO.VER_NA_CONVERSA')
+            }}
           </RouterLink>
         </span>
       </template>

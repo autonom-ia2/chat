@@ -42,6 +42,30 @@
       "se_repetir": true
     },
     {
+      "tipo": "ligacao.recebida",
+      "alvo": "Conversation",
+      "frase": "AUTOMACAO_LIVRE.GATILHOS.LIGACAO_RECEBIDA",
+      "grupo": "ligacao",
+      "requer": "ligacoes_no_painel",
+      "se_repetir": true
+    },
+    {
+      "tipo": "ligacao.perdida",
+      "alvo": "Conversation",
+      "frase": "AUTOMACAO_LIVRE.GATILHOS.LIGACAO_PERDIDA",
+      "grupo": "ligacao",
+      "requer": "ligacoes_no_painel",
+      "se_repetir": true
+    },
+    {
+      "tipo": "ligacao.encerrada_com_resumo",
+      "alvo": "Conversation",
+      "frase": "AUTOMACAO_LIVRE.GATILHOS.LIGACAO_ENCERRADA_COM_RESUMO",
+      "grupo": "ligacao",
+      "requer": "ligacoes_no_painel",
+      "se_repetir": true
+    },
+    {
       "tipo": "card.criado",
       "alvo": "Crm::Card",
       "frase": "AUTOMACAO_LIVRE.GATILHOS.CARD_CRIADO",

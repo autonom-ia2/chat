@@ -73,6 +73,11 @@ class Waha::Ligacoes::Resumo
     estado(call) == 'fazendo' && !preso?(call)
   end
 
+  # Dá para pedir o resumo (de novo): a gravação guardada, ou as falas da agente de IA da ligação que já terminou (#3606).
+  def self.pode_refazer?(call)
+    Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call)) || Waha::Ligacoes::Ia::Ligacao.terminou_com_falas?(call)
+  end
+
   # O `fazendo` que passou da trava: o job morreu no meio ou nunca rodou. Pode ser pedido de novo.
   def self.preso?(call)
     estado(call) == 'fazendo' && em(call) <= TRAVA_TTL.seconds.ago.to_i
@@ -146,8 +151,11 @@ class Waha::Ligacoes::Resumo
     marcar!(estado: 'pronto', quis: resumo['quis'], combinado: resumo['combinado'].presence)
   end
 
+  # O resumo pronto avisa a Automação e o CRM (#3637, Call::Eventos), uma vez por ligação, também depois de um
+  # "Tentar de novo". Antes do aviso à tela: um erro ali não pode custar o evento (o job não refaz resumo pronto).
   def marcar!(valores)
     @call.merge_meta!(CHAVE => valores.compact.stringify_keys.merge('em' => Time.current.to_i))
+    @call.avisar_resumo_pronto if valores[:estado] == 'pronto'
     @call.message&.send_update_event
   end
 
