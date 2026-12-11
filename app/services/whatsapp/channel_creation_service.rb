@@ -1,4 +1,15 @@
 class Whatsapp::ChannelCreationService
+  # #3651: the number is already in a channel (any account). Its own class lets the controller tell the panel which
+  # failure it is, so the screen can say it plainly; still a RuntimeError with the same message, as before.
+  class PhoneNumberTaken < RuntimeError
+    attr_reader :phone_number
+
+    def initialize(phone_number)
+      @phone_number = phone_number
+      super(I18n.t('errors.whatsapp.phone_number_already_exists', phone_number: phone_number))
+    end
+  end
+
   def initialize(account, waba_info, phone_info, access_token)
     @account = account
     @waba_info = waba_info
@@ -10,7 +21,7 @@ class Whatsapp::ChannelCreationService
     validate_parameters!
 
     existing_channel = find_existing_channel
-    raise I18n.t('errors.whatsapp.phone_number_already_exists', phone_number: existing_channel.phone_number) if existing_channel
+    raise PhoneNumberTaken, existing_channel.phone_number if existing_channel
 
     create_channel_with_inbox
   end
