@@ -65,12 +65,18 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   end
 
   # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
-  # mensagens escritas (da mais antiga à mais recente) e o resto da memória (LinhaDoTempo.da_voz), e quem cuida do cliente.
+  # mensagens escritas (da mais antiga à mais recente), o resto da memória (a do CRM, a mesma do texto, #3713, e as
+  # ligações e notas da LinhaDoTempo) e quem cuida do cliente.
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
     { base: new(agent: agent, query: '').instruction_blocks.compact_blank, conversa: conversation, agente: agent,
-      mensagens: linha.mensagens(conversation, agent), contexto: linha.contexto(conversation, agent: agent),
+      mensagens: linha.mensagens(conversation, agent), contexto: contexto(agent, conversation),
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation) }
+  end
+
+  def self.contexto(agent, conversation)
+    crm = Autonomia::Agents::Operate::MemoriaDoTurno.da_voz(conversation: conversation, agent: agent)
+    [crm, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact.join("\n\n").presence
   end
 
   # `aviso`: o de Voz::CabeNoLive, quando alguma parte saiu.
