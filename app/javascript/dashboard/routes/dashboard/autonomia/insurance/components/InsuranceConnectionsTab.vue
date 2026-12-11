@@ -21,6 +21,9 @@ import {
   layerRows,
 } from '../insuranceContract';
 
+// #3703: dentro da moldura nova, o topo da página lê a conexão por conta própria; `mudou` leva a ele o estado novo.
+const emit = defineEmits(['mudou']);
+
 // Aba Conexões (PRD §9) ligada à API real: GET/POST/DELETE /autonomia/insurance/connection.
 // A senha sai deste componente uma única vez (no POST) e é zerada na sequência; o backend nunca a
 // devolve — a tela só conhece `username_hint`.
@@ -105,6 +108,7 @@ const hiddenProductCount = computed(
 
 const apply = payload => {
   connection.value = { ...buildConnection(), ...payload };
+  emit('mudou', payload);
 };
 
 // ACOMPANHA ATÉ ASSENTAR.
