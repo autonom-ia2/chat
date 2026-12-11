@@ -1,0 +1,58 @@
+name: Imagem - tiktoken compila
+
+# #3714: a tiktoken_ruby (o contador de tokens) é compilada num estágio próprio do docker/Dockerfile, com cargo e clang.
+# O build de produção só roda no deploy: aqui o estágio é compilado do zero no mesmo runner do deploy, a extensão é
+# carregada numa imagem com os pacotes da final e conta os tokens. Também mede o tempo e o peso que ela soma à imagem.
+# Só roda quando muda o que ele exercita.
+on:
+  pull_request:
+    paths:
+      - 'docker/Dockerfile'
+      - 'Gemfile.lock'
+      - '.github/workflows/imagem-tiktoken.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tiktoken:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Compila o estágio tiktoken, sem cache
+        run: |
+          mkdir -p "$RUNNER_TEMP/vazio"
+          inicio=$(date +%s)
+          docker build --no-cache --target tiktoken -t tiktoken -f docker/Dockerfile "$RUNNER_TEMP/vazio"
+          echo "### Estágio tiktoken: $(( $(date +%s) - inicio )) s de build, sem cache" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: A extensão carrega e conta como a OpenAI, com os pacotes da imagem final
+        run: |
+          docker build -t prova - <<'DOCKERFILE'
+          FROM ruby:3.4.13-alpine3.23
+          RUN apk add --no-cache build-base
+          COPY --from=tiktoken /gems/ /gems/
+          DOCKERFILE
+          docker run --rm -e GEM_PATH=/gems/ruby/3.4.0 prova ruby -e '
+            require "tiktoken_ruby"
+            n = Tiktoken.get_encoding("o200k_base").encode("Olá, tudo bem? Você atende por telefone.").size
+            abort("o200k_base contou #{n} tokens; esperava 10") unless n == 10
+            puts "o200k_base ok: #{n} tokens"'
+          peso=$(docker run --rm prova du -sh /gems | cut -f1)
+          echo "### Peso das gems na imagem: $peso" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm prova sh -c 'find /gems -name "*.so" -exec ls -la {} \;'
+
+      # O passo arriscado do build: o bundle install do pre-builder (force_ruby_platform, sem cargo) tem de aceitar a gem
+      # copiada do estágio, sem tentar compilá-la de novo. Aqui, também sem cargo, com --local (sem baixar nada).
+      - name: O bundle install sem cargo aceita a gem compilada
+        run: |
+          versao=$(sed -n 's/^ARG TIKTOKEN_VERSION=//p' docker/Dockerfile)
+          mkdir -p "$RUNNER_TEMP/bundle"
+          printf 'source "https://rubygems.org"\ngem "tiktoken_ruby", "%s"\n' "$versao" > "$RUNNER_TEMP/bundle/Gemfile"
+          docker run --rm -v "$RUNNER_TEMP/bundle:/b" -w /b -e BUNDLE_FORCE_RUBY_PLATFORM=1 -e BUNDLE_PATH=/gems prova \
+            sh -c 'gem install bundler -v 2.5.16 --no-document --silent && bundle _2.5.16_ install --local \
+              && bundle _2.5.16_ exec ruby -e "require %q(tiktoken_ruby); puts %q(bundle ok)"'

@@ -16,6 +16,9 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
+  # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
+  # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
+  CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
 
   attr_reader :call, :agent, :chave
 
@@ -76,10 +79,13 @@ class Waha::Ligacoes::Ia::Ligacao
 
   # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
   def instrucao_do_live(partes)
-    instrucao, cortes = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+    instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{cortes.tally} bytes=#{instrucao.bytesize}") if cortes.any?
+    if corte
+      @call.merge_meta!(CORTE_DO_LIVE => corte)
+      Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}")
+    end
     instrucao
   end
 
