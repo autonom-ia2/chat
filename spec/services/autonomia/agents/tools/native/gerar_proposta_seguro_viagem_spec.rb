@@ -1048,7 +1048,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
     it 'passadas 24 h, a recusa volta a ser a recusa de sempre' do
       stub_request(:post, compras).to_raise(Net::ReadTimeout)
       ferramenta(params).call
-      cotacao.update!(proposta: cotacao.proposta.merge(sem_resposta::CHAVE => marca.merge('tentada_em' => 25.hours.ago.iso8601)))
+      vencida = marca.merge('tentada_em' => 25.hours.ago.iso8601)
+      cotacao.update!(proposta: cotacao.reload.proposta.merge(sem_resposta::CHAVE => vencida))
       stub_request(:post, compras).to_return(recusa)
 
       expect(ferramenta(params).call).to start_with(falhas::TEXTO_COMPRA_RECUSADA_COM_RESPOSTA)
