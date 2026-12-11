@@ -3,23 +3,21 @@ require 'rails_helper'
 # #3700: o número de cartão (e, na descrição, o de CPF) que a visão deixar escapar não chega ao anexo. Os números
 # daqui são os de teste públicos das bandeiras e o CPF de exemplo da Receita, nunca de cliente.
 RSpec.describe Crm::Ai::NumerosSensiveis do
-  let(:omitido) { described_class::OMITIDO }
-
   describe '.ocultar' do
     it 'esconde o número de cartão, com ou sem separador', :aggregate_failures do
-      expect(described_class.ocultar('cartão Visa 4111 1111 1111 1111, validade 12/28')).to eq("cartão Visa #{omitido}, validade 12/28")
-      expect(described_class.ocultar('5555-5555-5555-4444')).to eq(omitido)
-      expect(described_class.ocultar('Amex 3782 822463 10005')).to eq("Amex #{omitido}")
+      expect(described_class.ocultar('cartão Visa 4111 1111 1111 1111, validade 12/28')).to eq('cartão Visa [cartão final 1111], validade 12/28')
+      expect(described_class.ocultar('5555-5555-5555-4444')).to eq('[cartão final 4444]')
+      expect(described_class.ocultar('Amex 3782 822463 10005')).to eq('Amex [cartão final 0005]')
     end
 
     it 'acha o cartão dentro de uma sequência maior, como o código de segurança colado no fim' do
-      expect(described_class.ocultar('4111 1111 1111 1111 123')).to eq("#{omitido} 123")
+      expect(described_class.ocultar('4111 1111 1111 1111 123')).to eq('[cartão final 1111] 123')
     end
 
     it 'acha o cartão com espaço duplo, quebra de linha ou espaço não separável, e depois de um telefone', :aggregate_failures do
-      expect(described_class.ocultar("4111  1111\n1111\u00A01111")).to eq(omitido)
-      expect(described_class.ocultar('+55 11 98765-4321 4111 1111 1111 1111')).to eq("+55 11 98765-4321 #{omitido}")
-      expect(described_class.ocultar("4111  1111  1111  1111\n5555 5555 5555 4444")).to eq("#{omitido}\n#{omitido}")
+      expect(described_class.ocultar("4111  1111\n1111\u00A01111")).to eq('[cartão final 1111]')
+      expect(described_class.ocultar('+55 11 98765-4321 4111 1111 1111 1111')).to eq('+55 11 98765-4321 [cartão final 1111]')
+      expect(described_class.ocultar("4111  1111  1111  1111\n5555 5555 5555 4444")).to eq("[cartão final 1111]\n[cartão final 4444]")
       expect(described_class.ocultar('+55 11 98765-4374', cpf: true)).to eq('+55 11 98765-4374')
     end
 
@@ -60,10 +58,10 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
       expect(com_cartao.reload.meta['ai_caption']).to eq('cartão 4111 1111 1111 1111')
 
       expect(described_class.ocultar_gravados(aplicar: true)).to eq(lidos: 4, com_numero: 3)
-      expect(com_cartao.reload.meta).to include('ai_caption' => "cartão #{omitido}", 'crm_ai_image_done' => true)
-      expect(do_guia.reload.meta['guia_texto_da_imagem']).to eq("CPF 111.444.777-35 cartão #{omitido}")
+      expect(com_cartao.reload.meta).to include('ai_caption' => 'cartão [cartão final 1111]', 'crm_ai_image_done' => true)
+      expect(do_guia.reload.meta['guia_texto_da_imagem']).to eq('CPF 111.444.777-35 cartão [cartão final 1111]')
       expect(limpo.reload.meta['ai_caption']).to eq('foto de um para-choque amassado')
-      expect(como_arquivo.reload.meta['guia_texto_da_imagem']).to eq("cartão #{omitido}")
+      expect(como_arquivo.reload.meta['guia_texto_da_imagem']).to eq('cartão [cartão final 1111]')
     end
   end
 end

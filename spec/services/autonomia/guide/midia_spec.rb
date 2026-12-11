@@ -55,8 +55,8 @@ RSpec.describe 'Guia: leitura de mídia' do
 
       texto = leitor.ler(blob('png', nome: 'comprovante.png', tipo: 'image/png'))
 
-      expect(texto).to eq('Pagamento no cartão [número de cartão omitido].')
-      expect(Autonomia::Guide::LeitorDeMidia::PEDIDO_DA_IMAGEM).to include('Número de cartão de crédito ou débito')
+      expect(texto).to eq('Pagamento no cartão [cartão final 1111].')
+      expect(Autonomia::Guide::LeitorDeMidia::PEDIDO_DA_IMAGEM).to include('só os quatro últimos dígitos')
     end
   end
 
