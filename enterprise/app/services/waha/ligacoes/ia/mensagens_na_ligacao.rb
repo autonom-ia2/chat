@@ -163,13 +163,13 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
   # agente ficar sem resposta depois de dizer que ia ver.
   def ler(novas)
     lida = fora_do_laco { @ligacao.ler(novas) }
-    lida.itens.empty? && @lendo ? nao_abriu(novas) : lida
+    lida.itens.empty? && @lendo ? nao_abriu_o_que_chegou(novas) : lida
   rescue StandardError => e
     Rails.logger.warn("[voz] não leu o que chegou na conversa call=#{@call_id} #{e.class}")
-    @lendo ? nao_abriu(novas) : Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil)
+    @lendo ? nao_abriu_o_que_chegou(novas) : Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [], quantas: 0, ultima_em: nil)
   end
 
-  def nao_abriu(novas)
+  def nao_abriu_o_que_chegou(novas)
     aviso = Autonomia::Agents::Voz::ChegouNaLigacao.sistema(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
     Waha::Ligacoes::Ia::Ligacao::Chegada.new(itens: [aviso], quantas: novas.mensagens.size, ultima_em: Time.current)
   end
