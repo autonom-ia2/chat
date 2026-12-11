@@ -13,7 +13,11 @@
       "BLOQUEADO": "Bloqueado",
       "EM_CONSERTO": "Em conserto",
       "PEDE_ENTRAR": "Precisa entrar de novo",
-      "OUTRO_NUMERO": "Outro número"
+      "OUTRO_NUMERO": "Outro número",
+      "FUNCIONANDO_COM_ALERTA": "Funcionando, com alerta",
+      "EM_ANALISE": "Em análise na Meta",
+      "PRONTO_PARA_O_SITE": "Pronto para o site",
+      "QUALIDADE_BAIXA": "Funcionando, qualidade baixa"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -714,6 +718,83 @@
         "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta.",
         "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
         "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
+      },
+      "QUEM_RESOLVE": "Para resolver, fale com {nomes}.",
+      "SO_VER": {
+        "TITULO": "Você pode ver este canal, mas não mudar.",
+        "QUEM": "Para mudar algo, fale com {nomes}.",
+        "QUEM_SEM_NOME": "Para mudar algo, fale com quem cuida da conta na sua empresa.",
+        "E_MAIS": "{nomes} ou mais {mais}"
+      },
+      "LOGIN": {
+        "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
+        "ERRO": "Não deu para entrar. Nada mudou no canal. Entre com a conta que conectou este canal.",
+        "DE_NOVO": "Entrar de novo com a conta certa",
+        "CANCELOU": "Você fechou a janela de entrar. Nada mudou no canal. Quando quiser, toque no botão de novo.",
+        "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo."
+      },
+      "META": {
+        "CARREGANDO": "Perguntando à Meta como está este número…",
+        "BOM_QUALIDADE": "A Meta avalia este número como bom.",
+        "LIMITE": "Você pode começar conversas com até {limite} clientes por dia.",
+        "SEM_LIMITE": "Você pode começar conversas com quantos clientes quiser por dia.",
+        "QUALIDADE": {
+          "TITULO": "Como melhorar a qualidade",
+          "FRASE": "A Meta mede quantos clientes bloqueiam ou denunciam as suas mensagens.",
+          "DICA_1": "Mande campanhas só para quem pediu para receber",
+          "DICA_2": "Diga quem você é logo na primeira mensagem",
+          "DICA_3": "Dê um jeito fácil de parar de receber (por exemplo, \"responda SAIR\")",
+          "SOME_TITULO": "Se melhorar, o alerta some sozinho",
+          "SOME_TEXTO": "A Meta reavalia todos os dias. Esta tela mostra a avaliação mais recente."
+        },
+        "SEM_RESPOSTA": {
+          "TITULO": "A Meta não respondeu agora",
+          "TEXTO": "O canal continua funcionando. Só não sabemos a nota da Meta. Perguntamos de novo sozinhos a cada minuto.",
+          "BOTAO": "Tentar agora",
+          "TENTANDO": "Perguntando à Meta…"
+        },
+        "DETALHES": "Detalhes da Meta",
+        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta"
+      },
+      "AVISO": {
+        "BANDWIDTH": {
+          "TITULO": "O Bandwidth pediu dados de acesso novos",
+          "TEXTO": "Sem eles, o SMS pode parar. No painel do Bandwidth, copie o Client ID e o Client Secret e cole nos dois campos que vamos mostrar.",
+          "BOTAO": "Colar os dados novos"
+        },
+        "QUALIDADE_ALERTA": {
+          "TITULO": "A Meta marcou este número com qualidade em alerta",
+          "TEXTO": "Muitos clientes bloquearam ou denunciaram mensagens nos últimos dias. Você ainda manda normalmente. Veja abaixo como melhorar."
+        },
+        "QUALIDADE_BAIXA": {
+          "TITULO": "A Meta marcou este número com qualidade baixa",
+          "TEXTO": "Se continuar assim, a Meta pode diminuir quantos clientes você atende por dia. Veja abaixo como melhorar."
+        },
+        "EM_ANALISE": {
+          "TITULO": "A Meta está analisando o nome deste número",
+          "TEXTO": "Você já recebe e responde mensagens. Não precisa fazer nada: quando a Meta terminar, este aviso some sozinho."
+        },
+        "SITE": {
+          "TITULO": "Já colou o código no seu site?",
+          "TEXTO": "Abra o seu site e veja se o chat aparece no canto. Se não aparecer, o código do chat está aqui, pronto para mandar a quem cuida do site.",
+          "BOTAO": "Ver o código do chat"
+        },
+        "ACESSO": {
+          "TITULO": "A Meta pediu para entrar de novo neste canal",
+          "TEXTO": "Até lá, as mensagens podem não chegar nem sair. Leva 1 minuto.",
+          "BOTAO": "Entrar de novo com o Facebook",
+          "BOTAO_MANUAL": "Trocar a chave da Meta",
+          "TITULO_MANUAL": "A Meta parou de aceitar a chave deste canal",
+          "TEXTO_MANUAL": "Até a chave nova entrar, as mensagens podem não chegar nem sair. Pegue a chave nova na Meta e cole aqui.",
+          "TEXTO_SEM_PERMISSAO": "Até alguém resolver, as mensagens podem não chegar nem sair."
+        }
+      },
+      "CODIGO": {
+        "TITULO": "Este é o código do chat",
+        "TEXTO": "Copie e mande para quem cuida do seu site. A pessoa cola uma vez, e o chat aparece no canto.",
+        "COPIAR": "Copiar o código",
+        "FECHAR": "Fechar",
+        "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site."
       }
     }
   }

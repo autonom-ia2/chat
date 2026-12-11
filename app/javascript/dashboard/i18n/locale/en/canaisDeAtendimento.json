@@ -13,7 +13,11 @@
       "BLOQUEADO": "Blocked",
       "EM_CONSERTO": "Being fixed",
       "PEDE_ENTRAR": "Needs sign-in again",
-      "OUTRO_NUMERO": "Wrong number"
+      "OUTRO_NUMERO": "Wrong number",
+      "FUNCIONANDO_COM_ALERTA": "Working, with an alert",
+      "EM_ANALISE": "Under review by Meta",
+      "PRONTO_PARA_O_SITE": "Ready for your site",
+      "QUALIDADE_BAIXA": "Working, low quality"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -714,6 +718,83 @@
         "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back.",
         "CONECTAR_DE_NOVO": "Reconnect the WhatsApp on {numero}",
         "DEMORANDO": "Taking too long? Ask support for help"
+      },
+      "QUEM_RESOLVE": "To fix it, talk to {nomes}.",
+      "SO_VER": {
+        "TITULO": "You can see this channel, but not change it.",
+        "QUEM": "To change anything, talk to {nomes}.",
+        "QUEM_SEM_NOME": "To change anything, talk to whoever looks after the account in your company.",
+        "E_MAIS": "{nomes} or {mais} more"
+      },
+      "LOGIN": {
+        "APOIO_WHATSAPP": "Sign in with the Facebook account that looks after this WhatsApp. It takes 1 minute.",
+        "ERRO": "Signing in didn't work. Nothing changed in the channel. Sign in with the account that connected this channel.",
+        "DE_NOVO": "Sign in again with the right account",
+        "CANCELOU": "You closed the sign-in window. Nothing changed in the channel. Tap the button again whenever you want.",
+        "OUTRO": "Signing in didn't work right now. Nothing changed in the channel. Tap the button to try again."
+      },
+      "META": {
+        "CARREGANDO": "Asking Meta how this number is doing…",
+        "BOM_QUALIDADE": "Meta rates this number as good.",
+        "LIMITE": "You can start conversations with up to {limite} customers a day.",
+        "SEM_LIMITE": "You can start conversations with as many customers as you like each day.",
+        "QUALIDADE": {
+          "TITULO": "How to improve quality",
+          "FRASE": "Meta measures how many customers block or report your messages.",
+          "DICA_1": "Only send campaigns to people who asked for them",
+          "DICA_2": "Say who you are in the first message",
+          "DICA_3": "Give an easy way to stop receiving (for example, \"reply STOP\")",
+          "SOME_TITULO": "If it improves, the alert goes away on its own",
+          "SOME_TEXTO": "Meta re-rates every day. This screen shows the latest rating."
+        },
+        "SEM_RESPOSTA": {
+          "TITULO": "Meta didn't answer right now",
+          "TEXTO": "The channel is still working. We just don't know Meta's rating. We ask again on our own every minute.",
+          "BOTAO": "Try now",
+          "TENTANDO": "Asking Meta…"
+        },
+        "DETALHES": "Meta details",
+        "DETALHES_APOIO": "Number, name customers see, limits and the Meta account"
+      },
+      "AVISO": {
+        "BANDWIDTH": {
+          "TITULO": "Bandwidth asked for new access details",
+          "TEXTO": "Without them, SMS may stop. In the Bandwidth dashboard, copy the Client ID and Client Secret and paste them into the two fields we will show you.",
+          "BOTAO": "Paste the new details"
+        },
+        "QUALIDADE_ALERTA": {
+          "TITULO": "Meta flagged this number's quality",
+          "TEXTO": "Many customers blocked or reported messages in the last few days. You can still send as usual. See below how to improve."
+        },
+        "QUALIDADE_BAIXA": {
+          "TITULO": "Meta rated this number's quality as low",
+          "TEXTO": "If it stays like this, Meta may lower how many customers you can reach a day. See below how to improve."
+        },
+        "EM_ANALISE": {
+          "TITULO": "Meta is reviewing this number's name",
+          "TEXTO": "You already receive and reply to messages. Nothing to do: when Meta is done, this notice goes away on its own."
+        },
+        "SITE": {
+          "TITULO": "Have you pasted the code on your site?",
+          "TEXTO": "Open your site and check that the chat shows up in the corner. If it doesn't, the chat code is here, ready to send to whoever looks after the site.",
+          "BOTAO": "See the chat code"
+        },
+        "ACESSO": {
+          "TITULO": "Meta asked to sign in again on this channel",
+          "TEXTO": "Until then, messages may not arrive or go out. It takes 1 minute.",
+          "BOTAO": "Sign in again with Facebook",
+          "BOTAO_MANUAL": "Replace the Meta key",
+          "TITULO_MANUAL": "Meta stopped accepting this channel's key",
+          "TEXTO_MANUAL": "Until the new key is in, messages may not arrive or go out. Get the new key from Meta and paste it here.",
+          "TEXTO_SEM_PERMISSAO": "Until someone fixes it, messages may not arrive or go out."
+        }
+      },
+      "CODIGO": {
+        "TITULO": "This is the chat's code",
+        "TEXTO": "Copy it and send it to whoever looks after your website. They paste it once, and the chat shows up in the corner.",
+        "COPIAR": "Copy the code",
+        "FECHAR": "Close",
+        "COPIADO": "Code copied. Now just send it to whoever looks after the website."
       }
     }
   }

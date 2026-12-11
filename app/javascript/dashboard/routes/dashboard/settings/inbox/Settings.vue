@@ -62,12 +62,28 @@ import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
+import SaudeDaMeta from './canal/SaudeDaMeta.vue';
+import AvisoSoVer from './canal/AvisoSoVer.vue';
+import CodigoDoChat from './canal/CodigoDoChat.vue';
+import { VEREDITOS, vereditoDaMeta } from './canal/saudeDaMeta';
+import { toLocaleTag } from 'dashboard/components-next/CampaignJourney/localeTag';
 import {
   VISAO_GERAL,
   partesDoCanal,
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+
+// #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
+// #3669: o endereço que pede para a tela descer até o bloco do código do chat ou das credenciais.
+const BLOCO_DA_CONFIGURACAO = '#codigo-do-canal';
+const PROBLEMAS_COM_PONTO = [
+  ESTADOS.CAIU,
+  ESTADOS.NUNCA_CONECTOU,
+  ESTADOS.BLOQUEADO,
+  ESTADOS.PEDE_LOGIN,
+  ESTADOS.OUTRO_NUMERO,
+];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,
@@ -110,6 +126,9 @@ export default {
     MenuDasPartes,
     VisaoGeral,
     ConexaoDoCelular,
+    SaudeDaMeta,
+    CodigoDoChat,
+    AvisoSoVer,
     SettingsToggleSection,
     SettingsFieldSection,
     SettingsAccordion,
@@ -153,7 +172,6 @@ export default {
       canManageTokens: usePermissionGranted(TOKEN_MANAGE_PERMISSION),
       // #3669: o topo do canal no desenho novo diz quem pode resolver, igual ao cartão da lista de canais.
       podeConectar: usePermissionGranted('inbox_manage'),
-      ehAdministrador: usePermissionGranted('administrator'),
       agora: useAgora(),
     };
   },
@@ -179,6 +197,9 @@ export default {
       replyTime: '',
       selectedTabIndex: 0,
       abrindoLogin: false,
+      // #3669: o último login da plataforma não deu certo; o cartão do topo diz isso até a próxima tentativa.
+      // #3669: o motivo da última falha do login: '' | 'cancelou' | 'conta' | 'outro'.
+      erroDoLogin: '',
       // #3669: a lista de canais carregou (ou já estava aqui) / a última tentativa de carregar falhou.
       listaCarregada: false,
       listaNaoCarregou: false,
@@ -237,25 +258,143 @@ export default {
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
     },
-    // #3669: o que o topo e o menu dizem. A conexão ao vivo sabe do número errado; a lista de canais, não.
+    // #3669: o que o topo e o menu dizem. A conexão ao vivo sabe do número errado; a lista de canais, não. Os avisos que só
+    // esta tela conhece (Meta, chat do site, Bandwidth) entram quando o canal funciona.
     estadoNoTopo() {
-      return this.canalConectadoNovo && this.conexaoOutroNumero
-        ? ESTADOS.OUTRO_NUMERO
-        : this.estadoDoCanal;
+      if (this.canalConectadoNovo && this.conexaoOutroNumero)
+        return ESTADOS.OUTRO_NUMERO;
+      return this.avisoDoTopo?.estado || this.estadoDoCanal;
+    },
+    // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
+    vereditoDaMeta() {
+      if (!this.isAWhatsAppCloudChannel) return null;
+      // Pedindo login, a Meta recusa a pergunta pelo mesmo motivo; o cartão do topo já leva ao conserto.
+      if (this.estadoDoCanal === ESTADOS.PEDE_LOGIN) return null;
+      return vereditoDaMeta({
+        dados: this.healthData,
+        erro: this.healthError,
+        carregando: true,
+      });
+    },
+    // #3669: o cartão do topo quando o canal funciona mas há o que dizer. Cada um com o estado do selo, o tom, a frase e,
+    // quando há o que fazer, um passo só (a parte para onde o botão leva).
+    avisoDoTopo() {
+      if (!this.canalConectadoNovo) return null;
+      const texto = chave =>
+        this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`);
+      // A Meta pediu para entrar de novo (o login venceu) ou recusou o acesso (a saúde da conta diz): para a pessoa é o
+      // mesmo problema, com o mesmo cartão vermelho no topo. Conectado pelo Facebook, o botão abre o login; configurado à
+      // mão, leva à chave em Mais ajustes; sem integration_manage, diz a quem pedir.
+      const loginDoOficial =
+        this.estadoDoCanal === ESTADOS.PEDE_LOGIN &&
+        this.isAWhatsAppCloudChannel;
+      if (loginDoOficial || this.vereditoDaMeta === VEREDITOS.ACESSO) {
+        const peloFacebook = this.isEmbeddedSignupWhatsApp;
+        const pode = this.canManageIntegrations;
+        let rotulo = '';
+        if (pode && peloFacebook)
+          rotulo =
+            this.erroDoLogin === 'conta'
+              ? this.$t('CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.DE_NOVO')
+              : texto('ACESSO.BOTAO');
+        else if (pode) rotulo = texto('ACESSO.BOTAO_MANUAL');
+        let frase = 'ACESSO.TEXTO';
+        if (!pode) frase = 'ACESSO.TEXTO_SEM_PERMISSAO';
+        else if (!peloFacebook) frase = 'ACESSO.TEXTO_MANUAL';
+        return {
+          estado: ESTADOS.PEDE_LOGIN,
+          tom: 'vermelho',
+          icone: 'i-lucide-key-round',
+          titulo: texto(
+            peloFacebook ? 'ACESSO.TITULO' : 'ACESSO.TITULO_MANUAL'
+          ),
+          texto: texto(frase),
+          rotulo,
+          semPermissao: !pode,
+          acao: peloFacebook ? 'entrar' : undefined,
+          aba: peloFacebook ? undefined : 'configuration',
+        };
+      }
+      if (this.estadoDoCanal !== ESTADOS.FUNCIONANDO) return null;
+      if (this.isBandwidthInbox && !this.inbox.bandwidth_oauth_enabled) {
+        return {
+          estado: ESTADOS.COM_ALERTA,
+          tom: 'ambar',
+          icone: 'i-lucide-triangle-alert',
+          titulo: texto('BANDWIDTH.TITULO'),
+          texto: texto('BANDWIDTH.TEXTO'),
+          rotulo: this.canManageIntegrations ? texto('BANDWIDTH.BOTAO') : '',
+          semPermissao: !this.canManageIntegrations,
+          aba: 'configuration',
+        };
+      }
+      if (this.vereditoDaMeta === VEREDITOS.QUALIDADE) {
+        const baixa = this.healthData?.quality_rating === 'RED';
+        const nivel = baixa ? 'BAIXA' : 'ALERTA';
+        return {
+          estado: baixa ? ESTADOS.QUALIDADE_BAIXA : ESTADOS.COM_ALERTA,
+          tom: 'ambar',
+          icone: baixa ? 'i-lucide-trending-down' : 'i-lucide-triangle-alert',
+          titulo: texto(`QUALIDADE_${nivel}.TITULO`),
+          texto: texto(`QUALIDADE_${nivel}.TEXTO`),
+        };
+      }
+      if (this.vereditoDaMeta === VEREDITOS.EM_ANALISE) {
+        return {
+          estado: ESTADOS.EM_ANALISE,
+          tom: 'azul',
+          icone: 'i-lucide-hourglass',
+          titulo: texto('EM_ANALISE.TITULO'),
+          texto: texto('EM_ANALISE.TEXTO'),
+        };
+      }
+      if (this.isAWebWidgetInbox) {
+        return {
+          estado: ESTADOS.PRONTO_PARA_O_SITE,
+          tom: 'azul',
+          icone: 'i-lucide-info',
+          titulo: texto('SITE.TITULO'),
+          texto: texto('SITE.TEXTO'),
+          rotulo: texto('SITE.BOTAO'),
+          acao: 'codigo',
+        };
+      }
+      return null;
+    },
+    // #3669: quem só pode ver o canal lê, em cada parte, que não muda e quem muda.
+    soPodeVer() {
+      return this.canalConectadoNovo && !this.podeConectar;
+    },
+    // "Ana Souza ou Bruno Lima": os administradores da conta, a quem pedir. Até três nomes.
+    quemMuda() {
+      const eu = this.$store.getters.getCurrentUserID;
+      const nomes = this.$store.getters['agents/getAgents']
+        .filter(agente => agente.role === 'administrator' && agente.id !== eu)
+        .map(agente => agente.available_name || agente.name)
+        .filter(Boolean);
+      if (!nomes.length) return '';
+      const lista = new Intl.ListFormat(toLocaleTag(this.$i18n.locale), {
+        type: 'disjunction',
+      });
+      if (nomes.length <= 3) return lista.format(nomes);
+      return this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.E_MAIS', {
+        nomes: lista.format(nomes.slice(0, 3)),
+        mais: nomes.length - 3,
+      });
     },
     // Mesma regra da lista de canais: o WhatsApp oficial entra de novo pelo Facebook só com o administrador.
+    // Entrar de novo vale para quem tem integration_manage em todo canal, como no servidor (#3669, C1).
     podeEntrarNoCanal() {
-      return this.inbox.channel_type === INBOX_TYPES.WHATSAPP
-        ? this.ehAdministrador
-        : this.canManageIntegrations;
+      return this.canManageIntegrations;
     },
     // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
+    // Os avisos de um canal que funciona (qualidade, análise, chat do site) não levam ponto: não é problema.
     pontosDasPartes() {
-      if (this.estadoNoTopo === ESTADOS.FUNCIONANDO) return {};
-      return {
-        [VISAO_GERAL]:
-          this.estadoNoTopo === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
-      };
+      if (this.estadoNoTopo === ESTADOS.EM_CONSERTO)
+        return { [VISAO_GERAL]: 'ambar' };
+      if (PROBLEMAS_COM_PONTO.includes(this.estadoNoTopo))
+        return { [VISAO_GERAL]: 'vermelho' };
+      return {};
     },
     // Antes da primeira carga da lista, a tela nova espera (não mostra erro).
     esperandoLista() {
@@ -608,6 +747,28 @@ export default {
         this.whatsappUnauthorized
       );
     },
+    // #3669 (auditoria A1): "Está funcionando" só onde há sinal para afirmar: a conexão do WhatsApp do celular e o login
+    // de Facebook, Instagram, TikTok, Google e Microsoft. O oficial e o Twilio já dizem como estão na própria saúde;
+    // API, Telegram, LINE, SMS e e-mail comum não têm sinal, e a tela não afirma nada.
+    semFraseDeFuncionando() {
+      if (this.isAWhatsAppCloudChannel || this.isATwilioChannel) return true;
+      return !(
+        this.isWahaInbox ||
+        this.isAFacebookInbox ||
+        this.isAnInstagramChannel ||
+        this.isATiktokChannel ||
+        this.isAGoogleInbox ||
+        this.isAMicrosoftInbox
+      );
+    },
+    // #3669: a Meta recusou o acesso de um canal conectado pelo Facebook. O login fica montado para o botão do topo.
+    acessoRecusadoPeloFacebook() {
+      return (
+        this.canalConectadoNovo &&
+        this.isEmbeddedSignupWhatsApp &&
+        this.vereditoDaMeta === VEREDITOS.ACESSO
+      );
+    },
     whatsappRegistrationIncomplete() {
       if (
         !this.healthData ||
@@ -639,6 +800,18 @@ export default {
     },
   },
   watch: {
+    // #3669: a lista que outra parte da tela pediu chegou (ou não): a tela nova sai da espera.
+    'uiFlags.isFetching'(buscando, antes) {
+      if (!this.canalConectadoNovo || buscando || !antes) return;
+      if (this.listaCarregada) return;
+      const temLista = this.$store.getters['inboxes/getInboxes'].length > 0;
+      this.listaCarregada = temLista;
+      this.listaNaoCarregou = !temLista;
+    },
+    // O login deu certo (o canal não pede mais) ou o canal mudou: a linha de erro sai.
+    estadoDoCanal() {
+      this.erroDoLogin = '';
+    },
     // Depois do F5 a conta (e a flag) pode chegar depois da tela montar.
     canalConectadoNovo(novo) {
       if (novo && !this.listaCarregada && !this.inbox.id) this.carregarDeNovo();
@@ -679,6 +852,10 @@ export default {
     this.fetchSharedData();
     this.openWhatsAppManualMigrationIfRequested();
     this.checkHybridAvailability();
+    this.descerSePedido();
+  },
+  activated() {
+    this.descerSePedido();
   },
   methods: {
     // chat#1067: a aba "WhatsApp API" só aparece quando o servidor libera o híbrido para a caixa.
@@ -820,9 +997,10 @@ export default {
 
       try {
         this.isLoadingHealth = true;
-        this.healthError = null;
         const response = await InboxHealthAPI.getHealthStatus(this.inbox.id);
         this.healthData = response.data;
+        // #3669: o erro de antes fica até a resposta chegar; o "Tentar agora" não some no meio da tentativa.
+        this.healthError = null;
       } catch (error) {
         const apiError = error.response?.data?.error;
         this.healthError =
@@ -903,29 +1081,79 @@ export default {
     // conexão, na Visão geral, e põe o foco nela.
     async resolverProblema(destino) {
       if (this.estadoDoCanal === ESTADOS.PEDE_LOGIN) {
-        const login = this.$refs.reautorizar;
-        const entrar = login?.requestAuthorization || login?.startLogin;
-        // Canal sem login pela plataforma (WhatsApp oficial configurado à mão, por exemplo): a credencial se troca em
-        // Mais ajustes.
-        if (!entrar) {
-          this.irParaAba('configuration');
-          return;
-        }
-        this.abrindoLogin = true;
-        try {
-          await entrar();
-        } finally {
-          this.abrindoLogin = false;
-        }
+        await this.entrarDeNovo();
         return;
       }
       if (!this.ehVisaoGeral) await this.$router.push(destino);
       this.$nextTick(() => this.$refs.visaoGeral?.focarConexao?.());
     },
+    // O login da plataforma, aberto no próprio toque. Canal sem login pela plataforma (WhatsApp oficial configurado à mão,
+    // por exemplo): a credencial se troca em Mais ajustes.
+    async entrarDeNovo() {
+      const login = this.$refs.reautorizar;
+      const entrar = login?.requestAuthorization || login?.startLogin;
+      if (!entrar) {
+        this.irParaAba('configuration');
+        return;
+      }
+      this.abrindoLogin = true;
+      this.erroDoLogin = '';
+      try {
+        await entrar();
+      } finally {
+        this.abrindoLogin = false;
+      }
+    },
+    // Depois do F5 o menu lateral já pede a lista de canais: aqui só se espera por ela (o watch de uiFlags.isFetching lê
+    // o resultado). Pedir de novo carregava a lista duas vezes.
     async carregarDeNovo() {
+      if (this.uiFlags.isFetching) return;
       const deu = await this.$store.dispatch('inboxes/get');
       this.listaCarregada = deu;
       this.listaNaoCarregou = !deu;
+    },
+    // #3669: o botão do cartão de aviso leva à parte do passo (o código do chat, as credenciais do Bandwidth).
+    // O bloco do código do chat (e das credenciais do Bandwidth) fica no fim de Mais ajustes. Cada endereço monta uma
+    // tela nova, então o pedido de descer vai no endereço e quem desce é a tela que abre.
+    seguirAviso() {
+      const { acao, aba } = this.avisoDoTopo || {};
+      if (acao === 'entrar') {
+        this.entrarDeNovo();
+        return;
+      }
+      if (acao === 'codigo') {
+        this.$refs.codigoDoChat?.open();
+        return;
+      }
+      if (!aba) return;
+      this.$router.push({
+        ...this.destinoDaParte(aba),
+        hash: BLOCO_DA_CONFIGURACAO,
+      });
+    },
+    // O botão do topo leva a um passo em Mais ajustes. A tela desce até ele (o formulário marcado com
+    // data-passo-do-aviso, ou o bloco inteiro), põe o cursor no primeiro campo vazio e o contorna até a pessoa digitar:
+    // o "Atualizar" de outro formulário fica logo acima e não salva este passo.
+    descerSePedido() {
+      if (this.$route.hash !== BLOCO_DA_CONFIGURACAO) return;
+      this.$nextTick(() => {
+        const bloco = this.$refs.blocoDaConfiguracao;
+        if (!bloco) return;
+        const passo = bloco.querySelector('[data-passo-do-aviso]') || bloco;
+        passo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const campo = [...passo.querySelectorAll('input')].find(
+          entrada => !entrada.readOnly && !entrada.disabled && !entrada.value
+        );
+        (campo || bloco).focus({ preventScroll: true });
+        passo.dataset.destaque = '';
+        passo.addEventListener(
+          'input',
+          () => {
+            delete passo.dataset.destaque;
+          },
+          { once: true }
+        );
+      });
     },
     onTabChange(selectedTabIndex) {
       this.selectedTabIndex = selectedTabIndex;
@@ -1190,7 +1418,16 @@ export default {
           :pode-entrar="podeEntrarNoCanal"
           :agora="agora"
           :abrindo="abrindoLogin"
+          :erro-do-login="erroDoLogin"
+          :quem-resolve="quemMuda"
+          :aviso="avisoDoTopo"
           @resolver="resolverProblema"
+          @aviso="seguirAviso"
+        />
+        <CodigoDoChat
+          v-if="isAWebWidgetInbox"
+          ref="codigoDoChat"
+          :codigo="inbox.web_widget_script"
         />
         <MenuDasPartes
           class="lg:hidden"
@@ -1215,16 +1452,26 @@ export default {
           :pontos="pontosDasPartes"
           :destino="destinoDaParte"
         />
+        <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
+             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles. -->
         <component
-          :is="canalConectadoNovo && ehVisaoGeral ? 'VisaoGeral' : 'div'"
+          :is="
+            canalConectadoNovo && ehVisaoGeral
+              ? 'VisaoGeral'
+              : soPodeVer
+                ? 'fieldset'
+                : 'div'
+          "
           ref="visaoGeral"
+          :disabled="soPodeVer && !ehVisaoGeral ? true : undefined"
           v-bind="
             canalConectadoNovo && ehVisaoGeral
               ? {
-                  estado: estadoDoCanal,
+                  estado: estadoNoTopo,
                   partes: partesDoCanal,
                   destino: destinoDaParte,
                   conexaoComProblema,
+                  conexaoDizComoEsta: semFraseDeFuncionando,
                 }
               : {}
           "
@@ -1232,6 +1479,12 @@ export default {
             canalConectadoNovo && !ehVisaoGeral ? '-mx-6 min-w-0' : 'min-w-0'
           "
         >
+          <template
+            v-if="canalConectadoNovo && ehVisaoGeral && soPodeVer"
+            #aviso
+          >
+            <AvisoSoVer :quem-muda="quemMuda" />
+          </template>
           <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
           <header
             v-if="canalConectadoNovo && !ehVisaoGeral"
@@ -1246,8 +1499,10 @@ export default {
                 $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
               }}
             </p>
+            <AvisoSoVer v-if="soPodeVer" class="mt-4" :quem-muda="quemMuda" />
           </header>
-          <template v-if="!canalConectadoNovo || ehVisaoGeral">
+          <!-- #3669: na tela nova, as credenciais antigas do Bandwidth são um aviso no cartão do topo. -->
+          <template v-if="!canalConectadoNovo">
             <InboxReconnectionRequired
               v-if="isBandwidthInbox && !inbox.bandwidth_oauth_enabled"
               :description="
@@ -1266,50 +1521,63 @@ export default {
               v-show="!canalConectadoNovo"
               v-if="microsoftUnauthorized"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
             />
             <FacebookReauthorize
               v-show="!canalConectadoNovo"
               v-if="facebookUnauthorized"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
             />
             <GoogleReauthorize
               v-show="!canalConectadoNovo"
               v-if="googleUnauthorized"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
             />
             <InstagramReauthorize
               v-show="!canalConectadoNovo"
               v-if="instagramUnauthorized"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
             />
             <TiktokReauthorize
               v-show="!canalConectadoNovo"
               v-if="tiktokUnauthorized"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
             />
             <WhatsappReauthorize
               v-show="!canalConectadoNovo"
-              v-if="whatsappUnauthorized"
+              v-if="whatsappUnauthorized || acessoRecusadoPeloFacebook"
               ref="reautorizar"
+              :aviso-no-topo="canalConectadoNovo"
               :whatsapp-registration-incomplete="whatsappRegistrationIncomplete"
               :inbox="inbox"
               class="mb-4"
               :class="bannerMaxWidth"
+              @falhou="erroDoLogin = $event || 'outro'"
+              @entrou="onWhatsAppAccountSwitched"
             />
           </template>
           <Banner
@@ -1951,7 +2219,9 @@ export default {
           </div>
           <div
             v-if="mostraAba('configuration')"
-            class="mx-6"
+            ref="blocoDaConfiguracao"
+            tabindex="-1"
+            class="mx-6 scroll-mt-6 rounded-2xl focus:outline-none data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-8"
             :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
           >
             <BandwidthConfiguration
@@ -1991,20 +2261,37 @@ export default {
             <BotConfiguration v-else :inbox="inbox" />
           </div>
           <div v-if="mostraAba('whatsapp-health')">
-            <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
-            <WhatsappSwitchAccount
-              :inbox="inbox"
-              :health-data="healthData"
-              @switched="onWhatsAppAccountSwitched"
-            />
-            <AccountHealth
-              :health-data="healthData"
-              :health-error="healthError"
-              :is-embedded-signup="isEmbeddedSignupWhatsApp"
-              :is-registering-webhook="isRegisteringWebhook"
-              @register-webhook="registerWebhook"
-              @go-to-configuration="goToWhatsAppConfiguration"
-            />
+            <!-- #3669: na tela nova, a frase da Meta; os campos de antes ficam em "Detalhes da Meta", recolhido. -->
+            <component
+              :is="canalConectadoNovo ? 'SaudeDaMeta' : 'div'"
+              v-bind="
+                canalConectadoNovo
+                  ? {
+                      veredito: vereditoDaMeta,
+                      dados: healthData,
+                      tentando: isLoadingHealth,
+                    }
+                  : {}
+              "
+              @tentar="fetchHealthData"
+            >
+              <fieldset :disabled="soPodeVer" class="contents">
+                <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
+                <WhatsappSwitchAccount
+                  :inbox="inbox"
+                  :health-data="healthData"
+                  @switched="onWhatsAppAccountSwitched"
+                />
+                <AccountHealth
+                  :health-data="healthData"
+                  :health-error="healthError"
+                  :is-embedded-signup="isEmbeddedSignupWhatsApp"
+                  :is-registering-webhook="isRegisteringWebhook"
+                  @register-webhook="registerWebhook"
+                  @go-to-configuration="goToWhatsAppConfiguration"
+                />
+              </fieldset>
+            </component>
           </div>
           <div v-if="mostraAba('twilio-health')">
             <TwilioHealth

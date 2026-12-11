@@ -3,6 +3,9 @@
 // logo, o tipo, o nome, o endereço e o selo (os mesmos textos da lista), e "Ver as conversas". Quando há problema, o topo
 // ganha um cartão branco com o que aconteceu (a mesma frase do cartão da lista) e um passo só. Em conserto é nosso:
 // âmbar, sem botão. Quem não pode resolver lê a quem pedir.
+// Os avisos que só a tela do canal conhece (qualidade da Meta, nome em análise, chat do site, Bandwidth) chegam prontos em
+// `aviso`: o cartão vem com o tom, a frase e, quando há o que fazer, um passo só. O acesso recusado pela Meta também
+// chega por aqui, em vermelho, com o login do Facebook (`acao: 'entrar'`) e a linha de erro quando ele não dá certo.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -25,11 +28,20 @@ const props = defineProps({
   agora: { type: Number, required: true },
   // O login da plataforma está abrindo: o botão espera e diz isso.
   abrindo: { type: Boolean, default: false },
+  // O último login não deu certo (cancelado, conta errada, erro da plataforma): uma linha diz isso no cartão.
+  // Motivo da última falha do login: '' | 'cancelou' | 'conta' | 'outro'.
+  erroDoLogin: { type: String, default: '' },
+  // "Ana Souza ou Bruno Lima": a quem pedir, para quem não pode resolver.
+  quemResolve: { type: String, default: '' },
+  // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao? }
+  aviso: { type: Object, default: null },
 });
 
-const emit = defineEmits(['resolver']);
+const emit = defineEmits(['resolver', 'aviso']);
 
 const { t } = useI18n();
+// O aviso que abre o login da plataforma: espera enquanto abre e diz quando não deu certo.
+const avisoEntra = computed(() => props.aviso?.acao === 'entrar');
 const route = useRoute();
 
 const exibicao = computed(() => nomeEEndereco(props.caixa));
@@ -42,6 +54,46 @@ const comProblema = computed(() => props.estado !== ESTADOS.FUNCIONANDO);
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
 
 const { frase, acao, temPermissao, conserto } = useConsertoDoCanal(() => props);
+
+const TOM_DO_ICONE = {
+  ambar: 'bg-n-amber-3 text-n-amber-11',
+  azul: 'bg-n-blue-3 text-n-blue-11',
+  vermelho: 'bg-n-ruby-3 text-n-ruby-11',
+};
+const tomDoIcone = computed(() => {
+  if (props.aviso) return TOM_DO_ICONE[props.aviso.tom];
+  return TOM_DO_ICONE[emConserto.value ? 'ambar' : 'vermelho'];
+});
+const icone = computed(() => {
+  if (props.aviso) return props.aviso.icone;
+  return emConserto.value ? 'i-lucide-wrench' : 'i-lucide-circle-alert';
+});
+
+// O WhatsApp oficial entra de novo pelo Facebook de quem cuida dele: o cartão diz com qual conta.
+const pedeLogin = computed(() => props.estado === ESTADOS.PEDE_LOGIN);
+const loginDoWhatsapp = computed(
+  () => pedeLogin.value && tipoDoCanal(props.caixa) === 'WHATSAPP_OFICIAL'
+);
+const rotuloDoBotao = computed(() => {
+  if (props.abrindo) return t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO');
+  if (pedeLogin.value && props.erroDoLogin === 'conta')
+    return t('CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.DE_NOVO');
+  return conserto.value?.rotulo || '';
+});
+// Fechar a janela não é "conta errada": cada motivo diz o que houve e o que fazer.
+const ERRO_DO_LOGIN = { cancelou: 'CANCELOU', conta: 'ERRO', outro: 'OUTRO' };
+const textoDoErro = computed(() =>
+  t(
+    `CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.${ERRO_DO_LOGIN[props.erroDoLogin] || 'OUTRO'}`
+  )
+);
+const semPermissao = computed(() =>
+  props.quemResolve
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_RESOLVE', {
+        nomes: props.quemResolve,
+      })
+    : t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO')
+);
 
 const listaDeCanais = computed(() => ({
   name: 'settings_inbox_list',
@@ -109,29 +161,91 @@ const conversas = computed(() => ({
           role="status"
           class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 text-n-slate-12 md:p-6"
           data-problema
+          :data-aviso="aviso ? estado : undefined"
         >
           <span
-            class="grid shrink-0 rounded-xl size-10 place-items-center"
-            :class="
-              emConserto
-                ? 'bg-n-amber-3 text-n-amber-11'
-                : 'bg-n-ruby-3 text-n-ruby-11'
-            "
+            class="hidden shrink-0 rounded-xl size-10 place-items-center sm:grid"
+            :class="tomDoIcone"
             aria-hidden="true"
           >
-            <span
-              class="size-5"
-              :class="emConserto ? 'i-lucide-wrench' : 'i-lucide-circle-alert'"
-            />
+            <span class="size-5" :class="icone" />
           </span>
-          <div class="flex flex-col flex-1 min-w-0 gap-3">
-            <p class="m-0 text-base font-semibold" data-frase>{{ frase }}</p>
+          <div v-if="aviso" class="flex flex-col flex-1 min-w-0 gap-3">
+            <div class="flex flex-col gap-1">
+              <p class="m-0 text-base font-semibold" data-frase>
+                {{ aviso.titulo }}
+              </p>
+              <p class="m-0 text-sm text-n-slate-11">{{ aviso.texto }}</p>
+              <p
+                v-if="aviso.semPermissao"
+                class="m-0 text-sm text-n-slate-11"
+                data-sem-permissao
+              >
+                {{ semPermissao }}
+              </p>
+            </div>
             <p
-              v-if="acao && !temPermissao"
-              class="m-0 text-sm text-n-slate-11"
-              data-sem-permissao
+              v-if="avisoEntra && erroDoLogin"
+              role="alert"
+              class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
+              data-erro-do-login
             >
-              {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO') }}
+              <span
+                class="i-lucide-circle-x size-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              {{ textoDoErro }}
+            </p>
+            <button
+              v-if="aviso.rotulo"
+              type="button"
+              data-acao-do-aviso
+              class="inline-flex items-center self-start justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 disabled:opacity-70 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+              :disabled="avisoEntra && abrindo"
+              :aria-busy="avisoEntra && abrindo"
+              @click="emit('aviso')"
+            >
+              <span
+                v-if="avisoEntra && abrindo"
+                class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              {{
+                avisoEntra && abrindo
+                  ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
+                  : aviso.rotulo
+              }}
+            </button>
+          </div>
+          <div v-else class="flex flex-col flex-1 min-w-0 gap-3">
+            <div class="flex flex-col gap-1">
+              <p class="m-0 text-base font-semibold" data-frase>{{ frase }}</p>
+              <p
+                v-if="loginDoWhatsapp && temPermissao && !erroDoLogin"
+                class="m-0 text-sm text-n-slate-11"
+                data-apoio-do-login
+              >
+                {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.APOIO_WHATSAPP') }}
+              </p>
+              <p
+                v-if="acao && !temPermissao"
+                class="m-0 text-sm text-n-slate-11"
+                data-sem-permissao
+              >
+                {{ semPermissao }}
+              </p>
+            </div>
+            <p
+              v-if="pedeLogin && erroDoLogin"
+              role="alert"
+              class="flex items-start gap-2 m-0 text-sm text-n-ruby-11"
+              data-erro-do-login
+            >
+              <span
+                class="i-lucide-circle-x size-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              {{ textoDoErro }}
             </p>
             <button
               v-if="conserto"
@@ -147,11 +261,7 @@ const conversas = computed(() => ({
                 class="i-lucide-loader-circle size-4 animate-spin"
                 aria-hidden="true"
               />
-              {{
-                abrindo
-                  ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO')
-                  : conserto.rotulo
-              }}
+              {{ rotuloDoBotao }}
             </button>
           </div>
         </div>

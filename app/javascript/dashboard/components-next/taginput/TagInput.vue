@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { vOnClickOutside } from '@vueuse/components';
 import { useVuelidate } from '@vuelidate/core';
 
@@ -52,6 +53,8 @@ const emit = defineEmits([
   'add',
   'remove',
 ]);
+
+const { t } = useI18n();
 
 const modelValue = defineModel({
   type: Array,
@@ -220,10 +223,16 @@ const handleBlur = e => emit('blur', e);
       <span class="flex-grow min-w-0 text-sm truncate text-n-slate-12">{{
         tag
       }}</span>
-      <span
-        class="flex-shrink-0 cursor-pointer i-lucide-x size-3.5 text-n-slate-11"
+      <!-- #3669: botão de verdade, para um fieldset travado (quem só pode ver) desligar e esconder o remover. -->
+      <button
+        type="button"
+        :disabled="disabled"
+        :aria-label="t('COMPONENTS.TAG_INPUT.REMOVE', { tag })"
+        class="grid flex-shrink-0 p-1.5 -m-1.5 rounded cursor-pointer place-items-center text-n-slate-11 disabled:hidden"
         @click.stop="removeTag(index)"
-      />
+      >
+        <span class="i-lucide-x size-3.5" aria-hidden="true" />
+      </button>
     </div>
     <div
       v-if="showInput || showDropdownMenu"

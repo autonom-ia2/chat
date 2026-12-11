@@ -12,6 +12,8 @@ const props = defineProps({
   destino: { type: Function, required: true },
   // A conexão logo abaixo pede algo (o QR Code, o número certo): "Está funcionando" não aparece junto.
   conexaoComProblema: { type: Boolean, default: false },
+  // A conexão logo abaixo já diz como o canal está (o veredito da Meta no WhatsApp oficial): sem um segundo cartão.
+  conexaoDizComoEsta: { type: Boolean, default: false },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -44,26 +46,30 @@ const outrasPartes = computed(() =>
       </p>
     </header>
 
+    <slot name="aviso" />
+
     <div
-      v-if="estado === ESTADOS.FUNCIONANDO && !conexaoComProblema"
-      class="p-4 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      v-if="
+        estado === ESTADOS.FUNCIONANDO &&
+        !conexaoComProblema &&
+        !conexaoDizComoEsta
+      "
+      class="flex items-start gap-4 p-5 rounded-2xl bg-n-teal-3 ring-1 ring-inset ring-n-teal-6"
       data-funcionando
     >
-      <div class="flex items-start gap-4 p-4 rounded-xl bg-n-teal-3">
-        <span
-          class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-teal-11"
-          aria-hidden="true"
-        >
-          <span class="i-lucide-check size-4" />
-        </span>
-        <div class="flex flex-col gap-0.5">
-          <p class="m-0 text-base font-semibold text-n-slate-12">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO') }}
-          </p>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO_APOIO') }}
-          </p>
-        </div>
+      <span
+        class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-teal-11"
+        aria-hidden="true"
+      >
+        <span class="i-lucide-check size-4" />
+      </span>
+      <div class="flex flex-col gap-0.5">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO') }}
+        </p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FUNCIONANDO_APOIO') }}
+        </p>
       </div>
     </div>
 
@@ -71,7 +77,7 @@ const outrasPartes = computed(() =>
     <div
       ref="conexao"
       tabindex="-1"
-      class="-mx-6 outline-none [&:has(>div:empty)]:hidden scroll-mt-6"
+      class="-mx-6 outline-none empty:hidden [&:has(>div:empty)]:hidden scroll-mt-6"
     >
       <slot />
     </div>

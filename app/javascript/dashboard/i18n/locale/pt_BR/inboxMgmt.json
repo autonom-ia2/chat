@@ -1302,7 +1302,7 @@
     "ACCOUNT_HEALTH": {
       "TITLE": "Gerencie sua conta do WhatsApp",
       "DESCRIPTION": "Revise a integridade do seu número de telefone do WhatsApp, a capacidade de envio de mensagens e os detalhes da conta comercial da Meta vinculada.",
-      "GO_TO_SETTINGS": "Ir para o Meta Business Manager",
+      "GO_TO_SETTINGS": "Abrir esta conta no site da Meta",
       "NO_DATA": "Dados de saúde não estão disponíveis",
       "ERRORS": {
         "AUTHORIZATION": {
@@ -1414,7 +1414,7 @@
         }
       },
       "VALUES": {
-        "NOT_AVAILABLE": "Indisponível",
+        "NOT_AVAILABLE": "A Meta não informou",
         "TIERS": {
           "TIER_250": "250 clientes por 24 h",
           "TIER_1000": "1 mil clientes por 24 h",
@@ -2108,6 +2108,7 @@
         "TITLE": "Conta do WhatsApp",
         "DISPLAY_NAME": "Nome que o cliente vê",
         "OWNER": "Empresa dona da conta",
+        "NOT_INFORMED": "A Meta não informou",
         "HINT": "Este número precisa ficar com outra empresa? Troque aqui. As conversas continuam nesta caixa.",
         "ACTION": "Trocar de conta"
       },

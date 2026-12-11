@@ -22,6 +22,14 @@ export const ESTADOS = {
   PEDE_LOGIN: 'pede_login',
   // Só no topo da tela do canal, que lê a conexão ao vivo: o celular conectado é de outro número. A lista não sabe.
   OUTRO_NUMERO: 'outro_numero',
+  // Só no topo (#3669): funciona, mas há um aviso (qualidade da Meta, credenciais antigas do Bandwidth).
+  COM_ALERTA: 'com_alerta',
+  // Só no topo: a Meta deu qualidade baixa ao número. Funciona, e o selo diz que é mais sério que o alerta.
+  QUALIDADE_BAIXA: 'qualidade_baixa',
+  // Só no topo: a Meta está analisando o nome do número.
+  EM_ANALISE: 'em_analise',
+  // Só no topo: o chat do site não tem como saber se já está no site (#3687); a tela não afirma que funciona.
+  PRONTO_PARA_O_SITE: 'pronto_para_o_site',
 };
 
 export const estadoDoCanal = caixa => {
@@ -55,6 +63,8 @@ export const comProblema = caixas =>
 
 // O selo do cartão: texto com um ponto colorido. Nunca só cor.
 const VERMELHO = { tom: 'bg-n-ruby-3', ponto: 'bg-n-ruby-9' };
+const AMBAR = { tom: 'bg-n-amber-3', ponto: 'bg-n-amber-9' };
+const AZUL = { tom: 'bg-n-blue-3', ponto: 'bg-n-blue-9' };
 export const SELOS = {
   [ESTADOS.FUNCIONANDO]: {
     chave: 'FUNCIONANDO',
@@ -66,11 +76,12 @@ export const SELOS = {
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
   [ESTADOS.OUTRO_NUMERO]: { chave: 'OUTRO_NUMERO', ...VERMELHO },
-  [ESTADOS.EM_CONSERTO]: {
-    chave: 'EM_CONSERTO',
-    tom: 'bg-n-amber-3',
-    ponto: 'bg-n-amber-9',
-  },
+  [ESTADOS.EM_CONSERTO]: { chave: 'EM_CONSERTO', ...AMBAR },
+  [ESTADOS.COM_ALERTA]: { chave: 'FUNCIONANDO_COM_ALERTA', ...AMBAR },
+  [ESTADOS.QUALIDADE_BAIXA]: { chave: 'QUALIDADE_BAIXA', ...AMBAR },
+  // Azul: aviso sem nada para a pessoa fazer. Âmbar fica para quando ela precisa agir.
+  [ESTADOS.EM_ANALISE]: { chave: 'EM_ANALISE', ...AZUL },
+  [ESTADOS.PRONTO_PARA_O_SITE]: { chave: 'PRONTO_PARA_O_SITE', ...AZUL },
 };
 
 // O tipo do canal, do jeito que a pessoa fala. Chave em CANAIS_DE_ATENDIMENTO.TIPO.

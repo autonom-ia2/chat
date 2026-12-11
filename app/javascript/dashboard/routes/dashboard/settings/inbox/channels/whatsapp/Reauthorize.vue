@@ -25,9 +25,20 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // #3669: a tela do canal no desenho novo mostra a falha no cartão do topo; o aviso que some sozinho só repetiria.
+  avisoNoTopo: { type: Boolean, default: false },
 });
 
+const emit = defineEmits(['falhou', 'entrou']);
+
 const { t } = useI18n();
+
+// #3669: a tela do canal no desenho novo esconde esta faixa e mostra o erro no cartão do topo, que não some como o aviso.
+// O motivo vai junto: 'cancelou' (fechou a janela), 'conta' (a Meta não devolveu os dados deste número) ou 'outro'.
+const falhar = (mensagem, motivo = 'outro') => {
+  if (!props.avisoNoTopo) useAlert(mensagem);
+  emit('falhou', motivo);
+};
 
 // With the inbox's stored IDs the reauthorization needs nothing else from Meta;
 // the terminal event only says whether the number is coexistence. Before 4.18.0
@@ -70,11 +81,13 @@ const reauthorizeWhatsApp = async params => {
 
     if (response.data.success) {
       useAlert(t('INBOX.REAUTHORIZE.SUCCESS'));
+      // #3669: a tela do canal pergunta de novo à Meta e tira o aviso do topo.
+      emit('entrou');
     } else {
-      useAlert(response.data.message || t('INBOX.REAUTHORIZE.ERROR'));
+      falhar(response.data.message || t('INBOX.REAUTHORIZE.ERROR'));
     }
   } catch (error) {
-    useAlert(error.message || t('INBOX.REAUTHORIZE.ERROR'));
+    falhar(error.message || t('INBOX.REAUTHORIZE.ERROR'));
   } finally {
     isRequestingAuthorization.value = false;
   }
@@ -104,16 +117,17 @@ const handleEmbeddedSignupEvents = async (data, authCode) => {
       });
     } else {
       isRequestingAuthorization.value = false;
-      useAlert(
-        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA')
+      falhar(
+        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA'),
+        'conta'
       );
     }
   } else if (result.type === SIGNUP_RESULT.CANCEL) {
     isRequestingAuthorization.value = false;
-    useAlert(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'));
+    falhar(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'), 'cancelou');
   } else if (result.type === SIGNUP_RESULT.ERROR) {
     isRequestingAuthorization.value = false;
-    useAlert(
+    falhar(
       result.errorMessage ||
         t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.SIGNUP_ERROR')
     );
@@ -268,9 +282,12 @@ const handleLoginAndReauthorize = async () => {
     finishWaiter?.cleanup();
     embeddedSignup?.cleanup();
     if (error.message === 'Login cancelled') {
-      useAlert(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'));
+      falhar(
+        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'),
+        'cancelou'
+      );
     } else {
-      useAlert(
+      falhar(
         error.message ||
           t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.AUTH_NOT_COMPLETED')
       );
@@ -292,7 +309,7 @@ const requestAuthorization = async () => {
       isRequestingAuthorization.value = false;
     }
   } catch (error) {
-    useAlert(error.message || t('INBOX.REAUTHORIZE.CONFIGURATION_ERROR'));
+    falhar(error.message || t('INBOX.REAUTHORIZE.CONFIGURATION_ERROR'));
     isRequestingAuthorization.value = false;
   }
 };

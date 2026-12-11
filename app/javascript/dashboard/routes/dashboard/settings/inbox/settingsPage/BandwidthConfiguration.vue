@@ -107,7 +107,12 @@ const saveCredentials = async () => {
           : ''
       "
     >
-      <form class="flex flex-col gap-4" @submit.prevent="saveCredentials">
+      <!-- #3669: o aviso do topo desce até aqui, põe o cursor no primeiro campo vazio e contorna até a pessoa digitar. -->
+      <form
+        class="flex flex-col gap-4 scroll-mt-6 rounded-xl data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-4"
+        data-passo-do-aviso
+        @submit.prevent="saveCredentials"
+      >
         <div v-for="field in fields" :key="field.key" class="relative">
           <NextInput
             v-model="form[field.key]"
