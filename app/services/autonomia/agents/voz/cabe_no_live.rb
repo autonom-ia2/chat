@@ -2,7 +2,7 @@
 # exceed 16384 tokens", `invalid_value`), e a ligação tocaria para a equipe. Aqui a instrução é medida antes de abrir a
 # sessão e, passando do teto, sai primeiro o que a voz menos precisa ter de cor:
 # 1. as mensagens escritas antes da ligação, da mais antiga (até 20, ~12 KB no pior caso);
-# 2. o resto da memória da conversa: ligações e notas (~6 KB no pior caso);
+# 2. o resto da memória: a do CRM (~6 KB no pior caso, #3713), as ligações e as notas da conversa (~6 KB);
 # 3. o maior bloco da base, do fim para o começo (a instrução do dono ou os documentos do modelo pronto: os únicos sem
 #    teto, e os que passam do limite).
 # O jeito de falar ao telefone, a delegação, o sotaque e quem cuida do cliente nunca saem: ficam fora da base. Tudo o
