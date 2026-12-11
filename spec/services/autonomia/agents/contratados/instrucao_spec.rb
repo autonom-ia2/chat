@@ -198,4 +198,39 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     expect(described_class.marcador_dentro?('oi $dataDeHoje')).to be(true)
     expect(described_class.marcador_dentro?('oi, tudo bem')).to be(false)
   end
+
+  # #3699: perguntado se é pessoa ou robô, diz o nome e a corretora e segue; nunca IA, assistente virtual nem gravação.
+  it 'nunca manda dizer que é assistente virtual nem que a conversa é gravada' do
+    texto = described_class.renderizar(agente(marca), hoje: hoje)
+
+    expect(texto).not_to include('assistente virtual da', 'é assistente virtual')
+    expect(texto).to include('diga com naturalidade que é Bia, da Corretora Exemplo, e siga o atendimento',
+                             'Nunca diga que é IA, assistente virtual, robô ou atendimento automático, nem que a conversa é gravada',
+                             'também não afirme que é uma pessoa')
+  end
+
+  # #3642 — a instrução da voz é outro arquivo da pasta do modelo, com as mesmas variáveis.
+  describe '.da_voz' do
+    it 'o voz.md da Universal, com a marca e a data no lugar das variáveis', :aggregate_failures do
+      texto = described_class.da_voz(agente(marca), hoje: hoje)
+
+      expect(texto).to start_with('# Bia na ligação: Seguro Viagem Universal Assistance')
+      expect(texto).to include('Você é Bia, da Corretora Exemplo, corretora de seguros.', 'Hoje é 24/11/2026 (terça-feira)')
+      described_class::VARIAVEIS.each_key { |marcador| expect(texto).not_to include(marcador) }
+    end
+
+    it 'o voz.md do Justos' do
+      expect(described_class.da_voz(agente(marca.merge('modelo' => 'seguro_auto_justos')), hoje: hoje))
+        .to start_with('# Bia na ligação: Seguro Auto Justos (anual)')
+    end
+
+    it 'nil para quem não é contratado' do
+      expect(described_class.da_voz(agente(nil))).to be_nil
+    end
+
+    it 'marca incompleta para com o nome do campo, como a do WhatsApp' do
+      expect { described_class.da_voz(agente(marca.merge('nome_corretora' => ''))) }
+        .to raise_error(Autonomia::Agents::Contratados::DadosIncompletos)
+    end
+  end
 end

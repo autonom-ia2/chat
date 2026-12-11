@@ -20,8 +20,11 @@ class Autonomia::Agents::Knowledge::Processors::ArquivoDoLink < SimpleDelegator
       true
     end
 
-    def download
-      bytes
+    # Com bloco, em pedaços, como o ActiveStorage (Base#with_tempfile).
+    def download(&)
+      return bytes unless block_given?
+
+      Autonomia::Agents::Knowledge::Processors::Base.em_pedacos(StringIO.new(bytes), &)
     end
   end
 

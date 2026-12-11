@@ -58,10 +58,14 @@ module Autonomia::Agents::LigacoesDoAgente
     agent_type != 'insurance_quote'
   end
 
-  # #3642: a voz só atende com a instrução inteira. O contratado sem a instrução de voz dele passa do teto da ligação e
-  # atenderia com ela cortada: a gaveta aparece, mas a ponte não o chama até a instrução caber (Voz::Instrucao.cabe?).
+  # #3642: o contratado só atende com a instrução de voz dele (`MODELOS[...][:voz]`): Voz::Instrucao.voz? é o portão,
+  # dentro de Voz::Instrucao.cabe?, e a do WhatsApp fica fechada mesmo que coubesse. E só no GPT-Live: a instrução de
+  # voz fala em delegar ao backend, que a Realtime não tem. Sem ela, ou na conta sem o Live, a gaveta aparece, mas a
+  # ponte não o chama, e a ligação toca só para a equipe.
   def voz_pronta?
-    !contratado? || Autonomia::Agents::Voz::Instrucao.cabe?(self)
+    return true unless contratado?
+
+    Autonomia::Agents::Voz::Instrucao.cabe?(self) && account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
   end
 
   private

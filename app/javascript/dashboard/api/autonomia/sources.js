@@ -45,6 +45,9 @@ class AutonomiaSourcesAPI extends ApiClient {
       // saber/enviar group (backend gap #2). Sent when present; the backend
       // ignores it until the `kind` column exists.
       if (descriptor.kind) formData.append('source[kind]', descriptor.kind);
+      // #3540 — "Mandar o resto em outro arquivo": o material lido em parte que este continua.
+      if (descriptor.continuaDe)
+        formData.append('source[continua_de]', descriptor.continuaDe);
       formData.append('file', descriptor.file);
       return axios.post(endpoint, formData);
     }

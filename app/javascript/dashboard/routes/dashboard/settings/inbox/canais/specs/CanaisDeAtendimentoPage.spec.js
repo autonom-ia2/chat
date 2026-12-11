@@ -385,7 +385,7 @@ describe('CanaisDeAtendimentoPage', () => {
     });
   });
 
-  it('WhatsApp oficial pedindo login: o administrador resolve; quem só tem integrações vê a quem pedir', async () => {
+  it('WhatsApp oficial pedindo login: quem tem integrações entra de novo; quem não tem vê a quem pedir', async () => {
     estado.caixas = [OK, OFICIAL];
     const admin = await montar();
     expect(admin.find('[data-comece-por-aqui]').text()).toContain(
@@ -396,11 +396,16 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.funcao = 9;
     estado.permissoes = ['inbox_view', 'integration_manage'];
     const integracoes = await montar();
-    expect(integracoes.find('[data-resumo] h1').text()).toBe(
-      '1 canal precisa de atenção'
+    expect(integracoes.find('[data-comece-por-aqui]').text()).toContain(
+      'Entrar no Facebook'
     );
-    expect(integracoes.find('[data-comece-por-aqui]').exists()).toBe(false);
-    const cartao = integracoes.find(`[data-canal="${OFICIAL.id}"]`);
+    integracoes.unmount();
+
+    // Mexe nos canais, mas não nas integrações: o cartão do oficial diz a quem pedir.
+    estado.permissoes = ['inbox_view', 'inbox_manage'];
+    const soVe = await montar();
+    expect(soVe.find('[data-comece-por-aqui]').exists()).toBe(false);
+    const cartao = soVe.find(`[data-canal="${OFICIAL.id}"]`);
     expect(cartao.find('[data-resolver]').exists()).toBe(false);
     expect(cartao.find('[data-sem-permissao]').exists()).toBe(true);
   });

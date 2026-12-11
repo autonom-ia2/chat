@@ -40,7 +40,7 @@ module Autonomia::Agents::Material::Motivo
     'site_nao_e_pagina' => 'o endereço leva a um vídeo, foto ou arquivo para baixar; peça o arquivo ou o texto colado na conversa',
     'arquivo_sem_texto' => 'não deu para ler as letras (foto ou escaneado escuro ou borrado); peça outra foto ou o arquivo original',
     'arquivo_vazio' => 'o arquivo veio sem nada escrito; peça que confira se é o arquivo certo e mande de novo',
-    'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
+    'grande_demais' => 'o arquivo passa do tamanho que dá para ler; peça que conte na conversa o que importa, como preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
     'pdf_protegido' => 'o PDF tem senha; peça uma cópia sem senha (no computador: abrir com a senha, Imprimir, Salvar como PDF; ' \
                        'se não der, pedir a cópia a quem mandou o PDF) ou que conte na conversa o que importa nele',

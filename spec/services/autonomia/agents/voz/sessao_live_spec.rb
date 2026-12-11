@@ -62,6 +62,8 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
   end
 
   it 'a instrução do backend das ferramentas traz a instrução inteira da agente' do
-    expect(Autonomia::Agents::Voz::Instrucao.do_apoio('Você é a Bia.')).to end_with("# Instruções da atendente\nVocê é a Bia.")
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('Você é a Bia.')
+
+    expect(Autonomia::Agents::Voz::Instrucao.do_apoio({ voz: false })).to end_with("# Instruções da atendente\nVocê é a Bia.")
   end
 end

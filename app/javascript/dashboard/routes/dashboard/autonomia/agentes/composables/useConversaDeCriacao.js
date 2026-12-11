@@ -3,12 +3,8 @@ import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import AutonomiaBuilderImagesAPI from 'dashboard/api/autonomia/builderImages';
 import AutonomiaBuildThreadsAPI from 'dashboard/api/autonomia/buildThreads';
-import {
-  ATUACAO,
-  MAX_ARQUIVO_BYTES,
-  PAPEL_AJUDANTE_NA_QUERY,
-} from '../constants/criacao';
-import { MAX_FONTES, ehSite, nomeDaFonte } from '../utils/pagina';
+import { ATUACAO, PAPEL_AJUDANTE_NA_QUERY } from '../constants/criacao';
+import { MAX_FONTES, ehSite, nomeDaFonte, passaDoTeto } from '../utils/pagina';
 import { estadoDoMaterial as estadoReal } from '../utils/estadoDoMaterial';
 import { useFase2 } from './useFase2';
 import { esperaAteANovaLeitura } from '../utils/motivoDaFonte';
@@ -484,7 +480,7 @@ export function useConversaDeCriacao({
 
   // Também pelo clipe da conversa: grande demais ou sem vaga não sobe (o material diz por quê).
   const anexarArquivo = (arquivo, antigo = null) => {
-    if (arquivo.size > MAX_ARQUIVO_BYTES) {
+    if (passaDoTeto(arquivo)) {
       return novoMaterial(doArquivo(arquivo), { estado: 'grande' });
     }
     if (trocando(antigo)) {

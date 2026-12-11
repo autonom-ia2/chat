@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- a página e os stubs do teste vivem aqui */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { defineComponent, h, onMounted } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
