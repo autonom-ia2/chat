@@ -246,12 +246,17 @@
         "PRIMEIRA": "Conecte o Aggilizador da sua corretora",
         "PRIMEIRA_APOIO": "Com ele, o Agente de Cotação cota nas seguradoras de vocês e manda o preço no WhatsApp.",
         "CONECTANDO": "Conectando o Aggilizador",
-        "PRONTA": "O Aggilizador está pronto para cotar"
+        "PRONTA": "O Aggilizador está pronto para cotar",
+        "PAROU": "{agente} parou de cotar",
+        "PAROU_SEM_AGENTE": "A conexão com o Aggilizador parou",
+        "CONFERINDO_SENHA": "Conferindo a senha nova"
       },
       "SELO": {
         "COTANDO": "Cotando",
         "PRONTO": "Pronto",
-        "CONECTANDO": "Conectando"
+        "CONECTANDO": "Conectando",
+        "PARADO": "Parado",
+        "CONFERINDO": "Conferindo"
       },
       "NAO_ABRIU": {
         "TITULO": "A tela não carregou, mas nada mudou na conexão",
@@ -342,7 +347,8 @@
         "NAO_COTA": "{agente} não cota",
         "SEGURADORAS": "{n} seguradora | {n} seguradoras",
         "SEGURADORAS_NO_AGGILIZADOR": "{n} seguradora no Aggilizador | {n} seguradoras no Aggilizador",
-        "RODAPE": "Mudou algo no Aggilizador, como uma seguradora nova? Toque em Conferir agora para a lista ficar em dia."
+        "RODAPE": "Mudou algo no Aggilizador, como uma seguradora nova? Toque em Conferir agora para a lista ficar em dia.",
+        "PARADO": "A lista volta a valer quando o Aggilizador aceitar a senha."
       },
       "CONEXAO": {
         "TITULO": "Sua conexão",
@@ -351,7 +357,72 @@
         "USUARIO": "Usuário da corretora no Aggilizador",
         "FUNCIONANDO": "Funcionando",
         "CONFERE": "A gente confere o acesso sozinho a cada 30 minutos.",
-        "CONFERE_QUANDO": "A gente confere o acesso sozinho a cada 30 minutos. Última vez: {quando}."
+        "CONFERE_QUANDO": "A gente confere o acesso sozinho a cada 30 minutos. Última vez: {quando}.",
+        "RECUSADA": "Senha recusada",
+        "RECUSOU_QUANDO": "O Aggilizador recusou a senha {quando}.",
+        "RECUSOU": "O Aggilizador recusou a senha da corretora."
+      },
+      "SENHA": {
+        "MUDOU": {
+          "TITULO": "O Aggilizador não aceita mais a senha da corretora",
+          "DESDE": "Desde {quando}.",
+          "TEXTO": "Alguém pode ter trocado a senha do Aggilizador. Digite a senha nova. Quando o Aggilizador aceitar, {agente} volta a cotar.",
+          "TEXTO_SEM_AGENTE": "Alguém pode ter trocado a senha do Aggilizador. Digite a senha nova. Quando o Aggilizador aceitar, a conexão volta a funcionar.",
+          "BOTAO": "Digitar a senha nova",
+          "NAO_SABE": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe."
+        },
+        "DE_NOVO": {
+          "TITULO": "O Aggilizador também não aceitou esta senha",
+          "TEXTO": "Confira se é a mesma que vocês usam para entrar no Aggilizador e digite de novo.",
+          "AVISO": "Antes de tentar de novo, entre no próprio Aggilizador com essa senha. Muitas tentativas erradas podem bloquear o acesso da corretora."
+        },
+        "TERCEIRA": {
+          "TITULO": "O Aggilizador recusou as 3 últimas senhas",
+          "TEXTO": "Para não bloquear o acesso da corretora, paramos de tentar por aqui. Entre no próprio Aggilizador e confira a senha. Se lá também não entrar, quem cuida do Aggilizador na corretora troca a senha.",
+          "BOTAO": "Já entrei no Aggilizador, digitar a senha"
+        },
+        "FORM": {
+          "TITULO": "Digite a senha nova do Aggilizador",
+          "MESMO_USUARIO": "O usuário continua o mesmo: {usuario}.",
+          "SENHA": "Senha nova do Aggilizador",
+          "USUARIO_MUDOU": "O usuário também mudou?",
+          "USUARIO": "Usuário novo do Aggilizador",
+          "FALTA_SENHA": "Escreva a senha nova.",
+          "FALTA_USUARIO": "Escreva o usuário novo.",
+          "SALVAR": "Salvar e conferir",
+          "SALVANDO": "Conferindo…",
+          "CANCELAR": "Cancelar",
+          "COFRE": "A senha fica guardada num cofre e não aparece de novo.",
+          "ERRO": "Não recebemos a resposta a tempo. A senha que você digitou continua aqui: toque em Salvar e conferir de novo."
+        },
+        "OK": {
+          "TITULO": "Pronto. O Aggilizador aceitou a senha nova e {agente} voltou a cotar.",
+          "TITULO_SEM_AGENTE": "Pronto. O Aggilizador aceitou a senha nova.",
+          "TEXTO": "Não precisa fazer mais nada."
+        },
+        "PRIMEIRA": {
+          "TITULO": "O Aggilizador não aceitou esse usuário e essa senha",
+          "TEXTO": "Confira se são os mesmos que vocês usam para entrar no Aggilizador e digite a senha de novo.",
+          "USUARIO_MANTIDO": "Em branco, o usuário continua o mesmo: {usuario}."
+        },
+        "DICAS": {
+          "TITULO": "Dicas rápidas",
+          "TESTE": {
+            "TITULO": "Teste no próprio Aggilizador",
+            "TEXTO": "Se entrar lá com esse usuário e essa senha, eles estão certos: digite aqui do mesmo jeito."
+          },
+          "ESPACO": {
+            "TITULO": "Cuidado com espaço no fim",
+            "TEXTO": "Senha copiada às vezes vem com um espaço sobrando."
+          }
+        },
+        "CONFERINDO": {
+          "TITULO": "Conferindo a senha nova com o Aggilizador",
+          "TEXTO": "Leva cerca de um minuto. Pode sair desta tela.",
+          "ENTRANDO": "Entrando no Aggilizador com a senha nova",
+          "PRONTO": "{agente} volta a cotar",
+          "PRONTO_SEM_AGENTE": "A conexão volta a funcionar"
+        }
       }
     }
   }

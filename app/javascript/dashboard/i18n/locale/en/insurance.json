@@ -246,12 +246,17 @@
         "PRIMEIRA": "Connect your brokerage's Aggilizador",
         "PRIMEIRA_APOIO": "With it, the Quote Agent quotes with your insurers and sends the price on WhatsApp.",
         "CONECTANDO": "Connecting Aggilizador",
-        "PRONTA": "Aggilizador is ready to quote"
+        "PRONTA": "Aggilizador is ready to quote",
+        "PAROU": "{agente} stopped quoting",
+        "PAROU_SEM_AGENTE": "The Aggilizador connection stopped",
+        "CONFERINDO_SENHA": "Checking the new password"
       },
       "SELO": {
         "COTANDO": "Quoting",
         "PRONTO": "Ready",
-        "CONECTANDO": "Connecting"
+        "CONECTANDO": "Connecting",
+        "PARADO": "Stopped",
+        "CONFERINDO": "Checking"
       },
       "NAO_ABRIU": {
         "TITULO": "The screen didn't load, but nothing changed in the connection",
@@ -342,7 +347,8 @@
         "NAO_COTA": "{agente} doesn't quote",
         "SEGURADORAS": "{n} insurer | {n} insurers",
         "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
-        "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date."
+        "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
+        "PARADO": "The list is valid again when Aggilizador accepts the password."
       },
       "CONEXAO": {
         "TITULO": "Your connection",
@@ -351,7 +357,72 @@
         "USUARIO": "Brokerage user in Aggilizador",
         "FUNCIONANDO": "Working",
         "CONFERE": "We check the access on our own every 30 minutes.",
-        "CONFERE_QUANDO": "We check the access on our own every 30 minutes. Last time: {quando}."
+        "CONFERE_QUANDO": "We check the access on our own every 30 minutes. Last time: {quando}.",
+        "RECUSADA": "Password refused",
+        "RECUSOU_QUANDO": "Aggilizador refused the password {quando}.",
+        "RECUSOU": "Aggilizador refused the brokerage password."
+      },
+      "SENHA": {
+        "MUDOU": {
+          "TITULO": "Aggilizador no longer accepts the brokerage password",
+          "DESDE": "Since {quando}.",
+          "TEXTO": "Someone may have changed the Aggilizador password. Type the new password. When Aggilizador accepts it, {agente} quotes again.",
+          "TEXTO_SEM_AGENTE": "Someone may have changed the Aggilizador password. Type the new password. When Aggilizador accepts it, the connection works again.",
+          "BOTAO": "Type the new password",
+          "NAO_SABE": "Don't know the new password? Whoever handles Aggilizador at your brokerage knows."
+        },
+        "DE_NOVO": {
+          "TITULO": "Aggilizador didn't accept this password either",
+          "TEXTO": "Check it's the same one you use to sign in to Aggilizador and type it again.",
+          "AVISO": "Before trying again, sign in to Aggilizador itself with this password. Too many wrong attempts can lock the brokerage access."
+        },
+        "TERCEIRA": {
+          "TITULO": "Aggilizador refused the last 3 passwords",
+          "TEXTO": "To avoid locking the brokerage access, we stopped trying here. Sign in to Aggilizador itself and check the password. If it doesn't work there either, whoever handles Aggilizador at the brokerage changes the password.",
+          "BOTAO": "I signed in to Aggilizador, type the password"
+        },
+        "FORM": {
+          "TITULO": "Type the new Aggilizador password",
+          "MESMO_USUARIO": "The user stays the same: {usuario}.",
+          "SENHA": "New Aggilizador password",
+          "USUARIO_MUDOU": "Did the user change too?",
+          "USUARIO": "New Aggilizador user",
+          "FALTA_SENHA": "Type the new password.",
+          "FALTA_USUARIO": "Type the new user.",
+          "SALVAR": "Save and check",
+          "SALVANDO": "Checking…",
+          "CANCELAR": "Cancel",
+          "COFRE": "The password is kept in a vault and won't show again.",
+          "ERRO": "We didn't get the answer in time. The password you typed is still here: tap Save and check again."
+        },
+        "OK": {
+          "TITULO": "Done. Aggilizador accepted the new password and {agente} is quoting again.",
+          "TITULO_SEM_AGENTE": "Done. Aggilizador accepted the new password.",
+          "TEXTO": "Nothing else to do."
+        },
+        "PRIMEIRA": {
+          "TITULO": "Aggilizador didn't accept this user and password",
+          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type the password again.",
+          "USUARIO_MANTIDO": "Left blank, the user stays the same: {usuario}."
+        },
+        "DICAS": {
+          "TITULO": "Quick tips",
+          "TESTE": {
+            "TITULO": "Test it in Aggilizador itself",
+            "TEXTO": "If you can sign in there with this user and password, they are right: type them here the same way."
+          },
+          "ESPACO": {
+            "TITULO": "Watch for a space at the end",
+            "TEXTO": "A copied password sometimes comes with an extra space."
+          }
+        },
+        "CONFERINDO": {
+          "TITULO": "Checking the new password with Aggilizador",
+          "TEXTO": "It takes about a minute. You can leave this screen.",
+          "ENTRANDO": "Signing in to Aggilizador with the new password",
+          "PRONTO": "{agente} quotes again",
+          "PRONTO_SEM_AGENTE": "The connection works again"
+        }
       }
     }
   }

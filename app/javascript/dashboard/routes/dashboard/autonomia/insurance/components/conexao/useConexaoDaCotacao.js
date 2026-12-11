@@ -1,8 +1,9 @@
-import { computed, onScopeDispose, ref } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import {
   CONNECTION_STATES,
+  FAILURE_CAUSES,
   buildConnection,
   isTransientState,
 } from '../../insuranceContract';
@@ -61,6 +62,14 @@ function useConexao() {
   const enviando = ref(false);
   const erroAoConectar = ref(false);
   const conferirFalhou = ref(false);
+  // #3703 PR 2 — a troca da senha nesta visita: em andamento, recusada pelo Aggilizador ou aceita. A contagem que
+  // sobrevive a recarregar a página é a do servidor (`recusas_seguidas`); esta só cobre a visita.
+  const trocandoSenha = ref(false);
+  const recusadaAgora = ref(false);
+  const senhaAceita = ref(false);
+  // A troca começou numa conexão que nunca leu os produtos: o caminho é o da primeira vez (as etapas, a tela pronta).
+  const trocaNaPrimeira = ref(false);
+  const erroAoTrocar = ref(false);
 
   let acompanhamento = null;
   // Cada parada muda a geração: uma consulta que já estava em voo quando a pessoa saiu da aba (ou quando outro
@@ -166,6 +175,46 @@ function useConexao() {
     }
   };
 
+  // Senha nova numa conexão que já existe: o mesmo POST, só com a senha (o servidor guarda o usuário que já tinha) ou
+  // com o usuário novo. O resultado chega pela própria resposta ou pelo acompanhamento, e o `watch` abaixo decide se a
+  // senha foi aceita ou recusada.
+  const trocarSenha = async ({ username, password }) => {
+    enviando.value = true;
+    erroAoTrocar.value = false;
+    trocaNaPrimeira.value = !conexao.value.last_capability_scan_at;
+    trocandoSenha.value = true;
+    recusadaAgora.value = false;
+    senhaAceita.value = false;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.connect({
+        username,
+        password,
+      });
+      aplicar(data.payload);
+      acompanhar();
+      return true;
+    } catch (e) {
+      // Como no `conectar`: a resposta pode ter se perdido com a senha já guardada. Relida antes de voltar a acompanhar
+      // a troca, para o estado de antes (a recusa antiga) não contar como recusa desta senha.
+      trocandoSenha.value = false;
+      erroAoTrocar.value = true;
+      try {
+        const { data } = await AutonomiaInsuranceAPI.getConnection();
+        aplicar(data.payload);
+        if (isTransientState(conexao.value.status)) {
+          trocandoSenha.value = true;
+          erroAoTrocar.value = false;
+          acompanhar();
+        }
+      } catch (erro) {
+        // fica o aviso, com a senha no campo
+      }
+      return false;
+    } finally {
+      enviando.value = false;
+    }
+  };
+
   const conferirAgora = async () => {
     enviando.value = true;
     conferirFalhou.value = false;
@@ -197,6 +246,39 @@ function useConexao() {
   const status = computed(() => conexao.value.status);
   const falha = computed(() => conexao.value.failure ?? null);
   const temFalha = computed(() => Boolean(falha.value?.cause));
+
+  // O Aggilizador recusou a senha da corretora. Só esta causa leva às telas de senha: `actor: broker` também chega
+  // para as vagas ocupadas, que não são senha (achado do Codex r3).
+  const senhaRecusada = computed(
+    () =>
+      falha.value?.cause === FAILURE_CAUSES.CREDENTIAL_REJECTED &&
+      !isTransientState(status.value)
+  );
+  // Do servidor (#3738); até ele entrar, 0 e nada.
+  const recusas = computed(() => Number(conexao.value.recusas_seguidas) || 0);
+  const foraDesde = computed(() => conexao.value.fora_desde || null);
+  // Decisão 10: na 3ª recusa seguida a tela para de oferecer a tentativa, para não bloquear o acesso da corretora.
+  const nivelDaSenha = computed(() => {
+    if (recusas.value >= 3) return 'terceira';
+    if (recusas.value >= 2 || recusadaAgora.value) return 'de_novo';
+    return 'mudou';
+  });
+  // A conexão nunca leu os produtos: tudo é "primeira vez" (o formulário com usuário e senha), nunca "parou de cotar".
+  const nuncaLida = computed(() => !conexao.value.last_capability_scan_at);
+
+  // A troca da senha assentou: recusada (a tela pede de novo) ou aceita (o aviso verde, até sair da aba).
+  watch(conexao, agora => {
+    if (!trocandoSenha.value || isTransientState(agora.status)) return;
+    trocandoSenha.value = false;
+    if (agora.failure?.cause === FAILURE_CAUSES.CREDENTIAL_REJECTED) {
+      recusadaAgora.value = true;
+    } else if (
+      agora.status === CONNECTION_STATES.READY &&
+      !trocaNaPrimeira.value
+    ) {
+      senhaAceita.value = true;
+    }
+  });
 
   // Os produtos liberados no Aggilizador. O que não está liberado não ajuda ninguém na tela.
   const produtos = computed(() =>
@@ -239,9 +321,19 @@ function useConexao() {
   const telaPara = podeGerenciar => {
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'nao_abriu';
+    if (senhaRecusada.value && podeConectarAqui(podeGerenciar)) {
+      return nuncaLida.value ? 'senha_primeira' : 'senha_recusada';
+    }
     if (temFalha.value) return 'antiga';
     if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
       return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
+    }
+    if (
+      trocandoSenha.value &&
+      !trocaNaPrimeira.value &&
+      isTransientState(status.value)
+    ) {
+      return 'conferindo_senha';
     }
     if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
     if (isTransientState(status.value)) return 'conectando';
@@ -272,6 +364,10 @@ function useConexao() {
     enviando,
     erroAoConectar,
     conferirFalhou,
+    erroAoTrocar,
+    senhaAceita,
+    nivelDaSenha,
+    foraDesde,
     status,
     produtos,
     produtosDoAgente,
@@ -281,6 +377,7 @@ function useConexao() {
     telaPara,
     carregar,
     conectar,
+    trocarSenha,
     conferirAgora,
     trocar,
     retomar,

@@ -40,6 +40,10 @@ const {
   enviando,
   erroAoConectar,
   conferirFalhou,
+  erroAoTrocar,
+  nivelDaSenha,
+  foraDesde,
+  trocarSenha,
   telaPara,
   carregar,
   conectar,
@@ -73,14 +77,35 @@ const mexeu = campo => {
   faltando.value = faltando.value.filter(c => c !== campo);
 };
 
+// #3703 PR 2 — o Aggilizador recusou o acesso antes de a conexão ler qualquer coisa: o mesmo formulário, com o
+// aviso no alto. O servidor guarda o usuário de antes e só devolve o mascarado; em branco, ele continua o mesmo.
+const senhaPrimeira = computed(() => tela.value === 'senha_primeira');
+// Na 3ª recusa seguida, os campos só voltam depois de a pessoa conferir no próprio Aggilizador (decisão 10).
+const conferiuNoAggilizador = ref(false);
+const travado = computed(
+  () =>
+    senhaPrimeira.value &&
+    nivelDaSenha.value === 'terceira' &&
+    !conferiuNoAggilizador.value
+);
+const avisoDaRecusa = computed(() => {
+  const nivel = { mudou: 'PRIMEIRA', de_novo: 'DE_NOVO', terceira: 'TERCEIRA' };
+  const chave = `${NS}.SENHA.${nivel[nivelDaSenha.value]}`;
+  return { titulo: t(`${chave}.TITULO`), texto: t(`${chave}.TEXTO`) };
+});
+
 const enviar = async () => {
   const username = usuario.value.trim();
   const password = senha.value;
-  faltando.value = [!username && 'usuario', !password && 'senha'].filter(
-    Boolean
-  );
+  const usuarioGuardado = senhaPrimeira.value && conexao.value.username_hint;
+  faltando.value = [
+    !username && !usuarioGuardado && 'usuario',
+    !password && 'senha',
+  ].filter(Boolean);
   if (faltando.value.length) return;
-  const foi = await conectar({ username, password });
+  const foi = senhaPrimeira.value
+    ? await trocarSenha({ username: username || undefined, password })
+    : await conectar({ username, password });
   if (foi) {
     // A senha só existe no campo enquanto a pessoa digita.
     senha.value = '';
@@ -91,6 +116,11 @@ const enviar = async () => {
 };
 
 const DEPOIS = ['ENTRAR', 'LER', 'PRONTO'];
+const DICAS = ['TESTE', 'ESPACO'];
+
+// ---- Senha recusada numa conexão que já cotava: a lista fica, parada ----
+const parado = computed(() => tela.value === 'senha_recusada');
+const recusouEm = computed(() => quando(t, foraDesde.value));
 
 // ---- Conectando: as etapas ----
 // preparando: o 1º passo é "Preparando a conexão"; o "Entramos" só depois do login.
@@ -168,6 +198,30 @@ const listaDoAgente = computed(() => {
     ultimo: nomes[nomes.length - 1],
   });
 });
+// ---- Conferindo a senha nova ----
+const etapasDaSenha = computed(() => {
+  const entrou = status.value === CONNECTION_STATES.DISCOVERING;
+  return [
+    {
+      chave: 'entrando',
+      estado: entrou ? 'feito' : 'agora',
+      titulo: t(`${NS}.SENHA.CONFERINDO.ENTRANDO`),
+    },
+    {
+      chave: 'lendo',
+      estado: entrou ? 'agora' : 'depois',
+      titulo: t(`${NS}.CONECTANDO.LENDO`),
+    },
+    {
+      chave: 'pronto',
+      estado: 'depois',
+      titulo: comAgente.value
+        ? t(`${NS}.SENHA.CONFERINDO.PRONTO`, { agente: nome.value })
+        : t(`${NS}.SENHA.CONFERINDO.PRONTO_SEM_AGENTE`),
+    },
+  ];
+});
+
 const lidos = computed(() => quando(t, conexao.value.last_capability_scan_at));
 const conferidaEm = computed(() =>
   quando(
@@ -202,8 +256,9 @@ const CAMPO = CLASSE_DO_CAMPO;
 
   <!-- Primeira vez: o acesso e o que acontece depois. -->
   <div
-    v-else-if="tela === 'primeira'"
+    v-else-if="tela === 'primeira' || senhaPrimeira"
     data-corpo-primeira
+    :data-senha-recusada="senhaPrimeira ? nivelDaSenha : undefined"
     class="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
   >
     <form
@@ -224,7 +279,41 @@ const CAMPO = CLASSE_DO_CAMPO;
       </div>
 
       <div
-        v-if="erroAoConectar"
+        v-if="senhaPrimeira"
+        data-recusa-primeira
+        role="alert"
+        class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
+      >
+        <span
+          aria-hidden="true"
+          class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
+        />
+        <div class="flex flex-col gap-1 min-w-0">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{ avisoDaRecusa.titulo }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-12">{{ avisoDaRecusa.texto }}</p>
+          <p
+            v-if="nivelDaSenha === 'de_novo'"
+            data-aviso-bloqueio
+            class="m-0 text-sm text-n-slate-12"
+          >
+            {{ t(`${NS}.SENHA.DE_NOVO.AVISO`) }}
+          </p>
+          <div v-if="travado" class="mt-1">
+            <AgenteBotao
+              data-ja-conferi
+              tamanho="lg"
+              @click="conferiuNoAggilizador = true"
+            >
+              {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
+            </AgenteBotao>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="erroAoConectar || (senhaPrimeira && erroAoTrocar)"
         data-erro-ao-conectar
         role="alert"
         class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
@@ -260,7 +349,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         </div>
       </div>
 
-      <div class="grid gap-4 md:grid-cols-2">
+      <div v-if="!travado" class="grid gap-4 md:grid-cols-2">
         <div class="flex flex-col gap-1">
           <label
             :for="`${base}-usuario`"
@@ -277,7 +366,11 @@ const CAMPO = CLASSE_DO_CAMPO;
             autocapitalize="none"
             autocorrect="off"
             spellcheck="false"
-            :placeholder="t(`${NS}.FORM.USUARIO_EXEMPLO`)"
+            :placeholder="
+              senhaPrimeira && conexao.username_hint
+                ? conexao.username_hint
+                : t(`${NS}.FORM.USUARIO_EXEMPLO`)
+            "
             :disabled="enviando"
             :aria-invalid="faltando.includes('usuario') ? 'true' : 'false'"
             :aria-describedby="
@@ -291,6 +384,17 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.FORM.FALTA_USUARIO`)"
           />
+          <span
+            v-else-if="senhaPrimeira && conexao.username_hint"
+            data-usuario-mantido
+            class="text-sm text-n-slate-11"
+          >
+            {{
+              t(`${NS}.SENHA.PRIMEIRA.USUARIO_MANTIDO`, {
+                usuario: conexao.username_hint,
+              })
+            }}
+          </span>
         </div>
         <div class="flex flex-col gap-1">
           <label
@@ -347,7 +451,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         </div>
       </div>
 
-      <div>
+      <div v-if="!travado">
         <AgenteBotao
           data-conectar
           type="submit"
@@ -372,6 +476,38 @@ const CAMPO = CLASSE_DO_CAMPO;
     </form>
 
     <section
+      v-if="senhaPrimeira"
+      data-dicas
+      :aria-labelledby="`${base}-dicas`"
+      :class="CARTAO"
+    >
+      <h2
+        :id="`${base}-dicas`"
+        class="m-0 text-lg font-semibold text-n-slate-12"
+      >
+        {{ t(`${NS}.SENHA.DICAS.TITULO`) }}
+      </h2>
+      <ul class="flex flex-col gap-4 p-0 m-0 list-none">
+        <li v-for="dica in DICAS" :key="dica" class="flex gap-3">
+          <span
+            aria-hidden="true"
+            class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-blue-3 text-n-blue-11"
+          >
+            <span class="i-lucide-lightbulb size-4" />
+          </span>
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ t(`${NS}.SENHA.DICAS.${dica}.TITULO`) }}
+            </span>
+            <span class="text-sm text-n-slate-11">
+              {{ t(`${NS}.SENHA.DICAS.${dica}.TEXTO`) }}
+            </span>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <section
+      v-else
       data-o-que-acontece
       :aria-labelledby="`${base}-depois`"
       :class="CARTAO"
@@ -467,8 +603,72 @@ const CAMPO = CLASSE_DO_CAMPO;
     </ol>
   </section>
 
-  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. -->
-  <div v-else data-corpo-pronta class="flex flex-col gap-6">
+  <!-- Conferindo a senha nova: as etapas, como na primeira vez. -->
+  <section
+    v-else-if="tela === 'conferindo_senha'"
+    data-corpo-conferindo-senha
+    :aria-labelledby="`${base}-conferindo`"
+    :class="CARTAO"
+  >
+    <div class="flex flex-col gap-1">
+      <h2
+        :id="`${base}-conferindo`"
+        class="m-0 text-lg font-semibold text-n-slate-12"
+      >
+        {{ t(`${NS}.SENHA.CONFERINDO.TITULO`) }}
+      </h2>
+      <p class="m-0 text-sm text-n-slate-11">
+        {{ t(`${NS}.SENHA.CONFERINDO.TEXTO`) }}
+      </p>
+    </div>
+    <ol
+      class="flex flex-col gap-4 p-0 m-0 list-none"
+      aria-live="polite"
+      data-etapas
+    >
+      <li
+        v-for="(etapa, i) in etapasDaSenha"
+        :key="etapa.chave"
+        :data-etapa="etapa.chave"
+        :data-estado="etapa.estado"
+        :aria-current="etapa.estado === 'agora' ? 'step' : undefined"
+        class="flex items-center gap-3"
+      >
+        <span
+          aria-hidden="true"
+          class="flex items-center justify-center text-sm font-semibold rounded-full shrink-0 size-7"
+          :class="{
+            'bg-n-teal-3 text-n-teal-11': etapa.estado === 'feito',
+            'bg-n-blue-3 text-n-blue-11': etapa.estado === 'agora',
+            'bg-n-alpha-2 text-n-slate-11': etapa.estado === 'depois',
+          }"
+        >
+          <span v-if="etapa.estado === 'feito'" class="i-lucide-check size-4" />
+          <span
+            v-else-if="etapa.estado === 'agora'"
+            class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
+          />
+          <template v-else>{{ i + 1 }}</template>
+        </span>
+        <span
+          class="text-base font-semibold"
+          :class="
+            etapa.estado === 'depois' ? 'text-n-slate-11' : 'text-n-slate-12'
+          "
+        >
+          {{ etapa.titulo }}
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. Com a senha recusada, a mesma lista, parada. -->
+  <div
+    v-else
+    data-corpo-pronta
+    :data-parado="parado ? 'sim' : undefined"
+    class="flex flex-col gap-6"
+  >
     <section
       data-produtos
       :aria-labelledby="`${base}-produtos`"
@@ -510,7 +710,7 @@ const CAMPO = CLASSE_DO_CAMPO;
           </p>
         </div>
         <AgenteBotao
-          v-if="canManage"
+          v-if="canManage && !parado"
           data-conferir-agora
           variante="contorno"
           :carregando="enviando"
@@ -564,7 +764,22 @@ const CAMPO = CLASSE_DO_CAMPO;
         </p>
       </div>
 
-      <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
+      <p
+        v-if="parado"
+        data-lista-parada
+        class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
+      >
+        <span
+          aria-hidden="true"
+          class="i-lucide-pause size-4 mt-0.5 shrink-0 text-n-slate-11"
+        />
+        {{ t(`${NS}.PRODUTOS.PARADO`) }}
+      </p>
+
+      <ul
+        class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3"
+        :class="{ 'opacity-70': parado }"
+      >
         <li
           v-for="produto in produtosEmOrdem"
           :key="produto.product"
@@ -608,7 +823,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       >
         {{ t('INSURANCE.AGENTE_NOVO.COTA.OUTROS', { agente: nome }) }}
       </p>
-      <p v-if="canManage" class="m-0 text-sm text-n-slate-11">
+      <p v-if="canManage && !parado" class="m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.PRODUTOS.RODAPE`) }}
       </p>
     </section>
@@ -657,12 +872,36 @@ const CAMPO = CLASSE_DO_CAMPO;
         </div>
         <div class="flex items-center gap-3 p-4">
           <span
+            v-if="parado"
+            aria-hidden="true"
+            class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-ruby-3 text-n-ruby-11"
+          >
+            <span class="i-lucide-key-round size-5" />
+          </span>
+          <div
+            v-if="parado"
+            data-conexao-recusada
+            class="flex flex-col min-w-0"
+          >
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ t(`${NS}.CONEXAO.RECUSADA`) }}
+            </span>
+            <span class="text-sm text-n-slate-11">
+              {{
+                recusouEm
+                  ? t(`${NS}.CONEXAO.RECUSOU_QUANDO`, { quando: recusouEm })
+                  : t(`${NS}.CONEXAO.RECUSOU`)
+              }}
+            </span>
+          </div>
+          <span
+            v-if="!parado"
             aria-hidden="true"
             class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-teal-3 text-n-teal-11"
           >
             <span class="i-lucide-clock size-5" />
           </span>
-          <div class="flex flex-col min-w-0">
+          <div v-if="!parado" class="flex flex-col min-w-0">
             <span class="text-base font-semibold text-n-slate-12">
               {{ t(`${NS}.CONEXAO.FUNCIONANDO`) }}
             </span>
