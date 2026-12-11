@@ -106,7 +106,7 @@ const icone = computed(() => {
   return foto.value ? 'i-lucide-image' : 'i-lucide-file-text';
 });
 // #1427 — PDF escaneado sendo lido por OCR: "Lendo a página X de N…" (N = as páginas que vão ser lidas). O servidor só
-// manda o progresso enquanto lê, e só na Fase 2; o PDF com texto selecionável fica com "Lendo…". Parado além do teto da
+// manda o progresso enquanto lê, e só na Fase 2; #3540, também o PDF com texto selecionável, a cada 25 páginas. Parado além do teto da
 // releitura (o worker caiu), vale "Lendo…" com "Ler de novo": a página anotada já não diz nada.
 const progresso = computed(() => {
   const { pagina, total } = props.fonte.metadata?.progresso || {};
