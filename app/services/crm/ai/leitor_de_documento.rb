@@ -77,10 +77,10 @@ class Crm::Ai::LeitorDeDocumento
     return guardado if guardado.present?
 
     ate_em = prazo.seconds.from_now
-    imagem = imagem_de(anexo, prazo)
-    return if imagem.nil? || credencial.blank? || !cabe_no_dia?
+    imagem = imagem_de(anexo, ate_em)
+    return if imagem.nil? || resta(ate_em) < 1 || credencial.blank? || !cabe_no_dia?
 
-    guardar(anexo, conferir(perguntar(imagem, [(ate_em - Time.current).ceil, 1].max)))
+    guardar(anexo, conferir(perguntar(imagem, resta(ate_em))))
   rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError, ActiveStorage::FileNotFoundError, ::PDF::Reader::MalformedPDFError,
          ::PDF::Reader::UnsupportedFeatureError, Autonomia::Agents::Knowledge::Processors::Base::ExtractionError,
          Autonomia::Agents::Knowledge::Processors::Rasterizacao::Falhou => e
@@ -169,21 +169,23 @@ class Crm::Ai::LeitorDeDocumento
   end
 
   # A imagem como data URL: a foto como veio, ou a primeira página do PDF escaneado.
-  def imagem_de(anexo, prazo)
+  def resta(ate_em) = (ate_em - Time.current).floor
+
+  def imagem_de(anexo, ate_em)
     blob = anexo.file&.blob
     return if blob.nil? || blob.byte_size > Crm::Ai::Config::IMAGE_BYTE_LIMIT
 
     tipo = blob.content_type.to_s.downcase.split(';').first
     return data_url(tipo, blob.download) if IMAGENS.include?(tipo)
 
-    primeira_pagina(anexo, blob, prazo) if tipo == TIPO_PDF
+    primeira_pagina(anexo, blob, ate_em) if tipo == TIPO_PDF
   end
 
-  def primeira_pagina(anexo, blob, prazo)
-    return if com_texto?(anexo)
+  def primeira_pagina(anexo, blob, ate_em)
+    return if com_texto?(anexo) || resta(ate_em) < 1
 
     blob.open do |arquivo|
-      Autonomia::Agents::Knowledge::Processors::Rasterizacao.pagina(arquivo.path, 0, tempo: prazo, dpi: DPI_DA_PAGINA) do |png|
+      Autonomia::Agents::Knowledge::Processors::Rasterizacao.pagina(arquivo.path, 0, tempo: resta(ate_em), dpi: DPI_DA_PAGINA) do |png|
         data_url('image/png', File.binread(png)) if File.size(png) <= Crm::Ai::Config::IMAGE_BYTE_LIMIT
       end
     end
