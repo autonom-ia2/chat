@@ -12,7 +12,8 @@
       "NAO_CONECTADO": "Not connected yet",
       "BLOQUEADO": "Blocked",
       "EM_CONSERTO": "Being fixed",
-      "PEDE_ENTRAR": "Needs sign-in again"
+      "PEDE_ENTRAR": "Needs sign-in again",
+      "OUTRO_NUMERO": "Wrong number"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -113,7 +114,9 @@
       "VER_O_QUE_FAZER": "See what to do",
       "ENTRAR": "Sign in to {plataforma}",
       "ENTRAR_DE_NOVO": "Sign in again",
-      "ROTULO_DA_ACAO": "{acao}: {nome}"
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "OUTRO_NUMERO": "The connected phone has a different number. Messages for this channel are not arriving.",
+      "CONECTAR_CERTO": "Connect the right phone"
     },
     "RESUMO": {
       "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",
@@ -708,7 +711,9 @@
       "CONEXAO": {
         "LER_QR": "Scan the QR Code with the phone of {numero}",
         "DIGITAR_CODIGO": "Type the code on the WhatsApp of {numero}",
-        "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back."
+        "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back.",
+        "CONECTAR_DE_NOVO": "Reconnect the WhatsApp on {numero}",
+        "DEMORANDO": "Taking too long? Ask support for help"
       }
     }
   }

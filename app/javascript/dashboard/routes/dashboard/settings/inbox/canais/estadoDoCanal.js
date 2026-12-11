@@ -20,6 +20,8 @@ export const ESTADOS = {
   BLOQUEADO: 'bloqueado',
   EM_CONSERTO: 'em_conserto',
   PEDE_LOGIN: 'pede_login',
+  // Só no topo da tela do canal, que lê a conexão ao vivo: o celular conectado é de outro número. A lista não sabe.
+  OUTRO_NUMERO: 'outro_numero',
 };
 
 export const estadoDoCanal = caixa => {
@@ -63,6 +65,7 @@ export const SELOS = {
   [ESTADOS.PEDE_LOGIN]: { chave: 'PEDE_ENTRAR', ...VERMELHO },
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
+  [ESTADOS.OUTRO_NUMERO]: { chave: 'OUTRO_NUMERO', ...VERMELHO },
   [ESTADOS.EM_CONSERTO]: {
     chave: 'EM_CONSERTO',
     tom: 'bg-n-amber-3',

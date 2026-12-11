@@ -71,7 +71,7 @@ const outrasPartes = computed(() =>
     <div
       ref="conexao"
       tabindex="-1"
-      class="-mx-6 outline-none empty:hidden scroll-mt-6"
+      class="-mx-6 outline-none [&:has(>div:empty)]:hidden scroll-mt-6"
     >
       <slot />
     </div>

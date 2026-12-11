@@ -11,6 +11,7 @@ const ACOES = {
   [ESTADOS.CAIU]: { chave: 'CONECTAR_DE_NOVO', aba: 'connection' },
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'CONECTAR', aba: 'connection' },
   [ESTADOS.BLOQUEADO]: { chave: 'VER_O_QUE_FAZER', aba: 'connection' },
+  [ESTADOS.OUTRO_NUMERO]: { chave: 'CONECTAR_CERTO', aba: 'connection' },
   [ESTADOS.PEDE_LOGIN]: { chave: 'ENTRAR' },
 };
 
@@ -43,6 +44,8 @@ export const useConsertoDoCanal = alvo => {
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.NUNCA_CONECTOU');
       case ESTADOS.BLOQUEADO:
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.BLOQUEADO');
+      case ESTADOS.OUTRO_NUMERO:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.OUTRO_NUMERO');
       case ESTADOS.PEDE_LOGIN:
         return plataforma.value
           ? t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN', params)

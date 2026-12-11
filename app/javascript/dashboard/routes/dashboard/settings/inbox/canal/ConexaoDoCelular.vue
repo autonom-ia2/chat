@@ -2,13 +2,14 @@
 // #3669 — a conexão do WhatsApp do celular na Visão geral do canal conectado. O que aconteceu e o passo para resolver já
 // estão no cartão do topo; aqui fica o que a pessoa faz com o celular na mão: o QR Code ou o código para digitar, com a
 // mesma lógica e os mesmos caminhos da jornada Conectar (ConexaoPorQr), e o "Pronto" com as conversas que faltaram.
-// Em conserto não se resolve com o celular: o topo diz tudo, e aqui não repete.
+// Em conserto não se resolve com o celular: o topo diz o que acontece, e aqui fica o que fazer enquanto isso.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import { useConexaoPorQr } from '../settingsPage/useConexaoPorQr';
 import ConexaoPorQr from '../canais/conectar/ConexaoPorQr.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import { telaDaConexao } from '../canais/conectar/telaDaConexao';
 import { ESTADOS } from '../canais/estadoDoCanal';
 
@@ -18,12 +19,15 @@ const props = defineProps({
   estado: { type: String, required: true },
 });
 // `problema`: a conexão está falando (pede o QR Code, o número certo, ou diz "Pronto"). A Visão geral não diz "Está
-// funcionando" junto.
-const emit = defineEmits(['problema']);
+// funcionando" junto. `outroNumero`: o celular conectado é de outro número, e o topo diz isso no lugar de "Funcionando".
+const emit = defineEmits(['problema', 'outroNumero']);
 const store = useStore();
 
 const conexao = useConexaoPorQr(props);
 const {
+  status,
+  problem,
+  lostAccess,
   connected,
   wrongPhone,
   noAnswer,
@@ -36,6 +40,14 @@ const {
   openConversations,
 } = conexao;
 const tela = computed(() => telaDaConexao(conexao));
+// Antes da primeira resposta a conexão ainda não sabe nada: um canal que funciona não pisca "Leia o QR Code".
+const respondeu = computed(
+  () =>
+    status.value !== 'unknown' ||
+    noAnswer.value ||
+    Boolean(problem.value) ||
+    lostAccess.value
+);
 
 // Escolhendo trazer as conversas, a tela fica na escolha mesmo se a conexão parar de responder (como na aba de antes).
 const escolhendo = ref(false);
@@ -48,23 +60,63 @@ const conectado = computed(
 // aparece aqui. O bloqueio aparece sempre: o "Ver o que fazer" do topo leva até ele (trocar de número, voltar ao antigo).
 const NO_TOPO = { 'nosso-lado': ESTADOS.EM_CONSERTO };
 const mostraConexao = computed(
-  () => !conectado.value && NO_TOPO[tela.value] !== props.estado
+  () =>
+    respondeu.value && !conectado.value && NO_TOPO[tela.value] !== props.estado
+);
+// Em conserto, no lugar da conexão: o que fazer enquanto isso e a quem pedir se demorar.
+const emConserto = computed(
+  () => tela.value === 'nosso-lado' && props.estado === ESTADOS.EM_CONSERTO
 );
 // O "Pronto" de quem acabou de voltar já diz que funciona: "Está funcionando" também não aparece junto dele.
 watch(
-  () => mostraConexao.value || (conectado.value && wasOut.value),
+  () =>
+    mostraConexao.value ||
+    emConserto.value ||
+    (conectado.value && wasOut.value),
   agora => emit('problema', agora),
   { immediate: true }
 );
-// Saiu da Visão geral ou foi para outro canal: o aviso deste celular não vale mais lá.
-onBeforeUnmount(() => emit('problema', false));
+watch(
+  () => tela.value === 'outro-numero',
+  agora => emit('outroNumero', agora),
+  { immediate: true }
+);
 
-// Voltou: o canal fica em dia, e o topo troca "Desconectado" por "Funcionando" sem recarregar a página. Só este canal:
-// recarregar a lista inteira põe a tela em "carregando" e apaga o "Pronto". Se falhar, o topo se acerta na próxima vez
-// que a lista chegar; o "Pronto" já está na tela.
-watch(conectado, agora => {
-  if (agora && wasOut.value)
-    store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+// O topo lê o canal da lista; a conexão é ao vivo. Quando os dois discordam (voltou, caiu, outra pessoa conectou antes
+// de a tela abrir), o canal é lido de novo, e o topo se acerta sem recarregar a página. Só este canal: recarregar a
+// lista inteira põe a tela em "carregando" e apaga o "Pronto". O servidor pode demorar uns segundos para saber: três
+// tentativas, com 10 segundos entre elas; depois disso, o topo se acerta na próxima vez que a lista chegar.
+const FORA = ['awaiting_scan', 'banned', 'engine_issue'];
+const foraNoTopo = computed(
+  () => ![ESTADOS.FUNCIONANDO, ESTADOS.PEDE_LOGIN].includes(props.estado)
+);
+const discorda = computed(() => {
+  if (!respondeu.value) return false;
+  if (connected.value && !wrongPhone.value) return foraNoTopo.value;
+  return FORA.includes(status.value) && !foraNoTopo.value;
+});
+let tentativa = null;
+const lerDeNovo = (vezes = 1) => {
+  store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+  if (vezes < 3)
+    tentativa = setTimeout(() => {
+      if (discorda.value) lerDeNovo(vezes + 1);
+    }, 10000);
+};
+watch(
+  discorda,
+  agora => {
+    clearTimeout(tentativa);
+    if (agora) lerDeNovo();
+  },
+  { immediate: true }
+);
+
+// Saiu da Visão geral ou foi para outro canal: o aviso deste celular não vale mais lá.
+onBeforeUnmount(() => {
+  clearTimeout(tentativa);
+  emit('problema', false);
+  emit('outroNumero', false);
 });
 
 // O título diz com qual celular, antes do QR Code ou do código. Nos outros caminhos, o aviso já traz o próprio título.
@@ -150,12 +202,30 @@ const titulo = computed(() => TITULOS[tela.value]);
     <template v-if="titulo" #topo>
       <header class="flex flex-col gap-1">
         <h3 class="m-0 text-xl font-semibold text-n-slate-12">
-          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{
-            $t(`CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.${titulo}`, {
-              numero: inboxNumber,
-            })
-          }}
+          <!-- No celular, quem está com o próprio celular na mão não lê QR Code: conecta por ele ou pelo código. -->
+          <template v-if="titulo === 'LER_QR'">
+            <span class="md:hidden">
+              {{
+                $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.CONECTAR_DE_NOVO', {
+                  numero: inboxNumber,
+                })
+              }}
+            </span>
+            <span class="hidden md:inline">
+              {{
+                $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.LER_QR', {
+                  numero: inboxNumber,
+                })
+              }}
+            </span>
+          </template>
+          <template v-else>
+            {{
+              $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DIGITAR_CODIGO', {
+                numero: inboxNumber,
+              })
+            }}
+          </template>
         </h3>
         <p class="m-0 text-base text-n-slate-11">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.CONTINUAM_AQUI') }}
@@ -163,4 +233,28 @@ const titulo = computed(() => TITULOS[tela.value]);
       </header>
     </template>
   </ConexaoPorQr>
+
+  <div
+    v-else-if="emConserto"
+    data-conexao="em-conserto"
+    class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+  >
+    <span
+      class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-amber-3 text-n-amber-11"
+      aria-hidden="true"
+    >
+      <span class="i-lucide-smartphone size-4" />
+    </span>
+    <div class="flex flex-col items-start gap-3">
+      <p class="m-0 text-base text-n-slate-12">
+        {{ $t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
+      </p>
+      <PedirAjudaAEquipe
+        discreto
+        motivo="NAO_CONECTA"
+        :caixa="inbox"
+        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO')"
+      />
+    </div>
+  </div>
 </template>

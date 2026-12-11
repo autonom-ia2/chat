@@ -12,7 +12,8 @@
       "NAO_CONECTADO": "Falta conectar",
       "BLOQUEADO": "Bloqueado",
       "EM_CONSERTO": "Em conserto",
-      "PEDE_ENTRAR": "Precisa entrar de novo"
+      "PEDE_ENTRAR": "Precisa entrar de novo",
+      "OUTRO_NUMERO": "Outro número"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -113,7 +114,9 @@
       "VER_O_QUE_FAZER": "Ver o que fazer",
       "ENTRAR": "Entrar no {plataforma}",
       "ENTRAR_DE_NOVO": "Entrar de novo",
-      "ROTULO_DA_ACAO": "{acao}: {nome}"
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "OUTRO_NUMERO": "O celular conectado é de outro número. As mensagens deste canal não estão chegando.",
+      "CONECTAR_CERTO": "Conectar o celular certo"
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
@@ -708,7 +711,9 @@
       "CONEXAO": {
         "LER_QR": "Leia o QR Code com o celular do {numero}",
         "DIGITAR_CODIGO": "Digite o código no WhatsApp do {numero}",
-        "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta."
+        "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta.",
+        "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
+        "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
       }
     }
   }

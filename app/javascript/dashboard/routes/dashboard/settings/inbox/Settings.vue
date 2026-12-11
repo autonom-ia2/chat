@@ -184,6 +184,8 @@ export default {
       listaNaoCarregou: false,
       // #3669: a conexão do celular, na Visão geral, pede algo (QR Code, número certo).
       conexaoComProblema: false,
+      // #3669: o celular conectado é de outro número; o topo diz isso no lugar de "Funcionando".
+      conexaoOutroNumero: false,
       selectedPortalSlug: '',
       showBusinessNameInput: false,
       healthData: null,
@@ -235,6 +237,12 @@ export default {
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
     },
+    // #3669: o que o topo e o menu dizem. A conexão ao vivo sabe do número errado; a lista de canais, não.
+    estadoNoTopo() {
+      return this.canalConectadoNovo && this.conexaoOutroNumero
+        ? ESTADOS.OUTRO_NUMERO
+        : this.estadoDoCanal;
+    },
     // Mesma regra da lista de canais: o WhatsApp oficial entra de novo pelo Facebook só com o administrador.
     podeEntrarNoCanal() {
       return this.inbox.channel_type === INBOX_TYPES.WHATSAPP
@@ -243,10 +251,10 @@ export default {
     },
     // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
     pontosDasPartes() {
-      if (this.estadoDoCanal === ESTADOS.FUNCIONANDO) return {};
+      if (this.estadoNoTopo === ESTADOS.FUNCIONANDO) return {};
       return {
         [VISAO_GERAL]:
-          this.estadoDoCanal === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
+          this.estadoNoTopo === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
       };
     },
     // Antes da primeira carga da lista, a tela nova espera (não mostra erro).
@@ -1177,7 +1185,7 @@ export default {
       >
         <TopoDoCanal
           :caixa="inbox"
-          :estado="estadoDoCanal"
+          :estado="estadoNoTopo"
           :pode-conectar="podeConectar"
           :pode-entrar="podeEntrarNoCanal"
           :agora="agora"
@@ -1931,6 +1939,7 @@ export default {
               :inbox="inbox"
               :estado="estadoDoCanal"
               @problema="conexaoComProblema = $event"
+              @outro-numero="conexaoOutroNumero = $event"
             />
             <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
           </div>
