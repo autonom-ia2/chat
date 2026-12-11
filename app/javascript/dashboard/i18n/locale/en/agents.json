@@ -2207,6 +2207,8 @@
             "TITULO": "How {nome} answers calls",
             "ATENDER_TEXTO": "{nome} answers the voice calls of {canal}, with the same instruction used for messages.",
             "COTACAO_TITULO": "During the call, {nome} does not make the quote yet",
+            "PREPARANDO_TITULO": "{nome} does not answer by phone yet",
+            "PREPARANDO_TEXTO": "{installationName} is preparing phone answering for {nome}. You do not need to do anything. You can choose everything here now: once it is ready, answering starts on its own, the way you chose. Until then, calls ring only for the team.",
             "COTACAO_TEXTO": "{nome} answers questions, takes down the request and sends the summary to the customer on WhatsApp before hanging up. After that, someone on your team needs to send the quote: your team is notified in the conversation. Outside team hours, the request waits for someone to come back.",
             "ESCREVE_DEPOIS_TITULO_COTACAO": "If the call drops, invite the customer to continue by message",
             "ESCREVE_DEPOIS_TEXTO_COTACAO": "If the call drops in the middle, {nome} sends a message to continue the conversation here. Everything shows up in the conversation.",
@@ -2258,6 +2260,7 @@
             "TENTAR": "Try again",
             "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key.",
             "SALVO_ATIVADO_AGENTE_PARADO": "Done. {nome} will answer calls once you turn on the switch next to the name, at the top of the page. The switch is on \"Stopped\" now.",
+            "SALVO_ATIVADO_PREPARANDO": "Done, it is saved. Once {installationName} finishes preparing phone answering for {nome}, calls on {canal} will be answered the way you chose, with nothing for you to do.",
             "VOZ_ACAO": "Change by chatting",
             "VOZ_TEXTO_SEM_ACAO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "You chose this voice for {nome}. To hear it, save and call {canal} from another phone.",
@@ -2330,9 +2333,21 @@
                   "REGIAO": "Greater Florianópolis"
                 }
               }
-            }
+            },
+            "SALVO_PREPARANDO": "Done, it is saved. {nome} will answer this way once phone answering is ready.",
+            "SALVO_ATIVADO_SEM_CHAVE_PREPARANDO": "Done, it is saved. For {nome} to answer, the account admin still needs to add the OpenAI key. After that, answering starts on its own once {installationName} finishes preparing phone answering.",
+            "SEM_CHAVE_PREPARANDO": "Add the key now: that way, once {installationName} finishes preparing phone answering for {nome}, it starts on its own. Until then, calls ring only for the team.",
+            "SEM_CHAVE_EQUIPE_PREPARANDO": "The account admin still needs to add the key. With it, answering starts on its own once {installationName} finishes preparing phone answering for {nome}. Until then, calls ring only for the team.",
+            "ATENDER_TEXTO_PREPARANDO": "{nome} will answer voice calls on {canal}.",
+            "VOZ_TEXTO_PREPARANDO": "The voice matches the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready. To change the voice, tap {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA_PREPARANDO": "You chose this voice for {nome}. You will be able to hear it by calling {canal} once phone answering is ready. To change the voice, tap {acao}.",
+            "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready. To change the voice later, tap {acao}.",
+            "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "The voice matches the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "You chose this voice for {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready."
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
+          "PREPARANDO": "{nome} does not answer by phone yet. {installationName} is preparing it, and you do not need to do anything: once it is ready, answering starts on its own, with the rule below. Until then, calls ring only for the team.",
           "CAIXA": {
             "VEIO": "For {nome} to answer calls, turn it on below. Then you go back to where you were.",
             "VOLTAR": "Back to {nome}",

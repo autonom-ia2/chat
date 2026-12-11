@@ -12,7 +12,8 @@ import EscolhaRadio from '../EscolhaRadio.vue';
 import SotaqueDaVoz from './SotaqueDaVoz.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { recusaDoServidor } from '../../composables/useDadosDoAtendimento';
-import { ehContratado, ehCotacao } from '../../utils/pagina';
+import { useBranding } from 'shared/composables/useBranding';
+import { ehContratado } from '../../utils/pagina';
 import {
   MAX_SAUDACAO,
   MAX_TOQUES,
@@ -42,7 +43,10 @@ import {
 //   quando o cliente pede na ligação e responder no fim o que ele escreveu.
 // - #3662: o sotaque da voz (SotaqueDaVoz), logo abaixo da voz, só no GPT-Live (a lista `sotaques` vem do servidor só
 //   com a flag `agente_voz_live`). Sem a lista, o sotaque gravado volta para o servidor como estava.
-// - #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação. O quadro do topo diz o que acontece (tira
+// - #3642: o contratado sem a instrução de voz dele ainda não atende (`pronta: false`): o quadro do topo diz que a
+//   plataforma prepara e que a pessoa não precisa fazer nada; as frases que mandariam testar ou diriam que já atende
+//   ganham a variante _PREPARANDO. Faltando também a chave, um quadro só, o da chave, com o texto que soma os dois.
+// - #3642 PR 0: o contratado atende, mas ainda não cota na ligação. O quadro do topo diz o que acontece (tira
 //   as dúvidas, anota o pedido, manda o resumo no WhatsApp, e alguém da equipe manda a cotação). "Depois da ligação",
 //   para eles, só chama o cliente quando a ligação cai: o resumo já foi durante ela (Voz::DepoisDaLigacao).
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
@@ -68,8 +72,11 @@ const primeiraVez = !props.ligacoes.regra;
 const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
-const naoCotaNaLigacao = ehCotacao(props.agente) || ehContratado(props.agente);
-// O que muda no texto quando o agente ainda não cota na ligação (Lia e contratado).
+const naoCotaNaLigacao = ehContratado(props.agente);
+// #3642: o contratado sem a instrução de voz dele ainda não atende; a regra fica salva e vale quando ela ficar pronta.
+const preparando = props.ligacoes.pronta === false;
+const { installationName } = useBranding();
+// O que muda no texto quando o agente ainda não cota na ligação (o contratado).
 const daCotacao = chave => (naoCotaNaLigacao ? `${chave}_COTACAO` : chave);
 
 const noHorario = ref(
@@ -169,7 +176,9 @@ const textoDaVoz = computed(() => {
   let chave = 'VOZ_TEXTO';
   if (!voz.value) chave = 'VOZ_A_ESCOLHER_TEXTO';
   else if (props.agente.voz?.origem === 'pessoa') chave = 'VOZ_TEXTO_ESCOLHIDA';
-  return props.podeMudar ? chave : `${chave}_SEM_ACAO`;
+  const comAcao = props.podeMudar ? chave : `${chave}_SEM_ACAO`;
+  // Em preparo, ligar para ouvir só tocaria para a equipe: a frase diz quando vai dar.
+  return preparando ? `${comAcao}_PREPARANDO` : comAcao;
 });
 const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
@@ -187,13 +196,25 @@ const avisoDeSalvo = () => {
   if (primeiraVez && atender.value) {
     // Sem a chave da conta (a equipe não pode colocá-la), ainda não atende: não dizer que já atende.
     if (semChave)
-      return t(`${NS}.SALVO_ATIVADO_SEM_CHAVE`, { nome: props.nome });
+      return t(
+        `${NS}.${preparando ? 'SALVO_ATIVADO_SEM_CHAVE_PREPARANDO' : 'SALVO_ATIVADO_SEM_CHAVE'}`,
+        { nome: props.nome, installationName: installationName.value }
+      );
     // Agente parado no topo da página: a regra está salva, mas a ligação ainda toca só para a equipe.
     if (props.ligacoes.atende === false)
       return t(`${NS}.SALVO_ATIVADO_AGENTE_PARADO`, { nome: props.nome });
+    // A voz do contratado ainda não está pronta (#3642): a regra vale quando ela ficar.
+    if (preparando)
+      return t(`${NS}.SALVO_ATIVADO_PREPARANDO`, {
+        nome: props.nome,
+        canal,
+        installationName: installationName.value,
+      });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
-  return t(`${NS}.SALVO`, { nome: props.nome });
+  return t(`${NS}.${preparando ? 'SALVO_PREPARANDO' : 'SALVO'}`, {
+    nome: props.nome,
+  });
 };
 
 // "Escolher" sem sotaque só chega aqui na voz masculina (a feminina pergunta qual antes), com o gravado fora do
@@ -276,16 +297,43 @@ const CONTADOR =
         </p>
         <p class="m-0 text-n-slate-11">
           {{
-            t(`${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}`, {
-              nome,
-            })
+            t(
+              `${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}${preparando ? '_PREPARANDO' : ''}`,
+              { nome, installationName }
+            )
           }}
         </p>
+      </div>
+      <div
+        v-else-if="preparando"
+        data-preparando
+        class="flex items-start gap-3 p-4 text-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6"
+      >
+        <span
+          class="i-lucide-clock size-4 mt-0.5 shrink-0 text-n-amber-11"
+          aria-hidden="true"
+        />
+        <div class="flex flex-col gap-1">
+          <p class="m-0 font-semibold text-n-slate-12">
+            {{ t(`${NS}.PREPARANDO_TITULO`, { nome }) }}
+          </p>
+          <p class="m-0 text-n-slate-11">
+            {{ t(`${NS}.PREPARANDO_TEXTO`, { nome, installationName }) }}
+          </p>
+        </div>
       </div>
 
       <section class="flex flex-col gap-4" :aria-labelledby="`${base}-atender`">
         <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.ATENDER_TEXTO`, { nome, canal }) }}
+          {{
+            t(
+              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : 'ATENDER_TEXTO'}`,
+              {
+                nome,
+                canal,
+              }
+            )
+          }}
         </p>
         <div
           v-if="naoCotaNaLigacao"

@@ -2207,6 +2207,8 @@
             "TITULO": "Como {nome} atende ligações",
             "ATENDER_TEXTO": "{nome} atende as ligações de voz do {canal}, com a mesma instrução que usa nas mensagens.",
             "COTACAO_TITULO": "Na ligação, {nome} ainda não faz a cotação",
+            "PREPARANDO_TITULO": "{nome} ainda não atende por telefone",
+            "PREPARANDO_TEXTO": "A {installationName} está preparando o atendimento por telefone de {nome}. Você não precisa fazer nada. Já pode deixar tudo escolhido aqui: quando ficar pronto, o atendimento começa sozinho, do jeito que você escolheu. Até lá, as ligações tocam só para a equipe.",
             "COTACAO_TEXTO": "{nome} tira as dúvidas, anota o pedido e manda o resumo no WhatsApp do cliente antes de desligar. Depois, alguém da equipe precisa mandar a cotação: a equipe é avisada na conversa. Fora do horário da equipe, o pedido espera alguém voltar.",
             "ESCREVE_DEPOIS_TITULO_COTACAO": "Se a ligação cair, chamar o cliente por mensagem",
             "ESCREVE_DEPOIS_TEXTO_COTACAO": "Se a ligação cair no meio, {nome} manda uma mensagem para continuar a conversa por aqui. Tudo aparece na conversa.",
@@ -2258,6 +2260,7 @@
             "TENTAR": "Tentar de novo",
             "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI.",
             "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora o botão está em \"Parado\".",
+            "SALVO_ATIVADO_PREPARANDO": "Pronto, ficou guardado. Quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, as ligações do {canal} passam a ser atendidas do jeito que você escolheu, sem você fazer nada.",
             "VOZ_ACAO": "Mudar conversando",
             "VOZ_TEXTO_SEM_ACAO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
@@ -2330,9 +2333,21 @@
                   "REGIAO": "Grande Florianópolis"
                 }
               }
-            }
+            },
+            "SALVO_PREPARANDO": "Pronto, ficou guardado. {nome} vai atender desse jeito quando o atendimento por telefone ficar pronto.",
+            "SALVO_ATIVADO_SEM_CHAVE_PREPARANDO": "Pronto, ficou guardado. Para {nome} atender, falta quem administra a conta colocar a chave da OpenAI. Depois disso, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone.",
+            "SEM_CHAVE_PREPARANDO": "Coloque a chave agora: assim, quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, ele começa sozinho. Até lá, as ligações tocam só para a equipe.",
+            "SEM_CHAVE_EQUIPE_PREPARANDO": "Falta quem administra a conta colocar a chave. Com ela, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone de {nome}. Até lá, as ligações tocam só para a equipe.",
+            "ATENDER_TEXTO_PREPARANDO": "{nome} vai atender as ligações de voz do {canal}.",
+            "VOZ_TEXTO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz depois, toque em {acao}.",
+            "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
+          "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
           "CAIXA": {
             "VEIO": "Para {nome} atender ligações, ative abaixo. Depois, você volta para onde estava.",
             "VOLTAR": "Voltar para {nome}",

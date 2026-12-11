@@ -686,8 +686,9 @@ const alterarAtendimento = () => {
 };
 
 // #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
-// atende cliente: o interno e o ajudante. A Lia e o contratado atendem desde o #3642 (PR 0), com a instrução do
-// modelo adaptada à ligação (Voz::Instrucao::MANTIDA).
+// atende cliente: o interno e o ajudante. A Lia também fica fora por enquanto: o servidor não manda (#3642,
+// LigacoesDoAgente#ligacao_permitida?). O contratado atende desde o #3642 (PR 0), com a instrução do modelo adaptada
+// à ligação (Voz::Instrucao::MANTIDA), quando ela cabe (`pronta`).
 const LIGACOES = 'ligacoes';
 const ligacoes = computed(() => {
   if (interno.value || ajudante.value) return null;

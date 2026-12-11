@@ -17,7 +17,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     expect(bloco).to include('Nunca prometa ligar de volta')
   end
 
-  # #3642 PR 0 — a Lia e o contratado atendem ligação com a instrução do modelo e, depois do jeito de falar ao telefone,
+  # #3642 PR 0 — o contratado (e a Lia, quando voltar a ter ligação) atende com a instrução do modelo e, depois do jeito de falar ao telefone,
   # o que vale na ligação sobre ela: sem cotar nem emitir, o pedido coletado e a cotação pelo WhatsApp, com a equipe.
   describe 'a instrução mantida na ligação' do
     let(:account) { conta_da_fase2 }
@@ -68,6 +68,31 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # A instrução do contratado proíbe aviso de espera (Universal e Justos, 7.5); na ligação, o silêncio parece queda.
     it 'o aviso de espera vale na ligação, por cima da instrução da empresa' do
       expect(mantida).to include('diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera')
+    end
+
+    # #3642 — o contratado só atende com a instrução inteira (LigacoesDoAgente#voz_pronta?): a do WhatsApp não cabe,
+    # e ele espera a instrução de voz dele.
+    describe '.cabe?' do
+      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+        it "a instrução do WhatsApp do contratado #{modelo} não cabe" do
+          expect(described_class.cabe?(contratado(modelo))).to be(false)
+        end
+      end
+
+      it 'uma instrução curta cabe' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar).and_return('Atenda a ligação da corretora.')
+
+        expect(described_class.cabe?(agente)).to be(true)
+      end
+
+      it 'sem os dados da marca, não cabe' do
+        agente = contratado('seguro_viagem_universal')
+        allow(Autonomia::Agents::Contratados::Instrucao).to receive(:renderizar)
+          .and_raise(Autonomia::Agents::Contratados::DadosIncompletos, 'nome_corretora')
+
+        expect(described_class.cabe?(agente)).to be(false)
+      end
     end
 
     # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.
