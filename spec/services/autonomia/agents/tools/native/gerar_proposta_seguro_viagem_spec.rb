@@ -1031,6 +1031,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
       expect(ferramenta(params).call).to eq(sem_resposta::TEXTO_PRESA)
     end
 
+    it 'a marca de outra cotação vencida por uma compra que saiu depois não vale (a recusa é outra coisa)' do
+      stub_request(:post, compras).to_raise(Net::ReadTimeout)
+      ferramenta(params).call
+      travel 1.minute
+      Autonomia::Agents::CotacaoDeViagem.create!(account: account, conversation: conversa, agent: contratado,
+                                                 id_cotacao: 'COT-TESTE-2', planos: cotacao.planos, pedido: cotacao.pedido,
+                                                 proposta: { 'chave' => 'outra', 'codigo_do_plano' => 'P1', 'codigo_carrinho' => 987_654,
+                                                             'link' => 'https://pagamento.universal-assistance.com/?IdCarrinho=YQ==',
+                                                             'gerada_em' => Time.current.iso8601 })
+      stub_request(:post, compras).to_return(recusa)
+
+      expect(ferramenta(params).call).to include(falhas::TEXTO_COMPRA_RECUSADA_COM_RESPOSTA)
+    end
+
     it 'passadas 24 h, a recusa volta a ser a recusa de sempre' do
       stub_request(:post, compras).to_raise(Net::ReadTimeout)
       ferramenta(params).call

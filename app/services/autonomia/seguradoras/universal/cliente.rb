@@ -21,10 +21,10 @@ class Autonomia::Seguradoras::Universal::Cliente
   FALHAS_DE_REDE = [Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, Errno::ECONNRESET,
                     Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ETIMEDOUT, EOFError, IOError,
                     OpenSSL::SSL::SSLError, Net::HTTPBadResponse].freeze
-  # #3697: as falhas em que o pedido nem chegou à Universal (a conexão não abriu). Qualquer outra falha de rede, o 5xx e
-  # o 2xx ilegível podem ter chegado depois de ela fazer o que o pedido pedia (`Erro#pode_ter_feito?`).
+  # #3697: as falhas em que o pedido nem chegou à Universal (a conexão ou o TLS não abriu). Qualquer outra falha de rede,
+  # o 5xx e o 2xx ilegível podem ter chegado depois de ela fazer o que o pedido pedia (`Erro#pode_ter_feito?`).
   CONEXAO_NAO_ABERTA = [Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH,
-                        Errno::ETIMEDOUT].freeze
+                        Errno::ETIMEDOUT, OpenSSL::SSL::SSLError].freeze
   # O voucher pedido pelo carrinho, em português, no formato que a Universal imprime (`b`) (#3246).
   CONSULTA_DO_VOUCHER = 'tipoParametro=idCarrinho&tipoImpressao=b&idioma=portugues'.freeze
   DIGITOS = ('0'..'9')

@@ -69,13 +69,13 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CompraSemResposta
     Rails.logger.info("[autonomia][seguro_viagem] compra_sem_resposta cotacao=#{cotacao.id}")
   end
 
-  # -> a cotação com a marca viva (esta, ou outra deste agente na conversa que é a mesma viagem), ou nil.
+  # -> a cotação com a marca viva (esta, ou outra deste agente na conversa que é a mesma viagem), ou nil. A marca mais
+  # velha que a última proposta gerada nesta viagem não vale: uma compra saiu depois dela, e a recusa é outra coisa.
   def presa(cotacao, agent)
-    return cotacao if viva?(cotacao)
-
-    Autonomia::Agents::CotacaoDeViagem.where(conversation_id: cotacao.conversation_id, autonomia_agent_id: agent.id)
-                                      .where.not(id: cotacao.id).where("proposta->'#{CHAVE}' IS NOT NULL")
-                                      .order(id: :desc).find { |outra| viva?(outra) && PropostaPaga.mesma_viagem?(outra, cotacao) }
+    viagem = Autonomia::Agents::CotacaoDeViagem.where(conversation_id: cotacao.conversation_id, autonomia_agent_id: agent.id)
+                                               .order(id: :desc).select { |uma| PropostaPaga.mesma_viagem?(uma, cotacao) }
+    ultima_compra = viagem.filter_map { |uma| momento(uma.proposta.to_h['gerada_em']) }.max
+    viagem.find { |uma| viva?(uma) && (ultima_compra.nil? || tentada_em(uma) > ultima_compra) }
   end
 
   # -> o texto ao modelo, com a recusa registrada e a nota à equipe (uma por cotação e tentativa).
@@ -95,7 +95,11 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CompraSemResposta
   end
 
   def tentada_em(cotacao)
-    Time.zone.parse(cotacao.proposta.to_h.dig(CHAVE, 'tentada_em').to_s)
+    momento(cotacao.proposta.to_h.dig(CHAVE, 'tentada_em'))
+  end
+
+  def momento(iso)
+    Time.zone.parse(iso.to_s)
   rescue ArgumentError
     nil
   end
@@ -111,5 +115,5 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CompraSemResposta
     iso.to_s
   end
 
-  private_class_method :marcar, :viva?, :tentada_em, :hora, :data
+  private_class_method :marcar, :viva?, :tentada_em, :momento, :hora, :data
 end

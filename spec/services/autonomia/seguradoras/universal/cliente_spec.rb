@@ -76,7 +76,7 @@ RSpec.describe Autonomia::Seguradoras::Universal::Cliente do
     end
 
     it 'conexão que não abriu: não fez' do
-      [Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError].each do |falha|
+      [Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError, OpenSSL::SSL::SSLError].each do |falha|
         stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
         expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', false])
       end
