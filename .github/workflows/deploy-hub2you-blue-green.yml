@@ -417,10 +417,11 @@ jobs:
           # #3741: swap de 2 GB e metrica de memoria. A maquina tem 3,8 GB e nasce a cada deploy, entao vive aqui.
           # Nenhum dos dois derruba o deploy: falhou, registra no log e segue como antes.
           setup_swap() {
-            fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile || return 1
+            fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile ||
+              { rm -f /swapfile; return 1; }
             echo '/swapfile none swap defaults 0 0' >> /etc/fstab
             echo 'vm.swappiness=10' > /etc/sysctl.d/90-swappiness.conf
-            sysctl -w vm.swappiness=10
+            sysctl -w vm.swappiness=10 || echo "AVISO #3741: swappiness nao aplicado" >&2
           }
           setup_swap || echo "AVISO #3741: swap nao configurado" >&2
 
