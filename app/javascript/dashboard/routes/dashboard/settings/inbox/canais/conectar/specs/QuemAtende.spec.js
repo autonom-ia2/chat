@@ -1,0 +1,213 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import QuemAtende from '../QuemAtende.vue';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { CANAL, EU, criarLoja, destino, global } from './apoio';
+
+// #3651 — Quem atende: caixas de marcar, quem cria já marcada, e a falha ao salvar fica na tela com as marcações.
+
+vi.mock('vue-i18n', async () => {
+  const { traduzir } = await import('./apoio');
+  return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
+});
+
+const { rota, push, replace } = vi.hoisted(() => ({
+  rota: {
+    name: 'settings_inboxes_quem_atende',
+    params: { accountId: '7', inbox_id: '42' },
+    query: {},
+  },
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push, replace }),
+}));
+vi.mock('dashboard/api/inboxMembers', () => ({
+  default: { show: vi.fn(), update: vi.fn() },
+}));
+
+const BRUNO = { id: 2, name: 'Bruno Lima', role: 'agent' };
+const CARLA = { id: 3, name: 'Carla Dias', role: 'agent' };
+const estado = { flag: true };
+const buscarEquipe = vi.fn(() => true);
+
+const montar = async () => {
+  const wrapper = mount(QuemAtende, {
+    global: global(criarLoja(estado, { 'agents/get': buscarEquipe }), {
+      Avatar: true,
+    }),
+  });
+  await flushPromises();
+  return wrapper;
+};
+const caixa = (wrapper, id) =>
+  wrapper.find(`[data-pessoa="${id}"] input[type="checkbox"]`);
+const salvar = async wrapper => {
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+};
+
+describe('QuemAtende', () => {
+  beforeEach(() => {
+    estado.flag = true;
+    estado.caixas = [{ ...CANAL }];
+    estado.equipe = [BRUNO, EU, CARLA];
+    rota.query = {};
+    replace.mockClear();
+    buscarEquipe.mockReset();
+    buscarEquipe.mockReturnValue(true);
+    InboxMembersAPI.show.mockReset();
+    InboxMembersAPI.show.mockResolvedValue({ data: { payload: [] } });
+    InboxMembersAPI.update.mockReset();
+    InboxMembersAPI.update.mockResolvedValue({});
+  });
+
+  it('quem está criando vem primeiro e marcada, e o canal conectado é dito no topo', async () => {
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe('Quem vai atender por este número?');
+    expect(wrapper.find('[data-passo="agora"]').text()).toContain(
+      'Quem atende'
+    );
+    expect(wrapper.find('[data-conexao="conectou"]').exists()).toBe(true);
+    const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
+    expect(nomes[0]).toContain('Você (Ana Souza)');
+    expect(nomes[0]).toContain('Administra a conta');
+    expect(caixa(wrapper, EU.id).element.checked).toBe(true);
+    expect(caixa(wrapper, BRUNO.id).element.checked).toBe(false);
+  });
+
+  it('salva quem foi marcado e segue para o Pronto', async () => {
+    const wrapper = await montar();
+    await caixa(wrapper, BRUNO.id).setValue(true);
+    await salvar(wrapper);
+    expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+      inboxId: 42,
+      agentList: [EU.id, BRUNO.id],
+    });
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_pronto',
+      params: { accountId: '7', inbox_id: '42' },
+      query: {},
+    });
+  });
+
+  it('"Todas as pessoas" marca e desmarca a lista inteira', async () => {
+    const wrapper = await montar();
+    const todas = wrapper.find('[data-todas] input');
+    await todas.setValue(true);
+    expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+    await todas.setValue(false);
+    expect(caixa(wrapper, EU.id).element.checked).toBe(false);
+  });
+
+  it('sem ninguém marcado, diz o que falta e não salva', async () => {
+    const wrapper = await montar();
+    await caixa(wrapper, EU.id).setValue(false);
+    await salvar(wrapper);
+    expect(wrapper.find('[data-ninguem]').text()).toContain(
+      'Marque pelo menos uma pessoa'
+    );
+    expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+  });
+
+  it('salvar falhou: o aviso fica na tela, as marcações continuam e o botão tenta de novo', async () => {
+    InboxMembersAPI.update.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = await montar();
+    await caixa(wrapper, BRUNO.id).setValue(true);
+    await salvar(wrapper);
+    const aviso = wrapper.find('[data-nao-salvou]');
+    expect(aviso.text()).toContain('Não deu para salvar quem atende');
+    expect(aviso.find('[data-pedir-ajuda]').exists()).toBe(true);
+    expect(caixa(wrapper, BRUNO.id).element.checked).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
+    await salvar(wrapper);
+    expect(replace).toHaveBeenCalled();
+  });
+
+  it('salvar falhou e a pessoa desmarcou todo mundo: "Tentar de novo" diz que falta marcar alguém', async () => {
+    InboxMembersAPI.update.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = await montar();
+    await salvar(wrapper);
+    await caixa(wrapper, EU.id).setValue(false);
+    await salvar(wrapper);
+    expect(wrapper.find('[data-ninguem]').text()).toContain(
+      'Marque pelo menos uma pessoa'
+    );
+    expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem ler o QR Code, a jornada não para: avisa que falta conectar e deixa escolher a equipe', async () => {
+    estado.caixas = [{ ...CANAL, waha_nunca_conectada: true }];
+    const wrapper = await montar();
+    expect(wrapper.find('[data-conexao="falta"]').text()).toContain(
+      'O WhatsApp ainda não está conectado'
+    );
+    await salvar(wrapper);
+    expect(replace).toHaveBeenCalled();
+  });
+
+  it('número bloqueado: o aviso diz o bloqueio pelo nome e não promete que ler o QR Code resolve', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'banned' },
+    ];
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-conexao="bloqueado"]');
+    expect(aviso.text()).toContain('O WhatsApp bloqueou este número');
+    expect(aviso.text()).not.toContain('QR Code');
+    // O passo "Conectar" não ganha o ✓ enquanto o WhatsApp não conecta.
+    expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(0);
+    expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
+  });
+
+  it('conexão em conserto do nosso lado: o aviso não promete que ler o QR Code resolve', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-conexao="parada"]');
+    expect(aviso.text()).toContain('mostramos o que falta para conectar');
+    expect(aviso.text()).not.toContain('QR Code');
+  });
+
+  it('equipe de uma pessoa: não finge uma escolha', async () => {
+    estado.equipe = [EU];
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe(
+      'Por enquanto, você atende por este número'
+    );
+    expect(wrapper.find('[data-todas]').exists()).toBe(false);
+    expect(caixa(wrapper, EU.id).element.disabled).toBe(true);
+    await salvar(wrapper);
+    expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+      inboxId: 42,
+      agentList: [EU.id],
+    });
+  });
+
+  it('com agente de IA, pergunta quem acompanha; quem já atendia pelo canal vem marcado', async () => {
+    rota.query = { ia: '1' };
+    InboxMembersAPI.show.mockResolvedValue({ data: { payload: [CARLA] } });
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe(
+      'Quem da equipe acompanha as conversas?'
+    );
+    expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+    await salvar(wrapper);
+    expect(replace.mock.calls[0][0].query).toEqual({ ia: '1' });
+  });
+
+  it('a equipe não carregou: diz isso e busca de novo', async () => {
+    buscarEquipe.mockReturnValueOnce(false);
+    const wrapper = await montar();
+    expect(wrapper.find('[data-nao-buscou]').exists()).toBe(true);
+    // Sem a lista, a jornada não para: dá para escolher depois, e o aviso de escolher a equipe agora sai.
+    expect(destino(wrapper.find('[data-escolher-depois]')).name).toBe(
+      'settings_inboxes_pronto'
+    );
+    expect(wrapper.find('[data-conexao]').exists()).toBe(false);
+    await wrapper.find('[data-buscar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('[data-pessoa]')).toHaveLength(3);
+  });
+});

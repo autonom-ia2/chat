@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteMenuMais from '../AgenteMenuMais.vue';
 import AgenteBotao from '../AgenteBotao.vue';
@@ -16,6 +16,16 @@ import {
   problemaDaFonte,
   tentandoDeNovo,
 } from '../../utils/motivoDaFonte';
+import {
+  CAIU,
+  contagemNaLinha,
+  estadoDoCaiu,
+  nomeDaPagina,
+  paginasParaVer,
+  podeLerOSiteTodo,
+  podeUsarSoAColada,
+  siteLido,
+} from '../../utils/siteLido';
 import { useFusoDaConta } from '../../composables/useFusoDaConta';
 import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
@@ -51,6 +61,11 @@ const props = defineProps({
   // página) e ao campo do site preenchido ("Corrigir o endereço"). Sem eles, o caminho é o arquivo.
   podeContar: { type: Boolean, default: false },
   podeCorrigirEndereco: { type: Boolean, default: false },
+  // #3543 — o relógio de quem usa (ms), para a página que não abriu passar de "vou tentar às 15:40" a "tentando" e, sem
+  // notícia no prazo, às saídas, com a gaveta aberta. Sem ele, a hora de agora.
+  agora: { type: Number, default: null },
+  // #3543 — a continuação deste site ("Ler as que faltaram") já está na lista: a linha conta só as lidas.
+  continuado: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -61,6 +76,9 @@ const emit = defineEmits([
   'corrigirEndereco',
   // O aviso do "Pronto" (fala pouco de preço…): mandar um arquivo A MAIS, sem tirar o material bom.
   'mandarNovo',
+  // #3543 — site lido inteiro: ficar só com a página colada (quem usa confirma antes) e voltar ao site todo.
+  'usarSoAColada',
+  'lerOSiteTodo',
 ]);
 
 const { t, locale } = useI18n();
@@ -86,6 +104,12 @@ const progresso = computed(() => {
     estado.value === 'lendo' && !props.relendo && !props.relerParado;
   return lendo && pagina && total ? { pagina, total } : null;
 });
+// #3543 — no site, a contagem de páginas: "Lendo… 3 de 20 páginas" (20 = as que vão ser lidas, nunca o total do site).
+const textoDoProgresso = computed(() =>
+  siteLido(props.fonte)
+    ? t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LENDO_PAGINAS', progresso.value)
+    : t('AGENTS.JORNADA.PAGINA.SABE.LENDO_PAGINA', progresso.value)
+);
 const girando = computed(() => ['lendo', 'revisando'].includes(estado.value));
 const amarelo = computed(() => ['falha', 'atencao'].includes(estado.value));
 const ICONE_DO_ESTADO = {
@@ -93,7 +117,155 @@ const ICONE_DO_ESTADO = {
   atencao: 'i-lucide-hand',
   falha: 'i-lucide-triangle-alert',
 };
-const nome = computed(() => nomeDaFonte(props.fonte));
+const idioma = computed(() => String(locale.value).replace('_', '-'));
+// #3543 — o site lido inteiro (utils/siteLido.js): o nome é o domínio, a linha de status conta as páginas ("Pronto · 20
+// de 34 páginas", um formato só),
+// "Ver as 12 páginas" abre os títulos, e a página que não abriu fica no relógio da linha, não num cartão: quem tenta de
+// novo é o sistema (o cartão só vem quando o servidor diz que a nova tentativa também falhou). Site de antes do #3543
+// (sem `metadata.site`) segue como era.
+const lido = computed(() => siteLido(props.fonte));
+const siteProntoNaLinha = computed(
+  () => Boolean(lido.value) && estado.value === 'pronto'
+);
+const contagem = computed(() => contagemNaLinha(lido.value));
+// #3543 (diretor de arte, B4) — a contagem do site ("Pronto · 20 de 34 páginas", "Lendo… 3 de 20 páginas") em text-sm;
+// a linha de status dos outros materiais fica como está.
+const contagemDoSite = computed(
+  () =>
+    Boolean(lido.value) &&
+    ((estado.value === 'pronto' && Boolean(contagem.value)) ||
+      Boolean(progresso.value))
+);
+const paginasNaLinha = computed(() => {
+  if (!contagem.value) return '';
+  return lido.value.total > contagem.value && !props.continuado
+    ? t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
+        lidas: contagem.value,
+        total: lido.value.total,
+      })
+    : t(
+        'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.PAGINAS',
+        { n: contagem.value },
+        contagem.value
+      );
+});
+const nome = computed(() => {
+  // O endereço que não existe aparece inteiro (nomeInteiro): o erro costuma estar no caminho, não no domínio.
+  if (props.fonte.motivo === 'site_nao_existe') {
+    return props.fonte.reference || nomeDaFonte(props.fonte);
+  }
+  if (lido.value?.continuaDe && lido.value.lidas.length) {
+    const n = lido.value.lidas.length;
+    return t(
+      'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NOME_CONTINUACAO',
+      { dominio: lido.value.dominio, n },
+      n
+    );
+  }
+  return nomeDaFonte(props.fonte);
+});
+// "Ver as 12 páginas": só os títulos das lidas, sem endereço.
+const listaId = `paginas-${useId()}`;
+const paginasAbertas = ref(false);
+const paraVer = computed(() => paginasParaVer(lido.value));
+const titulos = computed(() => (lido.value?.lidas || []).map(nomeDaPagina));
+const tituloDaColada = computed(() => titulos.value[0] || '');
+// Página que não abriu: a linha diz "11 de 12 páginas" com o relógio, e embaixo, na largura toda, "Uma página não abriu.
+// Vou tentar de novo sozinho às 15:40." Passada a hora sem notícia do servidor, "Estou tentando de novo." (a tela não
+// decide sozinha que falhou). Se a nova tentativa falhou, o cartão da gaveta traz as saídas.
+// Sem o relógio de quem usa (`agora`), a linha com página que não abriu anda no próprio, a cada 30 s.
+const RELOGIO_DA_LINHA_MS = 30000;
+const relogioDaLinha = ref(Date.now());
+let relogioLocal = null;
+watch(
+  () => props.agora === null && Boolean(lido.value?.caiu.length),
+  precisa => {
+    clearInterval(relogioLocal);
+    relogioLocal = precisa
+      ? setInterval(() => {
+          relogioDaLinha.value = Date.now();
+        }, RELOGIO_DA_LINHA_MS)
+      : null;
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => clearInterval(relogioLocal));
+const caiu = computed(() =>
+  siteProntoNaLinha.value
+    ? estadoDoCaiu(lido.value, props.agora ?? relogioDaLinha.value)
+    : ''
+);
+// A nova tentativa também falhou: as que não abriram entram no fim de "Ver as N páginas", com o alerta, e contam no N
+// (com uma página lida só, é por elas que a lista aparece).
+const caidasNaLista = computed(() =>
+  caiu.value === CAIU.DESISTIU ? lido.value.caiu.map(nomeDaPagina) : []
+);
+const paginasDoVer = computed(() =>
+  caidasNaLista.value.length
+    ? lido.value.lidas.length + caidasNaLista.value.length
+    : paraVer.value
+);
+const contagemDoCaiu = computed(() =>
+  t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
+    lidas: lido.value.lidas.length,
+    total: lido.value.total,
+  })
+);
+const TEXTO_DO_CAIU = {
+  [CAIU.AGENDADO]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_AGENDADO', d, d.caiu),
+  [CAIU.TENTANDO]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_TENTANDO', d, d.caiu),
+  [CAIU.DESISTIU]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU', d, d.caiu),
+};
+// #3543 — a nova tentativa também falhou: a linha mostra as saídas ali mesmo (as do cartão da gaveta), para não depender
+// do menu "…".
+const acoesDoCaiu = computed(() =>
+  caiu.value === CAIU.DESISTIU && props.podeGerenciar
+    ? [
+        ...(props.podeContar ? [ACAO.CONTAR] : []),
+        ...(props.podeReler ? [ACAO.LER] : []),
+      ]
+    : []
+);
+const textoDoCaiu = computed(() =>
+  TEXTO_DO_CAIU[caiu.value]({
+    caiu: lido.value.caiu.length,
+    // "Bia já usa as outras 4" ou, com só a colada lida, "Bia já usa a página que você colou".
+    usa: t(
+      'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.JA_USA',
+      { nome: props.nomeAgente, lidas: lido.value.lidas.length },
+      lido.value.lidas.length
+    ),
+    pagina: nomeDaPagina(lido.value.caiu[0]),
+    hora: horaDaNovaLeitura(
+      { nova_leitura_em: lido.value.novaTentativaEm },
+      { fuso: fuso.value, idioma: idioma.value }
+    ),
+  })
+);
+// Uma página só, sem dizer por quê (nem "só achei esta", nem "só a colada"): ao menos a contagem.
+const umaPagina = computed(
+  () =>
+    lido.value?.lidas.length === 1 &&
+    !lido.value.soAcheiEsta &&
+    !lido.value.soAColada &&
+    !caiu.value
+);
+// O que vai embaixo do nome do site pronto: a página que não abriu, "Ver as 12 páginas", "Só a página “Planos”", "só
+// achei esta" ou "1 página".
+const detalheDoSite = computed(
+  () =>
+    siteProntoNaLinha.value &&
+    Boolean(
+      caiu.value ||
+        paginasDoVer.value ||
+        lido.value.soAColada ||
+        lido.value.soAcheiEsta ||
+        umaPagina.value
+    )
+);
 
 // #3532 — o motivo que o servidor manda (Material::Motivo) diz o que houve e o passo, com as ações que existem aqui.
 // Sem motivo conhecido (material de antes, problema da própria criação), fica o texto de antes.
@@ -115,7 +287,6 @@ const aviso = computed(() =>
       })
     : null
 );
-const idioma = computed(() => String(locale.value).replace('_', '-'));
 const textoDoMotivo = computed(() =>
   t(motivo.value.texto, {
     nome: props.nomeAgente,
@@ -133,9 +304,13 @@ const textoDoAviso = computed(() =>
     ),
   })
 );
-// O endereço que não existe aparece inteiro: é nele que a pessoa acha o erro.
+// O endereço que não existe aparece inteiro: é nele que a pessoa acha o erro. A continuação também (#3543): cortado, o
+// "· mais 14 páginas" some no celular.
 const nomeInteiro = computed(
-  () => props.nomeEmDuasLinhas || props.fonte.motivo === 'site_nao_existe'
+  () =>
+    props.nomeEmDuasLinhas ||
+    props.fonte.motivo === 'site_nao_existe' ||
+    Boolean(lido.value?.continuaDe)
 );
 const AO_AGIR = {
   [ACAO.CONTAR]: () => emit('contar', props.fonte),
@@ -166,10 +341,39 @@ const textoDoProblema = computed(() => {
   );
 });
 
+const opcoesDoSite = computed(() => {
+  if (!siteProntoNaLinha.value || !props.podeReler) return [];
+  if (podeUsarSoAColada(lido.value)) {
+    return [
+      {
+        chave: 'so-a-colada',
+        texto: t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.USAR_SO_A_COLADA'),
+      },
+    ];
+  }
+  return podeLerOSiteTodo(lido.value)
+    ? [
+        {
+          chave: 'site-todo',
+          texto: t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LER_O_SITE_TODO'),
+        },
+      ]
+    : [];
+});
+
 const itens = computed(() => [
   ...((site.value && props.podeReler) || props.relerParado
-    ? [{ chave: 'ler', texto: t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }]
+    ? [
+        {
+          chave: 'ler',
+          // #3543 — com "Usar só a página que colei", ler de novo é ler só ela.
+          texto: lido.value?.soAColada
+            ? t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LER_ESTA_DE_NOVO')
+            : t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO'),
+        },
+      ]
     : []),
+  ...opcoesDoSite.value,
   {
     chave: 'tirar',
     texto: t('AGENTS.JORNADA.PAGINA.SABE.TIRAR'),
@@ -177,10 +381,13 @@ const itens = computed(() => [
   },
 ]);
 
-const escolher = chave => {
-  if (chave === 'ler') emit('lerDeNovo', props.fonte);
-  else emit('tirar', props.fonte);
+const AO_ESCOLHER = {
+  ler: () => emit('lerDeNovo', props.fonte),
+  'so-a-colada': () => emit('usarSoAColada', props.fonte),
+  'site-todo': () => emit('lerOSiteTodo', props.fonte),
+  tirar: () => emit('tirar', props.fonte),
 };
+const escolher = chave => AO_ESCOLHER[chave]();
 </script>
 
 <template>
@@ -212,12 +419,31 @@ const escolher = chave => {
         <!-- #1369 — o estado é anunciado quando muda (Lendo…, Pronto); o aria-busy fica no "⋯", fora
              da região viva, para não segurar o anúncio. -->
         <span
-          v-if="!motivo"
+          v-if="!motivo && caiu"
+          data-estado-texto
+          data-caiu
+          role="status"
+          aria-live="polite"
+          class="inline-flex items-center gap-1 text-sm text-n-slate-11"
+        >
+          <span
+            aria-hidden="true"
+            class="size-3.5 shrink-0 text-n-amber-11"
+            :class="
+              caiu === 'desistiu' ? 'i-lucide-triangle-alert' : 'i-lucide-clock'
+            "
+          />
+          {{ contagemDoCaiu }}
+        </span>
+        <span
+          v-else-if="!motivo"
           data-estado-texto
           role="status"
           aria-live="polite"
-          class="inline-flex items-center gap-1 text-xs"
+          class="inline-flex items-center gap-1"
           :class="{
+            'text-sm': contagemDoSite,
+            'text-xs': !contagemDoSite,
             'text-n-slate-11': girando,
             'text-n-teal-11': estado === 'pronto',
             'text-n-amber-11': amarelo,
@@ -235,7 +461,7 @@ const escolher = chave => {
             :class="ICONE_DO_ESTADO[estado]"
           />
           <template v-if="progresso">
-            {{ t('AGENTS.JORNADA.PAGINA.SABE.LENDO_PAGINA', progresso) }}
+            {{ textoDoProgresso }}
           </template>
           <template v-else-if="estado === 'lendo' && tentandoDeNovo(fonte)">
             {{ t(TENTANDO_DE_NOVO) }}
@@ -252,6 +478,13 @@ const escolher = chave => {
           </template>
           <template v-else-if="estado === 'atencao'">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.ATENCAO') }}
+          </template>
+          <template v-else-if="estado === 'pronto' && paginasNaLinha">
+            {{
+              t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.PRONTO_COM_PAGINAS', {
+                paginas: paginasNaLinha,
+              })
+            }}
           </template>
           <template v-else-if="estado === 'pronto'">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.PRONTO') }}
@@ -276,6 +509,119 @@ const escolher = chave => {
         :aria-busy="relendo ? 'true' : undefined"
         @escolher="escolher"
       />
+    </div>
+    <div
+      v-if="detalheDoSite"
+      data-site-lido
+      class="flex flex-col items-start gap-1 ps-[3.25rem]"
+    >
+      <p
+        v-if="caiu"
+        data-caiu-texto
+        :data-caiu="caiu"
+        class="m-0 text-sm text-n-slate-12"
+      >
+        {{ textoDoCaiu }}
+      </p>
+      <div
+        v-if="acoesDoCaiu.length"
+        data-acoes-do-caiu
+        class="flex flex-wrap items-center gap-x-4 gap-y-1"
+      >
+        <AgenteBotao
+          v-for="(acao, posicao) in acoesDoCaiu"
+          :key="acao"
+          :data-acao="acao"
+          :variante="posicao === 0 ? 'contorno' : 'fantasma'"
+          :class="{ '-ms-4': posicao > 0 }"
+          :icone="acao === ACAO.LER ? 'i-lucide-rotate-cw' : ''"
+          @click="agir(acao)"
+        >
+          {{ t(ROTULO_DA_ACAO[acao]) }}
+        </AgenteBotao>
+      </div>
+      <template v-if="paginasDoVer">
+        <button
+          type="button"
+          data-ver-paginas
+          :aria-expanded="paginasAbertas ? 'true' : 'false'"
+          :aria-controls="listaId"
+          class="inline-flex items-center gap-1 px-1 -ms-1 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="paginasAbertas = !paginasAbertas"
+        >
+          <span
+            aria-hidden="true"
+            class="size-4 transition-transform i-lucide-chevron-down motion-reduce:transition-none"
+            :class="{ 'rotate-180': paginasAbertas }"
+          />
+          {{
+            t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.VER', { n: paginasDoVer })
+          }}
+        </button>
+        <ul
+          v-show="paginasAbertas"
+          :id="listaId"
+          data-paginas
+          :aria-label="
+            t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LISTA', {
+              nome: nomeAgente,
+            })
+          "
+          class="flex flex-col w-full min-w-0 gap-1 p-0 pb-1 m-0 list-none"
+        >
+          <li
+            v-for="(titulo, i) in titulos"
+            :key="i"
+            class="flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-file-text size-4 shrink-0 mt-0.5 text-n-slate-11"
+            />
+            <span class="min-w-0 truncate">{{ titulo }}</span>
+          </li>
+          <li
+            v-for="(titulo, i) in caidasNaLista"
+            :key="`caiu-${i}`"
+            data-pagina-caiu
+            class="relative flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-triangle-alert size-4 shrink-0 mt-0.5 text-n-amber-11"
+            />
+            <span class="min-w-0 truncate">{{ titulo }}</span>
+            <span class="sr-only">
+              {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NAO_ABRIU') }}
+            </span>
+          </li>
+        </ul>
+      </template>
+      <p
+        v-else-if="lido.soAColada"
+        data-so-a-colada
+        class="w-full min-w-0 m-0 text-sm truncate text-n-slate-11"
+      >
+        {{
+          t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.SO_A_COLADA', {
+            titulo: tituloDaColada,
+          })
+        }}
+      </p>
+      <p
+        v-else-if="lido.soAcheiEsta"
+        data-uma-so
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.UMA_SO') }}
+      </p>
+      <p
+        v-else-if="umaPagina"
+        data-uma-pagina
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.UMA') }}
+      </p>
     </div>
     <div v-if="motivo" class="flex flex-col items-start gap-1">
       <p
@@ -307,6 +653,7 @@ const escolher = chave => {
           :variante="
             posicao === 0 && !motivo.agendado ? 'contorno' : 'fantasma'
           "
+          :class="{ '-ms-4': posicao > 0 || motivo.agendado }"
           :icone="acao === 'ler' ? 'i-lucide-rotate-cw' : ''"
           @click="agir(acao)"
         >

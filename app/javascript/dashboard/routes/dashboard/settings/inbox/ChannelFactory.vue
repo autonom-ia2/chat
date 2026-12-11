@@ -7,7 +7,8 @@ import Api from './channels/Api.vue';
 import Email from './channels/Email.vue';
 import Sms from './channels/Sms.vue';
 import Whatsapp from './channels/Whatsapp.vue';
-import WhatsappApi from './channels/WhatsappApi.vue';
+// #3651: a porta escolhe a jornada nova de conectar (flag conectar_whatsapp_novo) ou o formulário de sempre.
+import WhatsappApi from './canais/conectar/WhatsappDoCelularPorta.vue';
 import WhatsappCall from './channels/WhatsappCall.vue';
 import Line from './channels/Line.vue';
 import Telegram from './channels/Telegram.vue';

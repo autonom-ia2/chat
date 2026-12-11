@@ -114,8 +114,8 @@
     "controller": "api/v1/accounts/autonomia/agents/sources#destroy",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:33",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:177"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:198",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:202"
     ],
     "sem_corpo": true
   },
@@ -11684,6 +11684,7 @@
   },
   "POST autonomia/agents/:agent_id/sources": {
     "campos": {
+      "continua_de": {},
       "external_link": {
         "tipo": "string"
       },
@@ -11740,32 +11741,40 @@
     },
     "modelo": "Autonomia::Agents::Source",
     "motivos": [
-      "leitura crua sem tipo: descriptor.kind"
+      "leitura crua sem tipo: continua_de (repassada a @agent.sources.da_agente.find_by), descriptor.kind"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:10",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:181",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:86",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:143",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:141",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:130",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:101",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:100",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:99",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:206",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:91",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:111",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:168",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:166",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:155",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:126",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:125",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:124",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:198"
     ],
     "sem_corpo": false
   },
   "POST autonomia/agents/:agent_id/sources/:id/resync": {
+    "campos": {
+      "so_a_colada": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents/sources#resync",
     "modelo": "Autonomia::Agents::Source",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:177"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:101",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:198",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:202"
     ],
-    "sem_corpo": true
+    "sem_corpo": false
   },
   "POST autonomia/agents/:agent_id/tools": {
     "campos": {

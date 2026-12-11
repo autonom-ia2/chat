@@ -1565,13 +1565,13 @@
           "MANDAR": "Send a file or website",
           "ENVIAR_ARQUIVO": "Send a file",
           "ENVIAR_ARQUIVO_TEXTO": "Menu, price list, catalog. Up to 25 MB.",
-          "SITE": "Paste a website address",
           "SITE_ROTULO": "Website address",
           "SITE_MANDAR": "Send",
           "SITE_ERRO": "Check the website address. E.g.: www.yourstore.com",
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
-          "LIMITE": "There are already {n} files and websites. Remove one to send another.",
+          "LIMITE": "There are already {n} files and websites, the maximum. To send this one, tap ⋯ next to one you no longer need and then Remove. Then tap Send.",
+          "LIMITE_ARQUIVO": "There are already {n} files and websites, the maximum. To send this file, tap ⋯ next to one you no longer need and then Remove. Then choose the file again.",
           "LIMITE_TROCA": "The base already has {n} files and sites, the maximum. To replace {item}, first take out one that is no longer useful. Until then, {nome} keeps using {item}.",
           "LENDO": "Reading…",
           "PRONTO": "Ready",
@@ -1608,7 +1608,7 @@
           "MOTIVO": {
             "SITE_FECHADO": {
               "TITULO": "This site does not allow reading",
-              "TEXTO": "Many sites block automatic reading, and {nome} still does not know what is on it. Open the site, copy the text and paste it in the conversation.",
+              "TEXTO": "Tell in the conversation what matters on it, like prices, opening hours and how to buy, or send a file with that.",
               "TEXTO_SEM_CONVERSA": "Many sites block automatic reading, and {nome} still does not know what is on it. Send a file with the same content."
             },
             "SITE_NAO_EXISTE": {
@@ -1723,6 +1723,32 @@
               "HORARIOS": "opening hours",
               "CONTATO": "contact"
             }
+          },
+          "SITE_DICA": "I'll read the whole site, up to {n} pages.",
+          "SITE_LIDO": {
+            "PRONTO_COM_PAGINAS": "Ready · {paginas}",
+            "PAGINAS": "{n} page | {n} pages",
+            "VER": "See the {n} pages",
+            "LISTA": "Pages {nome} uses",
+            "UMA_SO": "1 page · the only one I found on the site",
+            "SO_A_COLADA": "Only the page “{titulo}”",
+            "CAIU_AGENDADO": "One page did not open. {usa} I'll try again on my own at {hora}. You don't need to do anything. | {caiu} pages did not open. {usa} I'll try again on my own at {hora}. You don't need to do anything.",
+            "JA_USA": "{nome} already uses the page you pasted. | {nome} already uses the other {lidas}.",
+            "CAIU": "The page “{pagina}” did not open again. | {caiu} pages did not open again.",
+            "USAR_SO_A_COLADA": "Use only the page I pasted",
+            "LER_O_SITE_TODO": "Read the whole site",
+            "SO_A_COLADA_TITULO": "Use only the page “{titulo}”?",
+            "SO_A_COLADA_TEXTO": "{nome} stops using the other page of this site. To go back, tap ⋯ and then “Read the whole site”. | {nome} stops using the other {n} pages of this site. To go back, tap ⋯ and then “Read the whole site”.",
+            "SO_A_COLADA_CONFIRMAR": "Use only this page",
+            "LER_ESTA_DE_NOVO": "Read this page again",
+            "LENDO_PAGINAS": "Reading… {pagina} of {total} pages",
+            "NAO_ABRIU": "did not open",
+            "NOME_CONTINUACAO": "{dominio} · {n} more page | {dominio} · {n} more pages",
+            "UMA": "1 page",
+            "CAIU_CONTAGEM": "{lidas} of {total} pages",
+            "CAIU_TENTANDO": "One page did not open. I'm trying again. | {caiu} pages did not open. I'm trying again.",
+            "LIMITE": "There are already {n} files and sites, the maximum. To read the missing ones, tap ⋯ next to one you no longer need and then Remove. Then tap Read the missing ones.",
+            "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in a new line, at the top of the list. | I'm reading the {n} missing ones. They show up in a new line, at the top of the list."
           }
         },
         "ONDE": {
@@ -2073,6 +2099,19 @@
                 "TEMPO": "the reading took longer than allowed",
                 "FALHA": "some pages could not be read"
               }
+            },
+            "SITE": {
+              "TITULO": "I read {lidas} of the {total} pages of {site}",
+              "TEXTO": "{agente} already uses the {lidas} I read. The other one was left out because I read up to {teto} pages of each site. | {agente} already uses the {lidas} I read. The other {fora} were left out because I read up to {teto} pages of each site.",
+              "TEXTO_TAMANHO": "{agente} already uses the {lidas} I read. The other one was left out because the site has too much text to read at once. | {agente} already uses the {lidas} I read. The other {fora} were left out because the site has too much text to read at once.",
+              "LER": "Read the missing ones",
+              "LER_NOTA": "They show up in a new line, at the top of the list.",
+              "DE_FORA": "Left out:",
+              "E_MAIS": "and {n} more"
+            },
+            "SITE_CAIU": {
+              "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
+              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation."
             }
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."

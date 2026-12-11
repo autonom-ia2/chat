@@ -167,7 +167,7 @@ describe('BaseDaCriacao', () => {
     await escolherArquivo(cheia, arquivoDe('Mais um.pdf'));
     expect(cheia.emitted('anexar')).toBeUndefined();
     expect(cheia.get('[data-base-aviso]').text()).toContain(
-      'AGENTS.JORNADA.PAGINA.SABE.LIMITE'
+      'AGENTS.JORNADA.PAGINA.SABE.LIMITE_ARQUIVO'
     );
   });
 

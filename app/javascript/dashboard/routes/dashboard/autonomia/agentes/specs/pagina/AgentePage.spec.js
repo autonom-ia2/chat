@@ -889,6 +889,40 @@ describe('AgentePage', () => {
         wrapper.unmount();
       });
 
+      // #3543 — o site cuja página não abriu de novo tem o cartão montado na tela (utils/siteLido.js): o quadro conta
+      // igual à gaveta.
+      it('counts the card of a site page that did not open again, like the drawer', async () => {
+        materialApi.get.mockResolvedValue({ data: { problemas: [] } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = [
+          {
+            id: 5,
+            source_type: 'link',
+            reference: 'https://loja.com.br',
+            status: 'ready',
+            review: { status: 'accepted', reviewed_at: '2026-12-10' },
+            metadata: {
+              site: {
+                lidas: [{ titulo: 'Loja', url: 'https://loja.com.br/' }],
+                caiu: [{ titulo: '', url: 'https://loja.com.br/precos' }],
+                desistiu: true,
+              },
+            },
+          },
+        ];
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(1);
+        wrapper.unmount();
+      });
+
       it('does not read the checks without the Fase 2', async () => {
         const wrapper = await comMaterial(false);
         expect(materialApi.get).not.toHaveBeenCalled();

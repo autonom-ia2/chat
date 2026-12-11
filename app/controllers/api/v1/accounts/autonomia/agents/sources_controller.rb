@@ -50,6 +50,7 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
     recusa = foto?(@source.source_type) && recusa_da_foto_no_agente(@source.kind)
     return render_unprocessable(I18n.t("autonomia.source.#{recusa}")) if recusa
 
+    preferir_no_site(@source)
     Autonomia::Agents::Knowledge::IngestJob.perform_later(@source.id)
     render :show, status: :accepted
   end
@@ -76,9 +77,33 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
       source.account = Current.account
       source.kind = kind
       attach_file(source)
+      comecar_site(source)
       source.save!
       source
     end
+  end
+
+  # #3543 — o site lido inteiro nasce com a lista vazia (a tela já mostra o domínio no "Lendo…") e, no "Ler as que
+  # faltaram", com o site de origem (`source[continua_de]`, só um site deste agente).
+  def comecar_site(source)
+    return unless site_todo?(source)
+
+    origem = @agent.sources.da_agente.find_by(id: params.dig(:source, :continua_de), source_type: 'link')
+    source.metadata = source.metadata.to_h.merge('site' => { 'lidas' => [], 'continua_de' => origem&.id }.compact)
+  end
+
+  # #3543 — "Usar só a página que colei" (so_a_colada=true) e "Ler o site todo" (false) ficam no site para a leitura; o
+  # "Ler de novo" da pessoa nunca é a nova tentativa sozinha (Processors::Site::TENTATIVA_SOZINHA).
+  def preferir_no_site(source)
+    return unless site_todo?(source)
+
+    site = source.metadata.to_h['site'].to_h.except(Autonomia::Agents::Knowledge::Processors::Site::TENTATIVA_SOZINHA)
+    site['so_a_colada'] = ActiveModel::Type::Boolean.new.cast(params[:so_a_colada]) if params.key?(:so_a_colada)
+    source.update_columns(metadata: source.metadata.to_h.merge('site' => site)) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def site_todo?(source)
+    Autonomia::Agents::Knowledge::Processors::Site.aplica?(source)
   end
 
   # Anexa o arquivo (quando há) e popula metadata visível (byte_size/mime) a partir do upload.

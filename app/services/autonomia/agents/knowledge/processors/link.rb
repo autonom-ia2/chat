@@ -36,6 +36,8 @@ module Autonomia
           OCIDENTAIS = [Encoding::ISO_8859_1, Encoding::US_ASCII].freeze
           # O navegador procura o <meta charset> só no começo da página (WHATWG: 1024 bytes).
           INICIO_DO_META = 1024
+          # #3543 — quem lê diz quem é, sem se passar por navegador; o mesmo nas outras páginas do site (Site::Busca).
+          USER_AGENT = 'AutonomiaAgentBot/1.0'.freeze
 
           # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
           # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
@@ -75,7 +77,7 @@ module Autonomia
               max_bytes: @arquivos ? MAX_BYTES_DO_ARQUIVO : MAX_BYTES,
               max_bytes_by_content_type: PAGE_TYPE_PREFIXES.index_with { MAX_BYTES },
               total_timeout: TOTAL_TIMEOUT,
-              headers: { 'User-Agent' => 'AutonomiaAgentBot/1.0' },
+              headers: { 'User-Agent' => USER_AGENT },
               allowed_content_type_prefixes: ALLOWED_TYPE_PREFIXES,
               allowed_content_types: @arquivos ? ALLOWED_TYPES + FILE_TYPES : ALLOWED_TYPES
             ) { |result| ler(result) }
@@ -115,16 +117,21 @@ module Autonomia
           # quebra de linha do código-fonte vira espaço (menos em <pre>) e cada bloco vira um parágrafo.
           # #3618 — os blocos do corte por seção saem da mesma árvore, antes de as marcas do texto entrarem nela.
           def visible_text(html, encoding)
-            doc = Nokogiri::HTML(html, nil, encoding)
+            doc = arvore_da_pagina(Nokogiri::HTML(html, nil, encoding))
+            texto = paragraphs(mark_blocks(doc.dup).text)
+            entregar_blocos(referencia: texto) { blocos_do_site(doc) }
+            texto
+          end
+
+          # A árvore só com o conteúdo, de onde saem o texto e os blocos (a mesma em cada página do site, #3543).
+          def arvore_da_pagina(doc)
             doc.search(*NON_CONTENT).remove
             doc.xpath('//text()[not(ancestor::pre)]').each do |node|
               node.content = node.content.tr(SOURCE_WHITESPACE, '    ')
             end
             doc.css('br').each { |node| node.replace(doc.create_text_node("\n")) }
             separar_irmaos(doc) # #3618 (IrmaosColados)
-            texto = paragraphs(mark_blocks(doc.dup).text)
-            entregar_blocos(referencia: texto) { blocos_do_site(doc) }
-            texto
+            doc
           end
 
           # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa

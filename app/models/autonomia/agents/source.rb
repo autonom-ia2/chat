@@ -147,6 +147,9 @@ module Autonomia
       # #1426 — o texto desta leitura veio de OCR (PDF escaneado), posto pelo Processors::PdfOcr. Só em memória, lido pela
       # conferência (Material::ConferenciaDoMaterial) no mesmo job: "leitura ruim" só existe quando houve leitura de imagem.
       attr_accessor :leitura_de_imagem
+      # #3543 — o site lido inteiro (Processors::Site): as páginas lidas, de fora e que não abriram, gravado no
+      # `metadata['site']` com o "pronto" (mark_ready!). Contrato no topo de agentes/utils/siteLido.js.
+      attr_accessor :site
 
       before_destroy :soltar_foto_da_conversa, prepend: true # antes do has_one_attached apagar o anexo
 
@@ -231,6 +234,15 @@ module Autonomia
       # Anota, no material que acabou de falhar desta leitura (mesmo token), quando vem a nova leitura. true se anotou.
       def anotar_nova_leitura!(token, quando)
         anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :failed, sync_token: token)
+      end
+
+      # #3543 — muda chaves do site lido (`metadata['site']`) no material pronto desta leitura (mesmo token): a nova tentativa
+      # das páginas que não abriram (NovaTentativaDoSiteJob) marca que desistiu, ou que a leitura seguinte é a dela.
+      def anotar_site!(token, valores)
+        sql = "metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{site}', COALESCE(metadata->'site', '{}'::jsonb) || ?::jsonb), " \
+              'updated_at = ?'
+        self.class.where(id: id, sync_token: token, status: self.class.statuses[:ready])
+            .update_all([sql, valores.to_json, Time.current]).positive?
       end
 
       # Anota, no material lido cuja revisão terminou sem parecer (mesmo token), quando vem a nova conferência sozinha.
@@ -326,6 +338,8 @@ module Autonomia
       def metadata_desta_leitura
         base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, RESUMO_POR_SECAO)
         base = base.merge(RESUMO_POR_SECAO => resumo_por_secao) if resumo_por_secao.present?
+        # #3543 — o site desta leitura; o link lido só pela página (flag desligada, link para um PDF) perde o de antes.
+        base = site.present? ? base.merge('site' => site) : base.except('site')
         paginas_de_fora.present? ? base.merge(PAGINAS_DE_FORA => paginas_de_fora) : base
       end
 

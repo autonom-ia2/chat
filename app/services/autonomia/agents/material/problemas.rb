@@ -75,10 +75,12 @@ class Autonomia::Agents::Material::Problemas
   end
 
   # O material vale com o que foi lido: o cartão só avisa o que ficou de fora e por quê.
+  # #3543 — o site cujas páginas de fora já viraram outro material ("Ler as que faltaram") não tem mais cartão.
   def paginas_de_fora
+    continuados = @fontes.filter_map { |fonte| fonte.metadata.to_h.dig('site', 'continua_de') }.to_set
     @fontes.filter_map do |fonte|
       fora = fonte.metadata.to_h[Autonomia::Agents::Source::PAGINAS_DE_FORA]
-      next unless fonte.ready? && fora.is_a?(Hash) && fora.any?
+      next unless fonte.ready? && fora.is_a?(Hash) && fora.any? && continuados.exclude?(fonte.id)
 
       { 'id' => "paginas-#{fonte.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [fonte.id], 'nome' => nome(fonte) }
         .merge(Autonomia::Agents::Material::PaginasDeFora.resumo(fora))

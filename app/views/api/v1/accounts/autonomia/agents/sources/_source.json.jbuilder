@@ -22,6 +22,10 @@ json.metadata do
   # a tela oferece "Ler de novo") não mostra página. Só o OCR da Fase 2 grava.
   progresso = source.metadata[Autonomia::Agents::Source::PROGRESSO]
   json.progresso progresso if progresso.present? && source.lendo_agora?
+  # #3543 — o site lido inteiro (páginas lidas, de fora, que não abriram, a nova tentativa). Contrato campo a campo no
+  # topo de app/javascript/dashboard/routes/dashboard/autonomia/agentes/utils/siteLido.js. Ausente no site de antes.
+  site = source.metadata['site']
+  json.site site if site.present?
 end
 # Revisor v2: parecer da IA Revisora por fonte (nota/confiança/recomendação/resumo). NUNCA expõe a
 # REVIEWER_INSTRUCTION. nil em fontes antigas / ainda não revisadas.
