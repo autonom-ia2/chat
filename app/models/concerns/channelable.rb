@@ -2,7 +2,8 @@ module Channelable
   extend ActiveSupport::Concern
 
   # #3726 — credenciais guardadas no canal não saem quando ele vira JSON (as_json/to_json/serializable_hash). Colunas de
-  # segredo dos tipos de canal e chaves de segredo do provider_config; o resto do canal sai como antes.
+  # segredo dos tipos de canal e chaves de segredo do provider_config; o resto do canal sai como antes. Credencial nova
+  # num canal entra aqui (a coluna também fica fora do histórico de auditoria do Enterprise, que usa esta lista).
   SENSITIVE_ATTRIBUTES = %w[
     secret hmac_token access_token refresh_token imap_password smtp_password line_channel_secret line_channel_token
     page_access_token user_access_token auth_token api_key_sid api_key_secret bot_token business_management_token
