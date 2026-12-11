@@ -217,7 +217,10 @@ describe('Pronto no WhatsApp oficial', () => {
     expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
       'O suporte confere com você'
     );
-    // O subtítulo não manda concluir um cadastro que a tela não oferece.
+    // O título e o subtítulo não mandam concluir um cadastro que a tela não oferece.
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Falta a Meta liberar o número'
+    );
     expect(wrapper.text()).toContain('A Meta ainda precisa liberar o número');
     expect(wrapper.text()).not.toContain('O Facebook ainda pede');
   });

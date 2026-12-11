@@ -191,6 +191,24 @@ describe('useWhatsappEmbeddedSignup', () => {
       expect(isAuthenticating.value).toBe(false);
     });
 
+    it("Meta's refusal in the old popup is what the run reports when the new one is closed", async () => {
+      const first = createDeferred();
+      const second = createDeferred();
+      initWhatsAppEmbeddedSignup
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const { runEmbeddedSignup, reopenEmbeddedSignup } =
+        useWhatsappEmbeddedSignup();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      first.reject(new Error('Permissions error: not an admin'));
+      await flushPromises();
+      second.reject(new Error('Login cancelled'));
+      await expect(result).rejects.toThrow('Permissions error: not an admin');
+    });
+
     it('does nothing outside a run, or once the code arrived', async () => {
       initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
       const { runEmbeddedSignup, reopenEmbeddedSignup } =

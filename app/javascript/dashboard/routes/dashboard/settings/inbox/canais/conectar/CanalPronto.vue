@@ -110,15 +110,17 @@ const quemAtende = computed(() => {
   }).format(nomes);
 });
 
+// O oficial que não veio pelo Facebook não tem cadastro a concluir aqui: quem libera é a Meta, com o suporte.
+const doSuporte = computed(() => oficial.value && !peloFacebook.value);
 const titulo = computed(() => {
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  if (!conectado.value) return tk(`${oQueFalta.value}.TITULO`);
+  if (!conectado.value)
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    return tk(`${oQueFalta.value}.TITULO${doSuporte.value ? '_SUPORTE' : ''}`);
   return semEquipe.value ? tk('SEM_EQUIPE.TITULO') : tk('TITULO');
 });
 // O subtítulo diz o mesmo que o título e o trilho: o que falta, uma coisa ou as duas.
 const apoio = computed(() => {
-  // O oficial que não veio pelo Facebook não tem cadastro a concluir aqui: quem libera é a Meta, com o suporte.
-  const sufixo = oficial.value && !peloFacebook.value ? '_SUPORTE' : '';
+  const sufixo = doSuporte.value ? '_SUPORTE' : '';
   if (!conectado.value)
     return tk(
       `${oQueFalta.value}.${semEquipe.value ? `APOIO${sufixo}_DOIS` : `APOIO${sufixo}`}`

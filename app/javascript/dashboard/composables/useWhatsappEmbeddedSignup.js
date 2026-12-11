@@ -81,6 +81,8 @@ export function useWhatsappEmbeddedSignup() {
       // Popups opened in this run and not answered yet: closing one while another is still open is not a cancel.
       let openPopups = 0;
       let reopened = false;
+      // Meta's refusal in one popup while another is still open: it is what the person hears if no popup brings a code.
+      let earlierError = null;
 
       const failWithTimeout = () => {
         // Name what is missing: this is the difference between a silent hang
@@ -165,7 +167,14 @@ export function useWhatsappEmbeddedSignup() {
           }
         } catch (error) {
           openPopups -= 1;
-          if (settled || authCode || openPopups > 0) return;
+          if (settled || authCode) return;
+          if (!earlierError && error.message !== 'Login cancelled')
+            earlierError = error;
+          if (openPopups > 0) return;
+          if (earlierError && !businessData) {
+            settle(reject, earlierError);
+            return;
+          }
           // FB.login() rejects with 'Login cancelled' when the user dismisses
           // the popup — treat it as a cancel rather than an error.
           if (error.message === 'Login cancelled' && businessData) {

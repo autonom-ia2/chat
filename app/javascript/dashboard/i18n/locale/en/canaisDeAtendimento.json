@@ -684,6 +684,7 @@
             "TITULO": "Almost there. The number registration still needs to be finished",
             "APOIO": "The channel is created. Facebook still asks to finish registering the number.",
             "APOIO_DOIS": "The channel is created. Two steps left: finish registering the number and pick who answers.",
+            "TITULO_SUPORTE": "Almost there. Meta still needs to release the number",
             "APOIO_SUPORTE": "The channel is created. Meta still needs to release the number, and support handles it with you.",
             "APOIO_SUPORTE_DOIS": "The channel is created. Meta still needs to release the number, with support, and you need to pick who answers.",
             "AVISO_TITULO": "Until then, messages don't arrive here",
