@@ -1012,7 +1012,7 @@
         },
         "PRIMEIRO": {
           "TITULO": "Quem responde primeiro",
-          "APOIO": "Quando um cliente manda mensagem por este canal. O agente de IA responde na hora e passa para a equipe quando precisa.",
+          "APOIO": "Escolha quem responde quando um cliente manda mensagem por este canal. O agente de IA responde na hora e passa para a equipe quando precisa.",
           "CARREGANDO": "Carregando quem responde primeiro…",
           "NAO_CARREGOU": "Não deu para ver quem responde primeiro agora",
           "SO_PESSOAS": "Só as pessoas da equipe",
@@ -1022,7 +1022,7 @@
           "ABRIR": "Abrir {nome}",
           "SEM_IA": {
             "TITULO": "Você ainda não tem um agente de IA",
-            "TEXTO": "Um agente de IA responde na hora e passa para a equipe quando precisa. Enquanto isso, as pessoas marcadas abaixo atendem.",
+            "TEXTO": "Enquanto você não cria um, as pessoas marcadas abaixo atendem.",
             "CRIAR": "Criar um agente de IA",
             "QUEM_CRIA": "Quem cuida dos agentes de IA na sua empresa pode criar um."
           },
@@ -1036,7 +1036,9 @@
             "MUDOU_AGORA": "Alguém mudou este canal agora. Já mostramos como ficou: escolha de novo."
           },
           "TERMINAR": "Terminar de criar {nome}",
-          "ABRIR_NO_CRM": "Abrir a equipe do canal no CRM"
+          "ABRIR_NO_CRM": "Abrir a equipe do canal no CRM",
+          "CONTINUA": "{nome} continua respondendo primeiro neste canal.",
+          "CONTINUA_PESSOAS": "As pessoas da equipe continuam atendendo este canal."
         },
         "PESSOAS": {
           "TITULO": "Pessoas da equipe neste canal",
@@ -1055,8 +1057,7 @@
             "OFFLINE": "Ausente"
           },
           "NINGUEM": {
-            "TITULO": "Marque pelo menos uma pessoa",
-            "TEXTO": "Sem ninguém marcado, as conversas deste canal ficam sem quem responda."
+            "TITULO": "Sem ninguém marcado, as conversas deste canal ficam sem quem responda."
           },
           "SALVAR": "Salvar pessoas",
           "FALTA_SALVAR": "Você mudou quem está marcado. Toque em Salvar pessoas.",
@@ -1078,7 +1079,7 @@
           "MAIS": "Aumentar o máximo de conversas por pessoa",
           "REGRA": {
             "NOME": "Regra em uso: {nome}",
-            "PADRAO": "Regra em uso: a padrão da conta",
+            "PADRAO": "Regra em uso: a mesma da conta toda",
             "PRIORIDADE": {
               "EARLIEST_CREATED": "As conversas mais antigas são atendidas primeiro",
               "LONGEST_WAITING": "Quem espera há mais tempo é atendido primeiro"
@@ -1092,7 +1093,9 @@
           "ATRIBUICAO": "Atribuição",
           "ATRIBUICAO_SEM_LINK": "Atribuição. Quem cuida da distribuição das conversas na sua empresa muda lá."
         },
-        "NAO_ABRIU": "Não deu para abrir quem atende agora"
+        "NAO_ABRIU": "Não deu para abrir quem atende agora",
+        "LIGADA": "Ligado",
+        "DESLIGADA": "Desligado"
       },
       "PARTES": {
         "visao-geral": {

@@ -187,7 +187,11 @@ describe('Quem atende (canal conectado)', () => {
       const wrapper = await montar();
       await opcao(wrapper, 'plataforma:10').trigger('change');
       await esperarPausa();
+      // O aviso diz o que ficou valendo; o motivo e a saída ficam na opção recusada.
       expect(wrapper.find('[data-recusa]').text()).toContain(
+        'Bia continua respondendo primeiro neste canal.'
+      );
+      expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
         'A criação de Leo ainda não terminou'
       );
       expect(wrapper.find('[data-saida-da-troca]').text()).toContain(
@@ -196,6 +200,22 @@ describe('Quem atende (canal conectado)', () => {
       expect(opcao(wrapper, 'plataforma:9').element.checked).toBe(true);
       // A opção recusada fica travada, com a mesma saída, para não tocar de novo e ouvir o mesmo não.
       expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
+    });
+
+    it('recusa guardada sai quando chega uma leitura nova do servidor', async () => {
+      QuemAtendeAPI.trocar
+        .mockRejectedValueOnce({
+          response: { status: 422, data: { code: 'agente_parado' } },
+        })
+        .mockResolvedValueOnce(leitura([], [BIA, LEO]));
+      const wrapper = await montar();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
+      // Outra troca dá certo; a leitura nova traz o Leo sem recusa (foi ligado em outra aba).
+      await opcao(wrapper, 'ninguem').trigger('change');
+      await esperarPausa();
+      expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(false);
     });
 
     it('a escolha mais nova não pula para trás quando a anterior responde', async () => {
@@ -308,6 +328,31 @@ describe('Quem atende (canal conectado)', () => {
       expect(wrapper.find('[data-opcoes]').exists()).toBe(true);
     });
 
+    it('os dois sem acesso: o aviso único não promete tentar de novo sozinho', async () => {
+      const semAcesso = { response: { status: 403 } };
+      QuemAtendeAPI.daCaixa.mockRejectedValueOnce(semAcesso);
+      InboxMembersAPI.show.mockRejectedValueOnce(semAcesso);
+      const wrapper = await montar();
+      const aviso = wrapper.find('[data-nao-abriu]').text();
+      expect(aviso).not.toContain('Tentamos de novo sozinhos');
+      expect(aviso).toContain('Carregar agora');
+    });
+
+    it('o aviso único fica na tela enquanto tenta de novo sozinho', async () => {
+      QuemAtendeAPI.daCaixa
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockReturnValueOnce(new Promise(() => {}));
+      InboxMembersAPI.show
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockReturnValueOnce(new Promise(() => {}));
+      const wrapper = await montar();
+      expect(wrapper.find('[data-nao-abriu]').exists()).toBe(true);
+      vi.advanceTimersByTime(NOVA_TENTATIVA_MS);
+      await flushPromises();
+      expect(QuemAtendeAPI.daCaixa).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-nao-abriu]').exists()).toBe(true);
+    });
+
     it('não abriu: tenta de novo sozinho em 10 segundos e oferece Carregar agora', async () => {
       QuemAtendeAPI.daCaixa.mockRejectedValueOnce(new Error('rede'));
       const wrapper = await montar();
@@ -354,7 +399,10 @@ describe('Quem atende (canal conectado)', () => {
       await wrapper.find('[data-todas] input').setValue(true);
       await wrapper.find('[data-todas] input').setValue(false);
       expect(wrapper.find('[data-ninguem]').text()).toContain(
-        'Marque pelo menos uma pessoa'
+        'Sem ninguém marcado'
+      );
+      expect(wrapper.find('[data-ninguem-motivo]').text()).toBe(
+        'Marque pelo menos uma pessoa para salvar.'
       );
       await wrapper.find('[data-salvar-pessoas]').trigger('click');
       expect(InboxMembersAPI.update).not.toHaveBeenCalled();

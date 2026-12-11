@@ -30,12 +30,20 @@ const cargaDoPrimeiro = ref('');
 const cargaDasPessoas = ref('');
 const primeiro = ref(null);
 const pessoas = ref(null);
+const FALHAS = ['falhou', 'parada'];
 const falhouTudo = computed(
   () =>
     comIa.value &&
-    cargaDoPrimeiro.value === 'falhou' &&
-    cargaDasPessoas.value === 'falhou'
+    FALHAS.includes(cargaDoPrimeiro.value) &&
+    FALHAS.includes(cargaDasPessoas.value)
 );
+const paradaTudo = computed(
+  () => cargaDoPrimeiro.value === 'parada' || cargaDasPessoas.value === 'parada'
+);
+// Durante a nova tentativa (sozinha ou pelo botão), a falha de antes continua valendo até a resposta: o aviso não some
+// e volta a cada 10 segundos.
+const guardar = (atual, novo) =>
+  novo === 'carregando' && FALHAS.includes(atual) ? atual : novo;
 const carregarTudo = () => {
   primeiro.value?.carregar();
   pessoas.value?.carregar();
@@ -50,6 +58,7 @@ const carregarTudo = () => {
       :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.NAO_ABRIU')"
       :caixa="inbox"
       motivo="QUEM_ATENDE"
+      :parada="paradaTudo"
       @carregar="carregarTudo"
     />
     <QuemRespondePrimeiro
@@ -59,7 +68,7 @@ const carregarTudo = () => {
       :inbox="inbox"
       :pode-mudar="podeMudar"
       :falha-no-topo="falhouTudo"
-      @carga="cargaDoPrimeiro = $event"
+      @carga="cargaDoPrimeiro = guardar(cargaDoPrimeiro, $event)"
     />
     <PessoasDoCanal
       :key="`pessoas-${inbox.id}`"
@@ -67,7 +76,7 @@ const carregarTudo = () => {
       :inbox="inbox"
       :pode-mudar="podeMudar"
       :falha-no-topo="falhouTudo"
-      @carga="cargaDasPessoas = $event"
+      @carga="cargaDasPessoas = guardar(cargaDasPessoas, $event)"
     />
     <DivisaoDasConversas
       :key="`divisao-${inbox.id}`"

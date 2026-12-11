@@ -50,7 +50,13 @@ const buscar = async () => {
   marcados.value = [...salvos.value];
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
-watch(carga, estado => emit('carga', estado), { immediate: true });
+// Falha que não muda sozinha vai como 'parada': o aviso único do topo não promete tentar de novo.
+watch(
+  [carga, parada],
+  ([estado, semVolta]) =>
+    emit('carga', estado === 'falhou' && semVolta ? 'parada' : estado),
+  { immediate: true }
+);
 defineExpose({ carregar });
 
 const STATUS = ['online', 'busy', 'offline'];
@@ -184,7 +190,6 @@ const SELO = {
         data-ninguem
         icone="i-lucide-user-x"
         :titulo="tp('NINGUEM.TITULO')"
-        :texto="tp('NINGUEM.TEXTO')"
       />
       <NaoSalvou
         v-if="naoSalvou"
@@ -218,7 +223,7 @@ const SELO = {
         <li v-for="pessoa in pessoas" :key="pessoa.id">
           <label
             :data-pessoa="pessoa.id"
-            class="flex items-center gap-4 px-4 py-2 min-h-16 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+            class="flex items-center gap-3 px-4 py-2 sm:gap-4 min-h-16 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
             :class="podeMudar ? 'cursor-pointer hover:bg-n-alpha-1' : ''"
           >
             <Checkbox
@@ -231,17 +236,20 @@ const SELO = {
               :name="pessoa.nomeDaFoto"
               :src="pessoa.foto"
               :size="36"
+              :status="pessoa.status"
               rounded-full
             />
             <span class="flex flex-col flex-1 min-w-0">
               <span class="text-base break-words text-n-slate-12">
                 {{ pessoa.nome }}
               </span>
-              <span class="text-sm text-n-slate-11">{{ pessoa.papel }}</span>
+              <span class="text-sm text-n-slate-11 whitespace-nowrap">
+                {{ pessoa.papel }}
+              </span>
             </span>
             <span
               :data-status="pessoa.status"
-              class="px-2 py-0.5 text-xs font-semibold rounded-full shrink-0"
+              class="sr-only px-2 py-0.5 text-xs font-semibold rounded-full shrink-0 sm:not-sr-only sm:inline-flex"
               :class="SELO[pessoa.status]"
             >
               {{ tp(`STATUS.${pessoa.status.toUpperCase()}`) }}

@@ -30,7 +30,7 @@ const alternar = () => {
     :aria-labelledby="rotuloId"
     :aria-describedby="textoId || undefined"
     :aria-disabled="travada || undefined"
-    class="grid shrink-0 rounded-full place-items-center min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+    class="inline-flex items-center gap-2 shrink-0 rounded-full min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
     :class="travada ? 'cursor-not-allowed' : 'cursor-pointer'"
     @click="alternar"
   >
@@ -43,6 +43,19 @@ const alternar = () => {
         class="absolute bg-white rounded-full shadow size-5 transition-transform ltr:left-1 rtl:right-1"
         :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
       />
+    </span>
+    <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). -->
+    <span
+      v-if="travada"
+      data-estado-da-chave
+      class="order-first text-sm font-medium text-n-slate-11"
+      aria-hidden="true"
+    >
+      {{
+        ligada
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+      }}
     </span>
   </button>
 </template>

@@ -1012,7 +1012,7 @@
         },
         "PRIMEIRO": {
           "TITULO": "Who answers first",
-          "APOIO": "When a customer sends a message through this channel. The AI agent answers right away and hands over to the team when needed.",
+          "APOIO": "Choose who answers when a customer sends a message through this channel. The AI agent answers right away and hands over to the team when needed.",
           "CARREGANDO": "Loading who answers first…",
           "NAO_CARREGOU": "Couldn't see who answers first right now",
           "SO_PESSOAS": "Only the team",
@@ -1022,7 +1022,7 @@
           "ABRIR": "Open {nome}",
           "SEM_IA": {
             "TITULO": "You don't have an AI agent yet",
-            "TEXTO": "An AI agent answers right away and hands over to the team when needed. Meanwhile, the people checked below answer.",
+            "TEXTO": "Until you create one, the people checked below answer.",
             "CRIAR": "Create an AI agent",
             "QUEM_CRIA": "Whoever manages AI agents at your company can create one."
           },
@@ -1036,7 +1036,9 @@
             "MUDOU_AGORA": "Someone changed this channel just now. We are showing how it is now: choose again."
           },
           "TERMINAR": "Finish creating {nome}",
-          "ABRIR_NO_CRM": "Open the channel's team in the CRM"
+          "ABRIR_NO_CRM": "Open the channel's team in the CRM",
+          "CONTINUA": "{nome} still answers first in this channel.",
+          "CONTINUA_PESSOAS": "The team still answers this channel."
         },
         "PESSOAS": {
           "TITULO": "Team members in this channel",
@@ -1055,8 +1057,7 @@
             "OFFLINE": "Away"
           },
           "NINGUEM": {
-            "TITULO": "Check at least one person",
-            "TEXTO": "With nobody checked, this channel's conversations have no one to answer them."
+            "TITULO": "With nobody checked, this channel's conversations have no one to answer them."
           },
           "SALVAR": "Save team",
           "FALTA_SALVAR": "You changed who is checked. Tap Save team.",
@@ -1078,7 +1079,7 @@
           "MAIS": "Raise the maximum conversations per person",
           "REGRA": {
             "NOME": "Rule in use: {nome}",
-            "PADRAO": "Rule in use: the account default",
+            "PADRAO": "Rule in use: the same as the whole account",
             "PRIORIDADE": {
               "EARLIEST_CREATED": "The oldest conversations are answered first",
               "LONGEST_WAITING": "Whoever has waited longest is answered first"
@@ -1092,7 +1093,9 @@
           "ATRIBUICAO": "Assignment",
           "ATRIBUICAO_SEM_LINK": "Assignment. Whoever manages conversation distribution at your company changes them there."
         },
-        "NAO_ABRIU": "Couldn't open who answers right now"
+        "NAO_ABRIU": "Couldn't open who answers right now",
+        "LIGADA": "On",
+        "DESLIGADA": "Off"
       },
       "PARTES": {
         "visao-geral": {

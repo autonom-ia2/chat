@@ -3,7 +3,7 @@
 // (piloto agente_ia_por_caixa, #1648) e a "Configuração do Bot" das outras contas (A10: os dois caminhos, a mesma tela).
 // A escolha salva na hora, com Desfazer. O servidor decide o que pode: a recusa dele (agente parado, em criação…) aparece
 // na própria opção, antes do toque, ou logo abaixo, se mudou entre a leitura e a troca.
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
@@ -60,6 +60,10 @@ const robos = ref([]);
 const roboDoCanal = ref(null);
 
 const chave = agente => `${agente.tipo}:${agente.id}`;
+// Nome acessível de cada opção: só o título; selo, recusa e link ficam de fora (o link é um controle à parte).
+const idBase = useId();
+const idDa = (opcao, parte) =>
+  `${idBase}-${opcao.chave.replace(':', '-')}-${parte}`;
 
 const buscar = async () => {
   if (piloto.value) {
@@ -75,7 +79,13 @@ const buscar = async () => {
   roboDoCanal.value = doCanal?.agent_bot?.id ?? null;
 };
 const { estado: carga, parada, carregar } = useCarga(buscar);
-watch(carga, estado => emit('carga', estado), { immediate: true });
+// Falha que não muda sozinha vai como 'parada': o aviso único do topo não promete tentar de novo.
+watch(
+  [carga, parada],
+  ([estado, semVolta]) =>
+    emit('carga', estado === 'falhou' && semVolta ? 'parada' : estado),
+  { immediate: true }
+);
 defineExpose({ carregar });
 
 // Quem atende primeiro agora (piloto).
@@ -199,6 +209,10 @@ const saidaDaRecusa = (codigo, agente) => {
 };
 // Recusas que vieram na hora da troca ficam na opção, como as que já vêm na leitura.
 const recusadas = ref({});
+// Leitura nova do servidor (troca que deu certo, recarga) vale mais que a recusa guardada: o agente pode ter sido ligado.
+watch(leitura, () => {
+  recusadas.value = {};
+});
 
 const gravar = async valor => {
   recusaDaTroca.value = null;
@@ -227,11 +241,21 @@ const salvar = useSalvarNaHora({
     recusaDaTroca.value = {
       texto: textoDaRecusa(codigo, agente?.nome),
       saida: saidaDaRecusa(codigo, agente),
+      // O motivo fica na opção recusada; "mudou agora" não fica em opção nenhuma e vai no próprio aviso.
+      naOpcao: codigo !== 'mudou_agora',
     };
     if (codigo === 'mudou_agora') carregar();
     else recusadas.value = { ...recusadas.value, [valor]: codigo };
     return false;
   },
+});
+
+// O motivo e a saída já estão na opção recusada; o aviso diz o que ficou valendo.
+const quemContinua = computed(() => {
+  const nome = agentes.value.find(
+    agente => agente.chave === chaveSalva()
+  )?.nome;
+  return nome ? tq('CONTINUA', { nome }) : tq('CONTINUA_PESSOAS');
 });
 
 // A tela mostra o que está salvo, menos enquanto há escolha na pausa ou na fila (senão a opção pula para trás no meio)
@@ -374,6 +398,10 @@ const tambemRecebem = computed(() =>
             :value="opcao.chave"
             :checked="escolhido === opcao.chave"
             :disabled="travada(opcao)"
+            :aria-labelledby="idDa(opcao, 'titulo')"
+            :aria-describedby="
+              opcao.textoDaRecusa ? idDa(opcao, 'recusa') : undefined
+            "
             @change="escolher(opcao.chave)"
           />
           <span
@@ -394,7 +422,10 @@ const tambemRecebem = computed(() =>
           </span>
           <span class="flex flex-col min-w-0 gap-1">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="text-base font-semibold text-n-slate-12">
+              <span
+                :id="idDa(opcao, 'titulo')"
+                class="text-base font-semibold text-n-slate-12"
+              >
                 {{ opcao.titulo }}
               </span>
               <span
@@ -409,6 +440,7 @@ const tambemRecebem = computed(() =>
             </span>
             <span
               v-if="opcao.textoDaRecusa"
+              :id="idDa(opcao, 'recusa')"
               data-recusa-da-opcao
               class="flex items-start gap-1.5 text-sm text-n-amber-12"
             >
@@ -422,13 +454,15 @@ const tambemRecebem = computed(() =>
               v-if="opcao.saida"
               :to="opcao.saida.rota"
               data-saida-da-recusa
-              class="relative z-10 inline-flex items-center self-start gap-1.5 text-sm font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              class="relative z-10 inline-flex items-center self-start text-sm font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
-              {{ opcao.saida.rotulo }}
-              <span
-                class="i-lucide-arrow-right size-4 rtl:rotate-180"
-                aria-hidden="true"
-              />
+              <span>
+                {{ opcao.saida.rotulo }}
+                <span
+                  class="inline-block align-middle i-lucide-arrow-right size-4 ms-1 rtl:rotate-180"
+                  aria-hidden="true"
+                />
+              </span>
             </router-link>
           </span>
         </label>
@@ -439,7 +473,7 @@ const tambemRecebem = computed(() =>
         data-recusa
         alerta
         :titulo="tq('NAO_TROCOU')"
-        :texto="recusaDaTroca.texto"
+        :texto="recusaDaTroca.naOpcao ? quemContinua : recusaDaTroca.texto"
       >
         <template v-if="recusaDaTroca.saida" #acoes>
           <BotaoDaJornada
