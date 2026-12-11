@@ -58,9 +58,8 @@ import { useFase2 } from '../composables/useFase2';
 import { usePainelDesempenho } from '../composables/usePainelDesempenho';
 import { useFerramentasDelegadas } from '../composables/useFerramentasDelegadas';
 import { useVitrineLigada } from '../vitrine/useVitrineLigada';
-import { precisaDeVoce } from '../utils/estadoDoMaterial';
 import { useConferenciasDoMaterial } from '../composables/useConferenciasDoMaterial';
-import { sitesQueCairamDeNovo } from '../utils/siteLido';
+import { oQuePrecisaDeVoce } from '../utils/oQuePrecisaDeVoce';
 import {
   ehAjudante,
   falaComCliente,
@@ -544,30 +543,25 @@ watch(marcaDasFontes, () => {
 });
 
 // #1426 — "N coisas no material precisam de você" no quadro: só na Fase 2, que mostra o estado real de cada material.
-// Conta os cartões do "um problema por vez" e os materiais que precisam da pessoa sem cartão (ex.: reprovado na revisão
-// por outro motivo).
-// #3543 — mais o cartão do site cuja página não abriu de novo, que a gaveta monta (utils/siteLido.js): a mesma função,
-// para o quadro e a gaveta contarem igual. O relógio anda a cada 30 s, como o da gaveta.
+// #3672 — o número é o tamanho da fila que a gaveta percorre ("Precisa de você · 1 de N"): a mesma função
+// (utils/oQuePrecisaDeVoce.js), para o quadro e a gaveta contarem igual. O relógio anda a cada 30 s, como o da gaveta (a
+// página que não abriu e a nova leitura marcada dependem da hora).
 const RELOGIO_DA_PAGINA_MS = 30000;
 const relogioDaPagina = ref(Date.now());
 const relogioDosCartoes = setInterval(() => {
   relogioDaPagina.value = Date.now();
 }, RELOGIO_DA_PAGINA_MS);
 onBeforeUnmount(() => clearInterval(relogioDosCartoes));
-const problemasNoMaterial = computed(() => {
-  if (!fase2.value) return 0;
-  const cartoes = comConferencias.value
-    ? [
-        ...sitesQueCairamDeNovo(listaDeFontes.value, relogioDaPagina.value),
-        ...conferencias.problemas.value,
-      ]
-    : [];
-  const comCartao = new Set(cartoes.flatMap(problema => problema.fontes || []));
-  const semCartao = listaDeFontes.value.filter(
-    fonte => !comCartao.has(fonte.id) && precisaDeVoce(fonte)
-  );
-  return cartoes.length + semCartao.length;
-});
+// O material do contratado é nosso: a gaveta não mostra a fila, e o quadro não conta.
+const problemasNoMaterial = computed(() =>
+  fase2.value && !contratado.value
+    ? oQuePrecisaDeVoce({
+        fontes: listaDeFontes.value,
+        problemas: comConferencias.value ? conferencias.problemas.value : [],
+        agora: relogioDaPagina.value,
+      }).length
+    : 0
+);
 
 const lerFontes = async () => {
   fontesFalharam.value = false;

@@ -4,6 +4,19 @@ import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../AgenteBotao.vue';
 import EscolhaRadio from '../EscolhaRadio.vue';
 import { deForaNoCartao, nomeDaPagina } from '../../utils/siteLido';
+import { ehSite, nomeDaFonte } from '../../utils/pagina';
+import {
+  ESTADO_MATERIAL,
+  ehFotoDaBase,
+  estadoDoMaterial,
+} from '../../utils/estadoDoMaterial';
+import {
+  ACAO,
+  COBRANCA_DA_OPENAI,
+  ROTULO_DA_ACAO,
+  problemaDaFonte,
+} from '../../utils/motivoDaFonte';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1426 (tema 4b) — "um problema por vez" (mockup aprovado em 19/10): o que as conferências acharam no
 // material, um cartão de cada vez, com "1 de N", uma explicação simples e no máximo duas saídas. Nada trava: "Pular por
@@ -17,10 +30,15 @@ import { deForaNoCartao, nomeDaPagina } from '../../utils/siteLido';
 // ("Ler as que faltaram"), nunca pedir um endereço que a pessoa não conhece. O teto de tamanho também é "li X de N".
 // `site_caiu` (montado pela gaveta quando o servidor diz que a nova tentativa também falhou): a página que não abriu de
 // novo, com "Contar na conversa" e "Ler de novo". Antes disso, a página que caiu fica só no relógio da linha.
+// #3672 — `material` (montado por utils/oQuePrecisaDeVoce.js): o material que precisa da pessoa e não tem cartão próprio
+// (não deu para ler, a revisão não aprovou). O cartão diz qual é, o motivo e as ações da linha (utils/motivoDaFonte.js),
+// para o "1 de N" ser o mesmo N que a página conta.
 const props = defineProps({
   problemas: { type: Array, required: true },
   nome: { type: String, required: true },
   podeGerenciar: { type: Boolean, default: false },
+  // #3672 — onde "Contar na conversa" leva a algum lugar (o mesmo da linha do material).
+  podeContar: { type: Boolean, default: false },
   // O problema que está sendo resolvido (o botão mostra que está salvando).
   resolvendo: { type: String, default: '' },
 });
@@ -33,6 +51,7 @@ const emit = defineEmits([
   'lerDeNovo',
   'tirar',
   'corrigir',
+  'corrigirEndereco',
 ]);
 
 const { t, locale } = useI18n();
@@ -145,6 +164,77 @@ const TEXTOS = {
       t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_SEM_TOTAL', d),
   },
 };
+// #3672 — o cartão do material: o motivo e as ações da linha, na gaveta (onde se relê e se corrige o endereço).
+const podeColocarCredito = usePodeColocarCredito();
+const material = computed(() =>
+  atual.value?.tipo === 'material' ? atual.value.fonte : null
+);
+const iconeDoMaterial = computed(() => {
+  if (ehSite(material.value)) return 'i-lucide-globe';
+  return ehFotoDaBase(material.value) ? 'i-lucide-image' : 'i-lucide-file-text';
+});
+const nomeDoMaterial = computed(() =>
+  material.value?.motivo === 'site_nao_existe'
+    ? material.value.reference || nomeDaFonte(material.value)
+    : nomeDaFonte(material.value)
+);
+const motivoDoMaterial = computed(
+  () =>
+    material.value &&
+    problemaDaFonte(material.value, {
+      podeContar: props.podeContar,
+      podeCorrigirEndereco: true,
+      podeReler: true,
+      podeColocarCredito: podeColocarCredito.value,
+    })
+);
+const atencao = computed(
+  () => estadoDoMaterial(material.value) === ESTADO_MATERIAL.ATENCAO
+);
+// Sem motivo conhecido (material de antes do #3532): o texto e o "Mandar outro" de sempre da linha.
+const tituloDoMaterial = computed(() => {
+  if (motivoDoMaterial.value) return t(motivoDoMaterial.value.titulo);
+  if (atencao.value) return t('AGENTS.JORNADA.PAGINA.SABE.ATENCAO');
+  return ehSite(material.value)
+    ? t('AGENTS.JORNADA.PAGINA.SABE.FALHA_SITE')
+    : t('AGENTS.JORNADA.PAGINA.SABE.FALHA_ARQUIVO');
+});
+const textoDoMaterial = computed(() => {
+  if (motivoDoMaterial.value) {
+    return t(motivoDoMaterial.value.texto, { nome: props.nome, hora: '' });
+  }
+  if (atencao.value) {
+    return (
+      material.value.review?.reason ||
+      t('AGENTS.JORNADA.PAGINA.SABE.ATENCAO_TEXTO', { nome: props.nome })
+    );
+  }
+  return t('AGENTS.JORNADA.PAGINA.SABE.FALHA_TEXTO', { nome: props.nome });
+});
+const acoesDoMaterial = computed(() =>
+  motivoDoMaterial.value
+    ? motivoDoMaterial.value.acoes.map(acao => ({
+        acao,
+        rotulo: t(ROTULO_DA_ACAO[acao]),
+      }))
+    : [
+        {
+          acao: ACAO.ARQUIVO,
+          rotulo: t('AGENTS.JORNADA.PAGINA.SABE.MANDAR_OUTRO'),
+        },
+      ]
+);
+const AO_AGIR = {
+  [ACAO.CONTAR]: () => emit('corrigir'),
+  [ACAO.ARQUIVO]: id => emit('mandarOutro', id),
+  [ACAO.FOTO]: id => emit('mandarOutro', id),
+  [ACAO.ENDERECO]: id => emit('corrigirEndereco', id),
+  [ACAO.LER]: id => emit('lerDeNovo', id),
+  [ACAO.CREDITO]: () =>
+    window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer'),
+};
+const agirNoMaterial = acao => AO_AGIR[acao](material.value.id);
+
 const TIPOS_DO_SITE = ['paginas_de_fora', 'site_caiu'];
 const site = computed(() =>
   TIPOS_DO_SITE.includes(atual.value?.tipo) ? atual.value.site || null : null
@@ -175,12 +265,14 @@ const dadosDoSite = computed(() => ({
 }));
 const textos = computed(() => TEXTOS[`${chave.value}${sufixo.value}`]);
 const titulo = computed(() => {
+  if (material.value) return tituloDoMaterial.value;
   if (!site.value) return textos.value.titulo(dados.value);
   return caiuDeNovo.value
     ? TEXTOS_DO_SITE.caiuTitulo(dadosDoSite.value)
     : TEXTOS_DO_SITE.titulo(dadosDoSite.value);
 });
 const texto = computed(() => {
+  if (material.value) return textoDoMaterial.value;
   if (!site.value) return textos.value.texto(dados.value);
   if (caiuDeNovo.value) return TEXTOS_DO_SITE.caiuTexto(dadosDoSite.value);
   return site.value.peloTamanho
@@ -231,6 +323,20 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
               total: problemas.length,
             })
           }}
+        </span>
+      </p>
+      <p
+        v-if="material"
+        data-material
+        class="flex items-center min-w-0 gap-2 m-0 text-sm font-medium text-n-slate-12"
+      >
+        <span
+          :class="iconeDoMaterial"
+          class="size-4 shrink-0 text-n-slate-11"
+          aria-hidden="true"
+        />
+        <span class="line-clamp-2 [overflow-wrap:anywhere]">
+          {{ nomeDoMaterial }}
         </span>
       </p>
       <h3 data-titulo class="m-0 text-base font-semibold text-n-slate-12">
@@ -303,7 +409,18 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
       />
 
       <div v-if="podeGerenciar" data-acoes class="flex flex-wrap gap-2">
-        <template v-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
+        <template v-if="material">
+          <AgenteBotao
+            v-for="(item, posicao) in acoesDoMaterial"
+            :key="item.acao"
+            :data-acao="item.acao"
+            :variante="posicao === 0 ? 'primario' : 'contorno'"
+            @click="agirNoMaterial(item.acao)"
+          >
+            {{ item.rotulo }}
+          </AgenteBotao>
+        </template>
+        <template v-else-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
           <AgenteBotao
             data-acao="mandar-outro"
             @click="emit('mandarOutro', fonte)"
