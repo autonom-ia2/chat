@@ -638,13 +638,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       end
 
       it 'tells a PDF that asks for a password apart from a broken file' do
-        allow(file).to receive(:download).and_return(protegido(user_password: 'senha-de-abrir'))
+        entregar_no_anexo(file, protegido(user_password: 'senha-de-abrir'))
 
         expect { processor.extract }.to raise_error(described_class::ExtractionError, 'pdf_protegido')
       end
 
       it 'still reads a PDF that only locks editing and opens without a password' do
-        allow(file).to receive(:download).and_return(protegido(user_password: ''))
+        entregar_no_anexo(file, protegido(user_password: ''))
 
         expect(processor.extract).to include('Tabela de precos')
       end
