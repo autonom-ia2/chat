@@ -88,5 +88,13 @@ RSpec.describe Crm::Ai::LeitorDeDocumento do
       expect(lido).to include('tipo' => 'outro_documento', 'legivel' => false, 'problema' => 'outro')
       expect(lido['campos']).to eq([campo('nome', 'Maria Exemplo'), campo('uf', 'SP', 'baixa')])
     end
+
+    it 'a descrição curta passa pela trava de números; a do cartão não diz nada além do que ele é', :aggregate_failures do
+      foto = leitor.conferir('tipo' => 'nao_e_documento', 'descricao' => 'print com o cartão 4111 1111 1111 1111', 'campos' => [])
+      cartao = leitor.conferir('tipo' => 'cartao_ou_dado_bancario', 'descricao' => 'cartão Visa da Maria', 'campos' => [])
+
+      expect(foto['descricao']).to eq('print com o cartão [número de cartão omitido]')
+      expect(cartao['descricao']).to eq('foto de um cartão ou de um dado bancário')
+    end
   end
 end
