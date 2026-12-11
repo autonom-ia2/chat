@@ -22,6 +22,10 @@ export const ESTADOS = {
   PEDE_LOGIN: 'pede_login',
   // Só no topo da tela do canal, que lê a conexão ao vivo: o celular conectado é de outro número. A lista não sabe.
   OUTRO_NUMERO: 'outro_numero',
+  // Só no topo da tela do canal: a saúde da conta (WhatsApp oficial, Twilio), logo abaixo, mostra um problema (#3669, A1).
+  VER_SAUDE: 'ver_saude',
+  // Só no topo: a saúde da conta não abriu agora; não dá para dizer que funciona.
+  SAUDE_SEM_RESPOSTA: 'saude_sem_resposta',
 };
 
 export const estadoDoCanal = caixa => {
@@ -66,6 +70,16 @@ export const SELOS = {
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
   [ESTADOS.OUTRO_NUMERO]: { chave: 'OUTRO_NUMERO', ...VERMELHO },
+  [ESTADOS.VER_SAUDE]: {
+    chave: 'VER_SAUDE',
+    tom: 'bg-n-amber-3',
+    ponto: 'bg-n-amber-9',
+  },
+  [ESTADOS.SAUDE_SEM_RESPOSTA]: {
+    chave: 'VER_SAUDE',
+    tom: 'bg-n-amber-3',
+    ponto: 'bg-n-amber-9',
+  },
   [ESTADOS.EM_CONSERTO]: {
     chave: 'EM_CONSERTO',
     tom: 'bg-n-amber-3',

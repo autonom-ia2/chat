@@ -13,7 +13,8 @@
       "BLOQUEADO": "Bloqueado",
       "EM_CONSERTO": "Em conserto",
       "PEDE_ENTRAR": "Precisa entrar de novo",
-      "OUTRO_NUMERO": "Outro número"
+      "OUTRO_NUMERO": "Outro número",
+      "VER_SAUDE": "Precisa de atenção"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -116,7 +117,12 @@
       "ENTRAR_DE_NOVO": "Entrar de novo",
       "ROTULO_DA_ACAO": "{acao}: {nome}",
       "OUTRO_NUMERO": "O celular conectado é de outro número. As mensagens deste canal não estão chegando.",
-      "CONECTAR_CERTO": "Conectar o celular certo"
+      "CONECTAR_CERTO": "Conectar o celular certo",
+      "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
+      "CONFERIR_DE_NOVO": "Conferir de novo",
+      "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
+      "SAUDE_AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "CONFERINDO": "Conferindo…"
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",

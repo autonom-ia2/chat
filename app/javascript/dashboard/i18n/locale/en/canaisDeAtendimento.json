@@ -13,7 +13,8 @@
       "BLOQUEADO": "Blocked",
       "EM_CONSERTO": "Being fixed",
       "PEDE_ENTRAR": "Needs sign-in again",
-      "OUTRO_NUMERO": "Wrong number"
+      "OUTRO_NUMERO": "Wrong number",
+      "VER_SAUDE": "Needs attention"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -116,7 +117,12 @@
       "ENTRAR_DE_NOVO": "Sign in again",
       "ROTULO_DA_ACAO": "{acao}: {nome}",
       "OUTRO_NUMERO": "The connected phone has a different number. Messages for this channel are not arriving.",
-      "CONECTAR_CERTO": "Connect the right phone"
+      "CONECTAR_CERTO": "Connect the right phone",
+      "VER_SAUDE": "The account health below shows a problem. Messages may not arrive or go out.",
+      "CONFERIR_DE_NOVO": "Check again",
+      "SAUDE_SEM_RESPOSTA": "We couldn't check this channel's account right now. Messages may not be arriving.",
+      "SAUDE_AJUDA": "If it stays like this, tap Help in the menu and talk to us.",
+      "CONFERINDO": "Checking…"
     },
     "RESUMO": {
       "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",

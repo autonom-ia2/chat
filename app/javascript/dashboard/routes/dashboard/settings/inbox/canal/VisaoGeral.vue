@@ -12,6 +12,9 @@ const props = defineProps({
   destino: { type: Function, required: true },
   // A conexão logo abaixo pede algo (o QR Code, o número certo): "Está funcionando" não aparece junto.
   conexaoComProblema: { type: Boolean, default: false },
+  // Sem sinal para afirmar (API, Telegram, SMS…) ou com a saúde logo abaixo (oficial, Twilio): "Está funcionando" não
+  // aparece (#3669, A1).
+  semFraseDeFuncionando: { type: Boolean, default: false },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -45,7 +48,11 @@ const outrasPartes = computed(() =>
     </header>
 
     <div
-      v-if="estado === ESTADOS.FUNCIONANDO && !conexaoComProblema"
+      v-if="
+        estado === ESTADOS.FUNCIONANDO &&
+        !conexaoComProblema &&
+        !semFraseDeFuncionando
+      "
       class="p-4 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
       data-funcionando
     >

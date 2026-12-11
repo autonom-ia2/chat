@@ -13,6 +13,10 @@ const ACOES = {
   [ESTADOS.BLOQUEADO]: { chave: 'VER_O_QUE_FAZER', aba: 'connection' },
   [ESTADOS.OUTRO_NUMERO]: { chave: 'CONECTAR_CERTO', aba: 'connection' },
   [ESTADOS.PEDE_LOGIN]: { chave: 'ENTRAR' },
+  // A saúde da conta mora na Visão geral, logo abaixo do topo.
+  [ESTADOS.VER_SAUDE]: { chave: 'VER_O_QUE_FAZER', aba: 'visao-geral' },
+  // A saúde não abriu: o botão pergunta de novo, ali mesmo. Qualquer pessoa pode.
+  [ESTADOS.SAUDE_SEM_RESPOSTA]: { chave: 'CONFERIR_DE_NOVO', livre: true },
 };
 
 // `alvo` é uma função que devolve { caixa, estado, podeConectar, podeEntrar, agora }.
@@ -46,6 +50,10 @@ export const useConsertoDoCanal = alvo => {
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.BLOQUEADO');
       case ESTADOS.OUTRO_NUMERO:
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.OUTRO_NUMERO');
+      case ESTADOS.VER_SAUDE:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.VER_SAUDE');
+      case ESTADOS.SAUDE_SEM_RESPOSTA:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.SAUDE_SEM_RESPOSTA');
       case ESTADOS.PEDE_LOGIN:
         return plataforma.value
           ? t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN', params)
@@ -58,6 +66,7 @@ export const useConsertoDoCanal = alvo => {
   const acao = computed(() => ACOES[alvo().estado] || null);
   const temPermissao = computed(() => {
     const { estado, podeConectar, podeEntrar } = alvo();
+    if (ACOES[estado]?.livre) return true;
     return estado === ESTADOS.PEDE_LOGIN ? podeEntrar : podeConectar;
   });
   const rotulo = computed(() => {
