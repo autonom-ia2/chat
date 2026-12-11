@@ -1,5 +1,5 @@
 # O orçamento de contexto (#3714): quantos tokens um texto ocupa no modelo, contados pelo tokenizador dele, sem rede e
-# sem estimativa. Serve a quem precisa caber num teto (a instrução da voz no GPT-Live, Voz::CabeNoLive) ou dividir um
+# sem estimativa. Serve a quem precisa caber num teto (a instrução da voz no GPT-Live, Voz::Orcamento) ou dividir um
 # teto entre partes.
 #
 # O tokenizador é o o200k_base, o dos modelos da OpenAI que usamos. No gpt-live-1.1 foi conferido token a token em

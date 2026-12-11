@@ -12,7 +12,8 @@
 # desta conversa", com o que ficou combinado nela, para quem volta numa conversa nova. É uma linha montada na leitura,
 # de origem própria ("resumo de ligação": traz fala do cliente e o resumo da IA, não é texto só do código): não vira
 # fato gravado nem "cliente informou" (#3637: o combinado pode trazer a oferta do atendente e nunca prova fato).
-# Passados VIGENTE_DA_LIGACAO, ela vai como "antigo": o agente confirma antes de usar. A mesma memória vai à voz (`da_voz`), na instrução da ligação.
+# Passados VIGENTE_DA_LIGACAO, ela vai como "antigo": o agente confirma antes de usar. A mesma memória vai à voz, na
+# instrução da ligação (Voz::Instrucao.memoria).
 module Autonomia::Agents::Operate::MemoriaDoTurno
   ULTIMA_LIGACAO = 'ultima_ligacao'.freeze
   ROTULO_DA_LIGACAO = 'Última ligação, em outra conversa'.freeze
@@ -34,13 +35,6 @@ module Autonomia::Agents::Operate::MemoriaDoTurno
     return vazio if leitura.nil?
 
     ::Autonomia::Agents::PromptParts::Memoria.montar(com_a_ultima_ligacao(leitura, conversation, agent), conversation: conversation)
-  end
-
-  # Os mesmos blocos, num texto só, para a instrução da ligação de voz (Voz::Instrucao.partes, no contexto: no corte do
-  # Voz::CabeNoLive saem com ele e ficam com o backend). nil sem memória.
-  def da_voz(conversation:, agent:)
-    memoria = blocos(conversation: conversation, agent: agent)
-    [memoria.antes, memoria.fatos, memoria.sistema].compact.join("\n\n").presence
   end
 
   # Só com a memória ligada (a leitura vazia é a flag desligada ou a caixa fora da memória).

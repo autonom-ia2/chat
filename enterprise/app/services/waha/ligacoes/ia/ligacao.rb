@@ -19,9 +19,9 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
-  # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
-  # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
-  CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
+  # A instrução da voz no GPT-Live (#3727), sem conteúdo: de onde veio a do agente (curada ou crua), os tokens de cada
+  # seção e quanto saiu de cada uma para caber (Voz::Orcamento.registro).
+  INSTRUCAO_DA_VOZ = 'instrucao_da_voz'.freeze
   # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
   # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
@@ -87,15 +87,15 @@ class Waha::Ligacoes::Ia::Ligacao
       apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
   end
 
-  # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
+  # A da voz tem teto (#3673), e é montada por orçamento (#3727): o que não cabe sai dela e fica só com o backend, que
+  # recebe a instrução inteira. O registro vai ao meta da call em toda ligação, coubesse ou não.
   def instrucao_do_live(partes)
-    instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+    instrucao, registro = Autonomia::Agents::Voz::Orcamento.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    if corte
-      @call.merge_meta!(CORTE_DO_LIVE => corte)
-      Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}")
-    end
+    @call.merge_meta!(INSTRUCAO_DA_VOZ => registro)
+    Rails.logger.info("[voz] instrução do Live call=#{@call.id} origem=#{registro['origem']} cabe=#{registro['cabe']} " \
+                      "tokens=#{registro['tokens']} cortes=#{registro['cortes']}")
     instrucao
   end
 

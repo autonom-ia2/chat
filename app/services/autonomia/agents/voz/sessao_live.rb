@@ -3,7 +3,7 @@
 #
 # O que muda em relação à Realtime:
 # - o áudio é PCM a 16 kHz nos dois sentidos, a taxa do motor WAHA: nada é reamostrado;
-# - a instrução é fixa depois do início (até 16.384 tokens, Voz::CabeNoLive): no meio da ligação só se acrescenta
+# - a instrução é fixa depois do início (até 16.384 tokens, Voz::Orcamento): no meio da ligação só se acrescenta
 #   (`orientar`, que faz a agente agir e falar, e `contexto`, que ela só fica sabendo), até MAX_DO_ACRESCIMO caracteres
 #   por vez (o limite do Live é de 500 tokens);
 # - as ferramentas não ficam no modelo de voz: vão para um backend (APOIO), pela delegação do Responses. O backend
