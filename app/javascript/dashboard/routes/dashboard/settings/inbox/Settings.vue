@@ -2506,7 +2506,7 @@ export default {
             v-if="canalConectadoNovo && parteAtual === 'horario'"
             class="mx-6"
           >
-            <HorarioEMensagens :inbox="inbox" />
+            <HorarioEMensagens :key="inbox.id" :inbox="inbox" />
           </div>
           <div v-if="mostraAba('csat')">
             <CustomerSatisfactionPage :inbox="inbox" />

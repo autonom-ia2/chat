@@ -158,6 +158,8 @@ const guarda = ref(null);
 let responderGuarda = null;
 const perguntarAntesDeSair = () => {
   if (!naoSalvo.value) return true;
+  // Uma navegação nova com o diálogo aberto (o voltar do navegador) cancela a anterior: nenhuma fica pendurada.
+  responderGuarda?.(false);
   guarda.value?.abrir();
   return new Promise(resolve => {
     responderGuarda = resolve;
@@ -173,8 +175,9 @@ const ficarESalvar = () => {
   salvarDias();
 };
 onBeforeRouteLeave(perguntarAntesDeSair);
+// Mesma parte do mesmo canal (só a consulta mudou) não pergunta; outra parte ou outro canal, sim.
 onBeforeRouteUpdate((para, de) =>
-  para.params.tab === de.params.tab ? true : perguntarAntesDeSair()
+  para.path === de.path ? true : perguntarAntesDeSair()
 );
 const avisarAoFechar = evento => {
   if (!naoSalvo.value) return;
@@ -184,6 +187,7 @@ const avisarAoFechar = evento => {
 onMounted(() => window.addEventListener('beforeunload', avisarAoFechar));
 onUnmounted(() => {
   window.removeEventListener('beforeunload', avisarAoFechar);
+  responder(false);
   clearTimeout(apagarDestaque);
 });
 
