@@ -77,6 +77,8 @@ const enderecoDasMensagens = ref('');
 const conferindoEndereco = ref(false);
 const respostaDaMeta = ref('');
 const verRespostaDaMeta = ref(false);
+// Depois de uma conferência que não resolveu, a tela diz que conferiu e o suporte passa a ser o principal.
+const conferiu = ref(false);
 const lerEndereco = data => {
   enderecoDasMensagens.value = data?.callback_url || '';
   endereco.value =
@@ -111,6 +113,7 @@ const conferirDeNovo = async () => {
     respostaDaMeta.value = parseAPIErrorResponse(erro) || '';
   } finally {
     conferindoEndereco.value = false;
+    conferiu.value = true;
   }
 };
 const naoChegam = computed(
@@ -165,11 +168,6 @@ const quemAtende = computed(() => {
     type: 'conjunction',
   }).format(nomes);
 });
-
-const pendentes = computed(() => [
-  ...(atende.value ? [] : [1]),
-  ...(semEquipe.value ? [2] : []),
-]);
 
 const verConversas = computed(() => ({
   name: 'inbox_dashboard',
@@ -385,6 +383,11 @@ const apoio = computed(() => {
   }
   return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
 });
+// O cadastro concluído com a lista que não veio não é conexão que falhou: o trilho não acusa o passo.
+const pendentes = computed(() => [
+  ...(atende.value || cadastro.value === 'lista' ? [] : [1]),
+  ...(semEquipe.value ? [2] : []),
+]);
 </script>
 
 <template>
@@ -511,7 +514,7 @@ const apoio = computed(() => {
         "
         :texto="
           tk(
-            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TEXTO' : 'AVISO_TEXTO'}`
+            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TEXTO' : conferiu ? 'AVISO_TEXTO_DE_NOVO' : 'AVISO_TEXTO'}`
           )
         "
       >
@@ -591,14 +594,23 @@ const apoio = computed(() => {
 
       <div class="flex flex-col gap-3 sm:flex-row">
         <template v-if="naoChegam">
+          <PedirAjudaAEquipe
+            v-if="conferiu"
+            motivo="META_ENDERECO"
+            :caixa="caixa"
+            :endereco-das-mensagens="enderecoDasMensagens"
+            principal
+          />
           <BotaoDaJornada
             data-conferir-de-novo
             icone="i-lucide-refresh-cw"
+            :secundario="conferiu"
             :carregando="conferindoEndereco"
             :rotulo="tk('OFICIAL.ENDERECO.CONFERIR')"
             @click="conferirDeNovo"
           />
           <PedirAjudaAEquipe
+            v-if="!conferiu"
             motivo="META_ENDERECO"
             :caixa="caixa"
             :endereco-das-mensagens="enderecoDasMensagens"

@@ -749,14 +749,15 @@
           },
           "ENDERECO": {
             "TITULO": "Almost there. Meta still needs to confirm the message address",
-            "APOIO": "The channel is created and can already send. Customer messages only arrive here after that.",
+            "APOIO": "The channel is created and can already send messages.",
             "APOIO_DOIS": "The channel is created and can already send. Two steps left: Meta confirming the message address and you picking who answers.",
             "AVISO_TITULO": "Until then, customer messages don't arrive here",
             "AVISO_TEXTO": "Tap Check again. If it stays like this, tap Ask support for help: it opens an email already written with the channel details.",
             "CONFERINDO_TITULO": "Checking with Meta",
             "CONFERINDO_TEXTO": "It takes a few seconds. Don't close this screen.",
             "CONFERIR": "Check again",
-            "VER_RESPOSTA": "See what Meta answered"
+            "VER_RESPOSTA": "See what Meta answered",
+            "AVISO_TEXTO_DE_NOVO": "We just checked and Meta hasn't confirmed yet. Tap Ask support for help: it opens an email already written with the channel details."
           }
         }
       },

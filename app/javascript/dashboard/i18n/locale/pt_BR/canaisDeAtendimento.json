@@ -749,14 +749,15 @@
           },
           "ENDERECO": {
             "TITULO": "Quase lá. Falta a Meta confirmar o endereço das mensagens",
-            "APOIO": "O canal está criado e já envia. As mensagens dos clientes só chegam aqui depois disso.",
+            "APOIO": "O canal está criado e já envia mensagens.",
             "APOIO_DOIS": "O canal está criado e já envia. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens dos clientes não chegam aqui",
             "AVISO_TEXTO": "Toque em Conferir de novo. Se continuar assim, toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal.",
             "CONFERINDO_TITULO": "Conferindo com a Meta",
             "CONFERINDO_TEXTO": "Leva poucos segundos. Não feche esta tela.",
             "CONFERIR": "Conferir de novo",
-            "VER_RESPOSTA": "Ver o que a Meta respondeu"
+            "VER_RESPOSTA": "Ver o que a Meta respondeu",
+            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
           }
         }
       },

@@ -431,7 +431,14 @@ describe('Pronto no WhatsApp oficial', () => {
       const wrapper = await montar(CanalPronto, ajuda);
       await wrapper.find('[data-conferir-de-novo]').trigger('click');
       await flushPromises();
-      expect(wrapper.find('[data-nao-chegam]').exists()).toBe(true);
+      expect(wrapper.find('[data-nao-chegam]').text()).toContain(
+        'Conferimos agora e a Meta ainda não confirmou'
+      );
+      // Depois de conferir sem resolver, o suporte vem primeiro.
+      const html = wrapper.html();
+      expect(html.indexOf('data-pedir-ajuda')).toBeLessThan(
+        html.indexOf('data-conferir-de-novo')
+      );
       await wrapper.find('[data-ver-resposta-da-meta]').trigger('click');
       expect(wrapper.find('[data-resposta-da-meta]').text()).toBe(
         '(#2200) Callback verification failed'
