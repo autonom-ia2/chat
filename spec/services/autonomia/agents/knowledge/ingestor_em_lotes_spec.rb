@@ -38,7 +38,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
     allow(Autonomia::Agents::Knowledge::DocumentClassifier).to receive(:new).and_return(classifier)
   end
 
-  it 'writes every batch as pending, out of the search, while the previous generation still answers', :aggregate_failures do
+  it 'writes every batch as pending, out of the search, and keeps the previous generation ready until the swap', :aggregate_failures do
     visto = nil
     chamadas = 0
     allow(embedder).to receive(:embed_batch) do |textos|
