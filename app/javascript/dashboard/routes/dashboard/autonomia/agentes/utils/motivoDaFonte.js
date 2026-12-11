@@ -64,6 +64,10 @@ const MOTIVOS = {
     acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
   }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
+  // #3542 — o PDF com senha: uma cópia sem senha resolve; quem não tem a senha conta o que tem nele.
+  pdf_protegido: m('PDF_PROTEGIDO', ACAO.ARQUIVO, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {
     agendavel: true,
     semConversa: true,

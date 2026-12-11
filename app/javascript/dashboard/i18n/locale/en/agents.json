@@ -1652,6 +1652,11 @@
               "TITULO": "I could not open this file",
               "TEXTO": "Open the file on your phone or computer. If it opens, save it as PDF and send it again. If it does not, ask whoever sent it for another copy."
             },
+            "PDF_PROTEGIDO": {
+              "TITULO": "This PDF has a password",
+              "TEXTO": "It is password protected, and {nome} still does not know what is in it. Open the PDF with the password, tap Print, choose Save as PDF and send that copy, which has no password. If you do not have the password, tell in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "It is password protected, and {nome} still does not know what is in it. Open the PDF with the password, tap Print, choose Save as PDF and send that copy, which has no password. If you do not have the password, ask whoever sent it for a copy without one."
+            },
             "ERRO_NOSSO": {
               "TITULO": "Something went wrong on my side",
               "AGENDADO": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",

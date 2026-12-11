@@ -33,6 +33,7 @@ describe('problemaDaFonte', () => {
     ['site_nao_e_pagina', 'SITE_NAO_E_PAGINA', [ACAO.CONTAR, ACAO.ARQUIVO]],
     ['arquivo_sem_texto', 'ARQUIVO_SEM_TEXTO', [ACAO.ARQUIVO, ACAO.CONTAR]],
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
+    ['pdf_protegido', 'PDF_PROTEGIDO', [ACAO.ARQUIVO, ACAO.CONTAR]],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
     ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR]],
     ['cobre_pouco', 'COBRE_POUCO', [ACAO.ARQUIVO, ACAO.CONTAR]],
@@ -50,6 +51,19 @@ describe('problemaDaFonte', () => {
       });
     }
   );
+
+  // #3542 — sem a conversa, quem não tem a senha pede uma cópia sem senha a quem mandou.
+  it('without the conversation, the PDF with a password only asks for a copy without it', () => {
+    expect(
+      problemaDaFonte(site('pdf_protegido', { source_type: 'pdf' }), {
+        ...TUDO,
+        podeContar: false,
+      })
+    ).toMatchObject({
+      texto: `${M}.PDF_PROTEGIDO.TEXTO_SEM_CONVERSA`,
+      acoes: [ACAO.ARQUIVO],
+    });
+  });
 
   it('keeps the old text when the server sent no known reason', () => {
     expect(problemaDaFonte(site(null), TUDO)).toBeNull();

@@ -4,7 +4,7 @@
 #
 # Leitura que falhou (status failed), pelo começo do `error` que os processors e o ProcessJob gravam:
 #   site_fechado · site_nao_existe · site_fora_do_ar · site_sem_texto · site_nao_e_pagina
-#   arquivo_sem_texto · grande_demais · arquivo_estragado · erro_nosso
+#   arquivo_sem_texto · grande_demais · arquivo_estragado · pdf_protegido · erro_nosso
 # Releitura que falhou num material já aceito: ficou_a_anterior (o mark_failed! devolveu o parecer de antes e o agente
 # segue usando a versão anterior; Source.servable).
 # Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas), pouco_para_usar
@@ -18,6 +18,8 @@ module Autonomia::Agents::Material::Motivo
   ERRO_DE_VAZIO = 'empty_extraction'.freeze
   LIDOS_PELAS_LETRAS = %w[pdf foto].freeze
   GRANDE = %w[too_large docx_too_large pptx_too_large xlsx_too_large].freeze
+  # #3542 — o PDF com senha (Processors::Pdf).
+  PROTEGIDO = 'pdf_protegido'.freeze
   ESTRAGADO = %w[pdf_parse_failed docx_parse_failed xlsx_parse_failed pptx_parse_failed invalid_json csv_parse_failed docx_missing_document
                  pptx_missing_slides foto_invalida].freeze
   # HTTP que é recusa do site (login, bloqueio de robô, excesso de pedidos, censura) e não página que sumiu.
@@ -40,6 +42,8 @@ module Autonomia::Agents::Material::Motivo
     'arquivo_vazio' => 'o arquivo veio sem nada escrito; peça que confira se é o arquivo certo e mande de novo',
     'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
+    'pdf_protegido' => 'o PDF tem senha; peça que abra com a senha, salve uma cópia sem senha (Imprimir, Salvar como PDF) e mande, ' \
+                       'ou conte na conversa o que tem nele',
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e peça que conte na conversa o que tem nele',
     'ficou_a_anterior' => 'a versão nova não abriu e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
     'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); peça que conte na conversa o que tem nele',
@@ -83,10 +87,15 @@ module Autonomia::Agents::Material::Motivo
   def do_erro(erro, source_type)
     prefixo, resto = erro.to_s.split(':', 2).map(&:strip)
     return vazio(source_type, resto) if prefixo == ERRO_DE_VAZIO
+
+    do_arquivo(prefixo) || do_site(prefixo, resto) || formato(prefixo, resto) || do_nosso(prefixo)
+  end
+
+  def do_arquivo(prefixo)
     return 'grande_demais' if GRANDE.include?(prefixo)
     return 'arquivo_estragado' if ESTRAGADO.include?(prefixo)
 
-    do_site(prefixo, resto) || formato(prefixo, resto) || do_nosso(prefixo)
+    'pdf_protegido' if prefixo == PROTEGIDO
   end
 
   # A chave da OpenAI da conta sem crédito (#3202) é um passo do cliente; o resto do nosso lado é problema nosso.

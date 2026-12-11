@@ -1652,6 +1652,11 @@
               "TITULO": "Não consegui abrir este arquivo",
               "TEXTO": "Abra o arquivo no celular ou no computador. Se abrir, salve como PDF e mande de novo. Se não abrir, peça outra cópia a quem mandou."
             },
+            "PDF_PROTEGIDO": {
+              "TITULO": "Este PDF tem senha",
+              "TEXTO": "Ele está protegido por senha, e {nome} ainda não sabe o que tem nele. Abra o PDF com a senha, toque em Imprimir, escolha Salvar como PDF e mande essa cópia, que sai sem senha. Se você não tem a senha, conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Ele está protegido por senha, e {nome} ainda não sabe o que tem nele. Abra o PDF com a senha, toque em Imprimir, escolha Salvar como PDF e mande essa cópia, que sai sem senha. Se você não tem a senha, peça a quem mandou uma cópia sem senha."
+            },
             "ERRO_NOSSO": {
               "TITULO": "Deu um problema do meu lado",
               "AGENDADO": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
