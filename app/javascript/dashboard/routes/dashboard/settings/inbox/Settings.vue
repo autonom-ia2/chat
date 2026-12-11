@@ -140,7 +140,10 @@ export default {
   setup() {
     // Trocar a credencial do canal fica com integration_manage; os segredos da plataforma, com token_manage (#2027).
     return {
-      v$: useVuelidate(),
+      // #3669: na tela nova, "Mais ajustes" monta este formulário junto da configuração do canal; as regras dela
+      // (chave e segredo do WhatsApp, por exemplo) não podem travar o Atualizar daqui. Na tela antiga, nenhuma aba com
+      // formulário próprio fica montada junto deste, então nada muda.
+      v$: useVuelidate({ $scope: false }),
       canManage: useCanManage('inbox_manage'),
       canManageIntegrations: usePermissionGranted(
         INTEGRATION_MANAGE_PERMISSION
@@ -174,6 +177,9 @@ export default {
       replyTime: '',
       selectedTabIndex: 0,
       abrindoLogin: false,
+      // #3669: a lista de canais carregou (ou já estava aqui) / a última tentativa de carregar falhou.
+      listaCarregada: false,
+      listaNaoCarregou: false,
       selectedPortalSlug: '',
       showBusinessNameInput: false,
       healthData: null,
@@ -239,12 +245,19 @@ export default {
           this.estadoDoCanal === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
       };
     },
-    // O canal do endereço não está na lista: a lista não carregou (vazia) ou o canal foi apagado.
+    // Antes da primeira carga da lista, a tela nova espera (não mostra erro).
+    esperandoLista() {
+      return (
+        this.canalConectadoNovo &&
+        !this.inbox.id &&
+        !this.listaCarregada &&
+        !this.$store.getters['inboxes/getInboxes'].length &&
+        !this.listaNaoCarregou
+      );
+    },
+    // O canal do endereço não está na lista: a lista não carregou ou o canal foi apagado.
     canalSemCarga() {
       return !this.uiFlags.isFetching && !this.inbox.id;
-    },
-    listaDeCanaisVazia() {
-      return !this.$store.getters['inboxes/getInboxes'].length;
     },
     isHorarioUnicoCaixa() {
       return this.isFeatureEnabledonAccount(
@@ -614,6 +627,10 @@ export default {
     },
   },
   watch: {
+    // Depois do F5 a conta (e a flag) pode chegar depois da tela montar.
+    canalConectadoNovo(novo) {
+      if (novo && !this.listaCarregada && !this.inbox.id) this.carregarDeNovo();
+    },
     $route(to, from) {
       if (to.name === 'settings_inbox_show') {
         const inboxChanged = to.params.inboxId !== from.params.inboxId;
@@ -642,6 +659,11 @@ export default {
     },
   },
   mounted() {
+    if (this.$store.getters['inboxes/getInboxes'].length) {
+      this.listaCarregada = true;
+    } else if (this.canalConectadoNovo) {
+      this.carregarDeNovo();
+    }
     this.fetchSharedData();
     this.openWhatsAppManualMigrationIfRequested();
     this.checkHybridAvailability();
@@ -871,7 +893,12 @@ export default {
       if (this.estadoDoCanal === ESTADOS.PEDE_LOGIN) {
         const login = this.$refs.reautorizar;
         const entrar = login?.requestAuthorization || login?.startLogin;
-        if (!entrar) return;
+        // Canal sem login pela plataforma (WhatsApp oficial configurado à mão, por exemplo): a credencial se troca em
+        // Mais ajustes.
+        if (!entrar) {
+          this.irParaAba('configuration');
+          return;
+        }
         this.abrindoLogin = true;
         try {
           await entrar();
@@ -881,10 +908,12 @@ export default {
         return;
       }
       if (!this.ehVisaoGeral) await this.$router.push(destino);
-      this.$nextTick(() => this.$refs.visaoGeral?.focarConexao());
+      this.$nextTick(() => this.$refs.visaoGeral?.focarConexao?.());
     },
-    carregarDeNovo() {
-      this.$store.dispatch('inboxes/get');
+    async carregarDeNovo() {
+      const deu = await this.$store.dispatch('inboxes/get');
+      this.listaCarregada = deu;
+      this.listaNaoCarregou = !deu;
     },
     onTabChange(selectedTabIndex) {
       this.selectedTabIndex = selectedTabIndex;
@@ -1010,7 +1039,7 @@ export default {
 
 <template>
   <div
-    v-if="uiFlags.isFetching"
+    v-if="uiFlags.isFetching || esperandoLista"
     class="flex items-center justify-center h-full w-full"
   >
     <SpinnerLoader :size="28" class="text-n-blue-9" />
@@ -1034,7 +1063,7 @@ export default {
       >
         <span class="i-lucide-circle-alert size-5" />
       </span>
-      <template v-if="listaDeCanaisVazia">
+      <template v-if="listaNaoCarregou">
         <h1 class="m-0 text-xl font-semibold text-n-slate-12">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_ABRIU.TITULO') }}
         </h1>
