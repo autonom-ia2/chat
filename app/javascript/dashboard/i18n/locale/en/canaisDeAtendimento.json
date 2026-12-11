@@ -12,7 +12,10 @@
       "NAO_CONECTADO": "Not connected yet",
       "BLOQUEADO": "Blocked",
       "EM_CONSERTO": "Being fixed",
-      "PEDE_ENTRAR": "Needs sign-in again"
+      "PEDE_ENTRAR": "Needs sign-in again",
+      "OUTRO_NUMERO": "Wrong number",
+      "VER_SAUDE": "Needs attention",
+      "CONFERINDO": "Checking…"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -113,7 +116,14 @@
       "VER_O_QUE_FAZER": "See what to do",
       "ENTRAR": "Sign in to {plataforma}",
       "ENTRAR_DE_NOVO": "Sign in again",
-      "ROTULO_DA_ACAO": "{acao}: {nome}"
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "OUTRO_NUMERO": "The connected phone has a different number. Messages for this channel are not arriving.",
+      "CONECTAR_CERTO": "Connect the right phone",
+      "VER_SAUDE": "The account health below shows a problem. Messages may not arrive or go out.",
+      "CONFERIR_DE_NOVO": "Check again",
+      "SAUDE_SEM_RESPOSTA": "We couldn't check this channel's account right now. Messages may not be arriving.",
+      "SAUDE_AJUDA": "If it stays like this, tap Help in the menu and talk to us.",
+      "CONFERINDO": "Checking…"
     },
     "RESUMO": {
       "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",
@@ -467,6 +477,7 @@
         "OUTRO_NUMERO": {
           "TITULO": "This is not the channel's number",
           "TEXTO": "On purpose? Tap Continue. By mistake? Take the phone of the number {numero} and tap Connect the right phone.",
+          "TEXTO_NO_CANAL": "This channel is the number {numero}. Grab that phone and tap Connect the right phone. Messages from the number connected now don't come in here.",
           "CONECTADO": "Connected now",
           "DO_CANAL": "This channel's number",
           "CERTO": "Connect the right phone",
@@ -1028,7 +1039,15 @@
         "TEXTO": "It was deleted or the address is wrong. Your other channels are still on the list.",
         "BOTAO": "See my channels"
       },
-      "ABRINDO": "Opening the sign-in page…"
+      "ABRINDO": "Opening the sign-in page…",
+      "CONEXAO": {
+        "LER_QR": "Scan the QR Code with the phone of {numero}",
+        "DIGITAR_CODIGO": "Type the code on the WhatsApp of {numero}",
+        "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back.",
+        "CONECTAR_DE_NOVO": "Reconnect the WhatsApp on {numero}",
+        "DEMORANDO": "Taking too long? Ask support for help"
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "We couldn't sign this channel in again. Try again: in the Facebook window, sign in with the account that manages your company's WhatsApp and pick this channel's number. If the number doesn't show up, ask whoever manages your company's WhatsApp for help."
     }
   }
 }
