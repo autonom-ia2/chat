@@ -17,7 +17,8 @@ class Autonomia::Agents::Knowledge::Processors::Site::Descoberta
     @prefixo = ENDERECOS.caminho(raiz)
   end
 
-  # Os endereços na ordem da leitura, sem a página colada. `links_da_pagina` já vêm absolutos e normalizados (Site).
+  # Os endereços para pedir, na ordem da leitura, sem a página colada: como vieram (com a barra do fim, #3665), um por
+  # página (a chave é o normalizado). `links_da_pagina` já vêm absolutos e limpos (Site).
   def candidatos(links_da_pagina)
     lista = do_site(enderecos_do_sitemap).presence || do_site(links_da_pagina)
     ENDERECOS.ordem(lista)
@@ -29,15 +30,15 @@ class Autonomia::Agents::Knowledge::Processors::Site::Descoberta
     site = ENDERECOS.site(@raiz)
     enderecos.compact.select { |endereco| ENDERECOS.site(endereco) == site }
              .map { |endereco| ENDERECOS.no_host_de(endereco, @raiz) }
-             .uniq
+             .uniq { |endereco| ENDERECOS.normalizar(endereco) }
              .select { |endereco| ENDERECOS.abaixo?(endereco, @prefixo) && ENDERECOS.pagina?(endereco) }
-             .reject { |endereco| endereco == @raiz }
+             .reject { |endereco| ENDERECOS.normalizar(endereco) == @raiz }
   end
 
   def enderecos_do_sitemap
     locais = locais_do_sitemap(origem('/sitemap.xml'))
     locais = sitemaps_do_robots.lazy.map { |sitemap| locais_do_sitemap(sitemap) }.find(&:present?) if locais.blank?
-    Array(locais).filter_map { |local| ENDERECOS.normalizar(local) }
+    Array(locais).filter_map { |local| ENDERECOS.limpar(local) }
   end
 
   # O índice de sitemaps aponta outros sitemaps: lê até SITEMAPS_DO_INDICE deles, do mesmo site, sem descer mais.

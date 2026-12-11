@@ -1748,6 +1748,7 @@
             "CAIU_CONTAGEM": "{lidas} de {total} páginas",
             "CAIU_TENTANDO": "Uma página não abriu. Estou tentando de novo. | {caiu} páginas não abriram. Estou tentando de novo.",
             "LIMITE": "Já são {n} arquivos e sites, o máximo. Para ler as que faltaram, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Ler as que faltaram.",
+            "NAO_LIDAS": "Um endereço do site não tinha o que ler e ficou de fora. | {n} endereços do site não tinham o que ler e ficaram de fora.",
             "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece numa linha nova, no começo da lista. | Estou lendo as {n} que faltaram. Elas aparecem numa linha nova, no começo da lista."
           }
         },

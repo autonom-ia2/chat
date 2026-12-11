@@ -1748,6 +1748,7 @@
             "CAIU_CONTAGEM": "{lidas} of {total} pages",
             "CAIU_TENTANDO": "One page did not open. I'm trying again. | {caiu} pages did not open. I'm trying again.",
             "LIMITE": "There are already {n} files and sites, the maximum. To read the missing ones, tap ⋯ next to one you no longer need and then Remove. Then tap Read the missing ones.",
+            "NAO_LIDAS": "One address on the site had nothing to read and was left out. | {n} addresses on the site had nothing to read and were left out.",
             "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in a new line, at the top of the list. | I'm reading the {n} missing ones. They show up in a new line, at the top of the list."
           }
         },

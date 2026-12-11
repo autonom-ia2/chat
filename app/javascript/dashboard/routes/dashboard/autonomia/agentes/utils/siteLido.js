@@ -11,12 +11,15 @@
 // mostra como sempre mostrou). O servidor grava `{ lidas: [] }` já ao criar o site, para o nome ser o domínio desde o
 // "Lendo…" (sem isso, a linha mostra o endereço colado inteiro até ficar pronta):
 //   lidas             [{ titulo, url }]  páginas lidas, na ordem da leitura (a colada primeiro);
-//   total             número             páginas que achei no site (sitemap e links), lidas ou não;
+//   total             número             páginas que achei no site (sitemap e links), lidas ou não, sem as nao_lidas;
 //   teto              número             quantas leio de cada site (hoje 20);
 //   de_fora           [{ titulo, url }]  achadas e não lidas por causa do teto de páginas ou do de tamanho (~300 mil
 //                                        caracteres). Página que não foi aberta não tem título: a tela usa o caminho;
 //   motivo_de_fora    'paginas' | 'tamanho'  qual teto deixou as de_fora de fora (sem ele, a tela deduz pela contagem);
 //   caiu              [{ titulo, url }]  não abriram nesta leitura;
+//   nao_lidas         [{ titulo, url, motivo }]  achadas e abertas, mas sem o que ler (#3665): o endereço não existe
+//                                        ('nao_existe'), não é página ('nao_e_pagina'), manda para outro lugar
+//                                        ('redireciona') ou a página não tem texto ('sem_texto'). Não contam no total;
 //   nova_tentativa_em ISO 8601 ou null   quando as que caíram são lidas de novo, sozinhas;
 //   desistiu          booleano           a nova tentativa também falhou: a tela mostra o cartão (antes, só o relógio);
 //   so_a_colada       booleano           a pessoa escolheu "Usar só a página que colei";
@@ -79,6 +82,7 @@ export const siteLido = fonte => {
     lidas,
     deFora,
     caiu,
+    naoLidas: lista(site.nao_lidas),
     teto,
     total: Math.max(
       site.total || 0,

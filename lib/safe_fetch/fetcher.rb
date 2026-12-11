@@ -91,7 +91,14 @@ class SafeFetch::Fetcher
     location = response['location']
     return if options.cross_origin_redirects? || location.blank? || options.same_origin_location?(location)
 
-    raise SafeFetch::CrossOriginRedirectError
+    raise SafeFetch::CrossOriginRedirectError.new(destino: destino_do_salto(location))
+  end
+
+  # Para onde o salto recusado ia, absoluto (o "/x" herda a origem pedida); nil quando ilegível.
+  def destino_do_salto(location)
+    URI.join(options.uri.to_s, location).to_s
+  rescue URI::Error
+    nil
   end
 
   # Com `allowed_ports`, um salto para porta fora da lista é recusado ANTES de ir até lá (o ssrf_filter revalida o IP
