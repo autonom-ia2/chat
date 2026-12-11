@@ -48,4 +48,29 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(primeira.first[:content].first[:text]).to include('"durante"')
     expect(ligacao.mensagens_novas).to be_empty
   end
+
+  # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.
+  it 'sem a flag do GPT-Live a ligação sai pela Realtime, com a sessão de sempre' do
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+
+    expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Realtime)
+    expect(ligacao.sessao.keys).to eq(%i[agent instrucoes ferramentas])
+    expect(ligacao.sessao[:instrucoes]).to eq('instrução')
+  end
+
+  it 'com a flag do GPT-Live a ligação sai pelo Live, com as ferramentas e a instrução do backend' do
+    account.enable_features!('agente_voz_live')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:para).and_return('instrução')
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+
+    sessao = ligacao.sessao
+
+    expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Live)
+    # A voz fica sabendo que quem faz as ferramentas é o backend; o backend, que as executa, não recebe esse aviso.
+    expect(sessao[:instrucoes]).to start_with('instrução').and include('Você não executa ferramentas')
+    expect(sessao[:apoio]).to end_with("# Instruções da atendente\ninstrução")
+    expect(sessao[:apoio]).not_to include('Você não executa ferramentas')
+    expect(sessao[:ferramentas].pluck(:name)).to include(Autonomia::Agents::Voz::Ferramentas::ENCERRAR)
+  end
 end

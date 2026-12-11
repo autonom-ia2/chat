@@ -8,6 +8,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   PRAZO_DA_FERRAMENTA = 20
   # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome.
   EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito].freeze
+  SEM_CORTAR = :sem_cortar
   SILENCIO = 10
   # A despedida pedida e nunca terminada (a OpenAI não respondeu): passado este prazo, a ligação encerra mesmo assim.
   PRAZO_DA_DESPEDIDA = 20
@@ -43,16 +44,26 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     send(nome, *dados) if EVENTOS.include?(nome)
   end
 
+  # O que o motor de voz ainda tinha a contar ao fechar (a fala no meio, o resto do uso). Uma falha aqui não impede o fim
+  # da ligação.
+  def ultimos_eventos(eventos)
+    Array(eventos).each { |evento| tratar(*evento) }
+  rescue StandardError => e
+    Rails.logger.error("[voz] últimos eventos call=#{@call_id} #{e.class}")
+  end
+
   def falou(pcm, fala)
     @falou_na_resposta = true
     @saida.acrescentar(pcm, fala)
   end
 
-  # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido).
-  def comecou_a_falar
+  # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido). `modo`: o motor em que
+  # é o modelo quem para de falar (o GPT-Live, #3659) manda SEM_CORTAR, e a fila da agente não esvazia.
+  def comecou_a_falar(modo = nil)
     @cliente_falando = true
     @cliente_falou = true
-    cliente_falou(interrompe: true)
+    @vez_do_cliente = @vez_do_cliente.to_i + 1
+    cliente_falou(interrompe: modo != SEM_CORTAR)
   end
 
   def parou_de_falar
@@ -88,7 +99,27 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     # que termina depois (a pergunta do silêncio atrasada) não. Cortada pelo cliente não chega aqui com @despedir
     # (cliente_falou já o desligou).
     @encerrar = true if @despedir && resposta[:despedida]
-    responder(resposta[:chamadas], falou) if resposta[:chamadas].any?
+    return if resposta[:chamadas].empty?
+    return responder(resposta[:chamadas], falou) unless resposta[:sem_esperar]
+
+    responder_sem_esperar(resposta[:chamadas], falou)
+  end
+
+  # `sem_esperar` (o GPT-Live, #3659): a agente segue falando ("um momento") enquanto as ferramentas rodam, então a
+  # leitura do motor de voz não pode ficar presa nelas. Rodam numa tarefa ao lado; a falha delas derruba como a de
+  # qualquer parte da ligação. Como a conversa anda enquanto isso, o encerrar vale pelo que aconteceu até a ferramenta
+  # voltar: o cliente que falou no meio desfaz o pedido, e a despedida dita no meio conta como dita.
+  def responder_sem_esperar(chamadas, falou)
+    Async::Task.current.async do
+      vez = @vez_do_cliente
+      encerra = chamadas.map { |chamada| devolver(chamada) }.include?(:encerrar)
+      next para_a_voz(&:seguir) if !encerra || vez != @vez_do_cliente
+
+      encerrar_depois_de_despedir(falou || @falou_na_resposta)
+    rescue StandardError => e
+      Rails.logger.error("[voz] ferramentas call=#{@call_id} #{e.class}")
+      terminar(:ia_caiu)
+    end
   end
 
   # Cada ferramenta roda no Rails, com prazo; o motor de voz recebe as saídas e segue falando. Quando a agente encerra,
@@ -96,6 +127,11 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   def responder(chamadas, falou)
     encerra = chamadas.map { |chamada| devolver(chamada) }.include?(:encerrar)
     return para_a_voz(&:seguir) unless encerra
+
+    encerrar_depois_de_despedir(falou)
+  end
+
+  def encerrar_depois_de_despedir(falou)
     return @encerrar = true if falou
 
     despedir!

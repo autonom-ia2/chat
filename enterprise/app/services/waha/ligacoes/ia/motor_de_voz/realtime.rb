@@ -6,16 +6,17 @@
 #
 # Abrir: `endereco` (consulta o DNS, então fora do laço) e `cabecalhos`. A Ponte abre a Conexao e a entrega aqui.
 #
-# O que a Ponte pede: `configurar`, `saudar`, `enviar_audio`, `orientar`, `interrompeu`, `devolver` e `seguir` (ferramentas),
-# `chegou` (mensagens do WhatsApp) e `fechar`.
+# O que a Ponte pede: `configurar`, `saudar`, `saudou`, `enviar_audio`, `orientar`, `interrompeu`, `devolver` e `seguir`
+# (ferramentas), `chegou` (mensagens do WhatsApp) e `fechar` (que devolve os últimos eventos).
 #
 # O que a Ponte recebe de `ler`: os eventos já traduzidos, cada um `[nome, *dados]` (o que ela faz com cada um está em
 # EventosDaVoz):
 #   [:falou, pcm, fala]                       um pedaço da fala da agente, PCM 16 kHz; `fala` identifica a fala no corte
 #   [:fala, lado, texto]                      uma fala inteira, transcrita ('agente' ou 'cliente')
 #   [:custo, modelo, usage]                   o uso a cobrar
-#   [:comecou_a_falar] e [:parou_de_falar]    o cliente
-#   [:respondeu, { despedida:, chamadas: }]   a agente terminou uma resposta; chamadas: [{ nome:, argumentos:, id: }]
+#   [:comecou_a_falar] e [:parou_de_falar]    o cliente; com [:comecou_a_falar, :sem_cortar] a fila da agente não esvazia
+#   [:respondeu, { despedida:, chamadas: }]   a agente terminou uma resposta; chamadas: [{ nome:, argumentos:, id: }];
+#                                             com `sem_esperar: true`, as ferramentas rodam sem prender a leitura
 #   [:errou, codigo]                          um erro da OpenAI que não para a conversa
 #   [:sem_credito]                            o crédito da chave acabou
 class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
@@ -74,6 +75,9 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
     {}
   end
 
+  # A saudação acabou de tocar para o cliente. A Realtime já sabe o que disse: nada a fazer.
+  def saudou(_fala); end
+
   # O áudio do cliente, PCM 16 kHz como vem do motor WAHA.
   def enviar_audio(pcm)
     @conexao.enviar_json(type: 'input_audio_buffer.append', audio: Base64.strict_encode64(Audio.subir(pcm)))
@@ -122,8 +126,10 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
     metodo ? send(metodo, evento) : []
   end
 
+  # Devolve os últimos eventos, como todo motor de voz: aqui, nenhum.
   def fechar
     @conexao.fechar
+    []
   end
 
   private

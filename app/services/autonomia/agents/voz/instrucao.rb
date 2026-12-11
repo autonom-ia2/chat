@@ -32,10 +32,53 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - Abertura: a saudação configurada já foi dita. Despedida: quando o assunto acabar, agradeça pelo nome, diga o que fica combinado em uma frase, se despeça e use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
   VOZ
 
+  # Só no GPT-Live (#3659): o modelo de voz não chama ferramenta, delega ao backend (Voz::SessaoLive::APOIO). O texto
+  # segue o guia de prompt do Live: quando delegar, quando não, e não adivinhar o resultado enquanto espera.
+  DELEGAR = <<~DELEGAR.strip
+    # Ferramentas: quem faz é o seu backend
+    Você não executa ferramentas. As ferramentas citadas nestas instruções (consultar_base, mandar_por_escrito, chamar_alguem_da_equipe, encerrar_ligacao e as outras) são feitas pelo seu backend.
+    - Delegue ao backend quando o pedido depender de uma ferramenta ou de um fato que não está nestas instruções.
+    - Não delegue quando der para responder com estas instruções ou com um resultado que ainda vale.
+    - Delegue antes de dar a resposta que depende do backend, e não adivinhe o resultado enquanto espera: diga só uma frase curta, como "um momento".
+    - Dizer "vou verificar" não faz o backend começar: delegue.
+    - Despedida: a ligação só desliga quando o backend faz encerrar_ligacao. Quando o cliente se despedir, agradecer encerrando ou disser que era só isso, delegue ao backend o encerramento da ligação antes de responder, e diga a sua despedida, em uma frase, enquanto ele encerra.
+  DELEGAR
+
+  # A instrução do backend das ferramentas no GPT-Live: o papel dele e, abaixo, a instrução inteira da agente, para as
+  # regras do dono (limites, confirmações, quando passar) valerem também para quem decide a ferramenta.
+  APOIO = <<~APOIO.strip
+    Você é o backend de uma atendente que está agora numa ligação de voz com um cliente, pelo WhatsApp. Você recebe a conversa e faz, com as ferramentas, o que ela delegou: consultar a base, mandar algo por escrito, chamar alguém da equipe, encerrar a ligação e as outras.
+    - Valem para você as instruções da atendente, abaixo: as mesmas regras, limites e confirmações antes de marcar, mudar ou enviar algo.
+    - Quando o cliente se despedir ou o assunto acabar, chame encerrar_ligacao, com o combinado. Depois dela, responda só "ligação encerrada": a despedida é da atendente.
+    - Depois da ferramenta, responda em uma ou duas frases curtas, em português do Brasil, só com o que veio do resultado dela ou das instruções. A atendente fala isso ao cliente com as palavras dela. Não invente: se a ferramenta falhou, diga que não deu.
+
+    # Instruções da atendente
+  APOIO
+
+  # A instrução da sessão curta que grava a saudação no GPT-Live (Waha::Ligacoes::Ia::SaudacaoGravada): só quem fala e
+  # o sotaque, para a saudação sair na mesma voz e no mesmo jeito da ligação.
+  SAUDAR = 'Você é %<nome>s e atende, por telefone, quem liga para a empresa. Fale em português do Brasil, com ' \
+           'naturalidade de conversa, sem soar como roteiro.'.freeze
+
   def self.para(agent:, conversation:)
     memoria = Autonomia::Agents::LinhaDoTempo.da_voz(conversation, agent: agent)
     dona = Autonomia::Agents::Voz::ConversaComDona.bloco(conversation)
     [new(agent: agent, query: '').instructions, memoria, dona, BLOCO].compact_blank.join("\n\n")
+  end
+
+  # No GPT-Live a instrução da ligação (`instrucoes`, a de `para`) vira duas. A do modelo de voz ganha quem faz as
+  # ferramentas (DELEGAR) e o sotaque (Voz::Sotaque).
+  def self.do_live(instrucoes, agent)
+    [instrucoes, DELEGAR, Autonomia::Agents::Voz::Sotaque.para(agent)].compact_blank.join("\n\n")
+  end
+
+  # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele.
+  def self.do_apoio(instrucoes)
+    "#{APOIO}\n#{instrucoes}"
+  end
+
+  def self.da_saudacao(agent)
+    [format(SAUDAR, nome: agent.name), Autonomia::Agents::Voz::Sotaque.para(agent)].join("\n\n")
   end
 
   # O formato da resposta escrita (JSON) não serve na voz: no lugar dele, de onde vêm os fatos. O jeito de falar ao
