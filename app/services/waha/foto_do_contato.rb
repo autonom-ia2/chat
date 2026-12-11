@@ -35,9 +35,11 @@ class Waha::FotoDoContato < WhatsappHybrid::FotoDoContato
   end
 
   # A foto só sai quando a resposta vazia é confiável: perguntada pelo endereço que o WhatsApp informou, com a sessão
-  # funcionando. Telefone sem o nono dígito certo ou sessão parada respondem "sem foto" para quem tem.
+  # funcionando. Telefone sem o nono dígito certo ou sessão parada respondem "sem foto" para quem tem. A sessão só é
+  # conferida quando há foto do WhatsApp a tirar (é uma consulta a mais ao motor).
   def pode_tirar_a_foto?
-    jid.present? && @client.get_session(@connection.session_name, timeout: TIMEOUT).to_h['status'] == 'WORKING'
+    jid.present? && Whatsapp::PerfilDoContato.foto_do_whatsapp?(@contact) &&
+      @client.get_session(@connection.session_name, timeout: TIMEOUT).to_h['status'] == 'WORKING'
   end
 
   def jid

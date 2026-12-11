@@ -54,9 +54,21 @@ module Whatsapp::PerfilDoContato
     gravar_atributos(contato, FOTO => resumo(url), ANEXO => contato.avatar.attachment.id)
   end
 
+  # A foto anexada é a que a busca do WhatsApp pôs.
+  def foto_do_whatsapp?(contato)
+    contato.avatar.attached? && contato.additional_attributes.to_h[ANEXO] == contato.avatar.attachment.id
+  end
+
+  # O download não anexou nada: o resumo do endereço sai, para a próxima busca baixar de novo mesmo com o mesmo endereço
+  # (o Avatar::AvatarFromUrlJob o grava também quando falha).
+  def esquecer_tentativa(contato)
+    na_coluna(contato, contato.additional_attributes.to_h.except(RESUMO_DA_URL), "COALESCE(additional_attributes, '{}'::jsonb) - ?",
+              RESUMO_DA_URL)
+  end
+
   # O WhatsApp não mostra mais foto: sai a que veio dele.
   def tirar_foto(contato)
-    return unless contato.avatar.attached? && contato.additional_attributes.to_h[ANEXO] == contato.avatar.attachment.id
+    return unless foto_do_whatsapp?(contato)
 
     contato.avatar.purge
     na_coluna(contato, contato.additional_attributes.to_h.except(FOTO, ANEXO, RESUMO_DA_URL),

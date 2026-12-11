@@ -148,7 +148,7 @@ describe Whatsapp::PerfilDoContato do
     end
 
     it 'sem foto anexada, nunca é a mesma' do
-      described_class.registrar_foto(contact, url)
+      contact.update!(additional_attributes: { described_class::FOTO => described_class.resumo(url) })
 
       expect(described_class.mesma_foto?(contact.reload, url)).to be(false)
     end

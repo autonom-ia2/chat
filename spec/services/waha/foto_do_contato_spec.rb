@@ -97,6 +97,16 @@ describe Waha::FotoDoContato do
         expect(contact.reload.avatar).to be_attached
       end
 
+      it 'foto que não veio da busca do WhatsApp fica, sem conferir a sessão' do
+        contact.update!(additional_attributes: {})
+        allow(client).to receive(:get_session)
+
+        Waha::FotoDoContatoJob.perform_now(contact.id, inbox.id)
+
+        expect(contact.reload.avatar).to be_attached
+        expect(client).not_to have_received(:get_session)
+      end
+
       it 'perguntado só pelo telefone gravado, a foto fica e nem confere a sessão' do
         contact.update!(custom_attributes: {})
         allow(client).to receive(:get_session)

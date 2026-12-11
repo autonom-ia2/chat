@@ -8,6 +8,10 @@ class Whatsapp::FotoDoPerfilJob < ApplicationJob
     antes = contact.avatar.attachment&.id
     Avatar::AvatarFromUrlJob.perform_now(contact, url)
     contact.reload
-    Whatsapp::PerfilDoContato.registrar_foto(contact, url) if contact.avatar.attached? && contact.avatar.attachment.id != antes
+    if contact.avatar.attached? && contact.avatar.attachment.id != antes
+      Whatsapp::PerfilDoContato.registrar_foto(contact, url)
+    else
+      Whatsapp::PerfilDoContato.esquecer_tentativa(contact)
+    end
   end
 end
