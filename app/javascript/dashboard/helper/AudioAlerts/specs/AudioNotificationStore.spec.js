@@ -119,6 +119,46 @@ describe('AudioNotificationStore', () => {
     });
   });
 
+  // #3670: os avisos do conector do WhatsApp não tocam.
+  describe('isMessageFromIntegracaoDoConector', () => {
+    const conector = { identifier: 'whatsapp.integration' };
+
+    it('é do conector quando o remetente é o contato do conector', () => {
+      const message = { conversation_id: 85, sender: conector };
+
+      expect(
+        audioNotificationStore.isMessageFromIntegracaoDoConector(message)
+      ).toBe(true);
+    });
+
+    it('é do conector quando a conversa no store é a do conector', () => {
+      store.getters.getConversationById.mockReturnValue({
+        id: 85,
+        meta: { sender: conector },
+      });
+      const message = { conversation_id: 85, sender: { id: 3, type: 'user' } };
+
+      expect(
+        audioNotificationStore.isMessageFromIntegracaoDoConector(message)
+      ).toBe(true);
+    });
+
+    it('não é do conector numa conversa de cliente', () => {
+      store.getters.getConversationById.mockReturnValue({
+        id: 86,
+        meta: { sender: { identifier: 'whatsapp.integration.2' } },
+      });
+      const message = { conversation_id: 86, sender: { id: 9 } };
+
+      expect(
+        audioNotificationStore.isMessageFromIntegracaoDoConector(message)
+      ).toBe(false);
+      expect(
+        audioNotificationStore.isMessageFromIntegracaoDoConector(null)
+      ).toBe(false);
+    });
+  });
+
   describe('isMessageFromCurrentConversation', () => {
     it('should return true when message is from selected chat', () => {
       store.getters.getSelectedChat = { id: 6179 };

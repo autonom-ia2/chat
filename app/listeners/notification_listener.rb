@@ -1,7 +1,7 @@
 class NotificationListener < BaseListener
   def conversation_bot_handoff(event)
     conversation, account = extract_conversation_and_account(event)
-    return if conversation.pending?
+    return if conversation.pending? || Waha::IntegracaoDoConector.da_integracao?(conversation)
 
     # Acesso por funil (#1148): quem o funil esconde não é avisado de conversa nova.
     Crm::Access::Recipients.inbox_members(conversation).each do |agent|
@@ -14,9 +14,11 @@ class NotificationListener < BaseListener
     end
   end
 
+  # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não avisa ninguém de conversa nova nem de
+  # mensagem nova; quem é citado numa nota dela continua avisado.
   def conversation_created(event)
     conversation, account = extract_conversation_and_account(event)
-    return if conversation.pending?
+    return if conversation.pending? || Waha::IntegracaoDoConector.da_integracao?(conversation)
 
     # Acesso por funil (#1148): quem o funil esconde não é avisado de conversa nova.
     Crm::Access::Recipients.inbox_members(conversation).each do |agent|
@@ -53,6 +55,8 @@ class NotificationListener < BaseListener
     message = extract_message_and_account(event)[0]
 
     Messages::MentionService.new(message: message).perform
+    return if Waha::IntegracaoDoConector.da_integracao?(message.conversation)
+
     Messages::NewMessageNotificationService.new(message: message).perform
   end
 end
