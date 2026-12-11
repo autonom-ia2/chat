@@ -144,6 +144,7 @@ describe('HorarioEMensagens', () => {
 
     const erro = wrapper.find('[data-boas-vindas] [data-erro-ao-salvar]');
     expect(erro.text()).toContain('Não deu para salvar');
+    expect(erro.text()).toContain('Nada mudou');
     expect(erro.find('[data-pedir-ajuda]').exists()).toBe(true);
 
     await erro.find('[data-tentar]').trigger('click');
@@ -170,10 +171,13 @@ describe('HorarioEMensagens', () => {
     expect(fora.find('[data-edicao]').exists()).toBe(false);
   });
 
-  it('sem horário, a mensagem de fora do horário diz por quê e liga o horário dali mesmo', async () => {
+  it('sem horário, a mensagem de fora do horário diz por quê e leva à chave do horário, com os dias à vista', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
     const { wrapper, dispatch } = montar({
       inbox: { ...CAIXA, working_hours_enabled: false },
     });
+    expect(wrapper.find('[data-se-ligar]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-dia]')).toHaveLength(7);
     const fora = wrapper.find('[data-fora-do-horario]');
     expect(fora.find('[data-chave]').attributes('disabled')).toBeDefined();
     expect(fora.find('[data-precisa-do-horario]').text()).toContain(
@@ -182,10 +186,10 @@ describe('HorarioEMensagens', () => {
 
     await fora.find('[data-ligar-horario]').trigger('click');
     await flushPromises();
-    const pedido = salvos(dispatch)[0];
-    expect(pedido.working_hours_enabled).toBe(true);
-    expect(pedido.working_hours).toHaveLength(7);
-    expect(pedido.out_of_office_message).toBe('Voltamos às 9h.');
+    expect(salvos(dispatch)).toHaveLength(0);
+    expect(document.activeElement).toBe(
+      wrapper.find('[data-chave-do-horario]').element
+    );
   });
 
   it('quem só pode ver enxerga tudo, com as chaves travadas', () => {

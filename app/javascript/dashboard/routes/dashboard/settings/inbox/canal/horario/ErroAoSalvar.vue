@@ -7,6 +7,8 @@ import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 defineProps({
   caixa: { type: Object, required: true },
   tentando: { type: Boolean, default: false },
+  // chave: nada mudou (a chave voltou); texto: o que a pessoa escreveu ficou na tela; meta: a Meta não aceitou.
+  tipo: { type: String, default: 'texto' },
 });
 
 const emit = defineEmits(['tentar']);
@@ -30,11 +32,13 @@ const emit = defineEmits(['tentar']);
           {{ $t('HORARIO_DO_CANAL.PARTE.ERRO.TITULO') }}
         </p>
         <p class="m-0 text-sm text-n-slate-11">
-          {{ $t('HORARIO_DO_CANAL.PARTE.ERRO.TEXTO') }}
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ $t(`HORARIO_DO_CANAL.PARTE.ERRO.${tipo.toUpperCase()}`) }}
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <NextButton
+          v-if="tipo !== 'meta'"
           data-tentar
           :label="$t('HORARIO_DO_CANAL.PARTE.ERRO.TENTAR')"
           :is-loading="tentando"

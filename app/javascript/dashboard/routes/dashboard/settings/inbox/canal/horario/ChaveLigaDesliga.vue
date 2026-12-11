@@ -27,10 +27,15 @@ const emit = defineEmits(['alternar']);
   >
     <span
       class="relative block h-6 transition-colors duration-200 rounded-full w-11"
-      :class="[
-        ligada ? 'bg-n-blue-9' : 'bg-n-slate-7',
-        travada ? 'opacity-60' : '',
-      ]"
+      :class="
+        travada
+          ? ligada
+            ? 'bg-n-blue-8'
+            : 'bg-n-slate-8'
+          : ligada
+            ? 'bg-n-blue-9'
+            : 'bg-n-slate-7'
+      "
       aria-hidden="true"
     >
       <span

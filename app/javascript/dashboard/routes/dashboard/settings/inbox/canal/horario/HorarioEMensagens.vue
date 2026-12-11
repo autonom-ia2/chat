@@ -16,7 +16,6 @@ import { rotuloDoFuso } from 'dashboard/helper/fusoDaConta';
 import QuemAtendeAPI from 'dashboard/api/autonomia/quemAtende';
 import { useAgenteIaPorCaixa } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useAgenteIaPorCaixa';
 import WeeklyAvailability from '../../components/WeeklyAvailability.vue';
-import { diasDaCaixa, paraWorkingHours } from '../../components/horarioDoCanal';
 import CartaoDoHorario from './CartaoDoHorario.vue';
 import MensagemAutomatica from './MensagemAutomatica.vue';
 import PesquisaDeSatisfacao from './PesquisaDeSatisfacao.vue';
@@ -71,19 +70,28 @@ const gravar = campos =>
     ...campos,
   });
 
-const salvar = async (campos, { onde, desfazer = null, texto, antes }) => {
+// `tipo` escolhe o texto do erro: chave (nada mudou), texto (o que a pessoa escreveu ficou na tela); quando a falha é
+// no `antes` (a Meta não aceitou o modelo), o erro diz isso.
+const salvar = async (
+  campos,
+  { onde, desfazer = null, texto, antes, tipo = 'chave' }
+) => {
   salvo.value = null;
   if (erro.value?.onde === onde) erro.value = { ...erro.value, tentando: true };
+  let naMeta = Boolean(antes);
   try {
-    await gravar(antes ? await antes() : campos);
+    const pedido = antes ? await antes() : campos;
+    naMeta = false;
+    await gravar(pedido);
     if (erro.value?.onde === onde) erro.value = null;
     salvo.value = { onde, texto, desfazer };
     return true;
   } catch {
     erro.value = {
       onde,
+      tipo: naMeta ? 'meta' : tipo,
       tentando: false,
-      tentar: () => salvar(campos, { onde, desfazer, texto, antes }),
+      tentar: () => salvar(campos, { onde, desfazer, texto, antes, tipo }),
     };
     return false;
   }
@@ -124,6 +132,7 @@ const salvarBoasVindas = texto =>
       onde: 'boas-vindas',
       desfazer: { greeting_message: props.inbox.greeting_message || '' },
       texto: 'SALVOU_TEXTO',
+      tipo: 'texto',
     }
   );
 
@@ -160,36 +169,20 @@ const salvarFora = texto =>
       onde: 'fora',
       desfazer: { out_of_office_message: foraTexto.value },
       texto: 'SALVOU_TEXTO',
+      tipo: 'texto',
     }
   );
-// A mensagem de fora do horário só vale com o horário ligado: o caminho é ligar o horário daqui mesmo, com os dias que
-// a tela mostra.
-const ligarHorario = () =>
-  salvar(
-    {
-      working_hours_enabled: true,
-      working_hours: paraWorkingHours(diasDaCaixa(props.inbox)),
-      out_of_office_message: foraTexto.value || foraPadrao.value,
-    },
-    {
-      onde: 'fora',
-      desfazer: {
-        working_hours_enabled: false,
-        out_of_office_message: foraTexto.value,
-      },
-      texto: 'LIGOU_HORARIO',
-    }
-  );
-
-const salvoDasMensagens = computed(
-  () => daqui('boas-vindas') || daqui('fora') || daqui('pesquisa')
-);
+// A mensagem de fora do horário só vale com o horário ligado: o caminho leva à chave do horário, com os dias à vista,
+// em vez de ligar um horário que a pessoa não viu.
+const cartaoDoHorario = ref(null);
+const irAoHorario = () => cartaoDoHorario.value?.focarChave();
 </script>
 
 <template>
   <div class="flex flex-col gap-6" data-horario-e-mensagens>
     <CartaoDoHorario
       v-if="horarioUnico"
+      ref="cartaoDoHorario"
       :caixa="inbox"
       :pode-mudar="podeMudar"
       :fuso="fuso"
@@ -242,8 +235,16 @@ const salvoDasMensagens = computed(
               <ErroAoSalvar
                 v-if="erroDaqui('boas-vindas')"
                 :caixa="inbox"
+                :tipo="erro.tipo"
                 :tentando="erro.tentando"
                 @tentar="tentar"
+              />
+              <SalvoDesfazer
+                v-else-if="daqui('boas-vindas')"
+                :texto="t(`${NS}.SALVO.${salvo.texto}`)"
+                :desfazendo="desfazendo"
+                :pode-desfazer="Boolean(salvo.desfazer)"
+                @desfazer="desfazer"
               />
             </template>
           </MensagemAutomatica>
@@ -267,11 +268,19 @@ const salvoDasMensagens = computed(
               <ErroAoSalvar
                 v-if="erroDaqui('fora')"
                 :caixa="inbox"
+                :tipo="erro.tipo"
                 :tentando="erro.tentando"
                 @tentar="tentar"
               />
+              <SalvoDesfazer
+                v-else-if="daqui('fora')"
+                :texto="t(`${NS}.SALVO.${salvo.texto}`)"
+                :desfazendo="desfazendo"
+                :pode-desfazer="Boolean(salvo.desfazer)"
+                @desfazer="desfazer"
+              />
               <div
-                v-else-if="!horarioLigado"
+                v-if="!horarioLigado && !erroDaqui('fora')"
                 class="flex flex-wrap items-center p-4 text-sm gap-x-3 gap-y-1 rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
                 data-precisa-do-horario
               >
@@ -281,7 +290,7 @@ const salvoDasMensagens = computed(
                   type="button"
                   data-ligar-horario
                   class="inline-flex items-center px-1 font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-                  @click="ligarHorario"
+                  @click="irAoHorario"
                 >
                   {{ t(`${NS}.FORA.LIGAR_HORARIO`) }}
                 </button>
@@ -300,21 +309,21 @@ const salvoDasMensagens = computed(
               <ErroAoSalvar
                 v-if="erroDaqui('pesquisa')"
                 :caixa="inbox"
+                :tipo="erro.tipo"
                 :tentando="erro.tentando"
                 @tentar="tentar"
+              />
+              <SalvoDesfazer
+                v-else-if="daqui('pesquisa')"
+                :texto="t(`${NS}.SALVO.${salvo.texto}`)"
+                :desfazendo="desfazendo"
+                :pode-desfazer="Boolean(salvo.desfazer)"
+                @desfazer="desfazer"
               />
             </template>
           </PesquisaDeSatisfacao>
         </div>
       </div>
-
-      <SalvoDesfazer
-        v-if="salvoDasMensagens"
-        :texto="t(`${NS}.SALVO.${salvoDasMensagens.texto}`)"
-        :desfazendo="desfazendo"
-        :pode-desfazer="Boolean(salvoDasMensagens.desfazer)"
-        @desfazer="desfazer"
-      />
     </section>
   </div>
 </template>

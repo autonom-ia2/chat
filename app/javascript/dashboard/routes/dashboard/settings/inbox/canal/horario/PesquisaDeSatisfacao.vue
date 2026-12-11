@@ -5,13 +5,14 @@
 // perguntar. Os padrões vão em português, nunca os do Chatwoot em inglês.
 // WhatsApp oficial e WhatsApp da Twilio: a pergunta é um modelo que a Meta aprova antes. Ligar sem modelo (ou com o
 // recusado) manda o modelo primeiro; mudar o texto manda de novo. O aviso embaixo diz em que pé a Meta está.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { CSAT_DISPLAY_TYPES } from 'shared/constants/messages';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import MensagemAutomatica from './MensagemAutomatica.vue';
+import AvisoDoModelo from './AvisoDoModelo.vue';
 import {
   JEITO_DA_PESQUISA,
   SITUACAO_DO_MODELO,
@@ -121,11 +122,16 @@ const tirarEtiqueta = titulo => {
 const resumoDoQuando = computed(() => {
   const regras = config.value.survey_rules || {};
   const valores = regras.values || [];
-  if (!valores.length) return t(`${NS}.RESUMO.TODAS`);
+  // Desligada, o resumo diz o que vale quando ligar.
+  const grupo = ligada.value ? 'RESUMO' : 'RESUMO_DESLIGADA';
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (!valores.length) return t(`${NS}.${grupo}.TODAS`);
   const lista = valores.join(', ');
   return regras.operator === 'does_not_contain'
-    ? t(`${NS}.RESUMO.SEM`, { etiquetas: lista })
-    : t(`${NS}.RESUMO.COM`, { etiquetas: lista });
+    ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      t(`${NS}.${grupo}.SEM`, { etiquetas: lista })
+    : // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      t(`${NS}.${grupo}.COM`, { etiquetas: lista });
 });
 
 // Manda o modelo para a Meta e devolve o que gravar em csat_config.template (formato de cada provedor).
@@ -235,12 +241,14 @@ const salvarTexto = async texto => {
     onde: 'pesquisa',
     desfazer: { csat_config: configCompleta() },
     texto: 'SALVOU_PESQUISA',
+    tipo: 'texto',
   };
   // Compara com o que vale hoje (o padrão quando não há texto gravado). Desligada também manda: o modelo é o que vai
   // quando ligar.
   const mudouOModelo =
     doModelo.value &&
-    (texto !== (config.value.message || padrao.value) ||
+    (situacao.value === SITUACAO_DO_MODELO.RECUSADO ||
+      texto !== (config.value.message || padrao.value) ||
       mudancas.button_text !== (config.value.button_text || botaoPadrao.value));
   if (!mudouOModelo) {
     return props.salvar(
@@ -268,6 +276,30 @@ const avisoDoModelo = computed(() => {
   if (!situacao.value) return 'LENDO';
   return situacao.value;
 });
+const avisoEmCima = computed(() =>
+  [SITUACAO_DO_MODELO.EM_ANALISE, SITUACAO_DO_MODELO.RECUSADO].includes(
+    avisoDoModelo.value
+  )
+);
+
+// Em análise, a tela confere sozinha a cada minuto (só com a aba à vista): a pessoa vê quando a Meta aprovar.
+let relogio = null;
+const parar = () => {
+  clearInterval(relogio);
+  relogio = null;
+};
+watch(
+  () => situacao.value === SITUACAO_DO_MODELO.EM_ANALISE,
+  emAnalise => {
+    parar();
+    if (!emAnalise) return;
+    relogio = setInterval(() => {
+      if (document.visibilityState === 'visible') lerModelo();
+    }, 60000);
+  },
+  { immediate: true }
+);
+onUnmounted(parar);
 </script>
 
 <template>
@@ -290,6 +322,11 @@ const avisoDoModelo = computed(() => {
       <p class="m-0 text-sm text-n-slate-11" data-resumo-do-quando>
         {{ resumoDoQuando }}
       </p>
+      <AvisoDoModelo
+        v-if="avisoEmCima"
+        :aviso-do-modelo="avisoDoModelo"
+        @ler-de-novo="lerModelo"
+      />
       <slot name="aviso" />
     </template>
 
@@ -401,47 +438,11 @@ const avisoDoModelo = computed(() => {
     </template>
 
     <template #depois>
-      <div
-        v-if="avisoDoModelo"
-        class="flex items-start gap-3 p-4 rounded-xl"
-        :class="
-          avisoDoModelo === SITUACAO_DO_MODELO.RECUSADO
-            ? 'bg-n-amber-2 ring-1 ring-inset ring-n-amber-6'
-            : 'bg-n-blue-2 ring-1 ring-inset ring-n-blue-6'
-        "
-        role="status"
-        :data-aviso-do-modelo="avisoDoModelo"
-      >
-        <span
-          class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1"
-          :class="
-            avisoDoModelo === SITUACAO_DO_MODELO.RECUSADO
-              ? 'text-n-amber-11'
-              : 'text-n-blue-11'
-          "
-          aria-hidden="true"
-        >
-          <span class="i-lucide-info size-4" />
-        </span>
-        <div class="flex flex-col gap-0.5 min-w-0">
-          <p class="m-0 text-base font-semibold text-n-slate-12">
-            {{ t(`${NS}.META.TITULO`) }}
-          </p>
-          <p class="m-0 text-sm text-n-slate-11">
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            {{ t(`${NS}.META.${avisoDoModelo}`) }}
-          </p>
-          <button
-            v-if="avisoDoModelo === 'SEM_LEITURA'"
-            type="button"
-            data-ler-de-novo
-            class="inline-flex items-center self-start px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="lerModelo"
-          >
-            {{ t(`${NS}.META.LER_DE_NOVO`) }}
-          </button>
-        </div>
-      </div>
+      <AvisoDoModelo
+        v-if="avisoDoModelo && !avisoEmCima"
+        :aviso-do-modelo="avisoDoModelo"
+        @ler-de-novo="lerModelo"
+      />
     </template>
   </MensagemAutomatica>
 </template>

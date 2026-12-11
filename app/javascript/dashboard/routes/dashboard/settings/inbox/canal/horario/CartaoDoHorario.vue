@@ -107,6 +107,7 @@ const salvarDias = async () => {
       onde: 'dias',
       desfazer: { working_hours: JSON.parse(gravados.value) },
       texto: 'SALVOU_DIAS',
+      tipo: 'texto',
     }
   );
   salvandoDias.value = false;
@@ -118,6 +119,16 @@ const fraseDoAgente = computed(() =>
       t(`${NS}.AGENTE.${props.agente.chave}`, { nome: props.agente.nome })
     : ''
 );
+// "Ir até o horário" (da mensagem de fora do horário): leva a pessoa à chave, com os dias à vista, em vez de ligar
+// às cegas.
+const secao = ref(null);
+const focarChave = () => {
+  const chave = secao.value?.querySelector('[data-chave-do-horario]');
+  chave?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  chave?.focus({ preventScroll: true });
+};
+defineExpose({ focarChave });
+
 const meuSalvo = computed(() =>
   ['horario', 'dias'].includes(props.salvo?.onde) ? props.salvo : null
 );
@@ -128,6 +139,7 @@ const meuErro = computed(() =>
 
 <template>
   <section
+    ref="secao"
     class="flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
     :aria-labelledby="idDoTitulo"
     data-cartao-do-horario
@@ -166,83 +178,104 @@ const meuErro = computed(() =>
       </div>
     </div>
 
-    <template v-if="ligado">
-      <div
-        class="flex flex-col divide-y divide-n-weak rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-        data-dias
-      >
-        <DiaDoHorario
-          v-for="{ dia, indice } in diasNaTela"
-          :key="dia.dia"
-          :model-value="dia"
-          :desabilitado="!podeMudar"
-          @update:model-value="mudarDia(indice, $event)"
-        />
-      </div>
-      <p
-        v-if="nenhumDia"
-        class="m-0 text-sm text-n-amber-11"
-        role="status"
-        data-nenhum-dia
-      >
-        {{ $t(`${NS}.NENHUM_DIA`) }}
-      </p>
-      <div v-if="podeMudar" class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <NextButton
-          data-salvar-dias
-          :label="$t(`${NS}.SALVAR`)"
-          :is-loading="salvandoDias"
-          :disabled="temErro || nenhumDia || !mudou"
-          class="min-h-11"
-          @click="salvarDias"
-        />
-        <button
-          v-if="podeCopiar"
-          type="button"
-          data-copiar
-          class="inline-flex items-center px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          @click="dias = copiarHorario(dias)"
-        >
-          {{ $t(`${NS}.COPIAR`, { dia: nomeDoModelo }) }}
-        </button>
-        <span
-          v-if="mudou && !temErro && !nenhumDia"
-          class="text-sm text-n-slate-11"
-          data-falta-salvar
-        >
-          {{ $t(`${NS}.FALTA_SALVAR`) }}
-        </span>
-      </div>
-    </template>
-    <p
-      v-else
-      class="flex items-start gap-2 p-4 m-0 text-sm rounded-xl bg-n-slate-2 text-n-slate-12"
-      data-sem-horario
-    >
-      <span
-        class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-slate-11"
-        aria-hidden="true"
-      />
-      {{ $t(`${NS}.SEM_HORARIO`) }}
-    </p>
-
     <ErroAoSalvar
-      v-if="meuErro"
+      v-if="meuErro?.onde === 'horario'"
       :caixa="caixa"
+      tipo="chave"
       :tentando="meuErro.tentando"
       @tentar="emit('tentar')"
     />
     <SalvoDesfazer
-      v-else-if="meuSalvo"
+      v-else-if="meuSalvo?.onde === 'horario'"
       :texto="$t(`HORARIO_DO_CANAL.PARTE.SALVO.${meuSalvo.texto}`)"
       :desfazendo="desfazendo"
       :pode-desfazer="Boolean(meuSalvo.desfazer)"
       @desfazer="emit('desfazer')"
     />
 
-    <p class="m-0 text-sm text-n-slate-11" data-frase-do-horario>
+    <template v-if="!ligado">
+      <p
+        class="flex items-start gap-2 p-4 m-0 text-sm rounded-xl bg-n-slate-2 dark:bg-n-alpha-2 text-n-slate-12"
+        data-sem-horario
+      >
+        <span
+          class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-slate-11"
+          aria-hidden="true"
+        />
+        {{ $t(`${NS}.SEM_HORARIO`) }}
+      </p>
+      <p class="m-0 text-sm font-medium text-n-slate-12" data-se-ligar>
+        {{ $t(`${NS}.SE_LIGAR`) }}
+      </p>
+    </template>
+    <div
+      class="flex flex-col divide-y divide-n-weak rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-dias
+    >
+      <DiaDoHorario
+        v-for="{ dia, indice } in diasNaTela"
+        :key="dia.dia"
+        :model-value="dia"
+        :desabilitado="!podeMudar"
+        @update:model-value="mudarDia(indice, $event)"
+      />
+    </div>
+    <p
+      v-if="nenhumDia"
+      class="m-0 text-sm text-n-amber-11"
+      role="status"
+      data-nenhum-dia
+    >
+      {{ ligado ? $t(`${NS}.NENHUM_DIA`) : $t(`${NS}.NENHUM_DIA_DESLIGADO`) }}
+    </p>
+    <div v-if="podeMudar" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <NextButton
+        data-salvar-dias
+        :label="$t(`${NS}.SALVAR`)"
+        :is-loading="salvandoDias"
+        :disabled="temErro || nenhumDia || !mudou"
+        class="min-h-11"
+        @click="salvarDias"
+      />
+      <button
+        v-if="podeCopiar"
+        type="button"
+        data-copiar
+        class="inline-flex items-center px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="dias = copiarHorario(dias)"
+      >
+        {{ $t(`${NS}.COPIAR`, { dia: nomeDoModelo }) }}
+      </button>
+      <span
+        v-if="mudou && !temErro && !nenhumDia"
+        class="text-sm text-n-slate-11"
+        data-falta-salvar
+      >
+        {{ $t(`${NS}.FALTA_SALVAR`) }}
+      </span>
+    </div>
+
+    <ErroAoSalvar
+      v-if="meuErro?.onde === 'dias'"
+      :caixa="caixa"
+      :tentando="meuErro.tentando"
+      @tentar="emit('tentar')"
+    />
+    <SalvoDesfazer
+      v-else-if="meuSalvo?.onde === 'dias'"
+      :texto="$t(`HORARIO_DO_CANAL.PARTE.SALVO.${meuSalvo.texto}`)"
+      :desfazendo="desfazendo"
+      :pode-desfazer="Boolean(meuSalvo.desfazer)"
+      @desfazer="emit('desfazer')"
+    />
+
+    <p
+      v-if="fraseDoAgente || ligado"
+      class="m-0 text-sm text-n-slate-11"
+      data-frase-do-horario
+    >
       <template v-if="fraseDoAgente">{{ fraseDoAgente }}</template>
-      {{ ligado ? $t(`${NS}.VALE_PARA`) : $t(`${NS}.VALE_PARA_QUANDO_LIGAR`) }}
+      <template v-if="ligado">{{ $t(`${NS}.VALE_PARA`) }}</template>
     </p>
   </section>
 </template>

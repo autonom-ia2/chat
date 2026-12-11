@@ -4,7 +4,7 @@
 // Slots: `balao` (o que vem no balão depois do texto: carinhas, link, botão), `edicao` (campos a mais ao editar),
 // `aviso` (o que vem logo abaixo da linha: chave travada e por quê, erro ao salvar), `depois` (o que vem depois do
 // balão, como o aviso da Meta).
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import ChaveLigaDesliga from './ChaveLigaDesliga.vue';
@@ -34,6 +34,14 @@ const idDoTexto = useId();
 const editando = ref(false);
 const rascunho = ref('');
 const salvando = ref(false);
+const botaoEditar = ref(null);
+
+// Ao fechar a edição (salvou ou cancelou), o foco volta para "Editar a mensagem".
+const fechar = async () => {
+  editando.value = false;
+  await nextTick();
+  botaoEditar.value?.focus();
+};
 
 watch(editando, valor => emit('editando', valor));
 
@@ -53,7 +61,7 @@ const salvar = async () => {
   salvando.value = true;
   const deu = await props.salvarTexto(rascunho.value.trim());
   salvando.value = false;
-  if (deu) editando.value = false;
+  if (deu) fechar();
 };
 </script>
 
@@ -80,7 +88,10 @@ const salvar = async () => {
 
     <slot name="aviso" />
 
-    <div class="flex flex-col gap-3 p-4 rounded-xl bg-n-slate-2" data-balao>
+    <div
+      class="flex flex-col gap-3 p-4 rounded-xl bg-n-slate-2 dark:bg-n-alpha-2"
+      data-balao
+    >
       <p class="m-0 text-xs font-semibold text-n-slate-11">
         {{
           ligada
@@ -133,12 +144,13 @@ const salvar = async () => {
             data-cancelar
             :label="$t('HORARIO_DO_CANAL.PARTE.MENSAGENS.CANCELAR')"
             class="min-h-11"
-            @click="editando = false"
+            @click="fechar"
           />
         </div>
       </form>
       <button
         v-else-if="podeMudar && (ligada || !soEditaLigada)"
+        ref="botaoEditar"
         type="button"
         data-editar
         class="inline-flex items-center self-start gap-1.5 px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
