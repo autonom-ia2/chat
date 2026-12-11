@@ -38,13 +38,14 @@ class Waha::Ligacoes::Ia::Decisao
   # na hora de atender (#3530). Só a ligação que o cliente fez: a que a equipe fez para o cliente (#3509) também nasce
   # `ringing`, e a agente nunca a assume. Quem fala é decidido como no texto (Operate.authorized_agent_inbox): o
   # interruptor de Agentes da conta, a lista de números de teste do piloto, a pausa do contratado e o grupo do WhatsApp
-  # valem também na voz. Fora disso, a ligação toca só para a equipe.
+  # valem também na voz. A Lia não atende, e o contratado só com a instrução inteira (#3642,
+  # LigacoesDoAgente#atende_ligacao?). Fora disso, a ligação toca só para a equipe.
   def quem_atende
     return unless @call.incoming?
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
     agente = Autonomia::Agents::Operate.authorized_agent_inbox(@call.conversation)&.agent
-    agente if agente&.ligacoes&.dig('inbound')
+    agente if agente&.atende_ligacao?
   end
 
   # Sem a chave da conta, ou com a OpenAI recusando, o cartão não promete que ela atende (o job ainda tenta), e "Deixar

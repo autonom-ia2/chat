@@ -2,7 +2,7 @@ import { FEATURE_FLAGS } from '../../../../featureFlags';
 import { frontendURL } from '../../../../helper/URLHelper';
 import { INBOX_PERMISSIONS } from 'dashboard/constants/permissions.js';
 import store from 'dashboard/store';
-import { ROTAS, ehRotaDaJornada } from './canais/conectar/jornada';
+import { ROTAS, jornadaLigadaNaRota } from './canais/conectar/jornada';
 
 const ChannelFactory = () => import('./ChannelFactory.vue');
 const SettingsContent = () => import('../Wrapper.vue');
@@ -54,14 +54,25 @@ export default {
             Number(params.params.accountId),
             flag
           );
-        // #3651: as telas de conectar o WhatsApp do celular também trazem o próprio topo.
+        // #3651: as telas de conectar o WhatsApp (do celular e oficial) também trazem o próprio topo.
         if (
           (params.name === 'settings_inbox_new' &&
             ligada(FEATURE_FLAGS.ADICIONAR_CANAL_NOVO)) ||
-          (ehRotaDaJornada(params) &&
-            ligada(FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO))
+          jornadaLigadaNaRota(params, ligada)
         ) {
           return { headerTitle: '', icon: '', showBackButton: false };
+        }
+        // #3669: a tela do canal no desenho novo traz o próprio topo, com o "voltar" para a lista de canais.
+        if (
+          params.name === 'settings_inbox_show' &&
+          ligada(FEATURE_FLAGS.CANAL_CONECTADO_NOVO)
+        ) {
+          return {
+            headerTitle: '',
+            icon: '',
+            showBackButton: false,
+            fullWidth: true,
+          };
         }
         const showBackButton = params.name !== 'settings_inbox_list';
         const fullWidth = params.name === 'settings_inbox_show';

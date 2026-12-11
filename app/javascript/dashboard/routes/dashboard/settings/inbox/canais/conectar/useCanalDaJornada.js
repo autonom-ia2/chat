@@ -1,10 +1,15 @@
 // #3651 — o canal das telas da jornada (QR Code, Quem atende, Pronto), achado pelo número da rota. No F5 a lista de
-// canais ainda não chegou: busca e diz que está buscando. Com a flag desligada, estas telas não existem para a conta, e
-// quem cai nelas por um endereço guardado vai para as configurações do canal.
+// canais ainda não chegou: busca e diz que está buscando. Com a flag do canal desligada (a do celular ou a do oficial),
+// estas telas não existem para a conta, e quem cai nelas por um endereço guardado vai para as configurações do canal.
 import { computed, onMounted, ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
-import { useConectarWhatsappNovo } from './jornada';
+import {
+  FLAG_DO_CELULAR,
+  FLAG_DO_OFICIAL,
+  ehDoOficial,
+  useConectarWhatsappNovo,
+} from './jornada';
 
 export const useCanalDaJornada = () => {
   const route = useRoute();
@@ -34,9 +39,15 @@ export const useCanalDaJornada = () => {
   });
 
   const getAccount = useMapGetter('accounts/getAccount');
-  const nova = useConectarWhatsappNovo();
+  const doCelular = useConectarWhatsappNovo(FLAG_DO_CELULAR);
+  const doOficial = useConectarWhatsappNovo(FLAG_DO_OFICIAL);
+  // A flag do tipo do canal. Enquanto o canal não chega, não decide: a outra flag tiraria a pessoa da tela à toa.
+  const nova = computed(() =>
+    ehDoOficial(caixa.value) ? doOficial.value : doCelular.value
+  );
   watchEffect(() => {
-    if (getAccount.value(accountId.value)?.features && !nova.value) {
+    const decide = caixa.value || !buscando.value;
+    if (getAccount.value(accountId.value)?.features && decide && !nova.value) {
       router.replace({
         name: 'settings_inbox_show',
         params: { accountId: accountId.value, inboxId: inboxId.value },
@@ -49,11 +60,15 @@ export const useCanalDaJornada = () => {
     params: { accountId: accountId.value },
   }));
 
+  // O WhatsApp oficial (Meta ou Twilio): a moldura e os textos mudam um pouco.
+  const oficial = computed(() => ehDoOficial(caixa.value));
+
   return {
     accountId,
     inboxId,
     comIa,
     caixa,
+    oficial,
     buscando,
     falhou,
     buscarCanais,

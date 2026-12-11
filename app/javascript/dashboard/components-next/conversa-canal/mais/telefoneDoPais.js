@@ -152,6 +152,13 @@ export const telefoneComBandeira = texto => {
   return { pais: numero.country, numero: numero.formatNational() };
 };
 
+// #3651: o número num texto que a pessoa vai discar ("mande um oi para …"): do Brasil, como se escreve aqui, (11) 98765-4321;
+// de fora, com o DDI, para dar para discar de um celular brasileiro.
+export const telefoneNoTexto = texto => {
+  const { pais, numero } = telefoneComBandeira(texto);
+  return pais === PAIS_PADRAO ? numero : telefoneLegivel(texto);
+};
+
 // Nome que é só o número (contato criado pelo telefone, com ou sem "+") vira o telefone legível.
 export const nomeOuTelefone = (nome, telefone) => {
   const mesmoNumero =

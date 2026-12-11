@@ -124,10 +124,14 @@ export const FEATURE_FLAGS = {
   AUTOMACAO_NO_CRM: 'automacao_no_crm',
   // #3614 — a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada").
   CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
+  // #3669 — a tela do canal conectado na moldura da casa (topo, menu de partes, Visão geral).
+  CANAL_CONECTADO_NOVO: 'canal_conectado_novo',
   // #3649 — Adicionar canal (a escolha do canal) no desenho da casa.
   ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
   // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
   CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
+  // #3651 PR 2 — a mesma jornada para o WhatsApp oficial (Facebook, dados da Meta e Twilio).
+  CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
   // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
   COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',
