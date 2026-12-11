@@ -201,7 +201,7 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
 
         expect(texto_do_aviso(itens)).to include('[carteira de motorista (CNH): nome Maria Exemplo (certeza alta) ' \
                                                  '(faltou: veio só um lado, e o que falta está no verso)]')
-        expect(regras(itens)).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:parcial]])
+        expect(regras(itens)).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS.values_at(:lido, :parcial))
       end
 
       it 'o documento legível sem o dado da venda: diz qual é e a regra de pedir o dado', :aggregate_failures do

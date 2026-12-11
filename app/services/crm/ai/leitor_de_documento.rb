@@ -27,7 +27,7 @@ class Crm::Ai::LeitorDeDocumento
   # A página do PDF escaneado, para a visão: A4 a 150 DPI tem ~1240 x 1754 pontos, leve para mandar na ligação.
   DPI_DA_PAGINA = 150
   TIPO_PDF = 'application/pdf'.freeze
-  # O cliente está na linha: cada leitura tem prazo curto.
+  # O cliente está na linha: cada leitura tem prazo curto (segundos), que vale para a página do PDF e para a visão juntas.
   PRAZO = 15
 
   INSTRUCOES = 'Você lê documentos brasileiros fotografados por clientes para uma corretora de seguros. Lê só o que ' \
@@ -70,15 +70,17 @@ class Crm::Ai::LeitorDeDocumento
   end
 
   # -> o documento lido (Hash com 'tipo', 'descricao', 'legivel', 'problema' e 'campos'), já guardado no anexo; nil quando não há o
-  # que ler (outro tipo de arquivo, PDF com texto, sem chave, teto do dia) ou a leitura falhou.
-  def ler(anexo)
+  # que ler (outro tipo de arquivo, PDF com texto, sem chave, teto do dia) ou a leitura falhou. `prazo`: segundos para
+  # tudo, até PRAZO.
+  def ler(anexo, prazo: PRAZO)
     guardado = anexo.meta.to_h[CHAVE]
     return guardado if guardado.present?
 
-    imagem = imagem_de(anexo)
+    ate_em = prazo.seconds.from_now
+    imagem = imagem_de(anexo, prazo)
     return if imagem.nil? || credencial.blank? || !cabe_no_dia?
 
-    guardar(anexo, conferir(perguntar(imagem)))
+    guardar(anexo, conferir(perguntar(imagem, [(ate_em - Time.current).ceil, 1].max)))
   rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError, ActiveStorage::FileNotFoundError, ::PDF::Reader::MalformedPDFError,
          ::PDF::Reader::UnsupportedFeatureError, Autonomia::Agents::Knowledge::Processors::Base::ExtractionError,
          Autonomia::Agents::Knowledge::Processors::Rasterizacao::Falhou => e
@@ -151,11 +153,11 @@ class Crm::Ai::LeitorDeDocumento
 
   def digito?(caractere) = Crm::Ai::NumerosSensiveis.digito?(caractere)
 
-  def perguntar(imagem)
+  def perguntar(imagem, prazo)
     resposta = cliente.create(
       model: Crm::Ai::Config::VISION_MODEL, instructions: INSTRUCOES, schema: SCHEMA,
       input: [{ role: 'user', content: [{ type: 'input_text', text: PEDIDO }, { type: 'input_image', image_url: imagem }] }],
-      reasoning_effort: Crm::Ai::Config::VISION_REASONING_EFFORT, timeout: PRAZO
+      reasoning_effort: Crm::Ai::Config::VISION_REASONING_EFFORT, timeout: prazo
     )
     JSON.parse(resposta[:text].to_s)
   end
@@ -167,21 +169,21 @@ class Crm::Ai::LeitorDeDocumento
   end
 
   # A imagem como data URL: a foto como veio, ou a primeira página do PDF escaneado.
-  def imagem_de(anexo)
+  def imagem_de(anexo, prazo)
     blob = anexo.file&.blob
     return if blob.nil? || blob.byte_size > Crm::Ai::Config::IMAGE_BYTE_LIMIT
 
     tipo = blob.content_type.to_s.downcase.split(';').first
     return data_url(tipo, blob.download) if IMAGENS.include?(tipo)
 
-    primeira_pagina(anexo, blob) if tipo == TIPO_PDF
+    primeira_pagina(anexo, blob, prazo) if tipo == TIPO_PDF
   end
 
-  def primeira_pagina(anexo, blob)
+  def primeira_pagina(anexo, blob, prazo)
     return if com_texto?(anexo)
 
     blob.open do |arquivo|
-      Autonomia::Agents::Knowledge::Processors::Rasterizacao.pagina(arquivo.path, 0, dpi: DPI_DA_PAGINA) do |png|
+      Autonomia::Agents::Knowledge::Processors::Rasterizacao.pagina(arquivo.path, 0, tempo: prazo, dpi: DPI_DA_PAGINA) do |png|
         data_url('image/png', File.binread(png)) if File.size(png) <= Crm::Ai::Config::IMAGE_BYTE_LIMIT
       end
     end

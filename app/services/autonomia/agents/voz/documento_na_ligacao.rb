@@ -12,7 +12,7 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
   MAX_DOCUMENTOS = 3
   PRAZO_DOS_DOCUMENTOS = 20.seconds
   # Os nomes aparecem no que a voz recebe e podem ir para a fala: palavras do cliente, sem sigla.
-  DOCUMENTOS = { 'cnh' => 'carteira de motorista (CNH)', 'rg' => 'RG', 'cpf' => 'cartão do CPF', 'crlv' => 'documento do carro',
+  DOCUMENTOS = { 'cnh' => 'carteira de motorista (CNH)', 'rg' => 'RG', 'cpf' => 'CPF', 'crlv' => 'documento do carro',
                  'comprovante_de_endereco' => 'comprovante de endereço', 'outro_documento' => 'documento' }.freeze
   NOMES_DOS_CAMPOS = { 'nome' => 'nome', 'cpf' => 'CPF', 'data_nascimento' => 'data de nascimento', 'rg' => 'RG',
                        'numero_cnh' => 'número da CNH', 'validade_cnh' => 'validade da CNH', 'placa' => 'placa', 'chassi' => 'chassi',
@@ -28,12 +28,14 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
     lido: 'O cliente mandou a foto de um documento e os dados estão no aviso. Fale como quem olhou a foto; nunca diga ' \
           '"certeza", "leitura" nem "sistema". Confira só o que a venda usa, um por vez: CPF e placa, peça os dois ' \
           'últimos dígitos (da placa, os dois últimos caracteres) e compare; o nome, diga o primeiro nome e pergunte se ' \
-          'está certo. Chassi, RENAVAM e número da CNH, use sem pedir conferência. Nunca leia um número inteiro em voz ' \
-          'alta. Dado com certeza baixa: não diga o que veio; peça que ele diga, ou, se for número longo, outra foto só ' \
-          'dessa parte. Se não for o documento que você pediu, use o que serve e peça o que falta.',
-    parcial: 'O cliente mandou a foto de um documento e só parte dela deu para ler (o que faltou vem no aviso). Use o que ' \
-             'veio, como na conferência de sempre, e peça o que falta: o outro lado, se faltar o verso, ou que ele diga o ' \
-             'dado. Ele pode mandar pelo WhatsApp sem desligar, que você espera na linha.',
+          'está certo. Se não bater, não discuta nem leia o que veio: diga que anota do jeito que ele falar, peça o ' \
+          'número inteiro, devagar, e use o que ele disse. Chassi, RENAVAM e número da CNH, use sem pedir conferência. ' \
+          'Nunca leia um número inteiro em voz alta. Dado com certeza baixa: não diga o que veio; peça que ele diga, ou, ' \
+          'se for número longo, outra foto só dessa parte, uma vez só (se de novo não der, peça que ele leia o número ' \
+          'em voz alta, devagar). Se não for o documento que você pediu, use o que serve e peça o que falta.',
+    parcial: 'Só parte da foto do documento deu para ler (o que faltou vem no aviso). Use o que veio, conferindo como na ' \
+             'regra do documento lido, e peça o que falta: o outro lado, se faltar o verso, ou que ele diga o dado. Ele ' \
+             'pode mandar pelo WhatsApp sem desligar, que você espera na linha.',
     ilegivel: 'O cliente mandou a foto de um documento que não deu para ler. Diga o motivo em meia frase e ofereça dois ' \
               'caminhos: mandar outra foto agora pelo WhatsApp, sem desligar, que você espera na linha; ou dizer o dado na ' \
               'ligação. Para a foto: reflexo, sem flash e longe da lâmpada; tremida ou escura, perto da janela e com o ' \
@@ -44,8 +46,8 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
     cartao: 'O cliente mandou a foto de um cartão ou de um dado bancário. Não use nem repita nada dele, sem bronca: diga ' \
             'que não precisa disso, que o pagamento é por um link seguro que você manda aqui no WhatsApp na hora de fechar, ' \
             'e siga de onde parou.',
-    sem_leitura: 'O cliente mandou um arquivo que não abriu aqui agora. Diga que chegou mas não abriu e, se ele mandou para ' \
-                 'não ditar um dado, peça que diga o dado na ligação. Não peça para mandar de novo.'
+    sem_leitura: 'O cliente mandou uma foto, um vídeo ou um arquivo que não abriu aqui agora. Diga que chegou mas não abriu ' \
+                 'e, se ele mandou para não ditar um dado, peça que diga o dado na ligação. Não peça para mandar de novo.'
   }.freeze
 
   module_function
@@ -59,13 +61,16 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
     leitor = Crm::Ai::LeitorDeDocumento.new(account: mensagem.account)
     anexos = mensagem.attachments.sort_by(&:id).select { |anexo| %w[image file].include?(anexo.file_type.to_s) }
     ate_em = PRAZO_DOS_DOCUMENTOS.from_now
-    anexos.first(MAX_DOCUMENTOS).each { |anexo| ler_documento(leitor, anexo) if Time.current < ate_em }
+    anexos.first(MAX_DOCUMENTOS).each do |anexo|
+      resta = (ate_em - Time.current).floor
+      ler_documento(leitor, anexo, [resta, Crm::Ai::LeitorDeDocumento::PRAZO].min) if resta >= 1
+    end
   end
 
   # Uma falha aqui não pode calar o resto da mensagem: o anexo segue pelo caminho de sempre (descrição ou "arquivo que
   # você não consegue ver").
-  def ler_documento(leitor, anexo)
-    leitor.ler(anexo)
+  def ler_documento(leitor, anexo, prazo)
+    leitor.ler(anexo, prazo: prazo)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: anexo.account).capture_exception
     Rails.logger.warn("[voz] documento_falhou anexo=#{anexo.id} erro=#{e.class}")
@@ -120,6 +125,8 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
   # Uma regra por tipo de documento da mensagem, mais a do arquivo que não abriu (`sem_leitura`).
   def regras(mensagem, sem_leitura:)
     tipos = mensagem.attachments.sort_by(&:id).filter_map { |anexo| tipo_do_documento(anexo.meta.to_h[Crm::Ai::LeitorDeDocumento::CHAVE]) }
+    # O parcial confere como o lido: a regra dele vai junto.
+    tipos.unshift(:lido) if tipos.include?(:parcial)
     tipos << :sem_leitura if sem_leitura
     tipos.uniq.filter_map { |tipo| REGRAS[tipo] }
   end
