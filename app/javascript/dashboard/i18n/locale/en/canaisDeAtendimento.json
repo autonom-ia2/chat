@@ -448,6 +448,7 @@
         "OUTRO_NUMERO": {
           "TITULO": "This is not the channel's number",
           "TEXTO": "On purpose? Tap Continue. By mistake? Take the phone of the number {numero} and tap Connect the right phone.",
+          "TEXTO_NO_CANAL": "This channel is the number {numero}. Grab that phone and tap Connect the right phone. Messages from the number connected now don't come in here.",
           "CONECTADO": "Connected now",
           "DO_CANAL": "This channel's number",
           "CERTO": "Connect the right phone",
@@ -703,7 +704,12 @@
         "TEXTO": "It was deleted or the address is wrong. Your other channels are still on the list.",
         "BOTAO": "See my channels"
       },
-      "ABRINDO": "Opening the sign-in page…"
+      "ABRINDO": "Opening the sign-in page…",
+      "CONEXAO": {
+        "LER_QR": "Scan the QR Code with the phone of {numero}",
+        "DIGITAR_CODIGO": "Type the code on the WhatsApp of {numero}",
+        "CONTINUAM_AQUI": "The conversations of this channel stay here. Only the connection comes back."
+      }
     }
   }
 }

@@ -61,6 +61,7 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import {
   VISAO_GERAL,
   partesDoCanal,
@@ -108,6 +109,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    ConexaoDoCelular,
     SettingsToggleSection,
     SettingsFieldSection,
     SettingsAccordion,
@@ -180,6 +182,8 @@ export default {
       // #3669: a lista de canais carregou (ou já estava aqui) / a última tentativa de carregar falhou.
       listaCarregada: false,
       listaNaoCarregou: false,
+      // #3669: a conexão do celular, na Visão geral, pede algo (QR Code, número certo).
+      conexaoComProblema: false,
       selectedPortalSlug: '',
       showBusinessNameInput: false,
       healthData: null,
@@ -1212,6 +1216,7 @@ export default {
                   estado: estadoDoCanal,
                   partes: partesDoCanal,
                   destino: destinoDaParte,
+                  conexaoComProblema,
                 }
               : {}
           "
@@ -1919,7 +1924,14 @@ export default {
           </div>
 
           <div v-if="mostraAba('connection')" class="mx-6 max-w-4xl">
-            <ConnectionPage :key="inbox.id" :inbox="inbox" />
+            <!-- #3669: na tela nova, a conexão do celular na Visão geral, com o mesmo QR Code da jornada Conectar. -->
+            <ConexaoDoCelular
+              v-if="canalConectadoNovo"
+              :key="inbox.id"
+              :inbox="inbox"
+              @problema="conexaoComProblema = $event"
+            />
+            <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
           </div>
           <div v-if="mostraAba('ligacoes')" class="mx-6 max-w-4xl">
             <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />

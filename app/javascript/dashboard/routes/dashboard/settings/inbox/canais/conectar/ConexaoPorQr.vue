@@ -154,6 +154,8 @@ watch(pairingCode, () => {
     :data-tela="tela"
     class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
   >
+    <!-- Quem usa a conexão pode pôr um título no alto do cartão (a Visão geral diz com qual celular). -->
+    <slot name="topo" :tela="tela" />
     <!-- O acesso ao canal acabou com a tela aberta (apagaram o canal, ou tiraram a pessoa dele). -->
     <AvisoDaJornada
       v-if="tela === 'sem-acesso'"
@@ -172,7 +174,11 @@ watch(pairingCode, () => {
       <AvisoDaJornada
         alerta
         :titulo="tk('OUTRO_NUMERO.TITULO')"
-        :texto="tk('OUTRO_NUMERO.TEXTO', { numero: inboxNumber })"
+        :texto="
+          tk(seguir ? 'OUTRO_NUMERO.TEXTO' : 'OUTRO_NUMERO.TEXTO_NO_CANAL', {
+            numero: inboxNumber,
+          })
+        "
       >
         <p
           v-if="problem === 'failed'"
