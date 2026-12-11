@@ -72,6 +72,21 @@ function useAgente() {
     }
   };
 
+  // Relê o agente e a conexão sem o esqueleto (voltando à aba Agente): o "Conferir agora" da Conexão pode mudar o
+  // status e os ramos habilitados, e o que o agente cota depende deles. Se a releitura falhar, fica o que já estava.
+  const atualizar = async () => {
+    if (carregando.value || !agente.value) return;
+    try {
+      const [{ data }] = await Promise.all([
+        AutonomiaInsuranceAPI.getQuoteAgent(),
+        lerConexao(),
+      ]);
+      agente.value = data.payload;
+    } catch (e) {
+      // fica o que já estava na tela
+    }
+  };
+
   const produtos = computed(() => agente.value?.specialists || []);
   // A1 (#3709): os canais em que o agente atende, quando o servidor já os manda.
   const canais = computed(() => agente.value?.channels || []);
@@ -126,7 +141,7 @@ function useAgente() {
     cotacoes,
     cotacoesFalhou,
     carregar,
-    lerConexao,
+    atualizar,
     trocar,
   };
 }
