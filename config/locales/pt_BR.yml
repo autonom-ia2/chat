@@ -2305,6 +2305,7 @@ pt_BR:
       depois_da_ligacao:
         combinado: 'Combinado na ligação: %{combinado}'
         sem_resposta: 'O cliente escreveu durante a ligação com %{agente}, e %{agente} não conseguiu responder depois. Responda este cliente por aqui.'
+        ferramenta_sem_confirmacao: 'Uma ferramenta usada na ligação não respondeu até o fim dela: %{ferramentas}. Confira no sistema se o pedido entrou e dê retorno ao cliente. Não rode de novo antes de conferir: pode duplicar o pedido.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."

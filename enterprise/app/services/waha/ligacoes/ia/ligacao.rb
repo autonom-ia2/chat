@@ -171,6 +171,18 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
+  # A janela, o teto e se a ferramenta escreve (Voz::Ferramentas#espera), para a espera dela na Ponte (#3642 A1).
+  def espera_da_ferramenta(nome)
+    @ferramentas.espera(nome)
+  end
+
+  # O que as ferramentas devolveram depois que a agente deixou de esperar, e o que nem chegou a voltar (#3642 A1): o
+  # turno de depois (Voz::DepoisDaLigacao) manda por escrito, sem chamar a ferramenta de novo.
+  def guardar_tardios(tardios)
+    @call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+    Rails.logger.info("[voz] resultados tardios guardados call=#{@call.id} #{tardios.pluck('estado').tally}")
+  end
+
   # A OpenAI recusou a saudação por falta de crédito ou chave inválida (Voz::Parada): a página da agente mostra que ela
   # está parada, e a linha da ligação na conversa diz por que ela não atendeu. A ligação segue tocando para a equipe.
   def nao_pode_atender(motivo)

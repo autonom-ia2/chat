@@ -408,4 +408,44 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       expect(call.meta[described_class::DA_EQUIPE]).to be(false)
     end
   end
+
+  # #3642 A1 — como a Ponte espera cada ferramenta na ligação.
+  describe 'a espera de cada ferramenta' do
+    let(:espera) { Waha::Ligacoes::Ia::EsperaDaFerramenta }
+
+    def com_a_ferramenta(**atributos)
+      tool = instance_double(Autonomia::Agents::Tools::Bound, timeout_seconds: nil, janela_na_voz: nil, escreve?: false, **atributos)
+      allow(ferramentas).to receive(:do_dono).and_return('a_ferramenta' => tool)
+    end
+
+    it 'a HTTP cadastrada: o prazo dela mais a folga, a janela padrão e se escreve' do
+      com_a_ferramenta(timeout_seconds: 10, escreve?: true)
+
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: espera::JANELA, prazo: 10 + espera::FOLGA, escreve: true)
+    end
+
+    it 'o prazo longo da ferramenta não passa do teto da ligação' do
+      com_a_ferramenta(timeout_seconds: 300)
+
+      expect(ferramentas.espera('a_ferramenta')[:prazo]).to eq(espera::PRAZO)
+    end
+
+    it 'a nativa que declara a janela na voz usa a dela' do
+      com_a_ferramenta(janela_na_voz: 15)
+
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 15, prazo: espera::PRAZO, escreve: false)
+    end
+
+    it 'as da voz (fora do dono) usam o padrão' do
+      expect(ferramentas.espera('encerrar_ligacao')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: false)
+    end
+
+    it 'na ligação, o turno das ferramentas do dono é marcado: a consulta não vai para segundo plano' do
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C3642',
+                           status: 'in_progress', meta: { 'agente_ia' => agent.id })
+
+      expect(described_class.new(agent: agent, conversation: conversation, call: call).send(:delivery)).to be_na_ligacao
+      expect(ferramentas.send(:delivery)).not_to be_na_ligacao
+    end
+  end
 end

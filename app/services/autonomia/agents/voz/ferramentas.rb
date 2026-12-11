@@ -29,9 +29,12 @@ class Autonomia::Agents::Voz::Ferramentas
       description: 'Busca no material do negócio a resposta para uma dúvida do cliente. Use antes de dizer que não sabe.',
       parameters: { type: 'object', properties: { pergunta: { type: 'string', description: 'A dúvida, em uma frase' } },
                     required: ['pergunta'], additionalProperties: false } },
+    # #3642: na prova de 11/12, depois de uma ferramenta que falhou ou demorou, o modelo chamava a equipe sem perguntar.
     { type: 'function', name: CHAMAR,
-      description: 'Avisa a equipe que o cliente precisa de uma pessoa. Use quando o cliente pedir uma pessoa ou quando ' \
-                   'você não souber resolver. Depois, diga ao cliente que alguém vai retornar, sem prometer quem nem quando.',
+      description: 'Avisa a equipe que o cliente precisa de uma pessoa. Use quando o cliente pedir uma pessoa, ou quando ' \
+                   'ele aceitar que alguém da equipe veja algo que você não conseguiu resolver: se uma ferramenta falhou ' \
+                   'ou demorou, pergunte antes se ele quer, e só chame com o sim dele. Depois, diga ao cliente que alguém ' \
+                   'vai retornar, sem prometer quem nem quando.',
       parameters: { type: 'object', properties: { motivo: { type: 'string', description: 'O que o cliente precisa, em uma frase' } },
                     required: ['motivo'], additionalProperties: false } },
     { type: 'function', name: ESCREVER,
@@ -70,6 +73,9 @@ class Autonomia::Agents::Voz::Ferramentas
     do_dono.values.map { |tool| tool.openai_schema.to_h.symbolize_keys } + DA_VOZ.map { |tool| tool.merge(strict: false) }
   end
 
+  # Como a Ponte espera a ferramenta na ligação: a janela, o teto e se escreve (#3642 A1, EsperaDaFerramenta.da).
+  def espera(nome) = Waha::Ligacoes::Ia::EsperaDaFerramenta.da(do_dono[nome])
+
   def executar(nome, argumentos, call_id:)
     case nome
     when ENCERRAR then [encerrar(argumentos), :encerrar]
@@ -95,7 +101,9 @@ class Autonomia::Agents::Voz::Ferramentas
 
   # Um turno por ligação: a chave de repetição das ferramentas HTTP (Idempotency-Key) é a mesma durante a ligação.
   def delivery
-    @delivery ||= Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox)
+    @delivery ||= Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox).tap do |turno|
+      turno.na_ligacao! if @call
+    end
   end
 
   def agent_inbox

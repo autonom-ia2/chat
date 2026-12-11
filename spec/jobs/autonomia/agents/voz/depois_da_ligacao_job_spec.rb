@@ -368,4 +368,69 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       expect(notas.pluck(:content)).to include(nota_do_combinado)
     end
   end
+
+  # #3642 A1 — a ferramenta que a agente chamou na ligação e respondeu depois que ela deixou de esperar (ou não respondeu
+  # até o fim). O cliente ouviu que o resultado chegaria por escrito: chega, sem chamar a ferramenta de novo.
+  describe 'resultado de ferramenta que chegou tarde' do
+    let(:tardios) { Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS }
+
+    def nota_da_ferramenta(nome)
+      I18n.with_locale(account.locale) { I18n.t('autonomia.voz.depois_da_ligacao.ferramenta_sem_confirmacao', ferramentas: nome) }
+    end
+
+    describe 'que saiu depois do teto' do
+      let(:meta) { { tardios => [{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }] } }
+
+      it 'vai por escrito, com o resultado como dado do sistema, sem chamar a equipe' do
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar)
+
+        rodar
+
+        expect(publicas.count).to eq(1)
+        expect(queries_da_lia.sole).to include('consultar_pedido', '{\\"status\\":\\"enviado\\"}', 'Não chame a ferramenta de novo')
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
+        expect(estado).to eq('falou')
+      end
+    end
+
+    describe 'que escreve e não confirmou até o fim' do
+      let(:meta) { { tardios => [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }] } }
+
+      before { allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true]) }
+
+      it 'o modelo diz que a equipe confere, sem repetir, e a equipe é chamada para conferir' do
+        rodar
+
+        expect(publicas.count).to eq(1)
+        expect(queries_da_lia.sole).to include('emitir_apolice', 'Não chame de novo')
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta('emitir_apolice')))
+      end
+
+      it 'com o combinado que depende da equipe, as duas coisas vão na mesma nota' do
+        call.merge_meta!(combinado => 'a corretora manda a cotação amanhã', Autonomia::Agents::Voz::Ferramentas::DA_EQUIPE => true)
+
+        rodar
+
+        nota = "#{nota_do_combinado}\n#{nota_da_ferramenta('emitir_apolice')}"
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar).once.with(hash_including(nota: nota))
+      end
+    end
+
+    describe 'sem crédito e com a ferramenta sem confirmação' do
+      let(:meta) do
+        { Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito', tardios => [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }] }
+      end
+
+      it 'não escreve, mas a equipe é chamada para conferir' do
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        expect(publicas).to be_empty
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta('emitir_apolice')))
+      end
+    end
+  end
 end

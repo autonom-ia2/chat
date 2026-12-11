@@ -1,0 +1,250 @@
+require 'rails_helper'
+require 'async'
+
+# #3642 A1 — a agente esperando uma ferramenta na ligação: não fica muda, avisa na janela, segue livre no teto, e o
+# resultado que chega tarde nunca se perde. A ferramenta que escreve nunca roda duas vezes.
+describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
+  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, depois: nil) }
+  let(:voz) { instance_double(Waha::Ligacoes::Ia::MotorDeVoz::Live, orientar: nil, chegou: nil) }
+  let(:fila) { Queue.new }
+  let(:chamada) { { nome: 'consultar_pedido', argumentos: '{"numero":42}', id: 'c1' } }
+  let(:host) do
+    Class.new do
+      include Waha::Ligacoes::Ia::EsperaDaFerramenta
+
+      attr_accessor :agora
+
+      def initialize(ligacao, voz)
+        @ligacao = ligacao
+        @voz = voz
+        @saida = Waha::Ligacoes::Ia::Saida.new
+        @ultima_atividade = 0
+        @agora = 0
+        @call_id = 1
+      end
+
+      private
+
+      def relogio = @agora
+
+      def fora_do_laco = yield
+
+      def para_a_voz = yield(@voz)
+    end.new(ligacao, voz)
+  end
+
+  def espera(janela: 8, prazo: 1, escreve: false)
+    allow(ligacao).to receive(:espera_da_ferramenta).and_return(janela: janela, prazo: prazo, escreve: escreve)
+  end
+
+  def executar(com = chamada) = Sync { host.send(:executar, com) }
+  def pendentes = host.send(:pendentes)
+  def rodando? = host.send(:ferramenta_rodando?)
+
+  after { 5.times { fila << ['{}', nil] } }
+
+  it 'o resultado dentro do teto volta à agente na hora' do
+    espera
+    allow(ligacao).to receive(:executar).and_return(['{"status":"enviado"}', nil])
+
+    expect(executar).to eq(['{"status":"enviado"}', nil])
+    expect(pendentes).to be_empty
+    expect(rodando?).to be(false)
+  end
+
+  it 'a ferramenta que falha: a agente pergunta se o cliente quer alguém da equipe, sem chamar por conta própria' do
+    espera
+    allow(ligacao).to receive(:executar).and_raise(RuntimeError, 'o sistema caiu')
+
+    expect(executar).to eq([described_class::FALHOU, nil])
+    expect(pendentes).to be_empty
+  end
+
+  describe 'passou do teto' do
+    before do
+      espera(prazo: 0.05)
+      allow(ligacao).to receive(:executar) { fila.pop }
+    end
+
+    it 'a agente recebe DEMOROU e a conversa segue livre; o resultado que chega depois é contado na ligação' do
+      expect(executar).to eq([described_class::DEMOROU, nil])
+      expect(rodando?).to be(false)
+
+      fila << ['{"preco":"R$ 89"}', nil]
+      pendentes.each_value { |pendente| pendente.thread.join(2) }
+      host.send(:contar_as_tardias)
+
+      expect(voz).to have_received(:chegou) do |itens|
+        expect(itens.sole.dig(:content, 0, :text)).to include('consultar_pedido', '{"preco":"R$ 89"}')
+      end
+      expect(voz).to have_received(:orientar).with(described_class::FALE_O_TARDIO)
+      expect(pendentes).to be_empty
+    end
+
+    it 'com a despedida a caminho, o resultado tardio fica para o turno de depois' do
+      executar
+      host.instance_variable_set(:@despedir, true)
+      fila << ['{"preco":"R$ 89"}', nil]
+      pendentes.each_value { |pendente| pendente.thread.join(2) }
+
+      host.send(:contar_as_tardias)
+
+      expect(voz).not_to have_received(:chegou)
+      expect(pendentes.size).to eq(1)
+    end
+
+    it 'o cliente mudou o pedido: a consulta velha fica superada e o resultado dela não é contado' do
+      executar
+      allow(ligacao).to receive(:executar).and_return(['{"preco":"R$ 120"}', nil])
+
+      expect(executar(chamada.merge(argumentos: '{"numero":43}', id: 'c2'))).to eq(['{"preco":"R$ 120"}', nil])
+
+      fila << ['{"preco":"R$ 89"}', nil]
+      pendentes.each_value { |pendente| pendente.thread.join(2) }
+      host.send(:contar_as_tardias)
+
+      expect(voz).not_to have_received(:chegou)
+      expect(pendentes).to be_empty
+    end
+  end
+
+  describe 'a ferramenta que escreve (a emissão)' do
+    before do
+      espera(prazo: 0.05, escreve: true)
+      allow(ligacao).to receive(:executar) { fila.pop }
+    end
+
+    it 'no teto, a agente diz que aguarda a confirmação; pedida de novo, não roda outra vez' do
+      expect(executar).to eq([described_class::DEMOROU_ESCREVE, nil])
+      expect(executar(chamada.merge(argumentos: '{"numero":99}', id: 'c2'))).to eq([described_class::NAO_REPETE, nil])
+      expect(ligacao).to have_received(:executar).once
+    end
+  end
+
+  it 'a mesma consulta pedida de novo enquanto roda não roda duas vezes' do
+    espera
+    allow(ligacao).to receive(:executar) { fila.pop }
+
+    Sync do |tarefa|
+      primeira = tarefa.async { host.send(:executar, chamada) }
+
+      expect(host.send(:executar, chamada.merge(id: 'c2'))).to eq([described_class::AINDA_RODANDO, nil])
+
+      fila << ['{"status":"enviado"}', nil]
+      expect(primeira.wait).to eq(['{"status":"enviado"}', nil])
+    end
+    expect(ligacao).to have_received(:executar).once
+  end
+
+  describe 'a fala enquanto a ferramenta roda' do
+    let(:pendente) do
+      described_class::Pendente.new(chamada: chamada, thread: Thread.new { fila.pop }, desde: 0, janela: 8, prazo: 50,
+                                    escreve: false, lembretes: 0)
+    end
+
+    before { pendentes['c1'] = pendente }
+
+    def no_segundo(segundos)
+      host.agora = segundos
+      host.send(:lembrar_a_espera)
+    end
+
+    def orientacoes
+      textos = []
+      allow(voz).to receive(:orientar) { |texto| textos << texto }
+      yield
+      textos
+    end
+
+    it 'com a linha calada, lembra que segue vendo; na janela avisa uma vez que demora; depois segue, sempre com outra frase' do
+      falas = orientacoes do
+        no_segundo(3)
+        no_segundo(4.5)
+        no_segundo(6)
+        no_segundo(8.6)
+        no_segundo(14)
+        no_segundo(15.7)
+        no_segundo(23)
+      end
+
+      expect(falas).to eq([described_class::ESPERA[0], described_class::JANELA_PASSOU, described_class::DEPOIS_DA_JANELA[0],
+                           described_class::DEPOIS_DA_JANELA[1]])
+    end
+
+    it 'o lembrete que cairia em cima do aviso da janela não sai' do
+      falas = orientacoes do
+        no_segundo(5.6)
+        no_segundo(8)
+      end
+
+      expect(falas).to eq([described_class::JANELA_PASSOU])
+    end
+
+    it 'com a agente falando ou o cliente falando, não interrompe' do
+      host.instance_variable_set(:@cliente_falando, true)
+
+      no_segundo(9)
+
+      expect(voz).not_to have_received(:orientar)
+    end
+
+    it 'a ferramenta que passou do teto não segura a conversa nem pede fala' do
+      pendente.tardia = true
+
+      no_segundo(30)
+
+      expect(voz).not_to have_received(:orientar)
+      expect(rodando?).to be(false)
+    end
+  end
+
+  describe 'no fim da ligação' do
+    before { stub_const("#{described_class}::ESPERA_NO_FIM", 0.05) }
+
+    def pendente(id, nome, thread, **resto)
+      pendentes[id] = described_class::Pendente.new(chamada: { nome: nome, argumentos: '{}', id: id }, thread: thread, desde: 0,
+                                                    janela: 8, prazo: 50, escreve: false, lembretes: 0, **resto)
+    end
+
+    def pronta(saida) = Thread.new { [saida, nil] }.tap(&:join)
+
+    it 'o que não chegou à agente fica no registro antes do turno de depois; o superado, não' do
+      pendente('c1', 'emitir_apolice', Thread.new { fila.pop }, escreve: true)
+      pendente('c2', 'consultar_pedido', pronta('{"status":"enviado"}'), tardia: true)
+      pendente('c3', 'consultar_status', Thread.new { fila.pop })
+      pendente('c4', 'consultar_pedido', pronta('{"velho":true}'), tardia: true, superada: true)
+      allow(ligacao).to receive(:guardar_tardios)
+
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+
+      expect(ligacao).to have_received(:guardar_tardios).with(
+        [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' },
+         { 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' },
+         { 'ferramenta' => 'consultar_status', 'estado' => 'sem_resposta' }]
+      ).ordered
+      expect(ligacao).to have_received(:depois).ordered
+      expect(pendentes).to be_empty
+    end
+
+    it 'sem ferramenta pendente, segue direto para o turno de depois' do
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+
+      expect(ligacao).not_to have_received(:guardar_tardios)
+      expect(ligacao).to have_received(:depois)
+    end
+
+    it 'a ferramenta que termina dentro da espera do fim vai como resultado' do
+      espera_curta = Thread.new do
+        sleep 0.01
+        ['{"status":"enviado"}', nil]
+      end
+      pendente('c1', 'consultar_pedido', espera_curta)
+      stub_const("#{described_class}::ESPERA_NO_FIM", 2)
+
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+
+      expect(ligacao).to have_received(:guardar_tardios)
+        .with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }])
+    end
+  end
+end

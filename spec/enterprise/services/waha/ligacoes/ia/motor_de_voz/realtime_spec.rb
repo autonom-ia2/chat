@@ -33,4 +33,64 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Realtime do
 
     expect(pedaco_da_fala(2880)).to be_empty
   end
+
+  # #3642 — com a leitura solta enquanto a ferramenta roda, a Realtime pode estar respondendo quando a Ponte pede a fala:
+  # uma resposta por vez, e nada se perde.
+  describe 'uma resposta por vez' do
+    let(:conexao) do
+      Class.new do
+        attr_reader :enviadas
+
+        def initialize = @enviadas = []
+
+        def enviar_json(mensagem)
+          @enviadas << mensagem
+        end
+      end.new
+    end
+    let(:voz) { described_class.new(conexao) }
+
+    def chega(tipo, dados = {}) = voz.traduzir({ 'type' => tipo }.merge(dados))
+    def tipos = conexao.enviadas.map { |mensagem| mensagem[:type] }
+
+    it 'sem resposta no ar, o pedido sai na hora' do
+      voz.seguir
+
+      expect(tipos).to eq(%w[response.create])
+    end
+
+    it 'com a resposta no ar, o seguir e a orientação esperam o fim dela: o seguir primeiro, depois só a última orientação' do
+      chega('response.created')
+      voz.orientar('primeira')
+      voz.orientar('segunda')
+      voz.seguir
+
+      expect(conexao.enviadas).to be_empty
+
+      chega('response.done', 'response' => { 'status' => 'completed' })
+      expect(conexao.enviadas.sole).to eq(type: 'response.create')
+
+      chega('response.created')
+      chega('response.done', 'response' => { 'status' => 'completed' })
+      expect(conexao.enviadas.last.dig(:response, :instructions)).to include('segunda')
+      expect(conexao.enviadas.size).to eq(2)
+    end
+
+    it 'o pedido recusado por haver resposta no ar volta para a vez e sai no fim dela' do
+      voz.seguir
+      chega('error', 'error' => { 'code' => described_class::NO_AR })
+
+      chega('response.done', 'response' => { 'status' => 'completed' })
+
+      expect(tipos).to eq(%w[response.create response.create])
+    end
+
+    it 'outro erro antes de a resposta nascer libera a vez' do
+      voz.seguir
+      chega('error', 'error' => { 'code' => 'invalid_value' })
+      voz.orientar('de novo')
+
+      expect(conexao.enviadas.size).to eq(2)
+    end
+  end
 end

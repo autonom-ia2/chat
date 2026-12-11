@@ -15,10 +15,14 @@
 #   [:fala, lado, texto]                      uma fala inteira, transcrita ('agente' ou 'cliente')
 #   [:custo, modelo, usage]                   o uso a cobrar
 #   [:comecou_a_falar] e [:parou_de_falar]    o cliente; com [:comecou_a_falar, :sem_cortar] a fila da agente não esvazia
-#   [:respondeu, { despedida:, chamadas: }]   a agente terminou uma resposta; chamadas: [{ nome:, argumentos:, id: }];
-#                                             com `sem_esperar: true`, as ferramentas rodam sem prender a leitura
+#   [:respondeu, { despedida:, chamadas: }]   a agente terminou uma resposta; chamadas: [{ nome:, argumentos:, id: }]
+#                                             (a Ponte as roda ao lado, sem prender a leitura)
 #   [:errou, codigo]                          um erro da OpenAI que não para a conversa
 #   [:sem_credito]                            o crédito da chave acabou
+#
+# Uma resposta por vez (#3642). Com a leitura solta enquanto a ferramenta roda, o cliente pode falar e a Realtime
+# responder sozinha; a orientação e o `seguir` pedidos com uma resposta no ar dariam erro e se perderiam. Eles esperam o
+# fim dela: o `seguir` antes, e da orientação só a última. O pedido recusado por haver resposta no ar volta para a vez.
 class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   Audio = Waha::Ligacoes::Ia::Audio
   Sessao = Autonomia::Agents::Voz::Sessao
@@ -29,9 +33,11 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
     'input_audio_buffer.speech_started' => :comecou_a_falar,
     'input_audio_buffer.speech_stopped' => :parou_de_falar,
     'response.function_call_arguments.done' => :pediu_ferramenta,
+    'response.created' => :comecou_a_responder,
     'response.done' => :respondeu,
     'error' => :errou
   }.freeze
+  NO_AR = 'conversation_already_has_active_response'.freeze
 
   def self.endereco(chave)
     Sessao.endereco(chave)
@@ -46,6 +52,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
     @chamadas = []
     @resto = ''.b
     @cortadas = Set.new # falas cortadas pelo cliente: o resto delas que ainda chega não toca
+    @na_vez = {} # o `seguir` e a orientação à espera do fim da resposta no ar
   end
 
   def configurar(agent:, instrucoes:, ferramentas:)
@@ -85,7 +92,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
 
   # A agente fala seguindo uma orientação do sistema. Com `despedida: true`, o `respondeu` dessa fala volta marcado.
   def orientar(orientacao, despedida: false)
-    @conexao.enviar_json(Sessao.orientar(orientacao, despedida: despedida))
+    pedir(:orientar, Sessao.orientar(orientacao, despedida: despedida))
   end
 
   # O cliente falou por cima e a fila da Saida esvaziou. `fala` e `tocado` (ms) dizem qual fala tocava e quanto dela o
@@ -105,7 +112,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   def seguir
-    @conexao.enviar_json(type: 'response.create')
+    pedir(:seguir, { type: 'response.create' })
   end
 
   # O que o cliente mandou no WhatsApp durante a ligação, já como itens da conversa (Voz::ChegouNaLigacao).
@@ -133,6 +140,29 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   private
+
+  # Sem resposta no ar, o pedido sai agora (e a resposta já conta como no ar, até a Realtime dizer o contrário); com
+  # uma, espera a vez.
+  def pedir(tipo, mensagem)
+    return @na_vez[tipo] = mensagem if @respondendo
+
+    @respondendo = true
+    @criada = false
+    @ultimo = [tipo, mensagem]
+    @conexao.enviar_json(mensagem)
+  end
+
+  # O fim de uma resposta é a vez do próximo pedido: o `seguir` primeiro (a saída da ferramenta), depois a orientação.
+  def proximo_da_vez
+    tipo = %i[seguir orientar].find { |nome| @na_vez.key?(nome) }
+    pedir(tipo, @na_vez.delete(tipo)) if tipo
+  end
+
+  def comecou_a_responder(_evento)
+    @respondendo = true
+    @criada = true
+    []
+  end
 
   def saudacao_pronta(audio, fala, resposta)
     pronta = { fala: fala, custo: [Sessao.modelo, resposta['usage']] }
@@ -184,13 +214,29 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
 
     chamadas = @chamadas
     @chamadas = []
+    @respondendo = false
+    proximo_da_vez
     [custo, [:respondeu, { despedida: resposta.dig('metadata', 'despedida') == 'sim', chamadas: chamadas }]]
   end
 
+  # O pedido recusado por haver uma resposta no ar volta para a vez. Outro erro com o pedido ainda sem resposta criada
+  # foi a recusa dele: a vez fica livre.
   def errou(evento)
+    resposta_no_ar(evento.dig('error', 'code'))
     eventos = [[:errou, evento.dig('error', 'code')]]
     eventos << [:sem_credito] if sem_credito?(evento['error'])
     eventos
+  end
+
+  def resposta_no_ar(codigo)
+    if codigo == NO_AR
+      tipo, mensagem = @ultimo
+      @na_vez[tipo] ||= mensagem if tipo
+      @respondendo = true
+    elsif @respondendo && !@criada
+      @respondendo = false
+      proximo_da_vez
+    end
   end
 
   def sem_credito?(erro)

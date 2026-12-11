@@ -423,4 +423,35 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       expect(publicas.where('content_attributes::text LIKE ?', "%#{evento::CHAVE}%")).to be_empty
     end
   end
+
+  # #3642 A1: enquanto a agente de voz está na ligação desta conversa, o evento não fala por escrito por cima da voz.
+  describe 'na ligacao de voz' do
+    it 'espera a ligacao acabar, sem falar' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida')
+
+      expect(publicas).to be_empty
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 0, [], 1]])
+    end
+
+    it 'acabou a ligacao: o evento fala' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(false)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], 3)
+
+      expect(publicas.count).to eq(1)
+    end
+
+    it 'a ligacao que passa do teto nao segura o evento para sempre' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], described_class::MAX_NA_LIGACAO)
+
+      expect(publicas.count).to eq(1)
+    end
+  end
 end
