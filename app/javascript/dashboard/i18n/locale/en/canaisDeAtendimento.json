@@ -347,7 +347,8 @@
           "META_ENDERECO": "Meta did not confirm the address that receives messages",
           "META_LIBERAR": "Meta hasn't released the number yet (I connected with the Meta details)",
           "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it",
-          "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen"
+          "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen",
+          "NAO_SALVA_SITE": "Site chat changes don't save: I tried again and it still didn't save."
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -1014,11 +1015,176 @@
         },
         "no-seu-site": {
           "NOME": "On your website",
-          "DESCRICAO": "The chat on your website"
+          "DESCRICAO": "Look and installation"
         },
         "mais-ajustes": {
           "NOME": "More settings",
           "DESCRICAO": "Name, conversations and technical"
+        }
+      },
+      "SITE": {
+        "SALVANDO": "Saving…",
+        "SALVO": "Saved",
+        "DESFEITO": "Undone. Back to how it was.",
+        "DESFAZER": "Undo",
+        "NAO_SALVOU": "Couldn't save. It may be the internet. Nothing changed on the site. Tap Try again.",
+        "TENTAR_DE_NOVO": "Try again",
+        "CANCELAR": "Cancel",
+        "TEMPO": {
+          "MINUTOS": "In a few minutes",
+          "HORAS": "In a few hours",
+          "DIA": "Within a day"
+        },
+        "CODIGO": {
+          "TITULO": "Put the chat on your site",
+          "APOIO": "This code makes the chat show up on your site. Whoever takes care of the site pastes it on every page. Tap Send the code: the message goes ready. Then open the site and look for the chat button in the corner.",
+          "SEU_SITE": "Your site:",
+          "SEM_SITE": "no address yet",
+          "TROCAR_SITE": "Change",
+          "ENDERECO": "Your site address",
+          "ENDERECO_EXEMPLO": "www.yourcompany.com",
+          "ENDERECO_VAZIO": "Type the site address to save.",
+          "SALVAR_SITE": "Save address",
+          "COPIAR": "Copy code",
+          "COPIADO": "Copied",
+          "COPIADO_APOIO": "Code copied. Now paste it on the site or send it to whoever runs the site.",
+          "NAO_COPIOU": "The browser didn't allow copying. The full code is below: tap it to select and copy.",
+          "RESUMO": "Chat code · {nome}"
+        },
+        "BOTAO": {
+          "TITULO": "The chat button on the site",
+          "APOIO": "These choices go inside the code and are kept only on this device. If the chat is already on the site another way, match it before copying.",
+          "ONDE": "Where the button sits",
+          "ESQUERDA": "Left corner",
+          "DIREITA": "Right corner",
+          "JEITO": "Button style",
+          "REDONDO": "Round",
+          "REDONDO_APOIO": "Just the chat icon.",
+          "COM_TEXTO": "With text",
+          "COM_TEXTO_APOIO": "The icon and a short phrase.",
+          "TEXTO": "Button text",
+          "TEXTO_EXEMPLO": "Talk to us",
+          "COLE_DE_NOVO": "The button changed. Copy or send the code again for the site to show it this way.",
+          "APOIO_SO_VER": "The code comes out with the button like this. If the site shows it differently, ask whoever takes care of the account to send the code again."
+        },
+        "MANDAR": {
+          "ABRIR": "Send the code to whoever runs the site",
+          "POR": "Send by",
+          "EMAIL": "Email",
+          "EMAIL_APOIO": "Opens your email with the message ready.",
+          "WHATSAPP": "WhatsApp",
+          "WHATSAPP_APOIO": "Opens your WhatsApp with the message ready.",
+          "EMAIL_DE_QUEM": "Email of whoever runs the site",
+          "EMAIL_EXEMPLO": "site{'@'}yourcompany.com",
+          "EMAIL_INVALIDO": "That email doesn't look complete. Check it and tap Open again.",
+          "WHATSAPP_DE_QUEM": "WhatsApp of whoever runs the site",
+          "PAIS": "Country",
+          "WHATSAPP_INVALIDO": "Type the number with the area code to open WhatsApp.",
+          "A_MENSAGEM": "The message that goes",
+          "ASSUNTO": "Chat code for the {empresa} site",
+          "MENSAGEM": "Hi! For the {empresa} chat to show up on {site}, paste the code below on the site, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply.",
+          "ABRIR_EMAIL": "Open e-mail",
+          "ABRIR_WHATSAPP": "Open WhatsApp",
+          "ABRIU_EMAIL": "We opened your email with the message to {destino}. Just tap Send there.",
+          "ABRIU_WHATSAPP": "We opened WhatsApp with the message to {destino}. Just tap Send there.",
+          "SE_NAO_ABRIU": "Didn't open? Copy the message and send it any way you like.",
+          "COPIAR_MENSAGEM": "Copy the message",
+          "MENSAGEM_COPIADA": "Message copied",
+          "NAO_COPIOU": "The browser didn't allow copying. Select the message above and copy it."
+        },
+        "APARENCIA": {
+          "TITULO": "How the chat looks",
+          "APOIO": "Color and reply time change right away. Title and line change when you tap Save title and line. The chat already on the site updates by itself, no need to paste the code again.",
+          "APOIO_SO_VER": "The chat's color, title, phrase and reply time.",
+          "COR": "Color",
+          "OUTRA_COR": "Other color",
+          "CORES": {
+            "C1F93FF": "Blue",
+            "C0E9F6E": "Green",
+            "C7C3AED": "Purple",
+            "CE11D48": "Red",
+            "C111827": "Black"
+          },
+          "TEMPO": "How fast you usually reply",
+          "TITULO_DO_CHAT": "Title",
+          "TITULO_EXEMPLO": "Hi! How can we help?",
+          "FRASE": "Phrase under the title",
+          "FRASE_EXEMPLO": "We reply in a few minutes.",
+          "SALVAR_TEXTOS": "Save title and phrase"
+        },
+        "RECURSOS": {
+          "TITULO": "What the customer can do in the chat",
+          "ARQUIVOS": "Send files",
+          "ARQUIVOS_APOIO": "Photos, PDFs and documents.",
+          "EMOJIS": "Send emojis",
+          "ENCERRAR": "End the conversation",
+          "ENCERRAR_APOIO": "The customer closes the conversation when done.",
+          "DEPOIS": "Write after it's closed",
+          "DEPOIS_APOIO": "After it is closed, the customer can still write.",
+          "PEDIR_EMAIL": "Ask for the customer's email",
+          "PEDIR_EMAIL_APOIO": "In the first conversation, the chat asks for the email so the team can reply later.",
+          "POR_EMAIL": "Continue by email",
+          "POR_EMAIL_APOIO": "If the customer leaves the site, the reply goes to their email.",
+          "POR_EMAIL_TRAVADA": "Available on a paid plan. Ask whoever runs the account to enable it.",
+          "FOTO_NO_ROBO": "Channel photo on automatic replies",
+          "FOTO_NO_ROBO_APOIO": "Uses this channel's photo."
+        },
+        "PERGUNTAS": {
+          "TITULO": "Ask before chatting",
+          "APOIO": "The customer answers before the first message. Turning it on or off saves right away.",
+          "TRADUZIMOS": "On the site, these questions still show in English. Here they are already in Portuguese: tap Save questions for the customer to see them this way.",
+          "MENSAGEM": "Message before the questions",
+          "MENSAGEM_PADRAO": "Before we start, tell us a bit about you.",
+          "NAO_PERGUNTA": "Not asked",
+          "OBRIGATORIA": "Required",
+          "OPCIONAL": "Optional",
+          "RESPOSTA": "The answer to {pergunta} is",
+          "MUDAR_TEXTO": "Change the text",
+          "TEXTO_DA_PERGUNTA": "Question",
+          "EXEMPLO": "Example inside the field",
+          "SUBIR": "Move {pergunta} up",
+          "DESCER": "Move {pergunta} down",
+          "OUTRA": "Want to ask something else? Create a new question in the customer's information list.",
+          "CRIAR_CAMPO": "Create a new question",
+          "NENHUMA": "No question turned on: the chat only shows the message before chatting.",
+          "SALVAR": "Save questions",
+          "PADRAO": {
+            "fullName": {
+              "ROTULO": "Your name",
+              "EXEMPLO": "What should we call you?"
+            },
+            "emailAddress": {
+              "ROTULO": "Your email",
+              "EXEMPLO": "name{'@'}email.com"
+            },
+            "phoneNumber": {
+              "ROTULO": "Your phone",
+              "EXEMPLO": "With area code"
+            }
+          },
+          "APOIO_SO_VER": "The customer answers before the first message.",
+          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask whoever takes care of the account to switch them to Portuguese: it takes one tap.",
+          "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site."
+        },
+        "PREVIA": {
+          "TITULO": "How the customer sees it",
+          "SEM_TITULO": "Hi! How can we help?",
+          "COMECAR": "Start the conversation",
+          "ESCREVA": "Type your message…"
+        },
+        "LIGADO": "On",
+        "DESLIGADO": "Off",
+        "NAO_SALVOU_O_QUE": "Couldn't save \"{oQue}\". It may be the internet. Nothing changed on the site. Tap Try again.",
+        "SALVO_TEXTOS": "Saved. The site chat already shows the new title and line.",
+        "SAIR": {
+          "TITULO": "You changed {oQue} and didn't save.",
+          "APOIO": "If you leave now, what you changed is not kept.",
+          "SALVAR": "Save and leave",
+          "DESCARTAR": "Leave without saving",
+          "FICAR": "Stay here",
+          "TEXTOS": "the title or the line",
+          "PERGUNTAS": "the questions",
+          "OS_DOIS": "the title, the line and the questions"
         }
       },
       "VISAO": {

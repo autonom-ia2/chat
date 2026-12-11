@@ -347,7 +347,8 @@
           "META_ENDERECO": "a Meta não confirmou o endereço que recebe as mensagens",
           "META_LIBERAR": "a Meta ainda não liberou o número (conectei com os dados da Meta)",
           "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir",
-          "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela"
+          "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela",
+          "NAO_SALVA_SITE": "As mudanças do chat do site não salvam: tentei de novo e continuou sem salvar."
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -1014,11 +1015,176 @@
         },
         "no-seu-site": {
           "NOME": "No seu site",
-          "DESCRICAO": "O chat que aparece no seu site"
+          "DESCRICAO": "Aparência e instalação"
         },
         "mais-ajustes": {
           "NOME": "Mais ajustes",
           "DESCRICAO": "Nome, conversas e técnico"
+        }
+      },
+      "SITE": {
+        "SALVANDO": "Salvando…",
+        "SALVO": "Salvo",
+        "DESFEITO": "Desfeito. Voltou como estava.",
+        "DESFAZER": "Desfazer",
+        "NAO_SALVOU": "Não deu para salvar. Pode ser a internet. No site nada mudou. Toque em Tentar de novo.",
+        "TENTAR_DE_NOVO": "Tentar de novo",
+        "CANCELAR": "Cancelar",
+        "TEMPO": {
+          "MINUTOS": "Em poucos minutos",
+          "HORAS": "Em poucas horas",
+          "DIA": "Em até um dia"
+        },
+        "CODIGO": {
+          "TITULO": "Colocar o chat no seu site",
+          "APOIO": "Este código faz o chat aparecer no seu site. Quem cuida do site cola ele em todas as páginas. Toque em Mandar o código: a mensagem já vai pronta. Depois, abra o site e veja o botão do chat no canto.",
+          "SEU_SITE": "Seu site:",
+          "SEM_SITE": "ainda sem endereço",
+          "TROCAR_SITE": "Trocar",
+          "ENDERECO": "Endereço do seu site",
+          "ENDERECO_EXEMPLO": "www.suaempresa.com.br",
+          "ENDERECO_VAZIO": "Escreva o endereço do site para salvar.",
+          "SALVAR_SITE": "Salvar endereço",
+          "COPIAR": "Copiar código",
+          "COPIADO": "Copiado",
+          "COPIADO_APOIO": "Código copiado. Agora é colar no site ou mandar para quem cuida dele.",
+          "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
+          "RESUMO": "Código do chat · {nome}"
+        },
+        "BOTAO": {
+          "TITULO": "O botão do chat no site",
+          "APOIO": "Estas escolhas vão dentro do código e ficam guardadas só neste aparelho. Se o chat já está no site com outro jeito, marque igual antes de copiar.",
+          "ONDE": "Onde fica o botão",
+          "ESQUERDA": "Canto esquerdo",
+          "DIREITA": "Canto direito",
+          "JEITO": "Jeito do botão",
+          "REDONDO": "Redondo",
+          "REDONDO_APOIO": "Só o ícone do chat.",
+          "COM_TEXTO": "Com texto",
+          "COM_TEXTO_APOIO": "O ícone e uma frase curta.",
+          "TEXTO": "Texto do botão",
+          "TEXTO_EXEMPLO": "Fale com a gente",
+          "COLE_DE_NOVO": "Mudou o botão. Copie ou mande o código de novo para o site mostrar assim.",
+          "APOIO_SO_VER": "O código sai com o botão assim. Se no site está diferente, peça a quem cuida da conta para mandar o código de novo."
+        },
+        "MANDAR": {
+          "ABRIR": "Mandar o código para quem cuida do site",
+          "POR": "Mandar por",
+          "EMAIL": "E-mail",
+          "EMAIL_APOIO": "Abre o seu e-mail com a mensagem pronta.",
+          "WHATSAPP": "WhatsApp",
+          "WHATSAPP_APOIO": "Abre o seu WhatsApp com a mensagem pronta.",
+          "EMAIL_DE_QUEM": "E-mail de quem cuida do site",
+          "EMAIL_EXEMPLO": "site{'@'}suaempresa.com.br",
+          "EMAIL_INVALIDO": "Esse e-mail não parece completo. Confira e toque em Abrir de novo.",
+          "WHATSAPP_DE_QUEM": "WhatsApp de quem cuida do site",
+          "PAIS": "País",
+          "WHATSAPP_INVALIDO": "Escreva o número com o DDD para abrir o WhatsApp.",
+          "A_MENSAGEM": "A mensagem que vai",
+          "ASSUNTO": "Código do chat para o site da {empresa}",
+          "MENSAGEM": "Oi! Para o chat da {empresa} aparecer no site {site}, cole o código abaixo no site, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder.",
+          "ABRIR_EMAIL": "Abrir o e-mail",
+          "ABRIR_WHATSAPP": "Abrir o WhatsApp",
+          "ABRIU_EMAIL": "Abrimos o seu e-mail com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
+          "ABRIU_WHATSAPP": "Abrimos o WhatsApp com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
+          "SE_NAO_ABRIU": "Não abriu? Copie a mensagem e mande do jeito que preferir.",
+          "COPIAR_MENSAGEM": "Copiar a mensagem",
+          "MENSAGEM_COPIADA": "Mensagem copiada",
+          "NAO_COPIOU": "O navegador não deixou copiar. Selecione a mensagem acima e copie."
+        },
+        "APARENCIA": {
+          "TITULO": "Como o chat aparece",
+          "APOIO": "A cor e o tempo de resposta mudam na hora. Título e frase mudam quando você toca em Salvar título e frase. O chat que já está no site muda sozinho, sem colar o código de novo.",
+          "APOIO_SO_VER": "A cor, o título, a frase e o tempo de resposta do chat.",
+          "COR": "Cor",
+          "OUTRA_COR": "Outra cor",
+          "CORES": {
+            "C1F93FF": "Azul",
+            "C0E9F6E": "Verde",
+            "C7C3AED": "Roxo",
+            "CE11D48": "Vermelho",
+            "C111827": "Preto"
+          },
+          "TEMPO": "Em quanto tempo você costuma responder",
+          "TITULO_DO_CHAT": "Título",
+          "TITULO_EXEMPLO": "Oi! Como podemos ajudar?",
+          "FRASE": "Frase embaixo do título",
+          "FRASE_EXEMPLO": "Respondemos em poucos minutos.",
+          "SALVAR_TEXTOS": "Salvar título e frase"
+        },
+        "RECURSOS": {
+          "TITULO": "O que o cliente pode fazer no chat",
+          "ARQUIVOS": "Mandar arquivos",
+          "ARQUIVOS_APOIO": "Fotos, PDF e documentos.",
+          "EMOJIS": "Mandar emojis",
+          "ENCERRAR": "Encerrar a conversa",
+          "ENCERRAR_APOIO": "O cliente fecha a conversa quando terminar.",
+          "DEPOIS": "Escrever depois de encerrada",
+          "DEPOIS_APOIO": "Depois de encerrada, o cliente ainda pode escrever.",
+          "PEDIR_EMAIL": "Pedir o e-mail do cliente",
+          "PEDIR_EMAIL_APOIO": "Na primeira conversa, o chat pede o e-mail para a equipe poder responder depois.",
+          "POR_EMAIL": "Continuar por e-mail",
+          "POR_EMAIL_APOIO": "Se o cliente sai do site, a resposta chega no e-mail dele.",
+          "POR_EMAIL_TRAVADA": "Disponível num plano pago. Fale com quem cuida da conta para liberar.",
+          "FOTO_NO_ROBO": "Foto do canal nas respostas automáticas",
+          "FOTO_NO_ROBO_APOIO": "Usa a foto deste canal."
+        },
+        "PERGUNTAS": {
+          "TITULO": "Perguntar antes de conversar",
+          "APOIO": "O cliente responde antes da primeira mensagem. Ligar e desligar salva na hora.",
+          "TRADUZIMOS": "No site, estas perguntas ainda aparecem em inglês. Aqui já estão em português: toque em Salvar perguntas para o cliente ver assim.",
+          "MENSAGEM": "Mensagem antes das perguntas",
+          "MENSAGEM_PADRAO": "Antes de começar, conte um pouco sobre você.",
+          "NAO_PERGUNTA": "Não pergunta",
+          "OBRIGATORIA": "Obrigatória",
+          "OPCIONAL": "Opcional",
+          "RESPOSTA": "A resposta a {pergunta} é",
+          "MUDAR_TEXTO": "Mudar o texto",
+          "TEXTO_DA_PERGUNTA": "Pergunta",
+          "EXEMPLO": "Exemplo dentro do campo",
+          "SUBIR": "Subir {pergunta}",
+          "DESCER": "Descer {pergunta}",
+          "OUTRA": "Quer perguntar outra coisa? Crie uma pergunta nova na lista de informações do cliente.",
+          "CRIAR_CAMPO": "Criar pergunta nova",
+          "NENHUMA": "Nenhuma pergunta ligada: o chat mostra só a mensagem antes de conversar.",
+          "SALVAR": "Salvar perguntas",
+          "PADRAO": {
+            "fullName": {
+              "ROTULO": "Seu nome",
+              "EXEMPLO": "Como podemos te chamar?"
+            },
+            "emailAddress": {
+              "ROTULO": "Seu e-mail",
+              "EXEMPLO": "nome{'@'}email.com"
+            },
+            "phoneNumber": {
+              "ROTULO": "Seu telefone",
+              "EXEMPLO": "Com DDD"
+            }
+          },
+          "APOIO_SO_VER": "O cliente responde antes da primeira mensagem.",
+          "EM_INGLES_SO_VER": "No site, estas perguntas aparecem em inglês. Peça a quem cuida da conta para deixar em português: é um toque.",
+          "PENDENTE": "Você mudou as perguntas. Toque em Salvar perguntas para valer no site."
+        },
+        "PREVIA": {
+          "TITULO": "Como o cliente vê",
+          "SEM_TITULO": "Oi! Como podemos ajudar?",
+          "COMECAR": "Começar a conversa",
+          "ESCREVA": "Escreva sua mensagem…"
+        },
+        "LIGADO": "Ligado",
+        "DESLIGADO": "Desligado",
+        "NAO_SALVOU_O_QUE": "Não deu para salvar \"{oQue}\". Pode ser a internet. No site nada mudou. Toque em Tentar de novo.",
+        "SALVO_TEXTOS": "Salvo. O chat do site já mostra o novo título e a frase.",
+        "SAIR": {
+          "TITULO": "Você mudou {oQue} e não salvou.",
+          "APOIO": "Se sair agora, o que você mudou não fica guardado.",
+          "SALVAR": "Salvar e sair",
+          "DESCARTAR": "Sair sem salvar",
+          "FICAR": "Continuar aqui",
+          "TEXTOS": "o título ou a frase",
+          "PERGUNTAS": "as perguntas",
+          "OS_DOIS": "o título, a frase e as perguntas"
         }
       },
       "VISAO": {

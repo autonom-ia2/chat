@@ -34,6 +34,7 @@ export const PARTES = [
     chave: 'no-seu-site',
     icone: 'i-lucide-globe',
     abas: ['pre-chat-form'],
+    refeita: true,
   },
   {
     chave: 'mais-ajustes',
