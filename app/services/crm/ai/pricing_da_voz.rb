@@ -9,14 +9,16 @@ module Crm
         'gpt-realtime-2.1' => { texto: { input: 4.0, cached: 0.4, output: 24.0 }, audio: { input: 32.0, cached: 0.4, output: 64.0 } },
         'gpt-realtime-2.1-mini' => { texto: { input: 0.6, cached: 0.06, output: 2.4 }, audio: { input: 10.0, cached: 0.3, output: 20.0 } }
       }.freeze
-      POR_MINUTO = { 'gpt-realtime-whisper' => 0.017 }.freeze
+      # O GPT-Live (#3659) cobra por minuto de sessão aberta, inclusive enquanto só escuta (tabela "Live", conferida em
+      # 10/12/2026). O backend das ferramentas dele (gpt-6-sol) é cobrado por token, pela Pricing.
+      POR_MINUTO = { 'gpt-realtime-whisper' => 0.017, 'gpt-live-1.1' => 0.05 }.freeze
 
       def self.cobra?(model)
         REALTIME.key?(model.to_s) || POR_MINUTO.key?(model.to_s)
       end
 
       # `usage` é o de um `response.done` da Realtime (input_token_details / output_token_details, com o cache
-      # separado por tipo) ou o da transcrição (`{type: 'duration', seconds:}`).
+      # separado por tipo) ou o da transcrição e o do GPT-Live (`{type: 'duration', seconds:}`).
       def self.cost(model:, usage:)
         u = hash(usage)
         return (u['seconds'].to_f / 60.0) * POR_MINUTO[model.to_s] if POR_MINUTO.key?(model.to_s)

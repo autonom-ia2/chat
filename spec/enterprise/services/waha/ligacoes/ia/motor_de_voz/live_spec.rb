@@ -1,0 +1,298 @@
+require 'rails_helper'
+
+# #3659 — o motor de voz do GPT-Live: o mesmo contrato do da Realtime, com o que o Live não diz montado aqui (onde a
+# fala começa e termina, quando o cliente fala, quando a resposta termina) e a saudação gravada.
+describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
+  # A conexão com o Live: guarda o que o motor mandou e entrega o que o teste põe para ler.
+  let(:conexao) do
+    Class.new do
+      attr_reader :enviadas, :a_ler
+
+      def initialize
+        @enviadas = []
+        @a_ler = []
+      end
+
+      def enviar_json(mensagem)
+        @enviadas << mensagem
+      end
+
+      def ler
+        @a_ler.shift
+      end
+
+      def fechar; end
+    end.new
+  end
+  let(:agora) { [100.0] }
+  let(:voz) { described_class.new(conexao, relogio: -> { agora.first }) }
+  let(:agent) { Struct.new(:config).new({ 'voice' => 'masculina' }) }
+
+  def chega(tipo, dados = {})
+    conexao.a_ler << { 'type' => tipo }.merge(dados)
+    voz.ler
+  end
+
+  def audio(amostra)
+    chega('session.output_audio.delta', 'delta' => Base64.strict_encode64(([amostra] * 1600).pack('s<*')))
+  end
+
+  def do_apoio(tipo, dados = {})
+    chega('response.event', 'event' => { 'type' => tipo }.merge(dados))
+  end
+
+  def cliente_diz(texto)
+    chega('session.input_transcript.delta', 'delta' => texto)
+  end
+
+  def agente_fala_e_cala
+    audio(2000)
+    Array.new(15) { audio(0) }.flatten(1)
+  end
+
+  def nomes(eventos)
+    eventos.map(&:first)
+  end
+
+  def tipos_enviados
+    conexao.enviadas.pluck(:type)
+  end
+
+  it 'abre no endereço do Live, com a chave e a trava de endereço da Realtime' do
+    allow(Crm::Ai::ApiBaseGuard).to receive(:validate!).with('https://api.openai.com').and_return('https://api.openai.com')
+
+    expect(described_class.endereco(api_key: 'chave-de-teste')).to eq('wss://api.openai.com/v1/live/sessions')
+    expect(described_class.cabecalhos(api_key: 'chave-de-teste')).to eq([['authorization', 'Bearer chave-de-teste']])
+  end
+
+  it 'o endereço interno ou sem TLS é recusado antes de conectar' do
+    expect { described_class.endereco(api_base: 'http://api.openai.com') }.to raise_error(Crm::Ai::ApiBaseGuard::BlockedError)
+    expect { described_class.endereco(api_base: 'https://169.254.169.254') }.to raise_error(Crm::Ai::ApiBaseGuard::BlockedError)
+  end
+
+  it 'configura a sessão a 16 kHz, com a voz do gênero do agente e as ferramentas no backend' do
+    voz.configurar(agent: agent, instrucoes: 'Você é o Caio.', ferramentas: [{ name: 'x' }], apoio: 'Você é o backend.')
+
+    sessao = conexao.enviadas.sole[:session]
+    expect(conexao.enviadas.sole[:type]).to eq('session.start')
+    expect(sessao).to include(model: 'gpt-live-1.1', instructions: 'Você é o Caio.')
+    expect(sessao[:audio]).to eq(format: { type: 'audio/pcm', rate: 16_000 }, output: { voice: 'tempo' })
+    expect(sessao.dig(:delegation, :responses)).to include(model: 'gpt-6-sol', reasoning: { effort: 'low' },
+                                                           instructions: 'Você é o backend.', tools: [{ name: 'x' }])
+  end
+
+  it 'a saudação espera a sessão começar e devolve o clipe gravado, com o que foi dito' do
+    conexao.a_ler << { 'type' => 'session.started' }
+
+    expect(voz.saudar('Oi! Aqui é o Caio.') { 'clipe' }).to eq(fala: 'Oi! Aqui é o Caio.', audio: 'clipe')
+  end
+
+  it 'sem clipe gravado, a saudação volta sem áudio e a ligação não é atendida' do
+    conexao.a_ler << { 'type' => 'session.started' }
+
+    expect(voz.saudar('Oi!') { nil }).to eq(fala: 'Oi!')
+  end
+
+  it 'a sessão recusada por falta de crédito aparece na saudação, antes de atender' do
+    conexao.a_ler << { 'type' => 'error', 'error' => { 'code' => 'insufficient_quota' } }
+
+    saudacao = voz.saudar('Oi!') { raise 'não busca o clipe' }
+
+    expect(saudacao).to eq(recusa: { codigo: 'insufficient_quota', motivo: Autonomia::Agents::Voz::Parada::SEM_CREDITO })
+  end
+
+  it 'o Live que fecha antes de começar: saudação vazia' do
+    expect(voz.saudar('Oi!') { 'clipe' }).to eq({})
+  end
+
+  it 'enquanto a saudação toca, o cliente não é ouvido e o que o modelo disser não passa' do
+    conexao.a_ler << { 'type' => 'session.started' }
+    voz.saudar('Oi!') { 'clipe' }
+
+    voz.enviar_audio('ab' * 960)
+
+    expect(conexao.enviadas.sole).to eq(type: 'session.input_audio.append', audio: Base64.strict_encode64("\x00".b * 1920))
+    expect(audio(2000)).to be_empty
+  end
+
+  it 'quando a saudação acaba de tocar, o modelo fica sabendo o que disse e passa a ouvir o cliente' do
+    conexao.a_ler << { 'type' => 'session.started' }
+    voz.saudar('Oi!') { 'clipe' }
+
+    voz.saudou('Oi! Aqui é o Caio.')
+    voz.enviar_audio('ab' * 960)
+
+    aviso, entrada = conexao.enviadas
+    expect(aviso).to include(type: 'session.instructions.append', content: include('Oi! Aqui é o Caio.'))
+    expect(entrada[:audio]).to eq(Base64.strict_encode64('ab' * 960))
+    expect(nomes(audio(2000))).to eq([:falou])
+  end
+
+  it 'do áudio contínuo só a fala vai para a ponte, cada fala com o seu número' do
+    expect(audio(0)).to be_empty
+
+    expect(audio(2000)).to eq([[:falou, ("\x00".b * 3200) + ([2000] * 1600).pack('s<*'), 'live-1']])
+    expect(audio(0)).to eq([[:falou, "\x00".b * 3200, 'live-1']])
+  end
+
+  it 'a fala da agente transcrita sai inteira quando a fala termina' do
+    chega('session.output_transcript.delta', 'delta' => ' Oi,')
+    chega('session.output_transcript.delta', 'delta' => ' Carla!')
+
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!'])
+  end
+
+  it 'a transcrição do cliente é o sinal de que ele fala: começa a vez dele, sem cortar a fila da agente' do
+    expect(cliente_diz(' Oi,')).to eq([[:comecou_a_falar, :sem_cortar], [:respondeu, { despedida: false, chamadas: [] }]])
+    expect(cliente_diz(' tudo bem?')).to be_empty
+  end
+
+  it 'passado o prazo sem transcrição nova, o cliente parou de falar e a fala dele sai inteira' do
+    cliente_diz(' Oi,')
+    cliente_diz(' tudo bem?')
+    agora[0] += described_class::PAUSA_DO_CLIENTE
+
+    expect(audio(0)).to eq([[:parou_de_falar], [:fala, 'cliente', 'Oi, tudo bem?']])
+  end
+
+  it 'a agente que toma a vez encerra a fala do cliente antes de falar' do
+    cliente_diz(' Vocês atendem sábado?')
+
+    expect(audio(2000).first(3).map(&:first)).to eq(%i[parou_de_falar fala falou])
+  end
+
+  it 'a delegação ao backend também encerra a fala do cliente' do
+    cliente_diz(' Vocês atendem sábado?')
+
+    expect(chega('session.delegation.created')).to eq([[:parou_de_falar]])
+  end
+
+  it 'com a agente na vez, a transcrição do cliente sai como começo e fim juntos e não deixa a fala dele em aberto' do
+    audio(2000)
+
+    expect(cliente_diz(' aham')).to eq([[:comecou_a_falar, :sem_cortar], [:parou_de_falar]])
+    agora[0] += 60
+    expect(nomes(audio(2000))).to eq([:falou])
+  end
+
+  it 'as ferramentas pedidas pelo backend saem juntas quando a resposta dele termina, sem prender a leitura' do
+    chega('session.delegation.created')
+    do_apoio('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'consultar_base',
+                                                      'arguments' => '{"pergunta":"sábado"}', 'call_id' => 'c1' })
+    do_apoio('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'encerrar_ligacao',
+                                                      'arguments' => '{}', 'call_id' => 'c2' })
+
+    custo, respondeu = do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 900 } })
+
+    expect(custo).to eq([:custo, 'gpt-6-sol', { 'input_tokens' => 900 }])
+    expect(respondeu).to eq([:respondeu, { despedida: false, sem_esperar: true,
+                                           chamadas: [{ nome: 'consultar_base', argumentos: '{"pergunta":"sábado"}', id: 'c1' },
+                                                      { nome: 'encerrar_ligacao', argumentos: '{}', id: 'c2' }] }])
+  end
+
+  it 'a resposta final do backend, sem ferramenta, só conta o uso' do
+    do_apoio('response.output_item.done', 'item' => { 'type' => 'message' })
+
+    expect(nomes(do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 10 } }))).to eq([:custo])
+  end
+
+  # A rodada se conclui sempre, também quando a ponte não manda `seguir` (a ferramenta de encerrar): seguir com uma
+  # saída faltando é recusado, e sem seguir o backend fica com a delegação aberta.
+  it 'devolvida a última saída da rodada, o backend segue sozinho; antes dela, não' do
+    %w[c1 c2].each do |id|
+      do_apoio('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'consultar_base',
+                                                        'arguments' => '{}', 'call_id' => id })
+    end
+    do_apoio('response.completed', 'response' => { 'usage' => {} })
+
+    voz.devolver('c1', '{"ok":true}')
+
+    expect(conexao.enviadas).to eq([{ type: 'response.item.create',
+                                      item: { type: 'function_call_output', call_id: 'c1', output: '{"ok":true}' } }])
+
+    voz.devolver('c2', '{"ok":true}')
+    voz.seguir
+
+    expect(tipos_enviados).to eq(%w[response.item.create response.item.create response.create])
+  end
+
+  it 'a despedida pedida pela ponte: o fim da fala seguinte da agente volta como a resposta de despedida' do
+    voz.orientar('Despeça-se em uma frase.', despedida: true)
+
+    expect(conexao.enviadas.sole).to include(type: 'session.instructions.append', content: 'Despeça-se em uma frase.')
+    expect(agente_fala_e_cala.last).to eq([:respondeu, { despedida: true, chamadas: [] }])
+  end
+
+  it 'a fala que estava no meio quando a despedida foi pedida não é a despedida: só a seguinte conta' do
+    audio(2000)
+    voz.orientar('Despeça-se em uma frase.', despedida: true)
+
+    expect(nomes(Array.new(15) { audio(0) }.flatten(1))).not_to include(:respondeu)
+    expect(agente_fala_e_cala.last).to eq([:respondeu, { despedida: true, chamadas: [] }])
+  end
+
+  it 'o cliente que fala antes de a agente se despedir desarma a despedida' do
+    voz.orientar('Despeça-se em uma frase.', despedida: true)
+    cliente_diz(' espera')
+
+    expect(nomes(agente_fala_e_cala)).not_to include(:respondeu)
+  end
+
+  it 'uma orientação comum não vira despedida' do
+    voz.orientar('Pergunte se o cliente ainda está na ligação.')
+
+    expect(nomes(agente_fala_e_cala)).not_to include(:respondeu)
+  end
+
+  it 'cobra só os segundos novos a cada aviso de uso, e o resto ao fechar' do
+    conexao.a_ler << { 'type' => 'session.started' }
+    voz.saudar('Oi!') { 'clipe' }
+
+    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 14 })).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 14.0 }]])
+    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 29 })).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 15.0 }]])
+    agora[0] += 31.5
+    expect(voz.fechar).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 2.5 }]])
+  end
+
+  it 'ao fechar, pede o fim da sessão e devolve as falas que ficaram no meio' do
+    chega('session.input_transcript.delta', 'delta' => ' Tchau')
+    chega('session.output_transcript.delta', 'delta' => ' Até logo!')
+
+    expect(voz.fechar).to eq([[:fala, 'cliente', 'Tchau'], [:fala, 'agente', 'Até logo!']])
+    expect(tipos_enviados).to eq(['session.close'])
+  end
+
+  it 'a sessão que o Live fechou já veio com o total: fechar não cobra de novo' do
+    conexao.a_ler << { 'type' => 'session.started' }
+    voz.saudar('Oi!') { 'clipe' }
+    chega('session.closed', 'reason' => 'expired', 'usage' => { 'seconds' => 40 })
+    agora[0] += 90
+
+    expect(voz.fechar).to be_empty
+  end
+
+  it 'o erro de crédito, do Live ou do backend, termina como sem crédito; o erro comum só vai ao log' do
+    expect(chega('error', 'error' => { 'code' => 'insufficient_quota' })).to eq([[:errou, 'insufficient_quota'], [:sem_credito]])
+    expect(nomes(do_apoio('response.failed', 'response' => { 'error' => { 'code' => 'insufficient_quota' } })))
+      .to eq(%i[custo errou sem_credito])
+    expect(chega('error', 'error' => { 'code' => 'invalid_event' })).to eq([[:errou, 'invalid_event']])
+  end
+
+  it 'o que o cliente manda no WhatsApp vira contexto, sem pedir fala; a imagem vira o aviso de que não dá para ver' do
+    texto = { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'O cliente mandou: "segue o endereço"' }] }
+    imagem = { type: 'message', role: 'user',
+               content: [{ type: 'input_text', text: 'imagem' }, { type: 'input_image', image_url: 'data:image/png;base64,AAAA' }] }
+
+    voz.chegou([texto, imagem])
+
+    expect(tipos_enviados).to eq(%w[session.thinking.append session.thinking.append])
+    expect(conexao.enviadas.first[:content]).to eq('O cliente mandou: "segue o endereço"')
+    expect(conexao.enviadas.last[:content]).to eq(Autonomia::Agents::Voz::SessaoLive::IMAGEM)
+  end
+
+  it 'o corte da ponte não manda nada: no Live quem para de falar é o modelo' do
+    voz.interrompeu('live-1', 120)
+
+    expect(conexao.enviadas).to be_empty
+  end
+end

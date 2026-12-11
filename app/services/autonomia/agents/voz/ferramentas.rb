@@ -1,6 +1,7 @@
 # As ferramentas da agente na ligação (#3530, contrato v1 §4): as que o dono ligou nela (Tools::Bound), no formato da
-# Realtime, e quatro que só existem na voz. `executar` nunca levanta: a falha vira texto curto que o modelo lê e trata,
-# como no texto. O que a ferramenta manda pelo WhatsApp sai na conversa pelo mesmo `delivery` do atendimento.
+# Realtime (ou no do Responses, para o backend do GPT-Live, #3659), e quatro que só existem na voz. `executar` nunca
+# levanta: a falha vira texto curto que o modelo lê e trata, como no texto. O que a ferramenta manda pelo WhatsApp sai
+# na conversa pelo mesmo `delivery` do atendimento.
 #
 # Devolve [saída para o modelo, ação para a ponte]: :encerrar (desliga depois que a despedida terminar de tocar) ou nil.
 class Autonomia::Agents::Voz::Ferramentas
@@ -61,6 +62,12 @@ class Autonomia::Agents::Voz::Ferramentas
   # A Realtime não aceita `strict`: só o nome, a descrição e os parâmetros de cada uma.
   def schemas
     do_dono.values.map { |tool| tool.openai_schema.to_h.symbolize_keys.slice(:type, :name, :description, :parameters) } + DA_VOZ
+  end
+
+  # No GPT-Live (#3659) quem chama as ferramentas é o backend, pelo Responses: as do dono vão como no texto (com
+  # `strict`); as da voz, sem ele (a de encerrar tem campo opcional, que o `strict` não aceita).
+  def schemas_do_apoio
+    do_dono.values.map { |tool| tool.openai_schema.to_h.symbolize_keys } + DA_VOZ.map { |tool| tool.merge(strict: false) }
   end
 
   def executar(nome, argumentos, call_id:)

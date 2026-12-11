@@ -1,6 +1,7 @@
 # Uma ligação atendida pela agente de IA (#3530, contrato v1 §2, §3 e §9): liga o áudio do motor WAHA ao motor de voz
-# (#3656: hoje a OpenAI Realtime, MotorDeVoz::Realtime, que guarda tudo o que é do modelo). Roda como uma tarefa no laço
-# de eventos da ponte (Servidor), com uma fibra por sentido do áudio.
+# (#3656: a OpenAI Realtime, MotorDeVoz::Realtime, ou o GPT-Live, MotorDeVoz::Live, #3659; cada um guarda tudo o que é do
+# seu modelo, e a ligação diz qual é o dela, Ligacao#motor_de_voz). Roda como uma tarefa no laço de eventos da ponte
+# (Servidor), com uma fibra por sentido do áudio.
 #
 # 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação (Saudacao).
 # 2. Atende no motor (a reserva do Ia::Atendimento: quem da equipe atendeu antes vence) e abre o áudio.
@@ -24,7 +25,6 @@ class Waha::Ligacoes::Ia::Ponte
 
   Audio = Waha::Ligacoes::Ia::Audio
   Conexao = Waha::Ligacoes::Ia::Conexao
-  Realtime = Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   VOLTA_DO_MOTOR = 30
   # Como sai o registro quando quem desliga é a agente (o mesmo vocabulário do atendente, Atendimento#desligar).
   DESLIGOU = 'agent_hangup'.freeze
@@ -52,6 +52,7 @@ class Waha::Ligacoes::Ia::Ponte
     renovar_sinal
     @motor = abrir_motor_ou_marcar
     @saida.acrescentar(saudacao)
+    @saudando = true
     conversar
   rescue StandardError => e
     Rails.logger.error("[voz] ponte call=#{@call_id} #{e.class}")
@@ -69,7 +70,8 @@ class Waha::Ligacoes::Ia::Ponte
   # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento.
   # O ApiBaseGuard (dentro do endereço) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
   def abrir_voz(chave)
-    Realtime.new(Conexao.abrir(fora_do_laco { Realtime.endereco(chave) }, cabecalhos: Realtime.cabecalhos(chave)))
+    motor_de_voz = @ligacao.motor_de_voz
+    motor_de_voz.new(Conexao.abrir(fora_do_laco { motor_de_voz.endereco(chave) }, cabecalhos: motor_de_voz.cabecalhos(chave)))
   rescue Async::WebSocket::ConnectionError => e
     fora_do_laco { @ligacao.nao_pode_atender(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA) } if e.response&.status == 401
     raise
@@ -115,6 +117,7 @@ class Waha::Ligacoes::Ia::Ponte
     loop do
       @ultima_atividade = relogio if @saida.tocando?
       enviar_ao_motor(@saida.quadro)
+      saudacao_tocou if @saudando && !@saida.tocando?
       return terminar(:despedida) if @encerrar && !@saida.tocando?
 
       proximo += Audio::QUADRO_MS / 1000.0
@@ -194,7 +197,7 @@ class Waha::Ligacoes::Ia::Ponte
   end
 
   def encerrar
-    @voz&.fechar
+    ultimos_eventos(@voz&.fechar)
     @motor&.fechar
     return unless @atendida_em
 

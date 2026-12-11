@@ -1,0 +1,250 @@
+require 'async'
+
+# O motor de voz da agente quando quem fala é o GPT-Live (#3659). Responde ao mesmo contrato do MotorDeVoz::Realtime
+# (os pedidos e os eventos estão descritos lá) e guarda tudo o que é do Live: os nomes dos eventos, as mensagens
+# (montadas em Voz::SessaoLive) e as quatro coisas que o Live não diz e a Ponte espera ouvir.
+#
+# 1. Onde a fala começa e termina. A saída do Live é contínua, com o silêncio junto e sem nome de fala: a FalaContinua
+#    deixa passar só a fala, e cada uma ganha um número (`live-1`, `live-2`…).
+# 2. Quando o cliente fala. O Live não avisa: a transcrição dele (que chega ~1 s depois da fala) é o sinal. O
+#    `comecou_a_falar` sai com SEM_CORTAR, porque no Live quem decide parar de falar é o modelo e a Ponte não esvazia a
+#    fila. O `parou_de_falar` sai depois de PAUSA_DO_CLIENTE sem transcrição nova, ou antes, quando a agente toma a vez
+#    (começa a falar ou delega): ele desfaz o pedido de encerrar na Ponte, e não pode chegar depois do encerrar que a
+#    própria fala do cliente provocou. Por isso, com a agente na vez, cada pedaço da transcrição do cliente (o atraso
+#    do que ele já tinha dito, ou ele falando por cima) sai como começo e fim juntos.
+# 3. Quando a resposta termina. O Live não tem "resposta": o `respondeu` é montado aqui.
+#    - As ferramentas pedidas pelo backend saem juntas, quando a resposta dele termina (ApoioDoLive).
+#    - Na vez nova do cliente sai um `respondeu` vazio, que zera o "falou nesta resposta" da Ponte: quando o backend
+#      pede para encerrar, "falou" quer dizer "a agente falou desde que o cliente falou" (a despedida).
+#    - Depois de `orientar(..., despedida: true)`, o fim da fala seguinte da agente sai como `respondeu` de despedida
+#      (a seguinte: a que estava no meio quando o pedido chegou não é a despedida). O cliente que fala antes desarma.
+# 4. A saudação. É um clipe gravado na voz do agente (SaudacaoGravada), que a Ponte toca. Enquanto ele toca, a sessão
+#    recebe silêncio no lugar do áudio do cliente e o que o modelo disser não passa; `saudou` conta ao modelo o que foi
+#    dito e abre a escuta.
+#
+# O uso: o Live cobra por segundo de sessão (UsoDoLive); o backend, por token (ApoioDoLive).
+class Waha::Ligacoes::Ia::MotorDeVoz::Live
+  Sessao = Autonomia::Agents::Voz::SessaoLive
+  FalaContinua = Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
+  ApoioDoLive = Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
+  SEM_CORTAR = Waha::Ligacoes::Ia::EventosDaVoz::SEM_CORTAR
+  PAUSA_DO_CLIENTE = 1.5
+  RELOGIO = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+  EVENTOS = {
+    'session.output_audio.delta' => :audio_da_agente,
+    'session.output_transcript.delta' => :texto_da_agente,
+    'session.input_transcript.delta' => :texto_do_cliente,
+    'session.delegation.created' => :delegou,
+    'response.event' => :do_apoio,
+    'session.usage.updated' => :usou,
+    'session.closed' => :fechou,
+    'error' => :errou
+  }.freeze
+
+  def self.endereco(chave)
+    Sessao.endereco(chave)
+  end
+
+  def self.cabecalhos(chave)
+    Autonomia::Agents::Voz::Sessao.cabecalhos(chave)
+  end
+
+  def initialize(conexao, relogio: RELOGIO)
+    @conexao = conexao
+    @relogio = relogio
+    @fala = FalaContinua.new
+    @apoio = ApoioDoLive.new
+    @uso = Waha::Ligacoes::Ia::MotorDeVoz::UsoDoLive.new(relogio)
+    @do_cliente = +''
+    @da_agente = +''
+  end
+
+  # `apoio`: a instrução do backend das ferramentas (Voz::Instrucao.do_apoio).
+  def configurar(agent:, instrucoes:, ferramentas:, apoio:)
+    @conexao.enviar_json(Sessao.iniciar(agent: agent, instrucoes: instrucoes, ferramentas: ferramentas, apoio: apoio))
+  end
+
+  # Espera a sessão começar (chave recusada, sem crédito ou instrução grande demais aparecem aqui) e devolve a
+  # saudação já gravada, que o bloco busca: { fala:, audio: } (sem `audio` se não há gravação), { recusa: } ou {}.
+  def saudar(texto)
+    recusa = esperar_o_inicio
+    return recusa if recusa
+
+    @saudando = true
+    manter_a_entrada
+    { fala: texto, audio: yield }.compact
+  end
+
+  # A saudação acabou de tocar para o cliente: o modelo fica sabendo o que "disse" e passa a ouvir.
+  def saudou(fala)
+    @saudando = false
+    @conexao.enviar_json(Sessao.saudou(fala))
+  end
+
+  # O áudio do cliente, PCM 16 kHz como vem do motor WAHA (a taxa da sessão: nada é reamostrado).
+  def enviar_audio(pcm)
+    @entrada_da_ponte = true
+    @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
+  end
+
+  def orientar(orientacao, despedida: false)
+    @despedida = @fala.numero + 1 if despedida
+    @conexao.enviar_json(Sessao.orientar(orientacao))
+  end
+
+  # No Live quem para de falar é o modelo: não há o que cortar.
+  def interrompeu(_fala = nil, _tocado = nil); end
+
+  # Devolvida a última saída da rodada, o backend segue sozinho: no Live a rodada tem de se concluir sempre, também
+  # quando a Ponte não manda `seguir` (a ferramenta de encerrar). Por isso `seguir` aqui não tem o que fazer.
+  def devolver(id, saida)
+    @conexao.enviar_json(Sessao.saida_da_ferramenta(id, saida))
+    @conexao.enviar_json(Sessao.seguir) if @apoio.devolveu
+  end
+
+  def seguir; end
+
+  # O que o cliente mandou no WhatsApp: o modelo fica sabendo, sem falar por causa disso (quem pede a fala é a Ponte).
+  def chegou(itens)
+    itens.each { |item| @conexao.enviar_json(Sessao.chegou(item)) }
+  end
+
+  def ler
+    evento = @conexao.ler
+    return if evento.nil?
+    return [] unless evento.is_a?(Hash)
+
+    metodo = EVENTOS[evento['type']]
+    cliente_calou_no_prazo + (metodo ? send(metodo, evento) : [])
+  end
+
+  # Devolve o que ainda havia a contar: as falas no meio e o resto do uso.
+  def fechar
+    @entrada_da_ponte = true
+    eventos = fala_do_cliente + fala_da_agente + @uso.resto
+    encerrar_a_sessao
+    @conexao.fechar
+    eventos
+  end
+
+  private
+
+  def esperar_o_inicio
+    while (evento = @conexao.ler)
+      next unless evento.is_a?(Hash)
+      return { recusa: recusa(evento['error']) } if evento['type'] == 'error'
+      next unless evento['type'] == 'session.started'
+
+      @uso.comecou
+      return
+    end
+    {}
+  end
+
+  def recusa(erro)
+    { codigo: erro.to_h['code'], motivo: Autonomia::Agents::Voz::Parada.motivo_do_erro(erro) }
+  end
+
+  # Enquanto a Ponte não manda o áudio do cliente (a ligação ainda toca), a sessão recebe silêncio, como nas provas: a
+  # entrada do Live nunca para. Só dentro do laço da Ponte; para sozinha quando o áudio do cliente chega, ou ao fechar.
+  def manter_a_entrada
+    Async::Task.current?&.async do
+      until @entrada_da_ponte
+        @conexao.enviar_json(Sessao.audio(Sessao::MUDO))
+        sleep 0.1
+      end
+    rescue Waha::Ligacoes::Ia::Conexao::Fechada, IOError, SystemCallError
+      nil
+    end
+  end
+
+  def audio_da_agente(evento)
+    return [] if @saudando
+
+    pcm, marco = @fala.passar(Base64.decode64(evento['delta'].to_s))
+    eventos = marco == :comecou ? cliente_calou + fala_do_cliente : []
+    eventos << [:falou, pcm, "live-#{@fala.numero}"] if pcm
+    marco == :terminou ? eventos + fala_terminou : eventos
+  end
+
+  def fala_terminou
+    eventos = fala_do_cliente + fala_da_agente
+    return eventos unless @despedida && @fala.numero >= @despedida
+
+    @despedida = nil
+    eventos << [:respondeu, { despedida: true, chamadas: [] }]
+  end
+
+  def texto_da_agente(evento)
+    @da_agente << evento['delta'].to_s
+    []
+  end
+
+  def texto_do_cliente(evento)
+    @do_cliente << evento['delta'].to_s
+    @despedida = nil
+    return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?
+
+    @ouviu_em = @relogio.call
+    return [] if @cliente_falando
+
+    @cliente_falando = true
+    [[:comecou_a_falar, SEM_CORTAR], [:respondeu, { despedida: false, chamadas: [] }]]
+  end
+
+  def cliente_calou_no_prazo
+    return [] unless @cliente_falando && @relogio.call - @ouviu_em >= PAUSA_DO_CLIENTE
+
+    cliente_calou + fala_do_cliente
+  end
+
+  def cliente_calou
+    return [] unless @cliente_falando
+
+    @cliente_falando = false
+    [[:parou_de_falar]]
+  end
+
+  def fala_do_cliente
+    fala_inteira('cliente', @do_cliente)
+  end
+
+  def fala_da_agente
+    fala_inteira('agente', @da_agente)
+  end
+
+  def fala_inteira(lado, texto)
+    return [] if texto.blank?
+
+    dita = texto.squish
+    texto.clear
+    [[:fala, lado, dita]]
+  end
+
+  def delegou(_evento)
+    @apoio.delegou
+    cliente_calou
+  end
+
+  def do_apoio(evento)
+    @apoio.chegou(evento['event'].to_h)
+  end
+
+  def errou(evento)
+    ApoioDoLive.erro(evento['error'])
+  end
+
+  def usou(evento)
+    @uso.avisou(evento.dig('usage', 'seconds'))
+  end
+
+  def fechou(evento)
+    @uso.fechou(evento.dig('usage', 'seconds'))
+  end
+
+  def encerrar_a_sessao
+    @conexao.enviar_json(Sessao.fechar)
+  rescue Waha::Ligacoes::Ia::Conexao::Fechada, IOError, SystemCallError
+    nil
+  end
+end

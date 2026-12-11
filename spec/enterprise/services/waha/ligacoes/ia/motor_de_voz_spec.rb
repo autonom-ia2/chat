@@ -1,0 +1,63 @@
+require 'rails_helper'
+
+# #3659 — os dois motores de voz respondem ao mesmo contrato: a Ponte pede as mesmas coisas a qualquer um e só recebe
+# eventos que ela conhece (EventosDaVoz::EVENTOS). Um nome fora da lista seria ignorado em silêncio.
+describe Waha::Ligacoes::Ia::MotorDeVoz do
+  let(:conexao) { instance_double(Waha::Ligacoes::Ia::Conexao, enviar_json: nil, fechar: nil) }
+  let(:conhecidos) { Waha::Ligacoes::Ia::EventosDaVoz::EVENTOS }
+  let(:audio) { Base64.strict_encode64(([2000] * 1600).pack('s<*')) }
+  let(:silencio) { Base64.strict_encode64("\x00".b * 3200) }
+  let(:chamada) { { 'type' => 'function_call', 'name' => 'consultar_base', 'arguments' => '{}', 'call_id' => 'c1' } }
+
+  def nomes(eventos)
+    eventos.map(&:first)
+  end
+
+  [described_class::Realtime, described_class::Live].each do |motor|
+    it "#{motor.name.demodulize} atende a todos os pedidos da Ponte" do
+      pedidos = %i[configurar saudar saudou enviar_audio orientar interrompeu devolver seguir chegou ler fechar]
+
+      expect(motor.new(conexao)).to respond_to(*pedidos)
+      expect(motor).to respond_to(:endereco, :cabecalhos)
+    end
+  end
+
+  it 'a Realtime só emite eventos que a Ponte conhece' do
+    voz = described_class::Realtime.new(conexao)
+    campos = { 'delta' => audio, 'item_id' => 'item_1', 'transcript' => 'Oi', 'name' => 'consultar_base', 'arguments' => '{}',
+               'call_id' => 'c1', 'response' => { 'status' => 'completed' }, 'error' => { 'code' => 'insufficient_quota' } }
+
+    emitidos = described_class::Realtime::EVENTOS.keys.flat_map { |tipo| voz.traduzir(campos.merge('type' => tipo)) }
+
+    expect(nomes(emitidos) - conhecidos).to be_empty
+    expect(nomes(emitidos).uniq).to match_array(conhecidos)
+    expect(voz.fechar).to eq([])
+  end
+
+  it 'o Live só emite eventos que a Ponte conhece' do
+    voz = described_class::Live.new(conexao)
+    falha = { 'error' => { 'code' => 'insufficient_quota' } }
+    silencios = Array.new(15) { { 'type' => 'session.output_audio.delta', 'delta' => silencio } }
+    antes = [
+      { 'type' => 'session.input_transcript.delta', 'delta' => ' Oi' },
+      { 'type' => 'session.delegation.created' },
+      { 'type' => 'response.event', 'event' => { 'type' => 'response.output_item.done', 'item' => chamada } },
+      { 'type' => 'response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } } },
+      { 'type' => 'response.event', 'event' => { 'type' => 'response.failed', 'response' => falha } },
+      { 'type' => 'session.output_transcript.delta', 'delta' => ' Olá' },
+      { 'type' => 'session.output_audio.delta', 'delta' => audio }
+    ]
+    depois = [
+      { 'type' => 'session.usage.updated', 'usage' => { 'seconds' => 14 } },
+      { 'type' => 'session.closed', 'usage' => { 'seconds' => 20 } },
+      { 'type' => 'error', 'error' => { 'code' => 'invalid_event' } }
+    ]
+    chegam = antes + silencios + depois
+    allow(conexao).to receive(:ler).and_return(*chegam, { 'type' => 'session.input_transcript.delta', 'delta' => ' Tchau' })
+
+    emitidos = Array.new(chegam.size + 1) { voz.ler }.flatten(1) + voz.fechar
+
+    expect(nomes(emitidos) - conhecidos).to be_empty
+    expect(nomes(emitidos).uniq).to match_array(conhecidos)
+  end
+end

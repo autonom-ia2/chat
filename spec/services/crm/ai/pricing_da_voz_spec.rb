@@ -34,6 +34,12 @@ RSpec.describe Crm::Ai::PricingDaVoz do
     expect(described_class.cost(model: 'gpt-realtime-whisper', usage: { type: 'duration', seconds: 90 })).to be_within(1e-9).of(0.0255)
   end
 
+  # #3659 — o GPT-Live cobra por minuto de sessão; o backend das ferramentas dele segue na tabela por token.
+  it 'prices the GPT-Live session by the minute' do
+    expect(described_class.cost(model: 'gpt-live-1.1', usage: { 'seconds' => 90 })).to be_within(1e-9).of(0.075)
+    expect(described_class.cobra?('gpt-6-sol')).to be(false)
+  end
+
   it 'costs zero for a model out of the table' do
     expect(described_class.cobra?('gpt-realtime-9')).to be(false)
     expect(described_class.cost(model: 'gpt-realtime-9', usage: usage)).to eq(0.0)

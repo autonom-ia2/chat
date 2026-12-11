@@ -91,10 +91,30 @@ quando há ligação em andamento.
 - **Logs no CloudWatch:** log group `/chatwoot/prod/app`, stream `chatwoot-voz/<ID do container>`. As linhas da ponte
   começam com `[voz]`.
 
+## GPT-Live por conta (#3659)
+
+A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_voz_live` da conta:
+
+- **Sem a flag (padrão):** OpenAI Realtime, como sempre.
+- **Com a flag:** GPT-Live (`gpt-live-1.1`). As ferramentas do agente rodam num backend (`gpt-6-sol`), a voz é `bossa`
+  (feminina) ou `tempo` (masculina), e a saudação é um clipe gravado uma vez por agente e guardado no Redis por 30
+  dias (chave `voz:saudacao:<agente>:<resumo>`). Mudou o texto da saudação, a voz, o nome ou o sotaque do agente, a
+  próxima ligação grava outro clipe enquanto o telefone toca (cerca de 8 s; se não der tempo, essa ligação segue
+  tocando para a equipe e a seguinte já encontra o clipe pronto). Para gravar de novo um clipe que saiu ruim, mudar
+  o texto da saudação do agente (um ponto a mais basta) ou apagar a chave dele no Redis.
+- **Voltar para a Realtime:** tirar a flag da conta. Vale a partir da próxima ligação; a que está em curso termina no
+  motor em que começou.
+- **Custo:** o Live cobra por minuto de sessão (aparece em Gestão de IA como `gpt-live-1.1`, recurso `agente_voz`), e
+  o backend por token (`gpt-6-sol`). Os preços ficam em `Crm::Ai::PricingDaVoz` e `Crm::Ai::Pricing`.
+- **Sotaque (Beta, sem tela):** o padrão é o paulistano. Para outro, gravar `accent` no `config` do agente com uma das
+  chaves de `Autonomia::Agents::Voz::Sotaque::BLOCOS`. Só vale para a voz feminina.
+- **Nos logs:** as linhas `[voz]` são as mesmas. Erro do Live aparece como `[voz] OpenAI call=<id> code=<código>`.
+
 ## Variáveis
 
 - `AGENTE_VOZ_MODELO` (opcional, parâmetro SSM `/chatwoot/prod/env`): o modelo Realtime. O padrão é
-  `gpt-realtime-2.1`, e o preço de cada modelo fica em `Crm::Ai::PricingDaVoz`.
+  `gpt-realtime-2.1`, e o preço de cada modelo fica em `Crm::Ai::PricingDaVoz`. Não muda o modelo do GPT-Live, que é fixo no código
+  (`Autonomia::Agents::Voz::SessaoLive`).
 - `C2Y_CALLS_WS_SECRET`: o mesmo segredo que o painel já usa para abrir o áudio do motor.
 - **A chave da OpenAI é sempre a da conta** (integração "IA do CRM"). Conta sem chave própria não tem agente nas
   ligações, e a chave da plataforma nunca é usada.

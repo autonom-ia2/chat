@@ -12,6 +12,8 @@ class Waha::Ligacoes::Ia::Ligacao
   # ligação e, o que ficou sem resposta, para o turno de depois (Voz::DepoisDaLigacao).
   DESDE = 'mensagens_desde'.freeze
   MENSAGENS_POR_VEZ = 10
+  # Com a flag, a ligação sai pelo GPT-Live (#3659); sem ela, pela Realtime.
+  FLAG_DO_LIVE = 'agente_voz_live'.freeze
 
   attr_reader :call, :agent, :chave
 
@@ -34,18 +36,40 @@ class Waha::Ligacoes::Ia::Ligacao
     @chave = chave
     @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation, call: call)
     @custo = 0.0
+    @live = call.account.feature_enabled?(FLAG_DO_LIVE)
   end
 
-  # O que o motor de voz precisa para configurar a sessão: quem fala, a instrução e as ferramentas.
+  # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
+  def live?
+    @live
+  end
+
+  # A classe do motor de voz desta ligação. A do GPT-Live lê a gem async (config/initializers/ponte_de_voz.rb): por isso
+  # o nome dela só aparece aqui dentro, e não no corpo desta classe, que o web e o worker carregam.
+  def motor_de_voz
+    live? ? Waha::Ligacoes::Ia::MotorDeVoz::Live : Waha::Ligacoes::Ia::MotorDeVoz::Realtime
+  end
+
+  # O que o motor de voz precisa para configurar a sessão: quem fala, a instrução e as ferramentas. No GPT-Live as
+  # ferramentas vão no formato do backend, com a instrução dele (`apoio`).
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
     instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
-    { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas }
+    return { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas } unless live?
+
+    { agent: @agent, instrucoes: Autonomia::Agents::Voz::Instrucao.do_live(instrucoes, @agent),
+      ferramentas: @ferramentas.schemas_do_apoio, apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(instrucoes) }
   end
 
   def saudacao
     @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: @call.account.name)
+  end
+
+  # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um.
+  def saudacao_gravada(texto)
+    gravada = Waha::Ligacoes::Ia::SaudacaoGravada.new(agent: @agent, chave: @chave, texto: texto)
+    gravada.audio.tap { custo(Autonomia::Agents::Voz::SessaoLive::MODELO, { 'seconds' => gravada.segundos }) if gravada.segundos }
   end
 
   def atender

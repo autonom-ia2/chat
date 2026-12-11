@@ -1,4 +1,5 @@
 require 'rails_helper'
+require 'async'
 
 # #3530 — o que a ponte faz com os eventos do motor de voz (#3656: os da Realtime, traduzidos pelo MotorDeVoz::Realtime):
 # a despedida que falha encerra, e a fala do cliente não é silêncio.
@@ -138,6 +139,55 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
 
     expect(ponte.estado(:@fim)).to be_nil
     expect(Rails.logger).to have_received(:warn).with(include('item_truncate_invalid'))
+  end
+
+  # #3659 — no GPT-Live quem para de falar é o modelo: o motor de voz avisa que o cliente falou sem pedir o corte.
+  it 'o cliente ouvido por um motor que não corta: a ponte sabe que ele falou, e a fila da agente não esvazia' do
+    ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+
+    ponte.send(:tratar, :comecou_a_falar, described_class::SEM_CORTAR)
+
+    expect(ponte.estado(:@cliente_falou)).to be(true)
+    expect(ponte.estado(:@saida)).to be_tocando
+    expect(conexao.enviadas).to be_empty
+  end
+
+  # #3659 — no GPT-Live a agente segue falando enquanto a ferramenta roda: as ferramentas rodam ao lado da leitura.
+  it 'as ferramentas de uma resposta marcada "sem esperar" rodam ao lado, e as saídas voltam ao motor de voz' do
+    allow(ponte).to receive(:executar).and_return(['{"ok":true}', nil])
+    chamadas = [{ nome: 'consultar_base', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create response.create])
+  end
+
+  # Como a conversa anda enquanto a ferramenta roda, o encerrar vale pelo que aconteceu até ela voltar.
+  it 'sem esperar, o cliente que fala enquanto a ferramenta de encerrar roda desfaz o encerramento' do
+    allow(ponte).to receive(:executar) do
+      ponte.send(:tratar, :comecou_a_falar, described_class::SEM_CORTAR)
+      ['{"ok":true}', :encerrar]
+    end
+    ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+    chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(ponte.estado(:@encerrar)).to be_falsey
+    expect(ponte.estado(:@despedir)).to be_falsey
+  end
+
+  it 'sem esperar, a despedida dita enquanto a ferramenta de encerrar roda conta: a ponte não pede outra' do
+    allow(ponte).to receive(:executar) do
+      ponte.send(:tratar, :falou, 'ab' * 960, 'live-1')
+      ['{"ok":true}', :encerrar]
+    end
+    chamadas = [{ nome: 'encerrar_ligacao', argumentos: '{}', id: 'c1' }]
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: chamadas, sem_esperar: true }) }
+
+    expect(ponte.estado(:@encerrar)).to be(true)
+    expect(conexao.enviadas.pluck(:type)).to eq(%w[conversation.item.create])
   end
 
   # #3606 V6 — "sem som" é a ligação em que a detecção de voz nunca ouviu o cliente. A transcrição não decide: ela pode
