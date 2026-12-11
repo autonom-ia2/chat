@@ -67,7 +67,8 @@ class Waha::Ligacoes::Status
   def tocou
     # A chave da caixa desligada no painel: toca só no celular, mesmo que a sessão no motor ainda atenda.
     return unless Waha::Ligacoes::Caixa.ligada?(@inbox)
-    return if registro.present? || terminou_antes?
+    return if registro.present?
+    return perdida_no_hibrido if terminou_antes?
 
     linha = linha_da_ligacao
     return linha unless linha.is_a?(Message)
@@ -97,6 +98,12 @@ class Waha::Ligacoes::Status
 
   def fechar_o_que_ja_acabou(call)
     call.with_lock { Waha::Ligacoes::Fim.encerrar!(call, 'no_answer', end_reason: Waha::Ligacoes::Fim::FORA_DO_MOTOR) unless call.terminal? }
+    nil
+  end
+
+  # #3748: o fim chegou antes do toque. Na caixa WAHA comum, o conector já escreve a linha "perdida"; no Híbrido, o painel.
+  def perdida_no_hibrido
+    Waha::Ligacoes::LinhaDoHibrido.perdida!(@inbox, call_id, @evento['from']) if hibrida?
     nil
   end
 
@@ -188,7 +195,7 @@ class Waha::Ligacoes::Status
     return Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true) if call.end_reason == 'accepted_elsewhere'
 
     # Na caixa WAHA comum, o conector escreve "perdida" ou "recusada"; o Híbrido não tem conector (#3748).
-    Waha::Ligacoes::LinhaDoHibrido.terminou!(@inbox, call) if hibrida?
+    Waha::Ligacoes::LinhaDoHibrido.terminou!(@inbox, call_id, call.end_reason) if hibrida?
   end
 
   # A linha desta ligação. Sem ela: :espera (o conector ainda vai entregá-la) ou nil. #3748: na caixa oficial com o

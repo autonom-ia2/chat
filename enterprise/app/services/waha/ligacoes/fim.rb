@@ -18,6 +18,7 @@ module Waha::Ligacoes::Fim
                                              accepted_by_agent_id: call.accepted_by_agent_id,
                                              accepted_by_agent_name: call.accepted_by_agent&.available_name)
     pedir_o_resumo_das_falas(call)
+    Waha::Ligacoes::LinhaDoHibrido.sem_conversa!(call)
   end
 
   # #3606 (P6): a ligação da agente de IA já tem as falas dos dois lados: o resumo sai delas logo depois do fim, sem

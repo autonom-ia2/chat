@@ -5,8 +5,9 @@
 # mensagens criam, e a conversa é a mesma em que o cliente escreve.
 # Quem liga com o WhatsApp escondendo o telefone chega como `@lid`: a sessão do Híbrido diz o telefone. Sem telefone,
 # nada é criado e a ligação toca só no celular, como antes.
-# No fim sem ninguém do painel nem a agente de IA atender, a linha diz "perdida" ou "recusada" (na caixa WAHA comum,
-# isso também é o conector quem escreve).
+# No fim sem ninguém do painel nem a agente de IA atender, a linha diz "perdida" ou "recusada"; o fim que chega antes do
+# toque também deixa a linha "perdida" (na caixa WAHA comum, isso também é o conector quem escreve). De contato
+# bloqueado, nada.
 module Waha::Ligacoes::LinhaDoHibrido
   SUMMARY_KEY = Waha::RichNative::Inbound::Call::SUMMARY_KEY
   LID = '@lid'.freeze
@@ -23,14 +24,30 @@ module Waha::Ligacoes::LinhaDoHibrido
     return if telefone.nil?
 
     contact_inbox = contato(inbox, telefone)
+    # Como a mensagem da Cloud (IncomingMessageBaseService): de contato bloqueado, nada chega ao painel.
+    return if contact_inbox.contact.blocked?
+
     contact_inbox.with_lock do
       Waha::Ligacoes::LinhaDaConversa.achar(inbox, call_id) || escrever!(conversa(inbox, contact_inbox), call_id)
     end
   end
 
-  def terminou!(inbox, call)
-    estado = RECUSADA.include?(call.end_reason) ? 'declined' : 'missed'
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(inbox, call.provider_call_id, estado, {})
+  def terminou!(inbox, call_id, end_reason)
+    estado = RECUSADA.include?(end_reason) ? 'declined' : 'missed'
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(inbox, call_id, estado, {})
+  end
+
+  # O painel fechou a ligação recebida sem conversa (recusada no painel, toque esgotado, o motor a perdeu). Na caixa
+  # WAHA comum, o conector escreve isso na linha; no Híbrido, ninguém mais. Atendida, quem fechou escreve o resto.
+  def sem_conversa!(call)
+    return if call.outgoing? || call.started_at.present? || !Waha::Ligacoes::Caixa.hibrida?(call.inbox)
+
+    terminou!(call.inbox, call.provider_call_id, call.end_reason)
+  end
+
+  # O fim chegou antes do toque: a ligação não toca, mas a conversa mostra que o cliente ligou.
+  def perdida!(inbox, call_id, endereco)
+    terminou!(inbox, call_id, nil) if criar!(inbox, call_id, endereco)
   end
 
   # Os dígitos do telefone de quem liga, ou nil.

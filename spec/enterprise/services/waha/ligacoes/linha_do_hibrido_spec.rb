@@ -100,11 +100,37 @@ describe Waha::Ligacoes::LinhaDoHibrido do
       expect(linhas.first.reload.content).to eq('Ligação de voz recusada')
     end
 
+    it 'recusada no painel, antes de o motor avisar o fim' do
+      agente = create(:user, account: account, role: :agent)
+      motor = instance_double(Waha::Ligacoes::Motor, recusar: {})
+      Waha::Ligacoes::Atendimento.new(call: Call.waha.last, agent: agente, motor: motor).recusar
+
+      expect(linhas.first.reload.content).to eq('Ligação de voz recusada')
+    end
+
     it 'atendida no celular da empresa' do
       processar('completed', 'reason' => 'accepted_elsewhere')
 
       expect(linhas.first.reload.content_attributes['waha_call_summary']).to include('outcome' => 'accepted', 'no_celular' => true)
     end
+  end
+
+  it 'o fim que chega antes do toque não toca, mas a conversa mostra a ligação perdida' do
+    processar('no_answer', 'reason' => 'caller_cancelled')
+
+    expect(processar('ringing')).to be_nil
+    expect(Call.count).to eq(0)
+    expect(linhas.size).to eq(1)
+    expect(linhas.first.content).to eq('Ligação de voz perdida')
+  end
+
+  it 'de contato bloqueado, nada chega ao painel' do
+    create(:contact_inbox, inbox: inbox, source_id: telefone,
+                           contact: create(:contact, account: account, phone_number: "+#{telefone}", blocked: true))
+
+    expect(processar('ringing')).to be_nil
+    expect(Call.count).to eq(0)
+    expect(linhas).to be_empty
   end
 
   it 'a caixa WAHA comum segue esperando a linha do conector' do
