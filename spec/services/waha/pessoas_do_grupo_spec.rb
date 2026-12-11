@@ -76,6 +76,16 @@ describe Waha::PessoasDoGrupo do
       expect(lista).to eq([{ id: '100000000000001@lid', name: 'Dani Lima', phone_number: nil }])
     end
 
+    it 'lê também as conversas antigas do mesmo grupo, e a mais nova vale' do
+      antiga = create(:conversation, account: account, inbox: channel.inbox, contact: grupo)
+      falou('Fabi Antiga (100000000000006@lid)', conversa: antiga)
+      falou('Gil (100000000000007@lid)', conversa: antiga)
+      falou('Fabi Nova (100000000000006@lid)')
+      no_motor([pelo_lid(6), pelo_lid(7)])
+
+      expect(nomes).to eq(['Fabi Nova', 'Gil'])
+    end
+
     it 'o painel e a agenda valem antes da mensagem' do
       create(:contact, account: account, name: 'Ana do painel', phone_number: '+5511900000001')
       falou('Ana da mensagem (100000000000001@lid)')

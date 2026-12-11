@@ -20,7 +20,8 @@ class Waha::PessoasDoGrupo
   VALIDADE = 5.minutes
   SAIU = 'left'.freeze
   ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
-  # As mensagens recebidas mais recentes do grupo, para achar o nome de quem falou: só a 1ª linha de cada uma é lida.
+  # As mensagens recebidas mais recentes do grupo, para achar o nome de quem falou: só a 1ª linha de cada uma é lida, uma
+  # conversa do grupo por vez, da mais nova para a mais velha, até juntar esse tanto. Quem só falou antes fica sem nome daqui.
   MENSAGENS_LIDAS = 2000
 
   def initialize(conversation)
@@ -124,12 +125,14 @@ class Waha::PessoasDoGrupo
   end
 
   def codigos_de(participante)
-    [participante['id'], participante['pn']].compact.map { |codigo| chave_do_codigo(codigo) }
+    [participante['id'], participante['pn']].filter_map { |codigo| chave_do_codigo(codigo) }
   end
 
   # O mesmo código em formatos diferentes vira uma chave só: telefone (`@c.us`, `@s.whatsapp.net`, com ou sem `:aparelho`)
   # pelos dígitos; `@lid` sem o `:aparelho`, em minúsculas.
   def chave_do_codigo(codigo)
+    return unless Waha::NomeAutomatico.codigo?(codigo)
+
     numero = Waha::NomeAutomatico.numero_do_codigo(codigo)
     return numero if numero
 
@@ -148,12 +151,21 @@ class Waha::PessoasDoGrupo
     end
   end
 
+  # Uma conversa por vez: com uma só, o índice (conversation_id, account_id, message_type, created_at) dá a ordem e a
+  # leitura para no limite. Com todas num `IN`, o banco leria o grupo inteiro antes de ordenar.
   def linhas_das_mensagens
-    conversas = @account.conversations.where(inbox_id: @conversation.inbox_id, contact_id: @conversation.contact_id).select(:id)
-    # account_id e created_at para o índice (conversation_id, account_id, message_type, created_at) cobrir filtro e ordem.
-    Message.where(conversation_id: conversas, account_id: @account.id, message_type: :incoming, private: false)
+    conversas = @account.conversations.where(inbox_id: @conversation.inbox_id, contact_id: @conversation.contact_id)
+    conversas.order(id: :desc).pluck(:id).each_with_object([]) do |conversa, linhas|
+      break linhas if linhas.size >= MENSAGENS_LIDAS
+
+      linhas.concat(linhas_da_conversa(conversa, MENSAGENS_LIDAS - linhas.size))
+    end
+  end
+
+  def linhas_da_conversa(conversa, quantas)
+    Message.where(conversation_id: conversa, account_id: @account.id, message_type: :incoming, private: false)
            .where('content LIKE ?', "#{Message.sanitize_sql_like(Waha::QuemFalouNoGrupo::INICIO)}%")
-           .order(created_at: :desc, id: :desc).limit(MENSAGENS_LIDAS)
+           .order(created_at: :desc, id: :desc).limit(quantas)
            .pluck(Arel.sql("split_part(content, E'\\n', 1)"))
   end
 
