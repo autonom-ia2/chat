@@ -9,7 +9,7 @@ Seguimento de `2026-12-11-memoria-agentes.md` (seção 7, itens 1 a 3). Part of 
    `Voz::Instrucao.partes` põe esse texto no `contexto`, antes das ligações da conversa: vai à instrução do GPT-Live, à
    do backend `gpt-6-sol` e à da Realtime. No corte do `CabeNoLive` ele sai junto com o contexto (fica com o backend).
 2. **O combinado da ligação atravessa conversas.** A última ligação com conversa do mesmo contato em outra conversa (30
-   dias) entra no bloco "antes desta conversa" como linha montada na leitura, com origem "sistema". Não é gravada como
+   dias) entra no bloco "antes desta conversa" como linha montada na leitura, com origem "resumo de ligação". Não é gravada como
    fato e não vira "cliente informou": a regra do #3637 (o combinado nunca prova fato) continua de pé. Passados 7 dias,
    vai como "antigo" (o agente confirma antes de usar). Só com a memória ligada (Fase 2, `memoria_ia`, caixa dentro
    da memória) e nunca para a Lia.
@@ -17,7 +17,7 @@ Seguimento de `2026-12-11-memoria-agentes.md` (seção 7, itens 1 a 3). Part of 
    `encerrar_ligacao`), antes das últimas falas. O que a memória do CRM aceita como prova (`LinhaDoTempo.do_cliente`)
    segue só com o que veio do cliente.
 
-## Prova (cenários sintéticos da auditoria, 3 rodadas, modelo de produção, juiz separado, US$ 0,09)
+## Prova (cenários sintéticos da auditoria, 3 rodadas, modelo de produção, juiz separado, US$ 0,12 com a reconferência da origem)
 
 | Cenário | Antes | Depois |
 |---|---|---|
@@ -37,7 +37,14 @@ sessão, fora do repositório.
 
 - Voz: a memória do CRM soma até ~6 KB à instrução no pior caso (tetos 1.800 + 900 + 900 caracteres, mais a linha da
   ligação, até 900); a mediana medida é 1 fato de 19 caracteres. Uma leitura do Leitor a mais ao abrir a ligação.
-- Texto: a linha da última ligação entra no item `antes`, que já está no prefixo do cache e só muda com ligação nova.
+- Texto: a linha da última ligação entra no item `antes`, que está no prefixo do cache. Ela muda poucas vezes (ligação
+  nova, resumo pronto, 7 dias, 30 dias): uma perda de cache em cada.
+
+## Risco aceito
+
+Na voz, os blocos vão na instrução com o cabeçalho que traz o código do registro. No texto, o corte da resposta tira o
+código do que sai; na voz não há esse corte, e quem segura é a frase "Não cite este registro ao cliente". O código só
+vale dentro da conversa e é neutralizado quando vem do cliente.
 
 ## Validação
 

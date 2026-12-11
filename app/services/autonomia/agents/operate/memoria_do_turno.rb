@@ -10,9 +10,9 @@
 #
 # #3713: a última ligação com conversa do contato em OUTRA conversa, dos últimos JANELA_DA_LIGACAO, entra no bloco "antes
 # desta conversa", com o que ficou combinado nela, para quem volta numa conversa nova. É uma linha montada na leitura,
-# de origem "sistema": não vira fato gravado nem "cliente informou" (#3637: o combinado pode trazer a oferta do
-# atendente e nunca prova fato). Passados VIGENTE_DA_LIGACAO, ela vai como "antigo": o agente confirma antes de usar.
-# A mesma memória vai à voz (`da_voz`), na instrução da ligação.
+# de origem própria ("resumo de ligação": traz fala do cliente e o resumo da IA, não é texto só do código): não vira
+# fato gravado nem "cliente informou" (#3637: o combinado pode trazer a oferta do atendente e nunca prova fato).
+# Passados VIGENTE_DA_LIGACAO, ela vai como "antigo": o agente confirma antes de usar. A mesma memória vai à voz (`da_voz`), na instrução da ligação.
 module Autonomia::Agents::Operate::MemoriaDoTurno
   ULTIMA_LIGACAO = 'ultima_ligacao'.freeze
   ROTULO_DA_LIGACAO = 'Última ligação, em outra conversa'.freeze
@@ -65,7 +65,7 @@ module Autonomia::Agents::Operate::MemoriaDoTurno
     linha_do_tempo = ::Autonomia::Agents::LinhaDoTempo
     texto = linha_do_tempo.linha(call, linha_do_tempo.nomes_dos_agentes([call], conversation.account_id, agent))
     ::Crm::Memoria::Leitor::Linha.new(id: nil, chave: ULTIMA_LIGACAO, rotulo: ROTULO_DA_LIGACAO, valor: texto.truncate(MAX_DA_LIGACAO),
-                                      origem: :sistema, em: call.created_at, message_id: nil, card_id: nil,
+                                      origem: :ligacao, em: call.created_at, message_id: nil, card_id: nil,
                                       status: call.created_at > VIGENTE_DA_LIGACAO.ago ? :vigente : :vencido)
   end
 

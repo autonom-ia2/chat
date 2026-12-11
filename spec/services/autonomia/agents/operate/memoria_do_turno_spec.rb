@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #3713: quem volta numa conversa nova encontra o que ficou combinado na última ligação, no bloco "antes desta
-# conversa", como linha do sistema (nunca fato gravado nem "cliente informou", #3637); e a voz recebe a mesma memória.
+# conversa", como resumo de ligação (nunca fato gravado nem "cliente informou", #3637); e a voz recebe a mesma memória.
 RSpec.describe Autonomia::Agents::Operate::MemoriaDoTurno do
   let(:account) { conta_da_fase2 }
   let(:inbox) do
@@ -27,13 +27,13 @@ RSpec.describe Autonomia::Agents::Operate::MemoriaDoTurno do
 
   before { memoria_do_crm(leitura_da_memoria(antes: [produto])) }
 
-  it 'a última ligação de outra conversa vai no "antes", depois dos fatos, como sistema e com o combinado' do
+  it 'a última ligação de outra conversa vai no "antes", depois dos fatos, como resumo de ligação e com o combinado' do
     ligacao(anterior, ha_dias: 2)
 
     blocos = described_class.blocos(conversation: conversation, agent: bia)
 
     expect(blocos.antes).to include('higienização de 2 splits')
-    expect(ultima_linha_do_antes).to include('o_que' => 'Última ligação, em outra conversa', 'origem' => 'sistema', 'situacao' => 'vigente')
+    expect(ultima_linha_do_antes).to include('o_que' => 'Última ligação, em outra conversa', 'origem' => 'resumo de ligação', 'situacao' => 'vigente')
     expect(ultima_linha_do_antes['valor']).to eq('Ligação do cliente, atendida por você (6 min). O cliente quis: "Remarcar a visita". ' \
                                                  'Ficou combinado: "Visita no sábado, dia 19, às 9h".')
     expect(blocos.ids).to eq([77])
