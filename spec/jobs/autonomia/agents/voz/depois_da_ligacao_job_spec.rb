@@ -81,6 +81,24 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
+  # #3642 PR 0: na Lia e no contratado o resumo do pedido já foi por escrito durante a ligação; o combinado não vai de novo.
+  describe 'com o combinado, a opção ligada e um contratado (#3642)' do
+    let(:meta) { { combinado => 'cotação de viagem para Portugal, 2 adultos' } }
+
+    before do
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      bia.update!(config: bia.config.merge('contratado' => marca, 'calls' => { 'inbound' => true, 'escreve_depois' => true }))
+    end
+
+    it 'nada vai ao cliente: o resumo já saiu na ligação' do
+      rodar
+
+      expect(publicas).to be_empty
+      expect(queries_da_lia).to be_empty
+      expect(estado).to eq('nada_a_dizer')
+    end
+  end
+
   describe 'com o combinado e a opção escreve_depois desligada (o padrão)' do
     let(:meta) { { combinado => 'visita amanhã às 10h' } }
 

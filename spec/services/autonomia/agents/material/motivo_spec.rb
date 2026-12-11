@@ -33,6 +33,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       'docx_too_large' => 'grande_demais',
       'xlsx_too_large' => 'grande_demais',
       'pdf_parse_failed: header missing' => 'arquivo_estragado',
+      'pdf_protegido' => 'pdf_protegido',
       'invalid_json: unexpected token' => 'arquivo_estragado',
       'unsupported_format: pdf_support_unavailable' => 'erro_nosso',
       'unsupported_format: unsupported_source_type: rar' => 'arquivo_estragado',

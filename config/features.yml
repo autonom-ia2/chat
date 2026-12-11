@@ -1636,3 +1636,16 @@
   display_name: Configurações › Conectar o WhatsApp oficial no desenho novo
   enabled: false
   column: feature_flags_ext_3
+# #3669 Canal conectado: com a flag, a tela de um canal (Configurações › Canais de atendimento › o canal) ganha a moldura
+# da casa: voltar, topo escuro com o selo e o problema numa frase com um passo, e um menu de partes (pílulas no celular)
+# no lugar das abas. A primeira parte é a Visão geral (como o canal está e o resumo de cada parte); as outras partes
+# chegam nos PRs seguintes da #3669 e, até lá, mostram as abas de hoje dentro da moldura. Desligada: a tela de sempre.
+# Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do
+# Rodrigo, depois do último PR da #3669.
+# Posição 10 da feature_flags_ext_3 (1 << 9 = 512), reservada pela Orquestração Ultra: a 9 é da
+# conectar_whatsapp_oficial_novo (#3651 PR 2), e a entrada dela acima é a mesma do PR dela, para os bits não trocarem
+# se este entrar antes.
+- name: canal_conectado_novo
+  display_name: Configurações › tela do canal no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
