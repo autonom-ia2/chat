@@ -4,7 +4,10 @@
     "SUBTITLE": "Connect the brokerage's AGGER account and link the Quoting Agent to your inboxes.",
     "TABS": {
       "CONNECTIONS": "Connections",
-      "AGENT": "Agent"
+      "AGENT": "Agent",
+      "ROTULO": "Quote sections",
+      "CONEXAO_NOVA": "Aggilizador connection",
+      "AGENTE_NOVO": "Quote Agent"
     },
     "CONNECTION": {
       "PROVIDER_AGGER": "AGGER · Aggilizador",
@@ -175,6 +178,54 @@
         "NO_CHANNEL": "{name} is not in any channel yet, so it does not quote for anyone. Choose where it answers to start.",
         "ASK_ADMIN": "{name} is not answering anyone yet. Ask whoever manages the account to choose where {name} answers."
       }
+    },
+    "AGENTE_NOVO": {
+      "TOPO": {
+        "ROTULO": "Quotes · Quote Agent",
+        "TITULO": "Quote Agent",
+        "COTANDO": "{nome} is quoting {n} product | {nome} is quoting {n} products",
+        "NAO_ABRIU": "We couldn't open the Quote Agent right now",
+        "ATENDE_EM": "Answers on the {canal} channel",
+        "ATENDE_EM_VARIOS": "Answers on the {canal} channel and {n} more | Answers on the {canal} channel and {n} more"
+      },
+      "SELO": {
+        "COTANDO": "Quoting"
+      },
+      "CARREGANDO": "Loading the Quote Agent…",
+      "NAO_ABRIU": {
+        "TITULO": "This doesn't turn off or change the agent",
+        "TEXTO": "Try opening it again.",
+        "ABRIR_DE_NOVO": "Open again",
+        "DE_NOVO": "Still not opening?",
+        "AJUDA": "Ask support for help"
+      },
+      "INDO": {
+        "TITULO": "How {nome} is doing",
+        "ONDE": "Where it answers",
+        "NUM_CANAL": "On a channel of this account",
+        "ONDE_TEXTO": "Customers talk to {nome} here.",
+        "MUDAR": "Change where it answers",
+        "PERIODO": "Last 30 days",
+        "COTACOES": "{n} quote | {n} quotes",
+        "COTACOES_TEXTO": "Quotes made in this account in the last 30 days.",
+        "NENHUMA": "No quotes in the last 30 days",
+        "NENHUMA_TEXTO": "Quotes made in this account show up here.",
+        "SEM_LEITURA": "We couldn't read the quotes right now",
+        "SEM_LEITURA_TEXTO": "This doesn't change what {nome} does. The number comes back when you open this screen again."
+      },
+      "COTA": {
+        "TITULO": "What {nome} quotes",
+        "TEXTO": "With your insurers on Aggilizador."
+      },
+      "ATENDE": {
+        "TITULO": "How {nome} answers",
+        "TEXTO": "What the agent says about the brokerage, how it answers, your team's hours and the questions."
+      },
+      "RODAPE": {
+        "TEXTO": "To pause {nome} or see the conversations, open the agent's page.",
+        "ABRIR": "Open {nome}'s page"
+      },
+      "SALVO": "Done. Your change was saved and applies to {nome}'s next replies."
     }
   }
 }

@@ -19,6 +19,9 @@ const props = defineProps({
   nome: { type: String, required: true },
   // Sem ela, as linhas ficam sem "Alterar", e o bloco diz a quem pedir (#3574: sempre que o "Alterar" some).
   podeGerenciar: { type: Boolean, default: false },
+  // #3704 — a aba Cotação › Agente dá ao bloco o nome do desenho novo ("Como {nome} atende"). Vazio, o de sempre.
+  titulo: { type: String, default: '' },
+  texto: { type: String, default: '' },
 });
 
 const emit = defineEmits(['alterar']);
@@ -59,10 +62,10 @@ const jeitoTexto = computed(() =>
       id="corretora-e-equipe-titulo"
       class="m-0 text-lg font-semibold text-n-slate-12"
     >
-      {{ t(`${NS}.TITULO`) }}
+      {{ titulo || t(`${NS}.TITULO`) }}
     </h2>
     <p class="m-0 text-sm text-n-slate-11">
-      {{ t(`${NS}.TEXTO`, { nome }) }}
+      {{ texto || t(`${NS}.TEXTO`, { nome }) }}
     </p>
     <p
       v-if="!podeGerenciar"

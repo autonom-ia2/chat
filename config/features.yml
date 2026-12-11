@@ -1627,3 +1627,12 @@
   display_name: Agentes › ligações de voz pelo GPT-Live
   enabled: false
   column: feature_flags_ext_3
+# #3703 + #3704 Cotação no desenho novo: as abas Conexão com o Aggilizador e Agente de Cotação com o topo escuro da casa
+# (a frase do estado, um passo só) e as abas logo abaixo. Uma flag só para as duas abas, que sobem juntas. Desligada: a
+# tela Cotação de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta,
+# com o OK do Rodrigo.
+# Posição 10 da feature_flags_ext_3 (1 << 9 = 512), a confirmar pela Orquestração.
+- name: cotacao_tela_nova
+  display_name: Cotação › Conexão e Agente de Cotação no desenho novo
+  enabled: false
+  column: feature_flags_ext_3

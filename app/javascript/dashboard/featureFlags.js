@@ -128,6 +128,8 @@ export const FEATURE_FLAGS = {
   ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
   // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
   CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
+  // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
+  COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',
