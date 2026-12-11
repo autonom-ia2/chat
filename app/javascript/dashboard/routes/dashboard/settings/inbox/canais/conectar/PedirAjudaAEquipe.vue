@@ -10,6 +10,7 @@ import { soDigitosDoTelefone } from 'dashboard/components-next/conversa-canal/ma
 import AvisoDoEndereco from '../adicionar/AvisoDoEndereco.vue';
 import { abrirEmail } from '../adicionar/abrirEmail';
 import BotaoDaJornada from './BotaoDaJornada.vue';
+import { ehDoOficial } from './jornada';
 
 const props = defineProps({
   // Chave em CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO: o que aconteceu, para a equipe não precisar perguntar.
@@ -21,6 +22,8 @@ const props = defineProps({
   // Um link discreto no pé do quadro, em vez de botão.
   discreto: { type: Boolean, default: false },
   principal: { type: Boolean, default: false },
+  // #3651 PR 2: o pedido é do WhatsApp oficial. Com o canal criado, o tipo vem dele.
+  oficial: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -34,6 +37,13 @@ const endereco = computed(
   () => globalConfig.value?.whatsappConnectionHelpEmail?.trim() || ''
 );
 const pediu = ref(false);
+const doOficial = computed(() => props.oficial || ehDoOficial(props.caixa));
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const ta = (chave, valores) =>
+  t(
+    `CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.${doOficial.value ? 'OFICIAL.' : ''}${chave}`,
+    valores
+  );
 
 const pedir = () => {
   const conta = route.params.accountId;
@@ -42,10 +52,13 @@ const pedir = () => {
     return;
   }
   const digitos = soDigitosDoTelefone(
-    props.numero || props.caixa?.waha_phone_number || ''
+    props.numero ||
+      props.caixa?.waha_phone_number ||
+      props.caixa?.phone_number ||
+      ''
   );
   const linhas = [
-    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.INTRO'),
+    ta('INTRO'),
     '',
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE', {
       // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -72,7 +85,7 @@ const pedir = () => {
       quem: currentUser.value?.available_name || currentUser.value?.name || '',
     }),
   ];
-  const assunto = t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ASSUNTO', { conta });
+  const assunto = ta('ASSUNTO', { conta });
   // O "+" do número e as quebras de linha só chegam inteiros codificados.
   abrirEmail(
     `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`

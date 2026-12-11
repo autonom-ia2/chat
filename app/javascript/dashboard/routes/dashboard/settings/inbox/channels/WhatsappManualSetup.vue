@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, inject, nextTick, reactive, ref } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -14,6 +14,14 @@ import { useAlert } from 'dashboard/composables';
 import { useBranding } from 'shared/composables/useBranding';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import ManualSetupVideo from './whatsapp/ManualSetupVideo.vue';
+
+// #3651 PR 2: dentro da jornada nova do WhatsApp oficial, a moldura já traz o título, o fim leva a "Quem atende" e o
+// voltar do primeiro passo vai para onde vai o voltar da moldura (lá não existe mais a lista de provedores).
+defineProps({
+  semCabecalho: { type: Boolean, default: false },
+});
+const destinoDoCanalCriado = inject('destinoDoCanalCriado', null);
+const voltarDaJornada = inject('voltarDaJornada', null);
 
 const { t } = useI18n();
 const { replaceInstallationName } = useBranding();
@@ -167,11 +175,13 @@ const setStep = step => {
 };
 
 const returnToProviders = () => {
-  router.push({
-    name: route.name,
-    params: route.params,
-    query: {},
-  });
+  router.push(
+    voltarDaJornada?.value || {
+      name: route.name,
+      params: route.params,
+      query: {},
+    }
+  );
 };
 
 const goBack = () => {
@@ -301,10 +311,14 @@ const retryWebhookSetup = async () => {
 
 const continueToAgents = async () => {
   await store.dispatch('inboxes/get');
-  router.replace({
-    name: 'settings_inboxes_add_agents',
-    params: { page: 'new', inbox_id: inboxId.value },
-  });
+  router.replace(
+    destinoDoCanalCriado
+      ? destinoDoCanalCriado(inboxId.value)
+      : {
+          name: 'settings_inboxes_add_agents',
+          params: { page: 'new', inbox_id: inboxId.value },
+        }
+  );
 };
 </script>
 
@@ -313,7 +327,7 @@ const continueToAgents = async () => {
     ref="setupRoot"
     class="mx-auto flex w-full max-w-6xl flex-col gap-4 py-2"
   >
-    <div class="px-1">
+    <div v-if="!semCabecalho" class="px-1">
       <div class="min-w-0 flex-1">
         <h1 class="text-heading-1 text-n-slate-12">
           {{ t('INBOX_MGMT.ADD.WHATSAPP.MANUAL_SETUP.HEADER.TITLE') }}

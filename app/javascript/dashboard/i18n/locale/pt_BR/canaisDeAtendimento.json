@@ -323,7 +323,20 @@
           "NAO_CONFERE": "o WhatsApp gravado no canal precisa ser conferido",
           "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
           "SISTEMA_FORA": "o sistema de conexão não respondeu na hora de criar o canal",
-          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende"
+          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende",
+          "FACEBOOK_FORA": "o caminho pelo Facebook está fora do ar",
+          "FACEBOOK_NAO_CARREGOU": "a janela do Facebook não carregou",
+          "SEM_FACEBOOK": "não tenho o Facebook da empresa",
+          "FACEBOOK_NAO_CONFIRMOU": "o Facebook não confirmou a conexão",
+          "FACEBOOK_RECUSOU": "o Facebook não liberou a conexão",
+          "NAO_TERMINOU_AQUI": "o Facebook liberou, mas a conexão não terminou",
+          "NUMERO_EM_OUTRO_CANAL": "o número já está conectado em um canal que não achei",
+          "TWILIO_NAO_CONFERE": "a Twilio não aceitou os dados",
+          "TWILIO_ENDERECO": "preciso de ajuda com o endereço para colar na Twilio"
+        },
+        "OFICIAL": {
+          "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda para conectar o WhatsApp oficial."
         }
       },
       "NUMERO": {
@@ -586,6 +599,20 @@
           "TITULO": "Não deu para salvar quem atende",
           "TEXTO": "Suas marcações continuam aqui. Toque em Tentar de novo.",
           "BOTAO": "Tentar de novo"
+        },
+        "OFICIAL": {
+          "CONECTOU": {
+            "TITULO": "WhatsApp oficial conectado",
+            "TEXTO": "O número já está ligado à sua conta. As mensagens novas dos clientes chegam aqui."
+          },
+          "CONFERIU": {
+            "TITULO": "Os dados da Twilio conferem",
+            "TEXTO": "O número foi ligado à sua conta. No fim, mostramos um passo que só dá para fazer no painel da Twilio."
+          },
+          "FALTA_REGISTRO": {
+            "TITULO": "Falta concluir o cadastro do número",
+            "TEXTO": "Você pode deixar a equipe escolhida agora. No fim, mostramos como concluir."
+          }
         }
       },
       "PRONTO": {
@@ -630,6 +657,10 @@
           "AJUSTAR": {
             "TITULO": "Ajustar o canal",
             "TEXTO": "Horário de atendimento, saudação e nome."
+          },
+          "MODELO": {
+            "TITULO": "Criar uma mensagem pronta",
+            "TEXTO": "Para chamar primeiro um cliente que não te escreveu nas últimas 24 horas, o WhatsApp exige uma mensagem pronta aprovada por ele."
           }
         },
         "SEM_EQUIPE": {
@@ -646,6 +677,204 @@
           "VER": "Ver o que fazer",
           "APOIO": "O canal está criado. As mensagens só chegam depois que o bloqueio acabar.",
           "APOIO_DOIS": "O canal está criado. Falta resolver o bloqueio e escolher quem atende."
+        },
+        "OFICIAL": {
+          "REGISTRO": {
+            "TITULO": "Quase lá. Falta concluir o cadastro do número",
+            "APOIO": "O canal está criado. O Facebook ainda pede para concluir o cadastro do número.",
+            "APOIO_DOIS": "O canal está criado. Faltam dois passos: concluir o cadastro do número e escolher quem atende.",
+            "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+            "AVISO_TEXTO": "Toque em Concluir o cadastro e entre com o Facebook de novo. Leva um minuto.",
+            "VER": "Concluir o cadastro"
+          },
+          "DO_APLICATIVO": {
+            "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
+            "TEXTO": "Pode levar alguns minutos. Abra o WhatsApp Business no celular pelo menos a cada 14 dias: parado por mais tempo, ele se desliga daqui."
+          },
+          "TWILIO": {
+            "TITULO": "Falta um passo para receber mensagens",
+            "APOIO": "Você já consegue enviar. As mensagens dos clientes só chegam aqui depois deste passo.",
+            "COLE": {
+              "TITULO": "Cole este endereço no painel da Twilio",
+              "TEXTO": "No número do WhatsApp, no campo \"When a message comes in\". Depois salve lá.",
+              "COPIAR": "Copiar",
+              "COPIADO": "Copiado",
+              "COPIADO_TEXTO": "Endereço copiado. Agora cole no painel da Twilio."
+            },
+            "SEM_ENDERECO": {
+              "TITULO": "Não achamos o endereço para colar na Twilio",
+              "TEXTO": "O canal está criado, mas sem este endereço as mensagens dos clientes não chegam. Peça ajuda ao suporte: eles mandam o endereço certo."
+            },
+            "JA_COLEI": "Já colei. Fazer um teste",
+            "TESTE": {
+              "TITULO": "Vamos ver se as mensagens chegam",
+              "APOIO": "É o jeito de ter certeza de que o passo deu certo.",
+              "PASSO_1": "De outro celular, mande um \"oi\" para {numero}.",
+              "PASSO_2": "Abra Conversas. A mensagem deve aparecer em alguns segundos.",
+              "ABRIR": "Abrir Conversas",
+              "NAO_CHEGOU": "Não chegou. Ver o passo de novo"
+            }
+          }
+        }
+      },
+      "OFICIAL": {
+        "TITULO": "Conecte o WhatsApp da sua empresa",
+        "VOLTAR_AO_FACEBOOK": "Entrar com o Facebook",
+        "VER_CANAIS": "Ver meus canais",
+        "TENTAR_DE_NOVO": "Tentar de novo",
+        "INICIO": {
+          "APOIO": "Você entra com o Facebook e escolhe o número. O resto a gente configura.",
+          "ENTRE": "Entre com o Facebook da empresa",
+          "QUEM": "Use o Facebook de quem cuida da página ou dos anúncios da empresa.",
+          "ABRE": "Abre uma janela do Facebook, aqui mesmo.",
+          "ESCOLHE": "Você escolhe a empresa e o número de WhatsApp.",
+          "VOLTA": "A janela fecha e você volta para cá, já conectado.",
+          "BOTAO": "Continuar com o Facebook"
+        },
+        "ANTES": {
+          "TITULO": "Antes de continuar, veja onde este número está hoje:",
+          "BUSINESS": {
+            "PERGUNTA": "No WhatsApp Business do celular?",
+            "RESPOSTA": "Ele continua funcionando lá, e as conversas dos últimos 6 meses podem vir para cá. Só as listas de transmissão e as mensagens temporárias param."
+          },
+          "COMUM": {
+            "PERGUNTA": "No WhatsApp comum?",
+            "RESPOSTA": "Antes, instale o WhatsApp Business no celular e entre nele com este número. Se o Facebook pedir para apagar a conta do WhatsApp, não apague: as conversas se perdem."
+          },
+          "NOVO": {
+            "PERGUNTA": "Nunca teve WhatsApp?",
+            "RESPOSTA": "Na janela do Facebook, chega um código por SMS ou por ligação."
+          },
+          "USAR_O_DO_CELULAR": "Prefere não mexer no número? Use o WhatsApp do celular"
+        },
+        "JANELA": {
+          "TITULO_DA_TELA": "Termine na janela do Facebook",
+          "APOIO": "Esta tela fica esperando por você.",
+          "AVISO_TITULO": "Esperando você escolher o número",
+          "AVISO_TEXTO": "A janela do Facebook abriu por cima desta tela. Quando você terminar lá, seguimos sozinhos. Se fechar a janela sem querer, avisamos aqui."
+        },
+        "CONECTANDO": {
+          "TITULO_DA_TELA": "Conectando o número",
+          "APOIO": "Leva alguns segundos.",
+          "AVISO_TITULO": "Ligando o número à sua conta",
+          "AVISO_TEXTO": "O Facebook já liberou. Não feche esta tela."
+        },
+        "CONFERINDO": {
+          "APOIO": "Você fez a sua parte. Falta a confirmação chegar.",
+          "AVISO_TITULO": "Conferindo com o Facebook",
+          "AVISO_TEXTO": "Leva até um minuto. Se o número já foi conectado, esta tela segue em frente sem você tocar em nada."
+        },
+        "NAO_CONFIRMOU": {
+          "APOIO": "Nada ficou pela metade aqui.",
+          "AVISO_TITULO": "O Facebook não confirmou a conexão",
+          "AVISO_TEXTO": "Tente de novo. Se o número já estiver conectado, avisamos em vez de criar outro canal.",
+          "BOTAO": "Tentar de novo"
+        },
+        "FECHOU": {
+          "APOIO": "Nada foi criado. É só abrir de novo.",
+          "AVISO_TITULO": "A janela do Facebook fechou antes do fim",
+          "AVISO_TEXTO": "Se a janela nem apareceu, o navegador pode ter bloqueado. Procure o aviso de janela bloqueada perto do endereço do site e escolha permitir.",
+          "BOTAO": "Abrir a janela de novo",
+          "SEM_FACEBOOK": "Não tem o Facebook da empresa? Peça a quem cuida da página para entrar aqui e fazer este passo."
+        },
+        "FALHOU": {
+          "APOIO": "Nada foi criado. Você pode tentar de novo.",
+          "AVISO_TITULO": "Não deu para conectar este número",
+          "AVISO_TEXTO": "O Facebook não liberou a conexão. O mais comum: o Facebook usado não administra a empresa. Entre com o Facebook de quem cuida da empresa e tente de novo.",
+          "VER_RESPOSTA": "Ver o que o Facebook respondeu"
+        },
+        "NAO_TERMINOU": {
+          "APOIO": "Nada foi criado. Você pode tentar de novo.",
+          "AVISO_TITULO": "O Facebook liberou, mas a conexão não terminou aqui",
+          "AVISO_TEXTO": "Tente de novo: a janela abre outra vez e você escolhe o mesmo número. Se acontecer de novo, peça ajuda ao suporte.",
+          "VER_RESPOSTA": "Ver o que aconteceu"
+        },
+        "REPETIDO": {
+          "APOIO": "Nada foi criado.",
+          "AVISO_TITULO": "O número {numero} já está conectado em um canal",
+          "AVISO_TITULO_SEM_NUMERO": "Este número já está conectado em um canal",
+          "AVISO_TEXTO": "Um número só funciona em um canal por vez. Veja se ele já está na sua lista de canais, ou escolha outro número no Facebook.",
+          "OUTRO_NUMERO": "Escolher outro número",
+          "OUTRA_CONTA": "Não achou o número na sua lista? Ele pode estar em outra conta."
+        },
+        "SEM_FACEBOOK": {
+          "APOIO": "Falta a janela do Facebook carregar.",
+          "AVISO_TITULO": "A janela do Facebook não carregou",
+          "AVISO_TEXTO": "Confira a internet. Se o navegador tiver um bloqueador de anúncios, libere este site e toque em Carregar de novo.",
+          "BOTAO": "Carregar de novo"
+        },
+        "FORA_DO_AR": {
+          "APOIO": "O caminho pelo Facebook está fora do ar agora.",
+          "AVISO_TITULO": "Por enquanto, não dá para entrar com o Facebook",
+          "AVISO_TEXTO": "O problema é do lado do Facebook, não do seu. Tente mais tarde ou peça ajuda ao suporte."
+        },
+        "OUTRO_JEITO": {
+          "BOTAO": "Conectar de outro jeito",
+          "APOIO": "Só para quem já tem os dados em mãos. Na dúvida, use o botão do Facebook.",
+          "META": {
+            "TITULO": "Já tenho os dados da Meta",
+            "TEXTO": "A Meta é a empresa do Facebook. Para quem criou o aplicativo lá e tem os códigos."
+          },
+          "TWILIO": {
+            "TITULO": "Meu número é da Twilio",
+            "TEXTO": "Para quem contratou o WhatsApp pela Twilio."
+          }
+        },
+        "META": {
+          "TITULO": "Conectar com os dados da Meta",
+          "APOIO": "Para quem já criou o aplicativo na Meta, a empresa do Facebook. Os nomes dos campos são os mesmos da tela da Meta.",
+          "FORA_DO_AR": {
+            "TITULO": "O caminho pelo Facebook está fora do ar agora",
+            "TEXTO": "Por aqui só conecta o número que já usa o WhatsApp oficial. Número que está no WhatsApp Business do celular precisa esperar o Facebook voltar."
+          }
+        },
+        "TWILIO": {
+          "TITULO": "Conectar o número da Twilio",
+          "APOIO": "Para quem contratou o WhatsApp pela Twilio. Os dados estão no painel de lá.",
+          "COPIE": "Copie da Twilio e cole aqui",
+          "COPIE_APOIO": "Os nomes abaixo são os mesmos do painel da Twilio.",
+          "NOME": {
+            "ROTULO": "Nome do canal",
+            "EXEMPLO": "Ex.: Vendas",
+            "AJUDA": "Só a sua equipe vê este nome.",
+            "FALTA": "Dê um nome ao canal."
+          },
+          "TELEFONE": {
+            "ROTULO": "Número do WhatsApp na Twilio",
+            "PAIS": "País do número",
+            "AJUDA": "O número que a Twilio deu para o WhatsApp.",
+            "FALTA": "Digite o número completo, com o DDD."
+          },
+          "ACCOUNT_SID": {
+            "ROTULO": "Account SID",
+            "EXEMPLO": "Começa com AC"
+          },
+          "AUTH_TOKEN": {
+            "ROTULO": "Auth Token",
+            "ROTULO_API_KEY": "API Key Secret",
+            "EXEMPLO": "Fica ao lado do Account SID"
+          },
+          "SERVICO": {
+            "TITULO": "Usar um Messaging Service",
+            "TEXTO": "Se a Twilio envia por um Messaging Service, o número fica nele e aqui vai o código do serviço.",
+            "ROTULO": "Messaging Service SID",
+            "EXEMPLO": "Começa com MG"
+          },
+          "API_KEY": {
+            "TITULO": "Entrar com uma API Key",
+            "TEXTO": "Para quem não usa o Auth Token principal da conta da Twilio.",
+            "ROTULO": "API Key SID",
+            "EXEMPLO": "Começa com SK"
+          },
+          "MAIS_OPCOES": "Mais opções da Twilio",
+          "FALTA_CAMPO": "Copie este dado do painel da Twilio.",
+          "FALTA_ALGUM": "Falta preencher os campos marcados.",
+          "NAO_CRIOU": {
+            "TITULO": "A Twilio não aceitou estes dados",
+            "TEXTO": "Confira no painel da Twilio se o Account SID e o Auth Token foram copiados inteiros, e toque em Conferir e continuar de novo.",
+            "VER_RESPOSTA": "Ver o que a Twilio respondeu"
+          },
+          "CONTINUAR": "Conferir e continuar"
         }
       }
     }

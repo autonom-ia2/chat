@@ -1,7 +1,9 @@
 <script setup>
 // #3651 — Pronto: o que ficou ligado (o canal, o número e quem atende) e um botão principal só, "Ver as conversas". O
 // resto é opcional e fica embaixo. Quem terminou sem ler o QR Code vê outra tela: a última etapa não ganha o ✓, o título
-// diz o que falta e o botão principal leva de volta ao QR Code.
+// diz o que falta e o botão principal leva de volta ao QR Code. #3651 PR 2: no WhatsApp oficial não há QR Code. O que
+// pode faltar é o registro do número que a Meta ainda pede (o botão leva às configurações do canal, que pedem entrar com
+// o Facebook de novo); a Twilio tem a tela própria, com o endereço para colar no painel de lá.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -16,6 +18,8 @@ import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
 import BotaoDaJornada from './BotaoDaJornada.vue';
 import SemCanal from './SemCanal.vue';
+import ProntoDaTwilio from './ProntoDaTwilio.vue';
+import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
 
 const { t, locale } = useI18n();
@@ -24,6 +28,7 @@ const {
   accountId,
   inboxId,
   caixa,
+  oficial,
   buscando,
   falhou,
   buscarCanais,
@@ -35,6 +40,14 @@ const tk = (chave, valores) =>
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`, valores);
 
 const eu = useMapGetter('getCurrentUser');
+const twilio = computed(
+  () => oficial.value && caixa.value?.channel_type === INBOX_TYPES.TWILIO
+);
+// O número veio do WhatsApp Business do celular (o Facebook disse): as conversas de lá estão vindo, e o aplicativo precisa
+// ser aberto de vez em quando. Só quem administra a conta recebe esse dado do canal.
+const doAplicativo = computed(
+  () => !!caixa.value?.provider_config?.signup_is_coexistence
+);
 const conexao = computed(() => conexaoDoCanal(caixa.value));
 const conectado = computed(() => conexao.value === 'conectado');
 // Número bloqueado pelo WhatsApp ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão
@@ -43,6 +56,7 @@ const bloqueado = computed(() => conexao.value === 'bloqueado');
 const parada = computed(() => bloqueado.value || conexao.value === 'parada');
 // 'FALTA' (ler o QR Code), 'BLOQUEADO' ou 'PARADA': o grupo de textos do que falta para conectar.
 const oQueFalta = computed(() => {
+  if (oficial.value) return 'OFICIAL.REGISTRO';
   if (bloqueado.value) return 'BLOQUEADO';
   return parada.value ? 'PARADA' : 'FALTA';
 });
@@ -112,19 +126,42 @@ const configuracoes = aba => ({
     ...(aba ? { tab: aba } : {}),
   },
 });
-const proximos = computed(() => [
-  { chave: 'TESTE', icone: 'i-lucide-send', destino: verConversas.value },
-  {
-    chave: 'ANTIGAS',
-    icone: 'i-lucide-history',
-    destino: configuracoes('connection'),
-  },
-  {
-    chave: 'AJUSTAR',
-    icone: 'i-lucide-sliders-horizontal',
-    destino: configuracoes(),
-  },
-]);
+// O que fazer no oficial em vez de trazer conversas antigas: a mensagem pronta, que o WhatsApp exige para chamar quem
+// não escreveu nas últimas 24 horas. A tela dela é só de quem administra a conta.
+const papel = useMapGetter('getCurrentRole');
+const admin = computed(() => papel.value === 'administrator');
+const doMeio = computed(() => {
+  if (!oficial.value)
+    return {
+      chave: 'ANTIGAS',
+      icone: 'i-lucide-history',
+      destino: configuracoes('connection'),
+    };
+  if (!admin.value) return null;
+  return {
+    chave: 'MODELO',
+    icone: 'i-lucide-file-text',
+    destino: {
+      name: 'settings_templates',
+      params: { accountId: accountId.value },
+    },
+  };
+});
+const proximos = computed(() =>
+  [
+    { chave: 'TESTE', icone: 'i-lucide-send', destino: verConversas.value },
+    doMeio.value,
+    {
+      chave: 'AJUSTAR',
+      icone: 'i-lucide-sliders-horizontal',
+      destino: configuracoes(),
+    },
+  ].filter(Boolean)
+);
+// Onde resolver o que falta: no celular, a tela do QR Code; no oficial, as configurações do canal.
+const ondeResolver = computed(() =>
+  oficial.value ? configuracoes() : rotaDoPasso(route, ROTAS.CONECTAR)
+);
 </script>
 
 <template>
@@ -137,10 +174,18 @@ const proximos = computed(() => [
     :lista-de-canais="listaDeCanais"
     @tentar="buscarCanais"
   />
+  <ProntoDaTwilio
+    v-else-if="twilio"
+    :caixa="caixa"
+    :numero="numero"
+    :quem-atende="quemAtende"
+    :sem-equipe="semEquipe"
+  />
   <MolduraDaJornada
     v-else
     :passo="conectado && !semEquipe ? 4 : 3"
     :titulo="titulo"
+    :oficial="oficial"
     :pendentes="pendentes"
   >
     <template #apoio>
@@ -159,8 +204,11 @@ const proximos = computed(() => [
         alerta
         :tom="bloqueado ? 'rubi' : 'ambar'"
         :icone="
-          { FALTA: 'i-lucide-qr-code', PARADA: 'i-lucide-unplug' }[oQueFalta] ||
-          ''
+          {
+            FALTA: 'i-lucide-qr-code',
+            PARADA: 'i-lucide-unplug',
+            'OFICIAL.REGISTRO': 'i-lucide-unplug',
+          }[oQueFalta] || ''
         "
         :titulo="tk(`${oQueFalta}.AVISO_TITULO`)"
         :texto="tk(`${oQueFalta}.AVISO_TEXTO`)"
@@ -172,6 +220,14 @@ const proximos = computed(() => [
         icone="i-lucide-users"
         :titulo="tk('SEM_EQUIPE.AVISO_TITULO')"
         :texto="tk('SEM_EQUIPE.AVISO_TEXTO')"
+      />
+      <AvisoDaJornada
+        v-if="conectado && doAplicativo"
+        data-do-aplicativo
+        tom="azul"
+        icone="i-lucide-smartphone"
+        :titulo="tk('OFICIAL.DO_APLICATIVO.TITULO')"
+        :texto="tk('OFICIAL.DO_APLICATIVO.TEXTO')"
       />
 
       <dl
@@ -233,7 +289,7 @@ const proximos = computed(() => [
             data-ler-agora
             :icone="parada ? '' : 'i-lucide-qr-code'"
             :seta="parada"
-            :para="rotaDoPasso(route, ROTAS.CONECTAR)"
+            :para="ondeResolver"
             :rotulo="parada ? tk(`${oQueFalta}.VER`) : tk('FALTA.LER_AGORA')"
           />
           <BotaoDaJornada
@@ -267,7 +323,10 @@ const proximos = computed(() => [
       >
         {{ tk('SE_QUISER') }}
       </h2>
-      <ul class="grid grid-cols-1 gap-3 p-0 m-0 list-none md:grid-cols-3">
+      <ul
+        class="grid grid-cols-1 gap-3 p-0 m-0 list-none"
+        :class="proximos.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'"
+      >
         <li v-for="item in proximos" :key="item.chave">
           <router-link
             :to="item.destino"

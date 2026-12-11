@@ -1,0 +1,218 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import QuemAtende from '../QuemAtende.vue';
+import CanalPronto from '../CanalPronto.vue';
+import WhatsappOficialPorta from '../WhatsappOficialPorta.vue';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { EU, criarLoja, destino, global } from './apoio';
+
+// #3651 PR 2 — Quem atende e Pronto com o WhatsApp oficial, e a porta que escolhe a jornada ou as telas de sempre.
+
+vi.mock('vue-i18n', async () => {
+  const { traduzir } = await import('./apoio');
+  return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
+});
+
+const { rota, replace, conta } = vi.hoisted(() => ({
+  rota: {
+    name: 'settings_inboxes_quem_atende',
+    params: { accountId: '7', inbox_id: '50' },
+    query: {},
+  },
+  replace: vi.fn(),
+  conta: { metaFora: false },
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: vi.fn(), replace }),
+}));
+vi.mock('../../../channels/Whatsapp.vue', () => ({
+  default: { template: '<p data-tela="antiga" />' },
+}));
+vi.mock('../ConectarPeloFacebook.vue', () => ({
+  default: {
+    props: ['foraDoAr'],
+    template: '<p data-tela="facebook" :data-fora="foraDoAr" />',
+  },
+}));
+vi.mock('../ConectarComDadosDaMeta.vue', () => ({
+  default: { template: '<p data-tela="meta" />' },
+}));
+vi.mock('../ConectarTwilio.vue', () => ({
+  default: { template: '<p data-tela="twilio" />' },
+}));
+vi.mock('dashboard/api/inboxMembers', () => ({
+  default: { show: vi.fn(), update: vi.fn() },
+}));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    isCloudFeatureEnabled: () => true,
+    isOnChatwootCloud: { value: false },
+    isMetaInboxCreationDisabled: { value: conta.metaFora },
+  }),
+}));
+
+const DA_META = {
+  id: 50,
+  name: 'Loja WhatsApp',
+  channel_type: 'Channel::Whatsapp',
+  phone_number: '+5511900000004',
+  provider_config: {},
+};
+const DA_TWILIO = {
+  id: 51,
+  name: 'Vendas Twilio',
+  channel_type: 'Channel::TwilioSms',
+  medium: 'whatsapp',
+  phone_number: '+5511900000005',
+  callback_webhook_url: 'https://app.exemplo.com.br/twilio/callback',
+};
+const estado = {};
+const montar = async (componente, stubs = {}) => {
+  const wrapper = mount(componente, {
+    global: global(criarLoja(estado), { Avatar: true, ...stubs }),
+  });
+  await flushPromises();
+  return wrapper;
+};
+
+beforeEach(() => {
+  estado.flag = true;
+  estado.flagOficial = true;
+  estado.papel = 'administrator';
+  estado.caixas = [{ ...DA_META }, { ...DA_TWILIO }];
+  replace.mockClear();
+  InboxMembersAPI.show.mockReset();
+  InboxMembersAPI.show.mockResolvedValue({ data: { payload: [EU] } });
+});
+
+describe('Quem atende no WhatsApp oficial', () => {
+  it('pelo Facebook ou pela Meta, diz que o WhatsApp oficial conectou', async () => {
+    rota.params.inbox_id = '50';
+    const wrapper = await montar(QuemAtende);
+    expect(wrapper.find('[data-conexao="CONECTOU"]').text()).toContain(
+      'WhatsApp oficial conectado'
+    );
+    expect(wrapper.text()).toContain('WhatsApp oficial');
+    expect(wrapper.text()).not.toContain('QR Code');
+  });
+
+  it('na Twilio, diz que os dados conferem e que falta um passo lá', async () => {
+    rota.params.inbox_id = '51';
+    const wrapper = await montar(QuemAtende);
+    expect(wrapper.find('[data-conexao="CONFERIU"]').text()).toContain(
+      'Os dados da Twilio conferem'
+    );
+  });
+
+  it('com a flag do oficial desligada, leva às configurações do canal', async () => {
+    rota.params.inbox_id = '50';
+    estado.flagOficial = false;
+    await montar(QuemAtende);
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inbox_show',
+      params: { accountId: 7, inboxId: 50 },
+    });
+  });
+});
+
+describe('Pronto no WhatsApp oficial', () => {
+  beforeEach(() => {
+    rota.name = 'settings_inboxes_pronto';
+  });
+
+  it('sugere a mensagem pronta no lugar de trazer conversas antigas', async () => {
+    rota.params.inbox_id = '50';
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('h1').text()).toBe(
+      'Pronto. Seu WhatsApp já atende por aqui'
+    );
+    const proximos = wrapper
+      .findAll('[data-proximo]')
+      .map(item => item.attributes('data-proximo'));
+    expect(proximos).toEqual(['TESTE', 'MODELO', 'AJUSTAR']);
+  });
+
+  it('quem não administra a conta não recebe o atalho da mensagem pronta', async () => {
+    rota.params.inbox_id = '50';
+    estado.papel = 'agent';
+    const wrapper = await montar(CanalPronto);
+    expect(
+      wrapper.findAll('[data-proximo]').map(i => i.attributes('data-proximo'))
+    ).toEqual(['TESTE', 'AJUSTAR']);
+  });
+
+  it('o número veio do WhatsApp Business: as conversas estão chegando e o lembrete dos 14 dias', async () => {
+    rota.params.inbox_id = '50';
+    estado.caixas[0].provider_config = { signup_is_coexistence: true };
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('[data-do-aplicativo]').text()).toContain(
+      'a cada 14 dias'
+    );
+  });
+
+  it('o Facebook ainda pede o cadastro do número: diz e leva às configurações', async () => {
+    rota.params.inbox_id = '50';
+    estado.caixas[0].reauthorization_required = true;
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Falta concluir o cadastro do número'
+    );
+    expect(destino(wrapper.find('[data-ler-agora]'))).toEqual({
+      name: 'settings_inbox_show',
+      params: { accountId: 7, inboxId: 50 },
+    });
+  });
+
+  it('na Twilio, falta colar o endereço; o teste pede a mensagem chegando', async () => {
+    rota.params.inbox_id = '51';
+    const wrapper = await montar(CanalPronto);
+    expect(wrapper.find('h1').text()).toBe(
+      'Falta um passo para receber mensagens'
+    );
+    expect(wrapper.find('[data-endereco-da-twilio]').text()).toContain(
+      'https://app.exemplo.com.br/twilio/callback'
+    );
+    expect(wrapper.find('[data-passo="falta"]').exists()).toBe(true);
+    await wrapper.find('[data-fazer-teste]').trigger('click');
+    expect(wrapper.find('h1').text()).toBe('Vamos ver se as mensagens chegam');
+    expect(wrapper.find('[data-teste]').text()).toContain('mande um "oi"');
+    expect(wrapper.find('[data-teste]').text()).toContain('0005');
+    await wrapper.find('[data-nao-chegou]').trigger('click');
+    expect(wrapper.find('[data-falta-um-passo]').exists()).toBe(true);
+  });
+});
+
+describe('WhatsappOficialPorta', () => {
+  const tela = async () =>
+    (await montar(WhatsappOficialPorta))
+      .find('[data-tela]')
+      .attributes('data-tela');
+
+  beforeEach(() => {
+    rota.name = 'settings_inboxes_page_channel';
+    rota.params = { accountId: '7', sub_page: 'whatsapp' };
+    rota.query = {};
+    conta.metaFora = false;
+    window.chatwootConfig = { whatsappAppId: '123' };
+  });
+
+  it('com a flag desligada, as telas de sempre', async () => {
+    estado.flagOficial = false;
+    expect(await tela()).toBe('antiga');
+  });
+
+  it('sem provedor, o Facebook; com provedor, o outro jeito escolhido', async () => {
+    expect(await tela()).toBe('facebook');
+    rota.query = { provider: 'whatsapp_manual' };
+    expect(await tela()).toBe('meta');
+    rota.query = { provider: 'twilio' };
+    expect(await tela()).toBe('twilio');
+    rota.query = { provider: '360dialog' };
+    expect(await tela()).toBe('antiga');
+  });
+
+  it('sem o aplicativo do Facebook na instalação, o principal são os dados da Meta', async () => {
+    window.chatwootConfig = { whatsappAppId: 'none' };
+    expect(await tela()).toBe('meta');
+  });
+});
