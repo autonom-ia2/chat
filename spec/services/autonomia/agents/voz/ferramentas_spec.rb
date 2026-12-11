@@ -431,12 +431,12 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       expect(ferramentas.espera('a_ferramenta')[:prazo]).to eq(espera::PRAZO)
     end
 
-    it 'a cotação lenta medida tem a janela dela e pode repetir; a emissão não repete' do
+    it 'a cotação lenta medida tem a janela dela e não roda duas ao mesmo tempo; a consulta da Universal repete' do
       com_a_ferramenta(native?: true, slug: 'cotar_seguro_auto', escreve?: true)
-      expect(ferramentas.espera('a_ferramenta')).to eq(janela: 20, prazo: espera::PRAZO, escreve: false)
-
-      com_a_ferramenta(native?: true, slug: 'gerar_proposta_seguro_auto', escreve?: true)
       expect(ferramentas.espera('a_ferramenta')).to eq(janela: 20, prazo: espera::PRAZO, escreve: true)
+
+      com_a_ferramenta(native?: true, slug: 'situacao_do_pagamento', escreve?: true)
+      expect(ferramentas.espera('a_ferramenta')).to eq(janela: espera::JANELA, prazo: espera::PRAZO, escreve: false)
     end
 
     it 'a HTTP do dono com o nome de uma nativa não pega a medida dela' do

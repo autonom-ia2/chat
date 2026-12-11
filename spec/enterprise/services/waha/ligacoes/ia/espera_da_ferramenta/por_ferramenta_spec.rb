@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #3642 A1 — a tabela da espera de cada nativa na ligação: só nativa que existe, janela entre a padrão e o teto, e a
-# emissão nunca repete.
+# cotação e a emissão nunca rodam duas ao mesmo tempo.
 RSpec.describe Waha::Ligacoes::Ia::EsperaDaFerramenta::PorFerramenta do
   let(:espera) { Waha::Ligacoes::Ia::EsperaDaFerramenta }
 
@@ -15,9 +15,8 @@ RSpec.describe Waha::Ligacoes::Ia::EsperaDaFerramenta::PorFerramenta do
     expect(janelas).to all(be > espera::JANELA).and all(be < espera::PRAZO)
   end
 
-  it 'a emissão nunca repete; a cotação repete' do
-    expect(described_class::MEDIDAS.select { |_, medida| medida[:repete] == false }.keys)
-      .to contain_exactly('gerar_proposta_seguro_viagem', 'gerar_proposta_seguro_auto')
-    expect(described_class::MEDIDAS.dig('cotar_seguro_auto', :repete)).to be(true)
+  it 'repetem só as consultas da Universal; cotação, plano e emissão esperam a anterior voltar' do
+    expect(described_class::MEDIDAS.select { |_, medida| medida[:repete] }.keys)
+      .to contain_exactly('situacao_do_pagamento', 'segunda_via_do_voucher')
   end
 end

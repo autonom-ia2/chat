@@ -2,19 +2,20 @@
 # `janela`: os segundos até a agente avisar que está demorando. A medida lenta no inventário de 11/12
 # (docs/ligacoes-whatsapp/voz-cotacao/inventario-ferramentas.md) tem a dela, para a cotação normal nunca ouvir "está
 # demorando"; sem medida, JANELA. `repete`: pode rodar de novo enquanto a anterior não voltou. Fora da tabela, repete só
-# a que lê (Bound#escreve? falso); a que escreve mas só abre uma consulta nova declara aqui. A emissão nunca repete.
+# a que lê (Bound#escreve? falso). A cotação e a escolha do plano não repetem: a anterior que terminasse depois viraria a
+# cotação vigente (a última gravada) com os dados velhos. A emissão nunca repete.
 module Waha::Ligacoes::Ia::EsperaDaFerramenta::PorFerramenta
   MEDIDAS = {
-    # cotação da Universal: p90 2,1 s, mas a cauda bateu os 40 s; cotar de novo só abre outra cotação.
-    'cotar_seguro_viagem' => { janela: 20, repete: true },
-    # compra; cancelando o carrinho anterior passa de 8 s. Repete sem duplicar só se a primeira voltou: nunca.
-    'gerar_proposta_seguro_viagem' => { janela: 20, repete: false },
-    # cotação da Justos: ~11 s no p90; cotar de novo pelo mesmo pedido é seguro (R6).
-    'cotar_seguro_auto' => { janela: 20, repete: true },
-    # proposta da Justos, sem amostra (perto da cotação). A Justos não cancela proposta: nunca repete.
-    'gerar_proposta_seguro_auto' => { janela: 20, repete: false },
-    # ~5 s no p90, o PDF chega a 13 s; antes da proposta, escolher de novo é seguro.
-    'escolher_plano_seguro_auto' => { janela: 15, repete: true },
+    # cotação da Universal: p90 2,1 s, mas a cauda bateu os 40 s.
+    'cotar_seguro_viagem' => { janela: 20 },
+    # compra; cancelando o carrinho anterior passa de 8 s.
+    'gerar_proposta_seguro_viagem' => { janela: 20 },
+    # cotação da Justos: ~11 s no p90.
+    'cotar_seguro_auto' => { janela: 20 },
+    # proposta da Justos, sem amostra (perto da cotação); a Justos não cancela proposta.
+    'gerar_proposta_seguro_auto' => { janela: 20 },
+    # ~5 s no p90, mas o PDF da Justos chega a 13 s.
+    'escolher_plano_seguro_auto' => { janela: 15 },
     # perguntar de novo só lê de novo; pedir de novo só manda o PDF de novo.
     'situacao_do_pagamento' => { repete: true },
     'segunda_via_do_voucher' => { repete: true }
