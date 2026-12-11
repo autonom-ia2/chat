@@ -23,6 +23,12 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
     end
   end
 
+  # Ligar o agente exige onde trabalhar (OndeTrabalhar): um vínculo com uma caixa.
+  def numa_caixa(agente)
+    Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: create(:inbox, account: account), account: account,
+                                          agent_bot: create(:agent_bot, account: account))
+  end
+
   def tabela(linhas)
     ['| Plano | Faixa | Preço |', '| --- | :---: | ---: |', *Array.new(linhas) { |n| "| Plano #{n} | faixa #{n} | R$ #{n}00 |" }]
   end
@@ -71,6 +77,7 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
     it 'só o agente comum, ativo e ligado, que atende ligação, na conta com o GPT-Live' do
       expect(described_class.prepara?(agent)).to be(true)
 
+      numa_caixa(agent)
       agent.update!(enabled: false)
       expect(described_class.prepara?(agent)).to be(false)
 
@@ -180,6 +187,7 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
     end
 
     it 'ativar ou ligar o agente enfileira a preparação' do
+      numa_caixa(agent)
       agent.update!(status: :paused, enabled: false)
       Redis::Alfred.delete(described_class.trava(agent.id, described_class.hash_de(described_class.fonte(agent))))
 

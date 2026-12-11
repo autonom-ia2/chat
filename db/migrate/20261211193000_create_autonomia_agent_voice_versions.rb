@@ -19,8 +19,9 @@ class CreateAutonomiaAgentVoiceVersions < ActiveRecord::Migration[7.2]
       t.string :modelo, null: false
       t.timestamps
       t.index [:autonomia_agent_id, :source_hash], unique: true, name: 'idx_autonomia_voice_versions_agent_hash'
-      t.check_constraint "estagio IN ('e0', 'e1')", name: 'autonomia_voice_versions_estagio'
-      t.check_constraint "status IN ('valida', 'invalida')", name: 'autonomia_voice_versions_status'
+      # Em texto (::text), não em varchar: assim o Postgres guarda a regra numa forma que o schema.rb recarrega igual.
+      t.check_constraint "estagio::text IN ('e0'::text, 'e1'::text)", name: 'autonomia_voice_versions_estagio'
+      t.check_constraint "status::text IN ('valida'::text, 'invalida'::text)", name: 'autonomia_voice_versions_status'
     end
   end
 end

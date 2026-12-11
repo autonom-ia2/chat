@@ -612,8 +612,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_autonomia_agent_voice_versions_on_account_id"
     t.index ["autonomia_agent_id", "source_hash"], name: "idx_autonomia_voice_versions_agent_hash", unique: true
-    t.check_constraint "estagio::text = ANY (ARRAY['e0'::character varying::text, 'e1'::character varying::text])", name: "autonomia_voice_versions_estagio"
-    t.check_constraint "status::text = ANY (ARRAY['valida'::character varying::text, 'invalida'::character varying::text])", name: "autonomia_voice_versions_status"
+    t.check_constraint "estagio::text = ANY (ARRAY['e0'::text, 'e1'::text])", name: "autonomia_voice_versions_estagio"
+    t.check_constraint "status::text = ANY (ARRAY['valida'::text, 'invalida'::text])", name: "autonomia_voice_versions_status"
   end
 
   create_table "autonomia_agents", force: :cascade do |t|
