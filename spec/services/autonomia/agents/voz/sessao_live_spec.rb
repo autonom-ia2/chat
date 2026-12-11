@@ -24,6 +24,14 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
     expect(described_class.orientar('fale com calma')[:content]).to eq('fale com calma')
   end
 
+  it 'o corte do acréscimo nunca parte um emoji ao meio' do
+    saudacao = described_class.contexto("Oi! #{'😀🎉🙏🏽' * 400}")[:content]
+
+    expect(saudacao).to be_valid_encoding
+    expect(tokens(saudacao)).to be <= 500
+    expect(saudacao).to end_with('…')
+  end
+
   # #3673 — o Live recusa o acréscimo acima de 500 tokens: o que o cliente manda vai em partes, cada uma com o aviso de
   # que é dado.
   it 'o que o cliente manda no WhatsApp vai inteiro, em partes que cabem no acréscimo do Live' do

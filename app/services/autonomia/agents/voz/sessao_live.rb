@@ -120,12 +120,14 @@ module Autonomia::Agents::Voz::SessaoLive
     end
   end
 
-  # O texto dentro do limite do acréscimo do Live: inteiro, ou cortado no último token que cabe, com "…".
+  # O texto dentro do limite do acréscimo do Live: inteiro, ou cortado com "…" no último caractere que cabe (por
+  # caractere, não por token: o token cortado pode partir um emoji ao meio).
   def no_acrescimo(texto)
-    ids = Autonomia::Agents::OrcamentoDeContexto.contador.encode(texto.to_s)
-    return texto.to_s if ids.size <= TOKENS_DO_ACRESCIMO
+    texto = texto.to_s
+    return texto if tokens(texto) <= TOKENS_DO_ACRESCIMO
 
-    "#{Autonomia::Agents::OrcamentoDeContexto.contador.decode(ids.first(TOKENS_DO_ACRESCIMO - 1))}…"
+    passa = (0..texto.size).bsearch { |tamanho| tokens("#{texto[0, tamanho]}…") > TOKENS_DO_ACRESCIMO }
+    "#{texto[0, passa - 1]}…"
   end
 
   def tokens(texto)
