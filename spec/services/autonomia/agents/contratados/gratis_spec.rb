@@ -192,7 +192,8 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       contratar(quando: comeco)
       travel_to(comeco + 4.days) do
         expect(described_class.para_tela(account, chave)).to eq(
-          'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 3
+          'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 3,
+          'ultimo_dia_gratis' => '2026-11-09', 'aceite' => nil, 'parada' => nil
         )
       end
     end
@@ -291,7 +292,8 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
         contratar(quando: comeco)
         gravar_plano(preco_mensal_centavos: 19_700, dias_gratis: 5)
         expect(described_class.para_tela(account, chave)).to eq(
-          'dias_gratis' => 5, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 4
+          'dias_gratis' => 5, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 4,
+          'ultimo_dia_gratis' => '2026-11-07', 'aceite' => nil, 'parada' => nil
         )
       end
     end

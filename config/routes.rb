@@ -745,6 +745,11 @@ Rails.application.routes.draw do
               patch 'modelo_pronto', to: 'agents/modelo_pronto#update'
               # #3211 — o agente contratado do catálogo: os dados da corretora e o login do corretor na seguradora.
               patch 'contratado', to: 'agents/contratado#update'
+              # #3719 PR 2 — o aceite e a parada da cobrança do agente contratado (só o administrador muda).
+              get 'plano', to: 'agents/plano#show'
+              post 'plano/aceitar', to: 'agents/plano#aceitar'
+              post 'plano/parar', to: 'agents/plano#parar'
+              get 'plano/historico', to: 'agents/plano#historico'
               resource :acesso_da_seguradora, only: [:show, :create], controller: 'agents/acesso_da_seguradora'
               # #3273 — a comissão da corretora no acesso: só PATCH (um `resource ... :update` criaria também o PUT).
               patch 'acesso_da_seguradora', to: 'agents/acesso_da_seguradora#update'

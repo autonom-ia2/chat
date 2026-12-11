@@ -1013,6 +1013,7 @@ en:
         seguro_de_fora: 'A policy from another broker is only read, saved or deleted on screen: open the person (or the conversation panel) › Insurance › Save a policy from another broker.'
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
+        plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
@@ -1186,6 +1187,52 @@ en:
       depois_da_ligacao:
         combinado: 'Agreed on the call: %{combinado}'
         sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
+    # #3719 PR 2 — the window before confirming or stopping a hired agent's charge (decisions 5, 11 and 13). The text
+    # shown is saved with the click, as the record of what the person read.
+    planos_de_agente:
+      formato_data: '%b %-d'
+      formato_hora: '%-I:%M %p'
+      aceitar:
+        titulo: 'Continue with %{nome}?'
+        subtitulo: 'By tapping OK, you authorize the charge below.'
+        botao: 'OK, I want to continue'
+        registro: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month, on the %{conta} account.'
+        preco:
+          titulo: '%{preco} per month'
+          texto: 'On the Hub2You invoice, together with the account plan.'
+        quando:
+          dias_gratis:
+            titulo: 'You pay from %{cobra}'
+            texto: "It stays free until %{fim_gratis}: you don't lose any day. First charge: %{preco}, from %{cobra} to %{fim_mes}."
+          pausa:
+            titulo: 'You pay from today'
+            texto: '%{nome} is back right away. First charge: %{preco}, from %{cobra} to %{fim_mes}.'
+          desfazer:
+            titulo: 'You pay from %{cobra}'
+            texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
+        parar:
+          titulo: 'Stop whenever you want'
+          texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
+      parar:
+        titulo: 'Stop the charge for %{nome}?'
+        titulo_gratis: 'Stop %{nome} at the end of the free days?'
+        botao: 'Stop the charge'
+        botao_gratis: 'Stop on %{atende_ate}'
+        registro: 'This will be recorded: %{quem}, %{data} at %{hora}.'
+        ate_gratis:
+          titulo: '%{nome} answers until %{atende_ate}, the last free day'
+          texto: 'Nothing is charged. There is no fee.'
+        ate_pago:
+          titulo: '%{nome} answers until %{atende_ate}'
+          texto: "It's the end of the month you already paid. There is no fee."
+        depois:
+          titulo: 'Then it pauses'
+          texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'
+      errors:
+        somente_administrador: 'Only the account administrator confirms or stops the charge. Ask that person.'
+        aviso_mudou: 'The price or the dates changed while the window was open. Check it again and tap OK.'
+        liberado: 'This account is already released at no charge. There is nothing to confirm.'
+        nada_a_parar: 'There is no confirmed charge to stop.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

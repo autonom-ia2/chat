@@ -12,10 +12,15 @@
 # Sem a liberação, passados os dias grátis, o agente fica PAUSADO: não responde aos clientes
 # (`Operate.authorized_agent_inbox`), nada é apagado nem desligado no banco, e a Atribuição não muda. A liberação
 # ligada, ele volta no turno seguinte.
+#
+# #3719 PR 2: o aceite da cobrança (`Autonomia::AceiteDeAgente`, a última linha da conta e do modelo) muda o fim:
+# - com o aceite, o agente não pausa: nos dias grátis segue GRATIS (os dias não se perdem) e depois fica PAGANDO;
+# - com a parada, ele atende até `atende_ate` (o último dia grátis, ou o fim do mês pago) e depois pausa.
 module Autonomia::Agents::Contratados::Gratis
   GRATIS = 'gratis'.freeze
   PAUSADO = 'pausado'.freeze
   LIBERADO = 'liberado'.freeze
+  PAGANDO = 'pagando'.freeze
 
   # `situacao`: GRATIS, PAUSADO ou LIBERADO. `dias_restantes`: só no GRATIS. Enquanto a conta não contratou, os dias
   # inteiros do modelo. Depois, os dias do calendário que faltam até o último dia grátis, no fuso da conta.
@@ -24,7 +29,13 @@ module Autonomia::Agents::Contratados::Gratis
   # vale INTEIRO: contratou no dia D, a qualquer hora, o grátis vai até 23:59:59 do dia D+7 e a pausa começa à
   # meia-noite do dia seguinte. A pausa e a contagem saem da mesma data: 7 no dia em que contratou, 1 na véspera e 0 o
   # dia inteiro do último dia ("Hoje é o último dia grátis" é verdade até a meia-noite).
-  Estado = Data.define(:situacao, :dias_restantes) do
+  # #3719 PR 2: `hoje` (no fuso da conta), `ultimo_dia_gratis` e a última linha do registro, separada em `aceite` (a
+  # cobrança vale) e `parada` (atende até `atende_ate`). Fora do grátis e da pausa, sem essas datas.
+  Estado = Data.define(:situacao, :dias_restantes, :hoje, :ultimo_dia_gratis, :aceite, :parada) do
+    def initialize(situacao:, dias_restantes:, **datas)
+      super(situacao: situacao, dias_restantes: dias_restantes, hoje: nil, ultimo_dia_gratis: nil, aceite: nil, parada: nil, **datas)
+    end
+
     def pausado?
       situacao == PAUSADO
     end
@@ -33,7 +44,8 @@ module Autonomia::Agents::Contratados::Gratis
   module_function
 
   # -> o Estado do modelo `chave` na conta, em `agora`.
-  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
+  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave),
+             ultima: Autonomia::AceiteDeAgente.ultima(account, chave))
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
     comeco = plano&.gratis_desde || inicio(account, chave)
@@ -42,10 +54,25 @@ module Autonomia::Agents::Contratados::Gratis
 
     fuso = fuso_da_conta(account)
     ultimo_dia = comeco.in_time_zone(fuso).to_date + dias
-    hoje = agora.in_time_zone(fuso).to_date
-    return Estado.new(situacao: PAUSADO, dias_restantes: nil) if hoje > ultimo_dia
+    estado_do_dia(agora.in_time_zone(fuso).to_date, ultimo_dia, ultima)
+  end
 
-    Estado.new(situacao: GRATIS, dias_restantes: (ultimo_dia - hoje).to_i)
+  # O estado de um dia do calendário (no fuso da conta), dado o último dia grátis e a última linha do registro.
+  def estado_do_dia(hoje, ultimo_dia, ultima)
+    datas = { hoje: hoje, ultimo_dia_gratis: ultimo_dia, aceite: (ultima if ultima&.aceitou?), parada: (ultima if ultima&.parou?) }
+    return Estado.new(situacao: PAUSADO, dias_restantes: nil, **datas) if pausado_em?(hoje, ultimo_dia, ultima)
+    return Estado.new(situacao: PAGANDO, dias_restantes: nil, **datas) if hoje > ultimo_dia
+
+    Estado.new(situacao: GRATIS, dias_restantes: (ultimo_dia - hoje).to_i, **datas)
+  end
+
+  # Parou: pausa depois do último dia que atende. Aceitou: não pausa. Sem nenhum dos dois: pausa depois do último dia
+  # grátis, como antes.
+  def pausado_em?(hoje, ultimo_dia, ultima)
+    return hoje > ultima.atende_ate if ultima&.parou?
+    return false if ultima&.aceitou?
+
+    hoje > ultimo_dia
   end
 
   # Liberado no plano OU pela marca do super admin. A marca segue valendo até a página do plano no super admin (PR 5):
@@ -84,11 +111,19 @@ module Autonomia::Agents::Contratados::Gratis
 
   # O preço e o estado, como as telas leem (o catálogo e a página do agente). Valor em centavos: quem formata é a tela.
   # Com plano, o preço gravado nele; sem plano, o de `preco_sem_plano`.
+  # #3719 PR 2: as datas para a faixa (ISO, dia do calendário no fuso da conta): o último dia grátis, e do registro o
+  # aceite (quem, quando, a partir de quando cobra) ou a parada (quem, quando, até quando atende).
   def para_tela(account, chave)
     plano = Autonomia::PlanoDeAgente.de(account, chave)
     preco = plano || preco_sem_plano(chave, inicio(account, chave))
     atual = estado(account, chave, plano: plano)
     { 'dias_gratis' => preco.dias_gratis, 'preco_mensal_centavos' => preco.preco_mensal_centavos,
-      'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes }
+      'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes,
+      'ultimo_dia_gratis' => atual.ultimo_dia_gratis&.iso8601,
+      'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate') }
+  end
+
+  def registro_para_tela(linha, data)
+    linha && { 'por' => linha.quem, 'em' => linha.created_at.iso8601, data => linha.public_send(data).iso8601 }
   end
 end

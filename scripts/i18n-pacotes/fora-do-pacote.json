@@ -97,6 +97,7 @@
     "super_admin.user_diagnostics.push_types.voice_call_missed": "Chamada de voz perdida (upgrade 4.19.1, #3119; voz desligada); não é resultado de venda.",
     "super_admin.user_diagnostics.push_types.sla_missed_first_response": "SLA perdido numa conversa (upgrade 4.19.1, #3119; diagnóstico do Super Admin); não é resultado de venda.",
     "super_admin.user_diagnostics.push_types.sla_missed_next_response": "SLA perdido numa conversa (upgrade 4.19.1, #3119; diagnóstico do Super Admin); não é resultado de venda.",
-    "super_admin.user_diagnostics.push_types.sla_missed_resolution": "SLA perdido numa conversa (upgrade 4.19.1, #3119; diagnóstico do Super Admin); não é resultado de venda."
+    "super_admin.user_diagnostics.push_types.sla_missed_resolution": "SLA perdido numa conversa (upgrade 4.19.1, #3119; diagnóstico do Super Admin); não é resultado de venda.",
+    "autonomia.planos_de_agente.aceitar.quando.dias_gratis.texto": "\"Você não perde nenhum dia\" grátis ao aceitar a cobrança do agente contratado (#3719): fala dos dias grátis; não é resultado de venda."
   }
 }

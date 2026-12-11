@@ -1,36 +1,147 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Banner from 'dashboard/components-next/banner/Banner.vue';
+import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import AgenteBotao from '../AgenteBotao.vue';
 import { faixaDoPlano } from '../../utils/planoDoContratado';
 
-// #3270 — a faixa do período grátis no topo da página do agente contratado (o Banner do painel). Durante o grátis:
-// quantos dias faltam e o preço depois. Pausado: o agente não responde aos clientes, e quem libera é a Hub2You. Conta
-// liberada: nenhuma faixa (quem usa só monta com `mostraFaixa`). O estado e o preço vêm do servidor
-// (`contratado.plano`). A pausa é anunciada como alerta (`role="alert"`); o grátis, como aviso (`status`). Não há botão:
-// o painel não tem um canal de suporte da Hub2You que funcione em toda instalação, então o texto diz com quem falar.
+// #3270 — a faixa do período grátis no topo da página do agente contratado (nas cores do Banner do painel). O estado, as datas e
+// o preço vêm do servidor (`contratado.plano`, `Contratados::Gratis.para_tela`).
+// #3719 PR 2 — a faixa ganha o que fazer (decisões 5, 6 e 11):
+// - nos dias grátis e na pausa: "OK, quero continuar" (abre a confirmação da cobrança);
+// - com o OK: "Tudo certo", com "Parar a cobrança"; pagando, uma linha discreta com o preço e "Parar a cobrança";
+// - depois de parar: até quando atende, com "Continuar com {nome}".
+// Quem não administra a conta não toca em nada: lê quem resolve (os nomes de quem administra) e um recado pronto
+// para copiar, como na Conexão. A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 const props = defineProps({
   plano: { type: Object, required: true },
+  nome: { type: String, default: '' },
+  admin: { type: Boolean, default: false },
+  quemResolve: { type: Array, default: () => [] },
 });
+
+const emit = defineEmits(['acao']);
 
 const { t, locale } = useI18n();
 
-const faixa = computed(() => faixaDoPlano(t, props.plano, locale.value));
+const faixa = computed(() =>
+  faixaDoPlano(t, props.plano, locale.value, {
+    nome: props.nome,
+    admin: props.admin,
+    quemResolve: props.quemResolve,
+  })
+);
+
+// As cores do Banner do painel. O Banner embrulha o conteúdo num bloco do tamanho do texto; a faixa precisa da largura
+// toda para o botão ficar à direita (no celular, embaixo).
+const COR = {
+  slate: 'bg-n-slate-3 border-n-slate-4 text-n-slate-11',
+  amber: 'bg-n-amber-3 border-n-amber-4 text-n-amber-11',
+  teal: 'bg-n-teal-3 border-n-teal-4 text-n-teal-11',
+  blue: 'bg-n-blue-3 border-n-blue-4 text-n-blue-11',
+};
+
+// Copiar o recado: deu certo, ou não deu (aí o recado continua na tela para copiar à mão).
+const copia = ref('');
+const copiar = async () => {
+  try {
+    await copyTextToClipboard(faixa.value.recado);
+    copia.value = 'ok';
+  } catch {
+    copia.value = 'falhou';
+  }
+};
 </script>
 
 <template>
-  <Banner
-    :color="faixa.cor"
+  <p
+    v-if="faixa.discreta"
+    :data-faixa-plano="faixa.situacao"
+    role="status"
+    class="flex flex-wrap items-center gap-2 m-0 text-sm text-n-slate-11"
+  >
+    <span class="size-4 shrink-0" :class="faixa.icone" aria-hidden="true" />
+    {{ faixa.texto }}
+    <button
+      v-if="faixa.acao"
+      type="button"
+      data-acao-plano="parar"
+      class="min-h-11 px-1 text-sm font-medium underline rounded-md text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+      @click="emit('acao', faixa.acao)"
+    >
+      {{ faixa.rotuloAcao }}
+    </button>
+  </p>
+  <div
+    v-else
     :data-faixa-plano="faixa.situacao"
     :role="faixa.papel"
+    class="px-4 py-3 text-sm border rounded-xl"
+    :class="COR[faixa.cor]"
   >
-    <span class="flex items-start gap-2 text-base">
-      <span
-        class="mt-0.5 size-5 shrink-0"
-        :class="faixa.icone"
-        aria-hidden="true"
-      />
-      {{ faixa.texto }}
-    </span>
-  </Banner>
+    <div class="flex flex-col w-full gap-3 sm:flex-row sm:items-start">
+      <span class="flex items-start flex-1 gap-2 text-base">
+        <span
+          class="mt-0.5 size-5 shrink-0"
+          :class="faixa.icone"
+          aria-hidden="true"
+        />
+        <span class="flex flex-col gap-1">
+          <strong v-if="faixa.titulo" class="font-semibold">
+            {{ faixa.titulo }}
+          </strong>
+          <span>{{ faixa.texto }}</span>
+          <span v-if="faixa.pedido" data-pedido-plano class="mt-1">
+            {{ faixa.pedido }}
+          </span>
+          <span
+            v-if="faixa.recado"
+            data-recado-plano
+            class="block p-3 mt-1 text-sm rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
+          >
+            {{ faixa.recado }}
+          </span>
+          <span v-if="faixa.recado" class="flex flex-wrap items-center gap-2">
+            <AgenteBotao
+              data-copiar-recado
+              variante="contorno"
+              icone="i-lucide-copy"
+              @click="copiar"
+            >
+              {{ t('AGENTS.CONTRATADOS.PLANO.FAIXA.COPIAR') }}
+            </AgenteBotao>
+            <span
+              v-if="copia"
+              role="status"
+              :data-copia="copia"
+              class="text-sm"
+            >
+              {{
+                copia === 'ok'
+                  ? t('AGENTS.CONTRATADOS.PLANO.FAIXA.COPIADO')
+                  : t('AGENTS.CONTRATADOS.PLANO.FAIXA.NAO_COPIOU')
+              }}
+            </span>
+          </span>
+        </span>
+      </span>
+      <AgenteBotao
+        v-if="faixa.acao === 'aceitar'"
+        data-acao-plano="aceitar"
+        class="shrink-0"
+        @click="emit('acao', faixa.acao)"
+      >
+        {{ faixa.rotuloAcao }}
+      </AgenteBotao>
+      <AgenteBotao
+        v-else-if="faixa.acao === 'parar'"
+        data-acao-plano="parar"
+        variante="fantasma"
+        class="shrink-0"
+        @click="emit('acao', faixa.acao)"
+      >
+        {{ faixa.rotuloAcao }}
+      </AgenteBotao>
+    </div>
+  </div>
 </template>

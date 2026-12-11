@@ -44,8 +44,10 @@ RSpec.describe 'Autonomia agente contratado: dados da corretora', type: :request
     it 'no grátis: os dias que faltam e o preço' do
       agente.update_columns(created_at: 3.days.ago) # rubocop:disable Rails/SkipsModelValidations
 
+      ultimo_dia = (agente.created_at.in_time_zone('America/Sao_Paulo').to_date + 7).iso8601
       expect(plano_no_show).to eq('dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL',
-                                  'situacao' => 'gratis', 'dias_restantes' => 4)
+                                  'situacao' => 'gratis', 'dias_restantes' => 4, 'ultimo_dia_gratis' => ultimo_dia,
+                                  'aceite' => nil, 'parada' => nil)
     end
 
     it 'pausado e, liberada a conta, liberado' do

@@ -1829,6 +1829,7 @@ pt_BR:
         seguro_de_fora: 'O seguro de outra corretora só se lê, guarda ou apaga na tela: abra a pessoa (ou o painel da conversa) › Seguros › Guardar seguro de outra corretora.'
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
+        plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
         comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'
@@ -2305,6 +2306,52 @@ pt_BR:
       depois_da_ligacao:
         combinado: 'Combinado na ligação: %{combinado}'
         sem_resposta: 'O cliente escreveu durante a ligação com %{agente}, e %{agente} não conseguiu responder depois. Responda este cliente por aqui.'
+    # #3719 PR 2 — a janela antes de confirmar ou parar a cobrança de um agente contratado (decisões 5, 11 e 13). O
+    # texto mostrado é gravado com o toque, como registro do que a pessoa leu.
+    planos_de_agente:
+      formato_data: '%d/%m'
+      formato_hora: '%Hh%M'
+      aceitar:
+        titulo: 'Continuar com %{nome}?'
+        subtitulo: 'Ao tocar em OK, você autoriza a cobrança abaixo.'
+        botao: 'OK, quero continuar'
+        registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}, %{preco} por mês, na conta %{conta}.'
+        preco:
+          titulo: '%{preco} por mês'
+          texto: 'Na fatura da Hub2You, junto com o plano da conta.'
+        quando:
+          dias_gratis:
+            titulo: 'Você paga a partir de %{cobra}'
+            texto: 'Até %{fim_gratis} continua grátis: você não perde nenhum dia. Primeira cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          pausa:
+            titulo: 'Você paga a partir de hoje'
+            texto: '%{nome} volta a atender na hora. Primeira cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          desfazer:
+            titulo: 'Você paga a partir de %{cobra}'
+            texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+        parar:
+          titulo: 'Parar quando quiser'
+          texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
+      parar:
+        titulo: 'Parar a cobrança de %{nome}?'
+        titulo_gratis: 'Parar %{nome} no fim dos dias grátis?'
+        botao: 'Parar a cobrança'
+        botao_gratis: 'Parar em %{atende_ate}'
+        registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}.'
+        ate_gratis:
+          titulo: '%{nome} atende até %{atende_ate}, o último dia grátis'
+          texto: 'Nada é cobrado. Não tem multa.'
+        ate_pago:
+          titulo: '%{nome} atende até %{atende_ate}'
+          texto: 'É o fim do mês que você já pagou. Não tem multa.'
+        depois:
+          titulo: 'Depois, entra em pausa'
+          texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'
+      errors:
+        somente_administrador: 'Só quem administra a conta confirma ou para a cobrança. Peça para essa pessoa.'
+        aviso_mudou: 'O preço ou as datas mudaram enquanto a janela estava aberta. Confira de novo e toque em OK.'
+        liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
+        nada_a_parar: 'Não há cobrança confirmada para parar.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."
