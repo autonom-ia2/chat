@@ -1910,7 +1910,8 @@
       },
       "BUTTON_TEXT": {
         "LABEL": "Button text",
-        "PLACEHOLDER": "Please rate us"
+        "PLACEHOLDER": "Please rate us",
+        "DEFAULT": "Please rate us"
       },
       "LANGUAGE": {
         "LABEL": "Language",

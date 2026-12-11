@@ -1183,6 +1183,115 @@
       "TRANSCRIPTION": {
         "LABEL": "Transcrever gravações",
         "DESCRIPTION": "Transforme cada gravação em uma transcrição de texto. Usa o Captain e requer que a transcrição de áudio esteja habilitada para a conta."
+      },
+      "BUSINESS_HOURS": {
+        "LABEL": "Usar o horário de atendimento nas ligações",
+        "DESCRIPTION": "Fora do horário desta caixa, as ligações não tocam para a equipe. Quem liga ouve a sua mensagem fora do horário, e a ligação fica registrada como perdida.",
+        "HOURS_NOT_ENABLED": "O horário de atendimento está desligado nesta caixa, então as ligações continuam tocando. Ligue o horário na aba Horário de funcionamento.",
+        "MESSAGE": {
+          "LABEL": "Mensagem fora do horário",
+          "PLACEHOLDER": "Nosso atendimento funciona de segunda a sexta, das 9h às 18h. Ligue de novo nesse horário.",
+          "TWILIO_HELP": "Ao salvar, o aviso falado é gerado usando um crédito de resposta do Captain. Você pode ouvir o áudio salvo abaixo."
+        },
+        "READ_BY_TWILIO": "O Captain não está disponível. Você pode salvar o texto para o Twilio ler.",
+        "ACTIVE": "Aviso atual",
+        "SAVE": "Salvar o aviso"
+      }
+    },
+    "CALL_SETTINGS": {
+      "SAVE": "Salvar",
+      "OPTIONAL": "(opcional)",
+      "OFF": "Desligado",
+      "SECONDS": "{seconds} segundos",
+      "MINUTES": "{n} minuto | {n} minutos",
+      "CALLING": {
+        "TITLE": "Ligações",
+        "DESCRIPTION": "Se esta caixa recebe e faz ligações de voz",
+        "TAKE_INCOMING": "Receber ligações",
+        "TAKE_INCOMING_HELP": "Desligue para as ligações pararem de tocar sem desconectar o número. Ligar para o cliente continua funcionando.",
+        "CREDENTIALS_HELP": "As ligações precisam de uma chave de API da sua conta do Twilio e do token de autenticação da conta, para conferir os pedidos do Twilio.",
+        "REPLACE_HELP": "Digite uma chave de API nova para trocar a que esta caixa usa.",
+        "CONNECT": "Ativar as ligações",
+        "CONNECTED": "Conectado",
+        "TWILIO_ACCOUNT": "Conta do Twilio {sid}",
+        "MANAGE_CONNECTION": "Ver a conexão",
+        "HIDE_CONNECTION": "Esconder a conexão",
+        "UPDATE_CONNECTION": "Atualizar a conexão",
+        "WHATSAPP_ENABLE": "Receber ligações pelo WhatsApp",
+        "WHATSAPP_ENABLE_HELP": "Os clientes podem ligar para este número pelo WhatsApp. Quem atende usa o navegador, que precisa de acesso ao microfone.",
+        "META_ON": "Ligações ativadas na Meta",
+        "META_HELP": "As ligações tocam neste número do WhatsApp",
+        "TURN_OFF": "Desativar as ligações"
+      },
+      "INCOMING": {
+        "TITLE": "Quando chega uma ligação",
+        "DESCRIPTION": "O que quem liga ouve e quem é chamado.",
+        "GREETING": "Saudação",
+        "GREETING_PLACEHOLDER": "Obrigado por ligar. Já vamos te atender.",
+        "GREETING_HELP": "Toca uma vez para quem liga enquanto a equipe é chamada, seguida da música de espera. Deixe em branco para não ter saudação.",
+        "SIMULTANEOUS": "Chamar todos ao mesmo tempo",
+        "SIMULTANEOUS_HELP": "Todos os atendentes disponíveis são chamados juntos. Quem atender primeiro fica com a ligação.",
+        "SEQUENTIAL": "Chamar um atendente de cada vez",
+        "SEQUENTIAL_HELP": "Começa por quem está há mais tempo sem atender e chama o próximo se ninguém atender.",
+        "STEP": "Chamar mais um atendente depois de",
+        "ASSIGNEE_FIRST": "Chamar primeiro o responsável pela conversa quando o cliente liga de novo",
+        "ASSIGNEE_FIRST_HELP": "Desligue se a equipe atende em rodízio.",
+        "ALWAYS": "Sempre:",
+        "ALWAYS_NOTE": "quem está em ligação, em finalização ou sem receber ligações nunca é chamado. Quem liga espera, e o primeiro atendente que ficar livre é chamado.",
+        "ROUTING": "Como as ligações são distribuídas",
+        "WHATSAPP_DESCRIPTION": "Quem é chamado e em que ordem."
+      },
+      "UNANSWERED": {
+        "TITLE": "Se ninguém atender",
+        "DESCRIPTION": "Também vale na hora, quando nenhum atendente está disponível.",
+        "WAIT": "Esperar",
+        "THEN": "e depois tocar a mensagem e desligar",
+        "MESSAGE": "Mensagem de ligação perdida",
+        "MESSAGE_HELP": "Lida para quem ligou."
+      },
+      "OUT_OF_HOURS": {
+        "TITLE": "Fora do horário de atendimento",
+        "DESCRIPTION": "Usa o horário da caixa, da aba Horário de funcionamento.",
+        "APPLY": "Usar o horário de atendimento nas ligações",
+        "APPLY_HELP": "Ligado, as ligações fora do horário seguem a regra abaixo.",
+        "HOURS_OFF": "O horário de atendimento está desligado nesta caixa. Ligue o horário da caixa primeiro; depois as ligações podem seguir esse horário.",
+        "HOURS_OFF_APPLIED": "O horário de atendimento está desligado nesta caixa, então as ligações continuam tocando a qualquer hora. Ligue o horário da caixa para isso valer.",
+        "GO_TO_HOURS": "Ir para Horário de funcionamento",
+        "INBOX_HOURS": "Horário da caixa:",
+        "ALL_DAY": "o dia todo",
+        "ALWAYS_CLOSED": "Fechado todos os dias",
+        "EDIT_HOURS": "Mudar o horário",
+        "MESSAGE": "Mensagem fora do horário",
+        "SAME": "A mesma da mensagem de ligação perdida",
+        "MESSAGE_HELP": "O que quem liga ouve fora do horário. Depois, a ligação termina.",
+        "WHATSAPP_APPLY_HELP": "O WhatsApp não completa ligações fora desse horário. Quem liga vê quando pode ligar de novo e pode mandar mensagem.",
+        "WHATSAPP_HOURS_CHECKING": "Conferindo no WhatsApp…",
+        "WHATSAPP_HOURS_APPLYING": "Aplicando no WhatsApp…",
+        "WHATSAPP_HOURS_APPLIED": "Aplicado no WhatsApp",
+        "WHATSAPP_HOURS_DIFFER": "O WhatsApp está usando um horário de ligações diferente do desta caixa. As ligações seguem o horário do WhatsApp até você aplicar o horário da caixa.",
+        "WHATSAPP_APPLY_INBOX_HOURS": "Aplicar o horário da caixa",
+        "WHATSAPP_HOURS_STILL_ON": "O WhatsApp ainda aplica um horário de ligações, mas esta caixa não. Ligações fora desse horário não passam até você desligar no WhatsApp.",
+        "WHATSAPP_TURN_OFF_HOURS": "Desligar no WhatsApp"
+      },
+      "AFTER_CALL": {
+        "TITLE": "Depois da ligação",
+        "DESCRIPTION": "Finalização e registros.",
+        "WRAP_UP": "Tempo de finalização",
+        "WRAP_UP_HELP": "Quem está em finalização não é chamado; resolver a conversa também encerra a finalização.",
+        "RECORD": "Gravar as ligações",
+        "TRANSCRIBE": "Transcrever as gravações",
+        "TRANSCRIBE_HELP": "Viram texto com o Captain e aparecem junto da ligação. Precisa da gravação ligada.",
+        "RECORD_HELP": "A gravação fica anexada à conversa."
+      },
+      "PLAY": "Ouvir",
+      "PLAY_AFTER_SAVE": "Salve para gravar e ouvir a mensagem nova",
+      "STOP": "Parar",
+      "CALLING_CUSTOMERS": {
+        "TITLE": "Ligar para clientes",
+        "DESCRIPTION": "O WhatsApp precisa da permissão do cliente antes de você ligar.",
+        "PERMISSION_MESSAGE": "Mensagem pedindo permissão",
+        "PERMISSION_PLACEHOLDER": "Podemos te ligar pelo WhatsApp sobre o seu pedido?",
+        "PERMISSION_HELP": "Enviada quando alguém da equipe liga para um cliente que ainda não deixou. Deixe em branco para usar a mensagem padrão."
       }
     },
     "WHATSAPP_CALLING": {
@@ -1242,6 +1351,22 @@
         "VOICE_CALLING": {
           "LABEL": "Chamadas de voz",
           "TOOLTIP": "Se as chamadas estão ativadas para esta caixa de entrada"
+        },
+        "SENDER_STATUS": {
+          "LABEL": "Situação do remetente no WhatsApp",
+          "TOOLTIP": "O remetente precisa estar on-line para mandar e receber mensagens do WhatsApp"
+        },
+        "DISPLAY_NAME": {
+          "LABEL": "Nome que aparece no WhatsApp",
+          "TOOLTIP": "O nome da empresa que os clientes veem no WhatsApp"
+        },
+        "QUALITY_RATING": {
+          "LABEL": "Qualidade",
+          "TOOLTIP": "A qualidade do remetente no WhatsApp, informada pelo Twilio"
+        },
+        "MESSAGING_LIMIT": {
+          "LABEL": "Limite de mensagens",
+          "TOOLTIP": "O limite de mensagens do WhatsApp, informado pelo Twilio"
         }
       },
       "VALUES": {
@@ -1260,10 +1385,25 @@
         },
         "SENDER_TYPES": {
           "PHONE_NUMBER": "Número de telefone",
-          "MESSAGING_SERVICE": "Serviço de mensagens"
+          "MESSAGING_SERVICE": "Serviço de mensagens",
+          "WHATSAPP_SENDER": "Remetente do WhatsApp"
         },
         "ENABLED": "Ativado",
-        "DISABLED": "Desativado"
+        "DISABLED": "Desativado",
+        "SENDER_STATUSES": {
+          "ONLINE": "On-line",
+          "OFFLINE": "Off-line",
+          "CREATING": "Criando",
+          "VERIFYING": "Verificando",
+          "UPDATING": "Atualizando",
+          "DELETING": "Apagando",
+          "UNKNOWN": "Desconhecida"
+        },
+        "QUALITY_RATINGS": {
+          "HIGH": "Alta",
+          "MEDIUM": "Média",
+          "LOW": "Baixa"
+        }
       },
       "WEBHOOKS": {
         "TITLE": "Webhooks",
@@ -1481,6 +1621,7 @@
       }
     },
     "SETTINGS": "Configurações",
+    "VIEW_CONVERSATIONS": "Ver as conversas",
     "FEATURES": {
       "LABEL": "Funcionalidades",
       "DISPLAY_FILE_PICKER": "Exibir seletor de arquivos no widget",
@@ -1730,7 +1871,10 @@
       "VIEW_ALL_POLICIES": "Ver todas as políticas",
       "CURRENT_BEHAVIOR": "Atualmente utilizando o comportamento de atribuição padrão:",
       "LINK_SUCCESS": "Política de atribuição vinculada com sucesso",
-      "LINK_ERROR": "Falha ao vincular a política de atribuição"
+      "LINK_ERROR": "Falha ao vincular a política de atribuição",
+      "SELF_HOSTED_PROMPT": "Regras próprias de distribuição estão disponíveis no plano Premium",
+      "FEATURE_DISABLED_PROMPT": "Regras próprias de distribuição não estão ligadas nesta conta.",
+      "UPGRADE_TO_PREMIUM": "Mudar para o Premium"
     },
     "ASSIGNMENT_POLICY": {
       "DELETE_CONFIRM_TITLE": "Excluir política de atribuição?",
@@ -1784,7 +1928,8 @@
       },
       "BUTTON_TEXT": {
         "LABEL": "Texto do botão",
-        "PLACEHOLDER": "Por favor, avalie-nos"
+        "PLACEHOLDER": "Avaliar o atendimento",
+        "DEFAULT": "Avaliar o atendimento"
       },
       "LANGUAGE": {
         "LABEL": "Idioma",
@@ -1850,7 +1995,7 @@
       "UPDATE": "Atualizar configurações do horário comercial",
       "TOGGLE_AVAILABILITY": "Permitir a disponibilidade de negócios para essa caixa de entrada",
       "UNAVAILABLE_MESSAGE_LABEL": "Mensagem indisponível para visitantes",
-      "TOGGLE_HELP": "Permitir a disponibilidade de negócios mostrará as horas disponíveis no widget de bate-papo ao vivo, mesmo que todos os agentes estejam offline. Os vistores disponíveis horários externos podem ser avisados com uma mensagem e um formulário de pré-bate-papo.",
+      "TOGGLE_HELP": "Com o horário ligado, o chat do site mostra o horário de atendimento mesmo quando ninguém da equipe está on-line. Fora do horário, quem visita pode ver um aviso e um formulário antes de começar a conversa.",
       "DAY": {
         "DAY": "Dia",
         "AVAILABILITY": "Disponibilidade",

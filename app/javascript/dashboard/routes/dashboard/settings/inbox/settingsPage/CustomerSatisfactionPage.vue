@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useInbox } from 'dashboard/composables/useInbox';
+import { useAccount } from 'dashboard/composables/useAccount';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { CSAT_DISPLAY_TYPES } from 'shared/constants/messages';
 
@@ -28,6 +29,14 @@ const { t } = useI18n();
 const store = useStore();
 const labels = useMapGetter('labels/getLabels');
 const { captainEnabled } = useCaptain();
+const { currentAccount } = useAccount();
+
+// New surveys start in the account's language, not in English.
+const defaultButtonText = t('INBOX_MGMT.CSAT.BUTTON_TEXT.DEFAULT');
+const accountLocale = currentAccount.value?.locale;
+const defaultTemplateLanguage = languages.some(({ id }) => id === accountLocale)
+  ? accountLocale
+  : 'en';
 
 const { isAWhatsAppChannel, isATwilioWhatsAppChannel } = useInbox(
   props.inbox?.id
@@ -48,9 +57,9 @@ const state = reactive({
   csatSurveyEnabled: false,
   displayType: 'emoji',
   message: '',
-  templateButtonText: 'Please rate us',
+  templateButtonText: defaultButtonText,
   surveyRuleOperator: 'contains',
-  templateLanguage: 'en',
+  templateLanguage: defaultTemplateLanguage,
 });
 
 const templateStatus = ref(null);
@@ -152,8 +161,9 @@ const initializeState = () => {
   const {
     display_type: displayType = CSAT_DISPLAY_TYPES.EMOJI,
     message = '',
-    button_text: buttonText = 'Please rate us',
-    language = 'en',
+    button_text: buttonText = defaultButtonText,
+    // A template already at Meta keeps its own language.
+    language = csat_config.template?.language || defaultTemplateLanguage,
     survey_rules: surveyRules = {},
   } = csat_config;
 
