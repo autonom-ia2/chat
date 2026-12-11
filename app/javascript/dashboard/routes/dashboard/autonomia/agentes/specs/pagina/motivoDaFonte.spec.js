@@ -50,6 +50,7 @@ describe('problemaDaFonte', () => {
       true,
     ],
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO], false],
+    ['pdf_protegido', 'PDF_PROTEGIDO', [ACAO.ARQUIVO, ACAO.CONTAR], true],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER], true],
     // A versão anterior continua em uso: tirar o site tiraria o que funciona.
     ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR], false],
@@ -69,6 +70,19 @@ describe('problemaDaFonte', () => {
       });
     }
   );
+
+  // #3542 — sem a conversa, quem não tem a senha pede uma cópia sem senha a quem mandou.
+  it('without the conversation, the PDF with a password only asks for a copy without it', () => {
+    expect(
+      problemaDaFonte(site('pdf_protegido', { source_type: 'pdf' }), {
+        ...TUDO,
+        podeContar: false,
+      })
+    ).toMatchObject({
+      texto: `${M}.PDF_PROTEGIDO.TEXTO_SEM_CONVERSA`,
+      acoes: [ACAO.ARQUIVO],
+    });
+  });
 
   // #3540 — e no arquivo grande demais, que nunca foi lido: tirá-lo não muda o atendimento.
   it('offers "Já contei" on a site and on a file too big to read, never on another file or without a conversation', () => {

@@ -628,6 +628,28 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       end
     end
 
+    # #3542 — PDF de verdade, protegido pelo próprio Prawn (RC4, a proteção comum de quem põe senha no PDF).
+    context 'with a password' do
+      def protegido(user_password:)
+        Prawn::Document.new.tap do |pdf|
+          pdf.text('Tabela de precos e regras do plano basico')
+          pdf.encrypt_document(user_password: user_password, owner_password: 'senha-do-dono')
+        end.render
+      end
+
+      it 'tells a PDF that asks for a password apart from a broken file' do
+        allow(file).to receive(:download).and_return(protegido(user_password: 'senha-de-abrir'))
+
+        expect { processor.extract }.to raise_error(described_class::ExtractionError, 'pdf_protegido')
+      end
+
+      it 'still reads a PDF that only locks editing and opens without a password' do
+        allow(file).to receive(:download).and_return(protegido(user_password: ''))
+
+        expect(processor.extract).to include('Tabela de precos')
+      end
+    end
+
     it 'raises ExtractionError on a malformed PDF' do
       allow(PDF::Reader).to receive(:new).and_raise(PDF::Reader::MalformedPDFError.new('boom'))
 

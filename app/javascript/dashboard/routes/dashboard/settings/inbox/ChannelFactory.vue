@@ -6,7 +6,8 @@ import Twitter from './channels/Twitter.vue';
 import Api from './channels/Api.vue';
 import Email from './channels/Email.vue';
 import Sms from './channels/Sms.vue';
-import Whatsapp from './channels/Whatsapp.vue';
+// #3651 PR 2: a porta escolhe a jornada nova do WhatsApp oficial (flag conectar_whatsapp_oficial_novo) ou as telas de sempre.
+import Whatsapp from './canais/conectar/WhatsappOficialPorta.vue';
 // #3651: a porta escolhe a jornada nova de conectar (flag conectar_whatsapp_novo) ou o formulário de sempre.
 import WhatsappApi from './canais/conectar/WhatsappDoCelularPorta.vue';
 import WhatsappCall from './channels/WhatsappCall.vue';
