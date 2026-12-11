@@ -33,9 +33,10 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     - Abertura: a saudação configurada já foi dita. Despedida: quando o assunto acabar, agradeça pelo nome, diga o que fica combinado em uma frase, se despeça e use a ferramenta encerrar_ligacao, com o combinado e se ele depende de alguém da equipe.
   VOZ
 
-  # A Lia e o contratado (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`), escrita para o WhatsApp e
-  # com as ferramentas de cotação e emissão, que não vão à ligação até os PRs 1 a 3. Vem depois do jeito de falar ao
-  # telefone (BLOCO), fora da base: o GPT-Live corta a base que não cabe (Voz::CabeNoLive), e isto nunca sai.
+  # A Lia e o contratado sem instrução de voz (#3642 PR 0): a instrução deles é a do modelo (`instrucao_mantida?`),
+  # escrita para o WhatsApp e com as ferramentas de cotação e emissão, que não vão à ligação até os PRs 1 a 3. Vem depois
+  # do jeito de falar ao telefone (BLOCO), fora da base: o GPT-Live corta a base que não cabe (Voz::CabeNoLive), e isto
+  # nunca sai. O contratado com instrução de voz (`da_voz`) não leva isto: o texto dele já é o da ligação.
   MANTIDA = <<~MANTIDA.strip
     # Esta ligação e as instruções da empresa
     As instruções da empresa, acima, foram escritas para o atendimento por mensagem. Nesta ligação, estas regras valem sobre elas:
@@ -70,6 +71,21 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     # Instruções da atendente
   APOIO
 
+  # O que vale na ligação sobre a instrução do WhatsApp, para o backend do contratado com instrução de voz (#3642): o
+  # que ele devolve é falado pela voz, e a instrução dele continua a do WhatsApp, inteira. Vem no fim da dele (`do_apoio`).
+  # Texto da prova A/B (Universal e Justos); a linha da cotação de viagem só vale quando há uma.
+  ADENDO = <<~ADENDO.strip
+    # Na ligação, isto vale sobre as instruções acima
+    - O que você devolve é falado pela atendente ao telefone, com as palavras dela: uma ou duas frases, só o que ela precisa dizer agora. Com a cotação de viagem, devolva os nomes dos planos, a faixa de preço total e o plano que você recomenda com o preço e a cobertura médica dele; o comparativo completo vai no PDF. Nada de balões, negrito, lista, link, emoji, colchetes ou a string de silêncio. Valores e datas como vieram da ferramenta.
+    - Dado da seguradora (preço, cobertura, prazo, link) só sai do resultado de uma ferramenta desta ligação ou das instruções. Se a ferramenta falhou ou recusou, diga o que não deu e o próximo passo que as instruções dão.
+    - O que as instruções mandam escrever numa mensagem é falado pela atendente; por escrito vai só o que serve guardado: o PDF e o link saem sozinhos com as ferramentas, e o resumo completo da proposta você manda com mandar_por_escrito antes de a atendente pedir a confirmação.
+    - A atendente não chama a equipe nem encerra por conta própria: você faz isso quando ela delega. Recusa ou erro de ferramenta não é motivo para chamar a equipe sem o cliente pedir ou sem as instruções mandarem.
+    - Se a atendente pedir para mandar algo e encerrar, mande antes e encerre depois; se ela não pedir envio, não mande nada que ela não anunciou. Depois do tchau do cliente, o que você devolve cabe em duas frases curtas.
+    - Gerar a proposta e encerrar nunca vão juntos: depois da proposta, a atendente ainda diz o próximo passo (link ou app); encerre só quando ela delegar o encerramento de novo.
+    - A atendente nunca diz que é IA, robô, assistente virtual ou atendimento automático, nem quando o cliente pergunta direto, e nunca diz que é humana: responde com leveza, como alguém da corretora, e volta ao atendimento. O que você devolve segue essa regra.
+    - Em espera de ferramenta, devolva o resultado assim que tiver: a atendente não pode ficar mais de uns seis segundos calada. Depois que ela avisou que está demorando, ela pode adiantar um dado que ainda falta para o próximo passo.
+  ADENDO
+
   # A instrução da sessão curta que grava a saudação no GPT-Live (Waha::Ligacoes::Ia::SaudacaoGravada): só quem fala e
   # o sotaque, para a saudação sair na mesma voz e no mesmo jeito da ligação.
   SAUDAR = 'Você é %<nome>s e atende, por telefone, quem liga para a empresa. Fale em português do Brasil, com ' \
@@ -80,16 +96,32 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   # do cliente (~300 bytes). São ~8 KB de prosa, contados em tokens do Live (~3,3 bytes por token).
   FOLGA = 2_500
 
-  # A instrução cabe inteira na ligação (#3642)? O contratado e a Lia (`instrucao_mantida?`) ficam fechados sem medir: a
-  # instrução deles foi escrita para o WhatsApp e, mesmo que coubesse, não é a de telefone (decisão do Rodrigo,
-  # 11/12/2026). Só a instrução de voz do contratado abre a ligação (#3723). Os outros medem, em tokens do Live, a única
-  # parte sem teto (a instrução do agente), o jeito de falar e o DELEGAR, com a FOLGA para o resto. Sem a conversa, que o
-  # corte tira primeiro.
+  # A instrução cabe inteira na ligação (#3642)? A Lia e o contratado (`instrucao_mantida?`) ficam fechados sem medir, a
+  # não ser pela instrução de voz do contratado (`voz?`, o único portão, #3723): a do WhatsApp foi escrita para mensagem
+  # e, mesmo que coubesse, não é a de telefone (decisão do Rodrigo, 11/12/2026). O resto mede, em tokens do Live, a
+  # única parte sem teto (a instrução que a voz recebe: a de voz ou a do agente, montadas sem consulta ao banco, porque a
+  # lista de agentes pergunta por cada um), o jeito de falar e o DELEGAR, com a FOLGA para o resto. Sem a conversa, que
+  # o corte tira primeiro.
   def self.cabe?(agent)
-    return false if agent.instrucao_mantida?
+    return false if agent.instrucao_mantida? && !voz?(agent)
 
-    fixo = [agent.instrucao_do_sistema, BLOCO, DELEGAR].join("\n\n")
+    fixo = [da_voz(agent) || agent.instrucao_do_sistema, BLOCO, DELEGAR].join("\n\n")
     Autonomia::Agents::Voz::CabeNoLive.cabe?(fixo, folga: FOLGA)
+  end
+
+  # A instrução da voz do agente, no lugar da do WhatsApp (#3642), ou nil (a voz recebe a do WhatsApp). O único ponto
+  # de leitura: hoje, o texto do contratado escrito à mão (`MODELOS[...][:voz][:instrucao]`). Uma instrução de voz
+  # gerada da do WhatsApp entra aqui, atrás da escrita à mão, que sempre vale primeiro.
+  def self.da_voz(agent)
+    Autonomia::Agents::Contratados::Instrucao.da_voz(agent)
+  end
+
+  # O agente tem instrução de voz? Ele atende só no GPT-Live, com as ferramentas do modelo (#3642: a instrução fala em
+  # delegar ao backend, que a Realtime não tem). Sem os dados da marca, a instrução nem se monta: não tem.
+  def self.voz?(agent)
+    da_voz(agent).present?
+  rescue Autonomia::Agents::Contratados::DadosIncompletos
+    false
   end
 
   def self.para(agent:, conversation:)
@@ -98,13 +130,16 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # A instrução da ligação em partes, para o GPT-Live tirar o que não cabe (Voz::CabeNoLive): os blocos da base, as
   # mensagens escritas (da mais antiga à mais recente), o resto da memória (a do CRM, a mesma do texto, #3713, e as
-  # ligações e notas da LinhaDoTempo), quem cuida do cliente e, na Lia e no contratado, o que vale na ligação sobre a
-  # instrução do modelo (MANTIDA).
+  # ligações e notas da LinhaDoTempo), quem cuida do cliente e, na Lia e no contratado sem instrução de voz, o que vale
+  # na ligação sobre a instrução do modelo (MANTIDA). Com a instrução de voz (`da_voz`, #3642), ela entra na base no
+  # lugar da do WhatsApp, e `voz` fica marcado: o backend (`do_apoio`) volta a montar a base com a do WhatsApp.
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
-    { base: new(agent: agent, query: '').instruction_blocks.compact_blank, conversa: conversation, agente: agent,
+    voz = da_voz(agent)
+    { base: new(agent: agent, query: '', instrucao: voz).instruction_blocks.compact_blank, conversa: conversation, agente: agent,
       mensagens: linha.mensagens(conversation, agent), contexto: contexto(agent, conversation),
-      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation), mantida: (MANTIDA if agent.instrucao_mantida?) }
+      dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
+      mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present? }
   end
 
   def self.contexto(agent, conversation)
@@ -125,9 +160,14 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     [instrucoes, DELEGAR, sotaque].compact_blank.join("\n\n")
   end
 
-  # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele.
-  def self.do_apoio(instrucoes)
-    "#{APOIO}\n#{instrucoes}"
+  # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele. Com a
+  # instrução de voz, o backend fica com a do WhatsApp, inteira, e o ADENDO no fim (#3642). `partes` vem de `partes`, sem
+  # o corte do Live (CabeNoLive.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte.
+  def self.do_apoio(partes)
+    return "#{APOIO}\n#{juntar(partes)}" unless partes[:voz]
+
+    inteira = partes.merge(base: new(agent: partes[:agente], query: '').instruction_blocks.compact_blank)
+    "#{APOIO}\n#{juntar(inteira)}\n\n#{ADENDO}"
   end
 
   # `sotaque`: a mesma seção da ligação, para o clipe sair no sotaque em que a conversa segue.
@@ -141,5 +181,17 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   # nenhum agente diz que é IA, nem quando perguntam direto, e também não diz que é humano).
   def output_format
     FONTES
+  end
+
+  # `instrucao`: a de voz (`da_voz`), que entra na base no lugar da do WhatsApp; nil fica a do WhatsApp.
+  def initialize(instrucao: nil, **)
+    super(**)
+    @instrucao = instrucao
+  end
+
+  private
+
+  def instrucao_do_agente
+    @instrucao || super
   end
 end
