@@ -7,7 +7,8 @@ import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
 //   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
-//           parada } (`parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação)
+//           parada, sotaques } (`parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
+//           `sotaques`: os sotaques para escolher, só com o GPT-Live, #3662)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
 //   salvar: PATCH do agente com { config: { calls: regra } }; o servidor mescla com o resto do config e confere a regra
 //           (Autonomia::Agents::LigacoesDoAgente).
@@ -30,6 +31,8 @@ export const REGRA_PADRAO = Object.freeze({
   // #3606 C1: depois da ligação, mandar no WhatsApp o combinado (opção do dono, desligada por padrão).
   escreve_depois: false,
   greeting: '',
+  // #3662: o sotaque da voz (só no GPT-Live). `escolhido` só existe depois que a pessoa escolhe um sotaque.
+  sotaque: Object.freeze({ modo: 'padrao' }),
 });
 
 export const lerLigacoes = agente => agente?.ligacoes || null;
@@ -49,6 +52,7 @@ export const regraParaEditar = ligacoes => {
     ...REGRA_PADRAO,
     ...(regra || {}),
     answer: { ...REGRA_PADRAO.answer, ...(regra?.answer || {}) },
+    sotaque: { ...REGRA_PADRAO.sotaque, ...(regra?.sotaque || {}) },
   };
 };
 

@@ -63,11 +63,24 @@ describe('useLigacoesDoAgente', () => {
       escreve_depois: false,
       greeting: '',
       answer: { business_hours: 'after_rings', outside: 'now', rings: 4 },
+      sotaque: { modo: 'padrao' },
     });
     expect(
       regraParaEditar({ regra: { inbound: false, answer: { rings: 6 } } })
         .answer
     ).toEqual({ business_hours: 'after_rings', outside: 'now', rings: 6 });
+  });
+
+  // #3662: o sotaque gravado volta inteiro; a regra antiga, sem sotaque, abre no padrão.
+  it('completa o sotaque da regra gravada', () => {
+    expect(
+      regraParaEditar({
+        regra: { sotaque: { modo: 'escolher', escolhido: 'recife' } },
+      }).sotaque
+    ).toEqual({ modo: 'escolher', escolhido: 'recife' });
+    expect(regraParaEditar({ regra: { inbound: true } }).sotaque).toEqual({
+      modo: 'padrao',
+    });
   });
 
   it('mantém os toques entre 2 e 8', () => {

@@ -7,7 +7,9 @@
 #     'outbound' => true|false,                      # "Fazer ligações" (a tela só mostra com a ligação de saída, #3524)
 #     'escreve_depois' => true|false,                # depois da ligação, mandar no WhatsApp o combinado e, se ela cair,
 #                                                    # chamar o cliente para seguir por escrito (#3606 C1; o dono liga)
-#     'greeting' => texto }                          # o que o agente fala ao atender, até MAX_SAUDACAO
+#     'greeting' => texto,                           # o que o agente fala ao atender, até MAX_SAUDACAO
+#     'sotaque' => { 'modo' => 'padrao'|'escolher'|'ddd',   # o sotaque da voz, só no GPT-Live (#3662, Voz::Sotaque)
+#                    'escolhido' => chave } }               # o sotaque do modo `escolher` (Voz::Sotaque::ESCOLHIVEIS)
 #
 # A regra de ligação é separada do horário de resposta das mensagens (`response_window`, contrato v1.1). "No horário"
 # é o horário da equipe da caixa (`Operate::HorarioDaCaixa`). Como o `DadosDoAtendimento`, a regra mora no model e só
@@ -27,7 +29,8 @@ module Autonomia::Agents::LigacoesDoAgente
     'answer' => { 'business_hours' => 'after_rings', 'outside' => 'now', 'rings' => 4 },
     'outbound' => false,
     'escreve_depois' => false,
-    'greeting' => ''
+    'greeting' => '',
+    'sotaque' => { 'modo' => 'padrao' }
   }.freeze
 
   included do
@@ -40,10 +43,14 @@ module Autonomia::Agents::LigacoesDoAgente
     bruto = config.to_h[CHAVE]
     return unless bruto.is_a?(Hash)
 
-    PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => PADRAO['answer'].merge(bruto['answer'].is_a?(Hash) ? bruto['answer'] : {}))
+    PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => com_o_padrao(bruto, 'answer'), 'sotaque' => com_o_padrao(bruto, 'sotaque'))
   end
 
   private
+
+  def com_o_padrao(bruto, parte)
+    PADRAO[parte].merge(bruto[parte].is_a?(Hash) ? bruto[parte] : {})
+  end
 
   def ligacoes_brutas
     config.to_h.stringify_keys[CHAVE]
@@ -58,10 +65,15 @@ module Autonomia::Agents::LigacoesDoAgente
     return unless bruto.is_a?(Hash)
 
     dados = bruto.deep_stringify_keys
-    resposta = dados['answer'].is_a?(Hash) ? dados['answer'].slice(*PADRAO['answer'].keys) : dados['answer']
-    limpo = dados.slice(*PADRAO.keys).merge('answer' => resposta).compact
+    limpo = dados.slice(*PADRAO.keys).merge('answer' => so_o_conhecido(dados['answer'], PADRAO['answer'].keys),
+                                            'sotaque' => so_o_conhecido(dados['sotaque'], %w[modo escolhido])).compact
     limpo['greeting'] = limpo['greeting'].squish if limpo['greeting'].is_a?(String)
     self.config = config.to_h.stringify_keys.merge(CHAVE => limpo)
+  end
+
+  # A parte que é hash fica só com as chaves dela; a que não é segue como veio, para a validação recusar.
+  def so_o_conhecido(parte, chaves)
+    parte.is_a?(Hash) ? parte.slice(*chaves) : parte
   end
 
   def ligacoes_validas
@@ -75,7 +87,20 @@ module Autonomia::Agents::LigacoesDoAgente
   end
 
   def forma_valida?(bruto)
-    booleanos?(bruto) && resposta_valida?(bruto['answer']) && (bruto['greeting'].nil? || bruto['greeting'].is_a?(String))
+    booleanos?(bruto) && resposta_valida?(bruto['answer']) && sotaque_valido?(bruto['sotaque']) &&
+      (bruto['greeting'].nil? || bruto['greeting'].is_a?(String))
+  end
+
+  # No modo `escolher` o sotaque escolhido é obrigatório; nos outros, pode ficar guardado o da última escolha.
+  def sotaque_valido?(sotaque)
+    return true if sotaque.nil?
+    return false unless sotaque.is_a?(Hash)
+
+    modo = sotaque.fetch('modo', 'padrao')
+    return false unless Autonomia::Agents::Voz::Sotaque::MODOS.include?(modo)
+
+    escolhido = sotaque['escolhido']
+    escolhido.nil? ? modo != 'escolher' : Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS.include?(escolhido)
   end
 
   def booleanos?(bruto)

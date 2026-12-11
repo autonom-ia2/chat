@@ -15,7 +15,7 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
     expect(described_class.para(agent)).to be_nil
   end
 
-  context 'com as duas flags' do
+  describe 'com as duas flags' do
     before { account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG) }
 
     it 'diz que falta a chave própria quando a conta só teria a da plataforma' do
@@ -27,6 +27,15 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
 
       agent.update!(enabled: false)
       expect(described_class.para(agent)['atende']).to be(false)
+    end
+
+    # #3662 — a escolha do sotaque só existe no GPT-Live: sem a flag dele, a gaveta não a mostra.
+    it 'só traz os sotaques para escolher quando a conta tem o GPT-Live' do
+      expect(described_class.para(agent)['sotaques']).to be_nil
+
+      account.enable_features!('agente_voz_live')
+
+      expect(described_class.para(agent)['sotaques']).to eq(Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS)
     end
 
     it 'reconhece a chave de IA da conta' do
@@ -43,7 +52,7 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
                                             agent_bot: create(:agent_bot, account: account))
 
       expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
-                                                          'whatsapp' => false, 'com_horario' => false)
+                                                         'whatsapp' => false, 'com_horario' => false)
     end
 
     it 'sem caixa com ligações, mostra a do WhatsApp antes das outras' do

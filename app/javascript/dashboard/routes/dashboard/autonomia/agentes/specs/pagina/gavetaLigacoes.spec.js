@@ -212,3 +212,159 @@ describe('GavetaLigacoes e o combinado por escrito (#3606)', () => {
     expect(wrapper.find('[data-escreve-depois]').exists()).toBe(false);
   });
 });
+
+// #3662 — o sotaque da voz: só com a lista `sotaques` (GPT-Live), três modos, e a voz masculina fica no padrão.
+describe('GavetaLigacoes e o sotaque (#3662)', () => {
+  const SOTAQUES = ['belo_horizonte', 'porto_alegre', 'recife'];
+  const montarSotaque = (regra, extra = {}) =>
+    mount(GavetaLigacoes, {
+      props: {
+        agente: { id: 7 },
+        nome: 'Bia',
+        ligacoes: {
+          ...LIGACOES,
+          voz: 'feminina',
+          sotaques: SOTAQUES,
+          regra,
+          ...extra,
+        },
+      },
+      global: {
+        stubs: {
+          AgenteGaveta: {
+            template: '<div><slot /><slot name="rodape" /></div>',
+          },
+        },
+      },
+    });
+  const modos = wrapper =>
+    wrapper
+      .get('[data-sotaque] [role="radiogroup"]')
+      .findAll('[role="radio"]:not([data-sotaque-opcao])');
+  const salvar = async wrapper => {
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+  };
+  const REGRA = {
+    inbound: true,
+    answer: { business_hours: 'now', outside: 'now', rings: 4 },
+  };
+
+  beforeEach(() => gravar.mockClear());
+
+  it('sem a lista (sem o GPT-Live) não mostra o sotaque e devolve o gravado como estava', async () => {
+    const wrapper = montarSotaque(
+      { ...REGRA, sotaque: { modo: 'ddd', escolhido: 'recife' } },
+      { sotaques: null }
+    );
+    expect(wrapper.find('[data-sotaque]').exists()).toBe(false);
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        sotaque: { modo: 'ddd', escolhido: 'recife' },
+      })
+    );
+  });
+
+  it('abre no padrão, com as duas opções Beta', () => {
+    const wrapper = montarSotaque(null);
+    expect(modos(wrapper)).toHaveLength(3);
+    expect(modos(wrapper)[0].attributes('aria-checked')).toBe('true');
+    expect(wrapper.findAll('[data-sotaque] [data-etiqueta]')).toHaveLength(2);
+    expect(wrapper.find('[data-lista-sotaques]').exists()).toBe(false);
+  });
+
+  it('escolher sem sotaque marcado pede um, sem salvar; marcado, grava o modo e o sotaque', async () => {
+    const wrapper = montarSotaque(REGRA);
+    await modos(wrapper)[1].trigger('click');
+    expect(wrapper.findAll('[data-sotaque-opcao]')).toHaveLength(3);
+
+    await salvar(wrapper);
+    expect(gravar).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-falta-sotaque]').exists()).toBe(true);
+
+    await wrapper.get('[data-sotaque-opcao="porto_alegre"]').trigger('click');
+    expect(wrapper.find('[data-falta-sotaque]').exists()).toBe(false);
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        sotaque: { modo: 'escolher', escolhido: 'porto_alegre' },
+      })
+    );
+  });
+
+  it('as setas andam e marcam na lista de sotaques', async () => {
+    const wrapper = montarSotaque({
+      ...REGRA,
+      sotaque: { modo: 'escolher', escolhido: 'recife' },
+    });
+    await wrapper
+      .get('[data-sotaque-opcao="recife"]')
+      .trigger('keydown', { key: 'ArrowDown' });
+    expect(
+      wrapper
+        .get('[data-sotaque-opcao="belo_horizonte"]')
+        .attributes('aria-checked')
+    ).toBe('true');
+  });
+
+  it('pelo DDD guarda o sotaque da última escolha', async () => {
+    const wrapper = montarSotaque({
+      ...REGRA,
+      sotaque: { modo: 'escolher', escolhido: 'recife' },
+    });
+    await modos(wrapper)[2].trigger('click');
+    expect(wrapper.find('[data-aviso-beta]').exists()).toBe(true);
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({ sotaque: { modo: 'ddd', escolhido: 'recife' } })
+    );
+  });
+
+  it('na voz masculina, as opções Beta ficam desligadas, o padrão marcado e a escolha guardada', async () => {
+    const wrapper = montarSotaque(
+      { ...REGRA, sotaque: { modo: 'escolher', escolhido: 'recife' } },
+      { voz: 'masculina' }
+    );
+    expect(modos(wrapper)[0].attributes('aria-checked')).toBe('true');
+    expect(modos(wrapper)[1].attributes('aria-disabled')).toBe('true');
+    expect(modos(wrapper)[2].attributes('aria-disabled')).toBe('true');
+    // As amostras são todas da voz feminina: na masculina, nenhuma.
+    expect(wrapper.find('[data-ouvir]').exists()).toBe(false);
+    await salvar(wrapper);
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        sotaque: { modo: 'escolher', escolhido: 'recife' },
+      })
+    );
+  });
+
+  it('pelo DDD mostra o sotaque de cada região, em palavras, com o padrão no fim', async () => {
+    const wrapper = montarSotaque({ ...REGRA, sotaque: { modo: 'ddd' } });
+    expect(wrapper.find('[data-regioes] li').exists()).toBe(false);
+    await wrapper.get('[data-ver-regioes]').trigger('click');
+    expect(wrapper.findAll('[data-regioes] li')).toHaveLength(4);
+    expect(wrapper.find('[data-ouvir-regiao="sao_paulo"]').exists()).toBe(true);
+  });
+
+  it('a amostra que não toca diz, na linha dela, que a escolha vale do mesmo jeito', async () => {
+    const play = vi.fn(() => Promise.reject(new Error('sem som')));
+    vi.stubGlobal(
+      'Audio',
+      vi.fn(() => ({ play, pause: vi.fn() }))
+    );
+    const wrapper = montarSotaque(REGRA);
+    await wrapper.get('[data-ouvir="sao_paulo"]').trigger('click');
+    await flushPromises();
+    expect(play).toHaveBeenCalled();
+    expect(wrapper.find('[data-sem-som]').exists()).toBe(true);
+    // Trocar de modo some com a frase junto com o botão.
+    await modos(wrapper)[1].trigger('click');
+    expect(wrapper.find('[data-sem-som]').exists()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});

@@ -2204,7 +2204,76 @@
             "VOZ_ACAO": "Change by chatting",
             "VOZ_TEXTO_SEM_ACAO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "You chose this voice for {nome}. To hear it, save and call {canal} from another phone.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone.",
+            "SOTAQUE": {
+              "TITULO": "{nome}'s accent",
+              "TEXTO": "How {nome} sounds on calls.",
+              "BETA": "Beta",
+              "PADRAO_TITULO": "Default",
+              "PADRAO_TEXTO": "{nome} speaks like someone from the city of São Paulo on every call.",
+              "ESCOLHER_TITULO": "Choose the accent",
+              "ESCOLHER_TEXTO": "You choose an accent and {nome} uses it on every call.",
+              "DDD_TITULO": "By the caller's area code",
+              "DDD_TEXTO": "{nome} speaks with the accent closest to the customer's region, based on their phone's area code. Where there is no accent, with a hidden number or a number outside Brazil, {nome} uses the default.",
+              "SO_FEMININA": "Only with the female voice, for now.",
+              "AVISO_BETA": "In testing: the accent may come out lighter on some calls. To really hear it, save and call from another phone.",
+              "LISTA_ROTULO": "Accents",
+              "FALTA": "Choose an accent from the list to save.",
+              "OUVIR": "Listen to the {sotaque} accent",
+              "OUVIR_PADRAO": "Listen to the default",
+              "PARAR": "Stop",
+              "SEM_SOM": "The sample couldn't play. Check that the device sound is on and tap ▶ again. You can choose anyway.",
+              "LISTA_DICA": "Tap ▶ to listen before choosing.",
+              "VER_REGIOES": "See the accent of each region",
+              "REGIOES_DO_PADRAO": "São Paulo city, Greater São Paulo and the coast, the North, Federal District, Mato Grosso, Mato Grosso do Sul and Tocantins",
+              "LISTA": {
+                "BELO_HORIZONTE": {
+                  "NOME": "Mineiro",
+                  "CIDADE": "Belo Horizonte",
+                  "REGIAO": "Minas Gerais, Espírito Santo and Goiás"
+                },
+                "PORTO_ALEGRE": {
+                  "NOME": "Gaúcho",
+                  "CIDADE": "Porto Alegre",
+                  "REGIAO": "Rio Grande do Sul"
+                },
+                "RIO_DE_JANEIRO": {
+                  "NOME": "Carioca",
+                  "CIDADE": "Rio de Janeiro",
+                  "REGIAO": "Rio de Janeiro"
+                },
+                "PIRACICABA": {
+                  "NOME": "Inland São Paulo",
+                  "CIDADE": "Piracicaba",
+                  "REGIAO": "Inland São Paulo"
+                },
+                "SALVADOR": {
+                  "NOME": "Baiano",
+                  "CIDADE": "Salvador",
+                  "REGIAO": "Bahia and Sergipe"
+                },
+                "FORTALEZA": {
+                  "NOME": "Cearense",
+                  "CIDADE": "Fortaleza",
+                  "REGIAO": "Ceará, Piauí and Maranhão"
+                },
+                "RECIFE": {
+                  "NOME": "Pernambucano",
+                  "CIDADE": "Recife",
+                  "REGIAO": "Pernambuco, Alagoas, Paraíba and Rio Grande do Norte"
+                },
+                "CURITIBA": {
+                  "NOME": "Curitibano",
+                  "CIDADE": "Curitiba",
+                  "REGIAO": "Paraná and Santa Catarina (except Greater Florianópolis)"
+                },
+                "FLORIANOPOLIS": {
+                  "NOME": "Manezinho",
+                  "CIDADE": "Florianópolis",
+                  "REGIAO": "Greater Florianópolis"
+                }
+              }
+            }
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "CAIXA": {

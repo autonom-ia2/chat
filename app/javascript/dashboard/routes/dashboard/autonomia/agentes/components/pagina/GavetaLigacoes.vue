@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -9,6 +9,7 @@ import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import EscolhaMarcar from '../EscolhaMarcar.vue';
 import EscolhaRadio from '../EscolhaRadio.vue';
+import SotaqueDaVoz from './SotaqueDaVoz.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { recusaDoServidor } from '../../composables/useDadosDoAtendimento';
 import {
@@ -38,6 +39,8 @@ import {
 //   (decisão do Rodrigo: opção do dono, não para todo mundo). Só aparece quando o agente atende alguma ligação, no fim
 //   (depois do que vale durante a ligação), junto da nota do cadeado. Fora dela, sempre valem: mandar por escrito
 //   quando o cliente pede na ligação e responder no fim o que ele escreveu.
+// - #3662: o sotaque da voz (SotaqueDaVoz), logo abaixo da voz, só no GPT-Live (a lista `sotaques` vem do servidor só
+//   com a flag `agente_voz_live`). Sem a lista, o sotaque gravado volta para o servidor como estava.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -100,6 +103,19 @@ const opcoesDepois = computed(() => [
 ]);
 const falhou = ref(false);
 const tituloDoErro = ref('');
+const sotaques = props.ligacoes.sotaques || null;
+const modoDoSotaque = ref(inicial.sotaque.modo);
+// Sotaque gravado que saiu do catálogo não volta marcado: "Escolher" pede um da lista de novo.
+const gravado = inicial.sotaque.escolhido || null;
+const sotaqueEscolhido = ref(
+  sotaques && !sotaques.includes(gravado) ? null : gravado
+);
+const faltaSotaque = ref(false);
+const campoDoSotaque = ref(null);
+// O aviso de falta é do último Salvar: trocar de modo o apaga.
+watch(modoDoSotaque, () => {
+  faltaSotaque.value = false;
+});
 
 const opcoesNoHorario = computed(() => [
   {
@@ -182,11 +198,29 @@ const regra = () => ({
   },
   escreve_depois: escreveDepois.value,
   greeting: saudacao.value.trim(),
+  ...(sotaques && {
+    sotaque: {
+      modo: modoDoSotaque.value,
+      ...(sotaqueEscolhido.value && { escolhido: sotaqueEscolhido.value }),
+    },
+  }),
 });
+
+// "Escolher o sotaque" sem sotaque marcado (voz feminina): pergunta qual, em vez de salvar.
+const semSotaqueEscolhido = () =>
+  !!sotaques &&
+  props.ligacoes.voz !== 'masculina' &&
+  modoDoSotaque.value === 'escolher' &&
+  !sotaqueEscolhido.value;
 
 const salvar = async () => {
   if (salvando.value) return;
   falhou.value = false;
+  if (semSotaqueEscolhido()) {
+    faltaSotaque.value = true;
+    campoDoSotaque.value?.focarLista();
+    return;
+  }
   try {
     await gravar(props.agente, regra());
     if (vaiParaAChave.value) {
@@ -361,6 +395,17 @@ const CONTADOR =
           </I18nT>
         </div>
       </section>
+
+      <SotaqueDaVoz
+        v-if="sotaques"
+        ref="campoDoSotaque"
+        v-model:modo="modoDoSotaque"
+        v-model:escolhido="sotaqueEscolhido"
+        :nome="nome"
+        :sotaques="sotaques"
+        :masculina="ligacoes.voz === 'masculina'"
+        :falta="faltaSotaque"
+      />
 
       <div class="flex flex-col gap-1 p-3 text-sm rounded-xl bg-n-blue-2">
         <p class="m-0 text-n-slate-12">{{ t(`${NS}.PASSAR`, { nome }) }}</p>
