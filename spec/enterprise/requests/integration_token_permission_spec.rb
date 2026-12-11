@@ -250,6 +250,57 @@ RSpec.describe 'Integration and token permissions (#2027)', :aggregate_failures,
       post "/api/v1/accounts/#{account.id}/whatsapp/authorization", params: params, headers: inbox_manager, as: :json
       expect(response).to have_http_status(:unauthorized)
     end
+
+    # A factory troca os IDs de um whatsapp_cloud pelos dela ao criar; aqui eles ficam os desta caixa.
+    def whatsapp_cloud_inbox(extra)
+      channel = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                          validate_provider_config: false)
+      config = { 'phone_number_id' => 'phone-1', 'business_account_id' => 'waba-1', 'source' => 'embedded_signup' }.merge(extra)
+      channel.update_columns(provider_config: config) # rubocop:disable Rails/SkipsModelValidations
+      channel.inbox
+    end
+
+    # #3669 (C1): quem tem integration_manage entra de novo no WhatsApp oficial pelos IDs guardados, como o administrador,
+    # sem ver a chave nem o resto do provider_config.
+    it 'gives integration_manage only the two WhatsApp IDs needed to sign in again, never the key' do
+      whatsapp_inbox = whatsapp_cloud_inbox('api_key' => 'chave-secreta')
+      path = "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}"
+
+      get path, headers: headers_for(member_with(%w[inbox_view integration_manage])), as: :json
+      expect(response.parsed_body['reauthorization_ids']).to eq('business_account_id' => 'waba-1', 'phone_number_id' => 'phone-1')
+      expect(response.parsed_body).not_to have_key('provider_config')
+      expect(response.body).not_to include('chave-secreta')
+
+      get path, headers: headers_for(member_with(%w[inbox_manage])), as: :json
+      expect(response.parsed_body).not_to have_key('reauthorization_ids')
+      expect(response.body).not_to include('chave-secreta')
+
+      get path, headers: headers_for(admin), as: :json
+      expect(response.parsed_body['provider_config']).to include('api_key' => 'chave-secreta')
+      expect(response.parsed_body).not_to have_key('reauthorization_ids')
+    end
+
+    it 'sends no WhatsApp IDs for a number connected by hand' do
+      whatsapp_inbox = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false).inbox
+
+      get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}",
+          headers: headers_for(member_with(%w[inbox_view integration_manage])), as: :json
+      expect(response.parsed_body).not_to have_key('reauthorization_ids')
+    end
+
+    it 'lets integration_manage sign the live WhatsApp inbox in again with the stored IDs' do
+      whatsapp_inbox = whatsapp_cloud_inbox('api_key' => 'chave')
+      service = instance_double(Whatsapp::EmbeddedSignupService, perform: whatsapp_inbox.channel)
+      allow(Whatsapp::EmbeddedSignupService).to receive(:new).and_return(service)
+
+      post "/api/v1/accounts/#{account.id}/whatsapp/authorization",
+           params: { code: 'code', business_id: 'waba-1', waba_id: 'waba-1', phone_number_id: 'phone-1', inbox_id: whatsapp_inbox.id },
+           headers: headers_for(member_with(%w[inbox_view integration_manage])), as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(Whatsapp::EmbeddedSignupService).to have_received(:new)
+        .with(hash_including(inbox_id: whatsapp_inbox.id, params: hash_including(waba_id: 'waba-1', phone_number_id: 'phone-1')))
+    end
   end
 
   describe 'CRM integration tokens' do

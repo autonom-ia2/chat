@@ -13,6 +13,16 @@ module Autonomia
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
 
+        # #3540 — o máximo de trechos de um material (vetores na memória do worker e embedding pago por trecho), agora que o
+        # PDF lê até 1000 páginas. No text-embedding-3-small (produção), 6 mil vetores são ~75 MB no pior caso. Zero
+        # regressão: o que vem até a página MAX_PAGINAS_DE_ANTES (o teto de páginas de antes) nunca sai, mesmo passando de 6
+        # mil (medido no M4: a tabela de 300 páginas com 20 fileiras por página dá 6.300 trechos; com 40, 12.600). O teto
+        # corta só o que passa disso, e o cartão das páginas de fora avisa quando o texto de alguma página saiu. Só onde há o
+        # teto de páginas (Fase 2, fora da Lia), como ele.
+        MAX_TRECHOS = 6_000
+        MAX_PAGINAS_DE_ANTES = 300
+        ITEM = 'item'.freeze
+
         def initialize(source:, token:)
           @source = source
           @token = token
@@ -24,13 +34,13 @@ module Autonomia
         end
 
         def perform
-          processor = Processors::Dispatcher.for(@source)
-          text = processor.extract
+          @processor = Processors::Dispatcher.for(@source)
+          text = @processor.extract
           # #3541 — o formato lido: o do arquivo a que um link levou, ou o da própria fonte.
-          @tipo_lido = processor.tipo_lido
+          @tipo_lido = @processor.tipo_lido
           # B2.1/B2.2 — chunker ADAPTATIVO (janela por tipo/estilo via source_type + assinatura) já
           # devolvendo a metadata determinística por chunk (heading/material_type/keywords/char_span).
-          entries = trechos(text)
+          entries = trechos_que_cabem(trechos(text))
           # DATA-LOSS GUARD: extração vazia (PDF escaneado, página em branco, só espaços, tudo abaixo
           # do MIN_CHUNK) NÃO pode virar replace_knowledge([],[]) — isso apagaria o conhecimento bom
           # anterior num re-sync ruim/transitório. Levanta ANTES de qualquer delete → o job marca a
@@ -71,6 +81,57 @@ module Autonomia
           secoes.flat_map do |secao|
             Chunker.new(secao['texto'], source_type: @tipo_lido).chunks_with_metadata
                    .map { |entry| entry.merge(paginas: secao['paginas']) }
+          end
+        end
+
+        def trechos_que_cabem(entries)
+          return entries if entries.size <= MAX_TRECHOS || !com_teto?
+
+          # O corte é um começo da lista (o trecho de item aponta pelo índice o trecho da seção, que vem antes dele). Fica tudo
+          # até o último trecho da página de antes: a seção que passa dela põe os trechos dela antes dos itens, e o item da
+          # página 300 vem depois do trecho da 301. Sem página (o material que não é PDF), tudo fica.
+          ultimo = entries.rindex { |entry| paginas_do(entry).first.to_i <= MAX_PAGINAS_DE_ANTES }
+          ate = [MAX_TRECHOS, ultimo.to_i + 1].max
+          return entries if ate >= entries.size
+
+          ficam = entries.first(ate)
+          anotar_trechos_de_fora(entries.drop(ate))
+          ficam
+        end
+
+        def paginas_do(entry)
+          Array(entry[:paginas_do_trecho] || entry[:paginas]).map(&:to_i).select(&:positive?).minmax.compact
+        end
+
+        def com_teto?
+          Autonomia::Agents::Fase2.ligada?(@account) && @agent&.instrucao_mantida? != true
+        end
+
+        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava, só com página de que algum texto saiu:
+        # o trecho de item serve só para achar, e o texto dele segue no trecho da seção. A página que perdeu só parte do texto
+        # conta como de fora. A página que o OCR já contou (grande, prazo, falha) não conta de novo. Sem página de fora, só o
+        # log: o texto todo entrou.
+        def anotar_trechos_de_fora(saem)
+          fora = (@source.paginas_de_fora || {}).dup
+          sem_texto = paginas_sem_texto(saem, fora)
+          medida = { source_id: @source.id, trechos_teto: MAX_TRECHOS, trechos_alem_do_teto: saem.size, paginas: sem_texto.size }
+          Rails.logger.warn("[autonomia] trechos_de_fora #{medida.to_json}")
+          return if sem_texto.empty? || !@source.respond_to?(:paginas_de_fora=)
+
+          fora['paginas_total'] ||= @processor.paginas_total
+          fora['texto_alem_do_teto'] = fora['texto_alem_do_teto'].to_i + sem_texto.size
+          @source.paginas_de_fora = fora.merge('trechos_teto' => MAX_TRECHOS, 'trechos_alem_do_teto' => saem.size).compact
+        end
+
+        def paginas_sem_texto(saem, fora)
+          contadas = Autonomia::Agents::Material::PaginasDeFora::LISTAS.values.flat_map { |chave| Array(fora[chave]) }
+          paginas_de(saem.reject { |entry| entry.dig(:metadata, :material_type) == ITEM }) - contadas.map(&:to_i)
+        end
+
+        def paginas_de(entries)
+          entries.each_with_object(Set.new) do |entry, paginas|
+            primeira, ultima = paginas_do(entry)
+            paginas.merge(primeira..(ultima || primeira)) if primeira
           end
         end
 

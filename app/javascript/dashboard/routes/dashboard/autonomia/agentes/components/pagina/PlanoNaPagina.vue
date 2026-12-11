@@ -50,21 +50,20 @@ onMounted(async () => {
 </script>
 
 <template>
-  <template v-if="mostraFaixa(atual)">
-    <FaixaDoPlano
-      :plano="atual"
-      :nome="nome"
-      :admin="isAdmin"
-      :quem-resolve="quemResolve"
-      :voltou="voltou"
-      @acao="tipo => janela?.abrir(tipo)"
-    />
-    <JanelaDaCobranca
-      v-if="isAdmin"
-      ref="janela"
-      :agente-id="agenteId"
-      :nome="nome"
-      @atualizado="atualizar"
-    />
-  </template>
+  <FaixaDoPlano
+    v-if="mostraFaixa(atual)"
+    :plano="atual"
+    :nome="nome"
+    :admin="isAdmin"
+    :quem-resolve="quemResolve"
+    :voltou="voltou"
+    @acao="tipo => janela?.abrir(tipo)"
+  />
+  <JanelaDaCobranca
+    v-if="isAdmin && mostraFaixa(atual)"
+    ref="janela"
+    :agente-id="agenteId"
+    :nome="nome"
+    @atualizado="atualizar"
+  />
 </template>

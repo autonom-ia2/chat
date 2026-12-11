@@ -11,7 +11,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Foto do
   let(:bytes) { png }
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'tabela.png', source_type: 'foto', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: bytes) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(bytes) }
 
   # Cabeçalho PNG válido que declara largura × altura, sem os pixels.
   def png_declarando(largura, altura)

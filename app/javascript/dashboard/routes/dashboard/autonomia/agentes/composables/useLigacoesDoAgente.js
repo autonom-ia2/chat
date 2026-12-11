@@ -7,7 +7,8 @@ import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
 //   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
-//           parada, sotaques } (`parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
+//           parada, sotaques, pronta } (`pronta`: false enquanto a instrução do contratado não cabe na ligação, #3642;
+//           `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
 //           `sotaques`: os sotaques para escolher, só com o GPT-Live, #3662)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
 //   salvar: PATCH do agente com { config: { calls: regra } }; o servidor mescla com o resto do config e confere a regra
@@ -65,7 +66,8 @@ const nuncaAtende = ligacoes => {
 
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
 // o atender, o agente desligado no topo da página (`atende: false`), falta a chave da conta, a OpenAI recusou a chave
-// (sem crédito ou chave que não vale mais), tudo certo.
+// (sem crédito ou chave que não vale mais), a voz do contratado ainda em preparo (`pronta: false`, #3642: só a
+// plataforma resolve, e ele começa a atender sozinho), tudo certo.
 export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes) return null;
   if (!ligacoes.canal) return 'sem_canal';
@@ -75,6 +77,7 @@ export const estadoDasLigacoes = ligacoes => {
   if (ligacoes.atende === false) return 'agente_desligado';
   if (!ligacoes.chave_propria) return 'sem_chave';
   if (PARADAS.includes(ligacoes.parada)) return ligacoes.parada;
+  if (ligacoes.pronta === false) return 'preparando';
   return 'ligado';
 };
 

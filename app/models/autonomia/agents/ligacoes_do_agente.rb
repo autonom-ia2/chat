@@ -46,6 +46,24 @@ module Autonomia::Agents::LigacoesDoAgente
     PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => com_o_padrao(bruto, 'answer'), 'sotaque' => com_o_padrao(bruto, 'sotaque'))
   end
 
+  # A voz atende por este agente: "Atender ligações" ligado, o tipo com ligação e a instrução inteira na ligação
+  # (Waha::Ligacoes::Ia::Decisao#quem_atende).
+  def atende_ligacao?
+    ligacoes&.dig('inbound') == true && ligacao_permitida? && voz_pronta?
+  end
+
+  # #3642: a Lia (`insurance_quote`) fica sem ligação por enquanto (decisão do Rodrigo, 11/12/2026): sem a gaveta
+  # (Autonomia::Agents::LigacoesNaTela) e sem a voz (Waha::Ligacoes::Ia::Decisao), mesmo com um `calls` antigo gravado.
+  def ligacao_permitida?
+    agent_type != 'insurance_quote'
+  end
+
+  # #3642: o contratado só atende com a instrução de voz dele (#3723). A do WhatsApp fica fechada mesmo que coubesse: a
+  # gaveta aparece, mas a ponte não o chama (Voz::Instrucao.cabe?).
+  def voz_pronta?
+    !contratado? || Autonomia::Agents::Voz::Instrucao.cabe?(self)
+  end
+
   private
 
   def com_o_padrao(bruto, parte)

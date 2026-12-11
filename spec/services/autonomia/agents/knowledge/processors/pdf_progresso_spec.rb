@@ -127,6 +127,45 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
     expect(json.call(source.reload)['metadata']).not_to have_key('progresso')
   end
 
+  # #3540 — o PDF digitado de 1000 páginas leva minutos só na extração: ela anota a página a cada PAGINAS_POR_PROGRESSO, e
+  # o painel não o dá por parado. As linhas de cada página saem uma vez: os blocos (corte por estrutura) leem as mesmas.
+  describe 'the text extraction of a long typed PDF' do
+    let(:trechos) { Autonomia::Agents::Knowledge::Processors::PdfTrechos }
+
+    before do
+      account.enable_features!('rag_corte_por_estrutura')
+      stub_const("#{described_class}::PAGINAS_POR_PROGRESSO", 2)
+      objetos = instance_double(PDF::Reader::ObjectHash)
+      allow(objetos).to receive(:deref) { |valor| valor }
+      paginas = Array.new(5) do |indice|
+        instance_double(PDF::Reader::Page, text: "Pagina #{indice + 1} com texto digitado do manual de exemplo",
+                                           attributes: { MediaBox: [0, 0, 595, 842] }, objects: objetos, xobjects: {})
+      end
+      allow(PDF::Reader).to receive(:new).and_return(instance_double(PDF::Reader, pages: paginas))
+      allow(source).to receive(:anotar_progresso!).and_call_original
+    end
+
+    it 'records page X of N every few pages and reads the lines of each page once', :aggregate_failures do
+      source.begin_ingestion!
+
+      expect(described_class.new(source).extract).to include('Pagina 5')
+
+      expect(source).to have_received(:anotar_progresso!).exactly(3).times
+      [1, 3, 5].each { |pagina| expect(source).to have_received(:anotar_progresso!).with(pagina: pagina, total: 5) }
+      expect(trechos).to have_received(:da_pagina).exactly(5).times
+      expect(rasterizacao).not_to have_received(:pagina)
+    end
+
+    it 'records nothing outside the Fase 2' do
+      Autonomia::Agents::Fase2.desligar!(account)
+      source.begin_ingestion!
+
+      described_class.new(source).extract
+
+      expect(source).not_to have_received(:anotar_progresso!)
+    end
+  end
+
   it 'records nothing outside the Fase 2 (no OCR there)' do
     Autonomia::Agents::Fase2.desligar!(account)
     source.begin_ingestion!

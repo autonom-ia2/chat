@@ -2263,7 +2263,7 @@ pt_BR:
       desfazer_fechado: 'O agente mudou depois da atualização, e o Desfazer não vale mais. Para voltar, use o histórico de versões.'
     source:
       invalid_kind: "Este tipo de material não está disponível. Recarregue a página e tente de novo."
-      arquivo_grande: "O arquivo é grande demais. O tamanho máximo é 25 MB."
+      arquivo_grande: "O arquivo é grande demais. O tamanho máximo deste tipo de arquivo é %{mb} MB."
       arquivo_tipo: "Este tipo de arquivo não dá para ler. Mande um PDF, uma planilha, um documento do Word ou um arquivo de texto."
       limit_reached: "Este agente já tem o máximo de %{limit} materiais de conhecimento. Remova um antes de adicionar outro."
       foto_fora_da_fase2: "Foto como material ainda não está disponível nesta conta. Mande um PDF, uma planilha ou um arquivo de texto."
@@ -2275,6 +2275,9 @@ pt_BR:
       foto_pixels: "A foto tem pixels demais. Mande uma foto menor (até 40 megapixels)."
       foto_animada: "Imagem animada não serve como material. Mande uma foto parada."
       lendo_ainda: "Este material ainda está sendo lido. Espere terminar para ler de novo."
+      mesmo_arquivo: "Este é o mesmo arquivo de antes, e eu pararia de novo no mesmo ponto. Não guardei de novo. Mande só a parte que ficou de fora. Pode ser uma foto ou um print dela."
+      mesmo_arquivo_slides: "Este é o mesmo arquivo de antes, e eu pararia de novo no mesmo slide. Não guardei de novo. Mande só os slides que ficaram de fora. Pode ser uma foto ou um print deles."
+      mesmo_arquivo_paginas: "Este é o mesmo arquivo de antes, e eu pararia de novo na mesma página. Não guardei de novo. Mande só as páginas que ficaram de fora. Pode ser uma foto ou um print delas."
       file_invalid: "Mande o próprio arquivo."
     # #1427 — a foto mandada no Testar do agente (vale só no teste; nunca vira material).
     teste:
@@ -2306,6 +2309,8 @@ pt_BR:
       depois_da_ligacao:
         combinado: 'Combinado na ligação: %{combinado}'
         sem_resposta: 'O cliente escreveu durante a ligação com %{agente}, e %{agente} não conseguiu responder depois. Responda este cliente por aqui.'
+        ferramenta_pedido_incerto: 'Na ligação, %{agente} fez um pedido (%{ferramentas}) e não chegou a confirmação de que deu certo. Confira se o pedido entrou antes de fazer de novo, para não ficar em dobro, e avise o cliente por aqui.'
+        ferramenta_sem_retorno: 'Na ligação, %{agente} foi ver uma informação (%{ferramentas}) e a resposta não chegou ao cliente. O cliente está esperando: veja e responda por aqui.'
     # #3719 PR 2 — a janela antes de confirmar ou parar a cobrança de um agente contratado (decisões 5, 11 e 13). O
     # texto mostrado é gravado com o toque, como registro do que a pessoa leu.
     planos_de_agente:
@@ -2423,6 +2428,7 @@ pt_BR:
           anterior_cancelado_sem_link: "O link de pagamento anterior desta conversa foi cancelado na seguradora, e a compra nova (carrinho %{carrinho}) voltou sem link de pagamento. O cliente está sem link de pagamento válido agora. Pegue o link do carrinho %{carrinho} no portal da seguradora."
           compra_recusada: "A seguradora recusou a compra do seguro viagem, e nenhum link de pagamento saiu. Confira no portal da seguradora."
           compra_recusada_com_anterior: "A seguradora recusou a compra do seguro viagem, e nenhum link de pagamento saiu. Confira no portal da seguradora, junto com o carrinho anterior desta conversa (%{carrinhos})."
+          compra_sem_resposta: "A compra do seguro viagem ficou sem resposta da seguradora em %{hora}, e ela pode ter criado um carrinho que o agente não recebeu; por isso recusou a compra seguinte. No portal da seguradora, cancele o carrinho não pago do titular desta conversa para a viagem de %{saida} a %{volta}. Depois disso a venda volta sozinha: avise o cliente na conversa que ele já pode seguir, e o agente gera o link de pagamento com os mesmos dados, sem pedir nada de novo. Se o carrinho já estiver pago, não cancele: assuma a conversa e mande o voucher ao cliente. Se não houver carrinho dessa viagem no portal, a recusa é outra: assuma esta conversa."
           aviso_de_pagamento:
             pagamento_confirmado:
               cabecalho: "Pagamento do seguro viagem confirmado: %{fatos}"

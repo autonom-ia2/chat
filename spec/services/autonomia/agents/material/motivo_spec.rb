@@ -33,6 +33,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       'docx_too_large' => 'grande_demais',
       'xlsx_too_large' => 'grande_demais',
       'pdf_parse_failed: header missing' => 'arquivo_estragado',
+      'pdf_protegido' => 'pdf_protegido',
       'invalid_json: unexpected token' => 'arquivo_estragado',
       'unsupported_format: pdf_support_unavailable' => 'erro_nosso',
       'unsupported_format: unsupported_source_type: rar' => 'arquivo_estragado',
@@ -64,6 +65,16 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
   describe 'a material that was read' do
     it 'says the reviewer found little to use' do
       expect(described_class.de(fonte(status: :ready, review_status: 'needs_resend'))).to eq('pouco_para_usar')
+    end
+
+    # #3540 — a primeira parte de um Word cortado no meio de uma tabela segue o caminho de sempre do Revisor: se ficou
+    # pouco ou ilegível, é "pouco para usar", sem estado novo; se ficou bom, nada a dizer além do cartão do que ficou de fora.
+    it 'treats a file read in part like any other: the reviewer decides, with no new state' do
+      em_parte = { 'paginas_de_fora' => { 'unidade' => 'parte' } }
+
+      expect(described_class.de(fonte(status: :ready, source_type: 'docx', review_status: 'needs_resend', metadata: em_parte)))
+        .to eq('pouco_para_usar')
+      expect(described_class.de(fonte(status: :ready, source_type: 'docx', review_status: 'accepted', metadata: em_parte))).to be_nil
     end
 
     it 'keeps the problem of the check (bad reading, table without header)' do

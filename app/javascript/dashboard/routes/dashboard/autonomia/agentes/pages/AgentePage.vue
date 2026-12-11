@@ -560,8 +560,12 @@ const continuados = ref([]);
 const continuou = id => {
   continuados.value = [...continuados.value, id];
 };
+// #3540 — o mesmo para o arquivo que mandou o resto em outro (`metadata.continua_de`).
 watch(listaDeFontes, lista => {
   const naLista = continuadosNaLista(lista);
+  (lista || []).forEach(fonte => {
+    if (fonte.metadata?.continua_de) naLista.add(fonte.metadata.continua_de);
+  });
   continuados.value = continuados.value.filter(id => !naLista.has(id));
 });
 // O material que a gaveta pediu para ler de novo: sai da fila enquanto a leitura não volta (a gaveta avisa quando ela
@@ -686,12 +690,12 @@ const alterarAtendimento = () => {
 };
 
 // #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
-// atende cliente pelo WhatsApp com a instrução do agente: o interno, o ajudante, a Lia e o contratado.
+// atende cliente: o interno e o ajudante. A Lia também fica fora por enquanto: o servidor não manda (#3642,
+// LigacoesDoAgente#ligacao_permitida?). O contratado atende desde o #3642 (PR 0), com a instrução do modelo adaptada
+// à ligação (Voz::Instrucao::MANTIDA), quando ela cabe (`pronta`).
 const LIGACOES = 'ligacoes';
 const ligacoes = computed(() => {
-  if (interno.value || ajudante.value || cotacao.value || contratado.value) {
-    return null;
-  }
+  if (interno.value || ajudante.value) return null;
   return lerLigacoes(agente.value);
 });
 // A OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não vale mais): a agente está ligada,

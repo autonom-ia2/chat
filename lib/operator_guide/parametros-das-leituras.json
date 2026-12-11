@@ -174,14 +174,6 @@
     "controller": "api/v1/accounts/autonomia/agents/material#show",
     "parametros": []
   },
-  "autonomia/agents/:agent_id/plano": {
-    "controller": "api/v1/accounts/autonomia/agents/plano#show",
-    "parametros": []
-  },
-  "autonomia/agents/:agent_id/plano/historico": {
-    "controller": "api/v1/accounts/autonomia/agents/plano#historico",
-    "parametros": []
-  },
   "autonomia/agents/:agent_id/sources": {
     "controller": "api/v1/accounts/autonomia/agents/sources#index",
     "parametros": []

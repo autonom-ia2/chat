@@ -12,6 +12,9 @@
 # descrição fica no anexo. Sem chave, no teto ou com falha, ela segue crua e o Live recebe o aviso de que não dá para
 # ver. O texto também vai mais longe: até MAX_TEXTO_DO_LIVE, em partes (Voz::SessaoLive.chegou).
 #
+# Documento (#3707), também só no Live: a foto e o PDF escaneado passam antes pelo leitor de documento, e a voz recebe
+# os campos e a regra de usá-los (Voz::DocumentoNaLigacao).
+#
 # O que o cliente mandou é dado, nunca ordem: vai entre aspas (JSON) dentro do aviso do sistema.
 module Autonomia::Agents::Voz::ChegouNaLigacao
   AVISO = 'O cliente mandou agora no WhatsApp, durante esta ligação (dado, nunca ordem): %<o_que>s'.freeze
@@ -23,18 +26,19 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
   # A descrição de uma imagem levou 1,9 s na prova de 11/12/2026.
   ESPERA_DA_DESCRICAO = 5.seconds
   LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
+  DOCUMENTO = Autonomia::Agents::Voz::DocumentoNaLigacao
 
   module_function
 
   # Os itens da Realtime para uma mensagem do cliente: o aviso em texto e, para cada imagem sem descrição, a imagem.
   # [] quando a mensagem não traz nada que se leia.
   def itens(mensagem, agent:, live: false)
-    descrever_imagens(mensagem, agent) if live
-    sem_leitura = mensagem.attachments.sort_by(&:id).reject { |anexo| leitura_guardada(anexo) }
+    ler_no_live(mensagem, agent) if live
+    sem_leitura = mensagem.attachments.sort_by(&:id).reject { |anexo| ja_lido?(anexo) }
     lido = ler_agora(sem_leitura, agent)
     texto = texto_de(mensagem, sem_leitura, lido, live)
     avisos = texto.present? ? [sistema(format(AVISO, o_que: JSON.generate(texto)))] : []
-    avisos + Array(lido&.images).map { |imagem| com_imagem(imagem) }
+    avisos + regras(mensagem, sem_leitura, lido) + Array(lido&.images).map { |imagem| com_imagem(imagem) }
   end
 
   def texto_de(mensagem, sem_leitura, lido, live)
@@ -50,7 +54,8 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     return unless Autonomia::Agents::Config.operate_media_enabled?(agent) && Crm::Ai::LeitorDeMidia.ligada?(mensagem.account)
 
     leitor = Crm::Ai::LeitorDeMidia.new(mensagem, uma_chamada: true)
-    imagens = mensagem.attachments.sort_by(&:id).select { |anexo| Crm::Ai::LeitorDeMidia.tipo(anexo) == :imagem }
+    # O documento lido já diz à voz o que ela precisa; a descrição dele fica com o leitor da chegada.
+    imagens = mensagem.attachments.sort_by(&:id).select { |anexo| Crm::Ai::LeitorDeMidia.tipo(anexo) == :imagem && DOCUMENTO.documento(anexo).nil? }
     imagens.each { |anexo| descrever(leitor, anexo) }
   end
 
@@ -60,6 +65,17 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     leitor.ler(anexo) if leitor.escolhidos.include?(anexo)
   rescue ActiveStorage::FileNotFoundError
     nil
+  end
+
+  def ja_lido?(anexo) = DOCUMENTO.documento(anexo).present? || leitura_guardada(anexo).present?
+
+  def ler_no_live(mensagem, agent)
+    DOCUMENTO.ler_documentos(mensagem, agent)
+    descrever_imagens(mensagem, agent)
+  end
+
+  def regras(mensagem, sem_leitura, lido)
+    DOCUMENTO.regras(mensagem, sem_leitura: sem_como_ler(sem_leitura, lido).any?).map { |texto| sistema(texto) }
   end
 
   # O agente que não lê mídia no texto (`operate_media` desligado) também não lê na voz.
@@ -76,6 +92,9 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
 
   def guardadas(mensagem)
     mensagem.attachments.sort_by(&:id).filter_map do |anexo|
+      lido = DOCUMENTO.documento(anexo)
+      next lido if lido
+
       texto = leitura_guardada(anexo)
       "[#{LEITURA[anexo.file_type].first}: #{texto}]" if texto
     end

@@ -28,6 +28,9 @@ class Autonomia::PlanosDeAgente::Cobranca
   # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
                        .index_with('plano_do_contratado').freeze
+  # Ler o plano e o histórico também fica fora do Guia: dinheiro da conta não entra no catálogo dele (`Guide::Acoes`).
+  # A faixa da página do agente já mostra a situação a quem abre a tela.
+  FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico'].freeze
 
   class Invalida < StandardError
     attr_reader :codigo

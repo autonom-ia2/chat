@@ -27,11 +27,13 @@ class CreateAutonomiaAceitesDeAgente < ActiveRecord::Migration[7.2]
       raise ActiveRecord::IrreversibleMigration, 'autonomia_aceites_de_agente tem registros guardados; a volta não apaga a tabela'
     end
 
-    execute <<~SQL.squish
-      DROP TRIGGER IF EXISTS #{FUNCAO}_truncate ON autonomia_aceites_de_agente;
-      DROP TRIGGER IF EXISTS #{FUNCAO}_row ON autonomia_aceites_de_agente;
-      DROP FUNCTION IF EXISTS #{FUNCAO}();
-    SQL
+    safety_assured do
+      execute <<~SQL.squish
+        DROP TRIGGER IF EXISTS #{FUNCAO}_truncate ON autonomia_aceites_de_agente;
+        DROP TRIGGER IF EXISTS #{FUNCAO}_row ON autonomia_aceites_de_agente;
+        DROP FUNCTION IF EXISTS #{FUNCAO}();
+      SQL
+    end
     drop_table :autonomia_aceites_de_agente
   end
 
@@ -59,17 +61,21 @@ class CreateAutonomiaAceitesDeAgente < ActiveRecord::Migration[7.2]
 
   # Os nomes dos gatilhos começam pelo nome da função: o dumper do hairtrigger ordena por nome, e a função precisa vir
   # antes dos gatilhos no schema.rb.
+  # `safety_assured`: o strong_migrations não lê dentro do `execute`. Aqui é seguro: a tabela acabou de nascer, vazia e
+  # sem ninguém lendo ou escrevendo nela, então criar a função e os gatilhos não trava nada.
   def travar_no_banco
-    execute <<~SQL.squish
-      CREATE FUNCTION #{FUNCAO}() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN
-        RAISE EXCEPTION 'autonomia_aceites_de_agente: registro append-only, % recusado', TG_OP;
-      END;
-      $$;
-      CREATE TRIGGER #{FUNCAO}_row BEFORE UPDATE OR DELETE ON autonomia_aceites_de_agente
-        FOR EACH ROW EXECUTE FUNCTION #{FUNCAO}();
-      CREATE TRIGGER #{FUNCAO}_truncate BEFORE TRUNCATE ON autonomia_aceites_de_agente
-        FOR EACH STATEMENT EXECUTE FUNCTION #{FUNCAO}();
-    SQL
+    safety_assured do
+      execute <<~SQL.squish
+        CREATE FUNCTION #{FUNCAO}() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION 'autonomia_aceites_de_agente: registro append-only, % recusado', TG_OP;
+        END;
+        $$;
+        CREATE TRIGGER #{FUNCAO}_row BEFORE UPDATE OR DELETE ON autonomia_aceites_de_agente
+          FOR EACH ROW EXECUTE FUNCTION #{FUNCAO}();
+        CREATE TRIGGER #{FUNCAO}_truncate BEFORE TRUNCATE ON autonomia_aceites_de_agente
+          FOR EACH STATEMENT EXECUTE FUNCTION #{FUNCAO}();
+      SQL
+    end
   end
 end

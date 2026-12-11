@@ -1144,7 +1144,7 @@ en:
       desfazer_fechado: 'The agent changed after the update, so Undo no longer applies. To go back, use the version history.'
     source:
       invalid_kind: 'This kind of material is not available. Reload the page and try again.'
-      arquivo_grande: 'The file is too large. The maximum size is 25 MB.'
+      arquivo_grande: 'The file is too large. The maximum size for this kind of file is %{mb} MB.'
       arquivo_tipo: 'This kind of file cannot be read. Send a PDF, spreadsheet, Word document or text file.'
       limit_reached: 'This agent already has the maximum of %{limit} knowledge materials. Remove one before adding another.'
       foto_fora_da_fase2: 'Photos as knowledge material are not available on this account yet. Send a PDF, spreadsheet or text file.'
@@ -1156,6 +1156,9 @@ en:
       foto_pixels: 'The photo has too many pixels. Send a smaller photo (up to 40 megapixels).'
       foto_animada: 'Animated images do not work as material. Send a still photo.'
       lendo_ainda: 'This material is still being read. Wait for it to finish before reading it again.'
+      mesmo_arquivo: 'This is the same file as before, and I would stop again at the same point. I did not save it again. Send only the part that was left out. A photo or a screenshot of it works too.'
+      mesmo_arquivo_slides: 'This is the same file as before, and I would stop again at the same slide. I did not save it again. Send only the slides that were left out. A photo or a screenshot of them works too.'
+      mesmo_arquivo_paginas: 'This is the same file as before, and I would stop again at the same page. I did not save it again. Send only the pages that were left out. A photo or a screenshot of them works too.'
       file_invalid: 'Send the file itself.'
     # #1427 — the photo sent in the agent Test (valid only in the test; never becomes material).
     teste:
@@ -1187,6 +1190,8 @@ en:
       depois_da_ligacao:
         combinado: 'Agreed on the call: %{combinado}'
         sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
+        ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
+        ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
     # #3719 PR 2 — the window before confirming or stopping a hired agent's charge (decisions 5, 11 and 13). The text
     # shown is saved with the click, as the record of what the person read.
     planos_de_agente:
@@ -1304,6 +1309,7 @@ en:
           anterior_cancelado_sem_link: 'The previous payment link of this conversation was cancelled at the insurer, and the new purchase (cart %{carrinho}) came back without a payment link. The customer has no valid payment link now. Get the link for cart %{carrinho} in the insurer portal.'
           compra_recusada: 'The insurer refused the travel insurance purchase, so no payment link was created. Check it in the insurer portal.'
           compra_recusada_com_anterior: 'The insurer refused the travel insurance purchase, so no payment link was created. Check it in the insurer portal, together with the previous cart of this conversation (%{carrinhos}).'
+          compra_sem_resposta: 'The travel insurance purchase got no answer from the insurer on %{hora}, and the insurer may have created a cart the agent never received, so it refused the next purchase. In the insurer portal, cancel the unpaid cart of this conversation''s main traveler for the trip from %{saida} to %{volta}. After that the sale resumes on its own: tell the customer in the conversation they can go on, and the agent creates the payment link with the same details, without asking anything again. If the cart is already paid, do not cancel it: take over the conversation and send the voucher to the customer. If the portal has no cart for this trip, the refusal is something else: take over this conversation.'
           aviso_de_pagamento:
             pagamento_confirmado:
               cabecalho: 'Travel insurance payment confirmed: %{fatos}'

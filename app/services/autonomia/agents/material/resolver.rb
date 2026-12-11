@@ -3,9 +3,11 @@
 #   passa a usar o escolhido nesse assunto (PromptParts::DecisoesDoMaterial).
 # - duplicado + 'os_dois': os dois ficam e o par não volta a ser apontado. "Ficar só com X" não passa por aqui: é o Tirar
 #   da gaveta, com a confirmação de sempre (nada é apagado por este caminho).
-# Vazio, leitura ruim, tabela sem cabeçalho e páginas de fora não têm escolha aqui: as saídas deles são mandar outro
-# arquivo, tirar ou explicar conversando, que a tela leva para os caminhos de sempre. Problema que não existe mais (já
-# resolvido, material tirado) ou escolha fora das opções: Invalido (422).
+# - paginas_de_fora + 'ja_contei' (#3540): a pessoa contou na conversa o que ficou de fora. O material fica com o lido, e o
+#   cartão não volta (Source#anotar_resto_contado!).
+# Vazio, leitura ruim e tabela sem cabeçalho não têm escolha aqui: as saídas deles são mandar outro arquivo, tirar ou
+# explicar conversando, que a tela leva para os caminhos de sempre. Problema que não existe mais (já resolvido, material
+# tirado) ou escolha fora das opções: Invalido (422).
 class Autonomia::Agents::Material::Resolver
   class Invalido < StandardError; end
 
@@ -21,6 +23,7 @@ class Autonomia::Agents::Material::Resolver
     case @problema['tipo']
     when 'contradicao' then escolher!
     when 'duplicado' then duplicado!
+    when 'paginas_de_fora' then resto_contado!
     else raise Invalido, 'sem_escolha'
     end
   end
@@ -43,6 +46,13 @@ class Autonomia::Agents::Material::Resolver
 
     par = [@problema['manter'], @problema['tirar']]
     alterar_conferencia! { |base| base.merge('duplicados_mantidos' => (Array(base['duplicados_mantidos']) + [par]).uniq) }
+  end
+
+  def resto_contado!
+    raise Invalido, 'escolha_invalida' unless @escolha == 'ja_contei'
+
+    fonte = @agent.sources.find_by(id: @problema['fontes'].first)
+    raise Invalido, 'problema_sumiu' unless fonte&.anotar_resto_contado!
   end
 
   def alterar_conferencia!(&)

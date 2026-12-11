@@ -1,6 +1,7 @@
 <script setup>
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import {
@@ -38,6 +39,7 @@ const comRegra = computed(() =>
     'sem_credito',
     'chave_invalida',
     'agente_desligado',
+    'preparando',
   ].includes(estado.value)
 );
 // O aviso de quando falta a chave. Chaves por extenso: a trava de i18n confere cada uma.
@@ -56,11 +58,18 @@ const aviso = computed(() => AVISOS[estado.value] || null);
 // Por que não está atendendo, na própria linha (quem chega rolando não liga à faixa do topo).
 const PARADOS = {
   agente_desligado: `${NS}.AGENTE_DESLIGADO`,
+  preparando: `${NS}.PREPARANDO`,
   sem_credito: `${NS}.PARADO_SEM_CREDITO`,
   chave_invalida: `${NS}.PARADO_CHAVE_INVALIDA`,
 };
+const { installationName } = useBranding();
 const textoParado = computed(() =>
-  t(PARADOS[estado.value] || `${NS}.PARADO`, { nome: props.nome })
+  t(PARADOS[estado.value] || `${NS}.PARADO`, {
+    nome: props.nome,
+    ...(estado.value === 'preparando' && {
+      installationName: installationName.value,
+    }),
+  })
 );
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
@@ -149,13 +158,18 @@ const BOTAO =
             v-else
             class="flex items-start gap-1.5 m-0 text-sm font-medium"
             :class="
-              estado === 'agente_desligado'
+              ['agente_desligado', 'preparando'].includes(estado)
                 ? 'text-n-amber-11'
                 : 'text-n-ruby-11'
             "
           >
             <span
-              class="i-lucide-phone-off size-4 mt-0.5 shrink-0"
+              class="size-4 mt-0.5 shrink-0"
+              :class="
+                estado === 'preparando'
+                  ? 'i-lucide-clock'
+                  : 'i-lucide-phone-off'
+              "
               aria-hidden="true"
             />
             {{ textoParado }}

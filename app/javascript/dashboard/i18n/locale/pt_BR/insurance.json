@@ -4,7 +4,12 @@
     "SUBTITLE": "Conecte a conta AGGER da corretora e ligue o Agente de Cotação às suas caixas de entrada.",
     "TABS": {
       "CONNECTIONS": "Conexões",
-      "AGENT": "Agente"
+      "AGENT": "Agente",
+      "ROTULO": "Partes da Cotação",
+      "CONEXAO_NOVA": "Conexão com o Aggilizador",
+      "AGENTE_NOVO": "Agente de Cotação",
+      "CONEXAO_CURTA": "Conexão",
+      "AGENTE_CURTA": "Agente"
     },
     "CONNECTION": {
       "PROVIDER_AGGER": "AGGER · Aggilizador",
@@ -175,6 +180,59 @@
         "NO_CHANNEL": "{name} ainda não atende em nenhum canal, então não cota com ninguém. Escolha onde atender para começar.",
         "ASK_ADMIN": "{name} ainda não atende ninguém. Peça a quem administra a conta para escolher onde {name} atende."
       }
+    },
+    "AGENTE_NOVO": {
+      "TOPO": {
+        "TITULO": "Agente de Cotação",
+        "COTANDO": "{agente} está cotando {n} produto | {agente} está cotando {n} produtos",
+        "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora"
+      },
+      "SELO": {
+        "COTANDO": "Cotando"
+      },
+      "CARREGANDO": "Carregando o Agente de Cotação…",
+      "NAO_ABRIU": {
+        "TITULO": "Isso não desliga nem muda o agente",
+        "TEXTO": "Tente abrir de novo.",
+        "ABRIR_DE_NOVO": "Abrir de novo",
+        "DE_NOVO": "Não abriu de novo?",
+        "AJUDA": "Pedir ajuda ao suporte",
+        "ABRINDO": "Abrindo…"
+      },
+      "INDO": {
+        "TITULO": "Como {agente} está indo",
+        "ONDE": "Onde atende",
+        "NUM_CANAL": "Num canal da conta",
+        "ONDE_TEXTO": "O cliente fala com {agente} por aqui.",
+        "MUDAR": "Mudar onde atende",
+        "PERIODO": "Últimos 30 dias",
+        "COTACOES": "{n} cotação | {n} cotações",
+        "COTACOES_TEXTO": "Cotações feitas pela corretora.",
+        "NENHUMA": "Nenhuma cotação ainda",
+        "NENHUMA_TEXTO": "Quando um cliente pedir cotação no {canal}, ela aparece aqui.",
+        "NENHUMA_TEXTO_GERAL": "Quando um cliente pedir cotação, ela aparece aqui.",
+        "SEM_LEITURA": "Não deu para ler as cotações agora",
+        "SEM_LEITURA_TEXTO": "Isso não muda o que {agente} faz. O número volta quando você abrir a tela de novo."
+      },
+      "COTA": {
+        "TITULO": "O que {agente} cota",
+        "TEXTO": "Nas seguradoras de vocês no Aggilizador.",
+        "OUTROS": "Se o cliente pedir outro seguro, {agente} passa a conversa para a sua equipe."
+      },
+      "ATENDE": {
+        "TITULO": "Como {agente} atende",
+        "TEXTO": "O que {agente} conta da corretora, o jeito de atender, o horário da equipe e as perguntas."
+      },
+      "RODAPE": {
+        "TEXTO": "Para pausar {agente} ou ver as conversas, abra a página do agente.",
+        "ABRIR": "Abrir a página de {agente}"
+      },
+      "SALVO": "Pronto. O que você mudou foi salvo e vale nas próximas respostas de {agente}.",
+      "SEM_NOME": "o Agente de Cotação"
+    },
+    "CASCA": {
+      "CONTEXTO": "Cotação · Aggilizador",
+      "CONEXAO_FRASE": "A conexão da corretora com o Aggilizador"
     }
   }
 }
