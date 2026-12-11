@@ -136,7 +136,15 @@
           "FORA_DO_HORARIO": "{nome} answers only outside these hours, when the team is away."
         },
         "SE_LIGAR": "If you turn it on, these hours apply:",
-        "NENHUM_DIA_DESLIGADO": "Pick at least one day to turn the hours on."
+        "NENHUM_DIA_DESLIGADO": "Pick at least one day to turn the hours on.",
+        "LIGAR_COM_ESTE": "Turn on with these hours",
+        "SAIR": {
+          "TITULO": "You changed the hours and did not save",
+          "TEXTO": "If you leave now, what you changed in the days is not saved.",
+          "FICAR": "Stay and save",
+          "SAIR": "Leave without saving"
+        },
+        "FALTA_LIGAR": "Turn it on for these hours to apply."
       },
       "MENSAGENS": {
         "TITULO": "Automatic messages",
@@ -178,7 +186,6 @@
           "SEM": "Except in conversations with the label"
         },
         "RESUMO": {
-          "TODAS": "Asks in every resolved conversation.",
           "COM": "Asks only in conversations with the label: {etiquetas}.",
           "SEM": "Does not ask in conversations with the label: {etiquetas}."
         },
@@ -191,13 +198,18 @@
           "SEM_MODELO": "When you turn it on, we send the question to Meta, which approves it before it goes out.",
           "EM_ANALISE": "Meta is reviewing the question and gives no deadline. Until it approves, the survey is not sent. This screen checks on its own.",
           "APROVADO": "Meta approved the question. It is sent at the end of conversations.",
-          "RECUSADO": "Meta rejected this question, so the survey is not being sent. Tap Edit the message, change the text and save: we send it to Meta again.",
+          "RECUSADO": "The survey is not being sent. Change the question text and save: we send it to Meta again.",
           "LENDO": "Checking with Meta whether the question is approved…",
           "SEM_LEITURA": "Could not check right now whether Meta approved it. The survey is as it was.",
-          "LER_DE_NOVO": "Check again"
+          "LER_DE_NOVO": "Check again",
+          "TITULO_EM_ANALISE": "Meta is reviewing the question",
+          "TITULO_RECUSADO": "Meta rejected the question",
+          "TITULO_APROVADO": "Meta approved the question",
+          "TITULO_SEM_LEITURA": "Could not check with Meta right now",
+          "TROCAR": "Change the question",
+          "RECUSADO_SO_VER": "The survey is not being sent. Whoever manages the channel needs to change the question text."
         },
         "RESUMO_DESLIGADA": {
-          "TODAS": "When on, asks in every resolved conversation.",
           "COM": "When on, asks only in conversations with the label: {etiquetas}.",
           "SEM": "When on, does not ask in conversations with the label: {etiquetas}."
         }

@@ -45,12 +45,14 @@ const montar = ({
   porCaixa = false,
   atualizar = () => Promise.resolve(),
   modelo = { template_exists: false },
+  criar = null,
 } = {}) => {
   const dispatch = vi.fn((acao, dados) => {
     if (acao === 'inboxes/updateInbox') return atualizar(dados);
     if (acao === 'inboxes/getCSATTemplateStatus')
       return Promise.resolve(modelo);
     if (acao === 'inboxes/createCSATTemplate') {
+      if (criar) return criar(dados);
       return Promise.resolve({
         template: {
           name: 'pesquisa_7',
@@ -187,9 +189,19 @@ describe('HorarioEMensagens', () => {
     await fora.find('[data-ligar-horario]').trigger('click');
     await flushPromises();
     expect(salvos(dispatch)).toHaveLength(0);
-    expect(document.activeElement).toBe(
-      wrapper.find('[data-chave-do-horario]').element
-    );
+    const cartao = wrapper.find('[data-cartao-do-horario]');
+    expect(document.activeElement).toBe(cartao.find('h3').element);
+    expect(cartao.classes()).toContain('ring-n-blue-8');
+
+    // Com o horário desligado, o botão dos dias liga o horário com eles, em vez de só gravar os dias.
+    const botao = cartao.find('[data-salvar-dias]');
+    expect(botao.attributes('label')).toBe('Ligar com este horário');
+    await botao.trigger('click');
+    await flushPromises();
+    expect(salvos(dispatch)[0]).toMatchObject({
+      working_hours_enabled: true,
+    });
+    expect(salvos(dispatch)[0].working_hours).toHaveLength(7);
   });
 
   it('quem só pode ver enxerga tudo, com as chaves travadas', () => {
@@ -211,8 +223,8 @@ describe('HorarioEMensagens', () => {
     });
     const { wrapper } = montar({ porCaixa: true });
     await flushPromises();
-    expect(wrapper.find('[data-frase-do-horario]').text()).toContain(
-      'Bia responde só dentro deste horário.'
+    expect(wrapper.find('[data-frase-do-horario]').text()).toBe(
+      'Bia responde só dentro deste horário. Este horário vale para as pessoas da equipe e para a mensagem de fora do horário.'
     );
   });
 
@@ -349,6 +361,68 @@ describe('HorarioEMensagens', () => {
       expect(salvos(dispatch)[1].csat_config.template.name).toBe('pesquisa_7');
     });
 
+    it('recusada pela Meta: o aviso diz isso junto da chave e "Trocar a pergunta" abre o editor; salvar manda de novo', async () => {
+      const { wrapper, dispatch } = montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: { template: { name: 'pesquisa_7', language: 'pt_BR' } },
+        },
+        modelo: { template_exists: true, status: 'REJECTED' },
+      });
+      await flushPromises();
+      const pesquisa = wrapper.find('[data-pesquisa-de-satisfacao]');
+      expect(pesquisa.find('[data-aviso-do-modelo]').text()).toContain(
+        'A Meta recusou a pergunta'
+      );
+      await pesquisa.find('[data-trocar-a-pergunta]').trigger('click');
+      await pesquisa.find('[data-edicao]').trigger('submit');
+      await flushPromises();
+      expect(
+        dispatch.mock.calls.some(
+          ([acao]) => acao === 'inboxes/createCSATTemplate'
+        )
+      ).toBe(true);
+    });
+
+    it('só a recusa da Meta (422) diz que ela não aceitou; falha de rede tem Tentar de novo', async () => {
+      const caixa = { ...CAIXA, channel_type: 'Channel::Whatsapp' };
+      const recusa = montar({
+        inbox: caixa,
+        criar: () =>
+          Promise.reject(
+            Object.assign(new Error('recusada'), { response: { status: 422 } })
+          ),
+      });
+      await flushPromises();
+      await recusa.wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-chave]')
+        .trigger('click');
+      await flushPromises();
+      const erroMeta = recusa.wrapper.find(
+        '[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]'
+      );
+      expect(erroMeta.text()).toContain('A Meta não aceitou');
+      expect(erroMeta.find('[data-tentar]').exists()).toBe(false);
+      recusa.wrapper.unmount();
+
+      const rede = montar({
+        inbox: caixa,
+        criar: () => Promise.reject(new Error('rede')),
+      });
+      await flushPromises();
+      await rede.wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-chave]')
+        .trigger('click');
+      await flushPromises();
+      const erroRede = rede.wrapper.find(
+        '[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]'
+      );
+      expect(erroRede.text()).toContain('Nada mudou');
+      expect(erroRede.find('[data-tentar]').exists()).toBe(true);
+    });
+
     it('salvar a pesquisa sem mudar a pergunta não manda outro modelo à Meta', async () => {
       const { wrapper, dispatch } = montar({
         inbox: {
@@ -387,9 +461,8 @@ describe('HorarioEMensagens', () => {
       });
       const pesquisa = wrapper.find('[data-pesquisa-de-satisfacao]');
       expect(pesquisa.find('[data-carinhas]').exists()).toBe(true);
-      expect(pesquisa.find('[data-resumo-do-quando]').text()).toBe(
-        'Pergunta em todas as conversas encerradas.'
-      );
+      // Sem etiqueta é em todas, e a descrição já diz isso.
+      expect(pesquisa.find('[data-resumo-do-quando]').exists()).toBe(false);
       await pesquisa.find('[data-editar]').trigger('click');
       await pesquisa.find('[data-edicao]').trigger('submit');
       await flushPromises();

@@ -118,14 +118,16 @@ const tirarEtiqueta = titulo => {
   escolhidas.value = escolhidas.value.filter(item => item !== titulo);
 };
 
-// Em quais conversas pergunta, como está gravado (aparece também para quem só vê).
+const mensagem = ref(null);
+
+// Em quais conversas pergunta, como está gravado (aparece também para quem só vê). Sem etiqueta é em todas, e a
+// descrição já diz isso: o resumo só aparece com etiqueta.
 const resumoDoQuando = computed(() => {
   const regras = config.value.survey_rules || {};
   const valores = regras.values || [];
   // Desligada, o resumo diz o que vale quando ligar.
   const grupo = ligada.value ? 'RESUMO' : 'RESUMO_DESLIGADA';
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  if (!valores.length) return t(`${NS}.${grupo}.TODAS`);
+  if (!valores.length) return '';
   const lista = valores.join(', ');
   return regras.operator === 'does_not_contain'
     ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -304,6 +306,7 @@ onUnmounted(parar);
 
 <template>
   <MensagemAutomatica
+    ref="mensagem"
     data-pesquisa
     :titulo="t(`${NS}.TITULO`)"
     :descricao="t(`${NS}.QUANDO_VAI`)"
@@ -319,13 +322,19 @@ onUnmounted(parar);
     @editando="aoEditar"
   >
     <template #aviso>
-      <p class="m-0 text-sm text-n-slate-11" data-resumo-do-quando>
+      <p
+        v-if="resumoDoQuando"
+        class="m-0 text-sm text-n-slate-11"
+        data-resumo-do-quando
+      >
         {{ resumoDoQuando }}
       </p>
       <AvisoDoModelo
         v-if="avisoEmCima"
         :aviso-do-modelo="avisoDoModelo"
+        :pode-trocar="podeMudar && !editando"
         @ler-de-novo="lerModelo"
+        @trocar="mensagem?.abrir()"
       />
       <slot name="aviso" />
     </template>

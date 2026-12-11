@@ -2,7 +2,8 @@
 // #3669 (esboço 03) — "Horário da equipe": a chave do horário (salva na hora), os dias pelo HorarioDoCanal de sempre
 // (DiaDoHorario, horas no ChoiceSelect) e o botão "Salvar horário". Embaixo, o que o horário muda: a frase do agente de IA
 // sai do "Quando atende" dele, e a mensagem de fora do horário segue este horário.
-import { computed, ref, useId, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import DiaDoHorario from '../../components/DiaDoHorario.vue';
@@ -14,6 +15,7 @@ import {
 import ChaveLigaDesliga from './ChaveLigaDesliga.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import ErroAoSalvar from './ErroAoSalvar.vue';
+import DialogoDaCasa from 'dashboard/routes/dashboard/settings/funcoesDaEquipe/guiada/DialogoDaCasa.vue';
 import { copiarHorario, diaModelo, diasParaCopiar } from './mensagensDoCanal';
 
 const props = defineProps({
@@ -119,15 +121,71 @@ const fraseDoAgente = computed(() =>
       t(`${NS}.AGENTE.${props.agente.chave}`, { nome: props.agente.nome })
     : ''
 );
-// "Ir até o horário" (da mensagem de fora do horário): leva a pessoa à chave, com os dias à vista, em vez de ligar
-// às cegas.
+const frase = computed(() =>
+  [fraseDoAgente.value, ligado.value ? t(`${NS}.VALE_PARA`) : '']
+    .filter(Boolean)
+    .join(' ')
+);
+
+// Com o horário desligado, o botão dos dias liga o horário com eles: salvar sem ligar deixaria a pessoa achando que
+// ligou.
+const salvarOuLigar = () => (ligado.value ? salvarDias() : alternar(true));
+const naoSalvo = computed(() => props.podeMudar && ligado.value && mudou.value);
+// No celular, com algo mudado (ligado ou não), o botão fica preso no pé da área que rola. `-bottom-8` desconta o
+// `py-8` da área de Configurações, que senão deixa a barra 32 px acima da borda; abaixo dela fica a faixa do botão do
+// menu (`max-md:pb-20` do layout), por isso a barra não precisa de espaço para ele. `z-30` passa por cima do visto
+// dos dias (Checkbox, z-20) e fica abaixo do botão do menu (z-40).
+const barraPresa = computed(() => props.podeMudar && mudou.value);
+
+// "Ir até o horário" (da mensagem de fora do horário): leva a pessoa ao cartão, com os dias e o botão à vista, e
+// acende o cartão por 2 s para ela saber onde olhar.
 const secao = ref(null);
-const focarChave = () => {
-  const chave = secao.value?.querySelector('[data-chave-do-horario]');
-  chave?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  chave?.focus({ preventScroll: true });
+const destacado = ref(false);
+let apagarDestaque = null;
+const irAoCartao = () => {
+  secao.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  secao.value?.querySelector('h3')?.focus({ preventScroll: true });
+  destacado.value = true;
+  clearTimeout(apagarDestaque);
+  apagarDestaque = setTimeout(() => {
+    destacado.value = false;
+  }, 2000);
 };
-defineExpose({ focarChave });
+defineExpose({ irAoCartao });
+
+// Sair com dias mudados e não salvos pergunta antes (outra parte do canal ou outra tela); fechar a aba também.
+const guarda = ref(null);
+let responderGuarda = null;
+const perguntarAntesDeSair = () => {
+  if (!naoSalvo.value) return true;
+  guarda.value?.abrir();
+  return new Promise(resolve => {
+    responderGuarda = resolve;
+  });
+};
+const responder = sair => {
+  responderGuarda?.(sair);
+  responderGuarda = null;
+};
+// "Ficar e salvar" cumpre o que diz: fica na tela e salva os dias.
+const ficarESalvar = () => {
+  responder(false);
+  salvarDias();
+};
+onBeforeRouteLeave(perguntarAntesDeSair);
+onBeforeRouteUpdate((para, de) =>
+  para.params.tab === de.params.tab ? true : perguntarAntesDeSair()
+);
+const avisarAoFechar = evento => {
+  if (!naoSalvo.value) return;
+  evento.preventDefault();
+  evento.returnValue = '';
+};
+onMounted(() => window.addEventListener('beforeunload', avisarAoFechar));
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', avisarAoFechar);
+  clearTimeout(apagarDestaque);
+});
 
 const meuSalvo = computed(() =>
   ['horario', 'dias'].includes(props.salvo?.onde) ? props.salvo : null
@@ -140,13 +198,22 @@ const meuErro = computed(() =>
 <template>
   <section
     ref="secao"
-    class="flex flex-col gap-5 p-6 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+    class="flex flex-col gap-5 p-6 transition-shadow shadow-sm rounded-2xl bg-n-solid-1 ring-inset scroll-mt-4"
+    :class="
+      destacado
+        ? 'ring-2 ring-n-blue-8'
+        : 'ring-1 ring-n-weak dark:ring-n-slate-6'
+    "
     :aria-labelledby="idDoTitulo"
     data-cartao-do-horario
   >
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div class="flex flex-col min-w-0 gap-1">
-        <h3 :id="idDoTitulo" class="m-0 text-lg font-semibold text-n-slate-12">
+        <h3
+          :id="idDoTitulo"
+          tabindex="-1"
+          class="m-0 text-lg font-semibold text-n-slate-12 focus:outline-none"
+        >
           {{ $t(`${NS}.TITULO`) }}
         </h3>
         <p class="m-0 text-sm text-n-slate-11" data-fuso>
@@ -155,20 +222,18 @@ const meuErro = computed(() =>
             v-if="podeMudarFuso"
             data-mudar-fuso
             :to="{ name: 'general_settings_index' }"
-            class="inline-flex items-center font-semibold underline rounded-md min-h-11 md:min-h-0 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center py-3 -my-3 font-semibold underline rounded-md underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
             {{ $t(`${NS}.MUDAR_FUSO`) }}
           </router-link>
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="text-sm font-medium text-n-slate-12" aria-hidden="true">
-          {{ $t(`${NS}.LIGAR`) }}
-        </span>
+      <div class="flex items-center">
         <ChaveLigaDesliga
           data-chave-do-horario
           :ligada="ligado"
           :rotulo="$t(`${NS}.LIGAR`)"
+          rotulo-visivel
           :travada="
             !podeMudar || salvandoChave || (!ligado && (temErro || nenhumDia))
           "
@@ -228,30 +293,40 @@ const meuErro = computed(() =>
     >
       {{ ligado ? $t(`${NS}.NENHUM_DIA`) : $t(`${NS}.NENHUM_DIA_DESLIGADO`) }}
     </p>
-    <div v-if="podeMudar" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div
+      v-if="podeMudar"
+      class="flex flex-wrap items-center gap-x-4 gap-y-2"
+      :class="
+        barraPresa
+          ? 'max-md:sticky max-md:-bottom-8 max-md:z-30 max-md:-mx-6 max-md:px-6 max-md:py-3 max-md:border-t max-md:border-n-weak max-md:bg-n-solid-1'
+          : ''
+      "
+      data-barra-de-salvar
+    >
       <NextButton
         data-salvar-dias
-        :label="$t(`${NS}.SALVAR`)"
-        :is-loading="salvandoDias"
-        :disabled="temErro || nenhumDia || !mudou"
+        :label="ligado ? $t(`${NS}.SALVAR`) : $t(`${NS}.LIGAR_COM_ESTE`)"
+        :is-loading="ligado ? salvandoDias : salvandoChave"
+        :disabled="temErro || nenhumDia || (ligado && !mudou)"
         class="min-h-11"
-        @click="salvarDias"
+        @click="salvarOuLigar"
       />
       <button
         v-if="podeCopiar"
         type="button"
         data-copiar
+        :class="barraPresa ? 'max-md:hidden' : ''"
         class="inline-flex items-center px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="dias = copiarHorario(dias)"
       >
         {{ $t(`${NS}.COPIAR`, { dia: nomeDoModelo }) }}
       </button>
       <span
-        v-if="mudou && !temErro && !nenhumDia"
+        v-if="barraPresa && !temErro && !nenhumDia"
         class="text-sm text-n-slate-11"
         data-falta-salvar
       >
-        {{ $t(`${NS}.FALTA_SALVAR`) }}
+        {{ ligado ? $t(`${NS}.FALTA_SALVAR`) : $t(`${NS}.FALTA_LIGAR`) }}
       </span>
     </div>
 
@@ -269,13 +344,20 @@ const meuErro = computed(() =>
       @desfazer="emit('desfazer')"
     />
 
-    <p
-      v-if="fraseDoAgente || ligado"
-      class="m-0 text-sm text-n-slate-11"
-      data-frase-do-horario
-    >
-      <template v-if="fraseDoAgente">{{ fraseDoAgente }}</template>
-      <template v-if="ligado">{{ $t(`${NS}.VALE_PARA`) }}</template>
+    <p v-if="frase" class="m-0 text-sm text-n-slate-11" data-frase-do-horario>
+      {{ frase }}
     </p>
+
+    <DialogoDaCasa
+      ref="guarda"
+      tipo="destrutivo"
+      icone="i-lucide-clock"
+      :titulo="$t(`${NS}.SAIR.TITULO`)"
+      :texto="$t(`${NS}.SAIR.TEXTO`)"
+      :seguro="$t(`${NS}.SAIR.FICAR`)"
+      :acao="$t(`${NS}.SAIR.SAIR`)"
+      @seguro="ficarESalvar"
+      @acao="responder(true)"
+    />
   </section>
 </template>

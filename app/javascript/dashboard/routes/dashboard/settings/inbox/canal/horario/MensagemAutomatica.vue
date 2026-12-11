@@ -55,6 +55,7 @@ const abrir = () => {
   rascunho.value = props.texto || props.padrao;
   editando.value = true;
 };
+defineExpose({ abrir });
 
 const salvar = async () => {
   if (vazio.value) return;

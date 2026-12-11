@@ -7,6 +7,8 @@ defineProps({
   descritaPor: { type: String, default: undefined },
   travada: { type: Boolean, default: false },
   ocupada: { type: Boolean, default: false },
+  // O rótulo dentro do botão: tocar na frase também liga e desliga (no celular, a pessoa toca no texto).
+  rotuloVisivel: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['alternar']);
@@ -22,9 +24,17 @@ const emit = defineEmits(['alternar']);
     :aria-busy="ocupada || undefined"
     :disabled="travada"
     data-chave
-    class="relative inline-flex items-center justify-center shrink-0 rounded-full min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed group"
+    class="relative inline-flex items-center justify-center gap-3 shrink-0 min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed group"
+    :class="rotuloVisivel ? 'rounded-lg px-1 -mx-1' : 'rounded-full'"
     @click="emit('alternar', !ligada)"
   >
+    <span
+      v-if="rotuloVisivel"
+      class="text-sm font-medium text-start text-n-slate-12"
+      aria-hidden="true"
+    >
+      {{ rotulo }}
+    </span>
     <span
       class="relative block h-6 transition-colors duration-200 rounded-full w-11"
       :class="

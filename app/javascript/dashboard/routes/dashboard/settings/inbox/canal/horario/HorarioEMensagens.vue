@@ -70,26 +70,28 @@ const gravar = campos =>
     ...campos,
   });
 
-// `tipo` escolhe o texto do erro: chave (nada mudou), texto (o que a pessoa escreveu ficou na tela); quando a falha é
-// no `antes` (a Meta não aceitou o modelo), o erro diz isso.
+// `tipo` escolhe o texto do erro: chave (nada mudou), texto (o que a pessoa escreveu ficou na tela); quando a Meta
+// recusa o modelo no `antes`, o erro diz isso.
 const salvar = async (
   campos,
   { onde, desfazer = null, texto, antes, tipo = 'chave' }
 ) => {
   salvo.value = null;
   if (erro.value?.onde === onde) erro.value = { ...erro.value, tentando: true };
-  let naMeta = Boolean(antes);
+  let noModelo = Boolean(antes);
   try {
     const pedido = antes ? await antes() : campos;
-    naMeta = false;
+    noModelo = false;
     await gravar(pedido);
     if (erro.value?.onde === onde) erro.value = null;
     salvo.value = { onde, texto, desfazer };
     return true;
-  } catch {
+  } catch (falha) {
+    // Só a recusa da Meta (422) diz "a Meta não aceitou"; internet ou servidor fora continuam com Tentar de novo.
+    const recusouNaMeta = noModelo && falha?.response?.status === 422;
     erro.value = {
       onde,
-      tipo: naMeta ? 'meta' : tipo,
+      tipo: recusouNaMeta ? 'meta' : tipo,
       tentando: false,
       tentar: () => salvar(campos, { onde, desfazer, texto, antes, tipo }),
     };
@@ -172,10 +174,10 @@ const salvarFora = texto =>
       tipo: 'texto',
     }
   );
-// A mensagem de fora do horário só vale com o horário ligado: o caminho leva à chave do horário, com os dias à vista,
-// em vez de ligar um horário que a pessoa não viu.
+// A mensagem de fora do horário só vale com o horário ligado: o caminho leva ao cartão do horário, com os dias e o
+// botão "Ligar com este horário" à vista, em vez de ligar um horário que a pessoa não viu.
 const cartaoDoHorario = ref(null);
-const irAoHorario = () => cartaoDoHorario.value?.focarChave();
+const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
 </script>
 
 <template>

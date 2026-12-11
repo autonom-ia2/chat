@@ -136,7 +136,15 @@
           "FORA_DO_HORARIO": "{nome} responde só fora deste horário, quando a equipe não está."
         },
         "SE_LIGAR": "Se ligar, vale este horário:",
-        "NENHUM_DIA_DESLIGADO": "Marque ao menos um dia para poder ligar o horário."
+        "NENHUM_DIA_DESLIGADO": "Marque ao menos um dia para poder ligar o horário.",
+        "LIGAR_COM_ESTE": "Ligar com este horário",
+        "SAIR": {
+          "TITULO": "Você mudou o horário e não salvou",
+          "TEXTO": "Se sair agora, o que você mudou nos dias não fica salvo.",
+          "FICAR": "Ficar e salvar",
+          "SAIR": "Sair sem salvar"
+        },
+        "FALTA_LIGAR": "Falta ligar para este horário valer."
       },
       "MENSAGENS": {
         "TITULO": "Mensagens automáticas",
@@ -178,7 +186,6 @@
           "SEM": "Menos nas conversas com a etiqueta"
         },
         "RESUMO": {
-          "TODAS": "Pergunta em todas as conversas encerradas.",
           "COM": "Pergunta só nas conversas com a etiqueta: {etiquetas}.",
           "SEM": "Não pergunta nas conversas com a etiqueta: {etiquetas}."
         },
@@ -191,13 +198,18 @@
           "SEM_MODELO": "Quando você ligar, mandamos a pergunta para a Meta, que aprova antes de ela ir.",
           "EM_ANALISE": "A Meta está olhando a pergunta e não dá prazo. Até ela aprovar, a pesquisa não vai. Esta tela confere sozinha.",
           "APROVADO": "A Meta aprovou a pergunta. Ela já vai no fim das conversas.",
-          "RECUSADO": "A Meta recusou esta pergunta, então a pesquisa não está indo. Toque em Editar a mensagem, troque o texto e salve: mandamos de novo para a Meta.",
+          "RECUSADO": "A pesquisa não está indo. Troque o texto da pergunta e salve: mandamos de novo para a Meta.",
           "LENDO": "Vendo com a Meta se a pergunta já foi aprovada…",
           "SEM_LEITURA": "Não deu para ver agora se a Meta já aprovou. A pesquisa continua como estava.",
-          "LER_DE_NOVO": "Ver de novo"
+          "LER_DE_NOVO": "Ver de novo",
+          "TITULO_EM_ANALISE": "A Meta está olhando a pergunta",
+          "TITULO_RECUSADO": "A Meta recusou a pergunta",
+          "TITULO_APROVADO": "A Meta aprovou a pergunta",
+          "TITULO_SEM_LEITURA": "Não deu para ver a Meta agora",
+          "TROCAR": "Trocar a pergunta",
+          "RECUSADO_SO_VER": "A pesquisa não está indo. Quem cuida do canal precisa trocar o texto da pergunta."
         },
         "RESUMO_DESLIGADA": {
-          "TODAS": "Quando ligada, pergunta em todas as conversas encerradas.",
           "COM": "Quando ligada, pergunta só nas conversas com a etiqueta: {etiquetas}.",
           "SEM": "Quando ligada, não pergunta nas conversas com a etiqueta: {etiquetas}."
         }
