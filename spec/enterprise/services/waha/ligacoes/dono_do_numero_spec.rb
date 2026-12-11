@@ -51,6 +51,13 @@ describe Waha::Ligacoes::DonoDoNumero do
     expect(described_class.outra(caixa_waha, '551187650001')).to eq(inbox)
   end
 
+  it 'na troca, se o motor desta recusar, a outra segue atendendo' do
+    allow(client).to receive(:update_session).and_raise(Waha::Client::Timeout, 'x')
+
+    expect { chave.mudar!(true, trocar: ->(_outra) { true }) }.to raise_error(Waha::Ligacoes::Chave::Recusada)
+    expect(waha.reload.additional_attributes['c2y_calls']).to be(true)
+  end
+
   it 'sem permissão de trocar, segue recusado' do
     waha
 

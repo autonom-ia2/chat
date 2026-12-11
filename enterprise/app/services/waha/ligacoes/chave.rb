@@ -40,7 +40,9 @@ class Waha::Ligacoes::Chave
   # Por que ainda não dá, para a aba dizer o quê e quem resolve: nil quando dá.
   def motivo
     return 'sem_flag' unless na_conta?
-    return motivo_do_hibrido if motivo_do_hibrido
+
+    do_hibrido = motivo_do_hibrido
+    return do_hibrido if do_hibrido
     return 'conta_sem_motor_proprio' unless motor_proprio?
     return 'motor_sem_ligacoes' unless @motor.atende_ligacoes?
 
@@ -60,11 +62,11 @@ class Waha::Ligacoes::Chave
     raise Recusada, "session #{sessao['status']}" unless sessao['status'] == WORKING
 
     numero = Waha::Ligacoes::DonoDoNumero.da_sessao(@inbox, sessao)
-    liberar_o_numero!(numero, trocar) if ligar
-    config = sessao['config'].to_h.deep_dup.merge('c2yCalls' => { 'enabled' => ligar })
-    client.update_session(@motor.sessao, config: config)
-    conferir!(ligar)
+    outra = dona_do_numero(numero, trocar) if ligar
+    gravar_no_motor!(sessao, ligar)
     gravar!(ligar, numero)
+    # Só depois de esta ligar: se o motor desta recusar, a outra segue atendendo.
+    self.class.new(outra).largar! if outra
   rescue Waha::Client::Error => e
     raise Recusada, e.class.name
   end
@@ -80,6 +82,12 @@ class Waha::Ligacoes::Chave
 
   private
 
+  def gravar_no_motor!(sessao, ligar)
+    config = sessao['config'].to_h.deep_dup.merge('c2yCalls' => { 'enabled' => ligar })
+    client.update_session(@motor.sessao, config: config)
+    conferir!(ligar)
+  end
+
   def conferir!(ligar)
     gravado = client.get_session(@motor.sessao, timeout: LEITURA).dig('config', 'c2yCalls', 'enabled') == true
     raise Recusada, 'not saved in the engine' unless gravado == ligar
@@ -94,12 +102,13 @@ class Waha::Ligacoes::Chave
     'hibrido_desconectado' unless conexao.status == 'connected'
   end
 
-  def liberar_o_numero!(numero, trocar)
+  # A outra caixa que larga o número para esta, ou nil quando o número é só desta.
+  def dona_do_numero(numero, trocar)
     outra = Waha::Ligacoes::DonoDoNumero.outra(@inbox, numero)
     return if outra.nil?
     raise NumeroJaAtendido, outra unless trocar&.call(outra)
 
-    self.class.new(outra).largar!
+    outra
   end
 
   def motor_proprio?
