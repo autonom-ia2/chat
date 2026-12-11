@@ -1627,3 +1627,12 @@
   display_name: Agentes › ligações de voz pelo GPT-Live
   enabled: false
   column: feature_flags_ext_3
+# #3651 PR 2 Conectar o WhatsApp oficial no desenho novo: com a flag, Adicionar canal › WhatsApp oficial abre a jornada
+# Conectar › Quem atende › Pronto (entrar com o Facebook; em "Conectar de outro jeito", os dados da Meta e a Twilio).
+# Desligada: as telas de sempre. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; liga primeiro numa
+# conta de teste, depois de uma conexão real pelo Facebook, e a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 9 da feature_flags_ext_3 (1 << 8 = 256), reservada pela Orquestração: a 8 é da agente_voz_live (#3659).
+- name: conectar_whatsapp_oficial_novo
+  display_name: Configurações › Conectar o WhatsApp oficial no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
