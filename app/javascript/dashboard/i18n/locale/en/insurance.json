@@ -291,8 +291,8 @@
         "COFRE": "The password is kept in a vault. It won't show on this screen again and doesn't go to the Quote Agent.",
         "NAO_SABE": "Don't know the password? Whoever handles Aggilizador at your brokerage does.",
         "ERRO": {
-          "TITULO": "Couldn't connect right now",
-          "TEXTO": "The request didn't reach Aggilizador, and nothing was saved. What you typed is still here: tap Connect Aggilizador again.",
+          "TITULO": "Couldn't confirm the connection right now",
+          "TEXTO": "We didn't get the answer in time. What you typed is still here: tap Connect Aggilizador again.",
           "DE_NOVO": "Still not working?"
         }
       },

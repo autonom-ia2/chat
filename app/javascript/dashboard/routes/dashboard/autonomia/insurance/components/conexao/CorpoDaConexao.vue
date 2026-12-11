@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, useId } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
@@ -38,11 +38,16 @@ const {
   conectar,
   conferirAgora,
   trocar,
+  retomar,
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
 
 const tela = computed(() => telaPara(canManage.value));
+// Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
+watch(tela, (agora, antes) => {
+  if (antes === 'antiga' && agora !== 'antiga') retomar();
+});
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );

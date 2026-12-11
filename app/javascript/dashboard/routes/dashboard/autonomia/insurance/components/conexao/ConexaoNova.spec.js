@@ -277,7 +277,15 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
   it('pronta com alerta nos produtos (seguradora recusou, produto sem seguradora): a aba antiga cuida (PR 4)', async () => {
     api.getConnection.mockResolvedValue({
-      data: { payload: pronta({ insurers_pending_auth: ['Sancor'] }) },
+      data: {
+        payload: pronta({
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
     });
     await montar();
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
@@ -375,6 +383,8 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-erro-ao-conectar]').exists()).toBe(true);
+    // A resposta pode ter se perdido depois de guardar: a tela relê o estado antes de pedir de novo.
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
     expect(wrapper.get('[data-campo-senha]').element.value).toBe('segredo');
     expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(false);
 
@@ -423,6 +433,37 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await vi.advanceTimersByTimeAsync(3000);
     await flushPromises();
     expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.COTANDO');
+    // Assentou: o agente é lido de novo, porque o que ele cota depende dos produtos lidos agora.
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it('saiu da aba com a consulta em voo: a tela para de consultar a conexão', async () => {
+    vi.useFakeTimers();
+    const conectando = pronta({
+      status: 'provisioning',
+      last_capability_scan_at: null,
+      capabilities: [],
+    });
+    let responder;
+    api.getConnection
+      .mockResolvedValueOnce({ data: { payload: conectando } })
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      )
+      .mockResolvedValue({ data: { payload: conectando } });
+    await montar();
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+    responder({ data: { payload: conectando } });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(api.getConnection).toHaveBeenCalledTimes(2);
+    wrapper = null;
   });
 
   it('conferir agora: lê os produtos de novo, a lista de antes continua e a tela avisa que muda sozinha', async () => {

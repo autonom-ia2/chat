@@ -291,8 +291,8 @@
         "COFRE": "A senha fica guardada num cofre. Ela não aparece de novo nesta tela e não vai para o Agente de Cotação.",
         "NAO_SABE": "Não sabe a senha? Quem cuida do Aggilizador na sua corretora sabe.",
         "ERRO": {
-          "TITULO": "Não deu para conectar agora",
-          "TEXTO": "O pedido não chegou até o Aggilizador, e nada foi guardado. O que você digitou continua aqui: toque em Conectar o Aggilizador de novo.",
+          "TITULO": "Não deu para confirmar a conexão agora",
+          "TEXTO": "Não recebemos a resposta a tempo. O que você digitou continua aqui: toque em Conectar o Aggilizador de novo.",
           "DE_NOVO": "Não deu de novo?"
         }
       },

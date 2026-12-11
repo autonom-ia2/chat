@@ -63,7 +63,11 @@ function useConexao() {
   const conferirFalhou = ref(false);
 
   let acompanhamento = null;
+  // Cada parada muda a geração: uma consulta que já estava em voo quando a pessoa saiu da aba (ou quando outro
+  // acompanhamento começou) volta e não agenda mais nada.
+  let geracao = 0;
   const pararAcompanhamento = () => {
+    geracao += 1;
     if (acompanhamento) clearTimeout(acompanhamento);
     acompanhamento = null;
   };
@@ -71,23 +75,6 @@ function useConexao() {
 
   const aplicar = payload => {
     conexao.value = { ...buildConnection(), ...(payload || {}) };
-  };
-
-  // Acompanha até assentar. Falha de rede numa consulta não para o acompanhamento: a próxima tenta de novo.
-  const acompanhar = (consulta = 0) => {
-    pararAcompanhamento();
-    if (!isTransientState(conexao.value.status)) return;
-    const espera =
-      consulta < CONSULTAS_RAPIDAS ? INTERVALO_MS : INTERVALO_LONGO_MS;
-    acompanhamento = setTimeout(async () => {
-      try {
-        const { data } = await AutonomiaInsuranceAPI.getConnection();
-        aplicar(data.payload);
-      } catch (e) {
-        // segue olhando
-      }
-      acompanhar(consulta + 1);
-    }, espera);
   };
 
   const lerAgente = async () => {
@@ -99,6 +86,28 @@ function useConexao() {
       agente.value = undefined;
       agenteFalhou.value = true;
     }
+  };
+
+  // Acompanha até assentar. Falha de rede numa consulta não para o acompanhamento: a próxima tenta de novo.
+  const acompanhar = (consulta = 0) => {
+    pararAcompanhamento();
+    if (!isTransientState(conexao.value.status)) return;
+    const minha = geracao;
+    const espera =
+      consulta < CONSULTAS_RAPIDAS ? INTERVALO_MS : INTERVALO_LONGO_MS;
+    acompanhamento = setTimeout(async () => {
+      try {
+        const { data } = await AutonomiaInsuranceAPI.getConnection();
+        if (minha !== geracao) return;
+        aplicar(data.payload);
+        // Assentou: os produtos que o agente cota dependem dos produtos lidos agora (o servidor só mostra a ele o
+        // ramo que a conexão tem), então o agente é lido de novo.
+        if (!isTransientState(conexao.value.status)) lerAgente();
+      } catch (e) {
+        // segue olhando
+      }
+      if (minha === geracao) acompanhar(consulta + 1);
+    }, espera);
   };
 
   // O agente não segura a tela: se ele não vier, a tela fala só da conexão.
@@ -136,6 +145,15 @@ function useConexao() {
       return true;
     } catch (e) {
       erroAoConectar.value = true;
+      // A resposta pode ter se perdido depois de o servidor guardar o acesso: a tela relê o estado, e se a conexão
+      // já começou, ela segue para as etapas sozinha.
+      try {
+        const { data } = await AutonomiaInsuranceAPI.getConnection();
+        aplicar(data.payload);
+        acompanhar();
+      } catch (erro) {
+        // fica o aviso, com o que foi digitado
+      }
       return false;
     } finally {
       enviando.value = false;
@@ -157,12 +175,14 @@ function useConexao() {
   };
 
   // A aba antiga (telas que este PR ainda não desenhou) mexeu na conexão: a moldura nova passa a ler o mesmo estado,
-  // e a tela troca sozinha quando o problema se resolve lá.
+  // e a tela troca sozinha quando o problema se resolve lá. Enquanto ela está na tela, o acompanhamento é dela (o
+  // polling de sempre); quando a tela nova volta, quem acompanha é esta (`retomar`, no corpo).
   const trocar = payload => {
     if (!payload) return;
+    pararAcompanhamento();
     aplicar(payload);
-    acompanhar();
   };
+  const retomar = () => acompanhar();
 
   const status = computed(() => conexao.value.status);
   const falha = computed(() => conexao.value.failure ?? null);
@@ -191,7 +211,7 @@ function useConexao() {
   const semAlerta = computed(
     () =>
       !temFalha.value &&
-      !conexao.value.insurers_pending_auth?.length &&
+      !conexao.value.insurers_pending_auth?.codes?.length &&
       produtos.value.length > 0 &&
       produtos.value.every(p => p.cotam > 0 && p.recusaram === 0)
   );
@@ -253,6 +273,7 @@ function useConexao() {
     conectar,
     conferirAgora,
     trocar,
+    retomar,
   };
 }
 
