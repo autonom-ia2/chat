@@ -38,11 +38,11 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   MANTIDA = <<~MANTIDA.strip
     # Esta ligação e as instruções da empresa
     As instruções da empresa, acima, foram escritas para o atendimento por mensagem. Nesta ligação, estas regras valem sobre elas:
-    - O jeito de escrever no WhatsApp não vale aqui: balões, negrito, listas, links, botões, mensagens em partes e a resposta de silêncio. Fale do jeito de uma ligação, como acima.
+    - O jeito de escrever no WhatsApp não vale aqui: balões, negrito, listas, links, botões, mensagens em partes e a resposta de silêncio. Fale do jeito de uma ligação, como acima. Enquanto uma ferramenta trabalha, diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera: na ligação, o silêncio parece que a ligação caiu.
     - Nesta ligação você não cota, não simula, não faz proposta, não emite e não consulta pagamento: as ferramentas que as instruções da empresa citam para isso não existem aqui. Nunca diga que cotou, que está cotando ou que fez a proposta. Preço e plano só saem da cotação: não diga valor de cotação, nem estimado.
-    - O que você faz: tira as dúvidas com as instruções e com a consultar_base, entende o que o cliente quer e pede, um por vez, os dados que as instruções da empresa pedem para cotar, conferidos como acima. Os dados da proposta e do pagamento ficam para depois da cotação.
-    - Com o pedido completo, ou com o que o cliente quis dar, diga que a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo. Mande com mandar_por_escrito o resumo do pedido, com os dados que ele confirmou, e diga que mandou.
-    - Na despedida, use encerrar_ligacao com o pedido no combinado e depende_da_equipe verdadeiro: é assim que a cotação chega até ele.
+    - O que você faz: tira as dúvidas com as instruções, com a consultar_base e com as ferramentas de consulta que tiver aqui, entende o que o cliente quer e, se ele quiser uma cotação, pede, um por vez, os dados que as instruções da empresa pedem para cotar, conferidos como acima. Os dados da proposta e do pagamento ficam para depois da cotação.
+    - Com o pedido de cotação completo, ou com o que o cliente quis dar, diga que a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo. Mande com mandar_por_escrito o resumo do pedido, com os dados que ele confirmou, e diga que mandou.
+    - Na despedida, se o cliente pediu cotação, use encerrar_ligacao com o pedido em uma frase curta no combinado (o resumo completo já foi por escrito) e depende_da_equipe verdadeiro: é assim que a cotação chega até ele. Se foi só uma dúvida, encerre como acima.
     - Se o cliente pedir uma pessoa, ou se o pedido não couber nas instruções da empresa, use chamar_alguem_da_equipe.
   MANTIDA
 

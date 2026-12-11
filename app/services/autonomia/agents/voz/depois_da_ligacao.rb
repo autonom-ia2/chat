@@ -103,9 +103,10 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     agent&.ligacoes&.dig('escreve_depois') == true
   end
 
-  # O combinado que vai por escrito: só com a opção.
+  # O combinado que vai por escrito: só com a opção. Na Lia e no contratado, não (#3642 PR 0): o resumo do pedido já foi
+  # por escrito durante a ligação (Voz::Instrucao::MANTIDA), e o combinado repetiria o mesmo pedido.
   def combinado_por_escrito
-    combinado if escreve_depois?
+    combinado if escreve_depois? && !agent.instrucao_mantida?
   end
 
   # Sem crédito, a mesma chave não escreve (o FimRuim já passou a conversa para a equipe).

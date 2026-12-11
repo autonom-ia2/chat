@@ -61,7 +61,13 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       expect(mantida).to include('você não cota, não simula, não faz proposta, não emite e não consulta pagamento')
       expect(mantida).to include('a cotação chega aqui no WhatsApp, sem prometer quem manda nem em quanto tempo')
       expect(mantida).to include('mandar_por_escrito', 'chamar_alguem_da_equipe')
-      expect(mantida).to include('encerrar_ligacao com o pedido no combinado e depende_da_equipe verdadeiro')
+      expect(mantida).to include('se o cliente pediu cotação, use encerrar_ligacao', 'depende_da_equipe verdadeiro')
+      expect(mantida).to include('Se foi só uma dúvida, encerre como acima.')
+    end
+
+    # A instrução do contratado proíbe aviso de espera (Universal e Justos, 7.5); na ligação, o silêncio parece queda.
+    it 'o aviso de espera vale na ligação, por cima da instrução da empresa' do
+      expect(mantida).to include('diga "um momento" ou parecido, mesmo que as instruções da empresa proíbam aviso de espera')
     end
 
     # A instrução do contratado (56 a 64 KB) passa do teto do GPT-Live: a base é cortada, e isto fica.

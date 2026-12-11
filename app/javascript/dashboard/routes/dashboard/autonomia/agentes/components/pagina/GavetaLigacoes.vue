@@ -42,8 +42,9 @@ import {
 //   quando o cliente pede na ligação e responder no fim o que ele escreveu.
 // - #3662: o sotaque da voz (SotaqueDaVoz), logo abaixo da voz, só no GPT-Live (a lista `sotaques` vem do servidor só
 //   com a flag `agente_voz_live`). Sem a lista, o sotaque gravado volta para o servidor como estava.
-// - #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação. A frase do topo diz o que acontece:
-//   tira as dúvidas, anota o pedido, manda o resumo por escrito, e a equipe recebe o pedido para mandar a cotação.
+// - #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação. O quadro do topo diz o que acontece (tira
+//   as dúvidas, anota o pedido, manda o resumo no WhatsApp, e alguém da equipe manda a cotação). "Depois da ligação",
+//   para eles, só chama o cliente quando a ligação cai: o resumo já foi durante ela (Voz::DepoisDaLigacao).
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -68,9 +69,8 @@ const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
 const naoCotaNaLigacao = ehCotacao(props.agente) || ehContratado(props.agente);
-const chaveDoTopo = naoCotaNaLigacao
-  ? 'ATENDER_TEXTO_COTACAO'
-  : 'ATENDER_TEXTO';
+// O que muda no texto quando o agente ainda não cota na ligação (Lia e contratado).
+const daCotacao = chave => (naoCotaNaLigacao ? `${chave}_COTACAO` : chave);
 
 const noHorario = ref(
   inicial.inbound ? inicial.answer.business_hours : 'never'
@@ -104,8 +104,10 @@ const marcadosDepois = computed({
 const opcoesDepois = computed(() => [
   {
     valor: ESCREVE,
-    titulo: t(`${NS}.ESCREVE_DEPOIS_TITULO`),
-    texto: t(`${NS}.ESCREVE_DEPOIS_TEXTO`, { nome: props.nome }),
+    titulo: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TITULO')}`),
+    texto: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TEXTO')}`, {
+      nome: props.nome,
+    }),
   },
 ]);
 const falhou = ref(false);
@@ -283,8 +285,26 @@ const CONTADOR =
 
       <section class="flex flex-col gap-4" :aria-labelledby="`${base}-atender`">
         <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.${chaveDoTopo}`, { nome, canal }) }}
+          {{ t(`${NS}.ATENDER_TEXTO`, { nome, canal }) }}
         </p>
+        <div
+          v-if="naoCotaNaLigacao"
+          data-nao-cota
+          class="flex items-start gap-3 p-3 text-sm rounded-xl bg-n-blue-2"
+        >
+          <span
+            class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-blue-11"
+            aria-hidden="true"
+          />
+          <div class="flex flex-col gap-1">
+            <p class="m-0 font-semibold text-n-slate-12">
+              {{ t(`${NS}.COTACAO_TITULO`, { nome }) }}
+            </p>
+            <p class="m-0 text-n-slate-11">
+              {{ t(`${NS}.COTACAO_TEXTO`, { nome }) }}
+            </p>
+          </div>
+        </div>
 
         <div class="flex flex-col gap-2">
           <h4 class="m-0 text-sm font-semibold text-n-slate-12">
@@ -455,7 +475,7 @@ const CONTADOR =
           :opcoes="opcoesDepois"
         />
         <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
+          {{ t(`${NS}.${daCotacao('DEPOIS_DICA')}`, { nome }) }}
         </p>
       </section>
 

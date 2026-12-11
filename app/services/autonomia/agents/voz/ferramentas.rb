@@ -23,6 +23,9 @@ class Autonomia::Agents::Voz::Ferramentas
   # Quanto a gravação do rastro espera o lock da ligação (o fim, a espera e a passagem gravam sob `with_lock`): passou
   # disso, o rastro fica só no log e a fala segue.
   ESPERA_DO_LOCK = '300ms'.freeze
+  # #3642 PR 0: as do modelo que só leem, sem cotar nem emitir: as condições gerais na Lia e as coberturas dos planos na
+  # Universal (a instrução dela manda responder o valor da cobertura por esta, nunca de memória).
+  CONSULTAS_DO_MODELO = %w[consultar_condicoes_gerais coberturas_dos_planos].freeze
 
   DA_VOZ = [
     { type: 'function', name: BASE,
@@ -89,13 +92,11 @@ class Autonomia::Agents::Voz::Ferramentas
 
   # #3642 PR 0: as ferramentas de cotação e emissão da Lia (as do deploy) e do contratado (as do modelo) ficam fora da
   # ligação até os PRs 1 a 3, que as trazem com espera, entrega e instrução de voz; até lá a agente anota o pedido
-  # (Voz::Instrucao::MANTIDA). As do dono (HTTP), a agenda e os cartões da página continuam. Fora das listas (`schemas`,
+  # (Voz::Instrucao::MANTIDA). Ficam as de consulta que a instrução do modelo manda usar antes de cotar
+  # (CONSULTAS_DO_MODELO), as do dono (HTTP), a agenda e os cartões da página. Fora das listas (`schemas`,
   # `schemas_do_apoio`), o nome chamado mesmo assim cai na recusa `unknown_tool`.
   def do_modelo?(tool)
-    return false unless @agent.instrucao_mantida? && tool.native?
-
-    @do_modelo ||= Array(@agent.ferramentas_da_base).map(&:to_s)
-    @do_modelo.include?(tool.slug)
+    @agent.instrucao_mantida? && tool.native? && (Array(@agent.ferramentas_da_base).map(&:to_s) - CONSULTAS_DO_MODELO).include?(tool.slug)
   end
 
   def do_dono_executar(nome, argumentos, call_id)

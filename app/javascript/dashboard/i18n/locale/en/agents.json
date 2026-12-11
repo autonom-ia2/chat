@@ -2206,7 +2206,11 @@
           "GAVETA": {
             "TITULO": "How {nome} answers calls",
             "ATENDER_TEXTO": "{nome} answers the voice calls of {canal}, with the same instruction used for messages.",
-            "ATENDER_TEXTO_COTACAO": "{nome} answers the voice calls on {canal}. During the call, {nome} does not quote yet: answers questions, takes down the request and sends the customer a written summary. Your team gets the request in the conversation to send the quote.",
+            "COTACAO_TITULO": "During the call, {nome} does not make the quote yet",
+            "COTACAO_TEXTO": "{nome} answers questions, takes down the request and sends the summary to the customer on WhatsApp before hanging up. After that, someone on your team needs to send the quote: your team is notified in the conversation. Outside team hours, the request waits for someone to come back.",
+            "ESCREVE_DEPOIS_TITULO_COTACAO": "If the call drops, invite the customer to continue by message",
+            "ESCREVE_DEPOIS_TEXTO_COTACAO": "If the call drops in the middle, {nome} sends a message to continue the conversation here. Everything shows up in the conversation.",
+            "DEPOIS_DICA_COTACAO": "Even without this option, {nome} sends the request summary on WhatsApp before hanging up and, at the end, answers what the customer wrote during the call.",
             "NO_HORARIO": "During team hours",
             "FORA": "Outside team hours",
             "QUANDO_TOCAR": "When it rings",

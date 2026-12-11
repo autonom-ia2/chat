@@ -2206,7 +2206,11 @@
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
             "ATENDER_TEXTO": "{nome} atende as ligações de voz do {canal}, com a mesma instrução que usa nas mensagens.",
-            "ATENDER_TEXTO_COTACAO": "{nome} atende as ligações de voz do {canal}. Durante a ligação, {nome} ainda não cota: tira as dúvidas, anota o pedido e manda ao cliente o resumo por escrito. A equipe recebe o pedido na conversa para mandar a cotação.",
+            "COTACAO_TITULO": "Na ligação, {nome} ainda não faz a cotação",
+            "COTACAO_TEXTO": "{nome} tira as dúvidas, anota o pedido e manda o resumo no WhatsApp do cliente antes de desligar. Depois, alguém da equipe precisa mandar a cotação: a equipe é avisada na conversa. Fora do horário da equipe, o pedido espera alguém voltar.",
+            "ESCREVE_DEPOIS_TITULO_COTACAO": "Se a ligação cair, chamar o cliente por mensagem",
+            "ESCREVE_DEPOIS_TEXTO_COTACAO": "Se a ligação cair no meio, {nome} manda uma mensagem para continuar a conversa por aqui. Tudo aparece na conversa.",
+            "DEPOIS_DICA_COTACAO": "Mesmo sem marcar, {nome} manda o resumo do pedido no WhatsApp antes de desligar e, no fim, responde o que o cliente escreveu durante a ligação.",
             "NO_HORARIO": "No horário da equipe",
             "FORA": "Fora do horário da equipe",
             "QUANDO_TOCAR": "Quando tocar",

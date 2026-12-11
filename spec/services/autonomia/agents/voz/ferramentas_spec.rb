@@ -434,6 +434,14 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       { realtime: ferramentas.schemas.pluck(:name), apoio: ferramentas.schemas_do_apoio.pluck(:name), ferramentas: ferramentas }
     end
 
+    it 'a Universal: as coberturas dos planos (só lê, a instrução manda usar antes de cotar) ficam', :aggregate_failures do
+      lista = nomes(contratado('seguro_viagem_universal'), [ferramenta('coberturas_dos_planos'), ferramenta('cotar_seguro_viagem')])
+
+      expect(lista[:realtime]).to include('coberturas_dos_planos')
+      expect(lista[:apoio]).to include('coberturas_dos_planos')
+      expect(lista[:realtime]).not_to include('cotar_seguro_viagem')
+    end
+
     {
       'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem situacao_do_pagamento],
       'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
@@ -453,13 +461,13 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       end
     end
 
-    it 'a Lia: tira as do deploy', :aggregate_failures do
+    it 'a Lia: tira as do deploy e deixa as condições gerais', :aggregate_failures do
       lista = nomes(lia, [ferramenta('consultar_produtos_cotacao'), ferramenta('enviar_proposta_da_seguradora'),
-                          ferramenta('consultar_pedido', native: false)])
+                          ferramenta('consultar_condicoes_gerais'), ferramenta('consultar_pedido', native: false)])
 
       expect(lista[:realtime]).not_to include('consultar_produtos_cotacao', 'enviar_proposta_da_seguradora')
       expect(lista[:apoio]).not_to include('consultar_produtos_cotacao', 'enviar_proposta_da_seguradora')
-      expect(lista[:realtime]).to include('consultar_pedido')
+      expect(lista[:realtime]).to include('consultar_pedido', 'consultar_condicoes_gerais')
     end
 
     it 'o agente comum segue com as nativas dele' do

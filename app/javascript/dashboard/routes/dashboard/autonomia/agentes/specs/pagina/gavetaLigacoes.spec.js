@@ -395,25 +395,30 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     vi.unstubAllGlobals();
   });
 
-  // #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação; o topo diz o que acontece com o pedido.
+  // #3642 PR 0: a Lia e o contratado atendem, mas ainda não cotam na ligação: o quadro do topo diz o que acontece com o
+  // pedido, e "Depois da ligação" só chama o cliente quando a ligação cai.
   describe('Lia e contratado (#3642)', () => {
-    const topo = agente =>
+    const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+    const abrir = agente =>
       mount(GavetaLigacoes, {
-        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: { inbound: true } },
+        },
         global: {
           stubs: {
             AgenteGaveta: { template: '<div><slot /></div>' },
             AgenteBotao: { template: '<button><slot /></button>' },
           },
         },
-      })
-        .findAll('p')
-        .map(p => p.text());
+      });
 
-    it('o agente comum: a frase de sempre', () => {
-      expect(topo({ id: 7 })).toContain(
-        'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO'
-      );
+    it('o agente comum: sem o quadro, com o "depois" de sempre', () => {
+      const wrapper = abrir({ id: 7 });
+      expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
+      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
+      expect(wrapper.text()).not.toContain('_COTACAO');
     });
 
     it.each([
@@ -423,15 +428,14 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
         { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
       ],
     ])(
-      '%s: diz que ainda não cota e que a equipe recebe o pedido',
+      '%s: o quadro de que ainda não cota e o "depois" próprio',
       (_, agente) => {
-        const textos = topo(agente);
-        expect(textos).toContain(
-          'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO_COTACAO'
+        const wrapper = abrir(agente);
+        expect(wrapper.get('[data-nao-cota]').text()).toContain(
+          `${G}.COTACAO_TEXTO`
         );
-        expect(textos).not.toContain(
-          'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.ATENDER_TEXTO'
-        );
+        expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA_COTACAO`);
+        expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_COTACAO`);
       }
     );
   });
