@@ -36,7 +36,8 @@ class Autonomia::Agents::VoiceVersion < ApplicationRecord
   belongs_to :agent, class_name: 'Autonomia::Agents::Agent', foreign_key: :autonomia_agent_id, inverse_of: :voice_versions
   belongs_to :account
 
-  validates :source_hash, presence: true, uniqueness: { scope: :autonomia_agent_id }
+  # A unicidade (agente, hash) é do índice: a corrida entre duas preparações vira RecordNotUnique, que o Preparo descarta.
+  validates :source_hash, presence: true
   validates :estagio, inclusion: { in: ESTAGIOS }
   validates :status, inclusion: { in: STATUS }
   validates :modelo, presence: true

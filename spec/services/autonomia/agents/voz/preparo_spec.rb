@@ -6,8 +6,8 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
   let(:account) { create(:account) }
   let(:instrucao) { "# Quem você é\nVocê é a Bia, da loja.\n\n# Regras\n- Mande o link do catálogo por escrito.\n- Use negrito nos valores." }
   let(:agent) do
-    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', instruction: instrucao,
-                                     config: { 'calls' => { 'inbound' => true } })
+    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                     instruction: instrucao, config: { 'calls' => { 'inbound' => true } })
   end
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
   let(:camadas) { [['Onde o texto pede negrito nos valores, fale o valor sem formatação.']] }
@@ -28,6 +28,7 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
   end
 
   before do
+    account.enable_features!('agente_voz_live')
     allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
     dublar_o_modelo
@@ -67,8 +68,18 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
   end
 
   describe '.prepara?' do
-    it 'só o agente comum que atende ligação' do
+    it 'só o agente comum, ativo e ligado, que atende ligação, na conta com o GPT-Live' do
       expect(described_class.prepara?(agent)).to be(true)
+
+      agent.update!(enabled: false)
+      expect(described_class.prepara?(agent)).to be(false)
+
+      agent.update!(enabled: true)
+      account.disable_features!('agente_voz_live')
+      expect(described_class.prepara?(agent.reload)).to be(false)
+
+      account.enable_features!('agente_voz_live')
+      agent.reload
 
       agent.update!(config: { 'calls' => { 'inbound' => false } })
       expect(described_class.prepara?(agent)).to be(false)
@@ -131,6 +142,16 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
       end
     end
 
+    it 'resposta fora do formato nunca vira camada vazia: a versão fica inválida' do
+      allow(cliente).to receive(:create).and_return(text: 'não é json')
+
+      described_class.new(agent).perform
+      versao = agent.voice_versions.last
+
+      expect(versao.status).to eq('invalida')
+      expect(versao.relatorio['tentativas'].pluck('problemas').flatten.uniq).to eq(['A resposta veio fora do formato pedido.'])
+    end
+
     it 'sem a chave de IA da conta, não chama o modelo nem grava' do
       allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return(nil)
 
@@ -146,6 +167,16 @@ RSpec.describe Autonomia::Agents::Voz::Preparo do
       expect { agent.update!(instruction: nova) }
         .to have_enqueued_job(Autonomia::Agents::Voz::PrepararJob).with(agent.id, described_class.hash_de(nova))
       expect { described_class.enfileirar(agent) }.not_to have_enqueued_job(Autonomia::Agents::Voz::PrepararJob)
+    end
+
+    it 'com o Redis fora, o salvar do agente segue e a falha vai ao rastreador' do
+      agent
+      allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
+      allow(ChatwootExceptionTracker).to receive(:new).and_return(instance_double(ChatwootExceptionTracker, capture_exception: nil))
+
+      expect { agent.update!(instruction: 'Nova.') }.not_to raise_error
+      expect(agent.reload.instruction).to eq('Nova.')
+      expect(ChatwootExceptionTracker).to have_received(:new)
     end
 
     it 'salvar outra coisa não enfileira, e agente sem ligação não prepara' do

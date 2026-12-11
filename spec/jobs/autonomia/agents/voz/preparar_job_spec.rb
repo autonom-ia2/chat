@@ -5,19 +5,31 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Voz::PrepararJob, type: :job do
   let(:account) { create(:account) }
   let(:agent) do
-    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', instruction: 'Você é a Bia.',
-                                     config: { 'calls' => { 'inbound' => true } })
+    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                     instruction: 'Você é a Bia.', config: { 'calls' => { 'inbound' => true } })
   end
   let(:preparo) { Autonomia::Agents::Voz::Preparo }
   let(:hash) { preparo.hash_de(preparo.fonte(agent)) }
   let(:instancia) { instance_double(preparo, perform: nil) }
 
-  before { allow(preparo).to receive(:new).and_return(instancia) }
+  before do
+    account.enable_features!('agente_voz_live')
+    allow(preparo).to receive(:new).and_return(instancia)
+  end
 
   it 'prepara a instrução do hash enfileirado' do
     described_class.perform_now(agent.id, hash)
 
     expect(instancia).to have_received(:perform)
+  end
+
+  it 'com a instrução já mudada, não prepara e solta a trava do hash antigo, que pode voltar' do
+    Redis::Alfred.set(preparo.trava(agent.id, 'hash-antigo'), 1)
+
+    described_class.perform_now(agent.id, 'hash-antigo')
+
+    expect(Redis::Alfred.get(preparo.trava(agent.id, 'hash-antigo'))).to be_nil
+    expect(instancia).not_to have_received(:perform)
   end
 
   it 'não prepara quando o dono já mudou a instrução, quando a versão já existe ou no teto do dia' do
@@ -27,12 +39,26 @@ RSpec.describe Autonomia::Agents::Voz::PrepararJob, type: :job do
     described_class.perform_now(agent.id, hash)
 
     agent.update!(instruction: 'Outra.')
-    novo = preparo.hash_de(preparo.fonte(agent))
-    Array.new(preparo::POR_DIA) do |n|
-      agent.voice_versions.create!(account: account, source_hash: "h#{n}", estagio: 'e0', status: 'valida', texto: 'x', modelo: 'm')
-    end
-    described_class.perform_now(agent.id, novo)
+    Redis::Alfred.set("autonomia:voz_preparo:dia:#{agent.id}:#{Time.zone.today}", preparo::POR_DIA)
+    described_class.perform_now(agent.id, preparo.hash_de(preparo.fonte(agent)))
 
     expect(instancia).not_to have_received(:perform)
+  end
+
+  it 'falha passageira do provedor tenta de novo; a que não passa sozinha desiste sem nova tentativa' do
+    allow(instancia).to receive(:perform).and_raise(Crm::Ai::ResponsesClient::Error.new('fora', status: 503))
+    expect { described_class.perform_now(agent.id, hash) }.to have_enqueued_job(described_class)
+
+    allow(instancia).to receive(:perform).and_raise(Crm::Ai::ResponsesClient::Error.new('chave recusada', status: 401))
+    expect { described_class.perform_now(agent.id, hash) }.not_to have_enqueued_job(described_class)
+  end
+
+  it 'sem a chave da conta, desiste e solta a trava' do
+    Redis::Alfred.set(preparo.trava(agent.id, hash), 1)
+    allow(instancia).to receive(:perform).and_raise(preparo::SemChave)
+
+    described_class.perform_now(agent.id, hash)
+
+    expect(Redis::Alfred.get(preparo.trava(agent.id, hash))).to be_nil
   end
 end
