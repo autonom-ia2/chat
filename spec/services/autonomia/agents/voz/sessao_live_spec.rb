@@ -36,11 +36,16 @@ RSpec.describe Autonomia::Agents::Voz::SessaoLive do
       .to eq([{ type: 'session.thinking.append', delegation_id: nil, content: 'segue o endereço' }])
   end
 
-  it 'a palavra maior que uma parte (um link) é cortada no meio, sem passar do limite' do
-    partes = described_class.chegou({ content: [{ type: 'input_text', text: "https://exemplo.invalid/#{'a' * 3_000}" }] })
+  it 'a palavra maior que uma parte (um link) vai em partes seguidas, sem espaço no meio e sem passar do limite' do
+    link = "https://exemplo.invalid/#{'a' * 3_000}"
 
-    expect(partes.size).to be > 1
+    partes = described_class.chegou({ content: [{ type: 'input_text', text: "veja #{link} obrigado" }] })
+    textos = partes.map { |parte| parte[:content].split(') ', 2).last }
+
     expect(partes.pluck(:content)).to all(satisfy { |parte| parte.size <= described_class::MAX_DO_ACRESCIMO })
+    expect(textos.first).to eq('veja')
+    expect(textos[1..-2].join).to eq(link)
+    expect(textos.last).to eq('obrigado')
   end
 
   it 'o sotaque padrão é o paulistano, e a voz feminina pode escolher outro' do

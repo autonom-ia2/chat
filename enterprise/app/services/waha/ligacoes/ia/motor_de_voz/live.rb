@@ -17,7 +17,7 @@ require 'async'
 #    própria fala do cliente provocou. Por isso, com a agente na vez, cada pedaço da transcrição do cliente (ele
 #    falando por cima) sai como começo e fim juntos. O pedaço que chega atrasado, dito antes de a agente tomar a vez,
 #    não conta (TempoDaSessao, #3673): ela já o tinha ouvido, e ele desfaria o encerrar e o "falou" da despedida. O
-#    texto dele vai para a transcrição.
+#    texto dele vai para a transcrição, e a fala transcrita diz à Ponte que a voz do cliente chegou (não é "sem som").
 # 3. Quando a resposta termina. O Live não tem "resposta": o `respondeu` é montado aqui.
 #    - As ferramentas pedidas pelo backend saem juntas, quando a resposta dele termina (ApoioDoLive).
 #    - Na vez nova do cliente sai um `respondeu` vazio, que zera o "falou nesta resposta" da Ponte: quando o backend

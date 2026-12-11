@@ -20,6 +20,8 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
   # ~8 partes de contexto; a janela do Live (128 mil tokens) sobra.
   MAX_TEXTO_DO_LIVE = 8_000
   CORTADO = ' [o resto da mensagem ficou de fora: se precisar, peça ao cliente o ponto principal]'.freeze
+  # A descrição de uma imagem levou 1,9 s na prova de 11/12/2026.
+  ESPERA_DA_DESCRICAO = 5.seconds
   LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
 
   module_function
@@ -41,17 +43,23 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     live ? texto.truncate(MAX_TEXTO_DO_LIVE, omission: CORTADO) : texto.truncate(MAX_TEXTO)
   end
 
-  # Uma chamada por imagem, sem novas tentativas: a ligação não espera uma API lenta. O arquivo que ainda não chegou ao
-  # storage fica para o leitor da chegada; a imagem segue crua.
+  # Uma chamada por imagem, sem novas tentativas. A imagem que o leitor da chegada (Crm::Ai::LerMidiaJob, no commit da
+  # mensagem) já está descrevendo: espera a descrição dele até ESPERA_DA_DESCRICAO, como a leitura em linha faz. O arquivo
+  # que ainda não chegou ao storage fica para o leitor da chegada; a imagem segue crua.
   def descrever_imagens(mensagem, agent)
-    return unless Autonomia::Agents::Config.operate_media_enabled?(agent) && Crm::Ai::Config.media_enabled?
+    return unless Autonomia::Agents::Config.operate_media_enabled?(agent) && Crm::Ai::LeitorDeMidia.ligada?(mensagem.account)
 
     leitor = Crm::Ai::LeitorDeMidia.new(mensagem, uma_chamada: true)
-    leitor.escolhidos.select { |anexo| Crm::Ai::LeitorDeMidia.tipo(anexo) == :imagem }.each do |anexo|
-      leitor.ler(anexo)
-    rescue ActiveStorage::FileNotFoundError
-      nil
-    end
+    imagens = mensagem.attachments.sort_by(&:id).select { |anexo| Crm::Ai::LeitorDeMidia.tipo(anexo) == :imagem }
+    imagens.each { |anexo| descrever(leitor, anexo) }
+  end
+
+  def descrever(leitor, anexo)
+    reserva = Crm::Ai::ReservaDaMidia
+    reserva.esperar(anexo, ate_em: ESPERA_DA_DESCRICAO.from_now) if reserva.lendo?(anexo.reload.meta.to_h)
+    leitor.ler(anexo) if leitor.escolhidos.include?(anexo)
+  rescue ActiveStorage::FileNotFoundError
+    nil
   end
 
   # O agente que não lê mídia no texto (`operate_media` desligado) também não lê na voz.

@@ -66,7 +66,7 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
   describe 'no GPT-Live' do
     before do
       allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(true)
-      allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:ligada?).and_return(true)
     end
 
     def leitor_que_descreve(msg, descricao)
@@ -89,6 +89,21 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
       expect(texto_do_aviso(itens)).to include('[imagem: foto de um boleto vencido]')
       expect(leitor).to have_received(:ler).once
       expect(Autonomia::Agents::Operate::MessageMedia).not_to have_received(:new)
+    end
+
+    it 'a imagem que o leitor da chegada está descrevendo: espera a descrição dele, sem pagar de novo' do
+      msg = anexar(mensagem, :image)
+      leitor = instance_double(Crm::Ai::LeitorDeMidia, escolhidos: [])
+      allow(leitor).to receive(:ler)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:new).with(msg, uma_chamada: true).and_return(leitor)
+      allow(Crm::Ai::ReservaDaMidia).to receive(:lendo?).and_return(true)
+      allow(Crm::Ai::ReservaDaMidia).to receive(:esperar) do |anexo, **|
+        anexo.update!(meta: anexo.meta.to_h.merge('ai_caption' => 'foto de um boleto vencido'))
+      end
+      allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
+
+      expect(texto_do_aviso(described_class.itens(msg, agent: agent, live: true))).to include('[imagem: foto de um boleto vencido]')
+      expect(leitor).not_to have_received(:ler)
     end
 
     it 'sem descrição (sem chave, no teto ou com falha), a imagem segue crua e o Live avisa que não dá para ver' do

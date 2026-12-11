@@ -189,6 +189,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   # #3673 — a transcrição chega de 0,5 a 2,4 s depois da fala. O que o cliente disse antes de a agente tomar a vez
   # ela já tinha ouvido: não é fala nova.
   it 'o pedaço dito antes de a agente começar a falar chega atrasado: não conta como fala nova, mas fica na transcrição' do
+    cliente_diz_em(' alô', 300)
     sessao_anda(1_000)
     audio(2000)
 
@@ -198,6 +199,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   end
 
   it 'a transcrição atrasada não desarma a despedida que a agente já está dizendo' do
+    cliente_diz_em(' alô', 300)
     sessao_anda(1_000)
     voz.orientar('Despeça-se em uma frase.', despedida: true)
     audio(2000)
@@ -208,6 +210,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   end
 
   it 'a delegação marca a vez da agente no instante que o Live informa' do
+    cliente_diz_em(' alô', 300)
     chega('session.delegation.created', 'offset_ms' => 2_000)
 
     expect(cliente_diz_em(' sábado', 1_800)).to be_empty
@@ -358,7 +361,10 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
         def ler
           sleep 0.01
-          @a_ler.shift || { 'type' => 'session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200) }
+          evento = @a_ler.shift
+          raise evento if evento.is_a?(Exception)
+
+          evento || { 'type' => 'session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200) }
         end
 
         def fechar; end
@@ -389,6 +395,10 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     it 'a sessão que o Live fecha durante a busca vira recusa, com o uso dela' do
       expect(saudar_buscando({ 'type' => 'session.closed', 'usage' => { 'seconds' => 9 } }))
         .to eq(recusa: { codigo: 'session_closed', motivo: nil }, custo: ['gpt-live-1.1', { 'seconds' => 9.0 }])
+    end
+
+    it 'um evento que não se lê para a leitura, mas não derruba a saudação' do
+      expect(saudar_buscando(JSON::ParserError.new('quadro inválido'))).to eq(fala: 'Oi!', audio: 'clipe')
     end
 
     it 'um erro que não para a agente só vai ao log' do

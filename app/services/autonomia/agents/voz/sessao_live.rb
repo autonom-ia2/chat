@@ -101,18 +101,21 @@ module Autonomia::Agents::Voz::SessaoLive
     partes.each_with_index.map { |parte, i| contexto(format(PARTE, parte: i + 1, total: partes.size) + parte) }
   end
 
-  # Pelas palavras, até BYTES_DA_PARTE cada parte.
+  # Pelas palavras, até BYTES_DA_PARTE cada parte. A palavra maior que uma parte (um link) vai sozinha, em partes
+  # seguidas, sem espaço no meio.
   def em_partes(texto)
-    pedacos(texto).each_with_object([+'']) do |pedaco, partes|
-      partes << +'' if partes.last.present? && "#{partes.last} #{pedaco}".bytesize > BYTES_DA_PARTE
-      partes.last << (partes.last.empty? ? pedaco : " #{pedaco}")
-    end
+    texto.split.each_with_object([+'']) do |palavra, partes|
+      next partes.push(*fatias(palavra), +'') if palavra.bytesize > BYTES_DA_PARTE
+
+      partes << +'' if partes.last.present? && "#{partes.last} #{palavra}".bytesize > BYTES_DA_PARTE
+      partes.last << (partes.last.empty? ? palavra : " #{palavra}")
+    end.compact_blank
   end
 
-  # As palavras; a maior que uma parte (um link) é cortada no meio, em pedaços que cabem mesmo com 4 bytes por letra.
-  def pedacos(texto)
-    texto.split.flat_map do |palavra|
-      palavra.bytesize > BYTES_DA_PARTE ? palavra.chars.each_slice(BYTES_DA_PARTE / 4).map(&:join) : [palavra]
+  def fatias(palavra)
+    palavra.each_char.with_object([+'']) do |letra, fatias|
+      fatias << +'' if fatias.last.bytesize + letra.bytesize > BYTES_DA_PARTE
+      fatias.last << letra
     end
   end
 

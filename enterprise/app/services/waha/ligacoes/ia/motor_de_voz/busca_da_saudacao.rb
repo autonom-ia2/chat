@@ -47,6 +47,9 @@ class Waha::Ligacoes::Ia::MotorDeVoz::BuscaDaSaudacao
     end
   rescue Waha::Ligacoes::Ia::Conexao::Fechada, IOError, SystemCallError
     caiu('conexao_fechada')
+  rescue StandardError => e
+    # O resto (um evento que não se lê, por exemplo) não é sessão caída: a leitura para aqui e o laço da Ponte segue.
+    Rails.logger.warn("[voz] leitura na saudação parou #{e.class}")
   end
 
   def tratar(evento)
