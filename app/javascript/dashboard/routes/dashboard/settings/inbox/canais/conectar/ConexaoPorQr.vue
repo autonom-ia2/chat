@@ -22,6 +22,8 @@ const props = defineProps({
   seguir: { type: [Object, String], default: null },
   // A jornada apaga o canal vazio (quem abre o diálogo é a rota). Um canal que já tem conversas não se apaga daqui.
   podeApagar: { type: Boolean, default: true },
+  // Como o número aparece. A jornada não passa nada (o de sempre, com o DDI); a tela do canal escreve como o topo.
+  formatoDoNumero: { type: Function, default: numero => numero },
 });
 // `apagar`: quem digitou o número errado apaga o canal vazio. Quem abre o diálogo é a rota (ConectarPeloQr), que continua
 // na tela depois de o canal sair da lista.
@@ -36,8 +38,8 @@ const tk = (chave, valores) =>
 
 const {
   status,
-  connectedNumber,
-  inboxNumber,
+  connectedNumber: numeroConectado,
+  inboxNumber: numeroDoCanal,
   isFinishing,
   problem,
   isReconnecting,
@@ -66,6 +68,10 @@ const {
   openOther,
   tryAgainBlocked,
 } = props.conexao;
+const connectedNumber = computed(() =>
+  props.formatoDoNumero(numeroConectado.value)
+);
+const inboxNumber = computed(() => props.formatoDoNumero(numeroDoCanal.value));
 
 // Uma tela por vez, na mesma ordem de decisão da aba Conexão.
 const tela = computed(() => telaDaConexao(props.conexao));

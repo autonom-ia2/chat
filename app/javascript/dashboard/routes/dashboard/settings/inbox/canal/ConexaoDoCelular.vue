@@ -12,6 +12,10 @@ import ConexaoPorQr from '../canais/conectar/ConexaoPorQr.vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import { telaDaConexao } from '../canais/conectar/telaDaConexao';
 import { ESTADOS } from '../canais/estadoDoCanal';
+import {
+  soDigitosDoTelefone,
+  telefoneComBandeira,
+} from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -40,6 +44,12 @@ const {
   openConversations,
 } = conexao;
 const tela = computed(() => telaDaConexao(conexao));
+// O número como o topo escreve, sem o DDI: (11) 90000-0000. Quem compara os números para pegar o celular certo não vê
+// dois formatos na mesma tela.
+const comoNoTopo = numero =>
+  numero
+    ? telefoneComBandeira(`+${soDigitosDoTelefone(numero)}`).numero
+    : numero;
 // Antes da primeira resposta a conexão ainda não sabe nada: um canal que funciona não pisca "Leia o QR Code".
 const respondeu = computed(
   () =>
@@ -156,7 +166,7 @@ const titulo = computed(() => TITULOS[tela.value]);
             <template v-if="switchedNumber">
               {{
                 $t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO_OUTRO', {
-                  numero: connectedNumber,
+                  numero: comoNoTopo(connectedNumber),
                 })
               }}
             </template>
@@ -198,6 +208,7 @@ const titulo = computed(() => TITULOS[tela.value]);
     :inbox="inbox"
     :conexao="conexao"
     :pode-apagar="false"
+    :formato-do-numero="comoNoTopo"
   >
     <template v-if="titulo" #topo>
       <header class="flex flex-col gap-1">
@@ -207,14 +218,14 @@ const titulo = computed(() => TITULOS[tela.value]);
             <span class="md:hidden">
               {{
                 $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.CONECTAR_DE_NOVO', {
-                  numero: inboxNumber,
+                  numero: comoNoTopo(inboxNumber),
                 })
               }}
             </span>
             <span class="hidden md:inline">
               {{
                 $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.LER_QR', {
-                  numero: inboxNumber,
+                  numero: comoNoTopo(inboxNumber),
                 })
               }}
             </span>
@@ -222,7 +233,7 @@ const titulo = computed(() => TITULOS[tela.value]);
           <template v-else>
             {{
               $t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DIGITAR_CODIGO', {
-                numero: inboxNumber,
+                numero: comoNoTopo(inboxNumber),
               })
             }}
           </template>
