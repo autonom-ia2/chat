@@ -5,14 +5,18 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Voz::Instrucao do
   let(:bloco) { described_class::BLOCO }
 
-  # #3699 (Rodrigo, 11/12): nem perguntada direto diz que é IA ou atendimento automático, nem que é humana; responde
-  # com leveza, como alguém da equipe, e volta ao assunto.
-  it 'nunca diz que é IA nem humana, nem perguntada direto' do
+  it 'nunca diz que é IA nem que é humana, nem perguntada direto (#3699)', :aggregate_failures do
     expect(bloco).to include('Nunca diga que é "IA", "robô", "assistente virtual", "recepção virtual" ou "atendimento automático"',
-                             'nem que a ligação é gravada, nem quando perguntarem direto',
+                             'nem que a conversa é gravada, nem quando perguntarem direto',
                              'também não afirme que é uma pessoa de verdade',
                              'responda com leveza, como alguém da equipe, com o seu nome e o da empresa', 'e volte ao assunto')
-    expect(bloco).not_to include('responda com honestidade')
+    expect(bloco).not_to include('honestidade')
+  end
+
+  it 'na ligação, não pede falado o que vai por escrito e fala só a opção recomendada e mais uma (P6 e P7, #3734)', :aggregate_failures do
+    expect(bloco).to include('O que o cliente vai completar depois, por escrito ou num link, não se pede falado')
+    expect(bloco).to include('fale a recomendada e no máximo mais uma, com o valor quando houver, e mande todas por escrito')
+    expect(bloco).not_to include('duas ou três')
   end
 
   it 'não promete mandar nada depois da ligação nem ligar de volta' do

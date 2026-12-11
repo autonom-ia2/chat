@@ -14,6 +14,13 @@ class Autonomia::Insurance::Connections::Sync
   # Ela nao e falha do corretor e nao pede nada dele: pede que a gente abra outra sessao.
   SESSAO_PERDIDA = 'session_lost'.freeze
 
+  # A causa que o adapter dá quando o portal recusa a senha da corretora. Só ela conta em `recusas_seguidas`.
+  SENHA_RECUSADA = 'credential_rejected'.freeze
+
+  # Estados de FALHA, em que a conexão não serve às ferramentas. Os transitórios e o `not_configured` não
+  # mexem no acompanhamento da queda (#3703, S3).
+  FORA = %w[degraded auth_required human_required offline].freeze
+
   # O formulário que a varredura busca sempre, com o ramo ativo ou não (`produtos_do_mapa`).
   AUTO = 'auto'.freeze
 
@@ -69,7 +76,7 @@ class Autonomia::Insurance::Connections::Sync
     # operação tentar de novo com um portador que o portal já não aceita.
     @connection.forget_session! if e.kind == :auth_required
     mark!(status: STATUS_BY_ERROR.fetch(e.kind, 'degraded'), error: "#{e.kind}: #{e.message}",
-          failure: diagnostico_do_erro(e))
+          failure: diagnostico_do_erro(e), recusa_nova: e.causa != :recusa_recente)
   rescue StandardError => e
     # Formato inesperado, validação do model ou bug: registra a CLASSE, nunca a mensagem (que pode
     # carregar payload do portal), e deixa a conexão num estado consultável em vez de estourar 500.
@@ -140,9 +147,14 @@ class Autonomia::Insurance::Connections::Sync
         last_authenticated_at: Time.current,
         last_healthcheck_at: Time.current,
         last_error: ok ? nil : sanitize(payload['reason'].presence || "status #{status}"),
-        metadata: @connection.metadata.to_h.merge(diagnostico(payload, ok))
+        metadata: metadata_do_status(payload, status, ok)
       )
     end
+  end
+
+  def metadata_do_status(payload, status, saudavel)
+    metadata = @connection.metadata.to_h.merge(diagnostico(payload, saudavel))
+    acompanhamento_do_status(metadata, status, saudavel ? nil : payload['failure'])
   end
 
   # Resposta sem prazo NÃO apaga o prazo gravado (auditoria da conexão, 05/11/2026, achado 9). O adapter
@@ -198,7 +210,7 @@ class Autonomia::Insurance::Connections::Sync
         capabilities: map,
         capabilities_version: map['scanned_at'],
         last_capability_scan_at: Time.current,
-        metadata: com_schemas(@connection.metadata.to_h, schemas)
+        metadata: com_acompanhamento(com_schemas(@connection.metadata.to_h, schemas), 'ready', nil)
       )
     end
   end
@@ -242,16 +254,53 @@ class Autonomia::Insurance::Connections::Sync
   #
   # Com `failure:` a escrita vai DENTRO DO LOCK, com a linha recarregada, pelo mesmo motivo de
   # `apply_status!`: o polling de cotação escreve `insurers_pending_auth` no mesmo jsonb.
-  def mark!(status:, error: nil, failure: :manter)
+  #
+  # Estado de falha com `failure: :manter` (a espera pelo login de outro processo) também passa pelo lock:
+  # `last_failure` fica como está, mas a queda ganha `fora_desde` se ainda não tinha (Codex, 11/12/2026).
+  # `recusa_nova: false` é a recusa relançada de um login de outro processo, que já foi contada.
+  def mark!(status:, error: nil, failure: :manter, recusa_nova: true)
     atributos = { status: status, last_error: sanitize(error), last_healthcheck_at: Time.current }
-    return @connection.tap { |connection| connection.update!(atributos) } if failure == :manter
+    return @connection.tap { |connection| connection.update!(atributos) } if failure == :manter && FORA.exclude?(status)
 
     @connection.with_lock do
-      @connection.update!(atributos.merge(
-                            metadata: @connection.metadata.to_h.merge('last_failure' => failure_gravavel(failure))
-                          ))
+      metadata = @connection.metadata.to_h
+      metadata = metadata.merge('last_failure' => failure_gravavel(failure)) unless failure == :manter
+      contada = failure == :manter || !recusa_nova ? nil : failure
+      @connection.update!(atributos.merge(metadata: com_acompanhamento(metadata, status, contada)))
     end
     @connection
+  end
+
+  # O ACOMPANHAMENTO DA QUEDA (#3703, S3), gravado na mesma escrita do status, dentro do mesmo lock: a
+  # tela nunca lê uma falha sem `fora_desde`. Voltar a `ready` apaga os dois; com varredura a seguir, quem
+  # apaga é o `scan!` (ver `acompanhamento_do_status`).
+  # Numa falha, `fora_desde` guarda a PRIMEIRA (tentativas seguintes não o empurram para frente).
+  # `recusas_seguidas` soma a senha recusada e ZERA quando o portal aceitou o login (`login_aceito`, o
+  # caminho do `apply_status!`), mesmo que o status venha ruim por outro motivo. No caminho de erro o login
+  # pode nem ter acontecido (portal fora antes dele), e a conta fica como estava.
+  def com_acompanhamento(metadata, status, failure, login_aceito: false)
+    return metadata.except('fora_desde', 'recusas_seguidas') if status == 'ready'
+    return metadata unless FORA.include?(status)
+
+    metadata.merge('fora_desde' => metadata['fora_desde'].presence || Time.current.iso8601,
+                   'recusas_seguidas' => recusas_depois(metadata['recusas_seguidas'].to_i, failure, login_aceito))
+  end
+
+  # O portal aceitou o login e respondeu o status. `ready` com varredura a seguir ainda não é a volta: se a
+  # varredura falhar, a queda continua a mesma, e apagar `fora_desde` aqui daria a ela uma data nova a cada
+  # healthcheck de uma conexão nunca lida (S1). Quem apaga, nesse caso, é a escrita final do `scan!`. As
+  # recusas zeram já, porque a senha passou. Enquanto isso, `fora_desde` só vale para a tela com o status
+  # num estado de falha (`FORA`).
+  def acompanhamento_do_status(metadata, status, failure)
+    return metadata.except('recusas_seguidas') if status == 'ready' && @scan_capabilities
+
+    com_acompanhamento(metadata, status, failure, login_aceito: true)
+  end
+
+  def recusas_depois(antes, failure, login_aceito)
+    return antes + 1 if failure.is_a?(Hash) && failure['cause'] == SENHA_RECUSADA
+
+    login_aceito ? 0 : antes
   end
 
   # O RASTRO que faltou em 25/10 e 02/11: a tabela guarda só o último estado, e cada verificação o
