@@ -47,7 +47,8 @@ class AptMirrorTest(unittest.TestCase):
 
 # Fakes for the commands the installer calls. State lives in $STUB: "instalados" ("package version" per line) and
 # "chamadas" (one line per apt-get/dpkg call). A fake .deb is named after its package and holds its version (1.0
-# when empty). Knobs: STUB_UPDATE_RC, STUB_SEM_INDICE, STUB_CACHE_RC.
+# when empty). Knobs: STUB_UPDATE_RC, STUB_SEM_INDICE, STUB_CACHE_RC (apt-get
+# --no-download), STUB_DPKG_RC (dpkg -i).
 STUBS = {
     'sudo': 'exec env "$@"',
     'timeout': 'shift 3; exec "$@"',
@@ -63,8 +64,12 @@ STUBS = {
     'apt-cache': '[ -z "${STUB_SEM_INDICE:-}" ]',
     'dpkg': '\n'.join([
         'echo "dpkg $*" >> "$STUB/chamadas"',
-        '[ "$1" = --compare-versions ] || exit 0',
-        '[ "$2" = "$4" ] || [ "$(printf "%s\\n" "$2" "$4" | sort -V | tail -1)" = "$2" ]',
+        'if [ "$1" = --compare-versions ]; then',
+        '  [ "$2" = "$4" ] || [ "$(printf "%s\\n" "$2" "$4" | sort -V | tail -1)" = "$2" ]; exit',
+        'fi',
+        '[ "$1" = -i ] || exit 0',
+        '[ "${STUB_DPKG_RC:-0}" = 0 ] || exit "$STUB_DPKG_RC"',
+        'shift; for deb in "$@"; do versao=$(cat "$deb"); echo "$(basename "$deb" .deb) ${versao:-1.0}" >> "$STUB/instalados"; done',
     ]),
     'apt-get': '\n'.join([
         'echo "apt-get $*" >> "$STUB/chamadas"',
@@ -126,7 +131,8 @@ class AptInstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         installs = [call for call in self.calls() if call.startswith('apt-get')]
         self.assertEqual(len(installs), 1, self.calls())
-        self.assertIn(' install --no-download -y ', installs[0])
+        self.assertIn(f'Dir::Cache::archives={self.debs} install --no-download -y ', installs[0])
+        self.assertFalse(any(call.startswith('dpkg -i') for call in self.calls()))
         # Older than the image: kept. Newer than the image: upgraded from the cache.
         self.assertNotIn('libc6.deb', installs[0])
         self.assertIn('libx265.deb', installs[0])
@@ -140,10 +146,21 @@ class AptInstallTest(unittest.TestCase):
         self.assertEqual(len(self.network_installs()), 1)
         self.assertIn('ffmpeg', self.installed())
 
-    def test_broken_cache_falls_back_to_network(self):
+    def test_cache_refused_by_apt_installs_with_dpkg_without_network(self):
         (self.debs / 'ffmpeg.deb').touch()
 
         result = self.run_script('--do-cache', str(self.debs), 'ffmpeg', STUB_CACHE_RC='100')
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(any(call.startswith('dpkg -i ') for call in self.calls()))
+        self.assertEqual(self.network_installs(), [])
+        self.assertFalse(any(' update ' in call for call in self.calls()))
+        self.assertIn('ffmpeg', self.installed())
+
+    def test_broken_cache_falls_back_to_network(self):
+        (self.debs / 'ffmpeg.deb').touch()
+
+        result = self.run_script('--do-cache', str(self.debs), 'ffmpeg', STUB_CACHE_RC='100', STUB_DPKG_RC='1')
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(self.network_installs()), 1)

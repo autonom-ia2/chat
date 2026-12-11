@@ -56,6 +56,9 @@ no_indice() {
 
 # O que a imagem ja traz em versao igual ou mais nova fica como esta; o resto vem dos .deb. O apt-get ordena a
 # instalacao (Pre-Depends, gatilhos) e, com --no-download, nao toca a rede: se faltar algo, falha e cai no apt.
+# Dir::Cache::archives aponta para a pasta do cache: quando a lista do runner tem a mesma versao do .deb, o apt
+# prefere a fonte remota ao arquivo local e, sem ele, recusa ("Unable to fetch some archives"); com ele, acha o
+# arquivo pelo nome e pelo tamanho. Se o apt ainda recusar, o dpkg instala os mesmos arquivos, tambem sem rede.
 instalar_do_cache() {
   local deb nome versao atual debs=()
   for deb in "$dir"/*.deb; do
@@ -68,14 +71,20 @@ instalar_do_cache() {
     debs+=("$deb")
   done
   echo "Instalando ${#debs[@]} pacotes do cache, sem rede."
-  if [ "${#debs[@]}" -gt 0 ]; then
-    timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive \
-      apt-get "${APT_OPTS[@]}" install --no-download -y "${debs[@]}" || {
-      echo "::warning::o cache dos .deb não instalou tudo; instalando pela rede"
-      return 1
-    }
+  [ "${#debs[@]}" -gt 0 ] || { todos_instalados; return; }
+  mkdir -p "$dir/partial"
+  if timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive apt-get "${APT_OPTS[@]}" \
+       -o "Dir::Cache::archives=$dir" install --no-download -y "${debs[@]}" && todos_instalados; then
+    echo "Conversores instalados do cache pelo apt-get, sem rede."
+    return 0
   fi
-  todos_instalados
+  echo "::warning::o apt-get não instalou do cache; tentando o dpkg com os mesmos arquivos"
+  if timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}" && todos_instalados; then
+    echo "Conversores instalados do cache pelo dpkg, sem rede."
+    return 0
+  fi
+  echo "::warning::o cache dos .deb não instalou tudo; instalando pela rede"
+  return 1
 }
 
 if [ "$modo" = --do-cache ]; then
