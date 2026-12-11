@@ -47,6 +47,16 @@ RSpec.describe AutoAssignment::AssignmentService do
         expect(conv.reload.assignee).to eq(agent)
       end
 
+      # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não é de cliente.
+      it 'skips the WhatsApp connector conversation' do
+        integracao = create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER)
+        conv = create(:conversation, inbox: inbox, contact: integracao, status: 'open')
+        conv.update!(assignee_id: nil)
+
+        expect(service.perform_bulk_assignment(limit: 10)).to eq(0)
+        expect(conv.reload.assignee).to be_nil
+      end
+
       it 'returns 0 when no agents are online' do
         allow(OnlineStatusTracker).to receive(:get_available_users).and_return({})
 
