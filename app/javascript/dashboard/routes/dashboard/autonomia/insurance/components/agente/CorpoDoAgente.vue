@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -14,7 +14,7 @@ import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 // (onde atende e as cotações dos últimos 30 dias), o que ele cota e como ele atende, com "Alterar" em cada parte.
 // Os outros estados (sem agente, sem canal, pausado, sem produto) ganham tela nos PRs seguintes; até lá, a aba antiga
 // os mostra aqui dentro, para nada ficar sem caminho com a flag ligada numa conta de teste.
-const { t } = useI18n();
+const { t, te } = useI18n();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO';
 const canManage = useCanManage('insurance_manage');
@@ -29,11 +29,19 @@ const {
   canal,
   cotacoes,
   cotacoesFalhou,
-  carregar,
   trocar,
 } = useAgenteDaCotacao();
 
-onMounted(carregar);
+// O nome curto do ramo, o mesmo da aba Conexão ("Automóvel"): o especialista `cotacao_auto` é o ramo `auto`. Sem
+// rótulo conhecido, o nome que o servidor manda.
+const rotuloDoProduto = produto => {
+  const slug = String(produto.slug || '');
+  const ramo = slug.startsWith('cotacao_')
+    ? slug.slice('cotacao_'.length)
+    : slug;
+  const chave = `INSURANCE.PRODUCTS.${ramo.toUpperCase()}`;
+  return ramo && te(chave) ? t(chave) : produto.name;
+};
 
 // A parte aberta de "Como o agente atende" (null = nenhuma gaveta) e se algo foi salvo enquanto ela esteve aberta.
 const parte = ref(null);
@@ -159,7 +167,11 @@ const QUADRO =
               {{ t(`${NS}.INDO.NENHUMA`) }}
             </span>
             <span class="text-sm text-n-slate-11">
-              {{ t(`${NS}.INDO.NENHUMA_TEXTO`) }}
+              {{
+                canal
+                  ? t(`${NS}.INDO.NENHUMA_TEXTO`, { canal })
+                  : t(`${NS}.INDO.NENHUMA_TEXTO_GERAL`)
+              }}
             </span>
           </template>
         </div>
@@ -186,15 +198,15 @@ const QUADRO =
         <li
           v-for="produto in produtos"
           :key="produto.slug"
-          class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 text-n-slate-12"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-n-teal-2 dark:bg-n-teal-3 text-n-teal-12"
         >
-          <span
-            class="i-lucide-check size-4 text-n-teal-11"
-            aria-hidden="true"
-          />
-          {{ produto.name }}
+          <span class="i-lucide-check size-4 shrink-0" aria-hidden="true" />
+          {{ rotuloDoProduto(produto) }}
         </li>
       </ul>
+      <p data-outros-produtos class="m-0 text-sm text-n-slate-11">
+        {{ t(`${NS}.COTA.OUTROS`, { agente: nome }) }}
+      </p>
     </section>
 
     <CotacaoNaPagina
@@ -202,7 +214,7 @@ const QUADRO =
       :cotacao="agente.cotacao"
       :nome="nome"
       :titulo="t(`${NS}.ATENDE.TITULO`, { agente: nome })"
-      :texto="t(`${NS}.ATENDE.TEXTO`)"
+      :texto="t(`${NS}.ATENDE.TEXTO`, { agente: nome })"
       :pode-gerenciar="canManage"
       @alterar="abrirParte"
     />

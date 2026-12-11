@@ -87,7 +87,12 @@ function useAgente() {
       (!agente.value.enabled || agente.value.status === 'paused')
   );
 
+  // Tentando de novo depois de uma falha: a tela segue mostrando o problema, com o botão girando, em vez de sumir com
+  // ele (quem usa teclado ou leitor de tela não perde o lugar).
+  const tentando = computed(() => carregando.value && falhas.value > 0);
+
   const estado = computed(() => {
+    if (tentando.value) return 'falhou';
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'falhou';
     const a = agente.value;
@@ -110,6 +115,7 @@ function useAgente() {
     agente,
     estado,
     falhas,
+    tentando,
     nome,
     produtos,
     especialistas: produtos,

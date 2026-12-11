@@ -1,24 +1,23 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
-// #3704 — o topo da página Cotação quando a aba é o Agente de Cotação: o estado do agente numa frase, a corretora,
-// onde ele atende e o selo. Quando a leitura falha, o problema vem no topo, com o passo que resolve (abrir de novo; na
+// #3704 — o topo da página Cotação quando a aba é o Agente de Cotação: o estado do agente numa frase, a corretora e o
+// selo. Onde ele atende fica no quadro logo abaixo, com o botão para mudar (sem repetir aqui). Quando a leitura falha, o problema vem no topo, com o passo que resolve (abrir de novo; na
 // segunda vez, o suporte).
 const { t } = useI18n();
 const route = useRoute();
 const NS = 'INSURANCE.AGENTE_NOVO';
-const { agente, nome, estado, falhas, produtos, canais, canal, carregar } =
+const { agente, nome, estado, falhas, tentando, produtos, carregar } =
   useAgenteDaCotacao();
 
 const corretora = computed(
   () => agente.value?.cotacao?.nome_corretora?.trim() || ''
 );
-const outrosCanais = computed(() => Math.max(canais.value.length - 1, 0));
 
 const frase = computed(() => {
   if (estado.value === 'falhou') return t(`${NS}.TOPO.NAO_ABRIU`);
@@ -29,31 +28,24 @@ const frase = computed(() => {
   return t(`${NS}.TOPO.TITULO`);
 });
 
-const ondeAtende = computed(() => {
-  if (!canal.value) return '';
-  return outrosCanais.value
-    ? t(
-        `${NS}.TOPO.ATENDE_EM_VARIOS`,
-        { canal: canal.value, n: outrosCanais.value },
-        outrosCanais.value
-      )
-    : t(`${NS}.TOPO.ATENDE_EM`, { canal: canal.value });
-});
-
-const linha = computed(() =>
-  estado.value === 'cotando' || corretora.value
-    ? [corretora.value, ondeAtende.value]
-    : []
-);
+const linha = computed(() => (corretora.value ? [corretora.value] : []));
 const selo = computed(() =>
   estado.value === 'cotando'
     ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
     : null
 );
+
+// Abriu depois de uma falha: o foco vai para a frase do topo, que diz o que a tela mostra agora.
+const topo = ref(null);
+watch(estado, (agora, antes) => {
+  if (antes !== 'falhou' || agora === 'falhou') return;
+  nextTick(() => topo.value?.$el?.querySelector('h1')?.focus());
+});
 </script>
 
 <template>
   <TopoDaCotacao
+    ref="topo"
     data-topo-do-agente
     :contexto="t('INSURANCE.CASCA.CONTEXTO')"
     :frase="frase"
@@ -84,7 +76,13 @@ const selo = computed(() =>
             {{ t(`${NS}.NAO_ABRIU.TEXTO`) }}
           </p>
           <div class="mt-1">
-            <AgenteBotao data-abrir-de-novo tamanho="lg" @click="carregar">
+            <AgenteBotao
+              data-abrir-de-novo
+              tamanho="lg"
+              :carregando="tentando"
+              :rotulo-carregando="t(`${NS}.NAO_ABRIU.ABRINDO`)"
+              @click="carregar"
+            >
               {{ t(`${NS}.NAO_ABRIU.ABRIR_DE_NOVO`) }}
             </AgenteBotao>
           </div>

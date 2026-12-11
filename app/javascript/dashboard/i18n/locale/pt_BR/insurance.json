@@ -7,7 +7,9 @@
       "AGENT": "Agente",
       "ROTULO": "Partes da Cotação",
       "CONEXAO_NOVA": "Conexão com o Aggilizador",
-      "AGENTE_NOVO": "Agente de Cotação"
+      "AGENTE_NOVO": "Agente de Cotação",
+      "CONEXAO_CURTA": "Conexão",
+      "AGENTE_CURTA": "Agente"
     },
     "CONNECTION": {
       "PROVIDER_AGGER": "AGGER · Aggilizador",
@@ -182,10 +184,8 @@
     "AGENTE_NOVO": {
       "TOPO": {
         "TITULO": "Agente de Cotação",
-        "COTANDO": "{agente} está cotando em {n} produto | {agente} está cotando em {n} produtos",
-        "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora",
-        "ATENDE_EM": "Atende no canal {canal}",
-        "ATENDE_EM_VARIOS": "Atende no canal {canal} e em mais {n} | Atende no canal {canal} e em mais {n}"
+        "COTANDO": "{agente} está cotando {n} produto | {agente} está cotando {n} produtos",
+        "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora"
       },
       "SELO": {
         "COTANDO": "Cotando"
@@ -196,7 +196,8 @@
         "TEXTO": "Tente abrir de novo.",
         "ABRIR_DE_NOVO": "Abrir de novo",
         "DE_NOVO": "Não abriu de novo?",
-        "AJUDA": "Pedir ajuda ao suporte"
+        "AJUDA": "Pedir ajuda ao suporte",
+        "ABRINDO": "Abrindo…"
       },
       "INDO": {
         "TITULO": "Como {agente} está indo",
@@ -206,19 +207,21 @@
         "MUDAR": "Mudar onde atende",
         "PERIODO": "Últimos 30 dias",
         "COTACOES": "{n} cotação | {n} cotações",
-        "COTACOES_TEXTO": "Cotações feitas nesta conta nos últimos 30 dias.",
-        "NENHUMA": "Nenhuma cotação nos últimos 30 dias",
-        "NENHUMA_TEXTO": "As cotações feitas nesta conta aparecem aqui.",
+        "COTACOES_TEXTO": "Cotações feitas pela corretora.",
+        "NENHUMA": "Nenhuma cotação ainda",
+        "NENHUMA_TEXTO": "Quando um cliente pedir cotação no {canal}, ela aparece aqui.",
+        "NENHUMA_TEXTO_GERAL": "Quando um cliente pedir cotação, ela aparece aqui.",
         "SEM_LEITURA": "Não deu para ler as cotações agora",
         "SEM_LEITURA_TEXTO": "Isso não muda o que {agente} faz. O número volta quando você abrir a tela de novo."
       },
       "COTA": {
         "TITULO": "O que {agente} cota",
-        "TEXTO": "Nas seguradoras de vocês no Aggilizador."
+        "TEXTO": "Nas seguradoras de vocês no Aggilizador.",
+        "OUTROS": "Se o cliente pedir outro seguro, {agente} passa a conversa para a sua equipe."
       },
       "ATENDE": {
         "TITULO": "Como {agente} atende",
-        "TEXTO": "O que o agente conta da corretora, o jeito de atender, o horário da equipe e as perguntas."
+        "TEXTO": "O que {agente} conta da corretora, o jeito de atender, o horário da equipe e as perguntas."
       },
       "RODAPE": {
         "TEXTO": "Para pausar {agente} ou ver as conversas, abra a página do agente.",
