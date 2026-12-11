@@ -334,12 +334,15 @@
           "TWILIO_NAO_CONFERE": "Twilio did not accept the details",
           "TWILIO_ENDERECO": "I need help with the address to paste in Twilio",
           "CADASTRO_DO_NUMERO": "the number registration on Facebook still needs to be finished",
-          "META_ENDERECO": "Meta did not confirm the address that receives messages"
+          "META_ENDERECO": "Meta did not confirm the address that receives messages",
+          "META_LIBERAR": "Meta hasn't released the number yet (I connected with the Meta details)",
+          "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it"
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
           "INTRO": "Hi! I need help connecting the official WhatsApp."
-        }
+        },
+        "ENDERECO_DAS_MENSAGENS": "Message address: {endereco}"
       },
       "NUMERO": {
         "TITULO": "Let's connect your WhatsApp",
@@ -686,8 +689,8 @@
             "APOIO": "The channel is created. Facebook still asks to finish registering the number.",
             "APOIO_DOIS": "The channel is created. Two steps left: finish registering the number and pick who answers.",
             "TITULO_SUPORTE": "Almost there. Meta still needs to release the number",
-            "APOIO_SUPORTE": "The channel is created. Meta still needs to release the number, and support handles it with you.",
-            "APOIO_SUPORTE_DOIS": "The channel is created. Meta still needs to release the number, with support, and you need to pick who answers.",
+            "APOIO_SUPORTE": "The channel is created. This part doesn't depend on you: support sorts it out with Meta.",
+            "APOIO_SUPORTE_DOIS": "The channel is created. Releasing the number doesn't depend on you: support sorts it out with Meta. You still need to pick who answers.",
             "AVISO_TITULO": "Until then, messages don't arrive here",
             "AVISO_TEXTO": "Tap Finish the registration and sign in with the business Facebook again. It takes a minute.",
             "VER": "Finish registration",
@@ -700,12 +703,16 @@
             "FALHOU_TITULO": "The number registration was not finished",
             "FALHOU_TEXTO": "Most often, the Facebook account that signed in is not the business manager's. Try again with the right Facebook or ask support for help.",
             "VER_RESPOSTA": "See what Facebook answered",
-            "SUPORTE_TEXTO": "Meta has not released this number yet. Support checks it with you and sorts it out.",
+            "SUPORTE_TEXTO": "Tap Ask support for help. It opens an email already written with the channel details. Just send it.",
             "SEM_FACEBOOK_TITULO": "The Facebook window didn't load",
             "SEM_FACEBOOK_TEXTO": "Check your internet and tap Finish the registration again. If it doesn't open, try another browser, like Google Chrome, or ask support for help.",
-            "LISTA_TITULO": "The number registration is done",
-            "LISTA_TEXTO": "This screen still needs to refresh. Tap Refresh the screen.",
-            "ATUALIZAR": "Refresh the screen"
+            "LISTA_TITULO": "This screen didn't refresh by itself",
+            "LISTA_TEXTO": "Your registration is already saved. Tap Refresh the screen.",
+            "ATUALIZAR": "Refresh the screen",
+            "AINDA_PEDE_TITULO": "Facebook accepted, but Meta hasn't released the number yet",
+            "AINDA_PEDE_TEXTO": "Signing in again won't fix it. Tap Ask support for help: it opens an email already written with the channel details. Just send it.",
+            "LISTA_TITULO_TELA": "Almost there. Just refresh the screen",
+            "LISTA_APOIO": "The number registration is done."
           },
           "DO_APLICATIVO": {
             "TITULO": "Chats from the WhatsApp Business app are arriving",
@@ -737,7 +744,19 @@
             "NAO_CHEGOU": {
               "TITULO": "The message didn't arrive. Check the address in Twilio",
               "TEXTO": "In the Twilio console, the address below must be pasted in \"When a message comes in\", and saved. Check it, save, and run the test again."
-            }
+            },
+            "TESTE_DE_NOVO": "Checked it. Test again"
+          },
+          "ENDERECO": {
+            "TITULO": "Almost there. Meta still needs to confirm the message address",
+            "APOIO": "The channel is created and can already send. Customer messages only arrive here after that.",
+            "APOIO_DOIS": "The channel is created and can already send. Two steps left: Meta confirming the message address and you picking who answers.",
+            "AVISO_TITULO": "Until then, customer messages don't arrive here",
+            "AVISO_TEXTO": "Tap Check again. If it stays like this, tap Ask support for help: it opens an email already written with the channel details.",
+            "CONFERINDO_TITULO": "Checking with Meta",
+            "CONFERINDO_TEXTO": "It takes a few seconds. Don't close this screen.",
+            "CONFERIR": "Check again",
+            "VER_RESPOSTA": "See what Meta answered"
           }
         }
       },
@@ -775,7 +794,7 @@
           "TITULO_DA_TELA": "Finish in the Facebook window",
           "APOIO": "This screen waits for you.",
           "AVISO_TITULO": "Waiting for you to pick the number",
-          "AVISO_TEXTO": "The Facebook window opened. On a computer it sits on top of this screen; on a phone it opens in another tab. When you finish there, we move on by ourselves.",
+          "AVISO_TEXTO": "The Facebook window opened. Pick the number there. When you finish, this screen moves on by itself.",
           "NAO_VE": "Can't see the window? It may be behind this screen."
         },
         "CONECTANDO": {
@@ -907,7 +926,8 @@
         "MANUAL": {
           "DETAILS": {
             "PHONE_ID_LABEL": "Phone number ID",
-            "WABA_PLACEHOLDER": "Paste the WhatsApp Business account ID"
+            "WABA_PLACEHOLDER": "Paste the WhatsApp Business account ID",
+            "PHONE_ID_PLACEHOLDER": "Paste the phone number ID"
           },
           "REVIEW": {
             "TITLE": "Name the channel",
@@ -923,10 +943,12 @@
             "TEMPLATE_ACCESS": "Message templates",
             "CALLBACK": "Incoming messages",
             "WEBHOOK_URL": "Address that receives Meta's messages",
-            "COMPLETE": "Ready",
+            "COMPLETE": "OK",
             "PENDING": "Checking…",
             "MISSING": "Not yet",
-            "SUCCESS": "The number is connected. Next, choose who answers."
+            "SUCCESS": "The number is connected. Next, choose who answers.",
+            "SUCESSO_TITULO": "The number is connected",
+            "SUCESSO_APOIO": "Now just pick who answers."
           },
           "ACTIONS": {
             "CONNECT": "Create the channel",
@@ -936,7 +958,13 @@
           "NAO_CHEGAM": {
             "TITULO": "Messages don't arrive here yet",
             "TEXTO": "The number is connected, but Meta has not confirmed the address that receives messages yet. Tap Check again. If it stays like this, ask support for help: they sort it out with you.",
-            "VER_RESPOSTA": "See what Meta answered"
+            "VER_RESPOSTA": "See what Meta answered",
+            "TITULO_DA_TELA": "Meta still needs to confirm the address",
+            "APOIO": "The number can already send. Customer messages don't arrive here yet.",
+            "CONTINUAR": "Continue anyway"
+          },
+          "NUMBER": {
+            "ITEM_5": "Confirm the number with the code that arrives by SMS or phone call."
           }
         }
       }

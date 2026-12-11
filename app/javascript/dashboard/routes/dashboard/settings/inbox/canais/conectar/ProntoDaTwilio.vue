@@ -147,11 +147,18 @@ const passosDoTeste = computed(() => [
       </dl>
 
       <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+        <!-- Depois do teste que não chegou, o suporte vem primeiro, como o botão principal de toda a jornada. -->
+        <PedirAjudaAEquipe
+          v-if="naoChegou"
+          motivo="TWILIO_ENDERECO"
+          :caixa="caixa"
+          principal
+        />
         <BotaoDaJornada
           v-if="endereco"
           data-fazer-teste
           seta
-          :rotulo="tk('JA_COLEI')"
+          :rotulo="naoChegou ? tk('TESTE_DE_NOVO') : tk('JA_COLEI')"
           :secundario="naoChegou"
           @click="testando = true"
         />
@@ -164,9 +171,10 @@ const passosDoTeste = computed(() => [
           :rotulo="tp('SEM_EQUIPE.ESCOLHER')"
         />
         <PedirAjudaAEquipe
+          v-if="!naoChegou"
           motivo="TWILIO_ENDERECO"
           :caixa="caixa"
-          :principal="!endereco || naoChegou"
+          :principal="!endereco"
         />
       </div>
     </section>

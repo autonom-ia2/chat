@@ -62,6 +62,62 @@ const peloFacebook = computed(
 );
 const conexao = computed(() => conexaoDoCanal(caixa.value));
 const conectado = computed(() => conexao.value === 'conectado');
+
+// O oficial criado com os dados da Meta pode estar conectado e ainda assim não receber: a Meta não confirmou o endereço
+// das mensagens, e o canal não fica marcado por isso. O Pronto pergunta à Meta antes de dizer que já atende.
+// '' (ainda não sabe, ou a conferência não respondeu: vale o canal) | 'certo' | 'falta'
+const peloManual = computed(
+  () => caixa.value?.provider_config?.source === 'manual_setup_v2'
+);
+const confereEndereco = computed(
+  () => oficial.value && peloManual.value && conectado.value
+);
+const endereco = ref('');
+const enderecoDasMensagens = ref('');
+const conferindoEndereco = ref(false);
+const respostaDaMeta = ref('');
+const verRespostaDaMeta = ref(false);
+const lerEndereco = data => {
+  enderecoDasMensagens.value = data?.callback_url || '';
+  endereco.value =
+    data?.callback_configured && data?.subscription_verified
+      ? 'certo'
+      : 'falta';
+};
+watch(
+  confereEndereco,
+  async agora => {
+    if (!agora) return;
+    try {
+      const { data } = await whatsappChannel.getManualWebhookStatus(
+        inboxId.value
+      );
+      lerEndereco(data);
+    } catch {
+      endereco.value = '';
+    }
+  },
+  { immediate: true }
+);
+const conferirDeNovo = async () => {
+  if (conferindoEndereco.value) return;
+  conferindoEndereco.value = true;
+  respostaDaMeta.value = '';
+  verRespostaDaMeta.value = false;
+  try {
+    const { data } = await whatsappChannel.setupManualWebhook(inboxId.value);
+    lerEndereco(data);
+  } catch (erro) {
+    respostaDaMeta.value = parseAPIErrorResponse(erro) || '';
+  } finally {
+    conferindoEndereco.value = false;
+  }
+};
+const naoChegam = computed(
+  () => confereEndereco.value && endereco.value === 'falta'
+);
+// Conectado de verdade: o canal e, no dos dados da Meta, o endereço das mensagens.
+const atende = computed(() => conectado.value && !naoChegam.value);
 // Número bloqueado pelo WhatsApp ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão
 // abre a conexão do canal, que explica o que fazer. O bloqueio é dito com o nome dele.
 const bloqueado = computed(() => conexao.value === 'bloqueado');
@@ -110,25 +166,8 @@ const quemAtende = computed(() => {
   }).format(nomes);
 });
 
-// O oficial que não veio pelo Facebook não tem cadastro a concluir aqui: quem libera é a Meta, com o suporte.
-const doSuporte = computed(() => oficial.value && !peloFacebook.value);
-const titulo = computed(() => {
-  if (!conectado.value)
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    return tk(`${oQueFalta.value}.TITULO${doSuporte.value ? '_SUPORTE' : ''}`);
-  return semEquipe.value ? tk('SEM_EQUIPE.TITULO') : tk('TITULO');
-});
-// O subtítulo diz o mesmo que o título e o trilho: o que falta, uma coisa ou as duas.
-const apoio = computed(() => {
-  const sufixo = doSuporte.value ? '_SUPORTE' : '';
-  if (!conectado.value)
-    return tk(
-      `${oQueFalta.value}.${semEquipe.value ? `APOIO${sufixo}_DOIS` : `APOIO${sufixo}`}`
-    );
-  return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
-});
 const pendentes = computed(() => [
-  ...(conectado.value ? [] : [1]),
+  ...(atende.value ? [] : [1]),
   ...(semEquipe.value ? [2] : []),
 ]);
 
@@ -182,6 +221,7 @@ const ondeResolver = computed(() => rotaDoPasso(route, ROTAS.CONECTAR));
 // O cadastro do número que o Facebook ainda pede, concluído aqui: entra com o Facebook de novo e a tela segue sozinha.
 // 'parado' | 'janela' | 'concluindo' | 'fechou' | 'falhou' | 'sem-facebook' (a janela do Facebook não carregou)
 // | 'lista' (o cadastro foi concluído, mas a lista de canais não veio)
+// | 'ainda-pede' (o Facebook aceitou e o canal continua pedindo: entrar de novo não resolve, o suporte resolve)
 const store = useStore();
 const { runEmbeddedSignup, reopenEmbeddedSignup } = useWhatsappEmbeddedSignup();
 const concluiAqui = computed(
@@ -205,10 +245,26 @@ watch(
   },
   { immediate: true }
 );
-// A lista que não veio não desfaz o cadastro: a tela oferece atualizar, sem pedir o Facebook outra vez.
+// A lista que não veio não desfaz o cadastro: a tela tenta de novo sozinha e, se não vier, oferece atualizar, sem pedir
+// o Facebook outra vez.
+const NOVAS_TENTATIVAS = 3;
+const ENTRE_TENTATIVAS = 2000;
+const esperar = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
 const atualizarLista = async () => {
   cadastro.value = 'concluindo';
-  cadastro.value = (await store.dispatch('inboxes/get')) ? 'parado' : 'lista';
+  for (let tentativa = 0; tentativa <= NOVAS_TENTATIVAS; tentativa += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    if (tentativa) await esperar(ENTRE_TENTATIVAS);
+    // eslint-disable-next-line no-await-in-loop
+    if (await store.dispatch('inboxes/get')) {
+      cadastro.value = concluiAqui.value ? 'ainda-pede' : 'parado';
+      return;
+    }
+  }
+  cadastro.value = 'lista';
 };
 const concluirCadastro = async () => {
   if (concluindo.value) return;
@@ -271,7 +327,13 @@ const CADASTRO = {
     titulo: 'SEM_FACEBOOK_TITULO',
     texto: 'SEM_FACEBOOK_TEXTO',
   },
-  lista: { titulo: 'LISTA_TITULO', texto: 'LISTA_TEXTO' },
+  lista: {
+    titulo: 'LISTA_TITULO',
+    texto: 'LISTA_TEXTO',
+    tom: 'azul',
+    icone: 'i-lucide-refresh-cw',
+  },
+  'ainda-pede': { titulo: 'AINDA_PEDE_TITULO', texto: 'AINDA_PEDE_TEXTO' },
 };
 const avisoDoCadastro = computed(() => {
   if (!oficial.value) return null;
@@ -280,6 +342,42 @@ const avisoDoCadastro = computed(() => {
   return (
     CADASTRO[cadastro.value] || { titulo: 'AVISO_TITULO', texto: 'AVISO_TEXTO' }
   );
+});
+const tomDoCadastro = computed(() => {
+  const aviso = avisoDoCadastro.value;
+  if (aviso?.tom) return aviso.tom;
+  return aviso?.espera ? 'azul' : 'ambar';
+});
+
+// O oficial que não veio pelo Facebook não tem cadastro a concluir aqui: quem libera é a Meta, com o suporte. Nem o que
+// veio, quando o Facebook aceitou e o canal continua pedindo.
+const doSuporte = computed(
+  () =>
+    oficial.value && (!peloFacebook.value || cadastro.value === 'ainda-pede')
+);
+// O título e o subtítulo dizem o mesmo que o aviso e o trilho: o que falta, uma coisa ou as duas.
+const titulo = computed(() => {
+  if (naoChegam.value) return tk('OFICIAL.ENDERECO.TITULO');
+  if (!conectado.value) {
+    if (oficial.value && cadastro.value === 'lista')
+      return tk('OFICIAL.REGISTRO.LISTA_TITULO_TELA');
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    return tk(`${oQueFalta.value}.TITULO${doSuporte.value ? '_SUPORTE' : ''}`);
+  }
+  return semEquipe.value ? tk('SEM_EQUIPE.TITULO') : tk('TITULO');
+});
+const apoio = computed(() => {
+  const dois = semEquipe.value ? '_DOIS' : '';
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (naoChegam.value) return tk(`OFICIAL.ENDERECO.APOIO${dois}`);
+  if (!conectado.value) {
+    if (oficial.value && cadastro.value === 'lista')
+      return tk('OFICIAL.REGISTRO.LISTA_APOIO');
+    const sufixo = doSuporte.value ? '_SUPORTE' : '';
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    return tk(`${oQueFalta.value}.APOIO${sufixo}${dois}`);
+  }
+  return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
 });
 </script>
 
@@ -302,7 +400,7 @@ const avisoDoCadastro = computed(() => {
   />
   <MolduraDaJornada
     v-else
-    :passo="conectado && !semEquipe ? 4 : 3"
+    :passo="atende && !semEquipe ? 4 : 3"
     :titulo="titulo"
     :oficial="oficial"
     :pendentes="pendentes"
@@ -313,17 +411,21 @@ const avisoDoCadastro = computed(() => {
 
     <section
       data-canal-pronto
-      :data-conectado="conectado"
+      :data-conectado="atende"
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
       <AvisoDaJornada
         v-if="!conectado && avisoDoCadastro"
         data-falta-o-cadastro
         :data-cadastro="cadastro"
-        :alerta="!avisoDoCadastro.espera"
-        :tom="avisoDoCadastro.espera ? 'azul' : 'ambar'"
+        :alerta="tomDoCadastro === 'ambar'"
+        :tom="tomDoCadastro"
         :girando="avisoDoCadastro.espera"
-        :icone="avisoDoCadastro.espera ? '' : 'i-lucide-unplug'"
+        :icone="
+          avisoDoCadastro.espera
+            ? ''
+            : avisoDoCadastro.icone || 'i-lucide-unplug'
+        "
         :titulo="tk(`OFICIAL.REGISTRO.${avisoDoCadastro.titulo}`)"
         :texto="tk(`OFICIAL.REGISTRO.${avisoDoCadastro.texto}`)"
       >
@@ -390,6 +492,52 @@ const avisoDoCadastro = computed(() => {
         :texto="tk(`${oQueFalta}.AVISO_TEXTO`)"
       />
       <AvisoDaJornada
+        v-else-if="naoChegam"
+        data-nao-chegam
+        :alerta="!conferindoEndereco"
+        :tom="conferindoEndereco ? 'azul' : 'ambar'"
+        :girando="conferindoEndereco"
+        :icone="conferindoEndereco ? '' : 'i-lucide-inbox'"
+        :titulo="
+          tk(
+            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TITULO' : 'AVISO_TITULO'}`
+          )
+        "
+        :texto="
+          tk(
+            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TEXTO' : 'AVISO_TEXTO'}`
+          )
+        "
+      >
+        <template v-if="respostaDaMeta && !conferindoEndereco" #rodape>
+          <button
+            type="button"
+            data-ver-resposta-da-meta
+            :aria-expanded="verRespostaDaMeta"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="verRespostaDaMeta = !verRespostaDaMeta"
+          >
+            {{ tk('OFICIAL.ENDERECO.VER_RESPOSTA') }}
+            <span
+              class="size-4"
+              :class="
+                verRespostaDaMeta
+                  ? 'i-lucide-chevron-up'
+                  : 'i-lucide-chevron-down'
+              "
+              aria-hidden="true"
+            />
+          </button>
+          <p
+            v-if="verRespostaDaMeta"
+            data-resposta-da-meta
+            class="p-3 m-0 text-sm break-words rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
+          >
+            {{ respostaDaMeta }}
+          </p>
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
         v-else-if="semEquipe"
         data-sem-equipe
         alerta
@@ -436,7 +584,29 @@ const avisoDoCadastro = computed(() => {
       </dl>
 
       <div class="flex flex-col gap-3 sm:flex-row">
-        <template v-if="conectado">
+        <template v-if="naoChegam">
+          <BotaoDaJornada
+            data-conferir-de-novo
+            icone="i-lucide-refresh-cw"
+            :carregando="conferindoEndereco"
+            :rotulo="tk('OFICIAL.ENDERECO.CONFERIR')"
+            @click="conferirDeNovo"
+          />
+          <PedirAjudaAEquipe
+            motivo="META_ENDERECO"
+            :caixa="caixa"
+            :endereco-das-mensagens="enderecoDasMensagens"
+          />
+          <BotaoDaJornada
+            v-if="semEquipe"
+            data-escolher-quem-atende
+            secundario
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+        </template>
+        <template v-else-if="conectado">
           <BotaoDaJornada
             v-if="semEquipe"
             data-escolher-quem-atende
@@ -461,7 +631,7 @@ const avisoDoCadastro = computed(() => {
           />
         </template>
         <template v-else-if="oficial">
-          <template v-if="peloFacebook">
+          <template v-if="peloFacebook && cadastro !== 'ainda-pede'">
             <BotaoDaJornada
               v-if="cadastro === 'lista'"
               data-atualizar-a-tela
@@ -484,7 +654,7 @@ const avisoDoCadastro = computed(() => {
           </template>
           <PedirAjudaAEquipe
             v-else
-            motivo="CADASTRO_DO_NUMERO"
+            :motivo="peloFacebook ? 'CADASTRO_NAO_FIRMOU' : 'META_LIBERAR'"
             :caixa="caixa"
             principal
           />
@@ -532,7 +702,7 @@ const avisoDoCadastro = computed(() => {
     </section>
 
     <section
-      v-if="conectado"
+      v-if="atende"
       data-proximos
       aria-labelledby="canal-pronto-proximos"
       class="flex flex-col gap-4"

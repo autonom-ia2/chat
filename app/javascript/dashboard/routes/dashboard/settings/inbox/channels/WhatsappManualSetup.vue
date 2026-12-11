@@ -16,6 +16,7 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import ManualSetupVideo from './whatsapp/ManualSetupVideo.vue';
 import AvisoDaJornada from '../canais/conectar/AvisoDaJornada.vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
+import BotaoDaJornada from '../canais/conectar/BotaoDaJornada.vue';
 
 // #3651 PR 2: dentro da jornada nova do WhatsApp oficial, a moldura já traz o título, o fim leva a "Quem atende" e o
 // voltar do primeiro passo vai para onde vai o voltar da moldura (lá não existe mais a lista de provedores).
@@ -305,6 +306,21 @@ const naoChegam = computed(
 );
 const verRespostaDaMeta = ref(false);
 const tj = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.MANUAL.${chave}`);
+// Na jornada, o título da conferência diz como ela acabou, em vez de ficar em "Conferindo".
+const fimDaConferencia = computed(() => {
+  if (!props.semCabecalho) return null;
+  if (connectionReady.value)
+    return {
+      titulo: tj('VERIFY.SUCESSO_TITULO'),
+      apoio: tj('VERIFY.SUCESSO_APOIO'),
+    };
+  if (naoChegam.value)
+    return {
+      titulo: tj('NAO_CHEGAM.TITULO_DA_TELA'),
+      apoio: tj('NAO_CHEGAM.APOIO'),
+    };
+  return null;
+});
 
 const startPolling = () => {
   pollAttempts.value = 0;
@@ -732,16 +748,21 @@ const continueToAgents = async () => {
 
       <section v-else class="mt-3 flex flex-col gap-5">
         <div>
-          <h2 :class="classeDoTitulo">
-            {{ tx('VERIFY.TITLE') }}
+          <h2 :class="classeDoTitulo" data-titulo-da-conferencia>
+            {{ fimDaConferencia?.titulo || tx('VERIFY.TITLE') }}
           </h2>
           <p class="mt-2 max-w-3xl text-body-main text-n-slate-11">
-            {{ replaceInstallationName(tx('VERIFY.DESCRIPTION')) }}
+            {{
+              fimDaConferencia?.apoio ||
+              replaceInstallationName(tx('VERIFY.DESCRIPTION'))
+            }}
           </p>
         </div>
 
+        <!-- Na jornada o endereço não aparece: o sistema registra sozinho e ninguém precisa colar. Ele vai no e-mail
+             do suporte, quando é ele que falta. -->
         <div
-          v-if="connection.callbackUrl"
+          v-if="connection.callbackUrl && !semCabecalho"
           class="rounded-xl border border-n-weak p-5"
         >
           <p class="text-sm font-medium text-n-slate-12">
@@ -799,7 +820,7 @@ const continueToAgents = async () => {
           </div>
         </div>
 
-        <Banner v-if="connectionReady" color="teal">
+        <Banner v-if="connectionReady && !semCabecalho" color="teal">
           {{ tx('VERIFY.SUCCESS') }}
         </Banner>
 
@@ -815,46 +836,87 @@ const continueToAgents = async () => {
               motivo="META_ENDERECO"
               oficial
               :numero="preview?.display_phone_number || ''"
+              :endereco-das-mensagens="connection.callbackUrl"
             />
           </template>
           <template v-if="errorMessage" #rodape>
             <button
               type="button"
               data-ver-resposta-da-meta
-              class="self-start p-0 text-sm font-medium underline bg-transparent border-0 text-n-slate-11 hover:text-n-slate-12"
+              class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
               :aria-expanded="verRespostaDaMeta"
               @click="verRespostaDaMeta = !verRespostaDaMeta"
             >
               {{ tj('NAO_CHEGAM.VER_RESPOSTA') }}
+              <span
+                class="size-4"
+                :class="
+                  verRespostaDaMeta
+                    ? 'i-lucide-chevron-up'
+                    : 'i-lucide-chevron-down'
+                "
+                aria-hidden="true"
+              />
             </button>
-            <code
+            <p
               v-if="verRespostaDaMeta"
-              class="block p-3 text-sm break-all rounded-lg bg-n-alpha-1 text-n-slate-12"
+              data-resposta-da-meta
+              class="p-3 m-0 text-sm break-words rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
             >
               {{ errorMessage }}
-            </code>
+            </p>
           </template>
         </AvisoDaJornada>
 
+        <!-- Na jornada, os botões da jornada, o principal primeiro: conferir de novo quando a Meta não confirmou, e
+             continuar quando deu certo. -->
         <div
+          v-if="semCabecalho"
+          data-rodape-da-conferencia
+          class="flex flex-col gap-3 border-t border-n-weak pt-5 sm:flex-row"
+        >
+          <BotaoDaJornada
+            v-if="!naoChegam"
+            data-continuar
+            seta
+            :carregando="isLoading"
+            :rotulo="tx('ACTIONS.CONTINUE')"
+            @click="continueToAgents"
+          />
+          <BotaoDaJornada
+            data-conferir-de-novo
+            icone="i-lucide-refresh-cw"
+            :secundario="!naoChegam"
+            :carregando="isLoading"
+            :rotulo="tx('ACTIONS.RETRY_WEBHOOK')"
+            @click="retryWebhookSetup"
+          />
+          <BotaoDaJornada
+            v-if="naoChegam"
+            data-continuar
+            seta
+            secundario
+            :carregando="isLoading"
+            :rotulo="tj('NAO_CHEGAM.CONTINUAR')"
+            @click="continueToAgents"
+          />
+        </div>
+        <div
+          v-else
           class="flex items-center justify-between border-t border-n-weak pt-5"
         >
           <Button
-            :size="tamanhoDoBotao"
             :label="tx('ACTIONS.RETRY_WEBHOOK')"
-            :variant="naoChegam ? undefined : 'outline'"
-            :color="naoChegam ? undefined : 'slate'"
+            variant="outline"
+            color="slate"
             :is-loading="isLoading"
             :disabled="isLoading"
             @click="retryWebhookSetup"
           />
           <Button
-            :size="tamanhoDoBotao"
             :label="tx('ACTIONS.CONTINUE')"
             trailing-icon
             icon="i-lucide-arrow-right"
-            :variant="naoChegam ? 'outline' : undefined"
-            :color="naoChegam ? 'slate' : undefined"
             :disabled="isLoading"
             @click="continueToAgents"
           />

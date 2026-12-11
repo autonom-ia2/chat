@@ -24,6 +24,8 @@ const props = defineProps({
   principal: { type: Boolean, default: false },
   // #3651 PR 2: o pedido é do WhatsApp oficial. Com o canal criado, o tipo vem dele.
   oficial: { type: Boolean, default: false },
+  // O endereço que recebe as mensagens da Meta, quando é ele que falta: a equipe confere sem precisar perguntar.
+  enderecoDasMensagens: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -78,6 +80,13 @@ const pedir = () => {
       ? [
           t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.NUMERO', {
             numero: `+${digitos}`,
+          }),
+        ]
+      : []),
+    ...(props.enderecoDasMensagens
+      ? [
+          t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ENDERECO_DAS_MENSAGENS', {
+            endereco: props.enderecoDasMensagens,
           }),
         ]
       : []),
