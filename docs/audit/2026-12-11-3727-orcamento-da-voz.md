@@ -22,6 +22,12 @@ PR 1 da arquitetura da instrução de voz, aprovada pelo Rodrigo em 11/12/2026 (
 - `Voz::Instrucao.cabe?` (#3723) passa a contar em tokens. Com #3720 e #3723 juntos, ela lia `CabeNoLive::TETO`, que o
   #3720 removeu: este PR conserta a junção.
 
+- **Acréscimos durante a ligação (pedido da coordenação, 11/12):** `SessaoLive` passa a contar em tokens (o200k) o que
+  acrescenta à sessão do Live: cada parte do que o cliente manda no WhatsApp tem até 400 tokens, mais o cabeçalho (36),
+  e todo acréscimo fica em até 480 dos 500 do Live, cortado no último token que cabe. Antes eram 1.050 bytes por parte
+  (3 bytes por token): uma tabela colada dava 624 tokens em 1.050 bytes e o Live recusava. Isso resolve a pendência
+  registrada em `2026-12-11-3714-contar-tokens-da-voz.md`. `ponte.rb` e `mensagens_na_ligacao.rb` não mudam.
+
 ## Validação
 
 - `spec/services/autonomia/agents/voz/orcamento_spec.rb`: 12/12 com o tokenizador real (tiktoken_ruby 0.0.18) no M4,
