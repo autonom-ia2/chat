@@ -253,8 +253,14 @@ const umaPagina = computed(
     !lido.value.soAColada &&
     !caiu.value
 );
+// #3665 — os endereços do site que abriram sem o que ler (não existem, não são página, mandam para outro lugar ou não
+// têm texto) não contam nas páginas, mas a linha diz quantos são: ninguém fica com "Pronto · 1 página" sem saber das
+// outras que o "Lendo… 7 de 12" contou.
+const naoLidas = computed(() =>
+  siteProntoNaLinha.value ? lido.value.naoLidas.length : 0
+);
 // O que vai embaixo do nome do site pronto: a página que não abriu, "Ver as 12 páginas", "Só a página “Planos”", "só
-// achei esta" ou "1 página".
+// achei esta" ou "1 página", e os endereços sem o que ler.
 const detalheDoSite = computed(
   () =>
     siteProntoNaLinha.value &&
@@ -263,7 +269,8 @@ const detalheDoSite = computed(
         paginasDoVer.value ||
         lido.value.soAColada ||
         lido.value.soAcheiEsta ||
-        umaPagina.value
+        umaPagina.value ||
+        naoLidas.value
     )
 );
 
@@ -621,6 +628,15 @@ const escolher = chave => AO_ESCOLHER[chave]();
         class="m-0 text-sm text-n-slate-11"
       >
         {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.UMA') }}
+      </p>
+      <p v-if="naoLidas" data-nao-lidas class="m-0 text-sm text-n-slate-11">
+        {{
+          t(
+            'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NAO_LIDAS',
+            { n: naoLidas },
+            naoLidas
+          )
+        }}
       </p>
     </div>
     <div v-if="motivo" class="flex flex-col items-start gap-1">

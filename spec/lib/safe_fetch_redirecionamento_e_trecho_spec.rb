@@ -26,8 +26,16 @@ RSpec.describe SafeFetch do
     it 'refuses a downgrade to http on the same host' do
       stub_request(:get, url).to_return(status: 301, headers: { 'Location' => 'http://api.loja.test/dados' })
 
+      # O destino vai junto com a recusa, para quem decide o que fazer (o site lido inteiro tenta o https dele, #3665).
       expect { described_class.fetch(url, cross_origin_redirects: false) { nil } }
-        .to raise_error(SafeFetch::CrossOriginRedirectError)
+        .to raise_error(SafeFetch::CrossOriginRedirectError) { |erro| expect(erro.destino).to eq('http://api.loja.test/dados') }
+    end
+
+    it 'carries no destination for a relative location, which has no trusted base here' do
+      stub_request(:get, url).to_return(status: 302, headers: { 'Location' => 'outra' })
+
+      expect { described_class.fetch(url, cross_origin_redirects: false) { nil } }
+        .to raise_error(SafeFetch::CrossOriginRedirectError) { |erro| expect(erro.destino).to be_nil }
     end
 
     it 'follows a relative redirect on the same host' do

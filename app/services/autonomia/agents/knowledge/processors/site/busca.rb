@@ -6,9 +6,11 @@
 #   longo, ou sem ele, a leitura para ali (Site), e o Retry-After vira a hora da nova tentativa. Depois da pausa, esta busca
 #   não pede mais nada ao site (nem o sitemap, nem o robots.txt): toda resposta seguinte é a mesma pausa;
 # - toda página passa pelo SafeFetch (guarda de rede interna a cada salto, teto de bytes, prazo) e não segue
-#   redirecionamento para outro host.
-# A resposta é só o que a leitura precisa saber: :pagina (com o corpo), :ignorar (não é página do site: 404, 410, outro
-# tipo, outro host), :caiu (não abriu agora) ou :pausa (o site pediu pausa, com quantos segundos).
+#   redirecionamento para outra origem. O salto para o mesmo host só trocando o esquema (o site que manda
+#   https://x.com/sobre para http://x.com/sobre/, #3665) é tentado uma vez no https do destino: nunca desce para http e
+#   nunca vai para outro host.
+# A resposta é só o que a leitura precisa saber: :pagina (com o corpo), :ignorar (não é página do site, com o `motivo`),
+# :caiu (não abriu agora) ou :pausa (o site pediu pausa, com quantos segundos).
 class Autonomia::Agents::Knowledge::Processors::Site::Busca
   LINK = Autonomia::Agents::Knowledge::Processors::Link
   INTERVALO = 1 # segundo entre dois pedidos ao mesmo site
@@ -20,8 +22,10 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
   TIPOS_DA_PAGINA = %w[text/html application/xhtml+xml].freeze
   TIPOS_DO_SITEMAP = %w[application/xml text/xml text/plain].freeze
 
-  Resposta = Data.define(:tipo, :corpo, :content_type, :charset, :url, :segundos) do
-    def initialize(tipo:, corpo: nil, content_type: nil, charset: nil, url: nil, segundos: nil)
+  # `motivo` de :ignorar, por que a página não é do site: 'nao_existe' (404, 410), 'nao_e_pagina' (outro tipo, endereço
+  # inválido ou de rede interna) ou 'redireciona' (manda para outro host, ou para http sem https).
+  Resposta = Data.define(:tipo, :corpo, :content_type, :charset, :url, :segundos, :motivo) do
+    def initialize(tipo:, corpo: nil, content_type: nil, charset: nil, url: nil, segundos: nil, motivo: nil)
       super
     end
   end
@@ -63,19 +67,45 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
     resposta
   end
 
-  def uma_vez(url, tipos)
+  # `saltou`: este pedido já é o https do destino de um salto recusado; outro salto recusado para por aqui.
+  def uma_vez(url, tipos, saltou: false)
     return @pausa if @pausa
 
     esperar(INTERVALO) if @ja_pediu
     @ja_pediu = true
     buscar(url, tipos)
+  rescue SafeFetch::CrossOriginRedirectError => e
+    destino = https_do_mesmo_host(url, e.destino) unless saltou
+    destino ? uma_vez(destino, tipos, saltou: true) : ignorar('redireciona')
   rescue SafeFetch::HttpError => e
     falha_http(e)
-  rescue SafeFetch::CrossOriginRedirectError, SafeFetch::UnsafeUrlError, SafeFetch::InvalidUrlError,
-         SafeFetch::UnsupportedContentTypeError
-    Resposta.new(tipo: :ignorar)
+  rescue SafeFetch::UnsafeUrlError, SafeFetch::InvalidUrlError, SafeFetch::UnsupportedContentTypeError
+    ignorar('nao_e_pagina')
   rescue SafeFetch::Error
     Resposta.new(tipo: :caiu)
+  end
+
+  # O destino no mesmo host, em https e na porta padrão; nil quando é outro host, outra porta ou o próprio pedido (o
+  # site que só existe em http).
+  def https_do_mesmo_host(pedido, destino)
+    origem = URI.parse(pedido)
+    alvo = URI.parse(destino.to_s)
+    return unless mesmo_host?(origem, alvo)
+
+    https = URI::HTTPS.build(host: origem.host, path: alvo.path.presence || '/', query: alvo.query).to_s
+    https unless https == pedido
+  rescue URI::Error
+    nil
+  end
+
+  # O mesmo host, e os dois na porta padrão do esquema: outra porta é outro serviço.
+  def mesmo_host?(origem, alvo)
+    alvo.is_a?(URI::HTTP) && alvo.host.to_s.casecmp?(origem.host.to_s) &&
+      alvo.port == alvo.default_port && origem.port == origem.default_port
+  end
+
+  def ignorar(motivo)
+    Resposta.new(tipo: :ignorar, motivo: motivo)
   end
 
   def buscar(url, tipos)
@@ -90,7 +120,7 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
   def falha_http(erro)
     return Resposta.new(tipo: :pausa, segundos: segundos(erro.retry_after)) if PEDIU_PAUSA.include?(erro.status)
 
-    Resposta.new(tipo: NAO_EXISTE.include?(erro.status) ? :ignorar : :caiu)
+    NAO_EXISTE.include?(erro.status) ? ignorar('nao_existe') : Resposta.new(tipo: :caiu)
   end
 
   # Retry-After em segundos ("120") ou numa data HTTP ("Wed, 21 Oct 2026 07:28:00 GMT"). Sem ele, ou ilegível, nil: a
