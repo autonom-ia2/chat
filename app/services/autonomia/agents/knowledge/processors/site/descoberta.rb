@@ -52,7 +52,7 @@ class Autonomia::Agents::Knowledge::Processors::Site::Descoberta
   end
 
   def sitemaps_do_indice(xml)
-    xml.xpath('//sitemap/loc').filter_map { |loc| ENDERECOS.normalizar(loc.text) }
+    xml.xpath('//sitemap/loc').filter_map { |loc| ENDERECOS.limpar(loc.text) }
        .select { |sitemap| ENDERECOS.site(sitemap) == ENDERECOS.site(@raiz) }
        .first(SITEMAPS_DO_INDICE)
   end
@@ -61,7 +61,7 @@ class Autonomia::Agents::Knowledge::Processors::Site::Descoberta
   def sitemaps_do_robots
     linhas = @busca.arquivo(origem('/robots.txt')).to_s.each_line.map(&:strip)
     sitemaps = linhas.select { |linha| linha.downcase.start_with?(SITEMAP_NO_ROBOTS) }
-                     .filter_map { |linha| ENDERECOS.normalizar(linha[SITEMAP_NO_ROBOTS.length..].strip) }
+                     .filter_map { |linha| ENDERECOS.limpar(linha[SITEMAP_NO_ROBOTS.length..].strip) }
     sitemaps.select { |sitemap| ENDERECOS.site(sitemap) == ENDERECOS.site(@raiz) }.first(SITEMAPS_DO_INDICE)
   end
 

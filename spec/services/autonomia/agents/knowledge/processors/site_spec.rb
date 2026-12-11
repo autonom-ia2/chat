@@ -151,7 +151,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
 
     texto, site = ler
 
-    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/", "#{raiz}/contato", "#{raiz}/planos"])
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/", "#{raiz}/contato", "#{raiz}/planos/"])
     expect(texto).to include('R$ 40.')
     expect(pedidos).to include("#{raiz}/planos/")
     expect(pedidos).not_to include('http://93.184.216.34/planos/')

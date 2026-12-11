@@ -128,7 +128,8 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
   def ler_uma(endereco, leitura)
     resposta = @busca.pagina(endereco)
     case resposta.tipo
-    when :pagina then guardar(pagina_da_resposta(resposta, endereco), endereco, leitura)
+    # A lida fica com o endereço que respondeu (o https do destino, depois de um salto); as outras, com o do plano.
+    when :pagina then guardar(pagina_da_resposta(resposta, resposta.url.presence || endereco), endereco, leitura)
     when :ignorar then leitura[:nao_lidas] << nao_lida(endereco, resposta.motivo)
     when :caiu then leitura[:caiu] << endereco
     when :pausa

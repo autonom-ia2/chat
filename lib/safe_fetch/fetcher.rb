@@ -94,9 +94,11 @@ class SafeFetch::Fetcher
     raise SafeFetch::CrossOriginRedirectError.new(destino: destino_do_salto(location))
   end
 
-  # Para onde o salto recusado ia, absoluto (o "/x" herda a origem pedida); nil quando ilegível.
+  # Para onde o salto recusado ia, só quando a Location é absoluta: é o único jeito de trocar de esquema ou de host. A
+  # relativa não tem base confiável aqui (o salto atual pode não ser o pedido), e fica nil.
   def destino_do_salto(location)
-    URI.join(options.uri.to_s, location).to_s
+    destino = URI.parse(location)
+    destino.to_s if destino.absolute?
   rescue URI::Error
     nil
   end
