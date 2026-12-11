@@ -44,8 +44,7 @@ module Autonomia::Agents::Contratados::Gratis
   module_function
 
   # -> o Estado do modelo `chave` na conta, em `agora`.
-  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave),
-             ultima: Autonomia::AceiteDeAgente.ultima(account, chave))
+  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
     comeco = plano&.gratis_desde || inicio(account, chave)
@@ -54,7 +53,8 @@ module Autonomia::Agents::Contratados::Gratis
 
     fuso = fuso_da_conta(account)
     ultimo_dia = comeco.in_time_zone(fuso).to_date + dias
-    estado_do_dia(agora.in_time_zone(fuso).to_date, ultimo_dia, ultima)
+    # A última linha do registro só é lida aqui, depois da liberação: a conta liberada não paga a consulta a cada turno.
+    estado_do_dia(agora.in_time_zone(fuso).to_date, ultimo_dia, Autonomia::AceiteDeAgente.ultima(account, chave))
   end
 
   # O estado de um dia do calendário (no fuso da conta), dado o último dia grátis e a última linha do registro.

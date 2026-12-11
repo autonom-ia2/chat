@@ -180,6 +180,27 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.rotuloAcao).toBe('Parar a cobrança');
   });
 
+  it('#3719: with the OK, who does not manage the account and has no names reads who handles it, never a blank', () => {
+    const faixa = faixaDoPlano(
+      t,
+      plano({
+        dias_restantes: 3,
+        ultimo_dia_gratis: '2026-12-14',
+        aceite: {
+          por: 'Ana',
+          em: '2026-12-11T10:00:00Z',
+          cobra_desde: '2026-12-15',
+        },
+      }),
+      'pt_BR',
+      { nome: 'Bia' }
+    );
+
+    expect(faixa.texto).toBe(
+      'Grátis até 14/12. Quem cuida do plano é quem administra a conta.'
+    );
+  });
+
   it('#3719: paying, a quiet line with the stop', () => {
     const faixa = faixaDoPlano(
       t,

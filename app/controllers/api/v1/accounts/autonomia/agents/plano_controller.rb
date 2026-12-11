@@ -7,8 +7,9 @@
 #   POST .../agents/:agent_id/plano/aceitar    { versao } -> o mesmo do GET, depois de gravar
 #   POST .../agents/:agent_id/plano/parar      { versao } -> idem
 #   GET  .../agents/:agent_id/plano/historico  -> { historico: [linhas do registro, da mais nova para a mais antiga] }
-#   Recusado: 403 somente_administrador, 409 aviso_mudou (com o estado novo em `payload`, para a janela nova) e 422
-#   liberado | nada_a_parar. Agente de outra conta, de sistema ou que não é contratado: 404.
+#   Recusado: 403 somente_administrador (aceitar, parar e o histórico, que diz quem decidiu e por quanto), 409
+#   aviso_mudou (com o estado novo em `payload`, para a janela nova) e 422 liberado | nada_a_parar. Agente de outra
+#   conta, de sistema ou que não é contratado: 404.
 #
 # Ler pede `autonomia_view` (BaseController). Aceitar e parar a cobrança é só do administrador da conta (decisão 6:
 # plano, faturas e pagamentos não viram chave de função, regra do Financeiro no CLAUDE.md).
@@ -16,7 +17,7 @@ class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts:
   include ::Autonomia::DadosDoContratado
 
   before_action :buscar_contratado
-  before_action :somente_administrador, only: %i[aceitar parar]
+  before_action :somente_administrador, only: %i[aceitar parar historico]
 
   def show
     render json: { payload: cobranca.estado(administrador: administrador?) }

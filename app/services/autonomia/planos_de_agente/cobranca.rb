@@ -171,7 +171,7 @@ class Autonomia::PlanosDeAgente::Cobranca
                         'itens' => [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores),
                                     item('aceitar.parar', **valores)],
                         'botao' => t('aceitar.botao') },
-           ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) })
+           ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) }, atual)
   end
 
   def chave_do_quando(atual)
@@ -188,13 +188,16 @@ class Autonomia::PlanosDeAgente::Cobranca
     janela('parar', { 'titulo' => t(gratis ? 'parar.titulo_gratis' : 'parar.titulo', **valores), 'subtitulo' => nil,
                       'itens' => [item(gratis ? 'parar.ate_gratis' : 'parar.ate_pago', **valores), item('parar.depois', **valores)],
                       'botao' => t(gratis ? 'parar.botao_gratis' : 'parar.botao', **valores) },
-           ->(agora) { t('parar.registro', **registro_de(agora)) })
+           ->(agora) { t('parar.registro', **registro_de(agora)) }, atual)
   end
 
-  # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir. A linha do registro
-  # fica de fora: a hora dela muda a cada minuto, e a gravada é a do toque.
-  def janela(tipo, conteudo, registro)
-    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest(conteudo.to_json)[0, 16]}"
+  # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir e a última linha do
+  # registro: um pedido antigo (a nova tentativa de um aceite que chega depois de outra pessoa parar) não desfaz o que
+  # veio depois dele, mesmo com o texto igual; recebe 409 e a janela de agora. A linha do registro fica de fora: a hora
+  # dela muda a cada minuto, e a gravada é a do toque.
+  def janela(tipo, conteudo, registro, atual)
+    ultima = (atual.aceite || atual.parada)&.id
+    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest([conteudo, ultima].to_json)[0, 16]}"
     conteudo.merge('versao' => versao, 'registro' => registro.call(Time.current), 'registro_do_toque' => registro)
   end
 

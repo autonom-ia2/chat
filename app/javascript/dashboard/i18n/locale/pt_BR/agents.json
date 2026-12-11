@@ -4570,6 +4570,7 @@
           "ACEITO_TITULO": "Tudo certo: {nome} continua depois dos dias grátis",
           "ACEITO_TEXTO": "Grátis até {fim}. A partir de {cobra}, {preco} por mês na fatura da Hub2You.",
           "ACEITO_TEXTO_SO_VE": "Grátis até {fim}. Quem cuida do plano é {quem}.",
+          "ACEITO_TEXTO_SO_VE_SEM_NOME": "Grátis até {fim}. Quem cuida do plano é quem administra a conta.",
           "PAROU_TITULO": "{nome} atende até {ate} e depois pausa",
           "PAROU_TEXTO_GRATIS": "Você parou em {em}, e nada é cobrado. Mudou de ideia? Toque em continuar: a cobrança só começa em {cobra}.",
           "PAROU_TEXTO_PAGO": "Você parou a cobrança em {em}. Mudou de ideia? Nada muda até {ate}, e a cobrança volta a partir de {cobra}.",
@@ -4606,7 +4607,9 @@
           "ERRO_PARAR": "Nada mudou: {nome} continua atendendo, e a cobrança segue confirmada.",
           "TENTANDO": "Estamos tentando de novo sozinhos; se quiser, toque outra vez.",
           "ESGOTOU": "Toque outra vez para tentar de novo.",
-          "MUDOU_TITULO": "A confirmação mudou"
+          "MUDOU_TITULO": "A confirmação mudou",
+          "SEM_RESPOSTA_TITULO": "Ainda não recebemos a confirmação",
+          "SEM_RESPOSTA": "A conexão caiu antes da resposta, então ainda não sabemos se ficou guardado."
         }
       },
       "CARTAO": {

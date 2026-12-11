@@ -173,6 +173,58 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(wrapper.emitted('atualizado')).toEqual([[aceito]]);
   });
 
+  it('lost answer, but the server saved it: the page updates and the window closes', async () => {
+    const aceito = payload({ janelas: {} });
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({ data: { payload: aceito } });
+    api.aceitar.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    expect(wrapper.emitted('atualizado')).toEqual([[aceito]]);
+    expect(HTMLDialogElement.prototype.close).toHaveBeenCalled();
+    expect(achar('[data-janela-falhou]')).toBeNull();
+  });
+
+  it('no answer at all: does not promise nothing changed, says we do not know yet', async () => {
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockRejectedValueOnce(new Error('rede'));
+    api.aceitar.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    const erro = achar('[data-janela-falhou]').textContent;
+    expect(erro).toContain('Ainda não recebemos a confirmação');
+    expect(erro).not.toContain('Nada foi cobrado');
+  });
+
+  it('leaving the page while saving: a late failure does not send again', async () => {
+    vi.useFakeTimers();
+    let falhar;
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        falhar = reject;
+      })
+    );
+    const wrapper = await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await nextTick();
+    wrapper.unmount();
+    falhar(new Error('rede'));
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(api.aceitar).toHaveBeenCalledTimes(1);
+  });
+
   it('paused agent: the failure says it stays paused until the OK is saved', async () => {
     api.plano.mockResolvedValue({
       data: { payload: payload({ situacao: 'pausado' }) },

@@ -70,15 +70,18 @@ export const mostraFaixa = plano =>
 
 const FAIXA = 'AGENTS.CONTRATADOS.PLANO.FAIXA';
 
-// "19/12" (pt-BR) ou "Dec 19" (en), de uma data ISO do servidor (dia do calendário no fuso da conta).
+// "19/12" (pt-BR) ou "Dec 19" (en). Data ISO do servidor ("2026-12-19": o dia do calendário no fuso da conta) sai
+// como veio; um momento ("2026-12-12T01:30:00Z": quando alguém tocou) sai no dia de quem lê, não no do UTC.
 export const diaDoPlano = (iso, locale) => {
   if (!iso) return '';
   const idioma = idiomaDoPainel(locale);
+  const soODia = iso.length === 10;
   const opcoes = idioma.startsWith('pt')
-    ? { day: '2-digit', month: '2-digit', timeZone: 'UTC' }
-    : { day: 'numeric', month: 'short', timeZone: 'UTC' };
+    ? { day: '2-digit', month: '2-digit' }
+    : { day: 'numeric', month: 'short' };
+  if (soODia) opcoes.timeZone = 'UTC';
   return new Intl.DateTimeFormat(idioma, opcoes).format(
-    new Date(`${iso.slice(0, 10)}T12:00:00Z`)
+    new Date(soODia ? `${iso}T12:00:00Z` : iso)
   );
 };
 
@@ -212,7 +215,12 @@ export const faixaDoPlano = (
     titulo: titulos(t, tipo, valores, plano),
     texto:
       !admin && tipo === 'aceito'
-        ? t(`${FAIXA}.ACEITO_TEXTO_SO_VE`, valores)
+        ? t(
+            quemResolve.length
+              ? `${FAIXA}.ACEITO_TEXTO_SO_VE`
+              : `${FAIXA}.ACEITO_TEXTO_SO_VE_SEM_NOME`,
+            valores
+          )
         : textos(t, tipo, valores, plano),
     acao: admin ? acao : null,
     rotuloAcao: admin ? rotuloAcao : '',

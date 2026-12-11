@@ -49,6 +49,7 @@ RSpec.describe 'Autonomia agente contratado: plano e cobrança', type: :request 
   end
 
   it 'quem não administra lê quem resolve, sem janelas, e não aceita nem para (403)' do
+    admin
     expect(ler(com_funcao)).to include('janelas' => {}, 'pode_mudar' => false, 'quem_resolve' => ['Ana Souza'])
 
     post "#{plano_url}/aceitar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
@@ -58,6 +59,9 @@ RSpec.describe 'Autonomia agente contratado: plano e cobrança', type: :request 
     post "#{plano_url}/parar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
     expect(Autonomia::AceiteDeAgente.count).to eq(0)
+
+    get "#{plano_url}/historico", headers: com_funcao.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:forbidden)
   end
 
   it 'a janela mudou: 409 com o estado de agora, para a tela mostrar a janela nova' do

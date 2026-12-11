@@ -81,6 +81,18 @@ RSpec.describe Autonomia::PlanosDeAgente::Cobranca do
       end
     end
 
+    it 'a nova tentativa de um aceite antigo não desfaz a parada que outra pessoa gravou depois' do
+      em(2026, 11, 5) do
+        antiga = versao('aceitar')
+        cobranca.aceitar(versao: antiga)
+        parar!
+
+        expect { cobranca.aceitar(versao: antiga) }
+          .to raise_error(described_class::Invalida) { |erro| expect(erro.codigo).to eq('aviso_mudou') }
+      end
+      expect(linhas.last).to be_parou
+    end
+
     it 'a janela que a tela mostrou não vale mais: recusa com aviso_mudou e não grava' do
       em(2026, 11, 5) do
         expect { cobranca.aceitar(versao: 'v1:aceitar:outra') }

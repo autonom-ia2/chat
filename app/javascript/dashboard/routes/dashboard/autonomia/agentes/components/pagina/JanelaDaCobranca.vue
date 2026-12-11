@@ -17,8 +17,10 @@ import { SITUACAO } from '../../utils/planoDoContratado';
 // - um toque só vale: o botão espera enquanto grava (#3719, tela "aceite-guardando");
 // - o preço ou uma data mudou com a janela aberta (409): a janela nova aparece no lugar, com o aviso, para conferir;
 // - recusa (403, 422): a mensagem do servidor, com "Fechar";
-// - falha de rede ou do servidor: o que continua igual (nada foi cobrado) e uma nova tentativa sozinha, em 5, 15 e 30
-//   segundos, enquanto a janela está aberta; o botão continua para tentar na hora.
+// - falha de rede ou do servidor: a resposta pode ter se perdido com o pedido gravado. A janela confere com o servidor
+//   antes de dizer o que aconteceu: valeu (fecha e atualiza a página), não valeu (o que continua igual: nada foi
+//   cobrado) ou ainda não sabemos. E tenta de novo sozinha, em 5, 15 e 30 segundos, enquanto a janela está aberta (o
+//   servidor não grava duas vezes); o botão continua para tentar na hora.
 const props = defineProps({
   agenteId: { type: [Number, String], required: true },
   nome: { type: String, required: true },
@@ -38,6 +40,14 @@ const estado = ref('carregando');
 const aviso = ref('');
 const tentativas = ref(0);
 let relogio = null;
+
+// A janela fechada ou a página trocada param tudo: nenhuma nova tentativa sai sem ninguém olhando.
+let desmontado = false;
+let aberta = false;
+const ativa = () => aberta && !desmontado;
+
+// 'nao_feito' (o servidor confirmou que nada mudou) ou 'sem_resposta' (ainda não sabemos).
+const falha = ref('');
 
 const parar = computed(() => tipo.value === 'parar');
 
@@ -72,7 +82,9 @@ const abrir = novoTipo => {
   janela.value = null;
   aviso.value = '';
   tentativas.value = 0;
+  falha.value = '';
   pararRelogio();
+  aberta = true;
   dialogo.value?.open();
   carregar();
 };
@@ -82,8 +94,26 @@ const fechar = () => dialogo.value?.close();
 // Falha de rede ou do servidor: tenta de novo sozinha, enquanto a janela está aberta.
 const vaiTentar = ref(false);
 
+// A resposta não chegou (rede, 5xx): o pedido pode ter sido gravado. Antes de dizer o que aconteceu, a janela
+// confere com o servidor. Sem a janela deste tipo, o pedido valeu (ou a situação mudou): a página se atualiza e a
+// janela fecha. Com ela, nada foi gravado. Sem resposta de novo, ainda não sabemos.
+const conferir = async () => {
+  try {
+    const { data } = await ContratadosAPI.plano(props.agenteId);
+    if (!data.payload.janelas?.[tipo.value]) {
+      emit('atualizado', data.payload);
+      fechar();
+      return 'feito';
+    }
+    receber(data.payload);
+    return 'nao_feito';
+  } catch {
+    return 'sem_resposta';
+  }
+};
+
 const confirmarAgora = async () => {
-  if (estado.value === 'guardando' || !janela.value) return;
+  if (estado.value === 'guardando' || !janela.value || !ativa()) return;
   pararRelogio();
   vaiTentar.value = false;
   estado.value = 'guardando';
@@ -98,6 +128,7 @@ const confirmarAgora = async () => {
     emit('atualizado', data.payload);
     fechar();
   } catch (erro) {
+    if (desmontado) return;
     const { status, data } = erro?.response || {};
     if (status === 409 && data?.payload) {
       receber(data.payload);
@@ -111,7 +142,11 @@ const confirmarAgora = async () => {
       estado.value = 'recusada';
       return;
     }
+    const resultado = await conferir();
+    if (resultado === 'feito' || !ativa()) return;
+    falha.value = resultado;
     estado.value = 'falhou';
+    // Tentar de novo é seguro: o servidor não grava duas vezes o que já vale.
     if (tentativas.value < ESPERAS.length) {
       const espera = ESPERAS[tentativas.value];
       tentativas.value += 1;
@@ -122,23 +157,30 @@ const confirmarAgora = async () => {
 };
 
 const aoFechar = () => {
+  aberta = false;
   pararRelogio();
   vaiTentar.value = false;
   estado.value = 'carregando';
 };
 
-onBeforeUnmount(pararRelogio);
+onBeforeUnmount(() => {
+  desmontado = true;
+  pararRelogio();
+});
 
 const guardando = computed(() => estado.value === 'guardando');
 
-const erroTitulo = computed(() =>
-  t(parar.value ? `${J}.ERRO_PARAR_TITULO` : `${J}.ERRO_ACEITAR_TITULO`)
-);
+const erroTitulo = computed(() => {
+  if (falha.value === 'sem_resposta') return t(`${J}.SEM_RESPOSTA_TITULO`);
+  return t(parar.value ? `${J}.ERRO_PARAR_TITULO` : `${J}.ERRO_ACEITAR_TITULO`);
+});
 
-// O que continua igual, e se ainda vamos tentar sozinhos.
+// O que continua igual (só quando o servidor confirmou), e se ainda vamos tentar sozinhos.
 const erroGarantia = computed(() => {
   let garantia = t(`${J}.ERRO_PARAR`, { nome: props.nome });
-  if (!parar.value) {
+  if (falha.value === 'sem_resposta') {
+    garantia = t(`${J}.SEM_RESPOSTA`);
+  } else if (!parar.value) {
     garantia =
       situacao.value === SITUACAO.PAUSADO
         ? t(`${J}.ERRO_ACEITAR_PAUSADO`, { nome: props.nome })

@@ -4570,6 +4570,7 @@
           "ACEITO_TITULO": "All set: {nome} continues after the free days",
           "ACEITO_TEXTO": "Free until {fim}. From {cobra}, {preco} per month on the Hub2You invoice.",
           "ACEITO_TEXTO_SO_VE": "Free until {fim}. The plan is handled by {quem}.",
+          "ACEITO_TEXTO_SO_VE_SEM_NOME": "Free until {fim}. The plan is handled by the account administrator.",
           "PAROU_TITULO": "{nome} answers until {ate} and then pauses",
           "PAROU_TEXTO_GRATIS": "You stopped on {em}, and nothing is charged. Changed your mind? Tap continue: the charge only starts on {cobra}.",
           "PAROU_TEXTO_PAGO": "You stopped the charge on {em}. Changed your mind? Nothing changes until {ate}, and the charge resumes from {cobra}.",
@@ -4606,7 +4607,9 @@
           "ERRO_PARAR": "Nothing changed: {nome} keeps answering, and the charge stays confirmed.",
           "TENTANDO": "We are trying again on our own; if you want, tap again.",
           "ESGOTOU": "Tap again to try again.",
-          "MUDOU_TITULO": "The confirmation changed"
+          "MUDOU_TITULO": "The confirmation changed",
+          "SEM_RESPOSTA_TITULO": "We have not received the confirmation yet",
+          "SEM_RESPOSTA": "The connection dropped before the answer, so we do not know yet whether it was saved."
         }
       },
       "CARTAO": {
