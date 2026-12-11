@@ -15,7 +15,7 @@ import { quando } from './quando';
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
 // e a conexão). Os outros estados ganham tela nos PRs 2 a 5 da #3703; até lá, a aba antiga os mostra aqui dentro,
 // para nada ficar sem caminho com a flag ligada numa conta de teste.
-const { t } = useI18n();
+const { t, te } = useI18n();
 const route = useRoute();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
@@ -128,7 +128,18 @@ const etapas = computed(() => {
 });
 
 // ---- Pronta: os produtos e a conexão ----
-const rotulo = produto => produto.label || produto.product;
+// O nome do produto como o Aggilizador escreve; conexão gravada antes do `label` cai na tradução, e por último no
+// "Ramo N" (o mesmo da aba antiga: um código nosso nunca aparece cru na tela).
+const rotulo = produto => {
+  if (produto.label) return produto.label;
+  const chave = `INSURANCE.PRODUCTS.${produto.product.toUpperCase()}`;
+  if (te(chave)) return t(chave);
+  return produto.product.startsWith('ramo_')
+    ? t('INSURANCE.CAPABILITIES.UNNAMED_BRANCH', {
+        ramo: produto.product.slice(5),
+      })
+    : produto.product;
+};
 // O que o agente cota primeiro; depois, mais seguradoras primeiro.
 const produtosEmOrdem = computed(() =>
   [...produtos.value].sort(

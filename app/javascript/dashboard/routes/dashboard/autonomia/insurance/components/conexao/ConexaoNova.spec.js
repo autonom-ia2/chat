@@ -178,6 +178,19 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.get('[data-usuario]').text()).toBe('co***@exemplo.com.br');
   });
 
+  it('produto sem nome do Aggilizador: nenhum código nosso aparece cru', async () => {
+    const conexao = pronta();
+    conexao.capabilities.products = [
+      { product: 'ramo_100', enabled: true, insurers: seguradoras(2) },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    const produto = wrapper.get('[data-produto]').text();
+    expect(produto).toContain('INSURANCE.CAPABILITIES.UNNAMED_BRANCH');
+    expect(produto).not.toContain('ramo_100');
+  });
+
   it('sem agente: o topo leva a criar o Agente de Cotação, na aba dele', async () => {
     api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
     await montar();
