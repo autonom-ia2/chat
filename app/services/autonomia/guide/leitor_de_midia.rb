@@ -79,8 +79,9 @@ class Autonomia::Guide::LeitorDeMidia
   end
 
   # -> String (vazia quando não há o que ler).
+  # `v2` (#3700): o texto de imagem guardado antes da trava de número de cartão não volta do cache.
   def ler(blob)
-    Rails.cache.fetch("autonomia:guide:midia:#{blob.id}:#{blob.checksum}", expires_in: CACHE) { extrair(blob) }.to_s
+    Rails.cache.fetch("autonomia:guide:midia:v2:#{blob.id}:#{blob.checksum}", expires_in: CACHE) { extrair(blob) }.to_s
   end
 
   private

@@ -21,45 +21,47 @@ module Crm::Ai::NumerosSensiveis
   def ocultar(texto, cpf: false)
     return texto if texto.blank?
 
+    letras = texto.chars
     saida = +''
     resto = 0
-    trechos(texto, cpf).each do |inicio, fim, troca|
-      saida << texto[resto...inicio] << troca
+    trechos(letras, cpf).each do |inicio, fim, troca|
+      saida << letras[resto...inicio].join << troca
       resto = fim
     end
-    saida << texto[resto..]
+    saida << letras[resto..].join
   end
 
-  # [[início, fim (exclusivo), troca]] do que esconder. Dentro de uma sequência ("cartão 4111 1111 1111 1111 123"), o
-  # número pode ser só parte dela: tenta os grupos seguidos, do mais longo ao mais curto, a partir de cada grupo.
-  def trechos(texto, cpf)
-    sequencias(texto).flat_map do |grupos|
-      next [] if grupos.first.first.positive? && texto[grupos.first.first - 1] == '+'
+  # [[início, fim (exclusivo), troca]] do que esconder, em posições de `letras`. O número é a sequência inteira ou,
+  # quando a sequência pegou um grupo curto (até 4 dígitos) colado numa ponta, ela sem esse grupo: o código de
+  # segurança depois do cartão ("4111 1111 1111 1111 123"), o DDD antes de um número. Pedaços do meio de uma sequência
+  # longa (linha digitável, chave da nota) não são testados: um em dez passaria no Luhn por acaso.
+  def trechos(letras, cpf)
+    sequencias(letras).filter_map do |grupos|
+      next if grupos.first.first.positive? && letras[grupos.first.first - 1] == '+'
 
-      achados = []
-      indice = 0
-      while indice < grupos.size
-        achado = achado_em(grupos, indice, cpf)
-        achados << achado.first(3) if achado
-        indice = achado ? achado.last + 1 : indice + 1
-      end
-      achados
+      candidatos(grupos).lazy.filter_map { |parte| achado(parte, cpf) }.first
     end
   end
 
-  def achado_em(grupos, indice, cpf)
-    (grupos.size - 1).downto(indice).each do |ultimo|
-      troca = troca_de(grupos[indice..ultimo].map(&:last).join, cpf)
-      return [grupos[indice].first, grupos[ultimo][1], troca, ultimo] if troca
-    end
-    nil
+  def achado(parte, cpf)
+    troca = troca_de(parte.map(&:last).join, cpf)
+    [parte.first.first, parte.last[1], troca] if troca
+  end
+
+  def candidatos(grupos)
+    lista = [grupos]
+    return lista if grupos.size < 2
+
+    lista << grupos[0...-1] if grupos.last.last.size <= 4
+    lista << grupos[1..] if grupos.first.last.size <= 4
+    lista
   end
 
   # Para o que foi gravado antes do #3700 (rails autonomia:midia:ocultar_cartoes). Sem `aplicar`, só conta.
   # -> { lidos:, com_numero: }
   def ocultar_gravados(aplicar: false)
     contagem = { lidos: 0, com_numero: 0 }
-    Attachment.where(file_type: :image).where('meta ?| array[:chaves]', chaves: GRAVADOS.keys).find_each do |anexo|
+    Attachment.where('meta ?| array[:chaves]', chaves: GRAVADOS.keys).find_each do |anexo|
       contagem[:lidos] += 1
       meta = anexo.meta.to_h
       limpo = GRAVADOS.to_h { |chave, cpf| [chave, ocultar(meta[chave], cpf: cpf)] }.compact
@@ -78,12 +80,12 @@ module Crm::Ai::NumerosSensiveis
   end
 
   # Cada sequência é a lista dos seus grupos de dígitos: [[início, fim (exclusivo), dígitos], ...].
-  def sequencias(texto)
+  def sequencias(letras)
     lista = []
     posicao = 0
-    while posicao < texto.size
-      if digito?(texto[posicao])
-        grupos = sequencia_em(texto, posicao)
+    while posicao < letras.size
+      if digito?(letras[posicao])
+        grupos = sequencia_em(letras, posicao)
         lista << grupos
         posicao = grupos.last[1]
       else
@@ -93,13 +95,13 @@ module Crm::Ai::NumerosSensiveis
     lista
   end
 
-  def sequencia_em(texto, inicio)
+  def sequencia_em(letras, inicio)
     grupos = []
     loop do
       fim = inicio
-      fim += 1 while digito?(texto[fim])
-      grupos << [inicio, fim, texto[inicio...fim]]
-      break unless SEPARADORES.include?(texto[fim]) && digito?(texto[fim + 1])
+      fim += 1 while digito?(letras[fim])
+      grupos << [inicio, fim, letras[inicio...fim].join]
+      break unless SEPARADORES.include?(letras[fim]) && digito?(letras[fim + 1])
 
       inicio = fim + 1
     end

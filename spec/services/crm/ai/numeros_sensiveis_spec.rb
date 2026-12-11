@@ -28,6 +28,13 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
       expect(described_class.ocultar('000.000.000-00', cpf: true)).to eq('000.000.000-00')
       expect(described_class.ocultar(nil)).to be_nil
     end
+
+    it 'não corta a linha digitável do boleto nem a chave da nota', :aggregate_failures do
+      boleto = 'linha 23790.12345 60000.123456 78901.234567 8 91230000012345'
+      chave = 'chave 3526 1212 3456 7800 0195 5500 1000 0012 3410 0012 3459'
+      expect(described_class.ocultar(boleto, cpf: true)).to eq(boleto)
+      expect(described_class.ocultar(chave, cpf: true)).to eq(chave)
+    end
   end
 
   describe '.ocultar_gravados' do
@@ -38,14 +45,18 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
       com_cartao = anexar_imagem(mensagem, meta: { 'ai_caption' => 'cartão 4111 1111 1111 1111', 'crm_ai_image_done' => true })
       do_guia = anexar_imagem(mensagem, meta: { 'guia_texto_da_imagem' => 'CPF 111.444.777-35 cartão 5555555555554444' })
       limpo = anexar_imagem(mensagem, meta: { 'ai_caption' => 'foto de um para-choque amassado' })
+      # A foto mandada como documento: o Guia a lê pelo tipo do arquivo e grava no anexo de arquivo.
+      como_arquivo = mensagem.attachments.create!(account: account, file_type: :file, external_url: 'https://exemplo.invalid/foto.jpg',
+                                                  meta: { 'guia_texto_da_imagem' => 'cartão 4111 1111 1111 1111' })
 
-      expect(described_class.ocultar_gravados).to eq(lidos: 3, com_numero: 2)
+      expect(described_class.ocultar_gravados).to eq(lidos: 4, com_numero: 3)
       expect(com_cartao.reload.meta['ai_caption']).to eq('cartão 4111 1111 1111 1111')
 
-      expect(described_class.ocultar_gravados(aplicar: true)).to eq(lidos: 3, com_numero: 2)
+      expect(described_class.ocultar_gravados(aplicar: true)).to eq(lidos: 4, com_numero: 3)
       expect(com_cartao.reload.meta).to include('ai_caption' => "cartão #{omitido}", 'crm_ai_image_done' => true)
       expect(do_guia.reload.meta['guia_texto_da_imagem']).to eq("CPF 111.444.777-35 cartão #{omitido}")
       expect(limpo.reload.meta['ai_caption']).to eq('foto de um para-choque amassado')
+      expect(como_arquivo.reload.meta['guia_texto_da_imagem']).to eq("cartão #{omitido}")
     end
   end
 end
