@@ -65,7 +65,8 @@ function useConexao() {
   // #3703 PR 2 — a troca da senha nesta visita: em andamento, recusada pelo Aggilizador ou aceita. A contagem que
   // sobrevive a recarregar a página é a do servidor (`recusas_seguidas`); esta só cobre a visita.
   const trocandoSenha = ref(false);
-  const recusadaAgora = ref(false);
+  // Quantas senhas o Aggilizador recusou nesta visita (a da chegada não conta).
+  const recusadasNaVisita = ref(0);
   const senhaAceita = ref(false);
   // A troca começou numa conexão que nunca leu os produtos: o caminho é o da primeira vez (as etapas, a tela pronta).
   const trocaNaPrimeira = ref(false);
@@ -164,8 +165,13 @@ function useConexao() {
       try {
         const { data } = await AutonomiaInsuranceAPI.getConnection();
         aplicar(data.payload);
-        if (isTransientState(conexao.value.status)) acompanhar();
-        else lerAgente();
+        // O servidor recebeu: a senha não fica no campo para reaparecer se o Aggilizador recusar.
+        if (isTransientState(conexao.value.status)) {
+          erroAoConectar.value = false;
+          acompanhar();
+          return true;
+        }
+        lerAgente();
       } catch (erro) {
         // fica o aviso, com o que foi digitado
       }
@@ -183,7 +189,6 @@ function useConexao() {
     erroAoTrocar.value = false;
     trocaNaPrimeira.value = !conexao.value.last_capability_scan_at;
     trocandoSenha.value = true;
-    recusadaAgora.value = false;
     senhaAceita.value = false;
     try {
       const { data } = await AutonomiaInsuranceAPI.connect({
@@ -205,6 +210,7 @@ function useConexao() {
           trocandoSenha.value = true;
           erroAoTrocar.value = false;
           acompanhar();
+          return true;
         }
       } catch (erro) {
         // fica o aviso, com a senha no campo
@@ -254,13 +260,19 @@ function useConexao() {
       falha.value?.cause === FAILURE_CAUSES.CREDENTIAL_REJECTED &&
       !isTransientState(status.value)
   );
-  // Do servidor (#3738); até ele entrar, 0 e nada.
-  const recusas = computed(() => Number(conexao.value.recusas_seguidas) || 0);
+  // Do servidor (#3738); até ele entrar, 0 e nada, e a conta é a da visita: a recusa que trouxe a pessoa até aqui
+  // mais as desta visita.
+  const recusas = computed(() =>
+    Math.max(
+      Number(conexao.value.recusas_seguidas) || 0,
+      1 + recusadasNaVisita.value
+    )
+  );
   const foraDesde = computed(() => conexao.value.fora_desde || null);
   // Decisão 10: na 3ª recusa seguida a tela para de oferecer a tentativa, para não bloquear o acesso da corretora.
   const nivelDaSenha = computed(() => {
     if (recusas.value >= 3) return 'terceira';
-    if (recusas.value >= 2 || recusadaAgora.value) return 'de_novo';
+    if (recusas.value >= 2) return 'de_novo';
     return 'mudou';
   });
   // A conexão nunca leu os produtos: tudo é "primeira vez" (o formulário com usuário e senha), nunca "parou de cotar".
@@ -271,11 +283,12 @@ function useConexao() {
     if (!trocandoSenha.value || isTransientState(agora.status)) return;
     trocandoSenha.value = false;
     if (agora.failure?.cause === FAILURE_CAUSES.CREDENTIAL_REJECTED) {
-      recusadaAgora.value = true;
-    } else if (
-      agora.status === CONNECTION_STATES.READY &&
-      !trocaNaPrimeira.value
-    ) {
+      recusadasNaVisita.value += 1;
+      return;
+    }
+    // Aceita: a conta das recusas recomeça.
+    recusadasNaVisita.value = 0;
+    if (agora.status === CONNECTION_STATES.READY && !trocaNaPrimeira.value) {
       senhaAceita.value = true;
     }
   });
@@ -321,19 +334,17 @@ function useConexao() {
   const telaPara = podeGerenciar => {
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'nao_abriu';
+    // Conferindo a senha que a pessoa acabou de mandar. Vem antes da causa: enquanto confere, o servidor mantém a
+    // recusa antiga em `failure` (os estados de passagem não tocam no diagnóstico), e ela não é desta senha.
+    if (trocandoSenha.value && isTransientState(status.value)) {
+      return trocaNaPrimeira.value ? 'conectando' : 'conferindo_senha';
+    }
     if (senhaRecusada.value && podeConectarAqui(podeGerenciar)) {
       return nuncaLida.value ? 'senha_primeira' : 'senha_recusada';
     }
     if (temFalha.value) return 'antiga';
     if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
       return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
-    }
-    if (
-      trocandoSenha.value &&
-      !trocaNaPrimeira.value &&
-      isTransientState(status.value)
-    ) {
-      return 'conferindo_senha';
     }
     if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
     if (isTransientState(status.value)) return 'conectando';

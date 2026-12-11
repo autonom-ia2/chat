@@ -103,7 +103,6 @@ const CAMPO = CLASSE_DO_CAMPO;
     data-senha-recusada
     :data-nivel="nivelDaSenha"
     :data-aberto="aberto ? 'sim' : 'nao'"
-    role="alert"
     class="flex flex-col gap-4 p-5 shadow-sm sm:flex-row sm:items-start rounded-2xl bg-n-solid-1 text-n-slate-12"
   >
     <span
@@ -113,8 +112,11 @@ const CAMPO = CLASSE_DO_CAMPO;
       <span class="i-lucide-key-round size-5" />
     </span>
     <div class="flex flex-col flex-1 gap-2 min-w-0">
-      <p class="m-0 text-base font-semibold">{{ titulo }}</p>
-      <p v-if="texto" class="m-0 text-sm text-n-slate-11">{{ texto }}</p>
+      <!-- Só o aviso é lido como alerta; o formulário, não. -->
+      <div role="alert" class="flex flex-col gap-2">
+        <p class="m-0 text-base font-semibold">{{ titulo }}</p>
+        <p v-if="texto" class="m-0 text-sm text-n-slate-11">{{ texto }}</p>
+      </div>
 
       <form
         v-if="aberto"

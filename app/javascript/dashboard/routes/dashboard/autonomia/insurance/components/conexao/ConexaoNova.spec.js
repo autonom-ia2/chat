@@ -627,7 +627,8 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
   it('senha nova: manda só a senha (o usuário fica o guardado) e acompanha a conferência', async () => {
     vi.useFakeTimers();
     api.connect.mockResolvedValue({
-      data: { payload: recusada({ status: 'authenticating', failure: null }) },
+      // Enquanto confere, o servidor mantém a recusa antiga em `failure`.
+      data: { payload: recusada({ status: 'authenticating' }) },
     });
     await montar();
 
@@ -693,6 +694,24 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(destaque.find('[data-aviso-bloqueio]').exists()).toBe(true);
     // A senha errada não fica no campo.
     expect(wrapper.get('[data-campo-senha-nova]').element.value).toBe('');
+  });
+
+  it('sem a contagem do servidor (antes do #3738): a 3ª recusa da visita também para as tentativas', async () => {
+    api.connect.mockResolvedValue({ data: { payload: recusada() } });
+    await montar();
+
+    await wrapper.get('[data-digitar-senha]').trigger('click');
+    const tentar = async senha => {
+      await wrapper.get('[data-campo-senha-nova]').setValue(senha);
+      await wrapper.get('[data-form-senha-nova]').trigger('submit');
+      await flushPromises();
+    };
+    await tentar('errada1');
+    await tentar('errada2');
+
+    const destaque = wrapper.get('[data-senha-recusada]');
+    expect(destaque.attributes('data-nivel')).toBe('terceira');
+    expect(destaque.find('[data-form-senha-nova]').exists()).toBe(false);
   });
 
   it('2 recusas seguidas no servidor: já abre no "também não aceitou"', async () => {
@@ -771,6 +790,33 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     });
     // Na primeira vez, as etapas da conexão, não a "conferência da senha nova".
     expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.CONECTANDO');
+  });
+
+  it('o envio não voltou mas o servidor recebeu: segue para as etapas e a senha não volta ao campo', async () => {
+    vi.useFakeTimers();
+    const nuncaLida = extra =>
+      recusada({ last_capability_scan_at: null, capabilities: [], ...extra });
+    api.getConnection
+      .mockResolvedValueOnce({ data: { payload: nuncaLida() } })
+      .mockResolvedValueOnce({
+        data: { payload: nuncaLida({ status: 'authenticating' }) },
+      })
+      .mockResolvedValue({ data: { payload: nuncaLida() } });
+    api.connect.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    await wrapper.get('[data-campo-senha]').setValue('nova');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.CONECTANDO');
+
+    // O Aggilizador recusou: o formulário volta, sem a senha de antes.
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(wrapper.get('[data-campo-senha]').element.value).toBe('');
+    expect(
+      wrapper.get('[data-corpo-primeira]').attributes('data-senha-recusada')
+    ).toBe('de_novo');
   });
 
   it('nunca leu, 3 recusas: os campos só voltam depois de "Já entrei no Aggilizador"', async () => {
