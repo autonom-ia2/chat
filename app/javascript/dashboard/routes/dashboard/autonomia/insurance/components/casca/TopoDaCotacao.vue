@@ -26,6 +26,13 @@ const TOM = {
   mal: 'text-n-ruby-11',
   neutro: 'text-n-slate-11',
 };
+// O fundo do selo: branco no claro; no escuro, o tom -3 da cor, para o texto -11 (que clareia no escuro) ter contraste.
+const FUNDO = {
+  ok: 'bg-white dark:bg-n-teal-3',
+  esp: 'bg-white dark:bg-n-amber-3',
+  mal: 'bg-white dark:bg-n-ruby-3',
+  neutro: 'bg-white dark:bg-n-slate-3',
+};
 const PONTO = {
   ok: 'bg-n-teal-9',
   esp: 'bg-n-amber-9',
@@ -60,20 +67,25 @@ const tom = () => (TOM[props.selo?.tom] ? props.selo.tom : 'neutro');
         data-topo-apoio
         class="flex flex-wrap items-center gap-x-3 gap-y-2 !text-base"
       >
-        <template v-for="(pedaco, i) in pedacos" :key="i">
+        <!-- O ponto vai junto do pedaço que ele separa: no celular os dois quebram juntos, sem ponto solto no fim. -->
+        <span
+          v-for="(pedaco, i) in pedacos"
+          :key="i"
+          class="inline-flex items-center gap-3"
+        >
           <span
             v-if="i > 0"
             aria-hidden="true"
             class="rounded-full size-1 bg-white/50"
           />
           <span data-topo-linha>{{ pedaco }}</span>
-        </template>
+        </span>
         <span
           v-if="selo"
           data-topo-selo
           :data-tom="tom()"
-          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-sm font-semibold bg-white rounded-full"
-          :class="TOM[tom()]"
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-sm font-semibold rounded-full"
+          :class="[TOM[tom()], FUNDO[tom()]]"
         >
           <span
             class="rounded-full size-2"

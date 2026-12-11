@@ -1,9 +1,11 @@
 <script setup>
+import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import TopoDoAgente from '../agente/TopoDoAgente.vue';
 import CorpoDoAgente from '../agente/CorpoDoAgente.vue';
 import TopoDaConexao from '../conexao/TopoDaConexao.vue';
 import CorpoDaConexao from '../conexao/CorpoDaConexao.vue';
+import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
 // encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
@@ -22,9 +24,25 @@ const emit = defineEmits(['trocar']);
 
 const { t } = useI18n();
 
+// A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
+// nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler.
+const { carregar } = useAgenteDaCotacao();
+onMounted(carregar);
+
+// No celular, o rótulo curto cabe numa linha; do md para cima, o longo.
 const ABAS = [
-  { chave: 'conexao', icone: 'i-lucide-plug-zap', rotulo: 'CONEXAO_NOVA' },
-  { chave: 'agente', icone: 'i-lucide-bot', rotulo: 'AGENTE_NOVO' },
+  {
+    chave: 'conexao',
+    icone: 'i-lucide-plug-zap',
+    rotulo: 'CONEXAO_NOVA',
+    curto: 'CONEXAO_CURTA',
+  },
+  {
+    chave: 'agente',
+    icone: 'i-lucide-bot',
+    rotulo: 'AGENTE_NOVO',
+    curto: 'AGENTE_CURTA',
+  },
 ];
 </script>
 
@@ -48,7 +66,7 @@ const ABAS = [
       <nav
         data-abas-da-cotacao
         :aria-label="t('INSURANCE.TABS.ROTULO')"
-        class="inline-flex self-start gap-1 p-1 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+        class="grid w-full grid-cols-2 gap-1 p-1 shadow-sm md:inline-flex md:w-auto md:self-start rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
       >
         <button
           v-for="item in ABAS"
@@ -56,7 +74,7 @@ const ABAS = [
           type="button"
           :data-aba="item.chave"
           :aria-current="aba === item.chave ? 'page' : undefined"
-          class="inline-flex items-center gap-2 px-4 text-base font-medium transition-colors min-h-11 rounded-xl"
+          class="inline-flex items-center justify-center gap-2 px-4 text-base font-medium transition-colors min-h-11 rounded-xl"
           :class="
             aba === item.chave
               ? 'bg-n-blue-3 text-n-blue-11'
@@ -64,8 +82,11 @@ const ABAS = [
           "
           @click="emit('trocar', item.chave)"
         >
-          <i :class="item.icone" class="size-4" aria-hidden="true" />
-          {{ t(`INSURANCE.TABS.${item.rotulo}`) }}
+          <i :class="item.icone" class="size-4 shrink-0" aria-hidden="true" />
+          <span class="md:hidden">{{ t(`INSURANCE.TABS.${item.curto}`) }}</span>
+          <span class="hidden md:inline">
+            {{ t(`INSURANCE.TABS.${item.rotulo}`) }}
+          </span>
         </button>
       </nav>
       <CorpoDoAgente v-if="aba === 'agente'" />

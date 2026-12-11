@@ -78,7 +78,7 @@ const jeitoTexto = computed(() =>
     <ul class="flex flex-col p-0 m-0 list-none divide-y divide-n-weak">
       <li
         data-linha-corretora
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -111,7 +111,7 @@ const jeitoTexto = computed(() =>
       </li>
       <li
         data-jeito-de-atender
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -135,7 +135,7 @@ const jeitoTexto = computed(() =>
       </li>
       <li
         data-horario-da-equipe
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -189,7 +189,7 @@ const jeitoTexto = computed(() =>
       <li
         v-if="perguntas"
         data-perguntas-da-lia
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">

@@ -7,7 +7,9 @@
       "AGENT": "Agent",
       "ROTULO": "Quote sections",
       "CONEXAO_NOVA": "Aggilizador connection",
-      "AGENTE_NOVO": "Quote Agent"
+      "AGENTE_NOVO": "Quote Agent",
+      "CONEXAO_CURTA": "Connection",
+      "AGENTE_CURTA": "Agent"
     },
     "CONNECTION": {
       "PROVIDER_AGGER": "AGGER · Aggilizador",
@@ -183,9 +185,7 @@
       "TOPO": {
         "TITULO": "Quote Agent",
         "COTANDO": "{agente} is quoting {n} product | {agente} is quoting {n} products",
-        "NAO_ABRIU": "We couldn't open the Quote Agent right now",
-        "ATENDE_EM": "Answers on the {canal} channel",
-        "ATENDE_EM_VARIOS": "Answers on the {canal} channel and {n} more | Answers on the {canal} channel and {n} more"
+        "NAO_ABRIU": "We couldn't open the Quote Agent right now"
       },
       "SELO": {
         "COTANDO": "Quoting"
@@ -196,7 +196,8 @@
         "TEXTO": "Try opening it again.",
         "ABRIR_DE_NOVO": "Open again",
         "DE_NOVO": "Still not opening?",
-        "AJUDA": "Ask support for help"
+        "AJUDA": "Ask support for help",
+        "ABRINDO": "Opening…"
       },
       "INDO": {
         "TITULO": "How {agente} is doing",
@@ -206,19 +207,21 @@
         "MUDAR": "Change where it answers",
         "PERIODO": "Last 30 days",
         "COTACOES": "{n} quote | {n} quotes",
-        "COTACOES_TEXTO": "Quotes made in this account in the last 30 days.",
-        "NENHUMA": "No quotes in the last 30 days",
-        "NENHUMA_TEXTO": "Quotes made in this account show up here.",
+        "COTACOES_TEXTO": "Quotes made by the brokerage.",
+        "NENHUMA": "No quotes yet",
+        "NENHUMA_TEXTO": "When a customer asks for a quote on {canal}, it shows up here.",
+        "NENHUMA_TEXTO_GERAL": "When a customer asks for a quote, it shows up here.",
         "SEM_LEITURA": "We couldn't read the quotes right now",
         "SEM_LEITURA_TEXTO": "This doesn't change what {agente} does. The number comes back when you open this screen again."
       },
       "COTA": {
         "TITULO": "What {agente} quotes",
-        "TEXTO": "With your insurers on Aggilizador."
+        "TEXTO": "With your insurers on Aggilizador.",
+        "OUTROS": "If the customer asks for another insurance, {agente} hands the conversation to your team."
       },
       "ATENDE": {
         "TITULO": "How {agente} answers",
-        "TEXTO": "What the agent says about the brokerage, how it answers, your team's hours and the questions."
+        "TEXTO": "What {agente} tells about the brokerage, the way to answer, the team's hours and the questions."
       },
       "RODAPE": {
         "TEXTO": "To pause {agente} or see the conversations, open the agent's page.",

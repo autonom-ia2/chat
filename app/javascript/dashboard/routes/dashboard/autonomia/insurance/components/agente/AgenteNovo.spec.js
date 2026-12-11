@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, onMounted } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import TopoDoAgente from './TopoDoAgente.vue';
 import CorpoDoAgente from './CorpoDoAgente.vue';
+import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 PR 1 — o topo e o corpo da aba Agente de Cotação no desenho novo. Os dois leem o mesmo agente
 // (useAgenteDaCotacao): aqui sobem juntos, como na página.
@@ -53,8 +54,13 @@ const cotando = {
   },
 };
 
+// Como a casca: ela lê o agente uma vez, e o topo e o corpo mostram.
 const Pagina = defineComponent({
-  setup: () => () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]),
+  setup: () => {
+    const { carregar } = useAgenteDaCotacao();
+    onMounted(carregar);
+    return () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]);
+  },
 });
 
 const AbaAntiga = defineComponent({
@@ -99,7 +105,7 @@ describe('Agente de Cotação no desenho novo', () => {
     });
   });
 
-  it('cotando: o topo diz em quantos produtos, onde atende e o selo verde', async () => {
+  it('cotando: o topo diz em quantos produtos, a corretora e o selo verde (onde atende fica no quadro de baixo)', async () => {
     const wrapper = await montar();
 
     expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
@@ -108,8 +114,8 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-topo-apoio]').text()).toContain(
       'Corretora Exemplo'
     );
-    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
-      'INSURANCE.AGENTE_NOVO.TOPO.ATENDE_EM'
+    expect(wrapper.get('[data-topo-apoio]').text()).not.toContain(
+      'WhatsApp Vendas'
     );
     expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('ok');
     expect(wrapper.get('[data-logo-aggilizador]').attributes('alt')).toBe('');
@@ -126,6 +132,9 @@ describe('Agente de Cotação no desenho novo', () => {
     );
     const produtos = wrapper.findAll('[data-o-que-cota] li');
     expect(produtos.map(p => p.text())).toEqual(['Automóvel', 'Residencial']);
+    expect(wrapper.get('[data-outros-produtos]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.COTA.OUTROS'
+    );
     expect(wrapper.get('[data-como-atende]').text()).toContain(
       'INSURANCE.AGENTE_NOVO.ATENDE.TITULO'
     );
@@ -210,8 +219,21 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
 
-    api.getQuoteAgent.mockResolvedValue({ data: { payload: cotando } });
+    // Tentando de novo: o problema continua na tela, com o botão girando, até a resposta chegar.
+    let responder;
+    api.getQuoteAgent.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
     await wrapper.get('[data-abrir-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-nao-abriu]').exists()).toBe(true);
+    expect(wrapper.get('[data-abrir-de-novo]').attributes('aria-busy')).toBe(
+      'true'
+    );
+
+    responder({ data: { payload: cotando } });
     await flushPromises();
     expect(wrapper.find('[data-nao-abriu]').exists()).toBe(false);
     expect(wrapper.find('[data-topo-selo]').exists()).toBe(true);
