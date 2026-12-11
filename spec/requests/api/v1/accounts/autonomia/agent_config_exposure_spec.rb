@@ -97,8 +97,15 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
 
       ligacoes = ligacoes_na_lista['ligacoes']
 
-      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada])
-      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false)
+      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques])
+      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false, 'sotaques' => nil)
+    end
+
+    # #3662: a lista dos sotaques só vem com o GPT-Live; sem ele, a gaveta não mostra a escolha do sotaque.
+    it 'com o GPT-Live, traz os sotaques para escolher' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG, Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+
+      expect(ligacoes_na_lista['ligacoes']['sotaques']).to eq(Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS)
     end
 
     it 'lê a chave e a parada da conta uma vez para a lista toda, não uma por agente' do
