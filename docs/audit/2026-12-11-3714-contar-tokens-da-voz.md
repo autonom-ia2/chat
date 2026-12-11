@@ -31,7 +31,7 @@ O tokenizador é o o200k_base, e o teto vale para a instrução crua, sem nada s
 - **Onde carrega.** A gem fica com `require: false` no Gemfile, e o vocabulário só carrega no primeiro uso (`OrcamentoDeContexto.contador`). Hoje só a ponte de voz conta: a `Ligacao#sessao` roda nela. O web e o worker não carregam nada.
 - **Log da carga.** Cada carga deixa uma linha no log: `[orcamento_de_contexto] o200k_base carregado pid=… conferencia=10 memoria_mb=<antes>-><depois>`.
 - **Conferência sem console.** Toda ligação do GPT-Live grava no meta `instrucao_do_live` = `{tokens, conferencia}`, e a conferência é 10 com o contador certo. Quando há corte, grava também `instrucao_do_live_cortada`.
-- **Critério de parar.** Na máquina da ponte, a memória livre deve ficar acima de 400 MB 30 min depois da primeira ligação após o deploy. Abaixo disso, reverter o PR.
+- **Alerta com medição, sem reverter** (decisão do Rodrigo). A Orquestração lê três números em três momentos: antes do deploy, 30 min depois da primeira ligação pelo Live e 24 h depois. Os números são a memória disponível da máquina (`free -m`), a memória do contêiner `chatwoot-voz` (`docker stats`) e a linha `memoria_mb` do log. Com eles, a coordenadora decide o que fazer: mais memória, swap ou um processo dedicado. Os comandos, todos só de leitura, estão no pacote do PR.
 
 ## Validação
 
