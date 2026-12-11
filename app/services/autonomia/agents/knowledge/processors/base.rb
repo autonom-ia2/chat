@@ -25,6 +25,11 @@ module Autonomia
             @source.source_type.to_s
           end
 
+          # #3540 — quantas páginas o arquivo tem, quando o formato sabe (o PDF), para o aviso do teto de trechos do Ingestor.
+          def paginas_total
+            nil
+          end
+
           private
 
           # #1431 (F1, PR 2a #3536) — a porta dos blocos para o corte por seção (Knowledge::CortePorSecao), a mesma para
