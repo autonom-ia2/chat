@@ -19,6 +19,9 @@ class Waha::Ligacoes::Ia::Ligacao
   # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
   # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
   CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
+  # Em toda ligação do GPT-Live (#3714): os tokens da instrução que foi e a contagem da frase de conferência
+  # (Agents::OrcamentoDeContexto::CONFERENCIA, 10 com o contador certo). A produção confere por SELECT, sem console.
+  MEDIDA_DO_LIVE = 'instrucao_do_live'.freeze
 
   attr_reader :call, :agent, :chave
 
@@ -82,10 +85,10 @@ class Waha::Ligacoes::Ia::Ligacao
     instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    if corte
-      @call.merge_meta!(CORTE_DO_LIVE => corte)
-      Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}")
-    end
+    medida = { 'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(instrucao),
+               'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
+    @call.merge_meta!({ MEDIDA_DO_LIVE => medida, CORTE_DO_LIVE => corte }.compact)
+    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}") if corte
     instrucao
   end
 

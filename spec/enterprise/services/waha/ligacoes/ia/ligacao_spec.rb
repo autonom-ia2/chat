@@ -101,14 +101,19 @@ describe Waha::Ligacoes::Ia::Ligacao do
     corte = call.reload.meta[described_class::CORTE_DO_LIVE]
     expect(corte['tokens']).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
     expect(corte['bytes_que_sairam']['bloco']).to be > 0
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(corte['tokens'])
   end
 
-  it 'com a flag do GPT-Live, a instrução que cabe não deixa marca de corte' do
+  it 'com a flag do GPT-Live, a instrução que cabe não deixa marca de corte, mas deixa a medida e a conferência' do
     account.enable_features!('agente_voz_live')
 
-    described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
+    sessao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
 
-    expect(call.reload.meta.to_h).not_to have_key(described_class::CORTE_DO_LIVE)
+    meta = call.reload.meta.to_h
+    expect(meta).not_to have_key(described_class::CORTE_DO_LIVE)
+    expect(meta[described_class::MEDIDA_DO_LIVE]).to eq(
+      'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(sessao[:instrucoes]), 'conferencia' => 10
+    )
   end
 
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.
