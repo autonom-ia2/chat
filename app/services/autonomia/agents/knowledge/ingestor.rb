@@ -21,6 +21,7 @@ module Autonomia
         # teto de páginas (Fase 2, fora da Lia), como ele.
         MAX_TRECHOS = 6_000
         MAX_PAGINAS_DE_ANTES = 300
+        ITEM = 'item'.freeze
 
         def initialize(source:, token:)
           @source = source
@@ -94,7 +95,7 @@ module Autonomia
           return entries if ate >= entries.size
 
           ficam = entries.first(ate)
-          anotar_trechos_de_fora(ficam, entries.drop(ate))
+          anotar_trechos_de_fora(entries.drop(ate))
           ficam
         end
 
@@ -106,12 +107,13 @@ module Autonomia
           Autonomia::Agents::Fase2.ligada?(@account) && @agent&.instrucao_mantida? != true
         end
 
-        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava, só com página cujo texto saiu de verdade:
-        # o trecho de item serve só para achar, e a página dele segue no trecho da seção que ficou. A página que o OCR já
-        # contou (grande, prazo, falha) não conta de novo. Sem página de fora, só o log: o texto todo entrou.
-        def anotar_trechos_de_fora(ficam, saem)
+        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava, só com página de que algum texto saiu:
+        # o trecho de item serve só para achar, e o texto dele segue no trecho da seção. A página que perdeu só parte do texto
+        # conta como de fora. A página que o OCR já contou (grande, prazo, falha) não conta de novo. Sem página de fora, só o
+        # log: o texto todo entrou.
+        def anotar_trechos_de_fora(saem)
           fora = (@source.paginas_de_fora || {}).dup
-          sem_texto = paginas_sem_texto(ficam, saem, fora)
+          sem_texto = paginas_sem_texto(saem, fora)
           medida = { source_id: @source.id, trechos_teto: MAX_TRECHOS, trechos_alem_do_teto: saem.size, paginas: sem_texto.size }
           Rails.logger.warn("[autonomia] trechos_de_fora #{medida.to_json}")
           return if sem_texto.empty? || !@source.respond_to?(:paginas_de_fora=)
@@ -121,9 +123,9 @@ module Autonomia
           @source.paginas_de_fora = fora.merge('trechos_teto' => MAX_TRECHOS, 'trechos_alem_do_teto' => saem.size).compact
         end
 
-        def paginas_sem_texto(ficam, saem, fora)
+        def paginas_sem_texto(saem, fora)
           contadas = Autonomia::Agents::Material::PaginasDeFora::LISTAS.values.flat_map { |chave| Array(fora[chave]) }
-          paginas_de(saem) - paginas_de(ficam) - contadas.map(&:to_i)
+          paginas_de(saem.reject { |entry| entry.dig(:metadata, :material_type) == ITEM }) - contadas.map(&:to_i)
         end
 
         def paginas_de(entries)
