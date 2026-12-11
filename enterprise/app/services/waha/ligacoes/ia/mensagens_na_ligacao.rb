@@ -11,23 +11,27 @@
 # usa na próxima fala, sem cortar ninguém.
 #
 # #3642 M2, para a mídia ser fluida:
-# - o item vai à voz assim que chega (se o cliente pergunta "chegou?", ela já sabe), mas o comentário espera SOSSEGO sem
-#   mensagem nova: a frente e o verso da CNH, ou três páginas, viram um comentário só ("chegaram as duas"). Quem manda
-#   sem parar ganha o comentário do que chegou em TETO_DA_SEQUENCIA, e o resto vira outra sequência;
+# - o item vai à voz assim que chega (se o cliente pergunta "chegou?", ela já sabe), mas o comentário espera SOSSEGO
+#   sem mensagem nova, contado numa volta que não achou nada: a frente e o verso da CNH, ou três páginas, viram um
+#   comentário só. Quem manda sem parar ganha o comentário do que chegou em TETO_DA_SEQUENCIA, e o resto vira outra
+#   sequência;
 # - o que a agente mandou por escrito chegou, foi visto ou ficou para trás (Voz::EntregaNaLigacao): o que só informa
-#   vira contexto; o que dá outro caminho ao cliente vira fala se todos estão calados (senão, contexto, para a próxima
-#   fala). Uma fala pedida por volta, no máximo: a segunda vira contexto.
+#   vira contexto; o que dá outro caminho ao cliente (não saiu) vira fala se todos estão calados (senão, contexto, para
+#   a próxima fala). Uma fala pedida por volta, no máximo: a segunda vira contexto.
 module Waha::Ligacoes::Ia::MensagensNaLigacao
   A_CADA = 2
-  # Calibrar na prova (desenho 4.5.5): a foto seguinte de uma sequência costuma chegar em 1 a 2 s.
-  SOSSEGO = 3.seconds
-  TETO_DA_SEQUENCIA = 10.seconds
-  CHEGOU = 'O cliente acabou de mandar algo no WhatsApp (está na conversa). Comente com naturalidade, em uma ou duas frases, ' \
-           'o que chegou e siga o assunto. Não leia o texto inteiro em voz alta.'.freeze
-  CHEGARAM = 'O cliente acabou de mandar %<quantas>d mensagens seguidas no WhatsApp (fotos, arquivos ou textos, estão na ' \
-             'conversa). Comente o conjunto uma vez só, em uma ou duas frases, como quem recebeu tudo junto ("chegaram as ' \
-             'duas"), sem uma frase por foto. Se parecer faltar uma parte, como o verso do documento ou uma página, diga ' \
-             'qual. Não leia o texto em voz alta.'.freeze
+  # Calibrar na prova (desenho 4.5.5) com fotos da galeria no 4G durante a ligação: elas sobem uma de cada vez.
+  SOSSEGO = 4.seconds
+  TETO_DA_SEQUENCIA = 15.seconds
+  CHEGOU = 'Agora, uma vez só: o cliente acabou de mandar algo no WhatsApp (está na conversa). Diga que chegou em uma ' \
+           'frase, com um detalhe que mostre que você entendeu o que é, e siga o assunto. Se ele fez uma pergunta na ' \
+           'mensagem, responda a pergunta. Se ficou claro que falta uma parte (só a frente do documento, faltou uma ' \
+           'página), peça só essa parte. Não leia o texto em voz alta, nem número de documento ou de cartão.'.freeze
+  CHEGARAM = 'Agora, uma vez só: o cliente acabou de mandar %<quantas>d mensagens seguidas no WhatsApp (estão na ' \
+             'conversa). Comente tudo junto, uma vez só, em uma frase, como quem recebeu o pacote inteiro (por exemplo, ' \
+             '"chegou tudo aqui"). Não faça uma frase por foto e não diga quantas foram se não tiver certeza. Se alguma ' \
+             'mensagem for pergunta, responda a pergunta. Se ficou claro que falta uma parte (o verso do documento, uma ' \
+             'página), peça só essa parte. Não leia o texto em voz alta, nem número de documento ou de cartão.'.freeze
 
   private
 
@@ -35,27 +39,33 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
     loop do
       sleep A_CADA
       @falou_nesta_volta = false
-      receber(mensagens_novas)
-      comentar_a_sequencia if sequencia_acabou?
+      recebeu = receber(mensagens_novas)
+      comentar_a_sequencia if sequencia_acabou?(recebeu)
       entregas.each { |novidade| avisar(novidade) }
     end
   end
 
+  # Verdadeiro quando chegou algo nesta volta.
   def receber(chegada)
-    return if chegada.itens.empty?
+    return false if chegada.itens.empty?
 
     para_a_voz { |voz| voz.chegou(chegada.itens) }
     Rails.logger.info("[voz] chegou na ligação call=#{@call_id} itens=#{chegada.itens.size} mensagens=#{chegada.quantas}")
     @sequencia ||= { quantas: 0, primeira_em: chegada.ultima_em }
     @sequencia[:quantas] += chegada.quantas
     @sequencia[:ultima_em] = chegada.ultima_em
+    true
   end
 
-  def sequencia_acabou?
+  # O sossego só se conta numa volta que olhou a conversa e não achou nada novo: a leitura da foto pode levar segundos
+  # (ChegouNaLigacao espera a descrição), e o verso que chegou nesse meio tempo só aparece na volta seguinte.
+  def sequencia_acabou?(recebeu)
     return false if @sequencia.nil?
 
     agora = Time.current
-    agora - @sequencia[:ultima_em] >= SOSSEGO || agora - @sequencia[:primeira_em] >= TETO_DA_SEQUENCIA
+    return true if agora - @sequencia[:primeira_em] >= TETO_DA_SEQUENCIA
+
+    !recebeu && agora - @sequencia[:ultima_em] >= SOSSEGO
   end
 
   # Falando alguém, o comentário não sai: os itens já estão com a voz, e ela os usa na próxima fala.

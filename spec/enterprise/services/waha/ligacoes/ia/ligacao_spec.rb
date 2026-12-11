@@ -48,7 +48,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
     # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
     expect(primeira.quantas).to eq(1)
-    expect(primeira.ultima_em).to eq(durante.created_at)
+    expect(primeira.ultima_em).to eq(durante.reload.created_at)
     expect(ligacao.mensagens_novas.itens).to be_empty
   end
 

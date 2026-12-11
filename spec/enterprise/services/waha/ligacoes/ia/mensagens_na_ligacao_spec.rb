@@ -88,11 +88,20 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
     expect(orientadas).to eq([orientacao(format(described_class::CHEGARAM, quantas: 2))])
   end
 
+  # A leitura da frente levou mais que o sossego: o verso, que chegou nesse meio tempo, entra no mesmo comentário.
+  it 'a foto que chega enquanto a anterior é lida entra no mesmo comentário' do
+    allow(ligacao).to receive(:mensagens_novas).and_return(chegada(quando: 4.seconds.ago), chegada(quando: 1.second.from_now), nada, nada)
+
+    voltas(4)
+
+    expect(orientadas).to eq([orientacao(format(described_class::CHEGARAM, quantas: 2))])
+  end
+
   it 'quem manda sem parar ganha o comentário do que chegou no teto, sem esperar o fim' do
-    chegadas = Array.new(8) { |i| chegada(quando: (2 * (i + 1)).seconds.from_now) }
+    chegadas = Array.new(10) { |i| chegada(quando: (2 * (i + 1)).seconds.from_now) }
     allow(ligacao).to receive(:mensagens_novas).and_return(*chegadas)
 
-    voltas(6)
+    voltas(9)
 
     expect(orientadas.size).to eq(1)
     expect(orientadas.first[:response][:instructions]).to include('mensagens seguidas')

@@ -58,7 +58,7 @@ RSpec.describe Autonomia::Agents::Voz::EntregaNaLigacao do
     expect(entrega.novidades).to be_empty
   end
 
-  it 'sem ✓✓ antes da espera: nada; passada a espera, pede fala com outro caminho, uma vez' do
+  it 'sem ✓✓ antes da espera: nada; passada a espera, contexto (ela não comenta por conta própria), uma vez' do
     escrita
 
     expect(entrega.novidades).to be_empty
@@ -66,12 +66,12 @@ RSpec.describe Autonomia::Agents::Voz::EntregaNaLigacao do
     travel described_class::ESPERA
     novidade = entrega.novidades.sole
 
-    expect(novidade.falar).to be(true)
-    expect(novidade.texto).to include('ofereça falar agora o principal')
+    expect(novidade.falar).to be(false)
+    expect(novidade.texto).to include('Não comente isso por conta própria')
     expect(entrega.novidades).to be_empty
   end
 
-  it 'chegou depois do "pode demorar": contexto para avisar que já deve estar aí' do
+  it 'chegou depois do "ainda não": contexto para avisar que já deve estar aí' do
     mensagem = escrita
     travel described_class::ESPERA
     entrega.novidades
@@ -80,32 +80,45 @@ RSpec.describe Autonomia::Agents::Voz::EntregaNaLigacao do
     novidade = entrega.novidades.sole
 
     expect(novidade.falar).to be(false)
-    expect(novidade.texto).to start_with('Agora chegou')
+    expect(novidade.texto).to start_with('Chegou agora')
   end
 
-  it 'não saiu: pede fala para dizer que não conseguiu e falar o principal' do
+  it 'visto direto depois do "ainda não" também fecha o assunto, sem dizer que ele abriu' do
+    mensagem = escrita
+    travel described_class::ESPERA
+    entrega.novidades
+    mensagem.update!(status: :read)
+
+    expect(textos.sole).to start_with('Chegou agora').and include('Nunca diga que ele abriu')
+  end
+
+  it 'não saiu: pede fala, com o principal na ligação e o que precisa estar na mão no combinado com a equipe' do
     escrita.update!(status: :failed)
 
     novidade = entrega.novidades.sole
 
     expect(novidade.falar).to be(true)
-    expect(novidade.texto).to include('não conseguiu mandar agora e fale o principal')
+    expect(novidade.texto).to include('fale o principal na ligação').and include('depende da equipe')
   end
 
-  it 'o material das ferramentas pelo robô conta; a resposta do texto, a da equipe e as de antes da ligação, não' do
+  it 'o material das ferramentas pelo robô conta; a resposta do texto, a de um evento, a da equipe e as de antes, não' do
     material = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo,
-                                content: 'Voucher da viagem', status: :delivered)
+                                content: 'Voucher da viagem', status: :delivered,
+                                content_attributes: { Autonomia::Agents::Tools::EntregaPublicada::CHAVE => 'token' })
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'resposta',
                      status: :delivered, content_attributes: { 'autonomia_reply_to_message_id' => desde })
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'do evento',
+                     status: :failed, content_attributes: { Autonomia::Agents::Tools::Evento::CHAVE => 'pagou',
+                                                            Autonomia::Agents::Tools::EntregaPublicada::CHAVE => 'outro' })
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: equipe, content: 'da equipe',
-                     status: :delivered)
+                     status: :delivered, content_attributes: { marca => call.id })
     Message.find(desde).update!(status: :delivered)
 
     expect(textos).to eq([format(described_class::ENTREGUE, o_que: JSON.generate(material.content))])
   end
 
   it 'a marca de outra ligação não conta' do
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: equipe, content: 'outra',
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'outra',
                      status: :delivered, content_attributes: { marca => call.id + 1 })
 
     expect(entrega.novidades).to be_empty
