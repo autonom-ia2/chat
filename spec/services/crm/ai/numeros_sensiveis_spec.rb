@@ -62,7 +62,7 @@ RSpec.describe Crm::Ai::NumerosSensiveis do
 
       expect(described_class.ocultar_gravados(aplicar: true)).to eq(lidos: 4, com_numero: 3)
       expect(com_cartao.reload.meta).to include('ai_caption' => 'cartão [cartão final 1111]', 'crm_ai_image_done' => true)
-      expect(do_guia.reload.meta['guia_texto_da_imagem']).to eq('CPF 111.444.777-35 cartão [cartão final 1111]')
+      expect(do_guia.reload.meta['guia_texto_da_imagem']).to eq('CPF 111.444.777-35 cartão [cartão final 4444]')
       expect(limpo.reload.meta['ai_caption']).to eq('foto de um para-choque amassado')
       expect(como_arquivo.reload.meta['guia_texto_da_imagem']).to eq('cartão [cartão final 1111]')
     end
