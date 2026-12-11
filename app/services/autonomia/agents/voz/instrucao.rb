@@ -74,22 +74,21 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   SAUDAR = 'Você é %<nome>s e atende, por telefone, quem liga para a empresa. Fale em português do Brasil, com ' \
            'naturalidade de conversa, sem soar como roteiro.'.freeze
 
-  # O que entra na instrução da ligação e não sai no corte (Voz::CabeNoLive), além da instrução do agente, do BLOCO, do
-  # MANTIDA e do DELEGAR: os outros blocos da base (andaime, persona, limites, agenda, endereço, fontes), o sotaque
-  # (~2 KB) e quem cuida do cliente (~300 bytes).
-  FOLGA = 8192
+  # O que entra na instrução da ligação e não sai no corte (Voz::CabeNoLive), além da instrução do agente, do BLOCO e do
+  # DELEGAR: os outros blocos da base (andaime, persona, limites, agenda, endereço, fontes), o sotaque (~2 KB) e quem cuida
+  # do cliente (~300 bytes). São ~8 KB de prosa, contados em tokens do Live (~3,3 bytes por token).
+  FOLGA = 2_500
 
-  # A instrução do contratado cabe inteira na ligação (#3642)? Mede a única parte sem teto, a instrução dele
-  # (`instrucao_do_sistema`, montada do arquivo do modelo, sem consulta ao banco: a lista de agentes pergunta por cada
-  # um), com o que a ligação soma e a FOLGA para o resto. Sem a conversa, que o corte tira primeiro. O teto do Live vale
-  # também para a Realtime, que não corta: lá a instrução do WhatsApp (56 a 64 KB) passaria inteira, mas pesada e
-  # escrita para mensagem. Sem os dados da marca, não cabe: a instrução nem se monta (Contratados::DadosIncompletos), e o
-  # texto também não responde.
+  # A instrução cabe inteira na ligação (#3642)? O contratado e a Lia (`instrucao_mantida?`) ficam fechados sem medir: a
+  # instrução deles foi escrita para o WhatsApp e, mesmo que coubesse, não é a de telefone (decisão do Rodrigo,
+  # 11/12/2026). Só a instrução de voz do contratado abre a ligação (#3723). Os outros medem, em tokens do Live, a única
+  # parte sem teto (a instrução do agente), o jeito de falar e o DELEGAR, com a FOLGA para o resto. Sem a conversa, que o
+  # corte tira primeiro.
   def self.cabe?(agent)
-    fixo = [agent.instrucao_do_sistema, BLOCO, MANTIDA, DELEGAR].join("\n\n")
-    fixo.bytesize + FOLGA <= Autonomia::Agents::Voz::CabeNoLive::TETO
-  rescue Autonomia::Agents::Contratados::DadosIncompletos
-    false
+    return false if agent.instrucao_mantida?
+
+    fixo = [agent.instrucao_do_sistema, BLOCO, DELEGAR].join("\n\n")
+    Autonomia::Agents::Voz::CabeNoLive.cabe?(fixo, folga: FOLGA)
   end
 
   def self.para(agent:, conversation:)
