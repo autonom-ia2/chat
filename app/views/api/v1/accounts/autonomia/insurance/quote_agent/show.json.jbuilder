@@ -8,7 +8,7 @@ if @agent
     # #1525 — nasce parado e sem canal: a aba convida a escolher onde ele atende. Mesmo predicado da lista (`_agent`).
     json.status @agent.status
     json.tem_onde_trabalhar @agent.tem_onde_trabalhar?
-    # A1 (#3709) — os canais em que ele atende, com o nome, para a aba Cotação dizer onde a Lia atende a quem só tem
+    # A1 (#3709) — os canais em que ele atende, com o nome, para a aba Cotação dizer onde o agente atende a quem só tem
     # `insurance_view` (a lista de caixas do agente pede `autonomia_view`). O mesmo recorte de `tem_onde_trabalhar?`.
     vinculos = @agent.agent_inboxes.kept.where(account_id: @agent.account_id, papel: Autonomia::Agents::AgentInbox::PAPEIS)
     json.channels(vinculos.includes(:inbox).order(:id).filter_map do |vinculo|

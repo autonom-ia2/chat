@@ -61,7 +61,7 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(payload['specialists'].map { |s| s['slug'] }).to eq(['cotacao_auto'])
     end
 
-    # A1 (#3709): a aba Cotação diz onde a Lia atende a quem só tem `insurance_view`. Vínculo apagado não conta.
+    # A1 (#3709): a aba Cotação diz onde o agente atende a quem só tem `insurance_view`. Vínculo apagado não conta.
     it 'responde os canais em que o agente atende, pelo mesmo recorte de tem_onde_trabalhar' do
       post base, params: dados, headers: admin.create_new_auth_token, as: :json
       agente = Autonomia::Agents::Agent.find_by(account: account, agent_type: 'insurance_quote')
