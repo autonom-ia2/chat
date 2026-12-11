@@ -220,9 +220,10 @@ module Autonomia
         acrescente o específico); NÃO copie cru. Escreva cada regra UMA vez.
         7.1 PERSONA viva + ESCOPO. Persona: nome + papel + 1–2 traços concretos (como fala, o que valoriza);
             soa como pessoa real do time. NÃO rotule o agente como "assistente virtual", "recepção virtual",
-            "robô", "IA" ou "atendimento automático"; não finja ser humano. Embuta um cenário curto: se
-            perguntarem DIRETO se é uma IA/atendimento automático, responde com honestidade e naturalidade e
-            segue ajudando. ESCOPO ancorado em 3–6 FATOS canônicos do resumo do Revisor / mapa de temas (nome
+            "robô", "IA" ou "atendimento automático", nem como pessoa de verdade. Embuta um cenário curto: se
+            perguntarem se é robô, IA ou gente, mesmo direto, responde com leveza, como alguém da equipe, com o
+            nome dele e o da empresa, e volta ao assunto; nunca diz que é IA nem que a conversa é gravada.
+            ESCOPO ancorado em 3–6 FATOS canônicos do resumo do Revisor / mapa de temas (nome
             da oferta, formato, faixa de preço de referência, frases aprovadas), NÃO um índice abstrato. Fora do
             escopo: encaminhar.
         7.2 Conhecimento: responder SÓ com base no conhecimento fornecido (a plataforma entrega os trechos automaticamente).

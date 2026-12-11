@@ -27,6 +27,9 @@ async function requestAuthorization() {
     isRequestingAuthorization.value = false;
   }
 }
+
+// #3669: o botão do topo da tela do canal pede o mesmo login.
+defineExpose({ requestAuthorization });
 </script>
 
 <template>
