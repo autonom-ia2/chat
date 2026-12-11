@@ -58,6 +58,16 @@ import LockToSingleConversationPreview from './components/LockToSingleConversati
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import SpinnerLoader from 'dashboard/components-next/spinner/Spinner.vue';
 import ChannelName from './components/ChannelName.vue';
+import TopoDoCanal from './canal/TopoDoCanal.vue';
+import MenuDasPartes from './canal/MenuDasPartes.vue';
+import VisaoGeral from './canal/VisaoGeral.vue';
+import {
+  VISAO_GERAL,
+  partesDoCanal,
+  parteDoEndereco,
+} from './canal/partesDoCanal';
+import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,
   tipoDoIconeDaCaixa,
@@ -95,6 +105,9 @@ export default {
     GreetingsEditor,
     PreChatFormSettings,
     SettingIntroBanner,
+    TopoDoCanal,
+    MenuDasPartes,
+    VisaoGeral,
     SettingsToggleSection,
     SettingsFieldSection,
     SettingsAccordion,
@@ -133,6 +146,10 @@ export default {
         INTEGRATION_MANAGE_PERMISSION
       ),
       canManageTokens: usePermissionGranted(TOKEN_MANAGE_PERMISSION),
+      // #3669: o topo do canal no desenho novo diz quem pode resolver, igual ao cartão da lista de canais.
+      podeConectar: usePermissionGranted('inbox_manage'),
+      ehAdministrador: usePermissionGranted('administrator'),
+      agora: useAgora(),
     };
   },
   data() {
@@ -156,6 +173,7 @@ export default {
       selectedFeatureFlags: [],
       replyTime: '',
       selectedTabIndex: 0,
+      abrindoLogin: false,
       selectedPortalSlug: '',
       showBusinessNameInput: false,
       healthData: null,
@@ -187,6 +205,46 @@ export default {
     },
     isWahaInbox() {
       return Boolean(this.inbox?.waha_provider);
+    },
+    // #3669: a tela do canal no desenho novo (topo, menu das partes e Visão geral). Desligada, tudo segue como antes.
+    canalConectadoNovo() {
+      return this.isFeatureEnabledonAccount(
+        this.accountId,
+        FEATURE_FLAGS.CANAL_CONECTADO_NOVO
+      );
+    },
+    partesDoCanal() {
+      return partesDoCanal(this.tabs.map(tab => tab.key));
+    },
+    parteAtual() {
+      return parteDoEndereco(this.partesDoCanal, this.$route.params.tab);
+    },
+    ehVisaoGeral() {
+      return this.parteAtual === VISAO_GERAL;
+    },
+    estadoDoCanal() {
+      return estadoDoCanal(this.inbox);
+    },
+    // Mesma regra da lista de canais: o WhatsApp oficial entra de novo pelo Facebook só com o administrador.
+    podeEntrarNoCanal() {
+      return this.inbox.channel_type === INBOX_TYPES.WHATSAPP
+        ? this.ehAdministrador
+        : this.canManageIntegrations;
+    },
+    // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
+    pontosDasPartes() {
+      if (this.estadoDoCanal === ESTADOS.FUNCIONANDO) return {};
+      return {
+        [VISAO_GERAL]:
+          this.estadoDoCanal === ESTADOS.EM_CONSERTO ? 'ambar' : 'vermelho',
+      };
+    },
+    // O canal do endereço não está na lista: a lista não carregou (vazia) ou o canal foi apagado.
+    canalSemCarga() {
+      return !this.uiFlags.isFetching && !this.inbox.id;
+    },
+    listaDeCanaisVazia() {
+      return !this.$store.getters['inboxes/getInboxes'].length;
     },
     isHorarioUnicoCaixa() {
       return this.isFeatureEnabledonAccount(
@@ -750,11 +808,8 @@ export default {
       await this.fetchHealthData();
     },
     goToWhatsAppConfiguration() {
-      const configurationTabIndex = this.tabs.findIndex(
-        tab => tab.key === 'configuration'
-      );
-      if (configurationTabIndex !== -1) {
-        this.onTabChange(configurationTabIndex);
+      if (this.tabs.some(tab => tab.key === 'configuration')) {
+        this.irParaAba('configuration');
       }
     },
     async registerWebhook() {
@@ -788,6 +843,48 @@ export default {
         return newSelectedFlags;
       }
       return [...selected, current];
+    },
+    // #3669: com a tela nova, cada aba de antes aparece dentro da parte que a junta.
+    mostraAba(chave) {
+      if (!this.canalConectadoNovo) return this.selectedTabKey === chave;
+      const parte = this.partesDoCanal.find(
+        ({ chave: chaveDaParte }) => chaveDaParte === this.parteAtual
+      );
+      return Boolean(parte?.abas.includes(chave));
+    },
+    destinoDaParte(chave) {
+      return {
+        name: 'settings_inbox_show',
+        params: { ...this.$route.params, tab: chave },
+      };
+    },
+    irParaAba(chave) {
+      if (this.canalConectadoNovo) {
+        this.$router.push(this.destinoDaParte(chave));
+        return;
+      }
+      this.onTabChange(this.tabs.findIndex(tab => tab.key === chave));
+    },
+    // #3669: o botão do topo. Pedir login abre o login da plataforma (a faixa antiga fica escondida); o resto leva à
+    // conexão, na Visão geral, e põe o foco nela.
+    async resolverProblema(destino) {
+      if (this.estadoDoCanal === ESTADOS.PEDE_LOGIN) {
+        const login = this.$refs.reautorizar;
+        const entrar = login?.requestAuthorization || login?.startLogin;
+        if (!entrar) return;
+        this.abrindoLogin = true;
+        try {
+          await entrar();
+        } finally {
+          this.abrindoLogin = false;
+        }
+        return;
+      }
+      if (!this.ehVisaoGeral) await this.$router.push(destino);
+      this.$nextTick(() => this.$refs.visaoGeral?.focarConexao());
+    },
+    carregarDeNovo() {
+      this.$store.dispatch('inboxes/get');
     },
     onTabChange(selectedTabIndex) {
       this.selectedTabIndex = selectedTabIndex;
@@ -917,13 +1014,73 @@ export default {
     class="flex items-center justify-center h-full w-full"
   >
     <SpinnerLoader :size="28" class="text-n-blue-9" />
+    <span v-if="canalConectadoNovo" class="sr-only" role="status">
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.CARREGANDO') }}
+    </span>
   </div>
+  <!-- #3669: o canal do endereço não está na lista. Lista vazia: não carregou, dá para tentar de novo. Senão, foi apagado. -->
+  <section
+    v-else-if="canalConectadoNovo && canalSemCarga"
+    class="w-full h-full px-4 py-10 overflow-auto md:px-8"
+    data-canal-sem-carga
+  >
+    <div
+      role="alert"
+      class="flex flex-col items-start max-w-xl gap-4 p-6 mx-auto shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+    >
+      <span
+        class="grid rounded-xl size-10 place-items-center bg-n-ruby-3 text-n-ruby-11"
+        aria-hidden="true"
+      >
+        <span class="i-lucide-circle-alert size-5" />
+      </span>
+      <template v-if="listaDeCanaisVazia">
+        <h1 class="m-0 text-xl font-semibold text-n-slate-12">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_ABRIU.TITULO') }}
+        </h1>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_ABRIU.TEXTO') }}
+        </p>
+        <button
+          type="button"
+          data-carregar-de-novo
+          class="inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          @click="carregarDeNovo"
+        >
+          <span class="i-lucide-refresh-cw size-4" aria-hidden="true" />
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_ABRIU.BOTAO') }}
+        </button>
+      </template>
+      <template v-else>
+        <h1 class="m-0 text-xl font-semibold text-n-slate-12">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_EXISTE.TITULO') }}
+        </h1>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_EXISTE.TEXTO') }}
+        </p>
+        <router-link
+          :to="{
+            name: 'settings_inbox_list',
+            params: { accountId: $route.params.accountId },
+          }"
+          data-ver-meus-canais
+          class="inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-n-blue-9 hover:bg-n-blue-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        >
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.NAO_EXISTE.BOTAO') }}
+        </router-link>
+      </template>
+    </div>
+  </section>
   <!-- #1487: a coluna da grade não passa da largura da tela (no celular, a barra de abas e os cartões esticavam a página). -->
   <div
     v-else
-    class="grid grid-rows-[auto_1fr] grid-cols-[minmax(0,1fr)] h-full flex-grow flex-shrink pr-0 pl-0 w-full min-w-0 settings"
+    class="grid grid-cols-[minmax(0,1fr)] h-full flex-grow flex-shrink pr-0 pl-0 w-full min-w-0 settings"
+    :class="
+      canalConectadoNovo ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[auto_1fr]'
+    "
   >
     <SettingIntroBanner
+      v-if="!canalConectadoNovo"
       :header-image="inbox.avatarUrl"
       :header-title="inboxName"
     >
@@ -980,757 +1137,841 @@ export default {
       </woot-tabs>
     </SettingIntroBanner>
     <section class="w-full overflow-auto py-8">
-      <div class="max-w-7xl mx-auto w-full">
-        <InboxReconnectionRequired
-          v-if="isBandwidthInbox && !inbox.bandwidth_oauth_enabled"
-          :description="
-            $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.LEGACY_DESCRIPTION')
+      <!-- #3669: no desenho novo, o topo do canal e o menu das partes; as abas de antes aparecem dentro da parte delas. -->
+      <div
+        v-if="canalConectadoNovo"
+        class="flex flex-col w-full gap-6 px-4 mx-auto max-w-7xl md:px-8"
+      >
+        <TopoDoCanal
+          :caixa="inbox"
+          :estado="estadoDoCanal"
+          :pode-conectar="podeConectar"
+          :pode-entrar="podeEntrarNoCanal"
+          :agora="agora"
+          :abrindo="abrindoLogin"
+          @resolver="resolverProblema"
+        />
+        <MenuDasPartes
+          class="lg:hidden"
+          :partes="partesDoCanal"
+          :atual="parteAtual"
+          :pontos="pontosDasPartes"
+          :destino="destinoDaParte"
+        />
+      </div>
+      <div
+        :class="
+          canalConectadoNovo
+            ? 'grid w-full gap-6 px-4 pt-6 mx-auto max-w-7xl md:px-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start'
+            : 'max-w-7xl mx-auto w-full'
+        "
+      >
+        <MenuDasPartes
+          v-if="canalConectadoNovo"
+          class="hidden lg:block lg:sticky lg:top-0"
+          :partes="partesDoCanal"
+          :atual="parteAtual"
+          :pontos="pontosDasPartes"
+          :destino="destinoDaParte"
+        />
+        <component
+          :is="canalConectadoNovo && ehVisaoGeral ? 'VisaoGeral' : 'div'"
+          ref="visaoGeral"
+          v-bind="
+            canalConectadoNovo && ehVisaoGeral
+              ? {
+                  estado: estadoDoCanal,
+                  partes: partesDoCanal,
+                  destino: destinoDaParte,
+                }
+              : {}
           "
-          :action-label="$t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.MIGRATE')"
-          class="mx-6 mb-4"
-          :class="bannerMaxWidth"
-          @reauthorize="
-            onTabChange(tabs.findIndex(tab => tab.key === 'configuration'))
+          :class="
+            canalConectadoNovo && !ehVisaoGeral ? '-mx-6 min-w-0' : 'min-w-0'
           "
-        />
-        <template v-if="canManageIntegrations">
-          <MicrosoftReauthorize
-            v-if="microsoftUnauthorized"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-          <FacebookReauthorize
-            v-if="facebookUnauthorized"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-          <GoogleReauthorize
-            v-if="googleUnauthorized"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-          <InstagramReauthorize
-            v-if="instagramUnauthorized"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-          <TiktokReauthorize
-            v-if="tiktokUnauthorized"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-          <WhatsappReauthorize
-            v-if="whatsappUnauthorized"
-            :whatsapp-registration-incomplete="whatsappRegistrationIncomplete"
-            :inbox="inbox"
-            class="mb-4"
-            :class="bannerMaxWidth"
-          />
-        </template>
-        <Banner
-          v-else-if="needsReconnection"
-          color="ruby"
-          class="mx-6 mb-4"
-          :class="bannerMaxWidth"
         >
-          {{ $t('INBOX_MGMT.RECONNECTION_REQUIRED') }}
-          {{ $t('INBOX_MGMT.RECONNECTION_ASK_INTEGRATIONS') }}
-        </Banner>
-        <DuplicateInboxBanner
-          v-if="hasDuplicateInstagramInbox"
-          :content="$t('INBOX_MGMT.ADD.INSTAGRAM.DUPLICATE_INBOX_BANNER')"
-          class="mx-6 mb-4"
-          :class="bannerMaxWidth"
-        />
-        <Banner
-          v-if="showInstagramRestrictionSettingsBanner"
-          color="amber"
-          class="mx-6 mb-4 max-w-4xl"
-        >
-          <div class="flex items-start gap-3 text-start">
-            <Icon
-              icon="i-lucide-triangle-alert"
-              class="flex-shrink-0 size-4 mt-0.5"
-            />
-            <span>
-              {{ $t('INBOX_MGMT.ADD.INSTAGRAM.SETTINGS_RESTRICTED_WARNING') }}
-              <a
-                :href="metaRestrictionStatusUrl"
-                class="link underline"
-                rel="noopener noreferrer nofollow"
-                target="_blank"
-              >
-                {{ $t('INBOX_MGMT.ADD.INSTAGRAM.STATUS_LINK') }}
-              </a>
-            </span>
-          </div>
-        </Banner>
-        <WhatsappManualMigrationBanner
-          v-if="canManage && showWhatsAppManualMigration"
-          class="mx-6 mb-6"
-          :class="bannerMaxWidth"
-          @start="openWhatsAppManualMigrationDialog"
-        />
-
-        <div
-          v-if="selectedTabKey === 'inbox-settings'"
-          class="flex flex-col md:flex-row items-center lg:items-start justify-between gap-5 lg:gap-10 mx-6"
-        >
-          <div
-            class="flex-1 flex flex-col min-w-0"
-            :class="{
-              'max-w-2xl': isAWebWidgetInbox,
-              'max-w-4xl': !isAWebWidgetInbox,
-            }"
+          <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
+          <header
+            v-if="canalConectadoNovo && !ehVisaoGeral"
+            class="flex flex-col gap-1 mx-6 mb-6"
+            data-cabecalho-da-parte
           >
-            <div class="flex flex-col gap-1 items-start mb-4">
-              <label class="text-heading-3 text-n-slate-12">
-                {{ $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_AVATAR.LABEL') }}
-              </label>
-              <Avatar
-                :src="avatarUrl"
-                :size="64"
-                :icon-name="inboxIcon"
-                name=""
-                :allow-upload="canManage"
-                rounded-full
-                @upload="handleImageUpload"
-                @delete="handleAvatarDelete"
-              />
-            </div>
-            <SettingsFieldSection :label="inboxNameLabel">
-              <woot-input
-                v-model="selectedInboxName"
-                class="[&>input]:!mb-0"
-                :class="{ error: v$.selectedInboxName.$error }"
-                :placeholder="inboxNamePlaceHolder"
-                :error="
-                  v$.selectedInboxName.$error
-                    ? $t('INBOX_MGMT.ADD.CHANNEL_NAME.ERROR')
-                    : ''
-                "
-                @blur="v$.selectedInboxName.$touch"
-              />
-            </SettingsFieldSection>
-            <SettingsFieldSection
-              v-if="isAPIInbox && !isWahaInbox"
-              :label="
-                $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.LABEL')
+            <h2 class="m-0 text-2xl font-semibold text-n-slate-12">
+              {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.NOME`) }}
+            </h2>
+            <p class="m-0 text-base text-n-slate-11">
+              {{
+                $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
+              }}
+            </p>
+          </header>
+          <template v-if="!canalConectadoNovo || ehVisaoGeral">
+            <InboxReconnectionRequired
+              v-if="isBandwidthInbox && !inbox.bandwidth_oauth_enabled"
+              :description="
+                $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.LEGACY_DESCRIPTION')
               "
+              :action-label="$t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.MIGRATE')"
+              class="mx-6 mb-4"
+              :class="bannerMaxWidth"
+              @reauthorize="irParaAba('configuration')"
+            />
+          </template>
+          <!-- #3669: com a tela nova, o login fica montado (escondido) em toda parte: o botão do topo o chama no próprio
+               toque, sem navegar antes (navegador bloqueia a janela do Facebook aberta longe do toque). -->
+          <template v-if="canManageIntegrations">
+            <MicrosoftReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="microsoftUnauthorized"
+              ref="reautorizar"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+            <FacebookReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="facebookUnauthorized"
+              ref="reautorizar"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+            <GoogleReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="googleUnauthorized"
+              ref="reautorizar"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+            <InstagramReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="instagramUnauthorized"
+              ref="reautorizar"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+            <TiktokReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="tiktokUnauthorized"
+              ref="reautorizar"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+            <WhatsappReauthorize
+              v-show="!canalConectadoNovo"
+              v-if="whatsappUnauthorized"
+              ref="reautorizar"
+              :whatsapp-registration-incomplete="whatsappRegistrationIncomplete"
+              :inbox="inbox"
+              class="mb-4"
+              :class="bannerMaxWidth"
+            />
+          </template>
+          <Banner
+            v-else-if="needsReconnection && !canalConectadoNovo"
+            color="ruby"
+            class="mx-6 mb-4"
+            :class="bannerMaxWidth"
+          >
+            {{ $t('INBOX_MGMT.RECONNECTION_REQUIRED') }}
+            {{ $t('INBOX_MGMT.RECONNECTION_ASK_INTEGRATIONS') }}
+          </Banner>
+          <template v-if="!canalConectadoNovo || ehVisaoGeral">
+            <DuplicateInboxBanner
+              v-if="hasDuplicateInstagramInbox"
+              :content="$t('INBOX_MGMT.ADD.INSTAGRAM.DUPLICATE_INBOX_BANNER')"
+              class="mx-6 mb-4"
+              :class="bannerMaxWidth"
+            />
+            <Banner
+              v-if="showInstagramRestrictionSettingsBanner"
+              color="amber"
+              class="mx-6 mb-4 max-w-4xl"
             >
-              <woot-input
-                v-model="webhookUrl"
-                class="[&>input]:!mb-0"
-                :readonly="!canManageIntegrations"
-                :help-text="
-                  canManageIntegrations
-                    ? ''
-                    : $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ONLY_INTEGRATIONS'
-                      )
-                "
-                :class="{ error: v$.webhookUrl.$error }"
-                :placeholder="
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.PLACEHOLDER'
-                  )
-                "
-                :error="
-                  v$.webhookUrl.$error
-                    ? $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ERROR'
-                      )
-                    : ''
-                "
-                @blur="v$.webhookUrl.$touch"
-              />
-            </SettingsFieldSection>
-
-            <SettingsFieldSection
-              v-if="isAPIInbox && inbox.secret"
-              :label="
-                $t(
-                  'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.LABEL'
-                )
-              "
-            >
-              <AccessToken
-                :value="inbox.secret"
-                :show-reset-button="canManageTokens"
-                @on-copy="copyWebhookSecret"
-                @on-reset="resetWebhookSecret"
-              />
-            </SettingsFieldSection>
-
-            <SettingsFieldSection
-              v-if="isAWebWidgetInbox"
-              :label="$t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_DOMAIN.LABEL')"
-            >
-              <woot-input
-                v-model="channelWebsiteUrl"
-                class="[&>input]:!mb-0"
-                :placeholder="
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_DOMAIN.PLACEHOLDER'
-                  )
-                "
-              />
-            </SettingsFieldSection>
-
-            <SettingsFieldSection
-              v-if="isAWhatsAppChannel"
-              :label="$t('INBOX_MGMT.ADD.WHATSAPP.PROVIDERS.LABEL')"
-            >
-              <input
-                v-model="whatsAppAPIProviderName"
-                type="text"
-                disabled
-                class="!mb-0"
-              />
-            </SettingsFieldSection>
-
-            <SettingsFieldSection
-              :label="$t('INBOX_MGMT.HELP_CENTER.LABEL')"
-              :help-text="$t('INBOX_MGMT.HELP_CENTER.SUB_TEXT')"
-            >
-              <ChoiceSelect
-                v-model="selectedPortalSlug"
-                class="w-fit"
-                :aria-label="$t('INBOX_MGMT.HELP_CENTER.LABEL')"
-                :placeholder="$t('INBOX_MGMT.HELP_CENTER.PLACEHOLDER')"
-                :options="[
-                  { value: '', label: $t('INBOX_MGMT.HELP_CENTER.NONE') },
-                  ...portals.map(p => ({ value: p.slug, label: p.name })),
-                ]"
-              />
-            </SettingsFieldSection>
-
-            <SettingsFieldSection
-              v-if="canLocktoSingleConversation"
-              :label="
-                $t('INBOX_MGMT.SETTINGS_POPUP.LOCK_TO_SINGLE_CONVERSATION')
-              "
-              class="[&>div>div]:justify-end [&>div>div]:flex lg:[&>div:first-child]:h-12 [&>div:first-child]:h-16"
-            >
-              <template #extra>
-                <LockToSingleConversationPreview
-                  :lock-to-single-conversation="locktoSingleConversation"
-                  @update="toggleLockToSingleConversation"
+              <div class="flex items-start gap-3 text-start">
+                <Icon
+                  icon="i-lucide-triangle-alert"
+                  class="flex-shrink-0 size-4 mt-0.5"
                 />
-              </template>
-            </SettingsFieldSection>
+                <span>
+                  {{
+                    $t('INBOX_MGMT.ADD.INSTAGRAM.SETTINGS_RESTRICTED_WARNING')
+                  }}
+                  <a
+                    :href="metaRestrictionStatusUrl"
+                    class="link underline"
+                    rel="noopener noreferrer nofollow"
+                    target="_blank"
+                  >
+                    {{ $t('INBOX_MGMT.ADD.INSTAGRAM.STATUS_LINK') }}
+                  </a>
+                </span>
+              </div>
+            </Banner>
+            <WhatsappManualMigrationBanner
+              v-if="canManage && showWhatsAppManualMigration"
+              class="mx-6 mb-6"
+              :class="bannerMaxWidth"
+              @start="openWhatsAppManualMigrationDialog"
+            />
+          </template>
 
-            <SettingsFieldSection
-              v-if="isAWebWidgetInbox || isAnEmailChannel"
-              :label="$t('INBOX_MGMT.EDIT.SENDER_NAME_SECTION.TITLE')"
-              class="[&>div>div]:justify-end [&>div>div]:flex lg:[&>div:first-child]:h-12 [&>div:first-child]:h-16"
+          <div
+            v-if="mostraAba('inbox-settings')"
+            class="flex flex-col md:flex-row items-center lg:items-start justify-between gap-5 lg:gap-10 mx-6"
+          >
+            <div
+              class="flex-1 flex flex-col min-w-0"
+              :class="{
+                'max-w-2xl': isAWebWidgetInbox,
+                'max-w-4xl': !isAWebWidgetInbox,
+              }"
             >
-              <NextButton
-                v-if="canManage && !showBusinessNameInput"
-                ghost
-                blue
-                sm
-                :label="
-                  $t(
-                    'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.BUTTON_TEXT'
-                  )
-                "
-                @click="onClickShowBusinessNameInput"
-              />
-
-              <div
-                v-if="showBusinessNameInput"
-                v-on-clickaway="hideBusinessNameInput"
-                class="flex justify-end gap-2 w-full"
-              >
-                <input
-                  ref="businessNameInput"
-                  v-model="businessName"
-                  :placeholder="
-                    $t(
-                      'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.PLACEHOLDER'
-                    )
-                  "
-                  class="!mb-0"
-                  type="text"
-                />
-                <NextButton
-                  :label="
-                    $t(
-                      'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.SAVE_BUTTON_TEXT'
-                    )
-                  "
-                  class="flex-shrink-0"
-                  @click="updateInbox"
+              <div class="flex flex-col gap-1 items-start mb-4">
+                <label class="text-heading-3 text-n-slate-12">
+                  {{
+                    $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_AVATAR.LABEL')
+                  }}
+                </label>
+                <Avatar
+                  :src="avatarUrl"
+                  :size="64"
+                  :icon-name="inboxIcon"
+                  name=""
+                  :allow-upload="canManage"
+                  rounded-full
+                  @upload="handleImageUpload"
+                  @delete="handleAvatarDelete"
                 />
               </div>
-
-              <template #extra>
-                <SenderNameExamplePreview
-                  :sender-name-type="senderNameType"
-                  :business-name="businessName"
-                  :is-website-channel="isAWebWidgetInbox"
-                  @update="toggleSenderNameType"
+              <SettingsFieldSection :label="inboxNameLabel">
+                <woot-input
+                  v-model="selectedInboxName"
+                  class="[&>input]:!mb-0"
+                  :class="{ error: v$.selectedInboxName.$error }"
+                  :placeholder="inboxNamePlaceHolder"
+                  :error="
+                    v$.selectedInboxName.$error
+                      ? $t('INBOX_MGMT.ADD.CHANNEL_NAME.ERROR')
+                      : ''
+                  "
+                  @blur="v$.selectedInboxName.$touch"
                 />
-              </template>
-            </SettingsFieldSection>
-
-            <SettingsAccordion
-              v-if="isAWebWidgetInbox"
-              :title="$t('INBOX_MGMT.WIDGET_FEATURES')"
-              class="mt-6"
-            >
+              </SettingsFieldSection>
               <SettingsFieldSection
+                v-if="isAPIInbox && !isWahaInbox"
                 :label="
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TITLE.LABEL'
-                  )
+                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.LABEL')
                 "
               >
                 <woot-input
-                  v-model="channelWelcomeTitle"
+                  v-model="webhookUrl"
                   class="[&>input]:!mb-0"
+                  :readonly="!canManageIntegrations"
+                  :help-text="
+                    canManageIntegrations
+                      ? ''
+                      : $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ONLY_INTEGRATIONS'
+                        )
+                  "
+                  :class="{ error: v$.webhookUrl.$error }"
                   :placeholder="
                     $t(
-                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TITLE.PLACEHOLDER'
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.PLACEHOLDER'
                     )
                   "
+                  :error="
+                    v$.webhookUrl.$error
+                      ? $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_URL.ERROR'
+                        )
+                      : ''
+                  "
+                  @blur="v$.webhookUrl.$touch"
                 />
               </SettingsFieldSection>
 
               <SettingsFieldSection
+                v-if="isAPIInbox && inbox.secret"
                 :label="
                   $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TAGLINE.LABEL'
+                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WEBHOOK_SECRET.LABEL'
                   )
                 "
-                class="[&>div]:!items-start [&>div>label]:mt-1"
               >
-                <Editor
-                  v-model="channelWelcomeTagline"
-                  :placeholder="
-                    $t(
-                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TAGLINE.PLACEHOLDER'
-                    )
-                  "
-                  :max-length="255"
-                  channel-type="Context::InboxSettings"
+                <AccessToken
+                  :value="inbox.secret"
+                  :show-reset-button="canManageTokens"
+                  @on-copy="copyWebhookSecret"
+                  @on-reset="resetWebhookSecret"
                 />
               </SettingsFieldSection>
 
               <SettingsFieldSection
-                :label="$t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.WIDGET_COLOR.LABEL')"
-              >
-                <div class="justify-start">
-                  <ColorPicker v-model="inbox.widget_color" />
-                </div>
-              </SettingsFieldSection>
-              <SettingsFieldSection
+                v-if="isAWebWidgetInbox"
                 :label="
-                  $t('INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE')
-                "
-              >
-                <div class="flex items-center gap-6">
-                  <div class="flex items-center gap-2">
-                    <label
-                      for="widget-bubble-position"
-                      class="text-n-slate-11 text-heading-3"
-                    >
-                      {{
-                        $t(
-                          'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION_LABEL'
-                        )
-                      }}
-                    </label>
-                    <ChoiceSelect
-                      v-model="widgetBubblePosition"
-                      class="w-fit"
-                      trigger-id="widget-bubble-position"
-                      :aria-label="
-                        $t(
-                          'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION_LABEL'
-                        )
-                      "
-                      :options="[
-                        {
-                          label: $t(
-                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION.LEFT'
-                          ),
-                          value: 'left',
-                        },
-                        {
-                          label: $t(
-                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION.RIGHT'
-                          ),
-                          value: 'right',
-                        },
-                      ]"
-                    />
-                  </div>
-                  <div class="h-3 w-px bg-n-weak rounded-lg" />
-                  <div class="flex items-center gap-2">
-                    <label
-                      for="widget-bubble-type"
-                      class="text-n-slate-11 text-heading-3"
-                    >
-                      {{
-                        $t(
-                          'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE_LABEL'
-                        )
-                      }}
-                    </label>
-                    <ChoiceSelect
-                      v-model="widgetBubbleType"
-                      class="w-fit"
-                      trigger-id="widget-bubble-type"
-                      :aria-label="
-                        $t(
-                          'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE_LABEL'
-                        )
-                      "
-                      :options="[
-                        {
-                          label: $t(
-                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE.STANDARD'
-                          ),
-                          value: 'standard',
-                        },
-                        {
-                          label: $t(
-                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE.EXPANDED_BUBBLE'
-                          ),
-                          value: 'expanded_bubble',
-                        },
-                      ]"
-                    />
-                  </div>
-                </div>
-              </SettingsFieldSection>
-
-              <SettingsFieldSection
-                :label="
-                  $t(
-                    'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_LAUNCHER_TITLE.LABEL'
-                  )
+                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_DOMAIN.LABEL')
                 "
               >
                 <woot-input
-                  v-model="widgetBubbleLauncherTitle"
+                  v-model="channelWebsiteUrl"
+                  class="[&>input]:!mb-0"
                   :placeholder="
                     $t(
-                      'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_LAUNCHER_TITLE.PLACE_HOLDER'
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_DOMAIN.PLACEHOLDER'
                     )
                   "
-                  class="[&>input]:!mb-0"
                 />
               </SettingsFieldSection>
+
               <SettingsFieldSection
-                :label="$t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.TITLE')"
-                :help-text="
-                  $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.HELP_TEXT')
-                "
+                v-if="isAWhatsAppChannel"
+                :label="$t('INBOX_MGMT.ADD.WHATSAPP.PROVIDERS.LABEL')"
+              >
+                <input
+                  v-model="whatsAppAPIProviderName"
+                  type="text"
+                  disabled
+                  class="!mb-0"
+                />
+              </SettingsFieldSection>
+
+              <SettingsFieldSection
+                :label="$t('INBOX_MGMT.HELP_CENTER.LABEL')"
+                :help-text="$t('INBOX_MGMT.HELP_CENTER.SUB_TEXT')"
               >
                 <ChoiceSelect
-                  v-model="replyTime"
+                  v-model="selectedPortalSlug"
                   class="w-fit"
-                  :aria-label="
-                    $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.TITLE')
-                  "
+                  :aria-label="$t('INBOX_MGMT.HELP_CENTER.LABEL')"
+                  :placeholder="$t('INBOX_MGMT.HELP_CENTER.PLACEHOLDER')"
                   :options="[
-                    {
-                      value: 'in_a_few_minutes',
-                      label: $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_FEW_MINUTES'
-                      ),
-                    },
-                    {
-                      value: 'in_a_few_hours',
-                      label: $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_FEW_HOURS'
-                      ),
-                    },
-                    {
-                      value: 'in_a_day',
-                      label: $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_DAY'
-                      ),
-                    },
+                    { value: '', label: $t('INBOX_MGMT.HELP_CENTER.NONE') },
+                    ...portals.map(p => ({ value: p.slug, label: p.name })),
                   ]"
                 />
               </SettingsFieldSection>
 
               <SettingsFieldSection
-                :label="$t('INBOX_MGMT.FEATURES.LABEL')"
-                class="[&>div]:!items-start [&>div>label]:mt-2"
-              >
-                <div class="flex flex-col gap-1 items-start">
-                  <div class="flex gap-2 pt-2 py-0.5">
-                    <input
-                      v-model="selectedFeatureFlags"
-                      type="checkbox"
-                      value="attachments"
-                      @input="handleFeatureFlag"
-                    />
-                    <label for="attachments">
-                      {{ $t('INBOX_MGMT.FEATURES.DISPLAY_FILE_PICKER') }}
-                    </label>
-                  </div>
-                  <div class="flex gap-2 py-0.5">
-                    <input
-                      v-model="selectedFeatureFlags"
-                      type="checkbox"
-                      value="emoji_picker"
-                      @input="handleFeatureFlag"
-                    />
-                    <label for="emoji_picker">
-                      {{ $t('INBOX_MGMT.FEATURES.DISPLAY_EMOJI_PICKER') }}
-                    </label>
-                  </div>
-                  <div class="flex gap-2 py-0.5">
-                    <input
-                      v-model="selectedFeatureFlags"
-                      type="checkbox"
-                      value="end_conversation"
-                      @input="handleFeatureFlag"
-                    />
-                    <label for="end_conversation">
-                      {{ $t('INBOX_MGMT.FEATURES.ALLOW_END_CONVERSATION') }}
-                    </label>
-                  </div>
-                  <div class="flex gap-2 py-0.5">
-                    <input
-                      v-model="selectedFeatureFlags"
-                      type="checkbox"
-                      value="use_inbox_avatar_for_bot"
-                      @input="handleFeatureFlag"
-                    />
-                    <label for="use_inbox_avatar_for_bot">
-                      {{ $t('INBOX_MGMT.FEATURES.USE_INBOX_AVATAR_FOR_BOT') }}
-                    </label>
-                  </div>
-                </div>
-              </SettingsFieldSection>
-            </SettingsAccordion>
-
-            <SettingsAccordion
-              :title="$t('INBOX_MGMT.CHANNEL_PREFERENCES')"
-              class="mt-6"
-            >
-              <SettingsToggleSection
-                v-model="greetingEnabled"
-                :header="
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_TOGGLE.LABEL'
-                  )
+                v-if="canLocktoSingleConversation"
+                :label="
+                  $t('INBOX_MGMT.SETTINGS_POPUP.LOCK_TO_SINGLE_CONVERSATION')
                 "
-                :description="
-                  $t(
-                    'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_TOGGLE.HELP_TEXT'
-                  )
-                "
+                class="[&>div>div]:justify-end [&>div>div]:flex lg:[&>div:first-child]:h-12 [&>div:first-child]:h-16"
               >
-                <template v-if="greetingEnabled" #editor>
-                  <GreetingsEditor
-                    v-model="greetingMessage"
-                    :label="
-                      $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_MESSAGE.LABEL'
-                      )
-                    "
-                    :placeholder="
-                      $t(
-                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_MESSAGE.PLACEHOLDER'
-                      )
-                    "
-                    :richtext="!textAreaChannels"
+                <template #extra>
+                  <LockToSingleConversationPreview
+                    :lock-to-single-conversation="locktoSingleConversation"
+                    @update="toggleLockToSingleConversation"
                   />
                 </template>
-              </SettingsToggleSection>
+              </SettingsFieldSection>
 
-              <SettingsToggleSection
+              <SettingsFieldSection
+                v-if="isAWebWidgetInbox || isAnEmailChannel"
+                :label="$t('INBOX_MGMT.EDIT.SENDER_NAME_SECTION.TITLE')"
+                class="[&>div>div]:justify-end [&>div>div]:flex lg:[&>div:first-child]:h-12 [&>div:first-child]:h-16"
+              >
+                <NextButton
+                  v-if="canManage && !showBusinessNameInput"
+                  ghost
+                  blue
+                  sm
+                  :label="
+                    $t(
+                      'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.BUTTON_TEXT'
+                    )
+                  "
+                  @click="onClickShowBusinessNameInput"
+                />
+
+                <div
+                  v-if="showBusinessNameInput"
+                  v-on-clickaway="hideBusinessNameInput"
+                  class="flex justify-end gap-2 w-full"
+                >
+                  <input
+                    ref="businessNameInput"
+                    v-model="businessName"
+                    :placeholder="
+                      $t(
+                        'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.PLACEHOLDER'
+                      )
+                    "
+                    class="!mb-0"
+                    type="text"
+                  />
+                  <NextButton
+                    :label="
+                      $t(
+                        'INBOX_MGMT.EDIT.SENDER_NAME_SECTION.BUSINESS_NAME.SAVE_BUTTON_TEXT'
+                      )
+                    "
+                    class="flex-shrink-0"
+                    @click="updateInbox"
+                  />
+                </div>
+
+                <template #extra>
+                  <SenderNameExamplePreview
+                    :sender-name-type="senderNameType"
+                    :business-name="businessName"
+                    :is-website-channel="isAWebWidgetInbox"
+                    @update="toggleSenderNameType"
+                  />
+                </template>
+              </SettingsFieldSection>
+
+              <SettingsAccordion
                 v-if="isAWebWidgetInbox"
-                v-model="emailCollectEnabled"
-                :header="
-                  $t('INBOX_MGMT.SETTINGS_POPUP.ENABLE_EMAIL_COLLECT_BOX')
-                "
-                :description="
-                  $t(
-                    'INBOX_MGMT.SETTINGS_POPUP.ENABLE_EMAIL_COLLECT_BOX_SUB_TEXT'
-                  )
-                "
-              />
+                :title="$t('INBOX_MGMT.WIDGET_FEATURES')"
+                class="mt-6"
+              >
+                <SettingsFieldSection
+                  :label="
+                    $t(
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TITLE.LABEL'
+                    )
+                  "
+                >
+                  <woot-input
+                    v-model="channelWelcomeTitle"
+                    class="[&>input]:!mb-0"
+                    :placeholder="
+                      $t(
+                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TITLE.PLACEHOLDER'
+                      )
+                    "
+                  />
+                </SettingsFieldSection>
 
-              <SettingsToggleSection
-                v-if="isAWebWidgetInbox"
-                v-model="allowMessagesAfterResolved"
-                :header="
-                  $t('INBOX_MGMT.SETTINGS_POPUP.ALLOW_MESSAGES_AFTER_RESOLVED')
-                "
-                :description="
-                  $t(
-                    'INBOX_MGMT.SETTINGS_POPUP.ALLOW_MESSAGES_AFTER_RESOLVED_SUB_TEXT'
-                  )
-                "
-              />
+                <SettingsFieldSection
+                  :label="
+                    $t(
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TAGLINE.LABEL'
+                    )
+                  "
+                  class="[&>div]:!items-start [&>div>label]:mt-1"
+                >
+                  <Editor
+                    v-model="channelWelcomeTagline"
+                    :placeholder="
+                      $t(
+                        'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_WELCOME_TAGLINE.PLACEHOLDER'
+                      )
+                    "
+                    :max-length="255"
+                    channel-type="Context::InboxSettings"
+                  />
+                </SettingsFieldSection>
 
-              <SettingsToggleSection
-                v-if="isAWebWidgetInbox && showContinuityToggle"
-                v-model="continuityViaEmail"
-                :header="
-                  $t('INBOX_MGMT.SETTINGS_POPUP.ENABLE_CONTINUITY_VIA_EMAIL')
-                "
-                :description="continuityDescription"
-                :hide-toggle="isContinuityDisabled"
-                :class="
-                  isContinuityDisabled ? 'cursor-not-allowed opacity-50' : ''
-                "
-              />
-            </SettingsAccordion>
+                <SettingsFieldSection
+                  :label="
+                    $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.WIDGET_COLOR.LABEL')
+                  "
+                >
+                  <div class="justify-start">
+                    <ColorPicker v-model="inbox.widget_color" />
+                  </div>
+                </SettingsFieldSection>
+                <SettingsFieldSection
+                  :label="
+                    $t('INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE')
+                  "
+                >
+                  <div class="flex items-center gap-6">
+                    <div class="flex items-center gap-2">
+                      <label
+                        for="widget-bubble-position"
+                        class="text-n-slate-11 text-heading-3"
+                      >
+                        {{
+                          $t(
+                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION_LABEL'
+                          )
+                        }}
+                      </label>
+                      <ChoiceSelect
+                        v-model="widgetBubblePosition"
+                        class="w-fit"
+                        trigger-id="widget-bubble-position"
+                        :aria-label="
+                          $t(
+                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION_LABEL'
+                          )
+                        "
+                        :options="[
+                          {
+                            label: $t(
+                              'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION.LEFT'
+                            ),
+                            value: 'left',
+                          },
+                          {
+                            label: $t(
+                              'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_POSITION.RIGHT'
+                            ),
+                            value: 'right',
+                          },
+                        ]"
+                      />
+                    </div>
+                    <div class="h-3 w-px bg-n-weak rounded-lg" />
+                    <div class="flex items-center gap-2">
+                      <label
+                        for="widget-bubble-type"
+                        class="text-n-slate-11 text-heading-3"
+                      >
+                        {{
+                          $t(
+                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE_LABEL'
+                          )
+                        }}
+                      </label>
+                      <ChoiceSelect
+                        v-model="widgetBubbleType"
+                        class="w-fit"
+                        trigger-id="widget-bubble-type"
+                        :aria-label="
+                          $t(
+                            'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE_LABEL'
+                          )
+                        "
+                        :options="[
+                          {
+                            label: $t(
+                              'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE.STANDARD'
+                            ),
+                            value: 'standard',
+                          },
+                          {
+                            label: $t(
+                              'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_TYPE.EXPANDED_BUBBLE'
+                            ),
+                            value: 'expanded_bubble',
+                          },
+                        ]"
+                      />
+                    </div>
+                  </div>
+                </SettingsFieldSection>
+
+                <SettingsFieldSection
+                  :label="
+                    $t(
+                      'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_LAUNCHER_TITLE.LABEL'
+                    )
+                  "
+                >
+                  <woot-input
+                    v-model="widgetBubbleLauncherTitle"
+                    :placeholder="
+                      $t(
+                        'INBOX_MGMT.WIDGET_BUILDER.WIDGET_OPTIONS.WIDGET_BUBBLE_LAUNCHER_TITLE.PLACE_HOLDER'
+                      )
+                    "
+                    class="[&>input]:!mb-0"
+                  />
+                </SettingsFieldSection>
+                <SettingsFieldSection
+                  :label="$t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.TITLE')"
+                  :help-text="
+                    $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.HELP_TEXT')
+                  "
+                >
+                  <ChoiceSelect
+                    v-model="replyTime"
+                    class="w-fit"
+                    :aria-label="
+                      $t('INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.TITLE')
+                    "
+                    :options="[
+                      {
+                        value: 'in_a_few_minutes',
+                        label: $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_FEW_MINUTES'
+                        ),
+                      },
+                      {
+                        value: 'in_a_few_hours',
+                        label: $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_FEW_HOURS'
+                        ),
+                      },
+                      {
+                        value: 'in_a_day',
+                        label: $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.REPLY_TIME.IN_A_DAY'
+                        ),
+                      },
+                    ]"
+                  />
+                </SettingsFieldSection>
+
+                <SettingsFieldSection
+                  :label="$t('INBOX_MGMT.FEATURES.LABEL')"
+                  class="[&>div]:!items-start [&>div>label]:mt-2"
+                >
+                  <div class="flex flex-col gap-1 items-start">
+                    <div class="flex gap-2 pt-2 py-0.5">
+                      <input
+                        v-model="selectedFeatureFlags"
+                        type="checkbox"
+                        value="attachments"
+                        @input="handleFeatureFlag"
+                      />
+                      <label for="attachments">
+                        {{ $t('INBOX_MGMT.FEATURES.DISPLAY_FILE_PICKER') }}
+                      </label>
+                    </div>
+                    <div class="flex gap-2 py-0.5">
+                      <input
+                        v-model="selectedFeatureFlags"
+                        type="checkbox"
+                        value="emoji_picker"
+                        @input="handleFeatureFlag"
+                      />
+                      <label for="emoji_picker">
+                        {{ $t('INBOX_MGMT.FEATURES.DISPLAY_EMOJI_PICKER') }}
+                      </label>
+                    </div>
+                    <div class="flex gap-2 py-0.5">
+                      <input
+                        v-model="selectedFeatureFlags"
+                        type="checkbox"
+                        value="end_conversation"
+                        @input="handleFeatureFlag"
+                      />
+                      <label for="end_conversation">
+                        {{ $t('INBOX_MGMT.FEATURES.ALLOW_END_CONVERSATION') }}
+                      </label>
+                    </div>
+                    <div class="flex gap-2 py-0.5">
+                      <input
+                        v-model="selectedFeatureFlags"
+                        type="checkbox"
+                        value="use_inbox_avatar_for_bot"
+                        @input="handleFeatureFlag"
+                      />
+                      <label for="use_inbox_avatar_for_bot">
+                        {{ $t('INBOX_MGMT.FEATURES.USE_INBOX_AVATAR_FOR_BOT') }}
+                      </label>
+                    </div>
+                  </div>
+                </SettingsFieldSection>
+              </SettingsAccordion>
+
+              <SettingsAccordion
+                :title="$t('INBOX_MGMT.CHANNEL_PREFERENCES')"
+                class="mt-6"
+              >
+                <SettingsToggleSection
+                  v-model="greetingEnabled"
+                  :header="
+                    $t(
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_TOGGLE.LABEL'
+                    )
+                  "
+                  :description="
+                    $t(
+                      'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_TOGGLE.HELP_TEXT'
+                    )
+                  "
+                >
+                  <template v-if="greetingEnabled" #editor>
+                    <GreetingsEditor
+                      v-model="greetingMessage"
+                      :label="
+                        $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_MESSAGE.LABEL'
+                        )
+                      "
+                      :placeholder="
+                        $t(
+                          'INBOX_MGMT.ADD.WEBSITE_CHANNEL.CHANNEL_GREETING_MESSAGE.PLACEHOLDER'
+                        )
+                      "
+                      :richtext="!textAreaChannels"
+                    />
+                  </template>
+                </SettingsToggleSection>
+
+                <SettingsToggleSection
+                  v-if="isAWebWidgetInbox"
+                  v-model="emailCollectEnabled"
+                  :header="
+                    $t('INBOX_MGMT.SETTINGS_POPUP.ENABLE_EMAIL_COLLECT_BOX')
+                  "
+                  :description="
+                    $t(
+                      'INBOX_MGMT.SETTINGS_POPUP.ENABLE_EMAIL_COLLECT_BOX_SUB_TEXT'
+                    )
+                  "
+                />
+
+                <SettingsToggleSection
+                  v-if="isAWebWidgetInbox"
+                  v-model="allowMessagesAfterResolved"
+                  :header="
+                    $t(
+                      'INBOX_MGMT.SETTINGS_POPUP.ALLOW_MESSAGES_AFTER_RESOLVED'
+                    )
+                  "
+                  :description="
+                    $t(
+                      'INBOX_MGMT.SETTINGS_POPUP.ALLOW_MESSAGES_AFTER_RESOLVED_SUB_TEXT'
+                    )
+                  "
+                />
+
+                <SettingsToggleSection
+                  v-if="isAWebWidgetInbox && showContinuityToggle"
+                  v-model="continuityViaEmail"
+                  :header="
+                    $t('INBOX_MGMT.SETTINGS_POPUP.ENABLE_CONTINUITY_VIA_EMAIL')
+                  "
+                  :description="continuityDescription"
+                  :hide-toggle="isContinuityDisabled"
+                  :class="
+                    isContinuityDisabled ? 'cursor-not-allowed opacity-50' : ''
+                  "
+                />
+              </SettingsAccordion>
+
+              <div
+                v-if="canManage"
+                class="w-full flex justify-end items-center py-4 mt-2"
+              >
+                <NextButton
+                  v-if="isAPIInbox"
+                  type="submit"
+                  :disabled="v$.webhookUrl.$invalid"
+                  :label="$t('INBOX_MGMT.SETTINGS_POPUP.UPDATE')"
+                  :is-loading="uiFlags.isUpdating"
+                  @click="updateInbox"
+                />
+                <NextButton
+                  v-else
+                  type="submit"
+                  :disabled="v$.$invalid"
+                  :label="$t('INBOX_MGMT.SETTINGS_POPUP.UPDATE')"
+                  :is-loading="uiFlags.isUpdating"
+                  @click="updateInbox"
+                />
+              </div>
+            </div>
 
             <div
-              v-if="canManage"
-              class="w-full flex justify-end items-center py-4 mt-2"
+              v-if="isAWebWidgetInbox"
+              class="flex-1 sticky top-4 self-start max-w-lg flex-shrink-0 w-full min-w-0"
             >
-              <NextButton
-                v-if="isAPIInbox"
-                type="submit"
-                :disabled="v$.webhookUrl.$invalid"
-                :label="$t('INBOX_MGMT.SETTINGS_POPUP.UPDATE')"
-                :is-loading="uiFlags.isUpdating"
-                @click="updateInbox"
-              />
-              <NextButton
-                v-else
-                type="submit"
-                :disabled="v$.$invalid"
-                :label="$t('INBOX_MGMT.SETTINGS_POPUP.UPDATE')"
-                :is-loading="uiFlags.isUpdating"
-                @click="updateInbox"
-              />
+              <div
+                class="flex flex-col outline -outline-offset-1 outline-1 outline-n-weak w-full px-3 pt-3 pb-8 bg-n-surface-1 rounded-2xl min-h-[45rem] overflow-hidden"
+              >
+                <Widget
+                  :welcome-heading="channelWelcomeTitle"
+                  :welcome-tagline="channelWelcomeTagline"
+                  :website-name="selectedInboxName"
+                  :logo="avatarUrl"
+                  is-online
+                  :reply-time="replyTime"
+                  :color="inbox.widget_color"
+                  :widget-bubble-position="widgetBubblePosition"
+                  :widget-bubble-launcher-title="widgetBubbleLauncherTitle"
+                  :widget-bubble-type="widgetBubbleType"
+                  :web-widget-script="inbox.web_widget_script"
+                />
+              </div>
             </div>
           </div>
 
+          <div v-if="mostraAba('connection')" class="mx-6 max-w-4xl">
+            <ConnectionPage :key="inbox.id" :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('ligacoes')" class="mx-6 max-w-4xl">
+            <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('collaborators')" class="mx-6 max-w-4xl">
+            <CollaboratorsPage :inbox="inbox" />
+          </div>
           <div
-            v-if="isAWebWidgetInbox"
-            class="flex-1 sticky top-4 self-start max-w-lg flex-shrink-0 w-full min-w-0"
+            v-if="mostraAba('configuration')"
+            class="mx-6"
+            :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
           >
-            <div
-              class="flex flex-col outline -outline-offset-1 outline-1 outline-n-weak w-full px-3 pt-3 pb-8 bg-n-surface-1 rounded-2xl min-h-[45rem] overflow-hidden"
-            >
-              <Widget
-                :welcome-heading="channelWelcomeTitle"
-                :welcome-tagline="channelWelcomeTagline"
-                :website-name="selectedInboxName"
-                :logo="avatarUrl"
-                is-online
-                :reply-time="replyTime"
-                :color="inbox.widget_color"
-                :widget-bubble-position="widgetBubblePosition"
-                :widget-bubble-launcher-title="widgetBubbleLauncherTitle"
-                :widget-bubble-type="widgetBubbleType"
-                :web-widget-script="inbox.web_widget_script"
-              />
-            </div>
+            <BandwidthConfiguration
+              v-if="isBandwidthInbox"
+              :key="inbox.id"
+              :inbox="inbox"
+            />
+            <ConfigurationPage v-else :inbox="inbox" />
           </div>
-        </div>
-
-        <div v-if="selectedTabKey === 'connection'" class="mx-6 max-w-4xl">
-          <ConnectionPage :key="inbox.id" :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'ligacoes'" class="mx-6 max-w-4xl">
-          <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'collaborators'" class="mx-6 max-w-4xl">
-          <CollaboratorsPage :inbox="inbox" />
-        </div>
-        <div
-          v-if="selectedTabKey === 'configuration'"
-          class="mx-6"
-          :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
-        >
-          <BandwidthConfiguration
-            v-if="isBandwidthInbox"
-            :key="inbox.id"
+          <div v-if="mostraAba('voice-configuration')" class="mx-6 max-w-4xl">
+            <VoiceConfigurationPage
+              :inbox="inbox"
+              @open-business-hours="irParaAba('business-hours')"
+            />
+          </div>
+          <div v-if="mostraAba('calls-configuration')" class="mx-6 max-w-4xl">
+            <WhatsappCallingPage
+              :inbox="inbox"
+              @open-business-hours="irParaAba('business-hours')"
+            />
+          </div>
+          <div v-if="mostraAba('whatsapp-api')" class="mx-6 max-w-4xl">
+            <WhatsappHybridPage :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('csat')">
+            <CustomerSatisfactionPage :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('pre-chat-form')">
+            <PreChatFormSettings :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('business-hours')">
+            <HorarioDoCanal v-if="isHorarioUnicoCaixa" :inbox="inbox" />
+            <WeeklyAvailability v-else :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('bot-configuration')">
+            <AbaAgenteDeIa v-if="agenteIaPorCaixa" :inbox="inbox" />
+            <BotConfiguration v-else :inbox="inbox" />
+          </div>
+          <div v-if="mostraAba('whatsapp-health')">
+            <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
+            <WhatsappSwitchAccount
+              :inbox="inbox"
+              :health-data="healthData"
+              @switched="onWhatsAppAccountSwitched"
+            />
+            <AccountHealth
+              :health-data="healthData"
+              :health-error="healthError"
+              :is-embedded-signup="isEmbeddedSignupWhatsApp"
+              :is-registering-webhook="isRegisteringWebhook"
+              @register-webhook="registerWebhook"
+              @go-to-configuration="goToWhatsAppConfiguration"
+            />
+          </div>
+          <div v-if="mostraAba('twilio-health')">
+            <TwilioHealth
+              :health-data="healthData"
+              :is-loading="isLoadingHealth"
+              :error="healthErrorMessage"
+              :is-registering-webhook="isRegisteringWebhook"
+              @register-webhook="registerWebhook"
+            />
+          </div>
+          <WhatsappManualMigrationDialog
+            v-if="showWhatsAppManualMigration"
+            ref="whatsappManualMigrationDialog"
             :inbox="inbox"
+            :is-loading="isTransferringWhatsAppToManual"
+            @reconnect="transferWhatsAppToManualSetup"
           />
-          <ConfigurationPage v-else :inbox="inbox" />
-        </div>
-        <div
-          v-if="selectedTabKey === 'voice-configuration'"
-          class="mx-6 max-w-4xl"
-        >
-          <VoiceConfigurationPage
-            :inbox="inbox"
-            @open-business-hours="
-              onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))
-            "
-          />
-        </div>
-        <div
-          v-if="selectedTabKey === 'calls-configuration'"
-          class="mx-6 max-w-4xl"
-        >
-          <WhatsappCallingPage
-            :inbox="inbox"
-            @open-business-hours="
-              onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))
-            "
-          />
-        </div>
-        <div v-if="selectedTabKey === 'whatsapp-api'" class="mx-6 max-w-4xl">
-          <WhatsappHybridPage :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'csat'">
-          <CustomerSatisfactionPage :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'pre-chat-form'">
-          <PreChatFormSettings :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'business-hours'">
-          <HorarioDoCanal v-if="isHorarioUnicoCaixa" :inbox="inbox" />
-          <WeeklyAvailability v-else :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'bot-configuration'">
-          <AbaAgenteDeIa v-if="agenteIaPorCaixa" :inbox="inbox" />
-          <BotConfiguration v-else :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'whatsapp-health'">
-          <!-- chat#1217: trocar a caixa de conta do WhatsApp sem perder a caixa -->
-          <WhatsappSwitchAccount
-            :inbox="inbox"
-            :health-data="healthData"
-            @switched="onWhatsAppAccountSwitched"
-          />
-          <AccountHealth
-            :health-data="healthData"
-            :health-error="healthError"
-            :is-embedded-signup="isEmbeddedSignupWhatsApp"
-            :is-registering-webhook="isRegisteringWebhook"
-            @register-webhook="registerWebhook"
-            @go-to-configuration="goToWhatsAppConfiguration"
-          />
-        </div>
-        <div v-if="selectedTabKey === 'twilio-health'">
-          <TwilioHealth
-            :health-data="healthData"
-            :is-loading="isLoadingHealth"
-            :error="healthErrorMessage"
-            :is-registering-webhook="isRegisteringWebhook"
-            @register-webhook="registerWebhook"
-          />
-        </div>
-        <WhatsappManualMigrationDialog
-          v-if="showWhatsAppManualMigration"
-          ref="whatsappManualMigrationDialog"
-          :inbox="inbox"
-          :is-loading="isTransferringWhatsAppToManual"
-          @reconnect="transferWhatsAppToManualSetup"
-        />
+        </component>
       </div>
     </section>
   </div>

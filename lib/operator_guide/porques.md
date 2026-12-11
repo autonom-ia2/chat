@@ -57,6 +57,16 @@
 - passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Toque no canal; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
 - gotchas: a rota usa `:tab?`; abas como `configuration`, `collaborators`, `business-hours` e `inbox-settings` aparecem conforme o tipo de canal.
 
+### ver_como_o_canal_esta
+- titulo: Ver como um canal está e o que ajustar nele
+- leitura: caixas
+- rota: settings_inbox_show
+- intent: Este canal está funcionando?; Por que este WhatsApp não recebe mensagens?; Onde ajusto quem atende, o horário ou as ligações deste canal?; Como volto para a lista de canais?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal
+- pre_requisitos: canal já criado; resolver um problema pede editar Caixas de entrada (ou integrações, para entrar de novo no Instagram, Facebook ou e-mail)
+- passos: 1. Abra Configurações > Canais de atendimento e toque no canal; 2. O topo escuro mostra o tipo, o nome, o número e o selo (Funcionando, Desconectado, Precisa entrar de novo, Falta conectar, Bloqueado ou Em conserto); 3. Se algo parou, o cartão branco no topo diz o que aconteceu e traz o botão que resolve; 4. A Visão geral diz se o canal está funcionando e mostra a conexão; 5. No menu à esquerda (no celular, nas pílulas), escolha a parte: Quem atende, Horário e mensagens, Ligações, Depois de 24 horas, No seu site ou Mais ajustes.
+- gotchas: só com a flag canal_conectado_novo; desligada, a tela é a de abas de sempre; as partes só aparecem quando o canal tem o que mostrar nelas; um ponto vermelho no menu marca a parte que precisa de você, âmbar quando a nossa equipe está consertando; links antigos de aba (como `connection`) abrem a parte certa; Ver as conversas, no topo, abre as conversas do canal; se o canal foi apagado, a tela diz que ele não existe mais e leva de volta à lista.
+
 ### atender_ligacao_pelo_painel
 - titulo: Atender ligação do WhatsApp pelo painel
 - leitura: caixas

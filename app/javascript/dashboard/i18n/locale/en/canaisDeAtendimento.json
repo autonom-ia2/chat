@@ -648,6 +648,63 @@
           "APOIO_DOIS": "The channel is created. The block needs to be solved and who answers needs to be chosen."
         }
       }
+    },
+    "CANAL": {
+      "MENU": {
+        "ROTULO": "Channel sections",
+        "PONTO_VERMELHO": "needs you",
+        "PONTO_AMBAR": "our team is fixing it"
+      },
+      "PARTES": {
+        "visao-geral": {
+          "NOME": "Overview",
+          "DESCRICAO": "Status and summary"
+        },
+        "quem-atende": {
+          "NOME": "Who answers",
+          "DESCRICAO": "AI agent and people"
+        },
+        "horario": {
+          "NOME": "Hours and messages",
+          "DESCRICAO": "When you answer and automatic replies"
+        },
+        "ligacoes": {
+          "NOME": "Calls",
+          "DESCRICAO": "Answer from the dashboard"
+        },
+        "depois-de-24-horas": {
+          "NOME": "After 24 hours",
+          "DESCRICAO": "Reply from the phone"
+        },
+        "no-seu-site": {
+          "NOME": "On your website",
+          "DESCRICAO": "The chat on your website"
+        },
+        "mais-ajustes": {
+          "NOME": "More settings",
+          "DESCRICAO": "Name, conversations and technical"
+        }
+      },
+      "VISAO": {
+        "TITULO": "Overview",
+        "FRASE": "How this channel is doing and what it does.",
+        "FUNCIONANDO": "It is working",
+        "FUNCIONANDO_APOIO": "Customer messages arrive here in the dashboard.",
+        "RESUMO": "What you can adjust in this channel"
+      },
+      "CARREGANDO": "Loading the channel",
+      "NAO_ABRIU": {
+        "TITULO": "We could not open this channel right now",
+        "TEXTO": "Nothing was changed in the channel. Tap Load again to see how it is.",
+        "BOTAO": "Load again"
+      },
+      "NAO_EXISTE": {
+        "TITULO": "This channel no longer exists",
+        "TEXTO": "It was deleted or the address is wrong. Your other channels are still on the list.",
+        "BOTAO": "See my channels"
+      },
+      "VER_CONVERSAS": "View conversations",
+      "ABRINDO": "Opening the sign-in page…"
     }
   }
 }
