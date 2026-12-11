@@ -5,7 +5,7 @@
 // pode faltar é o cadastro do número que a Meta ainda pede: quem conectou pelo Facebook conclui aqui mesmo, entrando com o
 // Facebook de novo (a mesma reautorização das configurações do canal); quem conectou com os dados da Meta não tem como
 // concluir sozinho, e o botão principal é o suporte. A Twilio tem a tela própria, com o endereço para colar no painel de lá.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
@@ -253,11 +253,17 @@ const esperar = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
+// Quem saiu da tela no meio das tentativas não continua buscando a lista (nem a da conta para onde foi).
+let saiu = false;
+onUnmounted(() => {
+  saiu = true;
+});
 const atualizarLista = async () => {
   cadastro.value = 'concluindo';
   for (let tentativa = 0; tentativa <= NOVAS_TENTATIVAS; tentativa += 1) {
     // eslint-disable-next-line no-await-in-loop
     if (tentativa) await esperar(ENTRE_TENTATIVAS);
+    if (saiu) return;
     // eslint-disable-next-line no-await-in-loop
     if (await store.dispatch('inboxes/get')) {
       cadastro.value = concluiAqui.value ? 'ainda-pede' : 'parado';
