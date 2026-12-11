@@ -27,10 +27,12 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   PRAZO = 40
   FOLGA = 5
   # Durante toda a espera, antes e depois da janela, a agente nunca fica mais de ~6 s calada, contados do fim da última
-  # fala dela (decisão do Rodrigo, 11/12). A fala chega 1,0 a 1,8 s depois do lembrete (prova de 11/12): o lembrete sai
-  # aos 4,5 s de linha calada. A Ponte conta a linha calada do último quadro tocado (Ponte#tocar) ou da fala do cliente.
+  # fala dela (decisão do Rodrigo, 11/12). A fala chega 1,0 a 1,8 s depois do lembrete (prova de 11/12) e o vigia olha a
+  # cada VOLTA s: o lembrete sai aos 3,5 s de linha calada, e a fala começa antes dos 6 s mesmo no pior caso. A Ponte
+  # conta a linha calada do último quadro tocado (Ponte#tocar) ou da fala do cliente.
   SILENCIO_MAX = 6
-  FALA_DEPOIS = 4.5
+  FALA_DEPOIS = 3.5
+  VOLTA = 0.5
   # O lembrete que cairia em cima do aviso da janela vira o próprio aviso, adiantado: as duas falas sairiam emendadas.
   PERTO_DA_JANELA = 2.5
   # No fim da ligação, quanto a Ponte ainda espera as ferramentas que estão rodando, antes do turno de depois. Enquanto
@@ -143,7 +145,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   # A cada meia volta: o que passou do teto e terminou é contado, e a espera de quem está dentro do teto ganha a fala.
   def vigiar_espera
     loop do
-      sleep 0.5
+      sleep VOLTA
       contar_as_tardias
       lembrar_a_espera
     end

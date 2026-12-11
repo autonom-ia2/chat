@@ -232,14 +232,14 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
 
     # Decisão do Rodrigo (11/12): nunca mais de ~6 s calada, antes e depois da janela, contados do fim da última fala.
     it 'a agente nunca fica mais de ~6 s calada: o lembrete sai a tempo de a fala (1,0 a 1,8 s depois) começar antes' do
-      expect(described_class::FALA_DEPOIS + 1.8).to be <= described_class::SILENCIO_MAX
+      expect(described_class::FALA_DEPOIS + described_class::VOLTA + 1.8).to be <= described_class::SILENCIO_MAX
 
       momentos = []
       allow(voz).to receive(:orientar) { momentos << host.agora }
       (1..80).each { |meio| no_segundo(meio * 0.5) }
 
       intervalos = [momentos.first, *momentos.each_cons(2).map { |antes, depois| depois - antes }]
-      expect(intervalos.max).to be <= described_class::FALA_DEPOIS + 0.5
+      expect(intervalos.max).to be <= described_class::FALA_DEPOIS + described_class::VOLTA
     end
 
     it 'a fala da agente zera a contagem: o lembrete conta do fim da última fala, não do lembrete anterior' do
