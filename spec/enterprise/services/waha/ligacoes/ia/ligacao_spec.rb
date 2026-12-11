@@ -127,16 +127,20 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(registro['tokens']['total']).to be <= orcamento::TETO
     expect(registro['cortes']['instrucao']).to be > 0
     expect(registro.to_json).not_to include('Detalhe', 'Regra')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(registro['tokens']['total'])
   end
 
   it 'com a flag do GPT-Live, a instrução que cabe fica inteira, e o registro diz isso' do
     account.enable_features!('agente_voz_live')
 
-    described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
+    sessao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
 
     registro = call.reload.meta[described_class::INSTRUCAO_DA_VOZ]
     expect(registro).to include('origem' => 'crua', 'cabe' => true, 'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
     expect(registro['tokens'].keys).to contain_exactly('instrucao', 'memoria', 'mensagens', 'fixo', 'reserva', 'total')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]).to eq(
+      'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(sessao[:instrucoes]), 'conferencia' => 10
+    )
   end
 
   # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.

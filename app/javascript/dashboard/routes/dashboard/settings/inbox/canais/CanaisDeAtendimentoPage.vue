@@ -11,7 +11,6 @@ import {
   usePermissionGranted,
 } from 'dashboard/composables/useCanManage';
 import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
-import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import { normalizar } from 'dashboard/helper/normalizarTexto';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -43,17 +42,12 @@ const uiFlags = useMapGetter('inboxes/getUIFlags');
 // (inbox_view) não tem botão: o cartão diz a quem pedir.
 const podeMexer = useCanManage('inbox_manage');
 const podeConectar = usePermissionGranted('inbox_manage');
+// Entrar de novo num canal que pediu login, o WhatsApp oficial inclusive: integration_manage, como o servidor pede para
+// reautorizar uma caixa que já existe. Sem o provider_config o login do oficial segue o cadastro incorporado (#3669, C1).
+// Quem não tem a chave lê no cartão a quem pedir.
 const podeEntrarPorIntegracao = usePermissionGranted(
   INTEGRATION_MANAGE_PERMISSION
 );
-const ehAdministrador = usePermissionGranted('administrator');
-// O WhatsApp oficial entra de novo pelo Facebook na tela do canal, e ela só mostra esse botão ao administrador (ela precisa
-// do provider_config, que a API só manda a ele). Para quem tem só integration_manage, o cartão diz a quem pedir.
-const podeEntrarNo = caixa =>
-  caixa?.channel_type === INBOX_TYPES.WHATSAPP
-    ? ehAdministrador.value
-    : podeEntrarPorIntegracao.value;
-
 const falhou = ref(false);
 // A Ajuda só aparece no erro depois da segunda tentativa: na primeira, "Carregar de novo" costuma resolver.
 const falhas = ref(0);
@@ -105,7 +99,9 @@ const naoResolveNada = computed(
 
 // O canal que mais precisa de quem está olhando e que essa pessoa consegue resolver: vai para o "Comece por aqui".
 const resolvePorAqui = (caixa, estado) =>
-  estado === ESTADOS.PEDE_LOGIN ? podeEntrarNo(caixa) : podeConectar.value;
+  estado === ESTADOS.PEDE_LOGIN
+    ? podeEntrarPorIntegracao.value
+    : podeConectar.value;
 const urgente = computed(() =>
   cartoes.value.find(
     ({ caixa, estado }) =>
@@ -379,7 +375,7 @@ const pedirApagar = (caixa, conserto) =>
             :caixa="urgente.caixa"
             :estado="urgente.estado"
             :pode-conectar="podeConectar"
-            :pode-entrar="podeEntrarNo(urgente.caixa)"
+            :pode-entrar="podeEntrarPorIntegracao"
             :agora="agora"
           />
         </template>
@@ -475,7 +471,7 @@ const pedirApagar = (caixa, conserto) =>
             :estado="item.estado"
             :pode-apagar="podeMexer"
             :pode-conectar="podeConectar"
-            :pode-entrar="podeEntrarNo(item.caixa)"
+            :pode-entrar="podeEntrarPorIntegracao"
             :aviso-no-cartao="!naoResolveNada"
             :em-destaque="urgente?.caixa.id === item.caixa.id"
             :agora="agora"
