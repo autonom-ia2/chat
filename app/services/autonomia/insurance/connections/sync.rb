@@ -147,10 +147,14 @@ class Autonomia::Insurance::Connections::Sync
         last_authenticated_at: Time.current,
         last_healthcheck_at: Time.current,
         last_error: ok ? nil : sanitize(payload['reason'].presence || "status #{status}"),
-        metadata: acompanhamento_do_status(@connection.metadata.to_h.merge(diagnostico(payload, ok)), status,
-                                           ok ? nil : payload['failure'])
+        metadata: metadata_do_status(payload, status, ok)
       )
     end
+  end
+
+  def metadata_do_status(payload, status, saudavel)
+    metadata = @connection.metadata.to_h.merge(diagnostico(payload, saudavel))
+    acompanhamento_do_status(metadata, status, saudavel ? nil : payload['failure'])
   end
 
   # Resposta sem prazo NÃO apaga o prazo gravado (auditoria da conexão, 05/11/2026, achado 9). O adapter
