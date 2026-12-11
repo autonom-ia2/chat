@@ -121,3 +121,22 @@ __pycache__/
 public/desempenho-vida-real*
 # Cache that `rake ruby_llm:refresh_models` writes next to the model registry
 config/llm_models.json.published.json
+
+# Segredos, chaves e certificados (saneamento #128, fase 2, criterio 2.3)
+.env.*
+credential*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+service-account*.json
+credentials*.json
+.secrets/
+.session-secret
+!.env.example
+!.env.sample
+!config/rds-ca-2019-root.pem
