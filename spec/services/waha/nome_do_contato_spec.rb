@@ -81,10 +81,26 @@ describe Waha::NomeDoContato do
         mensagem(message_type: :outgoing, content_attributes: { crm_follow_up_id: 1 })
         mensagem(message_type: :outgoing, private: true)
         mensagem(message_type: :activity)
-        contact.update!(name: 'Maria')
+        contact.update!(name: 'Maria', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
         mensagem
         mensagem(message_type: :outgoing)
       end.not_to have_enqueued_job(Waha::NomeDoContatoJob)
+    end
+
+    it 'nome que veio do WhatsApp: a mensagem do cliente agenda uma busca por dia; a da equipe, não' do
+      contact.update!(name: 'Mari', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
+
+      expect do
+        2.times { mensagem }
+        mensagem(message_type: :outgoing, sender: create(:user, account: account))
+      end.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id).once
+      expect(Redis::Alfred.ttl("waha:nome_do_contato:#{contact.id}")).to be_within(60).of(1.day.to_i)
+    end
+
+    it 'contato de antes do registro: a mensagem do cliente agenda uma busca, para registrar o perfil' do
+      contact.update!(name: 'Maria')
+
+      expect { mensagem }.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id)
     end
 
     it 'outras caixas não agendam' do
@@ -140,6 +156,41 @@ describe Waha::NomeDoContato do
       expect(contact.reload.name).to eq('Mari')
     end
 
+    it 'o nome automático registra o perfil' do
+      no_motor('name' => 'Maria da Agenda', 'pushname' => 'Mari')
+
+      buscar
+
+      expect(contact.reload.additional_attributes[Whatsapp::PerfilDoContato::NOME]).to eq('Mari')
+    end
+
+    it 'o número mudou de dono: o nome que veio do WhatsApp passa a ser o do perfil novo, e a agenda não conta' do
+      contact.update!(name: 'Mari', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
+      no_motor('name' => 'Mari', 'pushname' => 'Ana Souza')
+
+      expect { buscar }.to change { contact.reload.name }.to('Ana Souza')
+    end
+
+    it 'contato de antes do registro, com o nome igual ao perfil: registra e acompanha a próxima troca' do
+      contact.update!(name: 'Mari')
+      no_motor('pushname' => 'Mari')
+      buscar
+      Redis::Alfred.delete('waha:nome_do_contato:ritmo:s1')
+      no_motor('pushname' => 'Ana')
+
+      expect { buscar }.to change { contact.reload.name }.from('Mari').to('Ana')
+    end
+
+    it 'contato de antes do registro, com outro nome: o nome fica e a busca para' do
+      contact.update!(name: 'Dona Maria')
+      no_motor('pushname' => 'Mari')
+
+      buscar
+
+      expect(contact.reload.name).to eq('Dona Maria')
+      expect(described_class.acompanha_o_perfil?(contact)).to be(false)
+    end
+
     it 'nome escrito por pessoa enquanto o motor respondia não é trocado' do
       allow(client).to receive(:contact) do
         Contact.find(contact.id).update!(name: 'Dona Maria')
@@ -153,7 +204,7 @@ describe Waha::NomeDoContato do
 
     it 'nome escrito por pessoa antes do job nem consulta o motor' do
       no_motor('pushname' => 'Mari')
-      contact.update!(name: 'Dona Maria')
+      contact.update!(name: 'Dona Maria', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
 
       buscar
 
