@@ -8,7 +8,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 
 ### Ver os Primeiros passos
 - intent: Por onde eu comeco?; Onde vejo o que falta configurar na conta?; O que eu preciso fazer para a plataforma funcionar?; Cade a lista de primeiros passos?; Como sei se ja terminei a configuracao?
-- onde_fica: Configurações > Primeiros passos (o cartão em Sua empresa; e tambem a tela inicial da conta enquanto nao ha conversa aberta)
+- onde_fica: Configurações > Primeiros passos (o cartão no primeiro grupo da página; e tambem a tela inicial da conta enquanto nao ha conversa aberta)
 - rota: `first_steps` - `/app/accounts/:accountId/primeiros-passos`
 - gate: papel `administrator`
 - pre_requisitos: nenhum
