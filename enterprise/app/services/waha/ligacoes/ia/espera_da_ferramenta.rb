@@ -170,7 +170,7 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     texto = lembrete(espera, relogio - espera.desde)
     return if texto.nil?
 
-    @ultima_atividade = relogio
+    @ultima_atividade = @lembrou_em = relogio
     para_a_voz { |voz| voz.orientar(texto, lembrete: true) }
   end
 

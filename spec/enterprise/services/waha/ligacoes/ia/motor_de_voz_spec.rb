@@ -15,7 +15,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz do
 
   [described_class::Realtime, described_class::Live].each do |motor|
     it "#{motor.name.demodulize} atende a todos os pedidos da Ponte" do
-      pedidos = %i[configurar saudar saudou enviar_audio orientar interrompeu devolver seguir chegou ler fechar]
+      pedidos = %i[configurar saudar saudou enviar_audio orientar interrompeu devolver seguir esquecer_lembrete chegou ler fechar]
 
       expect(motor.new(conexao)).to respond_to(*pedidos)
       expect(motor).to respond_to(:endereco, :cabecalhos)

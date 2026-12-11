@@ -262,6 +262,16 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
                                      agent: agent)).to be_nil
     end
 
+    it 'no Live, a foto já descrita na chegada ainda passa pelo leitor de documento: vai ser aberta' do
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(true)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:ligada?).and_return(true)
+      descrita = anexar(mensagem, :image, 'ai_caption' => 'foto de uma CNH')
+      lida = anexar(mensagem, :image, Crm::Ai::LeitorDeDocumento::CHAVE => { 'tipo' => 'cnh' })
+
+      expect(described_class.a_abrir([descrita, lida], agent: agent, live: true)).to eq('uma foto')
+      expect(described_class.a_abrir([descrita], agent: agent)).to be_nil
+    end
+
     it 'o agente que não lê mídia não abre nada: sem aviso' do
       allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(false)
 

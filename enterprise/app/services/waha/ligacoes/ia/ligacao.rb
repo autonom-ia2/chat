@@ -151,7 +151,15 @@ class Waha::Ligacoes::Ia::Ligacao
     return Novas.new(mensagens: [], a_abrir: nil) if novas.empty?
 
     @vista = novas.last.id
-    Novas.new(mensagens: novas, a_abrir: Autonomia::Agents::Voz::ChegouNaLigacao.a_abrir(novas, agent: @agent))
+    Novas.new(mensagens: novas, a_abrir: a_abrir(novas))
+  end
+
+  # Sem saber o que abrir, a ponte só não avisa antes: as mensagens seguem para a leitura, que já passou do @vista.
+  def a_abrir(novas)
+    Autonomia::Agents::Voz::ChegouNaLigacao.a_abrir(novas, agent: @agent, live: live?)
+  rescue StandardError => e
+    Rails.logger.warn("[voz] não soube o que abrir call=#{@call.id} #{e.class}")
+    nil
   end
 
   # A leitura das mensagens novas: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e quando chegou a última

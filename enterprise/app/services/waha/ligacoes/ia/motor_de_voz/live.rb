@@ -116,6 +116,9 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
 
   def seguir; end
 
+  # No Live o lembrete não espera a vez (`orientar`): nada a esquecer.
+  def esquecer_lembrete; end
+
   # O que o cliente mandou no WhatsApp: o modelo fica sabendo, sem falar por causa disso (quem pede a fala é a Ponte).
   def chegou(itens)
     itens.flat_map { |item| Sessao.chegou(item) }.each { |mensagem| @conexao.enviar_json(mensagem) }

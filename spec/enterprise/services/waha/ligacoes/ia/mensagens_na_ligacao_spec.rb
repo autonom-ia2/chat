@@ -185,7 +185,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
   # #3711 — a leitura do documento leva até ~20 s: ela diz na hora que chegou e não deixa a linha calada enquanto lê.
   describe 'o que vai ser aberto (#3711)' do
-    let(:voz) { instance_double(Waha::Ligacoes::Ia::MotorDeVoz::Live, orientar: nil, chegou: nil) }
+    let(:voz) { instance_double(Waha::Ligacoes::Ia::MotorDeVoz::Live, orientar: nil, chegou: nil, esquecer_lembrete: nil) }
     let(:leitura) { Waha::Ligacoes::Ia::MensagensNaLigacao::Leitura }
 
     def esperas = ponte.send(:esperas)
@@ -207,22 +207,28 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
       expect(voz).to have_received(:orientar).with(described_class::VISTO).once
       expect(voz).to have_received(:orientar).twice
       expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'uma foto'))]).twice
+      # A leitura acabou: o lembrete que esperasse a vez na Realtime não toca depois do resultado.
+      expect(voz).to have_received(:esquecer_lembrete).once
       expect(esperas).to be_empty
     end
 
-    it 'com o cliente falando, só o contexto; a leitura segura o silêncio e a fala sai aos ~3,5 s de linha calada', :aggregate_failures do
-      allow(ligacao).to receive(:mensagens_novas).and_return(novas('um arquivo'), sem_novas)
+    it 'com o cliente falando, só o contexto; a fala sai aos ~3,5 s de linha calada, e o verso não repete', :aggregate_failures do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('um arquivo'), novas('um arquivo'), sem_novas)
       ponte.cliente_falando = true
+      primeira = true
       allow(ligacao).to receive(:ler) do
-        expect(ponte.send(:esperando_o_sistema?)).to be(true)
-        ponte.send(:lembrar_a_espera)
-        ponte.cliente_falando = false
-        travel described_class::FALA_DEPOIS.seconds
-        ponte.send(:lembrar_a_espera)
+        if primeira
+          primeira = false
+          expect(ponte.send(:esperando_o_sistema?)).to be(true)
+          ponte.send(:lembrar_a_espera)
+          ponte.cliente_falando = false
+          travel described_class::FALA_DEPOIS.seconds
+          ponte.send(:lembrar_a_espera)
+        end
         chegada
       end
 
-      voltas(1)
+      voltas(2)
 
       expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'um arquivo'))])
       expect(voz).not_to have_received(:orientar).with(format(leitura::CHEGOU, o_que: 'um arquivo'))
@@ -241,6 +247,38 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
       expect(voz).to have_received(:orientar).with(leitura::JANELA_PASSOU, lembrete: true).once
       expect(leitura::JANELA_PASSOU).to include('Sem falar em sistema, leitura')
+    end
+
+    it 'a frente leva 20 s para ser lida: o verso que chegou nesse meio tempo entra no comentário, sem ela pedir de novo' do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'), novas('uma foto'), sem_novas, sem_novas)
+      leituras = 0
+      allow(ligacao).to receive(:ler) do
+        expect(voz).not_to have_received(:orientar).with(described_class::VISTO)
+        travel 20.seconds if (leituras += 1) == 1
+        chegada
+      end
+
+      voltas(4)
+
+      expect(leituras).to eq(2)
+      expect(voz).to have_received(:orientar).with(described_class::VISTO).once
+    end
+
+    it 'com a agente falando a frase de espera, o comentário espera ela terminar em vez de se perder' do
+      allow(ligacao).to receive(:mensagens_novas).and_return(novas('uma foto'), sem_novas)
+      falando = false
+      allow(ponte.instance_variable_get(:@saida)).to receive(:tocando?) { falando }
+      allow(ligacao).to receive(:ler) do
+        falando = true
+        chegada
+      end
+
+      voltas(3)
+      expect(voz).not_to have_received(:orientar).with(described_class::VISTO)
+
+      falando = false
+      voltas(1)
+      expect(voz).to have_received(:orientar).with(described_class::VISTO).once
     end
 
     it 'a leitura que não trouxe nada não deixa a espera presa' do
