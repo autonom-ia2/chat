@@ -266,6 +266,69 @@ describe WhatsappHybrid::UnsupportedRecovery do
     expect(attributes['hybrid_recovery']).to eq('recovered')
   end
 
+  describe 'remetente @lid que o contato não tem guardado (#3751)' do
+    let(:lid) { '123456789@lid' }
+    let(:lid_url) { 'https://waha.test/api/hybrid-test/lids/123456789%40lid' }
+
+    def stub_lid(phone, status: 200)
+      stub_request(:get, lid_url).to_return(status: status, body: { 'lid' => lid, 'pn' => phone }.to_json,
+                                            headers: { 'Content-Type' => 'application/json' })
+    end
+
+    before { stub_engine(engine_message('id' => "false_#{lid}_#{web_id}", 'from' => lid)) }
+
+    it 'a sessão diz que o lid é o telefone do contato: recupera e guarda o lid no contato' do
+      stub_lid('5511937016094@c.us')
+
+      expect(attempt!).to eq(:done)
+
+      expect(attributes['hybrid_recovery']).to eq('recovered')
+      expect(contact.reload.custom_attributes).to include('waha_whatsapp_lid' => lid)
+      expect(contact.custom_attributes).not_to have_key('waha_whatsapp_chat_id')
+    end
+
+    it 'lid de outro telefone: fica com o aviso (mismatch) e não guarda nada' do
+      stub_lid('5511999990000@c.us')
+
+      attempt!
+
+      expect(attributes).to include('hybrid_recovery' => 'failed', 'hybrid_recovery_reason' => 'mismatch')
+      expect(contact.reload.custom_attributes).not_to have_key('waha_whatsapp_lid')
+    end
+
+    it 'a sessão não conhece o telefone do lid: fica com o aviso (mismatch)' do
+      stub_lid(nil)
+
+      attempt!
+
+      expect(attributes).to include('hybrid_recovery' => 'failed', 'hybrid_recovery_reason' => 'mismatch')
+    end
+
+    it 'a sessão não acha o lid (404): fica com o aviso (mismatch)' do
+      stub_request(:get, lid_url).to_return(status: 404, body: '{}', headers: { 'Content-Type' => 'application/json' })
+
+      attempt!
+
+      expect(attributes).to include('hybrid_recovery' => 'failed', 'hybrid_recovery_reason' => 'mismatch')
+    end
+
+    it 'lid já guardado no contato: não pergunta à sessão' do
+      contact.update!(custom_attributes: { 'waha_whatsapp_lid' => lid })
+
+      attempt!
+
+      expect(attributes['hybrid_recovery']).to eq('recovered')
+      expect(a_request(:get, lid_url)).not_to have_been_made
+    end
+
+    it 'motor sem resposta na consulta do lid: sobe o erro para o job tentar de novo, sem falhar a mensagem' do
+      stub_request(:get, lid_url).to_return(status: 502, body: '')
+
+      expect { attempt! }.to raise_error(Waha::Client::Error)
+      expect(attributes['hybrid_recovery']).to eq('pending')
+    end
+  end
+
   it 'sessão de outra caixa: nunca pergunta ao motor por ela (isolamento entre caixas)' do
     other_inbox = create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
     connection.update!(inbox: other_inbox, account: other_inbox.account)

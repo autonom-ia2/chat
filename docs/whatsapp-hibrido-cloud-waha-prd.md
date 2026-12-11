@@ -2112,15 +2112,19 @@ motor devolveu as 6 em `GET /api/{sessão}/chats/{número}@c.us/messages/{id}?do
 
 **Com a flag `whatsapp_hybrid_recovery` (PR 2, `feature_flags_ext_1`, desligada por padrão; o bit é a posição no `features.yml` quando entrar na main).**
 - O tipo `unknown` recebido vira a mesma bolha. Flag desligada, ou eco de saída: o caminho de hoje (só log).
-- Só recupera `unsupported.type` de mensagem nova: `hsm`, `interactive`, `button`, `list`, `template` e sem tipo
-  (erro 131060). Edição, reação, voto, fixar, `keep_in_chat` e os demais ficam com o aviso, sem job.
+- Só recupera `unsupported.type` de mensagem nova: `hsm`, `interactive`, `button`, `list`, `template`, `unknown`,
+  `album` e sem tipo. Em produção a Meta manda `unknown` no 131051 e no 131060, com modelo de outra empresa e texto
+  comum (#3751). Edição, reação, voto, fixar, `keep_in_chat` e os demais ficam com o aviso, sem job.
 - Só na caixa cuja conexão está conectada, com o mesmo número e o envio automático ligado (`Connection#routable?`).
 - A bolha nasce com `whatsapp_web_id` (id físico tirado do wamid) e `hybrid_recovery: pending`.
 - `WhatsappHybrid::RecoverUnsupportedJob` pergunta ao motor (pull) em 5 s, 15 s, 30 s, 1 min, 2 min, 5 min, 10 min e
   depois de 10 em 10 min, até 30 min do recebimento. Resposta sem mensagem, ou mensagem ainda sem nada legível, tenta
   de novo até o prazo.
 - Casamento: id igual, `fromMe: false`, remetente = contato da conversa, sessão da caixa, uma candidata só (a mesma
-  mensagem devolvida por mais de um chat conta uma vez).
+  mensagem devolvida por mais de um chat conta uma vez). O motor manda o remetente 1:1 em `@lid`, e o contato da Cloud
+  não tem o lid. Vale quando a sessão da caixa diz que o lid é o telefone do contato (`GET /api/{sessão}/lids/{lid}`,
+  o mesmo da ligação no híbrido, #3748). O lid provado fica guardado no contato (`waha_whatsapp_lid`; o chat id de
+  envio não muda). Sem resposta do motor, tenta de novo; lid de outro telefone ou desconhecido, `mismatch` (#3751).
 - Recuperada: a própria mensagem recebe o texto (título, corpo, rodapé e os botões numerados), perde `is_unsupported`,
   ganha `hybrid_recovery: recovered`, `recovered_via: web` e `hybrid_recovered_at` (UTC, no mesmo update; nunca o
   `updated_at`). Posição e horário não mudam. Imagem (ou outro arquivo) no cabeçalho do modelo não é baixada: grava

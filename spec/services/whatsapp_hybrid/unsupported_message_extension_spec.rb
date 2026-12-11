@@ -49,7 +49,7 @@ describe WhatsappHybrid::UnsupportedMessageExtension do
       expect(received.content_attributes).not_to have_key('unsupported_type')
     end
 
-    %w[interactive button list template].each do |type|
+    %w[interactive button list template unknown album].each do |type|
       it "#{type} é mensagem nova: nasce pendente" do
         expect(deliver(incoming.merge(unsupported: { type: type })).content_attributes['hybrid_recovery']).to eq('pending')
       end
