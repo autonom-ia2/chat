@@ -29,7 +29,7 @@ module Autonomia::Agents::Voz::DocumentoNaLigacao
           '"certeza", "leitura" nem "sistema". Confira só o que a venda usa, um por vez: CPF e placa, peça os dois ' \
           'últimos dígitos (da placa, os dois últimos caracteres) e compare; o nome, diga o primeiro nome e pergunte se ' \
           'está certo. Se não bater, não discuta nem leia o que veio: diga que anota do jeito que ele falar, peça o ' \
-          'número inteiro, devagar, e use o que ele disse. Chassi, RENAVAM e número da CNH, use sem pedir conferência. ' \
+          'número inteiro (ou o nome completo), devagar, e use o que ele disse. Chassi, RENAVAM e número da CNH, use sem pedir conferência. ' \
           'Nunca leia um número inteiro em voz alta. Dado com certeza baixa: não diga o que veio; peça que ele diga, ou, ' \
           'se for número longo, outra foto só dessa parte, uma vez só (se de novo não der, peça que ele leia o número ' \
           'em voz alta, devagar). Se não for o documento que você pediu, use o que serve e peça o que falta.',
