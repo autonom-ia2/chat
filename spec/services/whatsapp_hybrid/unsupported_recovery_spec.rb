@@ -287,6 +287,28 @@ describe WhatsappHybrid::UnsupportedRecovery do
       expect(contact.custom_attributes).not_to have_key('waha_whatsapp_chat_id')
     end
 
+    it 'celular brasileiro antigo: a sessão devolve o número sem o 9 e ainda é o contato' do
+      contact.update!(phone_number: '+5511987654321')
+      stub_request(:get, "https://waha.test/api/hybrid-test/chats/5511987654321@c.us/messages/#{web_id}?downloadMedia=false")
+        .to_return(status: 200, body: engine_message('id' => "false_#{lid}_#{web_id}", 'from' => lid).to_json,
+                   headers: { 'Content-Type' => 'application/json' })
+      stub_lid('551187654321@c.us')
+
+      attempt!
+
+      expect(attributes['hybrid_recovery']).to eq('recovered')
+    end
+
+    it 'guarda o lid sem apagar atributo que outro processo gravou no contato' do
+      stub_lid('5511937016094@c.us')
+      message
+      Contact.find(contact.id).update!(custom_attributes: { 'plano' => 'ouro' })
+
+      attempt!
+
+      expect(contact.reload.custom_attributes).to include('plano' => 'ouro', 'waha_whatsapp_lid' => lid)
+    end
+
     it 'lid de outro telefone: fica com o aviso (mismatch) e não guarda nada' do
       stub_lid('5511999990000@c.us')
 
@@ -325,6 +347,13 @@ describe WhatsappHybrid::UnsupportedRecovery do
       stub_request(:get, lid_url).to_return(status: 502, body: '')
 
       expect { attempt! }.to raise_error(Waha::Client::Error)
+      expect(attributes['hybrid_recovery']).to eq('pending')
+    end
+
+    it 'conexão caída na consulta do lid: vira Waha::Client::Timeout (passageiro para o job)' do
+      stub_request(:get, lid_url).to_raise(Errno::ECONNRESET)
+
+      expect { attempt! }.to raise_error(Waha::Client::Timeout)
       expect(attributes['hybrid_recovery']).to eq('pending')
     end
   end

@@ -32,8 +32,9 @@ class WhatsappHybrid::UnsupportedRecovery
 
   # `unsupported.type` de mensagem nova. Em produção a Meta manda `unknown` no 131051 e no 131060 (#3751: modelo de outra
   # empresa e texto comum); nil fica para o 131060 sem tipo. Edição, reação, voto, fixar e afins mexem numa mensagem que
-  # já existe: não viram bolha nova, então ficam com o aviso e sem job.
-  RECOVERABLE_TYPES = [nil, 'hsm', 'interactive', 'button', 'list', 'template', 'unknown', 'album'].freeze
+  # já existe: não viram bolha nova, então ficam com o aviso e sem job. `album` também fica: é o envelope das fotos, que
+  # não tem texto para ler (recuperar só falharia e passaria a conversa).
+  RECOVERABLE_TYPES = [nil, 'hsm', 'interactive', 'button', 'list', 'template', 'unknown'].freeze
 
   DEADLINE = 30.minutes
   RETRY_DELAYS = [5.seconds, 15.seconds, 30.seconds, 1.minute, 2.minutes, 5.minutes, 10.minutes].freeze
@@ -83,7 +84,7 @@ class WhatsappHybrid::UnsupportedRecovery
     candidates = fetch(connection)
     return :retry if candidates.empty?
 
-    settle(candidates)
+    settle(candidates, @sender)
   end
 
   # A bolha fica com o aviso. A IA não responde: o motivo vai ao evento do agente e, com a flag ligada, a conversa passa
@@ -117,16 +118,16 @@ class WhatsappHybrid::UnsupportedRecovery
 
   # Todas as que casam têm o mesmo id físico (`match?`). A mesma mensagem pode voltar por mais de um chat perguntado,
   # com o id composto diferente: conta uma vez por remetente. Dois remetentes diferentes com o mesmo id: ambígua.
-  def settle(candidates)
-    matches = candidates.select { |payload| match?(payload) }
+  def settle(candidates, sender)
+    matches = candidates.select { |payload| match?(payload, sender) }
                         .uniq { |payload| WhatsappHybrid::RecoverySender.normalized(payload['from']) }
     return fail!(matches.empty? ? 'mismatch' : 'ambiguous') unless matches.size == 1
 
     apply(WhatsappHybrid::RecoveredContent.from_payload(matches.first))
   end
 
-  def match?(payload)
-    payload['id'].to_s.split('_').last == web_id && payload['fromMe'] == false && @sender.contact?(payload['from'])
+  def match?(payload, sender)
+    payload['id'].to_s.split('_').last == web_id && payload['fromMe'] == false && sender.contact?(payload['from'])
   end
 
   # Conteúdo que ainda não chegou ao motor: tenta de novo até o prazo. Tipo que não lemos: falha já (fica o aviso).
