@@ -8,9 +8,9 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
   let(:arquivos) { {} }
-  let(:file) { double('attachment', attached?: true, download: montar_pptx(arquivos)) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(montar_pptx(arquivos)) }
   let(:fonte) do
-    Struct.new(:reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
+    Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, :paginas_de_fora, keyword_init: true)
           .new(reference: 'deck.pptx', source_type: 'pptx', file: file, account: account, agent: agente)
   end
 
@@ -147,9 +147,28 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
       end
     end
 
+    # #3540 — lido só o começo (os arquivos 1 e 2), os blocos trazem os dois, na ordem da apresentação, mesmo com o slide de
+    # fora listado antes deles.
+    context 'with the presentation read in part and a left-out slide listed first' do
+      let(:arquivos) do
+        { 'ppt/presentation.xml' => apresentacao('rId9', 'rId7', 'rId8'),
+          'ppt/_rels/presentation.xml.rels' => relacoes(%w[rId7 slide slides/slide1.xml], %w[rId8 slide slides/slide2.xml],
+                                                        %w[rId9 slide slides/slide3.xml]),
+          'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')),
+          'ppt/slides/slide2.xml' => slide(caixa('Contato', reservado: 'title')),
+          'ppt/slides/slide3.xml' => slide(caixa("Capa #{'x' * 200}", reservado: 'title')) }
+      end
+
+      before { stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 100) }
+
+      it 'gives the blocks of every slide read', :aggregate_failures do
+        expect(blocos.select { |bloco| bloco[:tipo] == :titulo }.pluck(:texto)).to eq(%w[Planos Contato])
+        expect(fonte.paginas_de_fora).to include('texto_alem_do_teto' => 1, 'paginas_total' => 3)
+      end
+    end
+
     it 'returns the same text as before' do
-      fonte.file = double('attachment', attached?: true, # rubocop:disable RSpec/VerifiedDoubles
-                                        download: montar_pptx('ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), caixa('Bronze'))))
+      fonte.file = anexo_de_teste(montar_pptx('ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), caixa('Bronze'))))
       expect(described_class.new(fonte).extract).to eq("Slide 1:\nPlanos\nBronze")
     end
 

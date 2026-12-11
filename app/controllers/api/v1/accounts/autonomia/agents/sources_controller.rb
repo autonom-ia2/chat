@@ -103,6 +103,20 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
     source.metadata = source.metadata.to_h.merge(Autonomia::Agents::Source::CONTINUA_DE => origem.id) if origem
   end
 
+  # #3540 — o "Mandar o resto" com o mesmo arquivo seria lido até o mesmo ponto, e o aviso voltaria no arquivo novo. A
+  # conta é a mesma do ActiveStorage (Blob#checksum), feita no arquivo já em disco. Devolve o material de antes, para o
+  # aviso falar em slides, páginas ou parte.
+  def mesmo_arquivo
+    id = params.dig(:source, :continua_de)
+    return if id.blank? || params[:file].blank?
+
+    origem = @agent.sources.da_agente.find_by(id: id)
+    origem if origem&.file&.attached? &&
+              ActiveStorage.checksum_implementation.file(params[:file].tempfile.path).base64digest == origem.file.blob.checksum
+  end
+
+  MESMO_ARQUIVO = { 'pptx' => 'mesmo_arquivo_slides', 'pdf' => 'mesmo_arquivo_paginas' }.freeze
+
   # #3543 — "Usar só a página que colei" (so_a_colada=true) e "Ler o site todo" (false) ficam no site para a leitura; o
   # "Ler de novo" da pessoa nunca é a nova tentativa sozinha (Processors::Site::TENTATIVA_SOZINHA).
   def preferir_no_site(source)
@@ -143,6 +157,9 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
   # sob a trava (gravar_dentro_do_teto).
   def recusa_do_envio(kind)
     return I18n.t('autonomia.source.file_invalid') unless arquivo_enviado_ou_nenhum?
+
+    mesmo = mesmo_arquivo
+    return I18n.t("autonomia.source.#{MESMO_ARQUIVO.fetch(mesmo.source_type.to_s, 'mesmo_arquivo')}") if mesmo
 
     recusa = recusa_da_foto(kind)
     I18n.t("autonomia.source.#{recusa}") if recusa

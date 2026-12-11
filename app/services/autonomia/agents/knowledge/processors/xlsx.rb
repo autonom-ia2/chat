@@ -12,10 +12,13 @@ module Autonomia
 
           # #3541 — teto do XML descomprimido (anti zip-bomb), o mesmo do Word e do PowerPoint: a planilha que chega por link
           # (ou pela tela) não abre no Roo se, expandida, passar disto. O rubyzip confere o tamanho declarado ao extrair.
-          # #3540 — conta só o que o Roo lê (o XML e as relações): as fotos e os objetos dentro da planilha não são abertos,
-          # e a planilha com foto grande não é mais "grande demais".
+          # #3540 — conta o que o Roo lê (o XML e as relações), não as fotos: a planilha com foto grande não é mais "grande
+          # demais". O Roo ainda grava as fotos (`media/image*`) no disco ao abrir, e o que ele grava inteiro tem um teto
+          # próprio (MAX_EXTRAIDO_BYTES), contra a foto-bomba (um zip pequeno com uma "foto" de centenas de MB).
           MAX_DECOMPRESSED_BYTES = 50_000_000
+          MAX_EXTRAIDO_BYTES = 200_000_000
           LIDOS_PELO_ROO = %w[.xml .rels].freeze
+          FOTOS_DO_ROO = 'media/image'.freeze
           FORMATO_DA_DATA = '%d/%m/%Y'.freeze
           FORMATO_DA_DATA_E_HORA = '%d/%m/%Y %H:%M'.freeze
           # Casas decimais que sobram do ponto flutuante (406.21000000000004 -> 406.21).
@@ -44,8 +47,9 @@ module Autonomia
 
           def conferir_tamanho!(path)
             Zip::File.open(path) do |zip|
-              lidas = zip.entries.select { |entry| entry.name.end_with?(*LIDOS_PELO_ROO) }
-              raise ExtractionError, 'xlsx_too_large' if lidas.sum(&:size) > MAX_DECOMPRESSED_BYTES
+              lidas = zip.entries.select { |entry| entry.name.end_with?(*LIDOS_PELO_ROO) }.sum(&:size)
+              fotos = zip.entries.select { |entry| entry.name.include?(FOTOS_DO_ROO) }.sum(&:size)
+              raise ExtractionError, 'xlsx_too_large' if lidas > MAX_DECOMPRESSED_BYTES || lidas + fotos > MAX_EXTRAIDO_BYTES
             end
           end
 

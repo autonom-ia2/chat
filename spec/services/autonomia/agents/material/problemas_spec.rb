@@ -110,8 +110,9 @@ RSpec.describe Autonomia::Agents::Material::Problemas do
     manual = material('manual.docx', source_type: 'docx', metadata: { 'paginas_de_fora' => { 'unidade' => 'parte', 'ate' => 'Plano 30' } })
 
     expect(do_tipo('paginas_de_fora')).to eq([
-                                               { 'id' => "paginas-#{deck.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [deck.id], 'nome' => 'deck.pptx',
-                                                 'motivos' => ['limite'], 'unidade' => 'slides', 'total' => 200, 'lidas' => 80 },
+                                               { 'id' => "paginas-#{deck.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [deck.id],
+                                                 'nome' => 'deck.pptx', 'motivos' => ['limite'], 'unidade' => 'slides', 'total' => 200,
+                                                 'lidas' => 80 },
                                                { 'id' => "paginas-#{manual.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [manual.id],
                                                  'nome' => 'manual.docx', 'motivos' => ['limite'], 'unidade' => 'parte', 'ate' => 'Plano 30' }
                                              ])
@@ -123,6 +124,14 @@ RSpec.describe Autonomia::Agents::Material::Problemas do
     expect(do_tipo('paginas_de_fora').first).to include('fontes' => [manual.id])
 
     material('manual-final.docx', source_type: 'docx', metadata: { 'continua_de' => manual.id })
+    expect(do_tipo('paginas_de_fora')).to eq([])
+  end
+
+  # #3540 — nem depois do "Já contei o que falta".
+  it 'paginas_de_fora: nada do arquivo cujo resto foi contado na conversa' do
+    material('manual.docx', source_type: 'docx',
+                            metadata: { 'paginas_de_fora' => { 'unidade' => 'parte' }, 'resto_contado' => '2026-12-11T12:00:00Z' })
+
     expect(do_tipo('paginas_de_fora')).to eq([])
   end
 

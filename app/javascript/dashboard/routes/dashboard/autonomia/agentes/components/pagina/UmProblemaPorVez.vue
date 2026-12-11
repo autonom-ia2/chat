@@ -14,6 +14,7 @@ import {
   ACAO,
   COBRANCA_DA_OPENAI,
   ROTULO_DA_ACAO,
+  rotuloDoJaContei,
   problemaDaFonte,
 } from '../../utils/motivoDaFonte';
 import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
@@ -53,6 +54,7 @@ const emit = defineEmits([
   'tirar',
   // #3675 — "Já contei, pode tirar este site": quem mostra confirma com um texto próprio (nada se perde).
   'jaContei',
+  'jaConteiOResto',
   'corrigir',
   'corrigirEndereco',
   // #3675 — o cartão que está na tela (tipo e materiais): a linha deles, na lista abaixo, não repete o passo.
@@ -373,13 +375,35 @@ const mandarResto = computed(() => {
     return t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR_PARTE');
   return t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.MANDAR');
 });
-// O rodapé: no arquivo lido em parte, o texto do cartão já diz com o que {agente} responde. Quem contou na conversa
-// fica sabendo que o cartão sai pelo "Pular" (a conversa não marca o cartão).
+// #3540 — "Já contei o que falta": quem contou na conversa o que ficou de fora tira o cartão de vez (o servidor guarda,
+// Material::Resolver), e o aviso diz com o que {agente} responde agora.
+const PRONTO_DA_UNIDADE = {
+  slides: d =>
+    t(
+      'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO_SLIDES',
+      d,
+      d.lidas
+    ),
+  parte: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO_PARTE', d),
+};
+const jaConteiOResto = () => {
+  const pronto =
+    PRONTO_DA_UNIDADE[atual.value.unidade] ||
+    (d => t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO', d));
+  emit('jaConteiOResto', atual.value.id, pronto(dados.value));
+};
+// O rodapé: no arquivo lido em parte, o texto do cartão já diz com o que {agente} responde; fica a dica de que a foto ou o
+// print do que falta também serve, para quem não sabe cortar o arquivo.
+const DICA_DA_UNIDADE = {
+  slides: 'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.DICA_SLIDES',
+  parte: 'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.DICA_PARTE',
+};
 const rodape = computed(() => {
-  if (atual.value?.tipo === 'paginas_de_fora' && atual.value.unidade)
-    return props.podeContar
-      ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.JA_CONTOU')
-      : '';
+  const dica =
+    atual.value?.tipo === 'paginas_de_fora' &&
+    DICA_DA_UNIDADE[atual.value.unidade];
+  if (dica) return t(dica);
   return atual.value?.aviso
     ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA_AVISO', {
         agente: props.nome,
@@ -516,7 +540,7 @@ const rodape = computed(() => {
             icone="i-lucide-trash-2"
             @click="emit('jaContei', material.id)"
           >
-            {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
+            {{ t(rotuloDoJaContei(material)) }}
           </AgenteBotao>
         </template>
         <template v-else-if="atual.tipo === 'vazio' || atual.tipo === 'ocr'">
@@ -647,6 +671,16 @@ const rodape = computed(() => {
             @click="emit('mandarResto', fonte)"
           >
             {{ mandarResto }}
+          </AgenteBotao>
+          <AgenteBotao
+            v-if="podeContar"
+            data-acao="ja-contei"
+            variante="fantasma"
+            class="-ms-4"
+            :carregando="salvando"
+            @click="jaConteiOResto"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.JA_CONTEI') }}
           </AgenteBotao>
         </template>
         <AgenteBotao

@@ -5,7 +5,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'doc.pdf', source_type: 'pdf', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: 'pdf-bytes') } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste('pdf-bytes') }
   let(:reader) { instance_double(PDF::Reader) }
   let(:account) { create(:account) }
   let(:rasterizacao) { Autonomia::Agents::Knowledge::Processors::Rasterizacao }
@@ -509,7 +509,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       # de PDF forçado; nada do nome que o cliente deu ao arquivo. O temporário some no fim.
       context 'with the real rasterization and a fake ImageMagick' do
         let(:pasta) { Dir.mktmpdir }
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4])) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4])) }
         let(:source) { material(reference: '$(touch pwned);evil.pdf') }
 
         after { FileUtils.remove_entry(pasta) }
@@ -534,7 +534,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         before { stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN') }
 
         def ler(bytes)
-          allow(file).to receive(:download).and_return(bytes)
+          entregar_no_anexo(file, bytes)
           processor.extract
         end
 
@@ -611,7 +611,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
       # V4 — um PostScript com %PDF- depois do byte 0 nunca chega ao ImageMagick (o ghostscript o interpretaria).
       context 'with a PostScript that has %PDF- after byte 0' do
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) }
 
         # O pdf-reader aceita o arquivo (procura o cabeçalho adiante); quem recusa é a Rasterizacao, antes do ImageMagick.
         it 'never rasterizes it' do

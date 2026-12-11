@@ -142,6 +142,15 @@ export const chaveDoQuando = janela =>
 
 // Arquivos e sites (protótipo T09): o limite de 25 MB bate com Source::MAX_FILE_BYTES.
 export const MAX_ARQUIVO = 25 * 1024 * 1024;
+// #3540 — Word, PowerPoint e planilha têm teto de leitura e vão até 50 MB; o PDF e o texto, até 25 MB. A regra mora no
+// servidor (Source::Formatos.teto_do_arquivo), que confere de novo: aqui só poupa o envio do que seria recusado.
+const COM_TETO_DE_LEITURA = ['docx', 'pptx', 'xlsx'];
+export const tetoEmMb = nome =>
+  COM_TETO_DE_LEITURA.includes(String(nome).split('.').pop().toLowerCase())
+    ? 50
+    : 25;
+export const passaDoTeto = ({ name, size }) =>
+  size > tetoEmMb(name) * 1024 * 1024;
 export const MAX_FONTES = 30;
 // #3306 — o arquivo do agente que só responde comentários, conferido antes de mandar (bate com CriarAgente::TIPOS). Devolve
 // a chave do texto do erro, ou vazio.

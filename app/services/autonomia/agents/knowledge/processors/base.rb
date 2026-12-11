@@ -10,11 +10,22 @@ module Autonomia
           class ExtractionError < StandardError; end
           # #3536 — a flag dos formatos além do PDF; o PDF segue na rag_corte_por_estrutura (Pdf#registrar_blocos).
           FLAG_DOS_FORMATOS = 'rag_corte_formatos'.freeze
-          # #3540 — quanto XML o arquivo maior que o teto lê (Word, PowerPoint), abaixo do teto de cada formato. Medido no M4
-          # com o código real: o pico de memória do worker cresce perto de 26 bytes por byte de XML do Word lido (a árvore
-          # inteira mais os blocos), o que no teto de 50 MB passaria de 1 GB. O arquivo grande, que antes falhava sem gastar
-          # nada, não vai sempre ao pior caso: com 10 MB o pico fica perto de 300 MB, e 10 MB de XML são centenas de páginas.
-          LIMITE_DA_LEITURA_EM_PARTE = 10_000_000
+          # #3540 — o teto do texto lido do Word e do PowerPoint (decisão do Rodrigo, 11/12), e do texto (txt, md, json,
+          # csv; decisão da coordenação, 11/12). O que passar fica de fora e o dono é avisado (#registrar_parte_lida).
+          MAX_CARACTERES = 5_000_000
+          # #3540 — o "Parei em …" do cartão: o último trecho lido, até este tamanho.
+          MAX_DO_ATE = 80
+          # #3540 — bytes de XML lidos entre um GC menor e outro (#aliviar_memoria).
+          GC_A_CADA = 50_000
+          # #3540 — o anexo que não é o ActiveStorage (o arquivo do link, o anexo do Guia, o upload do agente do post) também
+          # entrega em pedaços no `download` com bloco (#with_tempfile), por aqui.
+          PEDACO_DO_DOWNLOAD = 64 * 1024
+
+          def self.em_pedacos(io)
+            while (pedaco = io.read(PEDACO_DO_DOWNLOAD))
+              yield pedaco
+            end
+          end
 
           def initialize(source)
             @source = source
@@ -71,6 +82,19 @@ module Autonomia
             raise Autonomia::Agents::Knowledge::CortePorSecao::AcimaDoOrcamento, "#{orcamento[:gasto]} caracteres, orçamento de #{limite}"
           end
 
+          # #3540 — a árvore de cada pedaço lido (a unidade do Word, o slide) é memória da libxml, que o GC do Ruby não vê: sem
+          # ajuda, milhares delas esperam o próximo GC. Medido no M4 (RSS do processo, ~40 MB só de carregar o código): o Word
+          # sintético de 200 MB de XML lido até os 5 milhões de caracteres foi de 223 MB a 104 MB com um GC menor a cada 50 KB
+          # de XML, ~30% mais lento; o de 6 MB de XML, 94 MB, contra 152 MB da árvore inteira de antes. O GC menor só varre os
+          # objetos novos, e é curto.
+          def aliviar_memoria(bytes)
+            @xml_sem_gc = @xml_sem_gc.to_i + bytes
+            return if @xml_sem_gc < GC_A_CADA
+
+            @xml_sem_gc = 0
+            GC.start(full_mark: false, immediate_sweep: true)
+          end
+
           # `previsto`: o que tinha sido reservado em `a_ler` para este pedaço do texto.
           def lido_para_o_orcamento(texto, previsto)
             return if @orcamento_dos_blocos.nil?
@@ -94,11 +118,27 @@ module Autonomia
           # páginas do PDF (Source#paginas_de_fora, gravado pelo mark_ready! → Material::PaginasDeFora → o cartão "Li X de
           # N"), com a unidade do formato. `lidas`/`total` só quando o formato as conta de verdade (o slide); o Word não tem
           # página no arquivo, e o aviso diz até onde leu (`ate`, o último trecho lido), que fica fora do log.
+          # #3540 — o texto maior que MAX_CARACTERES para na última linha inteira antes do teto, e o cartão diz até onde leu.
+          # Devolve o mesmo texto quando cabe (quem monta os blocos do arquivo inteiro sabe assim que não houve corte).
+          def no_teto_de_caracteres(texto)
+            return texto if texto.length <= MAX_CARACTERES
+
+            corte = texto.rindex("\n", MAX_CARACTERES)
+            # Sem quebra de linha antes do teto (ou só linhas em branco), corta no próprio teto: o texto nunca volta vazio.
+            corte = MAX_CARACTERES if corte.nil? || texto[0, corte].strip.empty?
+            lido = texto[0, corte]
+            ultima = lido[((lido.rstrip.rindex("\n") || -1) + 1)..].to_s.strip
+            registrar_parte_lida('parte', ate: ultima.gsub(' | ', ', ').truncate(MAX_DO_ATE, separator: ' '))
+            lido
+          end
+
           def registrar_parte_lida(unidade, lidas: nil, total: nil, ate: nil)
             fora = { 'unidade' => unidade }
             fora = fora.merge('texto_alem_do_teto' => total - lidas, 'paginas_total' => total) if total
             fora = fora.merge('ate' => ate) if ate.present?
-            Rails.logger.warn("[autonomia] arquivo_lido_em_parte #{fora.except('ate').merge('source_id' => @source.id).to_json}")
+            # O anexo do Guia e o ensaio do agente do post não são um Source e não têm id.
+            id = @source.id if @source.respond_to?(:id)
+            Rails.logger.warn("[autonomia] arquivo_lido_em_parte #{fora.except('ate').merge('source_id' => id).to_json}")
             @source.paginas_de_fora = fora if @source.respond_to?(:paginas_de_fora=)
           end
 
@@ -123,7 +163,8 @@ module Autonomia
 
             file = Tempfile.new(['autonomia_source', extensao])
             file.binmode
-            file.write(bytes || @source.file.download)
+            # #3540 — o anexo vai ao disco em pedaços (o download com bloco), sem passar inteiro pela memória do worker.
+            bytes ? file.write(bytes) : @source.file.download { |pedaco| file.write(pedaco) }
             file.flush
             file.rewind
             yield file.path

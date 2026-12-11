@@ -184,6 +184,12 @@ const acoesDoMotivo = (fonte, motivo) =>
 // O que a linha (ou o balão da conversa) mostra num material que não deu para ler ou não vai ser usado: chaves de i18n
 // do título e do texto, e as ações. null quando o servidor não mandou um motivo conhecido (quem chama mantém o texto
 // de antes).
+// #3540 — o rótulo do "Já contei": tira o site, ou o arquivo grande demais que nunca foi lido.
+export const rotuloDoJaContei = fonte =>
+  fonte?.source_type === 'link'
+    ? ROTULO_DA_ACAO[ACAO.JA_CONTEI]
+    : `${S}.ACAO.JA_CONTEI_ARQUIVO`;
+
 export const problemaDaFonte = (
   fonte,
   {
@@ -212,13 +218,15 @@ export const problemaDaFonte = (
       (acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO)
     );
   const parte = agendado ? 'AGENDADO' : 'TEXTO';
+  // #3540 — também o arquivo grande demais: contou na conversa, tira o arquivo que nunca foi lido.
+  const doSite = fonte.source_type === 'link';
   return {
     titulo: `${S}.${motivo.chave}.TITULO`,
     texto: `${S}.${motivo.chave}.${parte}${variante(fonte, motivo, onde, parte)}`,
     acoes,
     agendado,
     jaContei:
-      fonte.source_type === 'link' &&
+      (doSite || motivo.chave === 'GRANDE_DEMAIS') &&
       !motivo.emUso &&
       !agendado &&
       acoes.includes(ACAO.CONTAR),

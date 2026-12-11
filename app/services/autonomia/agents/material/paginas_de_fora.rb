@@ -15,13 +15,16 @@ module Autonomia::Agents::Material::PaginasDeFora
 
   def resumo(fora)
     alem = fora['texto_alem_do_teto'].to_i + fora['ocr_alem_do_teto'].to_i
-    limite = alem.positive? || fora['unidade'].present?
-    motivos = (limite ? ['limite'] : []) + LISTAS.select { |_, chave| Array(fora[chave]).any? }.keys
-    base = { 'motivos' => motivos }.merge(fora.slice('unidade', 'ate'))
+    base = { 'motivos' => motivos(fora, alem) }.merge(fora.slice('unidade', 'ate'))
     total = fora['paginas_total'].to_i
     return base unless total.positive?
 
     de_fora = alem + LISTAS.values.sum { |chave| Array(fora[chave]).size }
     base.merge('total' => total, 'lidas' => (total - de_fora).clamp(0, total))
+  end
+
+  def motivos(fora, alem)
+    limite = alem.positive? || fora['unidade'].present?
+    (limite ? ['limite'] : []) + LISTAS.select { |_, chave| Array(fora[chave]).any? }.keys
   end
 end

@@ -10,7 +10,8 @@ import PerguntasParaConferir from './PerguntasParaConferir.vue';
 import DialogoAcao from './DialogoAcao.vue';
 import UmProblemaPorVez from './UmProblemaPorVez.vue';
 import {
-  MAX_ARQUIVO,
+  passaDoTeto,
+  tetoEmMb,
   MAX_FOTO,
   MAX_FONTES,
   enderecoDoSite,
@@ -294,8 +295,10 @@ const aoEscolherArquivo = evento => {
   erroArquivo.value = '';
   const trocando = substituir.value;
   const doCartao = arquivoDoCartao.value;
-  if (arquivo.size > MAX_ARQUIVO) {
-    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.GRANDE');
+  if (passaDoTeto(arquivo)) {
+    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.GRANDE_ATE', {
+      mb: tetoEmMb(arquivo.name),
+    });
     return;
   }
   if (props.fase2 && ehImagem(arquivo) && arquivo.size > MAX_FOTO) {
@@ -492,6 +495,8 @@ const pedirTirar = (fonte, { jaContei = false } = {}) => {
   dialogoTirar.value?.abrir();
 };
 const pedirJaContei = fonte => pedirTirar(fonte, { jaContei: true });
+// #3540 — o "Já contei" também tira o arquivo grande demais, que nunca foi lido.
+const tirandoSite = computed(() => tirando.value?.source_type === 'link');
 
 const tirar = async () => {
   const fonte = tirando.value;
@@ -529,6 +534,21 @@ const resolver = async (problemaId, escolha) => {
 const mandarOutroDoProblema = id =>
   escolherArquivo(fontePorId(id), { doCartao: true });
 const mandarNovoDoProblema = () => escolherArquivo(null, { doCartao: true });
+// #3540 — "Já contei o que falta": quem usa confirma antes (o cartão sai de vez, até a próxima leitura do arquivo), e o
+// aviso diz com o que {agente} responde agora (`pronto`, do cartão). A recusa do servidor fica no diálogo.
+const dialogoJaConteiResto = ref(null);
+const contandoResto = ref(null);
+const pedirJaConteiResto = (problemaId, pronto) => {
+  avisoDoCartao.value = null;
+  const problema = problemas.value.find(item => item.id === problemaId);
+  contandoResto.value = { problemaId, pronto, nome: problema?.nome || '' };
+  dialogoJaConteiResto.value?.abrir();
+};
+const confirmarJaConteiResto = async () => {
+  const { problemaId, pronto } = contandoResto.value;
+  await props.conferencias.resolver(problemaId, 'ja_contei');
+  avisar(pronto, 'i-lucide-check');
+};
 const mandarRestoDoProblema = id =>
   escolherArquivo(null, { doCartao: true, continuaDe: id });
 // #3543 — "Ler as que faltaram": um site novo, só com as páginas que ficaram de fora deste, entra na lista sem tirar o
@@ -760,13 +780,15 @@ const tudoCerto = computed(
       @ler-de-novo="lerDeNovoDoProblema"
       @tirar="tirarDoProblema"
       @ja-contei="jaConteiDoProblema"
+      @ja-contei-o-resto="pedirJaConteiResto"
       @corrigir="emit('corrigir')"
       @corrigir-endereco="corrigirEnderecoDoProblema"
       @mostrando="cartao = $event"
     />
     <template v-if="conferencias">
+      <!-- O aviso da ação que acabou de dar certo vem sozinho: o "Tudo certo" ao lado repetiria (ou contradiria). -->
       <p
-        v-if="tudoCerto"
+        v-if="tudoCerto && !avisoDoCartao"
         data-tudo-certo
         role="status"
         class="flex items-center gap-2 p-3 m-0 text-sm rounded-xl bg-n-teal-2 text-n-slate-12"
@@ -877,17 +899,29 @@ const tudoCerto = computed(
       "
       :texto="
         tirandoJaContei
-          ? t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO_JA_CONTEI', {
-              agente: nome,
-            })
+          ? t(
+              tirandoSite
+                ? 'AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO_JA_CONTEI'
+                : 'AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO_JA_CONTEI_ARQUIVO',
+              { agente: nome }
+            )
           : t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_TEXTO', { agente: nome })
       "
       :confirmar="
         tirandoJaContei
-          ? t('AGENTS.JORNADA.PAGINA.SABE.TIRAR_O_SITE')
+          ? t(
+              tirandoSite
+                ? 'AGENTS.JORNADA.PAGINA.SABE.TIRAR_O_SITE'
+                : 'AGENTS.JORNADA.PAGINA.SABE.TIRAR_O_ARQUIVO'
+            )
           : t('AGENTS.JORNADA.PAGINA.SABE.TIRAR')
       "
       :variante="tirandoJaContei ? 'primario' : 'perigo'"
+      :cancelar="
+        tirandoJaContei
+          ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.VOLTAR')
+          : undefined
+      "
       :erro-titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
       :erro-garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
       :executar="tirar"
@@ -914,6 +948,32 @@ const tudoCerto = computed(
       :erro-garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
       :executar="usarSoAColada"
       @fechada="soAColada = null"
+    />
+    <DialogoAcao
+      ref="dialogoJaConteiResto"
+      :titulo="
+        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.CONFIRMAR_TITULO', {
+          nome: contandoResto?.nome,
+        })
+      "
+      :texto="
+        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.CONFIRMAR_TEXTO', {
+          agente: nome,
+        })
+      "
+      :confirmar="
+        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.CONFIRMAR')
+      "
+      variante="primario"
+      :cancelar="t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.VOLTAR')"
+      :erro-titulo="t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.ERRO')"
+      :erro-garantia="
+        t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.ERRO_GARANTIA', {
+          agente: nome,
+        })
+      "
+      :executar="confirmarJaConteiResto"
+      @fechada="contandoResto = null"
     />
   </AgenteGaveta>
 </template>
