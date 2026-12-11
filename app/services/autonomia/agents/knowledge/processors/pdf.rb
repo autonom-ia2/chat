@@ -48,6 +48,8 @@ module Autonomia
             @ocr = ocr
           end
 
+          attr_reader :paginas_total
+
           def extract
             ensure_gem!
             @paginas_de_fora = {}

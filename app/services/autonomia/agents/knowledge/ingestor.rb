@@ -13,6 +13,15 @@ module Autonomia
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
 
+        # #3540 — o máximo de trechos de um material (vetores na memória do worker e embedding pago por trecho), agora que o
+        # PDF lê até 1000 páginas. No text-embedding-3-small (produção), 6 mil vetores são ~75 MB no pior caso. Zero
+        # regressão: o que vem até a página MAX_PAGINAS_DE_ANTES (o teto de páginas de antes) nunca sai, mesmo passando de 6
+        # mil (medido no M4: a tabela de 300 páginas com 20 fileiras por página dá 6.300 trechos; com 40, 12.600). O teto
+        # corta só o que passa disso, e o dono é avisado pelo cartão das páginas de fora. Só onde há o teto de páginas (Fase 2,
+        # fora da Lia), como ele.
+        MAX_TRECHOS = 6_000
+        MAX_PAGINAS_DE_ANTES = 300
+
         def initialize(source:, token:)
           @source = source
           @token = token
@@ -24,13 +33,13 @@ module Autonomia
         end
 
         def perform
-          processor = Processors::Dispatcher.for(@source)
-          text = processor.extract
+          @processor = Processors::Dispatcher.for(@source)
+          text = @processor.extract
           # #3541 — o formato lido: o do arquivo a que um link levou, ou o da própria fonte.
-          @tipo_lido = processor.tipo_lido
+          @tipo_lido = @processor.tipo_lido
           # B2.1/B2.2 — chunker ADAPTATIVO (janela por tipo/estilo via source_type + assinatura) já
           # devolvendo a metadata determinística por chunk (heading/material_type/keywords/char_span).
-          entries = trechos(text)
+          entries = trechos_que_cabem(trechos(text))
           # DATA-LOSS GUARD: extração vazia (PDF escaneado, página em branco, só espaços, tudo abaixo
           # do MIN_CHUNK) NÃO pode virar replace_knowledge([],[]) — isso apagaria o conhecimento bom
           # anterior num re-sync ruim/transitório. Levanta ANTES de qualquer delete → o job marca a
@@ -72,6 +81,40 @@ module Autonomia
             Chunker.new(secao['texto'], source_type: @tipo_lido).chunks_with_metadata
                    .map { |entry| entry.merge(paginas: secao['paginas']) }
           end
+        end
+
+        def trechos_que_cabem(entries)
+          return entries if entries.size <= MAX_TRECHOS || !com_teto?
+
+          # O primeiro trecho de página além da de antes; sem página (o material que não é PDF), nenhum.
+          alem = entries.index { |entry| pagina_do(entry) > MAX_PAGINAS_DE_ANTES } || entries.size
+          ate = [MAX_TRECHOS, alem].max
+          return entries if ate >= entries.size
+
+          anotar_trechos_de_fora(pagina_do(entries[ate]) - 1, entries.size - ate)
+          entries.first(ate)
+        end
+
+        def pagina_do(entry)
+          Array(entry[:paginas_do_trecho] || entry[:paginas]).first.to_i
+        end
+
+        def com_teto?
+          Autonomia::Agents::Fase2.ligada?(@account) && @agent&.instrucao_mantida? != true
+        end
+
+        # O que ficou de fora vai ao Source#paginas_de_fora, que o mark_ready! grava. `pagina`: a última lida inteira (a de
+        # antes do primeiro trecho de fora). Com ela e o total do arquivo (o PDF), as de depois contam como além do teto ("Li
+        # 400 das 1000 páginas"); sem elas, o cartão fala sem números (Material::PaginasDeFora).
+        def anotar_trechos_de_fora(pagina, alem)
+          return unless @source.respond_to?(:paginas_de_fora=)
+
+          fora = (@source.paginas_de_fora || {}).merge('trechos_teto' => MAX_TRECHOS, 'trechos_alem_do_teto' => alem)
+          total = (fora['paginas_total'] ||= @processor.paginas_total).to_i
+          fora.compact!
+          fora['texto_alem_do_teto'] = [fora['texto_alem_do_teto'].to_i, total - pagina].max if pagina.positive? && total > pagina
+          Rails.logger.warn("[autonomia] trechos_de_fora #{fora.merge('source_id' => @source.id).to_json}")
+          @source.paginas_de_fora = fora
         end
 
         # #1431 (F1) — o processor leu os blocos do formato: corte por seção, cada trecho com o caminho e as páginas dele
