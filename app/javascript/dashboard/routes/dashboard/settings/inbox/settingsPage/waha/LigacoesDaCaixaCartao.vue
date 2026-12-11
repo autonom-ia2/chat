@@ -8,8 +8,9 @@ import { useI18n } from 'vue-i18n';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
-import CartaoDaParte from '../../canal/partes/CartaoDaParte.vue';
 import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
+import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
+import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -42,21 +43,23 @@ const emit = defineEmits([
 ]);
 
 const { t } = useI18n();
+// Régua de 11/12: na frente, o estado e a chave; o limite e a música ficam em "Ajustar ligações", recolhidos.
+const ajustesAbertos = ref(false);
+const idDosAjustes = computed(() => `ligacoes-ajustes-${props.inbox?.id ?? 0}`);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
+const estado = computed(() => {
+  if (!props.ligado) return tx('NOVA.CHAVE_TEXTO');
+  return props.outraCaixa || props.situacao === 'erro'
+    ? ''
+    : tx('NOVA.ESTADO_LIGADO');
+});
 
-const doCelularLaEmCima = computed(() =>
-  ['hibrido_pausado', 'hibrido_desconectado'].includes(props.motivo)
+const doCelularLaEmCima = computed(
+  () => props.motivo === 'hibrido_desconectado'
 );
 // Por que não está pronta, no desenho da tela nova: o celular daqui (com o passo) ou a nossa equipe (com o pedido de ajuda).
 const pendencia = computed(() => {
-  if (props.motivo === 'hibrido_pausado') {
-    return {
-      titulo: tx('NOVA.PAUSADO_TITULO'),
-      texto: tx('NOVA.PAUSADO_TEXTO'),
-      religar: true,
-    };
-  }
   if (props.motivo === 'hibrido_desconectado') {
     return {
       titulo: tx('NOVA.DESCONECTADO_TITULO'),
@@ -114,7 +117,13 @@ const aoSair = () => {
 
 <template>
   <div data-ligacoes-cartao class="flex flex-col gap-4">
-    <CartaoDaParte v-if="situacao === 'erro_leitura'" :titulo="titulo">
+    <FrenteDaParte
+      v-if="situacao === 'erro_leitura'"
+      id="ligacoes-leitura"
+      icone="i-lucide-phone"
+      :titulo="titulo"
+      sem-chave
+    >
       <AvisoDaJornada tom="ambar" :titulo="tx('LEITURA_ERRO')">
         <template #acoes>
           <BotaoDaJornada
@@ -125,9 +134,37 @@ const aoSair = () => {
           />
         </template>
       </AvisoDaJornada>
-    </CartaoDaParte>
+    </FrenteDaParte>
 
-    <CartaoDaParte v-else-if="!disponivel" :titulo="titulo">
+    <!-- A resposta pelo celular está desligada lá em cima: foi escolha da pessoa, então o estado é cinza e o religar é
+    secundário (a chave de cima faz o mesmo). -->
+    <FrenteDaParte
+      v-else-if="!disponivel && motivo === 'hibrido_pausado'"
+      id="ligacoes-pausado"
+      data-ligacoes-motivo
+      icone="i-lucide-phone"
+      :titulo="titulo"
+      :texto="tx('NOVA.PAUSADO_ESTADO')"
+      sem-chave
+    >
+      <BotaoDaJornada
+        v-if="podeMudar"
+        class="self-start"
+        data-religar-celular
+        secundario
+        icone="i-lucide-power"
+        :rotulo="tx('NOVA.RELIGAR')"
+        @click="emit('religarCelular')"
+      />
+    </FrenteDaParte>
+
+    <FrenteDaParte
+      v-else-if="!disponivel"
+      id="ligacoes-pendente"
+      icone="i-lucide-phone"
+      :titulo="titulo"
+      sem-chave
+    >
       <AvisoDaJornada
         data-ligacoes-motivo
         :tom="doCelularLaEmCima ? 'ambar' : 'azul'"
@@ -138,14 +175,6 @@ const aoSair = () => {
         <p class="m-0 text-sm text-n-slate-11">
           {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
         </p>
-        <template v-if="pendencia.religar && podeMudar" #acoes>
-          <BotaoDaJornada
-            data-religar-celular
-            icone="i-lucide-power"
-            :rotulo="tx('NOVA.RELIGAR')"
-            @click="emit('religarCelular')"
-          />
-        </template>
         <template v-if="pendencia.ajuda" #rodape>
           <PedirAjudaAEquipe
             motivo="PENDENTE"
@@ -156,38 +185,19 @@ const aoSair = () => {
           />
         </template>
       </AvisoDaJornada>
-    </CartaoDaParte>
+    </FrenteDaParte>
 
-    <section
+    <FrenteDaParte
       v-else
-      class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
+      id="ligacoes-chave"
+      marca="chave-ligacoes"
+      icone="i-lucide-phone"
+      :titulo="titulo"
+      :texto="estado"
+      :ligada="ligado"
+      :travada="trabalhando || !podeMudar || Boolean(outraCaixa)"
+      @update:ligada="emit('alternar')"
     >
-      <header
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-      >
-        <h3
-          id="ligacoes-chave-titulo"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ titulo }}
-        </h3>
-        <p
-          id="ligacoes-chave-texto"
-          class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
-        >
-          {{ tx('NOVA.CHAVE_TEXTO') }}
-        </p>
-        <ChaveDaParte
-          class="col-start-2 row-start-1 -my-2"
-          data-chave-ligacoes
-          :ligada="ligado"
-          rotulo-id="ligacoes-chave-titulo"
-          texto-id="ligacoes-chave-texto"
-          :travada="trabalhando || !podeMudar"
-          @update:ligada="emit('alternar')"
-        />
-      </header>
-
       <AvisoDaJornada
         v-if="outraCaixa"
         data-outra-caixa
@@ -221,7 +231,6 @@ const aoSair = () => {
           />
         </template>
       </AvisoDaJornada>
-
       <p
         v-else-if="trabalhando"
         role="status"
@@ -233,7 +242,6 @@ const aoSair = () => {
         />
         {{ situacao === 'desligando' ? tx('DESLIGANDO') : tx('LIGANDO') }}
       </p>
-
       <AvisoDaJornada
         v-else-if="situacao === 'erro'"
         tom="rubi"
@@ -249,129 +257,138 @@ const aoSair = () => {
           />
         </template>
       </AvisoDaJornada>
-
-      <div
-        v-else-if="ligado"
-        data-ligacoes-pronto
-        role="status"
-        class="flex items-start gap-3 px-4 py-4 rounded-xl bg-n-teal-2 ring-1 ring-inset ring-n-teal-6"
+      <p
+        v-else-if="!podeMudar"
+        data-so-ver
+        class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
       >
-        <span
-          class="grid shrink-0 rounded-lg size-8 place-items-center bg-n-solid-1 text-n-teal-11"
-          aria-hidden="true"
-        >
-          <span class="i-lucide-check size-4" />
-        </span>
-        <span class="flex flex-col gap-0.5">
-          <span class="text-base font-semibold text-n-slate-12">
-            {{ tx('NOVA.PRONTO_TITULO') }}
-          </span>
-          <span class="text-sm text-n-slate-11">
-            {{ tx('NOVA.PRONTO_TEXTO') }}
-          </span>
-        </span>
-      </div>
-      <p v-else role="status" class="m-0 text-sm text-n-slate-11">
-        {{ hibrido ? tx('NOVA.DESLIGADO') : tx('DESLIGADO') }}
+        <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
+        {{ tx('NOVA.SO_VER') }}
       </p>
-    </section>
 
-    <section
-      v-if="disponivel && ligado && liga && situacao !== 'erro_leitura'"
-      data-limite-de-ligacoes
-      class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
-    >
-      <header
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-      >
-        <h3
-          id="ligacoes-limite-titulo"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ tx('NOVA.LIMITE_TITULO') }}
-        </h3>
-        <p
-          id="ligacoes-limite-texto"
-          class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
-        >
-          {{ tx('NOVA.LIMITE_TEXTO') }}
-        </p>
-        <ChaveDaParte
-          class="col-start-2 row-start-1 -my-2"
-          data-chave-limite
-          :ligada="limiteLigado"
-          rotulo-id="ligacoes-limite-titulo"
-          texto-id="ligacoes-limite-texto"
-          :travada="!podeMudar"
-          @update:ligada="emit('alternarLimite')"
+      <template v-if="ligado" #rodape>
+        <BotaoAjustar
+          v-model:aberto="ajustesAbertos"
+          :controla="idDosAjustes"
+          :titulo="tx('NOVA.AJUSTAR')"
+          :resumo="
+            liga && limiteLigado
+              ? t('LIGACAO_NO_PAINEL.CAIXA.NOVA.AJUSTAR_RESUMO', {
+                  n: limitePorDia,
+                })
+              : tx('NOVA.AJUSTAR_RESUMO_SEM_LIMITE')
+          "
         />
-      </header>
-      <div v-if="limiteLigado" class="flex flex-wrap items-center gap-3">
         <div
-          class="inline-flex items-center overflow-hidden rounded-xl ring-1 ring-inset ring-n-slate-7"
+          v-if="ajustesAbertos"
+          :id="idDosAjustes"
+          data-ligacoes-ajustes
+          class="flex flex-col divide-y divide-n-weak"
         >
-          <button
-            type="button"
-            class="grid min-h-11 min-w-11 place-items-center text-n-slate-12 hover:bg-n-alpha-2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
-            :aria-label="tx('LIMITE_MENOS')"
-            :disabled="!podeMudar || limitePorDia <= 1"
-            @click="passo(-1)"
+          <section
+            v-if="liga"
+            data-limite-de-ligacoes
+            class="flex flex-col gap-4 py-5 first:pt-4 last:pb-1"
           >
-            <span class="i-lucide-minus size-4" aria-hidden="true" />
-          </button>
-          <input
-            data-limite-valor
-            :value="texto"
-            type="text"
-            inputmode="numeric"
-            :aria-label="tx('LIMITE_POR_DIA')"
-            :disabled="!podeMudar"
-            class="!w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 tabular-nums min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
-            @input="aoDigitar"
-            @blur="aoSair"
-          />
-          <button
-            type="button"
-            class="grid min-h-11 min-w-11 place-items-center text-n-slate-12 hover:bg-n-alpha-2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
-            :aria-label="tx('LIMITE_MAIS')"
-            :disabled="!podeMudar || limitePorDia >= 999"
-            @click="passo(1)"
-          >
-            <span class="i-lucide-plus size-4" aria-hidden="true" />
-          </button>
+            <header
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
+            >
+              <h4
+                id="ligacoes-limite-titulo"
+                class="m-0 text-base font-semibold text-n-slate-12"
+              >
+                {{ tx('NOVA.LIMITE_TITULO') }}
+              </h4>
+              <p
+                id="ligacoes-limite-texto"
+                class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
+              >
+                {{ tx('NOVA.LIMITE_TEXTO') }}
+              </p>
+              <ChaveDaParte
+                class="col-start-2 row-start-1 -my-2"
+                data-chave-limite
+                :ligada="limiteLigado"
+                rotulo-id="ligacoes-limite-titulo"
+                texto-id="ligacoes-limite-texto"
+                :travada="!podeMudar"
+                @update:ligada="emit('alternarLimite')"
+              />
+            </header>
+            <div v-if="limiteLigado" class="flex flex-wrap items-center gap-3">
+              <div
+                class="inline-flex items-center overflow-hidden rounded-xl ring-1 ring-inset ring-n-slate-7"
+              >
+                <button
+                  type="button"
+                  class="grid min-h-11 min-w-11 place-items-center text-n-slate-12 hover:bg-n-alpha-2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+                  :aria-label="tx('LIMITE_MENOS')"
+                  :disabled="!podeMudar || limitePorDia <= 1"
+                  @click="passo(-1)"
+                >
+                  <span class="i-lucide-minus size-4" aria-hidden="true" />
+                </button>
+                <input
+                  data-limite-valor
+                  :value="texto"
+                  type="text"
+                  inputmode="numeric"
+                  :aria-label="tx('LIMITE_POR_DIA')"
+                  :disabled="!podeMudar"
+                  class="!w-16 text-lg font-semibold text-center !border-0 !mb-0 !h-11 !rounded-none !shadow-none !px-0 !py-0 tabular-nums min-h-11 !bg-transparent text-n-slate-12 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-n-blue-8"
+                  @input="aoDigitar"
+                  @blur="aoSair"
+                />
+                <button
+                  type="button"
+                  class="grid min-h-11 min-w-11 place-items-center text-n-slate-12 hover:bg-n-alpha-2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+                  :aria-label="tx('LIMITE_MAIS')"
+                  :disabled="!podeMudar || limitePorDia >= 999"
+                  @click="passo(1)"
+                >
+                  <span class="i-lucide-plus size-4" aria-hidden="true" />
+                </button>
+              </div>
+              <span class="text-sm text-n-slate-12">{{
+                tx('LIMITE_POR_DIA')
+              }}</span>
+              <span
+                v-if="limiteSalvo"
+                role="status"
+                class="flex items-center gap-1 text-sm font-semibold text-n-teal-11"
+              >
+                <span class="i-lucide-check size-4" aria-hidden="true" />
+                {{ tx('LIMITE_SALVO') }}
+              </span>
+              <span class="text-sm basis-full text-n-slate-11">
+                {{
+                  t('LIGACAO_NO_PAINEL.CAIXA.LIMITE_HOJE', {
+                    feitas: feitasHoje,
+                    limite: limitePorDia,
+                  })
+                }}
+              </span>
+            </div>
+            <p v-else class="m-0 text-sm text-n-slate-11">
+              {{ tx('SEM_LIMITE') }}
+            </p>
+            <AvisoDaJornada
+              v-if="limiteNaoSalvo"
+              tom="ambar"
+              :titulo="tx('LIMITE_NAO_SALVO')"
+            >
+              <template #acoes>
+                <BotaoDaJornada
+                  secundario
+                  :rotulo="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
+                  @click="emit('tentarSalvarLimite')"
+                />
+              </template>
+            </AvisoDaJornada>
+          </section>
+          <slot name="ajustes" />
         </div>
-        <span class="text-sm text-n-slate-12">{{ tx('LIMITE_POR_DIA') }}</span>
-        <span
-          v-if="limiteSalvo"
-          role="status"
-          class="flex items-center gap-1 text-sm font-semibold text-n-teal-11"
-        >
-          <span class="i-lucide-check size-4" aria-hidden="true" />
-          {{ tx('LIMITE_SALVO') }}
-        </span>
-        <span class="text-sm basis-full text-n-slate-11">
-          {{
-            t('LIGACAO_NO_PAINEL.CAIXA.LIMITE_HOJE', {
-              feitas: feitasHoje,
-              limite: limitePorDia,
-            })
-          }}
-        </span>
-      </div>
-      <p v-else class="m-0 text-sm text-n-slate-11">{{ tx('SEM_LIMITE') }}</p>
-      <AvisoDaJornada
-        v-if="limiteNaoSalvo"
-        tom="ambar"
-        :titulo="tx('LIMITE_NAO_SALVO')"
-      >
-        <template #acoes>
-          <BotaoDaJornada
-            secundario
-            :rotulo="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
-            @click="emit('tentarSalvarLimite')"
-          />
-        </template>
-      </AvisoDaJornada>
-    </section>
+      </template>
+    </FrenteDaParte>
   </div>
 </template>

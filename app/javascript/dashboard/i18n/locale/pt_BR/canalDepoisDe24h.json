@@ -11,19 +11,19 @@
       "MODELO_TITULO": "Mensagem aprovada (modelo)",
       "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial."
     },
-    "ACEITE": "Entendo que responder pelo celular não é um caminho oficial da Meta, e que a Meta pode restringir ou bloquear este número. Para diminuir o risco, as campanhas começam desligadas e, se o WhatsApp avisar, diminuímos o ritmo sozinhos.",
+    "ACEITE": "Este caminho não é oficial do WhatsApp, e o número pode ser bloqueado. Para proteger, começamos devagar e sem campanhas.",
     "ACEITE_TITULO": "Sei que tem risco",
     "CONECTAR": {
       "TITULO": "Conecte o celular deste número",
-      "TEXTO": "Pela Meta, depois de 24 horas só dá para mandar mensagem aprovada, que é paga. Com o celular deste número conectado aqui, você responde normalmente, pelo mesmo número.",
-      "ANTES": "Antes de conectar",
-      "BOTAO": "Conectar o celular deste número",
+      "TEXTO": "Assim você responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem aprovada.",
+      "BOTAO": "Conectar o celular",
       "FALTA_ACEITE": "Para conectar, marque o aviso acima.",
       "PRECISA": "Você vai precisar do celular do {numero}, com o WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "Você vai precisar do celular deste número, com o WhatsApp Business.",
       "SEM_BUSINESS": "Esse número não está no WhatsApp Business de nenhum celular?",
       "SEM_BUSINESS_TEXTO": "Então esta parte não funciona: ela usa o WhatsApp Business do celular do mesmo número. Sem ele, quem escreveu há mais de 24 horas continua recebendo mensagem aprovada, pelo WhatsApp oficial. Para colocar o número num celular e manter o WhatsApp oficial, fale com o suporte.",
-      "ACEITE_NAO_FICOU": "O celular conectou, mas o aviso não ficou confirmado. Confirme abaixo para começar a responder."
+      "ACEITE_NAO_FICOU": "O celular conectou, mas o aviso não ficou confirmado. Confirme abaixo para começar a responder.",
+      "VER_COMO_SAI": "Ver como a resposta sai"
     },
     "QR": {
       "TITULO": "Leia o QR Code com o celular do {numero}",
@@ -67,23 +67,19 @@
       "NADA_SAIU": "Nada foi enviado pelo celular do {lido}"
     },
     "CAIU": {
-      "TITULO": "O celular que responde depois de 24 horas desconectou",
-      "TEXTO": "O WhatsApp oficial continua normal. Até você conectar o celular de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada. Leva 1 minuto.",
-      "BOTAO": "Conectar o celular de novo",
+      "TITULO": "O celular desconectou",
+      "TEXTO": "O WhatsApp oficial continua normal. Até você conectar o celular de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada.",
+      "BOTAO": "Conectar de novo",
       "CAUSA": "Costuma acontecer quando alguém tira a conexão em Aparelhos conectados, no celular, ou quando o WhatsApp Business fica 14 dias sem ser aberto nele.",
       "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa.",
-      "LIGACOES": "Se as ligações tocavam aqui no painel, agora elas tocam só no celular, até você conectar de novo."
+      "LIGACOES": "Se as ligações tocavam aqui no painel, agora elas tocam só no celular, até você conectar de novo.",
+      "PORQUE": "Por que isso aconteceu?",
+      "CARTAO": "A resposta pelo celular parou",
+      "LEVA": "Leva 1 minuto, com o celular na mão."
     },
     "VOLTOU": "Pronto, o celular conectou de novo.",
     "LIGADO": {
-      "TITULO": "Responder pelo celular conectado",
-      "APOIO": "Depois de 24 horas, a conversa continua pelo mesmo número.",
-      "LIGADO": "Ligado",
-      "DESLIGADO": "Desligado",
-      "OK_TITULO": "Ligado pelo celular do {numero}",
-      "OK_TITULO_SEM_NUMERO": "Ligado pelo celular deste número",
-      "OK_TEXTO": "Nos últimos 7 dias, nenhuma resposta saiu por ele. | Nos últimos 7 dias, 1 resposta saiu por ele. | Nos últimos 7 dias, {n} respostas saíram por ele.",
-      "DESLIGADO_TITULO": "Desligado",
+      "TITULO": "Resposta pelo celular",
       "DESLIGADO_TEXTO": "O celular continua conectado. Para voltar a responder por ele, ligue de novo: não precisa ler QR Code.",
       "MUDANDO": "Mudando…",
       "NAO_MUDOU": "Não deu para mudar agora. Nada mudou: toque na chave de novo.",
@@ -99,7 +95,8 @@
     "QUEM": {
       "TITULO": "O que pode sair pelo celular",
       "APOIO": "Para quem escreveu há mais de 24 horas. Marcar ou desmarcar salva na hora.",
-      "NENHUM": "Nada marcado: depois de 24 horas, tudo sai como mensagem aprovada, pelo WhatsApp oficial."
+      "NENHUM": "Nada marcado: depois de 24 horas, tudo sai como mensagem aprovada, pelo WhatsApp oficial.",
+      "MAIS_TIPOS": "Mais tipos ({marcados} de {n} marcados)"
     },
     "SALVO": {
       "SALVANDO": "Salvando…",
@@ -117,7 +114,10 @@
       "MENOS": "Uma a menos por minuto",
       "MAIS": "Uma a mais por minuto",
       "TEXTO": "Se o WhatsApp avisar que o número está falando com muita gente nova, diminuímos o ritmo sozinhos e avisamos aqui.",
-      "CAMPANHA": "Campanhas saem mais devagar, no máximo {n} por minuto, para proteger o número."
+      "CAMPANHA": "Campanhas saem mais devagar, no máximo {n} por minuto, para proteger o número.",
+      "RESUMO": "Até {n} mensagens por minuto",
+      "MUDAR": "Mudar",
+      "FECHAR": "Pronto"
     },
     "SETE_DIAS": {
       "TITULO": "Nos últimos 7 dias",
@@ -133,9 +133,9 @@
     "AVISO": {
       "PERTO_TITULO": "O WhatsApp avisou que este número está falando com muita gente nova",
       "PERTO_TEXTO": "Diminuímos o ritmo sozinhos para proteger o número. Não precisa fazer nada.",
-      "LIMITE_TITULO": "O WhatsApp limitou, até {data}, as conversas com quem nunca conversou com você por este número",
-      "LIMITE_TITULO_SEM_DATA": "O WhatsApp limitou, por um tempo, as conversas com quem nunca conversou com você por este número",
-      "LIMITE_TEXTO": "Quem já conversa com você continua recebendo resposta pelo celular. Para quem nunca conversou, até lá, só mensagem aprovada. Não desconecte nem leia o QR Code de novo: o limite sai sozinho.",
+      "LIMITE_TITULO": "O WhatsApp limitou contatos novos até {data}",
+      "LIMITE_TITULO_SEM_DATA": "O WhatsApp limitou contatos novos por um tempo",
+      "LIMITE_TEXTO": "Quem já conversa com você continua recebendo pelo celular. Não precisa fazer nada: o limite sai sozinho.",
       "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal: {nomes}",
       "MESMO_NUMERO_TEXTO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, apague-o em Canais de atendimento.",
       "MESMO_NUMERO_BOTAO": "Abrir Canais de atendimento"
@@ -152,7 +152,7 @@
       "ENQUANTO": "Enquanto isso, quem escreveu há mais de 24 horas só recebe mensagem aprovada. O WhatsApp oficial continua normal."
     },
     "DESCONECTAR": {
-      "TITULO": "Desconectar o celular",
+      "TITULO": "Parar de usar este celular aqui",
       "APOIO": "Para parar só por um tempo, desligue lá em cima.",
       "BOTAO": "Desconectar o celular",
       "PERGUNTA": "Desconectar o celular deste número?",
@@ -185,9 +185,14 @@
       "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Quem escreveu há mais de 24 horas só recebe mensagem aprovada até o celular certo ler o QR Code.",
       "OUTRO_BOTAO": "Ler com o celular certo"
     },
-    "GRUPO": {
-      "LIGACOES": "Ligações",
-      "RESPOSTAS": "Respostas pelo celular"
+    "FRENTE": {
+      "LIGADO_TITULO": "Respondendo pelo celular",
+      "LIGADO_TEXTO": "Quem escreveu há mais de 24 horas recebe a resposta pelo celular do {numero}. Nenhuma saiu nos últimos 7 dias. | Quem escreveu há mais de 24 horas recebe a resposta pelo celular do {numero}. 1 saiu nos últimos 7 dias. | Quem escreveu há mais de 24 horas recebe a resposta pelo celular do {numero}. {n} saíram nos últimos 7 dias.",
+      "DESLIGADO_TITULO": "A resposta pelo celular está desligada",
+      "AJUSTAR": "Ajustar a resposta pelo celular",
+      "AJUSTAR_RESUMO": "{tipos} de {total} tipos de mensagem · até {ritmo} por minuto",
+      "LIGADO_TEXTO_SEM_NUMERO": "Quem escreveu há mais de 24 horas recebe a resposta pelo celular deste número. Nenhuma saiu nos últimos 7 dias. | Quem escreveu há mais de 24 horas recebe a resposta pelo celular deste número. 1 saiu nos últimos 7 dias. | Quem escreveu há mais de 24 horas recebe a resposta pelo celular deste número. {n} saíram nos últimos 7 dias.",
+      "VER_SETE_DIAS": "Ver o que saiu nos últimos 7 dias"
     }
   },
   "CANAL_LIGACOES": {
@@ -201,19 +206,13 @@
     "RECUSOU_SEM_MOTIVO": "A Meta não disse o motivo. Costuma ser o número que ainda não está cadastrado para ligações na Meta.",
     "RECUSOU_PROXIMO": "Se você já arrumou isso na Meta, toque em Pedir de novo.",
     "PEDIR_DE_NOVO": "Pedir de novo",
-    "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui",
-    "PRONTO_TEXTO": "Na primeira ligação, o navegador pede para usar o microfone: toque em Permitir.",
-    "PAUSADAS_TITULO": "As ligações que chegam estão pausadas",
-    "PAUSADAS_TEXTO": "O número continua com as ligações liberadas na Meta, e você ainda pode ligar para o cliente.",
-    "CHEGAM": "Atender as ligações que chegam",
-    "CHEGAM_TEXTO": "Desligue para pausar as ligações que chegam, sem pedir de novo para a Meta.",
+    "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui.",
     "DESLIGAR_NAO_DEU": "Não deu para desligar agora. As ligações continuam ligadas: toque na chave de novo.",
     "DEPOIS_TITULO": "Depois da ligação",
     "GRAVAR": "Gravar as ligações",
     "GRAVAR_TEXTO": "A gravação fica na conversa.",
     "ESCREVER": "Escrever o que foi falado",
     "ESCREVER_TEXTO": "O texto da ligação aparece na conversa.",
-    "DEPOIS_INDISPONIVEL": "Fica disponível quando a Meta liberar as ligações.",
     "PEDIR_PERMISSAO_TITULO": "Ligar para o cliente",
     "AJUDA": {
       "ASSUNTO": "Ajuda com as ligações do WhatsApp oficial na conta {conta}",
@@ -228,6 +227,13 @@
     "DESLIGAR_CONFIRMAR": "Desligar as ligações",
     "DESLIGAR_CANCELAR": "Não desligar",
     "NAO_PEDIU": "Não deu para falar com a Meta agora. Nada mudou. Toque em Pedir de novo.",
-    "ESCREVER_PRECISA_GRAVAR": "Para escrever o que foi falado, ligue Gravar as ligações."
+    "ESCREVER_PRECISA_GRAVAR": "Para escrever o que foi falado, ligue Gravar as ligações.",
+    "PAUSADAS_ESTADO": "Pausadas: as ligações que chegam não tocam aqui.",
+    "AJUSTAR": "Ajustar ligações",
+    "RESUMO_SEM_GRAVAR": "Sem gravação",
+    "RESUMO_GRAVA": "Grava as ligações",
+    "RESUMO_GRAVA_E_ESCREVE": "Grava e escreve o que foi falado",
+    "VOLTAR_A_TOCAR": "Voltar a tocar aqui",
+    "PERMISSAO_AJUDA": "Vai para o cliente quando alguém da equipe tenta ligar e ele ainda não deixou. Pode mudar o texto: salva ao sair do campo."
   }
 }

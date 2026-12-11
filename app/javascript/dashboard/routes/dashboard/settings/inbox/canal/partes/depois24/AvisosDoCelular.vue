@@ -55,7 +55,7 @@ const outrosCanais = computed(() =>
   <AvisoDaJornada
     v-if="limite"
     data-aviso-limite
-    tom="ambar"
+    tom="azul"
     icone="i-lucide-hourglass"
     :titulo="
       limite.data

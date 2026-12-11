@@ -66,6 +66,20 @@ describe('DepoisDe24Horas (#3669)', () => {
     }));
   });
 
+  it('ligado: na frente o estado e a chave; o que sai e o ritmo só abrem em Ajustar', async () => {
+    const wrapper = montar(LIGADO);
+    await flushPromises();
+    expect(wrapper.find('[data-frente-titulo]').text()).toContain(
+      'CANAL_24H.FRENTE.LIGADO_TITULO'
+    );
+    expect(wrapper.find('[data-d24-ajustes]').exists()).toBe(false);
+    const ajustar = wrapper.find('[data-botao-ajustar]');
+    expect(ajustar.attributes('aria-expanded')).toBe('false');
+    await ajustar.trigger('click');
+    expect(wrapper.find('[data-d24-ajustes]').exists()).toBe(true);
+    expect(ajustar.attributes('aria-expanded')).toBe('true');
+  });
+
   it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {
     const wrapper = montar(
       { ...LIGADO, risk_accepted: false },

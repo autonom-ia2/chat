@@ -11,19 +11,19 @@
       "MODELO_TITULO": "Approved message (template)",
       "MODELO_TEXTO": "Always goes out through the official WhatsApp."
     },
-    "ACEITE": "I understand that replying through the phone is not an official Meta path, and that Meta may restrict or block this number. To lower the risk, campaigns start off and, if WhatsApp warns us, we slow down on our own.",
+    "ACEITE": "This path is not official WhatsApp, and the number may be blocked. To protect it, we start slowly and without campaigns.",
     "ACEITE_TITULO": "I know there is a risk",
     "CONECTAR": {
       "TITULO": "Connect this number's phone",
-      "TEXTO": "On Meta, after 24 hours you can only send approved messages, which are paid. With this number's phone connected here, you reply normally, from the same number.",
-      "ANTES": "Before connecting",
-      "BOTAO": "Connect this number's phone",
+      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying for approved messages.",
+      "BOTAO": "Connect the phone",
       "FALTA_ACEITE": "To connect, check the notice above.",
       "PRECISA": "You will need the phone of {numero}, with WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "You will need this number's phone, with WhatsApp Business.",
       "SEM_BUSINESS": "This number is not on WhatsApp Business on any phone?",
       "SEM_BUSINESS_TEXTO": "Then this part does not work: it uses WhatsApp Business on the phone with the same number. Without it, whoever wrote more than 24 hours ago keeps receiving approved messages, through the official WhatsApp. To put the number on a phone and keep the official WhatsApp, talk to support.",
-      "ACEITE_NAO_FICOU": "The phone connected, but the notice was not confirmed. Confirm below to start replying."
+      "ACEITE_NAO_FICOU": "The phone connected, but the notice was not confirmed. Confirm below to start replying.",
+      "VER_COMO_SAI": "See how the reply goes out"
     },
     "QR": {
       "TITULO": "Scan the QR code with the phone of {numero}",
@@ -67,23 +67,19 @@
       "NADA_SAIU": "Nothing was sent through the phone of {lido}"
     },
     "CAIU": {
-      "TITULO": "The phone that replies after 24 hours disconnected",
-      "TEXTO": "The official WhatsApp keeps working. Until you connect the phone again, whoever wrote more than 24 hours ago can only receive approved messages. It takes 1 minute.",
-      "BOTAO": "Connect the phone again",
+      "TITULO": "The phone disconnected",
+      "TEXTO": "Official WhatsApp keeps working. Until you connect the phone again, people who wrote more than 24 hours ago can only get approved messages.",
+      "BOTAO": "Connect again",
       "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
       "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
-      "LIGACOES": "If calls rang here in the dashboard, now they ring only on the phone, until you connect again."
+      "LIGACOES": "If calls rang here in the dashboard, now they ring only on the phone, until you connect again.",
+      "PORQUE": "Why did this happen?",
+      "CARTAO": "Replies through the phone stopped",
+      "LEVA": "Takes 1 minute, with the phone in hand."
     },
     "VOLTOU": "Done, the phone connected again.",
     "LIGADO": {
-      "TITULO": "Reply through the connected phone",
-      "APOIO": "After 24 hours, the conversation continues from the same number.",
-      "LIGADO": "On",
-      "DESLIGADO": "Off",
-      "OK_TITULO": "On through the phone of {numero}",
-      "OK_TITULO_SEM_NUMERO": "On through this number's phone",
-      "OK_TEXTO": "In the last 7 days, no reply went out through it. | In the last 7 days, 1 reply went out through it. | In the last 7 days, {n} replies went out through it.",
-      "DESLIGADO_TITULO": "Off",
+      "TITULO": "Replies through the phone",
       "DESLIGADO_TEXTO": "The phone stays connected. To reply through it again, turn it back on: no QR code needed.",
       "MUDANDO": "Changing…",
       "NAO_MUDOU": "Could not change it right now. Nothing changed: tap the switch again.",
@@ -99,7 +95,8 @@
     "QUEM": {
       "TITULO": "What can go out through the phone",
       "APOIO": "For whoever wrote more than 24 hours ago. Checking or unchecking saves right away.",
-      "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp."
+      "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp.",
+      "MAIS_TIPOS": "More types ({marcados} of {n} checked)"
     },
     "SALVO": {
       "SALVANDO": "Saving…",
@@ -117,7 +114,10 @@
       "MENOS": "One less per minute",
       "MAIS": "One more per minute",
       "TEXTO": "If WhatsApp warns that the number is talking to many new people, we slow down on our own and let you know here.",
-      "CAMPANHA": "Campaigns go out slower, at most {n} per minute, to protect the number."
+      "CAMPANHA": "Campaigns go out slower, at most {n} per minute, to protect the number.",
+      "RESUMO": "Up to {n} messages per minute",
+      "MUDAR": "Change",
+      "FECHAR": "Done"
     },
     "SETE_DIAS": {
       "TITULO": "In the last 7 days",
@@ -133,9 +133,9 @@
     "AVISO": {
       "PERTO_TITULO": "WhatsApp warned that this number is talking to many new people",
       "PERTO_TEXTO": "We slowed down on our own to protect the number. Nothing to do.",
-      "LIMITE_TITULO": "WhatsApp limited, until {data}, conversations with people who never talked to you on this number",
-      "LIMITE_TITULO_SEM_DATA": "WhatsApp limited, for a while, conversations with people who never talked to you on this number",
-      "LIMITE_TEXTO": "Whoever already talks to you keeps getting replies through the phone. For whoever never talked, until then, approved messages only. Do not disconnect or scan the QR code again: the limit lifts on its own.",
+      "LIMITE_TITULO": "WhatsApp limited new contacts until {data}",
+      "LIMITE_TITULO_SEM_DATA": "WhatsApp limited new contacts for a while",
+      "LIMITE_TEXTO": "People who already talk to you keep getting replies through the phone. Nothing to do: the limit goes away on its own.",
       "MESMO_NUMERO_TITULO": "This number is also connected in another channel: {nomes}",
       "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, delete it in Service channels.",
       "MESMO_NUMERO_BOTAO": "Open Service channels"
@@ -152,7 +152,7 @@
       "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago only receives approved messages. The official WhatsApp keeps working."
     },
     "DESCONECTAR": {
-      "TITULO": "Disconnect the phone",
+      "TITULO": "Stop using this phone here",
       "APOIO": "To stop only for a while, turn it off above.",
       "BOTAO": "Disconnect the phone",
       "PERGUNTA": "Disconnect this number's phone?",
@@ -185,9 +185,14 @@
       "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
       "OUTRO_BOTAO": "Scan with the right phone"
     },
-    "GRUPO": {
-      "LIGACOES": "Calls",
-      "RESPOSTAS": "Replies from the phone"
+    "FRENTE": {
+      "LIGADO_TITULO": "Replying through the phone",
+      "LIGADO_TEXTO": "People who wrote more than 24 hours ago get the reply through the phone of {numero}. None went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through the phone of {numero}. 1 went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through the phone of {numero}. {n} went out in the last 7 days.",
+      "DESLIGADO_TITULO": "Replies through the phone are off",
+      "AJUSTAR": "Adjust replies through the phone",
+      "AJUSTAR_RESUMO": "{tipos} of {total} message types · up to {ritmo} per minute",
+      "LIGADO_TEXTO_SEM_NUMERO": "People who wrote more than 24 hours ago get the reply through this number’s phone. None went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through this number’s phone. 1 went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through this number’s phone. {n} went out in the last 7 days.",
+      "VER_SETE_DIAS": "See what went out in the last 7 days"
     }
   },
   "CANAL_LIGACOES": {
@@ -201,19 +206,13 @@
     "RECUSOU_SEM_MOTIVO": "Meta did not say why. It is usually a number that is not registered for calls on Meta yet.",
     "RECUSOU_PROXIMO": "If you already fixed this on Meta, tap Ask again.",
     "PEDIR_DE_NOVO": "Ask again",
-    "PRONTO_TITULO": "Done: the next call already rings here",
-    "PRONTO_TEXTO": "On the first call, the browser asks to use the microphone: tap Allow.",
-    "PAUSADAS_TITULO": "Incoming calls are paused",
-    "PAUSADAS_TEXTO": "The number keeps calls enabled on Meta, and you can still call the customer.",
-    "CHEGAM": "Answer incoming calls",
-    "CHEGAM_TEXTO": "Turn off to pause incoming calls, without asking Meta again.",
+    "PRONTO_TITULO": "Ready: the next call already rings here.",
     "DESLIGAR_NAO_DEU": "Could not turn it off right now. Calls stay on: tap the switch again.",
     "DEPOIS_TITULO": "After the call",
     "GRAVAR": "Record calls",
     "GRAVAR_TEXTO": "The recording stays in the conversation.",
     "ESCREVER": "Write down what was said",
     "ESCREVER_TEXTO": "The call text shows up in the conversation.",
-    "DEPOIS_INDISPONIVEL": "Available once Meta enables calls.",
     "PEDIR_PERMISSAO_TITULO": "Call the customer",
     "AJUDA": {
       "ASSUNTO": "Help with official WhatsApp calls on account {conta}",
@@ -228,6 +227,13 @@
     "DESLIGAR_CONFIRMAR": "Turn calls off",
     "DESLIGAR_CANCELAR": "Do not turn off",
     "NAO_PEDIU": "Could not reach Meta right now. Nothing changed. Tap Ask again.",
-    "ESCREVER_PRECISA_GRAVAR": "To write down what was said, turn on Record calls."
+    "ESCREVER_PRECISA_GRAVAR": "To write down what was said, turn on Record calls.",
+    "PAUSADAS_ESTADO": "Paused: incoming calls do not ring here",
+    "AJUSTAR": "Adjust calls",
+    "RESUMO_SEM_GRAVAR": "No recording",
+    "RESUMO_GRAVA": "Records calls",
+    "RESUMO_GRAVA_E_ESCREVE": "Records and writes down what was said",
+    "VOLTAR_A_TOCAR": "Ring here again",
+    "PERMISSAO_AJUDA": "Goes to the customer when someone on the team tries to call and they have not allowed it yet. You can change the text: it saves when you leave the field."
   }
 }

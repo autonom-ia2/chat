@@ -14,21 +14,20 @@ vi.mock('dashboard/api/inboxes', () => ({
   },
 }));
 
-const montar = (providerConfig = {}) =>
+const montar = (providerConfig = {}, inbox = {}) =>
   mount(LigacoesDaMeta, {
-    props: { inbox: { id: 5, provider_config: providerConfig } },
+    props: { inbox: { id: 5, ...inbox, provider_config: providerConfig } },
     global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
   });
 
 describe('LigacoesDaMeta (#3669)', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('desligadas: explica que a Meta libera e trava o que vem depois da ligação', () => {
+  it('desligadas: explica que a Meta libera; o que vem depois da ligação não ocupa a tela', () => {
     const wrapper = montar();
     expect(wrapper.find('[data-meta-info]').exists()).toBe(true);
-    expect(
-      wrapper.find('[data-chave-gravar]').attributes('aria-disabled')
-    ).toBe('true');
+    expect(wrapper.find('[data-chave-gravar]').exists()).toBe(false);
+    expect(wrapper.find('[data-botao-ajustar]').exists()).toBe(false);
     expect(wrapper.find('[data-meta-permissao]').exists()).toBe(false);
   });
 
@@ -76,22 +75,32 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
   });
 
-  it('ligadas: pronto, gravar liberado e a mensagem pedindo permissão', () => {
+  it('ligadas: na frente o pronto; gravar e o pedido de permissão em Ajustar', async () => {
     const wrapper = montar({ calling_enabled: true });
-    expect(wrapper.find('[data-meta-pronto]').exists()).toBe(true);
+    expect(wrapper.find('[data-frente-texto]').text()).toContain(
+      'PRONTO_TITULO'
+    );
+    expect(wrapper.find('[data-chave-gravar]').exists()).toBe(false);
+    await wrapper.find('[data-botao-ajustar]').trigger('click');
     expect(
       wrapper.find('[data-chave-gravar]').attributes('aria-disabled')
     ).toBeUndefined();
     expect(wrapper.find('[data-meta-permissao]').exists()).toBe(true);
   });
 
-  it('ligadas: pausar as que chegam salva na hora, sem botão Salvar', async () => {
+  it('pausadas: a frente diz que não tocam aqui e volta a tocar com um toque', async () => {
     InboxesAPI.setInboundCalls.mockResolvedValue({});
-    const wrapper = montar({ calling_enabled: true });
-    await wrapper.find('[data-chave-chegam]').trigger('click');
+    const wrapper = montar(
+      { calling_enabled: true },
+      { inbound_calls_enabled: false }
+    );
+    expect(wrapper.find('[data-frente-texto]').text()).toContain(
+      'PAUSADAS_ESTADO'
+    );
+    await wrapper.find('[data-voltar-a-tocar]').trigger('click');
     await flushPromises();
-    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, false);
-    expect(wrapper.find('[data-meta-salvar]').exists()).toBe(false);
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, true);
+    expect(wrapper.find('[data-chave-chegam]').exists()).toBe(false);
   });
 
   it('desligar a de cima pergunta antes e oferece só pausar as que chegam', async () => {
@@ -134,10 +143,13 @@ describe('LigacoesDaMeta (#3669)', () => {
       },
       global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
     });
+    await wrapper.find('[data-botao-ajustar]').trigger('click');
     await wrapper.find('[data-chave-gravar]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-meta-situacao]').exists()).toBe(true);
-    expect(wrapper.find('[data-escrever-precisa-gravar]').exists()).toBe(true);
+    expect(wrapper.find('[data-meta-depois]').text()).toContain(
+      'ESCREVER_PRECISA_GRAVAR'
+    );
     dispatch.mockImplementation(() => Promise.resolve());
   });
 });

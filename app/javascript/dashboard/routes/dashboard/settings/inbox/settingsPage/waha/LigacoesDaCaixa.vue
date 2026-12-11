@@ -254,7 +254,11 @@ onMounted(ler);
         "
         @mudar-limite="salvarLimite"
         @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
-      />
+      >
+        <template #ajustes>
+          <MusicaDaCaixa :inbox="inbox" tela-nova />
+        </template>
+      </LigacoesDaCaixaCartao>
       <LigacoesDaCaixaVisual
         v-else
         :situacao="situacao"
@@ -280,7 +284,7 @@ onMounted(ler);
         @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
       />
       <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
-      <MusicaDaCaixa v-if="ligado" :inbox="inbox" :tela-nova="telaNova" />
+      <MusicaDaCaixa v-if="ligado && !telaNova" :inbox="inbox" />
     </div>
   </div>
 </template>

@@ -6,6 +6,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import AvisoDaJornada from '../../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../../canais/conectar/PedirAjudaAEquipe.vue';
@@ -13,7 +14,11 @@ import {
   useCelularDe24h,
   HELP_AFTER,
 } from '../../../settingsPage/useCelularDe24h';
-import { phoneLabel } from '../../../settingsPage/whatsappHybridState';
+import {
+  phoneLabel,
+  ROUTING_ORIGINS,
+  enabledOriginsFor,
+} from '../../../settingsPage/whatsappHybridState';
 import LigacoesDaCaixa from '../../../settingsPage/waha/LigacoesDaCaixa.vue';
 import CartaoDaParte from '../CartaoDaParte.vue';
 import ConectarCelular from './ConectarCelular.vue';
@@ -25,6 +30,7 @@ import OQuePodeSair from './OQuePodeSair.vue';
 import RitmoDoCelular from './RitmoDoCelular.vue';
 import UltimosSeteDias from './UltimosSeteDias.vue';
 import DesconectarCelular from './DesconectarCelular.vue';
+import BotaoAjustar from './BotaoAjustar.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -36,6 +42,9 @@ const RENOVACOES = 3;
 
 const { t } = useI18n();
 const route = useRoute();
+// Régua de 11/12: na frente, o estado e a chave; o que sai, o ritmo e os números ficam recolhidos em "Ajustar".
+const ajustesAbertos = ref(false);
+const seteDiasAbertos = ref(false);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
 
@@ -64,13 +73,23 @@ const {
 });
 
 // O número não quebra no meio da linha.
-const semQuebra = texto => texto.replaceAll(' ', '\u00a0');
+// O número como a pessoa fala, no jeito da jornada de conectar: "(11) 90000-0001" no Brasil; fora dele, com o DDI. Sem
+// quebrar no meio (espaço e hífen que não quebram).
+const semQuebra = texto =>
+  texto.replaceAll(' ', '\u00a0').replaceAll('-', '\u2011');
+const comoSeFala = valor => {
+  if (!valor) return '';
+  const lido = parsePhoneNumberFromString(
+    `+${String(valor).split('+').join('')}`
+  );
+  return lido?.country === 'BR' ? lido.formatNational() : phoneLabel(valor);
+};
 const numero = computed(() =>
   semQuebra(
-    phoneLabel(state.value.cloud_phone || props.inbox.phone_number || '')
+    comoSeFala(state.value.cloud_phone || props.inbox.phone_number || '')
   )
 );
-const lido = computed(() => semQuebra(phoneLabel(state.value.phone)));
+const lido = computed(() => semQuebra(comoSeFala(state.value.phone)));
 
 // O que a parte mostra, a partir da fase da conexão.
 const venceuSemLer = computed(
@@ -88,6 +107,13 @@ const ligado = computed(
 );
 const faltaAceite = computed(
   () => temCelular.value && !state.value.risk_accepted
+);
+const resumoDosAjustes = computed(() =>
+  t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
+    tipos: enabledOriginsFor(state.value.disabled_origins || []).length,
+    total: ROUTING_ORIGINS.length,
+    ritmo: state.value.rate_limit_per_minute || 0,
+  })
 );
 const enviadas = computed(() =>
   Object.values(state.value.stats?.by_origin || {}).reduce(
@@ -384,7 +410,7 @@ const soPausar = () => mudarChave(false);
     <CartaoDaParte
       v-else-if="caiu"
       data-caiu
-      :titulo="t('CANAL_24H.LIGADO.TITULO')"
+      :titulo="t('CANAL_24H.CAIU.CARTAO')"
     >
       <AvisoDaJornada
         tom="ambar"
@@ -392,6 +418,9 @@ const soPausar = () => mudarChave(false);
         :titulo="t('CANAL_24H.CAIU.TITULO')"
         :texto="t('CANAL_24H.CAIU.TEXTO')"
       >
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ t('CANAL_24H.CAIU.LEVA') }}
+        </p>
         <template #acoes>
           <BotaoDaJornada
             data-conectar-de-novo
@@ -402,10 +431,25 @@ const soPausar = () => mudarChave(false);
           />
         </template>
       </AvisoDaJornada>
-      <p class="m-0 text-sm text-n-slate-11">{{ t('CANAL_24H.CAIU.CAUSA') }}</p>
-      <p class="m-0 text-sm text-n-slate-11">
-        {{ t('CANAL_24H.CAIU.MENSAGENS') }}
-      </p>
+      <details data-caiu-porque class="group">
+        <summary
+          class="flex items-center gap-1 text-sm font-semibold list-none cursor-pointer min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+        >
+          {{ t('CANAL_24H.CAIU.PORQUE') }}
+          <span
+            class="i-lucide-chevron-down size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
+        </summary>
+        <div class="flex flex-col gap-2 pt-1">
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ t('CANAL_24H.CAIU.CAUSA') }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ t('CANAL_24H.CAIU.MENSAGENS') }}
+          </p>
+        </div>
+      </details>
       <p
         v-if="inbox.whatsapp_hibrido"
         data-caiu-ligacoes
@@ -457,13 +501,48 @@ const soPausar = () => mudarChave(false);
           :mudando="mudando"
           :nao-mudou="naoMudou"
           @update:ligado="mudarChave"
-        />
-        <h3
-          v-if="mostraLigacoes && !semLigacoes"
-          class="m-0 mt-2 text-sm font-semibold text-n-slate-11"
         >
-          {{ t('CANAL_24H.GRUPO.LIGACOES') }}
-        </h3>
+          <BotaoAjustar
+            v-model:aberto="ajustesAbertos"
+            controla="d24-ajustes"
+            :titulo="t('CANAL_24H.FRENTE.AJUSTAR')"
+            :resumo="resumoDosAjustes"
+          />
+          <div
+            v-if="ajustesAbertos"
+            id="d24-ajustes"
+            data-d24-ajustes
+            class="flex flex-col divide-y divide-n-weak"
+          >
+            <OQuePodeSair
+              :disabled-origins="state.disabled_origins || []"
+              :salvar="salvar"
+            />
+            <RitmoDoCelular
+              :ritmo="state.rate_limit_per_minute"
+              :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
+              :salvar="salvar"
+            />
+            <UltimosSeteDias
+              v-if="seteDiasAbertos"
+              :por-origem="state.stats?.by_origin || {}"
+            />
+            <div class="flex flex-col gap-2 pt-4">
+              <button
+                v-if="!seteDiasAbertos"
+                type="button"
+                data-ver-sete-dias
+                class="self-start px-0 text-sm font-semibold min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+                @click="seteDiasAbertos = true"
+              >
+                {{ t('CANAL_24H.FRENTE.VER_SETE_DIAS') }}
+              </button>
+              <p class="m-0 text-sm text-n-slate-11">
+                {{ t('CANAL_24H.LIGADO.DICA_14') }}
+              </p>
+            </div>
+          </div>
+        </CelularLigado>
         <LigacoesDaCaixa
           v-if="mostraLigacoes && !semLigacoes"
           :key="`ligacoes-${inbox.id}-${phase}`"
@@ -474,22 +553,6 @@ const soPausar = () => mudarChave(false);
           @sem-ligacoes="semLigacoes = true"
           @religar-celular="mudarChave(true)"
         />
-        <h3
-          v-if="mostraLigacoes && !semLigacoes"
-          class="m-0 mt-2 text-sm font-semibold text-n-slate-11"
-        >
-          {{ t('CANAL_24H.GRUPO.RESPOSTAS') }}
-        </h3>
-        <OQuePodeSair
-          :disabled-origins="state.disabled_origins || []"
-          :salvar="salvar"
-        />
-        <RitmoDoCelular
-          :ritmo="state.rate_limit_per_minute"
-          :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
-          :salvar="salvar"
-        />
-        <UltimosSeteDias :por-origem="state.stats?.by_origin || {}" />
       </template>
       <DesconectarCelular
         :ocupado="isBusy && !mudando"

@@ -2,7 +2,7 @@
 // #3669 (tela 21) — o que saiu pelo celular nos últimos 7 dias. Só as linhas que têm número: nada de tabela de zeros.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import CartaoDaParte from '../CartaoDaParte.vue';
+import SecaoDoAjuste from './SecaoDoAjuste.vue';
 import { ROUTING_ORIGINS } from '../../../settingsPage/whatsappHybridState';
 
 const props = defineProps({
@@ -53,7 +53,7 @@ const linhas = computed(() => {
 </script>
 
 <template>
-  <CartaoDaParte
+  <SecaoDoAjuste
     data-sete-dias
     :titulo="t('CANAL_24H.SETE_DIAS.TITULO')"
     :apoio="t('CANAL_24H.SETE_DIAS.APOIO')"
@@ -85,5 +85,5 @@ const linhas = computed(() => {
     <p v-else data-sete-dias-vazio class="m-0 text-sm text-n-slate-11">
       {{ t('CANAL_24H.SETE_DIAS.VAZIO') }}
     </p>
-  </CartaoDaParte>
+  </SecaoDoAjuste>
 </template>

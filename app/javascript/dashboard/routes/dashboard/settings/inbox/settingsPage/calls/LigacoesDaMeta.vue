@@ -12,9 +12,11 @@ import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
-import CartaoDaParte from '../../canal/partes/CartaoDaParte.vue';
 import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
 import SituacaoDoSalvar from '../../canal/partes/depois24/SituacaoDoSalvar.vue';
+import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
+import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
+import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -34,8 +36,10 @@ const label = chave => t(`INBOX_MGMT.CALL_SETTINGS.${chave}`);
 
 const savedValues = () => ({
   ...sharedSavedValues(props.inbox),
+  // Vazio no servidor, vale a frase padrão: o campo já mostra ela como texto de verdade, pronto para mudar.
   permissionRequestBody:
-    props.inbox.provider_config?.call_permission_request_body || '',
+    props.inbox.provider_config?.call_permission_request_body ||
+    label('CALLING_CUSTOMERS.PERMISSION_PLACEHOLDER'),
 });
 const buildSteps = (changed, values) => {
   const { id } = props.inbox;
@@ -100,6 +104,9 @@ const pedir = async () => {
 };
 
 const confirmandoDesligar = ref(false);
+// Régua de 11/12: na frente, o estado e a chave; as que chegam, gravar, escrever e o pedido de permissão ficam em
+// "Ajustar ligações", recolhidos.
+const ajustesAbertos = ref(false);
 const desligar = async () => {
   if (mudando.value) return;
   confirmandoDesligar.value = false;
@@ -183,40 +190,41 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
-const permissaoMudou = computed(() => changed(['permissionRequestBody']));
+// O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
+const situacaoDaPermissao = ref('');
+const salvarPermissao = async () => {
+  if (!changed(['permissionRequestBody'])) return;
+  situacaoDaPermissao.value = 'salvando';
+  const ok = await save({ semAviso: true, so: ['permissionRequestBody'] });
+  situacaoDaPermissao.value = ok ? 'salvo' : 'erro';
+};
+const resumoDosAjustes = computed(() => {
+  if (!form.value.recordingEnabled) return tl('RESUMO_SEM_GRAVAR');
+  return form.value.transcriptionEnabled
+    ? tl('RESUMO_GRAVA_E_ESCREVE')
+    : tl('RESUMO_GRAVA');
+});
 </script>
 
 <template>
   <div data-ligacoes-meta class="flex flex-col gap-4">
-    <section
-      class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
+    <FrenteDaParte
+      id="meta-ligacoes"
+      marca="chave-meta"
+      icone="i-lucide-phone"
+      :titulo="tl('RECEBER_TITULO')"
+      :texto="
+        !ligadas
+          ? tl('RECEBER_APOIO')
+          : chegamNoServidor
+            ? tl('PRONTO_TITULO')
+            : tl('PAUSADAS_ESTADO')
+      "
+      :ligada="chaveLigada"
+      :ativa="chaveLigada && (!ligadas || chegamNoServidor)"
+      :travada="Boolean(mudando)"
+      @update:ligada="mudarChave"
     >
-      <header
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-      >
-        <h3
-          id="meta-ligacoes-titulo"
-          class="m-0 text-lg font-semibold text-n-slate-12"
-        >
-          {{ tl('RECEBER_TITULO') }}
-        </h3>
-        <p
-          id="meta-ligacoes-apoio"
-          class="col-span-2 row-start-2 m-0 text-sm sm:col-span-1 text-n-slate-11"
-        >
-          {{ tl('RECEBER_APOIO') }}
-        </p>
-        <ChaveDaParte
-          class="col-start-2 row-start-1 -my-2"
-          data-chave-meta
-          :ligada="chaveLigada"
-          rotulo-id="meta-ligacoes-titulo"
-          texto-id="meta-ligacoes-apoio"
-          :travada="Boolean(mudando)"
-          @update:ligada="mudarChave"
-        />
-      </header>
-
       <AvisoDaJornada
         v-if="confirmandoDesligar"
         data-meta-confirmar-desligar
@@ -303,46 +311,16 @@ const permissaoMudou = computed(() => changed(['permissionRequestBody']));
         :texto="tl('META_INFO_TEXTO')"
       />
       <template v-else>
-        <AvisoDaJornada
-          v-if="chegamNoServidor"
-          data-meta-pronto
-          tom="verde"
-          :titulo="tl('PRONTO_TITULO')"
-          :texto="tl('PRONTO_TEXTO')"
-        />
-        <AvisoDaJornada
-          v-else
+        <BotaoDaJornada
+          v-if="!chegamNoServidor"
+          class="self-start"
           data-meta-pausadas
-          tom="azul"
-          icone="i-lucide-circle-pause"
-          :titulo="tl('PAUSADAS_TITULO')"
-          :texto="tl('PAUSADAS_TEXTO')"
+          data-voltar-a-tocar
+          icone="i-lucide-phone-incoming"
+          :rotulo="tl('VOLTAR_A_TOCAR')"
+          :carregando="isSaving && ondeSalvou === 'chegam'"
+          @click="mudarChegam(true)"
         />
-        <div
-          class="pt-4 border-t border-n-weak grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-        >
-          <span
-            id="meta-chegam-titulo"
-            class="text-base font-semibold text-n-slate-12"
-          >
-            {{ tl('CHEGAM') }}
-          </span>
-          <span
-            id="meta-chegam-texto"
-            class="col-span-2 row-start-2 text-sm sm:col-span-1 text-n-slate-11"
-          >
-            {{ tl('CHEGAM_TEXTO') }}
-          </span>
-          <ChaveDaParte
-            class="col-start-2 row-start-1 -my-2"
-            data-chave-chegam
-            :ligada="form.inboundCallsEnabled"
-            rotulo-id="meta-chegam-titulo"
-            texto-id="meta-chegam-texto"
-            :travada="isSaving"
-            @update:ligada="mudarChegam"
-          />
-        </div>
         <SituacaoDoSalvar
           v-if="ondeSalvou === 'chegam'"
           data-meta-situacao
@@ -357,114 +335,116 @@ const permissaoMudou = computed(() => changed(['permissionRequestBody']));
       >
         {{ tl('DESLIGAR_NAO_DEU') }}
       </p>
-    </section>
 
-    <CartaoDaParte data-meta-depois :titulo="tl('DEPOIS_TITULO')">
-      <div class="flex flex-col divide-y divide-n-weak">
-        <div
-          class="pb-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-        >
-          <span
-            id="meta-gravar-titulo"
-            class="text-base font-semibold text-n-slate-12"
-          >
-            {{ tl('GRAVAR') }}
-          </span>
-          <span
-            id="meta-gravar-texto"
-            class="col-span-2 row-start-2 text-sm sm:col-span-1 text-n-slate-11"
-          >
-            {{ tl('GRAVAR_TEXTO') }}
-          </span>
-          <ChaveDaParte
-            class="col-start-2 row-start-1 -my-2"
-            data-chave-gravar
-            :ligada="ligadas && form.recordingEnabled"
-            rotulo-id="meta-gravar-titulo"
-            texto-id="meta-gravar-texto"
-            :travada="!ligadas || isSaving"
-            @update:ligada="mudarGravar"
-          />
-        </div>
-        <div
-          class="pt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1"
-        >
-          <span
-            id="meta-escrever-titulo"
-            class="text-base font-semibold text-n-slate-12"
-          >
-            {{ tl('ESCREVER') }}
-          </span>
-          <span
-            id="meta-escrever-texto"
-            class="col-span-2 row-start-2 text-sm sm:col-span-1 text-n-slate-11"
-          >
-            {{ tl('ESCREVER_TEXTO') }}
-          </span>
-          <ChaveDaParte
-            class="col-start-2 row-start-1 -my-2"
-            data-chave-escrever
-            :ligada="ligadas && form.transcriptionEnabled"
-            rotulo-id="meta-escrever-titulo"
-            texto-id="meta-escrever-texto"
-            :travada="!ligadas || !form.recordingEnabled || isSaving"
-            @update:ligada="mudarEscrever"
-          />
-        </div>
-      </div>
-      <p v-if="!ligadas" class="m-0 text-sm text-n-slate-11">
-        {{ tl('DEPOIS_INDISPONIVEL') }}
-      </p>
-      <p
-        v-else-if="!form.recordingEnabled"
-        data-escrever-precisa-gravar
-        class="m-0 text-sm text-n-slate-11"
-      >
-        {{ tl('ESCREVER_PRECISA_GRAVAR') }}
-      </p>
-      <SituacaoDoSalvar
-        v-if="ligadas && ondeSalvou === 'depois'"
-        data-meta-situacao
-        :situacao="situacaoDasChaves"
-        @tentar="tentarDeNovo"
-      />
-    </CartaoDaParte>
-
-    <CartaoDaParte
-      v-if="ligadas"
-      data-meta-permissao
-      :titulo="tl('PEDIR_PERMISSAO_TITULO')"
-      :apoio="label('CALLING_CUSTOMERS.DESCRIPTION')"
-    >
-      <div class="flex flex-col gap-1.5">
-        <label
-          :for="`meta-permissao-${inbox.id}`"
-          class="mb-0 text-sm font-semibold text-n-slate-12"
-        >
-          {{ label('CALLING_CUSTOMERS.PERMISSION_MESSAGE') }}
-        </label>
-        <TextArea
-          :id="`meta-permissao-${inbox.id}`"
-          v-model="form.permissionRequestBody"
-          :placeholder="label('CALLING_CUSTOMERS.PERMISSION_PLACEHOLDER')"
-          auto-height
+      <template v-if="ligadas" #rodape>
+        <BotaoAjustar
+          v-model:aberto="ajustesAbertos"
+          :controla="`meta-ajustes-${inbox.id}`"
+          :titulo="tl('AJUSTAR')"
+          :resumo="resumoDosAjustes"
         />
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ label('CALLING_CUSTOMERS.PERMISSION_HELP') }}
-        </p>
-      </div>
-    </CartaoDaParte>
+        <div
+          v-if="ajustesAbertos"
+          :id="`meta-ajustes-${inbox.id}`"
+          data-meta-ajustes
+          class="flex flex-col divide-y divide-n-weak"
+        >
+          <SecaoDoAjuste data-meta-depois :titulo="tl('DEPOIS_TITULO')">
+            <div class="flex flex-col divide-y divide-n-weak">
+              <div
+                class="pb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4"
+              >
+                <div class="flex flex-col gap-1">
+                  <span
+                    id="meta-gravar-titulo"
+                    class="text-sm font-semibold text-n-slate-12"
+                  >
+                    {{ tl('GRAVAR') }}
+                  </span>
+                  <span id="meta-gravar-texto" class="text-sm text-n-slate-11">
+                    {{ tl('GRAVAR_TEXTO') }}
+                  </span>
+                </div>
+                <ChaveDaParte
+                  class="-my-1"
+                  data-chave-gravar
+                  :ligada="form.recordingEnabled"
+                  rotulo-id="meta-gravar-titulo"
+                  texto-id="meta-gravar-texto"
+                  :travada="isSaving"
+                  @update:ligada="mudarGravar"
+                />
+              </div>
+              <div
+                class="pt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4"
+              >
+                <div class="flex flex-col gap-1">
+                  <span
+                    id="meta-escrever-titulo"
+                    class="text-sm font-semibold text-n-slate-12"
+                  >
+                    {{ tl('ESCREVER') }}
+                  </span>
+                  <span
+                    id="meta-escrever-texto"
+                    class="text-sm text-n-slate-11"
+                  >
+                    {{
+                      form.recordingEnabled
+                        ? tl('ESCREVER_TEXTO')
+                        : tl('ESCREVER_PRECISA_GRAVAR')
+                    }}
+                  </span>
+                </div>
+                <ChaveDaParte
+                  class="-my-1"
+                  data-chave-escrever
+                  :ligada="form.transcriptionEnabled"
+                  rotulo-id="meta-escrever-titulo"
+                  texto-id="meta-escrever-texto"
+                  :travada="!form.recordingEnabled || isSaving"
+                  @update:ligada="mudarEscrever"
+                />
+              </div>
+            </div>
+            <SituacaoDoSalvar
+              v-if="ondeSalvou === 'depois'"
+              data-meta-situacao
+              :situacao="situacaoDasChaves"
+              @tentar="tentarDeNovo"
+            />
+          </SecaoDoAjuste>
 
-    <div
-      v-if="ligadas && permissaoMudou"
-      class="sticky bottom-0 flex justify-end py-3 bg-n-background"
-    >
-      <BotaoDaJornada
-        data-meta-salvar
-        :rotulo="label('SAVE')"
-        :carregando="isSaving"
-        @click="save"
-      />
-    </div>
+          <SecaoDoAjuste
+            data-meta-permissao
+            :titulo="tl('PEDIR_PERMISSAO_TITULO')"
+            :apoio="label('CALLING_CUSTOMERS.DESCRIPTION')"
+          >
+            <div class="flex flex-col gap-1.5">
+              <label
+                :for="`meta-permissao-${inbox.id}`"
+                class="mb-0 text-sm font-semibold text-n-slate-12"
+              >
+                {{ label('CALLING_CUSTOMERS.PERMISSION_MESSAGE') }}
+              </label>
+              <TextArea
+                :id="`meta-permissao-${inbox.id}`"
+                v-model="form.permissionRequestBody"
+                auto-height
+                @blur="salvarPermissao"
+              />
+              <p class="m-0 text-sm text-n-slate-11">
+                {{ tl('PERMISSAO_AJUDA') }}
+              </p>
+            </div>
+            <SituacaoDoSalvar
+              data-meta-permissao-situacao
+              :situacao="situacaoDaPermissao"
+              @tentar="salvarPermissao"
+            />
+          </SecaoDoAjuste>
+        </div>
+      </template>
+    </FrenteDaParte>
   </div>
 </template>

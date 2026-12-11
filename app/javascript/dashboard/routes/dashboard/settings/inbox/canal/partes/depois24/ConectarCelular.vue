@@ -16,6 +16,7 @@ defineProps({
 const emit = defineEmits(['conectar']);
 
 const aceito = ref(false);
+const comoSaiAberto = ref(false);
 const faltaAceite = ref(false);
 const aceite = ref(null);
 
@@ -42,31 +43,25 @@ const aoMarcar = valor => {
     :titulo="$t('CANAL_24H.CONECTAR.TITULO')"
     :apoio="$t('CANAL_24H.CONECTAR.TEXTO')"
   >
-    <ComoSaiAResposta />
-    <div
-      class="flex flex-col gap-4 p-4 rounded-xl ring-1 ring-inset ring-n-weak sm:p-5"
+    <div ref="aceite">
+      <CheckCard
+        data-aceite
+        :model-value="aceito"
+        :title="$t('CANAL_24H.ACEITE_TITULO')"
+        :description="$t('CANAL_24H.ACEITE')"
+        @update:model-value="aoMarcar"
+      />
+    </div>
+    <p
+      v-if="faltaAceite"
+      data-falta-aceite
+      role="alert"
+      class="flex items-center gap-2 m-0 text-sm font-semibold text-n-amber-11"
     >
-      <h4 class="m-0 text-base font-semibold text-n-slate-12">
-        {{ $t('CANAL_24H.CONECTAR.ANTES') }}
-      </h4>
-      <div ref="aceite">
-        <CheckCard
-          data-aceite
-          :model-value="aceito"
-          :title="$t('CANAL_24H.ACEITE_TITULO')"
-          :description="$t('CANAL_24H.ACEITE')"
-          @update:model-value="aoMarcar"
-        />
-      </div>
-      <p
-        v-if="faltaAceite"
-        data-falta-aceite
-        role="alert"
-        class="flex items-center gap-2 m-0 text-sm font-semibold text-n-amber-11"
-      >
-        <span class="i-lucide-arrow-up size-4 shrink-0" aria-hidden="true" />
-        {{ $t('CANAL_24H.CONECTAR.FALTA_ACEITE') }}
-      </p>
+      <span class="i-lucide-arrow-up size-4 shrink-0" aria-hidden="true" />
+      {{ $t('CANAL_24H.CONECTAR.FALTA_ACEITE') }}
+    </p>
+    <div class="flex flex-col gap-2">
       <BotaoDaJornada
         data-botao-conectar
         class="self-start"
@@ -82,6 +77,26 @@ const aoMarcar = valor => {
             : $t('CANAL_24H.CONECTAR.PRECISA_SEM_NUMERO')
         }}
       </p>
+    </div>
+    <div class="flex flex-col gap-3 pt-3 border-t border-n-weak">
+      <button
+        type="button"
+        data-ver-como-sai
+        class="flex items-center self-start gap-1 px-0 text-sm font-semibold min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        :aria-expanded="comoSaiAberto"
+        aria-controls="d24-como-sai"
+        @click="comoSaiAberto = !comoSaiAberto"
+      >
+        {{ $t('CANAL_24H.CONECTAR.VER_COMO_SAI') }}
+        <span
+          class="i-lucide-chevron-down size-4 transition-transform motion-reduce:transition-none"
+          :class="comoSaiAberto ? 'rotate-180' : ''"
+          aria-hidden="true"
+        />
+      </button>
+      <div v-if="comoSaiAberto" id="d24-como-sai">
+        <ComoSaiAResposta />
+      </div>
       <SemWhatsappBusiness :inbox="inbox" />
     </div>
   </CartaoDaParte>
