@@ -26,7 +26,10 @@ PR 1 da arquitetura da instrução de voz, aprovada pelo Rodrigo em 11/12/2026 (
   acrescenta à sessão do Live: cada parte do que o cliente manda no WhatsApp tem até 400 tokens, mais o cabeçalho (36),
   e todo acréscimo fica em até 480 dos 500 do Live, cortado no último token que cabe. Antes eram 1.050 bytes por parte
   (3 bytes por token): uma tabela colada dava 624 tokens em 1.050 bytes e o Live recusava. Isso resolve a pendência
-  registrada em `2026-12-11-3714-contar-tokens-da-voz.md`. `ponte.rb` e `mensagens_na_ligacao.rb` não mudam.
+  registrada em `2026-12-11-3714-contar-tokens-da-voz.md`. O corte do acréscimo é por caractere (cortar por token partia
+  emoji e o tokenizador recusava). O resultado tardio da ferramenta (até 1.000 bytes) pode agora vir em partes: elas
+  levam o cabeçalho "aviso do sistema", não o "do que o cliente mandou". `ponte.rb`, `mensagens_na_ligacao.rb` e
+  `espera_da_ferramenta.rb` (no #3710) não mudam.
 
 ## Validação
 
