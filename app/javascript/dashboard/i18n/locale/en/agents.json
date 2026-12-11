@@ -1644,7 +1644,8 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "This file is too big",
-              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules.",
+              "TEXTO": "{nome} still does not know what is in it. Tell the chat what matters, like prices and rules.",
+              "TEXTO_SEM_CONVERSA": "{nome} still does not know what is in it. Take a photo of the price list and send it here.",
               "TEXTO_SITE": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Tell the chat what matters, like prices and rules. Or open the address, save only the pages about prices and rules, and send that file.",
               "TEXTO_SITE_SEM_CONVERSA": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Open the address, save only the pages about prices and rules, and send that file."
             },
@@ -2093,13 +2094,20 @@
               "TEXTO": "{agente} uses what was read. The rest was left out because {motivos}.",
               "TITULO_SEM_TOTAL": "Part of {nome} was left out",
               "TEXTO_SEM_TOTAL": "{agente} uses what was read. The rest was left out because {motivos}.",
+              "TITULO_SLIDES": "I read {lidas} of the {total} slides of {nome}",
+              "TEXTO_SLIDES": "{agente} already answers with the first slide. From slide 2 to {total}, {agente} does not know yet what is there. | {agente} already answers with slides 1 to {lidas}. From slide {proximo} to {total}, {agente} does not know yet what is there.",
+              "TITULO_PARTE": "I read only the beginning of {nome}",
+              "TEXTO_PARTE": "The file is too long for me to read in full. {agente} already answers with the beginning, but does not know yet what is at the end.",
               "MANDAR": "Send the rest in another file",
               "MOTIVO": {
                 "LIMITE": "the file has more pages than can be read at once",
                 "GRANDE": "some pages are too large to read",
                 "TEMPO": "the reading took longer than allowed",
                 "FALHA": "some pages could not be read"
-              }
+              },
+              "TEXTO_PARTE_ATE": "The file is too long for me to read in full. I stopped at “{ate}”. {agente} already answers with what comes before, but does not know yet what comes after.",
+              "MANDAR_SLIDES": "Send slides {proximo} to {total}",
+              "MANDAR_PARTE": "Send the end in another file"
             },
             "SITE": {
               "TITULO": "I read {lidas} of the {total} pages of {site}",
@@ -2114,7 +2122,8 @@
               "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
               "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation.",
               "TEXTO_SEM_CONVERSA": "{agente} already uses the rest of the site. If what is on it matters, tap Read again or send a file with it. | {agente} already uses the rest of the site. If what is on them matters, tap Read again or send a file with it."
-            }
+            },
+            "JA_CONTOU": "Already told the chat? Tap Skip."
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."
         },

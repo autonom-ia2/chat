@@ -38,7 +38,7 @@ module Autonomia::Agents::Material::Motivo
     'site_nao_e_pagina' => 'o endereço leva a um vídeo, foto ou arquivo para baixar; peça o arquivo ou o texto colado na conversa',
     'arquivo_sem_texto' => 'não deu para ler as letras (foto ou escaneado escuro ou borrado); peça outra foto ou o arquivo original',
     'arquivo_vazio' => 'o arquivo veio sem nada escrito; peça que confira se é o arquivo certo e mande de novo',
-    'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
+    'grande_demais' => 'o arquivo passa do tamanho que dá para ler; peça que conte na conversa o que importa, como preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e peça que conte na conversa o que tem nele',
     'ficou_a_anterior' => 'a versão nova não abriu e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',

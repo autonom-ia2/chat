@@ -10,6 +10,11 @@ module Autonomia
           class ExtractionError < StandardError; end
           # #3536 — a flag dos formatos além do PDF; o PDF segue na rag_corte_por_estrutura (Pdf#registrar_blocos).
           FLAG_DOS_FORMATOS = 'rag_corte_formatos'.freeze
+          # #3540 — quanto XML o arquivo maior que o teto lê (Word, PowerPoint), abaixo do teto de cada formato. Medido no M4
+          # com o código real: o pico de memória do worker cresce perto de 26 bytes por byte de XML do Word lido (a árvore
+          # inteira mais os blocos), o que no teto de 50 MB passaria de 1 GB. O arquivo grande, que antes falhava sem gastar
+          # nada, não vai sempre ao pior caso: com 10 MB o pico fica perto de 300 MB, e 10 MB de XML são centenas de páginas.
+          LIMITE_DA_LEITURA_EM_PARTE = 10_000_000
 
           def initialize(source)
             @source = source
@@ -83,6 +88,18 @@ module Autonomia
           def agente_da_base?
             agente = @source.respond_to?(:agent) ? @source.agent : nil
             agente.present? && agente.instrucao_mantida? != true && agente.config.to_h['system_key'].blank?
+          end
+
+          # #3540 — o arquivo maior que o teto, lido até ele: o que ficou de fora vai ao aviso ao dono pelo mesmo caminho das
+          # páginas do PDF (Source#paginas_de_fora, gravado pelo mark_ready! → Material::PaginasDeFora → o cartão "Li X de
+          # N"), com a unidade do formato. `lidas`/`total` só quando o formato as conta de verdade (o slide); o Word não tem
+          # página no arquivo, e o aviso diz até onde leu (`ate`, o último trecho lido), que fica fora do log.
+          def registrar_parte_lida(unidade, lidas: nil, total: nil, ate: nil)
+            fora = { 'unidade' => unidade }
+            fora = fora.merge('texto_alem_do_teto' => total - lidas, 'paginas_total' => total) if total
+            fora = fora.merge('ate' => ate) if ate.present?
+            Rails.logger.warn("[autonomia] arquivo_lido_em_parte #{fora.except('ate').merge('source_id' => @source.id).to_json}")
+            @source.paginas_de_fora = fora if @source.respond_to?(:paginas_de_fora=)
           end
 
           # Verdadeiro se há um arquivo ActiveStorage anexado à fonte.

@@ -59,9 +59,10 @@ const MOTIVOS = {
     semConversa: true,
   }),
   // #3541 — num endereço (página enorme ou o PDF de um link), contar o que importa vem antes de recortar o arquivo.
-  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO, null, {
+  // #3540 — no arquivo também: quem não sabe cortar um PDF conta o que importa; onde não há conversa, manda outro arquivo.
+  grande_demais: m('GRANDE_DEMAIS', ACAO.CONTAR, ACAO.ARQUIVO, {
     textoDeSite: true,
-    acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
+    semConversa: true,
   }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {

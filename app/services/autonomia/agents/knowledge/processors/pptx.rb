@@ -27,11 +27,26 @@ class Autonomia::Agents::Knowledge::Processors::Pptx < Autonomia::Agents::Knowle
       Zip::File.open(path) do |zip|
         slides = slide_entries(zip)
         raise ExtractionError, 'pptx_missing_slides' if slides.empty?
-        raise ExtractionError, 'pptx_too_large' if slides.sum(&:size) > MAX_DECOMPRESSED_BYTES
 
-        textos_dos_slides(zip, slides).join("\n\n")
+        textos_dos_slides(zip, slides_que_cabem(slides)).join("\n\n")
       end
     end
+  end
+
+  # #3540 — com a flag (Base#estrutura_ligada?), a apresentação maior que o teto é lida em parte, slide a slide na ordem do
+  # número, até LIMITE_DA_LEITURA_EM_PARTE de XML; os slides de depois ficam de fora e vão ao aviso ("Li 80 dos 200
+  # slides"). Sem a flag (o anexo da conversa, a Lia, o Guia), ou se nem o primeiro slide cabe, grande demais, como antes.
+  def slides_que_cabem(slides)
+    return slides if slides.sum(&:size) <= MAX_DECOMPRESSED_BYTES
+    raise ExtractionError, 'pptx_too_large' unless estrutura_ligada?
+
+    soma = 0
+    limite = [MAX_DECOMPRESSED_BYTES, LIMITE_DA_LEITURA_EM_PARTE].min
+    lidos = slides.take_while { |entry| (soma += entry.size) <= limite }
+    raise ExtractionError, 'pptx_too_large' if lidos.empty?
+
+    registrar_parte_lida('slides', lidas: lidos.size, total: slides.size)
+    lidos
   end
 
   # #1431 (PR 2a) — com a flag, os blocos slide a slide (PptxBlocos); o texto é o de antes. #3536: cada slide é lido uma

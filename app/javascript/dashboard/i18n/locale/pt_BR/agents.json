@@ -1644,7 +1644,8 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "Este arquivo é grande demais",
-              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras.",
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Tire uma foto da tabela de preços e mande aqui.",
               "TEXTO_SITE": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras. Ou abra o endereço, salve só as páginas de preços e regras e mande esse arquivo.",
               "TEXTO_SITE_SEM_CONVERSA": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Abra o endereço, salve só as páginas de preços e regras e mande esse arquivo."
             },
@@ -2093,13 +2094,20 @@
               "TEXTO": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
               "TITULO_SEM_TOTAL": "Parte de {nome} ficou de fora",
               "TEXTO_SEM_TOTAL": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
+              "TITULO_SLIDES": "Li {lidas} dos {total} slides de {nome}",
+              "TEXTO_SLIDES": "{agente} já responde com o primeiro slide. Do slide 2 ao {total}, {agente} ainda não sabe o que tem. | {agente} já responde com os slides 1 a {lidas}. Do slide {proximo} ao {total}, {agente} ainda não sabe o que tem.",
+              "TITULO_PARTE": "Li só o começo de {nome}",
+              "TEXTO_PARTE": "O arquivo é longo demais para eu ler inteiro. {agente} já responde com o começo, mas ainda não sabe o que tem no final.",
               "MANDAR": "Mandar o resto em outro arquivo",
               "MOTIVO": {
                 "LIMITE": "o arquivo passa do número de páginas que dá para ler de uma vez",
                 "GRANDE": "algumas páginas são grandes demais para ler",
                 "TEMPO": "a leitura levou mais tempo do que o permitido",
                 "FALHA": "algumas páginas não puderam ser lidas"
-              }
+              },
+              "TEXTO_PARTE_ATE": "O arquivo é longo demais para eu ler inteiro. Parei em “{ate}”. {agente} já responde com o que vem antes, mas ainda não sabe o que tem depois.",
+              "MANDAR_SLIDES": "Mandar os slides {proximo} a {total}",
+              "MANDAR_PARTE": "Mandar o final em outro arquivo"
             },
             "SITE": {
               "TITULO": "Li {lidas} das {total} páginas de {site}",
@@ -2114,7 +2122,8 @@
               "TITULO": "A página “{pagina}” não abriu de novo | {caiu} páginas não abriram de novo",
               "TEXTO": "{agente} já usa as outras {lidas}. Se o que está nela importa, conte na conversa. | {agente} já usa as outras {lidas}. Se o que está nelas importa, conte na conversa.",
               "TEXTO_SEM_CONVERSA": "{agente} já usa o resto do site. Se o que está nela importa, toque em Ler de novo ou mande um arquivo com isso. | {agente} já usa o resto do site. Se o que está nelas importa, toque em Ler de novo ou mande um arquivo com isso."
-            }
+            },
+            "JA_CONTOU": "Já contou na conversa? Toque em Pular."
           },
           "TUDO_CERTO": "Tudo certo. {nome} usa todo o material com seus clientes."
         },

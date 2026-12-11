@@ -74,6 +74,8 @@ const falhaSalvar = ref(null);
 const salvando = ref(false);
 const seletor = ref(null);
 const substituir = ref(null);
+// #3540 — "Mandar o resto em outro arquivo": o material lido em parte que o arquivo escolhido continua.
+const continuacao = ref(null);
 // #3532 — "Corrigir o endereço": o site que não existe volta ao campo, e o corrigido entra no lugar dele.
 const siteASubstituir = ref(null);
 const campoSite = ref(null);
@@ -248,8 +250,9 @@ const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
   });
 };
 
-const escolherArquivo = (fonteASubstituir = null) => {
+const escolherArquivo = (fonteASubstituir = null, continuaDe = null) => {
   substituir.value = fonteASubstituir;
+  continuacao.value = continuaDe;
   seletor.value?.click();
 };
 
@@ -273,7 +276,12 @@ const aoEscolherArquivo = evento => {
     });
     return;
   }
-  trocarNaGaveta(trocando, { file: arquivo });
+  // #3540 — o arquivo que traz o resto de outro tira o cartão daquele assim que chega (o servidor guarda `continua_de`).
+  const continuaDe = continuacao.value;
+  const descritor = { file: arquivo, ...(continuaDe && { continuaDe }) };
+  trocarNaGaveta(trocando, descritor, () => {
+    if (continuaDe) continuados.value = [...continuados.value, continuaDe];
+  });
 };
 
 const mandarSite = () => {
@@ -445,6 +453,7 @@ const resolver = async (problemaId, escolha) => {
   }
 };
 const mandarOutroDoProblema = id => escolherArquivo(fontePorId(id));
+const mandarRestoDoProblema = id => escolherArquivo(null, id);
 // #3543 — "Ler as que faltaram": um site novo, só com as páginas que ficaram de fora deste, entra na lista sem tirar o
 // lido. Conta uma vaga, como qualquer site.
 // O cartão sai da tela e o site novo entra no fim da lista: o aviso fica no lugar do cartão, é anunciado e recebe o foco
@@ -636,6 +645,7 @@ const tudoCerto = computed(
       @resolver="resolver"
       @mandar-outro="mandarOutroDoProblema"
       @mandar-novo="escolherArquivo()"
+      @mandar-resto="mandarRestoDoProblema"
       @ler-as-que-faltaram="lerAsQueFaltaram"
       @ler-de-novo="lerDeNovoDoProblema"
       @tirar="tirarDoProblema"

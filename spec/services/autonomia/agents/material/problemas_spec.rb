@@ -103,6 +103,29 @@ RSpec.describe Autonomia::Agents::Material::Problemas do
                                              ])
   end
 
+  # #3540 — o arquivo lido até o teto em outra unidade: os slides com os números, o Word só como "a primeira parte".
+  it 'páginas de fora: slides e a primeira parte de um Word, com a unidade', :aggregate_failures do
+    deck = material('deck.pptx', source_type: 'pptx',
+                                 metadata: { 'paginas_de_fora' => { 'unidade' => 'slides', 'texto_alem_do_teto' => 120, 'paginas_total' => 200 } })
+    manual = material('manual.docx', source_type: 'docx', metadata: { 'paginas_de_fora' => { 'unidade' => 'parte', 'ate' => 'Plano 30' } })
+
+    expect(do_tipo('paginas_de_fora')).to eq([
+                                               { 'id' => "paginas-#{deck.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [deck.id], 'nome' => 'deck.pptx',
+                                                 'motivos' => ['limite'], 'unidade' => 'slides', 'total' => 200, 'lidas' => 80 },
+                                               { 'id' => "paginas-#{manual.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [manual.id],
+                                                 'nome' => 'manual.docx', 'motivos' => ['limite'], 'unidade' => 'parte', 'ate' => 'Plano 30' }
+                                             ])
+  end
+
+  # #3540 — depois do "Mandar o resto em outro arquivo", o cartão do lido em parte sai.
+  it 'paginas_de_fora: o arquivo, até o resto vir em outro' do
+    manual = material('manual.docx', source_type: 'docx', metadata: { 'paginas_de_fora' => { 'unidade' => 'parte' } })
+    expect(do_tipo('paginas_de_fora').first).to include('fontes' => [manual.id])
+
+    material('manual-final.docx', source_type: 'docx', metadata: { 'continua_de' => manual.id })
+    expect(do_tipo('paginas_de_fora')).to eq([])
+  end
+
   # #3543 — o site que passou do teto tem o cartão "li 20 de 34"; depois do "Ler as que faltaram", não tem mais.
   it 'paginas_de_fora: o site, até as páginas de fora virarem outro material' do
     fora = { 'paginas_de_fora' => { 'texto_alem_do_teto' => 14, 'paginas_total' => 34 } }

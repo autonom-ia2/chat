@@ -11,6 +11,11 @@ module Autonomia
           DOCUMENT_PATH = 'word/document.xml'.freeze
           NS = { 'w' => 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' }.freeze
           MAX_DECOMPRESSED_BYTES = 50_000_000 # teto do XML descomprimido (anti zip-bomb)
+          # #3540 — no documento lido em parte, o styles.xml (os títulos) só entra até este tamanho, e sai do que se lê do
+          # documento.
+          MAX_DOS_ESTILOS_EM_PARTE = 1_000_000
+          # #3540 — o "Parei em …" do cartão: o último trecho lido, até este tamanho.
+          MAX_DO_ATE = 80
 
           def extract
             ensure_gem!
@@ -19,8 +24,11 @@ module Autonomia
             begin
               xml, estilos = read_document_xml
               doc = Nokogiri::XML(xml)
+              # #3540 — o parágrafo em que o documento lido em parte foi cortado sai com meia palavra: fica de fora.
+              doc.xpath('//w:p', NS).last&.remove if @em_parte
               # #1431 (PR 2a) — com a flag, os blocos pela estrutura do Word (DocxBlocos); o texto é o de antes.
               texto = blocks_text(doc)
+              registrar_parte_lida('parte', ate: texto.lines.last.to_s.strip.truncate(MAX_DO_ATE)) if @em_parte
               entregar_blocos(referencia: texto) { blocos_do_docx(doc, estilos) }
               texto
             rescue Zip::Error => e
@@ -63,10 +71,25 @@ module Autonomia
               Zip::File.open(path) do |zip|
                 entry = zip.find_entry(DOCUMENT_PATH)
                 raise ExtractionError, 'docx_missing_document' if entry.nil?
+                next documento_em_parte(zip, entry) if entry.size > MAX_DECOMPRESSED_BYTES
 
                 [read_entry(entry), (ler_estilos(zip, entry.size) if estrutura_ligada?)]
               end
             end
+          end
+
+          # #3540 — com a flag (Base#estrutura_ligada?), o document.xml maior que o teto é lido em parte: os primeiros bytes,
+          # até LIMITE_DA_LEITURA_EM_PARTE, abertos pelo Nokogiri em modo de recuperação (o padrão dele), que monta a árvore
+          # até onde o XML foi cortado. O Word não guarda página no arquivo: o aviso diz "a primeira parte". Sem a flag (o
+          # anexo da conversa, a Lia, o Guia), grande demais, como antes.
+          def documento_em_parte(zip, entry)
+            raise ExtractionError, 'docx_too_large' unless estrutura_ligada?
+
+            estilos = ler_estilos(zip, MAX_DECOMPRESSED_BYTES - MAX_DOS_ESTILOS_EM_PARTE)
+            @em_parte = true
+            limite = [MAX_DECOMPRESSED_BYTES, LIMITE_DA_LEITURA_EM_PARTE].min
+            xml = entry.get_input_stream.read(limite - estilos.to_s.bytesize).to_s
+            [xml.force_encoding('UTF-8').scrub(''), estilos]
           end
 
           # Cap pelo tamanho DESCOMPRIMIDO declarado antes de ler (anti zip-bomb): um .docx de poucos KB pode declarar

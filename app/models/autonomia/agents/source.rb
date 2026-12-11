@@ -117,6 +117,8 @@ module Autonomia
       ORIGEM_FOTO_DA_CRIACAO = 'foto_da_criacao'.freeze
       # #1426 — as páginas do PDF que ficaram de fora da leitura (teto, página grande, prazo), para o aviso ao dono.
       PAGINAS_DE_FORA = 'paginas_de_fora'.freeze
+      # #3540 — o arquivo que traz o resto de outro lido em parte ("Mandar o resto em outro arquivo"): o id daquele.
+      CONTINUA_DE = 'continua_de'.freeze
       # #1427 — "Lendo a página X de N…": a página que o OCR do PDF está lendo agora e quantas ele vai ler, só durante a
       # leitura (sai quando ela termina, falha ou é superada).
       PROGRESSO = 'progresso'.freeze

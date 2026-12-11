@@ -77,6 +77,7 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
       source.account = Current.account
       source.kind = kind
       attach_file(source)
+      continuar_arquivo(source)
       comecar_site(source)
       source.save!
       source
@@ -90,6 +91,16 @@ class Api::V1::Accounts::Autonomia::Agents::SourcesController < Api::V1::Account
 
     origem = @agent.sources.da_agente.find_by(id: params.dig(:source, :continua_de), source_type: 'link')
     source.metadata = source.metadata.to_h.merge('site' => { 'lidas' => [], 'continua_de' => origem&.id }.compact)
+  end
+
+  # #3540 — "Mandar o resto em outro arquivo": o arquivo novo continua um material deste agente lido em parte
+  # (`source[continua_de]`), e o cartão do que ficou de fora daquele sai (Material::Problemas#paginas_de_fora).
+  def continuar_arquivo(source)
+    id = params.dig(:source, :continua_de)
+    return if id.blank? || params[:file].blank?
+
+    origem = @agent.sources.da_agente.find_by(id: id)
+    source.metadata = source.metadata.to_h.merge(Autonomia::Agents::Source::CONTINUA_DE => origem.id) if origem
   end
 
   # #3543 — "Usar só a página que colei" (so_a_colada=true) e "Ler o site todo" (false) ficam no site para a leitura; o

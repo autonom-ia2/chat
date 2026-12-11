@@ -747,19 +747,26 @@ describe('GavetaOQueSabe', () => {
       wrapper.unmount();
     });
 
-    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido', async () => {
+    // #3540 — o arquivo novo leva o lido em parte (`continuaDe`), e o cartão sai assim que ele chega.
+    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido, e o cartão sai', async () => {
       preparar([PRONTA]);
       const conferencias = conferenciasCom({ problemas: [PAGINAS] });
       const wrapper = montar({ fase2: true, conferencias });
-      await clicar('[data-acao="mandar-novo"]');
+      await clicar('[data-acao="mandar-resto"]');
       escolherArquivo(
         new File(['x'], 'resto.pdf', { type: 'application/pdf' })
       );
       await flushPromises();
       expect(store.dispatch).toHaveBeenCalledWith(
         'autonomiaSources/create',
-        expect.objectContaining({ agentId: 7 })
+        expect.objectContaining({
+          agentId: 7,
+          descriptor: expect.objectContaining({
+            continuaDe: PAGINAS.fontes[0],
+          }),
+        })
       );
+      expect(no('[data-um-problema]')).toBeNull();
       expect(store.dispatch).not.toHaveBeenCalledWith(
         'autonomiaSources/remove',
         expect.anything()
