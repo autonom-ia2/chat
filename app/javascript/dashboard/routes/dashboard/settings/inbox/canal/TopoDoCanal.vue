@@ -35,6 +35,8 @@ const props = defineProps({
   quemResolve: { type: String, default: '' },
   // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao? }
   aviso: { type: Object, default: null },
+  // A saúde da conta não abriu duas vezes seguidas: o cartão diz onde pedir ajuda.
+  ajuda: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['resolver', 'aviso']);
@@ -50,8 +52,15 @@ const tipo = computed(() =>
   t(`CANAIS_DE_ATENDIMENTO.TIPO.${tipoDoCanal(props.caixa)}`)
 );
 const selo = computed(() => SELOS[props.estado]);
-const comProblema = computed(() => props.estado !== ESTADOS.FUNCIONANDO);
+// Conferindo a saúde não é problema: o selo fica neutro e não há cartão.
+const comProblema = computed(
+  () => ![ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(props.estado)
+);
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
+// Atenção, não queda: a saúde da conta mostra um problema ou não abriu agora (#3669, A1). Âmbar, como o selo.
+const atencao = computed(() =>
+  [ESTADOS.VER_SAUDE, ESTADOS.SAUDE_SEM_RESPOSTA].includes(props.estado)
+);
 
 const { frase, acao, temPermissao, conserto } = useConsertoDoCanal(() => props);
 
@@ -62,11 +71,12 @@ const TOM_DO_ICONE = {
 };
 const tomDoIcone = computed(() => {
   if (props.aviso) return TOM_DO_ICONE[props.aviso.tom];
-  return TOM_DO_ICONE[emConserto.value ? 'ambar' : 'vermelho'];
+  return TOM_DO_ICONE[emConserto.value || atencao.value ? 'ambar' : 'vermelho'];
 });
 const icone = computed(() => {
   if (props.aviso) return props.aviso.icone;
-  return emConserto.value ? 'i-lucide-wrench' : 'i-lucide-circle-alert';
+  if (emConserto.value) return 'i-lucide-wrench';
+  return atencao.value ? 'i-lucide-triangle-alert' : 'i-lucide-circle-alert';
 });
 
 // O WhatsApp oficial entra de novo pelo Facebook de quem cuida dele: o cartão diz com qual conta.
@@ -75,18 +85,24 @@ const loginDoWhatsapp = computed(
   () => pedeLogin.value && tipoDoCanal(props.caixa) === 'WHATSAPP_OFICIAL'
 );
 const rotuloDoBotao = computed(() => {
-  if (props.abrindo) return t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO');
-  if (pedeLogin.value && props.erroDoLogin === 'conta')
+  if (props.abrindo)
+    return props.estado === ESTADOS.SAUDE_SEM_RESPOSTA
+      ? t('CANAIS_DE_ATENDIMENTO.CARTAO.CONFERINDO')
+      : t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO');
+  if (pedeLogin.value && ['conta', 'recusou'].includes(props.erroDoLogin))
     return t('CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.DE_NOVO');
   return conserto.value?.rotulo || '';
 });
 // Fechar a janela não é "conta errada": cada motivo diz o que houve e o que fazer.
 const ERRO_DO_LOGIN = { cancelou: 'CANCELOU', conta: 'ERRO', outro: 'OUTRO' };
-const textoDoErro = computed(() =>
-  t(
+const textoDoErro = computed(() => {
+  // O servidor recusou a conta escolhida: a frase diz com qual conta entrar e a quem pedir (#3669, C1).
+  if (props.erroDoLogin === 'recusou')
+    return t('CANAIS_DE_ATENDIMENTO.CANAL.ENTRAR_DE_NOVO_RECUSADO');
+  return t(
     `CANAIS_DE_ATENDIMENTO.CANAL.LOGIN.${ERRO_DO_LOGIN[props.erroDoLogin] || 'OUTRO'}`
-  )
-);
+  );
+});
 const semPermissao = computed(() =>
   props.quemResolve
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_RESOLVE', {
@@ -263,6 +279,9 @@ const conversas = computed(() => ({
               />
               {{ rotuloDoBotao }}
             </button>
+            <p v-if="ajuda" class="m-0 text-sm text-n-slate-11" data-ajuda>
+              {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SAUDE_AJUDA') }}
+            </p>
           </div>
         </div>
       </template>

@@ -12,8 +12,9 @@ const props = defineProps({
   destino: { type: Function, required: true },
   // A conexão logo abaixo pede algo (o QR Code, o número certo): "Está funcionando" não aparece junto.
   conexaoComProblema: { type: Boolean, default: false },
-  // A conexão logo abaixo já diz como o canal está (o veredito da Meta no WhatsApp oficial): sem um segundo cartão.
-  conexaoDizComoEsta: { type: Boolean, default: false },
+  // Sem sinal para afirmar (API, Telegram, SMS…) ou com a saúde logo abaixo (oficial, Twilio): "Está funcionando" não
+  // aparece (#3669, A1).
+  semFraseDeFuncionando: { type: Boolean, default: false },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -52,7 +53,7 @@ const outrasPartes = computed(() =>
       v-if="
         estado === ESTADOS.FUNCIONANDO &&
         !conexaoComProblema &&
-        !conexaoDizComoEsta
+        !semFraseDeFuncionando
       "
       class="flex items-start gap-4 p-5 rounded-2xl bg-n-teal-3 ring-1 ring-inset ring-n-teal-6"
       data-funcionando

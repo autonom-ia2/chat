@@ -30,6 +30,12 @@ export const ESTADOS = {
   EM_ANALISE: 'em_analise',
   // Só no topo: o chat do site não tem como saber se já está no site (#3687); a tela não afirma que funciona.
   PRONTO_PARA_O_SITE: 'pronto_para_o_site',
+  // Só no topo da tela do canal: a saúde da conta (WhatsApp oficial, Twilio) mostra um problema (#3669, A1).
+  VER_SAUDE: 'ver_saude',
+  // Só no topo: a saúde da conta não abriu agora; não dá para dizer que funciona.
+  SAUDE_SEM_RESPOSTA: 'saude_sem_resposta',
+  // Só no topo: a saúde da conta ainda não respondeu; o selo não afirma nada (nem verde, nem problema).
+  CONFERINDO_SAUDE: 'conferindo_saude',
 };
 
 export const estadoDoCanal = caixa => {
@@ -82,6 +88,13 @@ export const SELOS = {
   // Azul: aviso sem nada para a pessoa fazer. Âmbar fica para quando ela precisa agir.
   [ESTADOS.EM_ANALISE]: { chave: 'EM_ANALISE', ...AZUL },
   [ESTADOS.PRONTO_PARA_O_SITE]: { chave: 'PRONTO_PARA_O_SITE', ...AZUL },
+  [ESTADOS.VER_SAUDE]: { chave: 'VER_SAUDE', ...AMBAR },
+  [ESTADOS.SAUDE_SEM_RESPOSTA]: { chave: 'VER_SAUDE', ...AMBAR },
+  [ESTADOS.CONFERINDO_SAUDE]: {
+    chave: 'CONFERINDO',
+    tom: 'bg-n-slate-3',
+    ponto: 'bg-n-slate-9',
+  },
 };
 
 // O tipo do canal, do jeito que a pessoa fala. Chave em CANAIS_DE_ATENDIMENTO.TIPO.

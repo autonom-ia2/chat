@@ -17,7 +17,9 @@
       "FUNCIONANDO_COM_ALERTA": "Funcionando, com alerta",
       "EM_ANALISE": "Em análise na Meta",
       "PRONTO_PARA_O_SITE": "Pronto para o site",
-      "QUALIDADE_BAIXA": "Funcionando, qualidade baixa"
+      "QUALIDADE_BAIXA": "Funcionando, qualidade baixa",
+      "VER_SAUDE": "Precisa de atenção",
+      "CONFERINDO": "Conferindo…"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -120,7 +122,12 @@
       "ENTRAR_DE_NOVO": "Entrar de novo",
       "ROTULO_DA_ACAO": "{acao}: {nome}",
       "OUTRO_NUMERO": "O celular conectado é de outro número. As mensagens deste canal não estão chegando.",
-      "CONECTAR_CERTO": "Conectar o celular certo"
+      "CONECTAR_CERTO": "Conectar o celular certo",
+      "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
+      "CONFERIR_DE_NOVO": "Conferir de novo",
+      "SAUDE_SEM_RESPOSTA": "Não conseguimos conferir a conta deste canal agora. As mensagens podem não estar chegando.",
+      "SAUDE_AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "CONFERINDO": "Conferindo…"
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
@@ -795,7 +802,8 @@
         "COPIAR": "Copiar o código",
         "FECHAR": "Fechar",
         "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site."
-      }
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa."
     }
   }
 }
