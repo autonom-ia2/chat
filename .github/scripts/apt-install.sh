@@ -34,15 +34,10 @@ for arg in "$@"; do
   esac
 done
 
-instalado() {
-  [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
-}
-
-todos_instalados() {
-  local p
-  for p in "${pacotes[@]}"; do
-    instalado "$p" || { echo "::warning::$p não ficou instalado"; return 1; }
-  done
+# Confere, sem rede, que o apt ja nao tem nada a instalar para os pacotes pedidos. Pergunta ao apt e nao ao dpkg:
+# no Ubuntu 24.04, libvips42 e nome virtual (o pacote e libvips42t64) e o dpkg-query diria que nao esta instalado.
+pedidos_instalados() {
+  timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive apt-get "${APT_OPTS[@]}" install --no-download -y "$@"
 }
 
 # O apt-get update sai com erro quando um repositorio de terceiro falha (packages.microsoft.com com 403) e com
@@ -57,7 +52,7 @@ no_indice() {
 # O que a imagem ja traz em versao igual ou mais nova fica como esta; o resto vem dos .deb. O apt-get ordena a
 # instalacao (Pre-Depends, gatilhos) e, com --no-download, nao toca a rede: se faltar algo, falha e cai no apt.
 # Dir::Cache::archives aponta para a pasta do cache: quando a lista do runner tem a mesma versao do .deb, o apt
-# prefere a fonte remota ao arquivo local e, sem ele, recusa ("Unable to fetch some archives"); com ele, acha o
+# pode escolher a fonte remota em vez do arquivo local e recusar ("Unable to fetch some archives"); com ele, acha o
 # arquivo pelo nome e pelo tamanho. Se o apt ainda recusar, o dpkg instala os mesmos arquivos, tambem sem rede.
 instalar_do_cache() {
   local deb nome versao atual debs=()
@@ -71,15 +66,15 @@ instalar_do_cache() {
     debs+=("$deb")
   done
   echo "Instalando ${#debs[@]} pacotes do cache, sem rede."
-  [ "${#debs[@]}" -gt 0 ] || { todos_instalados; return; }
+  [ "${#debs[@]}" -gt 0 ] || { pedidos_instalados "$@"; return; }
   mkdir -p "$dir/partial"
   if timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive apt-get "${APT_OPTS[@]}" \
-       -o "Dir::Cache::archives=$dir" install --no-download -y "${debs[@]}" && todos_instalados; then
+       -o "Dir::Cache::archives=$dir" install --no-download -y "${debs[@]}" && pedidos_instalados "$@"; then
     echo "Conversores instalados do cache pelo apt-get, sem rede."
     return 0
   fi
   echo "::warning::o apt-get não instalou do cache; tentando o dpkg com os mesmos arquivos"
-  if timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}" && todos_instalados; then
+  if timeout -k 10 "$ATTEMPT_TIMEOUT" sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}" && pedidos_instalados "$@"; then
     echo "Conversores instalados do cache pelo dpkg, sem rede."
     return 0
   fi
@@ -88,7 +83,7 @@ instalar_do_cache() {
 }
 
 if [ "$modo" = --do-cache ]; then
-  instalar_do_cache && exit 0
+  instalar_do_cache "$@" && exit 0
 fi
 
 # Os espelhos regionais da Azure/AWS podem esgotar as tentativas antes de baixar os conversores (#3045).

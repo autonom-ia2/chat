@@ -75,7 +75,12 @@ STUBS = {
         'echo "apt-get $*" >> "$STUB/chamadas"',
         'case " $* " in',
         '  *" update "*) exit "${STUB_UPDATE_RC:-0}" ;;',
-        '  *" --no-download "*) [ "${STUB_CACHE_RC:-0}" = 0 ] || exit "$STUB_CACHE_RC" ;;',
+        '  *" --no-download "*)',
+        '    case " $* " in *.deb*) [ "${STUB_CACHE_RC:-0}" = 0 ] || exit "$STUB_CACHE_RC" ;; *)',
+        '      # Only checking: fails (would need to download) when a requested name is not installed or provided.',
+        '      for a in "$@"; do case $a in -*|install|*=*) ;; *)',
+        '        real=$(grep "^$a " "$STUB/provides" 2>/dev/null | cut -d" " -f2); real=${real:-$a}',
+        '        grep -q "^$real " "$STUB/instalados" || exit 100 ;; esac; done; exit 0 ;; esac ;;',
         '  *" --download-only "*)',
         '    for a in "$@"; do case $a in Dir::Cache::archives=*) dir=${a#*=} ;; esac; done',
         '    touch "$dir/ffmpeg.deb" "$dir/libavcodec60.deb"; exit 0 ;;',
@@ -130,9 +135,10 @@ class AptInstallTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         installs = [call for call in self.calls() if call.startswith('apt-get')]
-        self.assertEqual(len(installs), 1, self.calls())
+        self.assertEqual(len(installs), 2, self.calls())
         self.assertIn(f'Dir::Cache::archives={self.debs} install --no-download -y ', installs[0])
         self.assertFalse(any(call.startswith('dpkg -i') for call in self.calls()))
+        self.assertTrue(installs[-1].endswith('install --no-download -y ffmpeg'), installs)
         # Older than the image: kept. Newer than the image: upgraded from the cache.
         self.assertNotIn('libc6.deb', installs[0])
         self.assertIn('libx265.deb', installs[0])
@@ -145,6 +151,24 @@ class AptInstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(self.network_installs()), 1)
         self.assertIn('ffmpeg', self.installed())
+
+    def test_virtual_package_name_is_satisfied_by_its_provider(self):
+        (self.root / 'provides').write_text('libvips42 libvips42t64\n')
+        (self.debs / 'libvips42t64.deb').touch()
+
+        result = self.run_script('--do-cache', str(self.debs), 'libvips42')
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.network_installs(), [])
+        self.assertIn('instalados do cache pelo apt-get', result.stdout)
+
+    def test_cache_missing_a_requested_package_falls_back_to_network(self):
+        (self.debs / 'libavcodec60.deb').touch()
+
+        result = self.run_script('--do-cache', str(self.debs), 'ffmpeg')
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(self.network_installs()), 1)
 
     def test_cache_refused_by_apt_installs_with_dpkg_without_network(self):
         (self.debs / 'ffmpeg.deb').touch()
