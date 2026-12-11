@@ -98,12 +98,19 @@ describe Waha::PessoasDoGrupo do
       expect(lista).to eq([{ id: '100000000000001@lid', name: nil, phone_number: '+5511900000001' }])
     end
 
-    it 'acha pelo telefone quando a mensagem veio com ele' do
-      falou('Carla (5511900000003@c.us)')
-      no_motor([pelo_lid(3, '5511900000003')])
+    it 'acha pelo telefone quando a mensagem veio com ele, em qualquer formato do código' do
+      falou('Carla (5511900000003@s.whatsapp.net)')
+      falou('Davi (100000000000004:12@lid)')
+      no_motor([pelo_lid(3, '5511900000003'), pelo_lid(4)])
 
-      expect(nomes).to eq(['Carla'])
+      expect(nomes).to eq(%w[Carla Davi])
     end
+  end
+
+  it 'a agenda que guardou a pessoa só pelo código também vale (#3743)' do
+    no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Eva do perfil' }])
+
+    expect(lista).to eq([{ id: '100000000000001@lid', name: 'Eva do perfil', phone_number: nil }])
   end
 
   it 'acha o contato do painel pelo código, e pelo telefone com ou sem o nono dígito' do

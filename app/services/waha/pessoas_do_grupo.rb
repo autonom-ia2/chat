@@ -20,8 +20,8 @@ class Waha::PessoasDoGrupo
   VALIDADE = 5.minutes
   SAIU = 'left'.freeze
   ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
-  # As mensagens mais recentes do grupo, para achar o nome de quem falou: quem fala pouco ainda aparece, e a leitura é curta.
-  MENSAGENS_LIDAS = 500
+  # As mensagens recebidas mais recentes do grupo, para achar o nome de quem falou: só a 1ª linha de cada uma é lida.
+  MENSAGENS_LIDAS = 2000
 
   def initialize(conversation)
     @conversation = conversation
@@ -94,7 +94,7 @@ class Waha::PessoasDoGrupo
 
   def nome_de(participante, contato, telefone)
     ficha = contato || Contact.new(phone_number: telefone)
-    na_agenda = agenda[telefone.to_s.delete_prefix('+')].to_h
+    na_agenda = da_agenda(participante, telefone)
     nas_mensagens = -> { nomes_das_mensagens.values_at(*codigos_de(participante)).compact.first }
     [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, nas_mensagens]
       .lazy.map { |nome| nome.call.to_s.squish }.find do |nome|
@@ -102,10 +102,15 @@ class Waha::PessoasDoGrupo
     end
   end
 
-  # { dígitos do telefone => { 'name', 'pushname' } }: a agenda é guardada pelo telefone, nunca pelo `@lid`.
+  # Pelo telefone e, quando o celular guardou a pessoa só pelo código, pelo `@lid`.
+  def da_agenda(participante, telefone)
+    [telefone.to_s.delete_prefix('+'), *codigos_de(participante)].lazy.filter_map { |chave| agenda[chave] }.first.to_h
+  end
+
+  # { chave do código => { 'name', 'pushname' } }: os dígitos do telefone, ou o `@lid` (#3743).
   def agenda
     @agenda ||= do_motor { |motor| motor.contacts(session: @sessao, timeout: PRAZO_DA_AGENDA) }
-                .index_by { |contato| Waha::NomeAutomatico.numero_do_codigo(contato['id']) }
+                .index_by { |contato| chave_do_codigo(contato['id']) }
   rescue SemResposta => e
     Rails.logger.warn("[waha] pessoas do grupo sem a agenda: #{e.message}")
     @sem_agenda = true
@@ -119,7 +124,17 @@ class Waha::PessoasDoGrupo
   end
 
   def codigos_de(participante)
-    [participante['id'], participante['pn']].compact.map(&:downcase)
+    [participante['id'], participante['pn']].compact.map { |codigo| chave_do_codigo(codigo) }
+  end
+
+  # O mesmo código em formatos diferentes vira uma chave só: telefone (`@c.us`, `@s.whatsapp.net`, com ou sem `:aparelho`)
+  # pelos dígitos; `@lid` sem o `:aparelho`, em minúsculas.
+  def chave_do_codigo(codigo)
+    numero = Waha::NomeAutomatico.numero_do_codigo(codigo)
+    return numero if numero
+
+    usuario, _, servidor = codigo.to_s.strip.downcase.rpartition('@')
+    "#{usuario.split(':').first}@#{servidor}"
   end
 
   # { código => nome } de quem falou no grupo, pela 1ª linha que o conector grava na mensagem recebida
@@ -129,7 +144,7 @@ class Waha::PessoasDoGrupo
       quem = Waha::QuemFalouNoGrupo.quem_da_linha(linha.to_s.chomp)
       next if quem.nil? || Waha::QuemFalouNoGrupo.sem_nome?(quem)
 
-      por_codigo[quem[:codigo].downcase] ||= quem[:nome]
+      por_codigo[chave_do_codigo(quem[:codigo])] ||= quem[:nome]
     end
   end
 
