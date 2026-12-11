@@ -1,7 +1,9 @@
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
+import InboxHealthAPI from 'dashboard/api/inboxHealth';
 import Settings from '../Settings.vue';
+import { PARTES } from '../canal/partesDoCanal';
 
 vi.mock('dashboard/api/whatsappHybrid', () => ({
   default: { show: vi.fn().mockResolvedValue({ data: {} }) },
@@ -66,6 +68,27 @@ const computeWhatsappUnauthorized = context =>
   Settings.computed.whatsappUnauthorized.call(context);
 
 describe('Inbox Settings', () => {
+  // #3669 (auditoria A27): com a tela nova, aba sem parte some sem aviso (partesDoCanal descarta chave desconhecida).
+  // Todo sinal vale "sim" aqui (Proxy), então aparece toda aba que o Settings.vue sabe montar, inclusive uma nova atrás de
+  // um sinal novo; cada uma precisa morar numa parte. Aba nova só atrás de um "não" (!sinal) escaparia: ponha no mapa.
+  it('every tab the settings page can show has a part in the new channel screen', () => {
+    const tudoSim = base =>
+      new Proxy(base, {
+        get: (alvo, chave) => (chave in alvo ? alvo[chave] : true),
+      });
+    const contexto = tudoSim({
+      $t: chave => chave,
+      accountId: 1,
+      isFeatureEnabledonAccount: () => true,
+      inbox: tudoSim({ medium: 'sms', phone_number: '+5511900000001' }),
+    });
+    const chaves = Settings.computed.tabs.call(contexto).map(aba => aba.key);
+    const noMapa = new Set(PARTES.flatMap(parte => parte.abas));
+
+    expect(chaves.length).toBeGreaterThanOrEqual(14);
+    expect(chaves.filter(chave => !noMapa.has(chave))).toEqual([]);
+  });
+
   it('shows WhatsApp reauthorization for embedded signup inboxes without checking account feature flags', () => {
     const isFeatureEnabledonAccount = vi.fn(() => false);
 
@@ -82,6 +105,202 @@ describe('Inbox Settings', () => {
 
     expect(result).toBe(true);
     expect(isFeatureEnabledonAccount).not.toHaveBeenCalled();
+  });
+
+  // #3669 (C1): quem tem integration_manage sem ser administrador não recebe o provider_config; o pedido de login do
+  // servidor (só para canal conectado pelo Facebook) basta para mostrar o botão de entrar de novo.
+  it.each([
+    [
+      'admin, embedded signup',
+      { provider_config: { source: 'embedded_signup' } },
+      true,
+    ],
+    [
+      'admin, manual',
+      { provider_config: { source: 'manual' }, reauthorization_required: true },
+      false,
+    ],
+    [
+      'integration_manage, login asked',
+      { reauthorization_required: true },
+      true,
+    ],
+    [
+      'integration_manage, nothing asked',
+      { reauthorization_required: false },
+      false,
+    ],
+    [
+      'integration_manage, with the stored IDs',
+      {
+        reauthorization_ids: { business_account_id: 'w', phone_number_id: 'p' },
+        reauthorization_required: false,
+      },
+      true,
+    ],
+  ])('embedded signup is known for %s', (_caso, inbox, esperado) => {
+    expect(Settings.computed.isEmbeddedSignupWhatsApp.call({ inbox })).toBe(
+      esperado
+    );
+  });
+
+  // #3669 (A1): com a saúde da conta mostrando problema logo abaixo, o topo não fica verde.
+  it.each([
+    [
+      'official, health did not open',
+      { isAWhatsAppCloudChannel: true, healthError: { type: 'generic' } },
+      true,
+    ],
+    [
+      'official, webhook elsewhere',
+      {
+        isAWhatsAppCloudChannel: true,
+        healthData: {
+          webhook_configuration: { application: 'https://outro' },
+          expected_webhook_url: 'https://certo',
+        },
+      },
+      true,
+    ],
+    [
+      'official, webhook right',
+      {
+        isAWhatsAppCloudChannel: true,
+        healthData: {
+          webhook_configuration: { phone_number: 'https://certo' },
+          expected_webhook_url: 'https://certo',
+        },
+      },
+      false,
+    ],
+    [
+      'official, Meta sent no webhook',
+      {
+        isAWhatsAppCloudChannel: true,
+        healthData: {
+          webhook_configuration: null,
+          expected_webhook_url: 'https://certo',
+        },
+      },
+      true,
+    ],
+    [
+      'official, health still loading',
+      { isAWhatsAppCloudChannel: true },
+      false,
+    ],
+    [
+      'official, number restricted',
+      { isAWhatsAppCloudChannel: true, healthData: { status: 'RESTRICTED' } },
+      true,
+    ],
+    [
+      'official, quality red',
+      { isAWhatsAppCloudChannel: true, healthData: { quality_rating: 'RED' } },
+      true,
+    ],
+    [
+      'twilio, unhealthy',
+      { shouldShowTwilioHealth: true, healthData: { status: 'unhealthy' } },
+      true,
+    ],
+    [
+      'twilio, healthy',
+      { shouldShowTwilioHealth: true, healthData: { status: 'healthy' } },
+      false,
+    ],
+    ['site, nothing to read', { healthError: { type: 'generic' } }, false],
+  ])('account health problem for %s', (_caso, contexto, esperado) => {
+    expect(Settings.computed.saudeComProblema.call(contexto)).toBe(esperado);
+  });
+
+  it('the top never says working while the account health shows a problem', () => {
+    const topo = contexto =>
+      Settings.computed.estadoNoTopo.call({
+        canalConectadoNovo: true,
+        ...contexto,
+      });
+    expect(topo({ estadoDoCanal: 'funcionando', saudeComProblema: true })).toBe(
+      'ver_saude'
+    );
+    expect(topo({ estadoDoCanal: 'pede_login', saudeComProblema: true })).toBe(
+      'pede_login'
+    );
+    expect(
+      topo({ estadoDoCanal: 'funcionando', saudeComProblema: false })
+    ).toBe('funcionando');
+    expect(
+      topo({
+        estadoDoCanal: 'funcionando',
+        saudeSemResposta: true,
+        saudeComProblema: true,
+      })
+    ).toBe('saude_sem_resposta');
+    // Primeira carga do oficial: a saúde ainda não respondeu; nada de "Funcionando".
+    expect(
+      topo({
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        healthData: null,
+      })
+    ).toBe('conferindo_saude');
+    expect(
+      topo({
+        estadoDoCanal: 'funcionando',
+        isAWhatsAppCloudChannel: true,
+        healthData: { status: 'CONNECTED' },
+      })
+    ).toBe('funcionando');
+  });
+
+  // Diretor de arte (1b): enquanto pergunta de novo, o erro fica; o topo não pisca verde.
+  it('keeps the error while checking the account health again', async () => {
+    let responder;
+    InboxHealthAPI.getHealthStatus.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const contexto = {
+      inbox: { id: 7 },
+      isAWhatsAppCloudChannel: true,
+      healthError: { type: 'generic' },
+      falhasDaSaude: 1,
+    };
+    const pergunta = Settings.methods.fetchHealthData.call(contexto);
+    expect(contexto.healthError).toEqual({ type: 'generic' });
+    expect(contexto.isLoadingHealth).toBe(true);
+    responder({ data: { status: 'CONNECTED' } });
+    await pergunta;
+    expect(contexto.healthError).toBe(null);
+    expect(contexto.falhasDaSaude).toBe(0);
+  });
+
+  it('health that did not open asks to check again; access refused is a problem to see', () => {
+    const sem = contexto =>
+      Settings.computed.saudeSemResposta.call({
+        isAWhatsAppCloudChannel: true,
+        ...contexto,
+      });
+    expect(sem({ healthError: { type: 'generic' } })).toBe(true);
+    expect(sem({ healthError: { type: 'authorization' } })).toBe(false);
+    expect(sem({ healthError: null })).toBe(false);
+  });
+
+  // Codex (1b): salvar as credenciais da migração pede integration_manage; sem ela, o aviso não aparece.
+  it('manual migration only for who can save credentials', () => {
+    const migracao = canManageIntegrations =>
+      Settings.computed.showWhatsAppManualMigration.call({
+        isAWhatsAppCloudChannel: true,
+        isEmbeddedSignupWhatsApp: true,
+        canManageIntegrations,
+        healthData: { is_on_biz_app: false },
+        healthError: null,
+        accountId: 1,
+        isFeatureEnabledonAccount: () => true,
+      });
+    expect(migracao(true)).toBe(true);
+    expect(migracao(false)).toBe(false);
   });
 
   it('does not show WhatsApp reauthorization for manual WhatsApp inboxes', () => {

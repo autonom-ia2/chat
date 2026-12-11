@@ -58,8 +58,8 @@ module Autonomia::Agents::LigacoesDoAgente
     agent_type != 'insurance_quote'
   end
 
-  # #3642: a voz só atende com a instrução inteira. O contratado sem a instrução de voz dele passa do teto da ligação e
-  # atenderia com ela cortada: a gaveta aparece, mas a ponte não o chama até a instrução caber (Voz::Instrucao.cabe?).
+  # #3642: o contratado só atende com a instrução de voz dele (#3723). A do WhatsApp fica fechada mesmo que coubesse: a
+  # gaveta aparece, mas a ponte não o chama (Voz::Instrucao.cabe?).
   def voz_pronta?
     !contratado? || Autonomia::Agents::Voz::Instrucao.cabe?(self)
   end

@@ -19,13 +19,13 @@ module Autonomia::Agents::Knowledge::Processors::PdfOcr
   # Pixels por ponto da página no OCR: o PDF mede em pontos (72 por polegada) e a página é lida a 300 DPI.
   DPI_POR_PONTO = Autonomia::Agents::Knowledge::Processors::Rasterizacao::DPI / 72.0
   # Teto de páginas no OCR. Medido em 19/10 na base da imagem (Alpine 3.21, ImageMagick 7.1.1, tesseract 5.5): uma
-  # página A4 leva ~0,8 s para rasterizar a 300 DPI e 0,4 a 0,8 s de OCR, então 30 páginas são ~1 min de job. 30 cobre
-  # cardápio, tabela de preços e manual curto, o material de um pequeno negócio; um escaneado maior quase sempre é
-  # arquivo inteiro.
-  MAX_PAGINAS_OCR = 30
-  # Prazo total do OCR de um PDF: 5 min, cinco vezes o esperado para 30 páginas. Cada página recebe o menor entre o seu
-  # tempo máximo e o que resta do prazo, então a soma nunca passa dele.
-  PRAZO_OCR = 300
+  # página A4 leva ~0,8 s para rasterizar a 300 DPI e 0,4 a 0,8 s de OCR (1,2 a 1,6 s por página). #3540 — 30 → 100
+  # (decisão do Rodrigo, 11/12): ~2 a 2,7 min de job. A memória não muda: uma página por vez, com os limites da Rasterizacao.
+  MAX_PAGINAS_OCR = 100
+  # Prazo total do OCR de um PDF: #3540 — 15 min, de 3 a 4 vezes o esperado para 100 páginas (era 5 min para 30). Cada
+  # página recebe o menor entre o seu tempo máximo e o que resta do prazo, então a soma nunca passa dele. O progresso de
+  # cada página renova o material: ele não passa por parado (Source::TETO_DA_RELEITURA) enquanto lê.
+  PRAZO_OCR = 900
   # Teto de pixels de uma página a 300 DPI. Menor que o da foto (40 MP) porque o ImageMagick, com os limites da
   # Rasterizacao, não comporta mais: medido em 19/10 na imagem (Alpine 3.21, ImageMagick 7.1.1-41 Q16-HDRI), 24,3 MP
   # (1000 × 1400 pt) rasteriza e 27,3 MP (1050 × 1500 pt) falha por falta de cache. A3 tem 17,4 MP; A2 (34,8 MP) fica de
