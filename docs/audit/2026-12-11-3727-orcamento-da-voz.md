@@ -31,6 +31,20 @@ PR 1 da arquitetura da instrução de voz, aprovada pelo Rodrigo em 11/12/2026 (
   levam o cabeçalho "aviso do sistema", não o "do que o cliente mandou". `ponte.rb`, `mensagens_na_ligacao.rb` e
   `espera_da_ferramenta.rb` (no #3710) não mudam.
 
+## Reconciliação com o #3720
+
+O #3720 (#3714) entrou na main antes deste PR e passou o `CabeNoLive` para tokens. A reconciliação ficou assim:
+
+- **Contagem:** uma só, a do `Agents::OrcamentoDeContexto` do #3720, usada sem mudança. O `CabeNoLive` sai, e o
+  `Voz::Orcamento` passa a ter o `cabe?(texto, folga:)` contra o próprio TETO.
+- **`Voz::Instrucao.cabe?`:** fica a regra do #3720 com o #3723. A instrução mantida fica fechada sem medir, a não ser
+  pela instrução de voz. A FOLGA é uma só, de 2.500 tokens.
+- **Medição em produção:** a chave `instrucao_do_live` (tokens e conferência) continua igual. A
+  `instrucao_do_live_cortada` deixa de ser gravada, e quem diz o corte agora é o `instrucao_da_voz`, com tokens e cortes
+  por seção. O SELECT equivalente vai no pacote do PR, para a Orquestração trocar o roteiro no mesmo NO AR.
+- **Teto:** o corte começa em 15.320 tokens (o limite menos a margem e a reserva), e não mais em 16.320. Mais ligações
+  aparecem como cortadas, o que é esperado.
+
 ## Validação
 
 - `spec/services/autonomia/agents/voz/orcamento_spec.rb`: 12/12 com o tokenizador real (tiktoken_ruby 0.0.18) no M4,
