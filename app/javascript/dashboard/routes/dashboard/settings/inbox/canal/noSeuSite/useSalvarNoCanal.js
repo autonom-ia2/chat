@@ -53,17 +53,22 @@ export const useSalvarNoCanal = idDoCanal => {
   const desfazer = async () => {
     if (!paraDesfazer) return false;
     const campos = paraDesfazer;
-    ultimoPedido = { campos, antes: null };
+    const pedido = { campos, antes: null };
+    ultimoPedido = pedido;
     estado.value = 'salvando';
     try {
       await mandar(campos);
-      paraDesfazer = null;
-      estado.value = 'desfeito';
-      falhas.value = 0;
+      if (ultimoPedido === pedido) {
+        paraDesfazer = null;
+        estado.value = 'desfeito';
+        falhas.value = 0;
+      }
       return true;
     } catch {
-      estado.value = 'erro';
-      falhas.value += 1;
+      if (ultimoPedido === pedido) {
+        estado.value = 'erro';
+        falhas.value += 1;
+      }
       return false;
     }
   };

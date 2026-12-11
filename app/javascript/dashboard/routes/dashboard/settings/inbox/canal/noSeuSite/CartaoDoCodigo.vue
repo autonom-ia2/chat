@@ -45,21 +45,22 @@ const site = computed(() => props.inbox.website_url || '');
 const copia = ref('');
 const copiaDaMensagem = ref('');
 const resultados = { codigo: copia, mensagem: copiaDaMensagem };
-let volta;
+// Um tempo por botão: copiar a mensagem não prende o "Copiado" do código.
+const voltas = {};
 const copiar = async (texto, qual) => {
   const resultado = resultados[qual];
   try {
     await copyTextToClipboard(texto);
     resultado.value = 'COPIADO';
-    clearTimeout(volta);
-    volta = setTimeout(() => {
+    clearTimeout(voltas[qual]);
+    voltas[qual] = setTimeout(() => {
       if (resultado.value === 'COPIADO') resultado.value = '';
     }, 4000);
   } catch {
     resultado.value = 'NAO_COPIOU';
   }
 };
-onBeforeUnmount(() => clearTimeout(volta));
+onBeforeUnmount(() => Object.values(voltas).forEach(clearTimeout));
 
 // O endereço do site.
 const trocandoSite = ref(false);

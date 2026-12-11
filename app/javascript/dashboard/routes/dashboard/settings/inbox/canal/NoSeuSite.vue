@@ -65,6 +65,22 @@ const oQueMudou = computed(() => {
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TEXTOS')
     : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.PERGUNTAS');
 });
+const soTraducao = computed(
+  () =>
+    !cartaoDaAparencia.value?.pendente && cartaoDasPerguntas.value?.soTraducao
+);
+const tituloDoAviso = computed(() =>
+  soTraducao.value
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TITULO_TRADUCAO')
+    : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TITULO', {
+        oQue: oQueMudou.value,
+      })
+);
+const apoioDoAviso = computed(() =>
+  soTraducao.value
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO_TRADUCAO')
+    : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO')
+);
 const antesDeSair = (para, de) => {
   if (para.fullPath === de.fullPath || !pendentes().length) return true;
   // Um aviso que ficou pendurado não segura nem autoriza este: ele fica.
@@ -163,10 +179,8 @@ const previa = computed(() => ({
       type="alert"
       width="md"
       mobile-margin
-      :title="
-        $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TITULO', { oQue: oQueMudou })
-      "
-      :description="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO')"
+      :title="tituloDoAviso"
+      :description="apoioDoAviso"
       @close="aoFecharOAviso"
     >
       <template #footer>

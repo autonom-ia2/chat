@@ -75,29 +75,6 @@ const camposDe = (chave, ligado) => {
   return { channel: { continuity_via_email: ligado } };
 };
 
-// O que está salvo no canal agora: é para onde o Desfazer volta (e não para uma escolha da tela que não salvou).
-const noServidor = chave => {
-  if (RECURSOS.includes(chave))
-    return {
-      channel: {
-        selected_feature_flags: [...(props.inbox.selected_feature_flags || [])],
-      },
-    };
-  if (chave === 'pedirEmail')
-    return { enable_email_collect: Boolean(props.inbox.enable_email_collect) };
-  if (chave === 'depoisDeEncerrada')
-    return {
-      allow_messages_after_resolved: Boolean(
-        props.inbox.allow_messages_after_resolved
-      ),
-    };
-  return {
-    channel: {
-      continuity_via_email: Boolean(props.inbox.continuity_via_email),
-    },
-  };
-};
-
 const ligada = chave =>
   RECURSOS.includes(chave)
     ? valores.value.flags.includes(chave)
@@ -108,7 +85,8 @@ const ultimaChave = ref('');
 const mudar = (chave, ligado) => {
   if (props.travada) return;
   ultimaChave.value = chave;
-  const antes = noServidor(chave);
+  // O Desfazer volta só esta chave, como ela estava: com um toque anterior ainda na fila, ele não é desfeito junto.
+  const antes = camposDe(chave, !ligado);
   const campos = camposDe(chave, ligado);
   if (RECURSOS.includes(chave))
     valores.value.flags = listaDeRecursos(valores.value.flags, chave, ligado);

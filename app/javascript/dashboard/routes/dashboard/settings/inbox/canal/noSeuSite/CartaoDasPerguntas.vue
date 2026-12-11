@@ -174,7 +174,14 @@ const pendente = computed(
       JSON.stringify([mensagem.value.trim(), perguntas.value]) !==
         lidoPorUltimo.value)
 );
-defineExpose({ pendente, salvarPendente: salvarPerguntas });
+// Só a tradução está pendente (a pessoa não mexeu): o aviso de sair diz isso, e não "você mudou".
+const soTraducao = computed(
+  () =>
+    pendente.value &&
+    JSON.stringify([mensagem.value.trim(), perguntas.value]) ===
+      lidoPorUltimo.value
+);
+defineExpose({ pendente, soTraducao, salvarPendente: salvarPerguntas });
 
 const apoioDa = pergunta => {
   // Para quem só vê, o "Desligado" com o cadeado já diz isso.

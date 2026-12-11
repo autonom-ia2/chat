@@ -1188,7 +1188,9 @@
           "FICAR": "Continuar aqui",
           "TEXTOS": "o título ou a frase",
           "PERGUNTAS": "as perguntas",
-          "OS_DOIS": "o título, a frase e as perguntas"
+          "OS_DOIS": "o título, a frase e as perguntas",
+          "TITULO_TRADUCAO": "No site, as perguntas ainda aparecem em inglês.",
+          "APOIO_TRADUCAO": "Aqui elas já estão em português. Toque em Salvar e sair para o cliente ver assim."
         }
       },
       "VISAO": {

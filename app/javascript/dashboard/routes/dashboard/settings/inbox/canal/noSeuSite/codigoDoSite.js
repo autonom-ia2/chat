@@ -22,11 +22,18 @@ export const lerBotao = idDoCanal => ({
 export const guardarBotao = (idDoCanal, botao) =>
   LocalStorage.set(chaveDoBotao(idDoCanal), botao);
 
-// O mesmo encaixe do Widget.vue: as opções do botão entram logo depois de "<script>" (13 caracteres com a quebra de linha
-// e o recuo do servidor). `linhaDasOpcoes` é o texto já traduzido de INBOX_MGMT.WIDGET_BUILDER.SCRIPT_SETTINGS.
+// O mesmo encaixe do Widget.vue: as opções do botão entram logo depois da primeira "<script>", achada no texto (e não pela
+// posição, que depende do recuo do servidor). `linhaDasOpcoes` é o texto já traduzido de
+// INBOX_MGMT.WIDGET_BUILDER.SCRIPT_SETTINGS.
+const ABRE_SCRIPT = '<script>';
 export const codigoComBotao = (script, linhaDasOpcoes) => {
   if (!script) return '';
-  return script.substring(0, 13) + linhaDasOpcoes + script.substring(13);
+  const inicio = script.indexOf(ABRE_SCRIPT);
+  if (inicio < 0) return script;
+  const depois = inicio + ABRE_SCRIPT.length;
+  return (
+    script.substring(0, depois) + linhaDasOpcoes + script.substring(depois)
+  );
 };
 
 export const linkDoEmail = ({ para, assunto, corpo }) =>
