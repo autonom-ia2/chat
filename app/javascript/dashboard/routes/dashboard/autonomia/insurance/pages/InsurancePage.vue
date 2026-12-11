@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import InsuranceConnectionsTab from '../components/InsuranceConnectionsTab.vue';
@@ -52,6 +52,17 @@ const ROTA_DA_ABA = {
 };
 const aba = computed(() =>
   ROTA_DA_ABA[route.query.aba] ? route.query.aba : ABA_DA_ROTA[props.tab]
+);
+// Link com `?aba` de outra rota (feito à mão): a página vai para a rota da aba, e o menu lateral marca a certa.
+watch(
+  () => [telaNova.value, route.query.aba, route.name],
+  () => {
+    const destino = ROTA_DA_ABA[route.query.aba];
+    if (telaNova.value && destino && route.name && route.name !== destino) {
+      router.replace({ name: destino, query: { aba: route.query.aba } });
+    }
+  },
+  { immediate: true }
 );
 const trocarAba = chave => {
   if (chave === aba.value) return;

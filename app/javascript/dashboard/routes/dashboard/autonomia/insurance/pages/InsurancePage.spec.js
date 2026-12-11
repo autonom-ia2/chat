@@ -3,9 +3,10 @@ import { mount } from '@vue/test-utils';
 import InsurancePage from './InsurancePage.vue';
 
 const push = vi.fn();
+const replace = vi.fn();
 const rota = vi.hoisted(() => ({ query: {} }));
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   useRoute: () => rota,
 }));
 // #3704: a flag cotacao_tela_nova (desligada por padrão) decide o desenho da aba Agente.
@@ -82,7 +83,15 @@ describe('InsurancePage', () => {
     expect(
       mountPage('connections').get('[data-casca]').attributes('data-aba')
     ).toBe('agente');
+    rota.query = { aba: 'agente' };
+    rota.name = 'autonomia_insurance_connections';
+    mountPage('connections');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_agent',
+      query: { aba: 'agente' },
+    });
     rota.query = {};
+    delete rota.name;
     flags.ligadas = [];
     push.mockClear();
   });
