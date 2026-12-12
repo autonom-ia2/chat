@@ -52,7 +52,10 @@ vi.mock('shared/helpers/clipboard', () => ({ copyTextToClipboard: copiar }));
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({
+    push,
+    resolve: ({ name }) => ({ href: `/app/accounts/7/${name}` }),
+  }),
   useRoute: () => ({ params: { accountId: '7' } }),
 }));
 
@@ -142,6 +145,9 @@ describe('Agente de Cotação: sem agente', () => {
     vi.clearAllMocks();
     permissoes.insurance_manage = true;
     permissoes.autonomia_manage = true;
+    getters['globalConfig/get'] = {
+      whatsappConnectionHelpEmail: 'ajuda@exemplo.test',
+    };
     api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
     api.getMeasurement.mockResolvedValue({ data: { payload: { quotes: 0 } } });
     api.getConnection.mockResolvedValue({
@@ -278,6 +284,31 @@ describe('Agente de Cotação: sem agente', () => {
     );
     await wrapper.get('[data-pedir-ajuda]').trigger('click');
     expect(abrirEmail).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it('sem o e-mail da equipe na instalação: a Central abre numa aba nova e a gaveta continua', async () => {
+    getters['globalConfig/get'] = {};
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+    api.createQuoteAgent.mockRejectedValue({
+      response: { status: 500, data: { error: 'configuracao_invalida' } },
+    });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(wrapper.get('[data-criar-falhou]').text()).toContain(
+      'INSURANCE.AGENTE_CRIAR.GAVETA.NOSSO.TEXTO_CENTRAL'
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(false);
+    await wrapper.get('[data-abrir-central]').trigger('click');
+    expect(abrir).toHaveBeenCalledWith(
+      '/app/accounts/7/central_de_ajuda',
+      '_blank',
+      'noopener'
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
+    abrir.mockRestore();
     wrapper.unmount();
   });
 

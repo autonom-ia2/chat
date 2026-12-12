@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
@@ -22,14 +23,28 @@ import { useCriarOAgente } from './useCriarOAgente';
 //   de novo é seguro, porque o 409 mostra o que existe;
 //   500 `configuracao_invalida` e os outros 4xx — nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
 // O suporte é o e-mail pronto para a equipe (PedirAjudaAEquipe, o mesmo dos Canais): a gaveta fica aberta, com o que foi
-// escrito. Sair com algo escrito (X, Esc, clique fora) pergunta antes.
+// escrito. Sem o endereço da equipe na instalação, a Central de Ajuda abre numa aba nova: a gaveta também fica. Sair
+// com algo escrito (X, Esc, clique fora) pergunta antes.
 // O que a pessoa escreveu fica na gaveta em todos os erros. O SemAgente a monta com `criando` (useCriarOAgente).
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR.GAVETA';
 const canManageAgents = useCanManage('autonomia_manage');
 const { agente, carregar } = useAgenteDaCotacao();
 const { criando, chegou, marcarExistente } = useCriarOAgente();
+
+const globalConfig = useMapGetter('globalConfig/get');
+const temEmailDaEquipe = computed(
+  () => !!globalConfig.value?.whatsappConnectionHelpEmail?.trim()
+);
+const abrirCentral = () => {
+  const { href } = router.resolve({
+    name: 'central_de_ajuda',
+    params: { accountId: route.params.accountId },
+  });
+  window.open(href, '_blank', 'noopener');
+};
 
 const formulario = ref(null);
 const aviso = ref(null);
@@ -202,9 +217,13 @@ const criar = async campos => {
             }}
           </p>
           <p class="m-0 text-sm text-n-slate-12">
-            {{
-              falhou === 'rede' ? t(`${NS}.REDE.TEXTO`) : t(`${NS}.NOSSO.TEXTO`)
-            }}
+            <template v-if="falhou === 'rede'">
+              {{ t(`${NS}.REDE.TEXTO`) }}
+            </template>
+            <template v-else-if="temEmailDaEquipe">
+              {{ t(`${NS}.NOSSO.TEXTO`) }}
+            </template>
+            <template v-else>{{ t(`${NS}.NOSSO.TEXTO_CENTRAL`) }}</template>
           </p>
           <div
             v-if="falhou === 'rede' && falhasDeRede > 1"
@@ -215,18 +234,39 @@ const criar = async campos => {
               {{ t(`${NS}.REDE.DE_NOVO`) }}
             </p>
             <PedirAjudaAEquipe
+              v-if="temEmailDaEquipe"
               motivo="REDE"
               :prefixo="`${NS}.PEDIDO`"
               :rotulo="t(`${NS}.AJUDA`)"
             />
+            <AgenteBotao
+              v-else
+              data-abrir-central
+              variante="contorno"
+              tamanho="lg"
+              @click="abrirCentral"
+            >
+              <span class="i-lucide-external-link size-4" aria-hidden="true" />
+              {{ t(`${NS}.CENTRAL`) }}
+            </AgenteBotao>
           </div>
           <div v-if="falhou === 'nosso'" class="mt-1">
             <PedirAjudaAEquipe
+              v-if="temEmailDaEquipe"
               motivo="NOSSO"
               principal
               :prefixo="`${NS}.PEDIDO`"
               :rotulo="t(`${NS}.AJUDA`)"
             />
+            <AgenteBotao
+              v-else
+              data-abrir-central
+              tamanho="lg"
+              @click="abrirCentral"
+            >
+              <span class="i-lucide-external-link size-4" aria-hidden="true" />
+              {{ t(`${NS}.CENTRAL`) }}
+            </AgenteBotao>
           </div>
         </div>
       </div>
