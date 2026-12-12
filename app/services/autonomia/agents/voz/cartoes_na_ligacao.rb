@@ -34,17 +34,27 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
                 'precisar ter isso na mão, diga que chega por aqui no WhatsApp depois da ligação e, ao encerrar, ponha no ' \
                 'combinado que %<o_que>s precisa ir por escrito, marcando que depende da equipe.'.freeze
 
-  # A saída da ferramenta com o que saiu e o que não saiu (`postar`). Sem cartão novo, a saída como veio.
+  # A saída da ferramenta com o que saiu e o que não saiu (`postar`). O `pdf_vai_junto` sai sempre: na ligação não há
+  # resposta escrita para o PDF ir junto (a ferramenta que marca de novo o mesmo cartão não ganha aviso novo). Sem
+  # cartão nem essa chave, a saída como veio.
   def self.na_saida(saida, resultado)
-    extra = { 'enviado_na_ligacao' => resultado[:enviados], 'nao_enviado' => resultado[:nao_enviados] }
-            .select { |_chave, cartoes| cartoes.any? }
-            .to_h { |chave, cartoes| [chave, format(chave == 'nao_enviado' ? NAO_ENVIADO : ENVIADO, o_que: cartoes.join(', '))] }
-    return saida if extra.empty?
+    extra = avisos(resultado)
+    dados = em_json(saida)
+    return JSON.generate(dados.except('pdf_vai_junto').merge(extra)) if dados.is_a?(Hash) && (extra.any? || dados.key?('pdf_vai_junto'))
 
-    dados = JSON.parse(saida.to_s)
-    dados.is_a?(Hash) ? JSON.generate(dados.except('pdf_vai_junto').merge(extra)) : "#{saida}\n#{extra.values.join(' ')}"
+    extra.empty? ? saida : "#{saida}\n#{extra.values.join(' ')}"
+  end
+
+  def self.avisos(resultado)
+    { 'enviado_na_ligacao' => [ENVIADO, resultado[:enviados]], 'nao_enviado' => [NAO_ENVIADO, resultado[:nao_enviados]] }
+      .select { |_chave, (_texto, cartoes)| cartoes.any? }
+      .transform_values { |(texto, cartoes)| format(texto, o_que: cartoes.join(', ')) }
+  end
+
+  def self.em_json(saida)
+    JSON.parse(saida.to_s)
   rescue JSON::ParserError
-    "#{saida}\n#{extra.values.join(' ')}"
+    nil
   end
 
   # `call`: nil fora de uma ligação (nada sai por aqui).
@@ -128,10 +138,11 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
     voucher_na_conversa(cotacao)
   end
 
-  # O voucher desta cotação já na conversa, por esta ligação ou por um turno escrito (o `EnviarCartoesJob`, com outro
-  # token): ele não sai duas vezes, e a voz pode dizer que mandou. O `LIKE` é a peneira; quem decide é o atributo.
+  # O voucher desta cotação que já chegou ao cliente, por esta ligação ou por um turno escrito (o `EnviarCartoesJob`, com
+  # outro token): ele não sai duas vezes, e a voz pode dizer que mandou. A nota da equipe não conta: o cliente não a viu.
+  # O `LIKE` é a peneira; quem decide é o atributo.
   def voucher_na_conversa(cotacao)
-    @conversation.messages.outgoing.where(sender_type: 'AgentBot')
+    @conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false)
                  .where('content_attributes::text LIKE ?', "%#{VOUCHER::CHAVE}%")
                  .find { |message| message.content_attributes.to_h[VOUCHER::CHAVE].to_s == cotacao.id.to_s }
   end

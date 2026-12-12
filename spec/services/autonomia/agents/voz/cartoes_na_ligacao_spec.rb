@@ -80,6 +80,13 @@ RSpec.describe Autonomia::Agents::Voz::CartoesNaLigacao do
     expect(de_novo['enviado_na_ligacao']).to include('o comparativo dos planos em PDF')
   end
 
+  it 'a ferramenta que marca de novo o mesmo cartão (marcar_cartao) não promete que o PDF vai junto' do
+    cotar_na_ligacao
+    allow(cotar).to receive(:execute).and_return('{"planos":[],"pdf_vai_junto":true}')
+
+    expect(JSON.parse(ferramentas.executar('cotar_seguro_viagem', '{}', call_id: 'f2').first)).to eq('planos' => [])
+  end
+
   it 'a ferramenta que não marca nada sai como veio' do
     cotar_na_ligacao
     allow(cotar).to receive(:execute).and_return('{"ok":true}')
