@@ -940,23 +940,40 @@ const BOTAO_CONTORNO =
             })
           }}
         </p>
-        <input
-          v-else
-          id="ajustes-nome-da-empresa"
-          v-model="nomeDaEmpresa"
-          type="text"
-          maxlength="255"
-          :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
-          :disabled="somenteVer"
-          :class="[
-            CAMPO,
-            empresaDaConta.estado === 'erro' ? '!ring-2 !ring-n-ruby-9' : '',
-          ]"
-          :aria-invalid="empresaDaConta.estado === 'erro' ? 'true' : undefined"
-          aria-describedby="ajustes-empresa-ajuda"
-          data-nome-da-empresa
-          @input="editouEmpresa"
-        />
+        <!-- Sem nome da empresa: o atalho "Usar o nome da conta" fica ao lado do campo, uma decisão só. -->
+        <div v-else class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            id="ajustes-nome-da-empresa"
+            v-model="nomeDaEmpresa"
+            type="text"
+            maxlength="255"
+            :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
+            :disabled="somenteVer"
+            :class="[
+              CAMPO,
+              empresaDaConta.estado === 'erro' ? '!ring-2 !ring-n-ruby-9' : '',
+            ]"
+            :aria-invalid="
+              empresaDaConta.estado === 'erro' ? 'true' : undefined
+            "
+            aria-describedby="ajustes-empresa-ajuda"
+            data-nome-da-empresa
+            @input="editouEmpresa"
+          />
+          <button
+            v-if="sugestaoDaEmpresa"
+            type="button"
+            :class="BOTAO_CONTORNO"
+            class="shrink-0"
+            data-sugestao-empresa
+            data-usar-nome-da-conta
+            @click="usarNomeDaConta"
+          >
+            {{
+              $t(`${P}.NOME_NAS_RESPOSTAS.USAR_CONTA`, { conta: nomeDaConta })
+            }}
+          </button>
+        </div>
         <p
           v-if="!somenteVer"
           id="ajustes-empresa-ajuda"
@@ -973,20 +990,6 @@ const BOTAO_CONTORNO =
               : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
           }}
         </p>
-      </div>
-      <div
-        v-if="sugestaoDaEmpresa"
-        class="flex flex-wrap items-center gap-3 -mt-2"
-        data-sugestao-empresa
-      >
-        <button
-          type="button"
-          :class="BOTAO_CONTORNO"
-          data-usar-nome-da-conta
-          @click="usarNomeDaConta"
-        >
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.USAR_CONTA`, { conta: nomeDaConta }) }}
-        </button>
       </div>
       <SalvoComDesfazer
         v-if="!somenteVer"
