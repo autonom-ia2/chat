@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { createSharedComposable } from '@vueuse/core';
+import { createSharedComposable, useNow } from '@vueuse/core';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import {
   CONNECTION_STATES,
@@ -8,21 +8,22 @@ import {
   isTransientState,
 } from '../../insuranceContract';
 import { usuarioCurto } from './usuarioCurto';
+import { telaDaFalha } from './telaDaFalha';
 
 // #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
 // e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
 // Cotação (GET /quote_agent), porque o topo fala do objetivo: o agente cotando para o cliente, não só a conexão.
 //
 // `tela` diz o que a aba mostra. A CAUSA DECIDE ANTES DO STATUS (achado do Codex r3): `failure.cause` chega com
-// `actor: broker` tanto para senha recusada quanto para vagas ocupadas, e cada uma tem a sua tela. Neste PR, qualquer
-// conexão com falha registrada cai em `antiga`; as telas de cada causa chegam nos PRs 2 a 5 da #3703.
+// `actor: broker` tanto para senha recusada quanto para vagas ocupadas, e cada uma tem a sua tela. As falhas, quem só vê
+// e a conta sem cofre saem de `telaDaFalha` (PR 3 e 5), com a lista das telas lá.
 //   carregando — ainda lendo;
 //   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
 //   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
 //   pronta     — pronta, sem falha e sem alerta nos produtos; inclui "lendo os produtos de novo" (`conferindo`);
-//   antiga     — os demais (senha, vagas, Aggilizador fora, seguradora recusou, produto sem seguradora, sem produto,
-//                quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
+//   antiga     — só os alertas nos produtos (seguradora recusou, produto sem seguradora, sem produto), que são do
+//                PR 4. Quando ele entrar, esta saída deixa de existir.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -349,6 +350,9 @@ function useConexao() {
       Boolean(conexao.value.last_capability_scan_at)
   );
 
+  // Os prazos das falhas (pedir ajuda depois de 2 horas, a sessão que caiu há mais de 90 minutos) mudam a tela sozinhos.
+  const agora = useNow({ interval: 60000 });
+
   const podeConectarAqui = podeGerenciar =>
     podeGerenciar && conexao.value.encryption_available === true;
 
@@ -363,10 +367,15 @@ function useConexao() {
     if (senhaRecusada.value && podeConectarAqui(podeGerenciar)) {
       return nuncaLida.value ? 'senha_primeira' : 'senha_recusada';
     }
-    if (temFalha.value) return 'antiga';
-    if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
-      return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
-    }
+    // #3703 PR 3 e 5 — as falhas, quem só vê e a conta sem cofre (telaDaFalha.js). Nenhuma cai na aba antiga.
+    const daFalha = telaDaFalha({
+      conexao: conexao.value,
+      podeGerenciar,
+      podeConectar: podeConectarAqui(podeGerenciar),
+      agora: agora.value.getTime(),
+    });
+    if (daFalha) return daFalha;
+    if (status.value === CONNECTION_STATES.NOT_CONFIGURED) return 'primeira';
     if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
     if (isTransientState(status.value)) return 'conectando';
     if (status.value === CONNECTION_STATES.READY && semAlerta.value) {
@@ -411,6 +420,7 @@ function useConexao() {
     conferindo,
     situacaoDoAgente,
     telaPara,
+    agora,
     carregar,
     conectar,
     trocarSenha,

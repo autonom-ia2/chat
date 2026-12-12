@@ -423,6 +423,192 @@
           "TEXTO_ACESSO": "O mesmo usuário e a mesma senha com que você acabou de entrar."
         },
         "AVISO_BLOQUEIO": "Se o Aggilizador recusar mais uma, paramos de tentar, para não bloquear a corretora."
+      },
+      "FALHA": {
+        "TOPO": {
+          "VOLTA": "{agente} volta a cotar quando o Aggilizador voltar",
+          "VOLTA_SEM_AGENTE": "A conexão volta quando o Aggilizador voltar",
+          "VOLTA_CONEXAO": "{agente} volta a cotar quando a conexão voltar",
+          "VOLTA_CONEXAO_SEM_AGENTE": "A conexão com o Aggilizador está voltando",
+          "ESPERANDO": "Esperando o Aggilizador responder",
+          "FALTA_VAGA": "Falta uma vaga no Aggilizador para terminar de conectar",
+          "SO_VE_PRIMEIRA": "O Aggilizador ainda não está conectado",
+          "SO_VE_PRIMEIRA_APOIO": "Sem ele, o Agente de Cotação não consegue cotar.",
+          "SEM_COFRE": "Ainda não dá para conectar o Aggilizador aqui"
+        },
+        "SELO": {
+          "ESPERANDO": "Esperando o Aggilizador",
+          "SUPORTE": "Precisa do suporte",
+          "COM_O_SUPORTE": "Com o suporte",
+          "ENTRANDO": "Entrando de novo",
+          "TENTANDO": "Tentando de novo",
+          "SEM_CONEXAO": "Sem conexão"
+        },
+        "VAGAS": {
+          "TITULO": "Todas as vagas de usuário do Aggilizador estão ocupadas",
+          "TEXTO": "A conexão usa uma vaga de usuário do Aggilizador para cotar. Entre no Aggilizador e desconecte alguém que não está usando agora.",
+          "TENTAR": "Já liberei, tentar agora",
+          "TENTANDO": "Tentando…",
+          "AINDA": "As vagas continuam ocupadas. Confira no Aggilizador se a vaga foi liberada mesmo e toque em Já liberei, tentar agora de novo.",
+          "NAO_DEU": "Não deu para tentar agora. Nada mudou na conexão: toque em Já liberei, tentar agora de novo daqui a pouco.",
+          "SOZINHO": "Se ninguém fizer nada, a gente tenta de novo sozinho em 60 a 90 minutos.",
+          "SO_VE": "A conexão usa uma vaga de usuário do Aggilizador para cotar. Quem tem acesso ao Aggilizador pode desconectar alguém que não está usando.",
+          "RECADO": "A Cotação parou porque as vagas de usuário do Aggilizador estão todas ocupadas. Pode desconectar alguém que não está usando e tocar em \"Já liberei, tentar agora\" na Cotação?"
+        },
+        "PRIMEIRA_FORA": {
+          "TITULO": "O Aggilizador não respondeu agora",
+          "TEXTO": "Ainda não deu para conferir o seu acesso. Guardamos o usuário e a senha, e a gente tenta de novo sozinho. Quando o Aggilizador responder, a conexão termina sozinha. Se a senha estiver errada, esta tela avisa e pede a senha de novo.",
+          "DEMORANDO": "Já faz {n} hora que o Aggilizador não responde, e a gente continua tentando sozinho. Se precisar conectar logo, peça ajuda ao suporte. | Já faz {n} horas que o Aggilizador não responde, e a gente continua tentando sozinho. Se precisar conectar logo, peça ajuda ao suporte.",
+          "RODAPE": "Última tentativa: {quando}. Volte a esta tela mais tarde para ver se terminou."
+        },
+        "AGGER_FORA": {
+          "TITULO": "O Aggilizador não está respondendo",
+          "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente confere de novo sozinho a cada 30 minutos, e a conexão volta quando o Aggilizador voltar a responder.",
+          "RODAPE": "Última tentativa: {quando}."
+        },
+        "DEMORANDO": {
+          "TITULO": "O Aggilizador não responde desde {quando}",
+          "TEXTO": "Já faz {n} hora. Não é a sua senha, e a gente continua tentando sozinho. Se precisar da Cotação agora, peça ajuda ao suporte. | Já faz {n} horas. Não é a sua senha, e a gente continua tentando sozinho. Se precisar da Cotação agora, peça ajuda ao suporte.",
+          "RODAPE": "O problema está do lado do Aggilizador. Quando ele voltar a responder, a conexão volta sozinha."
+        },
+        "SESSAO": {
+          "TITULO": "A conexão com o Aggilizador caiu",
+          "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente tenta entrar de novo sozinho em 60 a 90 minutos.",
+          "PRAZO": "Se a conexão não voltar até {prazo}, peça ajuda ao suporte.",
+          "PRAZO_SEM_DATA": "Se a conexão não voltar em 90 minutos, peça ajuda ao suporte.",
+          "RODAPE": "Caiu {quando}."
+        },
+        "SESSAO_PASSOU": {
+          "TITULO": "A conexão com o Aggilizador não voltou",
+          "TEXTO": "Já passaram os 90 minutos e a conexão não voltou. Não é a sua senha. Peça ajuda ao suporte.",
+          "RODAPE": "Caiu {quando}. A gente continua tentando entrar sozinho enquanto isso."
+        },
+        "SUPORTE": {
+          "TITULO": "O suporte precisa conferir esta conexão",
+          "TEXTO": "Não é nada que você fez. Toque em Pedir ajuda ao suporte: a gente confere a conexão com o Aggilizador e diz se falta algo do seu lado.",
+          "RODAPE_EMAIL": "Abre um e-mail pronto, já com o que aconteceu. É só enviar.",
+          "RODAPE_CENTRAL": "Abre a Central de Ajuda, onde você fala com o suporte.",
+          "AVISADA_TITULO": "O suporte já está cuidando desta conexão",
+          "AVISADA_TEXTO": "Não é nada que você fez e você não precisa fazer nada. O suporte recebeu o aviso sozinho, e a conexão volta quando o conserto terminar.",
+          "AVISADA_RODAPE": "Desde {quando}.",
+          "FALAR": "Falar com o suporte mesmo assim"
+        },
+        "RECUSADO": {
+          "TITULO": "O Aggilizador recusou o acesso e não disse por quê",
+          "TEXTO": "Pode ser a senha. Primeiro, entre no próprio Aggilizador com a senha da corretora. Entrou? Digite a mesma senha aqui. Não entrou? Quem cuida do Aggilizador na corretora troca a senha.",
+          "BOTAO": "Digitar a senha de novo",
+          "SO_VE": "O Aggilizador recusou o acesso da corretora e não disse por quê. Pode ser a senha.",
+          "RECADO": "A Cotação parou porque o Aggilizador recusou o acesso da corretora. Pode entrar em Cotação e digitar a senha do Aggilizador de novo?"
+        },
+        "TRAVOU": {
+          "TITULO": "Algo travou na conexão com o Aggilizador",
+          "TEXTO": "A gente tenta de novo sozinho a cada 30 minutos.",
+          "PRAZO": "Se a conexão não voltar até {prazo}, peça ajuda ao suporte.",
+          "PRAZO_SEM_DATA": "Se a conexão não voltar em 2 horas, peça ajuda ao suporte.",
+          "PASSOU": "Já faz mais de 2 horas e a conexão não voltou. Peça ajuda ao suporte: a gente confere a conexão com o Aggilizador.",
+          "RODAPE": "Última tentativa: {quando}."
+        },
+        "SENHA_SO_VE": {
+          "TITULO": "O Aggilizador não aceita mais a senha da corretora",
+          "TITULO_PRIMEIRA": "O Aggilizador não aceitou o acesso da corretora",
+          "TEXTO": "Quem pode digitar a senha nova é quem cuida da Cotação na sua conta.",
+          "RECADO": "A Cotação parou porque o Aggilizador não aceita mais a senha da corretora. Pode entrar em Cotação e digitar a senha nova?",
+          "RECADO_PRIMEIRA": "O Aggilizador não aceitou o usuário e a senha digitados na Cotação. Pode conferir e digitar de novo?"
+        },
+        "SO_VE_PRIMEIRA": {
+          "TITULO": "Quem conecta é quem cuida da Cotação na sua conta",
+          "RECADO": "Pode conectar o Aggilizador da corretora em Cotação? É só entrar com o usuário e a senha do Aggilizador."
+        },
+        "SEM_COFRE": {
+          "TITULO": "Falta uma configuração de segurança do nosso lado",
+          "TEXTO": "Sem ela não dá para guardar a senha do Aggilizador com segurança. Só o nosso suporte resolve: toque em Pedir ajuda ao suporte."
+        },
+        "ESTADO": {
+          "ESPERANDO": "Esperando o Aggilizador",
+          "NAO_RESPONDEU": "O Aggilizador não respondeu {quando}.",
+          "DESDE": "O Aggilizador não responde desde {quando}.",
+          "SEM_VAGA": "Sem vaga no Aggilizador",
+          "TENTATIVA": "Última tentativa {quando}.",
+          "ENTRANDO": "Entrando de novo",
+          "CAIU": "A conexão caiu {quando}.",
+          "SUPORTE": "Precisa do suporte",
+          "COM_O_SUPORTE": "Com o suporte",
+          "DESDE_QUANDO": "Desde {quando}.",
+          "RECUSADO": "Acesso recusado",
+          "RECUSOU": "O Aggilizador recusou o acesso {quando}.",
+          "TENTANDO": "Tentando de novo",
+          "SEM_HORA": "A gente está acompanhando."
+        },
+        "QUEM": {
+          "TEXTO": "Quem cuida da Cotação na sua conta é {nomes}.",
+          "OU": "{primeiros} ou {ultimo}",
+          "OUTRA": "{nomes} ou outra pessoa que administra a conta",
+          "NINGUEM": "Quem cuida da Cotação na sua conta é quem administra a conta.",
+          "MANDE": "Mande este recado:",
+          "COPIAR": "Copiar o recado",
+          "COPIADO": "Recado copiado. Cole numa conversa com {nome}.",
+          "COPIADO_SEM_NOME": "Recado copiado. Cole numa conversa com quem administra a conta.",
+          "NAO_COPIOU": "Não deu para copiar. Selecione o recado acima e copie."
+        },
+        "AJUDA": {
+          "ASSUNTO": "Ajuda com a conexão da Cotação com o Aggilizador na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda com a conexão da Cotação com o Aggilizador.",
+          "SITUACAO": "Situação da conexão: {status}, código {codigo}",
+          "DESDE": "Desde: {quando}",
+          "MOTIVO": {
+            "VAGAS": "as vagas de usuário do Aggilizador estão ocupadas",
+            "PRIMEIRA_FORA": "o Aggilizador não respondeu na primeira conexão",
+            "AGGER_FORA": "o Aggilizador não está respondendo",
+            "SESSAO": "a conexão com o Aggilizador caiu e não voltou",
+            "SUPORTE": "a tela pede que o suporte confira a conexão",
+            "RECUSADO": "o Aggilizador recusou o acesso sem dizer por quê",
+            "TRAVOU": "algo travou na conexão com o Aggilizador",
+            "SEM_COFRE": "falta o cofre de senhas para conectar o Aggilizador",
+            "NAO_ABRIU": "a tela da Cotação não abriu",
+            "NAO_CONECTOU": "mandei o acesso do Aggilizador e a resposta não voltou",
+            "SENHA": "o Aggilizador recusou as 3 últimas senhas"
+          }
+        },
+        "DESCONECTAR": {
+          "LINK": "Desconectar o Aggilizador",
+          "TITULO": "Desconectar o Aggilizador?",
+          "TROCOU_TITULO": "Trocou a senha do Aggilizador?",
+          "TROCOU_TEXTO": "Não precisa desconectar. Digite a senha nova e pronto.",
+          "TROCOU_BOTAO": "Digitar a senha nova",
+          "SE": "Se desconectar:",
+          "PARA": "{agente} para de cotar;",
+          "PARA_SEM_AGENTE": "o Agente de Cotação não consegue cotar;",
+          "CARTEIRA": "a carteira de seguros para de trazer apólices novas do Aggilizador (as que já vieram ficam);",
+          "SENHA": "a senha guardada é apagada. Para voltar, alguém digita o acesso do Aggilizador de novo.",
+          "NAO": "Não desconectar",
+          "SIM": "Desconectar e parar {agente}",
+          "SIM_SEM_AGENTE": "Desconectar o Aggilizador",
+          "ERRO": "Não deu para desconectar agora. Nada mudou: a conexão continua. Tente de novo daqui a pouco."
+        },
+        "SENHA_NOVA": {
+          "TITULO": "Digite a senha nova do Aggilizador",
+          "TEXTO": "Salve a senha nova e a gente confere com o Aggilizador na hora."
+        },
+        "DETALHES": {
+          "TITULO": "Detalhes para o suporte",
+          "APOIO": "Se o suporte pedir, está aqui.",
+          "RUNTIME": "O serviço da plataforma responde",
+          "PLATFORM_AUTH": "O Aggilizador aceita o acesso da corretora",
+          "INSURER_AUTH": "As seguradoras aceitam o acesso da corretora",
+          "PRODUCT_SUPPORT": "A integração cota os produtos da corretora",
+          "RISK": "A seguradora aceitou o risco na última cotação",
+          "VALOR": {
+            "OK": "Sim",
+            "FAILED": "Não",
+            "PENDING": "Esperando o acesso",
+            "UNKNOWN": "Ainda não conferido"
+          },
+          "ACEITO": "aceito {quando}",
+          "PRODUTOS": "Produtos lidos no Aggilizador",
+          "PROBLEMA": "Código do problema: {codigo}",
+          "FORA": "Fora desde {quando}",
+          "CONEXAO": "Código da conexão: agger · conta {conta}"
+        }
       }
     }
   }

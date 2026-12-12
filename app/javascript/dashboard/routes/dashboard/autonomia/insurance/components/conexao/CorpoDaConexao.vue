@@ -7,19 +7,20 @@ import CampoErro from '../../../agentes/components/CampoErro.vue';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
 import InsuranceConnectionsTab from '../InsuranceConnectionsTab.vue';
 import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
+import AjudaDaCotacao from './AjudaDaCotacao.vue';
+import DesconectarAggilizador from './DesconectarAggilizador.vue';
+import DetalhesParaOSuporte from './DetalhesParaOSuporte.vue';
 import { CONNECTION_STATES } from '../../insuranceContract';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
-import { usePedirAjuda } from './usePedirAjuda';
+import { useFalhaDaConexao } from './useFalhaDaConexao';
 import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 1 — o corpo da aba Conexão com o Aggilizador no desenho novo, no caminho feliz: a primeira vez (o acesso
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
-// e a conexão). Os outros estados ganham tela nos PRs 2 a 5 da #3703; até lá, a aba antiga os mostra aqui dentro,
-// para nada ficar sem caminho com a flag ligada numa conta de teste.
+// e a conexão). #3703 PR 3 e 5: as falhas mostram o mesmo corpo, parado, com a linha do estado em "Sua conexão", o
+// "Desconectar" (com confirmação) e os "Detalhes para o suporte". A aba antiga fica só para os estados do PR 4.
 const { t, te } = useI18n();
-// A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
-const pedirAjuda = usePedirAjuda();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 const base = `conexao-${useId()}`;
@@ -216,9 +217,40 @@ const DEPOIS = ['ENTRAR', 'LER', 'PRONTO'];
 // O espaço no fim da senha (copiada de algum lugar) é avisado na hora, embaixo do campo, em vez de uma dica fixa.
 const senhaComEspaco = computed(() => senha.value !== senha.value.trimEnd());
 
-// ---- Senha recusada numa conexão que já cotava: a lista fica, parada ----
-const parado = computed(() => tela.value === 'senha_recusada');
+// ---- Senha recusada ou outra falha numa conexão que já cotava: a lista fica, parada ----
+const { config: falha, parada } = useFalhaDaConexao();
+const parado = computed(() => tela.value === 'senha_recusada' || parada.value);
 const recusouEm = computed(() => quando(t, foraDesde.value));
+// A lista do que a corretora tem só aparece se a conexão já leu alguma vez: numa falha da primeira leitura, não há o
+// que listar, e "0 produtos" pareceria que a corretora não tem nada.
+const mostraProdutos = computed(() => !falha.value || parado.value);
+// A conexão existe (há usuário guardado): o cartão "Sua conexão" e os detalhes aparecem. Quem só vê a conta sem
+// conexão, ou a conta sem cofre que nunca conectou, não têm conexão para mostrar.
+const temConexao = computed(
+  () => status.value !== CONNECTION_STATES.NOT_CONFIGURED
+);
+// A linha do estado em "Sua conexão": funcionando, a senha recusada (PR 2) ou o estado da falha (PR 3).
+const TOM_DO_ESTADO = {
+  teal: 'bg-n-teal-3 text-n-teal-11',
+  rubi: 'bg-n-ruby-3 text-n-ruby-11',
+  ambar: 'bg-n-amber-3 text-n-amber-11',
+  azul: 'bg-n-blue-3 text-n-blue-11',
+};
+const estadoDaConexao = computed(() => {
+  if (tela.value === 'senha_recusada') {
+    return {
+      chave: 'recusada',
+      titulo: t(`${NS}.CONEXAO.RECUSADA`),
+      texto: recusouEm.value
+        ? t(`${NS}.CONEXAO.RECUSOU_QUANDO`, { quando: recusouEm.value })
+        : t(`${NS}.CONEXAO.RECUSOU`),
+      tom: 'rubi',
+      icone: 'i-lucide-key-round',
+    };
+  }
+  if (falha.value?.estado) return { chave: tela.value, ...falha.value.estado };
+  return null;
+});
 
 // ---- Conectando: as etapas ----
 // preparando: o 1º passo é "Preparando a conexão"; o "Entramos" só depois do login.
@@ -347,8 +379,13 @@ const CAMPO = CLASSE_DO_CAMPO;
     />
   </div>
 
-  <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
-  <template v-else-if="tela === 'nao_abriu'" />
+  <!-- A leitura falhou, ou a pessoa não pode conectar aqui sem conexão nenhuma: o problema e o passo estão no topo. -->
+  <template
+    v-else-if="
+      tela === 'nao_abriu' ||
+      (['so_ve_primeira', 'sem_cofre'].includes(tela) && !temConexao)
+    "
+  />
 
   <InsuranceConnectionsTab v-else-if="tela === 'antiga'" @mudou="trocar" />
 
@@ -417,14 +454,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             <AgenteBotao data-ja-conferi tamanho="lg" @click="jaTestei">
               {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
             </AgenteBotao>
-            <AgenteBotao
-              data-pedir-ajuda
-              variante="contorno"
-              tamanho="lg"
-              @click="pedirAjuda"
-            >
-              {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </AgenteBotao>
+            <AjudaDaCotacao motivo="SENHA" />
           </div>
         </div>
       </div>
@@ -452,16 +482,13 @@ const CAMPO = CLASSE_DO_CAMPO;
             {{ t(`${NS}.FORM.ERRO.TEXTO`) }}
           </p>
           <!-- Na 2ª vez, o suporte como link: o botão principal continua à vista no celular. -->
-          <button
+          <AjudaDaCotacao
             v-if="enviosFalhos > 1"
-            type="button"
             data-erro-de-novo
-            data-pedir-ajuda
-            class="p-0 text-sm font-medium text-left bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="pedirAjuda"
-          >
-            {{ t(`${NS}.FORM.ERRO.AJUDA`) }}
-          </button>
+            motivo="NAO_CONECTOU"
+            variante="link"
+            :rotulo="t(`${NS}.FORM.ERRO.AJUDA`)"
+          />
         </div>
       </div>
 
@@ -793,14 +820,17 @@ const CAMPO = CLASSE_DO_CAMPO;
     </ol>
   </section>
 
-  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. Com a senha recusada, a mesma lista, parada. -->
+  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. Com a senha recusada ou outra falha, a mesma lista,
+       parada, e o estado da falha em "Sua conexão". -->
   <div
     v-else
     data-corpo-pronta
     :data-parado="parado ? 'sim' : undefined"
+    :data-tela="tela"
     class="flex flex-col gap-6"
   >
     <section
+      v-if="mostraProdutos"
       data-produtos
       :aria-labelledby="`${base}-produtos`"
       :class="CARTAO"
@@ -957,6 +987,7 @@ const CAMPO = CLASSE_DO_CAMPO;
     </section>
 
     <section
+      v-if="temConexao"
       data-sua-conexao
       :aria-labelledby="`${base}-conexao`"
       :class="CARTAO"
@@ -998,38 +1029,39 @@ const CAMPO = CLASSE_DO_CAMPO;
             </span>
           </div>
         </div>
-        <div class="flex items-center gap-3 p-4">
+        <div
+          v-if="estadoDaConexao"
+          data-estado-da-conexao
+          :data-estado="estadoDaConexao.chave"
+          :data-conexao-recusada="
+            estadoDaConexao.chave === 'recusada' ? '' : undefined
+          "
+          class="flex items-center gap-3 p-4"
+        >
           <span
-            v-if="parado"
             aria-hidden="true"
-            class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-ruby-3 text-n-ruby-11"
+            class="flex items-center justify-center rounded-xl shrink-0 size-10"
+            :class="TOM_DO_ESTADO[estadoDaConexao.tom]"
           >
-            <span class="i-lucide-key-round size-5" />
+            <span class="size-5" :class="estadoDaConexao.icone" />
           </span>
-          <div
-            v-if="parado"
-            data-conexao-recusada
-            class="flex flex-col min-w-0"
-          >
+          <div class="flex flex-col min-w-0">
             <span class="text-base font-semibold text-n-slate-12">
-              {{ t(`${NS}.CONEXAO.RECUSADA`) }}
+              {{ estadoDaConexao.titulo }}
             </span>
             <span class="text-sm text-n-slate-11">
-              {{
-                recusouEm
-                  ? t(`${NS}.CONEXAO.RECUSOU_QUANDO`, { quando: recusouEm })
-                  : t(`${NS}.CONEXAO.RECUSOU`)
-              }}
+              {{ estadoDaConexao.texto }}
             </span>
           </div>
+        </div>
+        <div v-else-if="!falha" class="flex items-center gap-3 p-4">
           <span
-            v-if="!parado"
             aria-hidden="true"
             class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-teal-3 text-n-teal-11"
           >
             <span class="i-lucide-clock size-5" />
           </span>
-          <div v-if="!parado" class="flex flex-col min-w-0">
+          <div class="flex flex-col min-w-0">
             <span class="text-base font-semibold text-n-slate-12">
               {{ t(`${NS}.CONEXAO.FUNCIONANDO`) }}
             </span>
@@ -1043,6 +1075,9 @@ const CAMPO = CLASSE_DO_CAMPO;
           </div>
         </div>
       </div>
+      <DesconectarAggilizador v-if="canManage" class="-mt-1" />
     </section>
+
+    <DetalhesParaOSuporte v-if="temConexao" />
   </div>
 </template>
