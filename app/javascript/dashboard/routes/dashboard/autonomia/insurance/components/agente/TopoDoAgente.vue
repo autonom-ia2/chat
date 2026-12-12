@@ -63,9 +63,12 @@ const selo = computed(() => {
 // Abriu depois de uma falha, ou voltou a atender (o botão em foco sumiu com o cartão da pausa): o foco vai para a frase
 // do topo, que diz o que a tela mostra agora.
 const topo = ref(null);
-const SAIU_DE = ['falhou', 'pausado'];
+const saiu = (antes, agora) => {
+  if (antes === 'falhou') return agora !== 'falhou';
+  return antes === 'pausado' && !['carregando', 'falhou'].includes(agora);
+};
 watch(estado, (agora, antes) => {
-  if (!SAIU_DE.includes(antes) || agora === antes) return;
+  if (!saiu(antes, agora)) return;
   nextTick(() => topo.value?.$el?.querySelector('h1')?.focus());
 });
 </script>

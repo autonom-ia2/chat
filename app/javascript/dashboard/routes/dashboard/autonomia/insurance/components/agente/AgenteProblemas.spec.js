@@ -73,11 +73,16 @@ const Pagina = defineComponent({
   },
 });
 
-const montar = async ({ agente = lia, conexao = { status: 'ready' } } = {}) => {
+const montar = async ({
+  agente = lia,
+  conexao = { status: 'ready' },
+  noCorpo = false,
+} = {}) => {
   api.getQuoteAgent.mockResolvedValue({ data: { payload: agente } });
   if (conexao instanceof Error) api.getConnection.mockRejectedValue(conexao);
   else api.getConnection.mockResolvedValue({ data: { payload: conexao } });
   const wrapper = mount(Pagina, {
+    attachTo: noCorpo ? document.body : undefined,
     global: {
       stubs: {
         RouterLink: { template: '<a><slot /></a>' },
@@ -308,6 +313,16 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
       status: 'active',
     });
     expect(alerta).toHaveBeenCalledWith(`${P}.PAUSA.VOLTOU_GERAL`);
+  });
+
+  it('em pausa: depois de religar, o foco vai para o título do topo (o botão em foco sumiu)', async () => {
+    const wrapper = await montar({ agente: pausada, noCorpo: true });
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: lia } });
+    await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
+    await flushPromises();
+    expect(titulo(wrapper)).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    expect(document.activeElement?.tagName).toBe('H1');
+    wrapper.unmount();
   });
 
   it('em pausa: "Mudar onde atende" abre a gaveta no modo voltar', async () => {
