@@ -250,21 +250,18 @@
           "FORA": "{agente} volta a cotar quando o Aggilizador voltar",
           "CAIU": "{agente} volta a cotar quando a conexão voltar",
           "NAO_LIDA": "Não deu para conferir se {agente} está cotando",
-          "SEM_PRODUTO": "Não encontramos produtos para {agente} cotar"
+          "SEM_PRODUTO": "{agente} ainda não tem seguros liberados para cotar"
         },
         "SEM_CANAL": {
           "TITULO": "Falta escolher onde {agente} atende",
-          "TEXTO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Escolha o WhatsApp em que {agente} vai conversar com os clientes.",
+          "TEXTO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. É só escolher o WhatsApp da corretora.",
           "TEXTO_SEM_CONEXAO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Depois, falta conectar o Aggilizador para {agente} cotar.",
           "BOTAO": "Escolher onde {agente} atende",
-          "RECADO": "Oi! Nosso Agente de Cotação, {agente}, ainda não atende ninguém. Você pode escolher onde ele atende? Fica em Cotação, na aba Agente de Cotação.",
+          "RECADO": "Oi! Nosso Agente de Cotação, {agente}, ainda não atende ninguém. Você pode escolher onde {agente} atende? Fica em Cotação, na aba Agente de Cotação.",
           "TEXTO_SO_VE": "Enquanto não tiver onde atender, {agente} não conversa com cliente."
         },
         "PAUSA": {
-          "TITULO": "{agente} não está respondendo os clientes",
-          "TEXTO": "Até voltar, {agente} não responde ninguém.",
-          "TEXTO_CANAL": "Até voltar, {agente} não responde ninguém no {canal}.",
-          "TEXTO_SO_VE": "Até voltar, {agente} não responde ninguém.",
+          "TITULO": "Os clientes estão sem resposta",
           "BOTAO": "Voltar a atender",
           "DE_PROPOSITO": "Pausou de propósito? Pode deixar assim.",
           "RECADO": "Oi! Nosso Agente de Cotação, {agente}, está em pausa e não responde os clientes. Você pode tocar em Voltar a atender? Fica em Cotação, na aba Agente de Cotação.",
@@ -273,7 +270,9 @@
           "MUDAR": "Mudar onde atende",
           "VOLTANDO": "Voltando…",
           "VOLTOU": "Pronto. {agente} voltou a atender no {canal}.",
-          "ERRO": "Não deu para {agente} voltar a atender agora. Nada mudou: tente de novo ou escolha onde atende."
+          "ERRO": "Não deu para {agente} voltar a atender agora. Nada mudou: tente de novo ou escolha onde atende.",
+          "TITULO_CANAL": "Os clientes do {canal} estão sem resposta",
+          "VOLTOU_GERAL": "Pronto. {agente} voltou a atender."
         },
         "CONEXAO": {
           "SEM_CONEXAO": {
@@ -333,7 +332,7 @@
           "ULTIMA": "Última verificação: {quando}."
         },
         "SEM_PRODUTO": {
-          "TITULO": "Falta liberar os seguros que {agente} cota",
+          "TITULO": "Quem libera é o nosso suporte",
           "TEXTO": "Não é nada que você fez. O conserto é do nosso lado: peça ajuda ao suporte e a gente libera."
         },
         "ENQUANTO": {
@@ -346,7 +345,7 @@
           "CONEXAO_PAUSA": "Quando {agente} voltar a atender, só cota depois que a conexão com o Aggilizador voltar.",
           "CONEXAO_SEM_CANAL": "Quando {agente} começar a atender, só cota depois que a conexão com o Aggilizador voltar.",
           "VER_CONEXAO": "Ver na Conexão com o Aggilizador",
-          "SEM_PRODUTO": "Além disso, não encontramos produtos para {agente} cotar",
+          "SEM_PRODUTO": "Além disso, falta liberar os seguros que {agente} cota",
           "SEM_PRODUTO_TEXTO": "Não é nada que você fez. Peça ajuda ao suporte para a gente conferir.",
           "SENHA_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
           "SENHA_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
@@ -357,7 +356,7 @@
           "VAI": "O que {agente} vai cotar",
           "QUANDO_ATENDE": "O que {agente} cota quando atende",
           "DEPOIS_DE_CONECTAR": "Depois de conectar o Aggilizador, {agente} cota nestes produtos nas seguradoras de vocês.",
-          "PARADA": "Volta a valer quando {agente} voltar a cotar."
+          "PARADA": "Parado por enquanto."
         },
         "RODAPE_PAUSA": "Para ver as conversas de {agente}, abra a página do agente.",
         "AJUDA": "Pedir ajuda ao suporte",

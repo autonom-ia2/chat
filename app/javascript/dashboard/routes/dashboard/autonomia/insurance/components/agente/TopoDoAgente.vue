@@ -60,10 +60,12 @@ const selo = computed(() => {
   return problema.value?.selo || null;
 });
 
-// Abriu depois de uma falha: o foco vai para a frase do topo, que diz o que a tela mostra agora.
+// Abriu depois de uma falha, ou voltou a atender (o botão em foco sumiu com o cartão da pausa): o foco vai para a frase
+// do topo, que diz o que a tela mostra agora.
 const topo = ref(null);
+const SAIU_DE = ['falhou', 'pausado'];
 watch(estado, (agora, antes) => {
-  if (antes !== 'falhou' || agora === 'falhou') return;
+  if (!SAIU_DE.includes(antes) || agora === antes) return;
   nextTick(() => topo.value?.$el?.querySelector('h1')?.focus());
 });
 </script>

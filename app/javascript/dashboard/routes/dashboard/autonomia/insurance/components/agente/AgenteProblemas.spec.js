@@ -267,7 +267,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(wrapper.get('[data-topo-apoio]').text()).not.toContain(
       'WhatsApp Vendas'
     );
-    expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.TEXTO_CANAL`);
+    expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.TITULO_CANAL`);
     expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.DE_PROPOSITO`);
     expect(wrapper.get('[data-rodape-do-agente]').text()).toContain(
       `${P}.RODAPE_PAUSA`
@@ -285,6 +285,29 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(alerta).toHaveBeenCalledWith(`${P}.PAUSA.VOLTOU`);
     expect(wrapper.find('[data-onde-atende-na-cotacao]').exists()).toBe(false);
+  });
+
+  it('em pausa em dois canais: religa direto sem nomear só o primeiro', async () => {
+    const wrapper = await montar({
+      agente: {
+        ...pausada,
+        channels: [
+          { id: 3, name: 'WhatsApp Vendas' },
+          { id: 4, name: 'Instagram' },
+        ],
+      },
+    });
+    expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.TITULO`);
+    const botao = destaque(wrapper).get('[data-destaque-botao]');
+    expect(botao.text()).toBe(`${P}.PAUSA.BOTAO`);
+    await botao.trigger('click');
+    await flushPromises();
+    expect(despachar).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 9,
+      enabled: true,
+      status: 'active',
+    });
+    expect(alerta).toHaveBeenCalledWith(`${P}.PAUSA.VOLTOU_GERAL`);
   });
 
   it('em pausa: "Mudar onde atende" abre a gaveta no modo voltar', async () => {
@@ -412,8 +435,12 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
       },
     });
     expect(selo(wrapper).text()).toBe(`${P}.SELO.ESPERANDO`);
-    expect(wrapper.get('[data-destaque-nota]').text()).toContain(
+    // "Está demorando?" vem antes do botão do suporte; a nota fica só com a última verificação.
+    expect(wrapper.get('[data-destaque-antes-do-botao]').text()).toBe(
       `${P}.CONEXAO.FORA.DEMORANDO`
+    );
+    expect(wrapper.get('[data-destaque-nota]').text()).toContain(
+      `${P}.CONEXAO.ULTIMA`
     );
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     expect(push).toHaveBeenCalledWith({

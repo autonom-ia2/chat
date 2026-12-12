@@ -15,8 +15,8 @@ import { quando } from '../conexao/quando';
 // #3704 PR 3/4 — o problema no topo da aba Agente, com o passo que resolve (decisões 3 a 8). Um só: o primeiro na
 // ordem da decisão 5. Cada um diz o que fazer e onde tocar, ou que o sistema está resolvendo, ou quem resolve:
 //   sem canal — "Escolher onde atende" abre a gaveta "Onde e quando" aqui mesmo (permissão de agentes);
-//   em pausa — "Voltar a atender no {canal}" religa direto, no mesmo canal e no mesmo "quando"; "Mudar onde atende"
-//     abre a gaveta (e é o caminho quando o canal não é conhecido ou o religar falha);
+//   em pausa — "Voltar a atender" (com o nome do canal, quando é um só) religa direto, nos mesmos canais e no mesmo
+//     "quando"; "Mudar onde atende" abre a gaveta (e é o caminho quando não há canal ou o religar falha);
 //   sem a permissão, o texto não manda fazer o que a pessoa não pode, e o recado pronto vai para quem administra;
 //   conexão — a causa decide (senha, vagas, recusou, caiu, fora, suporte, ainda não conectada, conectando, não lida);
 //     o conserto mora na aba Conexão, e o botão leva até lá (permissão da Cotação; sem ela, o recado);
@@ -33,7 +33,7 @@ const {
   agente,
   estado,
   nome,
-  canal,
+  canais,
   problemas,
   situacaoConexao,
   dadosDaConexao,
@@ -82,13 +82,16 @@ const quandoVerificou = computed(() =>
 // Em pausa, com o canal conhecido: volta a atender ali mesmo, pelo mesmo caminho do "Voltar a atender" da gaveta
 // quando o agente já está no canal (liga o agente; canal e "quando" não mudam). Conectar de novo seria recusado: o
 // vínculo existe. Falhou: a recusa do servidor, ou "nada mudou", com tentar de novo e "Mudar onde atende" ao lado.
+const canalUnico = computed(() =>
+  canais.value.length === 1 ? canais.value[0].name : ''
+);
 const voltando = ref(false);
 const voltarFalhou = ref('');
 const voltarAAtender = async () => {
   if (voltando.value) return;
   voltando.value = true;
   voltarFalhou.value = '';
-  const noCanal = canal.value;
+  const noCanal = canalUnico.value;
   try {
     await store.dispatch('autonomiaAgents/update', {
       id: agente.value.id,
@@ -101,7 +104,11 @@ const voltarAAtender = async () => {
     voltando.value = false;
     return;
   }
-  useAlert(t(`${NS}.PAUSA.VOLTOU`, { ...com.value, canal: noCanal }));
+  useAlert(
+    noCanal
+      ? t(`${NS}.PAUSA.VOLTOU`, { ...com.value, canal: noCanal })
+      : t(`${NS}.PAUSA.VOLTOU_GERAL`, com.value)
+  );
   await atualizar();
   voltando.value = false;
 };
@@ -181,7 +188,9 @@ const conexaoDoTopo = situacao => {
         icone: 'i-lucide-hourglass',
         titulo: t(`${c}.FORA.TITULO`),
         texto: t(`${c}.FORA.TEXTO`, com.value),
-        nota: [ultima, t(`${c}.FORA.DEMORANDO`)].filter(Boolean).join(' '),
+        // O motivo do botão vem antes dele: "não precisa fazer nada", "está demorando?", e só então o suporte.
+        antesDoBotao: t(`${c}.FORA.DEMORANDO`),
+        nota: ultima,
         botao: t(`${NS}.AJUDA`),
         acao: 'ajuda',
         secundario: true,
@@ -235,24 +244,23 @@ const destaque = computed(() => {
       };
     }
     case 'pausado': {
+      // O topo já diz "em pausa": o cartão diz a consequência e onde, sem repetir. Com mais de um canal, o religar
+      // liga em todos, e o texto não nomeia só o primeiro.
       const pode = canManageAgents.value;
-      let texto = t(`${NS}.PAUSA.TEXTO_SO_VE`, com.value);
-      if (pode) {
-        texto = canal.value
-          ? t(`${NS}.PAUSA.TEXTO_CANAL`, { ...com.value, canal: canal.value })
-          : t(`${NS}.PAUSA.TEXTO`, com.value);
-      }
+      const temCanal = canais.value.length > 0;
+      const unico = canalUnico.value;
       return {
         chave: 'pausado',
         tom: 'azul',
         icone: 'i-lucide-pause',
-        titulo: t(`${NS}.PAUSA.TITULO`, com.value),
-        texto,
-        botao: canal.value
-          ? t(`${NS}.PAUSA.BOTAO_CANAL`, { canal: canal.value })
+        titulo: unico
+          ? t(`${NS}.PAUSA.TITULO_CANAL`, { canal: unico })
+          : t(`${NS}.PAUSA.TITULO`),
+        botao: unico
+          ? t(`${NS}.PAUSA.BOTAO_CANAL`, { canal: unico })
           : t(`${NS}.PAUSA.BOTAO`),
-        acao: canal.value ? 'voltar' : 'gaveta',
-        mudar: Boolean(canal.value),
+        acao: temCanal ? 'voltar' : 'gaveta',
+        mudar: temCanal,
         nota: pode ? t(`${NS}.PAUSA.DE_PROPOSITO`) : '',
         pode,
         recado: t(`${NS}.PAUSA.RECADO`, com.value),
@@ -307,7 +315,16 @@ const agir = () => {
     </span>
     <div class="flex flex-col flex-1 min-w-0 gap-2">
       <p class="m-0 text-base font-semibold">{{ destaque.titulo }}</p>
-      <p class="m-0 text-sm text-n-slate-11">{{ destaque.texto }}</p>
+      <p v-if="destaque.texto" class="m-0 text-sm text-n-slate-11">
+        {{ destaque.texto }}
+      </p>
+      <p
+        v-if="destaque.antesDoBotao"
+        data-destaque-antes-do-botao
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ destaque.antesDoBotao }}
+      </p>
       <div
         v-if="destaque.pode && destaque.botao"
         class="flex flex-wrap items-center gap-3 mt-1"

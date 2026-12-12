@@ -250,21 +250,18 @@
           "FORA": "{agente} quotes again when Aggilizador is back",
           "CAIU": "{agente} quotes again when the connection is back",
           "NAO_LIDA": "Could not check whether {agente} is quoting",
-          "SEM_PRODUTO": "We found no products for {agente} to quote"
+          "SEM_PRODUTO": "{agente} has no insurance types enabled to quote yet"
         },
         "SEM_CANAL": {
           "TITULO": "Choose where {agente} answers",
-          "TEXTO": "Without a place to answer, {agente} does not talk to customers. Choose the WhatsApp where {agente} will talk to customers.",
+          "TEXTO": "Without a place to answer, {agente} does not talk to customers. Just choose the brokerage's WhatsApp.",
           "TEXTO_SEM_CONEXAO": "Without a place to answer, {agente} does not talk to customers. Then, connect Aggilizador so {agente} can quote.",
           "BOTAO": "Choose where {agente} answers",
-          "RECADO": "Hi! Our Quote Agent, {agente}, is not answering anyone yet. Can you choose where it answers? It is in Quotes, on the Quote Agent tab.",
+          "RECADO": "Hi! Our Quote Agent, {agente}, is not answering anyone yet. Can you choose where {agente} answers? It is in Quotes, on the Quote Agent tab.",
           "TEXTO_SO_VE": "Without a place to answer, {agente} does not talk to customers."
         },
         "PAUSA": {
-          "TITULO": "{agente} is not answering customers",
-          "TEXTO": "Until it is back, {agente} answers no one.",
-          "TEXTO_CANAL": "Until it is back, {agente} answers no one on {canal}.",
-          "TEXTO_SO_VE": "Until it is back, {agente} answers no one.",
+          "TITULO": "Customers are getting no answer",
           "BOTAO": "Answer again",
           "DE_PROPOSITO": "Paused on purpose? You can leave it like this.",
           "RECADO": "Hi! Our Quote Agent, {agente}, is paused and not answering customers. Can you tap Answer again? It is in Quotes, on the Quote Agent tab.",
@@ -273,7 +270,9 @@
           "MUDAR": "Change where it answers",
           "VOLTANDO": "Turning it back on…",
           "VOLTOU": "Done. {agente} is answering again on {canal}.",
-          "ERRO": "Could not turn {agente} back on right now. Nothing changed: try again or choose where it answers."
+          "ERRO": "Could not turn {agente} back on right now. Nothing changed: try again or choose where it answers.",
+          "TITULO_CANAL": "Customers on {canal} are getting no answer",
+          "VOLTOU_GERAL": "Done. {agente} is answering again."
         },
         "CONEXAO": {
           "SEM_CONEXAO": {
@@ -333,7 +332,7 @@
           "ULTIMA": "Last check: {quando}."
         },
         "SEM_PRODUTO": {
-          "TITULO": "The insurance types {agente} quotes still need to be enabled",
+          "TITULO": "Our support team enables them",
           "TEXTO": "It is nothing you did. The fix is on our side: ask support for help and we enable them."
         },
         "ENQUANTO": {
@@ -346,7 +345,7 @@
           "CONEXAO_PAUSA": "When {agente} answers again, it only quotes after the Aggilizador connection is back.",
           "CONEXAO_SEM_CANAL": "When {agente} starts answering, it only quotes after the Aggilizador connection is back.",
           "VER_CONEXAO": "See it in the Aggilizador connection",
-          "SEM_PRODUTO": "Also, we found no products for {agente} to quote",
+          "SEM_PRODUTO": "Also, the insurance types {agente} quotes still need to be enabled",
           "SEM_PRODUTO_TEXTO": "It is nothing you did. Ask support for help so we can check.",
           "SENHA_PAUSA": "Even after answering again, {agente} only quotes once someone types the new Aggilizador password.",
           "SENHA_SEM_CANAL": "Even after it starts answering, {agente} only quotes once someone types the new Aggilizador password.",
@@ -357,7 +356,7 @@
           "VAI": "What {agente} will quote",
           "QUANDO_ATENDE": "What {agente} quotes when answering",
           "DEPOIS_DE_CONECTAR": "After you connect Aggilizador, {agente} quotes these products with your insurers.",
-          "PARADA": "This applies again when {agente} quotes again."
+          "PARADA": "Paused for now."
         },
         "RODAPE_PAUSA": "To see {agente}'s conversations, open the agent's page.",
         "AJUDA": "Ask support for help",
