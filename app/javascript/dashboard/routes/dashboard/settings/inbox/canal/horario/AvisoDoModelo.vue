@@ -12,6 +12,8 @@ const props = defineProps({
   podeTrocar: { type: Boolean, default: false },
   // Com o editor aberto, o botão some (ela já está trocando); o texto continua o de quem pode trocar.
   editando: { type: Boolean, default: false },
+  // #3770: recusada, o motivo que a Meta deu (motivoDaRecusa): { chave } ou { palavras }; null sem motivo.
+  motivo: { type: Object, default: null },
 });
 const emit = defineEmits(['lerDeNovo', 'trocar']);
 const { t } = useI18n();
@@ -28,6 +30,15 @@ const texto = computed(() =>
     : // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
       t(`${NS}.META.${props.avisoDoModelo}`)
 );
+// O motivo vem logo abaixo do título: o que a Meta não aceitou e o que trocar.
+const textoDoMotivo = computed(() => {
+  if (!recusado.value || !props.motivo) return '';
+  if (props.motivo.palavras) {
+    return t(`${NS}.META.MOTIVO_PALAVRAS`, { motivo: props.motivo.palavras });
+  }
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(`${NS}.META.MOTIVO_${props.motivo.chave}`);
+});
 const titulo = computed(() =>
   TITULO_PROPRIO.includes(props.avisoDoModelo)
     ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -60,6 +71,13 @@ const titulo = computed(() =>
     <div class="flex flex-col gap-0.5 min-w-0">
       <p class="m-0 text-base font-semibold text-n-slate-12">
         {{ titulo }}
+      </p>
+      <p
+        v-if="textoDoMotivo"
+        class="m-0 text-sm text-n-slate-12"
+        data-motivo-da-recusa
+      >
+        {{ textoDoMotivo }}
       </p>
       <p class="m-0 text-sm text-n-slate-11">
         {{ texto }}

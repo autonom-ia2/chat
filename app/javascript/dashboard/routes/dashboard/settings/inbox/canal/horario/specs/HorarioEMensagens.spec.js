@@ -684,6 +684,64 @@ describe('HorarioEMensagens', () => {
       ).toBe(true);
     });
 
+    // #3770: o motivo da Meta aparece logo abaixo do título, antes de "Trocar a pergunta".
+    it.each([
+      [
+        'PROMOTIONAL',
+        'Para a Meta, a pergunta parece divulgação. Deixe só o pedido de avaliação',
+      ],
+      [
+        'The template contains promotional content',
+        'O que a Meta disse: “The template contains promotional content”',
+      ],
+    ])(
+      'recusada com motivo %s: o aviso diz o que a Meta não aceitou',
+      async (motivo, esperado) => {
+        const { wrapper } = montar({
+          inbox: {
+            ...CAIXA,
+            channel_type: 'Channel::Whatsapp',
+            csat_survey_enabled: true,
+            csat_config: { template: { name: 'pesquisa_7' } },
+          },
+          modelo: {
+            template_exists: true,
+            status: 'REJECTED',
+            rejected_reason: motivo,
+          },
+        });
+        await flushPromises();
+        const aviso = wrapper.find(
+          '[data-pesquisa-de-satisfacao] [data-aviso-do-modelo]'
+        );
+        expect(aviso.find('[data-motivo-da-recusa]').text()).toContain(
+          esperado
+        );
+        const html = aviso.html();
+        expect(html.indexOf('data-motivo-da-recusa')).toBeLessThan(
+          html.indexOf('data-trocar-a-pergunta')
+        );
+      }
+    );
+
+    it('recusada sem motivo: fica o texto de sempre, sem linha de motivo', async () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: { template: { name: 'pesquisa_7' } },
+        },
+        modelo: { template_exists: true, status: 'REJECTED' },
+      });
+      await flushPromises();
+      const aviso = wrapper.find(
+        '[data-pesquisa-de-satisfacao] [data-aviso-do-modelo]'
+      );
+      expect(aviso.find('[data-motivo-da-recusa]').exists()).toBe(false);
+      expect(aviso.text()).toContain('Escreva de outro jeito e salve');
+    });
+
     it('só a recusa da Meta (422) diz que ela não aceitou; falha de rede ao ligar manda tocar em "Ligar a pesquisa" de novo', async () => {
       const caixa = { ...CAIXA, channel_type: 'Channel::Whatsapp' };
       const recusa = montar({

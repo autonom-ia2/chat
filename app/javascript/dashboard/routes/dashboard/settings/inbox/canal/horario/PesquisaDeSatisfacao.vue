@@ -17,6 +17,7 @@ import {
   JEITO_DA_PESQUISA,
   SITUACAO_DO_MODELO,
   jeitoDaPesquisa,
+  motivoDaRecusa,
   situacaoDoModelo,
 } from './mensagensDoCanal';
 
@@ -48,6 +49,7 @@ const leitura = ref(null);
 const situacao = computed(() =>
   leitura.value && !leitura.value.erro ? situacaoDoModelo(leitura.value) : null
 );
+const motivo = computed(() => motivoDaRecusa(leitura.value));
 const lerModelo = async () => {
   if (!doModelo.value) return;
   leitura.value = null;
@@ -399,6 +401,7 @@ onUnmounted(parar);
         :aviso-do-modelo="avisoDoModelo"
         :pode-trocar="podeMudar"
         :editando="editando"
+        :motivo="motivo"
         @ler-de-novo="lerModelo"
         @trocar="mensagem?.abrir()"
       />
