@@ -1105,8 +1105,10 @@ module Autonomia
                                                   .reverse
         end
 
+        # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao
+        # turno pela memória (LinhaDoTempo.contexto).
         def janela_do_historico
-          chat = @conversation.messages.chat
+          chat = ::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.chat)
           desde = chat.incoming.reorder(created_at: :desc, id: :desc)
                       .offset(::Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1)
                       .pick(:created_at)
