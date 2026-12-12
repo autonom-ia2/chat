@@ -106,7 +106,7 @@ describe('situacaoDaConexao: a causa decide antes do status', () => {
   it.each([
     [null, 'nao_lida'],
     [{ status: 'ready' }, 'pronta'],
-    [{ status: 'degraded' }, 'pronta'],
+    [{ status: 'degraded' }, 'suporte'],
     [{ status: 'discovering', last_capability_scan_at: 'x' }, 'pronta'],
     [{ status: 'discovering' }, 'conectando'],
     [{ status: 'authenticating' }, 'conectando'],

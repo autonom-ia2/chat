@@ -38,8 +38,9 @@ export const situacaoDaConexao = dados => {
   if (status === CONNECTION_STATES.DISCOVERING && dados.last_capability_scan_at)
     return 'pronta';
   if (isTransientState(status)) return 'conectando';
-  if ([CONNECTION_STATES.READY, CONNECTION_STATES.DEGRADED].includes(status))
-    return 'pronta';
+  // Pronta é o mesmo que o servidor usa para cotar (`Connection#usable?`): `ready`, ou `discovering` já varrida.
+  // `degraded` sem causa não cota: cai no suporte, como na aba Conexão.
+  if (status === CONNECTION_STATES.READY) return 'pronta';
   if (status === CONNECTION_STATES.OFFLINE) return 'fora';
   if (status === CONNECTION_STATES.AUTH_REQUIRED) return 'recusou';
   return 'suporte';

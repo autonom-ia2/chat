@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onMounted, toRef } from 'vue';
+import { computed, onMounted, ref, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
 import AgenteErro from '../../../agentes/components/AgenteErro.vue';
 import GavetaOndeQuando from '../../../agentes/components/pagina/GavetaOndeQuando.vue';
@@ -46,6 +46,10 @@ const { agente, estado, carregar } = useAgenteDaPagina(idRef);
 const canais = useCanaisDoAgente(idRef);
 const caixas = useMapGetter('inboxes/getInboxes');
 const fase2 = useFase2();
+const store = useStore();
+// Na Fase 2, a gaveta de "alterar" de um agente parado oferece "Voltar a atender": a mesma gaveta passa ao modo
+// 'voltar', como na página do agente.
+const modoAtual = ref(props.modo);
 
 onMounted(() => {
   carregar();
@@ -91,9 +95,14 @@ const tentarDeNovo = () => {
 };
 
 // Mudou o canal ou o agente voltou: a gaveta já avisou (o aviso dela diz onde ele atende agora); a aba relê.
-const mudou = () => {
+const mudou = async () => {
   canais.carregar();
   emit('pronto');
+  try {
+    await store.dispatch('autonomiaAgents/show', props.agenteId);
+  } catch {
+    // O canal já mudou; a gaveta relê o agente ao abrir de novo.
+  }
 };
 </script>
 
@@ -101,10 +110,11 @@ const mudou = () => {
   <component
     :is="Gaveta"
     v-if="pronto"
+    :key="modoAtual"
     data-onde-atende-na-cotacao
     :agente="agente"
     :nome="nome"
-    :modo="modo"
+    :modo="modoAtual"
     :atendendo="atendendo"
     :canais="canais.canais.value"
     :estado-canais="canais.estado.value"
@@ -117,6 +127,7 @@ const mudou = () => {
     @fechar="emit('fechar')"
     @pronto="mudou"
     @reler="canais.carregar()"
+    @voltar-a-atender="modoAtual = 'voltar'"
   />
   <AgenteGaveta
     v-else

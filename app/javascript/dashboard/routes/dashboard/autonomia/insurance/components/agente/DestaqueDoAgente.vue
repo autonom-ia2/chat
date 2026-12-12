@@ -150,7 +150,7 @@ const conexaoDoTopo = situacao => {
         botao: t(`${c}.NAO_LIDA.BOTAO`),
         acao: 'conferir',
         pode: true,
-        ajudaDepois: tentativas.value > 0,
+        ajudaDepois: tentativas.value > 0 && !conferindo.value,
       };
     default:
       return {
