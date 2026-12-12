@@ -3,7 +3,7 @@
 # cabem e o histórico de aceites.
 #
 # - O Agente de Cotação tem as mesmas ações (#3719 PR 3b) e mais o bloqueio, o freio que para o agente na hora
-#   (`Insurance::Config.bloquear!`): `bloqueada_em` diz desde quando, ou nil.
+#   do `Insurance::Config`, que só o super admin aciona: `bloqueada_em` diz desde quando, ou nil. Este cartão só lê.
 # - Contratado sem plano: "Começar plano" grava com o preço que vale pela regra de hoje (`Gratis.preco_sem_plano`): a
 #   conta que nunca começou pega o da instalação; a que já começou, o padrão.
 # - "Parar a cobrança" usa a mesma janela que o administrador da conta vê (`Cobranca`), com o nome do super admin na
