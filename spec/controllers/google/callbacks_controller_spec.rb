@@ -134,6 +134,18 @@ RSpec.describe 'Google::CallbacksController', type: :request do
         expect(outro.reload.provider).to be_nil
       end
 
+      it 'saves nothing when the reconnected inbox was deleted during the login', :aggregate_failures do
+        canal = create(:channel_email, account: account, email: 'caixa@exemplo.com', imap_login: email)
+        estado = novo_estado(inbox: canal.inbox)
+        canal.inbox.destroy!
+        outra = create(:channel_email, account: account, email: email)
+        stub_token(response_body_success)
+
+        expect { get google_callback_url, params: { code: code, state: estado } }.not_to change(Inbox, :count)
+        expect(response).to redirect_to("#{erro}caixa_nao_existe")
+        expect(outra.reload.provider).to be_nil
+      end
+
       it 'does not take the typed email as an identity of the reconnected inbox' do
         canal = create(:channel_email, account: account, email: 'caixa@exemplo.com')
         stub_token(response_body_success)

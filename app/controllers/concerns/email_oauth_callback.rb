@@ -57,6 +57,8 @@ module EmailOauthCallback
   end
 
   def motivo_para_nao_gravar
+    # A caixa da reconexão sumiu no meio do login: o login era para ela, não para outra caixa com o mesmo e-mail.
+    return 'caixa_nao_existe' if estado['inbox_id'].present? && canal_reconectado.blank?
     return 'conta_diferente' if conta_diferente?
     return 'gmail_sem_permissao' unless permissao_do_email_concedida?
 
