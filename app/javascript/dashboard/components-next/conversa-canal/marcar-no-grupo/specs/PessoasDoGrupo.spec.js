@@ -21,9 +21,9 @@ const PESSOAS = prepararPessoas(
     { id: '4@lid', name: null, phone_number: '+5511900000004' },
     {
       id: '5@lid',
-      name: 'Marcos <b>Antigo</b>',
+      name: 'Ciro Lima',
       phone_number: '+5511900000005',
-      nome_no_grupo: 'Ciro Lima',
+      salvo_como: 'Marcos <b>Antigo</b>',
     },
   ],
   () => ''
@@ -126,6 +126,13 @@ describe('PessoasDoGrupo', () => {
     await flushPromises();
 
     expect(tela.emitted('close')).toEqual([['an']]);
+  });
+
+  it('grupo sem ninguém para mostrar: explica por quê e oferece continuar', () => {
+    abrir({ pessoas: [] });
+    expect(lista().textContent).toContain('Ainda não há nomes neste grupo.');
+    expect(lista().textContent).not.toContain('Ninguém com esse nome');
+    expect(lista().textContent).toContain('Continuar escrevendo');
   });
 
   it('ninguém com esse nome: oferece continuar, e um espaço já segue a frase', async () => {

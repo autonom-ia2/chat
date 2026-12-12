@@ -4,8 +4,12 @@
 # da agenda do celular; o que a pessoa pôs no perfil; o que o conector gravou na última mensagem dela no grupo (#3743: no
 # grupo só com `@lid`, sem telefone, não há agenda, e era o único nome que a conversa mostrava). Waha::NomeAutomatico diz o
 # que não é nome. Sem nome, vai o telefone; sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do
-# WhatsApp. Quando o nome guardado (painel ou agenda) não é o que a conversa mostra (o da mensagem), este vai também, em
-# `nome_no_grupo`: o guardado pode ser velho ou errado, e a tela mostra o da conversa com o guardado embaixo.
+# WhatsApp.
+#
+# O nome guardado (painel ou agenda) pode ser velho ou errado (#3743). Quando o que a conversa mostra (o da mensagem) é
+# outro, é ele que vale em `name`, na lista e na marcação que chega (Waha::MarcacaoRecebida), e o guardado vai em
+# `salvo_como`. Não é outro quando cada palavra dele, sem acento nem maiúscula, já está no guardado ("Bia Souza" em
+# "Bia Souza Loja"). O da mensagem que não virou `name` vai em `nome_no_grupo`, só para a busca da tela achar a pessoa.
 #
 # `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
 # para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
@@ -59,8 +63,9 @@ class Waha::PessoasDoGrupo
     pessoas
   end
 
+  # v2: com `salvo_como` (#3743).
   def chave
-    "waha/todas_do_grupo/#{@account.id}/#{@channel.id}/#{@grupo}"
+    "waha/todas_do_grupo/v2/#{@account.id}/#{@channel.id}/#{@grupo}"
   end
 
   def participantes
@@ -85,16 +90,37 @@ class Waha::PessoasDoGrupo
     return a_caixa(participante) if da_caixa?(participante)
 
     contato = contato_de(participante)
-    telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
+    telefone = telefone_de(participante, contato)
+    nomes = nomes_de(participante, contato, telefone)
+    { id: participante['id'], phone_number: telefone, **nomes } if nomes[:name] || telefone
+  end
+
+  def telefone_de(participante, contato)
+    numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
+  end
+
+  def nomes_de(participante, contato, telefone)
     ficha = contato || Contact.new(phone_number: telefone)
     guardado = nome_guardado(participante, contato, telefone, ficha)
     nome = guardado || nome_do_perfil(participante, telefone, ficha)
-    return unless nome || telefone
+    escolher(nome, guardado, de_verdade(nome_nas_mensagens(participante), ficha))
+  end
 
-    pessoa = { id: participante['id'], name: nome, phone_number: telefone }
-    no_grupo = guardado && de_verdade(nome_nas_mensagens(participante), ficha)
-    pessoa[:nome_no_grupo] = no_grupo if no_grupo && !no_grupo.casecmp?(guardado)
-    pessoa
+  # { name:, salvo_como:, nome_no_grupo: }, como diz o comentário do topo.
+  def escolher(nome, guardado, na_conversa)
+    return { name: na_conversa, salvo_como: guardado } if guardado && na_conversa && !contido?(na_conversa, guardado)
+    return { name: nome } if na_conversa.nil? || na_conversa.casecmp?(nome.to_s)
+
+    { name: nome, nome_no_grupo: na_conversa }
+  end
+
+  def contido?(nome, guardado)
+    palavras(nome).all? { |palavra| palavras(guardado).include?(palavra) }
+  end
+
+  # Como o semAcento da tela: sem os sinais que o NFD separa da letra, em minúsculas.
+  def palavras(nome)
+    nome.unicode_normalize(:nfd).delete("\u0300-\u036f").downcase.split
   end
 
   def a_caixa(participante)
@@ -167,7 +193,7 @@ class Waha::PessoasDoGrupo
   # (Waha::QuemFalouNoGrupo). Vale o nome da mensagem mais recente (a menor posição), mesmo quando a pessoa falou ora
   # pelo `@lid`, ora pelo telefone: ela pode ter trocado o do perfil.
   def nomes_das_mensagens
-    @nomes_das_mensagens ||= linhas_das_mensagens.each_with_index.each_with_object({}) do |(linha, posicao), por_codigo|
+    @nomes_das_mensagens ||= linhas_das_mensagens.each_with_index.with_object({}) do |(linha, posicao), por_codigo|
       quem = Waha::QuemFalouNoGrupo.quem_da_linha(linha.to_s.chomp)
       next if quem.nil? || Waha::QuemFalouNoGrupo.sem_nome?(quem)
 

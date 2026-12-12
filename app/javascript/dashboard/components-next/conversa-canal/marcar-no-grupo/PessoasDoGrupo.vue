@@ -41,6 +41,10 @@ const achadas = computed(() =>
   filtrarPessoas(props.grupo.pessoas || [], busca.value)
 );
 const ninguem = computed(() => carregada.value && !achadas.value.length);
+// O grupo inteiro sem nome nem telefone que se possa mostrar: só com o código do WhatsApp, e ninguém falou ainda.
+const semNinguem = computed(
+  () => carregada.value && !props.grupo.pessoas.length
+);
 
 const itens = computed(() => {
   if (ninguem.value)
@@ -127,7 +131,11 @@ watch(
   >
     <template v-if="ninguem" #filters>
       <p role="status" class="px-2 pt-1 m-0 text-xs text-n-slate-11">
-        {{ t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NINGUEM') }}
+        {{
+          semNinguem
+            ? t('CONVERSA_CANAL.MARCAR_NO_GRUPO.GRUPO_SEM_NOMES')
+            : t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NINGUEM')
+        }}
       </p>
     </template>
     <template #leading="{ item }">

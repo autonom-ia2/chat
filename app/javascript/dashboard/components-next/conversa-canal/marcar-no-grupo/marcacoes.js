@@ -42,26 +42,20 @@ const semRotuloRepetido = pessoas => {
     .map(pessoa => ({ ...pessoa, rotulo: unico(pessoa.rotulo) }));
 };
 
-const palavras = texto => semAcento(texto).split(' ').filter(Boolean);
-
-// O nome que a conversa mostra, quando o guardado é outro (#3743). Fica de fora quando cada palavra dele é uma palavra
-// do nome guardado ("Bia Souza" em "Bia Souza Loja"). "Ana" não está em "Mariana" nem em "Anabela".
-const outroNome = (nome, noGrupo) => {
-  const doPainel = palavras(nome);
-  const jaEsta = palavras(noGrupo).every(palavra => doPainel.includes(palavra));
-  return noGrupo && !jaEsta ? noGrupo : '';
-};
-
 // Com nome primeiro, em ordem alfabética; quem só tem telefone fica no fim. Nome repetido no grupo entra na mensagem com o
-// fim do telefone: `repetido({ nome, final })`. Vale o nome que a conversa mostra, quando é outro (#3743): é ele que a
-// pessoa vê no grupo e é ele que entra na mensagem. O do painel fica em `salvoComo`, e também acha a pessoa.
+// fim do telefone: `repetido({ nome, final })`. Qual nome vale é o servidor que diz (Waha::PessoasDoGrupo, #3743): o que a
+// conversa mostra, com o guardado em `salvo_como`. O mesmo nome vai na marcação que chega do WhatsApp.
 export const prepararPessoas = (lista, repetido) => {
   const vezes = new Map();
   const pessoas = lista.map(
-    ({ id, name, phone_number: numero, nome_no_grupo: noGrupo }) => {
-      const doPainel = name || '';
-      const noGrupoOutro = outroNome(doPainel, noGrupo);
-      const nome = noGrupoOutro || doPainel;
+    ({
+      id,
+      name,
+      phone_number: numero,
+      salvo_como: salvoComo,
+      nome_no_grupo: noGrupo,
+    }) => {
+      const nome = name || '';
       const limpo = nomeNoTexto(nome);
       const chave = semAcento(limpo);
       vezes.set(chave, (vezes.get(chave) || 0) + 1);
@@ -70,8 +64,8 @@ export const prepararPessoas = (lista, repetido) => {
       return {
         id,
         nome,
-        salvoComo: noGrupoOutro ? doPainel : '',
-        // Mesmo quando não aparece, o nome da conversa acha a pessoa: "Maria Souza" em "Maria de Souza".
+        salvoComo: salvoComo || '',
+        // Não aparece, mas acha a pessoa: "Maria Souza" acha "Maria de Souza".
         noGrupo: noGrupo || '',
         telefone,
         digitos,
@@ -117,7 +111,7 @@ const telefoneProcurado = busca => {
   return digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
 };
 
-// Pelo nome que a conversa mostra e pelo do painel (#3743): vale o que estiver mais perto do que foi digitado.
+// Por todos os nomes da pessoa (#3743): vale o que estiver mais perto do que foi digitado.
 export const filtrarPessoas = (pessoas, busca) => {
   const procurado = semAcento(busca.trim());
   if (!procurado) return pessoas;

@@ -1003,6 +1003,7 @@
       "TOTAL": "{n} pessoa no grupo | {n} pessoas no grupo",
       "ACHADAS": "{n} pessoa encontrada | {n} pessoas encontradas",
       "NINGUEM": "Ninguém com esse nome no grupo.",
+      "GRUPO_SEM_NOMES": "Ainda não há nomes neste grupo. Quem mandar mensagem aqui aparece nesta lista.",
       "SEGUIR": "Continuar escrevendo",
       "SALVO_COMO": "Salvo como {nome}",
       "REPETIDO": "{nome} (final {final})",

@@ -73,23 +73,24 @@ describe('prepararPessoas', () => {
 });
 
 describe('o nome que a conversa mostra (#3743)', () => {
-  const comNoGrupo = (numero, name, noGrupo) => ({
+  // Como o servidor manda: `name` é o que a conversa mostra, `salvo_como` o guardado quando é outro, `nome_no_grupo` só busca.
+  const com = (numero, name, extras) => ({
     ...pessoa(numero, name),
-    nome_no_grupo: noGrupo,
+    ...extras,
   });
   const lista = preparar(
-    comNoGrupo(1, 'Marcos Antigo AKAD', 'Críscian Lima'),
-    comNoGrupo(2, 'Bia Souza Loja', 'bia souza'),
+    com(1, 'Críscian Lima', { salvo_como: 'Marcos Antigo AKAD' }),
+    com(2, 'Bia Souza Loja', { nome_no_grupo: 'bia souza' }),
     pessoa(3, 'Cristina Dias'),
-    comNoGrupo(4, 'Davi', null),
-    comNoGrupo(5, 'Mariana Alves', 'Ana'),
+    pessoa(4, 'Davi'),
+    com(5, 'Ana', { salvo_como: 'Mariana Alves' }),
     pessoa(6, 'Bacris Rocha'),
-    comNoGrupo(7, 'Maria de Souza', 'Maria Souza'),
-    comNoGrupo(8, 'Anabela Costa', 'Bela')
+    com(7, 'Maria de Souza', { nome_no_grupo: 'Maria Souza' }),
+    com(8, 'Bela', { salvo_como: 'Anabela Costa' })
   );
   const achar = busca => filtrarPessoas(lista, busca).map(({ nome }) => nome);
 
-  it('vale o nome que a conversa mostra, e o do painel fica embaixo, menos quando já está dentro dele', () => {
+  it('mostra o nome que o servidor escolheu, com o guardado embaixo', () => {
     expect(lista.map(({ nome, salvoComo }) => [nome, salvoComo])).toEqual([
       ['Ana', 'Mariana Alves'],
       ['Bacris Rocha', ''],
@@ -103,7 +104,7 @@ describe('o nome que a conversa mostra (#3743)', () => {
     expect(lista[4].rotulo).toBe('@Críscian Lima');
   });
 
-  it('acha a pessoa pelos dois nomes, sem acento, e primeiro quem começa com o que foi digitado', () => {
+  it('acha a pessoa por todos os nomes, sem acento, e primeiro quem começa com o que foi digitado', () => {
     expect(achar('crisc')).toEqual(['Críscian Lima']);
     expect(achar('cris')).toEqual([
       'Críscian Lima',
@@ -116,6 +117,15 @@ describe('o nome que a conversa mostra (#3743)', () => {
     expect(achar('marcos')).toEqual(['Críscian Lima']);
     expect(achar('maria souza')).toEqual(['Maria de Souza']);
     expect(achar('anabela')).toEqual(['Bela']);
+    expect(achar('zeca')).toEqual([]);
+  });
+
+  it('dois com o mesmo nome na conversa entram na mensagem com o fim do telefone', () => {
+    const iguais = preparar(
+      com(1, 'Ana', { salvo_como: 'Mariana Alves' }),
+      pessoa(2, 'Ana')
+    );
+    expect(rotulos(iguais)).toEqual(['@Ana (final 0001)', '@Ana (final 0002)']);
   });
 });
 

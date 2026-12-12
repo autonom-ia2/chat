@@ -1003,6 +1003,7 @@
       "TOTAL": "{n} person in the group | {n} people in the group",
       "ACHADAS": "{n} person found | {n} people found",
       "NINGUEM": "No one with that name in the group.",
+      "GRUPO_SEM_NOMES": "No names in this group yet. Whoever sends a message here will show up in this list.",
       "SEGUIR": "Keep writing",
       "SALVO_COMO": "Saved as {nome}",
       "REPETIDO": "{nome} (ending {final})",

@@ -96,7 +96,7 @@ describe Waha::PessoasDoGrupo do
       expect(nomes).to eq(['Ana do painel', 'Bruno da agenda'])
     end
 
-    it 'quando o painel tem outro nome, o da conversa vai também, para a tela achar a pessoa pelos dois' do
+    it 'quando o painel tem outro nome, vale o da conversa, e o do painel vai em salvo_como' do
       create(:contact, account: account, name: 'Marcos Antigo', phone_number: '+5511900000001')
       create(:contact, account: account, name: 'Bia Souza', phone_number: '+5511900000002')
       create(:contact, account: account, name: 'Caio', phone_number: '+5511900000003')
@@ -107,27 +107,45 @@ describe Waha::PessoasDoGrupo do
       no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003'), pelo_lid(4)])
 
       expect(lista).to eq([
-                            { id: '100000000000001@lid', name: 'Marcos Antigo', phone_number: '+5511900000001',
-                              nome_no_grupo: 'Ciro Lima' },
+                            { id: '100000000000001@lid', name: 'Ciro Lima', phone_number: '+5511900000001',
+                              salvo_como: 'Marcos Antigo' },
                             { id: '100000000000002@lid', name: 'Bia Souza', phone_number: '+5511900000002' },
                             { id: '100000000000003@lid', name: 'Caio', phone_number: '+5511900000003' },
                             { id: '100000000000004@lid', name: 'Dani', phone_number: nil }
                           ])
     end
 
-    it 'sem nome guardado no painel nem na agenda, o perfil não vira "salvo como": o nome da conversa não vai à parte' do
+    it 'sem nome guardado, o perfil não vira salvo_como: o nome da conversa vai só para a busca' do
       falou('Juliana Prado (100000000000001@lid)')
       no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Ju' }])
 
-      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju', phone_number: nil }])
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju', phone_number: nil, nome_no_grupo: 'Juliana Prado' }])
     end
 
-    it 'o nome da agenda também é guardado: o da conversa vai à parte quando é outro' do
+    it 'o nome da agenda também é guardado: vale o da conversa quando é outro' do
       falou('Juliana Prado (5511900000001@c.us)')
       no_motor([pelo_lid(1, '5511900000001')], [{ 'id' => '5511900000001@c.us', 'name' => 'Ju da loja' }])
 
-      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju da loja', phone_number: '+5511900000001',
-                             nome_no_grupo: 'Juliana Prado' }])
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Juliana Prado', phone_number: '+5511900000001',
+                             salvo_como: 'Ju da loja' }])
+    end
+
+    it 'o da conversa que já está no guardado, palavra por palavra e sem acento, fica só para a busca' do
+      create(:contact, account: account, name: 'Maria de Souza', phone_number: '+5511900000001')
+      create(:contact, account: account, name: 'Anabela Costa', phone_number: '+5511900000002')
+      create(:contact, account: account, name: 'Críscian Lima', phone_number: '+5511900000003')
+      falou('Maria Souza (100000000000001@lid)')
+      falou('Ana (100000000000002@lid)')
+      falou('CRISCIAN (100000000000003@lid)')
+      no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003')])
+
+      expect(lista).to eq([
+                            { id: '100000000000001@lid', name: 'Maria de Souza', phone_number: '+5511900000001',
+                              nome_no_grupo: 'Maria Souza' },
+                            { id: '100000000000002@lid', name: 'Ana', phone_number: '+5511900000002', salvo_como: 'Anabela Costa' },
+                            { id: '100000000000003@lid', name: 'Críscian Lima', phone_number: '+5511900000003',
+                              nome_no_grupo: 'CRISCIAN' }
+                          ])
     end
 
     it 'não vale a linha sem nome, a nota, a mensagem enviada nem a de outro grupo' do
