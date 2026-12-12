@@ -98,6 +98,10 @@ describe('DepoisDe24Horas (#3669)', () => {
     expect(wrapper.findComponent({ name: 'DesconectarCelular' }).exists()).toBe(
       false
     );
+    // A chave da frente fica travada (cor sólida e a palavra), não apagada.
+    expect(wrapper.find('[role="switch"]').attributes('aria-disabled')).toBe(
+      'true'
+    );
   });
 
   it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {

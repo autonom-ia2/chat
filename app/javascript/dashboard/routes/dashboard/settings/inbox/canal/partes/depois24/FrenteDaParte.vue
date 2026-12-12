@@ -2,6 +2,7 @@
 // #3669 (régua de 11/12) — a frente de uma parte: ícone, título, o estado numa frase e a chave principal. Avisos que
 // pedem um passo entram no slot; o "Ajustar" vai no pé (slot rodape). A mesma anatomia no celular e nas ligações.
 import ChaveDaParte from '../ChaveDaParte.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -20,6 +21,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:ligada']);
 const marcaDaChave = props.marca ? { [`data-${props.marca}`]: '' } : {};
+// Quem só pode ver lê a chave travada: cor sólida e a palavra "Ligada" ou "Desligada", em vez de uma chave apagada.
+const soPodeVer = useSoPodeVerOCanal();
 </script>
 
 <template>
@@ -56,7 +59,7 @@ const marcaDaChave = props.marca ? { [`data-${props.marca}`]: '' } : {};
         :ligada="ligada"
         :rotulo-id="rotulo ? `${id}-rotulo` : `${id}-titulo`"
         :texto-id="texto ? `${id}-texto` : ''"
-        :travada="travada"
+        :travada="travada || soPodeVer"
         @update:ligada="valor => emit('update:ligada', valor)"
       />
       <!-- role=status: a frase muda junto com a chave, e o leitor de tela anuncia o estado novo. -->
