@@ -228,7 +228,141 @@
         "ABRIR": "Abrir a página de {agente}"
       },
       "SALVO": "Pronto. O que você mudou foi salvo e vale nas próximas respostas de {agente}.",
-      "SEM_NOME": "o Agente de Cotação"
+      "SEM_NOME": "o Agente de Cotação",
+      "PROBLEMA": {
+        "SELO": {
+          "FALTA_UM": "Falta um passo",
+          "FALTAM_DOIS": "Faltam 2 passos",
+          "PAUSA": "Em pausa",
+          "PARADO": "Parado",
+          "CONECTANDO": "Conectando",
+          "ESPERANDO": "Esperando o Aggilizador",
+          "ENTRANDO": "Entrando de novo",
+          "SUPORTE": "Precisa do suporte",
+          "SEM_CONFIRMACAO": "Sem confirmação"
+        },
+        "FRASE": {
+          "SEM_CANAL": "{agente} ainda não atende ninguém",
+          "PAUSA": "{agente} está em pausa",
+          "SEM_CONEXAO": "{agente} atende, mas ainda não cota",
+          "CONECTANDO": "{agente} começa a cotar quando a conexão terminar",
+          "PAROU": "{agente} parou de cotar",
+          "FORA": "{agente} volta a cotar quando o Aggilizador voltar",
+          "CAIU": "{agente} volta a cotar quando a conexão voltar",
+          "NAO_LIDA": "Não deu para conferir se {agente} está cotando",
+          "SEM_PRODUTO": "Não encontramos produtos para {agente} cotar"
+        },
+        "CANAL_NO_TOPO": "Canal: {canal}",
+        "SEM_CANAL": {
+          "TITULO": "Falta escolher onde {agente} atende",
+          "TEXTO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Escolha o WhatsApp (ou outro canal da conta).",
+          "TEXTO_SEM_CONEXAO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Depois, falta conectar o Aggilizador para {agente} cotar.",
+          "BOTAO": "Escolher onde {agente} atende",
+          "RECADO": "{agente}, o nosso Agente de Cotação, já existe, mas ainda não atende ninguém. Pode escolher onde atende? É em Cotação, na aba Agente de Cotação."
+        },
+        "PAUSA": {
+          "TITULO": "{agente} não está respondendo os clientes",
+          "TEXTO": "Até voltar, {agente} não responde ninguém. Para voltar a atender:",
+          "TEXTO_CANAL": "Até voltar, {agente} não responde ninguém no {canal}. Para voltar a atender:",
+          "TEXTO_SO_VE": "Até voltar, {agente} não responde ninguém.",
+          "BOTAO": "Voltar a atender",
+          "DE_PROPOSITO": "Pausou de propósito? Pode deixar assim.",
+          "RECADO": "{agente}, o nosso Agente de Cotação, está em pausa. Pode apertar Voltar a atender? É em Cotação, na aba Agente de Cotação.",
+          "PEDIDO": "Se não foi de propósito, mande este recado:"
+        },
+        "CONEXAO": {
+          "SEM_CONEXAO": {
+            "TITULO": "Falta conectar o Aggilizador",
+            "TEXTO": "É por ele que {agente} cota nas seguradoras de vocês. Use o mesmo usuário e a mesma senha do Aggilizador.",
+            "BOTAO": "Conectar o Aggilizador",
+            "RECADO": "Pode conectar o Aggilizador da corretora? É em Cotação, na aba Conexão com o Aggilizador. Sem ele, {agente} não cota."
+          },
+          "CONECTANDO": {
+            "TITULO": "O Aggilizador está sendo conectado",
+            "TEXTO": "Leva alguns minutos e você não precisa fazer nada. Para acompanhar, abra a Conexão com o Aggilizador.",
+            "BOTAO": "Ver a conexão"
+          },
+          "SENHA": {
+            "TITULO": "O Aggilizador não aceita mais a senha da corretora",
+            "TEXTO": "Alguém pode ter trocado a senha do Aggilizador. Digite a senha nova. Quando o Aggilizador aceitar, {agente} volta a cotar.",
+            "BOTAO": "Digitar a senha nova",
+            "NOTA": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.",
+            "RECADO": "{agente} parou de cotar porque o Aggilizador não aceita mais a senha da corretora. Pode entrar em Cotação e digitar a senha nova?"
+          },
+          "VAGAS": {
+            "TITULO": "Todos os acessos da corretora ao Aggilizador estão em uso",
+            "TEXTO": "Para {agente} voltar a cotar, um acesso precisa ficar livre no Aggilizador. O passo a passo está na Conexão com o Aggilizador.",
+            "BOTAO": "Ver o que fazer",
+            "RECADO": "{agente} parou de cotar porque todos os acessos da corretora ao Aggilizador estão em uso. Pode ver o que fazer em Cotação, na aba Conexão com o Aggilizador?"
+          },
+          "RECUSOU": {
+            "TITULO": "O Aggilizador recusou o acesso e não disse por quê",
+            "TEXTO": "Pode ser a senha. O que fazer está na Conexão com o Aggilizador.",
+            "BOTAO": "Ver o que fazer",
+            "RECADO": "{agente} parou de cotar porque o Aggilizador recusou o acesso da corretora. Pode ver o que fazer em Cotação, na aba Conexão com o Aggilizador?"
+          },
+          "CAIU": {
+            "TITULO": "A conexão com o Aggilizador caiu",
+            "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente tenta entrar de novo sozinho. Se {agente} não voltar a cotar, peça ajuda ao suporte."
+          },
+          "FORA": {
+            "TITULO": "O Aggilizador não está respondendo",
+            "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente confere de novo sozinho, e {agente} volta a cotar quando o Aggilizador voltar a responder.",
+            "DEMORANDO": "Está demorando? O suporte acompanha com vocês."
+          },
+          "SUPORTE": {
+            "TITULO": "O suporte precisa conferir esta conexão",
+            "TEXTO": "Não é nada que você fez. Toque em Pedir ajuda ao suporte: a gente confere a conexão com o Aggilizador e diz se falta algo do seu lado."
+          },
+          "NAO_LIDA": {
+            "TITULO": "Não deu para ler a conexão com o Aggilizador agora",
+            "TEXTO": "Isso não muda o que {agente} faz. Confira de novo.",
+            "BOTAO": "Conferir de novo",
+            "CONFERINDO": "Conferindo…",
+            "DE_NOVO": "Não deu de novo?"
+          },
+          "ULTIMA": "Última verificação: {quando}."
+        },
+        "SEM_PRODUTO": {
+          "TITULO": "Não é nada que você fez",
+          "TEXTO": "A gente confere o que {agente} cota nesta conta. Toque em Pedir ajuda ao suporte para o conserto começar."
+        },
+        "ENQUANTO": {
+          "TITULO": "Enquanto isso, {agente} continua conversando",
+          "TEXTO": "Quando o cliente pede cotação, {agente} diz que não consegue cotar agora e oferece chamar alguém da sua equipe."
+        },
+        "ALEM": {
+          "CONEXAO": "Além disso: {problema}",
+          "CONEXAO_PAUSA": "Quando {agente} voltar a atender, só cota depois que a conexão com o Aggilizador voltar.",
+          "CONEXAO_SEM_CANAL": "Quando {agente} começar a atender, só cota depois que a conexão com o Aggilizador voltar.",
+          "VER_CONEXAO": "Ver na Conexão com o Aggilizador",
+          "SEM_PRODUTO": "Além disso, não encontramos produtos para {agente} cotar",
+          "SEM_PRODUTO_TEXTO": "Não é nada que você fez. Peça ajuda ao suporte para a gente conferir."
+        },
+        "COTA": {
+          "VAI": "O que {agente} vai cotar",
+          "QUANDO_ATENDE": "O que {agente} cota quando atende",
+          "DEPOIS_DE_CONECTAR": "Depois de conectar o Aggilizador, {agente} cota nestes produtos nas seguradoras de vocês."
+        },
+        "RODAPE_PAUSA": "Para ver as conversas de {agente}, abra a página do agente.",
+        "AJUDA": "Pedir ajuda ao suporte",
+        "ONDE": {
+          "CARREGANDO": "Carregando os canais de {agente}…",
+          "ERRO": "Não deu para abrir os canais de {agente} agora.",
+          "ERRO_GARANTIA": "Nada mudou. Tente de novo."
+        },
+        "RECADO": {
+          "QUEM": "{nomes} administra a conta. | {nomes} administram a conta. Um deles resolve.",
+          "QUEM_GERAL": "Quem administra a conta resolve.",
+          "MANDE": "Mande este recado:",
+          "COPIAR": "Copiar o recado",
+          "COPIADO": "Recado copiado. Cole no WhatsApp de {nomes}.",
+          "COPIADO_GERAL": "Recado copiado. Cole no WhatsApp de quem administra a conta.",
+          "NAO_COPIOU": "Não deu para copiar sozinho. O recado ficou selecionado: aperte Ctrl+C (ou Cmd+C) para copiar.",
+          "PARA_MUDAR": "Para mudar, fale com {nomes}, que administra a conta. | Para mudar, fale com {nomes}, que administram a conta.",
+          "PARA_MUDAR_GERAL": "Para mudar, fale com quem administra a conta."
+        }
+      }
     },
     "CASCA": {
       "CONTEXTO": "Cotação · Aggilizador",

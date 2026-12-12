@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
+import DestaqueDoAgente from './DestaqueDoAgente.vue';
+import { topoDoProblema } from './topoDoProblema';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 — o topo da página Cotação quando a aba é o Agente de Cotação: o estado do agente numa frase, a corretora e o
@@ -12,8 +14,29 @@ import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 const { t } = useI18n();
 const route = useRoute();
 const NS = 'INSURANCE.AGENTE_NOVO';
-const { agente, nome, estado, falhas, tentando, produtos, carregar } =
-  useAgenteDaCotacao();
+const {
+  agente,
+  nome,
+  estado,
+  falhas,
+  tentando,
+  produtos,
+  canal,
+  problemas,
+  situacaoConexao,
+  carregar,
+} = useAgenteDaCotacao();
+
+// #3704 PR 3/4 — o agente existe e tem um problema: frase e selo do primeiro (DestaqueDoAgente traz o passo).
+const problema = computed(() =>
+  topoDoProblema({
+    estado: estado.value,
+    conexao: situacaoConexao.value,
+    problemas: problemas.value,
+    agente: nome.value,
+    t,
+  })
+);
 
 const corretora = computed(
   () => agente.value?.cotacao?.nome_corretora?.trim() || ''
@@ -25,15 +48,23 @@ const frase = computed(() => {
     const n = produtos.value.length;
     return t(`${NS}.TOPO.COTANDO`, { agente: nome.value, n }, n);
   }
+  if (problema.value) return problema.value.frase;
   return t(`${NS}.TOPO.TITULO`);
 });
 
-const linha = computed(() => (corretora.value ? [corretora.value] : []));
-const selo = computed(() =>
-  estado.value === 'cotando'
-    ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
-    : null
-);
+// Em pausa, o canal dele (quando o servidor já o manda): é lá que ele volta a atender.
+const linha = computed(() => [
+  corretora.value,
+  estado.value === 'pausado' && canal.value
+    ? t(`${NS}.PROBLEMA.CANAL_NO_TOPO`, { canal: canal.value })
+    : '',
+]);
+const selo = computed(() => {
+  if (estado.value === 'cotando') {
+    return { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' };
+  }
+  return problema.value?.selo || null;
+});
 
 // Abriu depois de uma falha: o foco vai para a frase do topo, que diz o que a tela mostra agora.
 const topo = ref(null);
@@ -105,6 +136,9 @@ watch(estado, (agora, antes) => {
           </p>
         </div>
       </div>
+    </template>
+    <template v-else-if="problema" #destaque>
+      <DestaqueDoAgente />
     </template>
   </TopoDaCotacao>
 </template>
