@@ -1,7 +1,7 @@
 # #3793: o servidor de e-mail (entrada e saída) que a pessoa informou, conferido antes de o painel conectar nele.
 # O nome é resolvido UMA vez aqui, todo IP passa pela régua da rede interna (Rede::EnderecoInterno) e a conexão vai no
 # IP conferido, com o nome mantido para o TLS (SNI e certificado). Sem segunda resolução não há troca de endereço no
-# meio. Numa instalação própria com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado, o servidor da rede da empresa vale.
+# meio. Numa instalação própria com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado, só o servidor da rede privada da empresa vale.
 class EmailConexao::ServidorInformado
   class Recusado < StandardError; end
 
@@ -44,7 +44,12 @@ class EmailConexao::ServidorInformado
     raise Recusado
   end
 
+  # Com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado, só a rede privada (RFC 1918 e fc00::/7) passa: é onde fica o servidor da
+  # empresa numa instalação própria. Loopback, link-local e as faixas reservadas continuam recusados.
   def self.interno?(ip)
-    !SafeFetch.allow_private_network? && Rede::EnderecoInterno.ip?(ip)
+    nativo = ip.ipv4_mapped? ? ip.native : ip
+    return false if SafeFetch.allow_private_network? && nativo.private?
+
+    Rede::EnderecoInterno.ip?(ip)
   end
 end

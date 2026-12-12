@@ -703,6 +703,22 @@ RSpec.describe 'Inboxes API', type: :request do
           expect(response.parsed_body['codigo']).to eq('servidor_recusado')
         end
 
+        it 'still refuses loopback and link-local when the private network is allowed' do
+          allow(Net::IMAP).to receive(:new)
+          [['127.0.0.1', '127.0.0.1'], ['169.254.169.254', '169.254.169.254']].each do |host, ip|
+            allow(Resolv).to receive(:getaddresses).with(host).and_return([ip])
+
+            with_modified_env SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true' do
+              post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token,
+                                                             params: email_params.deep_merge(channel: { imap_address: host }), as: :json
+            end
+
+            expect(response).to have_http_status(:unprocessable_entity)
+            expect(response.parsed_body['codigo']).to eq('servidor_recusado')
+          end
+          expect(Net::IMAP).not_to have_received(:new)
+        end
+
         it 'accepts the internal server in a self-hosted install that allows the private network' do
           imap_connection = instance_double(Net::IMAP, disconnected?: false)
           allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
