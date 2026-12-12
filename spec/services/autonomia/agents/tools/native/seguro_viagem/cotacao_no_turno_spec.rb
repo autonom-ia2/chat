@@ -37,7 +37,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
   end
 
   def dados
-    JSON.parse(described_class.texto(conversation: conversa, agent: bia).split('vale o da ferramenta: ', 2).last)
+    JSON.parse(described_class.texto(conversation: conversa, agent: bia).delete_prefix(format(described_class::TEXTO, resumo: '')))
   end
 
   it 'leva destino, datas, idades e planos com preço, sem dado pessoal nem link', :aggregate_failures do
@@ -46,7 +46,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     expect(texto).to start_with('Cotação de seguro viagem já feita nesta conversa')
     expect(texto).to include('Não pergunte de novo nada que está aqui', 'pergunte só o que mudou', 'Outra viagem, além desta')
     expect(dados).to include('destinos' => ['Portugal'], 'ida' => '10/01', 'volta' => '20/01', 'idades' => [50, 48],
-                             'pdf_enviado_ao_cliente' => false)
+                             'pdf_enviado_ao_cliente' => false, 'preco_de_hoje' => true)
+    expect(dados['cotada_em']).to start_with('12/12 ')
     expect(dados['planos'].first).to include('codigo' => 'P1', 'nome' => 'Plus')
     expect(dados).not_to have_key('proposta')
   end
@@ -65,7 +66,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x', 'gerada_em' => Time.current.iso8601 })
     # Gerado e não mandado (a ligação caiu antes), ou o envio falhou: não chegou.
     escrever!('O link: https://pagamento.exemplo/x', status: :failed)
-    expect(dados['proposta']).to eq('plano' => 'Plus', 'link_de_pagamento_enviado' => false, 'pago' => false, 'voucher_enviado' => false)
+    expect(dados['proposta']).to eq('plano' => 'Plus', 'link_de_pagamento_enviado' => false, 'link_vencido' => false, 'pago' => false,
+                                    'voucher_enviado' => false)
 
     escrever!('Pronto! O link para pagar: https://pagamento.exemplo/x')
     expect(dados['proposta']).to include('link_de_pagamento_enviado' => true)
@@ -89,7 +91,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     end
 
     it 'com o link que chegou ao cliente, retoma pelo pagamento; pago, pergunta se é essa viagem ou outra', :aggregate_failures do
-      cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x' })
+      cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x', 'gerada_em' => Time.current.iso8601 })
       expect(abertura).to start_with('A gente já tinha cotado')
       escrever!('O link para pagar: https://pagamento.exemplo/x')
       expect(abertura).to eq('Eu te mandei pelo WhatsApp o link para pagar o plano Plus, da viagem para Portugal. Conseguiu ' \
@@ -100,6 +102,76 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
       cotacao.update!(proposta: cotacao.proposta.merge('voucher_enviado_em' => Time.current.iso8601))
       expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho, e o documento dele foi para o seu ' \
                              'WhatsApp. É sobre essa viagem ou uma nova?')
+    end
+
+    # A Universal cancela o link em 24 h: a abertura não manda ninguém a link morto, e lembra do plano escolhido, também
+    # depois que a conferência do pagamento grava o cancelamento.
+    it 'com o link vencido ou cancelado, lembra da escolha e oferece outro link', :aggregate_failures do
+      vencida = { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x', 'gerada_em' => 2.days.ago.iso8601 }
+      cotacao.update!(proposta: vencida)
+      escrever!('O link para pagar: https://pagamento.exemplo/x')
+      frase = 'Você ia fechar o plano Plus da viagem para Portugal, mas o link que eu te mandei não vale mais. Quer que eu ' \
+              'veja o preço de hoje e te mande outro, ou é outra viagem?'
+
+      expect(abertura).to eq(frase)
+      expect(dados['proposta']).to include('link_de_pagamento_enviado' => true, 'link_vencido' => true)
+      cotacao.update!(proposta: vencida.merge('gerada_em' => Time.current.iso8601, 'situacao' => described_class::SeguroViagem::Pagamento::CANCELADO))
+      expect(abertura).to eq(frase)
+      expect(dados['proposta']).to include('link_de_pagamento_enviado' => true, 'link_vencido' => true)
+    end
+
+    it 'cotação de ontem com o link ainda valendo: retoma pelo pagamento e não manda atualizar o preço', :aggregate_failures do
+      cotacao.update!(created_at: 1.day.ago, proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x',
+                                                         'gerada_em' => 14.hours.ago.iso8601 })
+      escrever!('O link para pagar: https://pagamento.exemplo/x')
+
+      expect(abertura).to include('Conseguiu pagar')
+      expect(dados).not_to have_key('preco_de_hoje')
+    end
+
+    it 'viagem já começada não é oferecida; paga e terminada, a agente sabe que já foi', :aggregate_failures do
+      cotacao.update!(pedido: cotacao.pedido.merge('data_saida' => '2026-12-10', 'data_retorno' => '2026-12-20'))
+      expect(abertura).to eq('Da última vez a gente cotou a viagem para Portugal. Agora é uma viagem nova?')
+      expect(dados).not_to have_key('preco_de_hoje')
+
+      cotacao.update!(pedido: cotacao.pedido.merge('data_saida' => '2026-11-10', 'data_retorno' => '2026-11-20'),
+                      proposta: { 'codigo_do_plano' => 'P1', 'pago_em' => 2.months.ago.iso8601 })
+      expect(abertura).to eq('Você fez com a gente o seguro da sua viagem para Portugal. É sobre essa viagem ou uma nova?')
+    end
+
+    it 'plano sem nome guardado e dois destinos: a frase fecha em português', :aggregate_failures do
+      cotacao.update!(pedido: cotacao.pedido.merge('destinos_nomes' => %w[Portugal Espanha]),
+                      proposta: { 'codigo_do_plano' => 'X9', 'link' => 'https://pagamento.exemplo/x', 'gerada_em' => Time.current.iso8601 })
+      escrever!('O link para pagar: https://pagamento.exemplo/x')
+
+      expect(abertura).to eq('Eu te mandei pelo WhatsApp o link para pagar o seguro, da viagem para Portugal e Espanha. Conseguiu ' \
+                             'pagar, ou ficou alguma dúvida?')
+    end
+
+    it 'cotação gravada fora do formato não derruba o turno nem a ligação', :aggregate_failures do
+      cotacao.update_columns(planos: 'quebrado') # rubocop:disable Rails/SkipsModelValidations
+
+      expect(described_class.texto(conversation: conversa, agent: bia)).to be_nil
+      expect(abertura).not_to be_nil
+    end
+
+    # A coordenação: cotação velha não afirma o preço como atual (a Universal só garante o do dia).
+    it 'cotação de outro dia oferece atualizar o preço, e o bloco diz que o preço não é de hoje', :aggregate_failures do
+      cotacao.update!(created_at: 1.day.ago)
+      expect(abertura).to eq('Ontem a gente cotou a sua viagem para Portugal, de 10 a 20 de janeiro. O preço pode ter mudado: ' \
+                             'quer que eu atualize, ou é outra viagem?')
+      pdf!
+      expect(abertura).to eq('Ontem eu te mandei pelo WhatsApp a cotação da viagem para Portugal, de 10 a 20 de janeiro. O ' \
+                             'preço pode ter mudado: quer que eu atualize, ou é outra viagem?')
+      expect(dados['preco_de_hoje']).to be(false)
+      expect(described_class.texto(conversation: conversa, agent: bia)).to include('Com preco_de_hoje false')
+
+      cotacao.update!(created_at: 5.days.ago)
+      expect(abertura).to start_with('No dia 7 de dezembro eu te mandei')
+
+      # Paga, não há preço a atualizar.
+      cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'pago_em' => 4.days.ago.iso8601 })
+      expect(dados).not_to have_key('preco_de_hoje')
     end
 
     it 'a viagem que já passou não é oferecida de novo' do

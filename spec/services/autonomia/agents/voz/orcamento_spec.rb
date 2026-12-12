@@ -13,7 +13,7 @@ RSpec.describe Autonomia::Agents::Voz::Orcamento do
 
   def caber(partes)
     described_class.caber(partes) do |cabem|
-      [*cabem[:base], cabem[:aviso], *cabem[:memoria], *cabem[:mensagens], fixo].compact.join("\n\n")
+      [*cabem[:base], cabem[:aviso], *cabem[:memoria], cabem[:retomada], *cabem[:mensagens], fixo].compact.join("\n\n")
     end
   end
 
@@ -31,6 +31,24 @@ RSpec.describe Autonomia::Agents::Voz::Orcamento do
 
   def mensagens(quantas)
     Array.new(quantas) { |i| "Cliente: mensagem #{i} #{'Quero saber o preço do plano para a família. ' * 40}" }
+  end
+
+  # #3759: a retomada (a cotação em andamento e a frase que retoma) sai só depois das mensagens e da memória, antes de a
+  # instrução encolher; nem a memória acima do teto a tira antes.
+  it 'a retomada é a última a sair, depois das mensagens e da memória, antes de a instrução encolher', :aggregate_failures do
+    retomada = "# Cotação em andamento\n#{regras(150, 'Plano')}"
+    memoria = [regras(200, 'Antes'), '# Ligações']
+
+    instrucao, = caber(partes(dono: regras(300), mensagens: mensagens(20), memoria: memoria).merge(retomada: retomada))
+    expect(described_class.tokens(regras(200, 'Antes'))).to be > described_class::TETO_DA_MEMORIA
+    expect(instrucao).to include('# Cotação em andamento', 'mensagem 19')
+    expect(instrucao).not_to include('Cliente: mensagem 0 ', 'Antes 0:')
+
+    # Sem mensagens nem memória para tirar, ela sai antes de a instrução do agente perder qualquer linha.
+    dono = regras(650)
+    apertada, = caber(partes(dono: dono, mensagens: mensagens(5), memoria: ['# Ligações']).merge(retomada: retomada))
+    expect(apertada).to include(dono)
+    expect(apertada).not_to include('# Cotação em andamento', described_class::OMISSAO)
   end
 
   it 'o teto é o do Live, menos a margem e a reserva, contado pelo tokenizador do modelo' do

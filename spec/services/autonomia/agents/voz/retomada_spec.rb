@@ -37,23 +37,50 @@ RSpec.describe Autonomia::Agents::Voz::Retomada do
                              'Não pergunte de novo nada que está aqui')
   end
 
-  it 'na instrução da ligação, a retomada é a última peça da memória (a que o orçamento tira por último)' do
+  it 'quem ligou por outro assunto tem o assunto respondido: a frase não atropela' do
     cotar!
-    crm = Struct.new(:antes, :fatos, :sistema).new('o que ele contou antes', nil, nil)
-    allow(Autonomia::Agents::Operate::MemoriaDoTurno).to receive(:blocos).and_return(crm)
 
-    memoria = Autonomia::Agents::Voz::Instrucao.memoria(bia, conversa)
-
-    expect(memoria.first).to eq('o que ele contou antes')
-    expect(memoria.last).to include('Eu te mandei pelo WhatsApp a cotação da viagem para Portugal')
+    expect(bloco).to include('Se ele ligou por outro assunto, responda ao assunto dele e cite a cotação só se couber')
   end
 
-  it 'sem cotação, com ligação anterior em que conversaram, retoma pelo combinado; a que ninguém atendeu não conta', :aggregate_failures do
+  # Cache de prompt (#3582): a retomada muda a cada cotação e fica depois da base, o prefixo que o cache reaproveita.
+  it 'na instrução da ligação, a retomada vem depois da memória e a base fica igual, com ou sem ela', :aggregate_failures do
+    cotar!
+    partes = { base: ['# A base do agente'], conversa: conversa, agente: bia, mensagens: ['Cliente: oi'], memoria: ['# Ligações'],
+               retomada: bloco }
+
+    com = Autonomia::Agents::Voz::Instrucao.juntar(partes)
+    sem = Autonomia::Agents::Voz::Instrucao.juntar(partes.merge(retomada: nil))
+
+    expect(com).to start_with('# A base do agente')
+    expect(sem).to start_with('# A base do agente')
+    expect(com.index('# Ligações')).to be < com.index('Eu te mandei pelo WhatsApp a cotação')
+    expect(sem).not_to include('Eu te mandei')
+  end
+
+  it 'sem cotação, retoma pelo combinado da última ligação em que conversaram; sem combinado, não inventa', :aggregate_failures do
     create(:call, conversation: conversa, status: 'no_answer')
     expect(bloco).to be_nil
 
-    create(:call, conversation: conversa, status: 'completed', started_at: 5.minutes.ago, duration_seconds: 120)
-    expect(bloco).to include('vocês já se falaram por telefone nesta conversa', 'Retome pelo que ficou combinado')
+    # Caiu aos 8 s, sem nada combinado: não se retoma o que não houve.
+    caiu = create(:call, conversation: conversa, status: 'failed', started_at: 5.minutes.ago, duration_seconds: 8)
+    expect(bloco).to be_nil
+
+    caiu.update!(meta: { Autonomia::Agents::Voz::Ferramentas::COMBINADO => 'mandar o link do plano Plus amanhã.' })
+    expect(bloco).to include('vocês já se falaram por telefone nesta conversa, e ficou combinado: ' \
+                             '"mandar o link do plano Plus amanhã". Se o cliente já disse o que quer')
+
+    caiu.update!(meta: { 'resumo' => { 'estado' => 'pronto', 'combinado' => 'Ligar de novo na sexta' } })
+    expect(bloco).to include('ficou combinado: "Ligar de novo na sexta"')
+  end
+
+  it 'o backend recebe só os dados da cotação, sem a ordem da primeira resposta (ela é da voz)', :aggregate_failures do
+    cotar!
+    partes = Autonomia::Agents::Voz::Instrucao.partes(agent: bia, conversation: conversa)
+    apoio = Autonomia::Agents::Voz::Instrucao.do_apoio(partes)
+
+    expect(apoio).to include('Cotação de seguro viagem já feita nesta conversa')
+    expect(apoio).not_to include('Primeira resposta desta ligação')
   end
 
   it 'conversa nova, sem cotação nem ligação: nada' do
