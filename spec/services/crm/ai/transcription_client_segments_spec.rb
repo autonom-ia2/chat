@@ -9,12 +9,12 @@ RSpec.describe Crm::Ai::TranscriptionClient do
     allow(audio).to receive(:transcribe).and_return('segments' => [])
   end
 
-  it 'pede os trechos ao whisper-1, em verbose_json' do
+  it 'pede os trechos ao whisper-1, em verbose_json, com o tempo de cada palavra' do
     stub_const('Crm::Ai::Config::TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe')
 
     described_class.new(credential: { api_key: 'sk-da-conta' }).transcribe_segments(Rails.root.join('spec/assets/sample.ogg').to_s)
 
     expect(audio).to have_received(:transcribe)
-      .with(parameters: hash_including(model: 'whisper-1', response_format: 'verbose_json'))
+      .with(parameters: hash_including(model: 'whisper-1', response_format: 'verbose_json', timestamp_granularities: %w[word segment]))
   end
 end

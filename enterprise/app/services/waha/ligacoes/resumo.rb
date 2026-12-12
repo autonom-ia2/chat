@@ -58,13 +58,9 @@ class Waha::Ligacoes::Resumo
     }
   }.freeze
 
-  def self.estado(call)
-    call.meta.to_h.dig(CHAVE, 'estado')
-  end
+  def self.estado(call) = call.meta.to_h.dig(CHAVE, 'estado')
 
-  def self.em(call)
-    call.meta.to_h.dig(CHAVE, 'em').to_i
-  end
+  def self.em(call) = call.meta.to_h.dig(CHAVE, 'em').to_i
 
   # Já tem resumo, ou um está sendo feito agora: não começa outro (a conta pagaria duas vezes).
   def self.feito_ou_fazendo?(call)
@@ -198,15 +194,17 @@ class Waha::Ligacoes::Resumo
     cliente = Crm::Ai::TranscriptionClient.new(credential: credencial)
     com_os_lados do |lados|
       falas = lados.flat_map { |lado, (caminho, audio)| caminho ? falas_do_lado(cliente, lado, caminho, audio) : [] }
-      falas.sort_by { |fala| fala['t'] }
+      falas.sort_by { |fala| fala['t'] }.each { |fala| fala['t'] = fala['t'].floor }
     end
   end
 
+  # O tempo de cada fala vem com fração (SemSilencio#inicio): a ordem sai dela, e a fala guarda o segundo inteiro.
   def falas_do_lado(cliente, lado, caminho, audio)
-    trechos = Array(cliente.transcribe_segments(caminho)['segments'])
+    resposta = cliente.transcribe_segments(caminho)
+    trechos = Array(resposta['segments'])
     confiaveis = trechos.select { |trecho| confiavel?(trecho) }
     Rails.logger.info("[waha][resumo] call=#{@call.id} lado=#{lado} trechos=#{trechos.size} descartados=#{trechos.size - confiaveis.size}")
-    confiaveis.map { |trecho| { 't' => audio.tempo(trecho['start'].to_f).floor, 'lado' => lado, 'texto' => trecho['text'].to_s.strip } }
+    confiaveis.map { |trecho| { 't' => audio.inicio(trecho, resposta['words']), 'lado' => lado, 'texto' => trecho['text'].to_s.strip } }
   end
 
   def confiavel?(trecho)
