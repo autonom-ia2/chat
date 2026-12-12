@@ -1,0 +1,95 @@
+require 'rails_helper'
+
+# #3719 PR 5b (decisão 7) — a cobrança do mês do super admin. CAMINHO DO DINHEIRO: cada situação que entra ou fica de
+# fora tem um exemplo, e o CSV sai no jeito do Brasil.
+RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
+  let(:chave) { 'seguro_viagem_universal' }
+  let(:dezembro) { described_class.new(Date.new(2026, 12, 1)) }
+  let(:sao_paulo) { ActiveSupport::TimeZone['America/Sao_Paulo'] }
+
+  def plano(conta, preco: 19_700, liberado: false)
+    Autonomia::PlanoDeAgente.create!(account: conta, agente: chave, preco_mensal_centavos: preco, moeda: 'BRL', dias_gratis: 7,
+                                     origem: 'contratacao', gratis_desde: Time.zone.local(2026, 11, 1), liberado: liberado)
+  end
+
+  # `quando`: a hora da gravação; o resto vai para a linha do registro (`de_onde`, `cobra_desde`, `atende_ate`, `preco`).
+  def registro(conta, acao, quando:, **campos)
+    preco = campos.delete(:preco) || 19_700
+    travel_to(quando) do
+      Autonomia::AceiteDeAgente.create!({ account: conta, plano: Autonomia::PlanoDeAgente.de(conta, chave) || plano(conta, preco: preco),
+                                          agente: chave, acao: acao, de_onde: 'dias_gratis', preco_mensal_centavos: preco, moeda: 'BRL',
+                                          user_name: 'Ana Souza', versao_aviso: 'v1:x', texto_aviso: 'texto' }.merge(campos))
+    end
+  end
+
+  def aceitou(conta, cobra_desde, quando: sao_paulo.local(2026, 11, 20), **)
+    registro(conta, Autonomia::AceiteDeAgente::ACEITOU, quando: quando, cobra_desde: cobra_desde, **)
+  end
+
+  def situacoes(cobranca = dezembro)
+    cobranca.linhas.to_h { |linha| [linha.account.name, linha.situacao] }
+  end
+
+  it 'separa pagando, parada com o mês pago e nos dias grátis com aceite' do
+    pagando = create(:account, name: 'Pagando')
+    aceitou(pagando, Date.new(2026, 12, 5))
+    parada = create(:account, name: 'Parada')
+    aceitou(parada, Date.new(2026, 11, 10))
+    registro(parada, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2026, 12, 2), de_onde: 'pagando',
+                                                       atende_ate: Date.new(2026, 12, 9))
+    gratis = create(:account, name: 'Grátis')
+    aceitou(gratis, Date.new(2027, 1, 3))
+
+    expect(situacoes).to eq('Grátis' => 'gratis_com_aceite', 'Pagando' => 'pagando', 'Parada' => 'parada')
+    totais = dezembro.totais[chave]
+    expect(totais['pagando']).to have_attributes(contas: 1, centavos: 19_700)
+    expect(totais['gratis_com_aceite']).to have_attributes(contas: 1, a_partir_de: Date.new(2027, 1, 3))
+  end
+
+  it 'deixa de fora quem não paga no mês' do
+    aceitou(create(:account, name: 'Liberada'), Date.new(2026, 12, 1)).plano.update!(liberado: true)
+    aceitou(create(:account, name: 'Preço zero'), Date.new(2026, 12, 1), preco: 0)
+    nos_gratis = create(:account, name: 'Parou nos grátis')
+    aceitou(nos_gratis, Date.new(2026, 12, 10))
+    registro(nos_gratis, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2026, 12, 3), atende_ate: Date.new(2026, 12, 9))
+    pausada = create(:account, name: 'Pausada')
+    aceitou(pausada, Date.new(2026, 9, 1), quando: sao_paulo.local(2026, 8, 20))
+    registro(pausada, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2026, 10, 5), de_onde: 'pagando',
+                                                        atende_ate: Date.new(2026, 10, 31))
+
+    expect(dezembro.linhas).to be_empty
+  end
+
+  it 'lê o registro até o fim do mês: o que foi gravado depois não muda o mês que passou' do
+    conta = create(:account, name: 'Conta')
+    aceitou(conta, Date.new(2026, 11, 10))
+    registro(conta, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2027, 1, 2), de_onde: 'pagando',
+                                                      atende_ate: Date.new(2027, 1, 9))
+
+    expect(situacoes).to eq('Conta' => 'pagando')
+  end
+
+  it 'um mês sem aceite fica vazio' do
+    aceitou(create(:account), Date.new(2026, 12, 5))
+
+    expect(described_class.new(Date.new(2026, 10, 1)).linhas).to be_empty
+  end
+
+  it 'o mês vem do link; fora do formato, é o mês de hoje' do
+    travel_to(sao_paulo.local(2026, 12, 12)) do
+      expect(described_class.mes('2026-11')).to eq(Date.new(2026, 11, 1))
+      expect(described_class.mes('abc')).to eq(Date.new(2026, 12, 1))
+      expect(described_class.mes(nil)).to eq(Date.new(2026, 12, 1))
+    end
+  end
+
+  it 'o CSV usa ";", vírgula nos centavos e o BOM' do
+    aceitou(create(:account, name: 'Corretora Exemplo'), Date.new(2026, 12, 5))
+
+    csv = dezembro.csv
+    expect(csv).to start_with("\uFEFF")
+    linhas = CSV.parse(csv.delete_prefix("\uFEFF"), col_sep: ';')
+    expect(linhas.size).to eq(2)
+    expect(linhas.last).to include('Corretora Exemplo', '197,00', '05/12/2026', 'Ana Souza')
+  end
+end

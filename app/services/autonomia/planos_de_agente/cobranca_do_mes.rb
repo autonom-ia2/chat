@@ -1,0 +1,129 @@
+require 'csv'
+
+# #3719 PR 5b (decisão 7): a cobrança do mês, para o super admin conferir e cobrar. Uma linha por plano com aceite que
+# vale no mês escolhido, lida do registro de aceites (`Autonomia::AceiteDeAgente`): a última linha de cada conta e
+# agente gravada até o fim do mês.
+#
+# - ACEITOU e cobra a partir de um dia até o fim do mês: PAGANDO (mês cheio a partir desse dia, decisão 13);
+# - ACEITOU e cobra só depois do fim do mês: NOS DIAS GRÁTIS COM ACEITE (o que entra no mês seguinte);
+# - PAROU vindo de "pagando" e atende até um dia deste mês ou depois: PARADA (o mês já pago, depois pausa).
+#
+# Fica de fora quem não paga no mês: a conta liberada, o preço 0, quem parou nos dias grátis e quem já estava em
+# pausa o mês inteiro. Os dias e o mês são do calendário de São Paulo (o fuso padrão das contas).
+class Autonomia::PlanosDeAgente::CobrancaDoMes
+  PAGANDO = 'pagando'.freeze
+  PARADA = 'parada'.freeze
+  GRATIS_COM_ACEITE = 'gratis_com_aceite'.freeze
+  SITUACOES = [PAGANDO, PARADA, GRATIS_COM_ACEITE].freeze
+  FUSO = 'America/Sao_Paulo'.freeze
+  I18N = 'super_admin.cobranca_do_mes'.freeze
+
+  Linha = Data.define(:account_id, :account, :agente, :preco_mensal_centavos, :moeda, :situacao, :cobra_desde,
+                      :aceito_por, :aceito_em, :atende_ate)
+  Total = Data.define(:contas, :centavos, :a_partir_de)
+
+  # -> o primeiro dia do mês pedido (`2026-12`); fora desse formato, o mês de hoje.
+  def self.mes(texto)
+    Date.strptime(texto.to_s, '%Y-%m')
+  rescue Date::Error
+    hoje.beginning_of_month
+  end
+
+  def self.hoje
+    Time.current.in_time_zone(FUSO).to_date
+  end
+
+  attr_reader :inicio, :fim
+
+  def initialize(mes)
+    @inicio = mes.beginning_of_month
+    @fim = mes.end_of_month
+  end
+
+  def linhas
+    @linhas ||= ultimos_registros.filter_map { |registros| linha(registros) }
+                                 .sort_by { |linha| [linha.agente, linha.account&.name.to_s.downcase, linha.account_id] }
+  end
+
+  # -> { agente => { situacao => Total } }, só com as situações que têm conta.
+  def totais
+    linhas.group_by(&:agente).transform_values do |do_agente|
+      do_agente.group_by(&:situacao).transform_values do |grupo|
+        Total.new(contas: grupo.size, centavos: grupo.sum(&:preco_mensal_centavos), a_partir_de: grupo.map(&:cobra_desde).min)
+      end
+    end
+  end
+
+  # As mesmas colunas da página, no jeito do Brasil: ";" entre colunas, vírgula nos centavos e o BOM para o Excel
+  # abrir os acentos.
+  def csv
+    planilha = CSV.generate(col_sep: ';') do |csv|
+      csv << %w[conta id_da_conta agente preco_por_mes cobra_desde aceito_por aceito_em situacao atende_ate].map { |c| t("csv.#{c}") }
+      linhas.each { |linha| csv << colunas(linha) }
+    end
+    "\uFEFF#{planilha}"
+  end
+
+  # O nome que a página Preços dos agentes mostra.
+  def self.nome_do_agente(agente)
+    I18n.t("super_admin.precos_dos_agentes.agentes.#{agente}", default: agente.to_s.humanize)
+  end
+
+  def self.centavos_em_reais(centavos)
+    format('%<reais>d,%<centavos>02d', reais: centavos / 100, centavos: centavos % 100)
+  end
+
+  private
+
+  def colunas(linha)
+    [linha.account&.name || t('conta_apagada'), linha.account_id, self.class.nome_do_agente(linha.agente),
+     self.class.centavos_em_reais(linha.preco_mensal_centavos), data(linha.cobra_desde), linha.aceito_por,
+     linha.aceito_em&.in_time_zone(FUSO)&.strftime('%d/%m/%Y %H:%M'),
+     t("situacoes.#{linha.situacao}"), data(linha.atende_ate)]
+  end
+
+  def data(dia)
+    dia&.strftime('%d/%m/%Y')
+  end
+
+  def t(chave, **opcoes)
+    I18n.t("#{I18N}.#{chave}", **opcoes)
+  end
+
+  # O registro de cada conta e agente até o fim do mês, em ordem de gravação.
+  def ultimos_registros
+    corte = Time.find_zone(FUSO).local(fim.year, fim.month, fim.day).end_of_day
+    registros = Autonomia::AceiteDeAgente.where(created_at: ..corte).ordem_de_gravacao.includes(:account, :plano).to_a
+    registros.group_by { |registro| [registro.account_id, registro.agente] }.values
+  end
+
+  def linha(registros)
+    ultima = registros.last
+    aceite = registros.reverse.find(&:aceitou?)
+    return if aceite.nil? || sem_cobranca?(ultima)
+
+    situacao = situacao_de(ultima)
+    return if situacao.nil?
+
+    Linha.new(account_id: ultima.account_id, account: ultima.account, agente: ultima.agente,
+              preco_mensal_centavos: aceite.preco_mensal_centavos, moeda: aceite.moeda, situacao: situacao,
+              cobra_desde: aceite.cobra_desde, aceito_por: aceite.quem, aceito_em: aceite.created_at,
+              atende_ate: (ultima.atende_ate if ultima.parou?))
+  end
+
+  def situacao_de(ultima)
+    if ultima.aceitou?
+      ultima.cobra_desde <= fim ? PAGANDO : GRATIS_COM_ACEITE
+    elsif ultima.de_onde == 'pagando' && ultima.atende_ate >= inicio
+      PARADA
+    end
+  end
+
+  # A conta liberada (no plano ou pela marca do super admin) e o preço 0 não pagam.
+  def sem_cobranca?(ultima)
+    return true if ultima.preco_mensal_centavos.zero?
+    return true if ultima.plano&.liberado?
+
+    ultima.account.present? && Autonomia::Agents::Contratados::Liberacao.liberado?(ultima.account, ultima.agente)
+  end
+end

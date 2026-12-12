@@ -2091,6 +2091,134 @@ en:
       submit: 'Finish Setup'
 
   super_admin:
+    # Fork (#3719, PR 5b): monthly billing.
+    cobranca_do_mes:
+      title: 'Monthly billing'
+      card_description: 'Who pays for each agent in a month, with totals and the CSV to bill.'
+      description: 'Who pays for each agent in the chosen month. Accounts that accepted billing are listed; released accounts and price 0 are left out.'
+      navegacao: 'Month'
+      anterior: 'See %{mes}'
+      proximo: 'See %{mes}'
+      formato_do_mes: '%{mes} %{ano}'
+      meses: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+      baixar_csv: 'Download CSV'
+      vazio:
+        titulo: 'Nobody pays for an agent in %{mes}'
+        texto: 'The list shows accounts that accepted billing. Use the arrows to see another month.'
+      totais:
+        pagando: 'Paying'
+        parada: 'Stopped, month already paid'
+        gratis_com_aceite: 'In free days with acceptance (bills from %{dia})'
+      contas:
+        one: '1 account'
+        other: '%{count} accounts'
+      lista: 'Accounts'
+      colunas:
+        conta: 'Account'
+        agente: 'Agent'
+        preco: 'Price per month'
+        cobra_desde: 'Bills from'
+        aceito_por: 'Accepted by'
+        situacao: 'Status'
+      conta_apagada: 'Deleted account'
+      situacoes:
+        pagando: 'Paying'
+        parada: 'Stopped'
+        gratis_com_aceite: 'In free days with acceptance'
+      atende_ate: 'Works until %{dia}, then pauses'
+      ajuda: 'Paying: bills the full month from the "Bills from" day. Stopped: the month already paid lasts until the day shown. In free days with acceptance: starts paying on the day shown. Dates in Brasília time.'
+      csv:
+        conta: 'Account'
+        id_da_conta: 'Account ID'
+        agente: 'Agent'
+        preco_por_mes: 'Price per month (R$)'
+        cobra_desde: 'Bills from'
+        aceito_por: 'Accepted by'
+        aceito_em: 'Accepted at'
+        situacao: 'Status'
+        atende_ate: 'Works until'
+    # Fork (#3719, PR 5b): the account's "Billed agents" tab.
+    agentes_cobrados:
+      title: 'Billed agents'
+      descricao: "Each agent's plan in this account. The saved price does not change; a new installation price applies to whoever starts later."
+      quem: 'Super admin: %{nome} · %{email}'
+      situacoes:
+        so_leitura: 'Read only'
+        sem_plano: 'No plan'
+        nao_comecou: 'Not started yet'
+        liberado: 'Released, no charge'
+        parada: 'Stopped, works until %{dia}'
+        pausado: 'Paused'
+        pagando: 'Paying'
+        gratis_com_aceite: 'In free days, bills from %{dia}'
+        gratis:
+          one: 'In free days, 1 day left'
+          other: 'In free days, %{count} days left'
+      acoes:
+        comecar: 'Start plan at %{preco}'
+        liberar: 'Release with no charge'
+        tirar_liberacao: 'Remove the release'
+        parar: 'Stop billing'
+      dias:
+        one: '1 day'
+        other: '%{count} days'
+      liberado_desde: 'Yes, since %{dia}'
+      pela_marca: "Yes, by the account's mark"
+      nao: 'No'
+      campos:
+        preco: 'Price per month'
+        dias: 'Free days'
+        gratis_desde: 'Free since'
+        liberacao: 'Released'
+        origem: 'Origin'
+      origens:
+        oferta: 'Offer'
+        contratacao: 'Hiring'
+        legado: 'Account already using it'
+        super_admin: 'Super admin'
+      notas:
+        cotacao: "The Quote Agent's billing arrives with the offer."
+        comecar_nova: "The account has not hired this agent yet. Starting saves today's installation price."
+        comecar_antiga: 'The account used this agent before plans existed. Starting saves the standard price, as for accounts already using it.'
+        parada: 'Billing stopped by %{quem}. The agent works until %{dia} and then pauses.'
+      historico:
+        titulo:
+          one: 'Acceptance history (1)'
+          other: 'Acceptance history (%{count})'
+        vazio: 'Nobody has accepted or stopped billing yet.'
+        quando: 'When'
+        o_que: 'What'
+        quem: 'Who'
+        preco: 'Price'
+        aceitou: 'Accepted, bills from %{dia}'
+        parou: 'Stopped, works until %{dia}'
+        de_onde:
+          dias_gratis: 'In free days'
+          pausa: 'While paused'
+          desfazer: 'Undid a stop'
+          pagando: 'Paying'
+      parar:
+        contexto: 'Account %{conta}'
+        voltar: 'Back'
+      liberar:
+        titulo: 'Release %{agente} with no charge?'
+        texto: 'The account stops paying for this agent and it never pauses. The saved price stays in the plan for when the release is removed.'
+        botao: 'Release with no charge'
+      tirar_liberacao:
+        titulo: 'Remove the release of %{agente}?'
+        texto: "The account goes back to free days and acceptance. If the free days are over and nobody accepted, the agent pauses now and the account's administrator sees the notice to accept."
+        botao: 'Remove the release'
+      avisos:
+        ja_tem_plano: 'This account already has a plan for this agent.'
+        comecado: 'Plan started with the price shown.'
+        liberado: 'Agent released with no charge.'
+        liberacao_tirada: 'Release removed. The account goes back to free days and acceptance.'
+        parado: 'Billing stopped. The agent works until %{ate} and then pauses.'
+        recusa:
+          sem_agente: 'The account no longer has this agent, so there is no billing to stop.'
+          liberado: 'The account is released: there is no billing to stop.'
+          nada_a_parar: 'There is no billing to stop: nobody accepted, or the agent is already paused.'
+          aviso_mudou: 'The situation changed while the window was open. Check the card and stop again.'
     # Fork (#3719, PR 5a): agents' prices.
     precos_dos_agentes:
       title: "Agents' prices"

@@ -74,7 +74,9 @@ class Autonomia::AceiteDeAgente < ApplicationRecord
     errors.add(:user, :invalid) unless AccountUser.exists?(account_id: account_id, user_id: user.id)
   end
 
+  # O nome de quem tocou. O super admin não é usuário da conta (#3719 PR 5b): grava `user: nil` com o nome dele já
+  # preenchido ("Super admin: nome · e-mail"), e esse nome fica.
   def copiar_nome_de_quem_tocou
-    self.user_name = user&.name
+    self.user_name ||= user&.name
   end
 end

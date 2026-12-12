@@ -1,0 +1,120 @@
+<%#
+  Cobrança do mês (#3719 PR 5b, decisão 7). Quem paga cada agente no mês escolhido: os totais por agente no topo, uma
+  linha por conta embaixo e o CSV com as mesmas colunas. O mês troca pelas setas (links), sem lista de escolha; dá para
+  ir até o mês seguinte ao de hoje, para ver quem começa a pagar nele.
+  Marcas para os specs: `data-total` (agente e situação), `data-linha` (conta e agente), `data-vazio`.
+%>
+<% i18n = "super_admin.cobranca_do_mes" %>
+<% servico = Autonomia::PlanosDeAgente::CobrancaDoMes %>
+<% reais = ->(centavos) { "R$ #{servico.centavos_em_reais(centavos)}" } %>
+<% dia = ->(data) { data&.strftime("%d/%m/%Y") } %>
+<% nome_do_mes = ->(mes) { t("#{i18n}.formato_do_mes", mes: t("#{i18n}.meses")[mes.month - 1], ano: mes.year) } %>
+<% param = ->(mes) { mes.strftime("%Y-%m") } %>
+<% anterior = @mes.prev_month %>
+<% proximo = @mes.next_month %>
+<% tem_proximo = proximo <= servico.hoje.next_month.beginning_of_month %>
+<% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info } %>
+<% content_for(:title) { t("#{i18n}.title") } %>
+
+<%= render "section", title: t("#{i18n}.title"), description: t("#{i18n}.description"), icon: "i-lucide-receipt" do %>
+  <div class="flex max-w-5xl flex-wrap items-center justify-between gap-3">
+    <nav class="flex items-center gap-1" aria-label="<%= t("#{i18n}.navegacao") %>">
+      <%= link_to super_admin_cobranca_do_mes_path(mes: param.call(anterior)),
+                  class: "grid size-9 place-items-center rounded-lg text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12 touch:size-11",
+                  aria: { label: t("#{i18n}.anterior", mes: nome_do_mes.call(anterior)) } do %>
+        <span class="i-lucide-chevron-left size-4"></span>
+      <% end %>
+      <h2 class="m-0 min-w-40 text-center text-heading-3 tabular-nums" aria-live="polite"><%= nome_do_mes.call(@mes) %></h2>
+      <% if tem_proximo %>
+        <%= link_to super_admin_cobranca_do_mes_path(mes: param.call(proximo)),
+                    class: "grid size-9 place-items-center rounded-lg text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12 touch:size-11",
+                    aria: { label: t("#{i18n}.proximo", mes: nome_do_mes.call(proximo)) } do %>
+          <span class="i-lucide-chevron-right size-4"></span>
+        <% end %>
+      <% else %>
+        <span class="size-9 touch:size-11" aria-hidden="true"></span>
+      <% end %>
+    </nav>
+    <% if @cobranca.linhas.any? %>
+      <%= render "button", label: t("#{i18n}.baixar_csv"), variant: :secondary, icon: "i-lucide-download size-4",
+                           url: super_admin_cobranca_do_mes_path(mes: param.call(@mes), format: :csv) %>
+    <% end %>
+  </div>
+
+  <% if @cobranca.linhas.empty? %>
+    <div class="flex max-w-5xl flex-col items-center gap-2 rounded-xl border border-dashed border-n-weak bg-n-solid-1 px-6 py-10 text-center" data-vazio>
+      <span class="i-lucide-receipt size-6 text-n-slate-10"></span>
+      <p class="m-0 text-heading-3"><%= t("#{i18n}.vazio.titulo", mes: nome_do_mes.call(@mes)) %></p>
+      <p class="m-0 max-w-md text-body-main text-n-slate-11"><%= t("#{i18n}.vazio.texto") %></p>
+    </div>
+  <% else %>
+    <div class="grid max-w-5xl gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <% @cobranca.totais.each do |agente, por_situacao| %>
+        <section class="rounded-xl border border-n-weak bg-n-solid-1 p-4" aria-label="<%= servico.nome_do_agente(agente) %>">
+          <h3 class="m-0 text-body-main font-medium text-n-slate-12"><%= servico.nome_do_agente(agente) %></h3>
+          <dl class="m-0 mt-3 flex flex-col gap-2.5">
+            <% servico::SITUACOES.each do |situacao| %>
+              <% total = por_situacao[situacao] %>
+              <% next unless total %>
+              <div class="flex items-baseline justify-between gap-3" data-total="<%= agente %>.<%= situacao %>">
+                <dt class="text-body-main text-n-slate-11">
+                  <%= situacao == servico::GRATIS_COM_ACEITE ? t("#{i18n}.totais.#{situacao}", dia: dia.call(total.a_partir_de)) : t("#{i18n}.totais.#{situacao}") %>
+                  <span class="block text-label-small text-n-slate-10"><%= t("#{i18n}.contas", count: total.contas) %></span>
+                </dt>
+                <dd class="m-0 whitespace-nowrap text-heading-3 tabular-nums text-n-slate-12"><%= reais.call(total.centavos) %></dd>
+              </div>
+            <% end %>
+          </dl>
+        </section>
+      <% end %>
+    </div>
+
+    <div class="max-w-5xl">
+    <%= render "card", title: t("#{i18n}.lista"), count: @cobranca.linhas.size do %>
+      <div class="overflow-x-auto">
+        <%= render "table", caption: t("#{i18n}.lista") do %>
+          <thead>
+            <tr>
+              <th><%= t("#{i18n}.colunas.conta") %></th>
+              <th><%= t("#{i18n}.colunas.agente") %></th>
+              <th class="!text-end"><%= t("#{i18n}.colunas.preco") %></th>
+              <th><%= t("#{i18n}.colunas.cobra_desde") %></th>
+              <th><%= t("#{i18n}.colunas.aceito_por") %></th>
+              <th><%= t("#{i18n}.colunas.situacao") %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @cobranca.linhas.each do |linha| %>
+              <tr data-linha="<%= linha.account_id %>.<%= linha.agente %>">
+                <td>
+                  <% if linha.account %>
+                    <%= link_to linha.account.name, super_admin_account_path(linha.account) %>
+                  <% else %>
+                    <%= t("#{i18n}.conta_apagada") %>
+                  <% end %>
+                  <span class="block text-label-small text-n-slate-10">#<%= linha.account_id %></span>
+                </td>
+                <td><%= servico.nome_do_agente(linha.agente) %></td>
+                <td class="whitespace-nowrap text-end tabular-nums"><%= reais.call(linha.preco_mensal_centavos) %></td>
+                <td class="whitespace-nowrap tabular-nums"><%= dia.call(linha.cobra_desde) %></td>
+                <td>
+                  <%= linha.aceito_por %>
+                  <span class="block text-label-small tabular-nums text-n-slate-10"><%= linha.aceito_em.in_time_zone(servico::FUSO).strftime("%d/%m/%Y %H:%M") %></span>
+                </td>
+                <td>
+                  <%= render "badge", label: t("#{i18n}.situacoes.#{linha.situacao}"), tone: tons.fetch(linha.situacao) %>
+                  <% if linha.atende_ate %>
+                    <span class="block text-label-small tabular-nums text-n-slate-10"><%= t("#{i18n}.atende_ate", dia: dia.call(linha.atende_ate)) %></span>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        <% end %>
+      </div>
+    <% end %>
+    </div>
+  <% end %>
+
+  <p class="m-0 max-w-3xl text-label-small text-n-slate-10"><%= t("#{i18n}.ajuda") %></p>
+<% end %>

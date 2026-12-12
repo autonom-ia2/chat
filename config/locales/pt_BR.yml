@@ -955,6 +955,134 @@ pt_BR:
       subscribe: 'Assine as notas de versão e newsletters e participe de pesquisas de opinião sobre o produto.'
       submit: 'Concluir Configuração'
   super_admin:
+    # Fork (#3719, PR 5b): Cobrança do mês.
+    cobranca_do_mes:
+      title: 'Cobrança do mês'
+      card_description: 'Quem paga cada agente no mês, com os totais e o CSV para cobrar.'
+      description: 'Quem paga cada agente no mês escolhido. Entra quem aceitou a cobrança; conta liberada e preço 0 ficam de fora.'
+      navegacao: 'Mês'
+      anterior: 'Ver %{mes}'
+      proximo: 'Ver %{mes}'
+      formato_do_mes: '%{mes} de %{ano}'
+      meses: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+      baixar_csv: 'Baixar CSV'
+      vazio:
+        titulo: 'Ninguém paga agente em %{mes}'
+        texto: 'A lista mostra as contas que aceitaram a cobrança. Use as setas para ver outro mês.'
+      totais:
+        pagando: 'Pagando'
+        parada: 'Parada, mês já pago'
+        gratis_com_aceite: 'Nos dias grátis com aceite (cobra a partir de %{dia})'
+      contas:
+        one: '1 conta'
+        other: '%{count} contas'
+      lista: 'Contas'
+      colunas:
+        conta: 'Conta'
+        agente: 'Agente'
+        preco: 'Preço por mês'
+        cobra_desde: 'Cobra a partir de'
+        aceito_por: 'Aceito por'
+        situacao: 'Situação'
+      conta_apagada: 'Conta apagada'
+      situacoes:
+        pagando: 'Pagando'
+        parada: 'Parada'
+        gratis_com_aceite: 'Nos dias grátis com aceite'
+      atende_ate: 'Atende até %{dia}, depois pausa'
+      ajuda: 'Pagando: cobra o mês cheio a partir do dia em "Cobra a partir de". Parada: o mês já pago vale até o dia mostrado. Nos dias grátis com aceite: começa a pagar no dia mostrado. Datas no horário de Brasília.'
+      csv:
+        conta: 'Conta'
+        id_da_conta: 'ID da conta'
+        agente: 'Agente'
+        preco_por_mes: 'Preço por mês (R$)'
+        cobra_desde: 'Cobra a partir de'
+        aceito_por: 'Aceito por'
+        aceito_em: 'Aceito em'
+        situacao: 'Situação'
+        atende_ate: 'Atende até'
+    # Fork (#3719, PR 5b): a aba "Agentes cobrados" da conta.
+    agentes_cobrados:
+      title: 'Agentes cobrados'
+      descricao: 'O plano de cada agente nesta conta. O preço gravado não muda; o preço novo da instalação vale para quem começar depois.'
+      quem: 'Super admin: %{nome} · %{email}'
+      situacoes:
+        so_leitura: 'Só leitura'
+        sem_plano: 'Sem plano'
+        nao_comecou: 'Ainda não começou'
+        liberado: 'Liberada, sem cobrança'
+        parada: 'Parada, atende até %{dia}'
+        pausado: 'Pausado'
+        pagando: 'Pagando'
+        gratis_com_aceite: 'Nos dias grátis, cobra a partir de %{dia}'
+        gratis:
+          one: 'Nos dias grátis, falta 1 dia'
+          other: 'Nos dias grátis, faltam %{count} dias'
+      acoes:
+        comecar: 'Começar plano a %{preco}'
+        liberar: 'Liberar sem cobrança'
+        tirar_liberacao: 'Tirar a liberação'
+        parar: 'Parar a cobrança'
+      dias:
+        one: '1 dia'
+        other: '%{count} dias'
+      liberado_desde: 'Sim, desde %{dia}'
+      pela_marca: 'Sim, pela marca da conta'
+      nao: 'Não'
+      campos:
+        preco: 'Preço por mês'
+        dias: 'Dias grátis'
+        gratis_desde: 'Grátis desde'
+        liberacao: 'Liberada'
+        origem: 'Origem'
+      origens:
+        oferta: 'Oferta'
+        contratacao: 'Contratação'
+        legado: 'Conta que já usava'
+        super_admin: 'Super admin'
+      notas:
+        cotacao: 'A cobrança do Agente de Cotação chega com a oferta.'
+        comecar_nova: 'A conta ainda não contratou este agente. Começar grava o preço de hoje da instalação.'
+        comecar_antiga: 'A conta já usava este agente antes dos planos. Começar grava o preço padrão, como nas contas que já usavam.'
+        parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
+      historico:
+        titulo:
+          one: 'Histórico de aceites (1)'
+          other: 'Histórico de aceites (%{count})'
+        vazio: 'Ninguém aceitou nem parou a cobrança ainda.'
+        quando: 'Quando'
+        o_que: 'O que'
+        quem: 'Quem'
+        preco: 'Preço'
+        aceitou: 'Aceitou, cobra a partir de %{dia}'
+        parou: 'Parou, atende até %{dia}'
+        de_onde:
+          dias_gratis: 'Nos dias grátis'
+          pausa: 'Na pausa'
+          desfazer: 'Desfez uma parada'
+          pagando: 'Pagando'
+      parar:
+        contexto: 'Conta %{conta}'
+        voltar: 'Voltar'
+      liberar:
+        titulo: 'Liberar o %{agente} sem cobrança?'
+        texto: 'A conta para de pagar este agente e ele nunca pausa. O preço gravado continua no plano para quando a liberação sair.'
+        botao: 'Liberar sem cobrança'
+      tirar_liberacao:
+        titulo: 'Tirar a liberação do %{agente}?'
+        texto: 'A conta volta a seguir os dias grátis e o aceite. Se os dias grátis já acabaram e ninguém aceitou, o agente pausa agora e o administrador da conta vê o aviso para aceitar.'
+        botao: 'Tirar a liberação'
+      avisos:
+        ja_tem_plano: 'Esta conta já tem plano para este agente.'
+        comecado: 'Plano começado com o preço mostrado.'
+        liberado: 'Agente liberado sem cobrança.'
+        liberacao_tirada: 'Liberação tirada. A conta volta a seguir os dias grátis e o aceite.'
+        parado: 'Cobrança parada. O agente atende até %{ate} e depois pausa.'
+        recusa:
+          sem_agente: 'A conta não tem mais este agente, então não há cobrança a parar.'
+          liberado: 'A conta está liberada: não há cobrança a parar.'
+          nada_a_parar: 'Não há cobrança a parar: ninguém aceitou, ou o agente já está pausado.'
+          aviso_mudou: 'A situação mudou enquanto a janela estava aberta. Confira o cartão e pare de novo.'
     # Fork (#3719, PR 5a): Preços dos agentes.
     precos_dos_agentes:
       title: 'Preços dos agentes'
