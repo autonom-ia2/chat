@@ -1192,7 +1192,7 @@ en:
         sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
         ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
         ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
-        falta_enviar: 'On the call, %{agente} told the customer something was sent in writing that never went out: "%{o_que}". Check the conversation and, if it is still missing, send it here.'
+        falta_enviar: 'On the call, %{agente} told the customer "%{o_que}" had already been sent in writing, but it never went out. The customer is waiting: check the conversation to see if %{agente} sent it after the call and, if not, send it here.'
         pedido_sem_retorno: 'On the call, %{agente} promised to send what the customer asked for in writing and could not. The customer is waiting: check the end of the call in this conversation and reply here.'
         # #3759 — the name of the call's own tools in the note, instead of the technical name the model calls.
         ferramentas:

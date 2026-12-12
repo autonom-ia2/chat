@@ -227,9 +227,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
          'a conversa por aqui, retomando o assunto da ligação, sem culpar a pessoa e sem detalhes técnicos.'.freeze
   DAS_PENDENTES = 'Durante a ligação a pessoa escreveu aqui: são as últimas mensagens dela no histórico. Responda o que ' \
                   'ainda não foi resolvido na ligação.'.freeze
-  FALTA_ENVIAR = 'Na ligação você disse à pessoa que mandou por escrito algo que não saiu. Se a ferramenta que gera isso ' \
-                 'rodar aqui, mande agora. Se não rodar, diga com honestidade que ainda não saiu e que a equipe vai mandar ' \
-                 '(ela já foi avisada). Nunca diga que já tinha mandado. O que não saiu:'.freeze
+  FALTA_ENVIAR = 'Na ligação você disse à pessoa que já tinha mandado por escrito algo que não chegou. Se você tem aqui ' \
+                 'a ferramenta que gera isso, use agora e mande. Se não tiver, ou se ela der erro, peça desculpa em uma ' \
+                 'frase e diga que isso ainda não chegou e vai chegar aqui nesta conversa, mandado pela equipe (ela já foi ' \
+                 'avisada). Sem explicação técnica e sem pedir nada à pessoa. Nunca diga que já tinha mandado. ' \
+                 'O que não chegou:'.freeze
   FECHO = 'O que você mandou por escrito durante a ligação já está no histórico: não repita. Nunca diga que a ligação foi ' \
           'gravada nem que você é uma IA. Se nada precisa ser dito agora, responda só com o sinal de silêncio.'.freeze
 
