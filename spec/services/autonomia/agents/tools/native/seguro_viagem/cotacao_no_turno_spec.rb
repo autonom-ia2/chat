@@ -2,6 +2,9 @@ require 'rails_helper'
 
 # #3759: a cotação de viagem em andamento volta em todo turno (texto e voz), e a ligação retoma por ela.
 RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
+  # A viagem cotada (janeiro de 2027) ainda não passou.
+  around { |exemplo| travel_to(Time.zone.parse('2026-12-12 15:00:00')) { exemplo.run } }
+
   let(:account) { create(:account) }
   let(:conversa) { create(:conversation, account: account, assignee: nil) }
   let(:marca) { { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' } }
