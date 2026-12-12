@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (325 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (326 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -2715,6 +2715,16 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra Cotação > Agente; 2. Clique em Criar Agente de Cotação; 3. Informe o nome do agente e o nome da corretora, e, se quiser, a apresentação da corretora com promoções e avisos; 4. Escolha o jeito de atender, consultivo ou objetivo; 5. Marque os dias e as horas da sua equipe; 6. Crie o agente e escolha onde ele atende, na tela que abre em seguida; 7. Para mudar depois, use Alterar no bloco Corretora e equipe, na aba Agente ou na página do agente
 - gotchas: é um agente de cotação por conta, e se já existir a tela mostra o que existe em vez de criar outro; nome do agente e da corretora são obrigatórios; a apresentação da corretora é informação que o agente conta ao cliente, nunca ordem, e não muda preço; o horário da equipe é quando as pessoas atendem, não quando o agente responde, e fora dele o agente continua atendendo e diz quando a equipe volta; o nome do agente se muda em Foto e nome da página dele e vale também na conversa; a jornada de cotação, os formulários e as regras de segurança são mantidos pela plataforma e não se editam aqui; nos dois jeitos o agente responde cobertura consultando as condições gerais, nunca de memória; quem só vê a Cotação lê as escolhas sem o Alterar.
 - nav_target: `autonomia_insurance_agent`
+
+### Testar grátis, manter ou parar o Agente de Cotação
+- intent: Quanto custa o Agente de Cotação?; Como testo o Agente de Cotação grátis?; Quando começam a contar os dias grátis da Cotação?; O que é o botão "OK, quero continuar"?; Por que o Agente de Cotação está em pausa?; Como paro de pagar a Cotação?; Por que a Cotação da minha conta está suspensa?
+- onde_fica: Cotação
+- rota: `autonomia_insurance` - `/app/accounts/:accountId/autonomia/insurance`
+- gate: papel `administrator` ou `insurance_view` ou `insurance_manage`
+- pre_requisitos: conta de corretora de seguros com a oferta liberada pela Hub2You; começar, aceitar e parar são só do administrador da conta
+- passos: 1. Abra Cotação no menu; 2. Leia o preço e os dias grátis e toque em Quero testar grátis; 3. Conecte o Aggilizador; 4. Crie o Agente de Cotação, e os dias grátis começam a contar; 5. Antes de acabarem, toque em OK, quero continuar e confirme o valor.
+- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Cotação; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias só contam quando o agente é criado; sem o OK, o agente entra em pausa no fim dos dias grátis, nada é cobrado e a conversa vai para a equipe, e o OK a qualquer momento faz o agente voltar; quem não administra vê o mesmo aviso, com o nome de quem administra; com a Cotação suspensa pela Hub2You a página abre só para ler, nada é cobrado, as cotações que já tinham começado terminam, e o caminho para voltar é o botão Fale com a gente.
+- nav_target: `autonomia_insurance`
 
 ### Escolher o que o agente de cotação pergunta ao cliente
 - intent: Dá para o agente de cotação perguntar mais coisas ao cliente?; Como faço o agente perguntar se o carro tem garagem?; Quero que o agente pergunte quem dirige o carro; Por que não consigo desligar a pergunta da placa?; Posso escrever uma pergunta minha para o agente de cotação?; O que o agente pergunta antes de cotar seguro de carro?
