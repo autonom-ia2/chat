@@ -144,10 +144,13 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # A memória do cliente em peças, na ordem de sempre, que é também a ordem em que o orçamento as tira: o que ele contou
   # antes desta conversa (a do CRM, a mesma do texto, #3713, com a última ligação de outra conversa), os dados do
-  # pedido, o estado da conversa dito pelo CRM e as ligações e notas desta conversa (LinhaDoTempo).
+  # pedido, o estado da conversa dito pelo CRM, as ligações e notas desta conversa (LinhaDoTempo) e, por último (a que
+  # sai por último), a cotação em andamento, a mesma do texto, com a frase que retoma (#3759): o agente é um só, em
+  # qualquer canal.
   def self.memoria(agent, conversation)
     crm = Autonomia::Agents::Operate::MemoriaDoTurno.blocos(conversation: conversation, agent: agent)
-    [crm.antes, crm.fatos, crm.sistema, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact_blank
+    [crm.antes, crm.fatos, crm.sistema, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent),
+     Autonomia::Agents::Voz::Retomada.bloco(agent: agent, conversation: conversation)].compact_blank
   end
 
   # `aviso`: o de Voz::Orcamento, quando alguma parte saiu.
