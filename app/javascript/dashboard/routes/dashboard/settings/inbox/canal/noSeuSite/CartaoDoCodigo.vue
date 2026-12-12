@@ -137,6 +137,13 @@ const opcoesDoJeito = computed(() => [
 ]);
 // "Ajustes do código": o endereço do site e o botão do chat, recolhidos num lugar só.
 const abrirAjustes = ref(false);
+// Com o endereço sem salvar, os ajustes não se recolhem: o erro e o "Tentar de novo" não somem com eles.
+const ajustesAbertos = computed({
+  get: () => abrirAjustes.value || endereco.estado.value === 'erro',
+  set: aberto => {
+    abrirAjustes.value = aberto;
+  },
+});
 const resumoDosAjustes = computed(() =>
   [
     dominio.value,
@@ -256,7 +263,7 @@ const mandarPorEmail = () => {
       <BotaoDaJornada
         ref="botaoWhatsapp"
         :secundario="
-          porEmail || (abrirAjustes && mudouOBotao) || haErroDeSalvar
+          porEmail || (ajustesAbertos && mudouOBotao) || haErroDeSalvar
         "
         icone="i-ri-whatsapp-line"
         data-mandar-whatsapp
@@ -457,13 +464,13 @@ const mandarPorEmail = () => {
     <!-- Ajustes do código: raros, recolhidos. O endereço do site e o botão do chat, que vai escrito no código. -->
     <div class="-mt-3">
       <BotaoMaisOpcoes
-        v-model="abrirAjustes"
+        v-model="ajustesAbertos"
         :controla="`${id}-ajustes`"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.AJUSTES')"
         :resumo="resumoDosAjustes"
       />
       <div
-        v-if="abrirAjustes"
+        v-if="ajustesAbertos"
         :id="`${id}-ajustes`"
         class="flex flex-col gap-6 pt-2"
         data-ajustes-do-codigo

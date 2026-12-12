@@ -88,8 +88,11 @@ const apoioDoAviso = computed(() =>
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO_TRADUCAO')
     : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO')
 );
-const antesDeSair = (para, de) => {
-  if (para.fullPath === de.fullPath || !pendentes().length) return true;
+const antesDeSair = async (para, de) => {
+  if (para.fullPath === de.fullPath) return true;
+  // O texto que acabou de sair do campo ainda está a caminho: espera. Se não salvou, ele volta a pendente e o aviso abre.
+  await cartaoDaAparencia.value?.esperarSalvar();
+  if (!pendentes().length) return true;
   // Um aviso que ficou pendurado não segura nem autoriza este: ele fica.
   decidir?.(false);
   avisoDeSair.value?.open();

@@ -126,6 +126,58 @@ describe('NoSeuSite', () => {
     });
   });
 
+  it('saves the chat text once when leaving the field', async () => {
+    const { wrapper, dispatch } = montar();
+    await wrapper.find('[data-mudar-texto-do-chat]').trigger('click');
+    await wrapper.find('[data-titulo-do-chat]').setValue('Olá!');
+    await wrapper.find('[data-titulo-do-chat]').trigger('blur');
+    await wrapper.find('[data-frase]').trigger('blur');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith('inboxes/updateInbox', {
+      id: 9,
+      formData: false,
+      channel: { welcome_title: 'Olá!', welcome_tagline: 'Estamos aqui.' },
+    });
+    expect(
+      wrapper.find('[data-cartao="aparencia"] [data-desfazer]').exists()
+    ).toBe(true);
+  });
+
+  it('on a failed save, WhatsApp steps back and the error says what really failed', async () => {
+    const { wrapper, dispatch } = montar();
+    const whatsapp = () => wrapper.find('[data-mandar-whatsapp]');
+    expect(whatsapp().classes()).toContain('bg-n-brand');
+
+    dispatch.mockRejectedValueOnce(new Error('offline'));
+    await chaveDo(wrapper, 'emoji_picker').trigger('click');
+    await flushPromises();
+    const recursos = () => wrapper.find('[data-cartao="recursos"]');
+    expect(recursos().text()).toContain('Não deu para ligar');
+    expect(recursos().text()).toContain('Tentar ligar de novo');
+    expect(whatsapp().classes()).not.toContain('bg-n-brand');
+
+    // Tentou de novo e ligou; o Desfazer que falha é um desligar que não saiu.
+    await recursos().find('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+    await wrapper.setProps({
+      inbox: {
+        ...CANAL,
+        selected_feature_flags: [
+          ...CANAL.selected_feature_flags,
+          'emoji_picker',
+        ],
+      },
+    });
+    expect(whatsapp().classes()).toContain('bg-n-brand');
+    dispatch.mockRejectedValueOnce(new Error('offline'));
+    await recursos().find('[data-desfazer]').trigger('click');
+    await flushPromises();
+    expect(recursos().text()).toContain('Não deu para desligar');
+    expect(recursos().text()).toContain('Tentar desligar de novo');
+  });
+
   it('locks every control for who can only view, and still lets them copy the code', async () => {
     const { wrapper, dispatch } = montar({ permissoes: [] });
     const chaves = wrapper.findAll('[role="switch"]');

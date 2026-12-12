@@ -34,6 +34,15 @@ const ultimaEscolha = ref('cor');
 // O que é raro fica recolhido: o tempo de resposta; e o texto, que a prévia ao lado já mostra.
 const maisOpcoes = ref(false);
 const mudandoTexto = ref(false);
+// Com o tempo sem salvar, o bloco não se recolhe: o erro e o "Tentar de novo" não somem com ele.
+const tempoAberto = computed({
+  get: () =>
+    maisOpcoes.value ||
+    (ultimaEscolha.value === 'tempo' && escolha.estado.value === 'erro'),
+  set: aberto => {
+    maisOpcoes.value = aberto;
+  },
+});
 
 const textos = useSalvarNoCanal(idDoCanal);
 
@@ -145,26 +154,43 @@ const corPronta = computed(() =>
 // Para o aviso de sair sem salvar (NoSeuSite).
 const pendente = computed(() => !props.travada && mudouOsTextos());
 
-const salvarTextos = () =>
-  textos.salvar(
-    {
-      channel: {
-        welcome_title: titulo.value.trim(),
-        welcome_tagline: frase.value.trim(),
+// O que foi mandado já conta como salvo: sair do campo e sair da parte não mandam duas vezes, e o Desfazer do envio
+// seguinte volta só a ele. Se não salvou, volta a pendente, com o erro e o aviso de sair.
+let emCurso = Promise.resolve(true);
+const salvarTextos = () => {
+  const enviado = { titulo: titulo.value.trim(), frase: frase.value.trim() };
+  const antes = textosSalvos.value;
+  textosSalvos.value = enviado;
+  emCurso = textos
+    .salvar(
+      {
+        channel: {
+          welcome_title: enviado.titulo,
+          welcome_tagline: enviado.frase,
+        },
       },
-    },
-    {
-      channel: {
-        welcome_title: textosSalvos.value.titulo,
-        welcome_tagline: textosSalvos.value.frase,
-      },
-    }
-  );
+      {
+        channel: {
+          welcome_title: antes.titulo,
+          welcome_tagline: antes.frase,
+        },
+      }
+    )
+    .then(salvou => {
+      if (!salvou && textosSalvos.value === enviado) textosSalvos.value = antes;
+      return salvou;
+    });
+  return emCurso;
+};
 // Sair do campo salva; sem mudança, não chama o servidor.
 const aoSairDoCampo = () => {
   if (pendente.value) salvarTextos();
 };
-defineExpose({ pendente, salvarPendente: salvarTextos });
+defineExpose({
+  pendente,
+  salvarPendente: salvarTextos,
+  esperarSalvar: () => emCurso,
+});
 </script>
 
 <template>
@@ -360,13 +386,13 @@ defineExpose({ pendente, salvarPendente: salvarTextos });
     <!-- O tempo de resposta: raro, recolhido; abre para baixo, como os outros. -->
     <div class="-mt-2">
       <BotaoMaisOpcoes
-        v-model="maisOpcoes"
+        v-model="tempoAberto"
         :controla="`${id}-tempo-de-resposta`"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO_ROTULO')"
         :resumo="textoDoTempo(tempo)"
       />
       <div
-        v-if="maisOpcoes"
+        v-if="tempoAberto"
         :id="`${id}-tempo-de-resposta`"
         class="flex flex-col gap-3 pt-2"
         data-mais-da-aparencia

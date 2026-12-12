@@ -142,11 +142,14 @@ const linhas = computed(() => {
   return lista;
 });
 
-// O erro diz o que a pessoa tentou (ligar ou desligar) e como ficou no site; o botão diz o que vai tentar de novo.
-const tentouLigar = chave =>
-  RECURSOS.includes(chave)
-    ? valores.value.flags.includes(chave)
-    : valores.value[chave];
+// O erro diz o que a pessoa tentou (ligar ou desligar) e como ficou no site; o botão diz o que vai tentar de novo. O que
+// não salvou é sempre o contrário do que vale no servidor: vale para o toque e para o Desfazer que falhou.
+const tentouLigar = chave => {
+  const noServidor = lerDoCanal();
+  return RECURSOS.includes(chave)
+    ? !noServidor.flags.includes(chave)
+    : !noServidor[chave];
+};
 const erroDa = linha =>
   tentouLigar(linha.chave)
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.ERRO_LIGAR', {
