@@ -69,6 +69,7 @@ const texto = computed(() => {
     :rotulo="t('CANAL_24H.LIGADO.TITULO')"
     :ligada="ligado"
     :travada="mudando"
+    :palavra="pausado ? t('CANAL_LIGACOES.PAUSADO') : ''"
     @update:ligada="valor => emit('update:ligado', valor)"
   >
     <slot name="estado" />

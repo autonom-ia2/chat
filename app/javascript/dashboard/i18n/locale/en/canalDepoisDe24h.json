@@ -68,7 +68,7 @@
     },
     "CAIU": {
       "TITULO": "The phone disconnected",
-      "TEXTO": "Official WhatsApp keeps working. Until the phone is connected again, people who wrote more than 24 hours ago can only get approved messages.",
+      "TEXTO": "Official WhatsApp keeps working. Until the phone is connected again, people who wrote more than 24 hours ago can only get the ready-made messages WhatsApp charges for.",
       "BOTAO": "Connect again",
       "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
       "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
@@ -179,7 +179,7 @@
     },
     "TOPO": {
       "CAIU_TITULO": "The phone that replies after 24 hours disconnected",
-      "CAIU_TEXTO": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive approved messages. It takes 1 minute.",
+      "CAIU_TEXTO": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. It takes 1 minute.",
       "CAIU_BOTAO": "Connect again",
       "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
       "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
@@ -210,7 +210,7 @@
       "OUTRO_NUMERO_SEM_NUMERO": "Ask {nomes} to scan the QR code with this number's phone.",
       "FALTA_ACEITE": "To start, ask {nomes}: they still need to confirm and tap Start replying.",
       "CONECTAR_TITULO": "This number's phone is not connected yet",
-      "CONECTAR_TEXTO": "Once it is connected, the team replies to whoever went quiet more than 24 hours ago, from the same number and without paying for approved messages.",
+      "CONECTAR_TEXTO": "Once it is connected, the team replies to whoever went quiet more than 24 hours ago, from the same number and without paying WhatsApp per message.",
       "QR_DEPOIS": "When they finish, this screen updates by itself. Meanwhile, the official WhatsApp keeps working.",
       "QR_VENCEU_TITULO": "The phone has not been connected yet",
       "QR_VENCEU": "The QR code expired without being scanned. To connect, ask {nomes}.",
@@ -220,11 +220,11 @@
       "PAUSADO_COM_LIGACOES": "Nothing goes out through it, and dashboard calls stop. To resume, ask {nomes}: no QR code needed.",
       "MESMO_NUMERO": "Two connections on the same number raise the risk of a ban. If that channel is no longer used, ask {nomes} to delete it.",
       "VOLTAR_A_TOCAR": "For calls to ring here again, ask {nomes}.",
-      "LIBERAR_LIGACOES": "To ask for calls to be enabled, ask {nomes}."
+      "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}."
     }
   },
   "CANAL_LIGACOES": {
-    "RECEBER_TITULO": "Receive calls on WhatsApp",
+    "RECEBER_TITULO": "WhatsApp calls",
     "RECEBER_APOIO": "The customer taps the WhatsApp phone icon and the call rings here in the panel.",
     "META_INFO_TITULO": "WhatsApp needs to enable calls on this number",
     "META_INFO_TEXTO": "When you turn the switch on, we ask right away. If WhatsApp does not enable calls, we say why here and what to do.",

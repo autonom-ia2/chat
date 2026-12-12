@@ -245,6 +245,9 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
       'Para voltar, peça a Bruno Lima'
     );
     expect(pausado.text()).not.toContain('ative a chave');
+    expect(pausado.find('[data-chave-24h] [data-estado-da-chave]').text()).toBe(
+      'Pausado'
+    );
     semNadaQueMude(pausado);
   });
 

@@ -195,7 +195,8 @@
           "TEXTO": "If you use {atalho}, it replaces what you changed in the days.",
           "FICAR": "Keep my changes",
           "USAR": "Use {atalho}"
-        }
+        },
+        "FUSO_DO_CANAL": "Channel time zone: {fuso}"
       },
       "MENSAGENS": {
         "TITULO": "Automatic messages",
@@ -205,7 +206,8 @@
         "EDITAR": "Edit the message",
         "TEXTO": "Message text",
         "SALVAR": "Save message",
-        "CANCELAR": "Cancel"
+        "CANCELAR": "Cancel",
+        "NOME_DE_EXEMPLO": "Maria"
       },
       "BOAS_VINDAS": {
         "TITULO": "Welcome",

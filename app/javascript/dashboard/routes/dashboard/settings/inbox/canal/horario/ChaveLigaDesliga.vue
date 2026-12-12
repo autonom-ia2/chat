@@ -24,7 +24,7 @@ const emit = defineEmits(['alternar']);
     :aria-busy="ocupada || undefined"
     :disabled="travada"
     data-chave
-    class="relative inline-flex items-center justify-center gap-2 rounded-full shrink-0 min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed group"
+    class="relative inline-flex items-center justify-center gap-2 rounded-full shrink-0 min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-not-allowed disabled:opacity-100 group"
     @click="emit('alternar', !ligada)"
   >
     <span

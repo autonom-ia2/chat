@@ -40,6 +40,8 @@ const props = defineProps({
   podeMudar: { type: Boolean, default: false },
   fuso: { type: String, default: '' },
   podeMudarFuso: { type: Boolean, default: false },
+  // Sem o horário único, quem só vê lê aqui o horário de sempre (#3790): o fuso é o do canal, não o da conta.
+  fusoDoCanal: { type: Boolean, default: false },
   // { chave: 'SEMPRE' | 'NO_HORARIO' | 'FORA_DO_HORARIO', nome } ou null (sem agente de IA da plataforma).
   agente: { type: Object, default: null },
   // salvar(campos, { onde, desfazer, texto }) → Promise<boolean>
@@ -404,7 +406,13 @@ const meuErro = computed(() =>
         >
           <span class="inline-flex items-center gap-1.5">
             <span class="i-lucide-globe size-3.5 shrink-0" aria-hidden="true" />
-            {{ fuso ? $t(`${NS}.FUSO`, { fuso }) : $t(`${NS}.FUSO_SEM_NOME`) }}
+            {{
+              fusoDoCanal
+                ? $t(`${NS}.FUSO_DO_CANAL`, { fuso })
+                : fuso
+                  ? $t(`${NS}.FUSO`, { fuso })
+                  : $t(`${NS}.FUSO_SEM_NOME`)
+            }}
           </span>
           <template v-if="podeMudarFuso">
             <span class="max-md:hidden" aria-hidden="true">{{
@@ -437,7 +445,9 @@ const meuErro = computed(() =>
       @desfazer="emit('desfazer')"
     />
 
+    <!-- Quem só vê lê o resumo acima: os atalhos são escolhas, e travados só ocupariam a vez da resposta (#3790). -->
     <div
+      v-if="podeMudar"
       role="group"
       :aria-label="$t(`${NS}.ATALHO.ROTULO`)"
       class="grid grid-cols-2 gap-3 lg:grid-cols-4"

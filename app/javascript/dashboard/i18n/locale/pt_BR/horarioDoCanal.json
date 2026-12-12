@@ -195,7 +195,8 @@
           "TEXTO": "Se usar {atalho}, ele substitui o que você mudou nos dias.",
           "FICAR": "Ficar com o que mudei",
           "USAR": "Usar {atalho}"
-        }
+        },
+        "FUSO_DO_CANAL": "Fuso do canal: {fuso}"
       },
       "MENSAGENS": {
         "TITULO": "Mensagens automáticas",
@@ -205,7 +206,8 @@
         "EDITAR": "Editar a mensagem",
         "TEXTO": "Texto da mensagem",
         "SALVAR": "Salvar mensagem",
-        "CANCELAR": "Cancelar"
+        "CANCELAR": "Cancelar",
+        "NOME_DE_EXEMPLO": "Maria"
       },
       "BOAS_VINDAS": {
         "TITULO": "Boas-vindas",
