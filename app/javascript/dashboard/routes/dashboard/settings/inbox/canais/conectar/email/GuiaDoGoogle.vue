@@ -323,6 +323,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         data-campo="client-id"
         custom-input-class="!h-12 !text-base font-mono"
         wrap-message
+        class="[&>p]:!text-sm"
         :label="tg('G5.ID')"
         :message="idErrado ? tg('G5.ID_ERRADO') : tg('G5.ID_DICA')"
         :message-type="idErrado ? 'error' : 'info'"
@@ -333,6 +334,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         type="password"
         custom-input-class="!h-12 !text-base font-mono"
         wrap-message
+        class="[&>p]:!text-sm"
         :label="tg('G5.SEGREDO')"
         :message="tg('G5.SEGREDO_DICA')"
       />

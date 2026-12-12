@@ -280,7 +280,7 @@ const avisoKinghost = computed(() =>
           <Input
             v-model="senha"
             data-campo="senha"
-            class="flex-1"
+            class="[&>p]:!text-sm flex-1"
             :type="mostrar ? 'text' : 'password'"
             custom-input-class="!h-12 !text-base"
             wrap-message

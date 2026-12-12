@@ -73,28 +73,38 @@ const configuracoes = computed(() => ({
 
       <dl
         data-resumo
-        class="grid grid-cols-1 gap-3 p-0 m-0"
+        class="grid grid-cols-1 p-0 py-1 m-0 rounded-2xl bg-n-alpha-1 sm:gap-3 sm:py-0 sm:bg-transparent"
         :class="quemAtende ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
       >
-        <div class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1">
+        <div
+          class="flex flex-col gap-0.5 px-4 py-2 sm:gap-1 sm:p-4 sm:rounded-2xl sm:bg-n-alpha-1"
+        >
           <dt class="text-sm text-n-slate-11">{{ tp('RESUMO.CANAL') }}</dt>
-          <dd class="m-0 text-lg font-semibold break-words text-n-slate-12">
+          <dd
+            class="m-0 text-base sm:text-lg font-semibold break-words text-n-slate-12"
+          >
             {{ caixa.name }}
           </dd>
         </div>
-        <div class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1">
+        <div
+          class="flex flex-col gap-0.5 px-4 py-2 sm:gap-1 sm:p-4 sm:rounded-2xl sm:bg-n-alpha-1"
+        >
           <dt class="text-sm text-n-slate-11">{{ tp('RESUMO.EMAIL') }}</dt>
-          <dd class="m-0 text-lg font-semibold break-all text-n-slate-12">
+          <dd
+            class="m-0 text-base sm:text-lg font-semibold break-all text-n-slate-12"
+          >
             {{ endereco }}
           </dd>
         </div>
         <div
           v-if="quemAtende"
-          class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1"
+          class="flex flex-col gap-0.5 px-4 py-2 sm:gap-1 sm:p-4 sm:rounded-2xl sm:bg-n-alpha-1"
           data-quem
         >
           <dt class="text-sm text-n-slate-11">{{ tp('RESUMO.QUEM') }}</dt>
-          <dd class="m-0 text-lg font-semibold break-words text-n-slate-12">
+          <dd
+            class="m-0 text-base sm:text-lg font-semibold break-words text-n-slate-12"
+          >
             {{ quemAtende }}
           </dd>
         </div>

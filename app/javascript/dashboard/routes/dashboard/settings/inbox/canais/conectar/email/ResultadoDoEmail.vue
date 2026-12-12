@@ -260,7 +260,7 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
           v-model="destino"
           data-campo="destino"
           type="email"
-          class="flex-1"
+          class="[&>p]:!text-sm flex-1"
           custom-input-class="!h-12 !text-base"
           wrap-message
           :label="$t('CONECTAR_EMAIL.REPASSA.CAMPO')"

@@ -321,6 +321,7 @@ const previaDoPedido = computed(() =>
         data-campo="client-id"
         custom-input-class="!h-12 !text-base font-mono"
         wrap-message
+        class="[&>p]:!text-sm"
         :label="tm('M2.ID')"
         :message="idErrado ? tm('M2.ERRADO') : tm('M2.FORMATO')"
         :message-type="idErrado ? 'error' : 'info'"
@@ -330,6 +331,7 @@ const previaDoPedido = computed(() =>
         data-campo="tenant-id"
         custom-input-class="!h-12 !text-base font-mono"
         wrap-message
+        class="[&>p]:!text-sm"
         :label="tm('M2.DIRETORIO')"
         :message="diretorioErrado ? tm('M2.ERRADO') : tm('M2.FORMATO')"
         :message-type="diretorioErrado ? 'error' : 'info'"
@@ -400,6 +402,7 @@ const previaDoPedido = computed(() =>
         type="password"
         custom-input-class="!h-12 !text-base font-mono"
         wrap-message
+        class="[&>p]:!text-sm"
         :label="tm('M3.SEGREDO')"
         :message="
           pareceId
