@@ -842,7 +842,7 @@ module Autonomia
         # desligado, conversa movida de caixa) — em qualquer um desses casos NÃO posta.
         # Guarda quem a releitura achou (@quem_responde_agora), para o silêncio dizer se foi pessoa ou outro dono.
         def still_eligible?
-          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload, iniciado_em: iniciado_em)
+          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload, iniciado_em: method(:iniciado_em))
           @quem_responde_agora.present? && @quem_responde_agora.id == @agent_inbox.id
         end
 

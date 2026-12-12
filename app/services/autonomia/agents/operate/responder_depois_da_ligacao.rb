@@ -14,6 +14,12 @@
 class Autonomia::Agents::Operate::ResponderDepoisDaLigacao < Autonomia::Agents::Operate::ResponderAoEvento
   private
 
+  # O que chegou durante a ligação são mensagens do cliente: pedido novo, como no turno dele. O evento daqui não tem
+  # execução, e o agente pausado ou bloqueado não fala (#3719, decisão 16).
+  def iniciado_em
+    nil
+  end
+
   def delivery
     @delivery ||= ::Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: @agent_inbox,
                                                            evento: @evento.tipo, marca_do_evento: @evento.marca)

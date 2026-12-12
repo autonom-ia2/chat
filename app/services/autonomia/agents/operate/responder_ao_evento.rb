@@ -51,7 +51,7 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
 
   # A execução nasceu antes da pausa ou do bloqueio: o desfecho dela ainda sai (#3719, decisão 16).
   def iniciado_em
-    @evento.run.created_at
+    @evento.run&.created_at
   end
 
   def silencio(motivo)

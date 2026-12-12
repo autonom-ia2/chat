@@ -223,10 +223,13 @@ RSpec.describe 'Agente de Cotação cobrado' do # rubocop:disable RSpec/Describe
   # cobrados"), pela `Insurance::Liberacao` e pelo `Insurance::Config`. Um escritor novo (job, rake, API da conta)
   # liberaria ou bloquearia a Cotação sem o plano saber: falha aqui até alguém revisar.
   it 'só o super admin escreve a marca e o bloqueio da Cotação' do
+    # A ESCRITA das chaves da Cotação (a chave num hash, pelo nome ou pela constante) e os escritores dela. Ler a chave
+    # (payload da conta, contas atuais) e gravar as chaves de outro módulo em internal_attributes não entram.
+    chaves = %w[autonomia_insurance_enabled autonomia_insurance_bloqueada autonomia_insurance_bloqueios]
     escritas = ['Insurance::Config.enable_for!', 'Insurance::Config.disable_for!', 'Insurance::Config.bloquear!',
-                'Insurance::Config.desbloquear!', 'Insurance::Liberacao.mudar!', 'INTERNAL_ATTR_KEY =>', 'BLOQUEADA_KEY =>', 'BLOQUEIOS_KEY =>',
-                "'autonomia_insurance_enabled'", '"autonomia_insurance_enabled"', "'autonomia_insurance_bloqueada",
-                '"autonomia_insurance_bloqueada']
+                'Insurance::Config.desbloquear!', 'Insurance::Liberacao.mudar!',
+                *%w[INTERNAL_ATTR_KEY BLOQUEADA_KEY BLOQUEIOS_KEY].map { |constante| "Insurance::Config::#{constante} =>" },
+                *chaves.flat_map { |chave| ["'#{chave}' =>", "\"#{chave}\" =>", "#{chave}:"] }]
     conhecidos = %w[
       app/controllers/super_admin/accounts_controller.rb
       app/controllers/super_admin/agentes_cobrados_controller.rb
