@@ -275,6 +275,15 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       depois.falta_enviar!(call)
       expect(reagendados).to be_empty
     end
+
+    it 'a ligação que caiu sem crédito não é pedida de novo (o turno não fala nela)' do
+      call.merge_meta!(Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito')
+      depois.new(call).marcar!('nada_a_dizer')
+      resumo_com_falta
+
+      depois.falta_enviar!(call)
+      expect(reagendados).to be_empty
+    end
   end
 
   describe 'a ligação caiu' do

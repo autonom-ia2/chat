@@ -56,7 +56,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   # novo. O que ainda vai rodar lê o mesmo resumo; o que já falou não fala de novo.
   def self.falta_enviar!(call)
     depois = new(call)
-    pedir(call) if depois.falta_enviar && depois.agent && depois.estado == 'nada_a_dizer'
+    pedir(call) if depois.falta_enviar && depois.agent && depois.estado == 'nada_a_dizer' && depois.tem_o_que_dizer?
   end
 
   def initialize(call)
