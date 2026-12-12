@@ -416,7 +416,7 @@ RSpec.describe Crm::Ai::Ligacoes do
           attr_accessor :contexto
         end.new
         executor.contexto = instance_double(Autonomia::Automacao::Contexto, conversa: conversation)
-        recebidas = Autonomia::Automacao::Resposta.allocate.send(:do_cliente, contact, admin)
+        recebidas = Autonomia::Automacao::Resposta.do_cliente(contact, admin)
 
         expect(executor.send(:cliente_esperando_resposta?, { 'tipo' => 'mensagem' })).to be(false)
         expect(recebidas).to be_empty
