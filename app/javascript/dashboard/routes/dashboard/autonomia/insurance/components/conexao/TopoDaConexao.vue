@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
+import SenhaNova from './SenhaNova.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
+import { usePedirAjuda } from './usePedirAjuda';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
 import PassoSemProduto from './PassoSemProduto.vue';
 import AvisoDeRecusa from './AvisoDeRecusa.vue';
@@ -16,15 +18,21 @@ import AvisoDeRecusa from './AvisoDeRecusa.vue';
 // problema vem aqui, com "Abrir de novo" e, na segunda vez, o suporte.
 // Nas telas que este PR ainda não desenhou (`antiga`), o topo fica com a frase neutra da casca.
 const { t } = useI18n();
-const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 // Escolher o canal do agente é na página dele, que pede a permissão de agentes.
 const canManageAgents = useCanManage('autonomia_manage');
 
-const { conexao, agente, falhas, situacaoDoAgente, telaPara, carregar } =
-  useConexaoDaCotacao();
+const {
+  conexao,
+  agente,
+  falhas,
+  situacaoDoAgente,
+  senhaAceita,
+  telaPara,
+  carregar,
+} = useConexaoDaCotacao();
 
 const tela = computed(() => telaPara(canManage.value));
 // #3703 PR 4: a pronta com alerta. Recusa ou produto sem seguradora mudam o selo (o corpo diz o que fazer); nenhum
@@ -35,13 +43,23 @@ const { comAlerta, semProduto, produtosQueCotam, cotaDeFato, recusaNoTopo } =
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
+// #3703 PR 2 — "{agente} parou de cotar" só quando ele estava cotando; agente pausado ou sem canal não volta a cotar
+// com a senha nova, e a frase fala da conexão.
+const cotando = computed(() => situacaoDoAgente.value === 'cotando');
 
 const frase = computed(() => {
   switch (tela.value) {
     case 'nao_abriu':
       return t(`${NS}.TOPO.NAO_ABRIU`);
     case 'primeira':
+    case 'senha_primeira':
       return t(`${NS}.TOPO.PRIMEIRA`);
+    case 'senha_recusada':
+      return cotando.value
+        ? t(`${NS}.TOPO.PAROU`, { agente: nome.value })
+        : t(`${NS}.TOPO.PAROU_SEM_AGENTE`);
+    case 'conferindo_senha':
+      return t(`${NS}.TOPO.CONFERINDO_SENHA`);
     case 'conectando':
       return t(`${NS}.TOPO.CONECTANDO`);
     case 'pronta': {
@@ -65,10 +83,20 @@ const frase = computed(() => {
 });
 
 const linha = computed(() => {
-  if (tela.value === 'primeira') return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
+  if (['primeira', 'senha_primeira'].includes(tela.value)) {
+    return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
+  }
   // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão". Na `antiga` também: o topo
   // fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
-  if (['conectando', 'pronta', 'antiga'].includes(tela.value)) {
+  if (
+    [
+      'conectando',
+      'pronta',
+      'antiga',
+      'senha_recusada',
+      'conferindo_senha',
+    ].includes(tela.value)
+  ) {
     return [conexao.value?.external_account_label];
   }
   return [];
@@ -77,6 +105,12 @@ const linha = computed(() => {
 const selo = computed(() => {
   if (tela.value === 'conectando') {
     return { texto: t(`${NS}.SELO.CONECTANDO`), tom: 'neutro' };
+  }
+  if (tela.value === 'senha_recusada') {
+    return { texto: t(`${NS}.SELO.PARADO`), tom: 'mal' };
+  }
+  if (tela.value === 'conferindo_senha') {
+    return { texto: t(`${NS}.SELO.CONFERINDO`), tom: 'neutro' };
   }
   if (tela.value !== 'pronta') return null;
   if (semProduto.value) {
@@ -93,11 +127,7 @@ const selo = computed(() => {
 });
 
 // A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
-const pedirAjuda = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
+const pedirAjuda = usePedirAjuda();
 
 // O passo que falta para o agente cotar, com a conexão pronta.
 const irParaOAgente = () =>
@@ -147,6 +177,13 @@ const passo = computed(() => {
       return null;
   }
 });
+
+// A senha nova foi aceita nesta visita: o aviso verde fica até a pessoa sair da página. Se ainda falta um passo para
+// o agente cotar, o passo vem antes: é o que a pessoa precisa fazer agora. Com uma seguradora recusando (PR 4), o aviso
+// dela vem no lugar, e é ele que confirma a senha nova (`senha-aceita`).
+const senhaOk = computed(
+  () => tela.value === 'pronta' && senhaAceita.value && !passo.value
+);
 </script>
 
 <template>
@@ -206,6 +243,9 @@ const passo = computed(() => {
         </div>
       </div>
     </template>
+    <template v-else-if="tela === 'senha_recusada'" #destaque>
+      <SenhaNova :agente="cotando ? nome : ''" />
+    </template>
     <template v-else-if="tela === 'pronta' && semProduto" #destaque>
       <PassoSemProduto />
     </template>
@@ -233,7 +273,33 @@ const passo = computed(() => {
       </div>
     </template>
     <template v-else-if="tela === 'pronta' && recusaNoTopo" #destaque>
-      <AvisoDeRecusa no-topo />
+      <AvisoDeRecusa no-topo :senha-aceita="senhaAceita" />
+    </template>
+    <template v-else-if="senhaOk" #destaque>
+      <div
+        data-senha-ok
+        role="status"
+        class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 text-n-slate-12"
+      >
+        <span
+          aria-hidden="true"
+          class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-teal-3 text-n-teal-11"
+        >
+          <span class="i-lucide-check size-5" />
+        </span>
+        <div class="flex flex-col gap-1 min-w-0">
+          <p class="m-0 text-base font-semibold">
+            {{
+              cotando
+                ? t(`${NS}.SENHA.OK.TITULO`, { agente: nome })
+                : t(`${NS}.SENHA.OK.TITULO_SEM_AGENTE`)
+            }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ t(`${NS}.SENHA.OK.TEXTO`) }}
+          </p>
+        </div>
+      </div>
     </template>
   </TopoDaCotacao>
 </template>
