@@ -97,6 +97,24 @@ RSpec.describe 'Autonomia quem_atende API', type: :request do
     end
   end
 
+  # #3669: a parte "Horário e mensagens" do canal diz se o agente que atende primeiro segue o horário da equipe.
+  it 'says when the platform agent that answers first responds, always by default' do
+    porta = vincular!('Clara', 'porta')
+    vincular!('Ana', 'area').agent.update!(response_window: 'outside_business_hours')
+
+    expect(ler['quando_primeiro']).to eq('always')
+
+    porta.agent.update!(response_window: 'business_hours')
+    expect(ler['quando_primeiro']).to eq('business_hours')
+  end
+
+  it 'has no answer time without a platform agent answering first' do
+    bot = create(:agent_bot, account: account, name: 'Automação', outgoing_url: 'https://automacao.example.com/hook')
+    AgentBotInbox.create!(inbox: inbox, agent_bot: bot, account: account)
+
+    expect(ler['quando_primeiro']).to be_nil
+  end
+
   it 'answers an empty list for an inbox without platform agents, with no feature flag on' do
     expect(account.feature_enabled?('autonomia_agents_journey')).to be(false)
 

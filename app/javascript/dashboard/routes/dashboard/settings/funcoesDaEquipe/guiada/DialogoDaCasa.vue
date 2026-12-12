@@ -31,6 +31,9 @@ const props = defineProps({
   focoDeReserva: { type: String, default: '' },
   // Seletor, dentro do diálogo, do campo que recebe o foco quando ele é aberto de novo já aberto (o destino do apagar).
   focoAoReabrir: { type: String, default: '' },
+  // O seguro é o botão cheio (azul) e a ação, só texto: quando a ação perde trabalho e ficar é o caminho certo
+  // ("Ficar e salvar" contra "Sair sem salvar", #3669).
+  seguroPrincipal: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['seguro', 'acao']);
@@ -50,7 +53,12 @@ const ESTILO = {
   destrutivo: { icone: 'i-lucide-trash-2', tom: 'bg-n-ruby-3 text-n-ruby-11' },
   aviso: { icone: 'i-lucide-info', tom: 'bg-n-alpha-2 text-n-slate-11' },
 };
-const estilo = computed(() => ESTILO[props.tipo]);
+// Com o seguro como principal, o ícone avisa (âmbar) em vez de alarmar (ruby): ficar é o caminho certo.
+const estilo = computed(() =>
+  props.seguroPrincipal && props.tipo === 'destrutivo'
+    ? { ...ESTILO.destrutivo, tom: 'bg-n-amber-3 text-n-amber-11' }
+    : ESTILO[props.tipo]
+);
 
 const focarTitulo = () => cabecalho.value?.focus();
 
@@ -167,8 +175,8 @@ defineExpose({ abrir, fechar, focarTitulo });
             type="button"
             :label="seguro"
             :disabled="ocupado"
-            slate
-            faded
+            :color="seguroPrincipal ? 'blue' : 'slate'"
+            :variant="seguroPrincipal ? 'solid' : 'faded'"
             class="max-sm:w-full max-sm:!h-12 min-h-11"
             @click="escolher('seguro')"
           />
@@ -178,6 +186,7 @@ defineExpose({ abrir, fechar, focarTitulo });
             type="button"
             :label="ocupado && acaoOcupada ? acaoOcupada : acao"
             :color="destrutivo ? 'ruby' : 'blue'"
+            :variant="seguroPrincipal ? 'ghost' : undefined"
             :disabled="acaoDesabilitada || ocupado"
             :aria-busy="ocupado || undefined"
             class="max-sm:w-full max-sm:!h-12 min-h-11"

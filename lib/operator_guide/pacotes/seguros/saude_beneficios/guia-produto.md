@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (323 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (325 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -71,6 +71,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - leitura: caixas
 - nav_target: `settings_inbox_show`
 
+### Mudar nome e foto do canal, o que fazer quando o cliente escreve de novo, ou apagar o canal
+- intent: Como mudo o nome ou a foto do canal?; Quando o cliente escreve de novo, abre conversa nova ou continua a mesma?; Como escolho o nome que o cliente vê nas respostas do chat do site ou do e-mail?; Como ligo a central de ajuda no chat do site?; Onde ficam os códigos e endereços técnicos do canal?; Como apago um canal?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal > Mais ajustes
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- pre_requisitos: canal já criado; mudar e apagar pedem editar Caixas de entrada; o endereço da API pede integrações e trocar o segredo pede tokens
+- passos: 1. Abra o canal e escolha Mais ajustes no menu (no celular, nas pílulas); 2. Em Nome e foto, troque o nome ou a foto e toque em Salvar; 3. Em Quando o cliente escreve de novo, escolha Começar uma conversa nova ou Continuar a mesma conversa: salva na hora, com Desfazer; 4. No chat do site e no e-mail, escolha o nome que o cliente vê nas respostas e, no site, a central de ajuda; 5. Códigos, endereços e contas ligadas ficam recolhidos em Para quem cuida da tecnologia; 6. Para apagar, toque em Apagar o canal e confirme na janela.
+- gotchas: só com a flag canal_conectado_novo; desligada, isso fica nas abas Configurações e Configuração de sempre; a saudação fica em Horário e mensagens e a aparência do chat do site em No seu site; o nome do canal só a equipe vê no WhatsApp, Instagram, Facebook e Telegram (o cliente vê o nome do perfil); se não der para salvar, o que a pessoa mudou continua na tela com Tentar de novo, e da segunda falha em diante aparece o pedido de ajuda à equipe; quem só pode ver lê tudo, sem salvar nem apagar; no WhatsApp do celular, antes de apagar a tela oferece trocar de celular ou de número; apagar tira as conversas do canal do painel, os contatos continuam; os códigos da conta na Meta só aparecem para o administrador; links antigos da aba `configuration` abrem Mais ajustes com a parte técnica aberta.
+- leitura: caixas
+- nav_target: `settings_inbox_show`
+
 ### Atender ligação do WhatsApp pelo painel
 - intent: Dá para atender a ligação do WhatsApp pelo computador?; Como ligo as ligações no painel?; Por que a ligação não toca no painel?; O que acontece se eu não atender a ligação no painel?
 - onde_fica: Configurações > Canais de atendimento > abrir a caixa do WhatsApp conectada por QR Code > Ligações (na tela de abas, aba Ligações). No WhatsApp oficial com o celular conectado (coexistência): abrir o canal > Depois de 24 horas > Atender ligações, logo abaixo do celular conectado
@@ -121,6 +132,18 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: caixa criada
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Horario de atendimento; 3. Ligue o horário de atendimento do canal e escreva a mensagem para quem chamar fora do horário; 4. Marque os dias e escolha as horas de abrir e fechar (ou o dia todo); 5. Salve o horário.
 - gotchas: a mensagem de fora do horário segue este horário; nas contas com o horário único (#1619), o agente de IA que atende "só no horário" e os prazos do SLA também usam este horário, no fuso da conta (que se muda em Configurações > Conta, só administrador), e a tela não tem campo de fuso; nas demais contas, a caixa usa o fuso escolhido nesta tela (a caixa herda o fuso da conta ao ser criada, e a tela mostra o fuso salvo, inclusive UTC), e o calendário de caixa do CRM SLA, se existir, vale antes deste horário para a IA e o SLA; sem horário ligado, o agente de IA atende a qualquer hora e o prazo do SLA conta o tempo corrido; cada dia tem uma faixa só, que fecha no máximo às 23:59.
+- leitura: horario
+- nav_target: `settings_inbox_show`
+
+### Ajustar o horário e as mensagens automáticas de um canal (parte Horário e mensagens)
+- intent: Onde mudo o horário deste canal?; Como ligo a mensagem de boas-vindas?; Como mudo a mensagem de fora do horário?; Como ligo a pesquisa de satisfação?; O que o cliente recebe quando chama fora do horário?; Por que a mensagem de fora do horário está travada?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal > Horário e mensagens
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- perfil: ver: quem abre o canal; mudar: administrador ou função com Caixas de entrada em Editar (inbox_manage); quem só vê enxerga tudo travado e o nome de quem pode mudar
+- pre_requisitos: a tela nova do canal ligada na conta (flag canal_conectado_novo); para a pesquisa no WhatsApp oficial, a Meta aprovar o modelo
+- passos: 1. Abra o canal e entre em Horário e mensagens; 2. Em Horário da equipe, o topo diz o horário de agora (por exemplo, Seg a Sex, 9h às 18h · Sáb e Dom fechados); toque num atalho (Comercial, Todos os dias, 24 horas) e ele já vale; 3. Para um dia diferente, toque em Personalizar (Ajustar por dia), mude os dias e toque em Salvar horário (o link copia o horário do primeiro dia para os outros dias abertos); 4. Em Mensagens automáticas, ligue ou desligue Boas-vindas, Fora do horário e Pesquisa de satisfação; ligada, o balão mostra a mensagem como o cliente vê; 5. Toque em Editar a mensagem para mudar o texto e salve no botão do cartão.
+- gotchas: os atalhos e as chaves salvam na hora e mostram Salvo com Desfazer; texto e dias só salvam no botão; 24 horas é o canal sem horário (os dias ficam guardados para quando escolher outro atalho); Fora do horário não liga com 24 horas (no lugar da chave aparece Não vale com 24 horas, e o link Escolher um horário leva aos atalhos); desligar Fora do horário guarda o texto para quando ligar de novo; quando o agente de IA atende primeiro, a tela diz se ele responde a qualquer hora ou só no horário (isso se muda no agente); a pesquisa no WhatsApp oficial vai como modelo da Meta, que precisa de aprovação, e a tela diz em que pé está; no site ela aparece no chat (carinhas ou estrelas), nos outros canais vai como link; a pesquisa pode ir em todas as conversas ou só nas que têm (ou não têm) certas etiquetas; o fuso é o da conta e se muda em Configurações > Conta (só administrador); com a tela nova desligada, valem as abas Horário de atendimento, Configurações (saudação) e CSAT.
 - leitura: horario
 - nav_target: `settings_inbox_show`
 
@@ -1685,15 +1708,15 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gotchas: CSAT e enviado uma vez por conversa; em canais WhatsApp a tela cria/atualiza template dedicado e mostra status de aprovacao; alterar template existente pode pedir confirmacao; se a regra por etiqueta nao bater, a pesquisa nao e enviada.
 - nav_target: `settings_inbox_show`
 
-### Configurar widget do site
-- intent: Como configuro o live-chat do site?; Onde altero cor e texto do widget?; Como ativo formulario pre-chat?; Onde pego o script do widget?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Sidebar > Configuracoes > Caixas de entrada > caixa de website/live-chat
+### Colocar o chat no site e ajustar como ele aparece
+- intent: Como coloco o chat no meu site?; Onde pego o código do chat do site?; Como mando o código para quem cuida do site?; Onde altero cor e texto do chat do site?; Como ativo o formulário de antes de conversar (pre-chat)?; Como peço nome, e-mail ou telefone antes da conversa?; Como mudo o botão do chat de lado?
+- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o chat do site > No seu site. Na tela de abas (sem a flag canal_conectado_novo): Configurações > Caixas de entrada > caixa de website > abas Configurações e Formulário Chat Pré
 - rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
-- perfil: somente `administrator`. Se o perfil nao puder, diga que editar widget, pre-chat, disponibilidade e dominio permitido exige administrador da conta.
-- pre_requisitos: caixa do tipo Website/live-chat ja criada; para criar uma nova, use `settings_inbox_new`
-- passos: 1. Abra Configuracoes > Caixas de entrada e selecione a caixa de website; 2. Em Configuracoes, ajuste nome, titulo, tagline, cor, posicao/tipo do bubble, saudacao e recursos do widget; 3. Em Pre-chat, habilite o formulario e escolha campos; 4. Em Horario de atendimento, configure disponibilidade; 5. Em Configuracao, revise HMAC, dominios permitidos e acesso mobile quando aplicavel.
-- gotchas: as abas de widget so aparecem para caixas web widget; restringir dominios bloqueia embeds fora da lista; mobile apps podem precisar da opcao de webview; o script aparece no final da criacao e tambem no preview/configuracao da caixa.
+- perfil: mudar pede administrador ou função com Caixas de entrada em Editar; quem só vê lê tudo com os controles travados e ainda copia e manda o código.
+- pre_requisitos: canal do tipo chat do site já criado; para criar um novo, use `settings_inbox_new`
+- passos: 1. Abra o chat do site e escolha No seu site no menu à esquerda (no celular, nas pílulas); 2. No topo, em Colocar o chat no seu site, toque em Mandar pelo WhatsApp: o seu WhatsApp abre com a mensagem e o código prontos, e você escolhe quem cuida do site e toca em Enviar; também dá para Copiar código ou Mandar por e-mail; 3. Para conferir, toque em Abrir meu site e veja o botão do chat no canto; 4. Em Como o chat aparece, toque numa cor; para mudar o título e a frase, toque em Mudar o texto (salvam ao sair do campo, com Desfazer); o tempo de resposta fica recolhido logo abaixo; 5. Em O que o cliente pode fazer no chat, ligue ou desligue arquivos, emojis e encerrar a conversa (salvam na hora); as outras ficam em Mais opções; 6. Ligue Perguntar antes de conversar; para escolher quais perguntas aparecem, a mensagem, se são obrigatórias e a ordem, toque em Ajustar as perguntas e depois em Salvar perguntas.
+- gotchas: a tela não sabe se o código já está no site: para conferir, abra o site e veja se o botão do chat aparece no canto; o lado do botão, o jeito (só o botão ou com texto) e o texto do botão (em Ajustes do código, no fim do primeiro cartão, junto com o endereço do site) vão escritos no próprio código e ficam guardados só neste navegador, então depois de mudar é preciso mandar o código de novo (a tela avisa e traz o botão Mandar o código de novo, e a prévia marca que no site o botão só muda com o código novo); a mensagem para quem cuida do site abre o e-mail ou o WhatsApp de quem está usando, e a plataforma não envia nada sozinha; quando as perguntas ainda estão com o texto padrão em inglês, a tela avisa e o botão Deixar em português salva o texto em português num toque; campos personalizados de contato ou conversa aparecem no fim da lista das perguntas, e o link Criar pergunta nova abre a lista de informações do cliente em outra aba, sem perder o que já foi escrito; sair da parte com título, frase ou perguntas sem salvar pergunta antes (Salvar e sair, Sair sem salvar ou Continuar aqui); Continuar por e-mail só aparece com o e-mail de entrada ligado na conta; HMAC, domínios permitidos e abrir dentro de aplicativo ficam em Mais ajustes; com a flag desligada vale a tela de abas de sempre.
 - nav_target: `settings_inbox_show`
 
 ### Gerenciar agentes de outro sistema (agent bots)
