@@ -75,26 +75,12 @@ const estado = computed(() => {
     : textoDaChave.value;
 });
 
-const doCelularLaEmCima = computed(
-  () => props.motivo === 'hibrido_desconectado'
+// Por que não está pronta, no desenho da tela nova: a nossa equipe resolve (com o pedido de ajuda).
+const textoDaPendencia = computed(() =>
+  props.motivo === 'conta_sem_motor_proprio'
+    ? tx('NOVA.MOTIVO_CONTA_SEM_MOTOR_PROPRIO')
+    : tx('NOVA.MOTIVO_MOTOR_SEM_LIGACOES')
 );
-// Por que não está pronta, no desenho da tela nova: o celular daqui (com o passo) ou a nossa equipe (com o pedido de ajuda).
-const pendencia = computed(() => {
-  if (props.motivo === 'hibrido_desconectado') {
-    return {
-      titulo: tx('NOVA.DESCONECTADO_TITULO'),
-      texto: tx('NOVA.DESCONECTADO_TEXTO'),
-    };
-  }
-  return {
-    titulo: tx('NOVA.PENDENTE_TITULO'),
-    texto:
-      props.motivo === 'conta_sem_motor_proprio'
-        ? tx('NOVA.MOTIVO_CONTA_SEM_MOTOR_PROPRIO')
-        : tx('NOVA.MOTIVO_MOTOR_SEM_LIGACOES'),
-    ajuda: true,
-  };
-});
 
 const trabalhando = computed(() =>
   ['ligando', 'desligando', 'trocando'].includes(props.situacao)
@@ -178,6 +164,23 @@ const aoSair = () => {
       />
     </FrenteDaParte>
 
+    <!-- #3748: o celular desconectou. O quadro âmbar lá em cima já diz isso e tem o botão de conectar: aqui fica o
+    texto simples, sem um segundo quadro para a mesma causa. -->
+    <FrenteDaParte
+      v-else-if="!disponivel && motivo === 'hibrido_desconectado'"
+      id="ligacoes-desconectado"
+      data-ligacoes-motivo
+      icone="i-lucide-phone"
+      :titulo="titulo"
+      :texto="tx('NOVA.DESCONECTADO_TITULO')"
+      sem-chave
+    >
+      <p class="m-0 text-sm text-n-slate-11">
+        {{ tx('NOVA.DESCONECTADO_TEXTO') }}
+      </p>
+      <p class="m-0 text-sm text-n-slate-11">{{ tx('NOVA.ENQUANTO_ISSO') }}</p>
+    </FrenteDaParte>
+
     <FrenteDaParte
       v-else-if="!disponivel"
       id="ligacoes-pendente"
@@ -187,15 +190,15 @@ const aoSair = () => {
     >
       <AvisoDaJornada
         data-ligacoes-motivo
-        :tom="doCelularLaEmCima ? 'ambar' : 'azul'"
-        :icone="doCelularLaEmCima ? 'i-lucide-smartphone' : 'i-lucide-clock-3'"
-        :titulo="pendencia.titulo"
-        :texto="pendencia.texto"
+        tom="azul"
+        icone="i-lucide-clock-3"
+        :titulo="tx('NOVA.PENDENTE_TITULO')"
+        :texto="textoDaPendencia"
       >
         <p class="m-0 text-sm text-n-slate-11">
           {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
         </p>
-        <template v-if="pendencia.ajuda" #rodape>
+        <template #rodape>
           <PedirAjudaAEquipe
             motivo="PENDENTE"
             prefixo="LIGACAO_NO_PAINEL.CAIXA.AJUDA"
@@ -286,7 +289,7 @@ const aoSair = () => {
         {{ tx('NOVA.SO_VER') }}
       </p>
       <LigacoesSoNoCelular
-        v-if="hibrido && !outraCaixa"
+        v-if="hibrido && !outraCaixa && situacao !== 'erro'"
         :pode-mudar="podeMudar"
         :inbox="inbox"
       />

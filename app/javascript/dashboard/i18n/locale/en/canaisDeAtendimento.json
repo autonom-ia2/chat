@@ -1150,7 +1150,7 @@
         "depois-de-24-horas": {
           "NOME": "After 24 hours",
           "DESCRICAO": "Reply from the phone",
-          "DESCRICAO_COM_LIGACOES": "Replies and calls from the phone"
+          "DESCRICAO_COM_LIGACOES": "Replies from the phone and calls in the dashboard"
         },
         "no-seu-site": {
           "NOME": "On your website",

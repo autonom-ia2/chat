@@ -1150,7 +1150,7 @@
         "depois-de-24-horas": {
           "NOME": "Depois de 24 horas",
           "DESCRICAO": "Resposta pelo celular",
-          "DESCRICAO_COM_LIGACOES": "Resposta e ligações pelo celular"
+          "DESCRICAO_COM_LIGACOES": "Resposta pelo celular e ligações pelo painel"
         },
         "no-seu-site": {
           "NOME": "No seu site",

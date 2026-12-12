@@ -20,6 +20,18 @@ describe('LigacoesSoNoCelular (#3748)', () => {
     expect(ajuda.props('motivo')).toBe('TODAS_NO_PAINEL');
   });
 
+  it('a frente é uma linha; o porquê e o caminho abrem num toque', async () => {
+    const wrapper = montar(true);
+    const botao = wrapper.get('[data-por-que]');
+    const recolhido = wrapper.get(`#${botao.attributes('aria-controls')}`);
+    expect(botao.attributes('aria-expanded')).toBe('false');
+    expect(recolhido.element.style.display).toBe('none');
+    await botao.trigger('click');
+    expect(botao.attributes('aria-expanded')).toBe('true');
+    expect(recolhido.element.style.display).toBe('');
+    expect(recolhido.text()).toContain('HIBRIDO.AVISO_TEXTO');
+  });
+
   it('quem só vê: diz quem resolve, sem botão', () => {
     const wrapper = montar(false);
     expect(wrapper.text()).toContain('HIBRIDO.CAMINHO_SO_VER');
