@@ -106,7 +106,7 @@ const copiarRecado = async () => {
             readonly
             rows="3"
             :aria-label="t(`${NS}.SO_VE.TITULO`)"
-            class="w-full px-4 py-3 m-0 text-sm italic border-0 outline-none resize-none rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8 focus-visible:ring-2 focus-visible:ring-n-blue-9"
+            class="w-full px-4 py-3 m-0 text-sm italic border-0 outline-none resize-none min-h-28 rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8 focus-visible:ring-2 focus-visible:ring-n-blue-9"
             :value="t(`${NS}.SO_VE.RECADO`)"
           />
           <p
