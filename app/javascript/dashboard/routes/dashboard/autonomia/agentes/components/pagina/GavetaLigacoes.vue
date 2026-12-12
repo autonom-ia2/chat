@@ -58,7 +58,7 @@ const props = defineProps({
   podeMudar: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['fechar', 'mudar']);
+const emit = defineEmits(['fechar', 'mudar', 'corretora']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -101,6 +101,9 @@ const mudarToques = valor => {
 // O agente contratado fala em nome da corretora dele (#3759). Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
 // Sem o nome da corretora, o contratado não fala empresa nenhuma: nunca a conta (Waha::Ligacoes::Ia::TextoDaSaudacao).
+// A gaveta diz como pôr o nome, com o toque que abre o campo.
+const semCorretora =
+  !!props.agente.contratado && !props.agente.contratado.nome_corretora?.trim();
 const sugestao = () => {
   const empresa = props.agente.contratado
     ? props.agente.contratado.nome_corretora?.trim()
@@ -109,9 +112,9 @@ const sugestao = () => {
     ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
-// Até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto. A ligação já
-// fala o padrão no lugar dele (Waha::Ligacoes::Ia::TextoDaSaudacao); a gaveta mostra o mesmo. Só a
-// sugestão exata, nos dois idiomas do painel, como na ligação: o texto escrito à mão continua valendo.
+// Até o #3797 o contratado recebia a sugestão antiga (SAUDACAO_ANTIGA) com o nome da conta, e quem salvou sem mexer
+// gravou esse texto. A ligação já fala o padrão no lugar dele (Waha::Ligacoes::Ia::TextoDaSaudacao); a gaveta mostra o
+// mesmo. Só a sugestão exata, nos dois idiomas do painel, como na ligação: o texto escrito à mão continua valendo.
 const espacosUnicos = texto =>
   (texto || '').trim().split(' ').filter(Boolean).join(' ');
 const sugestaoComAConta = () => {
@@ -124,7 +127,7 @@ const sugestaoComAConta = () => {
       gravada ===
       espacosUnicos(
         t(
-          `${NS}.SAUDACAO_PADRAO`,
+          `${NS}.SAUDACAO_ANTIGA`,
           { nome: props.nome, empresa: conta },
           { locale }
         )
@@ -486,6 +489,27 @@ const CONTADOR =
         <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
+        <I18nT
+          v-if="semCorretora"
+          :keypath="`${NS}.SEM_CORRETORA`"
+          tag="p"
+          scope="global"
+          data-sem-corretora
+          class="m-0 text-sm text-n-slate-11"
+        >
+          <template #nome>{{ nome }}</template>
+          <template #acao>
+            <!-- Mesmo link em linha do da voz: a área de toque de 44 px vem do ::after. -->
+            <button
+              data-ir-corretora
+              type="button"
+              class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
+              @click="emit('corretora')"
+            >
+              {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
+            </button>
+          </template>
+        </I18nT>
       </section>
 
       <section

@@ -2279,13 +2279,16 @@
             "MENOS_UM": "One ring less",
             "MAIS_UM": "One ring more",
             "SAUDACAO": "What {nome} says when answering",
-            "SAUDACAO_DICA": "If left blank, {nome} says the sample sentence. After that, {nome} talks as usual.",
+            "SAUDACAO_DICA": "{nome} says this right after answering, then talks as usual. You can write it your own way.",
+            "SEM_CORRETORA": "For {nome} to say the brokerage's name when answering, {acao}.",
+            "SEM_CORRETORA_ACAO": "write the brokerage's name",
             "DEPOIS_TITULO": "After the call",
             "DEPOIS_ROTULO": "What {nome} does after the call",
             "ESCREVE_DEPOIS_TITULO": "Send what was agreed on WhatsApp",
             "ESCREVE_DEPOIS_TEXTO": "When the call ends, {nome} sends a short message with what was agreed. If the call drops, {nome} asks the customer to continue by message. Everything shows in the conversation.",
             "DEPOIS_DICA": "Even when unchecked, {nome} sends right away anything the customer asks for in writing and, at the end, replies to what they wrote during the call.",
-            "SAUDACAO_PADRAO": "Hi! This is {nome}, from {empresa}. How can I help?",
+            "SAUDACAO_PADRAO": "{empresa}, {nome} speaking. How can I help?",
+            "SAUDACAO_ANTIGA": "Hi! This is {nome}, from {empresa}. How can I help?",
             "SAUDACAO_SEM_EMPRESA": "Hi! This is {nome}. How can I help?",
             "VOZ_FEMININA": "Female voice",
             "VOZ_MASCULINA": "Male voice",
@@ -4765,6 +4768,7 @@
         },
         "CORRETORA": {
           "ROTULO": "Brokerage name",
+          "AJUDA": "The way you say it on the phone, without \"Ltd.\" E.g.: Silva Insurance.",
           "ERRO": "Write the brokerage's name."
         },
         "SOBRE": {

@@ -1410,6 +1410,7 @@ const tirarPergunta = id => {
         :ligacoes="ligacoes"
         :pode-mudar="podeMudar"
         @mudar="mudarDaGaveta"
+        @corretora="abrirDoContratado('falar')"
         @fechar="fechar"
       />
       <GavetaAgenda

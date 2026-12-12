@@ -194,9 +194,9 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
                                            config: { 'contratado' => marca })
 
-    expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to include('Bia, de Corretora Exemplo')
+    expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
     expect(described_class.new(call, criar_principal(account, nome: 'Ana'), 'chave-de-teste').saudacao)
-      .to include("Ana, de #{account.name}")
+      .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
   end
 
   # #3759: até o #3797 a página sugeria ao contratado a saudação com o nome da conta, e quem salvou sem mexer gravou esse
@@ -211,8 +211,8 @@ describe Waha::Ligacoes::Ia::Ligacao do
     end
 
     expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?"))
-      .to eq('Oi! Aqui é Bia, de Corretora Exemplo. Em que posso ajudar?')
-    expect(saudacao.call(bia, "Hi! This is Bia, from #{account.name}. How can I help?")).to include('de Corretora Exemplo')
+      .to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, "Hi! This is Bia, from #{account.name}. How can I help?")).to include('Corretora Exemplo, Bia falando')
     # O texto escrito à mão, com o começo e o fim da sugestão, continua valendo.
     personalizada = "Oi! Aqui é Bia, sua consultora de seguros, de #{account.name}. Em que posso ajudar?"
     expect(saudacao.call(bia, personalizada)).to eq(personalizada)
