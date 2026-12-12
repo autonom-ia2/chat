@@ -3762,7 +3762,7 @@
      "assuntos": [],
      "rotas": [],
      "me_leve_ate_la": {
-      "rota": "automacoes_livre_nova",
+      "rota": "automacoes_lista",
       "destaque": null
      },
      "requer": "automacao_editor",
@@ -3882,7 +3882,7 @@
      "assuntos": [],
      "rotas": [],
      "me_leve_ate_la": {
-      "rota": "automacoes_livre_nova",
+      "rota": "automacoes_lista",
       "destaque": null
      },
      "requer": "automacao_editor",
