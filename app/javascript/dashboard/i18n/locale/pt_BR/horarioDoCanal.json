@@ -106,7 +106,9 @@
       },
       "ERRO": {
         "TITULO": "Não deu para salvar",
+        "TITULO_LIGAR": "Não deu para ligar a pesquisa",
         "TEXTO": "O que você mudou continua aqui. Pode ser a internet.",
+        "LIGAR": "A pergunta continua aqui. Pode ser a internet. Toque em Ligar a pesquisa, logo abaixo.",
         "TENTAR": "Tentar de novo",
         "CHAVE": "Nada mudou: continua como estava. Pode ser a internet.",
         "META": "A Meta não aceitou a pergunta agora. A pesquisa continua como estava. Troque o texto em Editar a mensagem ou peça ajuda ao suporte."
@@ -189,8 +191,8 @@
         },
         "SEPARADOR": " · ",
         "TROCAR": {
-          "TITULO": "Trocar os dias que você mudou?",
-          "TEXTO": "Se usar {atalho}, o que você mudou nos dias e ainda não salvou sai.",
+          "TITULO": "Você mudou os dias e não salvou",
+          "TEXTO": "Se usar {atalho}, ele substitui o que você mudou nos dias.",
           "FICAR": "Ficar com o que mudei",
           "USAR": "Usar {atalho}"
         }
@@ -242,6 +244,7 @@
         "TIRAR_ETIQUETA": "Tirar a etiqueta {etiqueta}",
         "SEM_ETIQUETA": "Escolha ao menos uma etiqueta. Sem etiqueta, a pesquisa vai em todas as conversas.",
         "VAI_PARA_A_META": "Ao salvar, a pergunta nova vai para a Meta aprovar. Até ela aprovar, a pesquisa não vai.",
+        "VAI_PARA_A_META_AO_LIGAR": "Ao ligar, a pergunta vai para a Meta aprovar. Até ela aprovar, a pesquisa não vai.",
         "META": {
           "TITULO": "No WhatsApp, a Meta aprova a pergunta antes",
           "SEM_MODELO": "Quando você ligar, mandamos a pergunta para a Meta, que aprova antes de ela ir.",

@@ -106,7 +106,9 @@
       },
       "ERRO": {
         "TITULO": "Could not save",
+        "TITULO_LIGAR": "Could not turn on the survey",
         "TEXTO": "What you changed is still here. It may be the internet.",
+        "LIGAR": "The question is still here. It may be the internet. Tap Turn on the survey, just below.",
         "TENTAR": "Try again",
         "CHAVE": "Nothing changed: it is as it was. It may be the internet.",
         "META": "Meta did not accept the question right now. The survey is as it was. Change the text in Edit the message or ask support for help."
@@ -189,8 +191,8 @@
         },
         "SEPARADOR": " · ",
         "TROCAR": {
-          "TITULO": "Replace the days you changed?",
-          "TEXTO": "If you use {atalho}, what you changed in the days and did not save goes away.",
+          "TITULO": "You changed the days and did not save",
+          "TEXTO": "If you use {atalho}, it replaces what you changed in the days.",
           "FICAR": "Keep my changes",
           "USAR": "Use {atalho}"
         }
@@ -242,6 +244,7 @@
         "TIRAR_ETIQUETA": "Remove the label {etiqueta}",
         "SEM_ETIQUETA": "Choose at least one label. Without a label, the survey goes to every conversation.",
         "VAI_PARA_A_META": "When you save, the new question goes to Meta for approval. Until Meta approves it, the survey is not sent.",
+        "VAI_PARA_A_META_AO_LIGAR": "When you turn it on, the question goes to Meta for approval. Until Meta approves it, the survey is not sent.",
         "META": {
           "TITULO": "On WhatsApp, Meta approves the question first",
           "SEM_MODELO": "When you turn it on, we send the question to Meta, which approves it before it goes out.",

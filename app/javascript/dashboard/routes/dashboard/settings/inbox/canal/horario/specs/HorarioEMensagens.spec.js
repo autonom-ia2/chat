@@ -443,7 +443,7 @@ describe('HorarioEMensagens', () => {
       // O diálogo vai para o body (Teleport).
       const dialogo = () =>
         [...document.querySelectorAll('dialog')].find(d =>
-          d.textContent.includes('Trocar os dias que você mudou?')
+          d.textContent.includes('Você mudou os dias e não salvou')
         );
       expect(dialogo().textContent).toContain('Se usar Todos os dias');
 
@@ -543,7 +543,7 @@ describe('HorarioEMensagens', () => {
       });
     });
 
-    it('no "Tentar de novo", reusa o modelo que a Meta já recebeu', async () => {
+    it('tocar em "Ligar a pesquisa" de novo, depois da falha, reusa o modelo que a Meta já recebeu', async () => {
       let vez = 0;
       const atualizar = () => {
         vez += 1;
@@ -557,7 +557,9 @@ describe('HorarioEMensagens', () => {
       });
       await flushPromises();
       await ligarPesquisa(wrapper);
-      await wrapper.find('[data-tentar]').trigger('click');
+      await wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-edicao]')
+        .trigger('submit');
       await flushPromises();
 
       const criados = dispatch.mock.calls.filter(
@@ -566,6 +568,75 @@ describe('HorarioEMensagens', () => {
       expect(criados).toHaveLength(1);
       expect(salvos(dispatch)).toHaveLength(2);
       expect(salvos(dispatch)[1].csat_config.template.name).toBe('pesquisa_7');
+    });
+
+    it('dois toques em "Ligar a pesquisa" mandam um modelo só', async () => {
+      let soltar;
+      const { wrapper, dispatch } = montar({
+        inbox: { ...CAIXA, channel_type: 'Channel::Whatsapp' },
+        criar: () =>
+          new Promise(resolve => {
+            soltar = () =>
+              resolve({
+                template: {
+                  name: 'pesquisa_7',
+                  template_id: 'm1',
+                  language: 'pt_BR',
+                  status: 'PENDING',
+                },
+              });
+          }),
+      });
+      await flushPromises();
+      await wrapper
+        .find('[data-pesquisa-de-satisfacao] [data-chave]')
+        .trigger('click');
+      await flushPromises();
+      const edicao = wrapper.find(
+        '[data-pesquisa-de-satisfacao] [data-edicao]'
+      );
+      await edicao.trigger('submit');
+      await edicao.trigger('submit');
+      soltar();
+      await flushPromises();
+      const criados = dispatch.mock.calls.filter(
+        ([acao]) => acao === 'inboxes/createCSATTemplate'
+      );
+      expect(criados).toHaveLength(1);
+      expect(salvos(dispatch)).toHaveLength(1);
+    });
+
+    it('ligar que falhou: o aviso não tem um segundo "Tentar de novo"; tocar em "Ligar a pesquisa" de novo reusa o modelo', async () => {
+      let vez = 0;
+      let tela;
+      const atualizar = dados => {
+        vez += 1;
+        if (vez === 1) return Promise.reject(new Error('rede'));
+        tela.setProps({ inbox: { ...tela.props('inbox'), ...dados } });
+        return Promise.resolve();
+      };
+      const { wrapper, dispatch } = montar({
+        inbox: { ...CAIXA, channel_type: 'Channel::Whatsapp' },
+        atualizar,
+      });
+      tela = wrapper;
+      await flushPromises();
+      await ligarPesquisa(wrapper);
+      const pesquisa = wrapper.find('[data-pesquisa-de-satisfacao]');
+      const erro = wrapper.find('[data-erro-ao-salvar]');
+      expect(erro.text()).toContain('Não deu para ligar a pesquisa');
+      expect(erro.find('[data-tentar]').exists()).toBe(false);
+      expect(pesquisa.find('[data-salvar-texto]').attributes('label')).toBe(
+        'Ligar a pesquisa'
+      );
+      await pesquisa.find('[data-edicao]').trigger('submit');
+      await flushPromises();
+      expect(wrapper.find('[data-erro-ao-salvar]').exists()).toBe(false);
+      expect(pesquisa.find('[data-salvar-texto]').exists()).toBe(false);
+      const criados = dispatch.mock.calls.filter(
+        ([acao]) => acao === 'inboxes/createCSATTemplate'
+      );
+      expect(criados).toHaveLength(1);
     });
 
     it('recusada pela Meta: o aviso diz isso junto da chave e "Trocar a pergunta" abre o editor; salvar manda de novo', async () => {
@@ -597,7 +668,7 @@ describe('HorarioEMensagens', () => {
       ).toBe(true);
     });
 
-    it('só a recusa da Meta (422) diz que ela não aceitou; falha de rede tem Tentar de novo', async () => {
+    it('só a recusa da Meta (422) diz que ela não aceitou; falha de rede ao ligar manda tocar em "Ligar a pesquisa" de novo', async () => {
       const caixa = { ...CAIXA, channel_type: 'Channel::Whatsapp' };
       const recusa = montar({
         inbox: caixa,
@@ -624,9 +695,9 @@ describe('HorarioEMensagens', () => {
       const erroRede = rede.wrapper.find(
         '[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]'
       );
-      // O erro é do texto: o que a pessoa escreveu continua no editor.
-      expect(erroRede.text()).toContain('continua aqui');
-      expect(erroRede.find('[data-tentar]').exists()).toBe(true);
+      // Ao ligar, o botão do editor é o único jeito de tentar de novo: o aviso não traz outro botão azul.
+      expect(erroRede.text()).toContain('Ligar a pesquisa, logo abaixo');
+      expect(erroRede.find('[data-tentar]').exists()).toBe(false);
     });
 
     it('salvar a pesquisa sem mudar a pergunta não manda outro modelo à Meta', async () => {

@@ -76,6 +76,17 @@ const maisOpcoes = ref(false);
 const idMaisOpcoes = useId();
 // Ligando pelo editor (WhatsApp oficial sem modelo aprovado): salvar a pergunta é o que liga.
 const ligando = ref(false);
+// Ligou (inclusive pelo "Tentar de novo" do aviso, que não passa pelo editor): o editor volta a ser o de sempre, e salvar
+// de novo não manda outro modelo à Meta.
+watch(ligada, valor => {
+  if (valor) ligando.value = false;
+});
+// Ao ligar, o aviso de erro não tem "Tentar de novo": tocar em "Ligar a pesquisa" de novo é o caminho. Com a mesma
+// pergunta, reusa o modelo que a Meta já recebeu na tentativa que falhou, em vez de mandar outro.
+let modeloDoLigar = null;
+watch(ligando, valor => {
+  if (!valor) modeloDoLigar = null;
+});
 const aoEditar = valor => {
   editando.value = valor;
   if (!valor) {
@@ -264,11 +275,16 @@ const salvarTexto = async texto => {
   };
   if (ligando.value) {
     const base = configCompleta(mudancas);
-    const modelo = modeloUmaVez(base);
+    const chave = JSON.stringify(base);
+    if (modeloDoLigar?.chave !== chave) {
+      modeloDoLigar = { chave, modelo: modeloUmaVez(base) };
+    }
+    const { modelo } = modeloDoLigar;
     const deu = await props.salvar(null, {
       ...opcoes,
       desfazer: { csat_survey_enabled: false },
       texto: 'LIGOU_PESQUISA',
+      tipo: 'ligar',
       antes: async () => ({
         csat_survey_enabled: true,
         csat_config: { ...base, template: await modelo() },
@@ -508,7 +524,11 @@ onUnmounted(parar);
         class="m-0 text-sm text-n-slate-11"
         data-vai-para-a-meta
       >
-        {{ t(`${NS}.VAI_PARA_A_META`) }}
+        {{
+          ligando
+            ? t(`${NS}.VAI_PARA_A_META_AO_LIGAR`)
+            : t(`${NS}.VAI_PARA_A_META`)
+        }}
       </p>
     </template>
 

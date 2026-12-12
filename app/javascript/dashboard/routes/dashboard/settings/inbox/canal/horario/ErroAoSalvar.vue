@@ -7,7 +7,8 @@ import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 defineProps({
   caixa: { type: Object, required: true },
   tentando: { type: Boolean, default: false },
-  // chave: nada mudou (a chave voltou); texto: o que a pessoa escreveu ficou na tela; meta: a Meta não aceitou.
+  // chave: nada mudou (a chave voltou); texto: o que a pessoa escreveu ficou na tela; meta: a Meta não aceitou;
+  // ligar: a pesquisa não ligou, e o botão do próprio editor é o jeito de tentar de novo (sem um segundo botão azul).
   tipo: { type: String, default: 'texto' },
 });
 
@@ -29,7 +30,11 @@ const emit = defineEmits(['tentar']);
     <div class="flex flex-col min-w-0 gap-3">
       <div class="flex flex-col gap-0.5">
         <p class="m-0 text-base font-semibold text-n-slate-12">
-          {{ $t('HORARIO_DO_CANAL.PARTE.ERRO.TITULO') }}
+          {{
+            tipo === 'ligar'
+              ? $t('HORARIO_DO_CANAL.PARTE.ERRO.TITULO_LIGAR')
+              : $t('HORARIO_DO_CANAL.PARTE.ERRO.TITULO')
+          }}
         </p>
         <p class="m-0 text-sm text-n-slate-11">
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
@@ -38,7 +43,7 @@ const emit = defineEmits(['tentar']);
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <NextButton
-          v-if="tipo !== 'meta'"
+          v-if="tipo !== 'meta' && tipo !== 'ligar'"
           data-tentar
           :label="$t('HORARIO_DO_CANAL.PARTE.ERRO.TENTAR')"
           :is-loading="tentando"

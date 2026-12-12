@@ -39,12 +39,14 @@ const editando = ref(false);
 const rascunho = ref('');
 const salvando = ref(false);
 const botaoEditar = ref(null);
+const raiz = ref(null);
 
-// Ao fechar a edição (salvou ou cancelou), o foco volta para "Editar a mensagem".
+// Ao fechar a edição (salvou ou cancelou), o foco volta para "Editar a mensagem"; sem ele (a edição que abriu pela
+// chave, com a mensagem desligada), para a chave.
 const fechar = async () => {
   editando.value = false;
   await nextTick();
-  botaoEditar.value?.focus();
+  (botaoEditar.value || raiz.value?.querySelector('[data-chave]'))?.focus();
 };
 
 watch(editando, valor => emit('editando', valor));
@@ -61,8 +63,9 @@ const abrir = () => {
 };
 defineExpose({ abrir });
 
+// Um envio de cada vez: o segundo toque não manda de novo (no WhatsApp oficial, seria outro modelo à Meta).
 const salvar = async () => {
-  if (vazio.value) return;
+  if (vazio.value || salvando.value) return;
   salvando.value = true;
   const deu = await props.salvarTexto(rascunho.value.trim());
   salvando.value = false;
@@ -74,6 +77,7 @@ const salvar = async () => {
   <!-- No computador, uma linha de três colunas: o nome e quando vai, o balão (só ligada) e a chave, que fica sempre na
   mesma beirada. No celular, empilha: nome e chave, aviso, balão. -->
   <div
+    ref="raiz"
     class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] md:gap-x-8"
   >
     <!-- Desligada, sem balão: o nome ocupa também a coluna dele, sem quebrar a descrição à toa. -->
@@ -189,7 +193,7 @@ const salvar = async () => {
           data-salvar-texto
           :label="rotuloSalvar || $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.SALVAR')"
           :is-loading="salvando"
-          :disabled="vazio"
+          :disabled="vazio || salvando"
           class="min-h-11"
         />
         <NextButton
