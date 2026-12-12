@@ -28,9 +28,11 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
 
   ENVIADO = 'Acabou de sair no WhatsApp do cliente, nesta conversa: %<o_que>s. Pode dizer, numa frase, que mandou ' \
             'por lá, sem pedir para ele abrir agora.'.freeze
-  NAO_ENVIADO = 'Não saiu para o cliente: %<o_que>s. Não diga que mandou. Fale o principal na ligação; se ele precisar ' \
-                'ter isso na mão, diga que chega por aqui logo depois da ligação e, ao encerrar, ponha no combinado que ' \
-                'precisa ir por escrito, marcando que depende da equipe.'.freeze
+  NAO_ENVIADO = 'Não saiu para o cliente: %<o_que>s. Não diga que mandou e não tente mandar de novo agora. Se você já ' \
+                'tinha dito que ia mandar, diga numa frase simples, sem termo técnico e sem culpar o celular dele, algo ' \
+                'como "não consegui te mandar agora". Fale o principal na ligação (o plano, o preço, a data). Se ele ' \
+                'precisar ter isso na mão, diga que chega por aqui no WhatsApp depois da ligação e, ao encerrar, ponha no ' \
+                'combinado que %<o_que>s precisa ir por escrito, marcando que depende da equipe.'.freeze
 
   # A saída da ferramenta com o que saiu e o que não saiu (`postar`). Sem cartão novo, a saída como veio.
   def self.na_saida(saida, resultado)
@@ -49,30 +51,31 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   def initialize(call:, agent:)
     @call = call
     @agent = agent
-    @conversation = call&.conversation
     @tratados = {}
     @trava = Mutex.new # as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo
   end
 
-  # A saída da ferramenta, depois de postar o que ela marcou no turno da ligação (`Voz::Ferramentas#executar`).
-  def depois_da_ferramenta(saida, delivery, sender_id)
-    return saida if @call.nil?
+  # Roda a ferramenta (o bloco) e posta o que ela marcou no turno da ligação (`Voz::Ferramentas#executar`). -> a saída
+  # dela, com o que saiu. O que ela marcou: os cartões que não estavam no turno antes dela (cada marca é um hash novo).
+  def depois_da_ferramenta(delivery, sender_id)
+    return yield if @call.nil?
 
-    self.class.na_saida(saida, @trava.synchronize { postar(delivery, sender_id) })
+    antes = delivery.cartoes.map(&:object_id)
+    saida = yield
+    marcados = delivery.cartoes.reject { |cartao| antes.include?(cartao.object_id) }
+    self.class.na_saida(saida, @trava.synchronize { postar(marcados, delivery.turno, sender_id) })
   end
 
-  # Posta os cartões do turno que ainda não saíram nesta ligação.
+  # Posta os cartões que ainda não saíram nesta ligação; o mesmo cartão marcado de novo diz o que aconteceu da primeira
+  # vez, sem nova tentativa. A conversa é relida: o objeto da ligação é usado por outras threads da Ponte ao mesmo tempo.
   # -> { enviados: [o que saiu], nao_enviados: [o que não saiu] }
-  def postar(delivery, sender_id)
-    resultado = { enviados: [], nao_enviados: [] }
-    delivery.cartoes.each do |cartao|
-      cartao = cartao.merge('token' => CartoesDoTurno.token(delivery.turno, cartao))
-      next if @tratados.key?(cartao['token'])
-
-      @tratados[cartao['token']] = true
-      resultado[saiu?(cartao, sender_id) ? :enviados : :nao_enviados] << O_QUE.fetch(cartao['tipo'], 'o material')
+  def postar(marcados, turno, sender_id)
+    @conversation = Conversation.find(@call.conversation_id)
+    marcados.each_with_object({ enviados: [], nao_enviados: [] }) do |cartao, resultado|
+      cartao = cartao.merge('token' => CartoesDoTurno.token(turno, cartao))
+      @tratados[cartao['token']] = saiu?(cartao, sender_id) unless @tratados.key?(cartao['token'])
+      resultado[@tratados[cartao['token']] ? :enviados : :nao_enviados] << O_QUE.fetch(cartao['tipo'], 'o material')
     end
-    resultado
   end
 
   private
@@ -82,12 +85,13 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
 
     atributos = { 'autonomia_agent_id' => @agent.id, CartoesDoTurno::TOKEN => cartao['token'],
                   Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO => @call.id }
-    if VOUCHER.cartao?(cartao)
-      voucher!(cartao, sender_id, atributos)
-    else
-      @conversation.with_lock { criar!(cartao, sender_id, atributos) unless postada(cartao) }
-    end
-    postada(cartao).then { |mensagem| mensagem.present? && !mensagem.private? }
+    mensagem = if VOUCHER.cartao?(cartao)
+                 voucher!(cartao, sender_id, atributos)
+               else
+                 @conversation.with_lock { criar!(cartao, sender_id, atributos) unless postada(cartao) }
+                 postada(cartao)
+               end
+    mensagem.present? && !mensagem.private?
   rescue StandardError => e
     Rails.logger.warn("[voz] cartao_nao_enviado call=#{@call.id} conv=#{@conversation.id} tipo=#{cartao['tipo']} #{e.class.name}")
     false
@@ -120,7 +124,16 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
     return if cotacao.nil? || !Autonomia::Agents::Config.enabled?(@conversation.account)
 
     VOUCHER.new(conversation: @conversation, cotacao: cotacao, sender_id: sender_id, atributos: atributos)
-           .postar_com_guarda { VOUCHER::POSTADO if postada(cartao) }
+           .postar_com_guarda { VOUCHER::POSTADO if voucher_na_conversa(cotacao) }
+    voucher_na_conversa(cotacao)
+  end
+
+  # O voucher desta cotação já na conversa, por esta ligação ou por um turno escrito (o `EnviarCartoesJob`, com outro
+  # token): ele não sai duas vezes, e a voz pode dizer que mandou. O `LIKE` é a peneira; quem decide é o atributo.
+  def voucher_na_conversa(cotacao)
+    @conversation.messages.outgoing.where(sender_type: 'AgentBot')
+                 .where('content_attributes::text LIKE ?', "%#{VOUCHER::CHAVE}%")
+                 .find { |message| message.content_attributes.to_h[VOUCHER::CHAVE].to_s == cotacao.id.to_s }
   end
 
   def postada(cartao)

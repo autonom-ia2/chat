@@ -85,7 +85,7 @@ class Autonomia::Agents::Voz::Ferramentas
     when ESCREVER then [@trava.synchronize { mandar_por_escrito(argumentos, call_id) }, nil]
     when CHAMAR then [chamar_alguem(argumentos), nil]
     when BASE then [consultar_base(argumentos), nil]
-    else [@cartoes.depois_da_ferramenta(do_dono_executar(nome, argumentos, call_id), delivery, agent_inbox&.agent_bot_id), nil]
+    else [@cartoes.depois_da_ferramenta(delivery, agent_inbox&.agent_bot_id) { do_dono_executar(nome, argumentos, call_id) }, nil]
     end
   end
 

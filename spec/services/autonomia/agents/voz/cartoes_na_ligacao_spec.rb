@@ -71,10 +71,20 @@ RSpec.describe Autonomia::Agents::Voz::CartoesNaLigacao do
     expect(novidade.falar).to be(true)
   end
 
-  it 'o mesmo cartão não sai duas vezes na ligação' do
-    2.times { cotar_na_ligacao }
+  it 'o mesmo cartão não sai duas vezes na ligação, e a ferramenta que o marca de novo diz o que aconteceu', :aggregate_failures do
+    cotar_na_ligacao
+    de_novo = cotar_na_ligacao
 
     expect(publicas.count).to eq(1)
+    expect(de_novo).not_to have_key('pdf_vai_junto')
+    expect(de_novo['enviado_na_ligacao']).to include('o comparativo dos planos em PDF')
+  end
+
+  it 'a ferramenta que não marca nada sai como veio' do
+    cotar_na_ligacao
+    allow(cotar).to receive(:execute).and_return('{"ok":true}')
+
+    expect(ferramentas.executar('cotar_seguro_viagem', '{}', call_id: 'f2').first).to eq('{"ok":true}')
   end
 
   context 'when o PDF não sai (caminho triste)' do
