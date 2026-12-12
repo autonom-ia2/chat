@@ -139,7 +139,7 @@ const outrasPartes = computed(() =>
               <span class="text-sm text-n-slate-11">
                 {{
                   $t(
-                    `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.DESCRICAO`
+                    `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.${parte.descricao || 'DESCRICAO'}`
                   )
                 }}
               </span>

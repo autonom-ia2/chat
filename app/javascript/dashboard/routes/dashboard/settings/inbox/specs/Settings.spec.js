@@ -80,7 +80,12 @@ describe('Inbox Settings', () => {
       $t: chave => chave,
       accountId: 1,
       isFeatureEnabledonAccount: () => true,
-      inbox: tudoSim({ medium: 'sms', phone_number: '+5511900000001' }),
+      // #3748: sem o campo, o servidor não disse se é coexistência; as duas abas (Depois de 24 horas e Ligações) contam.
+      inbox: tudoSim({
+        medium: 'sms',
+        phone_number: '+5511900000001',
+        coexistencia: undefined,
+      }),
     });
     const chaves = Settings.computed.tabs.call(contexto).map(aba => aba.key);
     const noMapa = new Set(PARTES.flatMap(parte => parte.abas));

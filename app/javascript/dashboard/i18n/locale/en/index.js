@@ -17,6 +17,7 @@ import campaignImport from './campaignImport.json';
 import campaignJourney from './campaignJourney.json';
 import novaConversa from './novaConversa.json';
 import horarioDoCanal from './horarioDoCanal.json';
+import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
 import relacionamentos from './relacionamentos.json';
@@ -124,6 +125,7 @@ export default {
   ...campaignJourney,
   ...novaConversa,
   ...horarioDoCanal,
+  ...canalDepoisDe24h,
   ...sidebarFork,
   ...telaInicial,
   ...relacionamentos,

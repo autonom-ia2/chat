@@ -326,7 +326,42 @@
       "SEM_LIMITE": "Sem limite: a equipe liga quantas vezes precisar.",
       "DICA_LIGAR": "Para ligar, toque em Ligar na conversa ou na ficha do contato.",
       "LIMITE_SALVO": "Salvo.",
-      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo."
+      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo.",
+      "MOTIVO_HIBRIDO_PAUSADO": "O celular deste número está desligado aqui. Ligue Responder pelo celular conectado, logo acima, para as ligações tocarem no painel.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "O celular deste número desconectou. Conecte de novo, logo acima, para as ligações tocarem no painel.",
+      "OUTRA_CAIXA": {
+        "TITULO": "Este número já atende ligações pelo canal {nome}",
+        "TEXTO": "Um número atende ligações por um canal só.",
+        "TROCAR": "Atender por este canal",
+        "TROCAR_TEXTO": "Ao tocar abaixo, as ligações passam a tocar neste canal e param no outro. As conversas do outro não mudam.",
+        "SEM_PERMISSAO": "Quem gerencia o canal {nome} pode trocar: peça a um administrador."
+      },
+      "NOVA": {
+        "TITULO_HIBRIDO": "Atender ligações pelo painel",
+        "CHAVE_TEXTO": "Quando o cliente liga pelo WhatsApp, toca aqui no computador. Atenda com fone e microfone.",
+        "LIMITE_TITULO": "Ligações que a equipe faz por dia",
+        "LIMITE_TEXTO": "Conta só as ligações que a equipe faz para os clientes. Um número que liga demais pode ser bloqueado pelo WhatsApp.",
+        "PENDENTE_TITULO": "As ligações ainda não estão prontas neste canal",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta ativarmos o WhatsApp completo nesta conta. Quem resolve é a nossa equipe: toque abaixo e peça.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "O WhatsApp deste canal ainda não atende ligações. Quem resolve é a nossa equipe: toque abaixo e peça. Se a equipe acabou de ativar, espere 5 minutos e abra esta tela de novo.",
+        "RELIGAR": "Ligar o celular de novo",
+        "DESCONECTADO_TITULO": "As ligações estão paradas porque o celular desconectou",
+        "DESCONECTADO_TEXTO": "Conecte o celular de novo, logo acima, e a próxima ligação já toca no painel.",
+        "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam só no celular do número.",
+        "AJUSTAR": "Ajustar ligações",
+        "AJUSTAR_RESUMO": "Até {n} ligações da equipe por dia · música de espera",
+        "AJUSTAR_RESUMO_SEM_LIMITE": "Sem limite por dia · música de espera",
+        "ESTADO_LIGADO": "Pronto: toca aqui e no celular. Quem atender primeiro fica com a ligação.",
+        "PAUSADO_ESTADO": "Paradas enquanto o celular está pausado.",
+        "SO_VER": "Só quem administra a conta muda esta chave. Se precisar, peça a essa pessoa."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda com as ligações pelo painel na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para atender ligações pelo painel.",
+        "MOTIVO": {
+          "PENDENTE": "as ligações ainda não estão prontas neste canal"
+        }
+      }
     },
     "GRAVACAO": {
       "A_CAMINHO": "A gravação chega em instantes",

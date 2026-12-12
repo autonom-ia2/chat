@@ -326,7 +326,42 @@
       "SEM_LIMITE": "No limit: the team calls as often as needed.",
       "DICA_LIGAR": "To call, tap Call in the conversation or on the contact's page.",
       "LIMITE_SALVO": "Saved.",
-      "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again."
+      "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again.",
+      "MOTIVO_HIBRIDO_PAUSADO": "This number's phone is turned off here. Turn on Reply through the connected phone, above, for calls to ring in the panel.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "This number's phone disconnected. Connect it again, above, for calls to ring in the panel.",
+      "OUTRA_CAIXA": {
+        "TITULO": "This number already answers calls through the channel {nome}",
+        "TEXTO": "A number answers calls through one channel only.",
+        "TROCAR": "Answer through this channel",
+        "TROCAR_TEXTO": "When you tap below, calls start ringing in this channel and stop in the other one. The other channel's conversations do not change.",
+        "SEM_PERMISSAO": "Whoever manages the channel {nome} can switch it: ask an administrator."
+      },
+      "NOVA": {
+        "TITULO_HIBRIDO": "Answer calls in the dashboard",
+        "CHAVE_TEXTO": "When the customer calls on WhatsApp, it rings here on the computer. Answer with a headset and microphone.",
+        "LIMITE_TITULO": "Calls the team makes per day",
+        "LIMITE_TEXTO": "Counts only the calls the team makes to customers. A number that calls too much can be blocked by WhatsApp.",
+        "PENDENTE_TITULO": "Calls are not ready in this channel yet",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "We still need to turn on full WhatsApp for this account. Our team handles it: tap below and ask.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "This channel's WhatsApp does not answer calls yet. Our team handles it: tap below and ask. If the team just turned it on, wait 5 minutes and open this screen again.",
+        "RELIGAR": "Turn the phone back on",
+        "DESCONECTADO_TITULO": "Calls are stopped because the phone disconnected",
+        "DESCONECTADO_TEXTO": "Connect the phone again, just above, and the next call rings in the dashboard.",
+        "ENQUANTO_ISSO": "Meanwhile, calls ring only on the number's phone.",
+        "AJUSTAR": "Adjust calls",
+        "AJUSTAR_RESUMO": "Up to {n} team calls per day · hold music",
+        "AJUSTAR_RESUMO_SEM_LIMITE": "No daily limit · hold music",
+        "ESTADO_LIGADO": "Ready: rings here and on the phone. Whoever answers first takes the call.",
+        "PAUSADO_ESTADO": "Stopped while the phone is paused.",
+        "SO_VER": "Only the account administrator changes this switch. If you need it, ask them."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Help with dashboard calls in account {conta}",
+        "INTRO": "Hi! I need help to answer calls in the dashboard.",
+        "MOTIVO": {
+          "PENDENTE": "calls are not ready in this channel yet"
+        }
+      }
     },
     "GRAVACAO": {
       "A_CAMINHO": "The recording arrives in a moment",

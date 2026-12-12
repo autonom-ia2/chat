@@ -1115,9 +1115,9 @@
               "BALANCED": "Goes to whoever has the fewest conversations"
             }
           },
-          "ONDE_FICA": "Rules for splitting across teams, limits per person and round robin live in",
-          "ATRIBUICAO": "Assignment",
-          "ATRIBUICAO_SEM_LINK": "Assignment. Whoever manages conversation distribution at your company changes them there.",
+          "ONDE_FICA": "Rules for several teams, limits per person and round robin apply to the whole account.",
+          "ATRIBUICAO": "Change them in the account settings",
+          "ATRIBUICAO_SEM_LINK": "Whoever handles how conversations are split at your company changes this in the account settings.",
           "RESUMO": {
             "LIGADA": "On · one person at a time",
             "LIGADA_LIMITE": "On · up to {n} conversations per person",
@@ -1145,11 +1145,12 @@
         },
         "ligacoes": {
           "NOME": "Calls",
-          "DESCRICAO": "Answer from the dashboard"
+          "DESCRICAO": "Receive and make calls"
         },
         "depois-de-24-horas": {
           "NOME": "After 24 hours",
-          "DESCRICAO": "Reply from the phone"
+          "DESCRICAO": "Reply from the phone",
+          "DESCRICAO_COM_LIGACOES": "Replies and calls from the phone"
         },
         "no-seu-site": {
           "NOME": "On your website",

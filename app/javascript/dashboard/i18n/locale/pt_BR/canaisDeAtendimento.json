@@ -1115,9 +1115,9 @@
               "BALANCED": "Vai para quem está com menos conversas"
             }
           },
-          "ONDE_FICA": "Regras de divisão para várias equipes, limite por pessoa e rodízio ficam em",
-          "ATRIBUICAO": "Atribuição",
-          "ATRIBUICAO_SEM_LINK": "Atribuição. Quem cuida da distribuição das conversas na sua empresa muda lá.",
+          "ONDE_FICA": "Regras para várias equipes, limite por pessoa e rodízio valem para a conta toda.",
+          "ATRIBUICAO": "Mudar nas configurações da conta",
+          "ATRIBUICAO_SEM_LINK": "Quem cuida da divisão das conversas na sua empresa muda isso nas configurações da conta.",
           "RESUMO": {
             "LIGADA": "Ligado · uma pessoa de cada vez",
             "LIGADA_LIMITE": "Ligado · até {n} conversas por pessoa",
@@ -1145,11 +1145,12 @@
         },
         "ligacoes": {
           "NOME": "Ligações",
-          "DESCRICAO": "Atender pelo painel"
+          "DESCRICAO": "Receber e fazer ligações"
         },
         "depois-de-24-horas": {
           "NOME": "Depois de 24 horas",
-          "DESCRICAO": "Resposta pelo celular"
+          "DESCRICAO": "Resposta pelo celular",
+          "DESCRICAO_COM_LIGACOES": "Resposta e ligações pelo celular"
         },
         "no-seu-site": {
           "NOME": "No seu site",

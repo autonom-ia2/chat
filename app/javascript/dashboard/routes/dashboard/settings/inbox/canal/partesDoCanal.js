@@ -33,6 +33,9 @@ export const PARTES = [
     chave: 'depois-de-24-horas',
     icone: 'i-lucide-refresh-cw',
     abas: ['whatsapp-api'],
+    refeita: true,
+    // #3748: na coexistência não há a parte Ligações; o link antigo das ligações abre aqui, no bloco Atender ligações.
+    tambem: ['ligacoes', 'calls-configuration'],
   },
   {
     chave: 'no-seu-site',
@@ -48,12 +51,20 @@ export const PARTES = [
   },
 ];
 
-// As partes deste canal, a partir das abas que a tela de sempre mostraria para ele.
-export const partesDoCanal = chavesDasAbas => {
+// As partes deste canal, a partir das abas que a tela de sempre mostraria para ele. `ligacoesNo24h` (#3748): o bloco
+// Atender ligações mora em Depois de 24 horas, e o menu diz isso (`descricao`, a chave do texto da parte).
+export const partesDoCanal = (
+  chavesDasAbas,
+  { ligacoesNo24h = false } = {}
+) => {
   const tem = new Set(chavesDasAbas);
   return PARTES.map(parte => ({
     ...parte,
     abas: parte.abas.filter(aba => tem.has(aba)),
+    descricao:
+      ligacoesNo24h && parte.chave === 'depois-de-24-horas'
+        ? 'DESCRICAO_COM_LIGACOES'
+        : 'DESCRICAO',
   })).filter(parte => parte.chave === VISAO_GERAL || parte.abas.length);
 };
 
@@ -61,8 +72,8 @@ export const partesDoCanal = chavesDasAbas => {
 // leva a "connection"): os dois abrem a parte certa. Nome desconhecido abre a Visão geral.
 export const parteDoEndereco = (partes, nome) => {
   if (!nome) return VISAO_GERAL;
-  const parte = partes.find(
-    ({ chave, abas }) => chave === nome || abas.includes(nome)
-  );
+  const parte =
+    partes.find(({ chave, abas }) => chave === nome || abas.includes(nome)) ||
+    partes.find(({ tambem }) => tambem?.includes(nome));
   return parte ? parte.chave : VISAO_GERAL;
 };

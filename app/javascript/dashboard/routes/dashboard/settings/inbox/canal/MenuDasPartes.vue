@@ -82,7 +82,7 @@ watch(() => props.atual, centralizarAtual);
             >
               {{
                 $t(
-                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.DESCRICAO`
+                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.${parte.descricao || 'DESCRICAO'}`
                 )
               }}
             </span>
