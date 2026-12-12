@@ -2095,13 +2095,16 @@ en:
     precos_dos_agentes:
       title: "Agents' prices"
       card_description: 'Monthly price, free days and whether each agent is on sale.'
-      description: 'A new price applies to whoever starts later. Accounts that already have a plan keep the recorded price. A price of 0,00 means no charge while it stays at 0.'
+      description: 'A new price applies to whoever starts later. Accounts that already have a plan keep the recorded price.'
       config_quebrada: 'The saved prices are damaged, so the standard prices apply today. Saving this page stores the values you see here.'
       erros_titulo: 'Nothing was saved. Fix:'
       preco_padrao: 'Standard price'
       preco_proprio: 'Custom price'
       sem_cobranca: 'No charge while at zero'
       por_mes: '%{preco} per month'
+      hoje_depois: 'Now %{hoje} → %{depois} after saving'
+      sem_cobranca_curto: 'No charge'
+      dias_ao_sair_do_zero: '%{dias} once it leaves 0'
       a_venda: 'On sale'
       fora_da_venda: 'Not on sale'
       ajustar: 'Adjust'
@@ -2119,8 +2122,8 @@ en:
       salvar: 'Save'
       salvo: 'Prices saved. They apply to whoever starts from now on.'
       salvo_com_saida:
-        one: 'Prices saved. 1 account left free: it moved to the new price, with the free days from today, and sees the notice on the agent page.'
-        other: 'Prices saved. %{count} accounts left free: they moved to the new price, with the free days from today, and see the notice on the agent page.'
+        one: 'Prices saved. 1 account is no longer free: it moved to the new price, with free days from today, and sees the notice on the agent page.'
+        other: 'Prices saved. %{count} accounts are no longer free: they moved to the new price, with free days from today, and see the notice on the agent page.'
       cache_fora: "Prices saved. Customers' dashboards may take up to 1 day to show the new price. To apply it now, tap Save again in a few minutes."
       agentes:
         agente_de_cotacao: 'Quote Agent'
@@ -2134,9 +2137,9 @@ en:
         dias_faixa: 'Free days go from 0 to 3650. Type a number in that range.'
       previa:
         titulo:
-          one: 'Before saving: 1 account leaves free'
-          other: 'Before saving: %{count} accounts leave free'
-        titulo_sem_pagantes: 'Before saving: the price leaves 0'
+          one: 'Before saving: 1 account stops being free'
+          other: 'Before saving: %{count} accounts stop being free'
+        titulo_sem_pagantes: 'Before saving: the price is no longer 0'
         texto: 'Nothing has been saved yet.'
         com_dias:
           one: '1 account moves to %{preco} per month, with %{dias} from today.'
@@ -2148,7 +2151,7 @@ en:
         liberados:
           one: '1 released account gets the new price and stays free.'
           other: '%{count} released accounts get the new price and stay free.'
-        aceite: 'The account sees a notice on the agent page and only pays after tapping OK. If it does not tap, the agent pauses when the free days end.'
+        aceite: 'Each account sees a notice on the agent page and only pays after tapping OK. If it does not tap, the agent pauses when the free days end.'
         aplicar:
           one: 'Save and notify 1 account'
           other: 'Save and notify %{count} accounts'

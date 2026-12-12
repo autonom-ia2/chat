@@ -16,8 +16,9 @@ class Autonomia::PrecosDosAgentes::Formulario
   # `preco` e `dias`: o texto do campo ('' = padrão); `oferta`: o interruptor; `erros`: { campo => motivo }.
   # `vigente`: o que vale hoje (o gravado sobre o padrão); `padrao`: o padrão do código. Os dois são `PrecosDosAgentes::Preco`.
   Linha = Data.define(:agente, :padrao, :vigente, :preco, :dias, :oferta, :erros) do
+    # Preço e dias como os do padrão (a oferta aparece no resumo, não no selo).
     def preco_padrao?
-      %i[preco_mensal_centavos dias_gratis oferta_ligada].all? { |campo| vigente.public_send(campo) == padrao.public_send(campo) }
+      %i[preco_mensal_centavos dias_gratis].all? { |campo| vigente.public_send(campo) == padrao.public_send(campo) }
     end
 
     def sem_cobranca?
@@ -124,6 +125,14 @@ class Autonomia::PrecosDosAgentes::Formulario
   def assinatura
     contagem = previa.transform_values { |saida| saida.slice(:planos, :liberados) }
     Digest::SHA256.hexdigest([@bruto, novo_valor, contagem].to_json)
+  end
+
+  # Quantas contas saem do grátis com este envio: uma conta com dois agentes no 0 conta uma vez; as liberadas recebem
+  # o preço e seguem sem pagar, então ficam de fora. Contado antes de salvar (depois, os planos já não estão no 0).
+  def contas_que_saem_do_gratis
+    return 0 if previa.empty?
+
+    Autonomia::PlanoDeAgente.where(agente: previa.keys, preco_mensal_centavos: 0, liberado: false).distinct.count(:account_id)
   end
 
   def salvar!

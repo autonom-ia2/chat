@@ -127,7 +127,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
         enviar({ universal => { 'preco' => '297,00' } }, previa_de: assinatura)
 
         expect(response).to have_http_status(:ok)
-        expect(pagina.at_css('[data-previa]')).to be_present
+        expect(pagina.at_css('#previa-titulo').text.strip).to eq(I18n.t('super_admin.precos_dos_agentes.previa.titulo', count: 2))
         expect(zerado.reload.preco_mensal_centavos).to eq(0)
       end
 
@@ -145,7 +145,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
       patch caminho, params: { precos: 'abc' }
 
       expect(response).to redirect_to(caminho)
-      expect(gravado).to eq({})
+      expect(InstallationConfig.find_by(name: config)).to be_nil
     end
 
     it 'JSON quebrado na configuração: a página abre e avisa' do

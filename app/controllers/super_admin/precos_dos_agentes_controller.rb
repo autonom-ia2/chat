@@ -13,14 +13,15 @@ class SuperAdmin::PrecosDosAgentesController < SuperAdmin::ApplicationController
   end
 
   def update
+    return redirect_to(super_admin_precos_dos_agentes_path) if envio.empty?
+
     @formulario = Autonomia::PrecosDosAgentes::Formulario.new
     return render(:show, status: :unprocessable_entity) unless @formulario.receber(envio)
 
     @previa = @formulario.previa
     return render(:show) if @previa.any? && params[:previa_de] != @formulario.assinatura
 
-    @formulario.salvar!
-    redirect_to super_admin_precos_dos_agentes_path, notice: aviso_de_salvo
+    salvar_e_voltar
   rescue *CACHE_FORA => e
     Rails.logger.warn("[autonomia][precos_dos_agentes] salvo, mas o cache não foi limpo #{e.class}")
     redirect_to super_admin_precos_dos_agentes_path, alert: t('super_admin.precos_dos_agentes.cache_fora')
@@ -28,19 +29,25 @@ class SuperAdmin::PrecosDosAgentesController < SuperAdmin::ApplicationController
 
   private
 
-  # Com a saída do 0, o aviso conta quantas contas saíram do grátis (as liberadas recebem o preço e seguem sem pagar).
-  def aviso_de_salvo
-    pagantes = @previa.values.sum { |saida| saida[:planos] - saida[:liberados] }
-    return t('super_admin.precos_dos_agentes.salvo') if pagantes.zero?
-
-    t('super_admin.precos_dos_agentes.salvo_com_saida', count: pagantes)
+  # As contas que saem do grátis são contadas antes de salvar: depois, os planos já não estão no 0.
+  def salvar_e_voltar
+    aviso = aviso_de_salvo(@formulario.contas_que_saem_do_gratis)
+    @formulario.salvar!
+    redirect_to super_admin_precos_dos_agentes_path, notice: aviso
   end
 
-  # Só o formato do formulário: `precos` que não seja um hash (PATCH feito à mão) conta como nada enviado.
-  def envio
-    precos = params[:precos]
-    return {} unless precos.is_a?(ActionController::Parameters)
+  # Com a saída do 0, o aviso conta quantas contas saíram do grátis (as liberadas recebem o preço e seguem sem pagar).
+  def aviso_de_salvo(contas)
+    return t('super_admin.precos_dos_agentes.salvo') if contas.zero?
 
-    precos.permit(Autonomia::PlanoDeAgente.agentes.index_with { %i[preco dias oferta] }).to_h
+    t('super_admin.precos_dos_agentes.salvo_com_saida', count: contas)
+  end
+
+  # Só o formato do formulário: `precos` que não seja um hash (PATCH feito à mão) conta como nada enviado, e nada grava.
+  def envio
+    @envio ||= begin
+      precos = params[:precos]
+      precos.is_a?(ActionController::Parameters) ? precos.permit(Autonomia::PlanoDeAgente.agentes.index_with { %i[preco dias oferta] }).to_h : {}
+    end
   end
 end

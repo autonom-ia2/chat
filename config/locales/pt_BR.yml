@@ -959,13 +959,16 @@ pt_BR:
     precos_dos_agentes:
       title: 'Preços dos agentes'
       card_description: 'Preço por mês, dias grátis e se cada agente está à venda.'
-      description: 'O preço novo vale para quem começar depois. Quem já tem plano continua com o preço gravado. Preço 0,00 = sem cobrança enquanto estiver em 0.'
+      description: 'O preço novo vale para quem começar depois. Quem já tem plano continua com o preço gravado.'
       config_quebrada: 'Os preços gravados estão com defeito, então hoje valem os preços padrão. Salvar esta página grava os valores que você vê aqui.'
       erros_titulo: 'Nada foi salvo. Corrija:'
       preco_padrao: 'Preço padrão'
       preco_proprio: 'Preço próprio'
       sem_cobranca: 'Sem cobrança enquanto zerado'
       por_mes: '%{preco} por mês'
+      hoje_depois: 'Hoje %{hoje} → %{depois} depois de salvar'
+      sem_cobranca_curto: 'Sem cobrança'
+      dias_ao_sair_do_zero: '%{dias} quando sair do 0'
       a_venda: 'À venda'
       fora_da_venda: 'Fora da venda'
       ajustar: 'Ajustar'
@@ -1012,7 +1015,7 @@ pt_BR:
         liberados:
           one: '1 conta liberada fica com o preço novo e continua sem pagar.'
           other: '%{count} contas liberadas ficam com o preço novo e continuam sem pagar.'
-        aceite: 'A conta vê um aviso na página do agente e só paga se tocar em OK. Se não tocar, o agente pausa quando os dias grátis acabarem.'
+        aceite: 'Cada conta vê um aviso na página do agente e só paga se tocar em OK. Se não tocar, o agente pausa quando os dias grátis acabarem.'
         aplicar:
           one: 'Salvar e avisar 1 conta'
           other: 'Salvar e avisar %{count} contas'

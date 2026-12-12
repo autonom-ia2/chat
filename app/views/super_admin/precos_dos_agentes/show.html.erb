@@ -10,7 +10,10 @@
 <% campo_de = ->(agente, nome_do_campo) { "precos_#{agente}_#{nome_do_campo}" } %>
 <% reais = ->(centavos) { "R$ #{Autonomia::PrecosDosAgentes::Formulario.reais(centavos)}" } %>
 <% previa = @previa.presence || {} %>
-<% pagantes = previa.values.sum { |saida| saida[:planos] - saida[:liberados] } %>
+<% pagantes = @formulario.contas_que_saem_do_gratis %>
+<%# A barra de Salvar só aparece quando há o que salvar: um cartão aberto, a prévia, um erro, ou o aviso do Redis fora
+    (que pede "Salvar de novo"). %>
+<% barra_sempre = previa.any? || !@formulario.valido? || flash[:alert].present? %>
 <% content_for(:title) { t("#{i18n}.title") } %>
 
 <%= render "section", title: t("#{i18n}.title"), description: t("#{i18n}.description"), icon: "i-lucide-badge-dollar-sign" do %>
@@ -38,7 +41,7 @@
     <% end %>
   <% end %>
 
-  <%= form_with url: super_admin_precos_dos_agentes_path, method: :patch, class: "flex flex-col gap-3" do |form| %>
+  <%= form_with url: super_admin_precos_dos_agentes_path, method: :patch, class: "group/form flex max-w-3xl flex-col gap-3" do |form| %>
     <% if previa.any? %>
       <section class="rounded-xl border border-n-amber-6 bg-n-amber-2 p-4 text-n-amber-12" data-previa aria-labelledby="previa-titulo">
         <h2 id="previa-titulo" class="m-0 flex items-center gap-2 text-heading-3">
@@ -93,11 +96,22 @@
                   <%= render "badge", label: t("#{i18n}.preco_proprio"), tone: :accent %>
                 <% end %>
               </span>
+              <%
+                dias = t("#{i18n}.dias_n", count: vigente.dias_gratis)
+                partes = if na_previa
+                           [t("#{i18n}.hoje_depois", hoje: reais.call(vigente.preco_mensal_centavos),
+                                                     depois: reais.call(previa[linha.agente][:preco].preco_mensal_centavos))]
+                         elsif linha.sem_cobranca?
+                           [t("#{i18n}.sem_cobranca_curto"), t("#{i18n}.dias_ao_sair_do_zero", dias: dias)]
+                         else
+                           [t("#{i18n}.por_mes", preco: reais.call(vigente.preco_mensal_centavos)), dias]
+                         end
+                partes << t(vigente.oferta_ligada ? "#{i18n}.a_venda" : "#{i18n}.fora_da_venda")
+              %>
+              <%# O ponto fica no fim de cada pedaço: a linha quebra depois dele, nunca começa com ele. %>
               <span class="flex flex-wrap gap-x-1.5 text-body-main tabular-nums text-n-slate-11">
-                <% [t("#{i18n}.por_mes", preco: reais.call(vigente.preco_mensal_centavos)),
-                    t("#{i18n}.dias_n", count: vigente.dias_gratis),
-                    t(vigente.oferta_ligada ? "#{i18n}.a_venda" : "#{i18n}.fora_da_venda")].each_with_index do |parte, indice| %>
-                  <span class="whitespace-nowrap"><%= "· " unless indice.zero? %><%= parte %></span>
+                <% partes.each_with_index do |parte, indice| %>
+                  <span class="whitespace-nowrap"><%= parte %><%= " ·" unless indice == partes.size - 1 %></span>
                 <% end %>
               </span>
             </span>
@@ -111,7 +125,7 @@
             <% [[:preco, linha.preco, reais.call(linha.padrao.preco_mensal_centavos)],
                 [:dias, linha.dias, t("#{i18n}.dias_n", count: linha.padrao.dias_gratis)]].each do |chave, valor, padrao| %>
               <% erro = linha.erros[chave] %>
-              <% ajuda = chave == :preco && linha.sem_cobranca? %>
+              <% ajuda = chave == :preco && Autonomia::PrecosDosAgentes::Formulario.centavos(valor).first&.zero? %>
               <% descricao = [(campo.call("#{chave}_ajuda") if ajuda), (campo.call("#{chave}_erro") if erro)].compact.join(" ").presence %>
               <div class="min-w-0">
                 <label for="<%= campo.call(chave) %>" class="text-label text-n-slate-12"><%= t("#{i18n}.#{chave}") %></label>
@@ -136,7 +150,7 @@
                   <p id="<%= campo.call("#{chave}_ajuda") %>" class="mt-1 text-label-small text-n-slate-11"><%= t("#{i18n}.zero_ajuda") %></p>
                 <% end %>
                 <% if linha.fora_do_padrao?(chave) %>
-                  <button type="button" class="mt-1 min-h-8 text-label-small text-n-blue-11 underline underline-offset-2"
+                  <button type="button" class="mt-1 min-h-11 text-label-small sm:min-h-8 text-n-blue-11 underline underline-offset-2"
                           data-voltar-padrao="<%= campo.call(chave) %>"
                           data-valor="<%= chave == :preco ? Autonomia::PrecosDosAgentes::Formulario.reais(linha.padrao.preco_mensal_centavos) : linha.padrao.dias_gratis %>">
                     <%= t("#{i18n}.voltar_ao_padrao", valor: padrao) %>
@@ -160,7 +174,8 @@
       </section>
     <% end %>
 
-    <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3" data-form-actions>
+    <div class="<%= class_names("sticky bottom-0 z-10 flex-wrap items-center gap-2 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3",
+                                barra_sempre ? "flex" : "hidden group-has-[details[open]]/form:flex") %>" data-form-actions>
       <% if previa.any? %>
         <%= render "button", label: (pagantes.positive? ? t("#{i18n}.previa.aplicar", count: pagantes) : t("#{i18n}.salvar")), submit: form %>
         <%= render "button", label: t("#{i18n}.previa.cancelar"), url: super_admin_precos_dos_agentes_path, variant: :secondary %>
