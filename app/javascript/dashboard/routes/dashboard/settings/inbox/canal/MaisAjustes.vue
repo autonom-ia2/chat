@@ -204,14 +204,34 @@ const foto = reactive({
 const fotoPodeDesfazer = computed(() => foto.anterior !== SEM_VOLTA);
 let ultimaFoto = null;
 // Cópia da foto que está no canal agora: um arquivo, null (o canal está sem foto) ou SEM_VOLTA (não deu para ler).
+// A foto do canal chega como miniatura de 250 px, por um redirecionamento ao storage (outro domínio, que pode não
+// liberar a leitura). A cópia vem do arquivo original pela rota "proxy" do ActiveStorage, servida pelo próprio painel.
+const enderecoDoOriginal = url => {
+  const endereco = new URL(url, window.location.origin);
+  const partes = endereco.pathname.split('/');
+  const inicio = partes.indexOf('representations');
+  if (inicio < 1 || partes[inicio - 1] !== 'active_storage') return endereco;
+  const [, idAssinado, , ...nomeDoArquivo] = partes.slice(inicio + 1);
+  endereco.pathname = [
+    ...partes.slice(0, inicio),
+    'blobs',
+    'proxy',
+    idAssinado,
+    ...nomeDoArquivo,
+  ].join('/');
+  return endereco;
+};
 const copiaDaFotoAtual = async () => {
   const url = fotoAtual.value;
   if (!url) return null;
   try {
-    const resposta = await fetch(url);
+    const endereco = enderecoDoOriginal(url);
+    const resposta = await fetch(endereco);
     if (!resposta.ok) return SEM_VOLTA;
     const conteudo = await resposta.blob();
-    return new File([conteudo], 'foto', { type: conteudo.type });
+    const nomeDoArquivo =
+      decodeURIComponent(endereco.pathname.split('/').pop()) || 'foto';
+    return new File([conteudo], nomeDoArquivo, { type: conteudo.type });
   } catch {
     return SEM_VOLTA;
   }
@@ -356,28 +376,35 @@ const nomeDaConta = computed(() =>
 let nomeAntesDoAtalho = props.inbox.name || '';
 // Rascunho no nome do topo não é apagado pelo atalho: o campo só acompanha quando estava igual ao servidor.
 let topoAcompanha = false;
+// O que o campo do topo tinha quando o atalho mandou: se a pessoa digitou no meio do envio, a volta não apaga.
+let topoNoEnvio = '';
 const trocaOTopo = computed(() => ajustes.value.tipoDoNome === 'SITE');
+// O topo leva o nome da conta só no "Usar"; o Desfazer devolve o topo de antes do toque, nunca o nome antigo da empresa.
+const topoPara = valor =>
+  valor && valor === nomeDaConta.value ? valor : nomeAntesDoAtalho;
 const empresaDaConta = escolhaNaHora(
   () => props.inbox.business_name || '',
   valor => {
     if (!trocaOTopo.value) return { business_name: valor || null };
-    return { business_name: valor || null, name: valor || nomeAntesDoAtalho };
+    return { business_name: valor || null, name: topoPara(valor) };
   }
 );
 watch(
   () => empresaDaConta.salvo,
   (valor, antes) => {
     const doAtalho = ['salvo', 'desfeito'].includes(empresaDaConta.estado);
-    if (!trocaOTopo.value || !topoAcompanha || !doAtalho || valor === antes)
+    const semRascunho = topoAcompanha && nome.value.trim() === topoNoEnvio;
+    if (!trocaOTopo.value || !semRascunho || !doAtalho || valor === antes)
       return;
-    nome.value = valor || nomeAntesDoAtalho;
+    nome.value = topoPara(valor);
   }
 );
 // O atalho (Usar, Desfazer, Tentar de novo) põe no campo o que ele manda; digitar não passa por aqui.
 const pelaEmpresaDaConta = acao => () => {
   // Sem rascunho: o campo do topo está igual ao servidor ou ao que o próprio atalho pôs nele.
   topoAcompanha =
-    !nomeMudou.value || nome.value.trim() === empresaDaConta.salvo;
+    !nomeMudou.value || nome.value.trim() === topoPara(empresaDaConta.salvo);
+  topoNoEnvio = nome.value.trim();
   acao();
   nomeDaEmpresa.value = empresaDaConta.valor;
 };

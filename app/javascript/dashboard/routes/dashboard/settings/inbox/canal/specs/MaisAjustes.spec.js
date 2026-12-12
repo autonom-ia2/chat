@@ -339,6 +339,78 @@ describe('MaisAjustes', () => {
     expect(wrapper.find('[data-salvar-empresa]').exists()).toBe(true);
   });
 
+  it('a cópia da foto de antes vem do original, pelo próprio painel', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:nova');
+    URL.revokeObjectURL = vi.fn();
+    const buscar = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        blob: () => Promise.resolve(new Blob(['a'], { type: 'image/png' })),
+      })
+    );
+    vi.stubGlobal('fetch', buscar);
+    const { wrapper } = montar({
+      caixa: {
+        ...CAIXA,
+        avatar_url:
+          'https://painel.test/rails/active_storage/representations/redirect/ID-ASSINADO/VARIACAO/logo%20loja.png',
+      },
+    });
+    await wrapper.get('[data-tirar-foto]').trigger('click');
+    await flushPromises();
+
+    expect(String(buscar.mock.calls[0][0])).toBe(
+      'https://painel.test/rails/active_storage/blobs/proxy/ID-ASSINADO/logo%20loja.png'
+    );
+  });
+
+  it('chat do site: Desfazer do "Usar" devolve o topo de antes, e rascunho no meio do envio fica', async () => {
+    let soltar;
+    const atualizar = vi.fn(
+      () =>
+        new Promise(resolver => {
+          soltar = resolver;
+        })
+    );
+    const { wrapper } = montar({
+      caixa: {
+        id: 9,
+        name: 'Atendimento',
+        business_name: 'Loja',
+        channel_type: 'Channel::WebWidget',
+      },
+      updateInbox: atualizar,
+    });
+    const empresa = wrapper.get('[data-nome-da-empresa]');
+    const topo = wrapper.get('[data-nome-do-canal]');
+    await empresa.setValue('');
+    await wrapper.get('[data-usar-nome-da-conta]').trigger('click');
+    await topo.setValue('Atendimento Online');
+    soltar();
+    await flushPromises();
+    expect(atualizar).toHaveBeenLastCalledWith({
+      id: 9,
+      formData: false,
+      business_name: 'Loja Exemplo',
+      name: 'Loja Exemplo',
+    });
+    expect(topo.element.value).toBe('Atendimento Online');
+
+    await topo.setValue('Loja Exemplo');
+    await wrapper
+      .get('[data-empresa-da-conta] [data-desfazer]')
+      .trigger('click');
+    soltar();
+    await flushPromises();
+    expect(atualizar).toHaveBeenLastCalledWith({
+      id: 9,
+      formData: false,
+      business_name: 'Loja',
+      name: 'Atendimento',
+    });
+    expect(topo.element.value).toBe('Atendimento');
+  });
+
   it('chat do site sem central de ajuda: leva a criar uma, sem lista vazia', () => {
     const { wrapper } = montar({
       caixa: { id: 9, name: 'Site', channel_type: 'Channel::WebWidget' },
