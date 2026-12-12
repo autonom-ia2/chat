@@ -10,11 +10,14 @@ import InsuranceConnectionsTab from '../InsuranceConnectionsTab.vue';
 import { CONNECTION_STATES } from '../../insuranceContract';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
+import { useAlertasDaConexao } from './useAlertasDaConexao';
+import AvisoDeRecusa from './AvisoDeRecusa.vue';
+import ProdutoDaConexao from './ProdutoDaConexao.vue';
+import ProdutosVazios from './ProdutosVazios.vue';
 
 // #3703 PR 1 — o corpo da aba Conexão com o Aggilizador no desenho novo, no caminho feliz: a primeira vez (o acesso
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
-// e a conexão). O PR 4 trouxe os alertas da pronta: seguradora recusando o acesso, produto sem seguradora e nenhum
-// produto. Os outros estados ganham tela nos PRs 2 a 5 da #3703; até lá, a aba antiga os mostra aqui dentro,
+// e a conexão). Os outros estados ganham tela nos PRs 2 a 5 da #3703; até lá, a aba antiga os mostra aqui dentro,
 // para nada ficar sem caminho com a flag ligada numa conta de teste.
 const { t, te } = useI18n();
 const route = useRoute();
@@ -38,12 +41,6 @@ const {
   agenteCota,
   conferindo,
   situacaoDoAgente,
-  temAgente,
-  importa,
-  recusadas,
-  semSeguradora,
-  semProduto,
-  produtosLidos,
   enviando,
   erroAoConectar,
   conferirFalhou,
@@ -56,6 +53,7 @@ const {
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
+const { semProduto } = useAlertasDaConexao();
 
 const tela = computed(() => telaPara(canManage.value));
 // Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
@@ -162,73 +160,19 @@ const produtosEmOrdem = computed(() =>
       b.seguradoras - a.seguradoras
   )
 );
-const comAgente = temAgente;
-// "A", "A e B", "A, B e C".
-const emLista = nomes => {
+const comAgente = computed(() =>
+  ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
+    situacaoDoAgente.value
+  )
+);
+const listaDoAgente = computed(() => {
+  const nomes = produtosDoAgente.value.map(rotulo);
   if (nomes.length < 2) return nomes.join('');
   return t(`${NS}.PRODUTOS.LISTA`, {
     primeiros: nomes.slice(0, -1).join(', '),
     ultimo: nomes[nomes.length - 1],
   });
-};
-const listaDoAgente = computed(() =>
-  emLista(produtosDoAgente.value.map(rotulo))
-);
-
-// ---- Pronta com alerta (#3703 PR 4) ----
-// O cartão das seguradoras que não aceitam o acesso da corretora: quem, onde arrumar e que o agente segue cotando com
-// as outras. Os nomes, quando se sabe todos; senão, a contagem.
-const recusa = computed(() => {
-  const r = recusadas.value;
-  if (!r) return null;
-  const todosOsNomes = r.nomes.length === r.n;
-  return {
-    titulo:
-      todosOsNomes && r.n === 1
-        ? t(`${NS}.ALERTA.RECUSA.TITULO_UMA`, { seguradora: r.nomes[0] })
-        : t(`${NS}.ALERTA.RECUSA.TITULO`, { n: r.n }, r.n),
-    // Lista parcial (registro antigo sem todos os nomes) não aparece: pareceria a lista inteira.
-    nomes: todosOsNomes && r.n > 1 ? emLista(r.nomes) : '',
-    vista: r.em ? quando(t, r.em) : '',
-  };
 });
-// O que cada produto diz, quando importa ao agente: nenhuma seguradora cotando, ou alguma recusando o acesso.
-const alertaDo = produto => {
-  if (!importa(produto)) return null;
-  if (semSeguradora(produto)) return 'sem_seguradora';
-  return produto.recusadas.length ? 'recusa' : null;
-};
-const seloDo = produto => {
-  if (semSeguradora(produto)) return t(`${NS}.ALERTA.PRODUTO.SEM_SEGURADORA`);
-  return produto.recusadas.length === 1
-    ? t(`${NS}.ALERTA.PRODUTO.SEM_UMA`, {
-        seguradora: produto.recusadas[0].nome,
-      })
-    : t(`${NS}.ALERTA.PRODUTO.SEM_VARIAS`, { n: produto.recusadas.length });
-};
-// "8 seguradoras", ou "10 de 12 seguradoras cotam" quando alguma está fora.
-const contagemDo = produto => {
-  if (comAgente.value && !agenteCota(produto)) {
-    return t(
-      `${NS}.PRODUTOS.SEGURADORAS_NO_AGGILIZADOR`,
-      { n: produto.seguradoras },
-      produto.seguradoras
-    );
-  }
-  if (produto.cotam < produto.seguradoras && produto.cotam > 0) {
-    return t(
-      `${NS}.ALERTA.PRODUTO.COTAM_DE`,
-      { n: produto.cotam, total: produto.seguradoras },
-      produto.cotam
-    );
-  }
-  if (semSeguradora(produto)) return t(`${NS}.ALERTA.PRODUTO.NENHUMA_COTA`);
-  return t(
-    `${NS}.PRODUTOS.SEGURADORAS`,
-    { n: produto.seguradoras },
-    produto.seguradoras
-  );
-};
 const lidos = computed(() => quando(t, conexao.value.last_capability_scan_at));
 const conferidaEm = computed(() =>
   quando(
@@ -530,53 +474,7 @@ const CAMPO = CLASSE_DO_CAMPO;
 
   <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. -->
   <div v-else data-corpo-pronta class="flex flex-col gap-6">
-    <!-- Seguradora que não aceita o acesso da corretora (#3703 PR 4): quem, onde arrumar, e que nada para. -->
-    <section
-      v-if="recusa"
-      data-recusa
-      :aria-labelledby="`${base}-recusa`"
-      class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6"
-    >
-      <span
-        aria-hidden="true"
-        class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-amber-3 text-n-amber-11"
-      >
-        <span class="i-lucide-key-round size-5" />
-      </span>
-      <div class="flex flex-col gap-2 min-w-0">
-        <h2
-          :id="`${base}-recusa`"
-          class="m-0 text-base font-semibold text-n-slate-12"
-        >
-          {{ recusa.titulo }}
-        </h2>
-        <p
-          v-if="recusa.nomes"
-          data-recusa-nomes
-          class="m-0 text-sm font-medium text-n-slate-12"
-        >
-          {{ recusa.nomes }}
-        </p>
-        <p class="m-0 text-sm text-n-slate-12">
-          {{
-            cotando
-              ? t(`${NS}.ALERTA.RECUSA.SEGUE_COTANDO`, { agente: nome })
-              : t(`${NS}.ALERTA.RECUSA.SEGUE`)
-          }}
-        </p>
-        <p class="m-0 text-sm text-n-slate-12">
-          {{
-            canManage
-              ? t(`${NS}.ALERTA.RECUSA.ARRUMAR`)
-              : t(`${NS}.ALERTA.RECUSA.ARRUMAR_SO_VE`)
-          }}
-        </p>
-        <p v-if="recusa.vista" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.ALERTA.RECUSA.VISTA`, { quando: recusa.vista }) }}
-        </p>
-      </div>
-    </section>
-
+    <AvisoDeRecusa />
     <section
       data-produtos
       :aria-labelledby="`${base}-produtos`"
@@ -617,7 +515,6 @@ const CAMPO = CLASSE_DO_CAMPO;
             }}
           </p>
         </div>
-        <!-- Sem produto, o "Conferir agora" fica só no topo, junto do passo. -->
         <AgenteBotao
           v-if="canManage && !semProduto"
           data-conferir-agora
@@ -674,78 +571,14 @@ const CAMPO = CLASSE_DO_CAMPO;
       </div>
 
       <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
-        <li
+        <ProdutoDaConexao
           v-for="produto in produtosEmOrdem"
           :key="produto.product"
-          data-produto
-          :data-cota="comAgente && !agenteCota(produto) ? 'nao' : 'sim'"
-          :data-alerta="alertaDo(produto) || undefined"
-          class="flex flex-col gap-1 p-4 rounded-xl ring-1 ring-inset"
-          :class="[
-            comAgente && !agenteCota(produto) ? 'bg-n-alpha-1' : 'bg-n-solid-1',
-            alertaDo(produto)
-              ? 'ring-n-amber-6'
-              : 'ring-n-weak dark:ring-n-slate-6',
-          ]"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ rotulo(produto) }}
-            </span>
-            <span
-              v-if="comAgente && !agenteCota(produto)"
-              data-nao-cota
-              class="px-2 py-0.5 text-xs font-medium rounded-full bg-n-alpha-2 text-n-slate-11"
-            >
-              {{ t(`${NS}.PRODUTOS.NAO_COTA`, { agente: nome }) }}
-            </span>
-            <span
-              v-else-if="alertaDo(produto)"
-              data-selo-alerta
-              class="px-2 py-0.5 text-xs font-medium rounded-full bg-n-amber-3 text-n-amber-11"
-            >
-              {{ seloDo(produto) }}
-            </span>
-          </div>
-          <span class="text-sm text-n-slate-11">
-            {{ contagemDo(produto) }}
-          </span>
-          <span
-            v-if="alertaDo(produto) && produto.recusadas.length"
-            data-recusou-no-produto
-            class="text-sm text-n-slate-12"
-          >
-            {{
-              t(
-                `${NS}.ALERTA.PRODUTO.RECUSOU`,
-                { nomes: emLista(produto.recusadas.map(r => r.nome)) },
-                produto.recusadas.length
-              )
-            }}
-          </span>
-          <span
-            v-else-if="alertaDo(produto) === 'sem_seguradora'"
-            data-conferir-seguradoras
-            class="text-sm text-n-slate-12"
-          >
-            {{
-              t(
-                canManage
-                  ? `${NS}.ALERTA.PRODUTO.CONFERIR`
-                  : `${NS}.ALERTA.PRODUTO.CONFERIR_SO_VE`,
-                { produto: rotulo(produto) }
-              )
-            }}
-          </span>
-        </li>
+          :produto="produto"
+          :rotulo="rotulo(produto)"
+        />
       </ul>
-      <p
-        v-if="semProduto && produtosLidos"
-        data-sem-produto
-        class="m-0 p-4 text-sm rounded-xl bg-n-alpha-1 text-n-slate-11"
-      >
-        {{ t(`${NS}.ALERTA.SEM_PRODUTO.VAZIO`) }}
-      </p>
+      <ProdutosVazios />
       <!-- O "não cota" explicado, com o mesmo texto da aba Agente: a pessoa não acha que quebrou nem procura um botão. -->
       <p
         v-if="comAgente && produtosDoAgente.length < produtos.length"

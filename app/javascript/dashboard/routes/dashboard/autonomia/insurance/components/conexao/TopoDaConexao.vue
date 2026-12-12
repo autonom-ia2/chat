@@ -6,14 +6,14 @@ import { useCanManage } from 'dashboard/composables/useCanManage';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
+import { useAlertasDaConexao } from './useAlertasDaConexao';
+import PassoSemProduto from './PassoSemProduto.vue';
 
 // #3703 PR 1 — o topo da página Cotação quando a aba é a Conexão com o Aggilizador. A frase fala do objetivo: o
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
 // agente, escolher onde ele atende), o passo vem no destaque, com o botão que resolve. Quando a leitura falha, o
 // problema vem aqui, com "Abrir de novo" e, na segunda vez, o suporte.
 // Nas telas que este PR ainda não desenhou (`antiga`), o topo fica com a frase neutra da casca.
-// #3703 PR 4: a pronta com alerta nos produtos. Seguradora recusando ou produto sem seguradora mudam só o selo (o corpo
-// diz o que fazer); nenhum produto muda a frase e traz o passo, com o "Conferir agora".
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -22,34 +22,17 @@ const canManage = useCanManage('insurance_manage');
 // Escolher o canal do agente é na página dele, que pede a permissão de agentes.
 const canManageAgents = useCanManage('autonomia_manage');
 
-const {
-  conexao,
-  agente,
-  falhas,
-  produtosDoAgente,
-  situacaoDoAgente,
-  comAlerta,
-  semProduto,
-  produtosLidos,
-  enviando,
-  conferindo,
-  telaPara,
-  carregar,
-  conferirAgora,
-} = useConexaoDaCotacao();
+const { conexao, agente, falhas, situacaoDoAgente, telaPara, carregar } =
+  useConexaoDaCotacao();
 
 const tela = computed(() => telaPara(canManage.value));
+// #3703 PR 4: a pronta com alerta. Recusa ou produto sem seguradora mudam o selo (o corpo diz o que fazer); nenhum
+// produto muda a frase e troca o passo pelo PassoSemProduto. Todas recusando: o topo não diz que o agente cota.
+const { comAlerta, semProduto, produtosQueCotam, cotaDeFato } =
+  useAlertasDaConexao();
 // O nome que a conta deu ao agente; sem nome, "o Agente de Cotação". Nenhum texto fixa um nome.
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
-);
-
-// Produtos do agente com alguma seguradora cotando. Se todas recusam em todos, o topo não diz que ele cota.
-const produtosQueCotam = computed(
-  () => produtosDoAgente.value.filter(p => p.cotam > 0).length
-);
-const cotaDeFato = computed(
-  () => situacaoDoAgente.value === 'cotando' && produtosQueCotam.value > 0
 );
 
 const frase = computed(() => {
@@ -98,18 +81,12 @@ const selo = computed(() => {
   if (semProduto.value) {
     return { texto: t(`${NS}.ALERTA.SEM_PRODUTO.SELO`), tom: 'esp' };
   }
-  // Com alerta nos produtos (#3703 PR 4) o selo continua dizendo que cota: o problema é parcial, e o corpo diz qual é
-  // e o que fazer.
-  const cota = cotaDeFato.value;
   if (comAlerta.value) {
-    return {
-      texto: cota
-        ? t(`${NS}.ALERTA.SELO.COTANDO`)
-        : t(`${NS}.ALERTA.SELO.PRONTO`),
-      tom: 'esp',
-    };
+    return cotaDeFato.value
+      ? { texto: t(`${NS}.ALERTA.SELO.COTANDO`), tom: 'esp' }
+      : { texto: t(`${NS}.ALERTA.SELO.PRONTO`), tom: 'esp' };
   }
-  return cota
+  return cotaDeFato.value
     ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
     : { texto: t(`${NS}.SELO.PRONTO`), tom: 'ok' };
 });
@@ -134,23 +111,7 @@ const escolherCanal = () =>
   });
 
 const passo = computed(() => {
-  if (tela.value !== 'pronta') return null;
-  // Sem produto liberado ninguém cota nada, com ou sem agente: o passo é liberar no Aggilizador (#3703 PR 4).
-  if (semProduto.value) {
-    return {
-      chave: 'sem-produto',
-      // Nunca lida, a lista não diz que nada está liberado: o passo é ler.
-      titulo: produtosLidos.value
-        ? t(`${NS}.ALERTA.SEM_PRODUTO.TITULO`)
-        : t(`${NS}.ALERTA.SEM_PRODUTO.NAO_LIDO_TITULO`),
-      texto: t(
-        `${NS}.ALERTA.SEM_PRODUTO.${produtosLidos.value ? 'TEXTO' : 'NAO_LIDO_TEXTO'}${canManage.value ? '' : '_SO_VE'}`
-      ),
-      botao: canManage.value ? t(`${NS}.PRODUTOS.CONFERIR`) : '',
-      acao: conferirAgora,
-      aviso: true,
-    };
-  }
+  if (tela.value !== 'pronta' || semProduto.value) return null;
   const agenteNome = { agente: nome.value };
   switch (situacaoDoAgente.value) {
     case 'sem_agente':
@@ -244,6 +205,9 @@ const passo = computed(() => {
         </div>
       </div>
     </template>
+    <template v-else-if="tela === 'pronta' && semProduto" #destaque>
+      <PassoSemProduto />
+    </template>
     <template v-else-if="passo" #destaque>
       <div
         data-passo-do-agente
@@ -252,33 +216,15 @@ const passo = computed(() => {
       >
         <span
           aria-hidden="true"
-          class="flex items-center justify-center rounded-xl shrink-0 size-10"
-          :class="
-            passo.aviso
-              ? 'bg-n-amber-3 text-n-amber-11'
-              : 'bg-n-blue-3 text-n-blue-11'
-          "
+          class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-blue-3 text-n-blue-11"
         >
-          <span
-            class="size-5"
-            :class="
-              passo.aviso
-                ? 'i-lucide-triangle-alert'
-                : 'i-lucide-arrow-right rtl:rotate-180'
-            "
-          />
+          <span class="i-lucide-arrow-right size-5 rtl:rotate-180" />
         </span>
         <div class="flex flex-col gap-2 min-w-0">
           <p class="m-0 text-base font-semibold">{{ passo.titulo }}</p>
           <p class="m-0 text-sm text-n-slate-11">{{ passo.texto }}</p>
-          <div v-if="passo.botao" class="mt-1">
-            <AgenteBotao
-              data-passo-botao
-              tamanho="lg"
-              :carregando="passo.aviso && enviando"
-              :desabilitado="passo.aviso && conferindo"
-              @click="passo.acao"
-            >
+          <div class="mt-1">
+            <AgenteBotao data-passo-botao tamanho="lg" @click="passo.acao">
               {{ passo.botao }}
             </AgenteBotao>
           </div>

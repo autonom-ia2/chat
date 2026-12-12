@@ -18,10 +18,8 @@ import {
 //   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
 //   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
-//   pronta     — pronta e sem falha, com ou sem alerta nos produtos (seguradora recusou, produto sem seguradora, nenhum
-//                produto: PR 4); inclui "lendo os produtos de novo" (`conferindo`);
-//   antiga     — os demais (senha, vagas, Aggilizador fora, quem só vê sem conexão, sem cofre). A aba antiga os mostra
-//                dentro da moldura nova até o PR de cada um.
+//   pronta     — pronta e sem falha, com ou sem alerta nos produtos (PR 4); inclui "lendo os produtos de novo";
+//   antiga     — os demais (senha, vagas, Aggilizador fora, quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -42,19 +40,10 @@ const normalizarProduto = item => {
     label: item?.label || '',
     seguradoras: seguradoras.length,
     cotam: seguradoras.filter(seg => seg?.enabled === true).length,
-    // Quem não aceitou o acesso da corretora, pelo código (para juntar com a cotação) e pelo nome, que é o que diz em
-    // qual cadastro ela precisa entrar.
-    recusadas: seguradoras
-      .filter(
-        seg =>
-          (seg?.integration_status ?? seg?.integrationStatus) ===
-          'auth_required'
-      )
-      .map(seg => ({
-        codigo: String(seg?.code || seg?.name || ''),
-        nome: seg?.name || seg?.code || '',
-      }))
-      .filter(seg => seg.codigo),
+    recusaram: seguradoras.filter(
+      seg =>
+        (seg?.integration_status ?? seg?.integrationStatus) === 'auth_required'
+    ).length,
   };
 };
 
@@ -243,6 +232,7 @@ function useConexao() {
     if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
       return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
     }
+    // Pronta com alerta nos produtos também é a tela nova (#3703 PR 4, useAlertasDaConexao).
     if (conferindo.value) return 'pronta';
     if (isTransientState(status.value)) return 'conectando';
     if (status.value === CONNECTION_STATES.READY) return 'pronta';
@@ -260,52 +250,6 @@ function useConexao() {
     return produtosDoAgente.value.length ? 'cotando' : 'sem_produto';
   });
 
-  // #3703 PR 4 — os alertas da conexão pronta. Corretora de verdade quase sempre tem alguma seguradora recusando: a
-  // conexão continua pronta, a tela nova mostra o alerta e o que fazer, e o agente segue cotando com as outras.
-  // Com o agente lido, só importa o que ele cota; sem ele, tudo o que a corretora tem.
-  const temAgente = computed(() =>
-    ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
-      situacaoDoAgente.value
-    )
-  );
-  const importa = produto => !temAgente.value || agenteCota(produto);
-  // Quem recusou, juntando a cotação (`insurers_pending_auth`) e a leitura dos produtos, POR CÓDIGO: a mesma
-  // seguradora pode vir com nomes um pouco diferentes das duas fontes. Registro antigo da cotação não tem `by_code`, e os
-  // nomes dele não dizem de que código são: entram na lista de nomes, sem contar duas vezes.
-  const recusadas = computed(() => {
-    const p = conexao.value.insurers_pending_auth;
-    const porCodigo =
-      p?.by_code && typeof p.by_code === 'object' ? p.by_code : null;
-    const mapa = new Map();
-    (Array.isArray(p?.codes) ? p.codes : []).forEach(codigo =>
-      mapa.set(String(codigo), porCodigo?.[codigo] || '')
-    );
-    produtos.value.filter(importa).forEach(produto =>
-      produto.recusadas.forEach(({ codigo, nome }) => {
-        if (!mapa.get(codigo)) mapa.set(codigo, nome);
-      })
-    );
-    const nomes = [...mapa.values()].filter(Boolean);
-    if (!porCodigo && Array.isArray(p?.names)) {
-      p.names.filter(Boolean).forEach(nome => {
-        if (!nomes.includes(nome)) nomes.push(nome);
-      });
-    }
-    const n = Math.max(mapa.size, nomes.length);
-    return n ? { n, nomes, em: p?.codes?.length ? p.observed_at : null } : null;
-  });
-  const semSeguradora = produto => produto.cotam === 0;
-  const comAlerta = computed(
-    () =>
-      Boolean(recusadas.value) ||
-      produtos.value.some(p => importa(p) && semSeguradora(p))
-  );
-  const semProduto = computed(() => produtos.value.length === 0);
-  // Sem produto porque a lista nunca foi lida (o healthcheck lê depois): a tela não afirma que nada está liberado.
-  const produtosLidos = computed(() =>
-    Boolean(conexao.value.last_capability_scan_at)
-  );
-
   return {
     conexao,
     carregando,
@@ -322,13 +266,6 @@ function useConexao() {
     agenteCota,
     conferindo,
     situacaoDoAgente,
-    temAgente,
-    importa,
-    recusadas,
-    semSeguradora,
-    comAlerta,
-    semProduto,
-    produtosLidos,
     telaPara,
     carregar,
     conectar,

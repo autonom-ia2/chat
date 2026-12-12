@@ -494,6 +494,64 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     );
   });
 
+  it('registro antigo da cotação, sem by_code: a seguradora que a leitura também nomeia conta uma vez', async () => {
+    const conexao = pronta({
+      insurers_pending_auth: {
+        codes: ['darwin'],
+        names: ['Darwin'],
+        observed_at: '2026-12-09T22:34:00Z',
+      },
+    });
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: [
+          ...seguradoras(3),
+          {
+            code: 'darwin',
+            name: 'Darwin Seguros',
+            enabled: false,
+            integration_status: 'auth_required',
+          },
+        ],
+      },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(wrapper.get('[data-recusa]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO_UMA'
+    );
+  });
+
+  it('todas recusando só na cotação (a leitura ainda as dá como liberadas): o topo não diz que o agente cota', async () => {
+    const conexao = pronta({
+      insurers_pending_auth: {
+        codes: ['s0', 's1'],
+        names: ['Seguradora 0', 'Seguradora 1'],
+        by_code: { s0: 'Seguradora 0', s1: 'Seguradora 1' },
+        observed_at: '2026-12-09T22:34:00Z',
+      },
+    });
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: seguradoras(2),
+      },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    const auto = wrapper.get('[data-produto]');
+    expect(auto.attributes('data-alerta')).toBe('sem_seguradora');
+    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(true);
+  });
+
   it('produtos nunca lidos: o passo é ler, sem dizer que nada está liberado', async () => {
     api.getConnection.mockResolvedValue({
       data: {
