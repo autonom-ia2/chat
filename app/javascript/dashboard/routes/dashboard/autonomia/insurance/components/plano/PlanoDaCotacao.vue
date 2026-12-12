@@ -49,7 +49,11 @@ watch(
 </script>
 
 <template>
-  <FaixaDaSuspensao v-if="noTopo && bloqueada" />
+  <FaixaDaSuspensao
+    v-if="noTopo && bloqueada"
+    :com-titulo="lugar === 'tudo'"
+    :com-agente="Boolean(agente)"
+  />
   <PlanoNaPagina
     v-else-if="noTopo && pausadoPeloPlano"
     :plano="plano"

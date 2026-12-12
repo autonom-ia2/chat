@@ -7,12 +7,15 @@ import TopoDaConexao from '../conexao/TopoDaConexao.vue';
 import CorpoDaConexao from '../conexao/CorpoDaConexao.vue';
 import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
 import TravaDaSuspensao from '../plano/TravaDaSuspensao.vue';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
+import TopoDaCotacao from './TopoDaCotacao.vue';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
 // encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
 // (TopoDoAgente/CorpoDoAgente; TopoDaConexao/CorpoDaConexao).
 // Slots:
-// - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano);
+// - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano). Com a Cotação suspensa, o topo é
+//   um só nas duas abas e diz isso: "Crie o seu agente" ou "cotando" ali seria mentira;
 // - `faixa`: a FaixaDoPlano, entre o topo e as abas.
 const props = defineProps({
   aba: {
@@ -24,6 +27,7 @@ const props = defineProps({
 const emit = defineEmits(['trocar']);
 
 const { t } = useI18n();
+const { bloqueada } = usePlanoDaCotacao();
 
 // A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
 // nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê o
@@ -60,7 +64,17 @@ const ABAS = [
     class="w-full h-full overflow-y-auto bg-n-background"
   >
     <div class="flex flex-col w-full max-w-6xl gap-6 px-4 py-6 mx-auto md:px-6">
-      <TopoDoAgente v-if="aba === 'agente'">
+      <TopoDaCotacao
+        v-if="bloqueada"
+        data-topo-da-suspensao
+        :contexto="t('INSURANCE.CASCA.CONTEXTO')"
+        :frase="t('INSURANCE.PLANO.SUSPENSA.TITULO')"
+      >
+        <template v-if="$slots.plano" #plano>
+          <slot name="plano" />
+        </template>
+      </TopoDaCotacao>
+      <TopoDoAgente v-else-if="aba === 'agente'">
         <template v-if="$slots.plano" #plano>
           <slot name="plano" />
         </template>
