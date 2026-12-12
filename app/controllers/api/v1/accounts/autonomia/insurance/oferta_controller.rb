@@ -25,19 +25,20 @@ class Api::V1::Accounts::Autonomia::Insurance::OfertaController < Api::V1::Accou
 
   # Tocar de novo não mexe no plano: o começo dos dias grátis fica onde estava.
   def comecar
-    unless config.plano(Current.account)
+    unless cotacao.plano(Current.account)
       ja_tem_agente = ::Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(Current.account, AGENTE).present?
       ::Autonomia::PlanosDeAgente.comecar!(account: Current.account, agente: AGENTE, origem: 'oferta',
                                            gratis_desde: (Time.current if ja_tem_agente))
     end
-    render json: { payload: { pagina: config.pagina?(Current.account) } }
+    render json: { payload: { pagina: cotacao.pagina?(Current.account) } }
   end
 
   private
 
-  def config = ::Autonomia::Insurance::Config
+  # Não pode se chamar `config`: é o nome que o Rails usa dentro de todo controller, e o `render` quebraria.
+  def cotacao = ::Autonomia::Insurance::Config
 
   def exigir_oferta
-    raise ActiveRecord::RecordNotFound unless config.oferta?(Current.account) || config.plano(Current.account)
+    raise ActiveRecord::RecordNotFound unless cotacao.oferta?(Current.account) || cotacao.plano(Current.account)
   end
 end
