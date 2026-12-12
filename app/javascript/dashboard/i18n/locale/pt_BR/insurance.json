@@ -260,6 +260,39 @@
         "DE_NOVO": "Não abriu de novo?",
         "AJUDA": "Pedir ajuda ao suporte"
       },
+      "ALERTA": {
+        "SEM_PRODUTO": {
+          "FRASE": "O Aggilizador conectou, mas ainda não tem o que cotar",
+          "SELO": "Sem produto",
+          "TITULO": "Nenhum produto está liberado no Aggilizador da corretora",
+          "TEXTO": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Quando liberarem, toque em Conferir agora.",
+          "TEXTO_SO_VE": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
+          "VAZIO": "Nenhum produto liberado ainda. Quando a corretora liberar no Aggilizador, eles aparecem aqui."
+        },
+        "SELO": {
+          "COTANDO": "Cotando, com alerta",
+          "PRONTO": "Pronto, com alerta"
+        },
+        "RECUSA": {
+          "TITULO_UMA": "{seguradora} não aceitou o acesso da corretora",
+          "TITULO": "{n} seguradora não aceitou o acesso da corretora | {n} seguradoras não aceitaram o acesso da corretora",
+          "SEGUE_COTANDO": "Nada parou: {agente} continua cotando com as outras seguradoras, e o cliente não fica sabendo.",
+          "SEGUE": "Nada parou: as outras seguradoras continuam valendo, e o cliente não fica sabendo.",
+          "ARRUMAR": "Para arrumar: entre no Aggilizador, abra o cadastro da seguradora e confira o usuário e a senha da corretora. Se lá estiver certo, confira o acesso no site da seguradora. Depois, toque em Conferir agora. O aviso some quando ela aceitar, na conferência ou na próxima cotação.",
+          "ARRUMAR_SO_VE": "Para arrumar: quem cuida do Aggilizador na corretora abre o cadastro da seguradora e confere o usuário e a senha. Se lá estiver certo, confere o acesso no site da seguradora. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
+          "VISTA": "Visto na cotação de {quando}."
+        },
+        "PRODUTO": {
+          "SEM_SEGURADORA": "Sem seguradora",
+          "SEM_UMA": "Sem {seguradora}",
+          "SEM_VARIAS": "Sem {n} seguradoras",
+          "COTAM_DE": "{n} de {total} seguradoras cota | {n} de {total} seguradoras cotam",
+          "NENHUMA_COTA": "Nenhuma seguradora cota este produto agora.",
+          "RECUSOU": "Não aceitou o acesso da corretora: {nomes} | Não aceitaram o acesso da corretora: {nomes}",
+          "CONFERIR": "Confira no Aggilizador as seguradoras de {produto}. Depois, toque em Conferir agora.",
+          "CONFERIR_SO_VE": "Peça para quem cuida do Aggilizador na corretora conferir as seguradoras de {produto}."
+        }
+      },
       "PASSO": {
         "SEM_AGENTE": {
           "TITULO": "Falta o Agente de Cotação",

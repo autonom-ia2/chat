@@ -293,7 +293,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
   });
 
-  it('pronta com alerta nos produtos (seguradora recusou, produto sem seguradora): a aba antiga cuida (PR 4)', async () => {
+  it('seguradora recusou numa cotação: a tela nova mostra quem, onde arrumar e que o agente segue cotando', async () => {
     api.getConnection.mockResolvedValue({
       data: {
         payload: pronta({
@@ -306,18 +306,137 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
       },
     });
     await montar();
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-    wrapper.unmount();
 
-    const semSeguradora = [
-      ...produtosDaCorretora,
-      { product: 'fianca', label: 'Fiança', enabled: true, insurers: [] },
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('esp');
+    const recusa = wrapper.get('[data-recusa]').text();
+    expect(recusa).toContain('INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO_UMA');
+    expect(recusa).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.SEGUE_COTANDO'
+    );
+    expect(recusa).toContain('INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.ARRUMAR');
+    expect(recusa).toContain('INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.VISTA');
+    // Uma só, pelo nome: sem a linha de nomes repetida.
+    expect(wrapper.find('[data-recusa-nomes]').exists()).toBe(false);
+  });
+
+  it('seguradoras recusando nos produtos do agente: o produto diz quem e quantas cotam; nos outros, nada', async () => {
+    const conexao = pronta();
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: [
+          ...seguradoras(10),
+          {
+            code: 'bp',
+            name: 'Bp Assinatura',
+            enabled: false,
+            integration_status: 'auth_required',
+          },
+          {
+            code: 'darwin',
+            name: 'Darwin',
+            enabled: false,
+            integration_status: 'auth_required',
+          },
+        ],
+      },
+      {
+        product: 'vida',
+        label: 'Vida',
+        enabled: true,
+        insurers: [
+          {
+            code: 'x',
+            name: 'Outra',
+            enabled: false,
+            integration_status: 'auth_required',
+          },
+        ],
+      },
     ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    const [auto, vida] = wrapper.findAll('[data-produto]');
+    expect(auto.attributes('data-alerta')).toBe('recusa');
+    expect(auto.get('[data-selo-alerta]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.SEM_VARIAS'
+    );
+    expect(auto.text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.COTAM_DE'
+    );
+    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(true);
+    // Vida o agente não cota: sem alerta lá.
+    expect(vida.attributes('data-alerta')).toBeUndefined();
+    expect(vida.find('[data-nao-cota]').exists()).toBe(true);
+    // O cartão junta quem recusou nos produtos do agente: as duas, pelo nome.
+    expect(wrapper.get('[data-recusa]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO'
+    );
+    expect(wrapper.find('[data-recusa-nomes]').exists()).toBe(true);
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('esp');
+  });
+
+  it('produto do agente sem seguradora: diz o que conferir e onde', async () => {
+    const conexao = pronta();
+    conexao.capabilities.products = [
+      ...produtosDaCorretora.slice(0, 2),
+      {
+        product: 'empresarial',
+        label: 'Empresarial',
+        enabled: true,
+        insurers: [],
+      },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    const empresarial = wrapper
+      .findAll('[data-produto]')
+      .find(p => p.text().includes('Empresarial'));
+    expect(empresarial.attributes('data-alerta')).toBe('sem_seguradora');
+    expect(empresarial.get('[data-selo-alerta]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.SEM_SEGURADORA'
+    );
+    expect(empresarial.get('[data-conferir-seguradoras]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.CONFERIR'
+    );
+    expect(wrapper.find('[data-recusa]').exists()).toBe(false);
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('esp');
+  });
+
+  it('nenhum produto liberado: o topo diz e leva ao "Conferir agora"; quem só vê recebe a quem pedir', async () => {
+    api.rescan.mockResolvedValue({
+      data: { payload: pronta({ status: 'discovering' }) },
+    });
     api.getConnection.mockResolvedValue({
-      data: { payload: pronta({ capabilities: { products: semSeguradora } }) },
+      data: { payload: pronta({ capabilities: { products: [] } }) },
     });
     await montar();
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.ALERTA.SEM_PRODUTO.FRASE');
+    expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
+      'sem-produto'
+    );
+    expect(wrapper.find('[data-sem-produto]').exists()).toBe(true);
+    // Um só "Conferir agora": o do topo.
+    expect(wrapper.find('[data-conferir-agora]').exists()).toBe(false);
+    await wrapper.get('[data-passo-botao]').trigger('click');
+    expect(api.rescan).toHaveBeenCalled();
+    wrapper.unmount();
+
+    permissoes.insurance_manage = false;
+    await montar();
+    expect(wrapper.find('[data-passo-botao]').exists()).toBe(false);
+    expect(wrapper.get('[data-passo-do-agente]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.SEM_PRODUTO.TEXTO_SO_VE'
+    );
   });
 
   it('a aba antiga resolve o problema: a moldura nova passa a mostrar a tela nova', async () => {

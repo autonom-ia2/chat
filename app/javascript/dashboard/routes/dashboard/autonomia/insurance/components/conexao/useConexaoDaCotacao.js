@@ -18,9 +18,10 @@ import {
 //   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
 //   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
-//   pronta     — pronta, sem falha e sem alerta nos produtos; inclui "lendo os produtos de novo" (`conferindo`);
-//   antiga     — os demais (senha, vagas, Aggilizador fora, seguradora recusou, produto sem seguradora, sem produto,
-//                quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
+//   pronta     — pronta e sem falha, com ou sem alerta nos produtos (seguradora recusou, produto sem seguradora, nenhum
+//                produto: PR 4); inclui "lendo os produtos de novo" (`conferindo`);
+//   antiga     — os demais (senha, vagas, Aggilizador fora, quem só vê sem conexão, sem cofre). A aba antiga os mostra
+//                dentro da moldura nova até o PR de cada um.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -41,10 +42,15 @@ const normalizarProduto = item => {
     label: item?.label || '',
     seguradoras: seguradoras.length,
     cotam: seguradoras.filter(seg => seg?.enabled === true).length,
-    recusaram: seguradoras.filter(
-      seg =>
-        (seg?.integration_status ?? seg?.integrationStatus) === 'auth_required'
-    ).length,
+    // Quem não aceitou o acesso da corretora, pelo nome: é o que diz em qual cadastro ela precisa entrar.
+    recusadas: seguradoras
+      .filter(
+        seg =>
+          (seg?.integration_status ?? seg?.integrationStatus) ===
+          'auth_required'
+      )
+      .map(seg => seg?.name || seg?.code)
+      .filter(Boolean),
   };
 };
 
@@ -216,16 +222,6 @@ function useConexao() {
   // Os produtos que o agente cota, entre os que a corretora tem no Aggilizador.
   const produtosDoAgente = computed(() => produtos.value.filter(agenteCota));
 
-  // Pronta de verdade: sem falha registrada, sem seguradora recusando e com seguradora em todo produto. Qualquer
-  // alerta nos produtos é tela do PR 4 (seguradora recusou, produto sem seguradora, sem produto).
-  const semAlerta = computed(
-    () =>
-      !temFalha.value &&
-      !conexao.value.insurers_pending_auth?.codes?.length &&
-      produtos.value.length > 0 &&
-      produtos.value.every(p => p.cotam > 0 && p.recusaram === 0)
-  );
-
   // Lendo os produtos de novo ("Conferir agora"): a conexão já foi lida uma vez e continua valendo.
   const conferindo = computed(
     () =>
@@ -243,11 +239,9 @@ function useConexao() {
     if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
       return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
     }
-    if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
+    if (conferindo.value) return 'pronta';
     if (isTransientState(status.value)) return 'conectando';
-    if (status.value === CONNECTION_STATES.READY && semAlerta.value) {
-      return 'pronta';
-    }
+    if (status.value === CONNECTION_STATES.READY) return 'pronta';
     return 'antiga';
   };
 
@@ -261,6 +255,45 @@ function useConexao() {
     }
     return produtosDoAgente.value.length ? 'cotando' : 'sem_produto';
   });
+
+  // #3703 PR 4 — os alertas da conexão pronta. Corretora de verdade quase sempre tem alguma seguradora recusando: a
+  // conexão continua pronta, a tela nova mostra o alerta e o que fazer, e o agente segue cotando com as outras.
+  // Com o agente lido, só importa o que ele cota; sem ele, tudo o que a corretora tem.
+  const temAgente = computed(() =>
+    ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
+      situacaoDoAgente.value
+    )
+  );
+  const importa = produto => !temAgente.value || agenteCota(produto);
+  // As seguradoras que recusaram numa cotação (`insurers_pending_auth`). Registro antigo pode vir sem os nomes: fica
+  // a contagem.
+  const pendentes = computed(() => {
+    const p = conexao.value.insurers_pending_auth;
+    const n = p?.codes?.length ?? 0;
+    if (!n) return null;
+    return {
+      n,
+      nomes: (Array.isArray(p.names) ? p.names : []).filter(Boolean),
+      em: p.observed_at || null,
+    };
+  });
+  // Quem recusou, juntando a cotação e a leitura dos produtos, sem repetir nome.
+  const recusadas = computed(() => {
+    const nomes = new Set(pendentes.value?.nomes ?? []);
+    produtos.value
+      .filter(importa)
+      .forEach(p => p.recusadas.forEach(nome => nomes.add(nome)));
+    const lista = [...nomes];
+    const n = Math.max(lista.length, pendentes.value?.n ?? 0);
+    return n ? { n, nomes: lista, em: pendentes.value?.em ?? null } : null;
+  });
+  const semSeguradora = produto => produto.cotam === 0;
+  const comAlerta = computed(
+    () =>
+      Boolean(recusadas.value) ||
+      produtos.value.some(p => importa(p) && semSeguradora(p))
+  );
+  const semProduto = computed(() => produtos.value.length === 0);
 
   return {
     conexao,
@@ -278,6 +311,12 @@ function useConexao() {
     agenteCota,
     conferindo,
     situacaoDoAgente,
+    temAgente,
+    importa,
+    recusadas,
+    semSeguradora,
+    comAlerta,
+    semProduto,
     telaPara,
     carregar,
     conectar,

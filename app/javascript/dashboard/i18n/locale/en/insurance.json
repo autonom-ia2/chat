@@ -260,6 +260,39 @@
         "DE_NOVO": "Still not opening?",
         "AJUDA": "Ask support for help"
       },
+      "ALERTA": {
+        "SEM_PRODUTO": {
+          "FRASE": "Aggilizador is connected, but there's nothing to quote yet",
+          "SELO": "No product",
+          "TITULO": "No product is enabled in the brokerage's Aggilizador",
+          "TEXTO": "Ask whoever handles Aggilizador at your brokerage to enable the products. Once they do, tap Check now.",
+          "TEXTO_SO_VE": "Ask whoever handles Aggilizador at your brokerage to enable the products. Then whoever manages this account taps Check now, on this screen.",
+          "VAZIO": "No product enabled yet. When the brokerage enables them in Aggilizador, they show up here."
+        },
+        "SELO": {
+          "COTANDO": "Quoting, with an alert",
+          "PRONTO": "Ready, with an alert"
+        },
+        "RECUSA": {
+          "TITULO_UMA": "{seguradora} didn't accept the brokerage's access",
+          "TITULO": "{n} insurer didn't accept the brokerage's access | {n} insurers didn't accept the brokerage's access",
+          "SEGUE_COTANDO": "Nothing stopped: {agente} keeps quoting with the other insurers, and the customer never finds out.",
+          "SEGUE": "Nothing stopped: the other insurers still count, and the customer never finds out.",
+          "ARRUMAR": "To fix it: sign in to Aggilizador, open the insurer's registration and check the brokerage's user and password. If it's right there, check the access on the insurer's website. Then tap Check now. The alert goes away once the insurer accepts, on the check or on the next quote.",
+          "ARRUMAR_SO_VE": "To fix it: whoever handles Aggilizador at your brokerage opens the insurer's registration and checks the user and password. If it's right there, they check the access on the insurer's website. Then whoever manages this account taps Check now, on this screen.",
+          "VISTA": "Seen on the quote of {quando}."
+        },
+        "PRODUTO": {
+          "SEM_SEGURADORA": "No insurer",
+          "SEM_UMA": "Without {seguradora}",
+          "SEM_VARIAS": "Without {n} insurers",
+          "COTAM_DE": "{n} of {total} insurers quotes | {n} of {total} insurers quote",
+          "NENHUMA_COTA": "No insurer quotes this product right now.",
+          "RECUSOU": "Didn't accept the brokerage's access: {nomes} | Didn't accept the brokerage's access: {nomes}",
+          "CONFERIR": "Check the {produto} insurers in Aggilizador. Then tap Check now.",
+          "CONFERIR_SO_VE": "Ask whoever handles Aggilizador at your brokerage to check the {produto} insurers."
+        }
+      },
       "PASSO": {
         "SEM_AGENTE": {
           "TITULO": "The Quote Agent is missing",
