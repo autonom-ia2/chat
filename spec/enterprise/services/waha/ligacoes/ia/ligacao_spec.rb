@@ -189,14 +189,14 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3759: o contratado fala em nome da corretora que o contratou, não da conta da plataforma.
-  it 'a saudação padrão do contratado diz o nome da corretora; a do agente comum, o da conta', :aggregate_failures do
+  it 'a saudação padrão atende como telefone: o contratado com a corretora, o agente comum com a conta', :aggregate_failures do
     marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
     bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
                                            config: { 'contratado' => marca })
 
     expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
     expect(described_class.new(call, criar_principal(account, nome: 'Ana'), 'chave-de-teste').saudacao)
-      .to eq("Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")
+      .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
   end
 
   # #3759: até o #3797 a página sugeria ao contratado a saudação com o nome da conta, e quem salvou sem mexer gravou esse
@@ -221,8 +221,11 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
     expect(saudacao.call(bia.reload, '')).to eq('Oi, Bia falando. Em que posso ajudar?')
     expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?")).to eq('Oi, Bia falando. Em que posso ajudar?')
+    # A sugestão antiga do agente comum também não é saudação própria: vale o padrão (#3759). O texto dele, não.
     ana = criar_principal(account, nome: 'Ana')
-    expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include("Ana, de #{account.name}")
+    expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?"))
+      .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
+    expect(saudacao.call(ana, "Oi! Aqui é a Ana, da #{account.name}.")).to eq("Oi! Aqui é a Ana, da #{account.name}.")
   end
 
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
