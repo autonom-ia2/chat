@@ -1,12 +1,13 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import SenhaNova from './SenhaNova.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
+import { usePedirAjuda } from './usePedirAjuda';
 
 // #3703 PR 1 — o topo da página Cotação quando a aba é a Conexão com o Aggilizador. A frase fala do objetivo: o
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
@@ -14,7 +15,6 @@ import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 // problema vem aqui, com "Abrir de novo" e, na segunda vez, o suporte.
 // Nas telas que este PR ainda não desenhou (`antiga`), o topo fica com a frase neutra da casca.
 const { t } = useI18n();
-const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
@@ -112,11 +112,7 @@ const selo = computed(() => {
 });
 
 // A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
-const pedirAjuda = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
+const pedirAjuda = usePedirAjuda();
 
 // O passo que falta para o agente cotar, com a conexão pronta.
 const irParaOAgente = () =>

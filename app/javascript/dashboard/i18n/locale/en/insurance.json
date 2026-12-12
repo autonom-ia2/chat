@@ -348,7 +348,7 @@
         "SEGURADORAS": "{n} insurer | {n} insurers",
         "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
         "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
-        "PARADO": "The list is valid again when Aggilizador accepts the password."
+        "PARADO": "The list stays paused until Aggilizador accepts the password."
       },
       "CONEXAO": {
         "TITULO": "Your connection",
@@ -366,26 +366,26 @@
         "MUDOU": {
           "TITULO": "Aggilizador no longer accepts the brokerage password",
           "DESDE": "Since {quando}.",
-          "TEXTO": "Someone may have changed the Aggilizador password. Type the new password. When Aggilizador accepts it, {agente} quotes again.",
-          "TEXTO_SEM_AGENTE": "Someone may have changed the Aggilizador password. Type the new password. When Aggilizador accepts it, the connection works again.",
-          "BOTAO": "Type the new password",
-          "NAO_SABE": "Don't know the new password? Whoever handles Aggilizador at your brokerage knows."
+          "TEXTO": "Someone may have changed the password. Type the new one and {agente} quotes again.",
+          "TEXTO_SEM_AGENTE": "Someone may have changed the password. Type the new one and the connection works again.",
+          "BOTAO": "Type the new password"
         },
         "DE_NOVO": {
-          "TITULO": "Aggilizador didn't accept this password either",
-          "TEXTO": "Check it's the same one you use to sign in to Aggilizador and type it again.",
-          "AVISO": "Before trying again, sign in to Aggilizador itself with this password. Too many wrong attempts can lock the brokerage access."
+          "TITULO": "Aggilizador did not accept this password either",
+          "TEXTO": "Before trying again, sign in to Aggilizador itself with it. If it works there, type it here the same way.",
+          "AVISO": "One more wrong password and we stop trying, so Aggilizador does not lock the brokerage out."
         },
         "TERCEIRA": {
           "TITULO": "Aggilizador refused the last 3 passwords",
-          "TEXTO": "To avoid locking the brokerage access, we stopped trying here. Sign in to Aggilizador itself and check the password. If it doesn't work there either, whoever handles Aggilizador at the brokerage changes the password.",
-          "BOTAO": "I signed in to Aggilizador, type the password"
+          "TEXTO": "We stopped trying from here so Aggilizador does not lock the brokerage out. Sign in to Aggilizador itself with the password. If it does not work there either, support can help.",
+          "BOTAO": "I tested it on Aggilizador",
+          "AVISO": "If Aggilizador rejects this one too, we stop trying again so it does not lock the brokerage out."
         },
         "FORM": {
           "TITULO": "Type the new Aggilizador password",
-          "MESMO_USUARIO": "The user stays the same: {usuario}.",
-          "SENHA": "New Aggilizador password",
-          "USUARIO_MUDOU": "Did the user change too?",
+          "MESMO_USUARIO": "Username: {usuario}",
+          "SENHA": "New password",
+          "USUARIO_MUDOU": "Change the username",
           "USUARIO": "New Aggilizador user",
           "FALTA_SENHA": "Type the new password.",
           "FALTA_USUARIO": "Type the new user.",
@@ -393,7 +393,11 @@
           "SALVANDO": "Checking…",
           "CANCELAR": "Cancel",
           "COFRE": "The password is kept in a vault and won't show again.",
-          "ERRO": "We didn't get the answer in time. The password you typed is still here: tap Save and check again."
+          "ERRO": {
+            "TITULO": "We could not confirm the password right now",
+            "TEXTO": "The answer did not arrive in time. The password you typed is still here: tap Save and check again."
+          },
+          "USUARIO_MESMO": "The username is the same"
         },
         "OK": {
           "TITULO": "Done. Aggilizador accepted the new password and {agente} is quoting again.",
@@ -402,8 +406,7 @@
         },
         "PRIMEIRA": {
           "TITULO": "Aggilizador didn't accept this user and password",
-          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type the password again.",
-          "USUARIO_MANTIDO": "Left blank, the user stays the same: {usuario}."
+          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type them again."
         },
         "DICAS": {
           "TITULO": "Quick tips",
@@ -417,11 +420,17 @@
           }
         },
         "CONFERINDO": {
-          "TITULO": "Checking the new password with Aggilizador",
-          "TEXTO": "It takes about a minute. You can leave this screen.",
+          "TITULO": "What is happening",
+          "TEXTO": "It takes about a minute. You can leave this screen: the result shows up here.",
           "ENTRANDO": "Signing in to Aggilizador with the new password",
           "PRONTO": "{agente} quotes again",
           "PRONTO_SEM_AGENTE": "The connection works again"
+        },
+        "LIBERADO": {
+          "TITULO": "Type the password that worked on Aggilizador",
+          "TEXTO": "The same one you just signed in with there.",
+          "TITULO_ACESSO": "Type the access that worked on Aggilizador",
+          "TEXTO_ACESSO": "The same username and password you just signed in with there."
         }
       }
     }

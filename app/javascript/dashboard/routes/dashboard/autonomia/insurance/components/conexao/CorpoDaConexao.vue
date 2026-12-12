@@ -1,29 +1,25 @@
 <script setup>
-import { computed, onMounted, ref, useId, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
 import InsuranceConnectionsTab from '../InsuranceConnectionsTab.vue';
+import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import { CONNECTION_STATES } from '../../insuranceContract';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
+import { usePedirAjuda } from './usePedirAjuda';
+import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 1 — o corpo da aba Conexão com o Aggilizador no desenho novo, no caminho feliz: a primeira vez (o acesso
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
 // e a conexão). Os outros estados ganham tela nos PRs 2 a 5 da #3703; até lá, a aba antiga os mostra aqui dentro,
 // para nada ficar sem caminho com a flag ligada numa conta de teste.
 const { t, te } = useI18n();
-const route = useRoute();
-const router = useRouter();
 // A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
-const pedirAjuda = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
+const pedirAjuda = usePedirAjuda();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 const base = `conexao-${useId()}`;
@@ -79,8 +75,16 @@ const mexeu = campo => {
 };
 
 // #3703 PR 2 — o Aggilizador recusou o acesso antes de a conexão ler qualquer coisa: o mesmo formulário, com o
-// aviso no alto. O servidor guarda o usuário de antes e só devolve o mascarado; em branco, ele continua o mesmo.
+// aviso no alto. O servidor guarda o usuário de antes e só devolve o mascarado: a tela mostra "Usuário: co•••" com
+// "Trocar o usuário", e o campo só aparece ao tocar (o mascarado dentro do campo parecia já preenchido).
 const senhaPrimeira = computed(() => tela.value === 'senha_primeira');
+const usuarioGuardado = computed(
+  () => senhaPrimeira.value && Boolean(conexao.value.username_hint)
+);
+const trocarUsuario = ref(false);
+const pedeUsuario = computed(
+  () => !usuarioGuardado.value || trocarUsuario.value
+);
 // Na 3ª recusa seguida, os campos só voltam depois de a pessoa conferir no próprio Aggilizador (decisão 10).
 const conferiuNoAggilizador = ref(false);
 // Cada recusa nova volta a travar: a liberação vale para uma tentativa, não para todas.
@@ -94,34 +98,78 @@ const travado = computed(
     !conferiuNoAggilizador.value
 );
 const avisoDaRecusa = computed(() => {
+  // Depois do "Já testei", o texto diz o que fazer agora, não mais "paramos de tentar".
+  if (nivelDaSenha.value === 'terceira' && conferiuNoAggilizador.value)
+    return {
+      titulo: t(`${NS}.SENHA.LIBERADO.TITULO_ACESSO`),
+      texto: t(`${NS}.SENHA.LIBERADO.TEXTO_ACESSO`),
+    };
   const nivel = { mudou: 'PRIMEIRA', de_novo: 'DE_NOVO', terceira: 'TERCEIRA' };
   const chave = `${NS}.SENHA.${nivel[nivelDaSenha.value]}`;
   return { titulo: t(`${chave}.TITULO`), texto: t(`${chave}.TEXTO`) };
 });
+// A próxima recusa trava o formulário: na 2ª, e depois do "Já testei" na 3ª.
+const avisoDeBloqueio = computed(() => {
+  if (!senhaPrimeira.value) return '';
+  if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.AVISO`);
+  if (nivelDaSenha.value === 'terceira' && conferiuNoAggilizador.value)
+    return t(`${NS}.SENHA.TERCEIRA.AVISO`);
+  return '';
+});
+
+const formPrimeira = ref(null);
+// O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
+const focar = async seletor => {
+  await nextTick();
+  formPrimeira.value?.querySelector(seletor)?.focus();
+};
+const jaTestei = () => {
+  conferiuNoAggilizador.value = true;
+  focar('[data-campo-senha]');
+};
+const usuarioMudou = () => {
+  trocarUsuario.value = true;
+  focar('[data-campo-usuario]');
+};
+const usuarioMesmo = () => {
+  trocarUsuario.value = false;
+  usuario.value = '';
+  faltando.value = faltando.value.filter(c => c !== 'usuario');
+  focar('[data-campo-senha]');
+};
 
 const enviar = async () => {
   const username = usuario.value.trim();
   const password = senha.value;
-  const usuarioGuardado = senhaPrimeira.value && conexao.value.username_hint;
   faltando.value = [
-    !username && !usuarioGuardado && 'usuario',
+    !username && pedeUsuario.value && 'usuario',
     !password && 'senha',
   ].filter(Boolean);
   if (faltando.value.length) return;
   const foi = senhaPrimeira.value
-    ? await trocarSenha({ username: username || undefined, password })
+    ? await trocarSenha({
+        username: pedeUsuario.value ? username : undefined,
+        password,
+      })
     : await conectar({ username, password });
   if (foi) {
     // A senha só existe no campo enquanto a pessoa digita.
     senha.value = '';
     enviosFalhos.value = 0;
+    if (senhaPrimeira.value) {
+      usuario.value = '';
+      trocarUsuario.value = false;
+    }
   } else {
     enviosFalhos.value += 1;
   }
 };
 
 const DEPOIS = ['ENTRAR', 'LER', 'PRONTO'];
-const DICAS = ['TESTE', 'ESPACO'];
+// Na 3ª recusa, "teste no próprio Aggilizador" já é o texto principal.
+const dicas = computed(() =>
+  nivelDaSenha.value === 'terceira' ? ['ESPACO'] : ['TESTE', 'ESPACO']
+);
 
 // ---- Senha recusada numa conexão que já cotava: a lista fica, parada ----
 const parado = computed(() => tela.value === 'senha_recusada');
@@ -267,6 +315,7 @@ const CAMPO = CLASSE_DO_CAMPO;
     class="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
   >
     <form
+      ref="formPrimeira"
       data-form-primeira
       :aria-labelledby="`${base}-titulo`"
       :class="CARTAO"
@@ -298,24 +347,23 @@ const CAMPO = CLASSE_DO_CAMPO;
             {{ avisoDaRecusa.titulo }}
           </p>
           <p class="m-0 text-sm text-n-slate-12">{{ avisoDaRecusa.texto }}</p>
-          <p
-            v-if="nivelDaSenha === 'de_novo'"
-            data-aviso-bloqueio
-            class="m-0 text-sm text-n-slate-12"
-          >
-            {{ t(`${NS}.SENHA.DE_NOVO.AVISO`) }}
-          </p>
-          <div v-if="travado" class="mt-1">
-            <AgenteBotao
-              data-ja-conferi
-              tamanho="lg"
-              @click="conferiuNoAggilizador = true"
-            >
+          <div v-if="travado" class="flex flex-wrap gap-3 mt-1">
+            <AgenteBotao data-ja-conferi tamanho="lg" @click="jaTestei">
               {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
+            </AgenteBotao>
+            <AgenteBotao
+              data-pedir-ajuda
+              variante="contorno"
+              tamanho="lg"
+              @click="pedirAjuda"
+            >
+              {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
             </AgenteBotao>
           </div>
         </div>
       </div>
+
+      <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
 
       <div
         v-if="senhaPrimeira ? erroAoTrocar : erroAoConectar"
@@ -355,7 +403,28 @@ const CAMPO = CLASSE_DO_CAMPO;
       </div>
 
       <div v-if="!travado" class="grid gap-4 md:grid-cols-2">
-        <div class="flex flex-col gap-1">
+        <div
+          v-if="!pedeUsuario"
+          class="flex flex-wrap items-center gap-x-3 md:col-span-2"
+        >
+          <span data-usuario-guardado class="text-sm text-n-slate-12">
+            {{
+              t(`${NS}.SENHA.FORM.MESMO_USUARIO`, {
+                usuario: usuarioCurto(conexao.username_hint),
+              })
+            }}
+          </span>
+          <button
+            type="button"
+            data-usuario-mudou
+            class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMudou"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MUDOU`) }}
+          </button>
+        </div>
+        <div v-else class="flex flex-col gap-1">
           <label
             :for="`${base}-usuario`"
             class="text-sm font-medium text-n-slate-12"
@@ -371,11 +440,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             autocapitalize="none"
             autocorrect="off"
             spellcheck="false"
-            :placeholder="
-              senhaPrimeira && conexao.username_hint
-                ? conexao.username_hint
-                : t(`${NS}.FORM.USUARIO_EXEMPLO`)
-            "
+            :placeholder="t(`${NS}.FORM.USUARIO_EXEMPLO`)"
             :disabled="enviando"
             :aria-invalid="faltando.includes('usuario') ? 'true' : 'false'"
             :aria-describedby="
@@ -389,17 +454,16 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.FORM.FALTA_USUARIO`)"
           />
-          <span
-            v-else-if="senhaPrimeira && conexao.username_hint"
-            data-usuario-mantido
-            class="text-sm text-n-slate-11"
+          <button
+            v-if="usuarioGuardado"
+            type="button"
+            data-usuario-mesmo
+            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMesmo"
           >
-            {{
-              t(`${NS}.SENHA.PRIMEIRA.USUARIO_MANTIDO`, {
-                usuario: conexao.username_hint,
-              })
-            }}
-          </span>
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+          </button>
         </div>
         <div class="flex flex-col gap-1">
           <label
@@ -414,7 +478,7 @@ const CAMPO = CLASSE_DO_CAMPO;
               v-model="senha"
               data-campo-senha
               :type="mostrarSenha ? 'text' : 'password'"
-              autocomplete="new-password"
+              autocomplete="off"
               autocapitalize="none"
               autocorrect="off"
               spellcheck="false"
@@ -493,7 +557,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         {{ t(`${NS}.SENHA.DICAS.TITULO`) }}
       </h2>
       <ul class="flex flex-col gap-4 p-0 m-0 list-none">
-        <li v-for="dica in DICAS" :key="dica" class="flex gap-3">
+        <li v-for="dica in dicas" :key="dica" class="flex gap-3">
           <span
             aria-hidden="true"
             class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-blue-3 text-n-blue-11"
@@ -781,10 +845,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         {{ t(`${NS}.PRODUTOS.PARADO`) }}
       </p>
 
-      <ul
-        class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3"
-        :class="{ 'opacity-70': parado }"
-      >
+      <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
         <li
           v-for="produto in produtosEmOrdem"
           :key="produto.product"
@@ -868,7 +929,7 @@ const CAMPO = CLASSE_DO_CAMPO;
               data-usuario
               class="text-base font-semibold truncate text-n-slate-12"
             >
-              {{ conexao.username_hint }}
+              {{ usuarioCurto(conexao.username_hint) }}
             </span>
             <span class="text-sm text-n-slate-11">
               {{ t(`${NS}.CONEXAO.USUARIO`) }}

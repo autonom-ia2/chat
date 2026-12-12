@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import TopoDaConexao from './TopoDaConexao.vue';
 import CorpoDaConexao from './CorpoDaConexao.vue';
 import { quando } from './quando';
+import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 1 — o topo e o corpo da aba Conexão com o Aggilizador no desenho novo. Os dois leem a mesma conexão
 // (useConexaoDaCotacao): aqui sobem juntos, como na página.
@@ -180,7 +181,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
       'INSURANCE.AGENTE_NOVO.COTA.OUTROS'
     );
     expect(wrapper.find('[data-agente-cota]').exists()).toBe(true);
-    expect(wrapper.get('[data-usuario]').text()).toBe('co***@exemplo.com.br');
+    expect(wrapper.get('[data-usuario]').text()).toBe('co•••@exemplo.com.br');
   });
 
   it('produto sem nome do Aggilizador: nenhum código nosso aparece cru', async () => {
@@ -592,8 +593,9 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(destaque.text()).toContain(
       'INSURANCE.CONEXAO_NOVA.SENHA.MUDOU.DESDE'
     );
-    expect(destaque.find('[data-form-senha-nova]').exists()).toBe(false);
-    expect(destaque.find('[data-digitar-senha]').exists()).toBe(true);
+    // O campo da senha nova já vem aberto: a resposta fica a um toque.
+    expect(destaque.find('[data-form-senha-nova]').exists()).toBe(true);
+    expect(destaque.find('[data-aviso-bloqueio]').exists()).toBe(false);
 
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
     expect(wrapper.get('[data-corpo-pronta]').attributes('data-parado')).toBe(
@@ -632,7 +634,6 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     });
     await montar();
 
-    await wrapper.get('[data-digitar-senha]').trigger('click');
     expect(wrapper.get('[data-mesmo-usuario]').text()).toBe(
       'INSURANCE.CONEXAO_NOVA.SENHA.FORM.MESMO_USUARIO'
     );
@@ -661,7 +662,6 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     });
     await montar();
 
-    await wrapper.get('[data-digitar-senha]').trigger('click');
     await wrapper.get('[data-usuario-mudou]').trigger('click');
     await wrapper.get('[data-campo-senha-nova]').setValue('nova');
     await wrapper.get('[data-form-senha-nova]').trigger('submit');
@@ -683,7 +683,6 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     api.connect.mockResolvedValue({ data: { payload: recusada() } });
     await montar();
 
-    await wrapper.get('[data-digitar-senha]').trigger('click');
     await wrapper.get('[data-campo-senha-nova]').setValue('errada');
     await wrapper.get('[data-form-senha-nova]').trigger('submit');
     await flushPromises();
@@ -700,7 +699,6 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     api.connect.mockResolvedValue({ data: { payload: recusada() } });
     await montar();
 
-    await wrapper.get('[data-digitar-senha]').trigger('click');
     const tentar = async senha => {
       await wrapper.get('[data-campo-senha-nova]').setValue(senha);
       await wrapper.get('[data-form-senha-nova]').trigger('submit');
@@ -773,15 +771,48 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(destaque.get('[data-digitar-senha]').text()).toBe(
       'INSURANCE.CONEXAO_NOVA.SENHA.TERCEIRA.BOTAO'
     );
+    // Quem cuida do Aggilizador é a própria pessoa: a saída é o suporte, não "quem cuida sabe".
+    expect(destaque.find('[data-pedir-ajuda]').exists()).toBe(true);
     await destaque.get('[data-digitar-senha]').trigger('click');
     expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+    // Liberado, o texto diz o que fazer agora e avisa que a próxima recusa trava de novo.
+    expect(wrapper.get('[data-senha-recusada]').text()).toContain(
+      'SENHA.LIBERADO.TITULO'
+    );
+    expect(wrapper.find('[data-aviso-bloqueio]').exists()).toBe(true);
+  });
+
+  it('cancelar fecha o campo e deixa o botão para abrir de novo', async () => {
+    await montar();
+
+    await wrapper.get('[data-campo-senha-nova]').setValue('meio digitada');
+    await wrapper.get('[data-cancelar-senha]').trigger('click');
+    expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+    await wrapper.get('[data-digitar-senha]').trigger('click');
+    expect(wrapper.get('[data-campo-senha-nova]').element.value).toBe('');
+  });
+
+  it('o envio não voltou duas vezes: a caixa de erro oferece o suporte', async () => {
+    api.connect.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    await wrapper.get('[data-campo-senha-nova]').setValue('nova');
+    await wrapper.get('[data-form-senha-nova]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('[data-erro-ao-trocar]').attributes('role')).toBe(
+      'alert'
+    );
+    expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(false);
+
+    await wrapper.get('[data-form-senha-nova]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(true);
   });
 
   it('o envio não voltou e o servidor não recebeu: a senha fica no campo e a recusa antiga não vira "também não aceitou"', async () => {
     api.connect.mockRejectedValue(new Error('rede'));
     await montar();
 
-    await wrapper.get('[data-digitar-senha]').trigger('click');
     await wrapper.get('[data-campo-senha-nova]').setValue('nova');
     await wrapper.get('[data-form-senha-nova]').trigger('submit');
     await flushPromises();
@@ -814,7 +845,11 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(true);
     expect(wrapper.find('[data-dicas]').exists()).toBe(true);
     expect(wrapper.find('[data-o-que-acontece]').exists()).toBe(false);
-    expect(wrapper.find('[data-usuario-mantido]').exists()).toBe(true);
+    // O usuário guardado aparece como linha, não como texto dentro do campo (parecia já preenchido).
+    expect(wrapper.get('[data-usuario-guardado]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SENHA.FORM.MESMO_USUARIO'
+    );
+    expect(wrapper.find('[data-campo-usuario]').exists()).toBe(false);
 
     await wrapper.get('[data-campo-senha]').setValue('nova');
     await wrapper.get('[data-form-primeira]').trigger('submit');
@@ -867,8 +902,41 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await montar();
 
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(false);
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
     await wrapper.get('[data-ja-conferi]').trigger('click');
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(true);
+    expect(wrapper.find('[data-aviso-bloqueio]').exists()).toBe(true);
+  });
+
+  it('nunca leu, o usuário também estava errado: "Trocar o usuário" abre o campo e manda os dois', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: recusada({ last_capability_scan_at: null, capabilities: [] }),
+      },
+    });
+    api.connect.mockResolvedValue({
+      data: {
+        payload: recusada({
+          status: 'authenticating',
+          failure: null,
+          last_capability_scan_at: null,
+        }),
+      },
+    });
+    await montar();
+
+    await wrapper.get('[data-usuario-mudou]').trigger('click');
+    await wrapper.get('[data-campo-senha]').setValue('nova');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    expect(api.connect).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-campo-usuario]').setValue('outro@x.com');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+    expect(api.connect).toHaveBeenCalledWith({
+      username: 'outro@x.com',
+      password: 'nova',
+    });
   });
 
   it('quem só vê: a aba antiga cuida (PR 5)', async () => {
@@ -876,6 +944,17 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await montar();
 
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+  });
+});
+
+describe('usuarioCurto', () => {
+  it('a fileira de asteriscos vira três pontos e o resto fica', () => {
+    expect(usuarioCurto('co***********@exemplo.com.br')).toBe(
+      'co•••@exemplo.com.br'
+    );
+    expect(usuarioCurto('co*************')).toBe('co•••');
+    expect(usuarioCurto('sem-mascara')).toBe('sem-mascara');
+    expect(usuarioCurto(null)).toBe('');
   });
 });
 

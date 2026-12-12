@@ -1,16 +1,19 @@
 <script setup>
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
+import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import { quando } from './quando';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
+import { usePedirAjuda } from './usePedirAjuda';
+import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 2 — o destaque do topo quando o Aggilizador parou de aceitar a senha de uma conexão que já cotava. Diz o
-// que aconteceu e desde quando, e leva à senha nova no mesmo lugar: a pessoa não procura o formulário na página.
-// Três níveis (decisão 10): a primeira recusa; "também não aceitou" (com o aviso do bloqueio); e, na 3ª seguida, a
-// tela para de oferecer a tentativa até a pessoa dizer que já conferiu no próprio Aggilizador.
+// que aconteceu e desde quando, com o campo da senha nova já aberto: a resposta fica a um toque. Três níveis
+// (decisão 10): a primeira recusa; "também não aceitou" (com o aviso de que a próxima é a última); e, na 3ª seguida,
+// a tela para de oferecer a tentativa até a pessoa dizer que testou no próprio Aggilizador, com o suporte ao lado.
 const props = defineProps({
   // O nome do agente para "a {agente} volta a cotar"; vazio quando não há agente.
   agente: { type: String, default: '' },
@@ -19,6 +22,7 @@ const props = defineProps({
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const base = `senha-nova-${useId()}`;
+const pedirAjuda = usePedirAjuda();
 
 const {
   conexao,
@@ -30,11 +34,12 @@ const {
   trocarSenha,
 } = useConexaoDaCotacao();
 
-// "Também não aceitou" já abre o formulário: a pessoa acabou de digitar e quer corrigir.
-const aberto = ref(nivelDaSenha.value === 'de_novo');
-// Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já entrei no Aggilizador".
+const terceira = computed(() => nivelDaSenha.value === 'terceira');
+// Aberto já na recusa: quem chega aqui quer digitar a senha nova. Na 3ª, fechado até "Já testei no Aggilizador".
+const aberto = ref(!terceira.value);
+// Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".
 watch(recusas, () => {
-  aberto.value = nivelDaSenha.value === 'de_novo';
+  aberto.value = !terceira.value;
 });
 
 const senha = ref('');
@@ -42,6 +47,19 @@ const usuario = ref('');
 const mostrarSenha = ref(false);
 const trocarUsuario = ref(false);
 const faltando = ref([]);
+// Quantas vezes seguidas o envio não voltou: na segunda, a tela oferece o suporte.
+const enviosFalhos = ref(0);
+
+const raiz = ref(null);
+const campoSenha = ref(null);
+const campoUsuario = ref(null);
+// O foco vai para onde a pessoa vai agir: quem usa teclado ou leitor de tela não volta ao começo da página, e no
+// celular o teclado já abre no campo.
+const focar = async alvo => {
+  await nextTick();
+  if (typeof alvo === 'string') raiz.value?.querySelector(alvo)?.focus();
+  else alvo.value?.focus();
+};
 
 const desde = computed(() =>
   foraDesde.value
@@ -50,25 +68,36 @@ const desde = computed(() =>
 );
 
 const titulo = computed(() => {
-  if (nivelDaSenha.value === 'terceira')
-    return t(`${NS}.SENHA.TERCEIRA.TITULO`);
+  if (terceira.value)
+    return aberto.value
+      ? t(`${NS}.SENHA.LIBERADO.TITULO`)
+      : t(`${NS}.SENHA.TERCEIRA.TITULO`);
   if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.TITULO`);
-  if (aberto.value) return t(`${NS}.SENHA.FORM.TITULO`);
   return t(`${NS}.SENHA.MUDOU.TITULO`);
 });
 
 const texto = computed(() => {
-  if (nivelDaSenha.value === 'terceira') return t(`${NS}.SENHA.TERCEIRA.TEXTO`);
+  if (terceira.value)
+    return aberto.value
+      ? t(`${NS}.SENHA.LIBERADO.TEXTO`)
+      : t(`${NS}.SENHA.TERCEIRA.TEXTO`);
   if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.TEXTO`);
-  if (aberto.value) return '';
   const mudou = props.agente
     ? t(`${NS}.SENHA.MUDOU.TEXTO`, { agente: props.agente })
     : t(`${NS}.SENHA.MUDOU.TEXTO_SEM_AGENTE`);
   return [desde.value, mudou].filter(Boolean).join(' ');
 });
 
+// A próxima recusa trava o formulário: na 2ª, e depois do "Já testei" na 3ª.
+const avisoDeBloqueio = computed(() => {
+  if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.AVISO`);
+  if (terceira.value) return t(`${NS}.SENHA.TERCEIRA.AVISO`);
+  return '';
+});
+
 const abrir = () => {
   aberto.value = true;
+  focar(campoSenha);
 };
 const cancelar = () => {
   aberto.value = false;
@@ -76,6 +105,17 @@ const cancelar = () => {
   usuario.value = '';
   trocarUsuario.value = false;
   faltando.value = [];
+  focar('[data-digitar-senha]');
+};
+const usuarioMudou = () => {
+  trocarUsuario.value = true;
+  focar(campoUsuario);
+};
+const usuarioMesmo = () => {
+  trocarUsuario.value = false;
+  usuario.value = '';
+  faltando.value = faltando.value.filter(c => c !== 'usuario');
+  focar(campoSenha);
 };
 
 const mexeu = campo => {
@@ -86,8 +126,8 @@ const salvar = async () => {
   const password = senha.value;
   const username = trocarUsuario.value ? usuario.value.trim() : undefined;
   faltando.value = [
-    !password && 'senha',
     trocarUsuario.value && !username && 'usuario',
+    !password && 'senha',
   ].filter(Boolean);
   if (faltando.value.length) return;
   // A senha só existe no campo enquanto a pessoa digita; se o envio não voltar, ela fica para tentar de novo.
@@ -95,6 +135,9 @@ const salvar = async () => {
     senha.value = '';
     usuario.value = '';
     trocarUsuario.value = false;
+    enviosFalhos.value = 0;
+  } else {
+    enviosFalhos.value += 1;
   }
 };
 
@@ -103,6 +146,7 @@ const CAMPO = CLASSE_DO_CAMPO;
 
 <template>
   <div
+    ref="raiz"
     data-senha-recusada
     :data-nivel="nivelDaSenha"
     :data-aberto="aberto ? 'sim' : 'nao'"
@@ -115,39 +159,124 @@ const CAMPO = CLASSE_DO_CAMPO;
       <span class="i-lucide-key-round size-5" />
     </span>
     <div class="flex flex-col flex-1 gap-2 min-w-0">
-      <!-- Só o aviso é lido como alerta; o formulário, não. -->
-      <div role="alert" class="flex flex-col gap-2">
-        <p class="m-0 text-base font-semibold">{{ titulo }}</p>
-        <p v-if="texto" class="m-0 text-sm text-n-slate-11">{{ texto }}</p>
-      </div>
+      <h2 :id="`${base}-titulo`" class="m-0 text-base font-semibold">
+        {{ titulo }}
+      </h2>
+      <!-- Só a explicação é lida como alerta; o título e o formulário, não. -->
+      <p role="alert" class="m-0 text-sm text-n-slate-11">{{ texto }}</p>
 
       <form
         v-if="aberto"
         data-form-senha-nova
-        class="flex flex-col gap-4 mt-1"
+        :aria-labelledby="`${base}-titulo`"
+        class="flex flex-col w-full max-w-xl gap-4 mt-1"
         novalidate
         @submit.prevent="salvar"
       >
-        <p
-          v-if="nivelDaSenha === 'de_novo'"
-          data-aviso-bloqueio
-          class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-amber-2 text-n-slate-12 ring-1 ring-inset ring-n-amber-6"
+        <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
+
+        <div
+          v-if="erroAoTrocar"
+          data-erro-ao-trocar
+          role="alert"
+          class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
         >
           <span
             aria-hidden="true"
-            class="i-lucide-triangle-alert size-4 mt-0.5 shrink-0 text-n-amber-11"
+            class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
           />
-          {{ t(`${NS}.SENHA.DE_NOVO.AVISO`) }}
-        </p>
-        <p
-          v-if="erroAoTrocar"
-          data-erro-ao-trocar
-          class="m-0 text-sm text-n-ruby-11"
-        >
-          {{ t(`${NS}.SENHA.FORM.ERRO`) }}
-        </p>
+          <div class="flex flex-col gap-1 min-w-0">
+            <p class="m-0 text-base font-semibold text-n-slate-12">
+              {{ t(`${NS}.SENHA.FORM.ERRO.TITULO`) }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.SENHA.FORM.ERRO.TEXTO`) }}
+            </p>
+            <div
+              v-if="enviosFalhos > 1"
+              data-erro-de-novo
+              class="flex flex-col items-start gap-2 mt-1"
+            >
+              <p class="m-0 text-sm text-n-slate-12">
+                {{ t(`${NS}.FORM.ERRO.DE_NOVO`) }}
+              </p>
+              <AgenteBotao
+                data-pedir-ajuda
+                variante="contorno"
+                tamanho="lg"
+                @click="pedirAjuda"
+              >
+                {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
+              </AgenteBotao>
+            </div>
+          </div>
+        </div>
 
-        <div class="flex flex-col gap-1 max-w-md">
+        <!-- O usuário vem antes da senha, como em todo login. -->
+        <div v-if="trocarUsuario" class="flex flex-col gap-1">
+          <label
+            :for="`${base}-usuario`"
+            class="text-sm font-medium text-n-slate-12"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO`) }}
+          </label>
+          <input
+            :id="`${base}-usuario`"
+            ref="campoUsuario"
+            v-model="usuario"
+            data-campo-usuario-novo
+            type="text"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            :disabled="enviando"
+            :aria-invalid="faltando.includes('usuario') ? 'true' : 'false'"
+            :aria-describedby="
+              faltando.includes('usuario') ? `${base}-usuario-erro` : undefined
+            "
+            :class="[CAMPO, anelDoCampo(faltando.includes('usuario'))]"
+            @input="mexeu('usuario')"
+          />
+          <CampoErro
+            v-if="faltando.includes('usuario')"
+            :id="`${base}-usuario-erro`"
+            :texto="t(`${NS}.SENHA.FORM.FALTA_USUARIO`)"
+          />
+          <button
+            type="button"
+            data-usuario-mesmo
+            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMesmo"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+          </button>
+        </div>
+        <div v-else class="flex flex-wrap items-center gap-x-3">
+          <span
+            v-if="conexao.username_hint"
+            data-mesmo-usuario
+            class="text-sm text-n-slate-12"
+          >
+            {{
+              t(`${NS}.SENHA.FORM.MESMO_USUARIO`, {
+                usuario: usuarioCurto(conexao.username_hint),
+              })
+            }}
+          </span>
+          <button
+            type="button"
+            data-usuario-mudou
+            class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMudou"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MUDOU`) }}
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-1">
           <label
             :for="`${base}-senha`"
             class="text-sm font-medium text-n-slate-12"
@@ -157,10 +286,11 @@ const CAMPO = CLASSE_DO_CAMPO;
           <div class="relative">
             <input
               :id="`${base}-senha`"
+              ref="campoSenha"
               v-model="senha"
               data-campo-senha-nova
               :type="mostrarSenha ? 'text' : 'password'"
-              autocomplete="new-password"
+              autocomplete="off"
               autocapitalize="none"
               autocorrect="off"
               spellcheck="false"
@@ -201,59 +331,6 @@ const CAMPO = CLASSE_DO_CAMPO;
           />
         </div>
 
-        <div v-if="trocarUsuario" class="flex flex-col gap-1 max-w-md">
-          <label
-            :for="`${base}-usuario`"
-            class="text-sm font-medium text-n-slate-12"
-          >
-            {{ t(`${NS}.SENHA.FORM.USUARIO`) }}
-          </label>
-          <input
-            :id="`${base}-usuario`"
-            v-model="usuario"
-            data-campo-usuario-novo
-            type="text"
-            autocomplete="off"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            :disabled="enviando"
-            :aria-invalid="faltando.includes('usuario') ? 'true' : 'false'"
-            :aria-describedby="
-              faltando.includes('usuario') ? `${base}-usuario-erro` : undefined
-            "
-            :class="[CAMPO, anelDoCampo(faltando.includes('usuario'))]"
-            @input="mexeu('usuario')"
-          />
-          <CampoErro
-            v-if="faltando.includes('usuario')"
-            :id="`${base}-usuario-erro`"
-            :texto="t(`${NS}.SENHA.FORM.FALTA_USUARIO`)"
-          />
-        </div>
-        <div v-else class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            v-if="conexao.username_hint"
-            data-mesmo-usuario
-            class="text-sm text-n-slate-11"
-          >
-            {{
-              t(`${NS}.SENHA.FORM.MESMO_USUARIO`, {
-                usuario: conexao.username_hint,
-              })
-            }}
-          </span>
-          <button
-            type="button"
-            data-usuario-mudou
-            class="min-h-11 p-0 text-sm font-medium bg-transparent border-0 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 rounded"
-            :disabled="enviando"
-            @click="trocarUsuario = true"
-          >
-            {{ t(`${NS}.SENHA.FORM.USUARIO_MUDOU`) }}
-          </button>
-        </div>
-
         <div class="flex flex-wrap gap-3">
           <AgenteBotao
             data-salvar-senha
@@ -283,17 +360,23 @@ const CAMPO = CLASSE_DO_CAMPO;
         </p>
       </form>
 
-      <div v-else class="flex flex-col items-start gap-2 mt-1">
+      <div v-else class="flex flex-wrap gap-3 mt-1">
         <AgenteBotao data-digitar-senha tamanho="lg" @click="abrir">
           {{
-            nivelDaSenha === 'terceira'
+            terceira
               ? t(`${NS}.SENHA.TERCEIRA.BOTAO`)
               : t(`${NS}.SENHA.MUDOU.BOTAO`)
           }}
         </AgenteBotao>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.SENHA.MUDOU.NAO_SABE`) }}
-        </p>
+        <AgenteBotao
+          v-if="terceira"
+          data-pedir-ajuda
+          variante="contorno"
+          tamanho="lg"
+          @click="pedirAjuda"
+        >
+          {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
+        </AgenteBotao>
       </div>
     </div>
   </div>
