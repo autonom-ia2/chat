@@ -1061,7 +1061,7 @@
         "DENTRO_TEXTO": "Horário do canal: {horario}",
         "FORA": "Só fora do horário de atendimento",
         "FORA_TEXTO": "Fora de: {horario}",
-        "SEM_HORARIO": "Para {nome} atender só no horário da equipe, o canal precisa ter um horário.",
+        "SEM_HORARIO": "Para {nome} atender só em alguns horários, o canal precisa ter um horário de atendimento.",
         "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
         "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
         "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
