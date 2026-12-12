@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Algum material precisa da sua atenção antes de continuar.",
       "BLOCKED_REVIEWING": "Revisando seus materiais… leva só um instante.",
       "BLOCKED_EMPTY": "Adicione um material ou use 'Pular' se a Iris não precisa de base.",
-      "FAILED_REASON": "Não conseguimos ler este arquivo. Verifique se tem até 25 MB (Word, PowerPoint e planilha, até 50 MB), não está protegido por senha e usa um formato suportado (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON) e envie de novo.",
+      "FAILED_REASON": "Não conseguimos ler este arquivo. Ele precisa estar sem senha e ser PDF, Word, PowerPoint, planilha ou texto. Confira e mande de novo. Se não der, salve como PDF e mande de novo.",
       "STEP_PROMPT": "Posso usar seus materiais para a Iris aprender? Anexe arquivos ou pule esta etapa."
     },
     "CHANNELS": {
@@ -1564,7 +1564,7 @@
           "VAZIO": "{nome} sabe só o que você contou na conversa.",
           "MANDAR": "Mandar arquivo ou site",
           "ENVIAR_ARQUIVO": "Mandar um arquivo",
-          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 50 MB.",
           "SITE_ROTULO": "Endereço do site",
           "SITE_MANDAR": "Mandar",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.sualoja.com.br",
@@ -5017,6 +5017,13 @@
         "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
         "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
+      },
+      "ENXUTO": {
+        "PRONTO_TITULO": "Já vem pronto",
+        "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Sua equipe responde {horario}. Fora desse horário, o agente diz ao cliente quando vocês voltam.",
+        "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
+        "AJUSTAR": "Ajustar"
       }
     },
     "COTACAO": {

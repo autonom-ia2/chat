@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Some material needs your attention before continuing.",
       "BLOCKED_REVIEWING": "Reviewing your materials… this only takes a moment.",
       "BLOCKED_EMPTY": "Add a material or use 'Skip' if Iris doesn't need a knowledge base.",
-      "FAILED_REASON": "We couldn't read this file. Check that it's up to 25 MB (Word, PowerPoint and spreadsheets, up to 50 MB), not password-protected and in a supported format (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON), then upload it again.",
+      "FAILED_REASON": "We couldn't read this file. It needs to have no password and be a PDF, Word, PowerPoint, spreadsheet or text file. Check it and upload it again. If that doesn't work, save it as a PDF and upload it again.",
       "STEP_PROMPT": "Can I use your materials so Iris can learn? Attach files or skip this step."
     },
     "CHANNELS": {
@@ -1564,7 +1564,7 @@
           "VAZIO": "{nome} only knows what you told in the conversation.",
           "MANDAR": "Send a file or website",
           "ENVIAR_ARQUIVO": "Send a file",
-          "ENVIAR_ARQUIVO_TEXTO": "Menu, price list, catalog. Up to 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Menu, price list, catalog. Up to 50 MB.",
           "SITE_ROTULO": "Website address",
           "SITE_MANDAR": "Send",
           "SITE_ERRO": "Check the website address. E.g.: www.yourstore.com",
@@ -5017,6 +5017,13 @@
         "GAVETA_MUDA_COM_OFERTAS": "Turn on what {nome} should do. Before quoting: {nome} asks, and the answer goes into the quote, which comes out more accurate. After the price: {nome} offers the upgrade and, if the customer wants it, shows the new price. Off: {nome} neither asks nor offers.",
         "GAVETA_VE_COM_OFERTAS": "{nome} asks the questions that are on, one at a time: before quoting, what the quote needs; after the price, the upgrades offered to the customer. To change this list, talk to whoever manages the agents in your account.",
         "TITULO_COM_OFERTAS": "What {nome} asks and offers"
+      },
+      "ENXUTO": {
+        "PRONTO_TITULO": "Already set up",
+        "PRONTO_JEITO": "How it serves: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Your team replies {horario}. Outside those hours, the agent tells the customer when you're back.",
+        "PRONTO_SOBRE": "About the brokerage: you can tell it later.",
+        "AJUSTAR": "Adjust"
       }
     },
     "COTACAO": {

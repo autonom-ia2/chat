@@ -32,7 +32,7 @@ import {
 } from '../../utils/siteLido';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
-// não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
+// não consegui ler) e, para quem gerencia, mandar arquivo (até 25 ou 50 MB, conforme o formato) ou site, ler de novo, tirar e
 // as perguntas de clientes para conferir. Arquivos são sempre opcionais. A lista vem da página, que
 // guarda a última lida da store autonomiaSources: a store se relê a cada 4 s enquanto algo está
 // sendo lido e zera a lista antes de cada leitura, o que faria a lista sumir e o foco se perder.

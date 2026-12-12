@@ -116,6 +116,7 @@ RSpec.describe Autonomia::Agents::Contratados do
         expect(Autonomia::Seguradoras::Fornecedores.chaves).to include(modelo[:seguradora])
         expect(modelo[:pasta].join('base')).to be_directory
         expect(Autonomia::Agents::Contratados::Base::VERSOES).to have_key(chave)
+        expect(modelo[:pasta].join(modelo[:voz][:instrucao])).to be_file if modelo[:voz]
       end
     end
   end

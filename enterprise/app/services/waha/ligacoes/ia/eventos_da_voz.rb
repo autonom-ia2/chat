@@ -157,10 +157,10 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @despedir_desde = relogio
   end
 
-  # A agente fala, o cliente fala, a despedida está a caminho ou uma ferramenta roda: não é silêncio. A ferramenta que
-  # passou do teto não conta: a conversa já seguiu.
+  # A agente fala, o cliente fala, a despedida está a caminho, uma ferramenta roda ou o que o cliente mandou está sendo
+  # lido (#3711): não é silêncio. A ferramenta que passou do teto não conta: a conversa já seguiu.
   def ninguem_em_silencio?
-    @saida.tocando? || @cliente_falando || @despedir || ferramenta_rodando?
+    @saida.tocando? || @cliente_falando || @despedir || esperando_o_sistema?
   end
 
   # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a

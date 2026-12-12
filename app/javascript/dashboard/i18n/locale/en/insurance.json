@@ -181,6 +181,118 @@
         "ASK_ADMIN": "{name} is not answering anyone yet. Ask whoever manages the account to choose where {name} answers."
       }
     },
+    "AGENTE_CRIAR": {
+      "TOPO": {
+        "FRASE": "Create your Quote Agent",
+        "FRASE_SO_VE": "The Quote Agent hasn't been created yet",
+        "APOIO": "It talks to the customer on WhatsApp, quotes with your insurers and sends the price.",
+        "CARREGANDO": "Loading the Quote Agent…"
+      },
+      "DESTAQUE": {
+        "TITULO": "Just your brokerage name left",
+        "TEXTO": "Everything else comes ready. You can change it later.",
+        "CRIAR": "Create the agent",
+        "ROTULO": "Start here"
+      },
+      "SO_VE": {
+        "TITULO": "Ask the account administrator",
+        "TEXTO": "Only {nomes} can create it. Send this message: | Only the account administrators ({nomes}) can create it. Send this message:",
+        "RECADO": "Hi! Can you create our Quote Agent? In the dashboard, open Quotes and press Create the agent.",
+        "COPIAR": "Copy the message",
+        "COPIADO": "Message copied. Paste it in a WhatsApp to {nomes}.",
+        "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message) and paste it in WhatsApp.",
+        "TEXTO_GERAL": "Only an account administrator can create it. Send them this message:",
+        "COPIADO_GERAL": "Message copied. Paste it in a WhatsApp to the account administrator."
+      },
+      "FAZ": {
+        "TITULO": "What it does",
+        "TEXTO": "An agent that already understands insurance. You choose its name and how it talks.",
+        "CONVERSA": {
+          "TITULO": "Talks to the customer",
+          "TEXTO": "Finds out what they want to insure and asks only for the missing details."
+        },
+        "COTA": {
+          "TITULO": "Quotes and sends the price",
+          "TEXTO": "With your insurers in Aggilizador, and sends the result in the conversation."
+        },
+        "EXPLICA": {
+          "TITULO": "Explains the coverage",
+          "TEXTO": "Checks the insurer's policy terms, never from memory."
+        },
+        "PASSA": {
+          "TITULO": "Hands over to your team",
+          "TEXTO": "When the customer wants to close or asks for a person."
+        },
+        "MANTEMOS": "We maintain and update the quoting method and the safety rules for you.",
+        "TEXTO_SO_VE": "An agent that already understands insurance. The account administrator chooses its name and how it talks."
+      },
+      "PASSOS": {
+        "TITULO": "Three steps to start quoting",
+        "SUB": "With all three done, it starts answering.",
+        "CONECTADO": "Aggilizador is connected",
+        "CONECTAR_TITULO": "Connect Aggilizador",
+        "CONECTAR_TEXTO": "It's how quotes reach your insurers.",
+        "CONECTAR": "Connect",
+        "VER_CONEXAO": "See the connection",
+        "CRIAR_TITULO": "Create the Quote Agent",
+        "CRIAR_TEXTO": "It comes with a name, a way of serving and hours. You only give the brokerage name.",
+        "CANAL_TITULO": "Choose where it answers",
+        "CANAL_TEXTO": "The WhatsApp (or another channel in the account) where the customer talks to you.",
+        "ESTADO": {
+          "FEITO": "Done:",
+          "AGORA": "Now:",
+          "FALTA": "To do:"
+        },
+        "CRIAR_TITULO_SO_VE": "The account administrator creates the agent",
+        "CRIAR_TEXTO_SO_VE": "The name, the brokerage, how it talks and the team's hours."
+      },
+      "GAVETA": {
+        "TITULO": "Create the Quote Agent",
+        "SUB": "Next, you choose where it answers.",
+        "ENVIAR": "Create the agent",
+        "ENVIANDO": "Creating…",
+        "AJUDA": "Ask support for help",
+        "REDE": {
+          "TITULO": "We couldn't finish right now",
+          "TEXTO": "What you wrote is still here. Press Create the agent again. If it was already created, we'll show you what exists and won't create another.",
+          "DE_NOVO": "It failed again. If it keeps happening, ask for help:"
+        },
+        "NOSSO": {
+          "TITULO": "We couldn't create it because of a problem on our side",
+          "TEXTO": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Send the help request: our support fixes it and replies to your email.",
+          "TEXTO_CENTRAL": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Copy the message below and paste it in the Help Center support chat, which opens in a tab alongside."
+        },
+        "PEDIDO": {
+          "ASSUNTO": "Help creating the Quote Agent for account {conta}",
+          "INTRO": "Hi! I couldn't create the Quote Agent.",
+          "MOTIVO": {
+            "REDE": "I tried to create it more than once and the screen couldn't confirm whether the agent was created",
+            "NOSSO": "the screen said it couldn't create it because of a platform problem"
+          }
+        },
+        "SAIR": {
+          "TITULO": "Leave without creating? What you wrote won't be saved.",
+          "CONTINUAR": "Keep writing",
+          "SAIR": "Leave without creating"
+        },
+        "RECADO": {
+          "TITULO": "Message for the Help Center support chat:",
+          "COPIAR": "1. Copy the message",
+          "COPIADO": "Message copied. Paste it in the Help Center support chat.",
+          "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message).",
+          "ABRIR": "2. Open the Help Center and paste it in the chat"
+        }
+      },
+      "JA_EXISTIA": {
+        "TITULO": "This account already had an agent: {agente}",
+        "TEXTO": "What you just wrote wasn't used. Check below how {agente} is set up. To change something, press Change next to it."
+      },
+      "CRIADO": {
+        "TITULO": "Done, the agent {agente} was created",
+        "TEXTO": "{agente} is already quoting for your customers.",
+        "NO_TOPO": "Done, the agent {agente} was created."
+      }
+    },
     "AGENTE_NOVO": {
       "TOPO": {
         "TITULO": "Quote Agent",
@@ -228,11 +340,588 @@
         "ABRIR": "Open {agente}'s page"
       },
       "SALVO": "Done. Your change was saved and applies to {agente}'s next replies.",
-      "SEM_NOME": "the Quote Agent"
+      "SEM_NOME": "the Quote Agent",
+      "PROBLEMA": {
+        "SELO": {
+          "FALTA_UM": "One step left",
+          "FALTAM_DOIS": "Two steps left",
+          "PAUSA": "Paused",
+          "PARADO": "Quoting stopped",
+          "CONECTANDO": "Connecting",
+          "ESPERANDO": "Waiting for Aggilizador",
+          "ENTRANDO": "Signing in again",
+          "SUPORTE": "Needs support",
+          "SEM_CONFIRMACAO": "Not confirmed"
+        },
+        "FRASE": {
+          "SEM_CANAL": "{agente} is not answering anyone yet",
+          "PAUSA": "{agente} is paused",
+          "SEM_CONEXAO": "{agente} answers, but does not quote yet",
+          "CONECTANDO": "{agente} starts quoting when the connection is done",
+          "PAROU": "{agente} stopped quoting",
+          "FORA": "{agente} quotes again when Aggilizador is back",
+          "CAIU": "{agente} quotes again when the connection is back",
+          "NAO_LIDA": "Could not check whether {agente} is quoting",
+          "SEM_PRODUTO": "{agente} has no insurance types enabled to quote yet"
+        },
+        "SEM_CANAL": {
+          "TITULO": "Choose where {agente} answers",
+          "TEXTO": "Without a place to answer, {agente} does not talk to customers. Just choose the brokerage's WhatsApp.",
+          "TEXTO_SEM_CONEXAO": "Without a place to answer, {agente} does not talk to customers. Then, connect Aggilizador so {agente} can quote.",
+          "BOTAO": "Choose where {agente} answers",
+          "RECADO": "Hi! Our Quote Agent, {agente}, is not answering anyone yet. Can you choose where {agente} answers? It is in Quotes, on the Quote Agent tab.",
+          "TEXTO_SO_VE": "Without a place to answer, {agente} does not talk to customers."
+        },
+        "PAUSA": {
+          "TITULO": "Customers are getting no answer",
+          "BOTAO": "Answer again",
+          "DE_PROPOSITO": "Paused on purpose? You can leave it like this.",
+          "RECADO": "Hi! Our Quote Agent, {agente}, is paused and not answering customers. Can you tap Answer again? It is in Quotes, on the Quote Agent tab.",
+          "PEDIDO": "If this was not on purpose, send this message:",
+          "BOTAO_CANAL": "Answer again on {canal}",
+          "MUDAR": "Change where it answers",
+          "VOLTANDO": "Turning it back on…",
+          "VOLTOU": "Done. {agente} is answering again on {canal}.",
+          "ERRO": "Could not turn {agente} back on right now. Nothing changed: try again or choose where it answers.",
+          "TITULO_CANAL": "Customers on {canal} are getting no answer",
+          "VOLTOU_GERAL": "Done. {agente} is answering again."
+        },
+        "CONEXAO": {
+          "SEM_CONEXAO": {
+            "TITULO": "Connect Aggilizador",
+            "TEXTO": "It is how {agente} quotes with your insurers. Use the same Aggilizador user and password.",
+            "BOTAO": "Connect Aggilizador",
+            "RECADO": "Hi! Can you connect the brokerage's Aggilizador? It is in Quotes, on the Aggilizador connection tab. Without it, our Quote Agent, {agente}, does not quote.",
+            "TEXTO_SO_VE": "It is how {agente} quotes with your insurers."
+          },
+          "CONECTANDO": {
+            "TITULO": "Aggilizador is being connected",
+            "TEXTO": "It takes a few minutes and you do not need to do anything. To follow it, open the Aggilizador connection.",
+            "BOTAO": "See the connection"
+          },
+          "SENHA": {
+            "TITULO": "Aggilizador no longer accepts the brokerage's password",
+            "TEXTO": "Someone may have changed the Aggilizador password. Type the new password. Once Aggilizador accepts it, {agente} quotes again.",
+            "BOTAO": "Type the new password",
+            "NOTA": "Do not know the new password? Whoever handles Aggilizador at your brokerage does.",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because Aggilizador no longer accepts the brokerage's password. Can you type the new password? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "Someone may have changed the Aggilizador password. Once the new password is typed, {agente} quotes again."
+          },
+          "VAGAS": {
+            "TITULO": "All of the brokerage's Aggilizador accesses are in use",
+            "TEXTO": "For {agente} to quote again, one access must be free in Aggilizador. The steps are in the Aggilizador connection.",
+            "BOTAO": "See what to do",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because all of the brokerage's Aggilizador accesses are in use. Can you check what to do? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "For {agente} to quote again, one access must be free in Aggilizador."
+          },
+          "RECUSOU": {
+            "TITULO": "Aggilizador refused access without saying why",
+            "TEXTO": "It may be the password. What to do is in the Aggilizador connection.",
+            "BOTAO": "See what to do",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because Aggilizador refused the brokerage's access. Can you check what to do? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "Once the access is sorted out in the Aggilizador connection, {agente} quotes again."
+          },
+          "CAIU": {
+            "TITULO": "The Aggilizador connection dropped",
+            "TEXTO": "It is not your password and you do not need to do anything. We sign in again on our own. If {agente} does not quote again, ask support for help."
+          },
+          "FORA": {
+            "TITULO": "Aggilizador is not responding",
+            "TEXTO": "It is not your password and you do not need to do anything. We check again on our own.",
+            "DEMORANDO": "Taking too long? Support follows it with you."
+          },
+          "SUPORTE": {
+            "TITULO": "Support needs to check this connection",
+            "TEXTO": "It is nothing you did. Tap Ask support for help: we check the Aggilizador connection and tell you if anything is missing on your side."
+          },
+          "NAO_LIDA": {
+            "TITULO": "Could not read the Aggilizador connection right now",
+            "TEXTO": "This does not change what {agente} does. Check again.",
+            "BOTAO": "Check again",
+            "CONFERINDO": "Checking…",
+            "DE_NOVO": "Did not work again?"
+          },
+          "ULTIMA": "Last check: {quando}."
+        },
+        "SEM_PRODUTO": {
+          "TITULO": "Our support team enables them",
+          "TEXTO": "It is nothing you did. The fix is on our side: ask support for help and we enable them."
+        },
+        "ENQUANTO": {
+          "TITULO": "Meanwhile, {agente} keeps talking",
+          "TEXTO": "When a customer asks for a quote, {agente} says it cannot quote right now and offers to call someone from your team.",
+          "TEXTO_SEM_PRODUTO": "When a customer asks for a quote, {agente} does not quote: it says someone from your team will take care of it and hands the conversation over."
+        },
+        "ALEM": {
+          "CONEXAO": "Also, {problema}",
+          "CONEXAO_PAUSA": "When {agente} answers again, it only quotes after the Aggilizador connection is back.",
+          "CONEXAO_SEM_CANAL": "When {agente} starts answering, it only quotes after the Aggilizador connection is back.",
+          "VER_CONEXAO": "See it in the Aggilizador connection",
+          "SEM_PRODUTO": "Also, the insurance types {agente} quotes still need to be enabled",
+          "SEM_PRODUTO_TEXTO": "It is nothing you did. Ask support for help so we can check.",
+          "SENHA_PAUSA": "Even after answering again, {agente} only quotes once someone types the new Aggilizador password.",
+          "SENHA_SEM_CANAL": "Even after it starts answering, {agente} only quotes once someone types the new Aggilizador password.",
+          "ACAO_PAUSA": "Even after answering again, {agente} only quotes once this is sorted out in the Aggilizador connection.",
+          "ACAO_SEM_CANAL": "Even after it starts answering, {agente} only quotes once this is sorted out in the Aggilizador connection."
+        },
+        "COTA": {
+          "VAI": "What {agente} will quote",
+          "QUANDO_ATENDE": "What {agente} quotes when answering",
+          "DEPOIS_DE_CONECTAR": "After you connect Aggilizador, {agente} quotes these products with your insurers.",
+          "PARADA": "Paused for now."
+        },
+        "RODAPE_PAUSA": "To see {agente}'s conversations, open the agent's page.",
+        "AJUDA": "Ask support for help",
+        "ONDE": {
+          "CARREGANDO": "Loading {agente}'s channels…",
+          "ERRO": "Could not open {agente}'s channels right now.",
+          "ERRO_GARANTIA": "Nothing changed. Try again."
+        },
+        "RECADO": {
+          "QUEM": "{nomes} manages the account. | {nomes} manage the account. One of them can fix it.",
+          "QUEM_GERAL": "Whoever manages the account can fix it.",
+          "MANDE": "Send this message:",
+          "COPIAR": "Copy the message",
+          "COPIADO": "Message copied. Paste it in {nomes}'s WhatsApp.",
+          "COPIADO_GERAL": "Message copied. Paste it in the WhatsApp of whoever manages the account.",
+          "NAO_COPIOU": "Could not copy on its own. The message is selected: press Ctrl+C (or Cmd+C) to copy.",
+          "PARA_MUDAR": "To change it, talk to {nomes}, who manages the account. | To change it, talk to {nomes}, who manage the account.",
+          "PARA_MUDAR_GERAL": "To change it, talk to whoever manages the account."
+        }
+      }
     },
     "CASCA": {
       "CONTEXTO": "Quotes · Aggilizador",
       "CONEXAO_FRASE": "Your brokerage's connection to Aggilizador"
+    },
+    "CONEXAO_NOVA": {
+      "CARREGANDO": "Loading the Aggilizador connection…",
+      "QUANDO": {
+        "HORA": "{h}:{m}",
+        "HOJE": "today at {hora}",
+        "DIA": "{mes}/{d} at {hora}"
+      },
+      "TOPO": {
+        "NAO_ABRIU": "Quotes couldn't open right now",
+        "PRIMEIRA": "Connect your brokerage's Aggilizador",
+        "PRIMEIRA_APOIO": "With it, the Quote Agent quotes with your insurers and sends the price on WhatsApp.",
+        "CONECTANDO": "Connecting Aggilizador",
+        "PRONTA": "Aggilizador is ready to quote",
+        "PAROU": "{agente} stopped quoting",
+        "PAROU_SEM_AGENTE": "The Aggilizador connection stopped",
+        "CONFERINDO_SENHA": "Checking the new password"
+      },
+      "SELO": {
+        "COTANDO": "Quoting",
+        "PRONTO": "Ready",
+        "CONECTANDO": "Connecting",
+        "PARADO": "Stopped",
+        "CONFERINDO": "Checking"
+      },
+      "NAO_ABRIU": {
+        "TITULO": "The screen didn't load, but nothing changed in the connection",
+        "TEXTO": "If the Quote Agent was quoting, it still is. Try opening it again.",
+        "ABRIR_DE_NOVO": "Open again",
+        "DE_NOVO": "Still not opening?",
+        "AJUDA": "Ask support for help"
+      },
+      "ALERTA": {
+        "SEM_PRODUTO": {
+          "FRASE": "Aggilizador is connected, but there's nothing to quote yet",
+          "SELO": "No product",
+          "TITULO": "Enable the products in Aggilizador",
+          "TEXTO": "In Aggilizador, enable the products the brokerage sells, like Auto or Home. If someone else handles Aggilizador, ask them. Then tap Check now.",
+          "TEXTO_SO_VE": "Ask whoever handles Aggilizador to enable the products the brokerage sells, like Auto or Home. Then whoever manages this account taps Check now, on this screen.",
+          "VAZIO": "Checked {quando}. The products show up here as soon as they are enabled.",
+          "NAO_LIDO_TEXTO_SO_VE": "Whoever manages this account taps Check now, on this screen, to read them. It takes about a minute.",
+          "NAO_LIDO_TEXTO": "Tap Check now to read them. It takes about a minute, and the screen updates on its own.",
+          "NAO_LIDO_TITULO": "We haven't read the brokerage's products in Aggilizador yet"
+        },
+        "SELO": {
+          "COTANDO": "Quoting, with a notice",
+          "PRONTO": "Ready, with a notice"
+        },
+        "RECUSA": {
+          "TITULO_UMA": "{seguradora} didn't accept the brokerage's user and password",
+          "TITULO": "{n} insurer didn't accept the brokerage's user and password | {n} insurers didn't accept the brokerage's user and password",
+          "TITULO_UMA_FALTA": "One thing left: {seguradora} didn't accept the brokerage's access",
+          "TITULO_FALTA": "One thing left: {n} insurer didn't accept the brokerage's access | One thing left: {n} insurers didn't accept the brokerage's access",
+          "SENHA_OK": "The new Aggilizador password worked. {agente} is quoting again.",
+          "SENHA_OK_SEM_AGENTE": "The new Aggilizador password worked.",
+          "SEGUE_COTANDO": "{agente} keeps quoting with the other insurers. The customer notices nothing.",
+          "SEGUE": "The other insurers still count. The customer notices nothing.",
+          "SEGUE_NENHUMA": "Meanwhile, no insurer can quote these products.",
+          "VISTA": "Seen on the quote of {quando}.",
+          "ARRUMAR_1": "In Aggilizador, open the registration of each insurer above.",
+          "ARRUMAR_1_UMA": "In Aggilizador, open the {seguradora} record.",
+          "ARRUMAR_2": "Check the brokerage's user and password. If they're right, check on the insurer's website.",
+          "ARRUMAR_3": "Tap Check now. The notice goes away on the next quote the insurer accepts.",
+          "ARRUMAR_SO_VE_1": "Ask whoever handles Aggilizador to check the brokerage's user and password for each insurer above.",
+          "ARRUMAR_SO_VE_1_UMA": "Ask whoever manages Aggilizador to check the brokerage's username and password at {seguradora}.",
+          "ARRUMAR_SO_VE_2": "Then whoever manages this account taps Check now, on this screen. The notice goes away on the next quote the insurer accepts.",
+          "CONFERIDA": "List checked {quando}. Now just wait for the next quote: if the insurer accepts, the notice goes away on its own."
+        },
+        "PRODUTO": {
+          "SEM_SEGURADORA": "No insurer",
+          "SEM_UMA": "{seguradora} refused",
+          "SEM_VARIAS": "{n} refused",
+          "COTAM_DE": "{n} of {total} insurers quotes | {n} of {total} insurers quote",
+          "NENHUMA_COTA": "No insurer quotes this product right now.",
+          "RECUSOU": "Didn't accept the password: {nomes} | Didn't accept the password: {nomes}",
+          "CONFERIR": "Enable at least one insurer for {produto} in Aggilizador and tap Check now.",
+          "CONFERIR_SO_VE": "Ask whoever handles Aggilizador to enable at least one insurer for {produto}.",
+          "NAO_COTA_LISTA": "{agente} doesn't quote {lista}. If the customer asks, {agente} hands the conversation to your team."
+        }
+      },
+      "PASSO": {
+        "SEM_AGENTE": {
+          "TITULO": "The Quote Agent is missing",
+          "TEXTO": "It talks to the customer on WhatsApp and uses Aggilizador to quote. Just a few questions.",
+          "CRIAR": "Create the Quote Agent"
+        },
+        "SEM_CANAL": {
+          "TITULO": "{agente} doesn't answer on any WhatsApp yet",
+          "TEXTO": "Until then, it quotes for no one. Choose the WhatsApp where {agente} answers.",
+          "ESCOLHER": "Choose where {agente} answers"
+        },
+        "PAUSADO": {
+          "TITULO": "{agente} is paused",
+          "TEXTO": "Until then, it quotes for no one. The Quote Agent tab shows what's needed to resume."
+        },
+        "VER_AGENTE": "See the Quote Agent"
+      },
+      "FORM": {
+        "TITULO": "Sign in with your Aggilizador access",
+        "TEXTO": "The same username and password you use to sign in to Aggilizador.",
+        "USUARIO": "Aggilizador email or username",
+        "USUARIO_EXEMPLO": "brokerage{'@'}example.com",
+        "SENHA": "Aggilizador password",
+        "MOSTRAR": "Show password",
+        "ESCONDER": "Hide password",
+        "FALTA_USUARIO": "Enter the Aggilizador email or username.",
+        "FALTA_SENHA": "Enter the Aggilizador password.",
+        "CONECTAR": "Connect Aggilizador",
+        "CONECTANDO": "Connecting…",
+        "COFRE": "The password is kept in a vault and won't show again.",
+        "NAO_SABE": "Don't know the password? Whoever handles Aggilizador at your brokerage does.",
+        "ERRO": {
+          "TITULO": "Couldn't confirm the connection right now",
+          "TEXTO": "We didn't get the answer in time. What you typed is still here: tap Connect Aggilizador again.",
+          "AJUDA": "Still not working? Ask support for help"
+        },
+        "ESPACO_NO_FIM": "The password ends with a space. If that was not on purpose, delete it."
+      },
+      "DEPOIS": {
+        "TITULO": "What happens next",
+        "ENTRAR": {
+          "TITULO": "We sign in to Aggilizador with this access",
+          "TEXTO": "Takes a few seconds."
+        },
+        "LER": {
+          "TITULO": "We read what you quote",
+          "TEXTO": "Your brokerage's products and insurers. Takes about a minute."
+        },
+        "PRONTO": {
+          "TITULO": "The Quote Agent is ready to quote",
+          "TEXTO": "Then you choose where it answers."
+        }
+      },
+      "CONECTANDO": {
+        "TITULO": "Almost there",
+        "TEXTO": "Takes about a minute. You can leave this screen: the connection keeps going on its own.",
+        "PREPARANDO": "Preparing the connection",
+        "ENTRANDO": "Signing in to Aggilizador",
+        "SEGUNDOS": "Takes a few seconds.",
+        "ENTROU": "We signed in to Aggilizador",
+        "ENTROU_QUANDO": "The brokerage's access was accepted {quando}.",
+        "LENDO": "Reading your products and insurers",
+        "LENDO_TEXTO": "One insurer at a time.",
+        "PRONTO": "Ready to quote",
+        "PRONTO_TEXTO": "The screen changes on its own when it's done."
+      },
+      "PRODUTOS": {
+        "TITULO": "What your brokerage has in Aggilizador",
+        "LIDOS": "{n} product · read from Aggilizador {quando} | {n} products · read from Aggilizador {quando}",
+        "COTA": "{agente} quotes {lista}. | {agente} quotes {n} of them: {lista}.",
+        "VAI_COTAR": "{agente} will quote {lista}. | {agente} will quote {n} of them: {lista}.",
+        "LISTA": "{primeiros} and {ultimo}",
+        "CONFERIR": "Check now",
+        "CONFERINDO": "Checking…",
+        "CONFERIR_FALHOU": "Couldn't check right now. The previous list still holds. Tap Check now again in a little while.",
+        "LENDO": {
+          "TITULO": "Reading the products in Aggilizador",
+          "TEXTO": "Takes about a minute and the screen changes on its own. You can leave this screen.",
+          "TEXTO_COTANDO": "Takes about a minute and the screen changes on its own. {agente} keeps quoting meanwhile."
+        },
+        "SEGURADORAS": "{n} insurer | {n} insurers",
+        "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
+        "PARADO": "The list stays paused until Aggilizador accepts the password.",
+        "PARADO_CONEXAO": "The list stays paused until the connection is back."
+      },
+      "CONEXAO": {
+        "TITULO": "Your connection",
+        "TEXTO": "The access {agente}, your Quote Agent, uses to sign in to Aggilizador.",
+        "TEXTO_SEM_AGENTE": "The access the Quote Agent will use to sign in to Aggilizador.",
+        "USUARIO": "Brokerage user in Aggilizador",
+        "FUNCIONANDO": "Working",
+        "CONFERE": "We check the access on our own every 30 minutes.",
+        "CONFERE_QUANDO": "We check the access on our own every 30 minutes. Last time: {quando}.",
+        "RECUSADA": "Password refused",
+        "RECUSOU_QUANDO": "Aggilizador refused the password {quando}.",
+        "RECUSOU": "Aggilizador refused the brokerage password."
+      },
+      "SENHA": {
+        "MUDOU": {
+          "TITULO": "Aggilizador no longer accepts the brokerage password",
+          "DESDE": "Since {quando}.",
+          "TEXTO": "Someone may have changed the password. Type the new one and {agente} quotes again.",
+          "TEXTO_SEM_AGENTE": "Someone may have changed the password. Type the new one and the connection works again.",
+          "BOTAO": "Type the new password"
+        },
+        "DE_NOVO": {
+          "TITULO": "Aggilizador did not accept this password either",
+          "TEXTO": "Before trying again, sign in to Aggilizador itself with it. If it works there, type it here the same way."
+        },
+        "TERCEIRA": {
+          "TITULO": "Aggilizador refused the last 3 passwords",
+          "TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. To try again, first sign in to Aggilizador itself with the password.",
+          "BOTAO": "I tested it on Aggilizador"
+        },
+        "FORM": {
+          "TITULO": "Type the new Aggilizador password",
+          "MESMO_USUARIO": "Username: {usuario}",
+          "SENHA": "New password",
+          "USUARIO_MUDOU": "Change the username",
+          "FALTA_SENHA": "Type the new password.",
+          "FALTA_USUARIO": "Type the new user.",
+          "SALVAR": "Save and check",
+          "SALVANDO": "Checking…",
+          "CANCELAR": "Cancel",
+          "ERRO": {
+            "TITULO": "We could not confirm the password right now",
+            "TEXTO": "The answer did not arrive in time. The password you typed is still here: tap Save and check again."
+          },
+          "USUARIO_MESMO": "Keep the previous username"
+        },
+        "OK": {
+          "TITULO": "Done. Aggilizador accepted the new password and {agente} is quoting again.",
+          "TITULO_SEM_AGENTE": "Done. Aggilizador accepted the new password.",
+          "TEXTO": "Nothing else to do."
+        },
+        "PRIMEIRA": {
+          "TITULO": "Aggilizador didn't accept this user and password",
+          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type them again.",
+          "DE_NOVO_TITULO": "Aggilizador did not accept this access either",
+          "DE_NOVO_TEXTO": "Before trying again, sign in to Aggilizador itself with this username and password. If it works there, type them here the same way.",
+          "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts",
+          "TERCEIRA_TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. To try again, first sign in to Aggilizador itself."
+        },
+        "CONFERINDO": {
+          "TITULO": "What is happening",
+          "TEXTO": "It takes about a minute. You can leave this screen: the result shows up here.",
+          "ENTRANDO": "Signing in to Aggilizador with the new password",
+          "PRONTO": "{agente} quotes again",
+          "PRONTO_SEM_AGENTE": "The connection works again"
+        },
+        "LIBERADO": {
+          "TITULO": "Type the password that worked on Aggilizador",
+          "TEXTO": "The same one you just signed in with.",
+          "TITULO_ACESSO": "Type the access that worked on Aggilizador",
+          "TEXTO_ACESSO": "The same username and password you just signed in with.",
+          "TEXTO_USUARIO_GUARDADO": "The same one you just signed in with."
+        },
+        "AVISO_BLOQUEIO": "If Aggilizador rejects one more, we stop trying so it does not lock the brokerage out."
+      },
+      "FALHA": {
+        "TOPO": {
+          "VOLTA": "{agente} quotes again when Aggilizador is back",
+          "VOLTA_SEM_AGENTE": "The connection comes back when Aggilizador is back",
+          "VOLTA_CONEXAO": "{agente} quotes again when the connection is back",
+          "VOLTA_CONEXAO_SEM_AGENTE": "The Aggilizador connection is coming back",
+          "ESPERANDO_AGENTE": "{agente} starts quoting when Aggilizador answers",
+          "ESPERANDO": "The connection finishes when Aggilizador answers",
+          "FALTA_VAGA": "Aggilizador needs a free seat to finish connecting",
+          "SO_VE_PRIMEIRA": "Aggilizador isn't connected yet",
+          "SO_VE_PRIMEIRA_APOIO": "Without it, the Quote Agent can't quote.",
+          "SEM_COFRE": "Aggilizador can't be connected here yet"
+        },
+        "SELO": {
+          "ESPERANDO": "Waiting for Aggilizador",
+          "SUPORTE": "Needs support",
+          "COM_O_SUPORTE": "With support",
+          "ENTRANDO": "Signing in again",
+          "TENTANDO": "Trying again",
+          "SEM_CONEXAO": "Not connected"
+        },
+        "VAGAS": {
+          "TITULO": "All Aggilizador user seats are taken",
+          "TEXTO": "Each person signed in to Aggilizador takes a seat. Ask someone at the brokerage who isn't using it now to sign out of Aggilizador. Then tap I freed one, try now.",
+          "TENTAR": "I freed one, try now",
+          "TENTANDO": "Trying…",
+          "AINDA": "The seats are still taken. Check in Aggilizador that a seat was really freed and tap I freed one, try now again.",
+          "NAO_DEU": "Couldn't try right now. Nothing changed in the connection: tap I freed one, try now again in a moment.",
+          "SOZINHO": "If nobody does anything, we try again on our own in 60 to 90 minutes.",
+          "SO_VE": "For Quoting to come back, someone at the brokerage needs to sign out of Aggilizador.",
+          "RECADO": "Quoting stopped because all Aggilizador user seats are taken. Could you ask someone who isn't using Aggilizador right now to sign out of it, and then tap \"I freed one, try now\" in Quoting?"
+        },
+        "PRIMEIRA_FORA": {
+          "TITULO": "Aggilizador didn't answer right now",
+          "TEXTO": "We saved the username and password. When Aggilizador answers, the connection finishes on its own. You can leave this screen.",
+          "DEMORANDO": "It's been {n} hour. We keep trying on our own. If you need to connect soon, ask support for help. | It's been {n} hours. We keep trying on our own. If you need to connect soon, ask support for help.",
+          "RODAPE": "If the password is wrong, this screen will tell you."
+        },
+        "AGGER_FORA": {
+          "TITULO": "Aggilizador isn't answering",
+          "TEXTO": "It isn't your password and you don't need to do anything. We check again on our own every 30 minutes, and the connection comes back when Aggilizador answers again."
+        },
+        "DEMORANDO": {
+          "TITULO": "Aggilizador hasn't answered since {quando}",
+          "TEXTO": "It's been {n} hour. It isn't your password, and we keep trying on our own. If you need Quotes now, ask support for help. | It's been {n} hours. It isn't your password, and we keep trying on our own. If you need Quotes now, ask support for help.",
+          "RODAPE": "The problem is on Aggilizador's side. When it answers again, the connection comes back by itself."
+        },
+        "SESSAO": {
+          "TITULO": "The connection with Aggilizador dropped",
+          "TEXTO": "It isn't your password and you don't need to do anything. We sign in again on our own in 60 to 90 minutes.",
+          "PRAZO": "If the connection isn't back by {prazo}, ask support for help.",
+          "PRAZO_SEM_DATA": "If the connection isn't back in 90 minutes, ask support for help.",
+          "RODAPE": "Dropped {quando}."
+        },
+        "SESSAO_PASSOU": {
+          "TITULO": "The connection with Aggilizador didn't come back",
+          "TEXTO": "The 90 minutes are over and the connection didn't come back. It isn't your password. Ask support for help."
+        },
+        "SUPORTE": {
+          "TITULO": "Support needs to check this connection",
+          "TEXTO": "It's nothing you did. Support checks the connection and lets you know if anything is missing on your side.",
+          "RODAPE_EMAIL": "Opens a ready email with what happened. Just send it.",
+          "RODAPE_CENTRAL": "Opens the Help Center, where you talk to support.",
+          "AVISADA_TITULO": "The connection stopped because of a problem on our side",
+          "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. Once it's fixed, Quoting comes back on its own. If you need it sooner, talk to support.",
+          "AVISADA_RODAPE": "Since {quando}.",
+          "FALAR": "Talk to support"
+        },
+        "RECUSADO": {
+          "TITULO": "Aggilizador refused access and didn't say why",
+          "TEXTO": "It may be the password. First, sign in to Aggilizador itself with the brokerage password. Did it work? Type the same password here. It didn't? Whoever manages Aggilizador at the brokerage changes the password.",
+          "BOTAO": "Type the password again",
+          "SO_VE": "Aggilizador refused the brokerage access and didn't say why. It may be the password.",
+          "RECADO": "Quotes stopped because Aggilizador refused the brokerage access. Can you open Quotes and type the Aggilizador password again?"
+        },
+        "TRAVOU": {
+          "TITULO": "Something got stuck in the Aggilizador connection",
+          "TEXTO": "We try again on our own every 30 minutes.",
+          "PRAZO": "If the connection isn't back by {prazo}, ask support for help.",
+          "PRAZO_SEM_DATA": "If the connection isn't back in 2 hours, ask support for help.",
+          "PASSOU": "It's been more than 2 hours and the connection didn't come back. Ask support for help: we check the connection with Aggilizador."
+        },
+        "SENHA_SO_VE": {
+          "TITULO": "Aggilizador no longer accepts the brokerage password",
+          "TITULO_PRIMEIRA": "Aggilizador didn't accept the brokerage access",
+          "TEXTO": "Once the new password is in, Quoting starts working again on its own.",
+          "RECADO": "Quotes stopped because Aggilizador no longer accepts the brokerage password. Can you open Quotes and type the new password?",
+          "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?",
+          "TEXTO_PRIMEIRA": "Once the right username and password are in, Quoting starts working on its own."
+        },
+        "SO_VE_PRIMEIRA": {
+          "TITULO": "Only the person who manages Quotes can connect",
+          "RECADO": "Can you connect the brokerage's Aggilizador in Quotes? Just sign in with the Aggilizador user and password."
+        },
+        "SEM_COFRE": {
+          "TITULO": "A security setting is missing on our side",
+          "TEXTO": "Without it, the Aggilizador password can't be stored safely. Only our support can fix it: tap Ask support for help."
+        },
+        "ESTADO": {
+          "ESPERANDO": "Waiting for Aggilizador",
+          "NAO_RESPONDEU": "Aggilizador didn't answer {quando}.",
+          "DESDE": "Aggilizador hasn't answered since {quando}.",
+          "SEM_VAGA": "No free Aggilizador seat",
+          "TENTATIVA": "Last try {quando}.",
+          "ENTRANDO": "Signing in again",
+          "CAIU": "The connection dropped {quando}.",
+          "SUPORTE": "Needs support",
+          "COM_O_SUPORTE": "With support",
+          "DESDE_QUANDO": "Since {quando}.",
+          "RECUSADO": "Access refused",
+          "RECUSOU": "Aggilizador refused access {quando}.",
+          "TENTANDO": "Trying again",
+          "SEM_HORA": "We're keeping an eye on it.",
+          "TENTOU": "We tried again {quando}."
+        },
+        "QUEM": {
+          "TEXTO": "Whoever manages Quotes in your account is {nomes}.",
+          "OU": "{primeiros} or {ultimo}",
+          "OUTRA": "{nomes} or another account administrator",
+          "NINGUEM": "Whoever manages Quotes in your account is an account administrator.",
+          "MANDE": "Send this message:",
+          "COPIAR": "Copy the message",
+          "COPIADO": "Message copied. Paste it in a chat with {nome}.",
+          "COPIADO_SEM_NOME": "Message copied. Paste it in a chat with an account administrator.",
+          "NAO_COPIOU": "Couldn't copy. Select the message above and copy it."
+        },
+        "AJUDA": {
+          "ASSUNTO": "Help with the Quotes connection to Aggilizador in account {conta}",
+          "INTRO": "Hi! I need help with the Quotes connection to Aggilizador.",
+          "SITUACAO": "Connection status: {status}, code {codigo}",
+          "DESDE": "Since: {quando}",
+          "MOTIVO": {
+            "VAGAS": "all Aggilizador user seats are taken",
+            "PRIMEIRA_FORA": "Aggilizador didn't answer on the first connection",
+            "AGGER_FORA": "Aggilizador isn't answering",
+            "SESSAO": "the connection with Aggilizador dropped and didn't come back",
+            "SUPORTE": "the screen asks support to check the connection",
+            "RECUSADO": "Aggilizador refused access without saying why",
+            "TRAVOU": "something got stuck in the Aggilizador connection",
+            "SEM_COFRE": "the password vault needed to connect Aggilizador is missing",
+            "NAO_ABRIU": "the Quotes screen didn't open",
+            "NAO_CONECTOU": "I sent the Aggilizador access and the answer didn't come back",
+            "SENHA": "Aggilizador refused the last 3 passwords"
+          }
+        },
+        "DESCONECTAR": {
+          "LINK": "Disconnect Aggilizador",
+          "TITULO": "Disconnect Aggilizador?",
+          "TROCOU_TITULO": "Changed the Aggilizador password?",
+          "TROCOU_TEXTO": "No need to disconnect. Type the new password and you're done.",
+          "TROCOU_BOTAO": "Type the new password",
+          "SE": "If you disconnect:",
+          "PARA": "{agente} stops quoting;",
+          "PARA_SEM_AGENTE": "the Quote Agent can't quote;",
+          "CARTEIRA": "the insurance portfolio stops bringing new policies from Aggilizador (the ones already here stay);",
+          "SENHA": "the saved password is deleted. To come back, someone types the Aggilizador access again.",
+          "NAO": "Don't disconnect",
+          "SIM": "Disconnect and stop {agente}",
+          "SIM_SEM_AGENTE": "Disconnect Aggilizador",
+          "ERRO": "Couldn't disconnect right now. Nothing changed: the connection continues. Try again in a moment."
+        },
+        "SENHA_NOVA": {
+          "TITULO": "Type the new Aggilizador password",
+          "TEXTO": "Save the new password and we check it with Aggilizador right away."
+        },
+        "DETALHES": {
+          "TITULO": "Details for support",
+          "APOIO": "If support asks, it's here.",
+          "RUNTIME": "The platform service answers",
+          "PLATFORM_AUTH": "Aggilizador accepts the brokerage access",
+          "INSURER_AUTH": "Insurers accept the brokerage access",
+          "PRODUCT_SUPPORT": "The platform can quote the brokerage's products",
+          "RISK": "The insurer accepted the risk on the last quote",
+          "VALOR": {
+            "OK": "Yes",
+            "FAILED": "No",
+            "PENDING": "Waiting for access",
+            "UNKNOWN": "Not checked yet"
+          },
+          "ACEITO": "accepted {quando}",
+          "PRODUTOS": "Products read from Aggilizador",
+          "PRODUTOS_VALOR": "{n} · read {quando}",
+          "PROBLEMA": "Problem code: {codigo}",
+          "FORA": "Down since {quando}",
+          "CONEXAO": "Connection code: agger · account {conta}",
+          "COPIAR": "Copy the details",
+          "COPIADO": "Details copied. Paste them in your conversation with support.",
+          "NAO_COPIOU": "Couldn't copy. Take a picture of the screen and send it to support."
+        }
+      }
     }
   }
 }
