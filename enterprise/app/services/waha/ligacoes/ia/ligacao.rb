@@ -59,7 +59,9 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
-  def live? = @live
+  def live?
+    @live
+  end
 
   # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime. O agente
   # só do Live (SO_NO_LIVE) não cai: `live?` continua verdadeiro, e a Ponte deixa a ligação tocando para a equipe.
@@ -116,26 +118,9 @@ class Waha::Ligacoes::Ia::Ligacao
     gravada.audio.tap { custo(Autonomia::Agents::Voz::SessaoLive::MODELO, { 'seconds' => gravada.segundos }) if gravada.segundos }
   end
 
-  def atender
-    atendimento.atender
-  end
-
-  def endereco_do_audio
-    atendimento.endereco_do_audio
-  end
-
-  def em_curso_no_motor?
-    atendimento.em_curso_no_motor?
-  end
-
-  def desligar(motivo)
-    atendimento.desligar(motivo)
-  end
-
-  # Atendeu no registro, mas o áudio não abriu: a ligação fecha como não atendida.
-  def nao_falou(motivo)
-    atendimento.nao_falou(motivo)
-  end
+  # Atender, o endereço do áudio, se o motor ainda tem a ligação e desligar são do Waha::Ligacoes::Ia::Atendimento (WAHA ou
+  # porta oficial). `nao_falou`: atendeu no registro, mas o áudio não abriu, e a ligação fecha como não atendida.
+  delegate :atender, :endereco_do_audio, :em_curso_no_motor?, :desligar, :nao_falou, to: :atendimento
 
   # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
   def fala(lado, texto, segundos)
