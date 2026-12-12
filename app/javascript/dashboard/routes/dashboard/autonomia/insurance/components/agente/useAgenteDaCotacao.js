@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
-import { CONNECTION_STATES } from '../../insuranceContract';
+import { problemasDoAgente, situacaoDaConexao } from './situacaoDoAgente';
 
 // #3704 — o Agente de Cotação da conta, lido uma vez e dividido entre o topo da página (TopoDoAgente) e o corpo da aba
 // (CorpoDoAgente), que ficam em lugares diferentes: o topo vem antes das abas.
@@ -12,8 +12,9 @@ import { CONNECTION_STATES } from '../../insuranceContract';
 //   falhou     — a leitura não voltou: a tela não sabe se o agente existe e não oferece criar por engano;
 //   cotando    — existe, está ligado, tem onde atender, sabe cotar ao menos um produto e a conexão com o Aggilizador
 //                está pronta (o selo verde só quando ele cota de verdade);
-//   outro      — os demais (sem agente, sem canal, pausado, sem produto, conexão com problema ou não lida). Ganham
-//                tela própria nos PRs seguintes da #3704; até lá, a aba antiga mostra esses casos dentro da moldura nova.
+//   sem_canal | pausado | conexao | sem_produto — o primeiro problema do agente, na ordem da decisão 5
+//                (situacaoDoAgente.js); os outros estão em `problemas`;
+//   outro      — sem agente (PR 2 da #3704).
 function useAgente() {
   const { t } = useI18n();
   const agente = ref(null);
@@ -24,8 +25,9 @@ function useAgente() {
   // A medida da conta: um número, ou null quando ainda não leu ou não deu para ler (`cotacoesFalhou`).
   const cotacoes = ref(null);
   const cotacoesFalhou = ref(false);
-  // O status da conexão com o Aggilizador (null quando não deu para ler).
+  // O status da conexão com o Aggilizador (null quando não deu para ler) e o que veio com ele (a causa da falha).
   const conexao = ref(null);
+  const dadosDaConexao = ref(null);
 
   const lerCotacoes = async () => {
     cotacoesFalhou.value = false;
@@ -43,8 +45,10 @@ function useAgente() {
   const lerConexao = async () => {
     try {
       const { data } = await AutonomiaInsuranceAPI.getConnection();
+      dadosDaConexao.value = data.payload || null;
       conexao.value = data.payload?.status || null;
     } catch (e) {
+      dadosDaConexao.value = null;
       conexao.value = null;
     }
   };
@@ -106,20 +110,26 @@ function useAgente() {
   // ele (quem usa teclado ou leitor de tela não perde o lugar).
   const tentando = computed(() => carregando.value && falhas.value > 0);
 
+  // A conexão vista do Agente (pronta, senha, fora…) e os problemas do agente, em ordem.
+  const situacaoConexao = computed(() =>
+    situacaoDaConexao(dadosDaConexao.value)
+  );
+  const problemas = computed(() =>
+    agente.value
+      ? problemasDoAgente({
+          agente: agente.value,
+          produtos: produtos.value,
+          conexao: situacaoConexao.value,
+        })
+      : []
+  );
+
   const estado = computed(() => {
     if (tentando.value) return 'falhou';
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'falhou';
-    const a = agente.value;
-    if (!a) return 'sem_agente'; // #3704 PR 2: a tela de criar (SemAgente)
-    const cota =
-      a &&
-      a.enabled &&
-      a.status === 'active' &&
-      a.tem_onde_trabalhar &&
-      produtos.value.length > 0 &&
-      conexao.value === CONNECTION_STATES.READY;
-    return cota ? 'cotando' : 'outro';
+    if (!agente.value) return 'sem_agente'; // #3704 PR 2: a tela de criar (SemAgente)
+    return problemas.value[0] || 'cotando';
   });
 
   // Alterou "Como o agente atende": o servidor devolve o agente inteiro.
@@ -139,6 +149,9 @@ function useAgente() {
     canal,
     pausado,
     conexao,
+    dadosDaConexao,
+    situacaoConexao,
+    problemas,
     cotacoes,
     cotacoesFalhou,
     lerCotacoes,

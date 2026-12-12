@@ -27,7 +27,10 @@ const useAlert = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert }));
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
-  return { useMapGetter: () => computed(() => false) };
+  return {
+    useMapGetter: () => computed(() => false),
+    useStore: () => ({ dispatch: () => Promise.resolve() }),
+  };
 });
 
 const push = vi.hoisted(() => vi.fn());
@@ -87,6 +90,10 @@ const montar = async () => {
             "<section data-como-atende @click=\"$emit('alterar', 'perguntas')\">{{ titulo }} {{ podeGerenciar }}</section>",
         },
         GavetaDaCotacao: Gaveta,
+        OndeAtendeNaCotacao: {
+          props: ['modo'],
+          template: '<div data-onde-atende-na-cotacao :data-modo="modo" />',
+        },
       },
     },
   });
@@ -160,14 +167,14 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-cotacoes]').text()).not.toContain('NENHUMA');
   });
 
-  it('mudar onde atende e abrir a página levam à página do agente', async () => {
+  it('mudar onde atende abre a gaveta "Onde e quando" aqui mesmo; abrir a página leva à página do agente', async () => {
     const wrapper = await montar();
 
     await wrapper.get('[data-mudar-onde-atende]').trigger('click');
-    expect(push).toHaveBeenCalledWith({
-      name: 'autonomia_agent_panel',
-      params: { agentId: 9, tab: 'channels' },
-    });
+    expect(push).not.toHaveBeenCalled();
+    expect(
+      wrapper.get('[data-onde-atende-na-cotacao]').attributes('data-modo')
+    ).toBe('alterar');
     await wrapper.get('[data-abrir-pagina]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({
       name: 'autonomia_agent_panel',
@@ -184,24 +191,6 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.find('[data-rodape-do-agente]').exists()).toBe(false);
     expect(wrapper.get('[data-como-atende]').text()).toContain('false');
   });
-
-  it.each([
-    ['pausado', { ...cotando, enabled: false, status: 'paused' }],
-    ['sem canal', { ...cotando, tem_onde_trabalhar: false }],
-    ['sem produto', { ...cotando, specialists: [] }],
-  ])(
-    '%s: até os próximos PRs, a aba antiga mostra o caso dentro da moldura nova',
-    async (_caso, payload) => {
-      api.getQuoteAgent.mockResolvedValue({ data: { payload } });
-      const wrapper = await montar();
-
-      expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-      expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
-      expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
-        'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
-      );
-    }
-  );
 
   it('a leitura falhou: o topo diz que não abriu, que nada mudou, e abre de novo; na segunda falha, oferece o suporte', async () => {
     api.getQuoteAgent.mockRejectedValue(new Error('rede'));
@@ -263,10 +252,10 @@ describe('Agente de Cotação no desenho novo', () => {
       api.getConnection.mockResolvedValue(resposta);
       const wrapper = await montar();
 
-      expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
-      expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
-        'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
+      expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).not.toBe(
+        'ok'
       );
+      expect(wrapper.find('[data-corpo-cotando]').exists()).toBe(false);
     }
   );
 
@@ -274,7 +263,10 @@ describe('Agente de Cotação no desenho novo', () => {
     api.getConnection.mockRejectedValue(new Error('rede'));
     const wrapper = await montar();
 
-    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).not.toBe(
+      'ok'
+    );
+    expect(wrapper.find('[data-corpo-cotando]').exists()).toBe(false);
   });
 
   it('a medida demora: a tela abre e só o número espera', async () => {
@@ -292,29 +284,6 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-cotacoes]').text()).toContain(
       'INSURANCE.AGENTE_NOVO.INDO.SEM_LEITURA'
     );
-  });
-
-  it('a aba antiga mudou o agente: o topo passa a mostrar o novo', async () => {
-    api.getQuoteAgent.mockResolvedValue({
-      data: {
-        payload: {
-          ...cotando,
-          tem_onde_trabalhar: false,
-          cotacao: { ...cotando.cotacao, nome_corretora: 'Outra Corretora' },
-        },
-      },
-    });
-    const wrapper = await montar();
-    expect(wrapper.text()).not.toContain('Corretora Exemplo');
-
-    const aba = wrapper.findComponent(AbaAntiga);
-    aba.vm.$emit('mudou', { ...cotando, enabled: false, status: 'draft' });
-    await flushPromises();
-
-    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
-      'Corretora Exemplo'
-    );
-    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
   });
 
   it('a gaveta só releu depois de uma recusa: ao fechar, não diz que salvou', async () => {

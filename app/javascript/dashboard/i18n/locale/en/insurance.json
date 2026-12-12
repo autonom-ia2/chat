@@ -289,8 +289,8 @@
       },
       "CRIADO": {
         "TITULO": "Done, the agent {agente} was created",
-        "TEXTO": "Now choose where it answers, just below.",
-        "TEXTO_SEM_CANAL": "It still needs a place to answer: ask the account administrator."
+        "TEXTO": "{agente} is already quoting for your customers.",
+        "NO_TOPO": "Done, the agent {agente} was created."
       }
     },
     "AGENTE_NOVO": {
@@ -340,7 +340,155 @@
         "ABRIR": "Open {agente}'s page"
       },
       "SALVO": "Done. Your change was saved and applies to {agente}'s next replies.",
-      "SEM_NOME": "the Quote Agent"
+      "SEM_NOME": "the Quote Agent",
+      "PROBLEMA": {
+        "SELO": {
+          "FALTA_UM": "One step left",
+          "FALTAM_DOIS": "Two steps left",
+          "PAUSA": "Paused",
+          "PARADO": "Quoting stopped",
+          "CONECTANDO": "Connecting",
+          "ESPERANDO": "Waiting for Aggilizador",
+          "ENTRANDO": "Signing in again",
+          "SUPORTE": "Needs support",
+          "SEM_CONFIRMACAO": "Not confirmed"
+        },
+        "FRASE": {
+          "SEM_CANAL": "{agente} is not answering anyone yet",
+          "PAUSA": "{agente} is paused",
+          "SEM_CONEXAO": "{agente} answers, but does not quote yet",
+          "CONECTANDO": "{agente} starts quoting when the connection is done",
+          "PAROU": "{agente} stopped quoting",
+          "FORA": "{agente} quotes again when Aggilizador is back",
+          "CAIU": "{agente} quotes again when the connection is back",
+          "NAO_LIDA": "Could not check whether {agente} is quoting",
+          "SEM_PRODUTO": "{agente} has no insurance types enabled to quote yet"
+        },
+        "SEM_CANAL": {
+          "TITULO": "Choose where {agente} answers",
+          "TEXTO": "Without a place to answer, {agente} does not talk to customers. Just choose the brokerage's WhatsApp.",
+          "TEXTO_SEM_CONEXAO": "Without a place to answer, {agente} does not talk to customers. Then, connect Aggilizador so {agente} can quote.",
+          "BOTAO": "Choose where {agente} answers",
+          "RECADO": "Hi! Our Quote Agent, {agente}, is not answering anyone yet. Can you choose where {agente} answers? It is in Quotes, on the Quote Agent tab.",
+          "TEXTO_SO_VE": "Without a place to answer, {agente} does not talk to customers."
+        },
+        "PAUSA": {
+          "TITULO": "Customers are getting no answer",
+          "BOTAO": "Answer again",
+          "DE_PROPOSITO": "Paused on purpose? You can leave it like this.",
+          "RECADO": "Hi! Our Quote Agent, {agente}, is paused and not answering customers. Can you tap Answer again? It is in Quotes, on the Quote Agent tab.",
+          "PEDIDO": "If this was not on purpose, send this message:",
+          "BOTAO_CANAL": "Answer again on {canal}",
+          "MUDAR": "Change where it answers",
+          "VOLTANDO": "Turning it back on…",
+          "VOLTOU": "Done. {agente} is answering again on {canal}.",
+          "ERRO": "Could not turn {agente} back on right now. Nothing changed: try again or choose where it answers.",
+          "TITULO_CANAL": "Customers on {canal} are getting no answer",
+          "VOLTOU_GERAL": "Done. {agente} is answering again."
+        },
+        "CONEXAO": {
+          "SEM_CONEXAO": {
+            "TITULO": "Connect Aggilizador",
+            "TEXTO": "It is how {agente} quotes with your insurers. Use the same Aggilizador user and password.",
+            "BOTAO": "Connect Aggilizador",
+            "RECADO": "Hi! Can you connect the brokerage's Aggilizador? It is in Quotes, on the Aggilizador connection tab. Without it, our Quote Agent, {agente}, does not quote.",
+            "TEXTO_SO_VE": "It is how {agente} quotes with your insurers."
+          },
+          "CONECTANDO": {
+            "TITULO": "Aggilizador is being connected",
+            "TEXTO": "It takes a few minutes and you do not need to do anything. To follow it, open the Aggilizador connection.",
+            "BOTAO": "See the connection"
+          },
+          "SENHA": {
+            "TITULO": "Aggilizador no longer accepts the brokerage's password",
+            "TEXTO": "Someone may have changed the Aggilizador password. Type the new password. Once Aggilizador accepts it, {agente} quotes again.",
+            "BOTAO": "Type the new password",
+            "NOTA": "Do not know the new password? Whoever handles Aggilizador at your brokerage does.",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because Aggilizador no longer accepts the brokerage's password. Can you type the new password? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "Someone may have changed the Aggilizador password. Once the new password is typed, {agente} quotes again."
+          },
+          "VAGAS": {
+            "TITULO": "All of the brokerage's Aggilizador accesses are in use",
+            "TEXTO": "For {agente} to quote again, one access must be free in Aggilizador. The steps are in the Aggilizador connection.",
+            "BOTAO": "See what to do",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because all of the brokerage's Aggilizador accesses are in use. Can you check what to do? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "For {agente} to quote again, one access must be free in Aggilizador."
+          },
+          "RECUSOU": {
+            "TITULO": "Aggilizador refused access without saying why",
+            "TEXTO": "It may be the password. What to do is in the Aggilizador connection.",
+            "BOTAO": "See what to do",
+            "RECADO": "Hi! Our Quote Agent, {agente}, stopped quoting because Aggilizador refused the brokerage's access. Can you check what to do? It is in Quotes, on the Aggilizador connection tab.",
+            "TEXTO_SO_VE": "Once the access is sorted out in the Aggilizador connection, {agente} quotes again."
+          },
+          "CAIU": {
+            "TITULO": "The Aggilizador connection dropped",
+            "TEXTO": "It is not your password and you do not need to do anything. We sign in again on our own. If {agente} does not quote again, ask support for help."
+          },
+          "FORA": {
+            "TITULO": "Aggilizador is not responding",
+            "TEXTO": "It is not your password and you do not need to do anything. We check again on our own.",
+            "DEMORANDO": "Taking too long? Support follows it with you."
+          },
+          "SUPORTE": {
+            "TITULO": "Support needs to check this connection",
+            "TEXTO": "It is nothing you did. Tap Ask support for help: we check the Aggilizador connection and tell you if anything is missing on your side."
+          },
+          "NAO_LIDA": {
+            "TITULO": "Could not read the Aggilizador connection right now",
+            "TEXTO": "This does not change what {agente} does. Check again.",
+            "BOTAO": "Check again",
+            "CONFERINDO": "Checking…",
+            "DE_NOVO": "Did not work again?"
+          },
+          "ULTIMA": "Last check: {quando}."
+        },
+        "SEM_PRODUTO": {
+          "TITULO": "Our support team enables them",
+          "TEXTO": "It is nothing you did. The fix is on our side: ask support for help and we enable them."
+        },
+        "ENQUANTO": {
+          "TITULO": "Meanwhile, {agente} keeps talking",
+          "TEXTO": "When a customer asks for a quote, {agente} says it cannot quote right now and offers to call someone from your team.",
+          "TEXTO_SEM_PRODUTO": "When a customer asks for a quote, {agente} does not quote: it says someone from your team will take care of it and hands the conversation over."
+        },
+        "ALEM": {
+          "CONEXAO": "Also, {problema}",
+          "CONEXAO_PAUSA": "When {agente} answers again, it only quotes after the Aggilizador connection is back.",
+          "CONEXAO_SEM_CANAL": "When {agente} starts answering, it only quotes after the Aggilizador connection is back.",
+          "VER_CONEXAO": "See it in the Aggilizador connection",
+          "SEM_PRODUTO": "Also, the insurance types {agente} quotes still need to be enabled",
+          "SEM_PRODUTO_TEXTO": "It is nothing you did. Ask support for help so we can check.",
+          "SENHA_PAUSA": "Even after answering again, {agente} only quotes once someone types the new Aggilizador password.",
+          "SENHA_SEM_CANAL": "Even after it starts answering, {agente} only quotes once someone types the new Aggilizador password.",
+          "ACAO_PAUSA": "Even after answering again, {agente} only quotes once this is sorted out in the Aggilizador connection.",
+          "ACAO_SEM_CANAL": "Even after it starts answering, {agente} only quotes once this is sorted out in the Aggilizador connection."
+        },
+        "COTA": {
+          "VAI": "What {agente} will quote",
+          "QUANDO_ATENDE": "What {agente} quotes when answering",
+          "DEPOIS_DE_CONECTAR": "After you connect Aggilizador, {agente} quotes these products with your insurers.",
+          "PARADA": "Paused for now."
+        },
+        "RODAPE_PAUSA": "To see {agente}'s conversations, open the agent's page.",
+        "AJUDA": "Ask support for help",
+        "ONDE": {
+          "CARREGANDO": "Loading {agente}'s channels…",
+          "ERRO": "Could not open {agente}'s channels right now.",
+          "ERRO_GARANTIA": "Nothing changed. Try again."
+        },
+        "RECADO": {
+          "QUEM": "{nomes} manages the account. | {nomes} manage the account. One of them can fix it.",
+          "QUEM_GERAL": "Whoever manages the account can fix it.",
+          "MANDE": "Send this message:",
+          "COPIAR": "Copy the message",
+          "COPIADO": "Message copied. Paste it in {nomes}'s WhatsApp.",
+          "COPIADO_GERAL": "Message copied. Paste it in the WhatsApp of whoever manages the account.",
+          "NAO_COPIOU": "Could not copy on its own. The message is selected: press Ctrl+C (or Cmd+C) to copy.",
+          "PARA_MUDAR": "To change it, talk to {nomes}, who manages the account. | To change it, talk to {nomes}, who manage the account.",
+          "PARA_MUDAR_GERAL": "To change it, talk to whoever manages the account."
+        }
+      }
     },
     "CASCA": {
       "CONTEXTO": "Quotes · Aggilizador",
