@@ -2,7 +2,8 @@
 # (o Agente de Cotação e cada modelo do catálogo dos contratados): o plano gravado, a situação de hoje, as ações que
 # cabem e o histórico de aceites.
 #
-# - O Agente de Cotação fica só para leitura: a cobrança dele chega com a oferta (PR 3).
+# - O Agente de Cotação tem as mesmas ações (#3719 PR 3b) e mais o bloqueio, o freio que para o agente na hora
+#   (`Insurance::Config.bloquear!`): `bloqueada_em` diz desde quando, ou nil.
 # - Contratado sem plano: "Começar plano" grava com o preço que vale pela regra de hoje (`Gratis.preco_sem_plano`): a
 #   conta que nunca começou pega o da instalação; a que já começou, o padrão.
 # - "Parar a cobrança" usa a mesma janela que o administrador da conta vê (`Cobranca`), com o nome do super admin na
@@ -14,7 +15,7 @@ class Autonomia::PlanosDeAgente::NaConta
   # não é liberação: o cartão separa os dois.
   # `sem_liberacao`: o Estado que vale se a liberação sair (só na conta liberada), para a janela dizer o que acontece.
   Cartao = Data.define(:agente, :contratado, :plano, :estado, :liberado, :sem_liberacao, :preco_para_comecar, :janela_de_parar,
-                       :historico) do
+                       :historico, :bloqueada_em) do
     def nunca_comecou?
       plano.nil? && estado&.ultimo_dia_gratis.nil?
     end
@@ -40,7 +41,7 @@ class Autonomia::PlanosDeAgente::NaConta
     @quem = quem
   end
 
-  # Os contratados primeiro; o Agente de Cotação, só leitura, por último.
+  # Os contratados primeiro; o Agente de Cotação por último.
   def cartoes
     Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.partition(&:contratado).flatten
   end
@@ -60,18 +61,13 @@ class Autonomia::PlanosDeAgente::NaConta
 
   def cartao(agente)
     plano = Autonomia::PlanoDeAgente.de(@account, agente)
-    return contratado(agente, plano) if Autonomia::Agents::Contratados::MODELOS.key?(agente)
-
-    Cartao.new(agente: agente, contratado: false, plano: plano, estado: nil, liberado: false, sem_liberacao: nil,
-               preco_para_comecar: nil, janela_de_parar: nil, historico: historico(agente))
-  end
-
-  def contratado(agente, plano)
     liberado = Gratis.liberado?(@account, agente, plano)
-    Cartao.new(agente: agente, contratado: true, plano: plano, estado: Gratis.estado(@account, agente, plano: plano),
-               liberado: liberado, sem_liberacao: (Gratis.estado_sem_liberacao(@account, agente, plano: plano) if liberado),
+    Cartao.new(agente: agente, contratado: Autonomia::Agents::Contratados::MODELOS.key?(agente), plano: plano,
+               estado: Gratis.estado(@account, agente, plano: plano), liberado: liberado,
+               sem_liberacao: (Gratis.estado_sem_liberacao(@account, agente, plano: plano) if liberado),
                preco_para_comecar: (preco_para_comecar(agente) if plano.nil?),
-               janela_de_parar: (janela_de_parar(agente) if plano), historico: historico(agente))
+               janela_de_parar: (janela_de_parar(agente) if plano), historico: historico(agente),
+               bloqueada_em: (Autonomia::Insurance::Config.bloqueada_em(@account) if agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO))
   end
 
   def historico(agente)

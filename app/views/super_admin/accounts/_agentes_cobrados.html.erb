@@ -2,7 +2,7 @@
   A aba "Agentes cobrados" da conta (#3719 PR 5b). Um cartão por agente contratado: a situação de hoje (selo e a frase
   que explica), as ações que cabem, o plano gravado (preço, dias, grátis desde, liberação, origem) e o histórico de
   aceites. Sem plano, só o preço que valeria hoje. O preço gravado não muda aqui (decisão 1). O Agente de Cotação vem
-  por último, numa linha só: é só leitura até a cobrança dele chegar com a oferta.
+  por último, com as mesmas ações e mais o bloqueio (#3719 PR 3b), o freio que para o agente na hora.
   Toda ação que grava abre antes uma janela que diz o efeito real para o cliente.
   Marcas para os specs: `data-agente-cobrado` no cartão, `data-situacao` no selo, `data-historico` na lista.
 %>
@@ -29,19 +29,13 @@
       estado = cartao.estado
       parada = cartao.parada_vigente
       preco = plano || cartao.preco_para_comecar
+      cotacao = !cartao.contratado
+      bloqueada_em = cartao.bloqueada_em
     %>
-    <% unless cartao.contratado %>
-      <section class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3" data-agente-cobrado="<%= agente %>">
-        <h2 class="m-0 text-body-main font-medium"><%= nome %></h2>
-        <span data-situacao><%= render "badge", label: t(plano ? "#{i18n}.situacoes.so_leitura" : "#{i18n}.situacoes.sem_plano"), tone: :neutral %></span>
-        <span class="text-body-main text-n-slate-11">
-          <%= plano ? t("#{i18n}.preco_gravado", preco: reais.call(plano.preco_mensal_centavos), dias: t("#{i18n}.dias", count: plano.dias_gratis)) + " · " : "" %><%= t("#{i18n}.notas.cotacao") %>
-        </span>
-      </section>
-      <% next %>
-    <% end %>
     <%
-      selo, tom = if cartao.nunca_comecou?
+      selo, tom = if bloqueada_em
+                    [t("#{i18n}.situacoes.bloqueada", dia: dia.call(bloqueada_em.in_time_zone(fuso))), :danger]
+                  elsif cartao.nunca_comecou?
                     [t("#{i18n}.situacoes.nao_comecou"), :neutral]
                   elsif cartao.liberado?
                     [t("#{i18n}.situacoes.liberado"), :accent]
@@ -58,7 +52,9 @@
                   else
                     [t("#{i18n}.situacoes.gratis", count: estado.dias_restantes.to_i), :info]
                   end
-      frase = if estado.pausado? && estado.parada
+      frase = if bloqueada_em
+                t("#{i18n}.notas.bloqueada", dia: dia.call(bloqueada_em.in_time_zone(fuso)))
+              elsif estado.pausado? && estado.parada
                 t("#{i18n}.notas.pausado_parada", quem: estado.parada.quem, dia: dia.call(estado.parada.atende_ate))
               elsif estado.pausado?
                 t("#{i18n}.notas.pausado_sem_aceite", dia: dia.call(estado.ultimo_dia_gratis))
@@ -93,6 +89,13 @@
           <%= render "button", label: t("#{i18n}.acoes.#{liberacao}"), variant: :secondary, data: { dialog_open: "#{liberacao}-#{agente}" } %>
           <% if cartao.janela_de_parar %>
             <%= render "button", label: t("#{i18n}.acoes.parar"), variant: :danger, data: { dialog_open: "parar-#{agente}" } %>
+          <% end %>
+          <% if cotacao %>
+            <% if bloqueada_em %>
+              <%= render "button", label: t("#{i18n}.acoes.desbloquear"), variant: :primary, data: { dialog_open: "desbloquear-#{agente}" } %>
+            <% else %>
+              <%= render "button", label: t("#{i18n}.acoes.bloquear"), variant: :danger, data: { dialog_open: "bloquear-#{agente}" } %>
+            <% end %>
           <% end %>
         </div>
       </div>
@@ -165,13 +168,15 @@
       efeito_de_comecar = if estado.pausado?
                             t("#{i18n}.comecar.pausado")
                           elsif cartao.nunca_comecou?
-                            t("#{i18n}.comecar.nao_contratou")
+                            t(cotacao ? "#{i18n}.comecar.nao_contratou_cotacao" : "#{i18n}.comecar.nao_contratou")
                           elsif estado.situacao == gratis::GRATIS
                             t("#{i18n}.comecar.gratis", count: estado.dias_restantes.to_i)
                           end
       depois = cartao.sem_liberacao
       efeito_de_tirar = if depois.nil?
                           nil
+                        elsif cotacao && plano.nil?
+                          t("#{i18n}.tirar_liberacao.cotacao_sai")
                         elsif depois.situacao == gratis::LIBERADO
                           t("#{i18n}.tirar_liberacao.preco_zero")
                         elsif depois.pausado? && depois.parada
@@ -183,7 +188,7 @@
                         elsif depois.situacao == gratis::PAGANDO
                           t("#{i18n}.tirar_liberacao.pagando", preco: reais.call(preco.preco_mensal_centavos))
                         elsif depois.ultimo_dia_gratis.nil?
-                          t("#{i18n}.tirar_liberacao.nao_contratou", count: depois.dias_restantes.to_i)
+                          t(cotacao ? "#{i18n}.tirar_liberacao.nao_contratou_cotacao" : "#{i18n}.tirar_liberacao.nao_contratou", count: depois.dias_restantes.to_i)
                         elsif depois.aceite
                           t("#{i18n}.tirar_liberacao.gratis_com_aceite", dia: dia.call(depois.aceite.cobra_desde))
                         else
@@ -219,6 +224,12 @@
       <% if liberacao == "liberar" && estado.pausado? %>
         <p class="m-0 mt-2 text-body-main text-n-slate-12"><%= t("#{i18n}.liberar.volta") %></p>
       <% end %>
+      <% if liberacao == "liberar" && cotacao && plano.nil? %>
+        <p class="m-0 mt-2 text-body-main text-n-slate-12"><%= t("#{i18n}.liberar.cotacao_abre") %></p>
+      <% end %>
+      <% if liberacao == "liberar" && bloqueada_em %>
+        <p class="m-0 mt-2 text-body-main text-n-slate-12"><%= t("#{i18n}.liberar.continua_bloqueada") %></p>
+      <% end %>
       <div class="mt-6 flex flex-wrap justify-end gap-2">
         <form method="dialog">
           <%= render "button", label: t("#{i18n}.voltar"), variant: :secondary, type: "submit" %>
@@ -226,6 +237,24 @@
         <%= render "button", label: t("#{i18n}.#{liberacao}.botao"), variant: liberacao == "liberar" ? :primary : :danger, post_to: caminho_da_liberacao %>
       </div>
     </dialog>
+
+    <% if cotacao %>
+      <% bloqueio = bloqueada_em ? "desbloquear" : "bloquear" %>
+      <dialog id="<%= bloqueio %>-<%= agente %>" aria-labelledby="<%= bloqueio %>-<%= agente %>-titulo" data-backdrop-close class="<%= janela_classes %>">
+        <p class="m-0 text-label-small text-n-slate-10"><%= contexto %></p>
+        <h2 class="m-0 mt-1 text-heading-2" id="<%= bloqueio %>-<%= agente %>-titulo"><%= t("#{i18n}.#{bloqueio}.titulo") %></h2>
+        <% t("#{i18n}.#{bloqueio}.itens").each do |item| %>
+          <p class="m-0 mt-2 text-body-main text-n-slate-12"><%= item %></p>
+        <% end %>
+        <div class="mt-6 flex flex-wrap justify-end gap-2">
+          <form method="dialog">
+            <%= render "button", label: t("#{i18n}.voltar"), variant: :secondary, type: "submit" %>
+          </form>
+          <%= render "button", label: t("#{i18n}.#{bloqueio}.botao"), variant: bloqueada_em ? :primary : :danger,
+                               post_to: bloqueada_em ? desbloquear_insurance_super_admin_account_path(account) : bloquear_insurance_super_admin_account_path(account) %>
+        </div>
+      </dialog>
+    <% end %>
 
     <% if (janela = cartao.janela_de_parar) %>
       <dialog id="parar-<%= agente %>" aria-labelledby="parar-<%= agente %>-titulo" data-backdrop-close class="<%= janela_classes %>">

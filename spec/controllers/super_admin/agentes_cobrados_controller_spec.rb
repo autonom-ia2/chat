@@ -61,9 +61,43 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       expect(cartao.text).not_to include(I18n.t('super_admin.agentes_cobrados.acoes.tirar_liberacao'))
     end
 
-    it 'o cartão do Agente de Cotação ainda é só leitura (os botões chegam no 3b)' do
-      expect(cartao('agente_de_cotacao').text).to include(I18n.t('super_admin.agentes_cobrados.notas.cotacao'))
-      expect(cartao('agente_de_cotacao').css('form')).to be_empty
+    # #3719 PR 3b: o cartão da Cotação tem as ações dos contratados e mais o bloqueio.
+    it 'o cartão da Cotação sem plano oferece começar, liberar e bloquear; começar abre a Cotação nos dias grátis' do
+      i18n = 'super_admin.agentes_cobrados'
+      texto = cartao('agente_de_cotacao').text
+      expect(texto).to include(I18n.t("#{i18n}.situacoes.nao_comecou"), I18n.t("#{i18n}.acoes.liberar"), I18n.t("#{i18n}.acoes.bloquear"))
+      expect(pagina.at_css('dialog#comecar-agente_de_cotacao').text).to include(I18n.t("#{i18n}.comecar.nao_contratou_cotacao"))
+
+      post "/super_admin/accounts/#{account.id}/agentes_cobrados/agente_de_cotacao/comecar"
+
+      expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(origem: 'super_admin', liberado: false)
+      expect(Autonomia::Insurance::Config.plano(account.reload)).to be_present
+    end
+
+    it 'bloquear pela janela do cartão para a Cotação, o selo diz desde quando, e desbloquear volta como estava' do
+      i18n = 'super_admin.agentes_cobrados'
+      Autonomia::Insurance::Liberacao.mudar!(account, true)
+      janela = pagina.at_css('dialog#bloquear-agente_de_cotacao')
+      expect(janela.text).to include(I18n.t("#{i18n}.bloquear.titulo"))
+
+      aba = "/super_admin/accounts/#{account.id}?aba=agentes_cobrados"
+      post janela.at_css('form[action*="bloquear_insurance"]')['action'], headers: { 'HTTP_REFERER' => aba }
+
+      expect(response).to redirect_to(aba)
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(true)
+      hoje = Time.current.in_time_zone(gratis.fuso_da_conta(account)).strftime('%d/%m/%Y')
+      expect(cartao('agente_de_cotacao').at_css('[data-situacao]').text).to include(I18n.t("#{i18n}.situacoes.bloqueada", dia: hoje))
+      expect(pagina.at_css('dialog#desbloquear-agente_de_cotacao')).to be_present
+
+      post "/super_admin/accounts/#{account.id}/desbloquear_insurance"
+
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+      expect(cartao('agente_de_cotacao').at_css('[data-situacao]').text).to include(I18n.t("#{i18n}.situacoes.liberado"))
+    end
+
+    it 'os contratados não têm o bloqueio' do
+      expect(cartao.text).not_to include(I18n.t('super_admin.agentes_cobrados.acoes.bloquear'))
+      expect(pagina.at_css("dialog#bloquear-#{chave}")).to be_nil
     end
 
     # #3719 PR 3a: liberar e tirar a liberação da Cotação passam pela marca dela, espelhada no plano.

@@ -2168,8 +2168,7 @@ en:
       contexto: 'Account %{conta} · %{agente}'
       voltar: 'Back'
       situacoes:
-        so_leitura: 'Read only'
-        sem_plano: 'No plan'
+        bloqueada: 'Blocked since %{dia}'
         nao_comecou: 'Not hired yet'
         liberado: 'Released, no charge'
         preco_zero: 'Price 0, no charge'
@@ -2186,6 +2185,8 @@ en:
         liberar: 'Release with no charge'
         tirar_liberacao: 'Remove the release'
         parar: 'Stop billing'
+        bloquear: 'Block'
+        desbloquear: 'Unblock'
       dias:
         one: '1 free day'
         other: '%{count} free days'
@@ -2209,7 +2210,7 @@ en:
         legado: 'Account already using it'
         super_admin: 'Super admin'
       notas:
-        cotacao: "The Quote Agent's billing arrives with the offer."
+        bloqueada: 'Blocked by a super admin on %{dia}: the agent does not reply and nothing is billed while it is blocked. A cycle that came due before the block stays as it was.'
         pagando: 'Pays %{preco} per month, always on day %{dia_do_mes}. Accepted by %{quem} on %{data}.'
         pagando_fim_do_mes: 'Pays %{preco} per month, on day %{dia_do_mes} or the last day of shorter months. Accepted by %{quem} on %{data}.'
         gratis_com_aceite: '%{quem} accepted billing: pays %{preco} per month from %{dia}.'
@@ -2240,6 +2241,7 @@ en:
         texto: "The account gets a plan at %{preco} per month, with %{dias}. The price is saved: changing Agents' prices later does not change this account. Nobody is billed until the account administrator accepts."
         pausado: 'The agent stays paused until the account administrator accepts.'
         nao_contratou: 'The free days start counting when the account hires the agent.'
+        nao_contratou_cotacao: 'Quoting opens for the account now. The free days start counting when it creates the Quote Agent.'
         gratis:
           one: 'The free days keep counting: 1 day left.'
           other: 'The free days keep counting: %{count} days left.'
@@ -2248,6 +2250,8 @@ en:
         titulo: 'Release with no charge?'
         texto: 'The account stops paying for this agent and it never pauses. The saved price stays in the plan for when the release is removed.'
         volta: 'The agent, paused today, works again right away.'
+        cotacao_abre: 'Quoting opens for the account now.'
+        continua_bloqueada: 'Quoting stays blocked: the agent only replies again when you unblock it.'
         botao: 'Release with no charge'
       tirar_liberacao:
         titulo: 'Remove the release?'
@@ -2263,7 +2267,24 @@ en:
           one: 'The account has not hired yet: 1 free day starts when it hires.'
           other: 'The account has not hired yet: the %{count} free days start when it hires.'
         preco_zero: "Nothing changes in billing: this agent's price in the account is 0."
+        cotacao_sai: 'Quoting leaves the account: the page disappears and the agent stops replying. To bring it back, release it again or start a plan.'
+        nao_contratou_cotacao:
+          one: 'The account has not created the Quote Agent yet: 1 free day starts when it does.'
+          other: 'The account has not created the Quote Agent yet: the %{count} free days start when it does.'
         botao: 'Remove the release'
+      bloquear:
+        titulo: 'Block quoting on this account?'
+        itens:
+          - 'The Quote Agent stops replying now. A quote that had already started is still delivered.'
+          - 'Nothing is billed while it is blocked. A cycle that already came due stays as it was, with no refund.'
+          - 'Unblocking returns the account to how it was: released, in free days, paying or paused.'
+        botao: 'Block quoting'
+      desbloquear:
+        titulo: 'Unblock quoting?'
+        itens:
+          - 'The account returns to how it was before the block: released, in free days, paying or paused.'
+          - 'If it pays, billing resumes on the next billing day. A cycle that came due during the block is not billed.'
+        botao: 'Unblock'
       avisos:
         ja_tem_plano: 'This account already has a plan for this agent.'
         comecado: 'Plan started with the price shown.'
