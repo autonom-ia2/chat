@@ -121,6 +121,10 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
 - **O que chega no WhatsApp durante a ligação (Live):** texto longo vai em partes de até 1.050 bytes, até 8.000
   caracteres; imagem vira uma descrição curta pelo leitor de mídia (o mesmo da conversa por texto, com o teto do dia
   dele). Sem leitor de mídia, a agente só fica sabendo que chegou uma imagem e pede ao cliente para contar (#3673).
+  Foto, arquivo ou áudio que ainda vai ser lido (o documento leva até ~20 s): a agente diz na hora que chegou e que vai
+  ver, e enquanto a leitura roda o vigia da espera não deixa a linha calada mais de ~6 s; passados 10 s, ela diz que
+  está demorando um pouco. Quando termina, ela vai direto ao que viu, sem repetir que chegou (#3711). Sem log novo: o
+  `[voz] chegou na ligação` continua saindo quando a leitura termina.
 - **Quando o Live não dá, a Realtime atende (#3673):** o Live que não abre (o `api_base` da conta sem o Live, por
   exemplo), recusa a sessão por um motivo que não é da conta (modelo sem acesso), ou não tem a saudação gravada a tempo
   (15 s, na primeira ligação de uma agente ou, no sotaque `ddd`, de cada região) não deixa o cliente sem atendimento:
@@ -129,6 +133,12 @@ A ponte tem dois motores de voz. A escolha é por ligação, pela flag `agente_v
   no log como `[voz] GPT-Live caiu para a Realtime call=<id> motivo=<motivo>` e fica no `meta` da ligação
   (`live_caiu_para_realtime`). Para contar:
   `SELECT meta->>'live_caiu_para_realtime' AS motivo, count(*) FROM calls WHERE meta ? 'live_caiu_para_realtime' GROUP BY 1;`
+- **O contratado com instrução de voz atende só no Live (#3642):** a Bia e o Justos com o voz.md delegam ao backend do
+  Live, que a Realtime não tem. Na conta sem a flag `agente_voz_live`, a gaveta mostra "preparando" e o cartão não
+  promete a agente. Quando o Live não dá numa ligação dele, a ligação não cai para a Realtime: segue tocando para a
+  equipe. Aparece no log como `[voz] GPT-Live não deu, a ligação segue para a equipe call=<id> motivo=<motivo>` e fica no
+  `meta` (`live_nao_deu_tocou_para_a_equipe`). Para contar:
+  `SELECT meta->>'live_nao_deu_tocou_para_a_equipe' AS motivo, count(*) FROM calls WHERE meta ? 'live_nao_deu_tocou_para_a_equipe' GROUP BY 1;`
 
 ## Variáveis
 

@@ -5,7 +5,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'doc.pdf', source_type: 'pdf', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: 'pdf-bytes') } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste('pdf-bytes') }
   let(:reader) { instance_double(PDF::Reader) }
   let(:account) { create(:account) }
   let(:rasterizacao) { Autonomia::Agents::Knowledge::Processors::Rasterizacao }
@@ -379,7 +379,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         relogio = 0
         allow(pdf_ocr).to receive(:agora) { relogio }
         allow(rasterizacao).to receive(:pagina) do |_pdf, indice, **, &bloco|
-          relogio = 250 if indice.zero?
+          relogio = described_class::PRAZO_OCR - 50 if indice.zero?
           bloco.call("/tmp/pagina-#{indice}.png")
         end
 
@@ -509,7 +509,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       # de PDF forçado; nada do nome que o cliente deu ao arquivo. O temporário some no fim.
       context 'with the real rasterization and a fake ImageMagick' do
         let(:pasta) { Dir.mktmpdir }
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4])) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4])) }
         let(:source) { material(reference: '$(touch pwned);evil.pdf') }
 
         after { FileUtils.remove_entry(pasta) }
@@ -534,7 +534,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         before { stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN') }
 
         def ler(bytes)
-          allow(file).to receive(:download).and_return(bytes)
+          entregar_no_anexo(file, bytes)
           processor.extract
         end
 
@@ -600,18 +600,19 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
           expect(rasterizacao).to have_received(:pagina).once
         end
 
-        it 'reads 30 of 31 pages and leaves the last one out' do
-          ler(pdf_em_memoria([a4] * 31))
+        it 'reads up to the OCR ceiling and leaves the next page out' do
+          teto = pdf_ocr::MAX_PAGINAS_OCR
+          ler(pdf_em_memoria([a4] * (teto + 1)))
 
-          expect(rasterizacao).to have_received(:pagina).exactly(30).times
-          expect(rasterizacao).not_to have_received(:pagina).with(anything, 30, any_args)
+          expect(rasterizacao).to have_received(:pagina).exactly(teto).times
+          expect(rasterizacao).not_to have_received(:pagina).with(anything, teto, any_args)
           expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_alem_do_teto' => 1))
         end
       end
 
       # V4 — um PostScript com %PDF- depois do byte 0 nunca chega ao ImageMagick (o ghostscript o interpretaria).
       context 'with a PostScript that has %PDF- after byte 0' do
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) }
 
         # O pdf-reader aceita o arquivo (procura o cabeçalho adiante); quem recusa é a Rasterizacao, antes do ImageMagick.
         it 'never rasterizes it' do
@@ -628,10 +629,40 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       end
     end
 
+    # #3542 — PDF de verdade, protegido pelo próprio Prawn (RC4, a proteção comum de quem põe senha no PDF).
+    context 'with a password' do
+      def protegido(user_password:)
+        Prawn::Document.new.tap do |pdf|
+          pdf.text('Tabela de precos e regras do plano basico')
+          pdf.encrypt_document(user_password: user_password, owner_password: 'senha-do-dono')
+        end.render
+      end
+
+      it 'tells a PDF that asks for a password apart from a broken file' do
+        entregar_no_anexo(file, protegido(user_password: 'senha-de-abrir'))
+
+        expect { processor.extract }.to raise_error(described_class::ExtractionError, 'pdf_protegido')
+      end
+
+      it 'still reads a PDF that only locks editing and opens without a password' do
+        entregar_no_anexo(file, protegido(user_password: ''))
+
+        expect(processor.extract).to include('Tabela de precos')
+      end
+    end
+
     it 'raises ExtractionError on a malformed PDF' do
       allow(PDF::Reader).to receive(:new).and_raise(PDF::Reader::MalformedPDFError.new('boom'))
 
       expect { processor.extract }.to raise_error(described_class::ExtractionError, /pdf_parse_failed/)
     end
+  end
+
+  # #3540 — os tetos e prazos da decisão do Rodrigo (11/12); os números medidos estão no comentário de cada constante.
+  it 'reads up to 1000 typed pages and 100 scanned ones, with room in the deadlines', :aggregate_failures do
+    expect(described_class::MAX_PAGINAS_TEXTO).to eq(1000)
+    expect(pdf_ocr::MAX_PAGINAS_OCR).to eq(100)
+    expect(pdf_ocr::PRAZO_OCR).to eq(900)
+    expect(Autonomia::Agents::Knowledge::ResumoPorSecao::PRAZO).to eq(20.minutes)
   end
 end

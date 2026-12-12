@@ -354,6 +354,9 @@
     "MEDIA": {
       "IMAGE_UNAVAILABLE": "Esta imagem não está mais disponível.",
       "LOADING_FAILED": "Falha no carregamento"
+    },
+    "TAG_INPUT": {
+      "REMOVE": "Tirar {tag}"
     }
   },
   "CONFIRM_EMAIL": "Verificando...",

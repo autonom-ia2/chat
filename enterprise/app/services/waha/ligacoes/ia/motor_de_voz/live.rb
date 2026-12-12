@@ -98,7 +98,8 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
   end
 
-  def orientar(orientacao, despedida: false)
+  # `lembrete` não muda nada aqui: no Live a orientação entra na hora, sem fila.
+  def orientar(orientacao, despedida: false, lembrete: false) # rubocop:disable Lint/UnusedMethodArgument
     @despedida = @fala.numero + 1 if despedida
     @conexao.enviar_json(Sessao.orientar(orientacao))
   end
@@ -114,6 +115,9 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   end
 
   def seguir; end
+
+  # No Live o lembrete não espera a vez (`orientar`): nada a esquecer.
+  def esquecer_lembrete; end
 
   # O que o cliente mandou no WhatsApp: o modelo fica sabendo, sem falar por causa disso (quem pede a fala é a Ponte).
   def chegou(itens)

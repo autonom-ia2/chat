@@ -89,6 +89,41 @@ describe('oQuePrecisaDeVoce', () => {
       oQuePrecisaDeVoce({ fontes: [fonte, continuacao], problemas })
     ).toEqual([]);
   });
+
+  // #3540 — "Mandar o resto em outro arquivo": o arquivo novo aponta o lido em parte, e o cartão daquele sai.
+  it('drops the card of a file read in part once the rest comes in another file', () => {
+    const manual = {
+      id: 21,
+      source_type: 'docx',
+      reference: 'manual.docx',
+      status: 'ready',
+      metadata: {},
+    };
+    const problemas = [
+      {
+        id: 'paginas-21',
+        tipo: 'paginas_de_fora',
+        fontes: [21],
+        unidade: 'parte',
+      },
+    ];
+    expect(ids(oQuePrecisaDeVoce({ fontes: [manual], problemas }))).toEqual([
+      'paginas-21',
+    ]);
+    expect(
+      oQuePrecisaDeVoce({ fontes: [manual], problemas, continuados: [21] })
+    ).toEqual([]);
+    const resto = {
+      id: 22,
+      source_type: 'docx',
+      reference: 'manual-final.docx',
+      status: 'processing',
+      metadata: { continua_de: 21 },
+    };
+    expect(oQuePrecisaDeVoce({ fontes: [manual, resto], problemas })).toEqual(
+      []
+    );
+  });
 });
 
 describe('a gaveta conta como a página', () => {

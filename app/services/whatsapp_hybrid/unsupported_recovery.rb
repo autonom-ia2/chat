@@ -9,7 +9,8 @@
 #   :done  — recuperou, ou falhou de vez (mídia, tipo que não lemos, não casou, mais de uma candidata, flag desligada).
 #
 # Casamento com certeza, todas juntas: id igual, `fromMe: false`, remetente = contato da conversa, sessão da caixa da
-# mensagem e uma candidata só. Faltando uma, a bolha fica com o aviso.
+# mensagem e uma candidata só. Faltando uma, a bolha fica com o aviso. Quem prova o remetente, inclusive em `@lid`
+# (#3751), é o WhatsappHybrid::RecoverySender.
 #
 # A própria Message recebe o texto (posição e horário não mudam) e o `message_updated` normal leva à tela. Toda escrita
 # é sob trava, sobre o registro relido, e só mexe nas chaves desta recuperação (#1560). Nada de conteúdo vai ao log.
@@ -29,15 +30,14 @@ class WhatsappHybrid::UnsupportedRecovery
   RECOVERED = 'recovered'.freeze
   FAILED = 'failed'.freeze
 
-  # `unsupported.type` de mensagem nova (nil é o erro 131060, sem tipo). Edição, reação, voto, fixar e afins mexem
-  # numa mensagem que já existe: não viram bolha nova, então ficam com o aviso e sem job.
-  RECOVERABLE_TYPES = [nil, 'hsm', 'interactive', 'button', 'list', 'template'].freeze
+  # `unsupported.type` de mensagem nova. Em produção a Meta manda `unknown` no 131051 e no 131060 (#3751: modelo de outra
+  # empresa e texto comum); nil fica para o 131060 sem tipo. Edição, reação, voto, fixar e afins mexem numa mensagem que
+  # já existe: não viram bolha nova, então ficam com o aviso e sem job. `album` também fica: é o envelope das fotos, que
+  # não tem texto para ler (recuperar só falharia e passaria a conversa).
+  RECOVERABLE_TYPES = [nil, 'hsm', 'interactive', 'button', 'list', 'template', 'unknown'].freeze
 
   DEADLINE = 30.minutes
   RETRY_DELAYS = [5.seconds, 15.seconds, 30.seconds, 1.minute, 2.minutes, 5.minutes, 10.minutes].freeze
-
-  C_US = '@c.us'.freeze
-  S_WHATSAPP = '@s.whatsapp.net'.freeze
 
   # Chaves que a bolha já nasce com elas, ou {} quando não há o que recuperar.
   def self.initial_attributes(inbox, wamid, unsupported_type)
@@ -77,12 +77,14 @@ class WhatsappHybrid::UnsupportedRecovery
 
     connection = self.class.connection_for(@message.inbox)
     return :retry if connection.nil?
-    return fail!('chat_unknown') if chat_ids.empty?
+
+    @sender = WhatsappHybrid::RecoverySender.new(@message.conversation.contact, connection, client)
+    return fail!('chat_unknown') if @sender.chat_ids.empty?
 
     candidates = fetch(connection)
     return :retry if candidates.empty?
 
-    settle(candidates)
+    settle(candidates, @sender)
   end
 
   # A bolha fica com o aviso. A IA não responde: o motivo vai ao evento do agente e, com a flag ligada, a conversa passa
@@ -100,11 +102,14 @@ class WhatsappHybrid::UnsupportedRecovery
 
   # As mensagens que o motor devolveu (só objetos), de todos os chats perguntados.
   def fetch(connection)
-    client = Waha::Client.new
-    chat_ids.flat_map { |chat_id| lookup(client, connection, chat_id) }.select { |payload| payload.is_a?(Hash) }
+    @sender.chat_ids.flat_map { |chat_id| lookup(connection, chat_id) }.select { |payload| payload.is_a?(Hash) }
   end
 
-  def lookup(client, connection, chat_id)
+  def client
+    @client ||= Waha::Client.new
+  end
+
+  def lookup(connection, chat_id)
     Array.wrap(client.get_message(connection.session_name, chat_id, web_id))
   rescue Waha::Client::Error => e
     log("lookup error=#{e.class} status=#{e.status}")
@@ -113,16 +118,16 @@ class WhatsappHybrid::UnsupportedRecovery
 
   # Todas as que casam têm o mesmo id físico (`match?`). A mesma mensagem pode voltar por mais de um chat perguntado,
   # com o id composto diferente: conta uma vez por remetente. Dois remetentes diferentes com o mesmo id: ambígua.
-  def settle(candidates)
-    matches = candidates.select { |payload| match?(payload) }.uniq { |payload| normalized(payload['from']) }
+  def settle(candidates, sender)
+    matches = candidates.select { |payload| match?(payload, sender) }
+                        .uniq { |payload| WhatsappHybrid::RecoverySender.normalized(payload['from']) }
     return fail!(matches.empty? ? 'mismatch' : 'ambiguous') unless matches.size == 1
 
     apply(WhatsappHybrid::RecoveredContent.from_payload(matches.first))
   end
 
-  def match?(payload)
-    payload['id'].to_s.split('_').last == web_id && payload['fromMe'] == false &&
-      sender_ids.include?(normalized(payload['from']))
+  def match?(payload, sender)
+    payload['id'].to_s.split('_').last == web_id && payload['fromMe'] == false && sender.contact?(payload['from'])
   end
 
   # Conteúdo que ainda não chegou ao motor: tenta de novo até o prazo. Tipo que não lemos: falha já (fica o aviso).
@@ -210,35 +215,6 @@ class WhatsappHybrid::UnsupportedRecovery
 
   def web_id
     @web_id ||= @message.content_attributes.to_h[WEB_ID_KEY].to_s
-  end
-
-  def contact
-    @message.conversation.contact
-  end
-
-  # O número do contato em `@c.us` (o caminho do spike), mais o chat id que o motor já guardou nele, se for `@c.us`.
-  # Contato só com `@lid`: o cliente não tem o mapeamento de LID, então não há chat para perguntar.
-  def chat_ids
-    @chat_ids ||= begin
-      phone = contact&.phone_number.to_s.delete('^0-9')
-      known = Waha::ContactChatId.values(contact, :chat_id, :jid).select { |id| phone_chat_id?(id) }
-      ([phone.present? ? "#{phone}#{C_US}" : nil] + known).compact.uniq
-    end
-  end
-
-  # `<dígitos>@c.us`: também vai no caminho da URL do motor.
-  def phone_chat_id?(chat_id)
-    digits = chat_id.delete_suffix(C_US)
-    chat_id.end_with?(C_US) && digits.present? && digits.delete('0-9').empty?
-  end
-
-  def sender_ids
-    @sender_ids ||= chat_ids + [contact&.custom_attributes.to_h[Waha::ContactChatId::LID]].compact
-  end
-
-  def normalized(jid)
-    value = jid.to_s
-    value.end_with?(S_WHATSAPP) ? "#{value.delete_suffix(S_WHATSAPP)}#{C_US}" : value
   end
 
   def log(outcome)

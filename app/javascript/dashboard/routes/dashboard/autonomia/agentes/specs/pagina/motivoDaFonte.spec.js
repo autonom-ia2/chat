@@ -4,6 +4,7 @@ import {
   esperaAteANovaLeitura,
   horaDaNovaLeitura,
   problemaDaFonte,
+  rotuloDoJaContei,
   tentandoDeNovo,
 } from '../../utils/motivoDaFonte';
 
@@ -49,6 +50,7 @@ describe('problemaDaFonte', () => {
       true,
     ],
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO], false],
+    ['pdf_protegido', 'PDF_PROTEGIDO', [ACAO.ARQUIVO, ACAO.CONTAR], true],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER], true],
     // A versão anterior continua em uso: tirar o site tiraria o que funciona.
     ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR], false],
@@ -69,11 +71,31 @@ describe('problemaDaFonte', () => {
     }
   );
 
-  it('offers "Já contei" only on a site, never on a file or where there is no conversation', () => {
+  // #3542 — sem a conversa, quem não tem a senha pede uma cópia sem senha a quem mandou.
+  it('without the conversation, the PDF with a password only asks for a copy without it', () => {
+    expect(
+      problemaDaFonte(site('pdf_protegido', { source_type: 'pdf' }), {
+        ...TUDO,
+        podeContar: false,
+      })
+    ).toMatchObject({
+      texto: `${M}.PDF_PROTEGIDO.TEXTO_SEM_CONVERSA`,
+      acoes: [ACAO.ARQUIVO],
+    });
+  });
+
+  // #3540 — e no arquivo grande demais, que nunca foi lido: tirá-lo não muda o atendimento.
+  it('offers "Já contei" on a site and on a file too big to read, never on another file or without a conversation', () => {
     const arquivo = { ...site('arquivo_sem_texto'), source_type: 'file' };
     expect(problemaDaFonte(arquivo, { ...TUDO, agora: AGORA }).jaContei).toBe(
       false
     );
+    const grande = { ...site('grande_demais'), source_type: 'pdf' };
+    expect(problemaDaFonte(grande, { ...TUDO, agora: AGORA }).jaContei).toBe(
+      true
+    );
+    expect(rotuloDoJaContei(grande)).toBe(`${M}.ACAO.JA_CONTEI_ARQUIVO`);
+    expect(rotuloDoJaContei(site('site_fechado'))).toBe(`${M}.ACAO.JA_CONTEI`);
     expect(
       problemaDaFonte(site('site_fechado'), {
         ...TUDO,
@@ -162,9 +184,17 @@ describe('problemaDaFonte', () => {
       texto: `${M}.GRANDE_DEMAIS.TEXTO_SITE_SEM_CONVERSA`,
       acoes: [ACAO.ARQUIVO],
     });
+  });
+
+  // #3540 — o arquivo que nem em parte deu para ler: contar o que importa, nunca "mande um menor" a quem não sabe cortar.
+  it('too big a file: tells what matters first, or sends another file where there is no chat', () => {
     const pdf = { ...site('grande_demais'), source_type: 'pdf' };
     expect(problemaDaFonte(pdf, TUDO)).toMatchObject({
       texto: `${M}.GRANDE_DEMAIS.TEXTO`,
+      acoes: [ACAO.CONTAR, ACAO.ARQUIVO],
+    });
+    expect(problemaDaFonte(pdf, {})).toMatchObject({
+      texto: `${M}.GRANDE_DEMAIS.TEXTO_SEM_CONVERSA`,
       acoes: [ACAO.ARQUIVO],
     });
   });

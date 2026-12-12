@@ -7,8 +7,8 @@
 # - o de voz recebe `da_voz` na instrução da ligação (Voz::Instrucao): as mensagens escritas, com quem escreveu e a
 #   leitura das mídias já guardada, e o mesmo `contexto`.
 #
-# O contexto tem as ligações (quem ligou ou atendeu, quanto durou, o que o cliente quis e o que ficou combinado, ou as
-# últimas falas quando não há resumo), da IA e das pessoas da equipe. As notas do sistema (pedido de pessoa,
+# O contexto tem as ligações (quem ligou ou atendeu, quanto durou, o que o cliente quis e o que ficou combinado; sem
+# resumo, o combinado que a agente registrou e as últimas falas), da IA e das pessoas da equipe. As notas do sistema (pedido de pessoa,
 # encaminhamento, ligação que caiu, passagem) ficam de fora (decisão do Rodrigo, 10/12): o motivo do pedido de pessoa
 # já está no resumo e nas falas da ligação, a falha técnica do encaminhamento perde a validade em minutos e o limite
 # do agente ele já conhece pela configuração.
@@ -194,14 +194,22 @@ module Autonomia::Agents::LinhaDoTempo
     " (#{segundos / 60} min)"
   end
 
-  # O resumo pronto (Waha::Ligacoes::Resumo) ou, sem ele, as últimas falas guardadas.
+  # O resumo pronto (Waha::Ligacoes::Resumo) ou, sem ele, o que a agente registrou e as últimas falas guardadas.
   def resumo(call, so_do_cliente: false)
     pronto = call.meta.to_h['resumo'].to_h
-    return falas(call, so_do_cliente: so_do_cliente) unless pronto['estado'] == 'pronto'
+    return sem_resumo(call, so_do_cliente) unless pronto['estado'] == 'pronto'
 
     quis = citado(pronto['quis'].to_s.squish.delete_suffix('.'))
     combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.')) unless so_do_cliente
     [("O cliente quis: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
+  end
+
+  # Sem o resumo pronto (sem gravação, sem chave OpenAI na conta, ou ainda fazendo, #3713): o combinado que a agente de
+  # voz disse ao encerrar (Voz::Ferramentas::COMBINADO) e as últimas falas, que numa despedida longa já não o trazem. O
+  # combinado é fala nossa: fica fora do que vem do cliente (so_do_cliente, a prova da memória do CRM, #3637).
+  def sem_resumo(call, so_do_cliente)
+    combinado = citado(call.meta.to_h[Autonomia::Agents::Voz::Ferramentas::COMBINADO]) unless so_do_cliente
+    [("Ficou combinado: #{combinado}." if combinado), falas(call, so_do_cliente: so_do_cliente)].compact.join(' ').presence
   end
 
   def guardadas(call, so_do_cliente)

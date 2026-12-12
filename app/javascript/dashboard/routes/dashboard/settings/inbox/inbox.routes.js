@@ -62,6 +62,18 @@ export default {
         ) {
           return { headerTitle: '', icon: '', showBackButton: false };
         }
+        // #3669: a tela do canal no desenho novo traz o próprio topo, com o "voltar" para a lista de canais.
+        if (
+          params.name === 'settings_inbox_show' &&
+          ligada(FEATURE_FLAGS.CANAL_CONECTADO_NOVO)
+        ) {
+          return {
+            headerTitle: '',
+            icon: '',
+            showBackButton: false,
+            fullWidth: true,
+          };
+        }
         const showBackButton = params.name !== 'settings_inbox_list';
         const fullWidth = params.name === 'settings_inbox_show';
         return {

@@ -547,11 +547,11 @@ describe('useConversaDeCriacao', () => {
     });
   });
 
-  it('refuses a file over 25 MB before uploading it', async () => {
+  it('refuses a file over its limit before uploading it', async () => {
     comThread();
     const { conversa } = montar();
     await conversa.enviar({
-      anexos: [arquivo('catalogo.pdf', 'application/pdf', 26 * 1024 * 1024)],
+      anexos: [arquivo('catalogo.pdf', 'application/pdf', 51 * 1024 * 1024)],
     });
 
     expect(chamadas('autonomiaSources/create')).toHaveLength(0);
@@ -1509,7 +1509,7 @@ describe('useConversaDeCriacao', () => {
       );
       // Grande demais não ocupa vaga.
       await conversa.enviar({
-        anexos: [arquivo('enorme.pdf', 'application/pdf', 26 * 1024 * 1024)],
+        anexos: [arquivo('enorme.pdf', 'application/pdf', 51 * 1024 * 1024)],
       });
       await flushPromises();
       expect(chamadas('autonomiaSources/create')).toHaveLength(30);

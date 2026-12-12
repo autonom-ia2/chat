@@ -46,6 +46,28 @@ module Autonomia::Agents::LigacoesDoAgente
     PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => com_o_padrao(bruto, 'answer'), 'sotaque' => com_o_padrao(bruto, 'sotaque'))
   end
 
+  # A voz atende por este agente: "Atender ligações" ligado, o tipo com ligação e a instrução inteira na ligação
+  # (Waha::Ligacoes::Ia::Decisao#quem_atende).
+  def atende_ligacao?
+    ligacoes&.dig('inbound') == true && ligacao_permitida? && voz_pronta?
+  end
+
+  # #3642: a Lia (`insurance_quote`) fica sem ligação por enquanto (decisão do Rodrigo, 11/12/2026): sem a gaveta
+  # (Autonomia::Agents::LigacoesNaTela) e sem a voz (Waha::Ligacoes::Ia::Decisao), mesmo com um `calls` antigo gravado.
+  def ligacao_permitida?
+    agent_type != 'insurance_quote'
+  end
+
+  # #3642: o contratado só atende com a instrução de voz dele (`MODELOS[...][:voz]`): Voz::Instrucao.voz? é o portão,
+  # dentro de Voz::Instrucao.cabe?, e a do WhatsApp fica fechada mesmo que coubesse. E só no GPT-Live: a instrução de
+  # voz fala em delegar ao backend, que a Realtime não tem. Sem ela, ou na conta sem o Live, a gaveta aparece, mas a
+  # ponte não o chama, e a ligação toca só para a equipe.
+  def voz_pronta?
+    return true unless contratado?
+
+    Autonomia::Agents::Voz::Instrucao.cabe?(self) && account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+  end
+
   private
 
   def com_o_padrao(bruto, parte)

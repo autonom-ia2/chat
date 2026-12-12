@@ -4,7 +4,7 @@ require 'rails_helper'
 # páginas veio (base do resumo por seção). Só na Fase 2, fora da Lia, e só no material grande.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
   let(:account) { create(:account) }
-  let(:file) { double('attachment', attached?: true, download: 'pdf-bytes') } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste('pdf-bytes') }
   let(:reader) { instance_double(PDF::Reader) }
   let(:bia) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
 

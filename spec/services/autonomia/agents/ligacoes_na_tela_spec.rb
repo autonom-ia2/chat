@@ -29,6 +29,30 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
       expect(described_class.para(agent)['atende']).to be(false)
     end
 
+    # #3642 — a Lia fica sem ligação por enquanto (decisão do Rodrigo, 11/12/2026), mesmo com um `calls` antigo gravado.
+    it 'a Lia não tem a gaveta Ligações' do
+      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', instruction: 'Cote o seguro.',
+                                             config: { 'calls' => { 'inbound' => true } })
+
+      expect(described_class.para(lia)).to be_nil
+    end
+
+    # #3642 — o contratado sem a instrução de voz dele aparece, mas `pronta` diz que ele ainda não atende; com ela, a
+    # tela sai do "preparando".
+    it 'diz se a voz está pronta: o agente comum e o contratado com voz.md no GPT-Live sim, sem voz.md não', :aggregate_failures do
+      expect(described_class.para(agent)['pronta']).to be(true)
+
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      agent.update!(config: agent.config.merge('contratado' => marca))
+      expect(described_class.para(agent)['pronta']).to be(false)
+
+      account.enable_features!(described_class::FLAG_DO_LIVE)
+      expect(described_class.para(agent)['pronta']).to be(true)
+
+      allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
+      expect(described_class.para(agent)['pronta']).to be(false)
+    end
+
     # #3662 — a escolha do sotaque só existe no GPT-Live: sem a flag dele, a gaveta não a mostra.
     it 'só traz os sotaques para escolher quando a conta tem o GPT-Live' do
       expect(described_class.para(agent)['sotaques']).to be_nil

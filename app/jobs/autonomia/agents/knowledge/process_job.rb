@@ -16,17 +16,17 @@ module Autonomia
         # diz quando (Source::NOVA_LEITURA_EM). Na última rodada, a falha fica com a pessoa.
         NOVA_LEITURA = 1.hour
         ULTIMA_RODADA = 2
+        # #3540 — a espera na fila quando as leituras de arquivo estão todas ocupadas (LeituraPesada).
+        NA_FILA = 20.seconds
 
         def perform(source_id, token, tentativa = 1, rodada = 1)
           source = Autonomia::Agents::Source.for_kept_agents.find_by(id: source_id)
           return if source.blank? || !active?(source, token)
 
-          count = Ingestor.new(source: source, token: token).perform
-          # #1426 (t4e) — material grande: o índice por seção ainda na leitura, gravado pelo mark_ready! com o "pronto".
-          ResumoPorSecao.new(source: source, token: token).resumir!
-          source.mark_ready!(token, chunk_count: count)
-          revisar(source, token)
-          agendar_nova_tentativa_do_site(source, token)
+          count = LeituraPesada.na_vaga(source) { Ingestor.new(source: source, token: token).perform }
+          return esperar_vaga(source, token, tentativa, rodada) if count == LeituraPesada::SEM_VAGA
+
+          concluir(source, token, count)
         rescue Ingestor::Superseded
           # Outra ingestão (re-sync) venceu o token enquanto extraíamos: este job vira no-op e NÃO
           # toca o conhecimento (que já pertence à geração nova). Nada a marcar.
@@ -47,6 +47,14 @@ module Autonomia
         end
 
         private
+
+        def concluir(source, token, count)
+          # #1426 (t4e) — material grande: o índice por seção ainda na leitura, gravado pelo mark_ready! com o "pronto".
+          ResumoPorSecao.new(source: source, token: token).resumir!
+          source.mark_ready!(token, chunk_count: count)
+          revisar(source, token)
+          agendar_nova_tentativa_do_site(source, token)
+        end
 
         # Revisor v2: avalia a fonte recém-ingerida (nota/confiança/resumo) e recomputa o MAPA DE
         # TEMAS + confiança geral. Guardados pelo mesmo token (anti-supersede) e best-effort: o
@@ -76,6 +84,13 @@ module Autonomia
         def agendar_nova_tentativa_do_site(source, token)
           quando = Time.zone.parse(source.site.to_h['nova_tentativa_em'].to_s)
           NovaTentativaDoSiteJob.set(wait_until: quando).perform_later(source.id, token) if quando
+        end
+
+        # #3540 — sem vaga para ler o arquivo: volta para a fila sem gastar tentativa. A anotação renova o "Lendo…" da tela
+        # (Source#lendo_agora?), para o material na fila não parecer parado.
+        def esperar_vaga(source, token, tentativa, rodada)
+          source.anotar_na_fila!
+          self.class.set(wait: NA_FILA).perform_later(source.id, token, tentativa, rodada)
         end
 
         def active?(source, token)
@@ -131,7 +146,8 @@ module Autonomia
         def handle_empty_extraction(source, token, message)
           return if source.blank?
 
-          if Autonomia::Agents::KnowledgeEntry.where(source_id: source.id).exists?
+          # #3540 — só a geração servida (`ready`): o pendente de uma leitura interrompida no meio não é conhecimento.
+          if Autonomia::Agents::KnowledgeEntry.ready.exists?(source_id: source.id)
             Rails.logger.warn(
               "[Autonomia::Agents::Knowledge::ProcessJob] empty re-ingest source=#{source.id} " \
               "(#{message}) — preserving previous generation, KB kept retrievable"

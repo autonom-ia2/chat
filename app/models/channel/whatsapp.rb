@@ -62,10 +62,20 @@ class Channel::Whatsapp < ApplicationRecord
   # Mirrors Channel::TwilioSms#voice_enabled? so the call subsystem can duck-type across providers.
   # Meta's Calling API is available to any whatsapp_cloud inbox (embedded-signup or manual keys);
   # only 360dialog (default provider) can't reach the call APIs.
+  # #3748: in coexistence Meta's Calling API is not supported, so a stored calling_enabled is kept (reversible) but ignored.
   def voice_enabled?
     voice_calling_supported? &&
       provider_config['calling_enabled'].present? &&
-      account.feature_enabled?('channel_voice')
+      account.feature_enabled?('channel_voice') &&
+      !coexistencia?
+  end
+
+  # #3748: o número também está no app WhatsApp Business (coexistência). Vale o que o Embedded Signup disse, o que a
+  # leitura de saúde da Meta grava a cada 6 h (`is_on_biz_app`, Whatsapp::HealthService) ou a conexão do Híbrido, que é
+  # um aparelho vinculado do app. Sem nenhum dos três, é Cloud direto.
+  def coexistencia?
+    provider_config['signup_is_coexistence'] == true || phone_number_health.to_h['is_on_biz_app'] == true ||
+      (inbox.present? && WhatsappHybrid::Config.hybrid_inbox?(inbox.id))
   end
 
   # Mutes only the incoming side of calling; default on, so only an explicit false disables inbound.
@@ -92,10 +102,6 @@ class Channel::Whatsapp < ApplicationRecord
     return provider_config['api_key'] unless ChatwootApp.chatwoot_cloud? && provider_config['source'] == 'embedded_signup'
 
     business_management_token.presence || provider_config['api_key']
-  end
-
-  def serializable_hash(options = nil)
-    super.except('business_management_token')
   end
 
   # Enables voice: turns calling on at Meta (idempotent), then re-registers webhooks

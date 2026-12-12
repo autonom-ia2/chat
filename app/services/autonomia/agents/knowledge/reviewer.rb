@@ -569,7 +569,7 @@ module Autonomia
         # (PAGINAS_DE_MATERIAL_GRANDE, Fase 2, fora da Lia) mora lá. As duas andam juntas.
         def aviso_no_material_grande?(conferencia)
           conferencia.present? && conferencia['problema'] == 'sem_cabecalho' &&
-            @source.knowledge_entries.where("metadata ? 'paginas'").exists?
+            @source.knowledge_entries.ready.where("metadata ? 'paginas'").exists?
         end
 
         def metadata_conferida(attrs, conferencia)

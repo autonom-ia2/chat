@@ -32,6 +32,26 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
+  # #3642 A1: o que as ferramentas devolveram depois que a agente deixou de esperar fica no registro, sem apagar o resto.
+  it 'marca até quando a Ponte espera as ferramentas no fim, para a varredura não pedir o turno antes' do
+    call = create(:call, account: account, inbox: inbox, provider: :waha, provider_call_id: 'C3642b', meta: {})
+
+    freeze_time do
+      described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').esperar_tardios(20)
+
+      expect(call.reload.meta[described_class::TARDIOS_ATE]).to eq(Time.zone.now.to_i + 20 + described_class::MARGEM_DOS_TARDIOS)
+    end
+  end
+
+  it 'guarda os resultados tardios no registro da ligação, ao lado do que já estava lá' do
+    call.merge_meta!('custo_ia' => 0.1)
+    tardios = [{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }]
+
+    described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').guardar_tardios(tardios)
+
+    expect(call.reload.meta).to include('custo_ia' => 0.1, Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
+  end
+
   it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')
@@ -39,14 +59,33 @@ describe Waha::Ligacoes::Ia::Ligacao do
     allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
     ligacao.sessao
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
+    durante = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
 
-    primeira = ligacao.mensagens_novas
+    novas = ligacao.mensagens_novas
+    primeira = ligacao.ler(novas)
 
     expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
-    expect(primeira.size).to eq(1)
-    expect(primeira.first[:content].first[:text]).to include('"durante"')
-    expect(ligacao.mensagens_novas).to be_empty
+    # #3711: só texto, nada a abrir (a ponte não avisa que está vendo).
+    expect(novas.a_abrir).to be_nil
+    expect(primeira.itens.size).to eq(1)
+    expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
+    # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
+    expect(primeira.quantas).to eq(1)
+    expect(primeira.ultima_em).to eq(durante.reload.created_at)
+    expect(ligacao.ler(ligacao.mensagens_novas).itens).to be_empty
+  end
+
+  it 'a mensagem com anexo que não deu para ler vira o aviso de que não abriu (#3711: a voz já disse que ia ver)' do
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+    ligacao.sessao
+    foto = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming)
+    foto.attachments.create!(account: account, file_type: :image, external_url: 'https://exemplo.invalid/foto')
+    allow(Autonomia::Agents::Voz::ChegouNaLigacao).to receive(:itens).and_raise(ActiveStorage::FileNotFoundError)
+
+    itens = ligacao.ler(ligacao.mensagens_novas).itens
+
+    expect(itens.map { |item| item[:content].first[:text] }).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura]])
   end
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.
@@ -88,15 +127,93 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
-  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend' do
+  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend', :aggregate_failures do
     account.enable_features!('agente_voz_live')
-    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa. #{'Detalhe do produto. ' * 4_500}")
+    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa.\n#{"Detalhe do produto.\n" * 4_500}")
 
     sessao = described_class.new(call, bia, 'chave-de-teste').sessao
 
-    expect(sessao[:instrucoes].bytesize).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO
-    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
+    orcamento = Autonomia::Agents::Voz::Orcamento
+    expect(orcamento.tokens(sessao[:instrucoes])).to be <= orcamento::TETO
+    expect(sessao[:instrucoes]).to include(orcamento::AVISO, 'Você não executa ferramentas', 'Regra da empresa.', orcamento::OMISSAO)
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
+    # #3727 — o registro fica na ligação, sem conteúdo, para medir em produção.
+    registro = call.reload.meta[described_class::INSTRUCAO_DA_VOZ]
+    expect(registro).to include('origem' => 'crua', 'cabe' => true)
+    expect(registro['tokens']['total']).to be <= orcamento::TETO
+    expect(registro['cortes']['instrucao']).to be > 0
+    expect(registro.to_json).not_to include('Detalhe', 'Regra')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(registro['tokens']['total'])
+  end
+
+  it 'com a flag do GPT-Live, a instrução que cabe fica inteira, e o registro diz isso' do
+    account.enable_features!('agente_voz_live')
+
+    sessao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
+
+    registro = call.reload.meta[described_class::INSTRUCAO_DA_VOZ]
+    expect(registro).to include('origem' => 'crua', 'cabe' => true, 'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
+    expect(registro['tokens'].keys).to contain_exactly('instrucao', 'memoria', 'mensagens', 'fixo', 'reserva', 'total')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]).to eq(
+      'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(sessao[:instrucoes]), 'conferencia' => 10
+    )
+  end
+
+  # #3729 — em sombra: o registro diz se havia versão de voz preparada da instrução de agora; sem ela, a ligação a
+  # enfileira e segue com a composição de hoje.
+  it 'com a flag do GPT-Live, o registro diz se a versão de voz da instrução estava preparada' do
+    account.enable_features!('agente_voz_live')
+    bia = criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false, 'calls' => { 'inbound' => true } })
+
+    described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]['preparada']).to include('status' => 'pendente')
+  end
+
+  # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.
+  it 'com a flag do GPT-Live, o contratado com voz.md: a voz recebe o voz.md e o backend, a instrução inteira e o adendo', :aggregate_failures do
+    account.enable_features!('agente_voz_live')
+    allow(Autonomia::Agents::Tools::Bound).to receive(:for_agent).and_return([])
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+
+    sessao = described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Contratados::Instrucao.da_voz(bia), 'Você não executa ferramentas')
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Voz::Instrucao::MANTIDA)
+    expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
+    expect(sessao[:apoio]).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
+    expect(sessao[:apoio]).to end_with(Autonomia::Agents::Voz::Instrucao::ADENDO)
+    expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]).to include('origem' => 'curada', 'cabe' => true)
+  end
+
+  # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
+  describe 'o contratado com voz.md, só no GPT-Live' do
+    let(:bia) do
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca })
+    end
+
+    def preparar(agente)
+      call.update!(status: 'ringing')
+      allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return('chave-de-teste')
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).with(call).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: agente))
+      described_class.preparar(call.id, agente.id)
+    end
+
+    it 'o GPT-Live não deu: não cai para a Realtime, e o motivo fica na ligação', :aggregate_failures do
+      account.enable_features!(described_class::FLAG_DO_LIVE)
+      ligacao = preparar(bia)
+
+      ligacao.cair_para_a_realtime('nao_abriu_404')
+
+      expect(ligacao).to be_live
+      expect(ligacao.motor_de_voz).to eq(Waha::Ligacoes::Ia::MotorDeVoz::Live)
+      expect(call.reload.meta[described_class::SO_NO_LIVE]).to eq('nao_abriu_404')
+      expect(call.meta).not_to have_key(described_class::QUEDA_DO_LIVE)
+    end
   end
 
   # #3662 — o sotaque é decidido uma vez por ligação, e vale para a instrução da conversa e para o clipe da saudação.

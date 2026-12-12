@@ -19,6 +19,11 @@ const props = defineProps({
   nome: { type: String, required: true },
   // Sem ela, as linhas ficam sem "Alterar", e o bloco diz a quem pedir (#3574: sempre que o "Alterar" some).
   podeGerenciar: { type: Boolean, default: false },
+  // #3704 — a aba Cotação › Agente dá ao bloco o nome do desenho novo ("Como {nome} atende"). Vazio, o de sempre.
+  titulo: { type: String, default: '' },
+  texto: { type: String, default: '' },
+  // #3704 PR 4 — a quem pedir, pelo nome (a aba Cotação › Agente). Vazio, o texto de sempre.
+  semPermissao: { type: String, default: '' },
 });
 
 const emit = defineEmits(['alterar']);
@@ -59,10 +64,10 @@ const jeitoTexto = computed(() =>
       id="corretora-e-equipe-titulo"
       class="m-0 text-lg font-semibold text-n-slate-12"
     >
-      {{ t(`${NS}.TITULO`) }}
+      {{ titulo || t(`${NS}.TITULO`) }}
     </h2>
     <p class="m-0 text-sm text-n-slate-11">
-      {{ t(`${NS}.TEXTO`, { nome }) }}
+      {{ texto || t(`${NS}.TEXTO`, { nome }) }}
     </p>
     <p
       v-if="!podeGerenciar"
@@ -70,12 +75,12 @@ const jeitoTexto = computed(() =>
       class="flex items-center gap-1.5 m-0 text-sm text-n-slate-11"
     >
       <span class="i-lucide-lock size-4 shrink-0" aria-hidden="true" />
-      {{ t(`${NS}.SEM_PERMISSAO`) }}
+      {{ semPermissao || t(`${NS}.SEM_PERMISSAO`) }}
     </p>
     <ul class="flex flex-col p-0 m-0 list-none divide-y divide-n-weak">
       <li
         data-linha-corretora
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -108,7 +113,7 @@ const jeitoTexto = computed(() =>
       </li>
       <li
         data-jeito-de-atender
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -132,7 +137,7 @@ const jeitoTexto = computed(() =>
       </li>
       <li
         data-horario-da-equipe
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
@@ -186,7 +191,7 @@ const jeitoTexto = computed(() =>
       <li
         v-if="perguntas"
         data-perguntas-da-lia
-        class="flex items-center justify-between gap-3 py-3"
+        class="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">

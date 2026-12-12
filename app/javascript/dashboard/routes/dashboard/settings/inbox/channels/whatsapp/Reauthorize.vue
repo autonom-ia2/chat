@@ -25,9 +25,21 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // #3669: a tela do canal no desenho novo mostra a falha no cartão do topo; o aviso que some sozinho só repetiria.
+  avisoNoTopo: { type: Boolean, default: false },
 });
 
+const emit = defineEmits(['falhou', 'entrou']);
+
 const { t } = useI18n();
+
+// #3669: a tela do canal no desenho novo esconde esta faixa e mostra o erro no cartão do topo, que não some como o aviso.
+// O motivo vai junto: 'cancelou' (fechou a janela), 'conta' (a Meta não devolveu os dados deste número), 'recusou'
+// (o servidor recusou a conta escolhida, #3669 C1) ou 'outro'.
+const falhar = (mensagem, motivo = 'outro') => {
+  if (!props.avisoNoTopo) useAlert(mensagem);
+  emit('falhou', motivo);
+};
 
 // With the inbox's stored IDs the reauthorization needs nothing else from Meta;
 // the terminal event only says whether the number is coexistence. Before 4.18.0
@@ -59,6 +71,17 @@ const description = computed(() => {
   return '';
 });
 
+// A frase da recusa tem o caminho em três partes: fica 15 s na tela para dar tempo de ler (#3669, C1).
+const avisarRecusa = () =>
+  useAlert(t('CANAIS_DE_ATENDIMENTO.CANAL.ENTRAR_DE_NOVO_RECUSADO'), {
+    duration: 15000,
+  });
+// Na tela nova, o cartão do topo diz a mesma frase e não some; o aviso que some só repetiria.
+const recusar = () => {
+  if (!props.avisoNoTopo) avisarRecusa();
+  emit('falhou', 'recusou');
+};
+
 const reauthorizeWhatsApp = async params => {
   isRequestingAuthorization.value = true;
 
@@ -70,11 +93,16 @@ const reauthorizeWhatsApp = async params => {
 
     if (response.data.success) {
       useAlert(t('INBOX.REAUTHORIZE.SUCCESS'));
+      // #3669: a tela do canal pergunta de novo à Meta e tira o aviso do topo.
+      emit('entrou');
     } else {
-      useAlert(response.data.message || t('INBOX.REAUTHORIZE.ERROR'));
+      recusar();
     }
   } catch (error) {
-    useAlert(error.message || t('INBOX.REAUTHORIZE.ERROR'));
+    // #3669 (C1): o servidor recusou a conta escolhida (422: número que não é o desta caixa, conta do Facebook sem
+    // acesso ao WhatsApp da empresa): uma frase com o caminho, nunca o texto do axios. O resto, o aviso de sempre.
+    if (error.response?.status === 422) recusar();
+    else falhar(t('INBOX.REAUTHORIZE.ERROR'));
   } finally {
     isRequestingAuthorization.value = false;
   }
@@ -104,16 +132,17 @@ const handleEmbeddedSignupEvents = async (data, authCode) => {
       });
     } else {
       isRequestingAuthorization.value = false;
-      useAlert(
-        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA')
+      falhar(
+        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA'),
+        'conta'
       );
     }
   } else if (result.type === SIGNUP_RESULT.CANCEL) {
     isRequestingAuthorization.value = false;
-    useAlert(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'));
+    falhar(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'), 'cancelou');
   } else if (result.type === SIGNUP_RESULT.ERROR) {
     isRequestingAuthorization.value = false;
-    useAlert(
+    falhar(
       result.errorMessage ||
         t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.SIGNUP_ERROR')
     );
@@ -233,7 +262,9 @@ const handleLoginAndReauthorize = async () => {
   }
 
   // Check if this is a reauthorization scenario where we already have the business data
-  const existingConfig = props.inbox.provider_config;
+  // O administrador recebe o provider_config; quem tem integration_manage, só os dois IDs (#3669, C1).
+  const existingConfig =
+    props.inbox.provider_config || props.inbox.reauthorization_ids;
   const hasExistingConfig = Boolean(
     existingConfig &&
       existingConfig.business_account_id &&
@@ -268,9 +299,12 @@ const handleLoginAndReauthorize = async () => {
     finishWaiter?.cleanup();
     embeddedSignup?.cleanup();
     if (error.message === 'Login cancelled') {
-      useAlert(t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'));
+      falhar(
+        t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.CANCELLED'),
+        'cancelou'
+      );
     } else {
-      useAlert(
+      falhar(
         error.message ||
           t('INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.AUTH_NOT_COMPLETED')
       );
@@ -292,7 +326,7 @@ const requestAuthorization = async () => {
       isRequestingAuthorization.value = false;
     }
   } catch (error) {
-    useAlert(error.message || t('INBOX.REAUTHORIZE.CONFIGURATION_ERROR'));
+    falhar(error.message || t('INBOX.REAUTHORIZE.CONFIGURATION_ERROR'));
     isRequestingAuthorization.value = false;
   }
 };

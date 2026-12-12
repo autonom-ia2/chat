@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Algum material precisa da sua atenção antes de continuar.",
       "BLOCKED_REVIEWING": "Revisando seus materiais… leva só um instante.",
       "BLOCKED_EMPTY": "Adicione um material ou use 'Pular' se a Iris não precisa de base.",
-      "FAILED_REASON": "Não conseguimos ler este arquivo. Verifique se tem menos de 25MB, não está protegido por senha e usa um formato suportado (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON) e envie de novo.",
+      "FAILED_REASON": "Não conseguimos ler este arquivo. Ele precisa estar sem senha e ser PDF, Word, PowerPoint, planilha ou texto. Confira e mande de novo. Se não der, salve como PDF e mande de novo.",
       "STEP_PROMPT": "Posso usar seus materiais para a Iris aprender? Anexe arquivos ou pule esta etapa."
     },
     "CHANNELS": {
@@ -1564,11 +1564,12 @@
           "VAZIO": "{nome} sabe só o que você contou na conversa.",
           "MANDAR": "Mandar arquivo ou site",
           "ENVIAR_ARQUIVO": "Mandar um arquivo",
-          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 50 MB.",
           "SITE_ROTULO": "Endereço do site",
           "SITE_MANDAR": "Mandar",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.sualoja.com.br",
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
+          "GRANDE_ATE": "Este arquivo passa de {mb} MB. Tente um menor ou mande só a parte que importa.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
           "LIMITE": "Já são {n} arquivos e sites, o máximo. Para mandar este, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Mandar.",
           "LIMITE_ARQUIVO": "Já são {n} arquivos e sites, o máximo. Para mandar este arquivo, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois escolha o arquivo de novo.",
@@ -1587,7 +1588,7 @@
           "TIRAR": "Tirar",
           "TIRAR_TITULO": "Tirar {nome}?",
           "TIRAR_TEXTO": "{agente} deixa de usar o que está nele.",
-          "TIRAR_TEXTO_JA_CONTEI": "{agente} não conseguia ler este site, então nada muda no atendimento. O que você contou na conversa continua valendo.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} não conseguiu ler este site, então tirar não muda nada no atendimento. O que você contou na conversa continua valendo.",
           "TIRAR_O_SITE": "Tirar o site",
           "ERRO": "Não deu para salvar agora.",
           "ERRO_GARANTIA": "Nada mudou.",
@@ -1646,13 +1647,19 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "Este arquivo é grande demais",
-              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras.",
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Mande um arquivo menor, só com os preços e as regras. Uma foto da tabela de preços também serve.",
               "TEXTO_SITE": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras. Ou abra o endereço, salve só as páginas de preços e regras e mande esse arquivo.",
               "TEXTO_SITE_SEM_CONVERSA": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Abra o endereço, salve só as páginas de preços e regras e mande esse arquivo."
             },
             "ARQUIVO_ESTRAGADO": {
               "TITULO": "Não consegui abrir este arquivo",
               "TEXTO": "Abra o arquivo no celular ou no computador. Se abrir, salve como PDF e mande de novo. Se não abrir, peça outra cópia a quem mandou."
+            },
+            "PDF_PROTEGIDO": {
+              "TITULO": "Este PDF tem senha",
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF, ou conte na conversa o que importa nele.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF."
             },
             "ERRO_NOSSO": {
               "TITULO": "Deu um problema do meu lado",
@@ -1715,7 +1722,8 @@
               "ENDERECO": "Corrigir o endereço",
               "LER": "Ler de novo",
               "FOTO": "Mandar outra foto",
-              "JA_CONTEI": "Já contei, pode tirar este site"
+              "JA_CONTEI": "Já contei, pode tirar este site",
+              "JA_CONTEI_ARQUIVO": "Já contei, pode tirar este arquivo"
             },
             "FALTOU": {
               "PRECOS": "preço",
@@ -1754,7 +1762,9 @@
             "NAO_LIDAS": "Um endereço do site não tinha o que ler e ficou de fora. | {n} endereços do site não tinham o que ler e ficaram de fora.",
             "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece numa linha nova, no começo da lista. | Estou lendo as {n} que faltaram. Elas aparecem numa linha nova, no começo da lista."
           },
-          "NO_CARTAO": "O que fazer está no cartão acima."
+          "NO_CARTAO": "O que fazer está no cartão acima.",
+          "TIRAR_TEXTO_JA_CONTEI_ARQUIVO": "{agente} não conseguiu ler este arquivo, então tirar não muda nada no atendimento. O que você contou na conversa continua valendo.",
+          "TIRAR_O_ARQUIVO": "Tirar o arquivo"
         },
         "ONDE": {
           "TITULO": "Onde e quando {nome} responde",
@@ -2097,13 +2107,32 @@
               "TEXTO": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
               "TITULO_SEM_TOTAL": "Parte de {nome} ficou de fora",
               "TEXTO_SEM_TOTAL": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
+              "TITULO_SLIDES": "Li {lidas} dos {total} slides de {nome}",
+              "TEXTO_SLIDES": "{agente} já responde com o primeiro slide. Do slide 2 ao {total}, {agente} ainda não sabe o que tem. | {agente} já responde com os slides 1 a {lidas}. Do slide {proximo} ao {total}, {agente} ainda não sabe o que tem.",
+              "TITULO_PARTE": "Li só o começo de {nome}",
+              "TEXTO_PARTE": "O arquivo é longo demais para eu ler inteiro. {agente} já responde com o começo, mas ainda não sabe o que tem no final.",
               "MANDAR": "Mandar o resto em outro arquivo",
               "MOTIVO": {
                 "LIMITE": "o arquivo passa do número de páginas que dá para ler de uma vez",
                 "GRANDE": "algumas páginas são grandes demais para ler",
                 "TEMPO": "a leitura levou mais tempo do que o permitido",
                 "FALHA": "algumas páginas não puderam ser lidas"
-              }
+              },
+              "TEXTO_PARTE_ATE": "O arquivo é longo demais para eu ler inteiro. Parei em “{ate}”. {agente} já responde com o que vem antes, mas ainda não sabe o que tem depois.",
+              "MANDAR_SLIDES": "Mandar os slides {proximo} a {total}",
+              "MANDAR_PARTE": "Mandar o que falta",
+              "JA_CONTEI": "Já contei o que falta",
+              "PRONTO": "Pronto. {agente} usa as páginas que li e o que você contou na conversa.",
+              "PRONTO_SLIDES": "Pronto. {agente} usa o primeiro slide e o que você contou na conversa. | Pronto. {agente} usa os slides 1 a {lidas} e o que você contou na conversa.",
+              "PRONTO_PARTE": "Pronto. {agente} usa o começo do arquivo e o que você contou na conversa.",
+              "DICA_SLIDES": "Uma foto ou um print dos slides que faltam também serve.",
+              "DICA_PARTE": "Uma foto ou um print do que falta também serve.",
+              "CONFIRMAR_TITULO": "Já contou na conversa o que falta em {nome}?",
+              "CONFIRMAR_TEXTO": "{agente} passa a responder com o que eu li e com o que você contou, e este aviso sai da lista. Se ainda não contou, toque em Voltar e depois em “Contar na conversa”.",
+              "CONFIRMAR": "Sim, já contei",
+              "VOLTAR": "Voltar",
+              "ERRO": "Não deu para tirar este aviso agora.",
+              "ERRO_GARANTIA": "Nada mudou: {agente} continua respondendo com o que eu já li. O aviso fica na lista até dar certo."
             },
             "SITE": {
               "TITULO": "Li {lidas} das {total} páginas de {site}",
@@ -2127,7 +2156,7 @@
             },
             "QUEM_CUIDA": "{n} coisa no material precisa de quem cuida da conta. {agente} continua atendendo com o resto. | {n} coisas no material precisam de quem cuida da conta. {agente} continua atendendo com o resto."
           },
-          "TUDO_CERTO": "Tudo certo. {nome} usa todo o material com seus clientes."
+          "TUDO_CERTO": "Tudo certo. {nome} já usa o material com seus clientes."
         },
         "ATENDIMENTO": {
           "TITULO": "Endereço e telefone",
@@ -2206,6 +2235,13 @@
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
             "ATENDER_TEXTO": "{nome} atende as ligações de voz do {canal}, com a mesma instrução que usa nas mensagens.",
+            "COTACAO_TITULO": "Na ligação, {nome} ainda não faz a cotação",
+            "PREPARANDO_TITULO": "{nome} ainda não atende por telefone",
+            "PREPARANDO_TEXTO": "A {installationName} está preparando o atendimento por telefone de {nome}. Você não precisa fazer nada. Já pode deixar tudo escolhido aqui: quando ficar pronto, o atendimento começa sozinho, do jeito que você escolheu. Até lá, as ligações tocam só para a equipe.",
+            "COTACAO_TEXTO": "{nome} tira as dúvidas, anota o pedido e manda o resumo no WhatsApp do cliente antes de desligar. Depois, alguém da equipe precisa mandar a cotação: a equipe é avisada na conversa. Fora do horário da equipe, o pedido espera alguém voltar.",
+            "ESCREVE_DEPOIS_TITULO_COTACAO": "Se a ligação cair, chamar o cliente por mensagem",
+            "ESCREVE_DEPOIS_TEXTO_COTACAO": "Se a ligação cair no meio, {nome} manda uma mensagem para continuar a conversa por aqui. Tudo aparece na conversa.",
+            "DEPOIS_DICA_COTACAO": "Mesmo sem marcar, {nome} manda o resumo do pedido no WhatsApp antes de desligar e, no fim, responde o que o cliente escreveu durante a ligação.",
             "NO_HORARIO": "No horário da equipe",
             "FORA": "Fora do horário da equipe",
             "QUANDO_TOCAR": "Quando tocar",
@@ -2253,6 +2289,7 @@
             "TENTAR": "Tentar de novo",
             "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI.",
             "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora o botão está em \"Parado\".",
+            "SALVO_ATIVADO_PREPARANDO": "Pronto, ficou guardado. Quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, as ligações do {canal} passam a ser atendidas do jeito que você escolheu, sem você fazer nada.",
             "VOZ_ACAO": "Mudar conversando",
             "VOZ_TEXTO_SEM_ACAO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
@@ -2325,9 +2362,21 @@
                   "REGIAO": "Grande Florianópolis"
                 }
               }
-            }
+            },
+            "SALVO_PREPARANDO": "Pronto, ficou guardado. {nome} vai atender desse jeito quando o atendimento por telefone ficar pronto.",
+            "SALVO_ATIVADO_SEM_CHAVE_PREPARANDO": "Pronto, ficou guardado. Para {nome} atender, falta quem administra a conta colocar a chave da OpenAI. Depois disso, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone.",
+            "SEM_CHAVE_PREPARANDO": "Coloque a chave agora: assim, quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, ele começa sozinho. Até lá, as ligações tocam só para a equipe.",
+            "SEM_CHAVE_EQUIPE_PREPARANDO": "Falta quem administra a conta colocar a chave. Com ela, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone de {nome}. Até lá, as ligações tocam só para a equipe.",
+            "ATENDER_TEXTO_PREPARANDO": "{nome} vai atender as ligações de voz do {canal}.",
+            "VOZ_TEXTO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz depois, toque em {acao}.",
+            "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
+          "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
           "CAIXA": {
             "VEIO": "Para {nome} atender ligações, ative abaixo. Depois, você volta para onde estava.",
             "VOLTAR": "Voltar para {nome}",
@@ -2430,7 +2479,7 @@
           "ATENCAO": "Não consegui ler este arquivo",
           "ATENCAO_SITE": "Não consegui ler este site",
           "ATENCAO_TEXTO": "Mande outro arquivo ou conte na conversa.",
-          "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
+          "GRANDE": "Este arquivo passa de {mb} MB. Tente um menor.",
           "MANDAR_OUTRO": "Mandar outro",
           "TIRAR": "Tirar",
           "TIRAR_ARIA": "Tirar {nome}",
@@ -2549,7 +2598,7 @@
           "VAZIO": "Ainda não tem nada aqui. Mande um cardápio, uma tabela de preços ou o endereço do seu site.",
           "ADICIONAR": "Adicionar arquivo ou site",
           "SITE_EXEMPLO": "www.sualoja.com.br",
-          "GRANDE_TEXTO": "Este arquivo passa de 25 MB. Tire e mande um menor.",
+          "GRANDE_TEXTO": "Este arquivo passa de {mb} MB. Tire e mande um menor.",
           "TIRAR_TITULO": "Tirar {item}?",
           "TIRAR_TEXTO": "{nome} deixa de usar o que está nele. Sai da conversa também.",
           "TIRAR": "Tirar",
@@ -4884,7 +4933,7 @@
         "AJUDA": "Escolha como o agente explica o seguro. Nos dois jeitos ele só diz o que está nas regras oficiais e cota com os dados do cliente.",
         "AJUDA_DO_AGENTE": "Escolha como {nome} explica o seguro. Nos dois jeitos, só diz o que está nas regras oficiais e cota com os dados do cliente.",
         "CONSULTIVO": "Consultivo",
-        "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
+        "CONSULTIVO_TEXTO": "Quando o cliente tem dúvida, explica a cobertura antes de cotar.",
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
         "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
@@ -4910,6 +4959,13 @@
         "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
         "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
+      },
+      "ENXUTO": {
+        "PRONTO_TITULO": "Já vem pronto",
+        "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Sua equipe responde {horario}. Fora desse horário, o agente diz ao cliente quando vocês voltam.",
+        "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
+        "AJUSTAR": "Ajustar"
       }
     },
     "COTACAO": {
@@ -4917,7 +4973,7 @@
         "TITULO": "Corretora e equipe",
         "TEXTO": "Como {nome} apresenta a sua corretora, o jeito de atender, o horário da sua equipe e o que pergunta ao cliente.",
         "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
-        "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando ela volta.",
+        "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando a equipe volta.",
         "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
         "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
         "CORRETORA": "Corretora",
@@ -4961,7 +5017,7 @@
         },
         "ERRO": "Essa lista mudou enquanto a tela estava aberta. Já mostramos a lista nova: confira e ligue o que quiser.",
         "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
-        "CONVITE": "Toque em Alterar para escolher outras.",
+        "CONVITE": "Toque em Alterar para escolher outras perguntas.",
         "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
         "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta.",
         "ERRO_RELER": "Essa lista mudou enquanto a tela estava aberta, e não deu para trazer a nova. Toque em Carregar a lista de novo.",

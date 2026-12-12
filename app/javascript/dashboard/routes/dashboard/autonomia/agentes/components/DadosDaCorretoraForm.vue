@@ -16,6 +16,7 @@ import {
   diasDaEquipe,
   horarioParaOServidor,
   horarioValido,
+  resumoDoHorario,
   temDiaAberto,
 } from '../utils/horarioDaEquipe';
 
@@ -56,6 +57,10 @@ const props = defineProps({
   // esconde) e `acao`, o nome do botão de enviar que o texto do horário recusado manda apertar.
   passo: { type: String, default: null },
   acao: { type: String, default: null },
+  // #3704 — a gaveta de criar o Agente de Cotação: só o nome do agente e o da corretora na frente. O jeito de atender,
+  // o horário e a apresentação da corretora ficam num cartão "Já vem pronto" com um "Ajustar", que abre os três. Os
+  // valores padrão vão do mesmo jeito; uma recusa de um deles (do servidor ou da tela) abre os três.
+  enxuto: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['enviar']);
@@ -183,6 +188,32 @@ const opcoesDoJeito = computed(() =>
 const campoJeito = ref(null);
 const erroNoTopo = ref(null);
 
+// O que já vem pronto no modo enxuto, numa frase por assunto; "Ajustar" abre os três blocos, com o foco no primeiro.
+const ajustando = ref(!props.enxuto);
+const prontoDoJeito = computed(() => {
+  const opcao = opcoesDoJeito.value.find(
+    ({ valor }) => valor === comportamento.value
+  );
+  return t('AGENTS.CONTRATADOS.ENXUTO.PRONTO_JEITO', {
+    jeito: opcao.titulo,
+    texto: opcao.texto,
+  });
+});
+const prontoDoHorario = computed(() =>
+  t('AGENTS.CONTRATADOS.ENXUTO.PRONTO_HORARIO', {
+    horario: resumoDoHorario(
+      t,
+      'AGENTS.CONTRATADOS.HORARIO',
+      horarioParaOServidor(dias.value)
+    ).join('; '),
+  })
+);
+const ajustar = async () => {
+  ajustando.value = true;
+  await nextTick();
+  campoSobre.value?.focus();
+};
+
 const focar = campo => {
   if (campo === 'comportamento') {
     campoJeito.value?.querySelector('[role="radio"][tabindex="0"]')?.focus();
@@ -200,6 +231,12 @@ watch(
   async erro => {
     doServidor.value = erro;
     if (!erro) return;
+    if (
+      ['sobre_corretora', 'comportamento', 'horario_equipe'].includes(
+        erro.campo
+      )
+    )
+      ajustando.value = true;
     await nextTick();
     // O erro geral (a rede caiu, ou um campo que esta tela não mostra) fica no topo; no celular o botão está lá
     // embaixo, e sem rolar parece que nada aconteceu.
@@ -263,7 +300,11 @@ const enviar = () => {
     faltando.value.push('horario_equipe');
   }
   if (faltando.value.length) {
-    focar(faltando.value[0]);
+    const [primeiro] = faltando.value;
+    if (!ajustando.value && faltando.value.includes('horario_equipe')) {
+      ajustando.value = true;
+      nextTick(() => focar(primeiro));
+    } else focar(primeiro);
     return;
   }
   doServidor.value = null;
@@ -376,7 +417,52 @@ defineExpose({ enviar, temMudanca });
       />
     </div>
 
-    <div v-if="mostra('corretora')" class="flex flex-col gap-1">
+    <section
+      v-if="!ajustando"
+      data-ja-vem-pronto
+      :aria-labelledby="`${base}-pronto`"
+      class="flex flex-col gap-3 p-4 rounded-xl bg-n-alpha-1 outline outline-1 -outline-offset-1 outline-n-weak"
+    >
+      <h3
+        :id="`${base}-pronto`"
+        class="m-0 text-sm font-semibold text-n-slate-12"
+      >
+        {{ t('AGENTS.CONTRATADOS.ENXUTO.PRONTO_TITULO') }}
+      </h3>
+      <ul class="flex flex-col gap-2 p-0 m-0 list-none">
+        <li class="flex gap-2 text-sm text-n-slate-11">
+          <span
+            class="i-lucide-check mt-0.5 size-4 shrink-0 text-n-teal-11"
+            aria-hidden="true"
+          />
+          {{ prontoDoJeito }}
+        </li>
+        <li class="flex gap-2 text-sm text-n-slate-11">
+          <span
+            class="i-lucide-check mt-0.5 size-4 shrink-0 text-n-teal-11"
+            aria-hidden="true"
+          />
+          {{ prontoDoHorario }}
+        </li>
+        <li class="flex gap-2 text-sm text-n-slate-11">
+          <span
+            class="i-lucide-check mt-0.5 size-4 shrink-0 text-n-teal-11"
+            aria-hidden="true"
+          />
+          {{ t('AGENTS.CONTRATADOS.ENXUTO.PRONTO_SOBRE') }}
+        </li>
+      </ul>
+      <button
+        type="button"
+        data-ajustar
+        class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold rounded-lg min-h-11 w-full sm:w-fit bg-n-solid-1 text-n-blue-11 outline outline-1 -outline-offset-1 outline-n-blue-8 hover:bg-n-alpha-2 focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="ajustar"
+      >
+        <span class="i-lucide-sliders-horizontal size-4" aria-hidden="true" />
+        {{ t('AGENTS.CONTRATADOS.ENXUTO.AJUSTAR') }}
+      </button>
+    </section>
+    <div v-if="mostra('corretora') && ajustando" class="flex flex-col gap-1">
       <label :for="`${base}-sobre`" class="text-sm font-medium text-n-slate-12">
         {{ rotulos.sobre }}
       </label>
@@ -406,14 +492,16 @@ defineExpose({ enviar, temMudanca });
         :id="`${base}-sobre_corretora-erro`"
         :texto="erroDe('sobre_corretora')"
       />
-      <div class="flex items-start justify-between gap-3">
+      <div
+        class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+      >
         <p :id="`${base}-sobre-ajuda`" class="m-0 text-sm text-n-slate-11">
           {{ sobreAjuda }}
         </p>
         <p
           :id="`${base}-sobre-contador`"
           data-contador
-          class="m-0 text-sm text-n-slate-11 shrink-0 tabular-nums"
+          class="self-end m-0 text-sm text-n-slate-11 shrink-0 tabular-nums sm:self-auto"
         >
           {{
             t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.CONTADOR', {
@@ -426,12 +514,17 @@ defineExpose({ enviar, temMudanca });
     </div>
 
     <div
-      v-if="mostra('jeito')"
+      v-if="mostra('jeito') && ajustando"
       ref="campoJeito"
       data-jeito-de-atender
       class="relative flex flex-col gap-2"
     >
-      <p :id="`${base}-jeito`" class="m-0 text-sm font-medium text-n-slate-12">
+      <!-- Na gaveta só do jeito, o título dela já diz "Jeito de atender": o rótulo fica para o leitor de tela. -->
+      <p
+        :id="`${base}-jeito`"
+        class="m-0 text-sm font-medium text-n-slate-12"
+        :class="{ 'sr-only': !contratar && parte === 'jeito' }"
+      >
         {{ t('AGENTS.CONTRATADOS.JEITO.ROTULO') }}
       </p>
       <p :id="`${base}-jeito-ajuda`" class="m-0 text-sm text-n-slate-11">
@@ -451,7 +544,7 @@ defineExpose({ enviar, temMudanca });
     </div>
 
     <HorarioDaEquipe
-      v-if="mostra('horario')"
+      v-if="mostra('horario') && ajustando"
       ref="campoHorario"
       :nome="nomeDaAjuda"
       :rotulo-oculto="!contratar"

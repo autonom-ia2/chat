@@ -1,11 +1,13 @@
 # O que a Ponte faz com cada evento do motor de voz durante a ligação (#3530, contrato v1 §2.5, §4, §5, §9 e §10): a fala
-# da agente vai para a Saida, a fala do cliente por cima corta a resposta, as ferramentas rodam no Rails, as falas
-# transcritas vão para o cartão "ao vivo" e o uso de cada resposta vira custo. Também vigia o silêncio do cliente.
+# da agente vai para a Saida, a fala do cliente por cima corta a resposta, as ferramentas rodam no Rails (com a espera
+# delas, EsperaDaFerramenta, #3642), as falas transcritas vão para o cartão "ao vivo" e o uso de cada resposta vira custo.
+# Também vigia o silêncio do cliente.
 #
 # Os eventos chegam já traduzidos pelo motor de voz (#3656; MotorDeVoz::Realtime descreve cada um): aqui não há nome de
 # evento nem formato de mensagem de modelo nenhum.
 module Waha::Ligacoes::Ia::EventosDaVoz
-  PRAZO_DA_FERRAMENTA = 20
+  include Waha::Ligacoes::Ia::EsperaDaFerramenta
+
   # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome.
   EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito].freeze
   SEM_CORTAR = :sem_cortar
@@ -15,8 +17,6 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   PERGUNTA_DO_SILENCIO = 'O cliente ficou em silêncio. Pergunte, com gentileza e em uma frase, se ele ainda está na ligação.'.freeze
   DESPEDIDA_DO_SILENCIO = 'O cliente continua em silêncio. Diga que vai encerrar a ligação, que ele pode chamar de novo ' \
                           'quando quiser, e se despeça em uma frase.'.freeze
-  DEMOROU = { erro: 'O sistema não respondeu a tempo e o pedido pode ter sido feito. Não chame esta ferramenta de novo: ' \
-                    'diga ao cliente que a equipe vai confirmar.' }.to_json.freeze
   # A agente pediu para desligar sem ter falado nada: a despedida vem antes (a prova de 09/12 desligou calada).
   DESPEDIDA = 'Agradeça ao cliente pelo nome e se despeça em uma frase. Não chame nenhuma ferramenta.'.freeze
 
@@ -100,16 +100,17 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     # (cliente_falou já o desligou).
     @encerrar = true if @despedir && resposta[:despedida]
     return if resposta[:chamadas].empty?
-    return responder(resposta[:chamadas], falou) unless resposta[:sem_esperar]
 
-    responder_sem_esperar(resposta[:chamadas], falou)
+    responder(resposta[:chamadas], falou)
   end
 
-  # `sem_esperar` (o GPT-Live, #3659): a agente segue falando ("um momento") enquanto as ferramentas rodam, então a
-  # leitura do motor de voz não pode ficar presa nelas. Rodam numa tarefa ao lado; a falha delas derruba como a de
-  # qualquer parte da ligação. Como a conversa anda enquanto isso, o encerrar vale pelo que aconteceu até a ferramenta
-  # voltar: o cliente que falou no meio desfaz o pedido, e a despedida dita no meio conta como dita.
-  def responder_sem_esperar(chamadas, falou)
+  # A agente segue falando ("um momento", os lembretes da espera) e ouvindo enquanto as ferramentas rodam, nos dois
+  # motores (#3659; na Realtime desde o #3642: a leitura presa deixava o "alô?" do cliente 5,5 s sem resposta). Rodam
+  # numa tarefa ao lado; a falha delas derruba como a de qualquer parte da ligação. Como a conversa anda enquanto isso, o
+  # encerrar vale pelo que aconteceu até a ferramenta voltar: o cliente que falou no meio desfaz o pedido, e a despedida
+  # dita no meio conta como dita. Quando a agente encerra, a ligação desliga depois que a despedida tocar; se ela ainda
+  # não se despediu, despede-se antes.
+  def responder(chamadas, falou)
     Async::Task.current.async do
       vez = @vez_do_cliente
       encerra = chamadas.map { |chamada| devolver(chamada) }.include?(:encerrar)
@@ -120,15 +121,6 @@ module Waha::Ligacoes::Ia::EventosDaVoz
       Rails.logger.error("[voz] ferramentas call=#{@call_id} #{e.class}")
       terminar(:ia_caiu)
     end
-  end
-
-  # Cada ferramenta roda no Rails, com prazo; o motor de voz recebe as saídas e segue falando. Quando a agente encerra,
-  # a ligação desliga depois que a despedida tocar; se ela ainda não se despediu nesta resposta, despede-se antes.
-  def responder(chamadas, falou)
-    encerra = chamadas.map { |chamada| devolver(chamada) }.include?(:encerrar)
-    return para_a_voz(&:seguir) unless encerra
-
-    encerrar_depois_de_despedir(falou)
   end
 
   def encerrar_depois_de_despedir(falou)
@@ -142,23 +134,6 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     saida, acao = executar(chamada)
     para_a_voz { |voz| voz.devolver(chamada[:id], saida.to_s) }
     acao
-  end
-
-  # Passado o prazo, a ferramenta pode seguir rodando no Rails (a thread não é interrompida) e ter feito o que devia: a
-  # agente não pode repetir. Enquanto ela roda, o silêncio não conta.
-  def executar(chamada)
-    @ferramenta_rodando = true
-    Async::Task.current.with_timeout(PRAZO_DA_FERRAMENTA) do
-      fora_do_laco { @ligacao.executar(chamada[:nome], chamada[:argumentos], chamada[:id]) }
-    end
-  rescue Async::TimeoutError
-    [DEMOROU, nil]
-  rescue StandardError => e
-    Rails.logger.error("[voz] ferramenta call=#{@call_id} #{e.class}")
-    [{ erro: 'a ferramenta falhou' }.to_json, nil]
-  ensure
-    @ferramenta_rodando = false
-    @ultima_atividade = relogio
   end
 
   # 10 s de silêncio: "Você ainda está aí?". Mais 10 s: despedida e fim. Enquanto o cliente fala (entre o início e o
@@ -182,9 +157,10 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @despedir_desde = relogio
   end
 
-  # A agente fala, o cliente fala, a despedida está a caminho ou uma ferramenta roda: não é silêncio.
+  # A agente fala, o cliente fala, a despedida está a caminho, uma ferramenta roda ou o que o cliente mandou está sendo
+  # lido (#3711): não é silêncio. A ferramenta que passou do teto não conta: a conversa já seguiu.
   def ninguem_em_silencio?
-    @saida.tocando? || @cliente_falando || @despedir || @ferramenta_rodando
+    @saida.tocando? || @cliente_falando || @despedir || esperando_o_sistema?
   end
 
   # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a

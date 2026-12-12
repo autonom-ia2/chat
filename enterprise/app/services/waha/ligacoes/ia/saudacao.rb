@@ -20,14 +20,15 @@ module Waha::Ligacoes::Ia::Saudacao
 
   # O GPT-Live não abriu, recusou por um motivo que não é da conta ou não teve a saudação a tempo (#3673): a mesma
   # ligação, ainda tocando, sai pela Realtime, e o cliente é atendido. A sessão do Live é fechada (e cobrada). Crédito e
-  # chave inválida não chegam aqui: a Realtime falharia igual.
+  # chave inválida não chegam aqui: a Realtime falharia igual. O agente que atende só no Live (#3642,
+  # Ligacao#cair_para_a_realtime) não cai: nil, e a ligação segue tocando para a equipe.
   def saudar_pela_realtime
     return if @queda.nil?
 
     ultimos_eventos(@voz&.fechar)
     fora_do_laco { @ligacao.cair_para_a_realtime(@queda) }
     @queda = nil
-    saudar
+    saudar unless @ligacao.live?
   end
 
   # O áudio da saudação, já em 16 kHz, ou nil se o motor de voz recusou (chave, crédito) ou não respondeu a tempo.

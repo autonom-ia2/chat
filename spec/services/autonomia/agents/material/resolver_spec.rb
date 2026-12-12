@@ -51,6 +51,19 @@ RSpec.describe Autonomia::Agents::Material::Resolver do
     expect(Autonomia::Agents::Material::Problemas.new(agent.reload).lista).to be_empty
   end
 
+  # #3540 — "Já contei o que falta": o material fica com o lido, e o cartão do que ficou de fora não volta.
+  it 'páginas de fora "já contei": guarda no material e o cartão sai', :aggregate_failures do
+    deck = material('deck.pptx', source_type: 'pptx',
+                                 metadata: { 'paginas_de_fora' => { 'unidade' => 'slides', 'texto_alem_do_teto' => 120, 'paginas_total' => 200 } })
+
+    expect { resolver("paginas-#{deck.id}", 'outra') }.to raise_error(described_class::Invalido)
+    resolver("paginas-#{deck.id}", 'ja_contei')
+
+    expect(deck.reload.metadata['resto_contado']).to be_present
+    expect(deck.metadata['paginas_de_fora']).to be_present
+    expect(Autonomia::Agents::Material::Problemas.new(agent.reload).lista.pluck('tipo')).not_to include('paginas_de_fora')
+  end
+
   it 'problema que não existe mais, ou sem escolha nesta tela: Invalido', :aggregate_failures do
     expect { resolver('contradicao-zzz', site.id) }.to raise_error(described_class::Invalido)
 

@@ -77,6 +77,8 @@ const enderecoDasMensagens = ref('');
 const conferindoEndereco = ref(false);
 const respostaDaMeta = ref('');
 const verRespostaDaMeta = ref(false);
+// Depois de uma conferência que não resolveu, a tela diz que conferiu e o suporte passa a ser o principal.
+const conferiu = ref(false);
 const lerEndereco = data => {
   enderecoDasMensagens.value = data?.callback_url || '';
   endereco.value =
@@ -107,8 +109,13 @@ const conferirDeNovo = async () => {
   try {
     const { data } = await whatsappChannel.setupManualWebhook(inboxId.value);
     lerEndereco(data);
+    conferiu.value = true;
   } catch (erro) {
-    respostaDaMeta.value = parseAPIErrorResponse(erro) || '';
+    // Só a resposta do servidor conta como conferência feita (e como resposta da Meta); a internet que caiu no meio não.
+    respostaDaMeta.value = erro?.response
+      ? parseAPIErrorResponse(erro) || ''
+      : '';
+    conferiu.value = !!erro?.response;
   } finally {
     conferindoEndereco.value = false;
   }
@@ -165,11 +172,6 @@ const quemAtende = computed(() => {
     type: 'conjunction',
   }).format(nomes);
 });
-
-const pendentes = computed(() => [
-  ...(atende.value ? [] : [1]),
-  ...(semEquipe.value ? [2] : []),
-]);
 
 const verConversas = computed(() => ({
   name: 'inbox_dashboard',
@@ -258,18 +260,27 @@ let saiu = false;
 onUnmounted(() => {
   saiu = true;
 });
-const atualizarLista = async () => {
-  cadastro.value = 'concluindo';
+// O toque em "Atualizar a tela" não volta para 'concluindo': o cadastro está salvo, e a tela não pode dizer que falta
+// concluí-lo. Ela continua em 'lista', com o botão carregando. Se a lista não vier de novo, o suporte passa a ser o
+// principal, como no "Conferir de novo" dos dados da Meta.
+const atualizandoLista = ref(false);
+const atualizouSemLista = ref(false);
+const atualizarLista = async ({ manual = false } = {}) => {
+  if (manual) atualizandoLista.value = true;
+  else cadastro.value = 'concluindo';
   for (let tentativa = 0; tentativa <= NOVAS_TENTATIVAS; tentativa += 1) {
     // eslint-disable-next-line no-await-in-loop
     if (tentativa) await esperar(ENTRE_TENTATIVAS);
     if (saiu) return;
     // eslint-disable-next-line no-await-in-loop
     if (await store.dispatch('inboxes/get')) {
+      atualizandoLista.value = false;
       cadastro.value = concluiAqui.value ? 'ainda-pede' : 'parado';
       return;
     }
   }
+  atualizandoLista.value = false;
+  atualizouSemLista.value = manual;
   cadastro.value = 'lista';
 };
 const concluirCadastro = async () => {
@@ -345,6 +356,14 @@ const avisoDoCadastro = computed(() => {
   if (!oficial.value) return null;
   if (!peloFacebook.value)
     return { titulo: 'AVISO_TITULO', texto: 'SUPORTE_TEXTO' };
+  if (cadastro.value === 'lista' && atualizandoLista.value)
+    return {
+      titulo: 'LISTA_ATUALIZANDO_TITULO',
+      texto: 'LISTA_ATUALIZANDO_TEXTO',
+      espera: true,
+    };
+  if (cadastro.value === 'lista' && atualizouSemLista.value)
+    return { ...CADASTRO.lista, texto: 'LISTA_TEXTO_DE_NOVO' };
   return (
     CADASTRO[cadastro.value] || { titulo: 'AVISO_TITULO', texto: 'AVISO_TEXTO' }
   );
@@ -385,6 +404,11 @@ const apoio = computed(() => {
   }
   return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
 });
+// O cadastro concluído com a lista que não veio não é conexão que falhou: o trilho não acusa o passo.
+const pendentes = computed(() => [
+  ...(atende.value || cadastro.value === 'lista' ? [] : [1]),
+  ...(semEquipe.value ? [2] : []),
+]);
 </script>
 
 <template>
@@ -511,7 +535,7 @@ const apoio = computed(() => {
         "
         :texto="
           tk(
-            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TEXTO' : 'AVISO_TEXTO'}`
+            `OFICIAL.ENDERECO.${conferindoEndereco ? 'CONFERINDO_TEXTO' : conferiu ? 'AVISO_TEXTO_DE_NOVO' : 'AVISO_TEXTO'}`
           )
         "
       >
@@ -591,14 +615,23 @@ const apoio = computed(() => {
 
       <div class="flex flex-col gap-3 sm:flex-row">
         <template v-if="naoChegam">
+          <PedirAjudaAEquipe
+            v-if="conferiu"
+            motivo="META_ENDERECO"
+            :caixa="caixa"
+            :endereco-das-mensagens="enderecoDasMensagens"
+            principal
+          />
           <BotaoDaJornada
             data-conferir-de-novo
             icone="i-lucide-refresh-cw"
+            :secundario="conferiu"
             :carregando="conferindoEndereco"
             :rotulo="tk('OFICIAL.ENDERECO.CONFERIR')"
             @click="conferirDeNovo"
           />
           <PedirAjudaAEquipe
+            v-if="!conferiu"
             motivo="META_ENDERECO"
             :caixa="caixa"
             :endereco-das-mensagens="enderecoDasMensagens"
@@ -638,12 +671,20 @@ const apoio = computed(() => {
         </template>
         <template v-else-if="oficial">
           <template v-if="peloFacebook && cadastro !== 'ainda-pede'">
+            <PedirAjudaAEquipe
+              v-if="cadastro === 'lista' && atualizouSemLista"
+              motivo="LISTA_NAO_VEIO"
+              :caixa="caixa"
+              principal
+            />
             <BotaoDaJornada
               v-if="cadastro === 'lista'"
               data-atualizar-a-tela
               icone="i-lucide-refresh-cw"
+              :secundario="atualizouSemLista"
+              :carregando="atualizandoLista"
               :rotulo="tk('OFICIAL.REGISTRO.ATUALIZAR')"
-              @click="atualizarLista"
+              @click="atualizarLista({ manual: true })"
             />
             <BotaoDaJornada
               v-else-if="!concluindo"

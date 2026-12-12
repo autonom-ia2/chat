@@ -50,6 +50,8 @@ class Autonomia::Insurance::Connection < ApplicationRecord
   # isso o healthcheck tem uma rede de segurança para eles. A tela conhece a mesma lista
   # (`insuranceContract.js`), e `insuranceStates.spec.js` falha se as duas divergirem.
   TRANSIENT_STATUSES = %w[provisioning authenticating discovering].freeze
+  # A marca, em `metadata`, de que a equipe já recebeu o e-mail desta queda (#3736). Ver `Connections::AvisoAoSuporte`.
+  SUPORTE_AVISADO = 'suporte_avisado'.freeze
 
   belongs_to :account
 
@@ -149,8 +151,40 @@ class Autonomia::Insurance::Connection < ApplicationRecord
       failure: last_failure,
       evidence: last_evidence,
       layers: layers,
-      insurers_pending_auth: insurers_pending_auth
+      insurers_pending_auth: insurers_pending_auth,
+      fora_desde: fora_desde,
+      recusas_seguidas: recusas_seguidas,
+      equipe_avisada: equipe_avisada?
     }
+  end
+
+  # A equipe recebeu o e-mail DESTA queda, e a causa de agora continua sendo nossa (#3736). É o que deixa a tela
+  # trocar "Pedir ajuda ao suporte" por "A equipe já sabe e está consertando". Se, na mesma queda, a causa passar
+  # a ser da corretora (senha recusada), volta a ser falso: o que a tela pede então é a ação dela.
+  def equipe_avisada?
+    fora_desde.present? && suporte_avisado.to_h['fora_desde'] == fora_desde &&
+      last_failure.is_a?(Hash) && last_failure['actor'] == ::Autonomia::Insurance::Connections::AvisoAoSuporte::NOSSA
+  end
+
+  # A marca do último aviso mandado à equipe: `fora_desde` da queda, `causa` e `avisado_em`.
+  def suporte_avisado
+    aviso = metadata.to_h[SUPORTE_AVISADO]
+    aviso.is_a?(Hash) ? aviso : nil
+  end
+
+  # Desde quando a conexão está fora, isto é, sem servir às ferramentas por uma falha (#3703, S3). Gravado
+  # na primeira falha e apagado quando ela volta a `ready`. `last_healthcheck_at` e `updated_at` não
+  # servem: mudam a cada tentativa. É dele que a tela tira "não responde desde as 8h00" e o prazo para
+  # pedir ajuda.
+  def fora_desde
+    metadata.to_h['fora_desde'].presence
+  end
+
+  # Quantas vezes seguidas o portal recusou a senha da corretora (`failure.cause = credential_rejected`).
+  # Zera quando a conexão volta a `ready`. Fica aqui, e não na aba do navegador, para recarregar a
+  # página não zerar a conta: na terceira, a tela para de oferecer a tentativa (decisão 10 da #3703).
+  def recusas_seguidas
+    metadata.to_h['recusas_seguidas'].to_i
   end
 
   # De quem e a acao nesta falha. Sem isso a tela so tem o `status`, e `auth_required` acabava
@@ -178,22 +212,34 @@ class Autonomia::Insurance::Connection < ApplicationRecord
 
   # Registra o achado da cotação SEM sobrescrever o resto de `metadata` (a comissão mora lá).
   #
+  # POR SEGURADORA, não por cotação (#3702). `recusaram` é { código => nome } das que recusaram o login
+  # da corretora NESTA leitura; `resolvidas` são os códigos que, nesta leitura, chegaram a um desfecho sem
+  # recusa de credencial. Só essas saem da lista. Antes, cada cotação trocava o conjunto inteiro: uma
+  # cotação de Residencial, ramo em que a seguradora não entra, apagava o aviso que ela tinha deixado em
+  # Automóvel, e a tela dizia que estava tudo certo.
+  #
   # Escreve só quando o conjunto MUDA. A primeira versão comparava `atual.is_a?(Hash) && ...`, e
   # `nil.is_a?(Hash)` é falso — então o caminho feliz (nunca houve pendência, e continua não
   # havendo) caía direto no `update!` e gravava nil sobre nil. Como o polling passa aqui a cada 3 a
   # 21 segundos por até 7 minutos, era um UPDATE por consulta numa cotação sem problema nenhum.
-  def record_insurers_pending_auth!(codigos, nomes:, observed_at: Time.current)
-    novo = pendencia(codigos, nomes, observed_at)
-    # Leitura sem lock primeiro: o caso comum é "nada mudou", e ele não pode custar um lock de linha.
-    return if insurers_pending_auth.to_h['codes'] == novo.to_h['codes']
+  def record_insurers_pending_auth!(recusaram, resolvidas:, observed_at: Time.current)
+    return if recusaram.empty? && resolvidas.empty?
 
-    merge_metadata!('insurers_pending_auth' => novo)
-  end
+    # Leitura sem lock primeiro: o caso comum é "nada mudou", e ele não pode custar um lock de linha. Mas
+    # da linha de AGORA: o objeto em memória pode ser de minutos atrás (o polling dura até 7), e outra
+    # cotação pode ter gravado uma recusa nesse meio-tempo. Comparado com o retrato velho, um "cotou" da
+    # mesma seguradora parecia não mudar nada e deixava o aviso de pé (Codex, 11/12/2026).
+    # Compara o mapa inteiro, nomes inclusive: um registro antigo, sem nomes por código, ganha o nome na
+    # primeira leitura que o citar.
+    reload
+    return if pendencias_com(recusaram, resolvidas) == pendencias_por_codigo
 
-  def pendencia(codigos, nomes, observed_at)
-    return nil if codigos.empty?
-
-    { 'codes' => codigos.sort, 'names' => nomes, 'observed_at' => observed_at.iso8601 }
+    # Recalculado DENTRO do lock, com a linha relida: duas cotações da mesma conta podem passar aqui ao
+    # mesmo tempo, e a conta feita sobre o retrato de antes apagaria o achado da outra.
+    with_lock do
+      novo = pendencia(pendencias_com(recusaram, resolvidas), observed_at)
+      update!(metadata: metadata.to_h.merge('insurers_pending_auth' => novo))
+    end
   end
 
   # MERGE de `metadata` sob lock de linha, relendo dentro dele.
@@ -232,6 +278,39 @@ class Autonomia::Insurance::Connection < ApplicationRecord
   end
 
   private
+
+  def pendencias_com(recusaram, resolvidas)
+    pendencias_por_codigo.except(*resolvidas).merge(recusaram)
+  end
+
+  # { código => nome }. Registro gravado antes do #3702 não tem `by_code`, e seus `names` não estão na
+  # ordem dos `codes`: os códigos ficam, com o nome desconhecido, até a próxima leitura que os cite.
+  def pendencias_por_codigo
+    atual = insurers_pending_auth.to_h
+    return atual['by_code'].to_h if atual.key?('by_code')
+
+    Array(atual['codes']).index_with { nil }
+  end
+
+  # `observed_at` é a hora da recusa: só anda quando chega recusa nova. Uma seguradora que voltou a cotar
+  # não muda a hora em que a outra recusou.
+  def pendencia(por_codigo, observed_at)
+    return nil if por_codigo.empty?
+
+    atual = insurers_pending_auth.to_h
+    so_saiu = (por_codigo.keys - pendencias_por_codigo.keys).empty? && atual['observed_at'].present?
+    { 'codes' => por_codigo.keys.sort, 'names' => nomes_de(por_codigo, atual), 'by_code' => por_codigo,
+      'observed_at' => so_saiu ? atual['observed_at'] : observed_at.iso8601 }
+  end
+
+  # Os nomes do registro antigo não dizem de que código é cada um. Valem só enquanto nenhum código saiu;
+  # depois disso a tela mostra a contagem, sem afirmar o nome de quem já voltou a cotar.
+  def nomes_de(por_codigo, atual)
+    nomes = por_codigo.values.compact.uniq
+    return nomes unless por_codigo.values.include?(nil) && (Array(atual['codes']) - por_codigo.keys).empty?
+
+    nomes | Array(atual['names'])
+  end
 
   def credentials_require_encryption
     return if password.blank? && username.blank? && session_payload.blank?
