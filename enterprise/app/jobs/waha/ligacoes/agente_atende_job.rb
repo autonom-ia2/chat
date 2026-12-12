@@ -12,7 +12,7 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
   PEDIDA = 'agente_ia_pedida'.freeze
 
   def perform(call_id, agent_id, agora: false)
-    call = Call.waha.find_by(id: call_id)
+    call = Call.da_agente_de_voz.find_by(id: call_id)
     agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call&.account_id)
     return unless ainda_e_dela?(call, agent) && audio_ligado?(call)
     return esperar(call, agent) if !agora && segurada?(call)
@@ -71,7 +71,7 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
   # Sem o segredo do áudio a ponte não ouve nem fala: atender seria derrubar a ligação. A ligação segue tocando para a
   # equipe (problema da instalação, não da conta: nada a mostrar ao cliente da conta).
   def audio_ligado?(call)
-    return true if Waha::Ligacoes::TokenDoAudio.configurado?
+    return true if call.whatsapp? ? Whatsapp::Ligacoes::PortaOficial.configurada? : Waha::Ligacoes::TokenDoAudio.configurado?
 
     Rails.logger.info("[voz] áudio das ligações desligado, não atende call=#{call.id}")
     false

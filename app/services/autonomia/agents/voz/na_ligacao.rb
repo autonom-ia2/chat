@@ -13,8 +13,8 @@ module Autonomia::Agents::Voz::NaLigacao
   def em_curso(conversation)
     return unless conversation.respond_to?(:calls)
 
-    call = Call.waha.where(account_id: conversation.account_id, conversation_id: conversation.id,
-                           status: Waha::Ligacoes::Ia::Atendimento::EM_CURSO, accepted_by_agent_id: nil)
+    call = Call.da_agente_de_voz.where(account_id: conversation.account_id, conversation_id: conversation.id,
+                                       status: Waha::Ligacoes::Ia::Atendimento::EM_CURSO, accepted_by_agent_id: nil)
                .where("calls.meta ->> '#{Waha::Ligacoes::Ia::Atendimento::MARCA}' IS NOT NULL")
                .reorder(created_at: :desc).first
     call if call && Waha::Ligacoes::Ia::SinalDeVida.vivo?(call.id)

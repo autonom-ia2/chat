@@ -38,7 +38,7 @@ class Waha::Ligacoes::Ia::Ligacao
   # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou ou
   # deixou de atender ligações, outra agente passou a responder pela conversa).
   def self.preparar(call_id, agent_id)
-    call = Call.waha.find_by(id: call_id)
+    call = Call.da_agente_de_voz.find_by(id: call_id)
     return if call.nil? || call.status != 'ringing'
 
     chave = Sessao.chave(call.account)
@@ -120,26 +120,9 @@ class Waha::Ligacoes::Ia::Ligacao
     gravada.audio.tap { custo(Autonomia::Agents::Voz::SessaoLive::MODELO, { 'seconds' => gravada.segundos }) if gravada.segundos }
   end
 
-  def atender
-    atendimento.atender
-  end
-
-  def endereco_do_audio
-    atendimento.endereco_do_audio
-  end
-
-  def em_curso_no_motor?
-    atendimento.em_curso_no_motor?
-  end
-
-  def desligar(motivo)
-    atendimento.desligar(motivo)
-  end
-
-  # Atendeu no registro, mas o áudio não abriu: a ligação fecha como não atendida.
-  def nao_falou(motivo)
-    atendimento.nao_falou(motivo)
-  end
+  # Atender, o endereço do áudio, se o motor ainda tem a ligação e desligar são do Waha::Ligacoes::Ia::Atendimento (WAHA ou
+  # porta oficial). `nao_falou`: atendeu no registro, mas o áudio não abriu, e a ligação fecha como não atendida.
+  delegate :atender, :endereco_do_audio, :em_curso_no_motor?, :desligar, :nao_falou, to: :atendimento
 
   # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
   def fala(lado, texto, segundos)

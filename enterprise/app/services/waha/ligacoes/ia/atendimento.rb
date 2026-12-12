@@ -10,7 +10,7 @@ class Waha::Ligacoes::Ia::Atendimento
   def initialize(call:, agent:, motor: nil)
     @call = call
     @agent = agent
-    @motor = motor || Waha::Ligacoes::Motor.new(call.inbox)
+    @motor = motor || Waha::Ligacoes::Motor.da_ligacao(call)
   end
 
   # true quando atendeu. false quando a ligação já não toca, alguém reservou antes ou o motor recusou.
@@ -93,12 +93,13 @@ class Waha::Ligacoes::Ia::Atendimento
   # - sem resposta também: a agente segue (se o motor não tinha atendido, o áudio não abre e a ponte desliga a ligação;
   #   ligação desligada o cliente percebe e chama de novo, ligação muda não);
   # - ainda tocando ou acabou: a reserva volta para a equipe (a que acabou fecha pelo evento do conector).
+  # A porta oficial (#3759) sabe quando a Meta não atendeu ninguém (PortaOficial::NaoAtendeu): volta para a equipe já.
   def aceitar_no_motor
     @motor.aceitar(@call.provider_call_id)
     true
   rescue Waha::Client::Error => e
     Rails.logger.warn("[voz] motor recusou atender #{e.class}")
-    return true unless em_curso_no_motor? == false
+    return true unless e.is_a?(Whatsapp::Ligacoes::PortaOficial::NaoAtendeu) || em_curso_no_motor? == false
 
     liberar
     false
@@ -137,7 +138,9 @@ class Waha::Ligacoes::Ia::Atendimento
     { Waha::Ligacoes::NotaParaADona::DONA => @call.conversation.assignee_id }
   end
 
+  # A ligação da API oficial (#3759) tem a linha da conversa no registro do Voice, não a do conector WAHA.
   def marcar_conversa
+    Voice::CallMessageBuilder.new(@call).update_status!(status: EM_CURSO) if @call.whatsapp?
     conversa = @call.conversation
     conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => @call.display_status))
   end

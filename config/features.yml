@@ -1658,3 +1658,13 @@
   display_name: Cotação › Conexão e Agente de Cotação no desenho novo
   enabled: false
   column: feature_flags_ext_3
+# #3759 Agente de voz nas caixas da API oficial do WhatsApp: com a flag (e a agente_de_voz), a agente atende as ligações
+# das caixas da API oficial pela porta oficial (Whatsapp::Ligacoes::PortaOficial, serviço do fork waha-c2y), com a mesma
+# ponte de voz das caixas WAHA. Precisa da porta no ar (PORTA_OFICIAL_URL e os dois segredos). Desligada: a ligação toca
+# só para a equipe, como antes. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga
+# conta a conta, com o OK do Rodrigo, depois do PR Infra.
+# Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), logo depois da cotacao_tela_nova (11, #3745).
+- name: voz_porta_oficial
+  display_name: Agentes › ligações de voz na API oficial do WhatsApp
+  enabled: false
+  column: feature_flags_ext_3

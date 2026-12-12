@@ -23,8 +23,9 @@ module Waha::Ligacoes::TokenDoAudio
 
   # lado 'side' (#3512, motor com "hold"): o colega que recebe a passagem entra como lado extra, só com a ligação em espera.
   # O principal segue no formato v1, que o motor de antes também aceita.
-  def emitir(sessao:, call_id:, agora: Time.current, lado: nil)
-    raise SemSegredo, ENV_KEY unless configurado?
+  # `segredo`: o da porta oficial (#3759), que assina o áudio no mesmo formato com o segredo dela.
+  def emitir(sessao:, call_id:, agora: Time.current, lado: nil, segredo: self.segredo)
+    raise SemSegredo, ENV_KEY if segredo.to_s.length < MINIMO
 
     dados = { v: 1, s: sessao, c: call_id, exp: agora.to_i + VALIDADE }
     dados = dados.merge(v: 2, r: lado) if lado == LADO_EXTRA
