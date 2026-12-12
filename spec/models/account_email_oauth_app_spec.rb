@@ -36,4 +36,22 @@ RSpec.describe AccountEmailOauthApp do
       end
     end
   end
+
+  # D11 (#3793): o dia em que o segredo vence, para o lembrete.
+  describe 'segredo_vence_em' do
+    it 'guarda a data no settings e a devolve como data' do
+      app = build_app
+      app.segredo_vence_em = '2028-12-12'
+      app.save!
+
+      expect(app.reload.settings['segredo_vence_em']).to eq('2028-12-12')
+      expect(app.segredo_vence_em_data).to eq(Date.new(2028, 12, 12))
+    end
+
+    it 'é opcional e recusa o que não é data' do
+      expect(build_app.tap { |app| app.segredo_vence_em = '' }).to be_valid
+      expect(build_app.tap { |app| app.segredo_vence_em = '2028-02-30' }).not_to be_valid
+      expect(build_app.tap { |app| app.segredo_vence_em = 'amanhã' }).not_to be_valid
+    end
+  end
 end

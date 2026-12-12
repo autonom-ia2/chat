@@ -36,6 +36,9 @@ class AccountEmailOauthApp < ApplicationRecord
   # Apps single-tenant (AADSTS50194 no /common) cadastram o tenant aqui;
   # vazio = /common (apps multi-tenant), comportamento original.
   store_accessor :settings, :tenant_id
+  # D11 (#3793): o dia em que o segredo da Microsoft vence (AAAA-MM-DD), escolhido por quem cola a chave. A Microsoft só
+  # informa a validade com uma permissão de aplicativo que não pedimos. Vazio = não se sabe, e não há lembrete.
+  store_accessor :settings, :segredo_vence_em
 
   validates :provider, presence: true, inclusion: { in: PROVIDERS }
   validates :provider, uniqueness: { scope: :account_id }
@@ -43,8 +46,23 @@ class AccountEmailOauthApp < ApplicationRecord
   validates :client_id, presence: true
   validates :client_secret, presence: true
   validates :tenant_id, format: { with: TENANT_ID_FORMAT }, allow_blank: true
+  validate :data_de_vencimento_valida
 
   # Secret nunca em texto puro quando a instância tem criptografia configurada
   # (mesmo padrão de Channel::Email#imap_password).
   encrypts :client_secret if Chatwoot.encryption_configured?
+
+  def segredo_vence_em_data
+    Date.iso8601(segredo_vence_em) if segredo_vence_em.present?
+  rescue Date::Error
+    nil
+  end
+
+  private
+
+  def data_de_vencimento_valida
+    return if segredo_vence_em.blank? || segredo_vence_em_data
+
+    errors.add(:segredo_vence_em, :invalid)
+  end
 end

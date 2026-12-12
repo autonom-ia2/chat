@@ -942,8 +942,8 @@
     "controller": "api/v1/accounts/email_oauth_apps#destroy",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:33",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:34",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:42"
     ],
     "sem_corpo": true
   },
@@ -7169,6 +7169,7 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -7177,9 +7178,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:24",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:60",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:42"
     ],
     "sem_corpo": false
   },
@@ -28580,6 +28581,7 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -28588,9 +28590,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:24",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:60",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:42"
     ],
     "sem_corpo": false
   },

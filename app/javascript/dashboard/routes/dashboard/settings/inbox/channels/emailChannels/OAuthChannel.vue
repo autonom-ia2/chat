@@ -1,12 +1,14 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { addMonths, format, parseISO } from 'date-fns';
 
 import microsoftClient from 'dashboard/api/channel/microsoftClient';
 import googleClient from 'dashboard/api/channel/googleClient';
 import EmailOauthAppAPI from 'dashboard/api/channel/emailOauthApp';
 import SettingsSubPageHeader from '../../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 
 import { useAlert } from 'dashboard/composables';
 
@@ -34,7 +36,7 @@ const props = defineProps({
   },
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = key => t(`INBOX_MGMT.OAUTH_CREDENTIALS.${key}`);
 
@@ -48,13 +50,39 @@ const callbackUrl = ref('');
 const clientId = ref('');
 const clientSecret = ref('');
 const tenantId = ref('');
+// D11 (#3793): quantos meses vale o segredo que a pessoa acabou de criar no Azure ('' = não escolheu; 'nao_sei').
+const validade = ref('');
+const venceEmAtual = ref('');
 
 const isMicrosoft = computed(() => props.provider === 'microsoft');
+const MESES_DE_VALIDADE = [24, 18, 12, 6, 3];
+const opcoesDeValidade = computed(() => [
+  ...MESES_DE_VALIDADE.map(meses => ({
+    value: String(meses),
+    label: t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_MONTHS', { meses }),
+  })),
+  { value: 'nao_sei', label: tk('SECRET_EXPIRY_UNKNOWN') },
+]);
+// O segredo novo vale a partir de hoje: o dia em que ele vence, ou vazio se a pessoa não sabe.
+const segredoVenceEm = computed(() => {
+  if (!validade.value || validade.value === 'nao_sei') return '';
+  return format(addMonths(new Date(), Number(validade.value)), 'yyyy-MM-dd');
+});
+const venceEmAtualFormatado = computed(() =>
+  venceEmAtual.value
+    ? parseISO(venceEmAtual.value).toLocaleDateString(
+        String(locale.value).replace('_', '-')
+      )
+    : ''
+);
 const client = computed(() =>
   isMicrosoft.value ? microsoftClient : googleClient
 );
 const canSave = computed(
-  () => clientId.value.trim() !== '' && clientSecret.value.trim() !== ''
+  () =>
+    clientId.value.trim() !== '' &&
+    clientSecret.value.trim() !== '' &&
+    (!isMicrosoft.value || validade.value !== '')
 );
 
 const appRegistrationUrl = computed(() =>
@@ -76,6 +104,7 @@ onMounted(async () => {
     callbackUrl.value = data.callback_url;
     clientId.value = data.client_id || '';
     tenantId.value = data.tenant_id || '';
+    venceEmAtual.value = data.segredo_vence_em || '';
   } catch (error) {
     configured.value = false;
   } finally {
@@ -100,10 +129,13 @@ const saveCredentials = async () => {
       clientId: clientId.value.trim(),
       clientSecret: clientSecret.value.trim(),
       tenantId: isMicrosoft.value ? tenantId.value.trim() : undefined,
+      segredoVenceEm: isMicrosoft.value ? segredoVenceEm.value : undefined,
     });
     configured.value = true;
     source.value = 'account';
     clientSecret.value = '';
+    venceEmAtual.value = segredoVenceEm.value;
+    validade.value = '';
   } catch (error) {
     useAlert(tk('SAVE_ERROR'));
   } finally {
@@ -201,6 +233,35 @@ const requestAuthorization = async () => {
               :placeholder="tk('CLIENT_SECRET_PH')"
             />
           </label>
+
+          <div v-if="isMicrosoft" class="flex flex-col gap-1">
+            <label
+              for="oauth-validade-do-segredo"
+              class="text-sm font-medium text-n-slate-12"
+            >
+              {{ tk('SECRET_EXPIRY') }}
+            </label>
+            <ChoiceSelect
+              v-model="validade"
+              trigger-id="oauth-validade-do-segredo"
+              :aria-label="tk('SECRET_EXPIRY')"
+              described-by="oauth-validade-do-segredo-ajuda"
+              :options="opcoesDeValidade"
+              :placeholder="tk('SECRET_EXPIRY_PH')"
+            />
+            <span
+              id="oauth-validade-do-segredo-ajuda"
+              class="text-xs text-n-slate-11"
+            >
+              {{
+                venceEmAtualFormatado
+                  ? t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_CURRENT', {
+                      data: venceEmAtualFormatado,
+                    })
+                  : tk('SECRET_EXPIRY_HINT')
+              }}
+            </span>
+          </div>
 
           <label v-if="isMicrosoft">
             {{ tk('TENANT_ID_MICROSOFT') }}

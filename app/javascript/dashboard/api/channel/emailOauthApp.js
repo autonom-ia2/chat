@@ -11,12 +11,16 @@ class EmailOauthAppAPI extends ApiClient {
     return axios.get(`${this.url}/${provider}`);
   }
 
-  update(provider, { clientId, clientSecret, redirectUri, tenantId }) {
+  update(
+    provider,
+    { clientId, clientSecret, redirectUri, tenantId, segredoVenceEm }
+  ) {
     return axios.put(`${this.url}/${provider}`, {
       client_id: clientId,
       client_secret: clientSecret,
       redirect_uri: redirectUri,
       tenant_id: tenantId,
+      segredo_vence_em: segredoVenceEm,
     });
   }
 }

@@ -45,6 +45,10 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
+  def segredo_do_email_vencendo(vence_em, dias)
+    I18n.with_locale(@locale) { t('segredo_do_email_vencendo', count: dias, data: I18n.l(vence_em)) }
+  end
+
   # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.
   def whatsapp_proxy(codigo, detalhes)
     I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes) }

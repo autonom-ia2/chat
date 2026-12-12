@@ -158,3 +158,95 @@ describe('OAuthChannel onboarding redesign', () => {
     expect(wrapper.find('aside').exists()).toBe(true);
   });
 });
+
+// D11 (#3793): a validade do segredo da Microsoft vai junto com a chave, para o lembrete de 30 e 7 dias.
+describe('OAuthChannel secret expiry', () => {
+  const ChoiceSelectStub = {
+    name: 'ChoiceSelect',
+    props: ['modelValue', 'options'],
+    emits: ['update:modelValue'],
+    template: '<div class="choice-select-stub" />',
+  };
+
+  const montarComEscolha = provider =>
+    mount(OAuthChannel, {
+      props: {
+        provider,
+        title: 'Connect',
+        description: 'desc',
+        submitButtonText: 'Sign in',
+        errorMessage: 'error',
+      },
+      global: { stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub } },
+    });
+
+  const preencher = async wrapper => {
+    const [id, segredo] = wrapper.findAll('input:not([readonly])');
+    await id.setValue('abc');
+    await segredo.setValue('s3gr3d0');
+  };
+
+  it('asks how long the Microsoft secret lasts before saving and sends the expiry date', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await preencher(wrapper);
+
+    await wrapper.find('form').trigger('submit');
+    expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
+
+    const escolha = wrapper.findComponent(ChoiceSelectStub);
+    expect(escolha.props('options').map(o => o.value)).toEqual([
+      '24',
+      '18',
+      '12',
+      '6',
+      '3',
+      'nao_sei',
+    ]);
+    await escolha.vm.$emit('update:modelValue', '24');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    const esperado = new Date();
+    esperado.setMonth(esperado.getMonth() + 24);
+    const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
+    expect(dados.segredoVenceEm).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dados.segredoVenceEm.slice(0, 7)).toBe(
+      `${esperado.getFullYear()}-${String(esperado.getMonth() + 1).padStart(2, '0')}`
+    );
+  });
+
+  it('saves without a date when the person does not know', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await preencher(wrapper);
+
+    await wrapper
+      .findComponent(ChoiceSelectStub)
+      .vm.$emit('update:modelValue', 'nao_sei');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(EmailOauthAppAPI.update.mock.calls[0][1].segredoVenceEm).toBe('');
+  });
+
+  it('does not ask for an expiry for Google', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('google');
+    await flushPromises();
+    await preencher(wrapper);
+
+    expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(EmailOauthAppAPI.update.mock.calls[0][1].segredoVenceEm).toBe(
+      undefined
+    );
+  });
+});

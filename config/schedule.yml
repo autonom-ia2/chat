@@ -423,6 +423,12 @@ crm_meta_ads_whatsapp_summary_job:
   queue: scheduled_jobs
   args: ['summary']
 
+# D11 (#3793): lembrete de que o segredo da chave da Microsoft vai vencer (30 e 7 dias antes), às 8h30 de Brasília.
+email_oauth_aviso_de_vencimento_job:
+  cron: '30 11 * * *'
+  class: 'EmailOauth::AvisoDeVencimentoJob'
+  queue: scheduled_jobs
+
 # Anúncios da Meta F4b (#1100): alerta de anúncio que gastou hoje sem trazer conversa, às 16h30 de Brasília
 # (19:30 UTC). Só conexões que ligaram o alerta; no máximo um por dia.
 crm_meta_ads_whatsapp_alert_job:

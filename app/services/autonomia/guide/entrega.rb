@@ -53,6 +53,18 @@ class Autonomia::Guide::Entrega
     end
   end
 
+  # D11 (#3793): o segredo da chave da Microsoft que conecta os e-mails da conta vence logo. 30 dias antes avisa; 7 dias
+  # antes é urgente (sino e push). A `chave` leva a data e o marco: cada marco sai uma vez por segredo, e um segredo
+  # novo (outra data) volta a avisar.
+  def segredo_do_email_vencendo!(app, vence_em, marco)
+    dias = (vence_em - @agora.to_date).to_i
+    administradores.find_each do |user|
+      entregar(user, chave: "segredo_do_email:#{user.id}:#{app.id}:#{vence_em.iso8601}:#{marco}",
+                     gravidade: marco <= 7 ? AVISO::URGENTE : 'agir',
+                     sinal: { 'email_oauth_app_id' => app.id }, texto: @texto.segredo_do_email_vencendo(vence_em, dias))
+    end
+  end
+
   # O WhatsApp avisou que o número está perto (ou no) limite de conversas novas (chat#1067).
   # Uma vez por estado e ciclo; urgente só no bloqueio.
   def whatsapp_api_limite!(inbox, estado, inicio_ciclo, fim_ciclo)
