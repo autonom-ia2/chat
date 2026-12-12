@@ -97,7 +97,7 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
 
       ligacoes = ligacoes_na_lista['ligacoes']
 
-      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques pronta porta_oficial])
+      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques pronta porta_oficial porta_fora])
       expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false, 'sotaques' => nil, 'pronta' => true,
                                   'porta_oficial' => false)
     end
