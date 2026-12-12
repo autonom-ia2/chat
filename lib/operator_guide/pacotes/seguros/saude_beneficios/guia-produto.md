@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (325 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (326 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -1642,6 +1642,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: credenciais do provedor escolhido; para WhatsApp API, numero em formato `55DDNNNNNNNNN`; para Instagram, conta/authorization da Meta; para email, conta Google/Microsoft ou endereco para encaminhamento; para site, dominio do site; para Telegram, token do bot; para API, webhook opcional.
 - passos: 1. Abra Nova caixa e escolha o canal; 2. Para WhatsApp oficial, escolha Cloud/Twilio e siga a autorizacao ou configuracao manual; 3. Para WhatsApp API, informe modo humano ou IA, nome da caixa e telefone; 4. Para Instagram, autorize o perfil; para email, escolha Google, Microsoft ou encaminhamento; 5. Para site, Telegram ou API, preencha os campos do canal; 6. Adicione agentes e finalize o wizard.
 - gotchas: `settings_inboxes_page_channel` precisa do `sub_page` correto; WhatsApp API nesta fork e o conector WAHA, nao a campanha WhatsApp API; Instagram fica desabilitado se o app id nao estiver configurado; email via Google/Microsoft pode exigir credenciais OAuth; o passo de agentes usa `settings_inboxes_add_agents` e o final usa `settings_inbox_finish`.
+- nav_target: `settings_inbox_new`
+
+### Trocar o segredo da chave da Microsoft antes de vencer
+- intent: A chave da Microsoft vai vencer, o que eu faço?; Como troco o segredo do Azure?; O aviso disse que a chave do e-mail vence, como renovo?; Meu e-mail da Microsoft parou e o motivo é a chave
+- onde_fica: No menu novo: Configurações > Canais de atendimento > Novo canal > E-mail > Microsoft > Editar credenciais. No menu antigo: Configuracoes > Caixas de entrada > Nova caixa > E-mail > Microsoft > Editar credenciais
+- rota: `settings_inbox_new` - `/app/accounts/:accountId/settings/inboxes/new`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_manage`
+- perfil: `administrator` ou funcao personalizada com `integration_manage` troca a chave. `agent` nao troca; diga para pedir a quem administra a conta.
+- pre_requisitos: acesso ao portal do Azure (Microsoft Entra) da empresa, no aplicativo que a conta usa para o e-mail.
+- passos: 1. No portal do Azure, abra Registros de aplicativo e o aplicativo da conta; 2. Em Certificados e segredos, toque em Novo segredo do cliente, escolha 24 meses (o maximo) e copie o Valor na hora (ele some depois); 3. No painel, abra Novo canal > E-mail > Microsoft e toque em Editar credenciais; 4. Cole o Valor em Segredo do cliente, escolha em Quando este segredo vence? o mesmo prazo do Azure e toque em Salvar e continuar. As caixas de e-mail da Microsoft continuam funcionando sem entrar de novo.
+- gotchas: o painel avisa 30 e 7 dias antes de vencer, pelo Guia e, perto do fim, no sino; se a data nao foi informada ("Nao sei"), nao ha lembrete e a caixa so avisa quando o segredo ja venceu e o e-mail parou; o segredo antigo pode ser apagado no Azure depois que o novo estiver salvo; o ID do aplicativo e o ID do diretorio nao mudam.
 - nav_target: `settings_inbox_new`
 
 ### Usar o proprio Guia da Plataforma
