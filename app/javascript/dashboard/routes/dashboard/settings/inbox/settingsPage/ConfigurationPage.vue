@@ -10,6 +10,7 @@ import inboxMixin from 'shared/mixins/inboxMixin';
 import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFieldSection.vue';
 import SettingsToggleSection from 'dashboard/components-next/Settings/SettingsToggleSection.vue';
 import SettingsAccordion from 'dashboard/components-next/Settings/SettingsAccordion.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ImapSettings from '../ImapSettings.vue';
 import SmtpSettings from '../SmtpSettings.vue';
 import EmailCampaignDomainSettings from '../components/EmailCampaignDomainSettings.vue';
@@ -26,6 +27,7 @@ import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
 
 export default {
   components: {
+    Checkbox,
     SettingsFieldSection,
     SettingsToggleSection,
     SettingsAccordion,
@@ -429,17 +431,12 @@ export default {
       :label="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_MANDATORY_VERIFICATION')"
       :help-text="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_MANDATORY_DESCRIPTION')"
     >
-      <div class="flex gap-2 items-center">
-        <input
-          id="hmacMandatory"
-          v-model="hmacMandatory"
-          type="checkbox"
-          @change="handleHmacFlag"
-        />
-        <label for="hmacMandatory" class="text-body-main text-n-slate-12">
-          {{ $t('INBOX_MGMT.EDIT.ENABLE_HMAC.LABEL') }}
-        </label>
-      </div>
+      <label
+        class="flex items-center gap-3 cursor-pointer min-h-11 w-fit text-body-main text-n-slate-12"
+      >
+        <Checkbox v-model="hmacMandatory" @change="handleHmacFlag" />
+        {{ $t('INBOX_MGMT.EDIT.ENABLE_HMAC.LABEL') }}
+      </label>
     </SettingsFieldSection>
     <SettingsToggleSection
       v-if="whatsappApiCampaignsEnabled"

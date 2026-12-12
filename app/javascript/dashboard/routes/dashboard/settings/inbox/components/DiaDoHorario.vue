@@ -18,6 +18,8 @@ const props = defineProps({
   // { dia: 0..6, ligado, diaTodo, abre: 'HH:MM', fecha: 'HH:MM' }
   modelValue: { type: Object, required: true },
   desabilitado: { type: Boolean, default: false },
+  // O selo com o total de horas ("9h"). O cartão do canal (#3669) tira: ao lado de "09:00", lê-se "abre às 9h".
+  mostrarTotal: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -52,7 +54,7 @@ const total = computed(() => {
 <template>
   <div
     data-dia
-    class="grid gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[11rem_minmax(0,1fr)_4rem] md:items-center"
+    class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[11rem_minmax(0,1fr)_4rem]"
   >
     <label
       class="flex items-center gap-3 cursor-pointer min-h-11 w-fit text-body-main font-medium text-n-slate-12"
@@ -65,10 +67,13 @@ const total = computed(() => {
       {{ nomeDoDia }}
     </label>
 
-    <div v-if="modelValue.ligado" class="flex flex-col gap-1.5 min-w-0">
+    <div
+      v-if="modelValue.ligado"
+      class="flex flex-col order-3 col-span-2 gap-1.5 min-w-0 md:order-none md:col-span-1"
+    >
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <label
-          class="flex items-center gap-2 cursor-pointer min-h-11 text-body-main text-n-slate-12"
+          class="flex items-center order-2 gap-2 cursor-pointer min-h-11 text-body-main text-n-slate-12 md:order-none"
         >
           <Checkbox
             :model-value="modelValue.diaTodo"
@@ -77,7 +82,7 @@ const total = computed(() => {
           />
           {{ t(`${NS}.DIA_TODO`) }}
         </label>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center order-1 gap-2 md:order-none">
           <div class="w-28">
             <ChoiceSelect
               :model-value="modelValue.abre"
@@ -107,14 +112,17 @@ const total = computed(() => {
         {{ t(`${NS}.ERRO_HORAS`) }}
       </p>
     </div>
-    <span v-else class="text-body-main text-n-slate-11">
+    <span
+      v-else
+      class="justify-self-end text-body-main text-n-slate-11 md:justify-self-start"
+    >
       {{ t(`${NS}.FECHADO`) }}
     </span>
 
     <span
-      v-if="modelValue.ligado && valido"
+      v-if="mostrarTotal && modelValue.ligado && valido"
       data-total
-      class="justify-self-start md:justify-self-end px-2 py-1 rounded-lg whitespace-nowrap text-label-small bg-n-blue-3 text-n-blue-11"
+      class="justify-self-end px-2 py-1 rounded-lg whitespace-nowrap text-label-small bg-n-blue-3 text-n-blue-11"
     >
       {{ total }}
     </span>
