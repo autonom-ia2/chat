@@ -141,3 +141,36 @@ describe('FalasAoVivo: o resumo das falas que não saiu tem caminho', () => {
     expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
   });
 });
+
+// #3759: com o resumo pronto, o que foi dito fica recolhido atrás de "Ver tudo o que foi dito", como na ligação gravada.
+describe('FalasAoVivo: com o resumo pronto, as falas ficam recolhidas', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  const PRONTO = {
+    estado: 'pronto',
+    quis: 'Seguro viagem',
+    combinado: 'Proposta',
+  };
+
+  it('mostra o resumo e "Ver tudo o que foi dito"; o toque abre e fecha as falas', async () => {
+    const falas = montar(PRONTO);
+    const botao = falas.find('[data-ver-o-que-foi-dito]');
+
+    expect(falas.find('[data-resumo-das-falas]').exists()).toBe(true);
+    expect(botao.text()).toBe(GRAVACAO.VER_FALAS);
+    expect(botao.attributes('aria-expanded')).toBe('false');
+    expect(falas.text()).not.toContain('Quero cotar o seguro.');
+
+    await botao.trigger('click');
+    expect(botao.text()).toBe(GRAVACAO.ESCONDER_FALAS);
+    expect(botao.attributes('aria-expanded')).toBe('true');
+    expect(falas.text()).toContain('Quero cotar o seguro.');
+  });
+
+  it('sem o resumo pronto, as falas continuam abertas, com "Tudo o que foi dito"', () => {
+    const falas = montar({ estado: 'fazendo' });
+
+    expect(falas.find('[data-ver-o-que-foi-dito]').exists()).toBe(false);
+    expect(falas.text()).toContain(CONVERSA.TUDO_O_QUE_FOI_DITO);
+    expect(falas.text()).toContain('Quero cotar o seguro.');
+  });
+});

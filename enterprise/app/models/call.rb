@@ -70,14 +70,14 @@ class Call < ApplicationRecord
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
 
-  validates :provider_call_id, presence: true
-  validates :provider, presence: true
-  validates :direction, presence: true
+  validates :provider_call_id, :provider, :direction, presence: true
 
   after_update_commit :cancel_phone_ring, if: :ring_just_ended?
   include Concerns::CallAssignmentHold
   # #3637: a ligação feita que o cliente atendeu conta como a última interação dele.
   include Concerns::CallInteracaoDoContato
+  # #3759: a ligação da API oficial atendida tira a conversa de "Esperando há…".
+  include Concerns::CallAtendidaNaoEspera
   # Out-of-order webhooks can create and end a call in the same transaction.
   after_commit :notify_missed_call, on: %i[create update], if: :missed_just_now?
   validates :status, presence: true, inclusion: { in: STATUSES }
@@ -265,7 +265,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }.merge(gravacao_e_resumo)
+    }.merge(gravacao_e_resumo).merge({ agente_ia_nome: agente_ia_da_porta }.compact)
   end
 
   # Push delivery can record devices after this instance is loaded.

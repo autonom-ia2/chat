@@ -99,14 +99,36 @@ const ligacaoDeSaida = (chamada, enviada) => {
   return enviada;
 };
 
+// #3759: a ligação da API oficial que a agente de IA atendeu pela porta. Como na WAHA: o selo, "Atendida por Bia", a
+// duração e as falas com o resumo ("Tudo o que foi dito"). Só a encerrada chega aqui.
+const daAgenteIaNaCloud = chamada => {
+  if (!chamada?.agenteIaNome) return {};
+  return {
+    agenteIa: true,
+    encerrada: true,
+    agente: chamada.agenteIaNome,
+    duracao: Number.isFinite(chamada.durationSeconds)
+      ? chamada.durationSeconds
+      : null,
+    callId: chamada.providerCallId || '',
+  };
+};
+
+// A agente conversou (duração > 0): atendida, mesmo que a Meta tenha encerrado com motivo de falha (`failed`).
+const conversouComAAgente = chamada =>
+  Boolean(chamada?.agenteIaNome) && chamada.durationSeconds > 0;
+
 export const resumoDaLigacaoDaCloud = (chamada, enviada) => {
-  const resultado = ENCERRADAS[chamada?.status];
+  const resultado = conversouComAAgente(chamada)
+    ? 'accepted'
+    : ENCERRADAS[chamada?.status];
   if (!resultado) return null;
   return {
     resultado,
     video: false,
     quando: null,
     deSaida: ligacaoDeSaida(chamada, enviada),
+    ...daAgenteIaNaCloud(chamada),
   };
 };
 
