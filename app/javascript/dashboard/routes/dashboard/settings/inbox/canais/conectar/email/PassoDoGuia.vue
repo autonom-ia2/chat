@@ -29,6 +29,10 @@ const props = defineProps({
   email: { type: String, default: '' },
   motivoDaAjuda: { type: String, default: 'PASSO' },
   semAjuda: { type: Boolean, default: false },
+  // O resumo do guia (g0, m0): marcadores, sem número, para não competir com a contagem das partes.
+  marcadores: { type: Boolean, default: false },
+  // A pergunta do rodapé de ajuda. Vazio: "Não é você quem cria, ou travou?".
+  perguntaDaAjuda: { type: String, default: '' },
 });
 const emit = defineEmits(['feito', 'anterior']);
 
@@ -90,7 +94,7 @@ const contagem = computed(() =>
     <header class="flex flex-col gap-2">
       <p
         data-onde-estou
-        class="flex items-center gap-2 m-0 text-sm font-semibold tracking-wide uppercase text-n-slate-11"
+        class="flex items-center gap-2 m-0 text-sm font-semibold text-n-slate-11"
       >
         <span class="i-lucide-key-round size-4 shrink-0" aria-hidden="true" />
         {{ rotulo }}
@@ -111,7 +115,11 @@ const contagem = computed(() =>
 
     <slot name="antes" />
 
-    <ol v-if="itens.length" class="flex flex-col gap-5 p-0 m-0 list-none">
+    <ol
+      v-if="itens.length"
+      class="flex flex-col p-0 m-0 list-none"
+      :class="marcadores ? 'gap-3' : 'gap-5'"
+    >
       <li
         v-for="(item, indice) in itens"
         :key="indice"
@@ -119,12 +127,21 @@ const contagem = computed(() =>
         class="flex gap-4"
       >
         <span
+          v-if="marcadores"
+          class="mt-2.5 ms-2 rounded-full shrink-0 size-2 bg-n-slate-10"
+          aria-hidden="true"
+        />
+        <span
+          v-else
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
           aria-hidden="true"
         >
           {{ indice + 1 }}
         </span>
-        <div class="flex flex-col flex-1 min-w-0 gap-3 pt-1">
+        <div
+          class="flex flex-col flex-1 min-w-0 gap-3"
+          :class="marcadores ? '' : 'pt-1'"
+        >
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
             {{ item.texto }}
           </p>
@@ -170,7 +187,7 @@ const contagem = computed(() =>
         v-if="feito"
         data-feito
         seta
-        class="sm:ms-auto"
+        :class="anterior ? 'sm:ms-auto' : ''"
         :carregando="carregando"
         :rotulo="feito"
         @click="emit('feito')"
@@ -184,7 +201,7 @@ const contagem = computed(() =>
       class="flex flex-col gap-1 pt-4 border-t border-n-weak sm:flex-row sm:items-center sm:gap-3"
     >
       <span class="text-base text-n-slate-11">
-        {{ $t('CONECTAR_EMAIL.GUIA.NAO_E_VOCE') }}
+        {{ perguntaDaAjuda || $t('CONECTAR_EMAIL.GUIA.NAO_E_VOCE') }}
       </span>
       <AjudaDoEmail
         discreto

@@ -7,6 +7,8 @@ import { linkDoWhatsapp } from './emailDaJornada';
 
 const props = defineProps({
   texto: { type: String, required: true },
+  // O que a prévia mostra, quando o texto inteiro não cabe bem nela (um link longo). Vazio: o próprio texto.
+  previa: { type: String, default: '' },
 });
 
 const copiado = ref('');
@@ -47,7 +49,7 @@ const BOTAO =
         data-texto-do-pedido
         class="m-0 text-base leading-relaxed whitespace-pre-line break-words text-n-slate-12"
       >
-        {{ texto }}
+        {{ previa || texto }}
       </p>
     </figure>
     <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

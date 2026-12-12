@@ -6,11 +6,15 @@ import { useI18n } from 'vue-i18n';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
+import PedidoPronto from './PedidoPronto.vue';
 import { useContextoDoEmail } from './contexto';
 
 const props = defineProps({
   rotulo: { type: String, default: '' },
   extra: { type: Object, default: () => ({}) },
+  // Quando o entrar não é o passo principal da tela: botão de contorno, ou só um link.
+  secundario: { type: Boolean, default: false },
+  link: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -25,6 +29,19 @@ const texto = computed(
 );
 const entrar = () =>
   ctx.entrar(ctx.provedor.value, ctx.email.value, props.extra);
+const doProvedor = computed(() =>
+  microsoft.value
+    ? t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DA_MICROSOFT')
+    : t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DO_GOOGLE')
+);
+// O pedido pronto para quem administra a conta criar a chave.
+const pedido = computed(() =>
+  t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.PEDIDO', {
+    marca: ctx.marca.value,
+    doProvedor: doProvedor.value,
+    email: ctx.email.value,
+  })
+);
 
 // A conta não tem a chave e a pessoa pode criá-la: o guia começa.
 watch(ctx.problema, problema => {
@@ -35,9 +52,21 @@ watch(ctx.problema, problema => {
 
 <template>
   <div data-botao-de-entrar class="flex flex-col gap-3">
-    <div class="flex flex-col sm:flex-row">
+    <div v-if="link">
+      <button
+        type="button"
+        data-entrar
+        :disabled="ctx.entrando.value"
+        class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="entrar"
+      >
+        {{ texto }}
+      </button>
+    </div>
+    <div v-else class="flex flex-col sm:flex-row">
       <BotaoDaJornada
         data-entrar
+        :secundario="secundario"
         :icone="microsoft ? 'i-woot-outlook' : 'i-woot-gmail'"
         :carregando="ctx.entrando.value"
         :rotulo="texto"
@@ -69,15 +98,19 @@ watch(ctx.problema, problema => {
       :titulo="$t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TITULO')"
       :texto="
         $t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TEXTO', {
-          doProvedor: microsoft
-            ? $t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DA_MICROSOFT')
-            : $t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DO_GOOGLE'),
+          doProvedor,
           quem: ctx.quemAdministra.value,
         })
       "
     >
+      <PedidoPronto :texto="pedido" />
       <template #acoes>
-        <AjudaDoEmail motivo="CHAVE" :email="ctx.email.value" :passo="texto" />
+        <AjudaDoEmail
+          discreto
+          motivo="CHAVE"
+          :email="ctx.email.value"
+          :passo="texto"
+        />
       </template>
     </AvisoDaJornada>
   </div>

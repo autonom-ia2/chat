@@ -36,7 +36,7 @@ const configuracoes = computed(() => ({
   <MolduraDaJornada
     :passo="semEquipe ? 3 : 4"
     email
-    :titulo="tp('TITULO')"
+    :titulo="semEquipe ? tp('TITULO_SEM_EQUIPE') : tp('TITULO')"
     :pendentes="semEquipe ? [2] : []"
   >
     <template #apoio>
@@ -125,7 +125,7 @@ const configuracoes = computed(() => ({
         </p>
         <ul class="grid grid-cols-1 gap-3 p-0 m-0 list-none sm:grid-cols-2">
           <li
-            class="flex items-start gap-3 p-4 rounded-2xl bg-n-alpha-1"
+            class="flex items-start gap-3 p-4 rounded-2xl ring-1 ring-inset ring-n-weak"
             data-teste
           >
             <span
@@ -159,6 +159,10 @@ const configuracoes = computed(() => ({
                   tp('AJUSTAR.TEXTO')
                 }}</span>
               </span>
+              <span
+                class="i-lucide-chevron-right size-5 shrink-0 ms-auto text-n-slate-11 mt-0.5 rtl:rotate-180"
+                aria-hidden="true"
+              />
             </router-link>
           </li>
         </ul>

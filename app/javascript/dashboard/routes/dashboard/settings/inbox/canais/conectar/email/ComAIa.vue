@@ -107,7 +107,7 @@ const SUBLINHADO =
     v-if="passo !== 'x1'"
     data-com-a-ia
     :rotulo="rotulo"
-    :titulo="$t('CONECTAR_EMAIL.IA.TITULO')"
+    :titulo="$t('CONECTAR_EMAIL.IA.CARTAO')"
     :texto="$t('CONECTAR_EMAIL.IA.TEXTO')"
     :email="ctx.email.value"
     motivo-da-ajuda="CHAVE"
@@ -222,6 +222,7 @@ const SUBLINHADO =
           <div class="flex flex-col sm:flex-row">
             <BotaoDaJornada
               data-colar
+              secundario
               seta
               :rotulo="
                 microsoft

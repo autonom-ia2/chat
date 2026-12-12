@@ -153,7 +153,18 @@ const quemAdministra = computed(() => {
 const marca = computed(() => installationName.value || '');
 const app = computed(() => nomeDoApp(marca.value));
 
+// "Usar outro e-mail": a pergunta volta vazia.
+const outroEmail = () => {
+  pedido += 1;
+  buscando.value = false;
+  email.value = '';
+  descoberta.value = null;
+  guardar();
+  ir('');
+};
+
 provide(CONTEXTO_DO_EMAIL, {
+  outroEmail,
   email,
   descoberta,
   provedor,
@@ -223,10 +234,24 @@ const TITULOS = {
   microsoft: 'CONECTAR_EMAIL.M0.TITULO_TELA',
   ia: 'CONECTAR_EMAIL.IA.TITULO',
 };
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-const titulo = computed(() =>
-  t(TITULOS[tela.value] || 'CONECTAR_EMAIL.TITULO')
-);
+// O título acompanha onde a pessoa está: com a chave salva, o que falta é entrar; na volta sem conexão, o que houve.
+const DO_PASSO = {
+  g6: 'G6',
+  m4: 'M4',
+  aprovado: 'APROVADO',
+  ge2: 'AJUSTE_GOOGLE',
+  ge7: 'AJUSTE_GOOGLE',
+  me3: 'AJUSTE_MICROSOFT',
+  erro: 'ERRO',
+  voltou: 'ERRO',
+};
+const titulo = computed(() => {
+  const doPasso = DO_PASSO[passo.value];
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (doPasso) return t(`CONECTAR_EMAIL.TITULO_DO_PASSO.${doPasso}`);
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(TITULOS[tela.value] || 'CONECTAR_EMAIL.TITULO');
+});
 </script>
 
 <template>

@@ -208,6 +208,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :titulo="tg(pessoal ? 'G0.TITULO_PESSOAL' : 'G0.TITULO')"
     :texto="tg(pessoal ? 'G0.TEXTO_PESSOAL' : 'G0.TEXTO')"
     :itens="resumo.map(texto => ({ texto }))"
+    marcadores
     :feito="$t('CONECTAR_EMAIL.GUIA.COMECAR')"
     :email="email"
     @feito="ir('g1')"
@@ -389,6 +390,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :texto="tg('G6.TEXTO')"
     :email="email"
     motivo-da-ajuda="LOGIN"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
   >
     <AvisoDaJornada
       v-if="pessoal"
@@ -411,6 +413,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :itens="itensDoPasso"
     :email="email"
     motivo-da-ajuda="LOGIN"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
   >
     <p class="m-0 text-base font-semibold text-n-slate-12">
       {{ tg('GE2.SALVOU') }}

@@ -11,6 +11,7 @@ import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
+import PedidoPronto from './PedidoPronto.vue';
 import { useContextoDoEmail } from './contexto';
 import { errosDaPaginaDoProvedor } from './emailDaJornada';
 
@@ -63,9 +64,8 @@ const entrarDeNovo = computed(() =>
     'falhou',
   ].includes(props.motivo)
 );
-const tom = computed(() =>
-  ['em_outra_conta', 'so_admin'].includes(props.motivo) ? 'rubi' : 'ambar'
-);
+// Nada aqui é culpa da pessoa: o aviso é âmbar, sem o vermelho de erro.
+const tom = 'ambar';
 
 const caixa = computed(() => Number(route.query.caixa) || null);
 const caminhoDaCaixa = computed(() =>
@@ -161,7 +161,7 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
             tl('LOGIN.FALTOU_PERMISSAO.CAIXINHA')
           }}</span>
           <span
-            class="px-2 py-0.5 text-xs font-semibold uppercase rounded-full bg-n-amber-4 text-n-amber-11"
+            class="px-2 py-0.5 text-xs font-semibold rounded-full bg-n-amber-4 text-n-amber-11"
           >
             {{ tl('LOGIN.FALTOU_PERMISSAO.MARQUE') }}
           </span>
@@ -175,14 +175,17 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
       </AvisoDaJornada>
 
       <BotaoDeEntrar v-if="entrarDeNovo" :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
-      <div v-else-if="motivo === 'so_admin'" class="flex flex-col sm:flex-row">
-        <BotaoDaJornada
-          secundario
-          seta
-          :para="caminhoDaCaixa"
-          :rotulo="tl('LOGIN.SO_ADMIN.VER')"
-        />
-      </div>
+      <template v-else-if="motivo === 'so_admin'">
+        <PedidoPronto :texto="tl('LOGIN.SO_ADMIN.PEDIDO')" />
+        <div class="flex flex-col sm:flex-row">
+          <BotaoDaJornada
+            secundario
+            seta
+            :para="caminhoDaCaixa"
+            :rotulo="tl('LOGIN.SO_ADMIN.VER')"
+          />
+        </div>
+      </template>
       <div
         v-else-if="motivo === 'segredo_vencido'"
         class="flex flex-col sm:flex-row"
@@ -190,7 +193,7 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         <BotaoDaJornada
           seta
           icone="i-lucide-key-round"
-          :rotulo="tl('M3.TITULO')"
+          :rotulo="tl('LOGIN.SEGREDO_VENCIDO.BOTAO')"
           @click="ctx.ir('m3')"
         />
       </div>
@@ -210,6 +213,16 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         :passo="titulo"
         :erro="erro"
       />
+      <div v-if="motivo === 'em_outra_conta'">
+        <button
+          type="button"
+          data-outro-email
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ctx.outroEmail()"
+        >
+          {{ tl('EM_OUTRA_CONTA.OUTRO_EMAIL') }}
+        </button>
+      </div>
     </template>
   </section>
 </template>

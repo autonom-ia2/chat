@@ -56,5 +56,19 @@ const OPCOES = [
         </button>
       </li>
     </ul>
+    <div>
+      <button
+        type="button"
+        data-voltar-ao-email
+        class="inline-flex items-center gap-1.5 px-1 text-base font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="ctx.ir('')"
+      >
+        <span
+          class="i-lucide-arrow-left size-4 rtl:rotate-180"
+          aria-hidden="true"
+        />
+        {{ $t('CONECTAR_EMAIL.ONDE.VOLTAR') }}
+      </button>
+    </div>
   </section>
 </template>

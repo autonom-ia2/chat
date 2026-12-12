@@ -121,7 +121,8 @@ const caminhoDaCaixa = computed(() => ({
       <BotaoDaJornada
         data-continuar
         tipo="submit"
-        seta
+        :secundario="comResultado"
+        :seta="!comResultado"
         class="sm:mt-7"
         :carregando="buscando"
         :rotulo="$t('CONECTAR_EMAIL.PERGUNTA.CONTINUAR')"

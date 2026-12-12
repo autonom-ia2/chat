@@ -2,8 +2,8 @@
   "CONECTAR_EMAIL": {
     "ROTULO": "Email",
     "TITULO": "Let's connect your email",
-    "APOIO": "It takes a minute. Customer emails arrive here and replies go out from your address.",
-    "APOIO_SEM_CHAVE": "The first time takes about 10 minutes: we guide every click.",
+    "APOIO": "Customer emails arrive here and your replies go out from your address.",
+    "APOIO_SEM_CHAVE": "The key is the permission that lets {marca} read and reply to your email. The first time takes about 10 minutes on a computer, and we show you every click.",
     "CARREGANDO": "Opening…",
     "PERGUNTA": {
       "TITULO": "Which email do customers use to reach you?",
@@ -64,11 +64,12 @@
     "OUTLOOK_PESSOAL": {
       "PROVEDOR": "This is a personal Outlook",
       "TEXTO": "A personal Microsoft account has nowhere to create the key, and the password no longer works for this.",
-      "AINDA_NAO": "A personal Outlook can't be connected here yet. Our team helps find the best path for your case."
+      "AINDA_NAO": "A personal Outlook can't be connected here yet. Our team helps find the best path for your case.",
+      "BOTAO": "Ask the team to connect it"
     },
     "SENHA": {
       "PROVEDOR": "Your email is with {nome}",
-      "PROVEDOR_TEXTO": "We already know everything about it. Only the password is missing.",
+      "PROVEDOR_TEXTO": "We have the rest. Only the password is missing.",
       "SITE": "Your email lives on your website's server",
       "SITE_TEXTO": "We found its address. With the password, we test and connect.",
       "CAMPO": "Password for this email",
@@ -95,15 +96,25 @@
         "SERVIDOR": "Server",
         "PORTA": "Port",
         "LOGIN": "Login: the full email and the password above, with SSL/TLS security."
+      },
+      "AVISO_KINGHOST": {
+        "TITULO": "Before connecting: turn on international SMTP",
+        "TEXTO": "In the KingHost panel, turn on \"international SMTP\". It is a one-time step, and without it sending is refused."
       }
     },
     "SENHA_DE_APP": {
       "TITULO": "{nome} asks for an app-only password",
-      "TEXTO": "Your normal password doesn't work outside the {nome} website. Create an app password for {marca} and paste it here.",
-      "PASSO_A": "Open the security section of your {nome} account.",
+      "TEXTO": "Your normal password doesn't work here. Create an app password named {app} and paste it below.",
+      "PASSO_A": "Open your account's security page.",
       "PASSO_B": "Create an app password named {app} and copy the password that shows up.",
-      "ABRIR": "Open {nome}",
-      "CAMPO": "Paste the app password here"
+      "ABRIR": "Open the security page",
+      "CAMPO": "Paste the app password here",
+      "DICA": "It's the new password created for apps, not the one you use to sign in.",
+      "RECUSOU": {
+        "TITULO": "This app password wasn't accepted",
+        "ITEM_1": "Create another app password and paste it here.",
+        "ITEM_2": "Your normal password won't work: only an app password."
+      }
     },
     "REPASSA": {
       "PROVEDOR": "This address only forwards email",
@@ -111,7 +122,8 @@
       "CAMPO": "Which email does it forward to?",
       "DICA": "You see it where you read the emails sent to {email}.",
       "CONTINUAR": "Continue",
-      "RESPOSTAS": "Replies will go out from the email that receives the forwards."
+      "RESPOSTAS": "Replies will go out from the email that receives the forwards.",
+      "NAO_SEI": "I don't know where it forwards to"
     },
     "SEM_EMAIL": {
       "TITULO": "This address doesn't receive email",
@@ -127,10 +139,11 @@
       "GMAIL_TEXTO": "Google's red and white email",
       "OUTLOOK": "In Outlook",
       "OUTLOOK_TEXTO": "Microsoft's blue email",
-      "SITE": "On the hosting website",
+      "SITE": "On another website",
       "SITE_TEXTO": "Locaweb, Hostinger, UOL, Zoho…",
       "NAO_SEI": "I don't know",
-      "NAO_SEI_TEXTO": "We try to find out with the password."
+      "NAO_SEI_TEXTO": "We try to find out with the password.",
+      "VOLTAR": "Back to the email"
     },
     "ERRO_SENHA": {
       "RECUSOU": "{nome} didn't accept this password.",
@@ -167,9 +180,10 @@
       }
     },
     "EM_OUTRA_CONTA": {
-      "TITULO": "This email already serves another panel account",
-      "TEXTO": "An email can only be in one account. Our team checks who owns it, brings it here and lets the other account's administrator know.",
-      "BOTAO": "Ask to bring the email here"
+      "TITULO": "This email is already connected to another account",
+      "TEXTO": "An email can only be in one account. Our team checks who it belongs to, brings it here and lets the other account's owner know.",
+      "BOTAO": "Ask to bring the email here",
+      "OUTRO_EMAIL": "Use another email"
     },
     "LOGIN": {
       "ENTRAR_DE_NOVO": "Sign in again",
@@ -198,18 +212,20 @@
         "TEXTO": "Sign-in didn't finish. Sign in again; if it happens again, ask for help with this step."
       },
       "SO_ADMIN": {
-        "TITULO": "This email is already a channel in the account",
-        "TEXTO": "Changing the sign-in of an existing channel is up to {quem}. Ask that person, or open the channel to see how it is.",
+        "TITULO": "This email is already connected here",
+        "TEXTO": "It is already a channel in this account, and only {quem} can connect it again. Send this ready-made request to them:",
         "QUEM": "whoever manages the account",
-        "VER": "Open the channel"
+        "VER": "Open the channel",
+        "PEDIDO": "Hi! The email {email} needs to be connected again in {marca}. Can you open Settings › Channels, pick that channel and connect it again?"
       },
       "RECUSOU_APROVACAO": {
         "TITULO": "The administrator didn't approve the {app} app",
         "TEXTO": "Without approval, Microsoft doesn't let {marca} read the email. If it was a mistake, open the approval again."
       },
       "SEGREDO_VENCIDO": {
-        "TITULO": "The Microsoft key secret has expired",
-        "TEXTO": "Create a new secret in the {app} app and paste it here. It takes 1 minute."
+        "TITULO": "Microsoft asks for a new secret",
+        "TEXTO": "The secret is like a password for the {app} app and expires from time to time. Create a new one and paste it here: it takes 1 minute.",
+        "BOTAO": "Create the new secret"
       }
     },
     "VOLTOU": {
@@ -254,7 +270,7 @@
       "FEITO": "Done, next step",
       "CHAVE_DO_GOOGLE": "Google key",
       "CHAVE_DA_MICROSOFT": "Microsoft key",
-      "N_DE_TOTAL": "{n} of {total}",
+      "N_DE_TOTAL": "part {n} of {total}",
       "NO_COMPUTADOR": "This step is done on a computer.",
       "MANDAR_LINK": "Send the link to my email",
       "LINK_ASSUNTO": "Connect the email in {marca}",
@@ -276,17 +292,19 @@
       "NAO_COPIOU": "It didn't copy. Select the text and copy it.",
       "SEM_PERMISSAO": {
         "TITULO": "Whoever manages the account creates the key",
-        "TEXTO": "The {doProvedor} key lives in the account's integrations, which only {quem} can change. Ask that person to open this step.",
+        "TEXTO": "The key {doProvedor} lives in the account integrations, which only {quem} can change. Send this ready-made request to them:",
         "QUEM": "whoever manages the account",
         "DO_GOOGLE": "Google",
-        "DA_MICROSOFT": "Microsoft"
+        "DA_MICROSOFT": "Microsoft",
+        "PEDIDO": "Hi! For email support to work in {marca}, I need you to create the key {doProvedor}. Just open Settings › Channels › Add channel › Email and type {email}. It takes about 10 minutes."
       },
       "SALVAR_ERRO": {
         "TITULO": "We couldn't save the key",
         "TEXTO": "Try again. If it keeps happening, ask for help with this step."
       },
       "SALVANDO": "Saving the key…",
-      "COMECAR": "Start"
+      "COMECAR": "Start",
+      "TRAVOU": "Stuck somewhere?"
     },
     "G0": {
       "TITULO_TELA": "Create the Google key",
@@ -327,20 +345,20 @@
     "G2": {
       "TITULO": "Turn on email and calendar in the project",
       "A": "Open the Gmail API. Check that the project at the top is {app} and click Enable.",
-      "ABRIR_GMAIL": "Open the Gmail API",
+      "ABRIR_GMAIL": "Open Gmail in Google Cloud",
       "B": "Open the Google Calendar API and click Enable. It's what books meetings with a Meet link.",
-      "ABRIR_AGENDA": "Open the Calendar API"
+      "ABRIR_AGENDA": "Open Calendar in Google Cloud"
     },
     "G3": {
       "TITULO": "Name the app",
       "TITULO_PESSOAL": "Tell Google the key is yours only",
       "CONTINUE_COM": "Keep going with {email}. Shows another one?",
       "VOLTAR_AO_1": "Back to step 1",
-      "A": "Open the app screen and click Get started.",
-      "ABRIR": "Open the app screen",
-      "B": "Type the name {app} and pick your email.",
+      "A": "Open \"Google Auth Platform\" and click Get started.",
+      "ABRIR": "Open Google Auth Platform",
+      "B": "In \"App name\", type {app}. In \"User support email\", pick your email.",
       "B_PESSOAL": "Type the name {app}. For support email, pick {email}. Not on the list? You signed in with another Gmail: go back to step 1.",
-      "C": "For who can use it, pick only your company.",
+      "C": "In \"Audience\", choose \"Internal\" (your company only).",
       "C_PESSOAL": "For Audience, pick Personal (only you use it). Check before moving on: Google doesn't let you change it later.",
       "D": "For contact, type your email again.",
       "D_PESSOAL": "For contact, type {email}.",
@@ -348,9 +366,9 @@
     },
     "G4": {
       "TITULO": "Create the key",
-      "A": "Open the create-key screen and pick the Web type.",
+      "A": "Open the create key screen and, in \"Application type\", choose \"Web application\".",
       "ABRIR": "Open the create-key screen",
-      "B": "In the return addresses section, click add and paste this address:",
+      "B": "In \"Authorized redirect URIs\", click \"Add URI\" and paste this address:",
       "C": "Create it. Google shows the key in a window: leave it open."
     },
     "G5": {
@@ -437,8 +455,8 @@
       "A": "Open Microsoft and sign in with an account from your company ({dominio}).",
       "ABRIR": "Open Microsoft",
       "B": "Type the name {app}.",
-      "C": "For who can use it, leave only your company and register.",
-      "D": "In the left menu, open Authentication. Add a Web-type address, paste and save:",
+      "C": "In \"Supported account types\", keep only this organization (single tenant) and click Register.",
+      "D": "In the left menu, open \"Authentication\", click \"Add a platform\" and choose \"Web\". Paste this address and save:",
       "NAO_DEIXOU": "Microsoft didn't let you register?",
       "VER_O_QUE_FAZER": "See what to do"
     },
@@ -504,7 +522,8 @@
       "JA_APROVOU": "Has the company approved it before?",
       "PEDIDO": "Hi! For email support to work, I need you to approve the {app} app in the company's Microsoft. It's one click on this link: {link}",
       "DEPOIS": "When they approve it, come back here and sign in with Microsoft:",
-      "PREPARANDO": "Preparing the link…"
+      "PREPARANDO": "Preparing the link…",
+      "LINK_NA_PREVIA": "[approval link]"
     },
     "APROVADO": {
       "TITULO": "The company approved the {app} app",
@@ -520,7 +539,7 @@
     },
     "IA": {
       "TITULO": "Do it together with your AI",
-      "TEXTO": "It sees the screen and works with you. You approve every step, and only you copy the secret key.",
+      "TEXTO": "It follows the screen with you. You approve every step, and only you copy the secret key.",
       "A": "Copy the ready-made instruction.",
       "COPIAR": "Copy the instruction",
       "VER": "See the instruction",
@@ -592,7 +611,8 @@
         "M3": "3. On the app Overview, show me the \"Application (client) ID\" and the \"Directory (tenant) ID\". I copy them.",
         "M4": "4. Open \"Certificates & secrets\" and click \"New client secret\". Pick 24 months.",
         "M5": "5. Stop before clicking Add and end the task. I click and copy the secret myself."
-      }
+      },
+      "CARTAO": "Three steps with your AI"
     },
     "PRONTO": {
       "TITULO": "Done. Your email already serves here",
@@ -614,7 +634,8 @@
       "AJUSTAR": {
         "TITULO": "Adjust the channel",
         "TEXTO": "Business hours, signature and name."
-      }
+      },
+      "TITULO_SEM_EQUIPE": "Almost done: choose who handles it"
     },
     "QUEM": {
       "TITULO": "Who will serve through this email?",
@@ -625,6 +646,14 @@
       },
       "TITULO_SO_EU": "For now, you handle this email",
       "APOIO_IA": "The AI agent replies. The people you pick here see this channel's emails and can join the conversations."
+    },
+    "TITULO_DO_PASSO": {
+      "ERRO": "The email isn't connected yet",
+      "G6": "Now sign in with Google",
+      "M4": "The company's approval is missing",
+      "APROVADO": "Now sign in with Microsoft",
+      "AJUSTE_GOOGLE": "One fix left in Google",
+      "AJUSTE_MICROSOFT": "One fix left in Microsoft"
     }
   }
 }

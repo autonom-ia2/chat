@@ -87,6 +87,29 @@ const MICROSOFT = {
   servidores: [],
   avisos: [],
 };
+const YAHOO = {
+  situacao: 'achou',
+  provedor: 'yahoo',
+  nome: 'Yahoo',
+  entrada: 'senha_de_app',
+  avisos: [],
+  servidores: [
+    {
+      entrada: {
+        endereco: 'imap.mail.yahoo.com',
+        porta: 993,
+        seguranca: 'ssl',
+        login: 'email',
+      },
+      saida: {
+        endereco: 'smtp.mail.yahoo.com',
+        porta: 465,
+        seguranca: 'ssl',
+        login: 'email',
+      },
+    },
+  ],
+};
 const LOCAWEB = {
   situacao: 'achou',
   provedor: 'locaweb',
@@ -206,9 +229,7 @@ describe('Google e Microsoft', () => {
     googleClient.generateAuthorization.mockReturnValue(new Promise(() => {}));
     const wrapper = await montar();
     await perguntar(wrapper, 'contato@loja.com.br');
-    expect(wrapper.text()).toContain(
-      traduzir('CONECTAR_EMAIL.GOOGLE.CHAVE_PRONTA')
-    );
+    expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
     await wrapper.find('[data-entrar]').trigger('click');
     await wrapper.find('[data-entrar]').trigger('click');
     expect(googleClient.generateAuthorization).toHaveBeenCalledTimes(1);
@@ -360,6 +381,35 @@ describe('com senha', () => {
       traduzir('CONECTAR_EMAIL.ERRO_SENHA.RECUSADO.TITULO')
     );
     expect(aviso.find('[data-pedir-ajuda-a-equipe]').exists()).toBe(true);
+  });
+
+  it('senha de app: a dica e o erro falam da senha de app, não da senha normal', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: YAHOO });
+    WebChannel.create.mockRejectedValue(
+      erroDoServidor(422, { codigo: 'entrada_senha' })
+    );
+    const wrapper = await montar();
+    await perguntar(wrapper, 'ana@yahoo.com');
+    expect(wrapper.find('[data-dica-da-senha]').text()).toBe(
+      traduzir('CONECTAR_EMAIL.SENHA_DE_APP.DICA')
+    );
+    await senha(wrapper);
+    expect(wrapper.find('[data-recusou-senha-de-app]').exists()).toBe(true);
+  });
+
+  it('o e-mail em outra conta tira o Conectar e oferece usar outro e-mail', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: LOCAWEB });
+    WebChannel.create.mockRejectedValue(
+      erroDoServidor(422, { codigo: 'email_ja_conectado' })
+    );
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    await senha(wrapper);
+    expect(wrapper.find('[data-conectar]').exists()).toBe(false);
+    await wrapper.find('[data-outro-email]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-conectar-com-senha]').exists()).toBe(false);
+    expect(wrapper.find('[data-campo="email"] input').element.value).toBe('');
   });
 
   it('conectou: segue para Quem atende com o canal novo', async () => {
@@ -557,11 +607,11 @@ describe('o guia da chave', () => {
       aprovacao: true,
     });
     expect(wrapper.find('[data-texto-do-pedido]').text()).toContain(
-      'adminconsent?x=1'
+      traduzir('CONECTAR_EMAIL.M4.LINK_NA_PREVIA')
     );
-    expect(wrapper.find('[data-mandar-whatsapp]').attributes('href')).toContain(
-      'https://wa.me/?text='
-    );
+    const whatsapp = wrapper.find('[data-mandar-whatsapp]').attributes('href');
+    expect(whatsapp).toContain('https://wa.me/?text=');
+    expect(decodeURIComponent(whatsapp)).toContain('adminconsent?x=1');
   });
 });
 

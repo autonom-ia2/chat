@@ -203,6 +203,10 @@ watch(quem, escolha => {
   if (escolha === 'outra' && !linkPronto.value) prepararLink();
 });
 const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
+// Na prévia, o link longo não quebra a tela em quatro linhas: quem copia ou manda leva o link inteiro.
+const previaDoPedido = computed(() =>
+  tm('M4.PEDIDO', { link: tm('M4.LINK_NA_PREVIA') })
+);
 </script>
 
 <template>
@@ -229,6 +233,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
     :titulo="tm('M0.TITULO')"
     :texto="tm('M0.TEXTO')"
     :itens="resumo"
+    marcadores
     :feito="$t('CONECTAR_EMAIL.GUIA.COMECAR')"
     :email="email"
     @feito="ir('m1')"
@@ -253,7 +258,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
     v-else-if="passo === 'm1'"
     :rotulo="rotulo"
     :n="1"
-    :total="PASSOS_DA_MICROSOFT.length"
+    :total="PASSOS_DA_MICROSOFT.length + 1"
     :titulo="tm('M1.TITULO')"
     :itens="itensDoPasso"
     :feito="$t('CONECTAR_EMAIL.GUIA.FEITO')"
@@ -285,7 +290,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
     "
     :rotulo="rotulo"
     :n="2"
-    :total="PASSOS_DA_MICROSOFT.length"
+    :total="PASSOS_DA_MICROSOFT.length + 1"
     :titulo="tm('M2.TITULO')"
     :texto="tm('M2.TEXTO')"
     anterior
@@ -347,7 +352,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
     v-else-if="passo === 'm3' || passo === 'me1'"
     :rotulo="rotulo"
     :n="3"
-    :total="PASSOS_DA_MICROSOFT.length"
+    :total="PASSOS_DA_MICROSOFT.length + 1"
     :titulo="tm('M3.TITULO')"
     :itens="itensDoPasso"
     anterior
@@ -446,11 +451,14 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
   <PassoDoGuia
     v-else-if="passo === 'm4'"
     :rotulo="rotulo"
+    :n="PASSOS_DA_MICROSOFT.length + 1"
+    :total="PASSOS_DA_MICROSOFT.length + 1"
     :titulo="tm('M4.TITULO')"
     :texto="tm('M4.TEXTO')"
     :itens="quem === 'eu' ? [{ texto: tm('M4.A') }, { texto: tm('M4.B') }] : []"
     :email="email"
     motivo-da-ajuda="LOGIN"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
   >
     <template #antes>
       <EscolhaDeQuem
@@ -496,16 +504,20 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
           />
         </template>
       </AvisoDaJornada>
-      <PedidoPronto v-else-if="linkPronto" :texto="pedido" />
+      <PedidoPronto
+        v-else-if="linkPronto"
+        :texto="pedido"
+        :previa="previaDoPedido"
+      />
       <p class="m-0 text-base font-semibold text-n-slate-12">
         {{ tm('M4.DEPOIS') }}
       </p>
-      <BotaoDeEntrar />
+      <BotaoDeEntrar secundario />
     </template>
     <template #rodape>
-      <div v-if="!quem" class="flex flex-col gap-2">
+      <div v-if="!quem" class="flex flex-wrap items-center gap-x-2">
         <p class="m-0 text-base text-n-slate-11">{{ tm('M4.JA_APROVOU') }}</p>
-        <BotaoDeEntrar />
+        <BotaoDeEntrar link />
       </div>
     </template>
   </PassoDoGuia>
@@ -517,6 +529,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
     :texto="tm('APROVADO.TEXTO')"
     :email="email"
     motivo-da-ajuda="LOGIN"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
   >
     <template v-if="email">
       <p class="m-0 text-base font-semibold break-words text-n-slate-12">
@@ -535,6 +548,7 @@ const pedido = computed(() => tm('M4.PEDIDO', { link: linkPronto.value }));
 
   <PassoDoGuia
     v-else-if="passo === 'me3'"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
     :rotulo="rotulo"
     :titulo="tm('ME3.TITULO')"
     :itens="itensDoPasso"

@@ -41,10 +41,7 @@ const cabecalho = computed(() => {
   if (resultado.value === 'senha_de_app')
     return {
       titulo: t('CONECTAR_EMAIL.SENHA_DE_APP.TITULO', { nome: nome.value }),
-      texto: t('CONECTAR_EMAIL.SENHA_DE_APP.TEXTO', {
-        nome: nome.value,
-        marca: ctx.marca.value,
-      }),
+      texto: t('CONECTAR_EMAIL.SENHA_DE_APP.TEXTO', { app: ctx.app.value }),
     };
   if (resultado.value === 'desconhecido')
     return {
@@ -171,6 +168,17 @@ const ondeLigar = computed(() => {
   return qual ? t(`CONECTAR_EMAIL.ERRO_SENHA.ONDE_LIGAR.${qual}`) : '';
 });
 const erroParaAjuda = computed(() => motivo.value);
+const senhaDeApp = computed(() => resultado.value === 'senha_de_app');
+const dicaDaSenha = computed(() => {
+  if (senhaDeApp.value) return t('CONECTAR_EMAIL.SENHA_DE_APP.DICA');
+  return nome.value
+    ? t('CONECTAR_EMAIL.SENHA.DICA_PROVEDOR', { nome: nome.value })
+    : t('CONECTAR_EMAIL.SENHA.DICA');
+});
+// A KingHost recusa o envio de fora do Brasil sem o SMTP internacional: o aviso vem antes da senha.
+const avisoKinghost = computed(() =>
+  avisos.value.includes('smtp_internacional')
+);
 </script>
 
 <template>
@@ -205,7 +213,7 @@ const erroParaAjuda = computed(() => motivo.value);
           {{ 1 }}
         </span>
         <span class="flex flex-col items-start gap-2 pt-0.5">
-          {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_A', { nome }) }}
+          {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_A') }}
           <a
             v-if="paginaDaSenhaDeApp"
             :href="paginaDaSenhaDeApp"
@@ -213,7 +221,7 @@ const erroParaAjuda = computed(() => motivo.value);
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
-            {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.ABRIR', { nome }) }}
+            {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.ABRIR') }}
             <span class="i-lucide-external-link size-4" aria-hidden="true" />
           </a>
         </span>
@@ -231,6 +239,14 @@ const erroParaAjuda = computed(() => motivo.value);
       </li>
     </ol>
 
+    <AvisoDaJornada
+      v-if="avisoKinghost && !motivo"
+      data-aviso-kinghost
+      icone="i-lucide-info"
+      :titulo="$t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.TITULO')"
+      :texto="$t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.TEXTO')"
+    />
+
     <form novalidate class="flex flex-col gap-4" @submit.prevent="conectar">
       <div class="flex items-end gap-2">
         <Input
@@ -245,17 +261,18 @@ const erroParaAjuda = computed(() => motivo.value);
               ? $t('CONECTAR_EMAIL.SENHA_DE_APP.CAMPO')
               : $t('CONECTAR_EMAIL.SENHA.CAMPO')
           "
-          :message="
-            faltaSenha
-              ? $t('CONECTAR_EMAIL.SENHA.FALTA_SENHA')
-              : nome
-                ? $t('CONECTAR_EMAIL.SENHA.DICA_PROVEDOR', { nome })
-                : $t('CONECTAR_EMAIL.SENHA.DICA')
-          "
-          :message-type="faltaSenha ? 'error' : 'info'"
+          :message="faltaSenha ? $t('CONECTAR_EMAIL.SENHA.FALTA_SENHA') : ''"
+          :message-type="faltaSenha || senhaRecusada ? 'error' : 'info'"
           @update:model-value="faltaSenha = false"
         />
       </div>
+      <p
+        v-if="!faltaSenha"
+        data-dica-da-senha
+        class="m-0 -mt-2 text-sm text-n-slate-11"
+      >
+        {{ dicaDaSenha }}
+      </p>
       <button
         type="button"
         data-mostrar-senha
@@ -279,7 +296,7 @@ const erroParaAjuda = computed(() => motivo.value);
         v-if="motivo === 'email_ja_conectado'"
         data-motivo="email_ja_conectado"
         alerta
-        tom="rubi"
+        tom="ambar"
         :titulo="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TITULO')"
         :texto="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TEXTO')"
       >
@@ -290,6 +307,14 @@ const erroParaAjuda = computed(() => motivo.value);
             :email="ctx.email.value"
             :rotulo="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.BOTAO')"
           />
+          <button
+            type="button"
+            data-outro-email
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="ctx.outroEmail()"
+          >
+            {{ $t('CONECTAR_EMAIL.EM_OUTRA_CONTA.OUTRO_EMAIL') }}
+          </button>
         </template>
       </AvisoDaJornada>
       <AvisoDaJornada
@@ -300,12 +325,6 @@ const erroParaAjuda = computed(() => motivo.value);
         :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.KINGHOST.TEXTO')"
       >
         <template #acoes>
-          <BotaoDaJornada
-            tipo="submit"
-            icone="i-lucide-refresh-cw"
-            :carregando="conectando"
-            :rotulo="$t('CONECTAR_EMAIL.ERRO_SENHA.TENTAR')"
-          />
           <AjudaDoEmail
             motivo="SENHA"
             :email="ctx.email.value"
@@ -320,12 +339,37 @@ const erroParaAjuda = computed(() => motivo.value);
         tom="rubi"
         icone="i-lucide-key-round"
         :titulo="
-          nome
-            ? $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU', { nome })
-            : $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU_SEM_NOME')
+          senhaDeApp
+            ? $t('CONECTAR_EMAIL.SENHA_DE_APP.RECUSOU.TITULO')
+            : nome
+              ? $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU', { nome })
+              : $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU_SEM_NOME')
         "
       >
         <ul
+          v-if="senhaDeApp"
+          data-recusou-senha-de-app
+          class="flex flex-col gap-1.5 p-0 m-0 list-none text-base text-n-slate-12"
+        >
+          <li class="flex gap-2">
+            <span
+              class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
+              aria-hidden="true"
+            /><span>{{
+              $t('CONECTAR_EMAIL.SENHA_DE_APP.RECUSOU.ITEM_1')
+            }}</span>
+          </li>
+          <li class="flex gap-2">
+            <span
+              class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
+              aria-hidden="true"
+            /><span>{{
+              $t('CONECTAR_EMAIL.SENHA_DE_APP.RECUSOU.ITEM_2')
+            }}</span>
+          </li>
+        </ul>
+        <ul
+          v-else
           class="flex flex-col gap-1.5 p-0 m-0 list-none text-base text-n-slate-12"
         >
           <li class="flex gap-2">
@@ -410,12 +454,6 @@ const erroParaAjuda = computed(() => motivo.value);
         :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.FALHOU.TEXTO')"
       >
         <template #acoes>
-          <BotaoDaJornada
-            tipo="submit"
-            icone="i-lucide-refresh-cw"
-            :carregando="conectando"
-            :rotulo="$t('CONECTAR_EMAIL.ERRO_SENHA.TENTAR')"
-          />
           <AjudaDoEmail
             motivo="SENHA"
             :email="ctx.email.value"
@@ -424,7 +462,10 @@ const erroParaAjuda = computed(() => motivo.value);
         </template>
       </AvisoDaJornada>
 
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div
+        v-if="motivo !== 'email_ja_conectado'"
+        class="flex flex-col gap-2 sm:flex-row sm:items-center"
+      >
         <BotaoDaJornada
           data-conectar
           tipo="submit"

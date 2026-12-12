@@ -38,11 +38,7 @@ const podeEntrar = computed(
     chave.value.configurada ||
     ['sem_permissao', 'falhou'].includes(chave.value.estado)
 );
-const promessas = computed(() => [
-  'RECEBE',
-  'RESPONDE',
-  microsoft.value ? 'TEAMS' : 'MEET',
-]);
+const promessas = ['RECEBE', 'RESPONDE'];
 
 // O endereço que só repassa: a pessoa diz para onde, e a descoberta recomeça com ele.
 const destino = ref('');
@@ -124,20 +120,6 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
       />
 
       <template v-else-if="podeEntrar">
-        <p
-          v-if="chave.configurada"
-          class="flex items-center gap-2 m-0 text-base font-semibold text-n-teal-11"
-        >
-          <span
-            class="i-lucide-circle-check size-5 shrink-0"
-            aria-hidden="true"
-          />
-          {{
-            microsoft
-              ? $t('CONECTAR_EMAIL.MICROSOFT.CHAVE_PRONTA')
-              : $t('CONECTAR_EMAIL.GOOGLE.CHAVE_PRONTA')
-          }}
-        </p>
         <BotaoDeEntrar />
         <p
           class="flex items-start gap-2 m-0 text-base leading-relaxed text-n-slate-11"
@@ -179,7 +161,9 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
             </template>
           </p>
           <p class="m-0 text-base text-n-slate-11">
-            {{ $t('CONECTAR_EMAIL.APOIO_SEM_CHAVE') }}
+            {{
+              $t('CONECTAR_EMAIL.APOIO_SEM_CHAVE', { marca: ctx.marca.value })
+            }}
           </p>
         </div>
         <div class="flex flex-col sm:flex-row">
@@ -217,7 +201,7 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
           <button
             type="button"
             data-com-ia
-            class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="ctx.ir('x0')"
           >
             {{ $t('CONECTAR_EMAIL.GUIA.COM_IA_LINK') }}
@@ -240,6 +224,7 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
           principal
           motivo="OUTLOOK_PESSOAL"
           :email="ctx.email.value"
+          :rotulo="$t('CONECTAR_EMAIL.OUTLOOK_PESSOAL.BOTAO')"
         />
       </template>
     </AvisoDaJornada>
@@ -251,7 +236,11 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
         icone="i-lucide-forward"
         :titulo="$t('CONECTAR_EMAIL.REPASSA.PROVEDOR')"
         :texto="$t('CONECTAR_EMAIL.REPASSA.TEXTO')"
-      />
+      >
+        <p class="m-0 text-base leading-relaxed text-n-slate-12">
+          {{ $t('CONECTAR_EMAIL.REPASSA.RESPOSTAS') }}
+        </p>
+      </AvisoDaJornada>
       <form
         novalidate
         class="flex flex-col gap-3 sm:flex-row sm:items-start"
@@ -280,9 +269,12 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
           :rotulo="$t('CONECTAR_EMAIL.REPASSA.CONTINUAR')"
         />
       </form>
-      <p class="m-0 text-base text-n-slate-11">
-        {{ $t('CONECTAR_EMAIL.REPASSA.RESPOSTAS') }}
-      </p>
+      <AjudaDoEmail
+        discreto
+        motivo="PASSO"
+        :email="ctx.email.value"
+        :rotulo="$t('CONECTAR_EMAIL.REPASSA.NAO_SEI')"
+      />
     </template>
 
     <AvisoDaJornada
@@ -320,7 +312,7 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
     <ConectarComSenha v-else-if="comSenha" :key="ctx.email.value" />
 
     <p
-      v-if="doProvedor || comSenha || resultado === 'outlook_pessoal'"
+      v-if="doProvedor || comSenha"
       data-nao-e-esse
       class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
     >
@@ -328,11 +320,21 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
       <button
         type="button"
         data-escolher-onde
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="ctx.ir('onde')"
       >
         {{ $t('CONECTAR_EMAIL.PERGUNTA.ESCOLHER') }}
       </button>
     </p>
+    <div v-else-if="resultado === 'outlook_pessoal'">
+      <button
+        type="button"
+        data-outro-email
+        class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="ctx.outroEmail()"
+      >
+        {{ $t('CONECTAR_EMAIL.EM_OUTRA_CONTA.OUTRO_EMAIL') }}
+      </button>
+    </div>
   </div>
 </template>
