@@ -6,8 +6,11 @@ import { generateMutationTypes } from 'dashboard/store/storeFactory';
 import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
-//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
-//           parada, sotaques, pronta } (`pronta`: false enquanto a instrução do contratado não cabe na ligação, #3642;
+//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, oficial, teto_de_toques, pausado,
+//           coexistencia, sem_porta, com_horario },
+//           chave_propria, voz, parada, sotaques, pronta, porta_oficial } (`pronta`: false enquanto a instrução do
+//           contratado não cabe na ligação, #3642; `porta_oficial`: a conta atende ligações da API oficial, e `oficial`,
+//           a caixa é dessas, #3759;
 //           `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
 //           `sotaques`: os sotaques para escolher, só com o GPT-Live, #3662)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
@@ -81,12 +84,17 @@ export const estadoDasLigacoes = ligacoes => {
   return 'ligado';
 };
 
+// #3759: na caixa da API oficial, a agente atende no máximo aos 15 s (`canal.teto_de_toques`), ou a Meta derruba a
+// ligação. A gaveta não deixa passar disso, e a linha não promete mais.
+export const maxDeToques = ligacoes =>
+  ligacoes?.canal?.teto_de_toques || MAX_TOQUES;
+
 // A frase da regra na linha, como a pessoa a escolheu na gaveta. Caixa sem horário da equipe: uma regra só, que vale a
 // qualquer hora.
 export const fraseDaRegra = (t, ns, ligacoes) => {
   const { answer } = regraParaEditar(ligacoes);
   const quando = answer.business_hours.toUpperCase();
-  const valores = { toques: answer.rings };
+  const valores = { toques: Math.min(answer.rings, maxDeToques(ligacoes)) };
   if (!ligacoes.canal?.com_horario) {
     return t(`${ns}.REGRA.SEM_HORARIO_${quando}`, valores);
   }
@@ -96,8 +104,8 @@ export const fraseDaRegra = (t, ns, ligacoes) => {
   ].join(' ');
 };
 
-export const toquesValidos = toques =>
-  Math.min(MAX_TOQUES, Math.max(MIN_TOQUES, Number(toques) || MIN_TOQUES));
+export const toquesValidos = (toques, max = MAX_TOQUES) =>
+  Math.min(max, Math.max(MIN_TOQUES, Number(toques) || MIN_TOQUES));
 
 const { UPSERT } = generateMutationTypes('AutonomiaAgents');
 
@@ -139,11 +147,17 @@ export function useCaminhosDasLigacoes() {
       query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
-  const abrirCaixa = (inboxId, nome) =>
+  // `aba`: 'ligacoes' na WAHA; na caixa da API oficial, 'calls-configuration' (#3759). `jaAtende`: a regra do agente
+  // já atende, e a aba, ao voltar, diz que nada mais falta.
+  const abrirCaixa = (inboxId, nome, aba = 'ligacoes', jaAtende = false) =>
     router.push({
       name: 'settings_inbox_show',
-      params: { inboxId, tab: 'ligacoes' },
-      query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
+      params: { inboxId, tab: aba },
+      query: {
+        voltar: route.fullPath,
+        ...(nome ? { nome } : {}),
+        ...(jaAtende ? { ja_atende: '1' } : {}),
+      },
     });
 
   const resolverAChave = motivo => {

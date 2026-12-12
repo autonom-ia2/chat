@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, toRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -15,6 +16,7 @@ import CallWhoRings from './calls/CallWhoRings.vue';
 import CallAfterCall from './calls/CallAfterCall.vue';
 import CallBusinessHours from './calls/CallBusinessHours.vue';
 import LigacoesDaMeta from './calls/LigacoesDaMeta.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -73,6 +75,33 @@ const { form, isSaving, isDirty, save } = useCallSettingsForm(
   buildSteps
 );
 
+// #3759 — quem veio da linha "Ligações" de um agente (`?voltar=`, com o `nome` dele), como na aba da WAHA
+// (LigacoesDaCaixa): lê de onde veio, tem sempre como voltar e volta sozinho para lá ao ativar as ligações. Só caminho do
+// próprio painel, na mesma conta.
+const route = useRoute();
+const router = useRouter();
+const caminhoDeVolta = computed(() => {
+  const { voltar } = route.query;
+  const daConta = `/app/accounts/${route.params.accountId}/`;
+  return typeof voltar === 'string' && voltar.startsWith(daConta) ? voltar : '';
+});
+const nomeDoAgente = computed(() =>
+  typeof route.query.nome === 'string' ? route.query.nome : ''
+);
+const voltarSeVeioDoAgente = () => {
+  if (!caminhoDeVolta.value) return;
+  if (nomeDoAgente.value) {
+    useAlert(
+      route.query.ja_atende === '1'
+        ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO_DE_NOVO')
+        : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
+            nome: nomeDoAgente.value,
+          })
+    );
+  }
+  router.push(caminhoDeVolta.value);
+};
+
 const callingEnabled = ref(!!props.inbox.provider_config?.calling_enabled);
 const isTogglingCalling = ref(false);
 watch(
@@ -82,9 +111,48 @@ watch(
   }
 );
 
+// Como a caixa estava quando a pessoa chegou: uma tentativa de salvar que gravou "Receber ligações" e falhou noutra etapa
+// não tira a volta da tentativa seguinte (DA, 12/12).
+const chegouPausada = props.inbox.inbound_calls_enabled === false;
+
+// A Meta não ligou as ligações: além do motivo dela, o pedido de ajuda com o e-mail pronto (DA, 12/12).
+const recusou = ref(false);
+
+// A faixa diz o que falta nesta caixa: ligar, voltar a tocar ou nada (DA, 12/12).
+const textoDaFaixa = computed(() => {
+  const nome = nomeDoAgente.value;
+  if (recusou.value)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_RECUSOU');
+  if (!callingEnabled.value)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome });
+  if (props.inbox.inbound_calls_enabled !== false)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_JA_LIGADO', { nome });
+  return props.telaNova
+    ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO_NOVA', { nome })
+    : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO', { nome });
+});
+
+// "Receber ligações" ligado de novo: de volta ao agente, como ao ativar as ligações, mas só com tudo salvo. Uma etapa que
+// falha (gravar, escrever) deixa a pessoa na tela, com o que ela mudou e o que fazer.
+const salvar = async () => {
+  const voltaAoAgente =
+    !!caminhoDeVolta.value &&
+    callingEnabled.value &&
+    chegouPausada &&
+    form.value.inboundCallsEnabled;
+  if (!voltaAoAgente) {
+    await save();
+    return;
+  }
+  const salvou = await save({ semAviso: true });
+  if (salvou) voltarSeVeioDoAgente();
+  else useAlert(t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.ERRO_AO_SALVAR'));
+};
+
 const toggleCalling = async value => {
   if (isTogglingCalling.value) return;
   callingEnabled.value = value;
+  recusou.value = false;
   isTogglingCalling.value = true;
   try {
     if (value) {
@@ -93,9 +161,16 @@ const toggleCalling = async value => {
       await InboxesAPI.disableWhatsappCalling(props.inbox.id);
     }
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+    // Ligou e a caixa recebe ligações ("Receber ligações" vem ligado): de volta ao agente, que já atende.
+    if (value && caminhoDeVolta.value && form.value.inboundCallsEnabled) {
+      voltarSeVeioDoAgente();
+      return;
+    }
     useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {
     callingEnabled.value = !value;
+    // Só a recusa da Meta (422) leva ao pedido de ajuda; sem resposta dela (internet, tempo, erro nosso), vale o aviso.
+    recusou.value = value && error?.response?.status === 422;
     // Fork (upgrade 4.20.1, #3120): shows the API reason (message, error or errors[0]) on both
     // turning on and off, as the fork did.
     const apiError = parseAPIErrorResponse(error);
@@ -168,7 +243,35 @@ const applyInboxHours = async () => {
 </script>
 
 <template>
-  <LigacoesDaMeta v-if="telaNova" :inbox="inbox" />
+  <div
+    v-if="caminhoDeVolta && nomeDoAgente"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 mb-4 rounded-xl bg-n-teal-2 outline outline-1 outline-n-teal-5"
+    data-veio-do-agente
+  >
+    <span
+      class="i-lucide-corner-up-left size-5 shrink-0 text-n-teal-11"
+      aria-hidden="true"
+    />
+    <p class="flex-1 min-w-[220px] m-0 py-2 text-sm text-n-slate-12">
+      {{ textoDaFaixa }}
+    </p>
+    <NextButton
+      :label="
+        t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VOLTAR', {
+          nome: nomeDoAgente,
+        })
+      "
+      link
+      class="!h-11"
+      data-voltar-para-o-agente
+      @click="router.push(caminhoDeVolta)"
+    />
+  </div>
+  <LigacoesDaMeta
+    v-if="telaNova"
+    :inbox="inbox"
+    @ativou="voltarSeVeioDoAgente"
+  />
   <div
     v-else
     class="flex flex-col divide-y outline outline-1 -outline-offset-1 outline-n-weak rounded-xl divide-n-weak"
@@ -181,16 +284,33 @@ const applyInboxHours = async () => {
         class="flex flex-col gap-4"
         :class="{ 'pointer-events-none opacity-60': isTogglingCalling }"
       >
-        <CallSettingsOption
-          v-if="!callingEnabled"
-          :model-value="false"
-          :label="label('CALLING.WHATSAPP_ENABLE')"
-          :help="label('CALLING.WHATSAPP_ENABLE_HELP')"
-          @update:model-value="toggleCalling"
-        />
+        <template v-if="!callingEnabled">
+          <CallSettingsOption
+            :model-value="false"
+            :label="label('CALLING.WHATSAPP_ENABLE')"
+            :help="label('CALLING.WHATSAPP_ENABLE_HELP')"
+            @update:model-value="toggleCalling"
+          />
+          <div
+            v-if="recusou"
+            class="flex flex-col items-start gap-2"
+            data-meta-recusou
+          >
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t('CANAL_LIGACOES.RECUSOU_TITULO') }}
+            </p>
+            <PedirAjudaAEquipe
+              motivo="META_RECUSOU"
+              prefixo="CANAL_LIGACOES.AJUDA"
+              :caixa="inbox"
+              oficial
+            />
+          </div>
+        </template>
         <template v-else>
           <CallSettingsOption
             v-model="form.inboundCallsEnabled"
+            data-receber-ligacoes
             :label="label('CALLING.TAKE_INCOMING')"
             :help="label('CALLING.TAKE_INCOMING_HELP')"
           />
@@ -337,7 +457,7 @@ const applyInboxHours = async () => {
           :label="label('SAVE')"
           :is-loading="isSaving"
           :disabled="!isDirty"
-          @click="save"
+          @click="salvar"
         />
       </div>
     </template>

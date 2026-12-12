@@ -97,8 +97,9 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
 
       ligacoes = ligacoes_na_lista['ligacoes']
 
-      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques pronta])
-      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false, 'sotaques' => nil, 'pronta' => true)
+      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques pronta porta_oficial])
+      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false, 'sotaques' => nil, 'pronta' => true,
+                                  'porta_oficial' => false)
     end
 
     # #3662: a lista dos sotaques só vem com o GPT-Live; sem ele, a gaveta não mostra a escolha do sotaque.

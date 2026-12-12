@@ -101,6 +101,23 @@ describe('useLigacoesDoAgente', () => {
     ).toBe('NS.REGRA.SEM_HORARIO_AFTER_RINGS:4');
   });
 
+  // #3759: na caixa da API oficial a agente atende no máximo aos 15 s; a linha não promete mais toques que isso.
+  it('na caixa da API oficial, não passa do teto de toques', () => {
+    const t = (chave, valores) =>
+      valores ? `${chave}:${valores.toques}` : chave;
+    const regra = {
+      ...REGRA_PADRAO,
+      answer: { ...REGRA_PADRAO.answer, rings: 6 },
+    };
+    expect(
+      fraseDaRegra(t, 'NS', {
+        regra,
+        canal: { com_horario: false, teto_de_toques: 3 },
+      })
+    ).toBe('NS.REGRA.SEM_HORARIO_AFTER_RINGS:3');
+    expect(toquesValidos(6, 3)).toBe(3);
+  });
+
   it('não diz que atende quando a regra nunca atende', () => {
     const nunca = {
       ...REGRA_PADRAO,

@@ -39,10 +39,15 @@ class Whatsapp::Ligacoes::PortaOficial
     ENV.fetch(URL, '').present? && segredo(SEGREDO_DA_API).present? && segredo(SEGREDO_DO_AUDIO).present?
   end
 
-  # A agente pode atender esta ligação pela porta: ligação da API oficial, porta configurada, flag da conta e a caixa com
-  # ligações ligadas.
+  # A agente pode atender esta ligação pela porta: ligação da API oficial, porta na conta e a caixa com ligações ligadas.
   def self.atende?(call)
-    call.whatsapp? && configurada? && call.account.feature_enabled?(FLAG) && call.inbox.channel.voice_enabled?
+    call.whatsapp? && na_conta?(call.account) && call.inbox.channel.voice_enabled?
+  end
+
+  # A instalação tem a porta e a conta, a flag. A linha "Ligações" da página do agente pergunta o mesmo
+  # (Autonomia::Agents::LigacoesNaTela).
+  def self.na_conta?(account)
+    configurada? && account.feature_enabled?(FLAG)
   end
 
   # O cliente desligou (webhook `terminate`) a ligação que a agente atende ou está atendendo: a perna sai da porta já, e

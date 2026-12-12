@@ -221,7 +221,8 @@
       "INTRO": "Olá! Preciso de ajuda para liberar as ligações no WhatsApp oficial.",
       "MOTIVO": {
         "META_RECUSOU": "a Meta não liberou as ligações neste número",
-        "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações"
+        "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações",
+        "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp"
       }
     },
     "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",

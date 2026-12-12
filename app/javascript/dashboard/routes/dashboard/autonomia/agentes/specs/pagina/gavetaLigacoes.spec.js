@@ -33,9 +33,13 @@ const LIGACOES = {
   canal: { nome: 'WhatsApp Vendas Centro', com_horario: true },
 };
 
-const montar = regra =>
+const montar = (regra, canal = {}) =>
   mount(GavetaLigacoes, {
-    props: { agente: { id: 7 }, nome: 'Bia', ligacoes: { ...LIGACOES, regra } },
+    props: {
+      agente: { id: 7 },
+      nome: 'Bia',
+      ligacoes: { ...LIGACOES, regra, canal: { ...LIGACOES.canal, ...canal } },
+    },
     global: {
       stubs: {
         AgenteGaveta: {
@@ -498,5 +502,52 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       expect(wrapper.find('[data-preparando]').exists()).toBe(false);
       expect(wrapper.get('[data-aviso-chave]').text()).toContain('_PREPARANDO');
     });
+  });
+
+  // #3759: na caixa da API oficial, a agente atende no máximo aos 15 s (3 toques), ou a Meta derruba a ligação.
+  it('na caixa da API oficial, não deixa passar de 3 toques', async () => {
+    const wrapper = montar(
+      {
+        inbound: true,
+        answer: { business_hours: 'after_rings', outside: 'now', rings: 6 },
+      },
+      { teto_de_toques: 3 }
+    );
+
+    expect(wrapper.find('[data-toques] output').text()).toBe('3');
+    expect(wrapper.find('[data-mais]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-teto-de-toques]').exists()).toBe(true);
+
+    // Sem mexer no contador, grava os 6 toques de antes: valem nas caixas do celular.
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        answer: expect.objectContaining({ rings: 6 }),
+      })
+    );
+  });
+
+  // /code-review, 12/12: quem desce e sobe de novo até 3 escolheu 3, mesmo igual ao que a tela já mostrava.
+  it('na caixa da API oficial, mexer no contador grava o que a pessoa escolheu', async () => {
+    const wrapper = montar(
+      {
+        inbound: true,
+        answer: { business_hours: 'after_rings', outside: 'now', rings: 6 },
+      },
+      { teto_de_toques: 3 }
+    );
+
+    await wrapper.get('[data-menos]').trigger('click');
+    await wrapper.get('[data-mais]').trigger('click');
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        answer: expect.objectContaining({ rings: 3 }),
+      })
+    );
   });
 });

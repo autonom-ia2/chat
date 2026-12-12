@@ -26,6 +26,9 @@ import {
 const props = defineProps({
   inbox: { type: Object, default: () => ({}) },
 });
+// As ligações passaram a atender (ligadas e recebendo), já salvo: quem veio da linha "Ligações" de um agente volta para
+// lá (WhatsappCallingPage, #3759).
+const emit = defineEmits(['ativou']);
 
 const store = useStore();
 const { t } = useI18n();
@@ -67,6 +70,21 @@ const { form, isSaving, changed, save } = useCallSettingsForm(
   buildSteps
 );
 
+// '' | 'salvando' | 'salvo' | 'erro': o pedido de permissão (salva ao sair do campo).
+const situacaoDaPermissao = ref('');
+// Só com tudo salvo: o pedido de permissão que não salvou (ou ainda não foi salvo) segura a pessoa na tela, senão a volta
+// ao agente levaria o texto embora (Codex, 12/12).
+const avisarQueAtende = () => {
+  if (
+    situacaoDaPermissao.value === 'erro' ||
+    changed(['permissionRequestBody'])
+  )
+    return;
+  emit('ativou');
+};
+
+// Como a caixa estava quando a pessoa chegou: a volta ao agente não depende de uma tentativa anterior (DA, 12/12).
+const chegouPausada = props.inbox.inbound_calls_enabled === false;
 const ligadas = ref(!!props.inbox.provider_config?.calling_enabled);
 watch(
   () => props.inbox.provider_config?.calling_enabled,
@@ -91,6 +109,7 @@ const pedir = async () => {
     await InboxesAPI.enableWhatsappCalling(props.inbox.id);
     ligadas.value = true;
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+    if (props.inbox.inbound_calls_enabled !== false) avisarQueAtende();
   } catch (erro) {
     if (erro?.response?.status === 422) recusa.value = true;
     else {
@@ -162,6 +181,8 @@ const salvarChaves = async onde => {
     CHAVES.map(chave => [chave, form.value[chave]])
   );
   escolha = pedido;
+  const voltouAReceber =
+    ligadas.value && chegouPausada && pedido.inboundCallsEnabled;
   // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
   // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
   const rascunho = form.value;
@@ -172,6 +193,7 @@ const salvarChaves = async onde => {
   });
   form.value.permissionRequestBody = rascunho.permissionRequestBody;
   situacaoDasChaves.value = ok ? 'salvo' : 'erro';
+  if (ok && voltouAReceber) avisarQueAtende();
   if (!ok) {
     const salvo = savedValues();
     CHAVES.forEach(chave => {
@@ -206,7 +228,6 @@ const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
 // O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
-const situacaoDaPermissao = ref('');
 const salvarPermissao = async () => {
   if (!changed(['permissionRequestBody'])) return;
   situacaoDaPermissao.value = 'salvando';
