@@ -393,6 +393,27 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
   });
 
+  it('falha sem a lista parada (sem cofre): a recusa antiga de seguradora não aparece junto da falha', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          status: 'auth_required',
+          failure: { cause: 'credential_rejected', actor: 'broker' },
+          encryption_available: false,
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
+    });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.SEM_COFRE');
+    expect(wrapper.find('[data-recusa]').exists()).toBe(false);
+  });
+
   it('seguradora recusou numa cotação: a tela nova mostra quem, onde arrumar e que o agente segue cotando', async () => {
     api.getConnection.mockResolvedValue({
       data: {

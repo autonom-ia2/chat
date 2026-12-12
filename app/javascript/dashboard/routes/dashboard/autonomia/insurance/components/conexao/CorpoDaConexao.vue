@@ -882,7 +882,8 @@ const CAMPO = CLASSE_DO_CAMPO;
     :data-tela="tela"
     class="flex flex-col gap-6"
   >
-    <AvisoDeRecusa v-if="!recusaNoTopo && !parado" />
+    <!-- O alerta das seguradoras é da conexão pronta: numa falha ele mandaria conferir produtos que não estão cotando. -->
+    <AvisoDeRecusa v-if="tela === 'pronta' && !recusaNoTopo" />
     <section
       v-if="mostraProdutos"
       data-produtos
