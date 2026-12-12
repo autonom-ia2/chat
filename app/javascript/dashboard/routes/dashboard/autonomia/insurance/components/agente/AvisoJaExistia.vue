@@ -37,7 +37,7 @@ watch(jaExistia, existia => {
         {{ t('INSURANCE.AGENTE_CRIAR.JA_EXISTIA.TITULO', { agente: nome }) }}
       </p>
       <p class="m-0 text-sm text-n-slate-12">
-        {{ t('INSURANCE.AGENTE_CRIAR.JA_EXISTIA.TEXTO') }}
+        {{ t('INSURANCE.AGENTE_CRIAR.JA_EXISTIA.TEXTO', { agente: nome }) }}
       </p>
     </div>
   </div>

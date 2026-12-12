@@ -26,10 +26,27 @@ vi.mock('dashboard/composables/useCanManage', async () => {
 });
 const useAlert = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert }));
+const getters = vi.hoisted(() => ({
+  'globalConfig/get': { whatsappConnectionHelpEmail: 'ajuda@exemplo.test' },
+  getCurrentUser: { name: 'John' },
+  'accounts/getAccount': () => ({ name: 'Conta Exemplo' }),
+  'agents/getAgents': [
+    { role: 'administrator', name: 'Ana Souza' },
+    { role: 'agent', name: 'Bruna Lima' },
+  ],
+}));
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
-  return { useMapGetter: () => computed(() => false) };
+  return {
+    useMapGetter: nome => computed(() => getters[nome]),
+    useStore: () => ({ dispatch: vi.fn() }),
+  };
 });
+const abrirEmail = vi.hoisted(() => vi.fn());
+vi.mock(
+  'dashboard/routes/dashboard/settings/inbox/canais/adicionar/abrirEmail',
+  () => ({ abrirEmail })
+);
 const copiar = vi.hoisted(() => vi.fn());
 vi.mock('shared/helpers/clipboard', () => ({ copyTextToClipboard: copiar }));
 
@@ -62,10 +79,18 @@ const Pagina = defineComponent({
 // A gaveta e o formulário de verdade têm teleporte, foco e validação próprios (com specs deles); aqui basta o
 // formulário mandar os campos e mostrar a recusa que recebe.
 const Gaveta = defineComponent({
+  props: { podeFechar: { type: Function, default: null } },
+  emits: ['fechar'],
   setup:
-    (_props, { slots }) =>
+    (props, { slots, emit }) =>
     () =>
       h('div', { 'data-gaveta': '' }, [
+        h('button', {
+          'data-x': '',
+          onClick: () => {
+            if (!props.podeFechar || props.podeFechar()) emit('fechar');
+          },
+        }),
         slots.default?.(),
         h('footer', slots.rodape?.()),
       ]),
@@ -80,6 +105,7 @@ const Formulario = defineComponent({
     });
     return () =>
       h('div', { 'data-formulario': '', 'data-campo': props.erro?.campo }, [
+        h('input', { 'data-primeiro-campo': '' }),
         props.erro?.texto,
       ]);
   },
@@ -123,15 +149,13 @@ describe('Agente de Cotação: sem agente', () => {
     });
   });
 
-  it('o topo convida a criar, com o selo neutro, e o corpo mostra o que ele faz e os três passos', async () => {
+  it('o topo convida a criar, sem selo, e o corpo mostra o que ele faz e os três passos', async () => {
     const wrapper = await montar();
 
     expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
       'INSURANCE.AGENTE_CRIAR.TOPO.FRASE'
     );
-    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe(
-      'neutro'
-    );
+    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
     expect(wrapper.find('[data-criar-agente]').exists()).toBe(true);
     expect(wrapper.findAll('[data-o-que-faz] li')).toHaveLength(4);
     const passos = wrapper.findAll('[data-passo]');
@@ -153,6 +177,10 @@ describe('Agente de Cotação: sem agente', () => {
     });
     const wrapper = await montar();
 
+    // O passo de agora (criar, o mesmo do topo) vem primeiro; conectar fica para depois.
+    expect(
+      wrapper.findAll('[data-passo]').map(p => p.attributes('data-passo'))
+    ).toEqual(['criar', 'conexao', 'canal']);
     expect(
       wrapper.get('[data-passo="conexao"]').attributes('data-estado')
     ).toBe('falta');
@@ -227,10 +255,11 @@ describe('Agente de Cotação: sem agente', () => {
     await flushPromises();
     expect(wrapper.find('[data-rede-de-novo]').exists()).toBe(true);
     await wrapper.get('[data-pedir-ajuda]').trigger('click');
-    expect(push).toHaveBeenCalledWith({
-      name: 'central_de_ajuda',
-      params: { accountId: '7' },
-    });
+    // O pedido vai por e-mail para a equipe, e a gaveta fica aberta com o que foi escrito.
+    expect(abrirEmail).toHaveBeenCalledTimes(1);
+    expect(abrirEmail.mock.calls[0][0]).toContain('mailto:ajuda@exemplo.test');
+    expect(push).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -247,7 +276,34 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.get('[data-criar-falhou]').text()).toContain(
       'INSURANCE.AGENTE_CRIAR.GAVETA.NOSSO.TITULO'
     );
-    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+    await wrapper.get('[data-pedir-ajuda]').trigger('click');
+    expect(abrirEmail).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it('fechar com algo escrito pergunta antes; continuar mantém a gaveta, sair fecha', async () => {
+    const wrapper = await montar();
+    await wrapper.get('[data-criar-agente]').trigger('click');
+    await flushPromises();
+
+    await wrapper.get('[data-x]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-sair-sem-criar]').element
+    );
+    await wrapper.get('[data-continuar-escrevendo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-sair-sem-criar]').exists()).toBe(false);
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-primeiro-campo]').element
+    );
+
+    await wrapper.get('[data-x]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-sair]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -323,6 +379,9 @@ describe('Agente de Cotação: sem agente', () => {
       'INSURANCE.AGENTE_CRIAR.TOPO.FRASE_SO_VE'
     );
     expect(wrapper.find('[data-criar-agente]').exists()).toBe(false);
+    expect(wrapper.get('[data-quem-administra]').text()).toBe(
+      'INSURANCE.AGENTE_CRIAR.SO_VE.TEXTO'
+    );
     await wrapper.get('[data-copiar-recado]').trigger('click');
     await flushPromises();
     expect(copiar).toHaveBeenCalledWith('INSURANCE.AGENTE_CRIAR.SO_VE.RECADO');

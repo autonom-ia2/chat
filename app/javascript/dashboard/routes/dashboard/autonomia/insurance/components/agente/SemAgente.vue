@@ -11,8 +11,9 @@ import CriarOAgente from './CriarOAgente.vue';
 
 // #3704 PR 2 — o corpo da aba quando a conta ainda não tem o Agente de Cotação: o que ele faz e os três passos até
 // ele cotar com o cliente (conectar o Aggilizador, criar, escolher onde atende). Cada passo lê o estado real; o passo
-// principal (criar) está no topo (TopoSemAgente), e a gaveta de criar mora aqui. Criar não exige a conexão: a ordem
-// dos dois primeiros não importa.
+// principal (criar) está no topo (TopoSemAgente), e a gaveta de criar mora aqui. Criar não exige a conexão; a lista
+// segue o estado: o que está feito primeiro, depois o passo de agora (criar), depois o que falta. Assim o "1" da lista é
+// sempre o que já está feito ou o mesmo passo do topo.
 const { t } = useI18n();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR';
@@ -41,28 +42,31 @@ const irParaAConexao = () =>
     query: { aba: 'conexao' },
   });
 
-const passos = computed(() => [
-  {
-    chave: 'conexao',
-    estado: conectado.value ? 'feito' : 'falta',
-    titulo: conectado.value
-      ? t(`${NS}.PASSOS.CONECTADO`)
-      : t(`${NS}.PASSOS.CONECTAR_TITULO`),
-    texto: t(`${NS}.PASSOS.CONECTAR_TEXTO`),
-  },
-  {
-    chave: 'criar',
-    estado: 'agora',
-    titulo: t(`${NS}.PASSOS.CRIAR_TITULO`),
-    texto: t(`${NS}.PASSOS.CRIAR_TEXTO`),
-  },
-  {
-    chave: 'canal',
-    estado: 'falta',
-    titulo: t(`${NS}.PASSOS.CANAL_TITULO`),
-    texto: t(`${NS}.PASSOS.CANAL_TEXTO`),
-  },
-]);
+const ORDEM = { feito: 0, agora: 1, falta: 2 };
+const passos = computed(() =>
+  [
+    {
+      chave: 'conexao',
+      estado: conectado.value ? 'feito' : 'falta',
+      titulo: conectado.value
+        ? t(`${NS}.PASSOS.CONECTADO`)
+        : t(`${NS}.PASSOS.CONECTAR_TITULO`),
+      texto: t(`${NS}.PASSOS.CONECTAR_TEXTO`),
+    },
+    {
+      chave: 'criar',
+      estado: 'agora',
+      titulo: t(`${NS}.PASSOS.CRIAR_TITULO`),
+      texto: t(`${NS}.PASSOS.CRIAR_TEXTO`),
+    },
+    {
+      chave: 'canal',
+      estado: 'falta',
+      titulo: t(`${NS}.PASSOS.CANAL_TITULO`),
+      texto: t(`${NS}.PASSOS.CANAL_TEXTO`),
+    },
+  ].sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado])
+);
 
 const BOLA = {
   feito: 'bg-n-teal-9 text-white',
@@ -127,11 +131,7 @@ const CARTAO =
         >
           {{ t(`${NS}.PASSOS.TITULO`) }}
         </h2>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{
-            conectado ? t(`${NS}.PASSOS.SUB_CONECTADO`) : t(`${NS}.PASSOS.SUB`)
-          }}
-        </p>
+        <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.PASSOS.SUB`) }}</p>
       </div>
       <ol
         class="flex flex-col p-0 m-0 overflow-hidden list-none rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"

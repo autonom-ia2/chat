@@ -186,24 +186,25 @@
         "FRASE": "Create your Quote Agent",
         "FRASE_SO_VE": "The Quote Agent hasn't been created yet",
         "APOIO": "It talks to the customer on WhatsApp, quotes with your insurers and sends the price.",
-        "SELO": "Not created yet",
         "CARREGANDO": "Loading the Quote Agent…"
       },
       "DESTAQUE": {
         "TITULO": "First, create the agent",
-        "TEXTO": "You pick the name, tell it about the brokerage and set the team's hours. Then you choose where it answers.",
+        "TEXTO": "You pick the name and tell it about the brokerage. You can change everything later.",
         "CRIAR": "Create the agent"
       },
       "SO_VE": {
-        "TITULO": "The Quote Agent still needs to be created",
-        "TEXTO": "Only an account administrator can create it. Send them this message:",
-        "RECADO": "Can you create the Quote Agent? It's in Quotes, on the Quote Agent tab.",
+        "TITULO": "Ask the account administrator",
+        "TEXTO": "Only {nomes} can create it. Send this message: | Only the account administrators ({nomes}) can create it. Send this message:",
+        "RECADO": "Hi! Can you create our Quote Agent? In the dashboard, open Quotes and press Create the agent.",
         "COPIAR": "Copy the message",
-        "COPIADO": "Message copied. Paste it in a WhatsApp to the account administrator.",
-        "NAO_COPIOU": "Couldn't copy it automatically. The message is selected: copy it and send it."
+        "COPIADO": "Message copied. Paste it in a WhatsApp to {nomes}.",
+        "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted in blue: press Ctrl+C (on a phone, tap Copy) and paste it in WhatsApp.",
+        "TEXTO_GERAL": "Only an account administrator can create it. Send them this message:",
+        "COPIADO_GERAL": "Message copied. Paste it in a WhatsApp to the account administrator."
       },
       "FAZ": {
-        "TITULO": "What the Quote Agent does",
+        "TITULO": "What it does",
         "TEXTO": "An agent that already understands insurance. You choose its name and how it talks.",
         "CONVERSA": {
           "TITULO": "Talks to the customer",
@@ -225,8 +226,7 @@
       },
       "PASSOS": {
         "TITULO": "Three steps to start quoting",
-        "SUB": "You can connect Aggilizador before or after creating the Quote Agent. With all three done, it starts answering and quoting.",
-        "SUB_CONECTADO": "Almost there: create the agent and choose where it answers.",
+        "SUB": "With all three done, it starts answering.",
         "CONECTADO": "Aggilizador is connected",
         "CONECTAR_TITULO": "Connect Aggilizador",
         "CONECTAR_TEXTO": "It's how quotes reach your insurers.",
@@ -249,18 +249,31 @@
         "ENVIANDO": "Creating…",
         "AJUDA": "Ask support for help",
         "REDE": {
-          "TITULO": "We couldn't confirm the agent was created",
-          "TEXTO": "What you wrote is still here. Press Create the agent again: if it was already created, we'll show you what exists.",
-          "DE_NOVO": "Didn't work again?"
+          "TITULO": "We couldn't finish right now",
+          "TEXTO": "What you wrote is still here. Press the blue Create the agent button below again. If it was already created, it won't create another: we'll show you what exists.",
+          "DE_NOVO": "It failed again. If it keeps happening, ask for help:"
         },
         "NOSSO": {
           "TITULO": "We couldn't create it because of a problem on our side",
-          "TEXTO": "Nothing was created, and what you wrote is still here. Trying again won't fix it: ask support for help so the fix can start."
+          "TEXTO": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Send the help request: the team fixes it and replies to your email."
+        },
+        "PEDIDO": {
+          "ASSUNTO": "Help creating the Quote Agent for account {conta}",
+          "INTRO": "Hi! I couldn't create the Quote Agent.",
+          "MOTIVO": {
+            "REDE": "I tried to create it more than once and the screen couldn't confirm whether the agent was created",
+            "NOSSO": "the screen said it couldn't create it because of a platform problem"
+          }
+        },
+        "SAIR": {
+          "TITULO": "Leave without creating? What you wrote won't be saved.",
+          "CONTINUAR": "Keep writing",
+          "SAIR": "Leave"
         }
       },
       "JA_EXISTIA": {
-        "TITULO": "{agente} already existed in this account",
-        "TEXTO": "What you just wrote wasn't used. Check below what's there and, if you want, press Change."
+        "TITULO": "This account already had an agent: {agente}",
+        "TEXTO": "What you just wrote wasn't used. Check below how {agente} is set up and, if you want, press Change."
       }
     },
     "AGENTE_NOVO": {

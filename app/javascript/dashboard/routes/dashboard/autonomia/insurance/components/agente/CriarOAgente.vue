@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
@@ -9,6 +9,7 @@ import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import DadosDaCorretoraForm from '../../../agentes/components/DadosDaCorretoraForm.vue';
 import { erroDoContratado } from '../../../agentes/utils/contratado';
+import PedirAjudaAEquipe from '../../../../settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import { useCriarOAgente } from './useCriarOAgente';
 
@@ -20,9 +21,10 @@ import { useCriarOAgente } from './useCriarOAgente';
 //   sem resposta, 429 ou 5xx sem diagnóstico (um 504 do proxy pode ter criado) — não dá para saber se criou: tentar
 //   de novo é seguro, porque o 409 mostra o que existe;
 //   500 `configuracao_invalida` e os outros 4xx — nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
+// O suporte é o e-mail pronto para a equipe (PedirAjudaAEquipe, o mesmo dos Canais): a gaveta fica aberta, com o que foi
+// escrito. Sair com algo escrito (X, Esc, clique fora) pergunta antes.
 // O que a pessoa escreveu fica na gaveta em todos os erros. O SemAgente a monta com `criando` (useCriarOAgente).
 const { t } = useI18n();
-const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR.GAVETA';
 const canManageAgents = useCanManage('autonomia_manage');
@@ -57,11 +59,26 @@ const mostrarAviso = async tipo => {
   aviso.value?.focus?.();
 };
 
-// Esc e o clique fora não fecham com o que a pessoa escreveu, nem enquanto cria (o X continua fechando).
-const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
+// Fechar com algo escrito pergunta antes ("Sair sem criar?"); enquanto cria, não fecha.
+const perguntandoSair = ref(false);
+const pergunta = ref(null);
+const podeFechar = () => {
+  if (salvando.value) return false;
+  if (!formulario.value?.temMudanca()) return true;
+  perguntandoSair.value = true;
+  nextTick(() => pergunta.value?.focus?.());
+  return false;
+};
 const fechar = () => {
   if (salvando.value) return;
   criando.value = false;
+};
+// Continuar escrevendo: a pergunta sai e o foco volta ao primeiro campo, para o teclado e o leitor de tela seguirem dali.
+const conteudo = ref(null);
+const continuar = async () => {
+  perguntandoSair.value = false;
+  await nextTick();
+  conteudo.value?.querySelector('input, textarea')?.focus();
 };
 
 const criado = payload => {
@@ -113,32 +130,66 @@ const criar = async campos => {
     salvando.value = false;
   }
 };
-
-const pedirAjuda = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
 </script>
 
 <template>
   <AgenteGaveta
     :titulo="t(`${NS}.TITULO`)"
     :pode-fechar="podeFechar"
+    guarda-no-x
     @fechar="fechar"
   >
-    <div class="flex flex-col gap-5">
+    <div ref="conteudo" class="flex flex-col gap-5">
+      <div
+        v-if="perguntandoSair"
+        ref="pergunta"
+        data-sair-sem-criar
+        role="alertdialog"
+        aria-labelledby="sair-sem-criar-titulo"
+        tabindex="-1"
+        class="flex flex-col gap-3 p-4 outline-none rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 focus-visible:ring-2 focus-visible:ring-n-amber-9"
+      >
+        <p
+          id="sair-sem-criar-titulo"
+          class="m-0 text-base font-semibold text-n-slate-12"
+        >
+          {{ t(`${NS}.SAIR.TITULO`) }}
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <AgenteBotao
+            data-continuar-escrevendo
+            tamanho="lg"
+            @click="continuar"
+          >
+            {{ t(`${NS}.SAIR.CONTINUAR`) }}
+          </AgenteBotao>
+          <AgenteBotao
+            data-sair
+            variante="contorno"
+            tamanho="lg"
+            @click="fechar"
+          >
+            {{ t(`${NS}.SAIR.SAIR`) }}
+          </AgenteBotao>
+        </div>
+      </div>
       <div
         v-if="falhou"
         ref="aviso"
         :data-criar-falhou="falhou"
         role="alert"
         tabindex="-1"
-        class="flex items-start gap-3 p-4 outline-none rounded-xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6 focus-visible:ring-2 focus-visible:ring-n-ruby-9"
+        class="flex items-start gap-3 p-4 outline-none rounded-xl ring-1 ring-inset focus-visible:ring-2"
+        :class="
+          falhou === 'rede'
+            ? 'bg-n-amber-2 ring-n-amber-6 focus-visible:ring-n-amber-9'
+            : 'bg-n-ruby-2 ring-n-ruby-6 focus-visible:ring-n-ruby-9'
+        "
       >
         <span
           aria-hidden="true"
-          class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-ruby-9 text-white"
+          class="flex items-center justify-center text-white rounded-full shrink-0 size-7"
+          :class="falhou === 'rede' ? 'bg-n-amber-9' : 'bg-n-ruby-9'"
         >
           <span class="i-lucide-triangle-alert size-4" />
         </span>
@@ -163,19 +214,19 @@ const pedirAjuda = () =>
             <p class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.REDE.DE_NOVO`) }}
             </p>
-            <AgenteBotao
-              data-pedir-ajuda
-              variante="contorno"
-              tamanho="lg"
-              @click="pedirAjuda"
-            >
-              {{ t(`${NS}.AJUDA`) }}
-            </AgenteBotao>
+            <PedirAjudaAEquipe
+              motivo="REDE"
+              :prefixo="`${NS}.PEDIDO`"
+              :rotulo="t(`${NS}.AJUDA`)"
+            />
           </div>
           <div v-if="falhou === 'nosso'" class="mt-1">
-            <AgenteBotao data-pedir-ajuda tamanho="lg" @click="pedirAjuda">
-              {{ t(`${NS}.AJUDA`) }}
-            </AgenteBotao>
+            <PedirAjudaAEquipe
+              motivo="NOSSO"
+              principal
+              :prefixo="`${NS}.PEDIDO`"
+              :rotulo="t(`${NS}.AJUDA`)"
+            />
           </div>
         </div>
       </div>

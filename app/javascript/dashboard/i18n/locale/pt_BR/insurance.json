@@ -185,33 +185,34 @@
       "TOPO": {
         "FRASE": "Crie o seu Agente de Cotação",
         "FRASE_SO_VE": "O Agente de Cotação ainda não foi criado",
-        "APOIO": "Ele conversa com o cliente no WhatsApp, cota nas seguradoras de vocês e manda o preço.",
-        "SELO": "Ainda não criado",
+        "APOIO": "Ele conversa com o cliente no WhatsApp, cota nas suas seguradoras e manda o preço.",
         "CARREGANDO": "Carregando o Agente de Cotação…"
       },
       "DESTAQUE": {
         "TITULO": "Primeiro, crie o agente",
-        "TEXTO": "Você escolhe o nome, conta sobre a corretora e diz o horário da equipe. Depois escolhe onde ele atende.",
+        "TEXTO": "Você escolhe o nome e conta sobre a corretora. Dá para mudar tudo depois.",
         "CRIAR": "Criar o agente"
       },
       "SO_VE": {
-        "TITULO": "Falta criar o Agente de Cotação",
-        "TEXTO": "Só quem administra a conta pode criar. Mande este recado para essa pessoa:",
-        "RECADO": "Pode criar o Agente de Cotação? É em Cotação, na aba Agente de Cotação.",
+        "TITULO": "Peça para quem administra a conta",
+        "TEXTO": "Só {nomes} pode criar. Mande este recado: | Só quem administra a conta ({nomes}) pode criar. Mande este recado:",
+        "RECADO": "Oi! Pode criar o nosso Agente de Cotação? No painel, abra Cotação e aperte Criar o agente.",
         "COPIAR": "Copiar o recado",
-        "COPIADO": "Recado copiado. Cole no WhatsApp de quem administra a conta.",
-        "NAO_COPIOU": "Não deu para copiar sozinho. O recado ficou selecionado: copie e mande."
+        "COPIADO": "Recado copiado. Cole no WhatsApp de {nomes}.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. O recado está marcado em azul: aperte Ctrl+C (no celular, toque em Copiar) e cole no WhatsApp.",
+        "TEXTO_GERAL": "Só quem administra a conta pode criar. Mande este recado para essa pessoa:",
+        "COPIADO_GERAL": "Recado copiado. Cole no WhatsApp de quem administra a conta."
       },
       "FAZ": {
-        "TITULO": "O que o Agente de Cotação faz",
-        "TEXTO": "Um agente que já entende de seguro. Vocês escolhem o nome e o jeito de atender.",
+        "TITULO": "O que ele faz",
+        "TEXTO": "Um agente que já entende de seguro. Você escolhe o nome e o jeito de atender.",
         "CONVERSA": {
           "TITULO": "Conversa com o cliente",
           "TEXTO": "Descobre o que ele quer segurar e pede só os dados que faltam."
         },
         "COTA": {
           "TITULO": "Cota e manda o preço",
-          "TEXTO": "Nas seguradoras de vocês no Aggilizador, e manda o resultado na conversa."
+          "TEXTO": "Nas suas seguradoras no Aggilizador, e manda o resultado na conversa."
         },
         "EXPLICA": {
           "TITULO": "Explica a cobertura",
@@ -221,21 +222,20 @@
           "TITULO": "Passa para a sua equipe",
           "TEXTO": "Quando o cliente quer fechar ou pede uma pessoa."
         },
-        "MANTEMOS": "O jeito de cotar e as regras de segurança a gente mantém e atualiza para vocês."
+        "MANTEMOS": "O jeito de cotar e as regras de segurança a gente mantém e atualiza para você."
       },
       "PASSOS": {
         "TITULO": "Três passos para começar a cotar",
-        "SUB": "Pode conectar o Aggilizador antes ou depois de criar o Agente de Cotação. Com os três feitos, ele começa a atender e a cotar.",
-        "SUB_CONECTADO": "Falta pouco: crie o agente e escolha onde ele atende.",
+        "SUB": "Com os três feitos, ele começa a atender.",
         "CONECTADO": "O Aggilizador está conectado",
         "CONECTAR_TITULO": "Conectar o Aggilizador",
-        "CONECTAR_TEXTO": "É por ele que se cota nas seguradoras de vocês.",
+        "CONECTAR_TEXTO": "É por ele que se cota nas suas seguradoras.",
         "CONECTAR": "Conectar",
         "VER_CONEXAO": "Ver a conexão",
         "CRIAR_TITULO": "Criar o Agente de Cotação",
         "CRIAR_TEXTO": "O nome, a corretora, o jeito de atender e o horário da equipe.",
         "CANAL_TITULO": "Escolher onde ele atende",
-        "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com vocês.",
+        "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com você.",
         "ESTADO": {
           "FEITO": "Feito:",
           "AGORA": "Agora:",
@@ -249,18 +249,31 @@
         "ENVIANDO": "Criando…",
         "AJUDA": "Pedir ajuda ao suporte",
         "REDE": {
-          "TITULO": "Não deu para confirmar que o agente foi criado",
-          "TEXTO": "O que você escreveu continua aqui. Aperte Criar o agente de novo: se ele já tiver sido criado, a gente mostra o que existe.",
-          "DE_NOVO": "Não deu de novo?"
+          "TITULO": "Não deu para terminar agora",
+          "TEXTO": "O que você escreveu continua aqui. Aperte de novo o botão azul Criar o agente, lá embaixo. Se ele já tiver sido criado, não cria outro: a gente mostra o que já existe.",
+          "DE_NOVO": "Falhou de novo. Se continuar, peça ajuda:"
         },
         "NOSSO": {
           "TITULO": "Não deu para criar por um problema nosso",
-          "TEXTO": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo não resolve: peça ajuda ao suporte para o conserto começar."
+          "TEXTO": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo agora não resolve. Mande o pedido de ajuda: a equipe conserta e responde no seu e-mail."
+        },
+        "PEDIDO": {
+          "ASSUNTO": "Ajuda para criar o Agente de Cotação da conta {conta}",
+          "INTRO": "Olá! Não consegui criar o Agente de Cotação.",
+          "MOTIVO": {
+            "REDE": "tentei criar mais de uma vez e a tela não conseguiu confirmar se o agente foi criado",
+            "NOSSO": "a tela disse que não deu para criar por um problema da plataforma"
+          }
+        },
+        "SAIR": {
+          "TITULO": "Sair sem criar? O que você escreveu não fica guardado.",
+          "CONTINUAR": "Continuar escrevendo",
+          "SAIR": "Sair"
         }
       },
       "JA_EXISTIA": {
-        "TITULO": "{agente} já existia nesta conta",
-        "TEXTO": "O que você escreveu agora não foi usado. Confira abaixo o que ficou e, se quiser, aperte Alterar."
+        "TITULO": "Esta conta já tinha um agente: {agente}",
+        "TEXTO": "O que você escreveu agora não foi usado. Confira abaixo como {agente} está e, se quiser, aperte Alterar."
       }
     },
     "AGENTE_NOVO": {
