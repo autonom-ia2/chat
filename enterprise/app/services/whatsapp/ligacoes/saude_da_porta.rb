@@ -13,6 +13,7 @@ module Whatsapp::Ligacoes::SaudeDaPorta
   BOAS_PARA_VOLTAR = 2
   PRAZO = 3
   VALIDADE = 10.minutes.to_i
+  TENTATIVAS = 3
 
   module_function
 
@@ -22,27 +23,47 @@ module Whatsapp::Ligacoes::SaudeDaPorta
 
   # -> { 'fora', 'desde', 'motivo', 'falhas', 'boas' }, ou {} sem batimento recente.
   def estado
-    dados = JSON.parse(Redis::Alfred.get(CHAVE).to_s)
-    dados.is_a?(Hash) ? dados : {}
-  rescue JSON::ParserError
-    {}
+    ler(Redis::Alfred.get(CHAVE))
   end
 
   # O batimento: `motivo` nil quando a porta respondeu bem.
   def bateu!(motivo)
-    atual = estado
-    novo = motivo.nil? ? boa(atual) : falha(atual, motivo)
-    avisar(atual, novo)
-    guardar(novo)
+    atualizar { |atual| motivo.nil? ? boa(atual) : falha(atual, motivo) }
   end
 
   # A porta falhou numa ligação de verdade: fora já, e só volta com os batimentos bons.
   def caiu!(motivo)
-    atual = estado
-    novo = atual.merge('falhas' => FALHAS_PARA_CAIR, 'boas' => 0, 'motivo' => motivo, 'fora' => true)
-    novo['desde'] = Time.zone.now.to_i unless atual['fora'] == true
-    avisar(atual, novo)
-    guardar(novo)
+    atualizar do |atual|
+      novo = atual.merge('falhas' => FALHAS_PARA_CAIR, 'boas' => 0, 'motivo' => motivo, 'fora' => true)
+      novo['desde'] = Time.zone.now.to_i unless atual['fora'] == true
+      novo
+    end
+  end
+
+  # Ler, mudar e gravar de uma vez (WATCH/MULTI): o batimento e a ligação escrevem ao mesmo tempo, e um não apaga o
+  # que o outro gravou (a queda que some sem os batimentos bons). Quem perdeu a corrida lê de novo e refaz.
+  def atualizar
+    TENTATIVAS.times do
+      atual, novo = Redis::Alfred.with do |redis|
+        redis.watch(CHAVE) do
+          atual = ler(redis.get(CHAVE))
+          novo = yield(atual)
+          [atual, novo] if redis.multi { |tx| tx.set(CHAVE, novo.to_json, ex: VALIDADE) }
+        end
+      end
+      next unless novo
+
+      avisar(atual, novo)
+      return novo
+    end
+    nil
+  end
+
+  def ler(valor)
+    dados = JSON.parse(valor.to_s)
+    dados.is_a?(Hash) ? dados : {}
+  rescue JSON::ParserError
+    {}
   end
 
   def boa(atual)
@@ -70,10 +91,5 @@ module Whatsapp::Ligacoes::SaudeDaPorta
     else
       Rails.logger.info('[porta] de volta')
     end
-  end
-
-  def guardar(novo)
-    Redis::Alfred.set(CHAVE, novo.to_json, ex: VALIDADE)
-    novo
   end
 end

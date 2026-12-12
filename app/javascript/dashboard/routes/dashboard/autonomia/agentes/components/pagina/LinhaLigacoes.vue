@@ -102,8 +102,13 @@ const textoParado = computed(() =>
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
   const voz = props.ligacoes.voz;
-  if (!voz) return frase;
-  return `${frase} ${t(`${NS}.VOZ_${voz === 'masculina' ? 'MASCULINA' : 'FEMININA'}`)}`;
+  const completa = voz
+    ? `${frase} ${t(`${NS}.VOZ_${voz === 'masculina' ? 'MASCULINA' : 'FEMININA'}`)}`
+    : frase;
+  // #3759: com a porta fora, a regra é a de quando ela voltar.
+  return estado.value === 'porta_fora'
+    ? t(`${NS}.PORTA_FORA_REGRA`, { regra: completa })
+    : completa;
 });
 const BOTAO =
   'max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0';
@@ -249,6 +254,13 @@ const BOTAO =
               aria-hidden="true"
             />
             {{ textoParado }}
+          </p>
+          <p
+            v-if="estado === 'porta_fora'"
+            data-porta-fora-texto
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ t(`${NS}.PORTA_FORA_TEXTO`, { nome }) }}
           </p>
           <p data-regra class="m-0 text-sm text-n-slate-11">{{ regra }}</p>
 

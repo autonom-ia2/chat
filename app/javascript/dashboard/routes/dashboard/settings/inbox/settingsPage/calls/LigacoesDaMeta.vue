@@ -4,7 +4,7 @@
 // pedindo; se a Meta recusar, diz o que fazer. O texto do servidor não aparece (pode vir técnico e em inglês). O servidor
 // não guarda a recusa (#3761): o aviso aparece só nesta visita. As outras chaves salvam na hora, como no resto do canal.
 // Desligar a de cima pede confirmação e oferece só pausar as que chegam.
-import { computed, ref, toRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import InboxesAPI from 'dashboard/api/inboxes';
@@ -227,6 +227,20 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
+// #3759: a porta oficial fora do ar. O dado vem da caixa, e a caixa é relida ao abrir a aba e a cada minuto enquanto ela
+// está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5.
+const portaFora = computed(
+  () => ligadas.value && chegamNoServidor.value && props.inbox.porta_fora
+);
+const RELER_A_CAIXA = 60000;
+let relendo = null;
+const relerACaixa = () =>
+  store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+onMounted(() => {
+  relerACaixa();
+  relendo = setInterval(relerACaixa, RELER_A_CAIXA);
+});
+onBeforeUnmount(() => clearInterval(relendo));
 // O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
 const salvarPermissao = async () => {
   if (!changed(['permissionRequestBody'])) return;
@@ -264,11 +278,12 @@ const resumoDosAjustes = computed(() => {
   <div data-ligacoes-meta class="flex flex-col gap-4">
     <!-- #3759: a porta oficial fora do ar. Nada para a pessoa fazer: as ligações tocam para a equipe e voltam sozinhas. -->
     <AvisoDaJornada
-      v-if="inbox.porta_fora && ligadas"
+      v-if="portaFora"
       data-porta-fora
       tom="ambar"
+      icone="i-lucide-phone-forwarded"
       :titulo="tl('PORTA_FORA_TITULO')"
-      :texto="tl('PORTA_FORA_TEXTO')"
+      :texto="t('CANAL_LIGACOES.PORTA_FORA_TEXTO', { nome: inbox.porta_fora })"
     />
     <FrenteDaParte
       id="meta-ligacoes"

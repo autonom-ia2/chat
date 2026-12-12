@@ -76,17 +76,37 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
   });
 
-  it('#3759: a porta fora do ar: o aviso diz que toca para a equipe e volta sozinho, só com as ligações ligadas', () => {
-    const fora = montar({ calling_enabled: true }, { porta_fora: true });
+  it('#3759: a porta fora do ar: o aviso diz que toca para a equipe e que a agente volta sozinha', () => {
+    const fora = montar({ calling_enabled: true }, { porta_fora: 'Bia' });
     expect(fora.find('[data-porta-fora]').text()).toContain(
       'PORTA_FORA_TITULO'
     );
-    expect(
-      montar({ calling_enabled: true }).find('[data-porta-fora]').exists()
-    ).toBe(false);
-    expect(
-      montar({}, { porta_fora: true }).find('[data-porta-fora]').exists()
-    ).toBe(false);
+    // Sem agente que atenda a caixa (o servidor manda nil), com as ligações desligadas ou pausadas: sem aviso.
+    const sem = [
+      montar({ calling_enabled: true }),
+      montar({}, { porta_fora: 'Bia' }),
+      montar(
+        { calling_enabled: true },
+        { porta_fora: 'Bia', inbound_calls_enabled: false }
+      ),
+    ];
+    sem.forEach(wrapper =>
+      expect(wrapper.find('[data-porta-fora]').exists()).toBe(false)
+    );
+  });
+
+  it('#3759: relê a caixa ao abrir e a cada minuto, e para ao sair', () => {
+    vi.useFakeTimers();
+    const wrapper = montar({ calling_enabled: true });
+    expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
+    dispatch.mockClear();
+    vi.advanceTimersByTime(60000);
+    expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
+    wrapper.unmount();
+    dispatch.mockClear();
+    vi.advanceTimersByTime(60000);
+    expect(dispatch).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('ligadas: na frente o pronto; gravar e o pedido de permissão em Ajustar', async () => {
@@ -113,6 +133,8 @@ describe('LigacoesDaMeta (#3669)', () => {
         return new Promise(r => {
           soltar = r;
         });
+      // A releitura ao abrir a aba (#3759) vem antes de o wrapper existir.
+      if (acao === 'inboxes/getItem' && !wrapper) return Promise.resolve();
       if (acao === 'inboxes/getItem')
         return wrapper.setProps({
           inbox: {

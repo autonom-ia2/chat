@@ -243,6 +243,6 @@
     "PERMISSAO_NAO_SALVOU": "Couldn't save. Your text is still in the field.",
     "COMO_ESTAO": "How calls are set",
     "PORTA_FORA_TITULO": "Calls are ringing your team",
-    "PORTA_FORA_TEXTO": "The AI agent's connection to this WhatsApp's calls dropped. You don't need to do anything: once it is back, the agent starts answering again on its own."
+    "PORTA_FORA_TEXTO": "{nome}'s connection to this WhatsApp's calls dropped. You don't need to do anything: {nome} starts answering again on its own."
   }
 }

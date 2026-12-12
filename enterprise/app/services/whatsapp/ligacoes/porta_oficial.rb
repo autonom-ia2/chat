@@ -51,6 +51,15 @@ class Whatsapp::Ligacoes::PortaOficial
     configurada? && account.feature_enabled?(FLAG)
   end
 
+  # #3759: com a porta fora do ar, o nome da agente que atenderia as ligações desta caixa (e que agora tocam para a
+  # equipe), ou nil. A consulta ao vínculo só roda com a porta fora: no dia a dia, a resposta sai do Redis.
+  def self.fora_na_caixa(inbox)
+    return unless na_conta?(inbox.account) && !Whatsapp::Ligacoes::SaudeDaPorta.no_ar?
+
+    Autonomia::Agents::AgentInbox.kept.porta.where(inbox_id: inbox.id).includes(:agent)
+                                 .map(&:agent).find { |agente| agente&.atende_ligacao? }&.name
+  end
+
   # O cliente desligou (webhook `terminate`) a ligação que a agente atende ou está atendendo: a perna sai da porta já, e
   # a ponte vê o fim na hora, em vez de esperar a porta notar a mídia parada. E o resumo sai das falas, como no WAHA
   # (Waha::Ligacoes::Status): sem isso, a ligação que o cliente desligou ficava sem resumo.

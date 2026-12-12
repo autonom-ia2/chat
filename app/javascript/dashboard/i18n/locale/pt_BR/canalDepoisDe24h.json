@@ -243,6 +243,6 @@
     "PERMISSAO_NAO_SALVOU": "Não deu para salvar. O seu texto continua no campo.",
     "COMO_ESTAO": "Como estão as ligações",
     "PORTA_FORA_TITULO": "As ligações estão tocando para a sua equipe",
-    "PORTA_FORA_TEXTO": "A conexão do agente de IA com as ligações deste WhatsApp caiu. Você não precisa fazer nada: quando ela voltar, o agente volta a atender sozinho."
+    "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações deste WhatsApp caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho."
   }
 }

@@ -132,6 +132,20 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
         Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE)
       end
 
+      # #3759: a aba Ligações da caixa avisa com o nome da agente que atende ali, e só com a porta fora.
+      it 'a caixa diz o nome da agente que atende quando a porta está fora; sem agente que atenda, nada', :aggregate_failures do
+        agent.update!(config: agent.config.merge('calls' => { 'inbound' => true }))
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to be_nil
+
+        Whatsapp::Ligacoes::SaudeDaPorta.caiu!('timeout')
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to eq(agent.name)
+
+        agent.update!(config: agent.config.merge('calls' => { 'inbound' => false }))
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to be_nil
+      ensure
+        Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE)
+      end
+
       it 'não relê a conta a cada canal oficial: usa a da requisição' do
         Current.account = account
         vinculado = agent.reload

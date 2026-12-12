@@ -41,6 +41,21 @@ describe Whatsapp::Ligacoes::SaudeDaPorta do
     expect(described_class.no_ar?).to be(true)
   end
 
+  it 'a ligação que derruba no meio de um batimento não some: o batimento lê de novo e refaz' do
+    gravar_no_meio = true
+    allow(described_class).to receive(:boa).and_wrap_original do |original, atual|
+      if gravar_no_meio
+        gravar_no_meio = false
+        Redis::Alfred.set(described_class::CHAVE, { 'fora' => true, 'falhas' => 3, 'boas' => 0 }.to_json)
+      end
+      original.call(atual)
+    end
+
+    described_class.bateu!(nil)
+
+    expect(described_class.estado).to include('fora' => true, 'boas' => 1)
+  end
+
   it 'o estado vence: sem batimento, a porta não fica fora para sempre' do
     described_class.caiu!('timeout')
 
