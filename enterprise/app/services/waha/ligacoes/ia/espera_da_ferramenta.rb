@@ -53,7 +53,10 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   # ferramenta, com outros argumentos): o resultado velho não é contado nem mandado. `contada_em`: quando o resultado
   # tardio foi contado na ligação. `incerta`: a que escreve e falhou no meio: pode ter feito o pedido.
   Pendente = Struct.new(:chamada, :thread, :desde, :janela, :prazo, :escreve, :janela_avisada, :lembretes, :tardia,
-                        :superada, :contada_em, :incerta, keyword_init: true)
+                        :superada, :contada_em, :incerta, keyword_init: true) do
+    # As orientações da espera desta (a leitura do que o cliente mandou tem as dela, MensagensNaLigacao::Leitura).
+    def falas = Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas
+  end
 
   # Como esperar esta ferramenta do dono (Tools::Bound; nil é uma das da voz): `janela`, os segundos até a agente avisar
   # que está demorando; `prazo`, o teto (o prazo da própria ferramenta mais a folga, até PRAZO); `escreve`, a que não
@@ -69,10 +72,19 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     @pendentes ||= {}
   end
 
-  # Uma ferramenta rodando, dentro do teto: a agente está esperando por ela (o silêncio não conta, nada fala por cima).
+  # Uma ferramenta rodando, dentro do teto: a agente está esperando por ela (nada fala por cima).
   def ferramenta_rodando?
     pendentes.each_value.any? { |pendente| !pendente.tardia }
   end
+
+  # O que a agente espera do sistema agora, cada um com desde, janela e falas: as ferramentas dentro do teto e, na Ponte,
+  # a leitura do que o cliente mandou (MensagensNaLigacao#esperas, #3711). O vigia lembra a mais antiga.
+  def esperas
+    pendentes.each_value.reject(&:tardia)
+  end
+
+  # Esperando o sistema, o silêncio da linha não conta como cliente calado (EventosDaVoz#vigiar_silencio).
+  def esperando_o_sistema? = esperas.any?
 
   # [saída para o modelo, ação para a Ponte], como Voz::Ferramentas#executar.
   def executar(chamada)
@@ -152,13 +164,13 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
   end
 
   def lembrar_a_espera
-    pendente = pendentes.each_value.reject(&:tardia).min_by(&:desde)
-    return if pendente.nil? || linha_ocupada?
+    espera = esperas.min_by(&:desde)
+    return if espera.nil? || linha_ocupada?
 
-    texto = lembrete(pendente, relogio - pendente.desde)
+    texto = lembrete(espera, relogio - espera.desde)
     return if texto.nil?
 
-    @ultima_atividade = relogio
+    @ultima_atividade = @lembrou_em = relogio
     para_a_voz { |voz| voz.orientar(texto, lembrete: true) }
   end
 
@@ -167,20 +179,20 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta
     @despedir || @saida.tocando? || @cliente_falando
   end
 
-  def lembrete(pendente, rodando)
-    falta = pendente.janela - rodando
-    return avisar_a_janela(pendente) if !pendente.janela_avisada && (falta <= 0 || (calada? && falta < PERTO_DA_JANELA))
+  def lembrete(espera, rodando)
+    falta = espera.janela - rodando
+    return avisar_a_janela(espera) if !espera.janela_avisada && (falta <= 0 || (calada? && falta < PERTO_DA_JANELA))
     return unless calada?
 
-    lista = pendente.janela_avisada ? DEPOIS_DA_JANELA : ESPERA
-    pendente.lembretes += 1
-    lista[(pendente.lembretes - 1) % lista.size]
+    lista = espera.janela_avisada ? espera.falas::DEPOIS_DA_JANELA : espera.falas::ESPERA
+    espera.lembretes += 1
+    lista[(espera.lembretes - 1) % lista.size]
   end
 
-  def avisar_a_janela(pendente)
-    pendente.janela_avisada = true
-    pendente.lembretes = 0
-    JANELA_PASSOU
+  def avisar_a_janela(espera)
+    espera.janela_avisada = true
+    espera.lembretes = 0
+    espera.falas::JANELA_PASSOU
   end
 
   def calada? = relogio - @ultima_atividade >= FALA_DEPOIS

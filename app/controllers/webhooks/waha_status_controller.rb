@@ -10,6 +10,9 @@
 # o webhook próprio, Webhooks::WhatsappHybridController) e a de outro sistema no mesmo motor. Essas são descartadas aqui, sem gravar,
 # sem fila e sem log com o nome da sessão (que é o número): só um contador por dia. O corpo nem vira params do Rails, que iria para o
 # log da requisição (Middleware::WahaStatusBodyGuard).
+# Exceção (#3748): a ligação da sessão do Híbrido. Em coexistência a API oficial não tem Calling, e a ligação da caixa oficial
+# passa pela sessão auxiliar dela: `call.status` e `call.recording` dessa sessão seguem o caminho das ligações
+# (Waha::Ligacoes::Caixa.da_sessao). O estado dela continua com o webhook próprio.
 class Webhooks::WahaStatusController < ActionController::API
   MAX_BODY_BYTES = 64.kilobytes
   MAX_CLOCK_SKEW_MS = 5.minutes.in_milliseconds
@@ -40,7 +43,7 @@ class Webhooks::WahaStatusController < ActionController::API
 
     return head :ok unless eventos_lidos.include?(body['event']) && first_delivery?(body['id'])
 
-    caixa_nossa?(body['session']) ? enfileirar(body) : contar_alheia
+    nossa?(body) ? enfileirar(body) : contar_alheia
     head :ok
   rescue JSON::ParserError
     head :bad_request
@@ -79,9 +82,16 @@ class Webhooks::WahaStatusController < ActionController::API
     ::Redis::Alfred.set("waha_status:evt:#{event_id}", 1, nx: true, ex: SEEN_EVENT_TTL)
   end
 
+  def nossa?(body)
+    sessao = body['session']
+    return false unless sessao.is_a?(String) && sessao.present?
+    return caixa_nossa?(sessao) if body['event'] == EVENTO
+
+    caixa_nossa?(sessao) || WhatsappHybrid::Connection.exists?(session_name: sessao)
+  end
+
   def caixa_nossa?(sessao)
-    sessao.is_a?(String) && sessao.present? &&
-      Channel::Api.where("additional_attributes ->> 'provider' = 'waha'").exists?(["additional_attributes ->> 'session' = ?", sessao])
+    Channel::Api.where("additional_attributes ->> 'provider' = 'waha'").exists?(["additional_attributes ->> 'session' = ?", sessao])
   end
 
   def contar_alheia

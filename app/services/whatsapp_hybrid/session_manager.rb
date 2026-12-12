@@ -186,11 +186,14 @@ class WhatsappHybrid::SessionManager
   end
 
   # proxy: bloco `config.proxy` do motor (com credencial) — vai só no corpo do pedido, nunca em log.
+  # c2yCalls (#3748): com "Atender ligações" ligada na caixa (Connection#atende_ligacoes?), a sessão que nasce de novo
+  # (conectar outra vez, novo QR) já nasce atendendo. Desligada, a chave não vai, e o motor mantém o que a sessão tem.
   def session_config(proxy = nil)
     {
       ignore: SESSION_IGNORE,
       webhooks: [{ url: connection.webhook_url, events: WEBHOOK_EVENTS, hmac: { key: connection.ensure_webhook_secret! } }],
-      proxy: proxy
+      proxy: proxy,
+      c2yCalls: ({ enabled: true } if connection.atende_ligacoes?)
     }.compact
   end
 

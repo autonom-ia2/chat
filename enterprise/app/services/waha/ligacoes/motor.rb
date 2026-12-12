@@ -1,5 +1,6 @@
 # O motor WAHA da caixa, para as ligações de voz (#3502): atender, recusar, desligar e o endereço do áudio. Fala com o
-# motor que serve a caixa (ConversaCanal::ClienteDoMotor), não com o WAHA_API_URL padrão.
+# motor que serve a caixa (ConversaCanal::ClienteDoMotor), não com o WAHA_API_URL padrão. Na caixa oficial com o
+# WhatsApp Híbrido (#3748), a sessão auxiliar vive no motor padrão, o mesmo do envio do Híbrido (Waha::Ligacoes::Caixa).
 class Waha::Ligacoes::Motor
   # A consulta do número (#3564) espera o motor mais que os 10 s que ele mesmo espera por uma sessão que não está
   # conectada antes de responder 422: assim a caixa desconectada chega como resposta, não como falta de resposta. Sem a
@@ -65,19 +66,19 @@ class Waha::Ligacoes::Motor
 
   # O motor da caixa atende ligações (anuncia c2y-calls-1, Waha::EngineCapabilities.calls?).
   def atende_ligacoes?
-    Waha::EngineCapabilities.calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
+    Waha::EngineCapabilities.calls?(Waha::Ligacoes::Caixa.motor(@inbox))
   end
 
   # O motor da caixa liga para o cliente (anuncia "place" em `autonomia.callsFeatures`): sem isso, o botão Ligar não aparece.
   def liga?
-    Waha::EngineCapabilities.outgoing_calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
+    Waha::EngineCapabilities.outgoing_calls?(Waha::Ligacoes::Caixa.motor(@inbox))
   end
 
   def sessao
-    @inbox.channel.additional_attributes.to_h['session'].to_s
+    Waha::Ligacoes::Caixa.sessao(@inbox)
   end
 
   def client
-    @client ||= ConversaCanal::ClienteDoMotor.para(@inbox.channel)
+    @client ||= Waha::Ligacoes::Caixa.waha?(@inbox) ? ConversaCanal::ClienteDoMotor.para(@inbox.channel) : Waha::Client.new
   end
 end

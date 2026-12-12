@@ -114,8 +114,13 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   def seguir
-    @na_vez.delete(:lembrete)
+    esquecer_lembrete
     pedir(:seguir, { type: 'response.create' })
+  end
+
+  # A espera acabou por fora (a leitura do que o cliente mandou, #3711): o lembrete que esperava a vez não sai mais.
+  def esquecer_lembrete
+    @na_vez.delete(:lembrete)
   end
 
   # O que o cliente mandou no WhatsApp durante a ligação, já como itens da conversa (Voz::ChegouNaLigacao).

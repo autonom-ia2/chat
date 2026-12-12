@@ -81,6 +81,21 @@ RSpec.describe 'WAHA status webhook (#3419)', type: :request do
       expect { post "/webhooks/whatsapp_hybrid/#{conexao.public_id}", params: do_hibrido, headers: cabecalhos }
         .to have_enqueued_job(WhatsappHybrid::WebhookEventJob).and not_have_enqueued_job(Waha::Conexoes::EstadoDaSessaoJob)
     end
+
+    # #3748: em coexistência a oficial não tem Calling; a ligação da caixa oficial vem pela sessão do Híbrido.
+    it 'segue a ligação e a gravação da sessão do Híbrido pelo caminho das ligações, sem contar como alheia' do
+      ligacao = JSON.parse(evento_da('hybrid-5511900000001'))
+                    .merge('event' => 'call.status', 'payload' => { 'id' => 'C9', 'from' => '5511900000002@c.us', 'status' => 'ringing' })
+      gravacao = ligacao.merge('id' => "evt_#{SecureRandom.hex(8)}", 'event' => 'call.recording',
+                               'payload' => { 'id' => 'C9', 'partial' => false })
+
+      expect { post_signed(ligacao.to_json) }
+        .to have_enqueued_job(Waha::Ligacoes::StatusJob)
+        .with('hybrid-5511900000001', { 'id' => 'C9', 'from' => '5511900000002@c.us', 'status' => 'ringing' })
+        .and(not_change { alheias })
+      expect { post_signed(gravacao.to_json) }
+        .to have_enqueued_job(Waha::Ligacoes::GravacaoJob).with('hybrid-5511900000001', { 'id' => 'C9', 'partial' => false })
+    end
   end
 
   it 'aplica o evento repetido uma vez só' do

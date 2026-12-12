@@ -61,15 +61,31 @@ describe Waha::Ligacoes::Ia::Ligacao do
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'nossa')
     durante = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'durante')
 
-    primeira = ligacao.mensagens_novas
+    novas = ligacao.mensagens_novas
+    primeira = ligacao.ler(novas)
 
     expect(call.reload.meta[described_class::DESDE]).to be >= antes.id
+    # #3711: só texto, nada a abrir (a ponte não avisa que está vendo).
+    expect(novas.a_abrir).to be_nil
     expect(primeira.itens.size).to eq(1)
     expect(primeira.itens.first[:content].first[:text]).to include('"durante"')
     # #3642 M2: quantas e quando, para a ponte juntar a sequência de fotos.
     expect(primeira.quantas).to eq(1)
     expect(primeira.ultima_em).to eq(durante.reload.created_at)
-    expect(ligacao.mensagens_novas.itens).to be_empty
+    expect(ligacao.ler(ligacao.mensagens_novas).itens).to be_empty
+  end
+
+  it 'a mensagem com anexo que não deu para ler vira o aviso de que não abriu (#3711: a voz já disse que ia ver)' do
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+    allow(Autonomia::Agents::Voz::Instrucao).to receive(:juntar).and_return('instrução')
+    ligacao.sessao
+    foto = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming)
+    foto.attachments.create!(account: account, file_type: :image, external_url: 'https://exemplo.invalid/foto')
+    allow(Autonomia::Agents::Voz::ChegouNaLigacao).to receive(:itens).and_raise(ActiveStorage::FileNotFoundError)
+
+    itens = ligacao.ler(ligacao.mensagens_novas).itens
+
+    expect(itens.map { |item| item[:content].first[:text] }).to eq([Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura]])
   end
 
   # #3659 — o motor de voz é escolhido por ligação, pela flag da conta. Sem a flag, nada muda.

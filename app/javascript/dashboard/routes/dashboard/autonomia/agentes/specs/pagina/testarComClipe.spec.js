@@ -300,10 +300,10 @@ describe('Testar with the clip (Fase 2)', () => {
     wrapper.unmount();
   });
 
-  it('refuses a file above 25 MB before sending it', async () => {
+  it('refuses a file above its limit (50 MB for a PDF) before sending it', async () => {
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
-    await anexar([pdf('enorme.pdf', 25 * MB + 1)]);
+    await anexar([pdf('enorme.pdf', 50 * MB + 1)]);
     await enviar();
 
     await corpo().get('[data-sim]').trigger('click');

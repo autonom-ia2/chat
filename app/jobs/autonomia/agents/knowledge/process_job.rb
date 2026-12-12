@@ -146,7 +146,8 @@ module Autonomia
         def handle_empty_extraction(source, token, message)
           return if source.blank?
 
-          if Autonomia::Agents::KnowledgeEntry.where(source_id: source.id).exists?
+          # #3540 — só a geração servida (`ready`): o pendente de uma leitura interrompida no meio não é conhecimento.
+          if Autonomia::Agents::KnowledgeEntry.ready.exists?(source_id: source.id)
             Rails.logger.warn(
               "[Autonomia::Agents::Knowledge::ProcessJob] empty re-ingest source=#{source.id} " \
               "(#{message}) — preserving previous generation, KB kept retrievable"

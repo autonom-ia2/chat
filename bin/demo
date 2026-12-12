@@ -15,6 +15,7 @@
 #   bin/demo down <slug> [--apagar]          desliga; com --apagar, apaga banco, snapshot e pasta da demo
 #
 # Antes de qualquer up: perguntar à Orquestração Deploy e esperar o OK. No máximo 1 demo viva, somando m2 e m4.
+# Exceção autorizada pela Orquestração: DEMO_LIMITE=2|3 aceita até 2 ou 3 demos vivas, todas no m4 (o up só sobe no m4).
 # Os comandos acham sozinhos a máquina da demo. Para forçar: DEMO_MAQUINA=m2|m4 bin/demo <comando> <slug>.
 # Só demo local. Nada aqui fala com produção, AWS ou banco de produção.
 set -euo pipefail
@@ -22,6 +23,12 @@ set -euo pipefail
 # Máquinas que podem receber a demo, na ordem do desempate (#2965). HOST é a máquina da demo deste comando: o up
 # escolhe (maquina_do_up) e os outros comandos acham onde a demo está registrada (achar_maquina). AQUI é este Mac.
 MAQUINAS=(m2 m4)
+# Quantas demos podem ficar vivas ao mesmo tempo, somando as máquinas. O padrão é 1 (regra do Rodrigo). Mais que 1
+# só com OK da Orquestração, até 3, e então só no MAQUINA_DE_VARIAS: cada up continua passando pelo medir. Com 2 já
+# vivas, a terceira só sobe com RAM_MIN_VARIAS_GB livres (combinado com a Orquestração, 12/12/2026).
+DEMO_LIMITE=${DEMO_LIMITE:-1}
+RAM_MIN_VARIAS_GB=4
+MAQUINA_DE_VARIAS=m4
 HOST=''
 AQUI=''
 # Limites para subir uma demo (regra do Rodrigo, 12/11/2026), lidos de `maccluster status --json`: carga (load de
@@ -213,7 +220,7 @@ listar_vivas() {
   for m in "${MAQUINAS[@]}"; do
     ! muda "$m" || continue
     if ! saida=$(vivas_em "$m" | /usr/bin/awk -v m="$m" 'NF { print $1, m, $2 }'); then
-      dispensar_muda "$m" "se há demo viva lá (o limite é 1, somando ${MAQUINAS[*]})" ||
+      dispensar_muda "$m" "se há demo viva lá (o limite é $DEMO_LIMITE, somando ${MAQUINAS[*]})" ||
         falha "não consegui ver as demos vivas no $m; sem isso não sei se já há demo ligada. Nada subiu."
       continue
     fi
@@ -312,7 +319,7 @@ melhor_maquina() {
 # máquina fora do limite. Demo que já existe continua onde está (banco e pasta moram lá); demo nova vai para a
 # melhor máquina dentro do limite, ou para a de DEMO_MAQUINA, se ela servir. JA_REGISTRADA: onde a demo já existia.
 maquina_do_up() {
-  local m resposta outras alvos
+  local m resposta outras quantas alvos
   JA_REGISTRADA=''
   for m in "${MAQUINAS[@]}"; do
     resposta=$(registrada_em "$m") || exit 1
@@ -322,7 +329,7 @@ maquina_do_up() {
         [ "$m" != "$AQUI" ] || falha "a conferência neste Mac ($m) falhou. Nada subiu."
         [ "${DEMO_MAQUINA:-}" != "$m" ] ||
           falha "o $m, a máquina que você forçou, não respondeu em $LIMITE_SONDA_S s. Nada subiu."
-        dispensar_muda "$m" "se a demo $slug já existe lá nem se há demo viva lá (o limite é 1, somando ${MAQUINAS[*]})" ||
+        dispensar_muda "$m" "se a demo $slug já existe lá nem se há demo viva lá (o limite é $DEMO_LIMITE, somando ${MAQUINAS[*]})" ||
           falha "o $m não respondeu em $LIMITE_SONDA_S s. Sem as duas máquinas não sei se já há demo ligada. Nada subiu.
 Se a demo vai para a máquina que responde, force-a, com o OK da Orquestração Deploy: DEMO_MAQUINA=<máquina> bin/demo up $slug"
         ;;
@@ -336,12 +343,25 @@ Se a demo vai para a máquina que responde, force-a, com o OK da Orquestração 
     falha "a demo $slug já está no $JA_REGISTRADA; não dá para subi-la no $DEMO_MAQUINA. Use outro slug."
   listar_vivas
   outras=$(printf %s "$VIVAS" | /usr/bin/awk -v s="$slug" '$1 != s') || falha "awk falhou lendo as demos vivas"
-  [ -z "$outras" ] || falha "já há demo viva, e o limite é 1 somando ${MAQUINAS[*]}:
+  quantas=$(printf %s "$outras" | /usr/bin/awk 'NF { n++ } END { print n + 0 }') || falha "awk falhou contando as demos vivas"
+  if [ "$DEMO_LIMITE" -gt 1 ]; then
+    [ -z "${DEMO_MAQUINA:-}" ] || [ "$DEMO_MAQUINA" = "$MAQUINA_DE_VARIAS" ] ||
+      falha "com DEMO_LIMITE=$DEMO_LIMITE a demo só sobe no $MAQUINA_DE_VARIAS; DEMO_MAQUINA=$DEMO_MAQUINA não vale. Nada subiu."
+    [ -z "$JA_REGISTRADA" ] || [ "$JA_REGISTRADA" = "$MAQUINA_DE_VARIAS" ] ||
+      falha "com DEMO_LIMITE=$DEMO_LIMITE a demo só sobe no $MAQUINA_DE_VARIAS, e a $slug está registrada no $JA_REGISTRADA. Nada subiu."
+    [ -z "$(printf %s "$outras" | /usr/bin/awk -v m="$MAQUINA_DE_VARIAS" 'NF && $2 != m')" ] ||
+      falha "com DEMO_LIMITE=$DEMO_LIMITE todas as demos vivas têm de estar no $MAQUINA_DE_VARIAS, e há demo viva fora dele:
+$(mostrar_vivas "$outras")
+Nada subiu."
+  fi
+  [ "$quantas" -lt "$DEMO_LIMITE" ] || falha "já há $quantas demo(s) viva(s), e o limite é $DEMO_LIMITE somando ${MAQUINAS[*]}:
 $(mostrar_vivas "$outras")
 Desligue antes (bin/demo down <slug>) ou combine com a Orquestração Deploy. Nada subiu."
+  [ "$quantas" -lt 2 ] || RAM_MIN_GB=$RAM_MIN_VARIAS_GB
   medir
   listar_faltas
   alvos=${JA_REGISTRADA:-${DEMO_MAQUINA:-${MAQUINAS[*]}}}
+  [ "$DEMO_LIMITE" -eq 1 ] || alvos=$MAQUINA_DE_VARIAS
   HOST=$(melhor_maquina "$alvos") || falha "awk falhou escolhendo a máquina"
   [ -n "$HOST" ] || falha "nenhuma máquina pode receber a demo agora (podia ser: $alvos):
 $(descrever_medida)
@@ -787,9 +807,12 @@ cmd_down() {
 }
 
 cmd_maquinas() {
-  local escolha nenhuma="demos vivas: nenhuma"
-  medir
+  local escolha alvos nenhuma="demos vivas: nenhuma"
   listar_vivas
+  # Mesmo piso do up: com DEMO_LIMITE > 1 e 2 já vivas, a próxima só cabe com RAM_MIN_VARIAS_GB livres.
+  [ "$DEMO_LIMITE" -eq 1 ] || [ "$(printf %s "$VIVAS" | /usr/bin/awk 'NF { n++ } END { print n + 0 }')" -lt 2 ] ||
+    RAM_MIN_GB=$RAM_MIN_VARIAS_GB
+  medir
   listar_faltas
   echo "máquinas:"
   descrever_medida
@@ -798,11 +821,21 @@ cmd_maquinas() {
     echo "  sem resposta (demos vivas e ferramentas NÃO conferidas):${MUDAS% }"
     nenhuma+=" nas máquinas que responderam"
   fi
-  escolha=$(melhor_maquina "${DEMO_MAQUINA:-${MAQUINAS[*]}}") || falha "awk falhou escolhendo a máquina"
+  alvos=${DEMO_MAQUINA:-${MAQUINAS[*]}}
+  [ "$DEMO_LIMITE" -eq 1 ] || alvos=$MAQUINA_DE_VARIAS
+  escolha=$(melhor_maquina "$alvos") || falha "awk falhou escolhendo a máquina"
   if [ -n "$VIVAS" ]; then
-    echo "demos vivas (o limite é 1, somando ${MAQUINAS[*]}):"
+    echo "demos vivas (o limite é $DEMO_LIMITE, somando ${MAQUINAS[*]}):"
     mostrar_vivas "$VIVAS"
-    echo "um up de outra demo agora seria recusado: já há demo viva"
+    if [ "$(printf %s "$VIVAS" | /usr/bin/awk 'NF { n++ } END { print n + 0 }')" -ge "$DEMO_LIMITE" ]; then
+      echo "um up de outra demo agora seria recusado: o limite de $DEMO_LIMITE já foi atingido"
+    elif [ "$DEMO_LIMITE" -gt 1 ] && [ -n "$(printf %s "$VIVAS" | /usr/bin/awk -v m="$MAQUINA_DE_VARIAS" 'NF && $2 != m')" ]; then
+      echo "um up de outra demo agora seria recusado: com DEMO_LIMITE=$DEMO_LIMITE todas têm de estar no $MAQUINA_DE_VARIAS"
+    elif [ -n "$escolha" ]; then
+      echo "um up de outra demo agora iria para: $escolha"
+    else
+      echo "um up agora seria recusado: nenhuma máquina dentro do limite e com as ferramentas do kit"
+    fi
   elif [ -n "$escolha" ]; then
     echo "$nenhuma"
     echo "um up de demo nova agora iria para: $escolha"
@@ -814,6 +847,10 @@ cmd_maquinas() {
 }
 
 [ $# -ge 1 ] || uso
+case "$DEMO_LIMITE" in
+  1 | 2 | 3) ;;
+  *) falha "DEMO_LIMITE='$DEMO_LIMITE' não vale: use 1, 2 ou 3 (2 e 3 só com OK da Orquestração, só no $MAQUINA_DE_VARIAS)" ;;
+esac
 case "${DEMO_MAQUINA:-}" in
   '') ;;
   *) maquina_valida "$DEMO_MAQUINA" || falha "DEMO_MAQUINA='$DEMO_MAQUINA' não vale: use uma de ${MAQUINAS[*]}" ;;
