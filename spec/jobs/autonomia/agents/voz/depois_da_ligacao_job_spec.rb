@@ -461,7 +461,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         expect(publicas).to be_empty
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')))
+          .with(hash_including(nota: nota_da_ferramenta('Consultar pedido', 'ferramenta_sem_retorno')))
         expect(estado).to eq('inelegivel')
       end
     end
@@ -476,7 +476,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         expect(queries_da_lia.sole).to include('consultar_pedido', 'não deu certo', 'Não chame de novo')
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')))
+          .with(hash_including(nota: nota_da_ferramenta('Consultar pedido', 'ferramenta_sem_retorno')))
       end
     end
 
@@ -519,7 +519,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         expect(publicas.count).to eq(1)
         expect(queries_da_lia.sole).to include('emitir_apolice', 'Não chame de novo')
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta('emitir_apolice')))
+          .with(hash_including(nota: nota_da_ferramenta('Emitir apolice')))
       end
 
       it 'com o combinado que depende da equipe, as duas coisas vão na mesma nota' do
@@ -527,7 +527,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         rodar
 
-        nota = "#{nota_do_combinado}\n#{nota_da_ferramenta('emitir_apolice')}"
+        nota = "#{nota_do_combinado}\n#{nota_da_ferramenta('Emitir apolice')}"
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar).once.with(hash_including(nota: nota))
       end
 
@@ -540,8 +540,33 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         rodar
 
         expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
-        expect(notas.sole.content).to include(nota_da_ferramenta('emitir_apolice'), 'mention://user/')
+        expect(notas.sole.content).to include(nota_da_ferramenta('Emitir apolice'), 'mention://user/')
         expect(conversation.reload.assignee).to eq(marina)
+      end
+    end
+
+    # #3759: a nota é para a equipe, com o nome que ela reconhece, não o nome técnico que o modelo chama.
+    describe 'o nome da ferramenta na nota' do
+      let(:meta) do
+        { tardios => [{ 'ferramenta' => 'agenda_da_clinica', 'estado' => 'incerta' },
+                      { 'ferramenta' => 'cotar_seguro_viagem', 'estado' => 'incerta' },
+                      { 'ferramenta' => 'mandar_por_escrito', 'estado' => 'incerta' },
+                      { 'ferramenta' => 'ferramenta_apagada', 'estado' => 'incerta' }] }
+      end
+
+      before do
+        Autonomia::Agents::Tool.create!(account: account, agent: bia, name: 'Agenda da clínica', slug: 'agenda_da_clinica',
+                                        endpoint_url: 'https://adapters.example.com/agenda', param_schema: [])
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+      end
+
+      it 'usa o nome da tela, o da ferramenta pronta, o da voz e, sem nenhum, o técnico legível' do
+        rodar
+
+        da_voz = I18n.t('autonomia.voz.depois_da_ligacao.ferramentas.mandar_por_escrito', locale: account.locale)
+        nomes = "Agenda da clínica, Cotar seguro viagem, #{da_voz}, Ferramenta apagada"
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta(nomes)))
       end
     end
 
@@ -557,7 +582,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         rodar
 
-        nota = "#{nota_da_ferramenta('emitir_apolice')}\n#{nota_da_ferramenta('consultar_pedido', 'ferramenta_sem_retorno')}"
+        nota = "#{nota_da_ferramenta('Emitir apolice')}\n#{nota_da_ferramenta('Consultar pedido', 'ferramenta_sem_retorno')}"
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar).with(hash_including(nota: nota))
       end
 
@@ -568,7 +593,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         expect(publicas).to be_empty
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta('emitir_apolice')))
+          .with(hash_including(nota: nota_da_ferramenta('Emitir apolice')))
       end
     end
   end

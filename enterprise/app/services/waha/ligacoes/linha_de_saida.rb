@@ -53,9 +53,11 @@ module Waha::Ligacoes::LinhaDeSaida
     linha = achar(call)
     return if linha.nil?
 
-    resumo = linha.content_attributes.to_h[SUMMARY_KEY].to_h.merge(mudancas)
-    resumo['caiu'] = true if mudancas['ended'] && CAIU.include?(call.end_reason)
-    Waha::RichNative::Inbound::Call.update_line!(linha, resumo.compact)
+    Waha::RichNative::Inbound::Call.update_line!(linha) do |atual|
+      resumo = atual.merge(mudancas)
+      resumo['caiu'] = true if mudancas['ended'] && CAIU.include?(call.end_reason)
+      resumo.compact
+    end
   end
 
   def achar(call)

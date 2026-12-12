@@ -27,6 +27,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   TRAVA = 3.minutes.to_i
   # O pedido que a voz não conseguiu fazer (Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA, no overlay).
   NAO_FEITA = 'consulta_da_ligacao'.freeze
+  # As quatro ferramentas que só existem na voz: o nome delas na nota da equipe vem do i18n (#3759).
+  NOMES_DA_VOZ = Autonomia::Agents::Voz::Ferramentas::DA_VOZ.pluck(:name).freeze
 
   def perform(call_id, adiamentos = 0, tentativa = 0)
     call = Call.find_by(id: call_id)
@@ -114,10 +116,25 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     sem_retorno = depois.consultas_sem_retorno(calou: calou)
     consultas = sem_retorno - [NAO_FEITA]
     agente = depois.agent.name
-    [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: pedidos.join(', ') }] if pedidos.any?),
-     (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?),
+    [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: nomes(depois, pedidos) }] if pedidos.any?),
+     (['ferramenta_sem_retorno', { agente: agente, ferramentas: nomes(depois, consultas) }] if consultas.any?),
      (['pedido_sem_retorno', { agente: agente }] if sem_retorno.include?(NAO_FEITA)),
      (['falta_enviar', { agente: agente, o_que: depois.falta_enviar }] if depois.falta_enviar)].compact
+  end
+
+  # A nota é para a equipe: o nome que ela reconhece, não o que o modelo chama (#3759). As quatro da voz têm nome no i18n;
+  # a do dono, o que ele deu na tela; a pronta do sistema (a cotação do contratado), o dela. Apagada ou renomeada depois
+  # da ligação, cai no nome técnico legível.
+  def nomes(depois, ferramentas)
+    locale = depois.conversation.account.locale
+    ferramentas.map { |nome| nome_da_ferramenta(depois.agent, nome, locale) }.join(', ')
+  end
+
+  def nome_da_ferramenta(agent, nome, locale)
+    return I18n.t("autonomia.voz.depois_da_ligacao.ferramentas.#{nome}", locale: locale) if NOMES_DA_VOZ.include?(nome)
+
+    agent.tools.find_by(slug: nome)&.name.presence || Autonomia::Agents::Tools::Registry.find(nome)&.tool_name ||
+      nome.to_s.humanize
   end
 
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o

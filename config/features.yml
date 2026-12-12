@@ -1664,10 +1664,15 @@
 # só para a equipe, como antes. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga
 # conta a conta, com o OK do Rodrigo, depois do PR Infra.
 # Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), logo depois da cotacao_tela_nova (11, #3745).
+# `implies`: a ligação da API oficial só existe com a channel_voice (Channel::Whatsapp#voice_available?, o webhook da
+# ligação, a aba Ligações da caixa). Com esta ligada, a channel_voice conta como ligada (Featurable::IMPLIED_BY), sem
+# mexer no bit dela.
 - name: voz_porta_oficial
   display_name: Agentes › ligações de voz na API oficial do WhatsApp
   enabled: false
   column: feature_flags_ext_3
+  implies:
+    - channel_voice
 # #3748 PR 5 Ligar pela caixa oficial com o WhatsApp Híbrido: com a flag (e a ligacoes_no_painel), o botão Ligar da
 # conversa e da ficha liga para o cliente pela sessão WAHA auxiliar do número (`hybrid-<número>`), como na caixa WAHA
 # comum. Desligada: a caixa híbrida só recebe ligações, como antes. Rollback: desligar a flag na conta. Sem migration.

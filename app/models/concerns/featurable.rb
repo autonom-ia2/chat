@@ -43,6 +43,13 @@ module Featurable
 
   FEATURES_BY_COLUMN = feature_flag_mappings_for(FEATURE_LIST).freeze
 
+  # Flag que só funciona com outra (`implies` no features.yml, #3759): ligada, a outra conta como ligada em toda leitura
+  # (feature_enabled?, all_features, o painel). Vale também quando a flag é ligada por SQL, sem callback. O bit da outra
+  # não muda: desligar a que implica devolve a outra ao que o próprio bit diz. -> { 'channel_voice' => ['voz_porta_oficial'] }
+  IMPLIED_BY = FEATURE_LIST.each_with_object({}) do |feature, implied|
+    Array(feature['implies']).each { |name| (implied[name] ||= []) << feature['name'] }
+  end.transform_values(&:freeze).freeze
+
   included do
     include FlagShihTzu
 
@@ -93,7 +100,7 @@ module Featurable
   end
 
   def feature_enabled?(name)
-    send("feature_#{name}?")
+    send("feature_#{name}?") || IMPLIED_BY.fetch(name.to_s, []).any? { |owner| send("feature_#{owner}?") }
   end
 
   def all_features

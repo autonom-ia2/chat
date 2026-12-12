@@ -46,9 +46,8 @@ module Waha::RichNative::Inbound::Call
     summary = summary(call_id, state, data['is_video'] == true, at_for(line, data))
     return show!(message, summary) if line.nil?
 
-    summary = with_painel(summary, line)
-    update_line!(line, summary) unless state == 'ringing'
-    Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => summary)
+    update_line!(line) { |atual| summary.merge(atual.slice(*PAINEL_KEYS)) } unless state == 'ringing'
+    Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => with_painel(summary, line))
   end
 
   # A hora da linha é a do primeiro evento; sem linha, a do evento que chegou.
@@ -108,8 +107,11 @@ module Waha::RichNative::Inbound::Call
     message.content_attributes = message.content_attributes.to_h.merge(SUMMARY_KEY => summary)
   end
 
-  def update_line!(line, summary)
+  # Grava a linha sob a trava dela. Com bloco, o resumo novo sai do gravado, relido ali (#3759): o conector e o painel
+  # escrevendo ao mesmo tempo não apagam um o que o outro acabou de gravar (quem atendeu, quanto durou, se caiu).
+  def update_line!(line, summary = nil)
     line.with_lock do
+      summary = yield(line.content_attributes.to_h[SUMMARY_KEY].to_h) if block_given?
       line.content = text_for(line.account, summary)
       line.content_attributes = line.content_attributes.to_h.merge(SUMMARY_KEY => summary)
       line.save!(validate: false)
