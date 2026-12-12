@@ -76,7 +76,8 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
                                             agent_bot: create(:agent_bot, account: account))
 
       expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
-                                                         'whatsapp' => false, 'com_horario' => false)
+                                                         'whatsapp' => false, 'oficial' => false, 'coexistencia' => false,
+                                                         'com_horario' => false)
     end
 
     it 'sem caixa com ligações, mostra a do WhatsApp antes das outras' do
@@ -89,6 +90,56 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
       end
 
       expect(described_class.para(agent)['canal']).to include('id' => waha.inbox.id, 'whatsapp' => true, 'recebe_ligacao' => false)
+    end
+
+    # #3759 — com a porta oficial na conta, a caixa da API oficial também recebe ligações; sem ela, nada muda.
+    describe 'caixa da API oficial' do
+      let(:channel) do
+        create(:channel_whatsapp, provider: 'whatsapp_cloud', account: account, validate_provider_config: false, sync_templates: false)
+      end
+
+      around do |example|
+        with_modified_env(PORTA_OFICIAL_URL: 'http://porta:8090', PORTA_OFICIAL_API_SEGREDO: 'segredo-da-api-de-teste-com-32-caracteres',
+                          PORTA_OFICIAL_AUDIO_SEGREDO: 'segredo-do-audio-de-teste-com-32-caracteres') { example.run }
+      end
+
+      before do
+        account.enable_features!('channel_voice', Whatsapp::Ligacoes::PortaOficial::FLAG)
+        channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => true))
+        Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: channel.inbox, account: account, papel: 'porta',
+                                              agent_bot: create(:agent_bot, account: account))
+      end
+
+      def canal
+        described_class.para(agent.reload)['canal']
+      end
+
+      it 'recebe ligação com as ligações da caixa ligadas', :aggregate_failures do
+        expect(canal).to include('id' => channel.inbox.id, 'recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true,
+                                 'coexistencia' => false)
+        expect(described_class.para(agent)['porta_oficial']).to be(true)
+      end
+
+      it 'sem as ligações ligadas na caixa, ou sem "Receber ligações", manda aos ajustes dela', :aggregate_failures do
+        channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => false))
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true)
+
+        channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => true, 'inbound_calls_enabled' => false))
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true)
+      end
+
+      it 'em coexistência, não recebe e diz por quê' do
+        channel.update!(provider_config: channel.provider_config.merge('signup_is_coexistence' => true))
+
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => true)
+      end
+
+      it 'sem a flag da porta, a caixa segue como hoje' do
+        account.disable_features!(Whatsapp::Ligacoes::PortaOficial::FLAG)
+
+        expect(described_class.para(agent.reload)).to include('porta_oficial' => false)
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => false)
+      end
     end
   end
 end

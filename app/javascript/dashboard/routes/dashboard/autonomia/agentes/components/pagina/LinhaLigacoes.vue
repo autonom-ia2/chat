@@ -12,7 +12,8 @@ import {
 
 // #3530 — a linha "Ligações" no resumo da página do agente, com o mesmo desenho das outras linhas: ícone, título, a
 // frase do estado real e um botão. Cada estado leva a um caminho: sem canal, escolher onde atende; canal que não é
-// WhatsApp, pôr o agente também num WhatsApp; WhatsApp sem ligações, abrir os ajustes da caixa; sem a chave da conta,
+// WhatsApp (ou, #3759, o da API oficial em coexistência), pôr o agente também num WhatsApp; WhatsApp sem ligações, abrir
+// os ajustes da caixa (a aba Ligações da WAHA ou, com a porta oficial na conta, a da API oficial); sem a chave da conta,
 // colocá-la (só o administrador; a equipe lê quem resolve). Sem crédito ou chave recusada pela OpenAI, a linha só diz que
 // ela não atende: o caminho fica na faixa do topo da página (FaixaDaParada), que vale também para as mensagens.
 // "Fazer ligações" só aparece com a etapa 5 (#3524).
@@ -32,6 +33,15 @@ const { colocarChave, abrirCaixa } = useCaminhosDasLigacoes();
 
 const estado = computed(() => estadoDasLigacoes(props.ligacoes));
 const canal = computed(() => props.ligacoes.canal?.nome || '');
+// #3759: com a porta oficial na conta, o WhatsApp da API oficial também recebe ligações, e os textos dizem isso.
+const oficial = computed(() => props.ligacoes.canal?.oficial === true);
+const comPorta = computed(() => props.ligacoes.porta_oficial === true);
+const abrirAjustes = () =>
+  abrirCaixa(
+    props.ligacoes.canal.id,
+    props.nome,
+    oficial.value ? 'calls-configuration' : 'ligacoes'
+  );
 const comRegra = computed(() =>
   [
     'ligado',
@@ -106,12 +116,38 @@ const BOTAO =
             {{ t(`${NS}.CANAL.SEM_CANAL`, { nome }) }}
           </p>
           <p class="m-0 text-sm text-n-slate-11">
-            {{ t(`${NS}.CANAL.SEM_CANAL_TEXTO`, { nome }) }}
+            {{
+              t(
+                `${NS}.CANAL.${comPorta ? 'SEM_CANAL_TEXTO_OFICIAL' : 'SEM_CANAL_TEXTO'}`,
+                { nome }
+              )
+            }}
           </p>
         </template>
 
         <template v-else-if="estado === 'canal_sem_ligacao'">
-          <template v-if="ligacoes.canal.whatsapp">
+          <template v-if="oficial">
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.CANAL.OFICIAL_DESLIGADO`, { canal }) }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{
+                t(
+                  `${NS}.CANAL.${podeConectarCanal ? 'OFICIAL_DESLIGADO_TEXTO' : 'OFICIAL_DESLIGADO_EQUIPE'}`,
+                  { nome }
+                )
+              }}
+            </p>
+          </template>
+          <template v-else-if="ligacoes.canal.coexistencia">
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.CANAL.COEXISTENCIA`, { canal }) }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.CANAL.COEXISTENCIA_TEXTO`, { nome }) }}
+            </p>
+          </template>
+          <template v-else-if="ligacoes.canal.whatsapp">
             <p class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.CANAL.WHATSAPP_DESLIGADO`, { canal }) }}
             </p>
@@ -129,7 +165,12 @@ const BOTAO =
               {{ t(`${NS}.CANAL.SEM_LIGACAO`, { canal }) }}
             </p>
             <p class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.CANAL.SEM_LIGACAO_TEXTO`, { nome }) }}
+              {{
+                t(
+                  `${NS}.CANAL.${comPorta ? 'SEM_LIGACAO_TEXTO_OFICIAL' : 'SEM_LIGACAO_TEXTO'}`,
+                  { nome }
+                )
+              }}
             </p>
           </template>
         </template>
@@ -217,7 +258,7 @@ const BOTAO =
           data-abrir-caixa
           :class="BOTAO"
           variante="contorno"
-          @click="abrirCaixa(ligacoes.canal.id, nome)"
+          @click="abrirAjustes"
         >
           {{ t(`${NS}.CANAL.ABRIR_CAIXA`) }}
         </AgenteBotao>

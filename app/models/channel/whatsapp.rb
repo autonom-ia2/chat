@@ -64,10 +64,12 @@ class Channel::Whatsapp < ApplicationRecord
   # only 360dialog (default provider) can't reach the call APIs.
   # #3748: in coexistence Meta's Calling API is not supported, so a stored calling_enabled is kept (reversible) but ignored.
   def voice_enabled?
-    voice_calling_supported? &&
-      provider_config['calling_enabled'].present? &&
-      account.feature_enabled?('channel_voice') &&
-      !coexistencia?
+    voice_available? && provider_config['calling_enabled'].present?
+  end
+
+  # Calls can be turned on for this inbox (the Calls tab shows): Cloud API, the account has voice, no coexistence.
+  def voice_available?
+    voice_calling_supported? && account.feature_enabled?('channel_voice') && !coexistencia?
   end
 
   # #3748: o número também está no app WhatsApp Business (coexistência). Vale o que o Embedded Signup disse, o que a

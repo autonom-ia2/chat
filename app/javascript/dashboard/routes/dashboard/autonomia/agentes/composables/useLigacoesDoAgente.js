@@ -6,8 +6,10 @@ import { generateMutationTypes } from 'dashboard/store/storeFactory';
 import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
-//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
-//           parada, sotaques, pronta } (`pronta`: false enquanto a instrução do contratado não cabe na ligação, #3642;
+//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, oficial, coexistencia, com_horario },
+//           chave_propria, voz, parada, sotaques, pronta, porta_oficial } (`pronta`: false enquanto a instrução do
+//           contratado não cabe na ligação, #3642; `porta_oficial`: a conta atende ligações da API oficial, e `oficial`,
+//           a caixa é dessas, #3759;
 //           `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
 //           `sotaques`: os sotaques para escolher, só com o GPT-Live, #3662)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
@@ -139,10 +141,11 @@ export function useCaminhosDasLigacoes() {
       query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
-  const abrirCaixa = (inboxId, nome) =>
+  // `aba`: 'ligacoes' na WAHA; na caixa da API oficial, 'calls-configuration' (#3759).
+  const abrirCaixa = (inboxId, nome, aba = 'ligacoes') =>
     router.push({
       name: 'settings_inbox_show',
-      params: { inboxId, tab: 'ligacoes' },
+      params: { inboxId, tab: aba },
       query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 

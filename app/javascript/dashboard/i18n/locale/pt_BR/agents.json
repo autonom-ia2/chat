@@ -2237,7 +2237,14 @@
             "SEM_CANAL": "{nome} ainda não atende em nenhum canal.",
             "SEM_CANAL_TEXTO": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp conectado pelo celular.",
             "POR_NUM_WHATSAPP": "Colocar {nome} num WhatsApp",
-            "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp"
+            "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp",
+            "OFICIAL_DESLIGADO": "O {canal} ainda não recebe ligações.",
+            "OFICIAL_DESLIGADO_TEXTO": "Abra os ajustes de ligações desse WhatsApp e ative as ligações e o \"Receber ligações\". Depois, {nome} já pode atender.",
+            "OFICIAL_DESLIGADO_EQUIPE": "Peça para quem administra a conta ativar as ligações nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "COEXISTENCIA": "O {canal} não recebe ligações por aqui.",
+            "COEXISTENCIA_TEXTO": "Esse número também está no app WhatsApp Business do celular, e assim a Meta não libera as ligações dele para o painel. Para atender, {nome} precisa estar também em outro WhatsApp da empresa.",
+            "SEM_LIGACAO_TEXTO_OFICIAL": "Só o WhatsApp recebe ligações. Para atender, {nome} precisa estar também num WhatsApp da empresa.",
+            "SEM_CANAL_TEXTO_OFICIAL": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp."
           },
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
