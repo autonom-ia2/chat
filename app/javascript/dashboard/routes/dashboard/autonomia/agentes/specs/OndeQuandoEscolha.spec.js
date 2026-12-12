@@ -340,6 +340,22 @@ describe('OndeQuandoEscolha', () => {
     wrapper.unmount();
   });
 
+  it('with no hours but saved in "only during hours", "Mudar" stays to go back to "always"', async () => {
+    const wrapper = montar({
+      onde: 11,
+      quando: 'business_hours',
+      horarios: { 11: null },
+    });
+    expect(wrapper.get('[data-quando-resumo]').text()).toContain(
+      'AGENTS.JORNADA.ONDE_QUANDO.DENTRO'
+    );
+    await wrapper.get('[data-mudar-quando]').trigger('click');
+    const quando = opcoes(wrapper, QUANDO);
+    await quando[0].trigger('click');
+    expect(wrapper.emitted('update:quando')).toEqual([['always']]);
+    wrapper.unmount();
+  });
+
   it('keeps the option without hours text when the inbox is unknown', async () => {
     const wrapper = montar({ horarios: {} });
     await wrapper.get('[data-mudar-quando]').trigger('click');

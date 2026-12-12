@@ -309,8 +309,9 @@ const linkQuemRecebe = computed(
             · {{ atual.texto }}</span
           >
         </p>
+        <!-- Sem horário só some quando já está em "Sempre": salvo em "só no horário", precisa poder voltar. -->
         <button
-          v-if="!semHorario"
+          v-if="!semHorario || quando !== 'always'"
           type="button"
           data-mudar-quando
           class="inline-flex items-center text-sm font-medium underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
