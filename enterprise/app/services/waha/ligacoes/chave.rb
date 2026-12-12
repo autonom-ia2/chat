@@ -91,6 +91,8 @@ class Waha::Ligacoes::Chave
 
   def gravar_no_motor!(sessao, ligar)
     config = sessao['config'].to_h.deep_dup.merge('c2yCalls' => { 'enabled' => ligar })
+    # O motor reinicia a sessão para aplicar: a marca evita que a parada de 2 s vire "desconectado" e aviso de queda.
+    Waha::ReinicioNosso.marcar!(@motor.sessao)
     client.update_session(@motor.sessao, config: config)
     conferir!(ligar)
   end
