@@ -74,23 +74,23 @@
       "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes.",
       "TITULO": "Delete the channel {nome}?",
       "TROCAR_CELULAR": {
-        "TITULO": "Changing phones? No need to delete.",
+        "TITULO": "Changing phone or number? No need to delete.",
         "TEXTO": "Connect the new phone to this same channel. The conversations stay here.",
-        "BOTAO": "Connect another phone"
+        "BOTAO": "Change phone or number"
       },
       "VAI_JUNTO": "If you delete it, this goes too:",
       "ITENS": {
         "CONVERSAS": "All conversations of this channel",
         "CAMPANHAS": "The campaigns sent through it",
         "MODELOS": "Its message templates",
-        "FUNIL": "The CRM stops using this channel. What is already in the CRM stays there"
+        "FUNIL": "The CRM stops using this channel"
       },
-      "FICA": "Contacts stay in your list",
+      "FICA": "Still kept: contacts and what is already in the CRM",
       "SEM_VOLTA": "This cannot be undone.",
       "ENTENDI": "I understand the conversations of this channel will disappear",
       "NAO_APAGAR": "Don't delete",
       "CONFIRMAR": "Delete channel",
-      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again. If it fails again, tap Help in the menu and talk to us.",
+      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again.",
       "MARQUE_PARA_APAGAR": "Tick the box above to be able to delete.",
       "CONSERTAR": {
         "TITULO": "Having trouble? No need to delete.",
@@ -333,6 +333,7 @@
           "OUTRA_CONTA": "the number is already in a channel of another account",
           "OUTRO_SISTEMA": "the number is connected to another system",
           "NAO_CRIOU": "I couldn't create the channel",
+          "HORARIO_NAO_SALVOU": "I could not save the channel hours or automatic messages",
           "NAO_CONECTA": "I couldn't connect the channel's WhatsApp",
           "NAO_CONFERE": "the WhatsApp saved on the channel needs to be checked",
           "QUEM_ATENDE": "I couldn't save who answers on the channel",
@@ -351,7 +352,8 @@
           "META_ENDERECO": "Meta did not confirm the address that receives messages",
           "META_LIBERAR": "Meta hasn't released the number yet (I connected with the Meta details)",
           "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it",
-          "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen"
+          "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen",
+          "NAO_SALVA_SITE": "Site chat changes don't save: I tried again and it still didn't save."
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -1018,11 +1020,194 @@
         },
         "no-seu-site": {
           "NOME": "On your website",
-          "DESCRICAO": "The chat on your website"
+          "DESCRICAO": "Look and installation"
         },
         "mais-ajustes": {
           "NOME": "More settings",
-          "DESCRICAO": "Name, conversations and technical"
+          "DESCRICAO": "Name, photo and other settings"
+        }
+      },
+      "SITE": {
+        "SALVANDO": "Saving…",
+        "SALVO": "Saved",
+        "DESFEITO": "Undone. Back to how it was.",
+        "DESFAZER": "Undo",
+        "NAO_SALVOU": "Couldn't save. It may be the internet. Nothing changed on the site. Tap Try again.",
+        "TENTAR_DE_NOVO": "Try again",
+        "CANCELAR": "Cancel",
+        "TEMPO": {
+          "MINUTOS": "In a few minutes",
+          "HORAS": "In a few hours",
+          "DIA": "Within a day"
+        },
+        "CODIGO": {
+          "TITULO": "Put the chat on your site",
+          "APOIO": "Whoever takes care of your site pastes a code and the chat shows up in the corner. The message to that person goes ready.",
+          "SEU_SITE": "Your site:",
+          "SEM_SITE": "no address yet",
+          "TROCAR_SITE": "Change",
+          "ENDERECO": "Your site address",
+          "ENDERECO_EXEMPLO": "www.yourcompany.com",
+          "ENDERECO_VAZIO": "Type the site address to save.",
+          "SALVAR_SITE": "Save address",
+          "COPIAR": "Copy code",
+          "COPIADO": "Copied",
+          "COPIADO_APOIO": "Code copied. Now paste it on the site or send it to whoever runs the site.",
+          "NAO_COPIOU": "The browser didn't allow copying. The full code is below: tap it to select and copy.",
+          "ABRIR_SITE": "Open my site",
+          "CONFERIR": "To check, open your site: the chat button shows up in the corner.",
+          "AJUSTES": "Code settings",
+          "ENDERECO_NAO_SALVOU": "Couldn't save the new address. It's still {antes}. It may be the internet."
+        },
+        "BOTAO": {
+          "TITULO": "The chat button on the site",
+          "APOIO": "The corner and the style of the button go inside the code. If you change them here, send the code again to whoever takes care of the site.",
+          "ONDE": "Where the button sits",
+          "ESQUERDA": "Left corner",
+          "DIREITA": "Right corner",
+          "JEITO": "Button style",
+          "REDONDO": "Round",
+          "REDONDO_APOIO": "Just the chat icon.",
+          "COM_TEXTO": "With text",
+          "COM_TEXTO_APOIO": "The icon and a short phrase.",
+          "TEXTO": "Button text",
+          "TEXTO_EXEMPLO": "Talk to us",
+          "COLE_DE_NOVO": "The button changed. On the site, it only changes after whoever takes care of the site pastes the new code.",
+          "APOIO_SO_VER": "The code comes out with the button like this. If the site shows it differently, ask whoever takes care of the account to send the code again.",
+          "MANDAR_DE_NOVO": "Send the code again"
+        },
+        "MANDAR": {
+          "EMAIL_DE_QUEM": "Email of whoever runs the site",
+          "EMAIL_EXEMPLO": "site{'@'}yourcompany.com",
+          "EMAIL_INVALIDO": "This email doesn't look complete. Check it and tap Open e-mail.",
+          "ASSUNTO": "Chat code for the {empresa} site",
+          "MENSAGEM": "Hi! For the {empresa} chat to show up on {site}, paste the code below on the site, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply.",
+          "ABRIR_EMAIL": "Open e-mail",
+          "ABRIU_EMAIL": "We opened your email with the message to {destino}. Just tap Send there.",
+          "ABRIU_WHATSAPP": "We opened your WhatsApp with the message ready. Pick whoever takes care of the site and tap Send.",
+          "SE_NAO_ABRIU": "Didn't open? Copy the message and send it any way you like.",
+          "COPIAR_MENSAGEM": "Copy the message",
+          "MENSAGEM_COPIADA": "Message copied",
+          "NAO_COPIOU": "The browser didn't allow copying. Select the message above and copy it.",
+          "PELO_WHATSAPP": "Send on WhatsApp",
+          "POR_EMAIL": "Send by email",
+          "CODIGO_VAI_AQUI": "[the chat code goes here]",
+          "VER_A_MENSAGEM": "See the message that goes"
+        },
+        "APARENCIA": {
+          "TITULO": "How the chat looks",
+          "APOIO": "Everything here saves by itself. The chat already on your site changes too, with no code to touch.",
+          "APOIO_SO_VER": "The chat's color, title, phrase and reply time.",
+          "COR": "Color",
+          "OUTRA_COR": "Other color",
+          "CORES": {
+            "C1F93FF": "Blue",
+            "C0E9F6E": "Green",
+            "C7C3AED": "Purple",
+            "CE11D48": "Red",
+            "C111827": "Black"
+          },
+          "TEMPO": "How fast you usually reply",
+          "TITULO_DO_CHAT": "Title",
+          "TITULO_EXEMPLO": "Hi! How can we help?",
+          "FRASE": "Phrase under the title",
+          "FRASE_EXEMPLO": "We reply in a few minutes.",
+          "TEXTO_DO_CHAT": "Chat text:",
+          "MUDAR_TEXTO": "Change the text",
+          "PRONTO": "Done",
+          "O_TEXTO": "the chat text",
+          "TEMPO_ROTULO": "Reply time",
+          "TEMPO_NAO_MUDOU": "Couldn't change the reply time to \"{novo}\". On the site, it's still \"{antes}\". It may be the internet.",
+          "TEXTO_NAO_SALVOU": "Couldn't save the new text. On the site, the previous text is still there. It may be the internet."
+        },
+        "RECURSOS": {
+          "TITULO": "What the customer can do in the chat",
+          "ARQUIVOS": "Send files",
+          "ARQUIVOS_APOIO": "Photos, PDFs and documents.",
+          "EMOJIS": "Send emojis",
+          "ENCERRAR": "End the conversation",
+          "ENCERRAR_APOIO": "The customer closes the conversation when done.",
+          "DEPOIS": "Write after it's closed",
+          "DEPOIS_APOIO": "After it is closed, the customer can still write.",
+          "PEDIR_EMAIL": "Ask for the customer's email",
+          "PEDIR_EMAIL_APOIO": "In the first conversation, the chat asks for the email so the team can reply later.",
+          "POR_EMAIL": "Continue by email",
+          "POR_EMAIL_APOIO": "If the customer leaves the site, the reply goes to their email.",
+          "POR_EMAIL_TRAVADA": "Available on a paid plan. Ask whoever runs the account to enable it.",
+          "FOTO_NO_ROBO": "Channel photo on automatic replies",
+          "FOTO_NO_ROBO_APOIO": "Uses this channel's photo.",
+          "MAIS": "{n} more options",
+          "ERRO_LIGAR": "Could not turn on \"{oQue}\". On the site, it is still off. It may be the internet.",
+          "ERRO_DESLIGAR": "Could not turn off \"{oQue}\". On the site, it is still on. It may be the internet.",
+          "TENTAR_LIGAR": "Try turning on again",
+          "TENTAR_DESLIGAR": "Try turning off again"
+        },
+        "PERGUNTAS": {
+          "TITULO": "Ask before chatting",
+          "APOIO": "Name, email or phone before the first message.",
+          "TRADUZIMOS": "On the site, the questions are still in English.",
+          "MENSAGEM": "Message before the questions",
+          "MENSAGEM_PADRAO": "Before we start, tell us a bit about you.",
+          "NAO_PERGUNTA": "Not asked",
+          "OBRIGATORIA": "Required",
+          "OPCIONAL": "Optional",
+          "RESPOSTA": "The answer to {pergunta} is",
+          "MUDAR_TEXTO": "Change the text",
+          "TEXTO_DA_PERGUNTA": "Question",
+          "EXEMPLO": "Example inside the field",
+          "SUBIR": "Move {pergunta} up",
+          "DESCER": "Move {pergunta} down",
+          "OUTRA": "Want to ask something else? Create a new question in the customer's information list.",
+          "CRIAR_CAMPO": "Create a new question",
+          "NENHUMA": "No question turned on: the chat only shows the message before chatting.",
+          "SALVAR": "Save questions",
+          "PADRAO": {
+            "fullName": {
+              "ROTULO": "Your name",
+              "EXEMPLO": "What should we call you?"
+            },
+            "emailAddress": {
+              "ROTULO": "Your email",
+              "EXEMPLO": "name{'@'}email.com"
+            },
+            "phoneNumber": {
+              "ROTULO": "Your phone",
+              "EXEMPLO": "With area code"
+            }
+          },
+          "APOIO_SO_VER": "The customer answers before the first message.",
+          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask whoever takes care of the account to switch them to Portuguese: it takes one tap.",
+          "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site.",
+          "AJUSTAR": "Adjust the questions",
+          "AJUSTAR_RESUMO": "Message, order and what's required",
+          "RESPONDE": "The customer answers:",
+          "NO_RESUMO_OPCIONAL": "{pergunta} (optional)",
+          "NENHUMA_CURTA": "no question turned on yet",
+          "EM_PORTUGUES": "Switch to Portuguese"
+        },
+        "PREVIA": {
+          "TITULO": "How the customer sees it",
+          "SEM_TITULO": "Hi! How can we help?",
+          "COMECAR": "Start the conversation",
+          "ESCREVA": "Type your message…",
+          "BOTAO_SO_COM_CODIGO": "On the site, the button changes after the new code.",
+          "TEXTO_NAO_SALVO": "On the site, the previous text is still there."
+        },
+        "LIGADO": "On",
+        "DESLIGADO": "Off",
+        "NAO_SALVOU_O_QUE": "Couldn't save \"{oQue}\". It may be the internet. Nothing changed on the site. Tap Try again.",
+        "SALVO_TEXTOS": "Saved. The site chat already shows the new title and line.",
+        "SAIR": {
+          "TITULO": "You changed {oQue} and didn't save.",
+          "APOIO": "If you leave now, what you changed is not kept.",
+          "SALVAR": "Save and leave",
+          "DESCARTAR": "Leave without saving",
+          "FICAR": "Stay here",
+          "TEXTOS": "the title or the line",
+          "PERGUNTAS": "the questions",
+          "OS_DOIS": "the title, the line and the questions",
+          "TITULO_TRADUCAO": "On the site, the questions still show in English.",
+          "APOIO_TRADUCAO": "Here they are already in Portuguese. Tap Save and leave for the customer to see them this way."
         }
       },
       "VISAO": {
@@ -1062,7 +1247,10 @@
         "TITULO": "You can see this channel, but not change it.",
         "QUEM": "To change anything, talk to {nomes}.",
         "QUEM_SEM_NOME": "To change anything, talk to whoever looks after the account in your company.",
-        "E_MAIS": "{nomes} or {mais} more"
+        "E_MAIS": "{nomes} or {mais} more",
+        "ESCREVER": "Email {nome}",
+        "ASSUNTO": "Change the “{canal}” channel",
+        "CORPO": "Hi {nome}. I need to change something in the “{canal}” channel. Can you help?"
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Sign in with the Facebook account that looks after this WhatsApp. It takes 1 minute.",
@@ -1179,7 +1367,108 @@
         "MOTIVO": {
           "LOGIN": "I couldn't sign in to the channel again (tried more than once)",
           "SAUDE": "the screen couldn't read the account health from Meta",
-          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)"
+          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)",
+          "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)",
+          "APAGAR": "I couldn't delete a channel (tried more than once)",
+          "PERFIL": "I want to change the name or photo of the official WhatsApp profile"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Saving…",
+          "SALVO": "Saved",
+          "DESFAZER": "Undo",
+          "DESFEITO": "Back to how it was",
+          "ERRO_TITULO": "Couldn't save",
+          "ERRO_TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
+          "TENTAR": "Try again",
+          "NAO_SALVOU": "Didn’t save “{escolha}”",
+          "CONTINUA": "Still in effect: “{valendo}”.",
+          "CLIENTE_CONTINUA": "The customer still sees “{valendo}”.",
+          "NAO_SALVO": "Not saved"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Name and photo",
+          "TROCAR_FOTO": "Change photo",
+          "POR_FOTO": "Add a photo",
+          "REMOVER_FOTO": "Remove photo",
+          "CONFIRMAR_TIRAR": "The photo won’t come back later. Remove it anyway?",
+          "MANTER_FOTO": "Keep the photo",
+          "TIRAR_SEM_VOLTA": "Remove the photo",
+          "CONFIRMAR_TROCAR": "The current photo won’t come back later. Change it anyway?",
+          "TROCAR_SEM_VOLTA": "Change the photo",
+          "NOME": "Channel name",
+          "NOME_SITE": "Name at the top of the chat",
+          "NOME_VAZIO": "Write a name for the channel.",
+          "SALVAR": "Save",
+          "CLIENTE_VE": {
+            "WHATSAPP": "The customer sees your WhatsApp profile name and photo. To change it, update it in WhatsApp on the company phone.",
+            "OFICIAL": "The customer sees your WhatsApp profile name and photo. To change it, ask our team.",
+            "INSTAGRAM": "The customer sees your Instagram profile. To change it, use the Instagram app.",
+            "FACEBOOK": "The customer sees your Facebook page. To change it, edit the page on Facebook.",
+            "TELEGRAM": "The customer sees your Telegram account name and photo. To change it, update it in Telegram."
+          },
+          "AJUDA": {
+            "WHATSAPP": "Only your team sees this name and photo.",
+            "OFICIAL": "Only your team sees this name and photo.",
+            "SITE": "Shown at the top of the chat on your website.",
+            "EMAIL": "Only your team sees this name, in the channel list.",
+            "INSTAGRAM": "Only your team sees this name and photo.",
+            "FACEBOOK": "Only your team sees this name and photo.",
+            "TELEGRAM": "Only your team sees this name and photo.",
+            "OUTRO": "Only your team sees this name and photo, in the channel list and in conversations."
+          },
+          "PEDIR_TROCA": "Ask to change the name and photo"
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "When the customer writes again",
+          "FRASE": "After the previous conversation was resolved.",
+          "NOVA": "Start a new conversation",
+          "NOVA_APOIO": "Makes it easier to spot a new subject.",
+          "MESMA": "Continue the same conversation",
+          "MESMA_APOIO": "Everything with the customer stays in one conversation."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Name the customer sees in replies",
+          "FRASE": "How your team's replies appear to the customer.",
+          "PESSOA": "The name of who replied",
+          "PESSOA_EXEMPLO": "{pessoa} from {empresa}",
+          "EMPRESA": "Only the company name",
+          "EMPRESA_NOME": "Company name",
+          "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
+          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name or tap the button below.",
+          "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies. Write your company name or tap the button below to use it in both.",
+          "USAR_CONTA": "Use “{conta}”",
+          "SALVAR_EMPRESA": "Save company name",
+          "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance",
+          "SO_VER_SEM_EMPRESA": "None. The customer sees “{canal}”."
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Help center in the chat",
+          "FRASE": "Articles show in the website chat, so the customer finds the answer on their own.",
+          "NENHUMA": "None",
+          "SEM_CENTRAL": "You don't have a help center yet.",
+          "CRIAR": "Create the help center"
+        },
+        "OPCOES": {
+          "TITULO": "More options",
+          "RESUMO_ESCREVE": "Returning customer: {opcao}",
+          "ESCREVE_NOVA": "starts a new conversation",
+          "ESCREVE_MESMA": "continues the same conversation",
+          "RESUMO_CENTRAL": "Help center: {central}"
+        },
+        "TECNICO": {
+          "TITULO": "For whoever looks after the technology",
+          "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
+          "SALVAR_ENDERECO": "Save address",
+          "SO_ADMINISTRADOR": "The Meta account codes are only shown to the account administrator.",
+          "ENDERECO_DA_API": "Address that receives the messages",
+          "CODIGO_SECRETO": "Secret code"
+        },
+        "APAGAR": {
+          "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
+          "TROCAR": "Change phone or number",
+          "BOTAO": "Delete channel"
         }
       }
     }

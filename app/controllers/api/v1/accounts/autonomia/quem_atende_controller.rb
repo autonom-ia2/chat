@@ -11,7 +11,7 @@ class Api::V1::Accounts::Autonomia::QuemAtendeController < Api::V1::Accounts::Ba
   before_action :fetch_inbox
 
   # { agentes: [{ tipo, id, name, papel, avatar_url }], primeiro: { tipo, id, name } | null,
-  #   opcoes: [{ tipo, id, name, recusa }] }
+  #   opcoes: [{ tipo, id, name, recusa }], quando_primeiro: 'always' | 'business_hours' | 'outside_business_hours' | null }
   def show
     authorize @inbox, :settings?
     render json: leitura
@@ -44,7 +44,7 @@ class Api::V1::Accounts::Autonomia::QuemAtendeController < Api::V1::Accounts::Ba
 
   def leitura
     quem = ::Autonomia::Agents::QuemAtendeACaixa
-    { agentes: quem.agentes(@inbox), primeiro: quem.primeiro(@inbox), opcoes: quem.opcoes(@inbox) }
+    { agentes: quem.agentes(@inbox), primeiro: quem.primeiro(@inbox), opcoes: quem.opcoes(@inbox), quando_primeiro: quem.quando_primeiro(@inbox) }
   end
 
   # nil quando o pedido não diz exatamente um alvo. Agente fora da conta, de sistema, apagado ou espelho: 404.

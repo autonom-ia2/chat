@@ -52,7 +52,7 @@ module Waha::Ligacoes::Ia::SemPonte
   end
 
   def da_agente
-    Call.waha.where(accepted_by_agent_id: nil).where("calls.meta ->> '#{MARCA}' IS NOT NULL")
+    Call.da_agente_de_voz.where(accepted_by_agent_id: nil).where("calls.meta ->> '#{MARCA}' IS NOT NULL")
   end
 
   def encerradas_sem_fim

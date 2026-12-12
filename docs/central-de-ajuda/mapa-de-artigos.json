@@ -3729,7 +3729,7 @@
       "porques: Montar uma automacao passo a passo no editor"
      ],
      "revisar": false,
-     "nota": "#2414 F5 — editor da Automação livre, atrás da flag automacao_editor."
+     "nota": "#2414 F5 — editor da Automação livre, atrás da flag automacao_editor. #3788 — passava de 20 mil caracteres publicados (limite do Article) e não era regravado desde 12/11; cada tipo de passo foi para um artigo próprio (12.08 a 12.15)."
     },
     {
      "id": "12.07",
@@ -3752,6 +3752,166 @@
      ],
      "revisar": false,
      "nota": "#2931 — o lado de quem aprova do passo Pedir aprovação, atrás da flag automacao_passos_novos."
+    },
+    {
+     "id": "12.08",
+     "titulo": "Ensaiar uma automação antes de ligar",
+     "para_que_serve": "Ver o que a automação faria nas suas conversas, cards e contatos antes de ligar, sem mandar nem mudar nada.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_lista",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.09",
+     "titulo": "Mandar mensagem, e-mail ou campanha numa automação",
+     "para_que_serve": "Mandar mensagem ao cliente, com modelo fora da janela de 24 h, mandar e-mail e disparar campanha numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.10",
+     "titulo": "Avisar a equipe e passar a conversa numa automação",
+     "para_que_serve": "Avisar a equipe, criar um retorno e passar a conversa para a agente de IA ou para o responsável do card numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.11",
+     "titulo": "Usar o card do funil e a Prospecção numa automação",
+     "para_que_serve": "Criar card no funil, ler o card da conversa e buscar empresas na Prospecção numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.12",
+     "titulo": "Esperar uma resposta, uma mudança ou uma reunião numa automação",
+     "para_que_serve": "Esperar a resposta de quem atende, uma mudança no card ou uma reunião, com ou sem prazo, numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.13",
+     "titulo": "Usar a inteligência artificial numa automação",
+     "para_que_serve": "Usar os passos de IA (decidir, tirar dados, escrever, resumir, um card por item) e escolher o que a IA lê.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.14",
+     "titulo": "Testar um passo de IA e ver quanto a IA custa",
+     "para_que_serve": "Ver a resposta de verdade da IA em até 3 conversas antes de ligar, e quanto a IA de cada automação custa.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_lista",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.15",
+     "titulo": "Mandar dados para outro sistema numa automação",
+     "para_que_serve": "Mandar dados da conversa, do contato ou do card para outro sistema e guardar o que ele devolve.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
     }
    ]
   },

@@ -86,14 +86,67 @@ describe Waha::PessoasDoGrupo do
       expect(nomes).to eq(['Fabi Nova', 'Gil'])
     end
 
-    it 'o painel e a agenda valem antes da mensagem' do
+    it 'o painel e a agenda guardam o nome, mas vale o que a conversa mostra, com o guardado em salvo_como' do
       create(:contact, account: account, name: 'Ana do painel', phone_number: '+5511900000001')
       falou('Ana da mensagem (100000000000001@lid)')
       falou('Bruno da mensagem (100000000000002@lid)')
       no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002')],
                [{ 'id' => '5511900000002@c.us', 'name' => 'Bruno da agenda' }])
 
-      expect(nomes).to eq(['Ana do painel', 'Bruno da agenda'])
+      expect(lista.map { |pessoa| pessoa.values_at(:name, :salvo_como) })
+        .to eq([['Ana da mensagem', 'Ana do painel'], ['Bruno da mensagem', 'Bruno da agenda']])
+    end
+
+    it 'quando o painel tem outro nome, vale o da conversa, e o do painel vai em salvo_como' do
+      create(:contact, account: account, name: 'Marcos Antigo', phone_number: '+5511900000001')
+      create(:contact, account: account, name: 'Bia Souza', phone_number: '+5511900000002')
+      create(:contact, account: account, name: 'Caio', phone_number: '+5511900000003')
+      falou('Ciro Lima (100000000000001@lid)')
+      falou('bia souza (100000000000002@lid)')
+      falou('5511900000003 (100000000000003@lid)')
+      falou('Dani (100000000000004@lid)')
+      no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003'), pelo_lid(4)])
+
+      expect(lista).to eq([
+                            { id: '100000000000001@lid', name: 'Ciro Lima', phone_number: '+5511900000001',
+                              salvo_como: 'Marcos Antigo' },
+                            { id: '100000000000002@lid', name: 'Bia Souza', phone_number: '+5511900000002' },
+                            { id: '100000000000003@lid', name: 'Caio', phone_number: '+5511900000003' },
+                            { id: '100000000000004@lid', name: 'Dani', phone_number: nil }
+                          ])
+    end
+
+    it 'sem nome guardado, vale o da conversa, e o do perfil não vira salvo_como: vai só para a busca' do
+      falou('Juliana Prado (100000000000001@lid)')
+      no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Ju' }])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Juliana Prado', phone_number: nil, nome_no_grupo: 'Ju' }])
+    end
+
+    it 'o nome da agenda também é guardado: vale o da conversa quando é outro' do
+      falou('Juliana Prado (5511900000001@c.us)')
+      no_motor([pelo_lid(1, '5511900000001')], [{ 'id' => '5511900000001@c.us', 'name' => 'Ju da loja' }])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Juliana Prado', phone_number: '+5511900000001',
+                             salvo_como: 'Ju da loja' }])
+    end
+
+    it 'o da conversa que já está no guardado, palavra por palavra, sem acento nem pontuação, fica só para a busca' do
+      create(:contact, account: account, name: 'Maria de Souza', phone_number: '+5511900000001')
+      create(:contact, account: account, name: 'Anabela Costa', phone_number: '+5511900000002')
+      create(:contact, account: account, name: 'Críscian Lima', phone_number: '+5511900000003')
+      falou('Maria Souza (100000000000001@lid)')
+      falou('Ana (100000000000002@lid)')
+      falou('CRISCIAN! (100000000000003@lid)')
+      no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003')])
+
+      expect(lista).to eq([
+                            { id: '100000000000001@lid', name: 'Maria de Souza', phone_number: '+5511900000001',
+                              nome_no_grupo: 'Maria Souza' },
+                            { id: '100000000000002@lid', name: 'Ana', phone_number: '+5511900000002', salvo_como: 'Anabela Costa' },
+                            { id: '100000000000003@lid', name: 'Críscian Lima', phone_number: '+5511900000003',
+                              nome_no_grupo: 'CRISCIAN!' }
+                          ])
     end
 
     it 'não vale a linha sem nome, a nota, a mensagem enviada nem a de outro grupo' do

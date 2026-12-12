@@ -9,6 +9,9 @@ import { useAlertasDaConexao } from './useAlertasDaConexao';
 const props = defineProps({
   produto: { type: Object, required: true },
   rotulo: { type: String, required: true },
+  // #3703 PR 2 — com a senha recusada a lista está parada: o problema é a senha, e o cartão não pede para mexer nas
+  // seguradoras nem para tocar num "Conferir agora" que não aparece.
+  parado: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -16,7 +19,7 @@ const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 const { recusadasDo, cotamDe, alertaDo, recusaNoTopo } = useAlertasDaConexao();
 
-const alerta = computed(() => alertaDo(props.produto));
+const alerta = computed(() => (props.parado ? null : alertaDo(props.produto)));
 const recusadas = computed(() =>
   recusadasDo(props.produto).map(seg => seg.nome)
 );
@@ -41,6 +44,10 @@ const selo = computed(() => {
 // "8 seguradoras", "10 de 12 seguradoras cotam" quando alguma está fora, ou "nenhuma cota".
 const contagem = computed(() => {
   const { seguradoras } = props.produto;
+  // Lista parada pela senha: só o que a corretora tem, sem dizer quantas cotam (o topo diz que parou).
+  if (props.parado) {
+    return t(`${NS}.PRODUTOS.SEGURADORAS`, { n: seguradoras }, seguradoras);
+  }
   const cotam = cotamDe(props.produto);
   if (cotam > 0 && cotam < seguradoras) {
     return t(

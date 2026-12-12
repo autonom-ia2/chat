@@ -850,3 +850,13 @@
   value: 'production'
   locked: false
 ## ---- End of mobile incoming-call push ---- ##
+
+## ------ Autonomia: preços dos agentes cobrados (#3719) ------ ##
+# JSON por agente, só com o que muda do padrão do código (Autonomia::PrecosDosAgentes). Editado pela página
+# "Preços dos agentes" do super admin; vazio = os padrões.
+- name: AUTONOMIA_PRECOS_DOS_AGENTES
+  display_title: 'Preços dos agentes'
+  description: 'Preço por mês em centavos, dias grátis e oferta ligada de cada agente cobrado, em JSON'
+  value:
+  type: code
+## ---- Fim dos preços dos agentes ---- ##

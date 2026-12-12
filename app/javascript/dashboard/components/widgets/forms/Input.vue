@@ -29,6 +29,11 @@ export default {
       type: String,
       default: '',
     },
+    // #3669: campo de número (porta) com o teclado numérico do celular, sem o type=number cru.
+    inputmode: {
+      type: String,
+      default: undefined,
+    },
     readonly: {
       type: Boolean,
       default: false,
@@ -65,6 +70,7 @@ export default {
     <input
       :value="modelValue"
       :type="type"
+      :inputmode="inputmode"
       :placeholder="placeholder"
       :readonly="readonly"
       :style="styles"

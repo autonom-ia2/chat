@@ -88,7 +88,8 @@ class Whatsapp::IncomingCallService
     return if call.terminal? # terminated before pickup; no ringing widget to surface
 
     update_conversation(call)
-    broadcast_incoming(call, sdp_offer)
+    # A agente de voz (#3759): decide se atende, guarda a promessa e só então toca para a equipe (Ia::Decisao).
+    Waha::Ligacoes::Ia::Decisao.new(call).agendar(antes_de_atender: -> { broadcast_incoming(call, sdp_offer) })
   end
 
   # If a terminate already arrived (caller hung up before pickup), finalize it in the
@@ -142,6 +143,7 @@ class Whatsapp::IncomingCallService
     end
 
     finalize_terminate(call, payload[:duration], payload[:terminate_reason])
+    Whatsapp::Ligacoes::PortaOficial.cliente_desligou(call) # #3759: a agente de voz vê o fim na hora
   end
 
   def finalize_terminate(call, duration, reason)
