@@ -37,7 +37,8 @@ module Autonomia
             !message.incoming? ||      # ANTI-LOOP: só mensagens do contato disparam
             message.private? ||        # nunca processa notas privadas
             message.activity? ||       # eventos de atividade não são respondíveis
-            message.conversation_id.blank?
+            message.conversation_id.blank? ||
+            ::Imap::EmailAtrasado.marcado?(message) # #3794 (D14): e-mail com mais de 24 h fica com a equipe
         end
 
         # Aviso de "mensagem não suportada" do WhatsApp com recuperação em curso (chat#1489): a conta tem a flag

@@ -30,6 +30,30 @@ RSpec.describe Imap::ImapMailbox do
       end
     end
 
+    # #3794 (D14): o e-mail que chega com mais de 24 h entra sem resposta da IA, com a conversa aberta para a equipe.
+    context 'when the email arrives more than 24 hours late' do
+      let(:velho) { create_inbound_email_from_mail(from: 'cliente@exemplo.com', to: 'imap@gmail.com', subject: 'Orçamento', date: 3.days.ago) }
+      let(:novo) { create_inbound_email_from_mail(from: 'cliente@exemplo.com', to: 'imap@gmail.com', subject: 'Orçamento') }
+
+      before do
+        create(:agent_bot_inbox, inbox: inbox, agent_bot: create(:agent_bot))
+      end
+
+      it 'marks the message and opens the conversation for the team', :aggregate_failures do
+        class_instance.process(velho.mail, channel)
+
+        expect(conversation.status).to eq('open')
+        expect(Imap::EmailAtrasado.marcado?(conversation.messages.incoming.last)).to be true
+      end
+
+      it 'leaves a fresh email with the AI', :aggregate_failures do
+        class_instance.process(novo.mail, channel)
+
+        expect(conversation.status).to eq('pending')
+        expect(Imap::EmailAtrasado.marcado?(conversation.messages.incoming.last)).to be false
+      end
+    end
+
     context 'when reply-to contains an empty quoted address' do
       let(:inbound_mail) { create_inbound_email_from_fixture('malformed_reply_to.eml') }
       let(:mail) { inbound_mail.mail }

@@ -52,7 +52,9 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     ChatwootExceptionTracker.new(error, account: channel.account).capture_exception
   end
 
+  # #3794 (D14): a rodada volta até a última leitura completa, se for mais que o pedido.
   def fetch_mails_with_lock(channel, interval)
+    interval = [interval.to_i, channel.dias_para_ler].max
     inbox_id = channel.inbox.id
     key = format(::Redis::Alfred::EMAIL_MESSAGE_MUTEX, inbox_id: inbox_id)
     success = false
@@ -66,7 +68,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
     duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).round(1)
     if success
-      channel.conexao_ok!
+      channel.conexao_ok!(leu_tudo: !@rodada_cortada)
       Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Job completed for inbox #{inbox_id} in #{duration}s"
     else
       Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Job completed with authorization error for inbox #{inbox_id} in #{duration}s"
@@ -88,6 +90,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
                      end
 
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Fetched #{inbound_emails.length} new emails for inbox #{channel.inbox.id}"
+    @rodada_cortada = inbound_emails.length >= Imap::BaseFetchEmailService::MAX_MESSAGES_PER_SYNC
 
     inbound_emails.each do |inbound_mail|
       process_mail(inbound_mail, channel)

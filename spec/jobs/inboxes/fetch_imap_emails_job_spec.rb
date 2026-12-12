@@ -87,6 +87,39 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
       end
     end
 
+    # #3794 (D14) — depois de uma queda, a leitura volta até a última leitura completa.
+    context 'when reading after a gap' do
+      let(:fetch_service) { instance_double(Imap::FetchEmailService, perform: []) }
+      let(:marca) { format(Redis::Alfred::EMAIL_ULTIMA_LEITURA, channel_id: imap_email_channel.id) }
+
+      it 'reads back to the day of the last complete read' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        allow(Imap::FetchEmailService).to receive(:new).with(channel: imap_email_channel, interval: 4).and_return(fetch_service)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(fetch_service).to have_received(:perform)
+        expect(Redis::Alfred.get(marca).to_i).to be_within(5).of(Time.current.to_i)
+      end
+
+      it 'never reads back more than 30 days' do
+        Redis::Alfred.set(marca, 90.days.ago.to_i)
+
+        expect(imap_email_channel.dias_para_ler).to eq(30)
+      end
+
+      it 'keeps the mark when the round stopped at the message cap' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        cheia = Array.new(Imap::BaseFetchEmailService::MAX_MESSAGES_PER_SYNC) { Mail.new }
+        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: cheia))
+        allow(Imap::ImapMailbox).to receive(:new).and_return(instance_double(Imap::ImapMailbox, process: true))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.dias_para_ler).to eq(4)
+      end
+    end
+
     # #3794 — o que cada falha faz com a caixa.
     context 'when the connection fails' do
       let(:microsoft_channel) { create(:channel_email, :microsoft_email) }

@@ -20,12 +20,29 @@ class Imap::ImapMailbox
     ActiveRecord::Base.transaction do
       find_or_create_contact
       find_or_create_conversation
+      abrir_para_a_equipe if atrasado?
       create_message
       add_attachments_to_message
     end
   end
 
   private
+
+  def atrasado?
+    return @atrasado if defined?(@atrasado)
+
+    @atrasado = Imap::EmailAtrasado.atrasado?(@inbound_mail)
+  end
+
+  # Conversa com a IA (pendente) passa para a equipe antes da mensagem entrar: nenhum agente de IA responde a ela.
+  def abrir_para_a_equipe
+    @conversation.update!(status: :open) if @conversation.pending?
+  end
+
+  def sanitized_content_attributes
+    atributos = super
+    atrasado? ? atributos.merge(Imap::EmailAtrasado::MARCA => true) : atributos
+  end
 
   def load_account
     @account = @channel.account

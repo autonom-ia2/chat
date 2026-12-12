@@ -45,6 +45,8 @@ class Channel::Email < ApplicationRecord
   include Reauthorizable
 
   AUTHORIZATION_ERROR_THRESHOLD = 10
+  # #3794 (D14): até onde a leitura volta depois de uma queda longa.
+  DIAS_MAXIMOS_DE_LEITURA = 30
 
   # TODO: Remove guard once encryption keys become mandatory (target 3-4 releases out).
   if Chatwoot.encryption_configured?
@@ -133,10 +135,21 @@ class Channel::Email < ApplicationRecord
   end
 
   # #3794 — a leitura funcionou: as falhas que ficaram para trás não somam com as próximas. Só o contador desta caixa;
-  # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais).
-  def conexao_ok!
+  # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais). A marca da última
+  # leitura só avança quando a rodada leu tudo: cortada no teto de mensagens, a próxima continua do mesmo dia.
+  def conexao_ok!(leu_tudo: true)
     ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
     ::Redis::Alfred.delete(primeira_recusa_key)
+    ::Redis::Alfred.set(ultima_leitura_key, Time.current.to_i, ex: 1.year.to_i) if leu_tudo
+  end
+
+  # #3794 (D14) — quantos dias a leitura volta: desde a última leitura completa, para não perder o que chegou durante
+  # uma queda. Sem marca (caixa nova ou antes deste conserto), 1 dia, como sempre foi.
+  def dias_para_ler
+    marca = ::Redis::Alfred.get(ultima_leitura_key)
+    return 1 if marca.blank?
+
+    ((Time.zone.today - Time.zone.at(marca.to_i).to_date).to_i + 1).clamp(1, DIAS_MAXIMOS_DE_LEITURA)
   end
 
   def reauthorized!
@@ -152,6 +165,10 @@ class Channel::Email < ApplicationRecord
   end
 
   private
+
+  def ultima_leitura_key
+    format(::Redis::Alfred::EMAIL_ULTIMA_LEITURA, channel_id: id)
+  end
 
   def primeira_recusa_key
     format(::Redis::Alfred::EMAIL_PRIMEIRA_RECUSA, channel_id: id)
