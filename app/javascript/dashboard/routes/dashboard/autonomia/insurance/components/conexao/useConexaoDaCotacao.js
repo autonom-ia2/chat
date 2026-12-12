@@ -42,15 +42,19 @@ const normalizarProduto = item => {
     label: item?.label || '',
     seguradoras: seguradoras.length,
     cotam: seguradoras.filter(seg => seg?.enabled === true).length,
-    // Quem não aceitou o acesso da corretora, pelo nome: é o que diz em qual cadastro ela precisa entrar.
+    // Quem não aceitou o acesso da corretora, pelo código (para juntar com a cotação) e pelo nome, que é o que diz em
+    // qual cadastro ela precisa entrar.
     recusadas: seguradoras
       .filter(
         seg =>
           (seg?.integration_status ?? seg?.integrationStatus) ===
           'auth_required'
       )
-      .map(seg => seg?.name || seg?.code)
-      .filter(Boolean),
+      .map(seg => ({
+        codigo: String(seg?.code || seg?.name || ''),
+        nome: seg?.name || seg?.code || '',
+      }))
+      .filter(seg => seg.codigo),
   };
 };
 
@@ -265,27 +269,30 @@ function useConexao() {
     )
   );
   const importa = produto => !temAgente.value || agenteCota(produto);
-  // As seguradoras que recusaram numa cotação (`insurers_pending_auth`). Registro antigo pode vir sem os nomes: fica
-  // a contagem.
-  const pendentes = computed(() => {
-    const p = conexao.value.insurers_pending_auth;
-    const n = p?.codes?.length ?? 0;
-    if (!n) return null;
-    return {
-      n,
-      nomes: (Array.isArray(p.names) ? p.names : []).filter(Boolean),
-      em: p.observed_at || null,
-    };
-  });
-  // Quem recusou, juntando a cotação e a leitura dos produtos, sem repetir nome.
+  // Quem recusou, juntando a cotação (`insurers_pending_auth`) e a leitura dos produtos, POR CÓDIGO: a mesma
+  // seguradora pode vir com nomes um pouco diferentes das duas fontes. Registro antigo da cotação não tem `by_code`, e os
+  // nomes dele não dizem de que código são: entram na lista de nomes, sem contar duas vezes.
   const recusadas = computed(() => {
-    const nomes = new Set(pendentes.value?.nomes ?? []);
-    produtos.value
-      .filter(importa)
-      .forEach(p => p.recusadas.forEach(nome => nomes.add(nome)));
-    const lista = [...nomes];
-    const n = Math.max(lista.length, pendentes.value?.n ?? 0);
-    return n ? { n, nomes: lista, em: pendentes.value?.em ?? null } : null;
+    const p = conexao.value.insurers_pending_auth;
+    const porCodigo =
+      p?.by_code && typeof p.by_code === 'object' ? p.by_code : null;
+    const mapa = new Map();
+    (Array.isArray(p?.codes) ? p.codes : []).forEach(codigo =>
+      mapa.set(String(codigo), porCodigo?.[codigo] || '')
+    );
+    produtos.value.filter(importa).forEach(produto =>
+      produto.recusadas.forEach(({ codigo, nome }) => {
+        if (!mapa.get(codigo)) mapa.set(codigo, nome);
+      })
+    );
+    const nomes = [...mapa.values()].filter(Boolean);
+    if (!porCodigo && Array.isArray(p?.names)) {
+      p.names.filter(Boolean).forEach(nome => {
+        if (!nomes.includes(nome)) nomes.push(nome);
+      });
+    }
+    const n = Math.max(mapa.size, nomes.length);
+    return n ? { n, nomes, em: p?.codes?.length ? p.observed_at : null } : null;
   });
   const semSeguradora = produto => produto.cotam === 0;
   const comAlerta = computed(
@@ -294,6 +301,10 @@ function useConexao() {
       produtos.value.some(p => importa(p) && semSeguradora(p))
   );
   const semProduto = computed(() => produtos.value.length === 0);
+  // Sem produto porque a lista nunca foi lida (o healthcheck lê depois): a tela não afirma que nada está liberado.
+  const produtosLidos = computed(() =>
+    Boolean(conexao.value.last_capability_scan_at)
+  );
 
   return {
     conexao,
@@ -317,6 +328,7 @@ function useConexao() {
     semSeguradora,
     comAlerta,
     semProduto,
+    produtosLidos,
     telaPara,
     carregar,
     conectar,

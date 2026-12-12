@@ -267,7 +267,10 @@
           "TITULO": "Nenhum produto está liberado no Aggilizador da corretora",
           "TEXTO": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Quando liberarem, toque em Conferir agora.",
           "TEXTO_SO_VE": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
-          "VAZIO": "Nenhum produto liberado ainda. Quando a corretora liberar no Aggilizador, eles aparecem aqui."
+          "VAZIO": "Nenhum produto liberado ainda. Quando a corretora liberar no Aggilizador, eles aparecem aqui.",
+          "NAO_LIDO_TEXTO_SO_VE": "Quem administra esta conta toca em Conferir agora, nesta tela, para ler. Leva cerca de um minuto.",
+          "NAO_LIDO_TEXTO": "Toque em Conferir agora para ler. Leva cerca de um minuto, e a tela muda sozinha.",
+          "NAO_LIDO_TITULO": "Ainda não lemos os produtos da corretora no Aggilizador"
         },
         "SELO": {
           "COTANDO": "Cotando, com alerta",
@@ -276,10 +279,10 @@
         "RECUSA": {
           "TITULO_UMA": "{seguradora} não aceitou o acesso da corretora",
           "TITULO": "{n} seguradora não aceitou o acesso da corretora | {n} seguradoras não aceitaram o acesso da corretora",
-          "SEGUE_COTANDO": "Nada parou: {agente} continua cotando com as outras seguradoras, e o cliente não fica sabendo.",
-          "SEGUE": "Nada parou: as outras seguradoras continuam valendo, e o cliente não fica sabendo.",
-          "ARRUMAR": "Para arrumar: entre no Aggilizador, abra o cadastro da seguradora e confira o usuário e a senha da corretora. Se lá estiver certo, confira o acesso no site da seguradora. Depois, toque em Conferir agora. O aviso some quando ela aceitar, na conferência ou na próxima cotação.",
-          "ARRUMAR_SO_VE": "Para arrumar: quem cuida do Aggilizador na corretora abre o cadastro da seguradora e confere o usuário e a senha. Se lá estiver certo, confere o acesso no site da seguradora. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
+          "SEGUE_COTANDO": "Onde há outras seguradoras, {agente} continua cotando com elas, e o cliente não fica sabendo.",
+          "SEGUE": "Onde há outras seguradoras, elas continuam valendo, e o cliente não fica sabendo.",
+          "ARRUMAR": "Para arrumar: entre no Aggilizador, abra o cadastro da seguradora e confira o usuário e a senha da corretora. Se lá estiver certo, confira o acesso no site da seguradora. Depois, toque em Conferir agora para a lista de produtos ficar em dia. O aviso some sozinho na próxima cotação em que a seguradora aceitar.",
+          "ARRUMAR_SO_VE": "Para arrumar: quem cuida do Aggilizador na corretora abre o cadastro da seguradora e confere o usuário e a senha. Se lá estiver certo, confere o acesso no site da seguradora. Depois, quem administra esta conta toca em Conferir agora, nesta tela. O aviso some sozinho na próxima cotação em que a seguradora aceitar.",
           "VISTA": "Visto na cotação de {quando}."
         },
         "PRODUTO": {

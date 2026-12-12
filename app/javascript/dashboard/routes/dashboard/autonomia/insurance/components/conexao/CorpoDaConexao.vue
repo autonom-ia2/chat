@@ -43,6 +43,7 @@ const {
   recusadas,
   semSeguradora,
   semProduto,
+  produtosLidos,
   enviando,
   erroAoConectar,
   conferirFalhou,
@@ -186,7 +187,8 @@ const recusa = computed(() => {
       todosOsNomes && r.n === 1
         ? t(`${NS}.ALERTA.RECUSA.TITULO_UMA`, { seguradora: r.nomes[0] })
         : t(`${NS}.ALERTA.RECUSA.TITULO`, { n: r.n }, r.n),
-    nomes: todosOsNomes && r.n === 1 ? '' : emLista(r.nomes),
+    // Lista parcial (registro antigo sem todos os nomes) não aparece: pareceria a lista inteira.
+    nomes: todosOsNomes && r.n > 1 ? emLista(r.nomes) : '',
     vista: r.em ? quando(t, r.em) : '',
   };
 });
@@ -199,7 +201,9 @@ const alertaDo = produto => {
 const seloDo = produto => {
   if (semSeguradora(produto)) return t(`${NS}.ALERTA.PRODUTO.SEM_SEGURADORA`);
   return produto.recusadas.length === 1
-    ? t(`${NS}.ALERTA.PRODUTO.SEM_UMA`, { seguradora: produto.recusadas[0] })
+    ? t(`${NS}.ALERTA.PRODUTO.SEM_UMA`, {
+        seguradora: produto.recusadas[0].nome,
+      })
     : t(`${NS}.ALERTA.PRODUTO.SEM_VARIAS`, { n: produto.recusadas.length });
 };
 // "8 seguradoras", ou "10 de 12 seguradoras cotam" quando alguma está fora.
@@ -714,7 +718,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             {{
               t(
                 `${NS}.ALERTA.PRODUTO.RECUSOU`,
-                { nomes: emLista(produto.recusadas) },
+                { nomes: emLista(produto.recusadas.map(r => r.nome)) },
                 produto.recusadas.length
               )
             }}
@@ -736,7 +740,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         </li>
       </ul>
       <p
-        v-if="semProduto"
+        v-if="semProduto && produtosLidos"
         data-sem-produto
         class="m-0 p-4 text-sm rounded-xl bg-n-alpha-1 text-n-slate-11"
       >

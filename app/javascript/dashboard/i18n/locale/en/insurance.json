@@ -267,7 +267,10 @@
           "TITULO": "No product is enabled in the brokerage's Aggilizador",
           "TEXTO": "Ask whoever handles Aggilizador at your brokerage to enable the products. Once they do, tap Check now.",
           "TEXTO_SO_VE": "Ask whoever handles Aggilizador at your brokerage to enable the products. Then whoever manages this account taps Check now, on this screen.",
-          "VAZIO": "No product enabled yet. When the brokerage enables them in Aggilizador, they show up here."
+          "VAZIO": "No product enabled yet. When the brokerage enables them in Aggilizador, they show up here.",
+          "NAO_LIDO_TEXTO_SO_VE": "Whoever manages this account taps Check now, on this screen, to read them. It takes about a minute.",
+          "NAO_LIDO_TEXTO": "Tap Check now to read them. It takes about a minute, and the screen updates on its own.",
+          "NAO_LIDO_TITULO": "We haven't read the brokerage's products in Aggilizador yet"
         },
         "SELO": {
           "COTANDO": "Quoting, with an alert",
@@ -276,10 +279,10 @@
         "RECUSA": {
           "TITULO_UMA": "{seguradora} didn't accept the brokerage's access",
           "TITULO": "{n} insurer didn't accept the brokerage's access | {n} insurers didn't accept the brokerage's access",
-          "SEGUE_COTANDO": "Nothing stopped: {agente} keeps quoting with the other insurers, and the customer never finds out.",
-          "SEGUE": "Nothing stopped: the other insurers still count, and the customer never finds out.",
-          "ARRUMAR": "To fix it: sign in to Aggilizador, open the insurer's registration and check the brokerage's user and password. If it's right there, check the access on the insurer's website. Then tap Check now. The alert goes away once the insurer accepts, on the check or on the next quote.",
-          "ARRUMAR_SO_VE": "To fix it: whoever handles Aggilizador at your brokerage opens the insurer's registration and checks the user and password. If it's right there, they check the access on the insurer's website. Then whoever manages this account taps Check now, on this screen.",
+          "SEGUE_COTANDO": "Where there are other insurers, {agente} keeps quoting with them, and the customer never finds out.",
+          "SEGUE": "Where there are other insurers, they still count, and the customer never finds out.",
+          "ARRUMAR": "To fix it: sign in to Aggilizador, open the insurer's registration and check the brokerage's user and password. If it's right there, check the access on the insurer's website. Then tap Check now to update the product list. The alert goes away on its own on the next quote the insurer accepts.",
+          "ARRUMAR_SO_VE": "To fix it: whoever handles Aggilizador at your brokerage opens the insurer's registration and checks the user and password. If it's right there, they check the access on the insurer's website. Then whoever manages this account taps Check now, on this screen. The alert goes away on its own on the next quote the insurer accepts.",
           "VISTA": "Seen on the quote of {quando}."
         },
         "PRODUTO": {

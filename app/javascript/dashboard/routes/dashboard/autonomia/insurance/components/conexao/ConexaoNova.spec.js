@@ -439,6 +439,79 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     );
   });
 
+  it('a mesma seguradora na cotação e na leitura, com nomes diferentes: conta uma vez só', async () => {
+    const conexao = pronta({
+      insurers_pending_auth: {
+        codes: ['darwin'],
+        names: ['Darwin'],
+        by_code: { darwin: 'Darwin' },
+        observed_at: '2026-12-09T22:34:00Z',
+      },
+    });
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: [
+          ...seguradoras(3),
+          {
+            code: 'darwin',
+            name: 'Darwin Seguros',
+            enabled: false,
+            integration_status: 'auth_required',
+          },
+        ],
+      },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(wrapper.get('[data-recusa]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO_UMA'
+    );
+  });
+
+  it('todas as seguradoras recusando nos produtos do agente: o topo não diz que ele cota', async () => {
+    const conexao = pronta();
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: seguradoras(2, {
+          enabled: false,
+          integration_status: 'auth_required',
+        }),
+      },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
+    expect(wrapper.get('[data-topo-selo]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.SELO.PRONTO'
+    );
+  });
+
+  it('produtos nunca lidos: o passo é ler, sem dizer que nada está liberado', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          capabilities: { products: [] },
+          last_capability_scan_at: null,
+        }),
+      },
+    });
+    await montar();
+
+    expect(wrapper.get('[data-passo-do-agente]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.SEM_PRODUTO.NAO_LIDO_TITULO'
+    );
+    expect(wrapper.find('[data-sem-produto]').exists()).toBe(false);
+    expect(wrapper.find('[data-passo-botao]').exists()).toBe(true);
+  });
+
   it('a aba antiga resolve o problema: a moldura nova passa a mostrar a tela nova', async () => {
     api.getConnection.mockResolvedValue({
       data: {

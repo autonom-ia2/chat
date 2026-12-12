@@ -30,6 +30,7 @@ const {
   situacaoDoAgente,
   comAlerta,
   semProduto,
+  produtosLidos,
   enviando,
   conferindo,
   telaPara,
@@ -43,6 +44,14 @@ const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
 
+// Produtos do agente com alguma seguradora cotando. Se todas recusam em todos, o topo não diz que ele cota.
+const produtosQueCotam = computed(
+  () => produtosDoAgente.value.filter(p => p.cotam > 0).length
+);
+const cotaDeFato = computed(
+  () => situacaoDoAgente.value === 'cotando' && produtosQueCotam.value > 0
+);
+
 const frase = computed(() => {
   switch (tela.value) {
     case 'nao_abriu':
@@ -53,8 +62,8 @@ const frase = computed(() => {
       return t(`${NS}.TOPO.CONECTANDO`);
     case 'pronta': {
       if (semProduto.value) return t(`${NS}.ALERTA.SEM_PRODUTO.FRASE`);
-      const n = produtosDoAgente.value.length;
-      if (situacaoDoAgente.value === 'cotando') {
+      const n = produtosQueCotam.value;
+      if (cotaDeFato.value) {
         // A mesma frase da aba Agente: trocar de aba não muda uma palavra do título.
         return t(
           'INSURANCE.AGENTE_NOVO.TOPO.COTANDO',
@@ -91,7 +100,7 @@ const selo = computed(() => {
   }
   // Com alerta nos produtos (#3703 PR 4) o selo continua dizendo que cota: o problema é parcial, e o corpo diz qual é
   // e o que fazer.
-  const cota = situacaoDoAgente.value === 'cotando';
+  const cota = cotaDeFato.value;
   if (comAlerta.value) {
     return {
       texto: cota
@@ -130,10 +139,13 @@ const passo = computed(() => {
   if (semProduto.value) {
     return {
       chave: 'sem-produto',
-      titulo: t(`${NS}.ALERTA.SEM_PRODUTO.TITULO`),
-      texto: canManage.value
-        ? t(`${NS}.ALERTA.SEM_PRODUTO.TEXTO`)
-        : t(`${NS}.ALERTA.SEM_PRODUTO.TEXTO_SO_VE`),
+      // Nunca lida, a lista não diz que nada está liberado: o passo é ler.
+      titulo: produtosLidos.value
+        ? t(`${NS}.ALERTA.SEM_PRODUTO.TITULO`)
+        : t(`${NS}.ALERTA.SEM_PRODUTO.NAO_LIDO_TITULO`),
+      texto: t(
+        `${NS}.ALERTA.SEM_PRODUTO.${produtosLidos.value ? 'TEXTO' : 'NAO_LIDO_TEXTO'}${canManage.value ? '' : '_SO_VE'}`
+      ),
       botao: canManage.value ? t(`${NS}.PRODUTOS.CONFERIR`) : '',
       acao: conferirAgora,
       aviso: true,
