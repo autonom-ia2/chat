@@ -114,10 +114,10 @@ module Autonomia
         agent.enabled? && agent.active?
       end
 
-      # Real customer/agent messages only (no activities, no private notes).
+      # Real customer/agent messages only (no activities, no private notes, no call card: #3759).
       def chat_messages
-        @chat_messages ||= conversation.messages.chat.where.not(content: [nil, ''])
-                                       .order(:created_at).last(MAX_MESSAGES)
+        @chat_messages ||= Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.chat).where.not(content: [nil, ''])
+                                            .order(:created_at).last(MAX_MESSAGES)
       end
 
       def transcript

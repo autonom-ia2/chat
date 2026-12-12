@@ -85,8 +85,10 @@ module Autonomia::Agents::LinhaDoTempo
   # As últimas mensagens escritas, cada uma com quem escreveu (o cliente, o próprio agente, ou a pessoa da equipe pelo
   # nome) e a leitura das mídias.
   def mensagens(conversation, agent)
-    conversation.messages.where(message_type: %i[incoming outgoing], private: false).includes(:attachments, :sender)
-                .reorder(created_at: :desc, id: :desc).limit(MAX_MENSAGENS).to_a.reverse.filter_map do |mensagem|
+    # #3759: o cartão da ligação da API oficial não é fala do cliente; a ligação entra pela parte das ligações.
+    escritas = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.where(message_type: %i[incoming outgoing], private: false))
+    escritas.includes(:attachments, :sender)
+            .reorder(created_at: :desc, id: :desc).limit(MAX_MENSAGENS).to_a.reverse.filter_map do |mensagem|
       anexos = mensagem.attachments.sort_by(&:id).filter_map { |anexo| leitura(anexo) }
       texto = [mensagem.content.to_s.squish.presence, *anexos].compact.join(' ')
       "#{autor(mensagem, agent)}: #{texto.truncate(MAX_MENSAGEM)}" if texto.present?

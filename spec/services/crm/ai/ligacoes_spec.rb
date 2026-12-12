@@ -31,19 +31,29 @@ RSpec.describe Crm::Ai::Ligacoes do
   end
 
   # A linha da ligação na conversa e a Call dela. Atendida: Marina, 4 min, com o resumo. Sem atender: perdida.
-  # atendida: true (Marina, da equipe), :ia (só a agente de IA) ou false.
-  def ligacao(minuto, atendida: true, direction: :incoming, meta: { 'resumo' => resumo }, status: nil)
-    linha = mensagem(:activity, 'Ligação atendida por Marina', minuto)
+  # atendida: true (Marina, da equipe), :ia (só a agente de IA) ou false. cartao: a linha da API oficial (#3759), o cartão
+  # `voice_call` que o Chatwoot grava como mensagem do cliente ("WhatsApp Call").
+  def ligacao(minuto, atendida: true, direction: :incoming, meta: { 'resumo' => resumo }, **opcoes)
+    linha = linha_da_ligacao(minuto, direction, opcoes[:cartao])
     quando = inicio + minuto.minutes
     meta = meta.merge('agente_ia' => 1) if atendida == :ia
-    atributos = if atendida
-                  { status: status || 'completed', started_at: quando, duration_seconds: 240, accepted_by_agent: (marina unless atendida == :ia) }
-                else
-                  { status: status || 'no_answer' }
-                end
-    create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha, direction: direction,
+    atributos = atributos_da_ligacao(atendida, quando, opcoes[:status])
+    create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact,
+                  provider: opcoes[:cartao] ? :whatsapp : :waha, direction: direction,
                   message: linha, meta: meta, created_at: quando, updated_at: quando + 4.minutes, **atributos)
     linha
+  end
+
+  def linha_da_ligacao(minuto, direction, cartao)
+    return mensagem(:activity, 'Ligação atendida por Marina', minuto) unless cartao
+
+    mensagem(direction == :outgoing ? :outgoing : :incoming, 'WhatsApp Call', minuto, content_type: :voice_call)
+  end
+
+  def atributos_da_ligacao(atendida, quando, status)
+    return { status: status || 'no_answer' } unless atendida
+
+    { status: status || 'completed', started_at: quando, duration_seconds: 240, accepted_by_agent: (marina unless atendida == :ia) }
   end
 
   describe '.com_linhas e Leitura' do
@@ -57,6 +67,22 @@ RSpec.describe Crm::Ai::Ligacoes do
 
       expect(lidas.map(&:content)).to eq(['oi', 'Ligação atendida por Marina'])
       expect(described_class::Leitura.new(account.id).carregar(lidas).texto(encerrada)).to eq(texto_da_ligacao)
+    end
+
+    it 'o cartão da API oficial é a linha da ligação, nunca fala do cliente; o que ainda toca fica de fora (#3759)' do
+      mensagem(:incoming, 'oi', 0)
+      encerrada = ligacao(2, cartao: true)
+      ligacao(3, status: 'ringing', cartao: true)
+
+      lidas = described_class.com_linhas(conversation.messages, account.id, conversation.id).reorder(:id).to_a
+      leitura = described_class::Leitura.new(account.id).carregar(lidas)
+
+      expect(lidas).to eq([conversation.messages.find_by(content: 'oi'), encerrada])
+      expect(described_class.linha?(encerrada)).to be(true)
+      expect(leitura.texto(encerrada)).to eq(texto_da_ligacao)
+      expect(described_class.com_linhas(conversation.messages, account.id, conversation.id, tipos: :incoming).reorder(:id).to_a)
+        .to eq(lidas)
+      expect(described_class.sem_cartoes(conversation.messages).pluck(:content)).to eq(['oi'])
     end
 
     it 'sem resumo leva as últimas falas; sem nada, a linha com quem atendeu e quanto durou (nunca vazio)' do
@@ -111,6 +137,15 @@ RSpec.describe Crm::Ai::Ligacoes do
       lidas = described_class.new(card: card).perform[:recent_messages]
       expect(lidas.map { it[:role] }).to eq(%w[customer call human_agent])
       expect(lidas.second[:content]).to eq(texto_da_ligacao)
+    end
+
+    it 'a ligação da API oficial entra como "call", não como o cliente dizendo "WhatsApp Call" (#3759)' do
+      mensagem(:incoming, 'oi', 0)
+      ligacao(5, cartao: true)
+
+      lidas = described_class.new(card: card).perform[:recent_messages]
+
+      expect(lidas.map { it.slice(:role, :content) }).to eq([{ role: 'customer', content: 'oi' }, { role: 'call', content: texto_da_ligacao }])
     end
 
     it 'só a ligação, sem nenhuma mensagem escrita, chega à IA de etapa, e o retorno pode citar o combinado' do
@@ -309,6 +344,16 @@ RSpec.describe Crm::Ai::Ligacoes do
       (26..30).each { |minuto| ligacao(minuto, atendida: false, direction: :outgoing, status: 'completed') }
 
       expect(turno.customer_waiting).to be(false)
+    end
+
+    it 'a ligação da API oficial: atendida responde o cliente; o cartão não é a última fala dele (#3759)' do
+      mensagem(:incoming, 'quero cotar', 0)
+      ligacao(10, cartao: true)
+      expect(turno.customer_waiting).to be(false)
+
+      ligacao(20, atendida: false, cartao: true)
+      expect(turno.customer_waiting).to be(true)
+      expect(turno.waiting_since).to be_within(1.second).of(inicio + 20.minutes)
     end
 
     it 'a ligação do cliente que ninguém atendeu é a vez dele' do
