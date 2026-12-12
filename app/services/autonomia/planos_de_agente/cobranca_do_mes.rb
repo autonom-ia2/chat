@@ -63,7 +63,8 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   end
 
   # As mesmas colunas da página, no jeito do Brasil: ";" entre colunas, vírgula nos centavos e o BOM para o Excel
-  # abrir os acentos.
+  # abrir os acentos. Nome de conta e de pessoa vêm do cliente: começando por = + - @, ganham um ' na frente para o
+  # Excel não rodar como fórmula.
   def csv
     planilha = CSV.generate(col_sep: ';') do |csv|
       csv << %w[conta id_da_conta agente preco_por_mes a_cobrar_no_mes cobra_desde aceito_por aceito_em situacao atende_ate]
@@ -85,15 +86,19 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   private
 
   def colunas(linha)
-    [linha.account&.name || t('conta_apagada'), linha.account_id, self.class.nome_do_agente(linha.agente),
+    [texto_seguro(linha.account&.name || t('conta_apagada')), linha.account_id, self.class.nome_do_agente(linha.agente),
      self.class.centavos_em_reais(linha.preco_mensal_centavos), self.class.centavos_em_reais(linha.a_cobrar_centavos),
-     data(linha.cobra_desde), linha.aceito_por,
+     data(linha.cobra_desde), texto_seguro(linha.aceito_por),
      linha.aceito_em&.in_time_zone(FUSO)&.strftime('%d/%m/%Y %H:%M'),
      t("situacoes.#{linha.situacao}"), data(linha.atende_ate)]
   end
 
   def data(dia)
     dia&.strftime('%d/%m/%Y')
+  end
+
+  def texto_seguro(texto)
+    texto.to_s.start_with?('=', '+', '-', '@') ? "'#{texto}" : texto
   end
 
   def t(chave, **opcoes)
@@ -118,7 +123,7 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
 
     Linha.new(account_id: ultima.account_id, account: ultima.account, agente: ultima.agente,
               preco_mensal_centavos: aceite.preco_mensal_centavos, moeda: aceite.moeda, situacao: situacao,
-              cobra_desde: aceite.cobra_desde, aceito_por: aceite.quem, aceito_em: aceite.created_at,
+              cobra_desde: Autonomia::AceiteDeAgente.origem_do_ciclo(registros).cobra_desde, aceito_por: aceite.quem, aceito_em: aceite.created_at,
               atende_ate: (ultima.atende_ate if ultima.parou?), dia_da_cobranca: dia)
   end
 

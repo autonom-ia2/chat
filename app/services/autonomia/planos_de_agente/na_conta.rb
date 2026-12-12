@@ -28,6 +28,11 @@ class Autonomia::PlanosDeAgente::NaConta
     def parada_vigente
       estado&.parada unless estado&.situacao == Gratis::PAUSADO
     end
+
+    # O primeiro dia cobrado do ciclo que vale (desfazer uma parada não muda o "pagando desde").
+    def pagando_desde
+      Autonomia::AceiteDeAgente.origem_do_ciclo(historico.reverse)&.cobra_desde
+    end
   end
 
   def initialize(account, quem:)
@@ -37,7 +42,7 @@ class Autonomia::PlanosDeAgente::NaConta
 
   # Os contratados primeiro; o Agente de Cotação, só leitura, por último.
   def cartoes
-    Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.sort_by { |cartao| cartao.contratado ? 0 : 1 }
+    Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.partition(&:contratado).flatten
   end
 
   # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil.

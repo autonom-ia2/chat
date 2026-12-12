@@ -65,7 +65,7 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
     aceitou(conta, Date.new(2027, 1, 5), quando: sao_paulo.local(2026, 12, 15), de_onde: 'desfazer')
 
     expect(dezembro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2026, 12, 5),
-                                                    a_cobrar_centavos: 19_700)
+                                                    a_cobrar_centavos: 19_700, cobra_desde: Date.new(2026, 11, 5))
     expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole.dia_da_cobranca).to eq(Date.new(2027, 1, 5))
   end
 
@@ -121,5 +121,12 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
     expect(linhas.size).to eq(2)
     expect(linhas.last).to include('Corretora Exemplo', '197,00', '05/12/2026', 'Ana Souza')
     expect(linhas.last[linhas.first.index(I18n.t('super_admin.cobranca_do_mes.csv.a_cobrar_no_mes'))]).to eq('197,00')
+  end
+
+  it 'nome que começa como fórmula sai no CSV com um apóstrofo na frente' do
+    conta = create(:account, name: '=HYPERLINK("http://x","y")')
+    aceitou(conta, Date.new(2026, 12, 4), quando: sao_paulo.local(2026, 11, 28))
+
+    expect(dezembro.csv).to include(%('=HYPERLINK))
   end
 end

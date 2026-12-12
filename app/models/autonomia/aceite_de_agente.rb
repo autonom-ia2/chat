@@ -36,6 +36,15 @@ class Autonomia::AceiteDeAgente < ApplicationRecord
 
   scope :ordem_de_gravacao, -> { order(:created_at, :id) }
 
+  # -> o aceite que abriu o ciclo que está valendo, nos registros de uma conta e agente em ordem de gravação: desfazer
+  # uma parada grava um aceite novo, mas o ciclo (e o "pagando desde") continua o do aceite de antes (#3719 PR 5b).
+  def self.origem_do_ciclo(registros)
+    aceites = registros.select(&:aceitou?)
+    indice = aceites.size - 1
+    indice -= 1 while indice.positive? && aceites[indice].de_onde == 'desfazer'
+    aceites[indice] if indice >= 0
+  end
+
   before_create :copiar_nome_de_quem_tocou
 
   def self.ultima(account, agente)
@@ -77,6 +86,6 @@ class Autonomia::AceiteDeAgente < ApplicationRecord
   # O nome de quem tocou. O super admin não é usuário da conta (#3719 PR 5b): grava `user: nil` com o nome dele já
   # preenchido ("Super admin: nome · e-mail"), e esse nome fica.
   def copiar_nome_de_quem_tocou
-    self.user_name ||= user&.name
+    self.user_name = user.name if user
   end
 end
