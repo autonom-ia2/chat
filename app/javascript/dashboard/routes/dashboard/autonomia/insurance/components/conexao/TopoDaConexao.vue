@@ -45,10 +45,13 @@ const { aberta: senhaNovaAberta, pedidaPeloEndereco } = useTrocaASenha();
 // campo da senha, nos estados que têm troca. Sem permissão ou sem troca no estado, o pedido é ignorado em silêncio.
 // O parâmetro sai do endereço depois de lido: recarregar a página não abre de novo.
 const TELAS_COM_SENHA = ['pronta', 'senha_recusada', 'recusado_sem_motivo'];
+// Lido quando a tela assenta (não carregando, nem a leitura que falhou, que ainda pode abrir de novo) ou quando o
+// endereço muda com a aba já aberta.
 watch(
-  tela,
-  agora => {
-    if (agora === 'carregando' || route.query.acao !== 'senha') return;
+  [tela, () => route.query.acao],
+  ([agora]) => {
+    if (['carregando', 'nao_abriu'].includes(agora)) return;
+    if (route.query.acao !== 'senha') return;
     if (canManage.value && TELAS_COM_SENHA.includes(agora)) {
       pedidaPeloEndereco.value = true;
       if (agora === 'pronta') senhaNovaAberta.value = true;
