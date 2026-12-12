@@ -36,6 +36,10 @@ const canal = computed(() => props.ligacoes.canal?.nome || '');
 // #3759: com a porta oficial na conta, o WhatsApp da API oficial também recebe ligações, e os textos dizem isso.
 const oficial = computed(() => props.ligacoes.canal?.oficial === true);
 const comPorta = computed(() => props.ligacoes.porta_oficial === true);
+// Desligado (falta "Ativar as ligações pelo WhatsApp") ou pausado ("Receber ligações" desmarcado).
+const oficialChave = computed(() =>
+  props.ligacoes.canal?.pausado ? 'OFICIAL_PAUSADO' : 'OFICIAL_DESLIGADO'
+);
 const abrirAjustes = () =>
   abrirCaixa(
     props.ligacoes.canal.id,
@@ -128,12 +132,12 @@ const BOTAO =
         <template v-else-if="estado === 'canal_sem_ligacao'">
           <template v-if="oficial">
             <p class="m-0 text-sm text-n-slate-12">
-              {{ t(`${NS}.CANAL.OFICIAL_DESLIGADO`, { canal }) }}
+              {{ t(`${NS}.CANAL.${oficialChave}`, { canal }) }}
             </p>
             <p class="m-0 text-sm text-n-slate-11">
               {{
                 t(
-                  `${NS}.CANAL.${podeConectarCanal ? 'OFICIAL_DESLIGADO_TEXTO' : 'OFICIAL_DESLIGADO_EQUIPE'}`,
+                  `${NS}.CANAL.${oficialChave}_${podeConectarCanal ? 'TEXTO' : 'EQUIPE'}`,
                   { nome }
                 )
               }}
@@ -145,6 +149,19 @@ const BOTAO =
             </p>
             <p class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.CANAL.COEXISTENCIA_TEXTO`, { nome }) }}
+            </p>
+          </template>
+          <template v-else-if="ligacoes.canal.sem_porta">
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.CANAL.SEM_PORTA`, { canal }) }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{
+                t(`${NS}.CANAL.SEM_PORTA_TEXTO`, {
+                  nome,
+                  installationName,
+                })
+              }}
             </p>
           </template>
           <template v-else-if="ligacoes.canal.whatsapp">

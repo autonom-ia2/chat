@@ -82,12 +82,37 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(abrirCaixa).toHaveBeenCalledWith(43, 'Bia', 'calls-configuration');
   });
 
+  it('com "Receber ligações" desmarcado, diz que está pausado e o que marcar', () => {
+    const linha = montar({
+      canal: {
+        recebe_ligacao: false,
+        whatsapp: true,
+        oficial: true,
+        pausado: true,
+      },
+    });
+
+    expect(linha.text()).toContain('estão pausadas');
+    expect(linha.text()).toContain('Receber ligações');
+    expect(linha.find('[data-abrir-caixa]').exists()).toBe(true);
+  });
+
+  it('no WhatsApp oficial em que a porta não atende, diz quem libera', () => {
+    const linha = montar({
+      canal: { recebe_ligacao: false, whatsapp: false, sem_porta: true },
+    });
+
+    expect(linha.text()).toContain('ainda não pode receber ligações');
+    expect(linha.text()).toContain('equipe da Hub2You');
+    expect(linha.text()).not.toContain('Só o WhatsApp recebe ligações');
+  });
+
   it('em coexistência, diz por que não recebe e oferece outro WhatsApp', () => {
     const linha = montar({
       canal: { recebe_ligacao: false, whatsapp: false, coexistencia: true },
     });
 
-    expect(linha.text()).toContain('app WhatsApp Business do celular');
+    expect(linha.text()).toContain('tocam só no celular');
     expect(linha.find('[data-abrir-caixa]').exists()).toBe(false);
     expect(linha.find('[data-por-no-whatsapp]').exists()).toBe(true);
   });

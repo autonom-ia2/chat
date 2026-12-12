@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, toRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -73,6 +74,31 @@ const { form, isSaving, isDirty, save } = useCallSettingsForm(
   buildSteps
 );
 
+// #3759 — quem veio da linha "Ligações" de um agente (`?voltar=`, com o `nome` dele), como na aba da WAHA
+// (LigacoesDaCaixa): lê de onde veio, tem sempre como voltar e volta sozinho para lá ao ativar as ligações. Só caminho do
+// próprio painel, na mesma conta.
+const route = useRoute();
+const router = useRouter();
+const caminhoDeVolta = computed(() => {
+  const { voltar } = route.query;
+  const daConta = `/app/accounts/${route.params.accountId}/`;
+  return typeof voltar === 'string' && voltar.startsWith(daConta) ? voltar : '';
+});
+const nomeDoAgente = computed(() =>
+  typeof route.query.nome === 'string' ? route.query.nome : ''
+);
+const voltarSeVeioDoAgente = () => {
+  if (!caminhoDeVolta.value) return;
+  if (nomeDoAgente.value) {
+    useAlert(
+      t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
+        nome: nomeDoAgente.value,
+      })
+    );
+  }
+  router.push(caminhoDeVolta.value);
+};
+
 const callingEnabled = ref(!!props.inbox.provider_config?.calling_enabled);
 const isTogglingCalling = ref(false);
 watch(
@@ -93,6 +119,11 @@ const toggleCalling = async value => {
       await InboxesAPI.disableWhatsappCalling(props.inbox.id);
     }
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+    // Ligou e a caixa recebe ligações ("Receber ligações" vem ligado): de volta ao agente, que já atende.
+    if (value && caminhoDeVolta.value && form.value.inboundCallsEnabled) {
+      voltarSeVeioDoAgente();
+      return;
+    }
     useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {
     callingEnabled.value = !value;
@@ -168,6 +199,32 @@ const applyInboxHours = async () => {
 </script>
 
 <template>
+  <div
+    v-if="caminhoDeVolta && nomeDoAgente"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 mb-4 rounded-xl bg-n-teal-2 outline outline-1 outline-n-teal-5"
+    data-veio-do-agente
+  >
+    <span
+      class="i-lucide-corner-up-left size-5 shrink-0 text-n-teal-11"
+      aria-hidden="true"
+    />
+    <p class="flex-1 min-w-[220px] m-0 py-2 text-sm text-n-slate-12">
+      {{
+        t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome: nomeDoAgente })
+      }}
+    </p>
+    <NextButton
+      :label="
+        t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VOLTAR', {
+          nome: nomeDoAgente,
+        })
+      "
+      link
+      class="!h-11"
+      data-voltar-para-o-agente
+      @click="router.push(caminhoDeVolta)"
+    />
+  </div>
   <LigacoesDaMeta v-if="telaNova" :inbox="inbox" />
   <div
     v-else

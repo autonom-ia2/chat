@@ -4,9 +4,16 @@ import CallBusinessHours from '../calls/CallBusinessHours.vue';
 import CallAfterCall from '../calls/CallAfterCall.vue';
 import InboxesAPI from 'dashboard/api/inboxes';
 
-const { dispatch, alert } = vi.hoisted(() => ({
+const { dispatch, alert, rota, push } = vi.hoisted(() => ({
   dispatch: vi.fn(),
   alert: vi.fn(),
+  rota: { params: { accountId: 1 }, query: {} },
+  push: vi.fn(),
+}));
+
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push }),
 }));
 
 vi.mock('vuex', async importOriginal => ({
@@ -63,6 +70,7 @@ const saveButton = wrapper => wrapper.findAll('button').at(-1);
 describe('WhatsappCallingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
     Object.values(InboxesAPI).forEach(fn => fn.mockResolvedValue({}));
     dispatch.mockResolvedValue({});
   });
@@ -124,6 +132,26 @@ describe('WhatsappCallingPage', () => {
     await flushPromises();
 
     expect(alert).toHaveBeenCalledWith('Invalid timezone_id');
+  });
+
+  // #3759 — quem veio da linha "Ligações" de um agente vê de onde veio e volta para lá ao ativar as ligações.
+  it('takes whoever came from an agent back to it once calling is on', async () => {
+    rota.query = { voltar: '/app/accounts/1/agentes/84', nome: 'Bia' };
+    const wrapper = mountPage({ provider_config: { calling_enabled: false } });
+
+    expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(true);
+    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+
+    expect(InboxesAPI.enableWhatsappCalling).toHaveBeenCalledWith(52);
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agentes/84');
+  });
+
+  it('ignores a way back outside this account', () => {
+    rota.query = { voltar: 'https://example.com/', nome: 'Bia' };
+    const wrapper = mountPage();
+
+    expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(false);
   });
 
   it('only offers to turn calling on while it is off', () => {

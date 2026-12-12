@@ -6,8 +6,12 @@
 #   com a porta oficial na conta, a da API oficial com as ligações ligadas, #3759), ou, sem nenhuma assim, a primeira em
 #   que ele atende primeiro, com `recebe_ligacao: false`. nil sem caixa. Traz `com_horario` (a caixa tem horário da
 #   equipe: sem ele, a gaveta mostra uma regra só, que vale a qualquer hora), `oficial` (caixa da API oficial em que a
-#   porta atende: o caminho é a aba Ligações dela) e `coexistencia` (com a porta na conta, a caixa da API oficial que
-#   também está no app WhatsApp Business: ali a Meta não deixa atender ligações);
+#   porta atende: o caminho é a aba Ligações dela), `teto_de_toques` (na caixa oficial, a agente atende no máximo aos
+#   PortaOficial::TETO_DO_TOQUE, ou a Meta derruba a ligação: a linha e a gaveta não prometem mais toques; nil nas
+#   outras), `pausado` (a caixa oficial com as ligações ligadas e "Receber ligações" desligado), `coexistencia` (com a
+#   porta na conta, a caixa da API oficial que também está no app WhatsApp Business: ali a Meta não deixa atender
+#   ligações) e `sem_porta` (com a porta na conta, outro WhatsApp oficial em que ela não atende: sem as ligações na
+#   conta ou de outro provedor; quem libera é a plataforma);
 # - `porta_oficial`: a conta atende ligações da API oficial (Whatsapp::Ligacoes::PortaOficial.na_conta?). A linha diz
 #   então que o WhatsApp da API oficial também recebe ligações;
 # - `chave_propria`: a conta tem a chave de IA dela (`crm_kanban_ai`). A voz nunca usa a chave da plataforma;
@@ -50,7 +54,7 @@ module Autonomia::Agents::LigacoesNaTela
   # Sobre os vínculos já carregados (a lista os traz com `agent_inboxes: { inbox: :channel }`): sem consulta por agente.
   # `porta`: a conta atende ligações da API oficial (`da_conta`).
   def canal(agent, porta: false)
-    caixas = portas(agent)
+    caixas = portas(agent, porta: porta)
     que_liga = caixas.find { |inbox| recebe_ligacao?(inbox, porta: porta) }
     # Nenhuma liga: a caixa WhatsApp que pode ligar vem primeiro, porque é nela que a pessoa liga as ligações.
     caixa = que_liga || caixas.find { |inbox| whatsapp?(inbox, porta: porta) } || caixas.first
@@ -65,14 +69,31 @@ module Autonomia::Agents::LigacoesNaTela
   def tipo(caixa, porta:)
     oficial = oficial?(caixa, porta: porta)
     { 'whatsapp' => whatsapp?(caixa, porta: porta), 'oficial' => oficial,
-      'coexistencia' => porta == true && !oficial && caixa.channel.try(:coexistencia?) == true }
+      'teto_de_toques' => (Whatsapp::Ligacoes::PortaOficial::TETO_DO_TOQUE / Waha::Ligacoes::Ia::Decisao::SEGUNDOS_POR_TOQUE if oficial),
+      'pausado' => oficial && caixa.channel.voice_enabled? && !caixa.channel.inbound_calls_enabled? }
+      .merge(fora_da_porta(caixa, porta: porta, oficial: oficial))
   end
 
-  # A lista já traz caixa e canal; na página (show) o Preloader os carrega de uma vez (e pula o que já veio).
-  def portas(agent)
+  # Com a porta na conta, o WhatsApp da API oficial em que ela não atende: em coexistência, ou sem as ligações liberadas.
+  def fora_da_porta(caixa, porta:, oficial:)
+    fora = porta == true && !oficial && caixa.channel.is_a?(Channel::Whatsapp)
+    coexistencia = fora && caixa.channel.coexistencia?
+    { 'coexistencia' => coexistencia, 'sem_porta' => fora && !coexistencia }
+  end
+
+  # A lista já traz caixa e canal; na página (show) o Preloader os carrega de uma vez (e pula o que já veio). Com a porta,
+  # a conta dos canais da API oficial também (Channel::Whatsapp#voice_available? lê as flags dela).
+  def portas(agent, porta: false)
     vinculos = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? && vinculo.porta? }.sort_by(&:id)
     ActiveRecord::Associations::Preloader.new(records: vinculos, associations: { inbox: :channel }).call
-    vinculos.map(&:inbox)
+    caixas = vinculos.map(&:inbox)
+    carregar_as_contas(caixas) if porta == true
+    caixas
+  end
+
+  def carregar_as_contas(caixas)
+    oficiais = caixas.map(&:channel).grep(Channel::Whatsapp)
+    ActiveRecord::Associations::Preloader.new(records: oficiais, associations: :account).call if oficiais.any?
   end
 
   # A WAHA com a chave ligada, ou a da API oficial em que a porta atende uma ligação que chega agora

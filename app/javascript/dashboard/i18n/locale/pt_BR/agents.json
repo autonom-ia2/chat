@@ -2239,12 +2239,17 @@
             "POR_NUM_WHATSAPP": "Colocar {nome} num WhatsApp",
             "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp",
             "OFICIAL_DESLIGADO": "O {canal} ainda não recebe ligações.",
-            "OFICIAL_DESLIGADO_TEXTO": "Abra os ajustes de ligações desse WhatsApp e ative as ligações e o \"Receber ligações\". Depois, {nome} já pode atender.",
-            "OFICIAL_DESLIGADO_EQUIPE": "Peça para quem administra a conta ativar as ligações nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
-            "COEXISTENCIA": "O {canal} não recebe ligações por aqui.",
-            "COEXISTENCIA_TEXTO": "Esse número também está no app WhatsApp Business do celular, e assim a Meta não libera as ligações dele para o painel. Para atender, {nome} precisa estar também em outro WhatsApp da empresa.",
+            "OFICIAL_DESLIGADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp e marque \"Ativar as ligações pelo WhatsApp\". Depois, você volta para cá e escolhe como {nome} atende.",
+            "OFICIAL_DESLIGADO_EQUIPE": "Peça para quem administra a conta marcar \"Ativar as ligações pelo WhatsApp\" nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "COEXISTENCIA": "As ligações do {canal} tocam só no celular.",
+            "COEXISTENCIA_TEXTO": "Esse número também está no app WhatsApp Business, e assim o WhatsApp não deixa {nome} atender as ligações dele. Para atender ligações, {nome} precisa estar também em outro número de WhatsApp da empresa.",
             "SEM_LIGACAO_TEXTO_OFICIAL": "Só o WhatsApp recebe ligações. Para atender, {nome} precisa estar também num WhatsApp da empresa.",
-            "SEM_CANAL_TEXTO_OFICIAL": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp."
+            "SEM_CANAL_TEXTO_OFICIAL": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp.",
+            "OFICIAL_PAUSADO": "As ligações do {canal} estão pausadas.",
+            "OFICIAL_PAUSADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp, marque \"Receber ligações\" e toque em Salvar. Depois, {nome} já pode atender.",
+            "OFICIAL_PAUSADO_EQUIPE": "Peça para quem administra a conta marcar \"Receber ligações\" nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "SEM_PORTA": "O {canal} ainda não pode receber ligações.",
+            "SEM_PORTA_TEXTO": "Quem libera é a equipe da {installationName}. Fale com ela pelo suporte e, depois, {nome} já pode atender."
           },
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",

@@ -32,9 +32,13 @@ const LIGACOES = {
   canal: { nome: 'WhatsApp Vendas Centro', com_horario: true },
 };
 
-const montar = regra =>
+const montar = (regra, canal = {}) =>
   mount(GavetaLigacoes, {
-    props: { agente: { id: 7 }, nome: 'Bia', ligacoes: { ...LIGACOES, regra } },
+    props: {
+      agente: { id: 7 },
+      nome: 'Bia',
+      ligacoes: { ...LIGACOES, regra, canal: { ...LIGACOES.canal, ...canal } },
+    },
     global: {
       stubs: {
         AgenteGaveta: {
@@ -458,5 +462,19 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       expect(wrapper.find('[data-preparando]').exists()).toBe(false);
       expect(wrapper.get('[data-aviso-chave]').text()).toContain('_PREPARANDO');
     });
+  });
+
+  // #3759: na caixa da API oficial, a agente atende no máximo aos 15 s (3 toques), ou a Meta derruba a ligação.
+  it('na caixa da API oficial, não deixa passar de 3 toques', async () => {
+    const wrapper = montar(
+      {
+        inbound: true,
+        answer: { business_hours: 'after_rings', outside: 'now', rings: 6 },
+      },
+      { teto_de_toques: 3 }
+    );
+
+    expect(wrapper.find('[data-toques] output').text()).toBe('3');
+    expect(wrapper.find('[data-mais]').attributes('disabled')).toBeDefined();
   });
 });

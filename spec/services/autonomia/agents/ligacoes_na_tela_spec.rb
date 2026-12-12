@@ -77,6 +77,7 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
 
       expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
                                                          'whatsapp' => false, 'oficial' => false, 'coexistencia' => false,
+                                                         'teto_de_toques' => nil, 'pausado' => false, 'sem_porta' => false,
                                                          'com_horario' => false)
     end
 
@@ -116,7 +117,7 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
 
       it 'recebe ligação com as ligações da caixa ligadas', :aggregate_failures do
         expect(canal).to include('id' => channel.inbox.id, 'recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true,
-                                 'coexistencia' => false)
+                                 'coexistencia' => false, 'teto_de_toques' => 3, 'pausado' => false, 'sem_porta' => false)
         expect(described_class.para(agent)['porta_oficial']).to be(true)
       end
 
@@ -125,20 +126,28 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
         expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true)
 
         channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => true, 'inbound_calls_enabled' => false))
-        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true)
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true, 'pausado' => true)
       end
 
       it 'em coexistência, não recebe e diz por quê' do
         channel.update!(provider_config: channel.provider_config.merge('signup_is_coexistence' => true))
 
-        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => true)
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => true,
+                                 'sem_porta' => false)
+      end
+
+      it 'sem as ligações liberadas na conta (channel_voice), a caixa oficial não tem a aba Ligações' do
+        account.disable_features!('channel_voice')
+
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'sem_porta' => true)
       end
 
       it 'sem a flag da porta, a caixa segue como hoje' do
         account.disable_features!(Whatsapp::Ligacoes::PortaOficial::FLAG)
 
         expect(described_class.para(agent.reload)).to include('porta_oficial' => false)
-        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => false)
+        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'coexistencia' => false,
+                                 'sem_porta' => false)
       end
     end
   end
