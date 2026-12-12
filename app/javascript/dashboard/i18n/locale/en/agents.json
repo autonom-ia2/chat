@@ -1035,7 +1035,6 @@
           "INSTAGRAM": "Instagram",
           "SITE": "Website chat",
           "EMAIL": "Email",
-          "API": "API",
           "FACEBOOK": "Facebook",
           "TELEGRAM": "Telegram",
           "SMS": "SMS",
@@ -1047,8 +1046,8 @@
         "QUANDO": "When it answers",
         "OCUPADO": "{canal} · {agente} already answers here",
         "OCUPADO_TEXTO": "Put {nome} in their place",
-        "EXTERNO": "{canal} · An external agent already answers here",
-        "EXTERNO_TEXTO": "An external agent already answers here. To use this channel, stop the external agent first.",
+        "EXTERNO": "{canal} · Another system answers here",
+        "EXTERNO_TEXTO": "For {nome} to answer here, first turn off the other system’s bot in the channel settings.",
         "FORA_DO_ALCANCE_TEXTO": "You are not a member of this channel. Ask an administrator to change the agent here.",
         "TROCA": "{outro} stops answering on {canal}, but stays on your list. The open conversations on {canal} go back to the team.",
         "TROCA_PARA": "{outro} is on no other channel: it stops answering until you choose a channel for it.",
@@ -1071,7 +1070,10 @@
         "PRIMEIRO_SIM": "Yes, in the channel:",
         "PRIMEIRO_NAO": "No, only when someone hands over the conversation",
         "PRIMEIRO_CANAL": "Channel where {nome} answers first",
-        "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation."
+        "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation.",
+        "EXTERNO_PEDIR": "For {nome} to answer here, ask whoever manages the account to turn off the other system’s bot.",
+        "EXTERNO_ABRIR": "Open the settings of {canal}",
+        "VER_TODOS": "See another channel | See {n} other channels"
       },
       "COMPOSITOR": {
         "ESCREVA": "Write here",
@@ -1793,7 +1795,8 @@
           "NAO_ATENDER_TITULO": "Do not answer anywhere?",
           "NAO_ATENDER_TEXTO": "{nome} leaves {canal}. The conversations there go back to the team.",
           "NAO_ATENDER_CONFIRMAR": "Do not answer",
-          "CONTINUA_NO_ANTIGO": "{nome} started answering on {novo}, but is still on {antigo} too."
+          "CONTINUA_NO_ANTIGO": "{nome} started answering on {novo}, but is still on {antigo} too.",
+          "ESCOLHA_ANTES": "Choose above where {nome} will answer."
         },
         "HORARIO": {
           "DIAS": {

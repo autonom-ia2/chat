@@ -1035,7 +1035,6 @@
           "INSTAGRAM": "Instagram",
           "SITE": "Chat do site",
           "EMAIL": "E-mail",
-          "API": "API",
           "FACEBOOK": "Facebook",
           "TELEGRAM": "Telegram",
           "SMS": "SMS",
@@ -1047,8 +1046,8 @@
         "QUANDO": "Quando atende",
         "OCUPADO": "{canal} · Já tem {agente} respondendo aqui",
         "OCUPADO_TEXTO": "Colocar {nome} no lugar",
-        "EXTERNO": "{canal} · Já tem um agente externo atendendo aqui",
-        "EXTERNO_TEXTO": "Um agente externo já atende aqui. Para usar este canal, pare o agente externo antes.",
+        "EXTERNO": "{canal} · Outro sistema responde aqui",
+        "EXTERNO_TEXTO": "Para {nome} atender aqui, desligue antes o robô do outro sistema nas configurações do canal.",
         "FORA_DO_ALCANCE_TEXTO": "Você não faz parte deste canal. Peça a um administrador para mudar o agente aqui.",
         "TROCA": "{outro} para de responder no {canal}, mas continua na sua lista. As conversas abertas no {canal} voltam para a equipe.",
         "TROCA_PARA": "{outro} não está em nenhum outro canal: para de atender até você escolher um canal para ele.",
@@ -1071,7 +1070,10 @@
         "PRIMEIRO_SIM": "Sim, no canal:",
         "PRIMEIRO_NAO": "Não, só quando alguém passar a conversa",
         "PRIMEIRO_CANAL": "Canal em que {nome} atende primeiro",
-        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa."
+        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa.",
+        "EXTERNO_PEDIR": "Para {nome} atender aqui, peça a quem administra a conta para desligar o robô do outro sistema.",
+        "EXTERNO_ABRIR": "Abrir as configurações de {canal}",
+        "VER_TODOS": "Ver outro canal | Ver outros {n} canais"
       },
       "COMPOSITOR": {
         "ESCREVA": "Escreva aqui",
@@ -1793,7 +1795,8 @@
           "NAO_ATENDER_TITULO": "Não atender em nenhum lugar?",
           "NAO_ATENDER_TEXTO": "{nome} sai do {canal}. As conversas de lá voltam para a equipe.",
           "NAO_ATENDER_CONFIRMAR": "Não atender",
-          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}."
+          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}.",
+          "ESCOLHA_ANTES": "Escolha acima onde {nome} vai atender."
         },
         "HORARIO": {
           "DIAS": {

@@ -512,5 +512,80 @@ describe('GavetaOndeQuando', () => {
       expect(no('[data-confirmar]').disabled).toBe(true);
       wrapper.unmount();
     });
+
+    // #3785 — o botão apagado diz o que falta.
+    it('says what is missing under the disabled button', () => {
+      const wrapper = montar({
+        modo: 'voltar',
+        atendendo: false,
+        atuais: [],
+        agente: { ...NOVO, contratado: null },
+        canais: UMA_LIVRE,
+      });
+      expect(no('#onde-voltar-texto').textContent.trim()).toBe(
+        'AGENTS.JORNADA.PAGINA.ONDE.ESCOLHA_ANTES'
+      );
+      wrapper.unmount();
+    });
+
+    // #3785 (condição do diretor de arte) — qualquer agente sem canal, com um WhatsApp livre só: ele vem primeiro e
+    // já marcado (a Channel::Api da WAHA conta como WhatsApp).
+    it('marks the only free WhatsApp for any agent with no channel, on top of the list', async () => {
+      const wrapper = montar({
+        modo: 'voltar',
+        atendendo: false,
+        atuais: [],
+        agente: { ...NOVO, contratado: null },
+        canais: [
+          ...UMA_LIVRE,
+          {
+            inbox_id: 6,
+            name: 'WhatsApp Vendas',
+            channel_type: 'Channel::Api',
+            canal: 'whatsapp',
+            occupied_by: null,
+          },
+        ],
+      });
+      const [primeira] = todos('[role="radio"]');
+      expect(primeira.textContent).toContain('WhatsApp Vendas');
+      expect(primeira.getAttribute('aria-checked')).toBe('true');
+      expect(no('#onde-voltar-texto').textContent.trim()).toBe(
+        'AGENTS.JORNADA.PAGINA.ONDE.VOLTAR_TEXTO'
+      );
+      await clicar('[data-confirmar]');
+      expect(canaisApi.connect).toHaveBeenCalledWith(7, 6, { ativar: true });
+      wrapper.unmount();
+    });
+
+    it('marks nothing when two WhatsApp are free', () => {
+      const wrapper = montar({
+        modo: 'voltar',
+        atendendo: false,
+        atuais: [],
+        agente: { ...NOVO, contratado: null },
+        canais: [
+          {
+            inbox_id: 6,
+            name: 'WhatsApp Vendas',
+            channel_type: 'Channel::Whatsapp',
+            occupied_by: null,
+          },
+          {
+            inbox_id: 8,
+            name: 'WhatsApp Sinistro',
+            channel_type: 'Channel::Whatsapp',
+            occupied_by: null,
+          },
+        ],
+      });
+      expect(radio('WhatsApp Vendas').getAttribute('aria-checked')).toBe(
+        'false'
+      );
+      expect(radio('WhatsApp Sinistro').getAttribute('aria-checked')).toBe(
+        'false'
+      );
+      wrapper.unmount();
+    });
   });
 });
