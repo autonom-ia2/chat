@@ -150,6 +150,17 @@ module Autonomia::Agents::Contratados::Gratis
     agentes.minimum(:created_at)
   end
 
+  # -> o dia que `PlanoDeAgente#saiu_do_zero?` compara com o `gratis_desde`. Nos contratados, o primeiro agente do
+  # modelo (o começo que todo caminho grava). A Cotação pode começar com um agente antigo na conta: a oferta e o
+  # "Começar" do super admin gravam agora, e o plano das contas atuais grava o agente antigo (#3719 PR 3c). Para ela, a
+  # régua é o próprio plano: o primeiro agente criado depois dele, ou a criação do plano. Assim, começar não parece
+  # saída do 0, e a saída do 0 de verdade, gravada depois, continua aparecendo.
+  def inicio_do_zero(account, chave, plano)
+    return inicio(account, chave) unless chave == COTACAO
+
+    inicio(account, chave, desde: plano.created_at) || plano.created_at
+  end
+
   # -> o começo dos dias grátis: o do plano, ou o primeiro agente do modelo. A Cotação sem plano não tem começo (fica
   # nos dias grátis, decisão 4): a conta de antes da oferta nunca pausa no deploy.
   def comeco_de(account, chave, plano)
@@ -182,8 +193,8 @@ module Autonomia::Agents::Contratados::Gratis
   # aceite (quem, quando, a partir de quando cobra) ou a parada (quem, quando, até quando atende).
   # `liberado_por` (só na conta liberada): 'liberacao' (super admin) ou 'preco_zero' (sem cobrança enquanto a instalação
   # estiver em 0), para a tela não prometer para sempre o que dura só enquanto zerado.
-  # `saiu_do_zero`: o plano saiu do preço 0 (`PlanoDeAgente#saiu_do_zero?`), para a faixa dizer por que a cobrança
-  # começou.
+  # `saiu_do_zero`: o plano saiu do preço 0 (`PlanoDeAgente#saiu_do_zero?`, comparado com `inicio_do_zero`), para a
+  # faixa dizer por que a cobrança começou.
   def para_tela(account, chave)
     plano = Autonomia::PlanoDeAgente.de(account, chave)
     comeco = inicio(account, chave)
@@ -194,7 +205,7 @@ module Autonomia::Agents::Contratados::Gratis
       'ultimo_dia_gratis' => atual.ultimo_dia_gratis&.iso8601,
       'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate'),
       'liberado_por' => liberado_por(account, chave, plano, atual),
-      'saiu_do_zero' => plano.present? && plano.saiu_do_zero?(comeco, fuso_da_conta(account)) }
+      'saiu_do_zero' => plano.present? && plano.saiu_do_zero?(inicio_do_zero(account, chave, plano), fuso_da_conta(account)) }
   end
 
   def liberado_por(account, chave, plano, atual)
