@@ -5,6 +5,7 @@ class Inboxes::FetchImapEmailInboxesJob < ApplicationJob
   def perform
     email_inboxes = Inbox.where(channel_type: 'Channel::Email')
     email_inboxes.find_each(batch_size: 100) do |inbox|
+      ::Inboxes::RetestarLoginDoEmailJob.perform_later(inbox.channel) if retestar_login?(inbox)
       next unless should_fetch_emails?(inbox)
 
       Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Enqueuing fetch job for inbox #{inbox.id}"
@@ -13,6 +14,10 @@ class Inboxes::FetchImapEmailInboxesJob < ApplicationJob
   end
 
   private
+
+  def retestar_login?(inbox)
+    !inbox.account.suspended? && inbox.channel.imap_enabled && inbox.channel.retestar_login?
+  end
 
   def should_fetch_emails?(inbox)
     return false if inbox.account.suspended?

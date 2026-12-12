@@ -118,10 +118,25 @@ class Channel::Email < ApplicationRecord
     ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
   end
 
+  # #3794 — `acesso_revogado` (invalid_grant) só derruba na segunda vez seguida, em até 10 min: a primeira pode ser a
+  # corrida com a rotação do refresh token da Microsoft, que o envio pelo Graph grava fora do lock da leitura.
+  def queda_confirmada?(motivo)
+    return true unless motivo == 'acesso_revogado'
+
+    !::Redis::Alfred.set(primeira_recusa_key, 1, nx: true, ex: 10.minutes.to_i)
+  end
+
+  # #3794 — a caixa de senha recusada é testada de novo a cada 15 min; true quando é hora de testar.
+  def retestar_login?
+    provider.blank? && motivo_da_queda == 'login_recusado' &&
+      ::Redis::Alfred.set(format(::Redis::Alfred::EMAIL_RETESTE_DO_LOGIN, channel_id: id), 1, nx: true, ex: 15.minutes.to_i).present?
+  end
+
   # #3794 — a leitura funcionou: as falhas que ficaram para trás não somam com as próximas. Só o contador desta caixa;
   # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais).
   def conexao_ok!
     ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
+    ::Redis::Alfred.delete(primeira_recusa_key)
   end
 
   def reauthorized!
@@ -137,6 +152,10 @@ class Channel::Email < ApplicationRecord
   end
 
   private
+
+  def primeira_recusa_key
+    format(::Redis::Alfred::EMAIL_PRIMEIRA_RECUSA, channel_id: id)
+  end
 
   def motivo_da_queda_key
     format(::Redis::Alfred::EMAIL_MOTIVO_DA_QUEDA, channel_id: id)

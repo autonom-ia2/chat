@@ -71,6 +71,10 @@ module Redis::RedisKeys
   REAUTHORIZATION_REQUIRED =  'REAUTHORIZATION_REQUIRED:%<obj_type>s:%<obj_id>d'.freeze
   # #3794 — por que a caixa de e-mail caiu (Imap::QuedaDaConexao); some junto com a marca de reconectar.
   EMAIL_MOTIVO_DA_QUEDA = 'EMAIL_MOTIVO_DA_QUEDA:%<channel_id>d'.freeze
+  # #3794 — o primeiro invalid_grant fica anotado; só o segundo seguido derruba a caixa.
+  EMAIL_PRIMEIRA_RECUSA = 'EMAIL_PRIMEIRA_RECUSA:%<channel_id>d'.freeze
+  # #3794 — trava de 15 min entre um teste e outro do login da caixa de senha recusada.
+  EMAIL_RETESTE_DO_LOGIN = 'EMAIL_RETESTE_DO_LOGIN:%<channel_id>d'.freeze
 
   ## Internal Installation related keys
   CHATWOOT_INSTALLATION_ONBOARDING = 'CHATWOOT_INSTALLATION_ONBOARDING'.freeze

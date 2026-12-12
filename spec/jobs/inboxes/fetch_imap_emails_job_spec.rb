@@ -89,7 +89,7 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
 
     # #3794 — o que cada falha faz com a caixa.
     context 'when the connection fails' do
-      let(:microsoft_channel) { create(:channel_email, :microsoft_email, provider_config: { 'refresh_token' => 'token-usado' }) }
+      let(:microsoft_channel) { create(:channel_email, :microsoft_email) }
 
       def erro_do_oauth(status:, codigo: nil)
         OAuth2::Error.new(instance_double(OAuth2::Response, status: status, parsed: codigo ? { 'error' => codigo } : nil, body: ''))
@@ -114,20 +114,11 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(microsoft_channel.reauthorization_required?).to be false
       end
 
-      it 'does not mark invalid_grant when another read already rotated the refresh token' do
-        allow(Imap::MicrosoftFetchEmailService).to receive(:new) do
-          Channel::Email.find(microsoft_channel.id).update!(provider_config: { 'refresh_token' => 'token-novo' })
-          raise erro_do_oauth(status: 400, codigo: 'invalid_grant')
-        end
-
-        described_class.perform_now(microsoft_channel)
-
-        expect(microsoft_channel.reauthorization_required?).to be false
-      end
-
-      it 'marks invalid_grant when the refresh token is still the one that failed' do
+      it 'marks invalid_grant only on the second one in a row (the first may be the token rotation race)' do
         falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
+        expect(microsoft_channel.reauthorization_required?).to be false
 
+        falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
         expect(microsoft_channel.motivo_da_queda).to eq('acesso_revogado')
       end
 
