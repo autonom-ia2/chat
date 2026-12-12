@@ -165,6 +165,17 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
     expect(ligacao).not_to have_received(:guardar_tardios)
   end
 
+  it 'o pedido abandonado continua para depois quando outra pergunta do cliente é respondida em seguida' do
+    do_live('session.delegation.created')
+    do_backend('response.failed', 'response' => { 'error' => { 'code' => 'server_error' } })
+    do_live('session.delegation.created')
+    do_backend('response.completed', 'response' => { 'usage' => {} })
+
+    fim_da_ligacao
+
+    expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+  end
+
   it 'a configuração recusada antes de qualquer delegação: nada é dito fora de hora, e a primeira delegação não espera' do
     do_live('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid schema' })
 

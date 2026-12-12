@@ -55,11 +55,12 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     @espera_do_apoio&.retomar(relogio)
   end
 
-  # A resposta final do backend: a agente tem o que dizer. Mesmo depois de ter desistido (o backend lento), o pedido foi
-  # atendido na ligação, e o turno de depois não refaz.
+  # A resposta final do backend: a agente tem o que dizer. Sem outra delegação aberta, é a resposta atrasada do pedido de
+  # que a agente desistiu (o backend lento): foi atendido na ligação, e o turno de depois não refaz. Com outra aberta, é a
+  # resposta dela, e o pedido abandonado continua para depois.
   def apoio_voltou
+    @apoio_nao_feito = false if @espera_do_apoio.nil?
     @espera_do_apoio = nil
-    @apoio_nao_feito = false
   end
 
   # O backend falhou, ou a configuração dele foi recusada (`:recusada`). Só desiste de uma espera que existe (a falha
