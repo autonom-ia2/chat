@@ -476,5 +476,16 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
 
     expect(wrapper.find('[data-toques] output').text()).toBe('3');
     expect(wrapper.find('[data-mais]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-teto-de-toques]').exists()).toBe(true);
+
+    // Sem mexer no contador, grava os 6 toques de antes: valem nas caixas do celular.
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        answer: expect.objectContaining({ rings: 6 }),
+      })
+    );
   });
 });

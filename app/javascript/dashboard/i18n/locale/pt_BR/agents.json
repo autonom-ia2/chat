@@ -2249,7 +2249,8 @@
             "OFICIAL_PAUSADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp, marque \"Receber ligações\" e toque em Salvar. Depois, {nome} já pode atender.",
             "OFICIAL_PAUSADO_EQUIPE": "Peça para quem administra a conta marcar \"Receber ligações\" nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
             "SEM_PORTA": "O {canal} ainda não pode receber ligações.",
-            "SEM_PORTA_TEXTO": "Quem libera é a equipe da {installationName}. Fale com ela pelo suporte e, depois, {nome} já pode atender."
+            "SEM_PORTA_TEXTO": "Quem libera é a equipe da {installationName}. Toque em Pedir ajuda e, quando estiver liberado, {nome} já pode atender.",
+            "PEDIR_AJUDA": "Pedir ajuda"
           },
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
@@ -2392,14 +2393,16 @@
             "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz depois, toque em {acao}.",
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "TETO_DE_TOQUES": "Neste WhatsApp, {nome} atende em no máximo {toques} toques."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
           "CAIXA": {
             "VEIO": "Para {nome} atender ligações, ative abaixo. Depois, você volta para onde estava.",
             "VOLTAR": "Voltar para {nome}",
-            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende."
+            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende.",
+            "PRONTO_DE_NOVO": "Pronto. As ligações do WhatsApp voltaram, e {nome} já atende do jeito que você escolheu."
           }
         },
         "PARADA": {

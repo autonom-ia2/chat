@@ -91,9 +91,10 @@ const voltarSeVeioDoAgente = () => {
   if (!caminhoDeVolta.value) return;
   if (nomeDoAgente.value) {
     useAlert(
-      t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
-        nome: nomeDoAgente.value,
-      })
+      t(
+        `AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.${route.query.ja_atende === '1' ? 'PRONTO_DE_NOVO' : 'PRONTO'}`,
+        { nome: nomeDoAgente.value }
+      )
     );
   }
   router.push(caminhoDeVolta.value);
@@ -105,6 +106,15 @@ watch(
   () => props.inbox.provider_config?.calling_enabled,
   value => {
     callingEnabled.value = !!value;
+  }
+);
+
+// "Receber ligações" ligado de novo e salvo (a caixa relida): de volta ao agente, como ao ativar as ligações.
+watch(
+  () => props.inbox.inbound_calls_enabled,
+  (agora, antes) => {
+    if (antes === false && agora !== false && callingEnabled.value)
+      voltarSeVeioDoAgente();
   }
 );
 

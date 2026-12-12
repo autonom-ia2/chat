@@ -147,12 +147,17 @@ export function useCaminhosDasLigacoes() {
       query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
-  // `aba`: 'ligacoes' na WAHA; na caixa da API oficial, 'calls-configuration' (#3759).
-  const abrirCaixa = (inboxId, nome, aba = 'ligacoes') =>
+  // `aba`: 'ligacoes' na WAHA; na caixa da API oficial, 'calls-configuration' (#3759). `jaAtende`: a regra do agente
+  // já atende, e a aba, ao voltar, diz que nada mais falta.
+  const abrirCaixa = (inboxId, nome, aba = 'ligacoes', jaAtende = false) =>
     router.push({
       name: 'settings_inbox_show',
       params: { inboxId, tab: aba },
-      query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
+      query: {
+        voltar: route.fullPath,
+        ...(nome ? { nome } : {}),
+        ...(jaAtende ? { ja_atende: '1' } : {}),
+      },
     });
 
   const resolverAChave = motivo => {

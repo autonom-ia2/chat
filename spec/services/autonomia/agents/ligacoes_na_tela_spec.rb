@@ -121,6 +121,16 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
         expect(described_class.para(agent)['porta_oficial']).to be(true)
       end
 
+      it 'não relê a conta a cada canal oficial: usa a da requisição' do
+        Current.account = account
+        vinculado = agent.reload
+        described_class.para(vinculado, conta: described_class.da_conta(account))
+        oficial = vinculado.agent_inboxes.find(&:porta?).inbox.channel
+        expect(oficial.association(:account).target).to equal(account)
+      ensure
+        Current.reset
+      end
+
       it 'sem as ligações ligadas na caixa, ou sem "Receber ligações", manda aos ajustes dela', :aggregate_failures do
         channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => false))
         expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => true, 'oficial' => true)

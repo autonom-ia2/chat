@@ -147,6 +147,23 @@ describe('WhatsappCallingPage', () => {
     expect(push).toHaveBeenCalledWith('/app/accounts/1/agentes/84');
   });
 
+  it('takes them back too when "Receber ligações" is saved on again', async () => {
+    rota.query = {
+      voltar: '/app/accounts/1/agentes/84',
+      nome: 'Bia',
+      ja_atende: '1',
+    };
+    const wrapper = mountPage({ inbound_calls_enabled: false });
+    expect(push).not.toHaveBeenCalled();
+
+    await wrapper.setProps({
+      inbox: { ...inbox, inbound_calls_enabled: true },
+    });
+
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agentes/84');
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores a way back outside this account', () => {
     rota.query = { voltar: 'https://example.com/', nome: 'Bia' };
     const wrapper = mountPage();

@@ -2249,7 +2249,8 @@
             "OFICIAL_PAUSADO_TEXTO": "Tap Open WhatsApp settings, check \"Taking incoming calls\" and tap Save. Then {nome} can answer.",
             "OFICIAL_PAUSADO_EQUIPE": "Ask the account administrator to check \"Taking incoming calls\" in this WhatsApp settings. Then {nome} can answer.",
             "SEM_PORTA": "{canal} can't take calls yet.",
-            "SEM_PORTA_TEXTO": "The {installationName} team turns it on. Contact support and then {nome} can answer."
+            "SEM_PORTA_TEXTO": "The {installationName} team turns it on. Tap Get help and, once it's on, {nome} can answer.",
+            "PEDIR_AJUDA": "Get help"
           },
           "GAVETA": {
             "TITULO": "How {nome} answers calls",
@@ -2392,14 +2393,16 @@
             "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready. To change the voice later, tap {acao}.",
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "The voice matches the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "You chose this voice for {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
+            "TETO_DE_TOQUES": "On this WhatsApp, {nome} answers within {toques} rings at most."
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "PREPARANDO": "{nome} does not answer by phone yet. {installationName} is preparing it, and you do not need to do anything: once it is ready, answering starts on its own, with the rule below. Until then, calls ring only for the team.",
           "CAIXA": {
             "VEIO": "For {nome} to answer calls, turn it on below. Then you go back to where you were.",
             "VOLTAR": "Back to {nome}",
-            "PRONTO": "Done. This WhatsApp now receives calls. Now choose how {nome} answers them."
+            "PRONTO": "Done. This WhatsApp now receives calls. Now choose how {nome} answers them.",
+            "PRONTO_DE_NOVO": "Done. WhatsApp calls are back, and {nome} answers the way you chose."
           }
         },
         "PARADA": {

@@ -91,9 +91,12 @@ module Autonomia::Agents::LigacoesNaTela
     caixas
   end
 
+  # A conta da requisição (Current.account) serve a todos os canais: a lista não relê a conta a cada agente.
   def carregar_as_contas(caixas)
     oficiais = caixas.map(&:channel).grep(Channel::Whatsapp)
-    ActiveRecord::Associations::Preloader.new(records: oficiais, associations: :account).call if oficiais.any?
+    return if oficiais.empty?
+
+    ActiveRecord::Associations::Preloader.new(records: oficiais, associations: :account, available_records: [Current.account].compact).call
   end
 
   # A WAHA com a chave ligada, ou a da API oficial em que a porta atende uma ligação que chega agora

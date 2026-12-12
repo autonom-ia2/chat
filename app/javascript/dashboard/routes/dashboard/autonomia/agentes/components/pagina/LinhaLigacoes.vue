@@ -1,6 +1,7 @@
 <script setup>
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
@@ -40,12 +41,17 @@ const comPorta = computed(() => props.ligacoes.porta_oficial === true);
 const oficialChave = computed(() =>
   props.ligacoes.canal?.pausado ? 'OFICIAL_PAUSADO' : 'OFICIAL_DESLIGADO'
 );
+// A regra já atende: a aba da caixa, ao voltar, diz que nada mais falta.
 const abrirAjustes = () =>
   abrirCaixa(
     props.ligacoes.canal.id,
     props.nome,
-    oficial.value ? 'calls-configuration' : 'ligacoes'
+    oficial.value ? 'calls-configuration' : 'ligacoes',
+    props.ligacoes.regra?.inbound === true
   );
+// O WhatsApp em que a porta não atende: quem libera é a equipe da plataforma (#3759).
+const router = useRouter();
+const pedirAjuda = () => router.push({ name: 'central_de_ajuda' });
 const comRegra = computed(() =>
   [
     'ligado',
@@ -278,6 +284,15 @@ const BOTAO =
           @click="abrirAjustes"
         >
           {{ t(`${NS}.CANAL.ABRIR_CAIXA`) }}
+        </AgenteBotao>
+        <AgenteBotao
+          v-else-if="ligacoes.canal.sem_porta"
+          data-pedir-ajuda
+          :class="BOTAO"
+          variante="contorno"
+          @click="pedirAjuda"
+        >
+          {{ t(`${NS}.CANAL.PEDIR_AJUDA`) }}
         </AgenteBotao>
         <AgenteBotao
           v-else-if="!ligacoes.canal.whatsapp"

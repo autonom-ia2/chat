@@ -9,6 +9,8 @@ import LinhaLigacoes from '../../components/pagina/LinhaLigacoes.vue';
 withFullI18n('pt_BR');
 
 const abrirCaixa = vi.fn();
+const push = vi.fn();
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 vi.mock('shared/composables/useBranding', () => ({
   useBranding: () => ({ installationName: ref('Hub2You') }),
 }));
@@ -54,7 +56,10 @@ const montar = ({ canal, porta = true, regra = REGRA }) =>
   });
 
 describe('LinhaLigacoes com a porta oficial', () => {
-  beforeEach(() => abrirCaixa.mockClear());
+  beforeEach(() => {
+    abrirCaixa.mockClear();
+    push.mockClear();
+  });
 
   it('promete o atendimento na caixa da API oficial com as ligações ligadas', () => {
     const linha = montar({
@@ -79,7 +84,12 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(linha.find('[data-por-no-whatsapp]').exists()).toBe(false);
 
     await linha.find('[data-abrir-caixa]').trigger('click');
-    expect(abrirCaixa).toHaveBeenCalledWith(43, 'Bia', 'calls-configuration');
+    expect(abrirCaixa).toHaveBeenCalledWith(
+      43,
+      'Bia',
+      'calls-configuration',
+      true
+    );
   });
 
   it('com "Receber ligações" desmarcado, diz que está pausado e o que marcar', () => {
@@ -97,7 +107,7 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(linha.find('[data-abrir-caixa]').exists()).toBe(true);
   });
 
-  it('no WhatsApp oficial em que a porta não atende, diz quem libera', () => {
+  it('no WhatsApp oficial em que a porta não atende, diz quem libera e leva à ajuda', async () => {
     const linha = montar({
       canal: { recebe_ligacao: false, whatsapp: false, sem_porta: true },
     });
@@ -105,6 +115,10 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(linha.text()).toContain('ainda não pode receber ligações');
     expect(linha.text()).toContain('equipe da Hub2You');
     expect(linha.text()).not.toContain('Só o WhatsApp recebe ligações');
+    expect(linha.find('[data-por-no-whatsapp]').exists()).toBe(false);
+
+    await linha.find('[data-pedir-ajuda]').trigger('click');
+    expect(push).toHaveBeenCalledWith({ name: 'central_de_ajuda' });
   });
 
   it('em coexistência, diz por que não recebe e oferece outro WhatsApp', () => {
@@ -137,6 +151,6 @@ describe('LinhaLigacoes com a porta oficial', () => {
     });
     expect(waha.text()).toContain('Atender ligações pelo painel');
     await waha.find('[data-abrir-caixa]').trigger('click');
-    expect(abrirCaixa).toHaveBeenCalledWith(43, 'Bia', 'ligacoes');
+    expect(abrirCaixa).toHaveBeenCalledWith(43, 'Bia', 'ligacoes', true);
   });
 });

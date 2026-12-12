@@ -16,6 +16,7 @@ import { useBranding } from 'shared/composables/useBranding';
 import { ehContratado } from '../../utils/pagina';
 import {
   MAX_SAUDACAO,
+  MAX_TOQUES,
   MIN_TOQUES,
   SEGUNDOS_POR_TOQUE,
   maxDeToques,
@@ -233,7 +234,11 @@ const regra = () => ({
     // Caixa sem horário da equipe: vale só o `business_hours` (a qualquer hora); o `outside` fica como estava.
     business_hours: noHorario.value,
     outside: fora.value,
-    rings: toques.value,
+    // Contador intocado na caixa oficial (teto de 3): grava os toques de antes, que valem nas outras caixas.
+    rings:
+      toques.value === toquesValidos(inicial.answer.rings, maxToques)
+        ? (inicial.answer.rings ?? toques.value)
+        : toques.value,
   },
   escreve_depois: escreveDepois.value,
   greeting: saudacao.value.trim(),
@@ -404,6 +409,13 @@ const CONTADOR =
                   <span class="i-lucide-plus size-4" aria-hidden="true" />
                 </button>
               </div>
+              <p
+                v-if="noHorario === 'after_rings' && maxToques < MAX_TOQUES"
+                data-teto-de-toques
+                class="m-0 ps-4 text-sm text-n-slate-11"
+              >
+                {{ t(`${NS}.TETO_DE_TOQUES`, { nome, toques: maxToques }) }}
+              </p>
             </template>
           </EscolhaRadio>
         </div>
