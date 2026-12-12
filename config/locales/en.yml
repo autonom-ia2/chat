@@ -2130,15 +2130,15 @@ en:
         titulo: 'Check before saving'
         texto: 'With these values, the price leaves 0. Nothing has been saved yet.'
         com_dias:
-          one: '%{agente}: 1 account with no charge moves to R$ %{preco} per month, with %{dias} starting today.'
-          other: '%{agente}: %{count} accounts with no charge move to R$ %{preco} per month, with %{dias} starting today.'
+          one: '1 account moves to R$ %{preco} per month and %{dias} starting today (after that, it is charged only with its OK).'
+          other: '%{count} accounts move to R$ %{preco} per month and %{dias} starting today (after that, they are charged only with their OK).'
         sem_dias:
-          one: '%{agente}: 1 account with no charge moves to R$ %{preco} per month. No free days: it stays free until midnight today.'
-          other: '%{agente}: %{count} accounts with no charge move to R$ %{preco} per month. No free days: they stay free until midnight today.'
-        nenhuma: '%{agente}: no account is at 0 right now. Only those who start later pay R$ %{preco} per month.'
+          one: '1 account moves to R$ %{preco} per month with no free days: it stays free until midnight today (after that, it is charged only with its OK).'
+          other: '%{count} accounts move to R$ %{preco} per month with no free days: they stay free until midnight today (after that, they are charged only with their OK).'
+        nenhuma: 'no account is at 0 right now. Only those who start later pay R$ %{preco} per month.'
         liberados:
-          one: 'One of them is unlocked by the super admin and stays free while unlocked.'
-          other: '%{count} of them are unlocked by the super admin and stay free while unlocked.'
+          one: '1 unlocked account gets the price and stays free.'
+          other: '%{count} unlocked accounts get the price and stay free.'
         aceite: 'Each account sees the notice on the agent page and only starts paying after tapping OK. Accounts that do not tap have the agent paused when the free days end.'
         aplicar: 'Save and apply'
         cancelar: 'Cancel'

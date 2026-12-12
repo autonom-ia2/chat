@@ -76,11 +76,18 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
                                          dias_gratis: 7, gratis_desde: 3.days.ago, origem: 'contratacao')
       end
 
-      it 'mostra a prévia das contas afetadas e não grava' do
+      it 'mostra a prévia das contas afetadas, com as liberadas à parte, e não grava' do
+        Autonomia::PlanoDeAgente.create!(account: create(:account), agente: universal, preco_mensal_centavos: 0, moeda: 'BRL',
+                                         dias_gratis: 7, gratis_desde: 3.days.ago, origem: 'contratacao', liberado: true)
+
         enviar(universal => { 'preco' => '297,00', 'dias' => '3' })
 
         expect(response).to have_http_status(:ok)
-        expect(pagina.at_css("[data-previa] [data-previa-agente='#{universal}']")).to be_present
+        linha = pagina.at_css("[data-previa] [data-previa-agente='#{universal}']")
+        textos = 'super_admin.precos_dos_agentes'
+        dias = I18n.t("#{textos}.dias_n", count: 3)
+        expect(linha.text).to include(I18n.t("#{textos}.previa.com_dias", count: 1, preco: '297,00', dias: dias))
+        expect(linha.at_css('[data-previa-liberados]').text.strip).to eq(I18n.t("#{textos}.previa.liberados", count: 1))
         expect(gravado).to eq(universal => { 'preco_mensal_centavos' => 0 })
         expect(zerado.reload.preco_mensal_centavos).to eq(0)
       end

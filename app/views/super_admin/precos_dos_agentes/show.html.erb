@@ -37,17 +37,19 @@
           <% @previa.each do |agente, saida| %>
             <% nome = t("#{i18n}.agentes.#{agente}", default: agente.humanize) %>
             <% preco = Autonomia::PrecosDosAgentes::Formulario.reais(saida[:preco].preco_mensal_centavos) %>
+            <%# Liberadas à parte (decisão da coordenação): elas recebem o preço, mas seguem sem cobrança. %>
+            <% pagantes = saida[:planos] - saida[:liberados] %>
             <li data-previa-agente="<%= agente %>">
+              <span class="font-medium"><%= nome %>:</span>
               <% if saida[:planos].zero? %>
-                <%= t("#{i18n}.previa.nenhuma", agente: nome, preco: preco) %>
-              <% elsif saida[:preco].dias_gratis.zero? %>
-                <%= t("#{i18n}.previa.sem_dias", count: saida[:planos], agente: nome, preco: preco) %>
-              <% else %>
-                <%= t("#{i18n}.previa.com_dias", count: saida[:planos], agente: nome, preco: preco,
-                                                   dias: t("#{i18n}.dias_n", count: saida[:preco].dias_gratis)) %>
+                <%= t("#{i18n}.previa.nenhuma", preco: preco) %>
+              <% elsif pagantes.positive? && saida[:preco].dias_gratis.zero? %>
+                <%= t("#{i18n}.previa.sem_dias", count: pagantes, preco: preco) %>
+              <% elsif pagantes.positive? %>
+                <%= t("#{i18n}.previa.com_dias", count: pagantes, preco: preco, dias: t("#{i18n}.dias_n", count: saida[:preco].dias_gratis)) %>
               <% end %>
               <% if saida[:liberados].positive? %>
-                <%= t("#{i18n}.previa.liberados", count: saida[:liberados]) %>
+                <span data-previa-liberados><%= t("#{i18n}.previa.liberados", count: saida[:liberados]) %></span>
               <% end %>
             </li>
           <% end %>

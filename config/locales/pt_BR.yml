@@ -994,15 +994,15 @@ pt_BR:
         titulo: 'Confira antes de salvar'
         texto: 'Com estes valores, o preço sai do 0. Nada foi salvo ainda.'
         com_dias:
-          one: '%{agente}: 1 conta sem cobrança passa a ter R$ %{preco} por mês, com %{dias} a partir de hoje.'
-          other: '%{agente}: %{count} contas sem cobrança passam a ter R$ %{preco} por mês, com %{dias} a partir de hoje.'
+          one: '1 conta passa a ter R$ %{preco} por mês e %{dias} a partir de hoje (depois, cobra só com o OK dela).'
+          other: '%{count} contas passam a ter R$ %{preco} por mês e %{dias} a partir de hoje (depois, cobra só com o OK delas).'
         sem_dias:
-          one: '%{agente}: 1 conta sem cobrança passa a ter R$ %{preco} por mês. Sem dias grátis: fica sem cobrança até a meia-noite de hoje.'
-          other: '%{agente}: %{count} contas sem cobrança passam a ter R$ %{preco} por mês. Sem dias grátis: ficam sem cobrança até a meia-noite de hoje.'
-        nenhuma: '%{agente}: nenhuma conta está no 0 agora. Só quem começar depois paga R$ %{preco} por mês.'
+          one: '1 conta passa a ter R$ %{preco} por mês, sem dias grátis: fica sem cobrança até a meia-noite de hoje (depois, cobra só com o OK dela).'
+          other: '%{count} contas passam a ter R$ %{preco} por mês, sem dias grátis: ficam sem cobrança até a meia-noite de hoje (depois, cobra só com o OK delas).'
+        nenhuma: 'nenhuma conta está no 0 agora. Só quem começar depois paga R$ %{preco} por mês.'
         liberados:
-          one: 'Uma delas está liberada pelo super admin e segue sem cobrança enquanto estiver liberada.'
-          other: '%{count} delas estão liberadas pelo super admin e seguem sem cobrança enquanto estiverem liberadas.'
+          one: '1 conta liberada recebe o preço e continua sem cobrança.'
+          other: '%{count} contas liberadas recebem o preço e continuam sem cobrança.'
         aceite: 'Cada conta vê o aviso na página do agente e só passa a pagar se tocar em OK. Quem não tocar fica com o agente pausado quando os dias grátis acabarem.'
         aplicar: 'Salvar e aplicar'
         cancelar: 'Cancelar'
