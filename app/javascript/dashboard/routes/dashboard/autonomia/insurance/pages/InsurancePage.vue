@@ -7,6 +7,7 @@ import InsuranceAgentTab from '../components/InsuranceAgentTab.vue';
 import CascaDaCotacao from '../components/casca/CascaDaCotacao.vue';
 import OfertaDaCotacao from '../components/oferta/OfertaDaCotacao.vue';
 import PlanoDaCotacao from '../components/plano/PlanoDaCotacao.vue';
+import TravaDaSuspensao from '../components/plano/TravaDaSuspensao.vue';
 import { usePlanoDaCotacao } from '../components/plano/usePlanoDaCotacao';
 import { soAOferta } from '../cotacaoAbre';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -163,8 +164,10 @@ const onTabChanged = item => {
       <div v-if="temPlano" class="flex flex-col gap-3 mb-6">
         <PlanoDaCotacao lugar="tudo" />
       </div>
-      <InsuranceConnectionsTab v-if="tab === 'connections'" />
-      <InsuranceAgentTab v-else />
+      <TravaDaSuspensao>
+        <InsuranceConnectionsTab v-if="tab === 'connections'" />
+        <InsuranceAgentTab v-else />
+      </TravaDaSuspensao>
     </div>
   </div>
 </template>

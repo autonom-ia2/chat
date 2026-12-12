@@ -6,6 +6,7 @@ import CorpoDoAgente from '../agente/CorpoDoAgente.vue';
 import TopoDaConexao from '../conexao/TopoDaConexao.vue';
 import CorpoDaConexao from '../conexao/CorpoDaConexao.vue';
 import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
+import TravaDaSuspensao from '../plano/TravaDaSuspensao.vue';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
 // encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
@@ -96,8 +97,10 @@ const ABAS = [
           </span>
         </button>
       </nav>
-      <CorpoDoAgente v-if="aba === 'agente'" />
-      <CorpoDaConexao v-else />
+      <TravaDaSuspensao>
+        <CorpoDoAgente v-if="aba === 'agente'" />
+        <CorpoDaConexao v-else />
+      </TravaDaSuspensao>
     </div>
   </div>
 </template>

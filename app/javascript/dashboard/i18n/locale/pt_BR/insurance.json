@@ -980,7 +980,8 @@
         "TITULO": "A Cotação desta conta está suspensa",
         "TEXTO": "A Hub2You suspendeu a Cotação. Enquanto isso, o Agente de Cotação não começa cotações novas, e nada é cobrado.",
         "ANDAMENTO": "As cotações que já tinham começado terminam e chegam ao cliente normalmente.",
-        "PASSO": "Para voltar a cotar, fale com a gente."
+        "PASSO": "Para voltar a cotar, fale com a gente.",
+        "TRAVA": "Suspensa: fale com a gente para voltar."
       }
     }
   }

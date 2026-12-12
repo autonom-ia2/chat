@@ -980,7 +980,8 @@
         "TITULO": "Quoting is suspended on this account",
         "TEXTO": "Hub2You suspended Quoting. Meanwhile, the Quote Agent doesn't start new quotes, and nothing is billed.",
         "ANDAMENTO": "Quotes that had already started finish and reach the customer as usual.",
-        "PASSO": "To quote again, talk to us."
+        "PASSO": "To quote again, talk to us.",
+        "TRAVA": "Suspended: talk to us to bring it back."
       }
     }
   }
