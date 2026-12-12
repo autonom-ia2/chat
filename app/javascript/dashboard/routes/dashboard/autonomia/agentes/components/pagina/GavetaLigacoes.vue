@@ -47,9 +47,10 @@ import {
 // - #3642: o contratado sem a instrução de voz dele ainda não atende (`pronta: false`): o quadro do topo diz que a
 //   plataforma prepara e que a pessoa não precisa fazer nada; as frases que mandariam testar ou diriam que já atende
 //   ganham a variante _PREPARANDO. Faltando também a chave, um quadro só, o da chave, com o texto que soma os dois.
-// - #3642 PR 0: o contratado atende, mas ainda não cota na ligação. O quadro do topo diz o que acontece (tira
-//   as dúvidas, anota o pedido, manda o resumo no WhatsApp, e alguém da equipe manda a cotação). "Depois da ligação",
-//   para eles, só chama o cliente quando a ligação cai: o resumo já foi durante ela (Voz::DepoisDaLigacao).
+// - #3759: o contratado só atende com a instrução de voz dele, que cota na ligação com as ferramentas do modelo
+//   (Voz::Ferramentas::DoModelo); sem ela, não atende (`pronta: false`, acima). Por isso a gaveta não diz que ele não cota.
+//   "Depois da ligação", para ele, só chama o cliente quando a ligação cai: o combinado não vai por escrito
+//   (Voz::DepoisDaLigacao#combinado_por_escrito), porque a cotação e o resumo já foram por escrito durante ela.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -73,12 +74,12 @@ const primeiraVez = !props.ligacoes.regra;
 const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
-const naoCotaNaLigacao = ehContratado(props.agente);
 // #3642: o contratado sem a instrução de voz dele ainda não atende; a regra fica salva e vale quando ela ficar pronta.
 const preparando = props.ligacoes.pronta === false;
 const { installationName } = useBranding();
-// O que muda no texto quando o agente ainda não cota na ligação (o contratado).
-const daCotacao = chave => (naoCotaNaLigacao ? `${chave}_COTACAO` : chave);
+// O que muda em "Depois da ligação" no contratado: a opção só chama o cliente quando a ligação cai.
+const doContratado = chave =>
+  ehContratado(props.agente) ? `${chave}_CONTRATADO` : chave;
 
 const noHorario = ref(
   inicial.inbound ? inicial.answer.business_hours : 'never'
@@ -154,8 +155,8 @@ const marcadosDepois = computed({
 const opcoesDepois = computed(() => [
   {
     valor: ESCREVE,
-    titulo: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TITULO')}`),
-    texto: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TEXTO')}`, {
+    titulo: t(`${NS}.${doContratado('ESCREVE_DEPOIS_TITULO')}`),
+    texto: t(`${NS}.${doContratado('ESCREVE_DEPOIS_TEXTO')}`, {
       nome: props.nome,
     }),
   },
@@ -386,25 +387,6 @@ const CONTADOR =
             )
           }}
         </p>
-        <div
-          v-if="naoCotaNaLigacao"
-          data-nao-cota
-          class="flex items-start gap-3 p-3 text-sm rounded-xl bg-n-blue-2"
-        >
-          <span
-            class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-blue-11"
-            aria-hidden="true"
-          />
-          <div class="flex flex-col gap-1">
-            <p class="m-0 font-semibold text-n-slate-12">
-              {{ t(`${NS}.COTACAO_TITULO`, { nome }) }}
-            </p>
-            <p class="m-0 text-n-slate-11">
-              {{ t(`${NS}.COTACAO_TEXTO`, { nome }) }}
-            </p>
-          </div>
-        </div>
-
         <div class="flex flex-col gap-2">
           <h4 class="m-0 text-sm font-semibold text-n-slate-12">
             {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
@@ -614,7 +596,7 @@ const CONTADOR =
           :opcoes="opcoesDepois"
         />
         <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.${daCotacao('DEPOIS_DICA')}`, { nome }) }}
+          {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
         </p>
       </section>
 

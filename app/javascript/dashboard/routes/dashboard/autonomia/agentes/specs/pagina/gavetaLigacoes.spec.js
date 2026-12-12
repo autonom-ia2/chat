@@ -567,7 +567,7 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     vi.unstubAllGlobals();
   });
 
-  // #3642 PR 0: o contratado atende, mas ainda não cota na ligação: o quadro do topo diz o que acontece com o pedido, e
+  // #3759: o contratado só atende com a instrução de voz dele, que cota na ligação: a gaveta não diz que ele não cota.
   // "Depois da ligação" só chama o cliente quando a ligação cai. A Lia não tem a gaveta (o servidor não manda).
   describe('contratado (#3642)', () => {
     const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
@@ -586,11 +586,10 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
         },
       });
 
-    it('o agente comum: sem o quadro, com o "depois" de sempre', () => {
+    it('o agente comum: o "depois" de sempre', () => {
       const wrapper = abrir({ id: 7 });
-      expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
-      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
-      expect(wrapper.text()).not.toContain('_COTACAO');
+      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO`);
+      expect(wrapper.text()).not.toContain('_CONTRATADO');
     });
 
     const contratado = {
@@ -598,14 +597,12 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       contratado: { modelo: 'seguro_viagem_universal' },
     };
 
-    it('o quadro de que ainda não cota e o "depois" próprio', () => {
+    it('pronto: nada de "não cota", e o "depois" próprio', () => {
       const wrapper = abrir(contratado, { pronta: true });
-      expect(wrapper.get('[data-nao-cota]').text()).toContain(
-        `${G}.COTACAO_TEXTO`
-      );
+      expect(wrapper.text()).not.toContain('COTACAO');
       expect(wrapper.find('[data-preparando]').exists()).toBe(false);
-      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA_COTACAO`);
-      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_COTACAO`);
+      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
+      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_CONTRATADO`);
     });
 
     it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {
