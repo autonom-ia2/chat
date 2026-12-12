@@ -28,13 +28,8 @@ export const useCallSettingsForm = (inbox, savedValues, buildSteps) => {
   };
   const isDirty = computed(() => changed(Object.keys(form.value)));
 
-  // `semAviso`: quem chamou mostra o resultado na própria tela (#3669). `semAvisoDeSucesso`: quem chamou diz o sucesso
-  // (#3759), e o erro continua aparecendo. `so`: grava só esses campos. Devolve se salvou.
-  const save = async ({
-    semAviso = false,
-    semAvisoDeSucesso = false,
-    so = null,
-  } = {}) => {
+  // `semAviso`: quem chamou mostra o resultado na própria tela (#3669). `so`: grava só esses campos. Devolve se salvou.
+  const save = async ({ semAviso = false, so = null } = {}) => {
     if (isSaving.value) return false;
     const mudou = so
       ? keys => changed(keys.filter(key => so.includes(key)))
@@ -47,8 +42,7 @@ export const useCallSettingsForm = (inbox, savedValues, buildSteps) => {
         (previous, step) => previous.then(step),
         Promise.resolve()
       );
-      if (!semAviso && !semAvisoDeSucesso)
-        useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+      if (!semAviso) useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
     } catch (error) {
       failed = true;
       const { data } = error?.response || {};

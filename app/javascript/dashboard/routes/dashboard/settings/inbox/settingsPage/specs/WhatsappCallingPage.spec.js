@@ -62,7 +62,7 @@ const inbox = {
 const mountPage = (overrides = {}) =>
   mount(WhatsappCallingPage, {
     props: { inbox: { ...inbox, ...overrides } },
-    global: { stubs: { Icon: true, Spinner: true } },
+    global: { stubs: { Icon: true, Spinner: true, PedirAjudaAEquipe: true } },
   });
 
 const saveButton = wrapper => wrapper.findAll('button').at(-1);
@@ -132,6 +132,8 @@ describe('WhatsappCallingPage', () => {
     await flushPromises();
 
     expect(alert).toHaveBeenCalledWith('Invalid timezone_id');
+    // DA, 12/12: além do motivo, o pedido de ajuda com o e-mail pronto.
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(true);
   });
 
   // #3759 — quem veio da linha "Ligações" de um agente vê de onde veio e volta para lá ao ativar as ligações.
@@ -183,7 +185,33 @@ describe('WhatsappCallingPage', () => {
     await flushPromises();
 
     expect(push).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith('INBOX_MGMT.EDIT.API.ERROR_MESSAGE');
+    expect(alert).toHaveBeenCalledWith(
+      'AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.ERRO_AO_SALVAR'
+    );
+
+    // DA, 12/12: "Receber ligações" já gravou na primeira tentativa; a segunda, que dá certo, ainda leva de volta.
+    InboxesAPI.setCallRecording.mockResolvedValue({});
+    await wrapper.setProps({
+      inbox: { ...inbox, inbound_calls_enabled: true },
+    });
+    await wrapper
+      .findComponent(CallAfterCall)
+      .vm.$emit('update:recordingEnabled', false);
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agentes/84');
+  });
+
+  it('tells whoever came from an agent what is missing on this inbox', async () => {
+    rota.query = { voltar: '/app/accounts/1/agentes/84', nome: 'Bia' };
+    const faixa = w => w.get('[data-veio-do-agente]').text();
+    expect(faixa(mountPage({ inbound_calls_enabled: false }))).toContain(
+      'VEIO_PAUSADO'
+    );
+    expect(faixa(mountPage())).toContain('VEIO_JA_LIGADO');
+    expect(
+      faixa(mountPage({ provider_config: { calling_enabled: false } }))
+    ).toContain('CAIXA.VEIO');
   });
 
   it('ignores a way back outside this account', () => {

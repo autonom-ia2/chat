@@ -16,6 +16,7 @@ import CallWhoRings from './calls/CallWhoRings.vue';
 import CallAfterCall from './calls/CallAfterCall.vue';
 import CallBusinessHours from './calls/CallBusinessHours.vue';
 import LigacoesDaMeta from './calls/LigacoesDaMeta.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -110,23 +111,46 @@ watch(
   }
 );
 
+// Como a caixa estava quando a pessoa chegou: uma tentativa de salvar que gravou "Receber ligações" e falhou noutra etapa
+// não tira a volta da tentativa seguinte (DA, 12/12).
+const chegouPausada = props.inbox.inbound_calls_enabled === false;
+
+// A faixa diz o que falta nesta caixa: ligar, voltar a tocar ou nada (DA, 12/12).
+const textoDaFaixa = computed(() => {
+  const nome = nomeDoAgente.value;
+  if (!callingEnabled.value)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome });
+  if (props.inbox.inbound_calls_enabled !== false)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_JA_LIGADO', { nome });
+  return props.telaNova
+    ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO_NOVA', { nome })
+    : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO', { nome });
+});
+
+// A Meta não ligou as ligações: além do motivo dela, o pedido de ajuda com o e-mail pronto (DA, 12/12).
+const recusou = ref(false);
+
 // "Receber ligações" ligado de novo: de volta ao agente, como ao ativar as ligações, mas só com tudo salvo. Uma etapa que
-// falha (gravar, escrever) deixa a pessoa na tela, com o que ela mudou.
+// falha (gravar, escrever) deixa a pessoa na tela, com o que ela mudou e o que fazer.
 const salvar = async () => {
   const voltaAoAgente =
     !!caminhoDeVolta.value &&
     callingEnabled.value &&
-    props.inbox.inbound_calls_enabled === false &&
+    chegouPausada &&
     form.value.inboundCallsEnabled;
-  const salvou = await save({
-    semAvisoDeSucesso: voltaAoAgente && !!nomeDoAgente.value,
-  });
-  if (salvou && voltaAoAgente) voltarSeVeioDoAgente();
+  if (!voltaAoAgente) {
+    await save();
+    return;
+  }
+  const salvou = await save({ semAviso: true });
+  if (salvou) voltarSeVeioDoAgente();
+  else useAlert(t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.ERRO_AO_SALVAR'));
 };
 
 const toggleCalling = async value => {
   if (isTogglingCalling.value) return;
   callingEnabled.value = value;
+  recusou.value = false;
   isTogglingCalling.value = true;
   try {
     if (value) {
@@ -143,6 +167,7 @@ const toggleCalling = async value => {
     useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {
     callingEnabled.value = !value;
+    recusou.value = value;
     // Fork (upgrade 4.20.1, #3120): shows the API reason (message, error or errors[0]) on both
     // turning on and off, as the fork did.
     const apiError = parseAPIErrorResponse(error);
@@ -225,9 +250,7 @@ const applyInboxHours = async () => {
       aria-hidden="true"
     />
     <p class="flex-1 min-w-[220px] m-0 py-2 text-sm text-n-slate-12">
-      {{
-        t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome: nomeDoAgente })
-      }}
+      {{ textoDaFaixa }}
     </p>
     <NextButton
       :label="
@@ -258,13 +281,29 @@ const applyInboxHours = async () => {
         class="flex flex-col gap-4"
         :class="{ 'pointer-events-none opacity-60': isTogglingCalling }"
       >
-        <CallSettingsOption
-          v-if="!callingEnabled"
-          :model-value="false"
-          :label="label('CALLING.WHATSAPP_ENABLE')"
-          :help="label('CALLING.WHATSAPP_ENABLE_HELP')"
-          @update:model-value="toggleCalling"
-        />
+        <template v-if="!callingEnabled">
+          <CallSettingsOption
+            :model-value="false"
+            :label="label('CALLING.WHATSAPP_ENABLE')"
+            :help="label('CALLING.WHATSAPP_ENABLE_HELP')"
+            @update:model-value="toggleCalling"
+          />
+          <div
+            v-if="recusou"
+            class="flex flex-col items-start gap-2"
+            data-meta-recusou
+          >
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t('CANAL_LIGACOES.RECUSOU_TITULO') }}
+            </p>
+            <PedirAjudaAEquipe
+              motivo="META_RECUSOU"
+              prefixo="CANAL_LIGACOES.AJUDA"
+              :caixa="inbox"
+              oficial
+            />
+          </div>
+        </template>
         <template v-else>
           <CallSettingsOption
             v-model="form.inboundCallsEnabled"

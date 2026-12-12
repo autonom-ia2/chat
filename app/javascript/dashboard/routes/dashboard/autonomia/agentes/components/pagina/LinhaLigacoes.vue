@@ -1,9 +1,9 @@
 <script setup>
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
+import PedirAjudaAEquipe from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import {
   estadoDasLigacoes,
@@ -49,9 +49,8 @@ const abrirAjustes = () =>
     oficial.value ? 'calls-configuration' : 'ligacoes',
     props.ligacoes.regra?.inbound === true
   );
-// O WhatsApp em que a porta não atende: quem libera é a equipe da plataforma (#3759).
-const router = useRouter();
-const pedirAjuda = () => router.push({ name: 'central_de_ajuda' });
+// O WhatsApp em que a porta não atende: quem libera é a equipe da plataforma (#3759). O pedido vai no e-mail pronto do
+// Adicionar canal, com a conta e o canal já escritos.
 const pedeAjuda = computed(
   () =>
     estado.value === 'canal_sem_ligacao' &&
@@ -161,6 +160,9 @@ const BOTAO =
             </p>
             <p class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.CANAL.COEXISTENCIA_TEXTO`, { nome }) }}
+            </p>
+            <p v-if="!podeGerenciar" class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.CANAL.COEXISTENCIA_EQUIPE`, { nome }) }}
             </p>
           </template>
           <template v-else-if="ligacoes.canal.sem_porta">
@@ -272,15 +274,15 @@ const BOTAO =
     </div>
 
     <!-- Quem libera esse WhatsApp é a equipe da plataforma: qualquer pessoa da conta pode pedir ajuda. -->
-    <AgenteBotao
+    <PedirAjudaAEquipe
       v-if="pedeAjuda"
       data-pedir-ajuda
-      :class="BOTAO"
-      variante="contorno"
-      @click="pedirAjuda"
-    >
-      {{ t(`${NS}.CANAL.PEDIR_AJUDA`) }}
-    </AgenteBotao>
+      motivo="SEM_PORTA"
+      prefixo="CANAL_LIGACOES.AJUDA"
+      :caixa="{ id: ligacoes.canal.id, name: ligacoes.canal.nome }"
+      oficial
+      :rotulo="t(`${NS}.CANAL.PEDIR_AJUDA`)"
+    />
     <template v-else-if="podeGerenciar">
       <AgenteBotao
         v-if="estado === 'sem_canal'"

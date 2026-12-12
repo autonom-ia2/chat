@@ -46,6 +46,7 @@ const montar = ({ canal, porta = true, regra = REGRA, podeGerenciar = true }) =>
     },
     global: {
       stubs: {
+        PedirAjudaAEquipe: true,
         AgenteBotao: {
           emits: ['click'],
           template:
@@ -92,7 +93,7 @@ describe('LinhaLigacoes com a porta oficial', () => {
     );
   });
 
-  it('com "Receber ligações" desmarcado, diz que está pausado e o que marcar', () => {
+  it('com "Receber ligações" desmarcado, diz que está pausado e o que fazer', () => {
     const linha = montar({
       canal: {
         recebe_ligacao: false,
@@ -103,7 +104,7 @@ describe('LinhaLigacoes com a porta oficial', () => {
     });
 
     expect(linha.text()).toContain('estão pausadas');
-    expect(linha.text()).toContain('Receber ligações');
+    expect(linha.text()).toContain('voltarem a tocar');
     expect(linha.find('[data-abrir-caixa]').exists()).toBe(true);
   });
 
@@ -117,8 +118,14 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(linha.text()).not.toContain('Só o WhatsApp recebe ligações');
     expect(linha.find('[data-por-no-whatsapp]').exists()).toBe(false);
 
-    await linha.find('[data-pedir-ajuda]').trigger('click');
-    expect(push).toHaveBeenCalledWith({ name: 'central_de_ajuda' });
+    // DA, 12/12: o pedido vai no e-mail pronto, com o canal, e não numa lista de artigos.
+    const pedido = linha.findComponent({ name: 'PedirAjudaAEquipe' });
+    expect(pedido.props()).toMatchObject({
+      motivo: 'SEM_PORTA',
+      prefixo: 'CANAL_LIGACOES.AJUDA',
+      oficial: true,
+      caixa: { id: 43, name: '5511999990000' },
+    });
   });
 
   // DA, 12/12: quem não gerencia o agente também chega na ajuda; senão, a linha diz o problema e não leva a lugar nenhum.
@@ -139,6 +146,16 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(linha.text()).toContain('tocam só no celular');
     expect(linha.find('[data-abrir-caixa]').exists()).toBe(false);
     expect(linha.find('[data-por-no-whatsapp]').exists()).toBe(true);
+  });
+
+  // DA, 12/12: quem não gerencia o agente não vê botão; a linha diz quem resolve.
+  it('em coexistência, para quem não gerencia o agente, diz quem resolve', () => {
+    const linha = montar({
+      canal: { recebe_ligacao: false, whatsapp: false, coexistencia: true },
+      podeGerenciar: false,
+    });
+
+    expect(linha.text()).toContain('Peça para quem administra a conta');
   });
 
   it('em canal que não é WhatsApp, não fala só do QR Code', () => {

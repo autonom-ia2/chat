@@ -83,6 +83,8 @@ const avisarQueAtende = () => {
   emit('ativou');
 };
 
+// Como a caixa estava quando a pessoa chegou: a volta ao agente não depende de uma tentativa anterior (DA, 12/12).
+const chegouPausada = props.inbox.inbound_calls_enabled === false;
 const ligadas = ref(!!props.inbox.provider_config?.calling_enabled);
 watch(
   () => props.inbox.provider_config?.calling_enabled,
@@ -180,9 +182,7 @@ const salvarChaves = async onde => {
   );
   escolha = pedido;
   const voltouAReceber =
-    ligadas.value &&
-    props.inbox.inbound_calls_enabled === false &&
-    pedido.inboundCallsEnabled;
+    ligadas.value && chegouPausada && pedido.inboundCallsEnabled;
   // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
   // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
   const rascunho = form.value;
