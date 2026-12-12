@@ -199,6 +199,25 @@ describe Waha::Ligacoes::Ia::Ligacao do
       .to include("Ana, de #{account.name}")
   end
 
+  # #3759: até o #3797 a página sugeria ao contratado a saudação com o nome da conta, e quem salvou sem mexer gravou esse
+  # texto ("Bia, de Hub2you"). A sugestão antiga vira o padrão com a corretora; o texto que a pessoa escreveu, não.
+  it 'a sugestão antiga do contratado, com o nome da conta, dá lugar ao padrão com a corretora', :aggregate_failures do
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+    saudacao = lambda do |agente, texto|
+      agente.update!(config: agente.config.merge('calls' => { 'greeting' => texto }))
+      described_class.new(call, agente.reload, 'chave-de-teste').saudacao
+    end
+
+    expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?"))
+      .to eq('Oi! Aqui é Bia, de Corretora Exemplo. Em que posso ajudar?')
+    expect(saudacao.call(bia, "Hi! This is Bia, from #{account.name}. How can I help?")).to include('de Corretora Exemplo')
+    expect(saudacao.call(bia, "Oi, sou a Bia da #{account.name}!")).to eq("Oi, sou a Bia da #{account.name}!")
+    ana = criar_principal(account, nome: 'Ana')
+    expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include("Ana, de #{account.name}")
+  end
+
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
   describe 'o contratado com voz.md, só no GPT-Live' do
     let(:bia) do

@@ -107,8 +107,21 @@ const sugestao = () => {
     ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
+// Até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto. A ligação já
+// fala o padrão com a corretora no lugar dele (Waha::Ligacoes::Ia::Ligacao#saudacao); a gaveta mostra o mesmo.
+const sugestaoComAConta = () =>
+  Boolean(
+    props.agente.contratado?.nome_corretora && currentAccount.value?.name
+  ) &&
+  inicial.greeting ===
+    t(`${NS}.SAUDACAO_PADRAO`, {
+      nome: props.nome,
+      empresa: currentAccount.value.name,
+    });
 const saudacao = ref(
-  primeiraVez ? inicial.greeting || sugestao() : inicial.greeting
+  sugestaoComAConta() || (primeiraVez && !inicial.greeting)
+    ? sugestao()
+    : inicial.greeting
 );
 const escreveDepois = ref(inicial.escreve_depois === true);
 const ESCREVE = 'escreve';

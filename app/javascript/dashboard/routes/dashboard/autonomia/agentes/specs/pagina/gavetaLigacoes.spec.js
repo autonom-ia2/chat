@@ -109,6 +109,53 @@ describe('GavetaLigacoes (#3530)', () => {
     ).toBe('Bia, de Corretora Exemplo');
   });
 
+  // #3759: até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto.
+  it('a saudação antiga do contratado, com o nome da conta, aparece como a sugestão com a corretora', () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: {
+        en: {
+          AGENTS: {
+            JORNADA: {
+              PAGINA: {
+                LIGACOES: {
+                  GAVETA: { SAUDACAO_PADRAO: '{nome}, de {empresa}' },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const saudacao = (agente, greeting) =>
+      mount(GavetaLigacoes, {
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: { inbound: true, greeting } },
+        },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: true,
+          },
+        },
+      }).find('[data-saudacao]').element.value;
+    const bia = { id: 8, contratado: { nome_corretora: 'Corretora Exemplo' } };
+
+    expect(saudacao(bia, 'Bia, de Vendas Centro')).toBe(
+      'Bia, de Corretora Exemplo'
+    );
+    expect(saudacao(bia, 'Oi, sou a Bia da Vendas Centro')).toBe(
+      'Oi, sou a Bia da Vendas Centro'
+    );
+    expect(saudacao({ id: 7 }, 'Bia, de Vendas Centro')).toBe(
+      'Bia, de Vendas Centro'
+    );
+  });
+
   it('"Não atende" no horário e fora dele grava inbound: false', async () => {
     const wrapper = montar({
       inbound: true,
