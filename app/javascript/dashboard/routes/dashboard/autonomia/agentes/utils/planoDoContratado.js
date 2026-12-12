@@ -8,6 +8,8 @@ export const SITUACAO = {
   GRATIS: 'gratis',
   PAUSADO: 'pausado',
   LIBERADO: 'liberado',
+  // #3719 PR 2: a cobrança confirmada, depois dos dias grátis.
+  PAGANDO: 'pagando',
 };
 
 const CENTAVOS_POR_UNIDADE = 100;
@@ -21,8 +23,9 @@ export const precoDoPlano = (plano, locale) =>
     currency: plano.moeda,
   }).format(plano.preco_mensal_centavos / CENTAVOS_POR_UNIDADE);
 
-// A conta que já gastou os dias grátis (pausada) não ganha outros: contratar de novo não os reinicia.
-const semGratis = plano => plano.situacao === SITUACAO.PAUSADO;
+// A conta que já gastou os dias grátis (pausada, ou pagando) não ganha outros: contratar de novo não os reinicia.
+const semGratis = plano =>
+  [SITUACAO.PAUSADO, SITUACAO.PAGANDO].includes(plano.situacao);
 
 // A conta já começou os dias grátis: faltam menos que os do modelo. No dia em que contratou faltam todos, e a linha
 // de quem nunca contratou ("7 dias grátis, depois…") continua verdadeira.
@@ -58,29 +61,189 @@ export const linhaDoPreco = (t, plano, locale) => {
 export const iconeDoPreco = plano =>
   plano && !semGratis(plano) ? ICONE_GRATIS : ICONE_PRECO;
 
-// A página do agente mostra a faixa só durante os dias grátis e na pausa. Conta liberada (ou sem plano): sem faixa.
+// #3719 PR 2 — a faixa da página do agente: nos dias grátis, na pausa e pagando (a linha discreta com "Parar a
+// cobrança"). Conta liberada (ou sem plano): sem faixa.
 export const mostraFaixa = plano =>
-  [SITUACAO.GRATIS, SITUACAO.PAUSADO].includes(plano?.situacao);
+  [SITUACAO.GRATIS, SITUACAO.PAUSADO, SITUACAO.PAGANDO].includes(
+    plano?.situacao
+  );
 
-// A faixa da página do agente. Nos dias grátis: quantos faltam (ou que hoje é o último) e o preço depois, como aviso
-// (`status`). Pausado: o que aconteceu e com quem falar, como alerta (`alert`): o agente não está atendendo. Sem faixa
-// (`mostraFaixa` falso): null.
-export const faixaDoPlano = (t, plano, locale) => {
-  if (!mostraFaixa(plano)) return null;
-  if (plano.situacao === SITUACAO.PAUSADO) {
-    return {
-      situacao: SITUACAO.PAUSADO,
-      cor: 'amber',
-      papel: 'alert',
-      icone: 'i-lucide-circle-pause',
-      texto: t('AGENTS.CONTRATADOS.PLANO.FAIXA_PAUSADO'),
-    };
+const FAIXA = 'AGENTS.CONTRATADOS.PLANO.FAIXA';
+
+// "19/12" (pt-BR) ou "Dec 19" (en). Data ISO do servidor ("2026-12-19": o dia do calendário no fuso da conta) sai
+// como veio; um momento ("2026-12-12T01:30:00Z": quando alguém tocou) sai no dia de quem lê, não no do UTC.
+export const diaDoPlano = (iso, locale) => {
+  if (!iso) return '';
+  const idioma = idiomaDoPainel(locale);
+  const soODia = iso.length === 10;
+  const opcoes = idioma.startsWith('pt')
+    ? { day: '2-digit', month: '2-digit' }
+    : { day: 'numeric', month: 'short' };
+  if (soODia) opcoes.timeZone = 'UTC';
+  return new Intl.DateTimeFormat(idioma, opcoes).format(
+    new Date(soODia ? `${iso}T12:00:00Z` : iso)
+  );
+};
+
+// O dia seguinte a uma data ISO, também em ISO.
+const diaSeguinte = iso => {
+  const dia = new Date(`${iso}T12:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() + 1);
+  return dia.toISOString().slice(0, 10);
+};
+
+// "Ana ou Bruno" no idioma do painel: qualquer um deles resolve.
+export const nomesEmLista = (nomes, locale) =>
+  new Intl.ListFormat(idiomaDoPainel(locale), {
+    style: 'long',
+    type: 'disjunction',
+  }).format(nomes);
+
+// Qual faixa: o que a pessoa lê e o que pode fazer. `acao`: 'aceitar' (o "OK, quero continuar", ou o "Continuar com
+// {nome}" depois de parar), 'parar' ou null.
+// `voltou`: a pessoa acabou de tocar em OK na pausa, e a página mostra uma vez que o agente voltou a atender.
+const tipoDaFaixa = (plano, voltou) => {
+  if (plano.situacao === SITUACAO.PAUSADO) return 'pausado';
+  if (voltou && plano.aceite) return 'voltou';
+  if (plano.parada) return 'parou';
+  if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
+  if (plano.aceite) return 'aceito';
+  return plano.dias_restantes === 0 ? 'ultimo_dia' : 'gratis';
+};
+
+const COR = {
+  gratis: 'blue',
+  ultimo_dia: 'amber',
+  aceito: 'teal',
+  voltou: 'teal',
+  parou: 'amber',
+  pausado: 'amber',
+  pagando: 'slate',
+};
+
+const ICONE = {
+  gratis: ICONE_GRATIS,
+  ultimo_dia: ICONE_GRATIS,
+  aceito: 'i-lucide-circle-check',
+  voltou: 'i-lucide-circle-check',
+  parou: 'i-lucide-circle-pause',
+  pausado: 'i-lucide-circle-pause',
+  pagando: ICONE_PRECO,
+};
+
+const ACAO = {
+  gratis: 'aceitar',
+  ultimo_dia: 'aceitar',
+  aceito: 'parar',
+  voltou: 'parar',
+  parou: 'aceitar',
+  pausado: 'aceitar',
+  pagando: 'parar',
+};
+
+const titulos = (t, tipo, valores, plano) =>
+  ({
+    gratis: t(`${FAIXA}.GRATIS_TITULO`, valores, plano.dias_restantes),
+    ultimo_dia: t(`${FAIXA}.ULTIMO_TITULO`),
+    aceito: t(`${FAIXA}.ACEITO_TITULO`, valores),
+    voltou: t(`${FAIXA}.VOLTOU_TITULO`, valores),
+    parou: t(`${FAIXA}.PAROU_TITULO`, valores),
+    pausado: t(
+      plano.parada
+        ? `${FAIXA}.PAUSADO_TITULO_PAROU`
+        : `${FAIXA}.PAUSADO_TITULO_GRATIS`,
+      valores
+    ),
+    pagando: '',
+  })[tipo];
+
+// Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
+const textos = (t, tipo, valores, plano, admin) => {
+  if (!admin && ACAO[tipo] === 'aceitar') {
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
   }
+  if (tipo === 'parou') {
+    const gratis = plano.situacao === SITUACAO.GRATIS;
+    return t(
+      gratis ? `${FAIXA}.PAROU_TEXTO_GRATIS` : `${FAIXA}.PAROU_TEXTO_PAGO`,
+      valores
+    );
+  }
+  return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO`, valores);
+};
+
+// O recado pronto para quem não administra mandar a quem administra (só quando há o que pedir).
+const recadoDe = (t, tipo, valores, plano) => {
+  if (ACAO[tipo] !== 'aceitar') return '';
+  const chave = {
+    gratis: 'RECADO_GRATIS',
+    ultimo_dia: 'RECADO_ULTIMO',
+    parou: 'RECADO_PAROU',
+    pausado: 'RECADO_PAUSADO',
+  }[tipo];
+  return t(`${FAIXA}.${chave}`, valores, plano.dias_restantes ?? 0);
+};
+
+// A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
+// (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
+// `admin`: quem administra a conta toca no botão; quem não administra lê quem resolve e o recado (decisão 6).
+export const faixaDoPlano = (
+  t,
+  plano,
+  locale,
+  { nome = '', admin = false, quemResolve = [], voltou = false } = {}
+) => {
+  if (!mostraFaixa(plano)) return null;
+  const tipo = tipoDaFaixa(plano, voltou);
+  const ate = plano.parada?.atende_ate;
+  const valores = {
+    nome,
+    dias: plano.dias_restantes,
+    preco: precoDoPlano(plano, locale),
+    fim: diaDoPlano(plano.ultimo_dia_gratis, locale),
+    cobra: diaDoPlano(
+      plano.aceite?.cobra_desde || (ate && diaSeguinte(ate)),
+      locale
+    ),
+    ate: diaDoPlano(ate, locale),
+    em: diaDoPlano(plano.parada?.em, locale),
+    por: plano.parada?.por || t(`${FAIXA}.POR_SEM_NOME`),
+    quem: nomesEmLista(quemResolve, locale),
+  };
+  const acao = ACAO[tipo];
+  const rotuloAcao = {
+    aceitar:
+      tipo === 'parou'
+        ? t(`${FAIXA}.CONTINUAR`, valores)
+        : t(`${FAIXA}.OK`, valores),
+    parar: t(`${FAIXA}.PARAR`),
+  }[acao];
   return {
-    situacao: SITUACAO.GRATIS,
-    cor: 'blue',
-    papel: 'status',
-    icone: ICONE_GRATIS,
-    texto: textoDosDiasGratis(t, plano, locale),
+    situacao: tipo,
+    cor: COR[tipo],
+    papel: ['pausado', 'ultimo_dia'].includes(tipo) ? 'alert' : 'status',
+    icone: ICONE[tipo],
+    titulo: titulos(t, tipo, valores, plano),
+    texto:
+      !admin && tipo === 'aceito'
+        ? t(
+            quemResolve.length
+              ? `${FAIXA}.ACEITO_TEXTO_SO_VE`
+              : `${FAIXA}.ACEITO_TEXTO_SO_VE_SEM_NOME`,
+            valores
+          )
+        : textos(t, tipo, valores, plano, admin),
+    acao: admin ? acao : null,
+    rotuloAcao: admin ? rotuloAcao : '',
+    discreta: tipo === 'pagando',
+    pedido:
+      !admin && acao === 'aceitar'
+        ? t(
+            quemResolve.length ? `${FAIXA}.SO_VE` : `${FAIXA}.SO_VE_SEM_NOME`,
+            valores,
+            quemResolve.length
+          )
+        : '',
+    recado: admin ? '' : recadoDe(t, tipo, valores, plano),
   };
 };

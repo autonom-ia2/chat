@@ -19,6 +19,8 @@ module Autonomia::Guide::SoNaTelaDosModulos
     # #2901 (E8): mandar a proposta de renovação ao cliente é o clique de "Enviar" no card.
     ::Carteira::Cotacao::SO_NA_TELA_DO_GUIA,
     # #3211: o login do corretor na seguradora do agente contratado (a senha não passa pela conversa do Guia).
-    ::Autonomia::Agents::AcessoDaSeguradora::SO_NA_TELA_DO_GUIA
+    ::Autonomia::Agents::AcessoDaSeguradora::SO_NA_TELA_DO_GUIA,
+    # #3719 PR 2: aceitar e parar a cobrança do agente contratado é dinheiro da conta, só na janela da tela.
+    ::Autonomia::PlanosDeAgente::Cobranca::SO_NA_TELA_DO_GUIA
   ).freeze
 end

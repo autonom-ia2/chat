@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_193547) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -364,6 +364,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_autonomia_account_links_on_account_id"
     t.index ["identity_organization_id"], name: "idx_autonomia_account_links_identity_org", unique: true
+  end
+
+  create_table "autonomia_aceites_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "plano_id", null: false
+    t.bigint "user_id"
+    t.string "user_name"
+    t.string "agente", null: false
+    t.string "acao", null: false
+    t.string "de_onde", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.date "cobra_desde"
+    t.date "atende_ate"
+    t.string "versao_aviso", null: false
+    t.text "texto_aviso", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "agente", "created_at"], name: "idx_autonomia_aceites_de_agente_conta_agente"
+    t.index ["plano_id"], name: "idx_autonomia_aceites_de_agente_plano"
   end
 
   create_table "autonomia_acessos_da_seguradora", force: :cascade do |t|
@@ -6270,6 +6289,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
   add_foreign_key "whatsapp_template_profiles", "accounts", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "inboxes", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "users", column: "created_by_id", on_delete: :nullify
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute(<<-SQL)
+CREATE OR REPLACE FUNCTION public.autonomia_aceites_de_agente_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN RAISE EXCEPTION 'autonomia_aceites_de_agente: registro append-only, % recusado', TG_OP; END; $function$
+  SQL
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_row BEFORE DELETE OR UPDATE ON \"autonomia_aceites_de_agente\" FOR EACH ROW EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_truncate BEFORE TRUNCATE ON \"autonomia_aceites_de_agente\" FOR EACH STATEMENT EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
   # no candidate create_trigger statement could be found, creating an adapter-specific one
   execute(<<-SQL)
 CREATE OR REPLACE FUNCTION public.email_reputation_audit_append_only()

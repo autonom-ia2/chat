@@ -1829,6 +1829,7 @@ pt_BR:
         seguro_de_fora: 'O seguro de outra corretora só se lê, guarda ou apaga na tela: abra a pessoa (ou o painel da conversa) › Seguros › Guardar seguro de outra corretora.'
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
+        plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
         comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'
@@ -2310,6 +2311,52 @@ pt_BR:
         sem_resposta: 'O cliente escreveu durante a ligação com %{agente}, e %{agente} não conseguiu responder depois. Responda este cliente por aqui.'
         ferramenta_pedido_incerto: 'Na ligação, %{agente} fez um pedido (%{ferramentas}) e não chegou a confirmação de que deu certo. Confira se o pedido entrou antes de fazer de novo, para não ficar em dobro, e avise o cliente por aqui.'
         ferramenta_sem_retorno: 'Na ligação, %{agente} foi ver uma informação (%{ferramentas}) e a resposta não chegou ao cliente. O cliente está esperando: veja e responda por aqui.'
+    # #3719 PR 2 — a janela antes de confirmar ou parar a cobrança de um agente contratado (decisões 5, 11 e 13). O
+    # texto mostrado é gravado com o toque, como registro do que a pessoa leu.
+    planos_de_agente:
+      formato_data: '%d/%m'
+      formato_hora: '%Hh%M'
+      aceitar:
+        titulo: 'Continuar com %{nome}?'
+        subtitulo: 'Ao tocar em OK, você autoriza a cobrança abaixo.'
+        botao: 'OK, quero continuar'
+        registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}, %{preco} por mês, na conta %{conta}.'
+        preco:
+          titulo: '%{preco} por mês'
+          texto: 'Vem na mesma fatura que você já paga à Hub2You.'
+        quando:
+          dias_gratis:
+            titulo: 'Você paga a partir de %{cobra}'
+            texto: 'Até %{fim_gratis} continua grátis: você não perde nenhum dia. Primeira cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          pausa:
+            titulo: 'Você paga a partir de hoje'
+            texto: '%{nome} volta a atender na hora. Primeira cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          desfazer:
+            titulo: 'Você paga a partir de %{cobra}'
+            texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+        parar:
+          titulo: 'Parar quando quiser'
+          texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
+      parar:
+        titulo: 'Parar a cobrança de %{nome}?'
+        titulo_gratis: 'Parar %{nome} no fim dos dias grátis?'
+        botao: 'Parar a cobrança'
+        botao_gratis: 'Parar em %{atende_ate}'
+        registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}.'
+        ate_gratis:
+          titulo: '%{nome} atende até %{atende_ate}, o último dia grátis'
+          texto: 'Nada é cobrado. Não tem multa.'
+        ate_pago:
+          titulo: '%{nome} atende até %{atende_ate}'
+          texto: 'É o fim do mês que você já pagou. Não tem multa.'
+        depois:
+          titulo: 'Depois, entra em pausa'
+          texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'
+      errors:
+        somente_administrador: 'Só quem administra a conta confirma ou para a cobrança. Peça para essa pessoa.'
+        aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
+        liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
+        nada_a_parar: 'Não há cobrança confirmada para parar.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."
@@ -2322,7 +2369,7 @@ pt_BR:
         cofre_dos_dados_pessoais: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; os dados pessoais da cotação (CPF, placa, CEPs) não podem ser guardados."
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
-        nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."
+        nota: "O agente pronto está em pausa e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para o agente voltar, quem administra a conta toca em \"OK, quero continuar\" na página dele, em Agentes."
       # #3505: o que o agente contratado pergunta, na tela "O que {nome} pergunta" (Contratados::Perguntas).
       perguntas:
         blocos:
