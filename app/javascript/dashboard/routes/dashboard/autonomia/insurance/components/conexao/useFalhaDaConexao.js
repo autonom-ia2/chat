@@ -288,7 +288,9 @@ export const useFalhaDaConexao = () => {
             titulo: nuncaLida
               ? t(`${NS}.SENHA_SO_VE.TITULO_PRIMEIRA`)
               : t(`${NS}.SENHA_SO_VE.TITULO`),
-            texto: t(`${NS}.SENHA_SO_VE.TEXTO`),
+            texto: nuncaLida
+              ? t(`${NS}.SENHA_SO_VE.TEXTO_PRIMEIRA`)
+              : t(`${NS}.SENHA_SO_VE.TEXTO`),
             acao: 'recado',
             recado: nuncaLida
               ? t(`${NS}.SENHA_SO_VE.RECADO_PRIMEIRA`)

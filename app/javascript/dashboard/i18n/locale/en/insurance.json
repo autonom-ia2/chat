@@ -559,7 +559,8 @@
           "TITULO_PRIMEIRA": "Aggilizador didn't accept the brokerage access",
           "TEXTO": "Once the new password is in, Quoting starts working again on its own.",
           "RECADO": "Quotes stopped because Aggilizador no longer accepts the brokerage password. Can you open Quotes and type the new password?",
-          "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?"
+          "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?",
+          "TEXTO_PRIMEIRA": "Once the right username and password are in, Quoting starts working on its own."
         },
         "SO_VE_PRIMEIRA": {
           "TITULO": "Only the person who manages Quotes can connect",

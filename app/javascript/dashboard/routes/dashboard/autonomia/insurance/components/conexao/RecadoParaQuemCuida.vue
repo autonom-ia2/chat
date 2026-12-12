@@ -97,14 +97,14 @@ const aviso = computed(() => {
       >
         {{ t(`${NS}.COPIAR`) }}
       </AgenteBotao>
+      <!-- Sempre na tela, vazio até a cópia: o leitor de tela lê quando o texto muda. -->
       <p
-        v-if="resultado"
         data-recado-copiado
         role="status"
         class="m-0 text-sm"
         :class="resultado === 'COPIADO' ? 'text-n-teal-11' : 'text-n-slate-12'"
       >
-        {{ aviso }}
+        {{ resultado ? aviso : '' }}
       </p>
     </div>
   </div>

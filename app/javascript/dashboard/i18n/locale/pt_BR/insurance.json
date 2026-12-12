@@ -559,7 +559,8 @@
           "TITULO_PRIMEIRA": "O Aggilizador não aceitou o acesso da corretora",
           "TEXTO": "Quando a senha nova entrar, a Cotação volta a funcionar sozinha.",
           "RECADO": "A Cotação parou porque o Aggilizador não aceita mais a senha da corretora. Pode entrar em Cotação e digitar a senha nova?",
-          "RECADO_PRIMEIRA": "O Aggilizador não aceitou o usuário e a senha digitados na Cotação. Pode conferir e digitar de novo?"
+          "RECADO_PRIMEIRA": "O Aggilizador não aceitou o usuário e a senha digitados na Cotação. Pode conferir e digitar de novo?",
+          "TEXTO_PRIMEIRA": "Quando o usuário e a senha certos entrarem, a Cotação começa a funcionar sozinha."
         },
         "SO_VE_PRIMEIRA": {
           "TITULO": "Só quem cuida da Cotação pode conectar",
