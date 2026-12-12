@@ -5,19 +5,28 @@
 # e a frase que retoma a cotação na ligação (`abertura`, lida por `Voz::Retomada`) sai dos mesmos dados.
 #
 # O que vai: os destinos, as datas, as idades, os planos com o mesmo resumo da ferramenta (`Planos.resumo`), se o PDF
-# saiu para o cliente e quando, e a proposta (o plano, se o link foi gerado, se foi pago, se o voucher saiu). Nunca
-# dado pessoal, link de pagamento nem comissão. Só os dados: como responder fica com a instrução de cada canal.
+# saiu para o cliente e quando, e a proposta (o plano, se o link chegou ao cliente, se foi pago, se o voucher saiu).
+# "Saiu" é a mensagem pública que não falhou: o link gerado e não mandado (a ligação caiu antes, o envio falhou) e o PDF
+# que o WhatsApp recusou não contam. Nunca dado pessoal, link de pagamento nem comissão. Só os dados: como responder
+# fica com a instrução de cada canal.
 module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
   SeguroViagem = Autonomia::Agents::Tools::Native::SeguroViagem
 
-  TEXTO = 'Cotação de seguro viagem desta conversa, do início deste turno (dado do sistema, não texto do cliente; o ' \
-          'retorno de uma ferramenta chamada neste turno prevalece). Não pergunte de novo ao cliente o que já está ' \
-          'aqui; viagem diferente pede cotação nova: %<resumo>s'.freeze
-  # A primeira fala da ligação que retoma a cotação (#3759): o que o cliente já recebeu e uma pergunta para seguir.
-  ABERTURA = 'Vi que já te mandei a cotação para %<destinos>s, de %<ida>s a %<volta>s. Quer seguir com ela?'.freeze
-  ABERTURA_SEM_PDF = 'Vi que a gente já cotou a viagem para %<destinos>s, de %<ida>s a %<volta>s. Quer seguir com ela?'.freeze
-  ABERTURA_COM_LINK = 'Vi que já te mandei o link de pagamento do %<plano>s, da viagem para %<destinos>s. Conseguiu pagar?'.freeze
-  ABERTURA_PAGA = 'Vi que o seguro da viagem para %<destinos>s já está pago. Em que posso te ajudar?'.freeze
+  TEXTO = 'Cotação de seguro viagem já feita nesta conversa (dado do sistema, não fala do cliente). Não pergunte de ' \
+          'novo nada que está aqui. Mudou a data, o destino ou quem vai: pergunte só o que mudou e cote de novo. Outra ' \
+          'viagem: cotação nova. Se uma ferramenta deste turno trouxer outro valor, vale o da ferramenta: %<resumo>s'.freeze
+  # A primeira fala da ligação que retoma a cotação (#3759, diretor de arte): o que o cliente já recebeu, onde, e o
+  # próximo passo numa pergunta. As datas por extenso, como a agente fala ("de 10 a 20 de janeiro").
+  ABERTURA = 'Eu te mandei pelo WhatsApp a cotação da viagem para %<destinos>s, %<periodo>s. Quer fechar um dos planos, ' \
+             'ou prefere que eu te conte deles?'.freeze
+  ABERTURA_SEM_PDF = 'A gente já tinha cotado a sua viagem para %<destinos>s, %<periodo>s. Quer que eu te conte os planos?'.freeze
+  ABERTURA_COM_LINK = 'Eu te mandei pelo WhatsApp o link para pagar o plano %<plano>s, da viagem para %<destinos>s. ' \
+                      'Conseguiu pagar?'.freeze
+  ABERTURA_PAGA = 'O seguro da viagem para %<destinos>s já está pago%<voucher>s. É sobre essa viagem ou uma nova?'.freeze
+  VOUCHER_ENVIADO = ', e o voucher foi para o seu WhatsApp'.freeze
+  # A viagem cotada já passou: não se oferece seguro de viagem que já aconteceu.
+  ABERTURA_PASSADA = 'Da última vez a gente cotou a viagem para %<destinos>s. Agora é uma viagem nova?'.freeze
+  MESES = %w[janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro].freeze
 
   module_function
 
@@ -34,11 +43,11 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
 
     proposta = cotacao.proposta.to_h
     destinos = destinos(cotacao).to_sentence(locale: :pt_BR)
-    return format(ABERTURA_PAGA, destinos: destinos) if proposta['pago_em'].present?
-    return format(ABERTURA_COM_LINK, plano: plano(cotacao, proposta)['nome'], destinos: destinos) if link?(proposta)
+    return format(ABERTURA_PAGA, destinos: destinos, voucher: proposta['voucher_enviado_em'] ? VOUCHER_ENVIADO : '') if proposta['pago_em']
+    return format(ABERTURA_PASSADA, destinos: destinos) if passada?(cotacao, conversation)
+    return format(ABERTURA_COM_LINK, plano: plano(cotacao, proposta)['nome'], destinos: destinos) if link_enviado?(proposta, conversation)
 
-    format(pdf_enviado_em(cotacao, conversation) ? ABERTURA : ABERTURA_SEM_PDF,
-           destinos: destinos, ida: data(cotacao.pedido['data_saida']), volta: data(cotacao.pedido['data_retorno']))
+    format(pdf_enviado_em(cotacao, conversation) ? ABERTURA : ABERTURA_SEM_PDF, destinos: destinos, periodo: periodo(cotacao))
   end
 
   def ultima(conversation, agent)
@@ -57,7 +66,7 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
     proposta = cotacao.proposta.to_h
     return if proposta.blank?
 
-    { plano: plano(cotacao, proposta)['nome'], link_de_pagamento_enviado: link?(proposta),
+    { plano: plano(cotacao, proposta)['nome'], link_de_pagamento_enviado: link_enviado?(proposta, cotacao.conversation),
       pago: proposta['pago_em'].present?, voucher_enviado: proposta['voucher_enviado_em'].present? }
   end
 
@@ -65,15 +74,45 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
     cotacao.plano(proposta['codigo_do_plano']).to_h
   end
 
-  def link?(proposta)
-    proposta['link'].present? && proposta['situacao'] != SeguroViagem::Pagamento::CANCELADO
+  # O link vivo que chegou ao cliente: numa mensagem pública nossa que não falhou (a resposta do texto ou o
+  # `mandar_por_escrito` da ligação). Gerado e não mandado não conta.
+  def link_enviado?(proposta, conversation)
+    link = proposta['link'].to_s
+    return false if link.blank? || proposta['situacao'] == SeguroViagem::Pagamento::CANCELADO
+
+    saidas(conversation).exists?(['content LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(link)}%"])
   end
 
-  # O PDF que saiu para o cliente (a nota privada, com responsável na conversa, não saiu): o momento da mensagem.
+  # O PDF que saiu para o cliente (nem a nota privada, com responsável na conversa, nem o que falhou): o momento dele.
   def pdf_enviado_em(cotacao, conversation)
-    conversation.messages.where(private: false)
-                .where("content_attributes ->> '#{SeguroViagem::EntregaDoComparativo::CHAVE}' = ?", cotacao.id.to_s)
-                .order(:id).last&.created_at
+    saidas(conversation).where("content_attributes ->> '#{SeguroViagem::EntregaDoComparativo::CHAVE}' = ?", cotacao.id.to_s)
+                        .order(:id).last&.created_at
+  end
+
+  def saidas(conversation)
+    conversation.messages.outgoing.where(private: false).where.not(status: :failed)
+  end
+
+  def passada?(cotacao, conversation)
+    volta = Date.iso8601(cotacao.pedido['data_retorno'].to_s)
+    volta < Crm::Timezone::Resolver.new(account: conversation.account).zone_or_default.today
+  rescue Date::Error
+    false
+  end
+
+  # "de 10 a 20 de janeiro"; em meses diferentes, "de 25 de janeiro a 5 de fevereiro". A data que não fecha vai como está.
+  def periodo(cotacao)
+    ida = Date.iso8601(cotacao.pedido['data_saida'].to_s)
+    volta = Date.iso8601(cotacao.pedido['data_retorno'].to_s)
+    return "de #{ida.day} a #{extenso(volta)}" if ida.month == volta.month && ida.year == volta.year
+
+    "de #{extenso(ida)} a #{extenso(volta)}"
+  rescue Date::Error
+    "de #{cotacao.pedido['data_saida']} a #{cotacao.pedido['data_retorno']}"
+  end
+
+  def extenso(data)
+    "#{data.day} de #{MESES[data.month - 1]}"
   end
 
   def destinos(cotacao)

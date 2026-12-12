@@ -27,9 +27,10 @@ RSpec.describe Autonomia::Agents::Voz::Retomada do
   it 'a cena da call 7: com a cotação por escrito, a ligação traz os dados e começa retomando por ela', :aggregate_failures do
     cotar!
 
-    expect(bloco).to include('Cotação de seguro viagem desta conversa', '"Portugal"', '"10/01"', '"20/01"')
-    expect(bloco).to include('Primeira resposta desta ligação: comece por esta frase',
-                             '"Vi que já te mandei a cotação para Portugal, de 10/01 a 20/01. Quer seguir com ela?"',
+    expect(bloco).to include('Cotação de seguro viagem já feita nesta conversa', '"Portugal"', '"10/01"', '"20/01"')
+    expect(bloco).to include('Se o cliente já disse o que quer', 'responda isso primeiro',
+                             'Se ele só cumprimentou ou pediu "uma cotação", comece por esta frase',
+                             '"Eu te mandei pelo WhatsApp a cotação da viagem para Portugal, de 10 a 20 de janeiro.',
                              'Não pergunte de novo o que está na cotação')
   end
 
@@ -41,7 +42,7 @@ RSpec.describe Autonomia::Agents::Voz::Retomada do
     memoria = Autonomia::Agents::Voz::Instrucao.memoria(bia, conversa)
 
     expect(memoria.first).to eq('o que ele contou antes')
-    expect(memoria.last).to include('Vi que já te mandei a cotação para Portugal')
+    expect(memoria.last).to include('Eu te mandei pelo WhatsApp a cotação da viagem para Portugal')
   end
 
   it 'sem cotação, com ligação anterior em que conversaram, retoma pelo combinado; a que ninguém atendeu não conta', :aggregate_failures do

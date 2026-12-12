@@ -22,39 +22,50 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     )
   end
 
-  def pdf!(privada: false)
+  def pdf!(privada: false, status: :sent)
     chave = Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo::CHAVE
     create(:message, conversation: conversa, account: account, inbox: conversa.inbox, message_type: :outgoing, content: nil,
-                     private: privada, content_attributes: { chave => cotacao.id })
+                     private: privada, status: status, content_attributes: { chave => cotacao.id })
+  end
+
+  def escrever!(texto, status: :sent)
+    create(:message, conversation: conversa, account: account, inbox: conversa.inbox, message_type: :outgoing, content: texto,
+                     status: status)
   end
 
   def dados
-    JSON.parse(described_class.texto(conversation: conversa, agent: bia).split(': ', 2).last)
+    JSON.parse(described_class.texto(conversation: conversa, agent: bia).split('vale o da ferramenta: ', 2).last)
   end
 
   it 'leva destino, datas, idades e planos com preço, sem dado pessoal nem link', :aggregate_failures do
     texto = described_class.texto(conversation: conversa, agent: bia)
 
-    expect(texto).to start_with('Cotação de seguro viagem desta conversa')
-    expect(texto).to include('Não pergunte de novo ao cliente o que já está aqui')
+    expect(texto).to start_with('Cotação de seguro viagem já feita nesta conversa')
+    expect(texto).to include('Não pergunte de novo nada que está aqui', 'Mudou a data, o destino ou quem vai')
     expect(dados).to include('destinos' => ['Portugal'], 'ida' => '10/01', 'volta' => '20/01', 'idades' => [50, 48],
                              'pdf_enviado_ao_cliente' => false)
     expect(dados['planos'].first).to include('codigo' => 'P1', 'nome' => 'Plus')
     expect(dados).not_to have_key('proposta')
   end
 
-  it 'diz quando o PDF saiu para o cliente; a nota privada não conta', :aggregate_failures do
+  it 'diz quando o PDF saiu para o cliente; a nota privada e o que falhou não contam', :aggregate_failures do
     pdf!(privada: true)
+    pdf!(status: :failed)
     expect(dados['pdf_enviado_ao_cliente']).to be(false)
 
-    pdf!
-    expect(dados['pdf_enviado_ao_cliente']).to match(%r{\A\d{2}/\d{2} \d{2}:\d{2}\z})
+    enviado = pdf!
+    fuso = Crm::Timezone::Resolver.new(account: account).zone_or_default
+    expect(dados['pdf_enviado_ao_cliente']).to eq(enviado.created_at.in_time_zone(fuso).strftime('%d/%m %H:%M'))
   end
 
-  it 'a proposta vai sem o link: o plano, se o link saiu, se foi pago e se o voucher saiu' do
+  it 'a proposta vai sem o link: o plano, se o link chegou ao cliente, se foi pago e se o voucher saiu', :aggregate_failures do
     cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x', 'gerada_em' => Time.current.iso8601 })
+    # Gerado e não mandado (a ligação caiu antes), ou o envio falhou: não chegou.
+    escrever!('O link: https://pagamento.exemplo/x', status: :failed)
+    expect(dados['proposta']).to eq('plano' => 'Plus', 'link_de_pagamento_enviado' => false, 'pago' => false, 'voucher_enviado' => false)
 
-    expect(dados['proposta']).to eq('plano' => 'Plus', 'link_de_pagamento_enviado' => true, 'pago' => false, 'voucher_enviado' => false)
+    escrever!('Pronto! O link para pagar: https://pagamento.exemplo/x')
+    expect(dados['proposta']).to include('link_de_pagamento_enviado' => true)
     expect(described_class.texto(conversation: conversa, agent: bia)).not_to include('pagamento.exemplo')
   end
 
@@ -62,17 +73,33 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     def abertura = described_class.abertura(conversation: conversa, agent: bia)
 
     it 'com o PDF enviado, retoma pela cotação mandada; sem ele, pela cotação feita', :aggregate_failures do
-      expect(abertura).to eq('Vi que a gente já cotou a viagem para Portugal, de 10/01 a 20/01. Quer seguir com ela?')
+      expect(abertura).to eq('A gente já tinha cotado a sua viagem para Portugal, de 10 a 20 de janeiro. Quer que eu te conte os planos?')
       pdf!
-      expect(abertura).to eq('Vi que já te mandei a cotação para Portugal, de 10/01 a 20/01. Quer seguir com ela?')
+      expect(abertura).to eq('Eu te mandei pelo WhatsApp a cotação da viagem para Portugal, de 10 a 20 de janeiro. Quer fechar ' \
+                             'um dos planos, ou prefere que eu te conte deles?')
     end
 
-    it 'com o link gerado, retoma pelo pagamento; pago, não oferece de novo', :aggregate_failures do
+    it 'em meses diferentes, os dois meses por extenso' do
+      cotacao.update!(pedido: cotacao.pedido.merge('data_saida' => '2027-01-25', 'data_retorno' => '2027-02-05'))
+      expect(abertura).to include('de 25 de janeiro a 5 de fevereiro')
+    end
+
+    it 'com o link que chegou ao cliente, retoma pelo pagamento; pago, pergunta se é essa viagem ou outra', :aggregate_failures do
       cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x' })
-      expect(abertura).to eq('Vi que já te mandei o link de pagamento do Plus, da viagem para Portugal. Conseguiu pagar?')
+      expect(abertura).to start_with('A gente já tinha cotado')
+      escrever!('O link para pagar: https://pagamento.exemplo/x')
+      expect(abertura).to eq('Eu te mandei pelo WhatsApp o link para pagar o plano Plus, da viagem para Portugal. Conseguiu pagar?')
 
       cotacao.update!(proposta: cotacao.proposta.merge('pago_em' => Time.current.iso8601))
-      expect(abertura).to eq('Vi que o seguro da viagem para Portugal já está pago. Em que posso te ajudar?')
+      expect(abertura).to eq('O seguro da viagem para Portugal já está pago. É sobre essa viagem ou uma nova?')
+      cotacao.update!(proposta: cotacao.proposta.merge('voucher_enviado_em' => Time.current.iso8601))
+      expect(abertura).to eq('O seguro da viagem para Portugal já está pago, e o voucher foi para o seu WhatsApp. É sobre essa ' \
+                             'viagem ou uma nova?')
+    end
+
+    it 'a viagem que já passou não é oferecida de novo' do
+      cotacao.update!(pedido: cotacao.pedido.merge('data_saida' => 20.days.ago.to_date.iso8601, 'data_retorno' => 10.days.ago.to_date.iso8601))
+      expect(abertura).to eq('Da última vez a gente cotou a viagem para Portugal. Agora é uma viagem nova?')
     end
 
     it 'sem cotação deste agente na conversa, nada', :aggregate_failures do

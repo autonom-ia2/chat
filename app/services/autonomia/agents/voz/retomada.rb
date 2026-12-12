@@ -10,12 +10,18 @@
 # A saudação gravada não muda (cache do clipe e prazo de atender): a retomada vem na primeira resposta, depois que a
 # pessoa fala.
 module Autonomia::Agents::Voz::Retomada
-  COM_FRASE = 'Primeira resposta desta ligação: comece por esta frase, ajustada ao que o cliente disser, e siga dali: ' \
-              '"%<frase>s" Não pergunte de novo o que está na cotação. Se ele quiser outra viagem, aí sim cote de novo.'.freeze
-  COM_COTACAO = 'Primeira resposta desta ligação: retome a cotação acima numa frase sua, dizendo o que ele já recebeu, e ' \
-                'siga dali. Não pergunte de novo o que está nela.'.freeze
+  # Diretor de arte: a frase pronta não passa na frente do que o cliente já disse.
+  COM_FRASE = 'Primeira resposta desta ligação. Se o cliente já disse o que quer (uma dúvida sobre o plano, o pagamento, ' \
+              'outra viagem), responda isso primeiro, de um jeito que mostre que você lembra da cotação. Se ele só ' \
+              'cumprimentou ou pediu "uma cotação", comece por esta frase, com as suas palavras: "%<frase>s" Não pergunte ' \
+              'de novo o que está na cotação. Mudou a data, o destino ou quem vai: pergunte só o que mudou e cote de novo. ' \
+              'Outra viagem: cote do zero, mas confirme o que já sabe ("são vocês dois de novo?") em vez de perguntar.'.freeze
+  COM_COTACAO = 'Primeira resposta desta ligação. Se o cliente já disse o que quer, responda isso primeiro, mostrando que ' \
+                'você lembra da cotação acima. Se não, retome a cotação numa frase sua, dizendo o que ele já recebeu e ' \
+                'onde (o WhatsApp), e siga dali. Não pergunte de novo o que está nela.'.freeze
   COM_LIGACAO = 'Primeira resposta desta ligação: vocês já se falaram por telefone nesta conversa. Retome pelo que ficou ' \
-                'combinado (no bloco das ligações), numa frase sua, e siga dali. Não pergunte de novo o que já foi dito.'.freeze
+                'combinado (no bloco das ligações), numa frase sua, e siga dali. Não pergunte de novo o que já foi dito. ' \
+                'Se o combinado já aconteceu ou ele ligou por outro assunto, vá direto ao assunto dele.'.freeze
   JANELA = 10
 
   module_function
