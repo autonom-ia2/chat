@@ -959,6 +959,7 @@ const CAMPO = CLASSE_DO_CAMPO;
           :key="produto.product"
           :produto="produto"
           :rotulo="rotulo(produto)"
+          :parado="parado"
         />
       </ul>
       <ProdutosVazios />

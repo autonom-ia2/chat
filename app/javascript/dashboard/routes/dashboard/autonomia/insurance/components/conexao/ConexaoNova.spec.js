@@ -930,18 +930,27 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
   it('senha recusada com uma seguradora recusando também: a senha vence, sem o alerta da seguradora', async () => {
     // Sem agente cotando, o alerta da seguradora ficaria no corpo (não no topo): é ali que a senha tem de vencer.
     api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
-    api.getConnection.mockResolvedValue({
-      data: {
-        payload: recusada({
-          insurers_pending_auth: {
-            codes: ['darwin'],
-            names: ['Darwin'],
-            by_code: { darwin: 'Darwin' },
-            observed_at: '2026-12-09T22:34:00Z',
-          },
-        }),
+    const conexao = recusada({
+      insurers_pending_auth: {
+        codes: ['darwin'],
+        names: ['Darwin'],
+        by_code: { darwin: 'Darwin' },
+        observed_at: '2026-12-09T22:34:00Z',
       },
     });
+    conexao.capabilities.products = [
+      {
+        product: 'auto',
+        label: 'Automóvel',
+        enabled: true,
+        insurers: [
+          ...seguradoras(2),
+          { code: 'darwin', name: 'Darwin', enabled: true },
+        ],
+      },
+      { product: 'vida', label: 'Vida', enabled: true, insurers: [] },
+    ];
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
     await montar();
 
     expect(wrapper.find('[data-senha-recusada]').exists()).toBe(true);
@@ -949,6 +958,9 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(wrapper.find('[data-recusa]').exists()).toBe(false);
     expect(wrapper.find('[data-conferir-agora]').exists()).toBe(false);
     expect(wrapper.find('[data-lista-parada]').exists()).toBe(true);
+    // Os cartões também: nem seguradora recusando nem produto sem seguradora viram alerta com a senha parada.
+    expect(wrapper.findAll('[data-produto]').length).toBe(2);
+    expect(wrapper.find('[data-alerta]').exists()).toBe(false);
   });
 
   it('sem `fora_desde` (antes do #3738): a tela não inventa a hora', async () => {
