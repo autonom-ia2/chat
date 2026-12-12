@@ -822,6 +822,10 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-erro-ao-trocar]').exists()).toBe(true);
+    // Um problema por vez: a caixa do erro toma o lugar da explicação da recusa.
+    expect(
+      wrapper.get('[data-senha-recusada]').find('p[role="alert"]').exists()
+    ).toBe(false);
     expect(wrapper.get('[data-campo-senha-nova]').element.value).toBe('nova');
     expect(wrapper.get('[data-senha-recusada]').attributes('data-nivel')).toBe(
       'mudou'
@@ -910,6 +914,38 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await wrapper.get('[data-ja-conferi]').trigger('click');
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(true);
     expect(wrapper.find('[data-aviso-bloqueio]').exists()).toBe(true);
+    // Liberado, a recusa vira instrução: sem a caixa vermelha de alerta.
+    const recusa = wrapper.get('[data-recusa-primeira]');
+    expect(recusa.attributes('data-liberado')).toBe('sim');
+    expect(recusa.attributes('role')).toBeUndefined();
+  });
+
+  it('primeira conexão recusada: "Trocar o usuário" abre com o usuário digitado nesta visita, para corrigir', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: nuncaConectou() },
+    });
+    api.connect.mockResolvedValue({
+      data: {
+        payload: recusada({
+          last_capability_scan_at: null,
+          capabilities: [],
+          username_hint: 'co*************@x.com',
+        }),
+      },
+    });
+    await montar();
+
+    await wrapper.get('[data-campo-usuario]').setValue('corretora@x.com');
+    await wrapper.get('[data-campo-senha]').setValue('errada');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(true);
+    expect(wrapper.find('[data-usuario-guardado]').exists()).toBe(true);
+    await wrapper.get('[data-usuario-mudou]').trigger('click');
+    expect(wrapper.get('[data-campo-usuario]').element.value).toBe(
+      'corretora@x.com'
+    );
   });
 
   it('nunca leu, o usuário também estava errado: "Trocar o usuário" abre o campo e manda os dois', async () => {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, useId, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
@@ -8,7 +8,6 @@ import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import { quando } from './quando';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { usePedirAjuda } from './usePedirAjuda';
-import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 2 — o destaque do topo quando o Aggilizador parou de aceitar a senha de uma conexão que já cotava. Diz o
 // que aconteceu e desde quando, com o campo da senha nova já aberto: a resposta fica a um toque. Três níveis
@@ -25,22 +24,20 @@ const base = `senha-nova-${useId()}`;
 const pedirAjuda = usePedirAjuda();
 
 const {
-  conexao,
   nivelDaSenha,
   recusas,
+  recusadasNaVisita,
   foraDesde,
   enviando,
   erroAoTrocar,
+  usuarioDigitado,
+  usuarioMostrado,
   trocarSenha,
 } = useConexaoDaCotacao();
 
 const terceira = computed(() => nivelDaSenha.value === 'terceira');
 // Aberto já na recusa: quem chega aqui quer digitar a senha nova. Na 3ª, fechado até "Já testei no Aggilizador".
 const aberto = ref(!terceira.value);
-// Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".
-watch(recusas, () => {
-  aberto.value = !terceira.value;
-});
 
 const senha = ref('');
 const usuario = ref('');
@@ -55,6 +52,7 @@ const mostrarErro = computed(
 );
 
 const raiz = ref(null);
+const tituloEl = ref(null);
 const campoSenha = ref(null);
 const campoUsuario = ref(null);
 // O foco vai para onde a pessoa vai agir: quem usa teclado ou leitor de tela não volta ao começo da página, e no
@@ -64,6 +62,17 @@ const focar = async alvo => {
   if (typeof alvo === 'string') raiz.value?.querySelector(alvo)?.focus();
   else alvo.value?.focus();
 };
+
+// Voltou de uma recusa desta visita (o "Conferindo" deu lugar a esta tela): o foco vai para o título, que diz o que
+// houve. No campo, não: no celular o teclado subiria por cima do aviso.
+onMounted(() => {
+  if (recusadasNaVisita.value > 0) focar(tituloEl);
+});
+// Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".
+watch(recusas, () => {
+  aberto.value = !terceira.value;
+  focar(tituloEl);
+});
 
 const desde = computed(() =>
   foraDesde.value
@@ -93,11 +102,9 @@ const texto = computed(() => {
 });
 
 // A próxima recusa trava o formulário: na 2ª, e depois do "Já testei" na 3ª.
-const avisoDeBloqueio = computed(() => {
-  if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.AVISO`);
-  if (terceira.value) return t(`${NS}.SENHA.TERCEIRA.AVISO`);
-  return '';
-});
+const avisoDeBloqueio = computed(() =>
+  nivelDaSenha.value === 'mudou' ? '' : t(`${NS}.SENHA.AVISO_BLOQUEIO`)
+);
 
 const abrir = () => {
   aberto.value = true;
@@ -112,8 +119,10 @@ const cancelar = () => {
   enviosFalhos.value = 0;
   focar('[data-digitar-senha]');
 };
+// O campo abre com o usuário digitado nesta visita, para a pessoa corrigir em vez de redigitar.
 const usuarioMudou = () => {
   trocarUsuario.value = true;
+  usuario.value = usuarioDigitado.value;
   focar(campoUsuario);
 };
 const usuarioMesmo = () => {
@@ -164,11 +173,49 @@ const CAMPO = CLASSE_DO_CAMPO;
       <span class="i-lucide-key-round size-5" />
     </span>
     <div class="flex flex-col flex-1 gap-2 min-w-0">
-      <h2 :id="`${base}-titulo`" class="m-0 text-base font-semibold">
+      <h2
+        :id="`${base}-titulo`"
+        ref="tituloEl"
+        tabindex="-1"
+        class="m-0 text-base font-semibold focus:outline-none"
+      >
         {{ titulo }}
       </h2>
-      <!-- Só a explicação é lida como alerta; o título e o formulário, não. -->
-      <p role="alert" class="m-0 text-sm text-n-slate-11">{{ texto }}</p>
+      <!-- Um problema por vez: se o envio não voltou, a caixa do erro toma o lugar da explicação (o título fica). Só
+        a explicação ou o erro são lidos como alerta; o título e o formulário, não. -->
+      <div
+        v-if="mostrarErro"
+        data-erro-ao-trocar
+        role="alert"
+        class="flex items-start w-full max-w-xl gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
+      >
+        <span
+          aria-hidden="true"
+          class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
+        />
+        <div class="flex flex-col items-start gap-1 min-w-0">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{ t(`${NS}.SENHA.FORM.ERRO.TITULO`) }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-12">
+            {{ t(`${NS}.SENHA.FORM.ERRO.TEXTO`) }}
+          </p>
+          <!-- Na 2ª vez, o suporte como link: o botão principal continua à vista no celular. -->
+          <button
+            v-if="enviosFalhos > 1"
+            type="button"
+            data-erro-de-novo
+            data-pedir-ajuda
+            class="p-0 text-sm font-medium text-left bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="pedirAjuda"
+          >
+            {{ t(`${NS}.FORM.ERRO.AJUDA`) }}
+          </button>
+        </div>
+      </div>
+      <p v-else role="alert" class="m-0 text-sm text-n-slate-11">
+        {{ texto }}
+      </p>
 
       <form
         v-if="aberto"
@@ -180,51 +227,26 @@ const CAMPO = CLASSE_DO_CAMPO;
       >
         <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
 
-        <div
-          v-if="mostrarErro"
-          data-erro-ao-trocar
-          role="alert"
-          class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
-        >
-          <span
-            aria-hidden="true"
-            class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
-          />
-          <div class="flex flex-col gap-1 min-w-0">
-            <p class="m-0 text-base font-semibold text-n-slate-12">
-              {{ t(`${NS}.SENHA.FORM.ERRO.TITULO`) }}
-            </p>
-            <p class="m-0 text-sm text-n-slate-12">
-              {{ t(`${NS}.SENHA.FORM.ERRO.TEXTO`) }}
-            </p>
-            <div
-              v-if="enviosFalhos > 1"
-              data-erro-de-novo
-              class="flex flex-col items-start gap-2 mt-1"
-            >
-              <p class="m-0 text-sm text-n-slate-12">
-                {{ t(`${NS}.FORM.ERRO.DE_NOVO`) }}
-              </p>
-              <AgenteBotao
-                data-pedir-ajuda
-                variante="contorno"
-                tamanho="lg"
-                @click="pedirAjuda"
-              >
-                {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-              </AgenteBotao>
-            </div>
-          </div>
-        </div>
-
         <!-- O usuário vem antes da senha, como em todo login. -->
         <div v-if="trocarUsuario" class="flex flex-col gap-1">
-          <label
-            :for="`${base}-usuario`"
-            class="text-sm font-medium text-n-slate-12"
-          >
-            {{ t(`${NS}.SENHA.FORM.USUARIO`) }}
-          </label>
+          <!-- "O usuário é o mesmo" fica na linha do rótulo: entre os campos, parecia rótulo do campo de baixo. -->
+          <div class="flex flex-wrap items-center justify-between gap-x-3">
+            <label
+              :for="`${base}-usuario`"
+              class="text-sm font-medium text-n-slate-12"
+            >
+              {{ t(`${NS}.FORM.USUARIO`) }}
+            </label>
+            <button
+              type="button"
+              data-usuario-mesmo
+              class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              :disabled="enviando"
+              @click="usuarioMesmo"
+            >
+              {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+            </button>
+          </div>
           <input
             :id="`${base}-usuario`"
             ref="campoUsuario"
@@ -248,25 +270,16 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.SENHA.FORM.FALTA_USUARIO`)"
           />
-          <button
-            type="button"
-            data-usuario-mesmo
-            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            :disabled="enviando"
-            @click="usuarioMesmo"
-          >
-            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
-          </button>
         </div>
         <div v-else class="flex flex-wrap items-center gap-x-3">
           <span
-            v-if="conexao.username_hint"
+            v-if="usuarioMostrado"
             data-mesmo-usuario
             class="text-sm text-n-slate-12"
           >
             {{
               t(`${NS}.SENHA.FORM.MESMO_USUARIO`, {
-                usuario: usuarioCurto(conexao.username_hint),
+                usuario: usuarioMostrado,
               })
             }}
           </span>
@@ -361,7 +374,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             aria-hidden="true"
             class="i-lucide-lock size-4 mt-0.5 shrink-0 text-n-slate-11"
           />
-          {{ t(`${NS}.SENHA.FORM.COFRE`) }}
+          {{ t(`${NS}.FORM.COFRE`) }}
         </p>
       </form>
 

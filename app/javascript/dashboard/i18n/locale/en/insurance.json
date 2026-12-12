@@ -294,12 +294,12 @@
         "FALTA_SENHA": "Enter the Aggilizador password.",
         "CONECTAR": "Connect Aggilizador",
         "CONECTANDO": "Connecting…",
-        "COFRE": "The password is kept in a vault. It won't show again, neither on this screen nor in conversations.",
+        "COFRE": "The password is kept in a vault and won't show again.",
         "NAO_SABE": "Don't know the password? Whoever handles Aggilizador at your brokerage does.",
         "ERRO": {
           "TITULO": "Couldn't confirm the connection right now",
           "TEXTO": "We didn't get the answer in time. What you typed is still here: tap Connect Aggilizador again.",
-          "DE_NOVO": "Still not working?"
+          "AJUDA": "Still not working? Ask support for help"
         }
       },
       "DEPOIS": {
@@ -372,27 +372,23 @@
         },
         "DE_NOVO": {
           "TITULO": "Aggilizador did not accept this password either",
-          "TEXTO": "Before trying again, sign in to Aggilizador itself with it. If it works there, type it here the same way.",
-          "AVISO": "One more wrong password and we stop trying, so Aggilizador does not lock the brokerage out."
+          "TEXTO": "Before trying again, sign in to Aggilizador itself with it. If it works there, type it here the same way."
         },
         "TERCEIRA": {
           "TITULO": "Aggilizador refused the last 3 passwords",
-          "TEXTO": "We stopped trying from here so Aggilizador does not lock the brokerage out. Sign in to Aggilizador itself with the password. If it does not work there either, support can help.",
-          "BOTAO": "I tested it on Aggilizador",
-          "AVISO": "If Aggilizador rejects this one too, we stop trying again so it does not lock the brokerage out."
+          "TEXTO": "We stopped so Aggilizador does not lock the brokerage out. Sign in to Aggilizador with the password. If it does not work, support can help.",
+          "BOTAO": "I tested it on Aggilizador"
         },
         "FORM": {
           "TITULO": "Type the new Aggilizador password",
           "MESMO_USUARIO": "Username: {usuario}",
           "SENHA": "New password",
           "USUARIO_MUDOU": "Change the username",
-          "USUARIO": "New Aggilizador user",
           "FALTA_SENHA": "Type the new password.",
           "FALTA_USUARIO": "Type the new user.",
           "SALVAR": "Save and check",
           "SALVANDO": "Checking…",
           "CANCELAR": "Cancel",
-          "COFRE": "The password is kept in a vault and won't show again.",
           "ERRO": {
             "TITULO": "We could not confirm the password right now",
             "TEXTO": "The answer did not arrive in time. The password you typed is still here: tap Save and check again."
@@ -406,7 +402,10 @@
         },
         "PRIMEIRA": {
           "TITULO": "Aggilizador didn't accept this user and password",
-          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type them again."
+          "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type them again.",
+          "DE_NOVO_TITULO": "Aggilizador did not accept this access either",
+          "DE_NOVO_TEXTO": "Before trying again, sign in to Aggilizador itself with this username and password. If it works there, type them here the same way.",
+          "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts"
         },
         "DICAS": {
           "TITULO": "Quick tips",
@@ -431,7 +430,8 @@
           "TEXTO": "The same one you just signed in with there.",
           "TITULO_ACESSO": "Type the access that worked on Aggilizador",
           "TEXTO_ACESSO": "The same username and password you just signed in with there."
-        }
+        },
+        "AVISO_BLOQUEIO": "If Aggilizador rejects one more, we stop trying so it does not lock the brokerage out."
       }
     }
   }

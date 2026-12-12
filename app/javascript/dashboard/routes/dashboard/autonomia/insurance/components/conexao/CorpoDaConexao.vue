@@ -37,6 +37,8 @@ const {
   erroAoConectar,
   conferirFalhou,
   erroAoTrocar,
+  usuarioDigitado,
+  usuarioMostrado,
   nivelDaSenha,
   recusas,
   foraDesde,
@@ -79,7 +81,7 @@ const mexeu = campo => {
 // "Trocar o usuário", e o campo só aparece ao tocar (o mascarado dentro do campo parecia já preenchido).
 const senhaPrimeira = computed(() => tela.value === 'senha_primeira');
 const usuarioGuardado = computed(
-  () => senhaPrimeira.value && Boolean(conexao.value.username_hint)
+  () => senhaPrimeira.value && Boolean(usuarioMostrado.value)
 );
 const trocarUsuario = ref(false);
 const pedeUsuario = computed(
@@ -97,25 +99,40 @@ const travado = computed(
     nivelDaSenha.value === 'terceira' &&
     !conferiuNoAggilizador.value
 );
+// Depois do "Já testei", a recusa vira instrução ("digite o acesso que funcionou"): sem a caixa vermelha, que para
+// essa pessoa quer dizer "deu errado de novo".
+const liberado = computed(
+  () =>
+    senhaPrimeira.value &&
+    nivelDaSenha.value === 'terceira' &&
+    conferiuNoAggilizador.value
+);
+// Na primeira conexão o erro pode estar no usuário, não só na senha: os textos falam do acesso.
 const avisoDaRecusa = computed(() => {
-  // Depois do "Já testei", o texto diz o que fazer agora, não mais "paramos de tentar".
-  if (nivelDaSenha.value === 'terceira' && conferiuNoAggilizador.value)
+  const S = `${NS}.SENHA`;
+  if (liberado.value)
     return {
-      titulo: t(`${NS}.SENHA.LIBERADO.TITULO_ACESSO`),
-      texto: t(`${NS}.SENHA.LIBERADO.TEXTO_ACESSO`),
+      titulo: t(`${S}.LIBERADO.TITULO_ACESSO`),
+      texto: t(`${S}.LIBERADO.TEXTO_ACESSO`),
     };
-  const nivel = { mudou: 'PRIMEIRA', de_novo: 'DE_NOVO', terceira: 'TERCEIRA' };
-  const chave = `${NS}.SENHA.${nivel[nivelDaSenha.value]}`;
-  return { titulo: t(`${chave}.TITULO`), texto: t(`${chave}.TEXTO`) };
+  if (nivelDaSenha.value === 'terceira')
+    return {
+      titulo: t(`${S}.PRIMEIRA.TERCEIRA_TITULO`),
+      texto: t(`${S}.TERCEIRA.TEXTO`),
+    };
+  if (nivelDaSenha.value === 'de_novo')
+    return {
+      titulo: t(`${S}.PRIMEIRA.DE_NOVO_TITULO`),
+      texto: t(`${S}.PRIMEIRA.DE_NOVO_TEXTO`),
+    };
+  return { titulo: t(`${S}.PRIMEIRA.TITULO`), texto: t(`${S}.PRIMEIRA.TEXTO`) };
 });
 // A próxima recusa trava o formulário: na 2ª, e depois do "Já testei" na 3ª.
-const avisoDeBloqueio = computed(() => {
-  if (!senhaPrimeira.value) return '';
-  if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.AVISO`);
-  if (nivelDaSenha.value === 'terceira' && conferiuNoAggilizador.value)
-    return t(`${NS}.SENHA.TERCEIRA.AVISO`);
-  return '';
-});
+const avisoDeBloqueio = computed(() =>
+  senhaPrimeira.value && (nivelDaSenha.value === 'de_novo' || liberado.value)
+    ? t(`${NS}.SENHA.AVISO_BLOQUEIO`)
+    : ''
+);
 
 const formPrimeira = ref(null);
 // O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
@@ -123,12 +140,20 @@ const focar = async seletor => {
   await nextTick();
   formPrimeira.value?.querySelector(seletor)?.focus();
 };
+// O envio desta tela voltou recusado (o "Conectando" deu lugar ao formulário, ou a recusa chegou na hora): o foco
+// vai para o título da recusa, que diz o que houve. No campo, não: no celular o teclado cobriria o aviso.
+const enviouNaTela = ref(false);
+watch([tela, recusas], () => {
+  if (senhaPrimeira.value && enviouNaTela.value) focar('[data-titulo-recusa]');
+});
 const jaTestei = () => {
   conferiuNoAggilizador.value = true;
   focar('[data-campo-senha]');
 };
+// O campo abre com o usuário digitado nesta visita, para a pessoa corrigir em vez de redigitar.
 const usuarioMudou = () => {
   trocarUsuario.value = true;
+  usuario.value = usuarioDigitado.value;
   focar('[data-campo-usuario]');
 };
 const usuarioMesmo = () => {
@@ -146,6 +171,7 @@ const enviar = async () => {
     !password && 'senha',
   ].filter(Boolean);
   if (faltando.value.length) return;
+  enviouNaTela.value = true;
   const foi = senhaPrimeira.value
     ? await trocarSenha({
         username: pedeUsuario.value ? username : undefined,
@@ -332,21 +358,42 @@ const CAMPO = CLASSE_DO_CAMPO;
         <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.FORM.TEXTO`) }}</p>
       </div>
 
+      <!-- Um cartão por vez: a recusa (com o aviso do bloqueio dentro dela) ou, se o envio não voltou, o erro. -->
       <div
-        v-if="senhaPrimeira"
+        v-if="senhaPrimeira && !erroAoTrocar"
         data-recusa-primeira
-        role="alert"
-        class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
+        :data-liberado="liberado ? 'sim' : 'nao'"
+        :role="liberado ? undefined : 'alert'"
+        :class="
+          liberado
+            ? 'flex flex-col gap-3'
+            : 'flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6'
+        "
       >
         <span
+          v-if="!liberado"
           aria-hidden="true"
           class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
         />
         <div class="flex flex-col gap-1 min-w-0">
-          <p class="m-0 text-base font-semibold text-n-slate-12">
+          <p
+            data-titulo-recusa
+            tabindex="-1"
+            class="m-0 text-base font-semibold text-n-slate-12 focus:outline-none"
+          >
             {{ avisoDaRecusa.titulo }}
           </p>
-          <p class="m-0 text-sm text-n-slate-12">{{ avisoDaRecusa.texto }}</p>
+          <p
+            class="m-0 text-sm"
+            :class="liberado ? 'text-n-slate-11' : 'text-n-slate-12'"
+          >
+            {{ avisoDaRecusa.texto }}
+          </p>
+          <AvisoDeBloqueio
+            v-if="avisoDeBloqueio && !liberado"
+            embutido
+            :texto="avisoDeBloqueio"
+          />
           <div v-if="travado" class="flex flex-wrap gap-3 mt-1">
             <AgenteBotao data-ja-conferi tamanho="lg" @click="jaTestei">
               {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
@@ -363,7 +410,10 @@ const CAMPO = CLASSE_DO_CAMPO;
         </div>
       </div>
 
-      <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
+      <AvisoDeBloqueio
+        v-if="avisoDeBloqueio && liberado"
+        :texto="avisoDeBloqueio"
+      />
 
       <div
         v-if="senhaPrimeira ? erroAoTrocar : erroAoConectar"
@@ -375,34 +425,36 @@ const CAMPO = CLASSE_DO_CAMPO;
           aria-hidden="true"
           class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
         />
-        <div class="flex flex-col gap-1 min-w-0">
+        <div class="flex flex-col items-start gap-1 min-w-0">
           <p class="m-0 text-base font-semibold text-n-slate-12">
             {{ t(`${NS}.FORM.ERRO.TITULO`) }}
           </p>
           <p class="m-0 text-sm text-n-slate-12">
             {{ t(`${NS}.FORM.ERRO.TEXTO`) }}
           </p>
-          <div
+          <!-- Na 2ª vez, o suporte como link: o botão principal continua à vista no celular. -->
+          <button
             v-if="enviosFalhos > 1"
+            type="button"
             data-erro-de-novo
-            class="flex flex-col items-start gap-2 mt-1"
+            data-pedir-ajuda
+            class="p-0 text-sm font-medium text-left bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="pedirAjuda"
           >
-            <p class="m-0 text-sm text-n-slate-12">
-              {{ t(`${NS}.FORM.ERRO.DE_NOVO`) }}
-            </p>
-            <AgenteBotao
-              data-pedir-ajuda
-              variante="contorno"
-              tamanho="lg"
-              @click="pedirAjuda"
-            >
-              {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </AgenteBotao>
-          </div>
+            {{ t(`${NS}.FORM.ERRO.AJUDA`) }}
+          </button>
         </div>
       </div>
 
-      <div v-if="!travado" class="grid gap-4 md:grid-cols-2">
+      <!-- Depois de uma recusa, uma coluna só, como na senha nova do topo: o campo da senha não fica cortado ao meio. -->
+      <div
+        v-if="!travado"
+        :class="
+          senhaPrimeira
+            ? 'flex flex-col w-full max-w-xl gap-4'
+            : 'grid gap-4 md:grid-cols-2'
+        "
+      >
         <div
           v-if="!pedeUsuario"
           class="flex flex-wrap items-center gap-x-3 md:col-span-2"
@@ -410,7 +462,7 @@ const CAMPO = CLASSE_DO_CAMPO;
           <span data-usuario-guardado class="text-sm text-n-slate-12">
             {{
               t(`${NS}.SENHA.FORM.MESMO_USUARIO`, {
-                usuario: usuarioCurto(conexao.username_hint),
+                usuario: usuarioMostrado,
               })
             }}
           </span>
@@ -425,12 +477,25 @@ const CAMPO = CLASSE_DO_CAMPO;
           </button>
         </div>
         <div v-else class="flex flex-col gap-1">
-          <label
-            :for="`${base}-usuario`"
-            class="text-sm font-medium text-n-slate-12"
-          >
-            {{ t(`${NS}.FORM.USUARIO`) }}
-          </label>
+          <!-- "O usuário é o mesmo" fica na linha do rótulo: entre os campos, parecia rótulo do campo de baixo. -->
+          <div class="flex flex-wrap items-center justify-between gap-x-3">
+            <label
+              :for="`${base}-usuario`"
+              class="text-sm font-medium text-n-slate-12"
+            >
+              {{ t(`${NS}.FORM.USUARIO`) }}
+            </label>
+            <button
+              v-if="usuarioGuardado"
+              type="button"
+              data-usuario-mesmo
+              class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              :disabled="enviando"
+              @click="usuarioMesmo"
+            >
+              {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+            </button>
+          </div>
           <input
             :id="`${base}-usuario`"
             v-model="usuario"
@@ -454,16 +519,6 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.FORM.FALTA_USUARIO`)"
           />
-          <button
-            v-if="usuarioGuardado"
-            type="button"
-            data-usuario-mesmo
-            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            :disabled="enviando"
-            @click="usuarioMesmo"
-          >
-            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
-          </button>
         </div>
         <div class="flex flex-col gap-1">
           <label
@@ -532,17 +587,19 @@ const CAMPO = CLASSE_DO_CAMPO;
         </AgenteBotao>
       </div>
 
-      <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
-        <span
-          aria-hidden="true"
-          class="i-lucide-lock size-4 mt-0.5 shrink-0 text-n-slate-11"
-        />
-        {{ t(`${NS}.FORM.COFRE`) }}
-      </p>
-      <!-- Travado, a saída é o suporte: "quem cuida sabe" seria uma segunda saída competindo com ele. -->
-      <p v-if="!travado" class="m-0 text-sm text-n-slate-11">
-        {{ t(`${NS}.FORM.NAO_SABE`) }}
-      </p>
+      <!-- Travado não há campo de senha: o cofre e o "quem cuida sabe" (que competiria com o suporte) saem. -->
+      <template v-if="!travado">
+        <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
+          <span
+            aria-hidden="true"
+            class="i-lucide-lock size-4 mt-0.5 shrink-0 text-n-slate-11"
+          />
+          {{ t(`${NS}.FORM.COFRE`) }}
+        </p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ t(`${NS}.FORM.NAO_SABE`) }}
+        </p>
+      </template>
     </form>
 
     <section

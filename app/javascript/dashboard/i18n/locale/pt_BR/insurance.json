@@ -294,12 +294,12 @@
         "FALTA_SENHA": "Escreva a senha do Aggilizador.",
         "CONECTAR": "Conectar o Aggilizador",
         "CONECTANDO": "Conectando…",
-        "COFRE": "A senha fica guardada num cofre. Ela não aparece de novo, nem nesta tela nem nas conversas.",
+        "COFRE": "A senha fica guardada num cofre e não aparece de novo.",
         "NAO_SABE": "Não sabe a senha? Quem cuida do Aggilizador na sua corretora sabe.",
         "ERRO": {
           "TITULO": "Não deu para confirmar a conexão agora",
           "TEXTO": "Não recebemos a resposta a tempo. O que você digitou continua aqui: toque em Conectar o Aggilizador de novo.",
-          "DE_NOVO": "Não deu de novo?"
+          "AJUDA": "Não deu de novo? Pedir ajuda ao suporte"
         }
       },
       "DEPOIS": {
@@ -372,27 +372,23 @@
         },
         "DE_NOVO": {
           "TITULO": "O Aggilizador também não aceitou essa senha",
-          "TEXTO": "Antes de tentar de novo, entre no próprio Aggilizador com ela. Se lá entrar, digite aqui do mesmo jeito.",
-          "AVISO": "Mais uma senha errada e paramos de tentar, para o Aggilizador não bloquear a corretora."
+          "TEXTO": "Antes de tentar de novo, entre no próprio Aggilizador com ela. Se lá entrar, digite aqui do mesmo jeito."
         },
         "TERCEIRA": {
           "TITULO": "O Aggilizador recusou as 3 últimas senhas",
-          "TEXTO": "Paramos de tentar por aqui para o Aggilizador não bloquear a corretora. Entre no próprio Aggilizador com a senha. Se lá também não entrar, o suporte ajuda.",
-          "BOTAO": "Já testei no Aggilizador",
-          "AVISO": "Se o Aggilizador recusar esta também, paramos de tentar de novo, para não bloquear a corretora."
+          "TEXTO": "Paramos para o Aggilizador não bloquear a corretora. Entre no Aggilizador com a senha. Se não entrar, o suporte ajuda.",
+          "BOTAO": "Já testei no Aggilizador"
         },
         "FORM": {
           "TITULO": "Digite a senha nova do Aggilizador",
           "MESMO_USUARIO": "Usuário: {usuario}",
           "SENHA": "Senha nova",
           "USUARIO_MUDOU": "Trocar o usuário",
-          "USUARIO": "Usuário novo do Aggilizador",
           "FALTA_SENHA": "Escreva a senha nova.",
           "FALTA_USUARIO": "Escreva o usuário novo.",
           "SALVAR": "Salvar e conferir",
           "SALVANDO": "Conferindo…",
           "CANCELAR": "Cancelar",
-          "COFRE": "A senha fica guardada num cofre e não aparece de novo.",
           "ERRO": {
             "TITULO": "Não deu para confirmar a senha agora",
             "TEXTO": "Não recebemos a resposta a tempo. A senha que você digitou continua aqui: toque em Salvar e conferir de novo."
@@ -406,7 +402,10 @@
         },
         "PRIMEIRA": {
           "TITULO": "O Aggilizador não aceitou esse usuário e essa senha",
-          "TEXTO": "Confira se são os mesmos que vocês usam para entrar no Aggilizador e digite de novo."
+          "TEXTO": "Confira se são os mesmos que vocês usam para entrar no Aggilizador e digite de novo.",
+          "DE_NOVO_TITULO": "O Aggilizador também não aceitou esse acesso",
+          "DE_NOVO_TEXTO": "Antes de tentar de novo, entre no próprio Aggilizador com esse usuário e essa senha. Se lá entrar, digite aqui do mesmo jeito.",
+          "TERCEIRA_TITULO": "O Aggilizador recusou as 3 últimas tentativas"
         },
         "DICAS": {
           "TITULO": "Dicas rápidas",
@@ -431,7 +430,8 @@
           "TEXTO": "A mesma com que você acabou de entrar lá.",
           "TITULO_ACESSO": "Digite o acesso que funcionou no Aggilizador",
           "TEXTO_ACESSO": "O mesmo usuário e a mesma senha com que você acabou de entrar lá."
-        }
+        },
+        "AVISO_BLOQUEIO": "Se o Aggilizador recusar mais uma, paramos de tentar, para não bloquear a corretora."
       }
     }
   }

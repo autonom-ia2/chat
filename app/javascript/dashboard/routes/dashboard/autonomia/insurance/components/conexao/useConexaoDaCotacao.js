@@ -7,6 +7,7 @@ import {
   buildConnection,
   isTransientState,
 } from '../../insuranceContract';
+import { usuarioCurto } from './usuarioCurto';
 
 // #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
 // e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
@@ -71,6 +72,15 @@ function useConexao() {
   // A troca começou numa conexão que nunca leu os produtos: o caminho é o da primeira vez (as etapas, a tela pronta).
   const trocaNaPrimeira = ref(false);
   const erroAoTrocar = ref(false);
+  // O usuário que a pessoa digitou nesta visita e o servidor recebeu. Não é segredo (ela acabou de escrever): a tela o
+  // mostra por extenso para ela conferir, e o mascarado do servidor fica para quem chega de outra visita.
+  const usuarioDigitado = ref('');
+  const guardarUsuario = username => {
+    if (username) usuarioDigitado.value = username;
+  };
+  const usuarioMostrado = computed(
+    () => usuarioDigitado.value || usuarioCurto(conexao.value.username_hint)
+  );
 
   let acompanhamento = null;
   // Cada parada muda a geração: uma consulta que já estava em voo quando a pessoa saiu da aba (ou quando outro
@@ -156,6 +166,7 @@ function useConexao() {
         password,
       });
       aplicar(data.payload);
+      guardarUsuario(username);
       acompanhar();
       return true;
     } catch (e) {
@@ -168,6 +179,7 @@ function useConexao() {
         // O servidor recebeu: a senha não fica no campo para reaparecer se o Aggilizador recusar.
         if (isTransientState(conexao.value.status)) {
           erroAoConectar.value = false;
+          guardarUsuario(username);
           acompanhar();
           return true;
         }
@@ -196,6 +208,7 @@ function useConexao() {
         password,
       });
       aplicar(data.payload);
+      guardarUsuario(username);
       acompanhar();
       return true;
     } catch (e) {
@@ -209,6 +222,7 @@ function useConexao() {
         if (isTransientState(conexao.value.status)) {
           trocandoSenha.value = true;
           erroAoTrocar.value = false;
+          guardarUsuario(username);
           acompanhar();
           return true;
         }
@@ -376,6 +390,9 @@ function useConexao() {
     erroAoConectar,
     conferirFalhou,
     erroAoTrocar,
+    usuarioDigitado,
+    usuarioMostrado,
+    recusadasNaVisita,
     senhaAceita,
     nivelDaSenha,
     recusas,
