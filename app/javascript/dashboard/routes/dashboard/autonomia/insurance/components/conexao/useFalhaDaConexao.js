@@ -100,20 +100,26 @@ export const useFalhaDaConexao = () => {
       case 'primeira_fora': {
         const demorou = passouDoPrazo(c.fora_desde, PRAZO_DO_SUPORTE_MS, agora);
         return {
-          frase: t(`${NS}.TOPO.ESPERANDO`),
+          frase: comAgente(
+            `${NS}.TOPO.ESPERANDO_AGENTE`,
+            `${NS}.TOPO.ESPERANDO`
+          ),
           selo: SELO_ESPERANDO,
           destaque: {
             tom: 'ambar',
             icone: 'i-lucide-hourglass',
-            titulo: t(`${NS}.PRIMEIRA_FORA.TITULO`),
+            // Depois do prazo, o título diz desde quando: "não respondeu agora" contradizia o "já faz 3 horas".
+            titulo:
+              demorou && desde
+                ? t(`${NS}.DEMORANDO.TITULO`, { quando: desde })
+                : t(`${NS}.PRIMEIRA_FORA.TITULO`),
             texto: demorou
               ? t(`${NS}.PRIMEIRA_FORA.DEMORANDO`, { n: horas }, horas)
               : t(`${NS}.PRIMEIRA_FORA.TEXTO`),
             acao: demorou ? 'ajuda' : null,
             ajuda: { motivo: 'PRIMEIRA_FORA', variante: 'principal' },
-            rodape:
-              tentativa &&
-              t(`${NS}.PRIMEIRA_FORA.RODAPE`, { quando: tentativa }),
+            // A hora já está em "Sua conexão": o rodapé só diz o que acontece se a senha estiver errada.
+            rodape: t(`${NS}.PRIMEIRA_FORA.RODAPE`),
           },
           estado: estado(
             'ESPERANDO',
@@ -130,8 +136,6 @@ export const useFalhaDaConexao = () => {
             icone: 'i-lucide-hourglass',
             titulo: t(`${NS}.AGGER_FORA.TITULO`),
             texto: t(`${NS}.AGGER_FORA.TEXTO`),
-            rodape:
-              tentativa && t(`${NS}.AGGER_FORA.RODAPE`, { quando: tentativa }),
           },
           estado: estado(
             'ESPERANDO',
@@ -195,7 +199,6 @@ export const useFalhaDaConexao = () => {
             texto: t(`${NS}.SESSAO_PASSOU.TEXTO`),
             acao: 'ajuda',
             ajuda: { motivo: 'SESSAO', variante: 'principal' },
-            rodape: desde && t(`${NS}.SESSAO_PASSOU.RODAPE`, { quando: desde }),
           },
           estado: estado(
             'SUPORTE',
@@ -354,8 +357,6 @@ export const useFalhaDaConexao = () => {
               motivo: 'TRAVOU',
               variante: passou ? 'principal' : 'link',
             },
-            rodape:
-              tentativa && t(`${NS}.TRAVOU.RODAPE`, { quando: tentativa }),
           },
           estado: estado(
             passou ? 'SUPORTE' : 'TENTANDO',

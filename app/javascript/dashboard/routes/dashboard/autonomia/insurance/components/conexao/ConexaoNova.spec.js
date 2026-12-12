@@ -29,9 +29,11 @@ vi.mock('dashboard/composables/useCanManage', async () => {
 });
 
 const push = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
+const rota = vi.hoisted(() => ({ params: { accountId: '7' }, query: {} }));
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
-  useRoute: () => ({ params: { accountId: '7' } }),
+  useRouter: () => ({ push, replace }),
+  useRoute: () => rota,
 }));
 
 const seguradoras = (n, extra = {}) =>
@@ -129,7 +131,7 @@ const loja = createStore({
       whatsappConnectionHelpEmail: state.email,
     }),
     'agents/getAgents': state => state.pessoas,
-    getCurrentUser: () => ({ name: 'Ana' }),
+    getCurrentUser: () => ({ id: 1, name: 'Ana' }),
     'accounts/getAccount': () => () => ({ name: 'Corretora Exemplo' }),
   },
   actions: { 'agents/get': () => {} },
@@ -177,6 +179,7 @@ const frase = () => wrapper.get('[data-titulo-da-tela]').text();
 describe('Conexão com o Aggilizador no desenho novo', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
     loja.state.email = '';
     loja.state.pessoas = [];
     permissoes.insurance_manage = true;
@@ -360,9 +363,11 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
   it('vagas, quem só vê: o recado pronto para quem cuida, que é quem administra a conta', async () => {
     permissoes.insurance_manage = false;
+    // Ana (quem olha a tela) também administra, mas não aparece como quem resolve: o recado iria para ela mesma.
     loja.state.pessoas = [
-      { name: 'Bruno', role: 'administrator' },
-      { name: 'Carla', role: 'agent' },
+      { id: 1, name: 'Ana', role: 'administrator' },
+      { id: 2, name: 'Bruno', role: 'administrator' },
+      { id: 3, name: 'Carla', role: 'agent' },
     ];
     api.getConnection.mockResolvedValue({
       data: {
@@ -684,6 +689,7 @@ const recusada = (extra = {}) =>
 describe('Conexão: o Aggilizador recusou a senha', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
     loja.state.email = '';
     loja.state.pessoas = [];
     permissoes.insurance_manage = true;
@@ -1170,6 +1176,7 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
 
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
     loja.state.email = '';
     loja.state.pessoas = [];
     permissoes.insurance_manage = true;
@@ -1407,6 +1414,63 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
     await montar();
     expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
     expect(wrapper.find('[data-detalhes-para-o-suporte]').exists()).toBe(true);
+  });
+
+  describe('?acao=senha (o "Digitar a senha nova" da aba Agente)', () => {
+    it('conexão pronta: abre a senha nova já no campo e tira o parâmetro do endereço', async () => {
+      rota.query = { aba: 'conexao', acao: 'senha' };
+      await montar();
+
+      expect(wrapper.find('[data-senha-voluntaria]').exists()).toBe(true);
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+      expect(replace).toHaveBeenCalledWith({ query: { aba: 'conexao' } });
+    });
+
+    it('recusou sem motivo: o formulário, que começa fechado, já vem aberto', async () => {
+      rota.query = { acao: 'senha' };
+      api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
+      await montar();
+
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+      expect(wrapper.find('[data-digitar-senha]').exists()).toBe(false);
+    });
+
+    it('3ª recusa: o formulário continua fechado até "Já testei" (decisão 10)', async () => {
+      rota.query = { acao: 'senha' };
+      api.getConnection.mockResolvedValue(
+        com({
+          status: 'auth_required',
+          failure: { cause: 'credential_rejected', actor: 'broker' },
+          recusas_seguidas: 3,
+        })
+      );
+      await montar();
+
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+    });
+
+    it('quem só vê, ou estado sem troca de senha: ignora o parâmetro, sem erro', async () => {
+      rota.query = { acao: 'senha' };
+      permissoes.insurance_manage = false;
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+      expect(replace).toHaveBeenCalledWith({ query: {} });
+
+      wrapper.unmount();
+      replace.mockClear();
+      rota.query = { acao: 'senha' };
+      permissoes.insurance_manage = true;
+      api.getConnection.mockResolvedValue(
+        com({
+          status: 'offline',
+          failure: { cause: 'portal_unavailable', actor: 'nobody' },
+          fora_desde: haHoras(1),
+        })
+      );
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+      expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.VOLTA');
+    });
   });
 });
 

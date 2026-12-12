@@ -145,6 +145,7 @@ const desconectar = async () => {
         <div class="flex flex-wrap justify-end gap-2">
           <AgenteBotao
             data-nao-desconectar
+            variante="contorno"
             :desabilitado="desconectando"
             @click="fechar"
           >

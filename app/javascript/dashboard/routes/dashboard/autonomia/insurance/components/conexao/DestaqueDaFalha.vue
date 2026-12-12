@@ -77,6 +77,11 @@ const tentarAgora = async () => {
     ocupado.value = false;
   }
 };
+const ajudaNoRodape = computed(
+  () =>
+    destaque.value?.acao === 'ajuda' &&
+    destaque.value.ajuda?.variante === 'link'
+);
 </script>
 
 <template>
@@ -86,6 +91,7 @@ const tentarAgora = async () => {
     :titulo="destaque.titulo"
     :texto="destaque.texto"
     :botao="t(`${NS}.RECUSADO.BOTAO`)"
+    :rotulo-da-senha="t('INSURANCE.CONEXAO_NOVA.FORM.SENHA')"
     fechado
     com-ajuda
   />
@@ -142,6 +148,25 @@ const tentarAgora = async () => {
         <RecadoParaQuemCuida :recado="destaque.recado" />
       </div>
 
+      <!-- Ajuda em link (a gente ainda tenta sozinho): na mesma linha do rodapé, não solta embaixo do texto. -->
+      <div
+        v-else-if="ajudaNoRodape"
+        class="flex flex-wrap items-center mt-1 gap-x-3 gap-y-1"
+      >
+        <p
+          v-if="rodape"
+          data-rodape-da-falha
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ rodape }}
+        </p>
+        <AjudaDaCotacao
+          :motivo="destaque.ajuda.motivo"
+          variante="link"
+          :rotulo="destaque.ajuda.rotulo || ''"
+        />
+      </div>
+
       <div v-else-if="destaque.acao === 'ajuda'" class="mt-1">
         <AjudaDaCotacao
           :motivo="destaque.ajuda.motivo"
@@ -150,7 +175,11 @@ const tentarAgora = async () => {
         />
       </div>
 
-      <p v-if="rodape" data-rodape-da-falha class="m-0 text-sm text-n-slate-11">
+      <p
+        v-if="rodape && !ajudaNoRodape"
+        data-rodape-da-falha
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{ rodape }}
       </p>
     </div>

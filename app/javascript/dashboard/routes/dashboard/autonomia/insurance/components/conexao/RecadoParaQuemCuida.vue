@@ -19,9 +19,14 @@ const NS = 'INSURANCE.CONEXAO_NOVA.FALHA.QUEM';
 // Até três nomes; mais que isso, "ou outra pessoa que administra a conta".
 const MAXIMO = 3;
 
+// Quem está olhando a tela nunca aparece como quem resolve: mandaria o recado para si mesmo.
 const administradores = computed(() =>
   (store.getters['agents/getAgents'] || [])
-    .filter(pessoa => pessoa.role === 'administrator')
+    .filter(
+      pessoa =>
+        pessoa.role === 'administrator' &&
+        pessoa.id !== store.getters.getCurrentUser?.id
+    )
     .map(pessoa => pessoa.available_name || pessoa.name)
     .filter(Boolean)
 );

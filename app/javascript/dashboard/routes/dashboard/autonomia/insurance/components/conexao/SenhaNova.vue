@@ -7,6 +7,7 @@ import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
 import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import { quando } from './quando';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
+import { useTrocaASenha } from './useTrocaASenha';
 import AjudaDaCotacao from './AjudaDaCotacao.vue';
 
 // #3703 PR 2 — o destaque do topo quando o Aggilizador parou de aceitar a senha de uma conexão que já cotava. Diz o
@@ -25,6 +26,8 @@ const props = defineProps({
   fechado: { type: Boolean, default: false },
   comAjuda: { type: Boolean, default: false },
   neutro: { type: Boolean, default: false },
+  // Quando o pedido é digitar a mesma senha (o Aggilizador recusou sem dizer o motivo), o campo não é "senha nova".
+  rotuloDaSenha: { type: String, default: '' },
 });
 
 const emit = defineEmits(['cancelar']);
@@ -44,6 +47,7 @@ const {
   usuarioMostrado,
   trocarSenha,
 } = useConexaoDaCotacao();
+const { pedidaPeloEndereco } = useTrocaASenha();
 
 const terceira = computed(() => nivelDaSenha.value === 'terceira');
 // Aberto já na recusa: quem chega aqui quer digitar a senha nova. Na 3ª, fechado até "Já testei no Aggilizador".
@@ -80,8 +84,15 @@ const focar = async alvo => {
 // Voltou de uma recusa desta visita (o "Conferindo" deu lugar a esta tela): o foco vai para o título, que diz o que
 // houve. No campo, não: no celular o teclado subiria por cima do aviso.
 onMounted(() => {
-  // A troca a pedido abre já no campo: a pessoa veio aqui para digitar a senha nova.
-  if (props.neutro) focar(campoSenha);
+  // A troca a pedido (no Desconectar ou pelo endereço, `?acao=senha`) abre já no campo: a pessoa veio digitar a senha.
+  // Na 3ª recusa o formulário continua fechado até "Já testei" (decisão 10): o foco vai para o título, que explica.
+  const peloEndereco = pedidaPeloEndereco.value;
+  pedidaPeloEndereco.value = false;
+  if (peloEndereco && !terceira.value) {
+    aberto.value = true;
+    focar(campoSenha);
+  } else if (props.neutro) focar(campoSenha);
+  else if (peloEndereco) focar(tituloEl);
   else if (recusadasNaVisita.value > 0) focar(tituloEl);
 });
 // Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".
@@ -322,7 +333,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             :for="`${base}-senha`"
             class="text-sm font-medium text-n-slate-12"
           >
-            {{ t(`${NS}.SENHA.FORM.SENHA`) }}
+            {{ rotuloDaSenha || t(`${NS}.SENHA.FORM.SENHA`) }}
           </label>
           <div class="relative">
             <input

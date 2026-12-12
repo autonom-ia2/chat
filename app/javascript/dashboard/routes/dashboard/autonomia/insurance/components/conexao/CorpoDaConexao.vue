@@ -969,7 +969,11 @@ const CAMPO = CLASSE_DO_CAMPO;
           aria-hidden="true"
           class="i-lucide-pause size-4 mt-0.5 shrink-0 text-n-slate-11"
         />
-        {{ t(`${NS}.PRODUTOS.PARADO`) }}
+        {{
+          t(
+            `${NS}.PRODUTOS.${tela === 'senha_recusada' ? 'PARADO' : 'PARADO_CONEXAO'}`
+          )
+        }}
       </p>
 
       <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">

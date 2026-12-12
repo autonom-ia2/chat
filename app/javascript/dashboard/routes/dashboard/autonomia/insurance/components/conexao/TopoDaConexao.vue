@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
@@ -20,6 +20,7 @@ import { useTrocaASenha } from './useTrocaASenha';
 // Nas telas que ainda não têm desenho (`antiga`, só as do PR 4), o topo fica com a frase neutra da casca.
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 // Escolher o canal do agente é na página dele, que pede a permissão de agentes.
@@ -39,7 +40,24 @@ const {
 const tela = computed(() => telaPara(canManage.value));
 const { config: falha } = useFalhaDaConexao();
 // "Trocou a senha?" no Desconectar abre aqui a senha nova, com a conexão funcionando.
-const { aberta: senhaNovaAberta } = useTrocaASenha();
+const { aberta: senhaNovaAberta, pedidaPeloEndereco } = useTrocaASenha();
+// `?acao=senha` (o "Digitar a senha nova" da aba Agente): com a conexão de pé e quem pode trocar, a aba abre já no
+// campo da senha, nos estados que têm troca. Sem permissão ou sem troca no estado, o pedido é ignorado em silêncio.
+// O parâmetro sai do endereço depois de lido: recarregar a página não abre de novo.
+const TELAS_COM_SENHA = ['pronta', 'senha_recusada', 'recusado_sem_motivo'];
+watch(
+  tela,
+  agora => {
+    if (agora === 'carregando' || route.query.acao !== 'senha') return;
+    if (canManage.value && TELAS_COM_SENHA.includes(agora)) {
+      pedidaPeloEndereco.value = true;
+      if (agora === 'pronta') senhaNovaAberta.value = true;
+    }
+    const { acao, ...resto } = route.query;
+    router.replace({ query: resto });
+  },
+  { immediate: true }
+);
 const senhaVoluntaria = computed(
   () => tela.value === 'pronta' && senhaNovaAberta.value
 );

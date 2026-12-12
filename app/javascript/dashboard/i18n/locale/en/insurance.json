@@ -349,7 +349,8 @@
         "SEGURADORAS": "{n} insurer | {n} insurers",
         "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
         "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
-        "PARADO": "The list stays paused until Aggilizador accepts the password."
+        "PARADO": "The list stays paused until Aggilizador accepts the password.",
+        "PARADO_CONEXAO": "The list stays paused until the connection is back."
       },
       "CONEXAO": {
         "TITULO": "Your connection",
@@ -431,7 +432,8 @@
           "VOLTA_SEM_AGENTE": "The connection comes back when Aggilizador is back",
           "VOLTA_CONEXAO": "{agente} quotes again when the connection is back",
           "VOLTA_CONEXAO_SEM_AGENTE": "The Aggilizador connection is coming back",
-          "ESPERANDO": "Waiting for Aggilizador to answer",
+          "ESPERANDO_AGENTE": "{agente} starts quoting when Aggilizador answers",
+          "ESPERANDO": "The connection finishes when Aggilizador answers",
           "FALTA_VAGA": "Aggilizador needs a free seat to finish connecting",
           "SO_VE_PRIMEIRA": "Aggilizador isn't connected yet",
           "SO_VE_PRIMEIRA_APOIO": "Without it, the Quote Agent can't quote.",
@@ -447,25 +449,24 @@
         },
         "VAGAS": {
           "TITULO": "All Aggilizador user seats are taken",
-          "TEXTO": "The connection uses one Aggilizador user seat to quote. Sign in to Aggilizador and disconnect someone who isn't using it now.",
+          "TEXTO": "Each person signed in to Aggilizador takes a seat. Ask someone at the brokerage who isn't using it now to sign out of Aggilizador. Then tap I freed one, try now.",
           "TENTAR": "I freed one, try now",
           "TENTANDO": "Trying…",
           "AINDA": "The seats are still taken. Check in Aggilizador that a seat was really freed and tap I freed one, try now again.",
           "NAO_DEU": "Couldn't try right now. Nothing changed in the connection: tap I freed one, try now again in a moment.",
           "SOZINHO": "If nobody does anything, we try again on our own in 60 to 90 minutes.",
-          "SO_VE": "The connection uses one Aggilizador user seat to quote. Someone with Aggilizador access can disconnect a person who isn't using it.",
+          "SO_VE": "Each person signed in to Aggilizador takes a seat, and all of them are taken.",
           "RECADO": "Quotes stopped because all Aggilizador user seats are taken. Can you disconnect someone who isn't using it and tap \"I freed one, try now\" in Quotes?"
         },
         "PRIMEIRA_FORA": {
           "TITULO": "Aggilizador didn't answer right now",
-          "TEXTO": "We couldn't check your access yet. We saved the user and password and will try again on our own. When Aggilizador answers, the connection finishes by itself. If the password is wrong, this screen tells you and asks for it again.",
-          "DEMORANDO": "Aggilizador hasn't answered for {n} hour, and we keep trying on our own. If you need to connect soon, ask support for help. | Aggilizador hasn't answered for {n} hours, and we keep trying on our own. If you need to connect soon, ask support for help.",
-          "RODAPE": "Last try: {quando}. Come back to this screen later to see if it finished."
+          "TEXTO": "We saved the username and password. When Aggilizador responds, the connection finishes on its own.",
+          "DEMORANDO": "It's been {n} hour. We keep trying on our own. If you need to connect soon, ask support for help. | It's been {n} hours. We keep trying on our own. If you need to connect soon, ask support for help.",
+          "RODAPE": "If the password is wrong, this screen will tell you."
         },
         "AGGER_FORA": {
           "TITULO": "Aggilizador isn't answering",
-          "TEXTO": "It isn't your password and you don't need to do anything. We check again on our own every 30 minutes, and the connection comes back when Aggilizador answers again.",
-          "RODAPE": "Last try: {quando}."
+          "TEXTO": "It isn't your password and you don't need to do anything. We check again on our own every 30 minutes, and the connection comes back when Aggilizador answers again."
         },
         "DEMORANDO": {
           "TITULO": "Aggilizador hasn't answered since {quando}",
@@ -481,12 +482,11 @@
         },
         "SESSAO_PASSOU": {
           "TITULO": "The connection with Aggilizador didn't come back",
-          "TEXTO": "The 90 minutes are over and the connection didn't come back. It isn't your password. Ask support for help.",
-          "RODAPE": "Dropped {quando}. We keep trying to sign in on our own meanwhile."
+          "TEXTO": "The 90 minutes are over and the connection didn't come back. It isn't your password. Ask support for help."
         },
         "SUPORTE": {
           "TITULO": "Support needs to check this connection",
-          "TEXTO": "It's nothing you did. Tap Ask support for help: we check the connection with Aggilizador and tell you if anything is missing on your side.",
+          "TEXTO": "It's nothing you did. Support checks the connection and lets you know if anything is missing on your side.",
           "RODAPE_EMAIL": "Opens a ready email with what happened. Just send it.",
           "RODAPE_CENTRAL": "Opens the Help Center, where you talk to support.",
           "AVISADA_TITULO": "Support is already handling this connection",
@@ -506,18 +506,17 @@
           "TEXTO": "We try again on our own every 30 minutes.",
           "PRAZO": "If the connection isn't back by {prazo}, ask support for help.",
           "PRAZO_SEM_DATA": "If the connection isn't back in 2 hours, ask support for help.",
-          "PASSOU": "It's been more than 2 hours and the connection didn't come back. Ask support for help: we check the connection with Aggilizador.",
-          "RODAPE": "Last try: {quando}."
+          "PASSOU": "It's been more than 2 hours and the connection didn't come back. Ask support for help: we check the connection with Aggilizador."
         },
         "SENHA_SO_VE": {
           "TITULO": "Aggilizador no longer accepts the brokerage password",
           "TITULO_PRIMEIRA": "Aggilizador didn't accept the brokerage access",
-          "TEXTO": "Whoever manages Quotes in your account can type the new password.",
+          "TEXTO": "Only the person who manages Quotes can type the password.",
           "RECADO": "Quotes stopped because Aggilizador no longer accepts the brokerage password. Can you open Quotes and type the new password?",
           "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?"
         },
         "SO_VE_PRIMEIRA": {
-          "TITULO": "Whoever manages Quotes in your account connects it",
+          "TITULO": "Only the person who manages Quotes can connect",
           "RECADO": "Can you connect the brokerage's Aggilizador in Quotes? Just sign in with the Aggilizador user and password."
         },
         "SEM_COFRE": {
