@@ -175,7 +175,9 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
       Autonomia::Insurance::Config.desbloquear!(conta, agora: sao_paulo.local(2027, 1, 10, 10))
       bloquear(Date.new(2027, 2, 10))
 
-      expect(Autonomia::Insurance::Config.periodos_bloqueados(conta).size).to eq(2)
+      expect(Autonomia::Insurance::Config.periodos_bloqueados(conta)).to eq(
+        [[sao_paulo.local(2026, 11, 20, 15), sao_paulo.local(2027, 1, 3, 10)], [sao_paulo.local(2027, 2, 10, 15), nil]]
+      )
       expect(dezembro.linhas.sole).to have_attributes(situacao: 'bloqueada')
       expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'pagando')
       expect(described_class.new(Date.new(2027, 2, 1)).linhas.sole).to have_attributes(situacao: 'pagando')
