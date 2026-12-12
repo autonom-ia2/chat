@@ -75,7 +75,7 @@ watch(estado, (agora, antes) => {
 </script>
 
 <template>
-  <TopoSemAgente v-if="estado === 'sem_agente'">
+  <TopoSemAgente v-if="estado === 'sem_agente'" ref="topo">
     <template v-if="$slots.plano" #plano><slot name="plano" /></template>
   </TopoSemAgente>
   <TopoDaCotacao

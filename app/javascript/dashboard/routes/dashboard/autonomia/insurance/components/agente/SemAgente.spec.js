@@ -499,4 +499,19 @@ describe('Agente de Cotação: sem agente', () => {
     );
     wrapper.unmount();
   });
+
+  it('abriu de novo depois de uma falha e não há agente: o foco vai para o título de criar', async () => {
+    api.getQuoteAgent.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = await montar();
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+
+    await wrapper.get('[data-abrir-de-novo]').trigger('click');
+    await flushPromises();
+
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(document.activeElement.textContent).toContain(
+      'INSURANCE.AGENTE_CRIAR.TOPO.FRASE'
+    );
+    wrapper.unmount();
+  });
 });
