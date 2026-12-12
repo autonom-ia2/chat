@@ -36,12 +36,11 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
   end
 
   def perform(run_id, tentativa = 0)
-    run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
-    return if run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)
-
+    run = run_a_entregar(run_id)
     ferramenta = montar(run)
-    handle = run.handle.to_h.except(*::Autonomia::Agents::Tools::AsyncRunJob::MARCAS)
     return if ferramenta.nil?
+
+    handle = run.handle.to_h.except(*::Autonomia::Agents::Tools::AsyncRunJob::MARCAS)
     # O retry do job que caiu depois do aceite: o arquivo já está lá, falta a fala e a nota (as duas idempotentes).
     return chegou(run, ferramenta) if ferramenta.entrega_tardia_feita?(handle)
     return unless ferramenta.reentrega_tardia?(handle)
@@ -55,6 +54,12 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
   end
 
   private
+
+  # A execução que ainda pede a entrega: existe, não morreu, tem agente e não há pedido mais novo do mesmo bem.
+  def run_a_entregar(run_id)
+    run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
+    run unless run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)
+  end
 
   # O arquivo não chega mudo: a Lia fala depois de ele virar mensagem (`EventoJob`), e a equipe sabe que não precisa
   # mandar.
@@ -96,8 +101,9 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
                                 .where('id > ?', run.id).where.not(status: %w[discarded blocked]).exists?
   end
 
+  # -> a ferramenta da execução, ou nil (sem execução a entregar, ou ferramenta que não existe mais).
   def montar(run)
-    native = ::Autonomia::Agents::Tools::Registry.find(run.slug)
+    native = run && ::Autonomia::Agents::Tools::Registry.find(run.slug)
     native&.new(agent: run.agent, params: run.arguments, run: run)
   end
 
