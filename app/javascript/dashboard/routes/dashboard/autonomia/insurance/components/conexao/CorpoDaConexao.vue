@@ -144,6 +144,15 @@ const erroDoEnvio = computed(() =>
 
 const formPrimeira = ref(null);
 // O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
+// Onde termina a área visível em volta do elemento: a da caixa que rola (no celular, a barra de baixo do app cobre o
+// fim da janela), ou a da janela.
+const fundoVisivel = el => {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    if (['auto', 'scroll'].includes(getComputedStyle(n).overflowY))
+      return Math.min(n.getBoundingClientRect().bottom, window.innerHeight);
+  }
+  return window.innerHeight;
+};
 // Se o botão da vez ficou abaixo da tela (no celular), a tela rola até o título da recusa: a partir dele, o aviso, o
 // campo e o botão cabem juntos. Com o botão à vista (computador), nada rola.
 const focar = async seletor => {
@@ -157,7 +166,7 @@ const focar = async seletor => {
   const botao = formPrimeira.value.querySelector(
     '[data-conectar], [data-ja-conferi]'
   );
-  if (botao && botao.getBoundingClientRect().bottom > window.innerHeight)
+  if (botao && botao.getBoundingClientRect().bottom > fundoVisivel(botao))
     el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   el.focus({ preventScroll: true });
 };
