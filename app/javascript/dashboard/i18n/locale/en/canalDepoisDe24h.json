@@ -221,7 +221,8 @@
       "INTRO": "Hello! I need help enabling calls on the official WhatsApp.",
       "MOTIVO": {
         "META_RECUSOU": "Meta did not enable calls on this number",
-        "NAO_PEDIU": "we could not ask WhatsApp to enable calls"
+        "NAO_PEDIU": "we could not ask WhatsApp to enable calls",
+        "SEM_PORTA": "the AI agent can't answer calls on this WhatsApp yet"
       }
     },
     "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",

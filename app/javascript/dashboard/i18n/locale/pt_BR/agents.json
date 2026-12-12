@@ -2237,7 +2237,21 @@
             "SEM_CANAL": "{nome} ainda não atende em nenhum canal.",
             "SEM_CANAL_TEXTO": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp conectado pelo celular.",
             "POR_NUM_WHATSAPP": "Colocar {nome} num WhatsApp",
-            "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp"
+            "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp",
+            "OFICIAL_DESLIGADO": "O {canal} ainda não recebe ligações.",
+            "OFICIAL_DESLIGADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp e ative as ligações. Quando ativar, você volta para cá sozinho.",
+            "OFICIAL_DESLIGADO_EQUIPE": "Peça para quem administra a conta ativar as ligações nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "COEXISTENCIA": "As ligações do {canal} tocam só no celular.",
+            "COEXISTENCIA_TEXTO": "Esse número também está no app WhatsApp Business, e assim o WhatsApp não deixa {nome} atender as ligações dele. Para atender ligações, {nome} precisa estar também em outro número de WhatsApp da empresa.",
+            "SEM_LIGACAO_TEXTO_OFICIAL": "Só o WhatsApp recebe ligações. Para atender, {nome} precisa estar também num WhatsApp da empresa.",
+            "SEM_CANAL_TEXTO_OFICIAL": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp.",
+            "OFICIAL_PAUSADO": "As ligações do {canal} estão pausadas.",
+            "OFICIAL_PAUSADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp e faça as ligações voltarem a tocar. Quando voltarem, você volta para cá sozinho.",
+            "OFICIAL_PAUSADO_EQUIPE": "Peça para quem administra a conta fazer as ligações desse WhatsApp voltarem a tocar. Depois, {nome} já pode atender.",
+            "SEM_PORTA": "O {canal} ainda não pode receber ligações.",
+            "SEM_PORTA_TEXTO": "Quem libera é a equipe da {installationName}. Toque em Pedir para liberar: abrimos um e-mail pronto. Quando liberarem, {nome} já pode atender.",
+            "PEDIR_AJUDA": "Pedir para liberar",
+            "COEXISTENCIA_EQUIPE": "Esse número também está no app WhatsApp Business, e assim o WhatsApp não deixa {nome} atender as ligações dele. Peça para quem administra a conta colocar {nome} em outro número de WhatsApp da empresa."
           },
           "GAVETA": {
             "TITULO": "Como {nome} atende ligações",
@@ -2380,14 +2394,22 @@
             "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz depois, toque em {acao}.",
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
-            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto."
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "TETO_DE_TOQUES": "Neste WhatsApp, a ligação toca no máximo {toques} vezes antes de {nome} atender. É um limite do próprio WhatsApp."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
           "CAIXA": {
-            "VEIO": "Para {nome} atender ligações, ative abaixo. Depois, você volta para onde estava.",
+            "VEIO": "Para {nome} atender ligações, ative as ligações logo abaixo. Depois, você volta para {nome}.",
             "VOLTAR": "Voltar para {nome}",
-            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende."
+            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende.",
+            "PRONTO_DE_NOVO": "Pronto. O WhatsApp já recebe ligações.",
+            "VEIO_PAUSADO": "As ligações deste WhatsApp estão pausadas. Marque Receber ligações e toque em Salvar. Depois, você volta para {nome}.",
+            "VEIO_PAUSADO_NOVA": "As ligações deste WhatsApp estão pausadas. Toque em Voltar a tocar aqui. Depois, você volta para {nome}.",
+            "VEIO_JA_LIGADO": "As ligações deste WhatsApp já estão ligadas. Toque em Voltar para {nome}.",
+            "ERRO_AO_SALVAR": "Não deu para salvar. O que você marcou continua aqui: toque em Salvar de novo.",
+            "VEIO_RECUSOU": "O WhatsApp ainda não liberou as ligações deste número. Toque em Pedir ajuda ao suporte, logo abaixo: a nossa equipe resolve com você.",
+            "VEIO_PENDENTE": "As ligações desta caixa ainda dependem da equipe da plataforma: veja o aviso logo abaixo. Enquanto isso, você pode voltar para {nome}."
           }
         },
         "PARADA": {

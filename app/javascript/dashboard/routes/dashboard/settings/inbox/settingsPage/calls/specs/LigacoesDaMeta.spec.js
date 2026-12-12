@@ -141,6 +141,43 @@ describe('LigacoesDaMeta (#3669)', () => {
     await flushPromises();
     expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, true);
     expect(wrapper.find('[data-chave-chegam]').exists()).toBe(false);
+    expect(wrapper.emitted('ativou')).toHaveLength(1);
+  });
+
+  // #3759: quem veio da linha "Ligações" de um agente volta para lá quando as ligações passam a atender.
+  it('ligadas pela chave, com as que chegam ligadas: avisa que passaram a atender', async () => {
+    InboxesAPI.enableWhatsappCalling.mockResolvedValue({});
+    const wrapper = montar();
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('ativou')).toHaveLength(1);
+  });
+
+  // Codex, 12/12: o pedido de permissão que não salvou segura a pessoa na tela; a volta levaria o texto embora.
+  it('voltar a tocar com o pedido de permissão sem salvar: não avisa', async () => {
+    InboxesAPI.setInboundCalls.mockResolvedValue({});
+    const wrapper = montar(
+      { calling_enabled: true },
+      { inbound_calls_enabled: false }
+    );
+    await wrapper.find('[data-botao-ajustar]').trigger('click');
+    const campo = wrapper.findComponent({ name: 'TextArea' });
+    campo.vm.$emit('update:modelValue', 'Podemos ligar agora?');
+    await wrapper.find('[data-voltar-a-tocar]').trigger('click');
+    await flushPromises();
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(5, true);
+    expect(wrapper.emitted('ativou')).toBeUndefined();
+  });
+
+  it('voltar a tocar e não salvar: não avisa', async () => {
+    InboxesAPI.setInboundCalls.mockRejectedValue(new Error('falhou'));
+    const wrapper = montar(
+      { calling_enabled: true },
+      { inbound_calls_enabled: false }
+    );
+    await wrapper.find('[data-voltar-a-tocar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('ativou')).toBeUndefined();
   });
 
   it('desligar a de cima pergunta antes e oferece só pausar as que chegam', async () => {
