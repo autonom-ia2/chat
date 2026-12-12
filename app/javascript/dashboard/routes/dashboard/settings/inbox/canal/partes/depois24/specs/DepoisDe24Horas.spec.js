@@ -93,7 +93,9 @@ describe('DepoisDe24Horas (#3669)', () => {
     await flushPromises();
     expect(wrapper.find('[data-resumo-ajustar]').exists()).toBe(true);
     expect(wrapper.find('[data-botao-ajustar]').exists()).toBe(false);
-    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(false);
+    // Os ajustes não abrem para ela; dali só fica o "Ver os últimos 7 dias" (#3791).
+    expect(wrapper.find('[data-o-que-sai]').exists()).toBe(false);
+    expect(wrapper.find('[data-ver-sete-dias]').exists()).toBe(true);
     // Desconectar não é dela: o cartão some, em vez de um botão travado.
     expect(wrapper.findComponent({ name: 'DesconectarCelular' }).exists()).toBe(
       false

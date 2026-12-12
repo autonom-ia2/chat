@@ -5,6 +5,7 @@
 // `aviso` (o que vem logo abaixo da linha: chave travada e por quê, erro ao salvar), `depois` (o que vem depois do
 // balão, como o aviso da Meta).
 import { computed, nextTick, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import ChaveLigaDesliga from './ChaveLigaDesliga.vue';
@@ -32,6 +33,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['alternar', 'editando']);
+const { t } = useI18n();
 
 const idDaDescricao = useId();
 const idDoTexto = useId();
@@ -51,9 +53,16 @@ const fechar = async () => {
 
 watch(editando, valor => emit('editando', valor));
 
+// "Como o cliente vê": o nome do contato entra como o cliente o lê, com um nome de exemplo no lugar da variável.
+const comoOClienteLe = texto => {
+  const nome = t('HORARIO_DO_CANAL.PARTE.MENSAGENS.NOME_DE_EXEMPLO');
+  return texto
+    .replaceAll('{{contact.name}}', nome)
+    .replaceAll('{{contact.first_name}}', nome);
+};
 const noBalao = computed(() => {
   const atual = editando.value ? rascunho.value : props.texto;
-  return atual.trim() ? atual : props.padrao;
+  return comoOClienteLe(atual.trim() ? atual : props.padrao);
 });
 const vazio = computed(() => !rascunho.value.trim());
 
@@ -120,6 +129,7 @@ const salvar = async () => {
         :rotulo="titulo"
         :descrita-por="idDaDescricao"
         :travada="!podeMudar || chaveTravada || salvandoChave"
+        :so-ver="!podeMudar"
         :ocupada="salvandoChave"
         @alternar="emit('alternar', $event)"
       />

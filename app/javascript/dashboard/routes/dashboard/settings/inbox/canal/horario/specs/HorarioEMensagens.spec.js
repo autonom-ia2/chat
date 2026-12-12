@@ -245,16 +245,55 @@ describe('HorarioEMensagens', () => {
     expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
   });
 
-  it('sem a flag do horário único, quem só vê não mexe no horário de sempre', () => {
+  it('sem a flag do horário único, quem só vê lê o horário e a mensagem de fora do horário, sem formulário (#3790)', () => {
     const { wrapper } = montar({ papel: 'agent', horarioUnico: false });
+    // O formulário de sempre (editor rico, seletores que vão para o body) não aparece: nada para escrever nem abrir.
+    expect(wrapper.find('[data-semana-de-sempre]').exists()).toBe(false);
+    expect(wrapper.find('[contenteditable]').exists()).toBe(false);
+    // Só as caixas dos dias, recolhidas em "Ajustar por dia" e travadas: nenhum campo de escrever.
     expect(
-      wrapper.find('[data-horario-travado]').attributes('disabled')
-    ).toBeDefined();
-    expect(
-      montar({ horarioUnico: false })
-        .wrapper.find('[data-horario-travado]')
-        .attributes('disabled')
-    ).toBeUndefined();
+      wrapper.findAll('textarea, select, input:not([type="checkbox"])').length
+    ).toBe(0);
+    wrapper.findAll('input').forEach(caixa => {
+      expect(caixa.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-resumo-do-horario]').text()).toContain(
+      '9h às 18h'
+    );
+    expect(wrapper.find('[data-fora-do-horario]').text()).toContain(
+      'Voltamos às 9h.'
+    );
+    // Os atalhos são escolhas: quem só vê fica com a resposta (o resumo).
+    expect(wrapper.find('[data-atalhos]').exists()).toBe(false);
+    // Sem o horário único, o fuso é o do canal, e mudá-lo não é na conta.
+    expect(wrapper.find('[data-fuso]').text()).toBe(
+      'Fuso do canal: America/Sao Paulo'
+    );
+    expect(wrapper.find('[data-mensagens-automaticas]').text()).not.toContain(
+      'salva na hora'
+    );
+    wrapper.findAll('[data-chave]').forEach(chave => {
+      expect(chave.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-editar]').exists()).toBe(false);
+    expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
+
+    // Quem muda continua no horário de sempre.
+    const dono = montar({ horarioUnico: false }).wrapper;
+    expect(dono.find('[data-semana-de-sempre]').exists()).toBe(true);
+    expect(dono.find('[data-resumo-do-horario]').exists()).toBe(false);
+    expect(dono.find('[data-fora-do-horario]').exists()).toBe(false);
+  });
+
+  it('o balão mostra o nome do contato como o cliente lê, nunca a variável', () => {
+    const { wrapper } = montar({
+      inbox: {
+        ...CAIXA,
+        out_of_office_message: 'Oi, {{contact.name}}! Voltamos às 9h.',
+      },
+    });
+    const fora = wrapper.find('[data-fora-do-horario] [data-texto-do-balao]');
+    expect(fora.text()).toBe('Oi, Maria! Voltamos às 9h.');
   });
 
   it('a frase do agente de IA sai do "Quando atende" dele', async () => {

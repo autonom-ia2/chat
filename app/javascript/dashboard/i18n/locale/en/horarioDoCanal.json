@@ -196,16 +196,19 @@
           "TEXTO": "If you use {atalho}, it replaces what you changed in the days.",
           "FICAR": "Keep my changes",
           "USAR": "Use {atalho}"
-        }
+        },
+        "FUSO_DO_CANAL": "Channel time zone: {fuso}"
       },
       "MENSAGENS": {
         "TITULO": "Automatic messages",
         "FRASE": "The channel sends them by itself, on your behalf. Turning them on or off saves right away.",
+        "FRASE_SO_VER": "The channel sends them by itself, on your behalf.",
         "COMO_VE": "What the customer sees",
         "EDITAR": "Edit the message",
         "TEXTO": "Message text",
         "SALVAR": "Save message",
-        "CANCELAR": "Cancel"
+        "CANCELAR": "Cancel",
+        "NOME_DE_EXEMPLO": "Maria"
       },
       "BOAS_VINDAS": {
         "TITULO": "Welcome",
