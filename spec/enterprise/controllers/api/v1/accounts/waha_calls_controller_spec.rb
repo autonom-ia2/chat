@@ -180,6 +180,32 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
   end
 
+  # #3748 (D3): o número que já atende ligações por outra caixa da conta volta 409; com `trocar`, a outra larga.
+  it 'o número de outra caixa volta 409 com ela; trocar passa as ligações para esta' do
+    account.enable_features!('whatsapp_rich_native')
+    channel.update!(additional_attributes: channel.additional_attributes.except('c2y_calls'))
+    outra = create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/def',
+                                 additional_attributes: { 'provider' => 'waha', 'session' => '5511987650001', 'c2y_calls' => true })
+    client = instance_double(Waha::Client, update_session: {})
+    allow(motor).to receive_messages(sessao: 's1', client: client)
+    allow(client).to receive(:get_session).and_return(
+      { 'status' => 'WORKING', 'me' => { 'id' => '5511987650001@c.us' }, 'config' => { 'c2yCalls' => { 'enabled' => true } } }
+    )
+
+    patch "#{base}/chave", params: { inbox_id: inbox.id, ligada: true }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:conflict)
+    expect(response.parsed_body).to eq('error' => 'numero_ja_atendido', 'caixa' => { 'id' => outra.inbox.id, 'nome' => outra.inbox.name },
+                                       'pode_trocar' => true)
+    expect(channel.reload.additional_attributes).not_to have_key('c2y_calls')
+
+    patch "#{base}/chave", params: { inbox_id: inbox.id, ligada: true, trocar: true }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('ligada' => true)
+    expect(outra.reload.additional_attributes['c2y_calls']).to be(false)
+    expect(channel.reload.additional_attributes).to include('c2y_calls' => true, 'c2y_calls_numero' => '551187650001')
+  end
+
   describe '"Deixar com Bia" (#3530)' do
     it 'pede à agente de IA da conversa que atenda já' do
       bia = instance_double(Autonomia::Agents::Agent, id: 99)

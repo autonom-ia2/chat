@@ -271,6 +271,23 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(response.parsed_body['reauthorization_required']).to be(false)
       end
 
+      # #3748: em coexistência a API oficial não tem Calling; a tela troca a Calling da Meta pelo bloco do Híbrido.
+      it 'says whether the whatsapp inbox has the hybrid connection' do
+        whatsapp_channel = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                                     validate_provider_config: false)
+        whatsapp_inbox = whatsapp_channel.inbox
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}", headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('whatsapp_hibrido' => false, 'coexistencia' => false)
+
+        WhatsappHybrid::Connection.create!(account: account, inbox: whatsapp_inbox, session_name: 'hybrid-5511900000001', status: 'connected')
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}", headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('whatsapp_hibrido' => true, 'coexistencia' => true)
+        # O botão "Ligar" da conversa segue só na caixa WAHA comum: a ligação de saída pelo Híbrido ainda não foi provada.
+        expect(response.parsed_body).not_to have_key('waha_ligacoes_na_conta')
+      end
+
       it 'returns the inbox if assigned inbox is assigned as agent' do
         create(:inbox_member, user: agent, inbox: inbox)
         get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}",
