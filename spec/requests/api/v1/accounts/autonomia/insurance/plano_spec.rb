@@ -65,6 +65,21 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
         .to have_attributes(situacao: 'gratis', dias_restantes: 7)
     end
 
+    it 'o "OK, quero continuar" depois de um agente de antes, já apagado, não traz os dias dele: o começo é o agente novo' do
+      antigo = criar_o_agente
+      antigo.update_columns(created_at: 40.days.ago, deleted_at: 39.days.ago) # rubocop:disable Rails/SkipsModelValidations
+
+      pedir(:post, 'oferta/comecar', admin)
+      novo = criar_o_agente
+      janela = pedir(:get, 'plano', admin).dig('payload', 'janelas', 'aceitar')
+      pedir(:post, 'plano/aceitar', admin, versao: janela['versao'])
+
+      expect(response).to have_http_status(:ok)
+      expect(config.plano(account).gratis_desde).to be_within(1.second).of(novo.created_at)
+      expect(Autonomia::Agents::Contratados::Gratis.estado(account, chave))
+        .to have_attributes(situacao: 'gratis', dias_restantes: 7)
+    end
+
     it 'com um agente antigo ainda na conta, a oferta conta os dias de hoje e a faixa não diz que o preço saiu do 0' do
       criar_o_agente.update_columns(created_at: 60.days.ago) # rubocop:disable Rails/SkipsModelValidations
 

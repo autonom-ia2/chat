@@ -162,11 +162,13 @@ class Autonomia::PlanosDeAgente::Cobranca
   end
 
   # A conta que contratou antes do plano existir (sem a tarefa das contas atuais) ganha o plano agora, com o preço e o
-  # começo que a tela já mostrava: o aceite aponta para ele.
+  # começo que a tela já mostrava: o aceite aponta para ele. O plano que já existe sem começo grava o começo que a tela
+  # mostra (`Gratis.comeco_de`): na Cotação, o agente criado depois do plano, não um de antes já apagado (#3719 PR 3c).
   def plano!
-    inicio = Gratis.inicio(@account, @chave)
+    existente = Autonomia::PlanoDeAgente.de(@account, @chave)
+    inicio = existente ? Gratis.comeco_de(@account, @chave, existente) : Gratis.inicio(@account, @chave)
     Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'legado', gratis_desde: inicio,
-                                       preco: Autonomia::PlanoDeAgente.de(@account, @chave) || Gratis.preco_sem_plano(@chave, inicio))
+                                       preco: existente || Gratis.preco_sem_plano(@chave, inicio))
   end
 
   # O preço que a janela mostra: o do plano, ou o que ele vai gravar.
