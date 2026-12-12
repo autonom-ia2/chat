@@ -54,7 +54,10 @@
             </li>
           <% end %>
         </ul>
-        <p class="mt-3 text-label-small"><%= t("#{i18n}.previa.aceite") %></p>
+        <%# Só quem passa a ter preço aceita; a liberada não vê aviso nem pausa. %>
+        <% if @previa.values.any? { |saida| saida[:planos] > saida[:liberados] } %>
+          <p class="mt-3 text-label-small"><%= t("#{i18n}.previa.aceite") %></p>
+        <% end %>
         <%= hidden_field_tag :previa_de, @formulario.assinatura, id: nil %>
       </section>
     <% end %>

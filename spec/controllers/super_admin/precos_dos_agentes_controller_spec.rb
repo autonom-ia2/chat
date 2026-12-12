@@ -19,7 +19,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
     Autonomia::PrecosDosAgentes.ler(InstallationConfig.find_by(name: config)&.value)
   end
 
-  def enviar(campos, **extra)
+  def enviar(campos, extra = {})
     precos = campos.transform_values { |valores| { 'preco' => '', 'dias' => '', 'oferta' => '1' }.merge(valores) }
     patch caminho, params: { precos: precos, **extra }
   end
@@ -113,6 +113,35 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
         expect(pagina.at_css('[data-previa]')).to be_present
         expect(zerado.reload.preco_mensal_centavos).to eq(0)
       end
+
+      it 'uma conta entrou no 0 depois da prévia: mostra a prévia de novo, com a conta nova, sem gravar' do
+        enviar(universal => { 'preco' => '297,00' })
+        assinatura = pagina.at_css('input[name="previa_de"]')['value']
+        Autonomia::PlanoDeAgente.create!(account: create(:account), agente: universal, preco_mensal_centavos: 0, moeda: 'BRL',
+                                         dias_gratis: 7, gratis_desde: 1.day.ago, origem: 'contratacao')
+
+        enviar({ universal => { 'preco' => '297,00' } }, previa_de: assinatura)
+
+        expect(response).to have_http_status(:ok)
+        expect(pagina.at_css('[data-previa]')).to be_present
+        expect(zerado.reload.preco_mensal_centavos).to eq(0)
+      end
+
+      it 'só contas liberadas: a prévia não fala de aceite nem de pausa' do
+        zerado.update!(liberado: true)
+
+        enviar(universal => { 'preco' => '297,00' })
+
+        expect(pagina.at_css('[data-previa-liberados]')).to be_present
+        expect(response.body).not_to include(ERB::Util.html_escape(I18n.t('super_admin.precos_dos_agentes.previa.aceite')))
+      end
+    end
+
+    it '`precos` fora do formato do formulário não derruba a página nem muda nada' do
+      patch caminho, params: { precos: 'abc' }
+
+      expect(response).to redirect_to(caminho)
+      expect(gravado).to eq({})
     end
 
     it 'JSON quebrado na configuração: a página abre e avisa' do

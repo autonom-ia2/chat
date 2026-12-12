@@ -108,13 +108,15 @@ class Autonomia::PrecosDosAgentes::Formulario
 
   # -> { agente => { preco:, planos:, liberados: } } dos agentes cujo preço sai do 0 com este envio.
   def previa
-    Autonomia::PlanosDeAgente::SaidaDoZero.previa(antes: @bruto, depois: novo_valor)
+    @previa ||= Autonomia::PlanosDeAgente::SaidaDoZero.previa(antes: @bruto, depois: novo_valor)
   end
 
-  # Identifica o par (o que estava gravado, o que vai gravar) mostrado na prévia: se um dos dois mudou até a
-  # confirmação, a página mostra a prévia de novo em vez de gravar o que ninguém viu.
+  # Identifica o que a prévia mostrou: o que estava gravado, o que vai gravar e quantas contas a saída do 0 alcança.
+  # Se qualquer um mudou até o "Salvar e aplicar" (outra pessoa salvou, uma conta contratou ou foi liberada), a
+  # prévia aparece de novo em vez de gravar.
   def assinatura
-    Digest::SHA256.hexdigest([@bruto, novo_valor].to_json)
+    contagem = previa.transform_values { |saida| saida.slice(:planos, :liberados) }
+    Digest::SHA256.hexdigest([@bruto, novo_valor, contagem].to_json)
   end
 
   def salvar!

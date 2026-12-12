@@ -28,7 +28,11 @@ class SuperAdmin::PrecosDosAgentesController < SuperAdmin::ApplicationController
 
   private
 
+  # Só o formato do formulário: `precos` que não seja um hash (PATCH feito à mão) conta como nada enviado.
   def envio
-    params.fetch(:precos, {}).permit(Autonomia::PlanoDeAgente.agentes.index_with { %i[preco dias oferta] }).to_h
+    precos = params[:precos]
+    return {} unless precos.is_a?(ActionController::Parameters)
+
+    precos.permit(Autonomia::PlanoDeAgente.agentes.index_with { %i[preco dias oferta] }).to_h
   end
 end
