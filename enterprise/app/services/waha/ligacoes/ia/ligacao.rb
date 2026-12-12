@@ -11,8 +11,6 @@ class Waha::Ligacoes::Ia::Ligacao
   MARGEM_DOS_TARDIOS = 15
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
-  # A sugestão da página do agente, nos dois idiomas do painel (agents.json, SAUDACAO_PADRAO).
-  SUGESTOES = [SAUDACAO, 'Hi! This is %<nome>s, from %<empresa>s. How can I help?'].freeze
   # A última mensagem da conversa que a instrução da ligação já leu (#3606 C4): o que chega depois vai para a voz durante a
   # ligação e, o que ficou sem resposta, para o turno de depois (Voz::DepoisDaLigacao).
   DESDE = 'mensagens_desde'.freeze
@@ -122,13 +120,10 @@ class Waha::Ligacoes::Ia::Ligacao
     @agent.marca_do_contratado&.dig('nome_corretora').presence || @call.account.name
   end
 
-  # Até o #3797 a página do agente sugeria, ao contratado, a saudação com o nome da conta ("de Hub2you"), e quem salvou
-  # sem mexer gravou esse texto. A sugestão antiga, igualzinha, não é escolha de ninguém: vale o padrão, com a corretora.
-  # O texto que a pessoa escreveu, mesmo citando a conta, continua valendo.
+  # A saudação gravada do contratado que é a sugestão antiga, com o nome da conta (Waha::Ligacoes::Ia::SugestaoAntiga).
   def sugestao_com_a_conta?(texto)
-    return false if @agent.marca_do_contratado.blank? || empresa == @call.account.name
-
-    SUGESTOES.any? { |modelo| texto == format(modelo, nome: @agent.name, empresa: @call.account.name) }
+    @agent.marca_do_contratado.present? && empresa != @call.account.name &&
+      Waha::Ligacoes::Ia::SugestaoAntiga.com_a_conta?(texto, @call.account.name)
   end
 
   # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é

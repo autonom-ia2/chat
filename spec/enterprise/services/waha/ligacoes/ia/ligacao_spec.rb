@@ -213,6 +213,8 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?"))
       .to eq('Oi! Aqui é Bia, de Corretora Exemplo. Em que posso ajudar?')
     expect(saudacao.call(bia, "Hi! This is Bia, from #{account.name}. How can I help?")).to include('de Corretora Exemplo')
+    # Salva quando ela ainda se chamava Ana; o padrão sai com o nome de agora.
+    expect(saudacao.call(bia, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include('Bia, de Corretora Exemplo')
     expect(saudacao.call(bia, "Oi, sou a Bia da #{account.name}!")).to eq("Oi, sou a Bia da #{account.name}!")
     ana = criar_principal(account, nome: 'Ana')
     expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include("Ana, de #{account.name}")

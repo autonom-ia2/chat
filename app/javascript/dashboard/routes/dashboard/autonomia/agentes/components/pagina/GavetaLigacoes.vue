@@ -108,16 +108,30 @@ const sugestao = () => {
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
 // Até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto. A ligação já
-// fala o padrão com a corretora no lugar dele (Waha::Ligacoes::Ia::Ligacao#saudacao); a gaveta mostra o mesmo.
-const sugestaoComAConta = () =>
-  Boolean(
-    props.agente.contratado?.nome_corretora && currentAccount.value?.name
-  ) &&
-  inicial.greeting ===
-    t(`${NS}.SAUDACAO_PADRAO`, {
-      nome: props.nome,
-      empresa: currentAccount.value.name,
-    });
+// fala o padrão com a corretora no lugar dele (Waha::Ligacoes::Ia::SugestaoAntiga); a gaveta mostra o mesmo. Com
+// qualquer nome no meio (o agente pode ter sido renomeado) e nos dois idiomas do painel, como na ligação.
+const SEM_NOME = '\u0000';
+const espacosUnicos = texto =>
+  (texto || '').trim().split(' ').filter(Boolean).join(' ');
+const sugestaoComAConta = () => {
+  const conta = currentAccount.value?.name;
+  if (!props.agente.contratado?.nome_corretora || !conta) return false;
+  const gravada = espacosUnicos(inicial.greeting);
+  return ['pt_BR', 'en'].some(locale => {
+    const modelo = t(
+      `${NS}.SAUDACAO_PADRAO`,
+      { nome: SEM_NOME, empresa: conta },
+      { locale }
+    );
+    const [antes, depois] = espacosUnicos(modelo).split(SEM_NOME);
+    return (
+      depois !== undefined &&
+      gravada.length > antes.length + depois.length &&
+      gravada.startsWith(antes) &&
+      gravada.endsWith(depois)
+    );
+  });
+};
 const saudacao = ref(
   sugestaoComAConta() || (primeiraVez && !inicial.greeting)
     ? sugestao()
