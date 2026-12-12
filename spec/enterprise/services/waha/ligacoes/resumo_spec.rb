@@ -155,6 +155,16 @@ describe Waha::Ligacoes::Resumo do
         expect(call.transcript).to eq("Atendente: Oi! Tudo bem?\nCliente: Alô, quem fala?")
       end
 
+      it 'no mesmo segundo, a ordem sai da fração: quem falou primeiro vem primeiro' do
+        allow(transcricao).to receive(:transcribe_segments) do |caminho|
+          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?', 1.67) : trecho_em_zero('Oi! Tudo bem?', 3.05)
+        end
+
+        described_class.new(call).perform
+
+        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['atendente', 3], ['cliente', 3]])
+      end
+
       it 'sem o tempo das palavras, o trecho começa onde o som do lado começa' do
         allow(transcricao).to receive(:transcribe_segments) do |caminho|
           caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?') : trecho_em_zero('Oi! Tudo bem?')
