@@ -120,6 +120,7 @@ const alternar = id => {
 };
 // Mexeu e quer desfazer: volta a lista ao que está salvo, sem marcar de novo uma por uma.
 const voltarComoEstava = () => {
+  if (salvando.value) return;
   salvou.value = false;
   marcados.value = [...salvos.value];
 };
@@ -355,10 +356,10 @@ const SELO = {
           {{ tp('FALTA_SALVAR') }}
         </p>
         <button
-          v-if="mudou && salvos.length && !naoSalvou"
+          v-if="mudou && salvos.length && !naoSalvou && !salvando"
           type="button"
           data-voltar-como-estava
-          class="inline-flex items-center px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          class="inline-flex items-center px-1 -ms-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           @click="voltarComoEstava"
         >
           {{ tp('VOLTAR') }}
@@ -367,7 +368,7 @@ const SELO = {
           v-if="podeConvidar"
           :to="rotaDeConvidar"
           data-convidar
-          class="inline-flex items-center px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          class="inline-flex items-center px-1 -ms-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         >
           {{ tp('CONVIDAR') }}
         </router-link>

@@ -60,8 +60,9 @@ const leitura = (agentes = [BIA], opcoes = [LEO]) => ({
 
 const estado = {};
 const atualizar = vi.fn();
-const montar = async (canal = CANAL) => {
+const montar = async (canal = CANAL, extra = {}) => {
   const wrapper = mount(QuemAtende, {
+    ...extra,
     props: { inbox: canal },
     global: global(criarLoja(estado, { 'inboxes/updateInbox': atualizar })),
   });
@@ -383,6 +384,34 @@ describe('Quem atende (canal conectado)', () => {
       );
     });
 
+    it('recusa: o foco vai para a opção livre só se a pessoa ainda estava na lista', async () => {
+      // Um terceiro livre, para a segunda recusa ainda ter para onde levar o foco.
+      const ZE = { tipo: 'plataforma', id: 11, name: 'Zé', recusa: null };
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO, ZE]));
+      const recusa = {
+        response: { status: 422, data: { code: 'agente_parado' } },
+      };
+      QuemAtendeAPI.trocar
+        .mockRejectedValueOnce(recusa)
+        .mockRejectedValueOnce(recusa);
+      const wrapper = await montar(CANAL, { attachTo: document.body });
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      // Ainda na lista: o foco passa do Leo, que travou, para a Bia.
+      opcao(wrapper, 'plataforma:10').element.focus();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      expect(document.activeElement).toBe(
+        opcao(wrapper, 'plataforma:9').element
+      );
+      // Já foi mexer nas pessoas: a recusa não puxa o foco de volta.
+      await opcao(wrapper, 'plataforma:9').trigger('change');
+      caixa(wrapper, BRUNO.id).element.focus();
+      await esperarPausa();
+      expect(document.activeElement).toBe(caixa(wrapper, BRUNO.id).element);
+      wrapper.unmount();
+    });
+
     it('falta escolher qual agente: tocar em "Só a equipe" de novo desiste', async () => {
       QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
       const wrapper = await montar();
@@ -644,6 +673,24 @@ describe('Quem atende (canal conectado)', () => {
       expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(false);
       expect(wrapper.find('[data-salvar-pessoas]').exists()).toBe(false);
       expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+    });
+
+    it('salvando: "Voltar como estava" sai até a resposta chegar', async () => {
+      let responder;
+      InboxMembersAPI.update.mockReturnValueOnce(
+        new Promise(ok => {
+          responder = ok;
+        })
+      );
+      const wrapper = await montar();
+      await caixa(wrapper, CARLA.id).setValue(true);
+      expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(true);
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(false);
+      responder({});
+      await flushPromises();
+      expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+      expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(false);
     });
 
     it('ninguém salvo no canal: o topo avisa e leva à lista', async () => {

@@ -261,6 +261,12 @@ const salvar = useSalvarNaHora({
     };
     if (codigo === 'mudou_agora') carregar();
     else {
+      // O foco só volta para a lista se a pessoa ainda estava nela (não puxa quem já foi mexer em outra coisa).
+      const focoNaLista = Boolean(
+        raiz.value?.$el
+          ?.querySelector('[data-opcoes]')
+          ?.contains(document.activeElement)
+      );
       recusadas.value = { ...recusadas.value, [valor]: codigo };
       // O motivo e o caminho ficam na opção recusada: a lista abre para a pessoa ver.
       listaAberta.value = true;
@@ -270,11 +276,13 @@ const salvar = useSalvarNaHora({
         escolhendoAgente.value = true;
       }
       // A opção em foco ficou travada: o foco vai para a primeira que ainda dá para escolher.
-      nextTick(() =>
-        raiz.value?.$el
-          ?.querySelector('[data-opcoes] input:not(:disabled)')
-          ?.focus()
-      );
+      if (focoNaLista) {
+        nextTick(() =>
+          raiz.value?.$el
+            ?.querySelector('[data-opcoes] input:not(:disabled)')
+            ?.focus()
+        );
+      }
     }
     return false;
   },
