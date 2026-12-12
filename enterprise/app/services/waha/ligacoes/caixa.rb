@@ -85,9 +85,10 @@ module Waha::Ligacoes::Caixa
 
   # Grava as configurações de ligação: o bloco recebe as atuais e devolve as novas. Na caixa oficial, com a trava das
   # configurações de ligação e sem a conferência das credenciais na Meta (como as outras configurações de ligação dela).
+  # Na WAHA, sob o lock do canal (#3759): o bloco recebe o que está gravado agora, não o que a tela leu antes.
   def gravar!(inbox)
     canal = inbox.channel
-    return canal.update!(additional_attributes: yield(canal.additional_attributes.to_h)) if waha?(inbox)
+    return canal.with_lock { canal.update!(additional_attributes: yield(canal.additional_attributes.to_h)) } if waha?(inbox)
 
     canal.with_call_settings_lock do
       canal.provider_config = yield(canal.provider_config.to_h)

@@ -51,6 +51,12 @@ module Autonomia::Agents::Contratados::Gratis
   def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
+    estado_sem_liberacao(account, chave, agora: agora, plano: plano)
+  end
+
+  # -> o Estado como se a conta não estivesse liberada: o de quem não é, e o que valeria ao tirar a liberação (a janela
+  # do super admin diz isso antes de tirar, #3719 PR 5b).
+  def estado_sem_liberacao(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
     comeco = plano&.gratis_desde || inicio(account, chave)
     preco = plano || preco_sem_plano(chave, comeco)
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if sem_cobranca?(preco)

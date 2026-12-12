@@ -13,6 +13,8 @@
     ({ key: "captain", label: t("super_admin.accounts.captain_models"), icon: "i-lucide-sparkles" } if fields["captain_models"]),
     # Fork: Prospecção, Seguros, Carteira e grupos do WhatsApp, ligados por conta.
     { key: "autonomia", label: t("super_admin.accounts.autonomia"), icon: "i-lucide-briefcase" },
+    # #3719 PR 5b: o plano de cada agente cobrado, as ações e o histórico de aceites.
+    { key: "agentes_cobrados", label: t("super_admin.agentes_cobrados.title"), icon: "i-lucide-receipt" },
     { key: "maintenance", label: t("super_admin.accounts.maintenance"), icon: "i-lucide-wrench" }
   ].compact
   active = active_tab(tabs)
@@ -108,6 +110,10 @@
       <%= render toggle, page: page, namespace: namespace %>
     <% end %>
   </div>
+</div>
+
+<div role="tabpanel" id="panel-agentes_cobrados" aria-labelledby="tab-agentes_cobrados" data-tab-panel="agentes_cobrados" <%= "hidden" unless active == "agentes_cobrados" %>>
+  <%= render "agentes_cobrados", account: account %>
 </div>
 
 <div role="tabpanel" id="panel-maintenance"

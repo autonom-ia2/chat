@@ -3,10 +3,10 @@
 // pergunta por onde os clientes vão falar e sugere, em "Comece por aqui", o canal que falta à conta. Embaixo, o WhatsApp
 // em dois cartões (do celular e oficial, com o que muda entre eles), os quatro canais de todo dia e os outros, recolhidos.
 // Cada cartão leva ao formulário de sempre daquele canal (`settings_inboxes_page_channel`).
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import CanaisHeroi from '../CanaisHeroi.vue';
@@ -30,6 +30,8 @@ const {
 const caixas = useMapGetter('inboxes/getInboxes');
 const globalConfig = useMapGetter('globalConfig/get');
 const currentUser = useMapGetter('getCurrentUser');
+const agentes = useMapGetter('agents/getAgents');
+const store = useStore();
 
 const config = window.chatwootConfig || {};
 const catalogo = computed(() =>
@@ -111,15 +113,52 @@ const RECUSAS_DO_APLICATIVO = [
   'AADSTS7000222', // segredo do aplicativo vencido
   'AADSTS90002', // locatário não encontrado
 ];
+// #3793: o e-mail já é uma caixa da conta, e trocar a entrada dela pede o administrador. Entrar de novo falharia igual:
+// o aviso diz a quem pedir.
+const SO_O_ADMINISTRADOR = ['sem_permissao_para_trocar'];
 const codigoDoErro = computed(() => String(route.query.oauth_error || ''));
 const erroDeLogin = computed(() => {
   const codigo = codigoDoErro.value;
   if (!codigo) return '';
   if (CANCELAMENTOS.includes(codigo)) return 'CANCELADO';
+  if (SO_O_ADMINISTRADOR.includes(codigo)) return 'SO_O_ADMINISTRADOR';
   if (RECUSAS_DO_APLICATIVO.includes(codigo)) return 'RECUSADO';
   return 'FALHOU';
 });
 const emailDeNovo = computed(() => catalogo.value.find(c => c.id === 'email'));
+
+// O nome de quem administra, quando é uma pessoa só; com mais de uma, ou antes de a lista chegar, "quem administra".
+const quemAdministra = computed(() => {
+  const admins = (agentes.value || []).filter(
+    agente => agente.role === 'administrator'
+  );
+  const nome =
+    admins.length === 1 && (admins[0].available_name || admins[0].name);
+  return (
+    nome ||
+    t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.SO_O_ADMINISTRADOR.QUEM')
+  );
+});
+// A caixa deste e-mail, quando o servidor diz qual é: o botão leva direto a ela.
+const caixaDoErro = computed(() => Number(route.query.caixa) || null);
+const destinoDoAdministrador = computed(() =>
+  caixaDoErro.value
+    ? {
+        name: 'settings_inbox_show',
+        params: { accountId: accountId.value, inboxId: caixaDoErro.value },
+      }
+    : { name: 'settings_inbox_list', params: { accountId: accountId.value } }
+);
+// O aviso espera a lista chegar: trocar o nome dentro do alerta faria o leitor de tela ler tudo duas vezes.
+const buscandoQuemAdministra = ref(false);
+onMounted(() => {
+  if (erroDeLogin.value !== 'SO_O_ADMINISTRADOR' || agentes.value?.length)
+    return;
+  buscandoQuemAdministra.value = true;
+  Promise.resolve(store.dispatch('agents/get')).finally(() => {
+    buscandoQuemAdministra.value = false;
+  });
+});
 
 // Canal não liberado, ou e-mail que a Microsoft/Google recusou: o pedido vai por e-mail à equipe, com a conta e o canal
 // escritos. Sem o endereço na instalação, a Central de Ajuda.
@@ -193,7 +232,14 @@ const enderecoDaAjuda = canal =>
           <p class="m-0">{{ $t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.APOIO') }}</p>
         </template>
         <template v-if="erroDeLogin" #destaque>
+          <!-- Enquanto a lista de pessoas chega, o lugar do aviso fica reservado: a sugestão de canal não aparece. -->
           <div
+            v-if="buscandoQuemAdministra"
+            class="min-h-24"
+            aria-hidden="true"
+          />
+          <div
+            v-else
             data-erro-de-login
             :data-erro="erroDeLogin"
             class="flex flex-col gap-4 p-4 rounded-2xl bg-white/[0.06] ring-1 ring-inset ring-n-ruby-8 sm:flex-row sm:p-5"
@@ -231,7 +277,8 @@ const enderecoDaAjuda = canal =>
                   <p class="m-0 text-sm text-white/75">
                     {{
                       $t(
-                        `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.${erroDeLogin}.TEXTO`
+                        `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.${erroDeLogin}.TEXTO`,
+                        { quem: quemAdministra }
                       )
                     }}
                   </p>
@@ -245,7 +292,10 @@ const enderecoDaAjuda = canal =>
               </div>
             </div>
             <router-link
-              v-if="erroDeLogin !== 'RECUSADO' && emailDeNovo.liberado"
+              v-if="
+                !['RECUSADO', 'SO_O_ADMINISTRADOR'].includes(erroDeLogin) &&
+                emailDeNovo.liberado
+              "
               :to="destino(emailDeNovo)"
               data-entrar-de-novo
               class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -253,6 +303,24 @@ const enderecoDaAjuda = canal =>
               {{
                 $t(
                   'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.ENTRAR_DE_NOVO'
+                )
+              }}
+              <span
+                class="i-lucide-arrow-right size-5 rtl:rotate-180"
+                aria-hidden="true"
+              />
+            </router-link>
+            <router-link
+              v-else-if="erroDeLogin === 'SO_O_ADMINISTRADOR'"
+              :to="destinoDoAdministrador"
+              data-ver-caixa
+              class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {{
+                $t(
+                  caixaDoErro
+                    ? 'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.VER_A_CAIXA'
+                    : 'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.ERRO_DE_LOGIN.VER_MEUS_CANAIS'
                 )
               }}
               <span

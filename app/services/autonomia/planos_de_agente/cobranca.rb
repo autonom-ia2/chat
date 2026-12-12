@@ -2,6 +2,7 @@
 # dela ("Parar a cobrança"), com a janela que a tela mostra antes de cada um.
 #
 #   cobranca = Autonomia::PlanosDeAgente::Cobranca.new(agent:, user:)
+#   cobranca = Autonomia::PlanosDeAgente::Cobranca.new(agent:, quem: 'Super admin: Nome · e-mail') # o super admin (PR 5b)
 #   cobranca.estado                     # => o plano para a tela, quem resolve e as janelas que valem agora
 #   cobranca.aceitar(versao: '...')     # => o estado depois | levanta Invalida(codigo)
 #   cobranca.parar(versao: '...')       # => idem
@@ -19,7 +20,8 @@
 #   devolve o estado (o segundo toque, ou outra aba). Fora disso, o pedido que não cabe na situação recusa: `liberado`
 #   (a conta não paga) ou `nada_a_parar` (sem aceite vigente, ou já em pausa).
 # Uma trava na conta (linha de `accounts`) evita que dois toques ao mesmo tempo gravem fora de ordem. Quem pode
-# aceitar e parar é só o administrador da conta (decisão 6): o controller confere.
+# aceitar e parar é só o administrador da conta (decisão 6): o controller confere. O super admin também para (decisão
+# 11, PR 5b): ele não é usuário da conta, então chega sem `user` e com `quem`, o nome que vai na linha do registro.
 class Autonomia::PlanosDeAgente::Cobranca
   Gratis = Autonomia::Agents::Contratados::Gratis
   VERSAO = 'v1'.freeze
@@ -41,11 +43,12 @@ class Autonomia::PlanosDeAgente::Cobranca
     end
   end
 
-  def initialize(agent:, user: nil)
+  def initialize(agent:, user: nil, quem: nil)
     @agent = agent
     @account = agent.account
     @chave = agent.marca_do_contratado.fetch('modelo')
     @user = user
+    @quem = quem || user&.name
   end
 
   def estado(administrador: false)
@@ -144,7 +147,7 @@ class Autonomia::PlanosDeAgente::Cobranca
   def gravar(acao, janela, de_onde, cobra_desde: nil, atende_ate: nil)
     plano = plano!
     Autonomia::AceiteDeAgente.create!(
-      account: @account, user: @user, plano: plano, agente: @chave, acao: acao, de_onde: de_onde,
+      account: @account, user: @user, user_name: @quem, plano: plano, agente: @chave, acao: acao, de_onde: de_onde,
       preco_mensal_centavos: plano.preco_mensal_centavos, moeda: plano.moeda, cobra_desde: cobra_desde, atende_ate: atende_ate,
       versao_aviso: janela['versao'], texto_aviso: texto_gravado(janela)
     )
@@ -217,7 +220,7 @@ class Autonomia::PlanosDeAgente::Cobranca
 
   def registro_de(agora)
     local = agora.in_time_zone(Gratis.fuso_da_conta(@account))
-    { quem: @user&.name.to_s, data: data(local.to_date), hora: local.strftime(t('formato_hora')), conta: @account.name }
+    { quem: @quem.to_s, data: data(local.to_date), hora: local.strftime(t('formato_hora')), conta: @account.name }
   end
 
   def data(dia)

@@ -61,7 +61,8 @@ const CELULAR = {
 const INSTAGRAM = { id: 2, channel_type: 'Channel::Instagram' };
 const SITE = { id: 3, channel_type: 'Channel::WebWidget' };
 
-const estado = { caixas: [], endereco: '' };
+const estado = { caixas: [], endereco: '', agentes: [] };
+const pedirAgentes = vi.fn();
 
 const montar = async () => {
   const store = createStore({
@@ -71,7 +72,9 @@ const montar = async () => {
         whatsappConnectionHelpEmail: estado.endereco,
       }),
       getCurrentUser: () => ({ name: 'Ana' }),
+      'agents/getAgents': () => estado.agentes,
     },
+    actions: { 'agents/get': pedirAgentes },
   });
   const wrapper = mount(AdicionarCanalPage, {
     global: {
@@ -95,6 +98,8 @@ describe('AdicionarCanalPage', () => {
   beforeEach(() => {
     estado.caixas = [];
     estado.endereco = '';
+    estado.agentes = [];
+    pedirAgentes.mockClear();
     conta.funcoes = { ...TODAS };
     rota.query = {};
     window.chatwootConfig = {
@@ -310,6 +315,41 @@ describe('AdicionarCanalPage', () => {
     const aviso = wrapper.find('[data-erro-de-login]');
     expect(aviso.attributes('data-erro')).toBe('CANCELADO');
     expect(aviso.find('[data-entrar-de-novo]').exists()).toBe(true);
+  });
+
+  it('quem não pode trocar a entrada de uma caixa vê a quem pedir, sem entrar de novo nem pedir à equipe', async () => {
+    rota.query = { oauth_error: 'sem_permissao_para_trocar' };
+    estado.agentes = [
+      { id: 1, role: 'administrator', available_name: 'Bruna' },
+      { id: 2, role: 'agent', available_name: 'Caio' },
+    ];
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-erro-de-login]');
+    expect(aviso.attributes('data-erro')).toBe('SO_O_ADMINISTRADOR');
+    expect(aviso.text()).toContain('peça a Bruna');
+    expect(destino(aviso.find('[data-ver-caixa]'))).toEqual({
+      name: 'settings_inbox_list',
+      params: { accountId: 7 },
+    });
+    expect(aviso.find('[data-entrar-de-novo]').exists()).toBe(false);
+    expect(aviso.find('[data-pedir-ajuda]').exists()).toBe(false);
+    expect(pedirAgentes).not.toHaveBeenCalled();
+  });
+
+  it('sem a lista de pessoas, pede a lista e fala de quem administra a conta', async () => {
+    rota.query = { oauth_error: 'sem_permissao_para_trocar', caixa: '12' };
+    const wrapper = await montar();
+    expect(pedirAgentes).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-comece-por-aqui]').exists()).toBe(false);
+    expect(
+      destino(wrapper.find('[data-erro-de-login] [data-ver-caixa]'))
+    ).toEqual({
+      name: 'settings_inbox_show',
+      params: { accountId: 7, inboxId: 12 },
+    });
+    expect(wrapper.find('[data-erro-de-login]').text()).toContain(
+      'peça a quem administra a conta'
+    );
   });
 
   it('login recusado pela Microsoft não manda tentar de novo: pede ajuda à equipe com o código', async () => {

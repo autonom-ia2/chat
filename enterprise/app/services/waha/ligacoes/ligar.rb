@@ -284,11 +284,9 @@ class Waha::Ligacoes::Ligar
   end
 
   def marcar_conversa(call)
-    atributos = { additional_attributes: (@conversa.additional_attributes || {}).merge(
-      'call_status' => call.display_status, 'call_direction' => call.direction_label
-    ) }
-    atributos[:assignee] = @agente if @conversa.assigned_entity.nil?
-    @conversa.update!(atributos)
+    @conversa.mesclar_atributos!('call_status' => call.display_status, 'call_direction' => call.direction_label) do |conversa|
+      { assignee: (@agente if conversa.assigned_entity.nil?) }.compact
+    end
   end
 
   # `estado`, `end_reason` e `duration_seconds`: o cartão já começa no estado certo quando o motor andou antes da

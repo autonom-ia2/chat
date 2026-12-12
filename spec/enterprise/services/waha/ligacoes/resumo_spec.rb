@@ -126,6 +126,58 @@ describe Waha::Ligacoes::Resumo do
       expect(call.reload.meta['falas'].pluck('t', 'texto')).to eq([[0, 'Alô?'], [40, 'Voltei, desculpe a demora.']])
     end
 
+    context 'when o primeiro trecho de cada lado vem em 0 (o whisper-1 ignora o silêncio antes da fala)' do
+      # Ligação curta feita pela empresa: o atendente fala aos 2 s, o cliente aos 3,3 s (os 2,66 s de silêncio do cliente
+      # saem do áudio, menos a folga de meio segundo em cada ponta).
+      before do
+        chave_da_conta
+        allow(Open3).to receive(:capture3) do |*args|
+          filtro = args.include?('-af') ? args[args.index('-af') + 1] : ''
+          log = "  Duration: 00:00:11.33, start: 0.000000\n"
+          log += "silence_start: 0\nsilence_end: 2.66 | silence_duration: 2.66\n" if filtro.start_with?('pan=mono|c0=c0,silencedetect')
+          ['', log, ffmpeg_ok]
+        end
+        allow(ia).to receive(:create).and_return(text: { quis: 'Retorno.', combinado: '' }.to_json)
+      end
+
+      def trecho_em_zero(texto, palavra = nil)
+        resposta = trechos([0, texto, 0.1, { 'end' => 4.0 }])
+        palavra ? resposta.merge('words' => [{ 'word' => texto.split.first, 'start' => palavra, 'end' => palavra + 0.3 }]) : resposta
+      end
+
+      it 'o tempo é o da primeira palavra, e quem falou primeiro vem primeiro' do
+        allow(transcricao).to receive(:transcribe_segments) do |caminho|
+          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?', 1.67) : trecho_em_zero('Oi! Tudo bem?', 2.05)
+        end
+
+        described_class.new(call).perform
+
+        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['atendente', 2], ['cliente', 3]])
+        expect(call.transcript).to eq("Atendente: Oi! Tudo bem?\nCliente: Alô, quem fala?")
+      end
+
+      it 'no mesmo segundo, a ordem sai da fração: quem falou primeiro vem primeiro' do
+        allow(transcricao).to receive(:transcribe_segments) do |caminho|
+          # O cliente aos 3,05 s da gravação (1,39 s no áudio cortado) e o atendente aos 3,33 s.
+          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?', 1.39) : trecho_em_zero('Oi! Tudo bem?', 3.33)
+        end
+
+        described_class.new(call).perform
+
+        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['cliente', 3], ['atendente', 3]])
+      end
+
+      it 'sem o tempo das palavras, o trecho começa onde o som do lado começa' do
+        allow(transcricao).to receive(:transcribe_segments) do |caminho|
+          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?') : trecho_em_zero('Oi! Tudo bem?')
+        end
+
+        described_class.new(call).perform
+
+        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['atendente', 0], ['cliente', 2]])
+      end
+    end
+
     it 'sem fala nos dois lados: "não deu", sem gastar o resumo' do
       chave_da_conta
       allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Tchau', 0.95]))

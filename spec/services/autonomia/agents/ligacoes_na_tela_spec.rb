@@ -146,10 +146,11 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
                                  'sem_porta' => false)
       end
 
-      it 'sem as ligações liberadas na conta (channel_voice), a caixa oficial não tem a aba Ligações' do
+      # #3759: a porta só atende com a channel_voice, que vem junto com a flag da porta (features.yml `implies`).
+      it 'com a porta ligada e sem a channel_voice ligada à mão, a caixa oficial recebe do mesmo jeito' do
         account.disable_features!('channel_voice')
 
-        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'sem_porta' => true)
+        expect(canal).to include('recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true, 'sem_porta' => false)
       end
 
       it 'sem a flag da porta, a caixa segue como hoje' do

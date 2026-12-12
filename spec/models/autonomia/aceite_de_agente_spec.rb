@@ -26,6 +26,12 @@ RSpec.describe Autonomia::AceiteDeAgente do
     expect(linha.reload.quem).to eq('Ana Souza')
   end
 
+  it 'sem usuário (o super admin, PR 5b), guarda o nome que veio pronto' do
+    linha = gravar(user: nil, user_name: 'Super admin: Rita · rita@exemplo.com')
+
+    expect(linha.reload.quem).to eq('Super admin: Rita · rita@exemplo.com')
+  end
+
   it 'a última linha da conta e do agente diz o estado' do
     gravar
     parada = gravar(acao: described_class::PAROU, de_onde: 'dias_gratis', cobra_desde: nil, atende_ate: Date.new(2026, 12, 18))
