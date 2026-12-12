@@ -12,6 +12,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
   TAMANHO_DO_REF = 64
+  # O caminho do cartão para reconectar a caixa híbrida desconectada (#3748): a página WhatsApp API dela.
+  CAMINHO_DO_HIBRIDO = 'hibrido'.freeze
 
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token agente segurar_agente resumir avisar_admin] + ESPERA_E_PASSAGEM
@@ -224,10 +226,23 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: corpo, status: :unprocessable_entity
   end
 
+  # Roda no rescue_from, depois do `Current.reset`: quem pediu vem do `@user` e do `@current_account_user` do pedido
+  # (ApplicationController#set_current_user, EnsureCurrentAccountHelper). Com o Current, o caminho saía sempre nil, e
+  # nem o administrador via "Reconectar a caixa".
   def quem_reconecta
     quem = Waha::Conexoes::QuemReconecta.new(@conversa.inbox)
-    caminho = quem.caminho(Current.user, Current.account_user)
-    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
+    caminho = caminho_para_reconectar(quem)
+    # #3748: na caixa oficial com o Híbrido, só a ligação parou; a mensagem continua saindo pela oficial.
+    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id,
+      messages_still_go: Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox) }
+  end
+
+  # #3748: o Híbrido reconecta pelo QR Code da página WhatsApp API da caixa oficial, que só quem gerencia caixas abre
+  # (`hibrido`); quem não gerencia recebe os nomes a quem pedir. A caixa oficial não tem convite nem a regra do membro.
+  def caminho_para_reconectar(quem)
+    return quem.caminho(@user, @current_account_user) unless Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
+
+    CAMINHO_DO_HIBRIDO if @current_account_user&.permission_granted?('inbox_manage')
   end
 
   def render_ended = render(json: { error: 'already_ended' }, status: :conflict)

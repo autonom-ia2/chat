@@ -41,6 +41,30 @@ describe('AcoesDaSaida: nenhum beco sem saída (#3509)', () => {
     expect(await clicar(wrapper, 'Try again')).toBe('ligarDeNovo');
   });
 
+  it('Híbrido desconectado, quem reconecta: Reconectar a caixa e, como a mensagem sai, Mandar mensagem (#3748)', async () => {
+    const wrapper = montar(ESTADOS.CAIXA_DESCONECTADA, {
+      podeReconectar: true,
+      mensagemSai: true,
+    });
+
+    expect(rotulos(wrapper)).toEqual([
+      'Reconnect the inbox',
+      'Send a message',
+      'Close',
+    ]);
+    expect(await clicar(wrapper, 'Send a message')).toBe('escrever');
+  });
+
+  it('Híbrido desconectado, quem não reconecta: Mandar mensagem primeiro (#3748)', async () => {
+    const wrapper = montar(ESTADOS.CAIXA_DESCONECTADA, {
+      podeReconectar: false,
+      mensagemSai: true,
+    });
+
+    expect(rotulos(wrapper)).toEqual(['Send a message', 'Close']);
+    expect(await clicar(wrapper, 'Send a message')).toBe('escrever');
+  });
+
   it('sem WhatsApp: só Conferir o número, que leva ao contato (nada de outro canal)', () => {
     expect(rotulos(montar(ESTADOS.SEM_WHATSAPP))).toEqual([
       'Check the number',

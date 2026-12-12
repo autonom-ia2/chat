@@ -579,6 +579,17 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body['ask_names']).to include('Rita Dona')
     end
 
+    # #3748: o rescue_from roda depois do Current.reset; o caminho vem de quem pediu, guardado no próprio pedido.
+    it 'caixa desconectada: o administrador recebe o caminho para reconectar' do
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 409))
+
+      ligar(admin)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => 'gestor', 'ask_names' => [],
+                                              'messages_still_go' => false)
+    end
+
     describe 'contato só com o telefone: o endereço real vem do WhatsApp (#3564)' do
       before { contact.update!(custom_attributes: {}, phone_number: '+5511987654321') }
 

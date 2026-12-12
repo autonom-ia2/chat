@@ -43,6 +43,7 @@ import {
   RASCUNHO_DE_PERDIDA,
 } from './estados';
 import { rascunhoDaSaida, useLigarParaOCliente } from './useLigarParaOCliente';
+import { rotaParaReconectar } from './saidaDaLigacao';
 
 const TOQUE = '/audio/dashboard/ringtone.mp3';
 // Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
@@ -806,17 +807,13 @@ const saida = useLigarParaOCliente({
   aoEntrarNaLigacao: marcar,
 });
 const irPara = rota => router.push(rota);
-const reconectarACaixa = ligacao => {
-  const params = { accountId: contaId.value, inboxId: ligacao.inboxId };
+const reconectarACaixa = ligacao =>
   irPara(
-    ligacao.saida.caminho === 'gestor'
-      ? {
-          name: 'settings_inbox_show',
-          params: { ...params, tab: 'connection' },
-        }
-      : { name: 'autonomia_invite_connection', params }
+    rotaParaReconectar(ligacao.saida.caminho, {
+      accountId: contaId.value,
+      inboxId: ligacao.inboxId,
+    })
   );
-};
 // Volta para a ligação em curso desta pessoa, com o áudio nesta aba (reconectando, com senha nova).
 const voltarParaALigacao = async data => {
   ligacoes.retomar(data);

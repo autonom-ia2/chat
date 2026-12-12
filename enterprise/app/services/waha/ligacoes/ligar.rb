@@ -69,10 +69,12 @@ class Waha::Ligacoes::Ligar
     resultado
   end
 
-  # Dá para mostrar o botão Ligar nesta conversa: a chave da caixa, o motor que liga e um destino 1:1.
+  # Dá para mostrar o botão Ligar nesta conversa: a caixa que liga para o cliente (na híbrida, com a flag da saída,
+  # #3748), a chave dela, o motor que liga e um destino 1:1.
   def self.disponivel?(conversation)
     inbox = conversation.inbox
-    Waha::Ligacoes::Caixa.ligada?(inbox) && Waha::Ligacoes::TokenDoAudio.configurado? &&
+    Waha::Ligacoes::Caixa.liga_para_o_cliente?(inbox) && Waha::Ligacoes::Caixa.ligada?(inbox) &&
+      Waha::Ligacoes::TokenDoAudio.configurado? &&
       Waha::Ligacoes::Motor.new(inbox).liga? && destino_de(conversation).present?
   end
 

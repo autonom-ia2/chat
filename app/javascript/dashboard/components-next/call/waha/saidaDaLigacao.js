@@ -120,6 +120,18 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         texto: tx('SAIDA.SEM_WHATSAPP_TEXTO', { nome }),
       };
     case ESTADOS.CAIXA_DESCONECTADA:
+      // Caixa oficial com o Híbrido (#3748): a mensagem sai pela oficial; só a ligação espera o QR Code.
+      if (saida.mensagemSai)
+        return {
+          tom: 'ambar',
+          icone: 'i-ph-plugs-bold',
+          titulo: tx('SAIDA.HIBRIDO_DESCONECTADO_TITULO'),
+          texto: saida.podeReconectar
+            ? tx('SAIDA.HIBRIDO_DESCONECTADO_ADMIN')
+            : tx('SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE', {
+                nomes: saida.quemReconecta || tx('SAIDA.O_ADMINISTRADOR'),
+              }),
+        };
       return {
         tom: 'ambar',
         icone: 'i-ph-plugs-bold',
@@ -180,4 +192,15 @@ export const avisoDaSaida = (estado, saida, nome, tx) => {
       texto: tx(COMO_RESOLVER[estado]),
     };
   return avisoDeEstado(estado, saida, nome, tx);
+};
+
+// Onde o cartão leva para reconectar a caixa desconectada, pelo caminho que o servidor deu
+// (Waha::Conexoes::QuemReconecta): a aba de conexão da caixa WAHA, a página WhatsApp API da caixa oficial com o
+// Híbrido (#3748, o QR Code fica lá) ou a tela do convite.
+const ABA_DO_CAMINHO = { gestor: 'connection', hibrido: 'whatsapp-api' };
+export const rotaParaReconectar = (caminho, params) => {
+  const aba = ABA_DO_CAMINHO[caminho];
+  return aba
+    ? { name: 'settings_inbox_show', params: { ...params, tab: aba } }
+    : { name: 'autonomia_invite_connection', params };
 };

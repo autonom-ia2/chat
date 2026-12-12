@@ -1046,6 +1046,10 @@ export default {
           error?.response?.status
         );
       }
+      // A aba chega depois da tela: quem veio por um link direto a ela (o "Reconectar a caixa" da ligação, #3748)
+      // caía na primeira aba.
+      if (this.$route.params.tab === 'whatsapp-api')
+        this.setTabFromRouteParam();
     },
     openWhatsAppManualMigrationDialog() {
       this.$refs.whatsappManualMigrationDialog?.open();

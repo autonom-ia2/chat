@@ -3,6 +3,7 @@ import {
   ACOES_DE_SAIDA,
   avisoDaSaida,
   outraEmCurso,
+  rotaParaReconectar,
   seloDaSaida,
   textoDeChamando,
 } from '../saidaDaLigacao';
@@ -90,6 +91,25 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"SAIDA.O_ADMINISTRADOR"}');
   });
 
+  it('Híbrido desconectado (#3748): só a ligação parou, e o texto diz que a mensagem sai', () => {
+    const admin = avisoDaSaida(
+      ESTADOS.CAIXA_DESCONECTADA,
+      { podeReconectar: true, mensagemSai: true },
+      'Carlos',
+      tx
+    );
+    expect(admin.titulo).toBe('SAIDA.HIBRIDO_DESCONECTADO_TITULO');
+    expect(admin.texto).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN');
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { podeReconectar: false, quemReconecta: 'Ana', mensagemSai: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE {"nomes":"Ana"}');
+  });
+
   it('sem WhatsApp: confere o número e anota no contato', () => {
     expect(avisoDaSaida(ESTADOS.SEM_WHATSAPP, {}, 'Carlos', tx).texto).toBe(
       'SAIDA.SEM_WHATSAPP_TEXTO {"nome":"Carlos"}'
@@ -166,5 +186,27 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     );
     expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.EM_LIGACAO);
     expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.ENCERRADA);
+  });
+});
+
+describe('reconectar a caixa desconectada pelo cartão', () => {
+  const params = { accountId: 1, inboxId: 7 };
+
+  it('a caixa WAHA vai à aba de conexão; a oficial com o Híbrido, à página WhatsApp API (#3748)', () => {
+    expect(rotaParaReconectar('gestor', params)).toEqual({
+      name: 'settings_inbox_show',
+      params: { ...params, tab: 'connection' },
+    });
+    expect(rotaParaReconectar('hibrido', params)).toEqual({
+      name: 'settings_inbox_show',
+      params: { ...params, tab: 'whatsapp-api' },
+    });
+  });
+
+  it('quem recebeu a caixa por convite ou é membro vai à tela do convite', () => {
+    expect(rotaParaReconectar('convite', params)).toEqual({
+      name: 'autonomia_invite_connection',
+      params,
+    });
   });
 });

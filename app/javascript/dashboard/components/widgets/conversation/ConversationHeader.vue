@@ -232,7 +232,7 @@ const copyConversationId = async () => {
       <template v-if="canOperate">
         <ConversationCallButton :inbox="inbox" :chat="currentChat" />
         <BotaoLigarWaha
-          v-if="inbox.waha_ligacoes_na_conta"
+          v-if="inbox.waha_ligacoes_na_conta || inbox.ligar_pelo_hibrido"
           :conversa-id="currentChat.id"
           :contato-id="currentContact.id"
           :contato="{

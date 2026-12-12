@@ -15,7 +15,7 @@ import { outraEmCurso } from './saidaDaLigacao';
 
 const props = defineProps({
   estado: { type: String, required: true },
-  // { podeReconectar, outra }
+  // { podeReconectar, mensagemSai, outra }
   saida: { type: Object, required: true },
 });
 
@@ -95,6 +95,29 @@ watch(
       :class="BOTAO"
       @click="emit('acao', 'anotarNoContato')"
     />
+
+    <!-- Caixa oficial com o Híbrido desconectado (#3748): só a ligação parou, a mensagem sai pela oficial. Quem
+         reconecta tem Reconectar primeiro; quem não reconecta, Mandar mensagem. -->
+    <template v-else-if="e === ESTADOS.CAIXA_DESCONECTADA && saida.mensagemSai">
+      <NextButton
+        v-if="saida.podeReconectar"
+        :label="tx('SAIDA.RECONECTAR_CAIXA')"
+        icon="i-ph-qr-code-bold"
+        blue
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'reconectarCaixa')"
+      />
+      <NextButton
+        :label="tx('SAIDA.MANDAR_MENSAGEM')"
+        icon="i-ph-chat-circle-text-bold"
+        :color="saida.podeReconectar ? 'slate' : 'blue'"
+        :variant="saida.podeReconectar ? 'faded' : 'solid'"
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'escrever')"
+      />
+    </template>
 
     <!-- Sem "Mandar mensagem": com a caixa desconectada, a mensagem também não sairia. Quem não reconecta pede a quem
          o aviso diz e, quando a caixa voltar, liga de novo daqui. -->
