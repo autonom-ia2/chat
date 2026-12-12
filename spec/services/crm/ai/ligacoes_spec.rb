@@ -282,6 +282,13 @@ RSpec.describe Crm::Ai::Ligacoes do
         expect(planner.send(:sufficient_two_way_exchange?, conversation)).to be(true)
       end
 
+      it 'sem texto do cliente, uma mensagem nossa e uma ligação atendida não são troca dos dois lados' do
+        mensagem(:outgoing, 'olá', 0, sender: admin)
+        ligacao(5)
+
+        expect(planner.send(:sufficient_two_way_exchange?, conversation)).to be(false)
+      end
+
       it 'a última foi a ligação: a do cliente sem ninguém atender é dele; a atendida é nossa' do
         mensagem(:outgoing, 'olá', 0, sender: admin)
         ligacao(5, atendida: false)
@@ -397,6 +404,24 @@ RSpec.describe Crm::Ai::Ligacoes do
         end
         expect(Crm::Ai::MovimentoDaAutomacao.new(card).send(:mensagem_nova_depois?, inicio + 12.minutes)).to be(true)
         expect(Crm::Ai::MovimentoDaAutomacao.new(card).send(:mensagem_nova_depois?, inicio + 20.minutes)).to be(false)
+      end
+    end
+
+    describe 'os leitores da automação e do agente com a ligação ainda tocando' do
+      it 'a ligação não é a última fala do cliente nem mensagem nova no meio do turno' do
+        mensagem(:outgoing, 'olá', 0, sender: admin)
+        ligacao(40, status: 'ringing')
+        executor = Class.new do
+          include Autonomia::Automacao::RitmoNoExecutor
+          attr_accessor :contexto
+        end.new
+        executor.contexto = instance_double(Autonomia::Automacao::Contexto, conversa: conversation)
+        recebidas = Autonomia::Automacao::Resposta.allocate.send(:do_cliente, contact, admin)
+
+        expect(executor.send(:cliente_esperando_resposta?, { 'tipo' => 'mensagem' })).to be(false)
+        expect(recebidas).to be_empty
+        expect(Autonomia::Agents::Operate::LeituraNoTurno.allocate.tap { it.instance_variable_set(:@conversation, conversation) }
+                 .tap { it.instance_variable_set(:@piso, 0) }.send(:proximas)).to be_empty
       end
     end
 
