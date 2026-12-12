@@ -42,7 +42,7 @@ describe Whatsapp::Ligacoes::PortaOficial do
     before do
       allow(provider_service).to receive_messages(pre_accept_call: true, accept_call: true)
       stub_request(:post, "#{base}/pernas")
-        .with(body: { id: 'wacid.1', oferta: oferta }.to_json, headers: { 'Authorization' => "Bearer #{segredo_da_api}" })
+        .with(body: { id: 'wacid.1', oferta: oferta, gravar: true }.to_json, headers: { 'Authorization' => "Bearer #{segredo_da_api}" })
         .to_return(status: 201, body: { id: 'wacid.1', resposta: resposta }.to_json)
     end
 
@@ -160,6 +160,15 @@ describe Whatsapp::Ligacoes::PortaOficial do
     expect(endereco.to_s).to start_with('ws://porta:8090/audio?token=')
     expect(JSON.parse(Base64.urlsafe_decode64(payload))).to include('v' => 1, 's' => 'porta-oficial', 'c' => 'wacid.1')
     expect(Base64.urlsafe_decode64(assinatura)).to eq(OpenSSL::HMAC.digest('SHA256', segredo_do_audio, payload))
+  end
+
+  it 'com "Gravar as ligações" desligada na caixa, a porta não grava a ligação da agente' do
+    call.update!(recording_enabled: false)
+    criar = stub_request(:post, "#{base}/pernas").with(body: hash_including('gravar' => false)).to_return(status: 503, body: '{}')
+    stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)
+
+    expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
+    expect(criar).to have_been_requested
   end
 
   describe '.atende?' do

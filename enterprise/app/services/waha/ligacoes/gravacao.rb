@@ -53,11 +53,11 @@ class Waha::Ligacoes::Gravacao
   end
 
   def perform
-    call = Call.waha.find_by(inbox_id: @inbox.id, provider_call_id: @evento['id'].to_s)
+    call = ligacao
     return if call.nil?
 
     equipe_avisada = Waha::Ligacoes::AvisoDaEquipe.new(@inbox, @evento).avisar
-    return self.class.marcar!(call, estado: 'nao_gravada', equipe_avisada: equipe_avisada) if @evento['status'] == 'skipped'
+    return self.class.marcar!(call, estado: 'nao_gravada', equipe_avisada: equipe_avisada) if nao_gravada?
     return confirmar_guardada(call) if guardada?(call)
 
     self.class.marcar!(call, estado: 'a_caminho', atrasada: true, equipe_avisada: equipe_avisada) if @evento['overdue'] == true
@@ -65,6 +65,15 @@ class Waha::Ligacoes::Gravacao
   end
 
   private
+
+  def ligacao
+    Call.waha.find_by(inbox_id: @inbox.id, provider_call_id: @evento['id'].to_s)
+  end
+
+  # O motor devia gravar e não pôde (disco no teto, erro de disco).
+  def nao_gravada?
+    @evento['status'] == 'skipped'
+  end
 
   def guardada?(call)
     GUARDADAS.include?(self.class.estado(call)) && call.meta.to_h.dig(CHAVE, 'sha256') == sha_anunciado &&
