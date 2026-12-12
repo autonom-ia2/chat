@@ -88,10 +88,19 @@ const apoioDoAviso = computed(() =>
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO_TRADUCAO')
     : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.APOIO')
 );
+const ESPERA_AO_SAIR = 3000;
 const antesDeSair = async (para, de) => {
   if (para.fullPath === de.fullPath) return true;
-  // O texto que acabou de sair do campo ainda está a caminho: espera. Se não salvou, ele volta a pendente e o aviso abre.
-  await cartaoDaAparencia.value?.esperarSalvar();
+  // O texto que acabou de sair do campo ainda está a caminho: espera um pouco. Salvou, sai; não salvou ou a rede está
+  // lenta, o aviso abre, com "Salvar e sair" e "Sair sem salvar": ninguém fica preso esperando.
+  await Promise.race([
+    cartaoDaAparencia.value?.esperarSalvar(),
+    new Promise(resolve => {
+      setTimeout(resolve, ESPERA_AO_SAIR);
+    }),
+  ]);
+  // A resposta já está na loja; um tique e o cartão já compara com ela.
+  await nextTick();
   if (!pendentes().length) return true;
   // Um aviso que ficou pendurado não segura nem autoriza este: ele fica.
   decidir?.(false);

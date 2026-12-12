@@ -145,6 +145,24 @@ describe('NoSeuSite', () => {
     ).toBe(true);
   });
 
+  it('keeps the chat text pending when it did not save, and sends it again', async () => {
+    const { wrapper, dispatch } = montar();
+    await wrapper.find('[data-mudar-texto-do-chat]').trigger('click');
+    await wrapper.find('[data-titulo-do-chat]').setValue('Olá!');
+    dispatch.mockRejectedValueOnce(new Error('offline'));
+    await wrapper.find('[data-titulo-do-chat]').trigger('blur');
+    await flushPromises();
+
+    const aparencia = wrapper.findComponent({ name: 'CartaoDaAparencia' });
+    expect(aparencia.vm.pendente).toBe(true);
+    expect(
+      wrapper.find('[data-cartao="aparencia"] [data-erro-de-salvar]').exists()
+    ).toBe(true);
+    await wrapper.find('[data-titulo-do-chat]').trigger('blur');
+    await flushPromises();
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
   it('on a failed save, WhatsApp steps back and the error says what really failed', async () => {
     const { wrapper, dispatch } = montar();
     const whatsapp = () => wrapper.find('[data-mandar-whatsapp]');
@@ -176,6 +194,52 @@ describe('NoSeuSite', () => {
     await flushPromises();
     expect(recursos().text()).toContain('Não deu para desligar');
     expect(recursos().text()).toContain('Tentar desligar de novo');
+  });
+
+  it('keeps the code settings open while the site address did not save, and Cancel clears it', async () => {
+    const { wrapper, dispatch } = montar();
+    const ajustes = () =>
+      wrapper.find('[data-cartao="codigo"] [data-ajustes-do-codigo]');
+    const alternar = () =>
+      wrapper.findAll('[data-cartao="codigo"] [data-mais-opcoes]').at(-1);
+    await alternar().trigger('click');
+    await wrapper.find('[data-trocar-site]').trigger('click');
+    await wrapper
+      .find('[data-trocando-site] input')
+      .setValue('lojanova.com.br');
+    dispatch.mockRejectedValueOnce(new Error('offline'));
+    await wrapper.find('[data-trocando-site]').trigger('submit');
+    await flushPromises();
+
+    expect(ajustes().find('[data-erro-de-salvar]').exists()).toBe(true);
+    expect(alternar().attributes('aria-disabled')).toBe('true');
+    await alternar().trigger('click');
+    expect(ajustes().exists()).toBe(true);
+
+    // Com o erro, um botão só; e ele manda o endereço que está no campo agora.
+    expect(
+      wrapper.findAll('[data-trocando-site] button[type="submit"]').length
+    ).toBe(0);
+    await wrapper
+      .find('[data-trocando-site] input')
+      .setValue('lojacerta.com.br');
+    dispatch.mockRejectedValueOnce(new Error('offline'));
+    await ajustes().find('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      'inboxes/updateInbox',
+      expect.objectContaining({
+        channel: expect.objectContaining({ website_url: 'lojacerta.com.br' }),
+      })
+    );
+
+    await wrapper
+      .findAll('[data-trocando-site] button')
+      .find(botao => botao.attributes('type') === 'button')
+      .trigger('click');
+    expect(ajustes().find('[data-erro-de-salvar]').exists()).toBe(false);
+    await alternar().trigger('click');
+    expect(ajustes().exists()).toBe(false);
   });
 
   it('locks every control for who can only view, and still lets them copy the code', async () => {

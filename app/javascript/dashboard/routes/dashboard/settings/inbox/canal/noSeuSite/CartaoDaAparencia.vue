@@ -35,10 +35,11 @@ const ultimaEscolha = ref('cor');
 const maisOpcoes = ref(false);
 const mudandoTexto = ref(false);
 // Com o tempo sem salvar, o bloco não se recolhe: o erro e o "Tentar de novo" não somem com ele.
+const erroNoTempo = computed(
+  () => ultimaEscolha.value === 'tempo' && escolha.estado.value === 'erro'
+);
 const tempoAberto = computed({
-  get: () =>
-    maisOpcoes.value ||
-    (ultimaEscolha.value === 'tempo' && escolha.estado.value === 'erro'),
+  get: () => maisOpcoes.value || erroNoTempo.value,
   set: aberto => {
     maisOpcoes.value = aberto;
   },
@@ -66,10 +67,21 @@ const textosSalvos = ref({ titulo: titulo.value, frase: frase.value });
 const mudouOsTextos = () =>
   titulo.value.trim() !== textosSalvos.value.titulo.trim() ||
   frase.value.trim() !== textosSalvos.value.frase.trim();
+// O texto a caminho do servidor, para comparar com o que a pessoa vê agora.
+const enviando = ref(null);
+const mudouDoEnviado = () => {
+  const base = enviando.value || textosSalvos.value;
+  return (
+    titulo.value.trim() !== base.titulo.trim() ||
+    frase.value.trim() !== base.frase.trim()
+  );
+};
 watch(
   () => [props.inbox.welcome_title, props.inbox.welcome_tagline],
   ([novoTitulo, novaFrase]) => {
-    const editando = mudouOsTextos();
+    // Com texto a caminho, a resposta é eco dos nossos envios e a tela já mostra o último que a pessoa quis: não troca.
+    // Sem nada a caminho (Desfazer, outra parte salvou), a tela acompanha o servidor se a pessoa não está editando.
+    const editando = Boolean(enviando.value) || mudouOsTextos();
     textosSalvos.value = { titulo: novoTitulo || '', frase: novaFrase || '' };
     if (editando) return;
     titulo.value = textosSalvos.value.titulo;
@@ -94,17 +106,31 @@ const tempoNoChat = computed(
       ),
       in_a_few_hours: t('INBOX_MGMT.WIDGET_BUILDER.REPLY_TIME.IN_A_FEW_HOURS'),
       in_a_day: t('INBOX_MGMT.WIDGET_BUILDER.REPLY_TIME.IN_A_DAY'),
-    })[tempo.value]
+    })[erroNoTempo.value ? props.inbox.reply_time : tempo.value]
+);
+// O erro do tempo diz para qual não mudou e qual ficou no site (sem a mudança à vista, o texto geral).
+const erroDoTempo = computed(() =>
+  tempo.value === props.inbox.reply_time
+    ? ''
+    : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO_NAO_MUDOU', {
+        novo: textoDoTempo(tempo.value),
+        antes: textoDoTempo(props.inbox.reply_time),
+      })
+);
+// O texto que não salvou: a prévia mostra o novo, com o aviso de que no site ainda está o de antes.
+const textoNaoSalvo = computed(
+  () => textos.estado.value === 'erro' && mudouOsTextos()
 );
 
 watch(
-  [cor, tempoNoChat, titulo, frase],
+  [cor, tempoNoChat, titulo, frase, textoNaoSalvo],
   () => {
     previa.value = {
       cor: cor.value,
       tempo: tempoNoChat.value,
       titulo: titulo.value,
       frase: frase.value,
+      textoNaoSalvo: textoNaoSalvo.value,
     };
   },
   { immediate: true }
@@ -154,13 +180,19 @@ const corPronta = computed(() =>
 // Para o aviso de sair sem salvar (NoSeuSite).
 const pendente = computed(() => !props.travada && mudouOsTextos());
 
-// O que foi mandado já conta como salvo: sair do campo e sair da parte não mandam duas vezes, e o Desfazer do envio
-// seguinte volta só a ele. Se não salvou, volta a pendente, com o erro e o aviso de sair.
+// O texto a caminho do servidor (um por vez, na fila): sair do campo de novo não manda o mesmo duas vezes, e o Desfazer
+// do envio seguinte volta só a ele. O "salvo" continua sendo só o que o servidor confirmou (textosSalvos).
+let envios = 0;
+// O último pedido do texto foi um Desfazer: o "Tentar de novo" repete ele, não o que está na tela.
+let ultimoFoiDesfazer = false;
 let emCurso = Promise.resolve(true);
 const salvarTextos = () => {
+  ultimoFoiDesfazer = false;
   const enviado = { titulo: titulo.value.trim(), frase: frase.value.trim() };
-  const antes = textosSalvos.value;
-  textosSalvos.value = enviado;
+  const antes = enviando.value || textosSalvos.value;
+  envios += 1;
+  const vez = envios;
+  enviando.value = enviado;
   emCurso = textos
     .salvar(
       {
@@ -177,20 +209,31 @@ const salvarTextos = () => {
       }
     )
     .then(salvou => {
-      if (!salvou && textosSalvos.value === enviado) textosSalvos.value = antes;
+      // Só o último envio limpa: com ele resolvido, o que difere do servidor volta a ser pendente.
+      if (vez === envios) enviando.value = null;
       return salvou;
     });
   return emCurso;
 };
+// "Tentar de novo": um Desfazer que falhou é repetido; senão vale o que está na tela agora. Se a pessoa já voltou ao que
+// está no servidor, não há o que mandar: o erro sai, sem reenviar o texto que ela abandonou.
+const desfazerTextos = () => {
+  ultimoFoiDesfazer = true;
+  return textos.desfazer();
+};
+const tentarTextosDeNovo = () => {
+  if (ultimoFoiDesfazer) return textos.tentarDeNovo();
+  if (mudouDoEnviado()) return salvarTextos();
+  textos.estado.value = '';
+  return Promise.resolve(true);
+};
+// "Salvar e sair": o que já está a caminho só é esperado; o que mudou depois é mandado.
+const salvarPendente = () => (mudouDoEnviado() ? salvarTextos() : emCurso);
 // Sair do campo salva; sem mudança, não chama o servidor.
 const aoSairDoCampo = () => {
-  if (pendente.value) salvarTextos();
+  if (!props.travada && mudouDoEnviado()) salvarTextos();
 };
-defineExpose({
-  pendente,
-  salvarPendente: salvarTextos,
-  esperarSalvar: () => emCurso,
-});
+defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
 </script>
 
 <template>
@@ -305,8 +348,9 @@ defineExpose({
             }}
           </strong>
         </p>
+        <!-- Com o texto por salvar, o editor não fecha: o caminho é o "Tentar de novo" logo abaixo. -->
         <button
-          v-if="!travada"
+          v-if="!travada && !(mudandoTexto && textoNaoSalvo)"
           type="button"
           class="px-1 text-sm font-semibold underline rounded-lg shrink-0 min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           :aria-expanded="mudandoTexto"
@@ -377,9 +421,14 @@ defineExpose({
         :falhas="textos.falhas.value"
         :inbox="inbox"
         :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.O_TEXTO')"
+        :texto-do-erro="
+          textoNaoSalvo
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEXTO_NAO_SALVOU')
+            : ''
+        "
         :pode-desfazer="textos.podeDesfazer()"
-        @desfazer="textos.desfazer"
-        @tentar-de-novo="textos.tentarDeNovo"
+        @desfazer="desfazerTextos"
+        @tentar-de-novo="tentarTextosDeNovo"
       />
     </div>
 
@@ -387,6 +436,7 @@ defineExpose({
     <div class="-mt-2">
       <BotaoMaisOpcoes
         v-model="tempoAberto"
+        :fixo="erroNoTempo"
         :controla="`${id}-tempo-de-resposta`"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO_ROTULO')"
         :resumo="textoDoTempo(tempo)"
@@ -420,7 +470,8 @@ defineExpose({
           :estado="escolha.estado.value"
           :falhas="escolha.falhas.value"
           :inbox="inbox"
-          :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO')"
+          :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO_ROTULO')"
+          :texto-do-erro="erroDoTempo"
           :pode-desfazer="escolha.podeDesfazer()"
           @desfazer="escolha.desfazer"
           @tentar-de-novo="escolha.tentarDeNovo"

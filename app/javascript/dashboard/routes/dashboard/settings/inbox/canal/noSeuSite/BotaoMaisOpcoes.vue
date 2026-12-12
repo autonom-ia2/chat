@@ -6,6 +6,8 @@ defineProps({
   // O que fica escondido, em poucas palavras ("Encerrar, escrever depois…"), para a pessoa saber se vale abrir.
   resumo: { type: String, default: '' },
   controla: { type: String, default: undefined },
+  // Aberto e sem recolher (um erro à vista lá dentro): sem a seta, o botão não promete o que não faz.
+  fixo: { type: Boolean, default: false },
 });
 
 const aberto = defineModel({ type: Boolean, default: false });
@@ -17,12 +19,16 @@ const aberto = defineModel({ type: Boolean, default: false });
     class="flex items-center w-full gap-3 px-0 py-2 text-start rounded-xl min-h-12 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
     :aria-expanded="aberto"
     :aria-controls="controla"
+    :aria-disabled="fixo || undefined"
     data-mais-opcoes
-    @click="aberto = !aberto"
+    @click="fixo || (aberto = !aberto)"
   >
     <span class="flex flex-col flex-1 min-w-0">
       <span
-        class="text-base font-semibold text-n-blue-11 group-hover:text-n-blue-12"
+        class="text-base font-semibold"
+        :class="
+          fixo ? 'text-n-slate-12' : 'text-n-blue-11 group-hover:text-n-blue-12'
+        "
       >
         {{ rotulo }}
       </span>
@@ -31,6 +37,7 @@ const aberto = defineModel({ type: Boolean, default: false });
       </span>
     </span>
     <span
+      v-if="!fixo"
       class="size-5 shrink-0 text-n-blue-11 transition-transform motion-reduce:transition-none i-lucide-chevron-down"
       :class="aberto && 'rotate-180'"
       aria-hidden="true"

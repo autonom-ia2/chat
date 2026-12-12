@@ -112,6 +112,16 @@ const salvarSite = async () => {
   if (salvou) trocandoSite.value = false;
 };
 
+// Com o formulário aberto, tentar de novo manda o que está no campo agora (a pessoa pode ter corrigido o endereço).
+const tentarSiteDeNovo = () =>
+  trocandoSite.value ? salvarSite() : endereco.tentarDeNovo();
+
+// Desistiu do endereço que não salvou: o erro dele sai junto, e nada fica oferecendo tentar o que foi cancelado.
+const cancelarTrocaDoSite = () => {
+  trocandoSite.value = false;
+  if (endereco.estado.value === 'erro') endereco.estado.value = '';
+};
+
 // O botão do chat no site.
 const opcoesDoCanto = computed(() => [
   {
@@ -465,6 +475,7 @@ const mandarPorEmail = () => {
     <div class="-mt-3">
       <BotaoMaisOpcoes
         v-model="ajustesAbertos"
+        :fixo="endereco.estado.value === 'erro'"
         :controla="`${id}-ajustes`"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.AJUSTES')"
         :resumo="resumoDosAjustes"
@@ -534,7 +545,9 @@ const mandarPorEmail = () => {
               {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_VAZIO') }}
             </p>
             <div class="flex flex-wrap items-center gap-3">
+              <!-- Com erro à vista, quem salva é o "Tentar de novo" dele: dois botões para a mesma coisa confundem. -->
               <BotaoDaJornada
+                v-if="endereco.estado.value !== 'erro'"
                 tipo="submit"
                 :rotulo="
                   $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SALVAR_SITE')
@@ -544,7 +557,7 @@ const mandarPorEmail = () => {
               <button
                 type="button"
                 class="px-2 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-                @click="trocandoSite = false"
+                @click="cancelarTrocaDoSite"
               >
                 {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CANCELAR') }}
               </button>
@@ -557,11 +570,20 @@ const mandarPorEmail = () => {
               endereco.estado.value !== 'salvando'
             "
             :estado="endereco.estado.value"
+            :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO')"
+            :texto-do-erro="
+              trocandoSite && dominio
+                ? $t(
+                    'CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_NAO_SALVOU',
+                    { antes: dominio }
+                  )
+                : ''
+            "
             :falhas="endereco.falhas.value"
             :inbox="inbox"
             :pode-desfazer="endereco.podeDesfazer()"
             @desfazer="endereco.desfazer"
-            @tentar-de-novo="endereco.tentarDeNovo"
+            @tentar-de-novo="tentarSiteDeNovo"
           />
         </div>
 

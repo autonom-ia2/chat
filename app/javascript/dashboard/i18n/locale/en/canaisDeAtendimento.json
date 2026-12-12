@@ -1055,7 +1055,8 @@
           "NAO_COPIOU": "The browser didn't allow copying. The full code is below: tap it to select and copy.",
           "ABRIR_SITE": "Open my site",
           "CONFERIR": "To check, open your site: the chat button shows up in the corner.",
-          "AJUSTES": "Code settings"
+          "AJUSTES": "Code settings",
+          "ENDERECO_NAO_SALVOU": "Couldn't save the new address. It's still {antes}. It may be the internet."
         },
         "BOTAO": {
           "TITULO": "The chat button on the site",
@@ -1114,7 +1115,9 @@
           "MUDAR_TEXTO": "Change the text",
           "PRONTO": "Done",
           "O_TEXTO": "the chat text",
-          "TEMPO_ROTULO": "Reply time"
+          "TEMPO_ROTULO": "Reply time",
+          "TEMPO_NAO_MUDOU": "Couldn't change the reply time to \"{novo}\". On the site, it's still \"{antes}\". It may be the internet.",
+          "TEXTO_NAO_SALVOU": "Couldn't save the new text. On the site, the previous text is still there. It may be the internet."
         },
         "RECURSOS": {
           "TITULO": "What the customer can do in the chat",
@@ -1186,7 +1189,8 @@
           "SEM_TITULO": "Hi! How can we help?",
           "COMECAR": "Start the conversation",
           "ESCREVA": "Type your message…",
-          "BOTAO_SO_COM_CODIGO": "On the site, the button changes after the new code."
+          "BOTAO_SO_COM_CODIGO": "On the site, the button changes after the new code.",
+          "TEXTO_NAO_SALVO": "On the site, the previous text is still there."
         },
         "LIGADO": "On",
         "DESLIGADO": "Off",

@@ -18,6 +18,8 @@ const props = defineProps({
   textoDoBotao: { type: String, default: '' },
   // O botão desenhado aqui ainda não está no site: só depois do código novo colado.
   botaoSoComCodigoNovo: { type: Boolean, default: false },
+  // O texto novo não salvou: a prévia o mostra, e avisa que no site ainda está o de antes.
+  textoNaoSalvo: { type: Boolean, default: false },
 });
 
 const corDoChat = computed(() => props.cor || '#1f93ff');
@@ -94,6 +96,17 @@ const comTexto = computed(
         </span>
       </div>
     </div>
+    <p
+      v-if="textoNaoSalvo"
+      class="flex items-start gap-2 m-0 text-xs text-n-amber-11"
+      data-texto-nao-salvo
+    >
+      <span
+        class="i-lucide-circle-alert size-3.5 shrink-0 mt-0.5"
+        aria-hidden="true"
+      />
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PREVIA.TEXTO_NAO_SALVO') }}
+    </p>
     <p
       v-if="botaoSoComCodigoNovo"
       class="flex items-start gap-2 m-0 text-xs text-n-amber-11"

@@ -1055,7 +1055,8 @@
           "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
           "ABRIR_SITE": "Abrir meu site",
           "CONFERIR": "Para conferir, abra o seu site: o botão do chat aparece no canto.",
-          "AJUSTES": "Ajustes do código"
+          "AJUSTES": "Ajustes do código",
+          "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet."
         },
         "BOTAO": {
           "TITULO": "O botão do chat no site",
@@ -1114,7 +1115,9 @@
           "MUDAR_TEXTO": "Mudar o texto",
           "PRONTO": "Pronto",
           "O_TEXTO": "o texto do chat",
-          "TEMPO_ROTULO": "Tempo de resposta"
+          "TEMPO_ROTULO": "Tempo de resposta",
+          "TEMPO_NAO_MUDOU": "Não deu para mudar o tempo de resposta para \"{novo}\". No site, continua \"{antes}\". Pode ser a internet.",
+          "TEXTO_NAO_SALVOU": "Não deu para salvar o texto novo. No site, continua o texto de antes. Pode ser a internet."
         },
         "RECURSOS": {
           "TITULO": "O que o cliente pode fazer no chat",
@@ -1186,7 +1189,8 @@
           "SEM_TITULO": "Oi! Como podemos ajudar?",
           "COMECAR": "Começar a conversa",
           "ESCREVA": "Escreva sua mensagem…",
-          "BOTAO_SO_COM_CODIGO": "No site, o botão muda depois do código novo."
+          "BOTAO_SO_COM_CODIGO": "No site, o botão muda depois do código novo.",
+          "TEXTO_NAO_SALVO": "No site, ainda está o texto de antes."
         },
         "LIGADO": "Ligado",
         "DESLIGADO": "Desligado",
