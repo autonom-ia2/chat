@@ -16,7 +16,7 @@ const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 const { agente, agenteCota } = useConexaoDaCotacao();
-const { temAgente, recusadasDo, cotamDe, semSeguradora, alertaDo } =
+const { temAgente, recusadasDo, cotamDe, alertaDo, recusaNoTopo } =
   useAlertasDaConexao();
 
 const nome = computed(
@@ -35,8 +35,9 @@ const emLista = nomes =>
         ultimo: nomes[nomes.length - 1],
       });
 
+// Quem recusou vem antes do "sem seguradora": todas recusando, o problema é a senha, não liberar.
 const selo = computed(() => {
-  if (semSeguradora(props.produto)) {
+  if (!recusadas.value.length) {
     return t(`${NS}.ALERTA.PRODUTO.SEM_SEGURADORA`);
   }
   return recusadas.value.length === 1
@@ -99,7 +100,7 @@ const contagem = computed(() => {
     </div>
     <span class="text-sm text-n-slate-11">{{ contagem }}</span>
     <span
-      v-if="alerta && recusadas.length"
+      v-if="alerta && recusadas.length && !recusaNoTopo"
       data-recusou-no-produto
       class="text-sm text-n-slate-12"
     >
@@ -112,7 +113,7 @@ const contagem = computed(() => {
       }}
     </span>
     <span
-      v-else-if="alerta === 'sem_seguradora'"
+      v-else-if="alerta === 'sem_seguradora' && !recusadas.length"
       data-conferir-seguradoras
       class="text-sm text-n-slate-12"
     >

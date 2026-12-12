@@ -162,22 +162,20 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
   });
 
-  it('pronta: os produtos liberados, o que o agente cota primeiro, e "não cota" nos outros', async () => {
+  it('pronta: a grade tem o que o agente cota, e o que ele não cota vira uma linha embaixo', async () => {
     await montar();
 
     const produtos = wrapper.findAll('[data-produto]');
-    expect(produtos).toHaveLength(4);
+    expect(produtos).toHaveLength(3);
     expect(produtos.map(p => p.attributes('data-cota'))).toEqual([
       'sim',
       'sim',
       'sim',
-      'nao',
     ]);
-    expect(produtos[3].text()).toContain('Vida');
-    expect(produtos[3].find('[data-nao-cota]').exists()).toBe(true);
-    // O "não cota" vem explicado, com o texto da aba Agente.
+    expect(produtos.some(p => p.text().includes('Vida'))).toBe(false);
+    // O "não cota" vem explicado: o que acontece se o cliente pedir.
     expect(wrapper.get('[data-outros-produtos]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.COTA.OUTROS'
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.NAO_COTA_LISTA'
     );
     expect(wrapper.find('[data-agente-cota]').exists()).toBe(true);
     expect(wrapper.get('[data-usuario]').text()).toBe('co***@exemplo.com.br');
@@ -189,6 +187,8 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
       { product: 'ramo_100', enabled: true, insurers: seguradoras(2) },
     ];
     api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    // Sem agente, a grade tem todos os produtos: o nome aparece no cartão.
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
     await montar();
 
     const produto = wrapper.get('[data-produto]').text();
@@ -321,6 +321,33 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-recusa-nomes]').exists()).toBe(false);
   });
 
+  it('recusa com o agente pausado: o passo do topo é o do agente, e a recusa fica no corpo', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            by_code: { sancor: 'Sancor' },
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
+    });
+    api.getQuoteAgent.mockResolvedValue({
+      data: { payload: lia({ status: 'paused' }) },
+    });
+    await montar();
+
+    expect(wrapper.get('[data-passo-do-agente]').attributes('data-passo')).toBe(
+      'pausado'
+    );
+    const recusa = wrapper.get('[data-recusa]');
+    expect(recusa.attributes('data-passo')).toBeUndefined();
+    expect(recusa.find('[data-passo-botao]').exists()).toBe(false);
+    expect(recusa.findAll('[data-recusa-passos] li')).toHaveLength(3);
+  });
+
   it('seguradoras recusando nos produtos do agente: o produto diz quem e quantas cotam; nos outros, nada', async () => {
     const conexao = pronta();
     conexao.capabilities.products = [
@@ -362,7 +389,8 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await montar();
 
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
-    const [auto, vida] = wrapper.findAll('[data-produto]');
+    const produtos = wrapper.findAll('[data-produto]');
+    const [auto] = produtos;
     expect(auto.attributes('data-alerta')).toBe('recusa');
     expect(auto.get('[data-selo-alerta]').text()).toBe(
       'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.SEM_VARIAS'
@@ -370,11 +398,16 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(auto.text()).toContain(
       'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.COTAM_DE'
     );
-    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(true);
-    // Vida o agente não cota: sem alerta lá.
-    expect(vida.attributes('data-alerta')).toBeUndefined();
-    expect(vida.find('[data-nao-cota]').exists()).toBe(true);
-    // O cartão junta quem recusou nos produtos do agente: as duas, pelo nome.
+    // Os nomes já estão no passo do topo: o cartão não repete.
+    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(false);
+    // Vida o agente não cota: fora da grade, sem alerta.
+    expect(produtos).toHaveLength(1);
+    expect(wrapper.find('[data-outros-produtos]').exists()).toBe(true);
+    // O passo do topo junta quem recusou nos produtos do agente: as duas, pelo nome, com o "Conferir agora".
+    expect(
+      wrapper.get('[data-passo="recusa"]').find('[data-passo-botao]').exists()
+    ).toBe(true);
+    expect(wrapper.findAll('[data-recusa]')).toHaveLength(1);
     expect(wrapper.get('[data-recusa]').text()).toContain(
       'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO'
     );
@@ -549,7 +582,48 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRONTA');
     const auto = wrapper.get('[data-produto]');
     expect(auto.attributes('data-alerta')).toBe('sem_seguradora');
-    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(true);
+    expect(auto.find('[data-recusou-no-produto]').exists()).toBe(false);
+    expect(wrapper.get('[data-passo="recusa"]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO'
+    );
+    // Todas recusando: o problema é a senha, não liberar; e não há "outras" para seguir cotando.
+    expect(auto.get('[data-selo-alerta]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.PRODUTO.SEM_VARIAS'
+    );
+    expect(auto.find('[data-conferir-seguradoras]').exists()).toBe(false);
+    expect(wrapper.get('[data-recusa-segue]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.SEGUE_NENHUMA'
+    );
+  });
+
+  it('recusa com a lista relida depois: diz que o toque funcionou e que falta a próxima cotação', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          last_capability_scan_at: '2026-12-09T23:00:00Z',
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            by_code: { sancor: 'Sancor' },
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
+    });
+    await montar();
+
+    const recusa = wrapper.get('[data-recusa]');
+    expect(recusa.find('[data-recusa-conferida]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.CONFERIDA'
+    );
+    expect(recusa.text()).not.toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.VISTA'
+    );
+    // O passo 3 (tocar em Conferir agora) já foi feito: sobram os 2 do Aggilizador, e o botão sai do foco.
+    expect(recusa.findAll('[data-recusa-passos] li')).toHaveLength(2);
+    expect(recusa.text()).not.toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.ARRUMAR_3'
+    );
   });
 
   it('produtos nunca lidos: o passo é ler, sem dizer que nada está liberado', async () => {
@@ -746,7 +820,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
     expect(api.rescan).toHaveBeenCalled();
     expect(wrapper.find('[data-lendo-produtos]').exists()).toBe(true);
-    expect(wrapper.findAll('[data-produto]')).toHaveLength(4);
+    expect(wrapper.findAll('[data-produto]')).toHaveLength(3);
     expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
   });
 
@@ -758,7 +832,7 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-conferir-falhou]').exists()).toBe(true);
-    expect(wrapper.findAll('[data-produto]')).toHaveLength(4);
+    expect(wrapper.findAll('[data-produto]')).toHaveLength(3);
   });
 
   it('quem só vê a pronta: sem o "Conferir agora"', async () => {

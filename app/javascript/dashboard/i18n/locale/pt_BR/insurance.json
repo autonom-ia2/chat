@@ -264,36 +264,42 @@
         "SEM_PRODUTO": {
           "FRASE": "O Aggilizador conectou, mas ainda não tem o que cotar",
           "SELO": "Sem produto",
-          "TITULO": "Nenhum produto está liberado no Aggilizador da corretora",
-          "TEXTO": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Quando liberarem, toque em Conferir agora.",
-          "TEXTO_SO_VE": "Peça para quem cuida do Aggilizador na corretora liberar os produtos. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
-          "VAZIO": "Nenhum produto liberado ainda. Quando a corretora liberar no Aggilizador, eles aparecem aqui.",
+          "TITULO": "Libere os produtos no Aggilizador",
+          "TEXTO": "No Aggilizador, libere os produtos que a corretora vende, como Automóvel ou Residencial. Se outra pessoa cuida do Aggilizador, peça a ela. Depois, toque em Conferir agora.",
+          "TEXTO_SO_VE": "Peça para quem cuida do Aggilizador liberar os produtos que a corretora vende, como Automóvel ou Residencial. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
+          "VAZIO": "Conferido {quando}. Os produtos aparecem aqui assim que forem liberados.",
           "NAO_LIDO_TEXTO_SO_VE": "Quem administra esta conta toca em Conferir agora, nesta tela, para ler. Leva cerca de um minuto.",
           "NAO_LIDO_TEXTO": "Toque em Conferir agora para ler. Leva cerca de um minuto, e a tela muda sozinha.",
           "NAO_LIDO_TITULO": "Ainda não lemos os produtos da corretora no Aggilizador"
         },
         "SELO": {
-          "COTANDO": "Cotando, com alerta",
-          "PRONTO": "Pronto, com alerta"
+          "COTANDO": "Cotando, com aviso",
+          "PRONTO": "Pronto, com aviso"
         },
         "RECUSA": {
-          "TITULO_UMA": "{seguradora} não aceitou o acesso da corretora",
-          "TITULO": "{n} seguradora não aceitou o acesso da corretora | {n} seguradoras não aceitaram o acesso da corretora",
-          "SEGUE_COTANDO": "Onde há outras seguradoras, {agente} continua cotando com elas, e o cliente não fica sabendo.",
-          "SEGUE": "Onde há outras seguradoras, elas continuam valendo, e o cliente não fica sabendo.",
-          "ARRUMAR": "Para arrumar: entre no Aggilizador, abra o cadastro da seguradora e confira o usuário e a senha da corretora. Se lá estiver certo, confira o acesso no site da seguradora. Depois, toque em Conferir agora para a lista de produtos ficar em dia. O aviso some sozinho na próxima cotação em que a seguradora aceitar.",
-          "ARRUMAR_SO_VE": "Para arrumar: quem cuida do Aggilizador na corretora abre o cadastro da seguradora e confere o usuário e a senha. Se lá estiver certo, confere o acesso no site da seguradora. Depois, quem administra esta conta toca em Conferir agora, nesta tela. O aviso some sozinho na próxima cotação em que a seguradora aceitar.",
-          "VISTA": "Visto na cotação de {quando}."
+          "TITULO_UMA": "{seguradora} não aceitou o usuário e a senha da corretora",
+          "TITULO": "{n} seguradora não aceitou o usuário e a senha da corretora | {n} seguradoras não aceitaram o usuário e a senha da corretora",
+          "SEGUE_COTANDO": "{agente} continua cotando com as outras seguradoras. O cliente não percebe nada.",
+          "SEGUE": "As outras seguradoras continuam valendo. O cliente não percebe nada.",
+          "SEGUE_NENHUMA": "Enquanto isso, nenhuma seguradora consegue cotar esses produtos.",
+          "VISTA": "Visto na cotação de {quando}.",
+          "ARRUMAR_1": "No Aggilizador, abra o cadastro de cada seguradora acima.",
+          "ARRUMAR_2": "Confira o usuário e a senha da corretora. Se estiverem certos, confira no site da seguradora.",
+          "ARRUMAR_3": "Toque em Conferir agora. O aviso some na próxima cotação em que a seguradora aceitar.",
+          "ARRUMAR_SO_VE_1": "Peça para quem cuida do Aggilizador conferir o usuário e a senha da corretora em cada seguradora acima.",
+          "ARRUMAR_SO_VE_2": "Depois, quem administra esta conta toca em Conferir agora, nesta tela. O aviso some na próxima cotação em que a seguradora aceitar.",
+          "CONFERIDA": "Lista conferida {quando}. Agora é só esperar a próxima cotação: se a seguradora aceitar, o aviso some sozinho."
         },
         "PRODUTO": {
           "SEM_SEGURADORA": "Sem seguradora",
-          "SEM_UMA": "Sem {seguradora}",
-          "SEM_VARIAS": "Sem {n} seguradoras",
+          "SEM_UMA": "{seguradora} recusou",
+          "SEM_VARIAS": "{n} recusaram",
           "COTAM_DE": "{n} de {total} seguradoras cota | {n} de {total} seguradoras cotam",
           "NENHUMA_COTA": "Nenhuma seguradora cota este produto agora.",
-          "RECUSOU": "Não aceitou o acesso da corretora: {nomes} | Não aceitaram o acesso da corretora: {nomes}",
-          "CONFERIR": "Confira no Aggilizador as seguradoras de {produto}. Depois, toque em Conferir agora.",
-          "CONFERIR_SO_VE": "Peça para quem cuida do Aggilizador na corretora conferir as seguradoras de {produto}."
+          "RECUSOU": "Não aceitou a senha: {nomes} | Não aceitaram a senha: {nomes}",
+          "CONFERIR": "Libere pelo menos uma seguradora para {produto} no Aggilizador e toque em Conferir agora.",
+          "CONFERIR_SO_VE": "Peça para quem cuida do Aggilizador liberar pelo menos uma seguradora para {produto}.",
+          "NAO_COTA_LISTA": "{agente} não cota {lista}. Se o cliente pedir, {agente} passa a conversa para a sua equipe."
         }
       },
       "PASSO": {

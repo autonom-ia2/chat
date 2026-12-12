@@ -264,36 +264,42 @@
         "SEM_PRODUTO": {
           "FRASE": "Aggilizador is connected, but there's nothing to quote yet",
           "SELO": "No product",
-          "TITULO": "No product is enabled in the brokerage's Aggilizador",
-          "TEXTO": "Ask whoever handles Aggilizador at your brokerage to enable the products. Once they do, tap Check now.",
-          "TEXTO_SO_VE": "Ask whoever handles Aggilizador at your brokerage to enable the products. Then whoever manages this account taps Check now, on this screen.",
-          "VAZIO": "No product enabled yet. When the brokerage enables them in Aggilizador, they show up here.",
+          "TITULO": "Enable the products in Aggilizador",
+          "TEXTO": "In Aggilizador, enable the products the brokerage sells, like Auto or Home. If someone else handles Aggilizador, ask them. Then tap Check now.",
+          "TEXTO_SO_VE": "Ask whoever handles Aggilizador to enable the products the brokerage sells, like Auto or Home. Then whoever manages this account taps Check now, on this screen.",
+          "VAZIO": "Checked {quando}. The products show up here as soon as they are enabled.",
           "NAO_LIDO_TEXTO_SO_VE": "Whoever manages this account taps Check now, on this screen, to read them. It takes about a minute.",
           "NAO_LIDO_TEXTO": "Tap Check now to read them. It takes about a minute, and the screen updates on its own.",
           "NAO_LIDO_TITULO": "We haven't read the brokerage's products in Aggilizador yet"
         },
         "SELO": {
-          "COTANDO": "Quoting, with an alert",
-          "PRONTO": "Ready, with an alert"
+          "COTANDO": "Quoting, with a notice",
+          "PRONTO": "Ready, with a notice"
         },
         "RECUSA": {
-          "TITULO_UMA": "{seguradora} didn't accept the brokerage's access",
-          "TITULO": "{n} insurer didn't accept the brokerage's access | {n} insurers didn't accept the brokerage's access",
-          "SEGUE_COTANDO": "Where there are other insurers, {agente} keeps quoting with them, and the customer never finds out.",
-          "SEGUE": "Where there are other insurers, they still count, and the customer never finds out.",
-          "ARRUMAR": "To fix it: sign in to Aggilizador, open the insurer's registration and check the brokerage's user and password. If it's right there, check the access on the insurer's website. Then tap Check now to update the product list. The alert goes away on its own on the next quote the insurer accepts.",
-          "ARRUMAR_SO_VE": "To fix it: whoever handles Aggilizador at your brokerage opens the insurer's registration and checks the user and password. If it's right there, they check the access on the insurer's website. Then whoever manages this account taps Check now, on this screen. The alert goes away on its own on the next quote the insurer accepts.",
-          "VISTA": "Seen on the quote of {quando}."
+          "TITULO_UMA": "{seguradora} didn't accept the brokerage's user and password",
+          "TITULO": "{n} insurer didn't accept the brokerage's user and password | {n} insurers didn't accept the brokerage's user and password",
+          "SEGUE_COTANDO": "{agente} keeps quoting with the other insurers. The customer notices nothing.",
+          "SEGUE": "The other insurers still count. The customer notices nothing.",
+          "SEGUE_NENHUMA": "Meanwhile, no insurer can quote these products.",
+          "VISTA": "Seen on the quote of {quando}.",
+          "ARRUMAR_1": "In Aggilizador, open the registration of each insurer above.",
+          "ARRUMAR_2": "Check the brokerage's user and password. If they're right, check on the insurer's website.",
+          "ARRUMAR_3": "Tap Check now. The notice goes away on the next quote the insurer accepts.",
+          "ARRUMAR_SO_VE_1": "Ask whoever handles Aggilizador to check the brokerage's user and password for each insurer above.",
+          "ARRUMAR_SO_VE_2": "Then whoever manages this account taps Check now, on this screen. The notice goes away on the next quote the insurer accepts.",
+          "CONFERIDA": "List checked {quando}. Now just wait for the next quote: if the insurer accepts, the notice goes away on its own."
         },
         "PRODUTO": {
           "SEM_SEGURADORA": "No insurer",
-          "SEM_UMA": "Without {seguradora}",
-          "SEM_VARIAS": "Without {n} insurers",
+          "SEM_UMA": "{seguradora} refused",
+          "SEM_VARIAS": "{n} refused",
           "COTAM_DE": "{n} of {total} insurers quotes | {n} of {total} insurers quote",
           "NENHUMA_COTA": "No insurer quotes this product right now.",
-          "RECUSOU": "Didn't accept the brokerage's access: {nomes} | Didn't accept the brokerage's access: {nomes}",
-          "CONFERIR": "Check the {produto} insurers in Aggilizador. Then tap Check now.",
-          "CONFERIR_SO_VE": "Ask whoever handles Aggilizador at your brokerage to check the {produto} insurers."
+          "RECUSOU": "Didn't accept the password: {nomes} | Didn't accept the password: {nomes}",
+          "CONFERIR": "Enable at least one insurer for {produto} in Aggilizador and tap Check now.",
+          "CONFERIR_SO_VE": "Ask whoever handles Aggilizador to enable at least one insurer for {produto}.",
+          "NAO_COTA_LISTA": "{agente} doesn't quote {lista}. If the customer asks, {agente} hands the conversation to your team."
         }
       },
       "PASSO": {

@@ -8,6 +8,7 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
 import PassoSemProduto from './PassoSemProduto.vue';
+import AvisoDeRecusa from './AvisoDeRecusa.vue';
 
 // #3703 PR 1 — o topo da página Cotação quando a aba é a Conexão com o Aggilizador. A frase fala do objetivo: o
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
@@ -28,7 +29,7 @@ const { conexao, agente, falhas, situacaoDoAgente, telaPara, carregar } =
 const tela = computed(() => telaPara(canManage.value));
 // #3703 PR 4: a pronta com alerta. Recusa ou produto sem seguradora mudam o selo (o corpo diz o que fazer); nenhum
 // produto muda a frase e troca o passo pelo PassoSemProduto. Todas recusando: o topo não diz que o agente cota.
-const { comAlerta, semProduto, produtosQueCotam, cotaDeFato } =
+const { comAlerta, semProduto, produtosQueCotam, cotaDeFato, recusaNoTopo } =
   useAlertasDaConexao();
 // O nome que a conta deu ao agente; sem nome, "o Agente de Cotação". Nenhum texto fixa um nome.
 const nome = computed(
@@ -230,6 +231,9 @@ const passo = computed(() => {
           </div>
         </div>
       </div>
+    </template>
+    <template v-else-if="tela === 'pronta' && recusaNoTopo" #destaque>
+      <AvisoDeRecusa no-topo />
     </template>
   </TopoDaCotacao>
 </template>

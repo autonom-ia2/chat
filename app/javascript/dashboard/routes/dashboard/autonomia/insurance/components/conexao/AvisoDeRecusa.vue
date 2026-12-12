@@ -4,19 +4,22 @@ import { useI18n } from 'vue-i18n';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
+import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { quando } from './quando';
 
 // #3703 PR 4 — seguradora que não aceita o acesso da corretora: quem, onde arrumar, e que o agente segue cotando com
 // as outras. Substitui o cartão "Seguradoras com credencial pendente" da aba antiga, com a mesma informação (quantas,
-// quais, quando foi vista, onde se corrige, que o cliente não fica sabendo). Sem botão próprio (decisão 5): o aviso
-// não impede a seguradora de ser tentada, e a próxima cotação em que ela aceitar o apaga.
+// quais, quando foi vista, onde se corrige, que o cliente não fica sabendo). No topo (`noTopo`), é o passo da tela,
+// com o "Conferir agora" que deixa a lista em dia; o aviso em si só some na próxima cotação em que ela aceitar.
+const props = defineProps({ noTopo: { type: Boolean, default: false } });
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA';
 const canManage = useCanManage('insurance_manage');
 const id = `recusa-${useId()}`;
 
-const { agente } = useConexaoDaCotacao();
-const { recusadas, cotaDeFato } = useAlertasDaConexao();
+const { conexao, agente, enviando, conferindo, conferirAgora } =
+  useConexaoDaCotacao();
+const { recusadas, cotaDeFato, algumaCota } = useAlertasDaConexao();
 
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
@@ -43,14 +46,41 @@ const recusa = computed(() => {
     vista: r.em ? quando(t, r.em) : '',
   };
 });
+// Lista relida depois da cotação que viu a recusa: o toque funcionou, e o que falta é a próxima cotação.
+const conferidaDepois = computed(() => {
+  const lida = conexao.value.last_capability_scan_at;
+  const vista = recusadas.value?.em;
+  return Boolean(lida && vista && new Date(lida) > new Date(vista));
+});
+// Só diz que segue com as outras quando há outras cotando; todas recusando, diz isso.
+const segue = computed(() => {
+  if (cotaDeFato.value) return t(`${NS}.SEGUE_COTANDO`, { agente: nome.value });
+  return algumaCota.value ? t(`${NS}.SEGUE`) : t(`${NS}.SEGUE_NENHUMA`);
+});
+const passos = computed(() =>
+  canManage.value
+    ? [
+        t(`${NS}.ARRUMAR_1`),
+        t(`${NS}.ARRUMAR_2`),
+        ...(conferidaDepois.value ? [] : [t(`${NS}.ARRUMAR_3`)]),
+      ]
+    : [t(`${NS}.ARRUMAR_SO_VE_1`), t(`${NS}.ARRUMAR_SO_VE_2`)]
+);
 </script>
 
 <template>
   <section
     v-if="recusa"
     data-recusa
+    :data-passo-do-agente="props.noTopo || undefined"
+    :data-passo="props.noTopo ? 'recusa' : undefined"
     :aria-labelledby="id"
-    class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6"
+    class="flex flex-col gap-4 p-5 shadow-sm sm:flex-row sm:items-start rounded-2xl"
+    :class="
+      props.noTopo
+        ? 'bg-n-solid-1 text-n-slate-12'
+        : 'bg-n-amber-2 ring-1 ring-inset ring-n-amber-6'
+    "
   >
     <span
       aria-hidden="true"
@@ -69,19 +99,41 @@ const recusa = computed(() => {
       >
         {{ recusa.nomes }}
       </p>
-      <p class="m-0 text-sm text-n-slate-12">
+      <p data-recusa-segue class="m-0 text-sm text-n-slate-12">
+        {{ segue }}
+      </p>
+      <ol
+        data-recusa-passos
+        class="flex flex-col gap-1 m-0 text-sm list-decimal ps-5 text-n-slate-12"
+      >
+        <li v-for="passo in passos" :key="passo">{{ passo }}</li>
+      </ol>
+      <p
+        v-if="conferidaDepois"
+        data-recusa-conferida
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{
-          cotaDeFato
-            ? t(`${NS}.SEGUE_COTANDO`, { agente: nome })
-            : t(`${NS}.SEGUE`)
+          t(`${NS}.CONFERIDA`, {
+            quando: quando(t, conexao.last_capability_scan_at),
+          })
         }}
       </p>
-      <p class="m-0 text-sm text-n-slate-12">
-        {{ canManage ? t(`${NS}.ARRUMAR`) : t(`${NS}.ARRUMAR_SO_VE`) }}
-      </p>
-      <p v-if="recusa.vista" class="m-0 text-sm text-n-slate-11">
+      <p v-else-if="recusa.vista" class="m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.VISTA`, { quando: recusa.vista }) }}
       </p>
+      <div v-if="props.noTopo && canManage" class="mt-1">
+        <AgenteBotao
+          data-passo-botao
+          tamanho="lg"
+          :variante="conferidaDepois ? 'contorno' : 'primario'"
+          :carregando="enviando"
+          :desabilitado="conferindo"
+          @click="conferirAgora"
+        >
+          {{ t('INSURANCE.CONEXAO_NOVA.PRODUTOS.CONFERIR') }}
+        </AgenteBotao>
+      </div>
     </div>
   </section>
 </template>

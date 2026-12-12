@@ -37,7 +37,6 @@ const {
   agente,
   status,
   produtos,
-  produtosDoAgente,
   agenteCota,
   conferindo,
   situacaoDoAgente,
@@ -53,7 +52,8 @@ const {
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
-const { semProduto, cotaDeFato } = useAlertasDaConexao();
+const { semProduto, cotaDeFato, listaQueCota, alertaDo, recusaNoTopo } =
+  useAlertasDaConexao();
 
 const tela = computed(() => telaPara(canManage.value));
 // Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
@@ -153,27 +153,36 @@ const rotulo = produto => {
       })
     : produto.product;
 };
-// O que o agente cota primeiro; depois, mais seguradoras primeiro.
-const produtosEmOrdem = computed(() =>
-  [...produtos.value].sort(
-    (a, b) =>
-      Number(agenteCota(b)) - Number(agenteCota(a)) ||
-      b.seguradoras - a.seguradoras
-  )
-);
 const comAgente = computed(() =>
   ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
     situacaoDoAgente.value
   )
 );
-const listaDoAgente = computed(() => {
-  const nomes = produtosDoAgente.value.map(rotulo);
+// Com agente, a grade tem só o que ele cota (os outros viram uma linha embaixo): com alerta primeiro, depois mais
+// seguradoras primeiro.
+const produtosEmOrdem = computed(() =>
+  produtos.value
+    .filter(p => !comAgente.value || agenteCota(p))
+    .sort(
+      (a, b) =>
+        Number(Boolean(alertaDo(b))) - Number(Boolean(alertaDo(a))) ||
+        b.seguradoras - a.seguradoras
+    )
+);
+const emLista = nomes => {
   if (nomes.length < 2) return nomes.join('');
   return t(`${NS}.PRODUTOS.LISTA`, {
     primeiros: nomes.slice(0, -1).join(', '),
     ultimo: nomes[nomes.length - 1],
   });
-});
+};
+// Só o que tem seguradora cotando: o mesmo número do topo.
+const listaDoAgente = computed(() => emLista(listaQueCota.value.map(rotulo)));
+const naoCota = computed(() =>
+  comAgente.value
+    ? emLista(produtos.value.filter(p => !agenteCota(p)).map(rotulo))
+    : ''
+);
 const lidos = computed(() => quando(t, conexao.value.last_capability_scan_at));
 const conferidaEm = computed(() =>
   quando(
@@ -475,7 +484,7 @@ const CAMPO = CLASSE_DO_CAMPO;
 
   <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. -->
   <div v-else data-corpo-pronta class="flex flex-col gap-6">
-    <AvisoDeRecusa />
+    <AvisoDeRecusa v-if="!recusaNoTopo" />
     <section
       data-produtos
       :aria-labelledby="`${base}-produtos`"
@@ -499,7 +508,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             }}
           </p>
           <p
-            v-if="comAgente && produtosDoAgente.length"
+            v-if="comAgente && listaQueCota.length"
             data-agente-cota
             class="m-0 text-sm text-n-slate-11"
           >
@@ -508,16 +517,16 @@ const CAMPO = CLASSE_DO_CAMPO;
                 cotando ? `${NS}.PRODUTOS.COTA` : `${NS}.PRODUTOS.VAI_COTAR`,
                 {
                   agente: nome,
-                  n: produtosDoAgente.length,
+                  n: listaQueCota.length,
                   lista: listaDoAgente,
                 },
-                produtosDoAgente.length
+                listaQueCota.length
               )
             }}
           </p>
         </div>
         <AgenteBotao
-          v-if="canManage && !semProduto"
+          v-if="canManage && !semProduto && !recusaNoTopo"
           data-conferir-agora
           variante="contorno"
           :carregando="enviando"
@@ -582,11 +591,16 @@ const CAMPO = CLASSE_DO_CAMPO;
       <ProdutosVazios />
       <!-- O "não cota" explicado, com o mesmo texto da aba Agente: a pessoa não acha que quebrou nem procura um botão. -->
       <p
-        v-if="comAgente && produtosDoAgente.length < produtos.length"
+        v-if="naoCota"
         data-outros-produtos
         class="m-0 text-sm text-n-slate-11"
       >
-        {{ t('INSURANCE.AGENTE_NOVO.COTA.OUTROS', { agente: nome }) }}
+        {{
+          t(`${NS}.ALERTA.PRODUTO.NAO_COTA_LISTA`, {
+            agente: nome,
+            lista: naoCota,
+          })
+        }}
       </p>
       <p v-if="canManage && !semProduto" class="m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.PRODUTOS.RODAPE`) }}

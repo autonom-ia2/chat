@@ -110,11 +110,24 @@ export function useAlertasDaConexao() {
   );
 
   // Produtos do agente com alguma seguradora cotando. Se todas recusam em todos, o topo não diz que ele cota.
-  const produtosQueCotam = computed(
-    () => produtosDoAgente.value.filter(p => cotamDe(p) > 0).length
+  const listaQueCota = computed(() =>
+    produtosDoAgente.value.filter(p => cotamDe(p) > 0)
+  );
+  const produtosQueCotam = computed(() => listaQueCota.value.length);
+  // Alguma seguradora cota algum produto que importa (com ou sem agente): sem isso, não há "outras" para seguir.
+  const algumaCota = computed(() =>
+    produtos.value.some(p => importa(p) && cotamDe(p) > 0)
   );
   const cotaDeFato = computed(
     () => situacaoDoAgente.value === 'cotando' && produtosQueCotam.value > 0
+  );
+  // A recusa é o passo do topo, salvo quando ele já tem um passo mais urgente (sem produto, ou o agente sem canal,
+  // pausado ou por criar): aí ela fica no corpo.
+  const recusaNoTopo = computed(
+    () =>
+      Boolean(recusadas.value) &&
+      !semProduto.value &&
+      !['sem_agente', 'sem_canal', 'pausado'].includes(situacaoDoAgente.value)
   );
 
   return {
@@ -128,7 +141,10 @@ export function useAlertasDaConexao() {
     comAlerta,
     semProduto,
     produtosLidos,
+    listaQueCota,
     produtosQueCotam,
+    algumaCota,
     cotaDeFato,
+    recusaNoTopo,
   };
 }
