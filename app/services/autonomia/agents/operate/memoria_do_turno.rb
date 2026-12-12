@@ -7,7 +7,22 @@
 # Se a LEITURA falhar (o Leitor é código do CRM: banco, dado inesperado), o turno segue sem memória e o erro vai ao
 # rastreador com a conta: a IA nunca fica muda nem a cotação some por causa da memória. A montagem do nosso lado
 # (PromptParts::Memoria) não tem rescue: erro nela aparece nos specs.
+#
+# #3713: a última ligação com conversa do contato em OUTRA conversa, dos últimos JANELA_DA_LIGACAO, entra no bloco "antes
+# desta conversa", com o que ficou combinado nela, para quem volta numa conversa nova. É uma linha montada na leitura,
+# de origem própria ("resumo de ligação": traz fala do cliente e o resumo da IA, não é texto só do código): não vira
+# fato gravado nem "cliente informou" (#3637: o combinado pode trazer a oferta do atendente e nunca prova fato).
+# Passados VIGENTE_DA_LIGACAO, ela vai como "antigo": o agente confirma antes de usar. A mesma memória vai à voz, na
+# instrução da ligação (Voz::Instrucao.memoria).
 module Autonomia::Agents::Operate::MemoriaDoTurno
+  ULTIMA_LIGACAO = 'ultima_ligacao'.freeze
+  ROTULO_DA_LIGACAO = 'Última ligação, em outra conversa'.freeze
+  JANELA_DA_LIGACAO = 30.days
+  VIGENTE_DA_LIGACAO = 7.days
+  # Quantas ligações encerradas olhar para achar a última com conversa.
+  LIGACOES_OLHADAS = 20
+  MAX_DA_LIGACAO = 900
+
   module_function
 
   # -> PromptParts::Memoria::Blocos
@@ -17,7 +32,35 @@ module Autonomia::Agents::Operate::MemoriaDoTurno
     return vazio unless ::Autonomia::Agents::Fase2.ligada?(conversation.account)
 
     leitura = ler(conversation, agent, finalidade)
-    leitura ? ::Autonomia::Agents::PromptParts::Memoria.montar(leitura, conversation: conversation) : vazio
+    return vazio if leitura.nil?
+
+    ::Autonomia::Agents::PromptParts::Memoria.montar(com_a_ultima_ligacao(leitura, conversation, agent), conversation: conversation)
+  end
+
+  # Só com a memória ligada (a leitura vazia é a flag desligada ou a caixa fora da memória).
+  def com_a_ultima_ligacao(leitura, conversation, agent)
+    return leitura if leitura.vazio?
+
+    call = ultima_ligacao_de_outra_conversa(conversation)
+    call ? leitura.with(antes: [*leitura.antes, linha_da_ligacao(call, conversation, agent)]) : leitura
+  end
+
+  # `account_id` junto: o índice das ligações por contato começa pela conta.
+  def ultima_ligacao_de_outra_conversa(conversation)
+    return unless conversation.respond_to?(:calls) && conversation.contact_id
+
+    ::Call.where(account_id: conversation.account_id, contact_id: conversation.contact_id, status: ::Call::TERMINAL_STATUSES)
+          .where.not(conversation_id: conversation.id).where(created_at: JANELA_DA_LIGACAO.ago..)
+          .includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(LIGACOES_OLHADAS)
+          .find { |call| ::Autonomia::Agents::LinhaDoTempo.conversou?(call) }
+  end
+
+  def linha_da_ligacao(call, conversation, agent)
+    linha_do_tempo = ::Autonomia::Agents::LinhaDoTempo
+    texto = linha_do_tempo.linha(call, linha_do_tempo.nomes_dos_agentes([call], conversation.account_id, agent))
+    ::Crm::Memoria::Leitor::Linha.new(id: nil, chave: ULTIMA_LIGACAO, rotulo: ROTULO_DA_LIGACAO, valor: texto.truncate(MAX_DA_LIGACAO),
+                                      origem: :ligacao, em: call.created_at, message_id: nil, card_id: nil,
+                                      status: call.created_at > VIGENTE_DA_LIGACAO.ago ? :vigente : :vencido)
   end
 
   def ler(conversation, agent, finalidade)

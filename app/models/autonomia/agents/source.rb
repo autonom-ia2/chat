@@ -101,6 +101,8 @@ module Autonomia
 
       # Os formatos aceitos e o teto do anexo (FOTO, SOURCE_TYPES, MAX_FILE_BYTES, ALLOWED_CONTENT_TYPES).
       include Formatos
+      # O que ficou de fora da leitura (PAGINAS_DE_FORA, CONTINUA_DE, RESTO_CONTADO) e a espera por vaga.
+      include AnotacoesDaLeitura
 
       validates :source_type, inclusion: { in: SOURCE_TYPES }
       # Validação branda dos campos de revisão: aceita nil (fontes antigas / ainda não revisadas) mas
@@ -115,8 +117,6 @@ module Autonomia
       # #1426 — a foto da criação divide a imagem (o mesmo blob) com a conversa do Construtor. Tirá-la da base solta o
       # anexo sem apagar a imagem, que a conversa ainda mostra e lê.
       ORIGEM_FOTO_DA_CRIACAO = 'foto_da_criacao'.freeze
-      # #1426 — as páginas do PDF que ficaram de fora da leitura (teto, página grande, prazo), para o aviso ao dono.
-      PAGINAS_DE_FORA = 'paginas_de_fora'.freeze
       # #1427 — "Lendo a página X de N…": a página que o OCR do PDF está lendo agora e quantas ele vai ler, só durante a
       # leitura (sai quando ela termina, falha ou é superada).
       PROGRESSO = 'progresso'.freeze
@@ -177,8 +177,9 @@ module Autonomia
         # (entries já servidos) se este re-sync falhar por extração vazia — senão a fonte ficaria
         # needs_review+failed (e mesmo restaurando só o status, sem review_summary o Retriever perderia
         # a exclusão "fora do negócio" e o Construtor leria contexto em branco). Restaura tudo.
-        # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim.
-        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, NOVA_LEITURA_EM)
+        # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim. #3540: e o
+        # "Já contei o que falta" dela, que valia para aquele corte; se a nova cortar de novo, o cartão volta.
+        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, NOVA_LEITURA_EM, RESTO_CONTADO)
         # CORRIDA: se a fonte JÁ estava `processing` (um re-sync anterior em curso), os campos de
         # review já estão rebaixados/em branco — NÃO os capture (preservaria lixo). Mantém o
         # prev_review verdadeiro do re-sync anterior. Só captura snapshot fresco quando não-processing.
@@ -381,7 +382,7 @@ module Autonomia
         return unless file.attached?
 
         # #1426 — a mensagem vai inteira para a tela (422): texto para quem manda o arquivo, nunca código.
-        errors.add(:base, I18n.t('autonomia.source.arquivo_grande')) if file.blob.byte_size > MAX_FILE_BYTES
+        Autonomia::Agents::Source::Formatos.recusa_de_tamanho(source_type, file.blob.byte_size)&.then { |motivo| errors.add(:base, motivo) }
         errors.add(:base, I18n.t('autonomia.source.arquivo_tipo')) unless allowed_content_types.include?(file.blob.content_type)
       end
 

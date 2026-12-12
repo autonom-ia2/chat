@@ -10,6 +10,7 @@ import {
   ACAO,
   COBRANCA_DA_OPENAI,
   ROTULO_DA_ACAO,
+  rotuloDoJaContei,
   TENTANDO_DE_NOVO,
   avisoDaFonte,
   horaDaNovaLeitura,
@@ -721,7 +722,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
           icone="i-lucide-trash-2"
           @click="emit('jaContei', fonte)"
         >
-          {{ t(ROTULO_DA_ACAO[ACAO.JA_CONTEI]) }}
+          {{ t(rotuloDoJaContei(fonte)) }}
         </AgenteBotao>
       </div>
     </div>

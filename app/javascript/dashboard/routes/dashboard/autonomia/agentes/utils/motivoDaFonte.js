@@ -63,9 +63,10 @@ const MOTIVOS = {
     semConversa: true,
   }),
   // #3541 — num endereço (página enorme ou o PDF de um link), contar o que importa vem antes de recortar o arquivo.
-  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO, null, {
+  // #3540 — no arquivo também: quem não sabe cortar um PDF conta o que importa; onde não há conversa, manda outro arquivo.
+  grande_demais: m('GRANDE_DEMAIS', ACAO.CONTAR, ACAO.ARQUIVO, {
     textoDeSite: true,
-    acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
+    semConversa: true,
   }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
   // #3542 — o PDF com senha: uma cópia sem senha resolve; quem não tem a senha conta o que tem nele.
@@ -187,6 +188,12 @@ const acoesDoMotivo = (fonte, motivo) =>
 // O que a linha (ou o balão da conversa) mostra num material que não deu para ler ou não vai ser usado: chaves de i18n
 // do título e do texto, e as ações. null quando o servidor não mandou um motivo conhecido (quem chama mantém o texto
 // de antes).
+// #3540 — o rótulo do "Já contei": tira o site, ou o arquivo grande demais que nunca foi lido.
+export const rotuloDoJaContei = fonte =>
+  fonte?.source_type === 'link'
+    ? ROTULO_DA_ACAO[ACAO.JA_CONTEI]
+    : `${S}.ACAO.JA_CONTEI_ARQUIVO`;
+
 export const problemaDaFonte = (
   fonte,
   {
@@ -215,13 +222,15 @@ export const problemaDaFonte = (
       (acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO)
     );
   const parte = agendado ? 'AGENDADO' : 'TEXTO';
+  // #3540 — também o arquivo grande demais: contou na conversa, tira o arquivo que nunca foi lido.
+  const doSite = fonte.source_type === 'link';
   return {
     titulo: `${S}.${motivo.chave}.TITULO`,
     texto: `${S}.${motivo.chave}.${parte}${variante(fonte, motivo, onde, parte)}`,
     acoes,
     agendado,
     jaContei:
-      fonte.source_type === 'link' &&
+      (doSite || motivo.chave === 'GRANDE_DEMAIS') &&
       !motivo.emUso &&
       !agendado &&
       acoes.includes(ACAO.CONTAR),

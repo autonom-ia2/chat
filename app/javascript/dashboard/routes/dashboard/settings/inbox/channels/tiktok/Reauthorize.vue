@@ -7,6 +7,12 @@ import tiktokClient from 'dashboard/api/channel/tiktokClient';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 
+const props = defineProps({
+  // #3669: a tela do canal no desenho novo mostra a falha no cartão do topo; o aviso que some sozinho só repetiria.
+  avisoNoTopo: { type: Boolean, default: false },
+});
+
+const emit = defineEmits(['falhou']);
 const { t } = useI18n();
 
 const isRequestingAuthorization = ref(false);
@@ -22,7 +28,8 @@ async function requestAuthorization() {
 
     window.location.href = url;
   } catch (error) {
-    useAlert(t('INBOX_MGMT.ADD.TIKTOK.ERROR_AUTH'));
+    if (!props.avisoNoTopo) useAlert(t('INBOX_MGMT.ADD.TIKTOK.ERROR_AUTH'));
+    emit('falhou');
   } finally {
     isRequestingAuthorization.value = false;
   }
