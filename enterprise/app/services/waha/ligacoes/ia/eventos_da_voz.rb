@@ -109,7 +109,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @encerrar = true if @despedir && resposta[:despedida]
     return if resposta[:chamadas].empty?
 
-    apoio_voltou
+    apoio_pediu_ferramentas
     responder(resposta[:chamadas], falou)
   end
 

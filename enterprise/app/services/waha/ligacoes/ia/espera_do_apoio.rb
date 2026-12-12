@@ -19,35 +19,55 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
                   'Diga ao cliente, numa frase, que vai mandar isso por escrito aqui no WhatsApp logo depois da ligação, e ' \
                   "pergunte se pode ajudar em mais alguma coisa. #{Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::SEM_JARGAO}".freeze
 
-  # A espera do backend, com o que o vigia da espera usa de uma ferramenta pendente.
-  Espera = Struct.new(:desde, :janela, :janela_avisada, :lembretes, keyword_init: true) do
+  # A espera do backend, com o que o vigia da espera usa de uma ferramenta pendente. `nas_ferramentas`: o backend pediu
+  # ferramentas e espera as saídas; a espera é delas (EsperaDaFerramenta) até a Ponte devolver todas.
+  Espera = Struct.new(:desde, :janela, :janela_avisada, :lembretes, :nas_ferramentas, keyword_init: true) do
     def self.comecar(desde)
-      new(desde: desde, janela: Waha::Ligacoes::Ia::EsperaDaFerramenta::JANELA, janela_avisada: false, lembretes: 0)
+      new(desde: desde, janela: Waha::Ligacoes::Ia::EsperaDaFerramenta::JANELA, janela_avisada: false, lembretes: 0,
+          nas_ferramentas: false)
     end
 
     def falas = Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas
+
+    def retomar(agora)
+      self.nas_ferramentas = false
+      self.desde = agora
+    end
   end
 
   private
 
-  # A agente delegou. Só o GPT-Live delega: no motor que chama a ferramenta direto, nada aqui acontece.
+  # A agente delegou. Só o GPT-Live delega: no motor que chama a ferramenta direto, nada aqui acontece. Com a
+  # configuração do backend já recusada, ele não vai responder: a agente diz a verdade na hora.
   def delegou
     @espera_do_apoio ||= Espera.comecar(relogio)
-    @com_apoio = true
+    desistir_do_apoio if @apoio_recusado
   end
 
-  # Devolvidas as saídas das ferramentas, o backend segue (EventosDaVoz#seguir_o_apoio).
+  # O backend pediu ferramentas: enquanto elas rodam, a espera é delas.
+  def apoio_pediu_ferramentas
+    @espera_do_apoio&.nas_ferramentas = true
+  end
+
+  # Devolvidas as saídas, o backend segue (EventosDaVoz#seguir_o_apoio). Se a resposta final dele já chegou nesse meio
+  # tempo (apoio_voltou), não há mais o que esperar.
   def voltar_ao_apoio
-    delegou if @com_apoio
+    @espera_do_apoio&.retomar(relogio)
   end
 
+  # A resposta final do backend: a agente tem o que dizer. Mesmo depois de ter desistido (o backend lento), o pedido foi
+  # atendido na ligação, e o turno de depois não refaz.
   def apoio_voltou
     @espera_do_apoio = nil
+    @apoio_nao_feito = false
   end
 
-  def apoio_falhou
-    Rails.logger.warn("[voz] backend das ferramentas falhou call=#{@call_id}")
-    desistir_do_apoio
+  # O backend falhou, ou a configuração dele foi recusada (`:recusada`). Só desiste de uma espera que existe (a falha
+  # repetida não repete a fala); a recusa vale também para as delegações que vierem.
+  def apoio_falhou(motivo = nil)
+    Rails.logger.warn("[voz] backend das ferramentas falhou call=#{@call_id} motivo=#{motivo || 'resposta'}")
+    @apoio_recusado = true if motivo == :recusada
+    desistir_do_apoio if @espera_do_apoio
   end
 
   def desistir_do_apoio
@@ -57,16 +77,25 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     para_a_voz { |voz| voz.orientar(NAO_RESPONDEU) }
   end
 
-  def esperas = @espera_do_apoio ? [*super, @espera_do_apoio] : super
+  def esperas = esperando_o_apoio? ? [*super, @espera_do_apoio] : super
 
+  def esperando_o_apoio? = @espera_do_apoio.present? && !@espera_do_apoio.nas_ferramentas
+
+  # Passado o PRAZO, a agente para de esperar, mas não fala por cima de ninguém: com a linha ocupada, fica para a
+  # próxima volta do vigia.
   def lembrar_a_espera
-    if @espera_do_apoio && relogio - @espera_do_apoio.desde > PRAZO
+    if esperando_o_apoio? && relogio - @espera_do_apoio.desde > PRAZO && !linha_ocupada?
       Rails.logger.warn("[voz] backend das ferramentas sem resposta call=#{@call_id} prazo=#{PRAZO}")
       desistir_do_apoio
     end
     super
   end
 
-  # No fim da ligação: o backend que falhou, ou que ainda não tinha respondido.
-  def tardios_do_apoio = @apoio_nao_feito || @espera_do_apoio ? [NAO_FEITA] : []
+  # No fim da ligação, o que a agente prometeu por escrito e não entregou: desistiu do backend, ou a espera passou da
+  # janela (a fala da janela diz que chega por escrito). A espera curta que a ligação cortou (a despedida delegada, o
+  # cliente que desligou logo) não vira pedido.
+  def tardios_do_apoio
+    prometeu = @apoio_nao_feito || (esperando_o_apoio? && @espera_do_apoio.janela_avisada)
+    prometeu ? [NAO_FEITA] : []
+  end
 end

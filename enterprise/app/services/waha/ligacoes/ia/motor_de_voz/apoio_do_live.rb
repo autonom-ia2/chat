@@ -20,7 +20,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
     codigos = [dados['code'], dados['type']].compact.map(&:to_s)
     eventos = [[:errou, dados['code'], dados['message']]]
     eventos << [:sem_credito] if codigos.intersect?(Crm::Ai::ResponsesClient::Error::SEM_CREDITO)
-    eventos << [:apoio_falhou] if codigos.include?(RECUSADA)
+    eventos << [:apoio_falhou, :recusada] if codigos.include?(RECUSADA)
     eventos
   end
 
@@ -76,6 +76,6 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
     @ocupado = false
     @chamadas = []
     eventos = [[:custo, MODELO, resposta['usage']]] + self.class.erro(resposta['error'])
-    eventos.include?([:apoio_falhou]) ? eventos : eventos + [[:apoio_falhou]]
+    eventos.any? { |evento| evento.first == :apoio_falhou } ? eventos : eventos + [[:apoio_falhou]]
   end
 end

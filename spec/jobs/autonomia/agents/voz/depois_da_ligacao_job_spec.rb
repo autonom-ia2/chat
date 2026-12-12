@@ -447,7 +447,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         rodar
 
         expect(publicas.count).to eq(1)
-        expect(queries_da_lia.sole).to include('Faça agora, por escrito', 'Não diga que houve falha')
+        expect(queries_da_lia.sole).to include('faça agora, por escrito', 'não repita', 'Não diga que houve falha')
         expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
       end
 

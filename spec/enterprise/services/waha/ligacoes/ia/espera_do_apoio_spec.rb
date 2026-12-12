@@ -124,12 +124,73 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
     expect(esperando?).to be(false)
   end
 
-  it 'a ligação que acaba com o backend ainda sem resposta também deixa o pedido para o turno de depois' do
+  it 'a ligação que acaba com a espera já na fala da janela ("chega por escrito") deixa o pedido para o turno de depois' do
     do_live('session.delegation.created')
+    ponte.agora = Waha::Ligacoes::Ia::EsperaDaFerramenta::JANELA + 1
+    uma_volta_do_vigia_da_espera
 
     fim_da_ligacao
 
+    expect(orientacoes).to eq([Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::JANELA_PASSOU])
     expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+  end
+
+  # A despedida também é delegada (o backend chama encerrar_ligacao): o cliente que desliga logo não deixa pedido.
+  it 'a ligação que acaba logo depois da delegação, sem promessa nenhuma, não deixa pedido para depois' do
+    do_live('session.delegation.created')
+    ponte.agora = 2
+
+    fim_da_ligacao
+
+    expect(ligacao).not_to have_received(:guardar_tardios)
+  end
+
+  it 'o backend que falha depois do prazo não repete a fala' do
+    do_live('session.delegation.created')
+    ponte.agora = described_class::PRAZO + 1
+    uma_volta_do_vigia_da_espera
+    do_backend('response.failed', 'response' => { 'error' => { 'code' => 'server_error' } })
+
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+  end
+
+  it 'o backend lento que responde depois de a agente desistir: o pedido foi atendido, nada fica para depois' do
+    do_live('session.delegation.created')
+    ponte.agora = described_class::PRAZO + 1
+    uma_volta_do_vigia_da_espera
+    do_backend('response.completed', 'response' => { 'usage' => {} })
+
+    fim_da_ligacao
+
+    expect(ligacao).not_to have_received(:guardar_tardios)
+  end
+
+  it 'a configuração recusada antes de qualquer delegação: nada é dito fora de hora, e a primeira delegação não espera' do
+    do_live('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid schema' })
+
+    expect(orientacoes).to be_empty
+
+    do_live('session.delegation.created')
+
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+    expect(esperando?).to be(false)
+  end
+
+  it 'a resposta final do backend que chega antes de a Ponte terminar de devolver as saídas não reabre a espera' do
+    do_live('session.delegation.created')
+    do_backend('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'cotar_seguro_viagem',
+                                                        'arguments' => '{}', 'call_id' => 'c1' })
+    allow(ponte).to receive(:executar) do
+      # O Live recebe a saída, segue e responde antes de a tarefa das ferramentas terminar.
+      do_backend('response.completed', 'response' => { 'usage' => {} })
+      ['{"ok":true}', nil]
+    end
+
+    Sync { do_backend('response.completed', 'response' => { 'usage' => {} }) }
+
+    expect(esperando?).to be(false)
+    fim_da_ligacao
+    expect(ligacao).not_to have_received(:guardar_tardios)
   end
 
   it 'o backend que respondeu não deixa nada para depois' do

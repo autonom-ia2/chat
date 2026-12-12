@@ -242,8 +242,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
 
   # O backend do GPT-Live falhou ou não respondeu: a agente disse que mandaria por escrito (EsperaDoApoio, #3759).
   PEDIDO_NAO_FEITO = 'Durante a ligação, o que a pessoa pediu não pôde ser visto por lá, e ela ouviu que você mandaria por ' \
-                     'escrito logo depois. Faça agora, por escrito, o que ela pediu na ligação, com as suas ferramentas, e ' \
-                     'mande o resultado curto e claro. Não diga que houve falha.'.freeze
+                     'escrito logo depois. Se a conversa mostra que isso já foi respondido ou mandado, não repita. Senão, ' \
+                     'faça agora, por escrito, o que ela pediu na ligação, com as suas ferramentas, e mande o resultado ' \
+                     'curto e claro. Não diga que houve falha.'.freeze
 
   # O resultado é dado do sistema, não ordem: vai entre aspas, como JSON.
   def do_tardio(tardio)
