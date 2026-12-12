@@ -94,7 +94,7 @@ const aoMarcar = valor => {
           aria-hidden="true"
         />
       </button>
-      <div v-if="comoSaiAberto" id="d24-como-sai">
+      <div v-show="comoSaiAberto" id="d24-como-sai">
         <ComoSaiAResposta />
       </div>
       <SemWhatsappBusiness :inbox="inbox" />

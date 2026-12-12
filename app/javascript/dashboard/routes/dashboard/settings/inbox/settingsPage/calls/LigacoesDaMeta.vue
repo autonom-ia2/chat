@@ -147,14 +147,29 @@ const CHAVES = [
   'transcriptionEnabled',
 ];
 let escolha = null;
+// As chaves e o pedido de permissão salvam um depois do outro: quem escreve a permissão e toca numa chave logo em
+// seguida não perde o toque (o save recusa quando já há outro em curso).
+let fila = Promise.resolve();
+const naFila = tarefa => {
+  const vez = fila.then(tarefa);
+  fila = vez.catch(() => {});
+  return vez;
+};
 const salvarChaves = async onde => {
   ondeSalvou.value = onde;
   situacaoDasChaves.value = 'salvando';
-  escolha = Object.fromEntries(CHAVES.map(chave => [chave, form.value[chave]]));
+  const pedido = Object.fromEntries(
+    CHAVES.map(chave => [chave, form.value[chave]])
+  );
+  escolha = pedido;
   // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
   // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
   const rascunho = form.value;
-  const ok = await save({ semAviso: true, so: CHAVES });
+  const ok = await naFila(() => {
+    // Um save da permissão que terminou antes relê a caixa e troca o formulário: a escolha volta antes de salvar.
+    Object.assign(form.value, pedido);
+    return save({ semAviso: true, so: CHAVES });
+  });
   form.value.permissionRequestBody = rascunho.permissionRequestBody;
   situacaoDasChaves.value = ok ? 'salvo' : 'erro';
   if (!ok) {
@@ -195,9 +210,27 @@ const situacaoDaPermissao = ref('');
 const salvarPermissao = async () => {
   if (!changed(['permissionRequestBody'])) return;
   situacaoDaPermissao.value = 'salvando';
-  const ok = await save({ semAviso: true, so: ['permissionRequestBody'] });
-  situacaoDaPermissao.value = ok ? 'salvo' : 'erro';
+  const texto = form.value.permissionRequestBody;
+  const { ok, continuou } = await naFila(async () => {
+    form.value.permissionRequestBody = texto;
+    if (!changed(['permissionRequestBody'])) return { ok: true };
+    // Quem volta ao campo e continua escrevendo enquanto salva não perde o que escreveu: o save relê a caixa e troca o
+    // formulário, e o que foi digitado durante o pedido ficou no objeto de antes. Ele vai no próximo sair do campo.
+    const rascunho = form.value;
+    const salvou = await save({
+      semAviso: true,
+      so: ['permissionRequestBody'],
+    });
+    const escrito = rascunho.permissionRequestBody;
+    if (escrito === texto) return { ok: salvou };
+    form.value.permissionRequestBody = escrito;
+    return { ok: salvou, continuou: true };
+  });
+  if (continuou) situacaoDaPermissao.value = ok ? '' : 'erro';
+  else situacaoDaPermissao.value = ok ? 'salvo' : 'erro';
 };
+// As chaves travam só enquanto elas mesmas salvam; a permissão salvando não segura o toque, que entra na fila.
+const chavesSalvando = computed(() => situacaoDasChaves.value === 'salvando');
 const resumoDosAjustes = computed(() => {
   if (!form.value.recordingEnabled) return tl('RESUMO_SEM_GRAVAR');
   return form.value.transcriptionEnabled
@@ -344,7 +377,7 @@ const resumoDosAjustes = computed(() => {
           :resumo="resumoDosAjustes"
         />
         <div
-          v-if="ajustesAbertos"
+          v-show="ajustesAbertos"
           :id="`meta-ajustes-${inbox.id}`"
           data-meta-ajustes
           class="flex flex-col divide-y divide-n-weak"
@@ -371,7 +404,7 @@ const resumoDosAjustes = computed(() => {
                   :ligada="form.recordingEnabled"
                   rotulo-id="meta-gravar-titulo"
                   texto-id="meta-gravar-texto"
-                  :travada="isSaving"
+                  :travada="chavesSalvando"
                   @update:ligada="mudarGravar"
                 />
               </div>
@@ -402,7 +435,7 @@ const resumoDosAjustes = computed(() => {
                   :ligada="form.transcriptionEnabled"
                   rotulo-id="meta-escrever-titulo"
                   texto-id="meta-escrever-texto"
-                  :travada="!form.recordingEnabled || isSaving"
+                  :travada="!form.recordingEnabled || chavesSalvando"
                   @update:ligada="mudarEscrever"
                 />
               </div>

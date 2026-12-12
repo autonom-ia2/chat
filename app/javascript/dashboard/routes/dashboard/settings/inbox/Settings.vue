@@ -1,4 +1,5 @@
 <script>
+import { computed } from 'vue';
 import { mapGetters } from 'vuex';
 import { shouldBeUrl } from 'shared/helpers/Validators';
 import { useAlert } from 'dashboard/composables';
@@ -80,6 +81,7 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { CANAL_SO_PODE_VER } from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
 // #3669: o endereço que pede para a tela descer até o bloco do código do chat ou das credenciais.
@@ -170,6 +172,10 @@ export default {
     Icon,
   },
   mixins: [inboxMixin],
+  // #3669: as partes abrem o que estaria recolhido para quem só pode ver (o fieldset trava os botões de abrir).
+  provide() {
+    return { [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer) };
+  },
   setup() {
     // Trocar a credencial do canal fica com integration_manage; os segredos da plataforma, com token_manage (#2027).
     return {

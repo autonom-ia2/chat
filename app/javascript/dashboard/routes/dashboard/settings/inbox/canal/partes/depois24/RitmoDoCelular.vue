@@ -117,7 +117,7 @@ const campanha = computed(() =>
         {{ mudando ? t('CANAL_24H.RITMO.FECHAR') : t('CANAL_24H.RITMO.MUDAR') }}
       </button>
     </div>
-    <div v-if="mudando" id="d24-ritmo-controle" class="flex flex-col gap-4">
+    <div v-show="mudando" id="d24-ritmo-controle" class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-3">
         <div
           class="inline-flex items-center overflow-hidden rounded-xl ring-1 ring-inset ring-n-slate-7"

@@ -1289,7 +1289,7 @@
         "TITLE": "Calling customers",
         "DESCRIPTION": "WhatsApp needs the customer's permission before you call them.",
         "PERMISSION_MESSAGE": "Permission request message",
-        "PERMISSION_PLACEHOLDER": "Can we call you on WhatsApp about your request?",
+        "PERMISSION_PLACEHOLDER": "We would like to call you regarding your conversation.",
         "PERMISSION_HELP": "Sent when an agent calls a customer who hasn't allowed calls yet. Leave empty to use the default."
       }
     },

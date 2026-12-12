@@ -11,6 +11,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     enableWhatsappCalling: vi.fn(),
     disableWhatsappCalling: vi.fn(),
     setInboundCalls: vi.fn(),
+    setCallRecording: vi.fn(() => Promise.resolve({})),
   },
 }));
 
@@ -80,12 +81,51 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-frente-texto]').text()).toContain(
       'PRONTO_TITULO'
     );
-    expect(wrapper.find('[data-chave-gravar]').exists()).toBe(false);
+    const ajustes = () => wrapper.find('[data-meta-ajustes]');
+    expect(ajustes().attributes('style')).toContain('display: none');
     await wrapper.find('[data-botao-ajustar]').trigger('click');
+    expect(ajustes().attributes('style') || '').not.toContain('display: none');
     expect(
       wrapper.find('[data-chave-gravar]').attributes('aria-disabled')
     ).toBeUndefined();
     expect(wrapper.find('[data-meta-permissao]').exists()).toBe(true);
+  });
+
+  it('a permissão salvando e a pessoa volta a escrever: o que escreveu depois fica no campo', async () => {
+    let soltar;
+    let wrapper;
+    // Como na loja de verdade: a releitura da caixa traz o texto salvo, e o formulário é trocado.
+    dispatch.mockImplementation(acao => {
+      if (acao === 'inboxes/updateInbox')
+        return new Promise(r => {
+          soltar = r;
+        });
+      if (acao === 'inboxes/getItem')
+        return wrapper.setProps({
+          inbox: {
+            id: 5,
+            provider_config: {
+              calling_enabled: true,
+              call_permission_request_body: 'Podemos ligar?',
+            },
+          },
+        });
+      return Promise.resolve();
+    });
+    wrapper = montar({ calling_enabled: true });
+    await wrapper.find('[data-botao-ajustar]').trigger('click');
+    const campo = wrapper.findComponent({ name: 'TextArea' });
+    campo.vm.$emit('update:modelValue', 'Podemos ligar?');
+    campo.vm.$emit('blur');
+    await flushPromises();
+    campo.vm.$emit('update:modelValue', 'Podemos ligar agora?');
+    soltar({});
+    await flushPromises();
+    expect(campo.props('modelValue')).toBe('Podemos ligar agora?');
+    expect(wrapper.find('[data-meta-permissao-situacao]').text()).not.toContain(
+      'SALVO.SALVO'
+    );
+    dispatch.mockImplementation(() => Promise.resolve());
   });
 
   it('pausadas: a frente diz que não tocam aqui e volta a tocar com um toque', async () => {
@@ -128,11 +168,7 @@ describe('LigacoesDaMeta (#3669)', () => {
   });
 
   it('ligar Gravar e falhar: mostra que não salvou e Tentar de novo, mesmo com Gravar voltando a desligada', async () => {
-    dispatch.mockImplementation(acao =>
-      acao === 'inboxes/updateInbox'
-        ? Promise.reject(new Error('falhou'))
-        : Promise.resolve()
-    );
+    InboxesAPI.setCallRecording.mockRejectedValueOnce(new Error('falhou'));
     const wrapper = mount(LigacoesDaMeta, {
       props: {
         inbox: {
@@ -149,6 +185,54 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-situacao]').exists()).toBe(true);
     expect(wrapper.find('[data-meta-depois]').text()).toContain(
       'ESCREVER_PRECISA_GRAVAR'
+    );
+    expect(wrapper.find('[data-meta-situacao]').text()).toContain('NAO_SALVOU');
+  });
+
+  it('escrever a permissão e tocar em Gravar logo em seguida: o toque não se perde, os dois salvam em fila', async () => {
+    let soltarPermissao;
+    dispatch.mockImplementation(acao =>
+      acao === 'inboxes/updateInbox'
+        ? new Promise(r => {
+            soltarPermissao = r;
+          })
+        : Promise.resolve()
+    );
+    const wrapper = mount(LigacoesDaMeta, {
+      props: {
+        inbox: {
+          id: 5,
+          recording_enabled: false,
+          provider_config: { calling_enabled: true },
+        },
+      },
+      global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
+    });
+    await wrapper.find('[data-botao-ajustar]').trigger('click');
+    const campo = wrapper.findComponent({ name: 'TextArea' });
+    campo.vm.$emit('update:modelValue', 'Podemos ligar agora?');
+    campo.vm.$emit('blur');
+    await flushPromises();
+    expect(
+      wrapper.find('[data-chave-gravar]').attributes('aria-disabled')
+    ).toBeUndefined();
+    await wrapper.find('[data-chave-gravar]').trigger('click');
+    soltarPermissao({});
+    await flushPromises();
+
+    const atualizacoes = dispatch.mock.calls.filter(
+      ([acao]) => acao === 'inboxes/updateInbox'
+    );
+    expect(atualizacoes).toHaveLength(1);
+    expect(
+      atualizacoes[0][1].channel.provider_config.call_permission_request_body
+    ).toBe('Podemos ligar agora?');
+    expect(InboxesAPI.setCallRecording).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ recordingEnabled: true })
+    );
+    expect(wrapper.find('[data-meta-situacao]').text()).not.toContain(
+      'NAO_SALVOU'
     );
     dispatch.mockImplementation(() => Promise.resolve());
   });

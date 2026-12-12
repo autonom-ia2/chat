@@ -42,13 +42,18 @@ const LIGADO = {
   stats: { days: 7, by_origin: { manual: { sent: 4 } } },
 };
 
-const montar = (dados, inbox = {}) => {
+// Recolhido com v-show: está no DOM (o aria-controls tem destino, e o que salvava continua montado), mas escondido.
+const visivel = el =>
+  el.exists() && !(el.attributes('style') || '').includes('display: none');
+
+const montar = (dados, inbox = {}, provide = {}) => {
   WhatsappHybridAPI.show.mockResolvedValue({ data: dados });
   return mount(DepoisDe24Horas, {
     props: {
       inbox: { id: 9, phone_number: '+5511900000001', ...inbox },
     },
     global: {
+      provide,
       stubs: {
         LigacoesDaCaixa: { template: '<div data-ligacoes-stub />' },
         PedirAjudaAEquipe: true,
@@ -72,12 +77,23 @@ describe('DepoisDe24Horas (#3669)', () => {
     expect(wrapper.find('[data-frente-titulo]').text()).toContain(
       'CANAL_24H.FRENTE.LIGADO_TITULO'
     );
-    expect(wrapper.find('[data-d24-ajustes]').exists()).toBe(false);
+    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(false);
     const ajustar = wrapper.find('[data-botao-ajustar]');
     expect(ajustar.attributes('aria-expanded')).toBe('false');
+    expect(
+      wrapper.find(`#${ajustar.attributes('aria-controls')}`).exists()
+    ).toBe(true);
     await ajustar.trigger('click');
-    expect(wrapper.find('[data-d24-ajustes]').exists()).toBe(true);
+    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(true);
     expect(ajustar.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('quem só pode ver: Ajustar, os outros tipos e os 7 dias já vêm abertos (o fieldset trava os botões)', async () => {
+    const wrapper = montar(LIGADO, {}, { canalSoPodeVer: true });
+    await flushPromises();
+    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(true);
+    expect(visivel(wrapper.find('#d24-outros-tipos'))).toBe(true);
+    expect(wrapper.find('[data-ver-sete-dias]').exists()).toBe(false);
   });
 
   it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {

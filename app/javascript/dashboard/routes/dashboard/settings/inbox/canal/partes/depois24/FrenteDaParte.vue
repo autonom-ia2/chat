@@ -59,10 +59,12 @@ const marcaDaChave = props.marca ? { [`data-${props.marca}`]: '' } : {};
         :travada="travada"
         @update:ligada="valor => emit('update:ligada', valor)"
       />
+      <!-- role=status: a frase muda junto com a chave, e o leitor de tela anuncia o estado novo. -->
       <p
         v-if="texto"
         :id="`${id}-texto`"
         data-frente-texto
+        role="status"
         class="m-0 text-sm col-span-full text-n-slate-11 sm:col-span-1 sm:col-start-2"
       >
         {{ texto }}

@@ -1,6 +1,9 @@
 <script setup>
 // #3669 (régua de 11/12) — a linha "Ajustar" no pé de um cartão: o resumo do que está escolhido e, ao tocar, abre os
 // ajustes logo abaixo do cartão. Os detalhes ficam recolhidos; a frente mostra só o estado e a chave.
+import { watch } from 'vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
+
 defineProps({
   titulo: { type: String, required: true },
   resumo: { type: String, default: '' },
@@ -8,6 +11,15 @@ defineProps({
   controla: { type: String, required: true },
 });
 const aberto = defineModel('aberto', { type: Boolean, default: false });
+// Quem só pode ver não consegue tocar no botão (fieldset travado): os ajustes já vêm abertos para leitura.
+const soPodeVer = useSoPodeVerOCanal();
+watch(
+  soPodeVer,
+  valor => {
+    if (valor) aberto.value = true;
+  },
+  { immediate: true }
+);
 </script>
 
 <template>

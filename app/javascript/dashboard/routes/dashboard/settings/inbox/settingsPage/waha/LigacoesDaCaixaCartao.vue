@@ -280,7 +280,7 @@ const aoSair = () => {
           "
         />
         <div
-          v-if="ajustesAbertos"
+          v-show="ajustesAbertos"
           :id="idDosAjustes"
           data-ligacoes-ajustes
           class="flex flex-col divide-y divide-n-weak"

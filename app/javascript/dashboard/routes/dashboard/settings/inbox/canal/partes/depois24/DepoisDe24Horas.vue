@@ -31,6 +31,7 @@ import RitmoDoCelular from './RitmoDoCelular.vue';
 import UltimosSeteDias from './UltimosSeteDias.vue';
 import DesconectarCelular from './DesconectarCelular.vue';
 import BotaoAjustar from './BotaoAjustar.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -44,7 +45,8 @@ const { t } = useI18n();
 const route = useRoute();
 // Régua de 11/12: na frente, o estado e a chave; o que sai, o ritmo e os números ficam recolhidos em "Ajustar".
 const ajustesAbertos = ref(false);
-const seteDiasAbertos = ref(false);
+// Quem só pode ver não toca em "Ver os últimos 7 dias" (fieldset travado): os números já vêm abertos.
+const seteDiasAbertos = ref(useSoPodeVerOCanal().value);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
 
@@ -509,7 +511,7 @@ const soPausar = () => mudarChave(false);
             :resumo="resumoDosAjustes"
           />
           <div
-            v-if="ajustesAbertos"
+            v-show="ajustesAbertos"
             id="d24-ajustes"
             data-d24-ajustes
             class="flex flex-col divide-y divide-n-weak"

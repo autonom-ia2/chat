@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import CheckCard from 'dashboard/components-next/check-card/CheckCard.vue';
 import SecaoDoAjuste from './SecaoDoAjuste.vue';
 import SituacaoDoSalvar from './SituacaoDoSalvar.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 import { useSalvarComDesfazer } from './useSalvarComDesfazer';
 import {
   ROUTING_ORIGINS,
@@ -46,7 +47,8 @@ const alternar = (chave, marcada) => {
 // À vista só o uso recomendado; os outros tipos abrem numa linha, já com o que está marcado.
 const recomendadas = ROUTING_ORIGINS.filter(origem => origem.recommended);
 const outras = ROUTING_ORIGINS.filter(origem => !origem.recommended);
-const outrasAbertas = ref(false);
+// Quem só pode ver não abre a linha (fieldset travado): vê todos os tipos de uma vez.
+const outrasAbertas = ref(useSoPodeVerOCanal().value);
 const outrasMarcadas = computed(
   () => outras.filter(origem => marcadas.value.includes(origem.key)).length
 );
@@ -116,7 +118,11 @@ const texto = (chave, campo) =>
         aria-hidden="true"
       />
     </button>
-    <div v-if="outrasAbertas" id="d24-outros-tipos" class="flex flex-col gap-2">
+    <div
+      v-show="outrasAbertas"
+      id="d24-outros-tipos"
+      class="flex flex-col gap-2"
+    >
       <CheckCard
         v-for="origem in outras"
         :key="origem.key"
