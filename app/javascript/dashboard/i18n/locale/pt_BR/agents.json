@@ -1062,6 +1062,8 @@
         "FORA": "Só fora do horário de atendimento",
         "FORA_TEXTO": "Fora de: {horario}",
         "SEM_HORARIO": "Para {nome} atender só em alguns horários, o canal precisa ter um horário de atendimento.",
+        "SEM_HORARIO_SALVO": "O canal ainda não tem horário de atendimento, por isso a escolha de antes não vale agora. Defina o horário do canal ou escolha Sempre.",
+        "ESCOLHA_DE_ANTES": "Escolha de antes",
         "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
         "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
         "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",

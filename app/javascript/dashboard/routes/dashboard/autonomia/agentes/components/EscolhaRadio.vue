@@ -21,14 +21,31 @@ const botoes = ref([]);
 // âmbar disputava com bg-n-solid-1 na mesma lista de classes e perdia. O título fica slate-12:
 // âmbar 11 sobre âmbar 2 dá 4,45:1, abaixo do AA para texto de 14 px.
 const classeDaOpcao = opcao => {
+  // Marcada e desabilitada (o gravado que não vale mais): a marca fica, em cinza, para não parecer escolhível.
+  if (opcao.valor === props.modelValue && opcao.desabilitada) {
+    return 'ring-2 ring-n-slate-8 bg-n-slate-3';
+  }
   if (opcao.valor === props.modelValue) {
     return 'ring-2 ring-n-blue-11 bg-n-blue-2';
   }
   // Sem transparência: o texto de quem não pode ser escolhida costuma dizer o caminho, e precisa ser lido (#3785).
-  if (opcao.desabilitada) return 'ring-n-slate-6 bg-n-slate-2';
+  // Fundo slate-3, bolinha cheia e apagada, título slate-11 e cadeado: lida sozinha como "não dá", também no toque.
+  if (opcao.desabilitada) return 'ring-n-slate-5 bg-n-slate-3';
   if (opcao.ambar) return 'ring-n-amber-6 bg-n-amber-2 hover:bg-n-amber-3';
   return 'ring-n-slate-7 bg-n-solid-1 hover:bg-n-slate-2';
 };
+
+const classeDaBolinha = opcao => {
+  if (opcao.desabilitada) {
+    return opcao.valor === props.modelValue
+      ? 'ring-n-slate-9'
+      : 'ring-n-slate-7 bg-n-slate-4';
+  }
+  return opcao.valor === props.modelValue ? 'ring-n-blue-11' : 'ring-n-slate-8';
+};
+
+const corDoTitulo = opcao =>
+  opcao.desabilitada ? 'text-n-slate-11' : 'text-n-slate-12';
 
 const disponiveis = () => props.opcoes.filter(opcao => !opcao.desabilitada);
 
@@ -89,24 +106,30 @@ const aoTeclar = (evento, opcao) => {
         <span
           aria-hidden="true"
           class="grid mt-0.5 rounded-full place-items-center size-5 shrink-0 ring-2 ring-inset"
-          :class="
-            opcao.valor === modelValue ? 'ring-n-blue-11' : 'ring-n-slate-8'
-          "
+          :class="classeDaBolinha(opcao)"
         >
           <span
             v-if="opcao.valor === modelValue"
-            class="rounded-full size-2.5 bg-n-blue-11"
+            class="rounded-full size-2.5"
+            :class="opcao.desabilitada ? 'bg-n-slate-9' : 'bg-n-blue-11'"
           />
         </span>
         <span class="flex flex-col gap-0.5 grow">
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="text-sm font-medium text-n-slate-12">{{
-              opcao.titulo
-            }}</span>
+            <span class="text-sm font-medium" :class="corDoTitulo(opcao)">
+              {{ opcao.titulo }}
+            </span>
+            <span
+              v-if="opcao.desabilitada"
+              data-cadeado
+              class="i-lucide-lock size-4 shrink-0 text-n-slate-10"
+              aria-hidden="true"
+            />
             <span
               v-if="opcao.etiqueta"
               data-etiqueta
-              class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-n-slate-3 text-n-slate-12"
+              class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full text-n-slate-12"
+              :class="opcao.desabilitada ? 'bg-n-slate-5' : 'bg-n-slate-3'"
             >
               {{ opcao.etiqueta }}
             </span>

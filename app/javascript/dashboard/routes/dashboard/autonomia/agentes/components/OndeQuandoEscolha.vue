@@ -203,6 +203,11 @@ const opcoesQuando = computed(() => {
       titulo: t(`${NS}.${chave}`),
       texto,
       desabilitada: valor !== 'always' && semHorario.value,
+      // A gravada que não vale mais (canal sem horário): marcada em cinza, com o selo de que foi escolhida antes.
+      etiqueta:
+        valor !== 'always' && semHorario.value && valor === props.quando
+          ? t('AGENTS.JORNADA.ONDE_QUANDO.ESCOLHA_DE_ANTES')
+          : '',
     };
   });
 });
@@ -322,7 +327,14 @@ const linkQuemRecebe = computed(
         </button>
       </div>
       <p v-if="semHorario" class="m-0 text-sm text-n-slate-11">
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO', { nome }) }}
+        {{
+          t(
+            quando === 'always'
+              ? 'AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO'
+              : 'AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO_SALVO',
+            { nome }
+          )
+        }}
       </p>
       <p
         v-if="soQuandoPassar && horarioDeCada"

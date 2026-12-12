@@ -1062,6 +1062,8 @@
         "FORA": "Only outside business hours",
         "FORA_TEXTO": "Outside of: {horario}",
         "SEM_HORARIO": "For {nome} to answer only at certain times, the channel needs business hours.",
+        "SEM_HORARIO_SALVO": "The channel has no business hours yet, so the earlier choice does not apply now. Set the channel's hours or choose Always.",
+        "ESCOLHA_DE_ANTES": "Earlier choice",
         "QUEM_RECEBE": "When it does not know, {nome} hands the conversation to your team.",
         "ESCOLHER_QUEM_RECEBE": "Choose who receives",
         "QUEM_RECEBE_SEM_PERMISSAO": "Ask an administrator to choose who receives.",
