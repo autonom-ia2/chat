@@ -210,7 +210,13 @@ onMounted(ler);
       />
       <p class="flex-1 min-w-[220px] m-0 py-2 text-sm text-n-slate-12">
         {{
-          t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome: nomeDoAgente })
+          disponivel
+            ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', {
+                nome: nomeDoAgente,
+              })
+            : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PENDENTE', {
+                nome: nomeDoAgente,
+              })
         }}
       </p>
       <Button

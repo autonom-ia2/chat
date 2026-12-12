@@ -149,6 +149,24 @@ describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () =>
     wrapper.unmount();
   });
 
+  // DA, 12/12: com a caixa ainda sem ligações no servidor, a faixa não manda ativar o que não existe.
+  it('com a caixa ainda sem ligações no servidor, a faixa diz que depende da equipe', async () => {
+    rota.query = { voltar: '/app/accounts/1/agents/7', nome: 'Bia' };
+    LigacoesWahaAPI.chave.mockResolvedValue({
+      data: { ...CHAVE, ligada: false, disponivel: false },
+    });
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.get('[data-veio-do-agente]').text()).toContain(
+      'VEIO_PENDENTE'
+    );
+    wrapper.unmount();
+  });
+
   it('sem a volta do painel, não mostra a faixa', async () => {
     rota.query = { voltar: 'https://fora.example/x', nome: 'Bia' };
     LigacoesWahaAPI.chave.mockResolvedValue({ data: CHAVE });

@@ -2408,7 +2408,8 @@
             "VEIO_PAUSADO_NOVA": "Calls on this WhatsApp are paused. Tap Ring here again. Then you go back to {nome}.",
             "VEIO_JA_LIGADO": "Calls on this WhatsApp are already on. Tap Back to {nome}.",
             "ERRO_AO_SALVAR": "Couldn't save. What you checked is still here: tap Save again.",
-            "VEIO_RECUSOU": "WhatsApp hasn't allowed calls on this number yet. Tap Ask support for help, right below: our team sorts it out with you."
+            "VEIO_RECUSOU": "WhatsApp hasn't allowed calls on this number yet. Tap Ask support for help, right below: our team sorts it out with you.",
+            "VEIO_PENDENTE": "Calls on this inbox still depend on the platform team: see the notice right below. Meanwhile, you can go back to {nome}."
           }
         },
         "PARADA": {

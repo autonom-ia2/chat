@@ -2408,7 +2408,8 @@
             "VEIO_PAUSADO_NOVA": "As ligações deste WhatsApp estão pausadas. Toque em Voltar a tocar aqui. Depois, você volta para {nome}.",
             "VEIO_JA_LIGADO": "As ligações deste WhatsApp já estão ligadas. Toque em Voltar para {nome}.",
             "ERRO_AO_SALVAR": "Não deu para salvar. O que você marcou continua aqui: toque em Salvar de novo.",
-            "VEIO_RECUSOU": "O WhatsApp ainda não liberou as ligações deste número. Toque em Pedir ajuda ao suporte, logo abaixo: a nossa equipe resolve com você."
+            "VEIO_RECUSOU": "O WhatsApp ainda não liberou as ligações deste número. Toque em Pedir ajuda ao suporte, logo abaixo: a nossa equipe resolve com você.",
+            "VEIO_PENDENTE": "As ligações desta caixa ainda dependem da equipe da plataforma: veja o aviso logo abaixo. Enquanto isso, você pode voltar para {nome}."
           }
         },
         "PARADA": {
