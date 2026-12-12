@@ -1016,8 +1016,8 @@ pt_BR:
           other: '%{count} contas liberadas ficam com o preço novo e continuam sem pagar.'
         aceite: 'Cada conta vê um aviso na página do agente e só paga se tocar em OK. Se não tocar, o agente pausa quando os dias grátis acabarem.'
         aplicar:
-          one: 'Salvar e avisar 1 conta'
-          other: 'Salvar e avisar %{count} contas'
+          one: 'Salvar e aplicar a 1 conta'
+          other: 'Salvar e aplicar a %{count} contas'
         cancelar: 'Voltar sem salvar'
     instagram_automation:
       title: 'Instagram — automação'

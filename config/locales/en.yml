@@ -2152,8 +2152,8 @@ en:
           other: '%{count} released accounts get the new price and stay free.'
         aceite: 'Each account sees a notice on the agent page and only pays after tapping OK. If it does not tap, the agent pauses when the free days end.'
         aplicar:
-          one: 'Save and notify 1 account'
-          other: 'Save and notify %{count} accounts'
+          one: 'Save and apply to 1 account'
+          other: 'Save and apply to %{count} accounts'
         cancelar: 'Back without saving'
     instagram_automation:
       title: 'Instagram — automation'
