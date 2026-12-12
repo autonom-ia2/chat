@@ -16,7 +16,15 @@ module Imap::Authentication
     raise StandardError, "Invalid IMAP authentication mechanism. Allowed values: #{allowed_values}"
   end
 
+  # #3794 — o NO da autenticação sai como Imap::LoginRecusado (ainda um NoResponseError), para quem lê a caixa saber
+  # que foi o login que o servidor recusou.
   def authenticate!(imap, mechanism, username, password)
+    autenticar(imap, mechanism, username, password)
+  rescue Net::IMAP::NoResponseError => e
+    raise Imap::LoginRecusado, e.response
+  end
+
+  def autenticar(imap, mechanism, username, password)
     normalized_mechanism = normalize(mechanism).to_s.downcase
 
     case normalized_mechanism

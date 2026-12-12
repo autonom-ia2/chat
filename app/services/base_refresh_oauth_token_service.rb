@@ -41,11 +41,12 @@ class BaseRefreshOauthTokenService
   end
 
   def update_channel_provider_config(new_tokens)
-    channel.provider_config = {
-      access_token: new_tokens[:access_token],
-      refresh_token: new_tokens[:refresh_token],
-      expires_on: Time.at(new_tokens[:expires_at]).utc.to_s
-    }
+    # #3794 — junta em vez de trocar: o que mais estiver guardado na caixa não some na renovação.
+    channel.provider_config = channel.provider_config.to_h.stringify_keys.merge(
+      'access_token' => new_tokens[:access_token],
+      'refresh_token' => new_tokens[:refresh_token].presence || provider_config[:refresh_token],
+      'expires_on' => Time.at(new_tokens[:expires_at]).utc.to_s
+    )
     channel.save!
   end
 

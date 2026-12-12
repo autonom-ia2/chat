@@ -69,6 +69,8 @@ module Redis::RedisKeys
   # Used to track token expiry and such issues for facebook slack integrations etc
   AUTHORIZATION_ERROR_COUNT = 'AUTHORIZATION_ERROR_COUNT:%<obj_type>s:%<obj_id>d'.freeze
   REAUTHORIZATION_REQUIRED =  'REAUTHORIZATION_REQUIRED:%<obj_type>s:%<obj_id>d'.freeze
+  # #3794 — por que a caixa de e-mail caiu (Imap::QuedaDaConexao); some junto com a marca de reconectar.
+  EMAIL_MOTIVO_DA_QUEDA = 'EMAIL_MOTIVO_DA_QUEDA:%<channel_id>d'.freeze
 
   ## Internal Installation related keys
   CHATWOOT_INSTALLATION_ONBOARDING = 'CHATWOOT_INSTALLATION_ONBOARDING'.freeze

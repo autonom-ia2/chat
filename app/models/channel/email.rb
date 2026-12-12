@@ -108,6 +108,27 @@ class Channel::Email < ApplicationRecord
     calendar_identity.presence || email
   end
 
+  # #3794 — queda que não volta sozinha: marca na hora, com o motivo (Imap::QuedaDaConexao), sem esperar o contador.
+  def queda!(motivo)
+    ::Redis::Alfred.set(motivo_da_queda_key, motivo)
+    prompt_reauthorization!
+  end
+
+  def motivo_da_queda
+    ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
+  end
+
+  # #3794 — a leitura funcionou: as falhas que ficaram para trás não somam com as próximas. Só o contador desta caixa;
+  # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais).
+  def conexao_ok!
+    ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
+  end
+
+  def reauthorized!
+    ::Redis::Alfred.delete(motivo_da_queda_key)
+    super
+  end
+
   def calendar_provider_label
     return I18n.t('crm.providers.teams') if microsoft?
     return I18n.t('crm.providers.google_meet') if google?
@@ -116,6 +137,10 @@ class Channel::Email < ApplicationRecord
   end
 
   private
+
+  def motivo_da_queda_key
+    format(::Redis::Alfred::EMAIL_MOTIVO_DA_QUEDA, channel_id: id)
+  end
 
   def ensure_forward_to_email
     self.forward_to_email ||= "#{SecureRandom.hex}@#{account.inbound_email_domain}"

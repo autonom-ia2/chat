@@ -9,6 +9,8 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     return log_skipped_fetch(channel) unless should_fetch_email?(channel)
 
     fetch_mails_with_lock(channel, interval)
+  rescue Imap::LoginRecusado => e
+    login_recusado(channel, e)
   rescue *ExceptionList::IMAP_EXCEPTIONS => e
     Rails.logger.error "Authorization error for email channel - #{channel.inbox.id} : #{e.message}"
   rescue IOError, OpenSSL::SSL::SSLError, Net::IMAP::NoResponseError, Net::IMAP::BadResponseError, Net::IMAP::InvalidResponseError,
@@ -24,6 +26,26 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
   def should_fetch_email?(channel)
     channel.imap_enabled? && !channel.reauthorization_required?
+  end
+
+  # #3794 — o servidor recusou o login. Com o código de autenticação, a caixa cai na hora; sem ele (limite de conexões,
+  # servidor ocupado), conta como antes, e a caixa só cai se repetir.
+  def login_recusado(channel, error)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Login refused for inbox #{channel.inbox.id} : #{error.message}"
+    motivo = Imap::QuedaDaConexao.do_login(error)
+    motivo ? channel.queda!(motivo) : channel.authorization_error!
+  end
+
+  # #3794 — passageira não conta; a que não volta sozinha marca na hora. `invalid_grant` logo depois de outra leitura
+  # ter trocado o refresh token (a Microsoft gira o token) não é queda: a caixa já tem um novo.
+  def oauth_recusado(channel, error, refresh_token_usado)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] OAuth error for inbox #{channel.inbox.id} : #{error.message}"
+    motivo = Imap::QuedaDaConexao.do_oauth(error)
+    return if motivo == :passageira
+    return channel.authorization_error! if motivo.nil?
+    return if motivo == 'acesso_revogado' && channel.reload.provider_config.to_h['refresh_token'] != refresh_token_usado
+
+    channel.queda!(motivo)
   end
 
   def handle_unexpected_error(error, channel)
@@ -45,6 +67,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
     duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).round(1)
     if success
+      channel.conexao_ok!
       Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Job completed for inbox #{inbox_id} in #{duration}s"
     else
       Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Job completed with authorization error for inbox #{inbox_id} in #{duration}s"
@@ -57,6 +80,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   end
 
   def process_email_for_channel(channel, interval)
+    refresh_token_usado = channel.provider_config.to_h['refresh_token']
     inbound_emails = if channel.microsoft?
                        Imap::MicrosoftFetchEmailService.new(channel: channel, interval: interval).perform
                      elsif channel.google?
@@ -74,8 +98,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Finished processing fetched emails for inbox #{channel.inbox.id}"
     true
   rescue OAuth2::Error => e
-    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] OAuth error for inbox #{channel.inbox.id} : #{e.message}"
-    channel.authorization_error!
+    oauth_recusado(channel, e, refresh_token_usado)
     false
   end
 

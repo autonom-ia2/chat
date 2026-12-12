@@ -87,6 +87,91 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
       end
     end
 
+    # #3794 — o que cada falha faz com a caixa.
+    context 'when the connection fails' do
+      let(:microsoft_channel) { create(:channel_email, :microsoft_email, provider_config: { 'refresh_token' => 'token-usado' }) }
+
+      def erro_do_oauth(status:, codigo: nil)
+        OAuth2::Error.new(instance_double(OAuth2::Response, status: status, parsed: codigo ? { 'error' => codigo } : nil, body: ''))
+      end
+
+      def falhar_com(erro)
+        allow(Imap::MicrosoftFetchEmailService).to receive(:new).and_raise(erro)
+        described_class.perform_now(microsoft_channel)
+      end
+
+      it 'marks the mailbox at once, with the reason, when the app key is refused' do
+        falhar_com(erro_do_oauth(status: 401, codigo: 'invalid_client'))
+
+        expect(microsoft_channel.reauthorization_required?).to be true
+        expect(microsoft_channel.motivo_da_queda).to eq('chave_recusada')
+      end
+
+      it 'does not count a provider outage' do
+        falhar_com(erro_do_oauth(status: 503))
+
+        expect(microsoft_channel.authorization_error_count).to eq(0)
+        expect(microsoft_channel.reauthorization_required?).to be false
+      end
+
+      it 'does not mark invalid_grant when another read already rotated the refresh token' do
+        allow(Imap::MicrosoftFetchEmailService).to receive(:new) do
+          Channel::Email.find(microsoft_channel.id).update!(provider_config: { 'refresh_token' => 'token-novo' })
+          raise erro_do_oauth(status: 400, codigo: 'invalid_grant')
+        end
+
+        described_class.perform_now(microsoft_channel)
+
+        expect(microsoft_channel.reauthorization_required?).to be false
+      end
+
+      it 'marks invalid_grant when the refresh token is still the one that failed' do
+        falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
+
+        expect(microsoft_channel.motivo_da_queda).to eq('acesso_revogado')
+      end
+
+      it 'marks a password mailbox at once when the server refuses the login with an authentication code' do
+        texto = Net::IMAP::ResponseText.new(Net::IMAP::ResponseCode.new('AUTHENTICATIONFAILED', nil), 'Invalid credentials')
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.motivo_da_queda).to eq('login_recusado')
+      end
+
+      it 'only counts a login refusal without an authentication code' do
+        texto = Net::IMAP::ResponseText.new(nil, 'Too many connections')
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.authorization_error_count).to eq(1)
+        expect(imap_email_channel.reauthorization_required?).to be false
+      end
+
+      it 'clears the reason when the mailbox is reconnected' do
+        falhar_com(erro_do_oauth(status: 401, codigo: 'invalid_client'))
+        microsoft_channel.reauthorized!
+
+        expect(Redis::Alfred.get("EMAIL_MOTIVO_DA_QUEDA:#{microsoft_channel.id}")).to be_nil
+      end
+    end
+
+    context 'when a read succeeds after earlier failures' do
+      it 'starts the counter over' do
+        3.times { imap_email_channel.authorization_error! }
+        fetch_service = instance_double(Imap::FetchEmailService, perform: [])
+        allow(Imap::FetchEmailService).to receive(:new).and_return(fetch_service)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.authorization_error_count).to eq(0)
+      end
+    end
+
     context 'when the fetch service returns the email objects' do
       let(:inbound_mail) { instance_double(Mail::Message, message_id: 'message-id') }
       let(:failure_cache_key) { "email_failures:#{inbound_mail.message_id}" }
