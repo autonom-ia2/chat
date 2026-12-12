@@ -1,7 +1,7 @@
 {
   "CONECTAR_EMAIL": {
     "ROTULO": "E-mail",
-    "TITULO": "Vamos conectar o seu e-mail",
+    "TITULO": "Vamos conectar o seu e‑mail",
     "APOIO": "Os e-mails dos clientes chegam aqui e as respostas saem do seu endereço.",
     "APOIO_SEM_CHAVE": "A chave é a autorização que deixa o {marca} ler e responder o seu e-mail. Na primeira vez leva uns 10 minutos, no computador, e a gente mostra cada clique.",
     "CARREGANDO": "Abrindo…",
@@ -150,7 +150,7 @@
       "RECUSOU": "{nome} não aceitou esta senha",
       "RECUSOU_SEM_NOME": "O servidor do e-mail não aceitou esta senha",
       "CONFIRA": "Confira",
-      "CONFIRA_SENHA": "É a mesma senha que você usa para abrir este e-mail no site do seu provedor.",
+      "CONFIRA_SENHA": "É a mesma senha que você usa para abrir este e-mail no navegador.",
       "CONFIRA_TROCAR": "Esqueceu? Troque a senha no site do seu e-mail e digite a nova aqui.",
       "LIGAR_ACESSO": "A senha está certa? Então falta ligar o acesso por apps, uma vez só: {onde}",
       "ONDE_LIGAR": {
@@ -179,7 +179,8 @@
         "TITULO": "Esse endereço de servidor não é aceito",
         "TEXTO": "Confira com o seu provedor o endereço certo e coloque em \"Para quem cuida da tecnologia\", logo abaixo. Se não souber, peça ajuda com este passo."
       },
-      "CONFIRA_SENHA_PROVEDOR": "É a mesma senha que você usa para abrir este e-mail no site da {nome}."
+      "CONFIRA_SENHA_PROVEDOR": "É a mesma senha que você usa para abrir este e-mail no site da {nome}.",
+      "CONFIRA_TROCAR_PROVEDOR": "Esqueceu? Troque a senha no site da {nome} e digite a nova aqui."
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "Este e-mail já está ligado em outra conta",
@@ -222,7 +223,8 @@
       },
       "RECUSOU_APROVACAO": {
         "TITULO": "O administrador não aprovou o app {app}",
-        "TEXTO": "Sem a aprovação, a Microsoft não deixa o {marca} ler o e-mail. Se foi engano, abra a aprovação de novo."
+        "TEXTO": "Sem a aprovação, a Microsoft não deixa o {marca} ler o e-mail. Se foi engano, abra a aprovação de novo.",
+        "BOTAO": "Pedir a aprovação de novo"
       },
       "SEGREDO_VENCIDO": {
         "TITULO": "A Microsoft pede um segredo novo",
@@ -458,9 +460,10 @@
       "ABRIR": "Abrir o registro de apps na Microsoft",
       "B": "Escreva o nome {app}.",
       "C": "Em \"Tipos de conta com suporte\", deixe marcada a primeira opção, só desta organização, e clique em Registrar.",
-      "D": "No menu à esquerda, abra \"Autenticação\", clique em \"Adicionar uma plataforma\" e escolha \"Web\". Cole este endereço e salve:",
+      "D": "No menu à esquerda, abra \"Autenticação\" e clique em \"Adicionar uma plataforma\".",
       "NAO_DEIXOU": "A Microsoft não deixou registrar?",
-      "VER_O_QUE_FAZER": "Ver o que fazer"
+      "VER_O_QUE_FAZER": "Ver o que fazer",
+      "E": "Escolha \"Web\", cole este endereço e salve:"
     },
     "M2": {
       "TITULO": "Copie dois códigos para cá",
@@ -483,7 +486,9 @@
       "PARECE_ID": "Isto parece a ID do segredo. Copie a coluna Valor, ao lado.",
       "PRAZO": "Prazo que você escolheu",
       "FALTA": "Cole o valor do segredo para continuar.",
-      "SALVAR": "Salvar a chave"
+      "SALVAR": "Salvar a chave",
+      "PRAZO_ESCOLHIDO": "Prazo: {prazo}",
+      "MUDAR": "Mudar"
     },
     "ME1": {
       "ERRO": "A Microsoft não aceitou este segredo.",
@@ -525,7 +530,7 @@
       "PEDIDO": "Oi! Para o atendimento por e-mail funcionar, preciso que você aprove o app {app} na Microsoft da empresa. É um clique neste link: {link}",
       "DEPOIS": "Quando a pessoa aprovar, volte aqui e entre com a Microsoft:",
       "PREPARANDO": "Preparando o link…",
-      "LINK_NA_PREVIA": "(o link vai junto na mensagem)"
+      "LINK_NA_PREVIA": "(o link vai aqui)"
     },
     "APROVADO": {
       "TITULO": "A empresa aprovou o app {app}",
@@ -650,14 +655,14 @@
       "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê os e-mails deste canal e pode entrar nas conversas."
     },
     "TITULO_DO_PASSO": {
-      "ERRO": "O e-mail ainda não conectou",
+      "ERRO": "O e‑mail ainda não conectou",
       "G6": "Falta entrar com o Google",
       "M4": "Falta a aprovação da empresa",
       "APROVADO": "Falta entrar com a Microsoft",
       "AJUSTE_GOOGLE": "Falta um ajuste no Google",
       "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft",
       "SO_ADMIN": "Falta quem administra a conta",
-      "EM_OUTRA_CONTA": "Falta trazer o e-mail para esta conta"
+      "EM_OUTRA_CONTA": "Falta trazer o e‑mail para esta conta"
     }
   }
 }

@@ -220,7 +220,11 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         v-else-if="motivo === 'recusou_aprovacao'"
         class="flex flex-col sm:flex-row"
       >
-        <BotaoDaJornada seta :rotulo="tl('M4.ABRIR')" @click="ctx.ir('m4')" />
+        <BotaoDaJornada
+          seta
+          :rotulo="tl('LOGIN.RECUSOU_APROVACAO.BOTAO')"
+          @click="ctx.ir('m4')"
+        />
       </div>
 
       <AjudaDoEmail

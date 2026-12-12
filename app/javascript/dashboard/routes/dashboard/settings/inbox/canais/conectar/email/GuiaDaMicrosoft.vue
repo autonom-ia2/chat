@@ -97,6 +97,11 @@ const opcoesDePrazo = computed(() =>
     label: t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_MONTHS', { meses: n }),
   }))
 );
+// O prazo vem no mais longo, como o passo manda escolher: fica recolhido, e só quem escolheu outro abre a escolha.
+const mudarPrazo = ref(false);
+const prazoEscolhido = computed(
+  () => opcoesDePrazo.value.find(opcao => opcao.value === meses.value)?.label
+);
 const tentouOSegredo = ref(false);
 const faltaSegredo = computed(
   () => tentouOSegredo.value && !segredo.value.trim()
@@ -149,7 +154,8 @@ const itensDoPasso = computed(() => {
         },
         { texto: tm('M1.B') },
         { texto: tm('M1.C') },
-        { texto: tm('M1.D'), copiar: callback },
+        { texto: tm('M1.D') },
+        { texto: tm('M1.E'), copiar: callback },
       ];
     case 'm3':
     case 'me1':
@@ -413,7 +419,22 @@ const previaDoPedido = computed(() =>
         "
         :message-type="pareceId || faltaSegredo ? 'error' : 'info'"
       />
-      <div class="flex flex-col gap-1.5">
+      <p
+        v-if="!mudarPrazo"
+        data-prazo-escolhido
+        class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
+      >
+        {{ tm('M3.PRAZO_ESCOLHIDO', { prazo: prazoEscolhido }) }}
+        <button
+          type="button"
+          data-mudar-prazo
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="mudarPrazo = true"
+        >
+          {{ tm('M3.MUDAR') }}
+        </button>
+      </p>
+      <div v-else class="flex flex-col gap-1.5">
         <span
           id="conectar-email-prazo"
           class="text-sm font-medium text-n-slate-12"

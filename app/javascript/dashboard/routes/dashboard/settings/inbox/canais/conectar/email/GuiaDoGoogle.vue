@@ -381,7 +381,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         :href="link('chaves')"
         target="_blank"
         rel="noopener noreferrer"
-        class="inline-flex items-center self-start gap-1.5 px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
       >
         {{ tg('G5.ABRIR_CHAVE') }}
         <span class="i-lucide-external-link size-4" aria-hidden="true" />

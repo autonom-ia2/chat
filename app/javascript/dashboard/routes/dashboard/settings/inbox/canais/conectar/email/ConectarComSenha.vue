@@ -233,7 +233,7 @@ const avisoKinghost = computed(() =>
             :href="paginaDaSenhaDeApp"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
             {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.ABRIR') }}
             <span class="i-lucide-external-link size-4" aria-hidden="true" />
@@ -295,7 +295,7 @@ const avisoKinghost = computed(() =>
           />
         </div>
         <p
-          v-if="!faltaSenha"
+          v-if="!faltaSenha && !senhaRecusada"
           data-dica-da-senha
           class="m-0 -mt-2 text-sm text-n-slate-11"
         >
@@ -427,7 +427,13 @@ const avisoKinghost = computed(() =>
             <span
               class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
               aria-hidden="true"
-            /><span>{{ $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_TROCAR') }}</span>
+            /><span>{{
+              nome
+                ? $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_TROCAR_PROVEDOR', {
+                    nome,
+                  })
+                : $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_TROCAR')
+            }}</span>
           </li>
           <li v-if="ondeLigar" class="flex gap-2" data-ligar-acesso>
             <span
@@ -531,11 +537,11 @@ const avisoKinghost = computed(() =>
         v-if="comTecnico"
         data-tecnico
         :open="abertoOTecnico"
-        class="rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak group"
+        class="group open:rounded-2xl open:bg-n-alpha-1 open:ring-1 open:ring-inset open:ring-n-weak"
         @toggle="abertoOTecnico = $event.target.open"
       >
         <summary
-          class="flex items-center gap-2 px-4 text-base font-semibold list-none cursor-pointer min-h-12 text-n-slate-12 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+          class="flex items-center gap-2 px-1 text-base underline list-none cursor-pointer w-fit min-h-11 text-n-slate-11 underline-offset-4 rounded-2xl hover:text-n-slate-12 group-open:w-full group-open:px-4 group-open:min-h-12 group-open:font-semibold group-open:no-underline group-open:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
         >
           <span
             class="transition i-lucide-chevron-right size-4 group-open:rotate-90 rtl:rotate-180"

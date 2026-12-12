@@ -150,7 +150,7 @@
       "RECUSOU": "{nome} did not accept this password",
       "RECUSOU_SEM_NOME": "The email server did not accept this password",
       "CONFIRA": "Check",
-      "CONFIRA_SENHA": "It is the same password you use to open this email on your provider's website.",
+      "CONFIRA_SENHA": "It is the same password you use to open this email in the browser.",
       "CONFIRA_TROCAR": "Forgot it? Change the password on your email's website and type the new one here.",
       "LIGAR_ACESSO": "Is the password right? Then app access needs turning on, just once: {onde}",
       "ONDE_LIGAR": {
@@ -179,7 +179,8 @@
         "TITULO": "This server address is not accepted",
         "TEXTO": "Check the right address with your email provider and enter it under \"For whoever handles the tech\", below. Not sure? Ask for help with this step."
       },
-      "CONFIRA_SENHA_PROVEDOR": "It is the same password you use to open this email on the {nome} website."
+      "CONFIRA_SENHA_PROVEDOR": "It is the same password you use to open this email on the {nome} website.",
+      "CONFIRA_TROCAR_PROVEDOR": "Forgot it? Change the password on the {nome} website and type the new one here."
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "This email is already connected to another account",
@@ -222,7 +223,8 @@
       },
       "RECUSOU_APROVACAO": {
         "TITULO": "The administrator didn't approve the {app} app",
-        "TEXTO": "Without approval, Microsoft doesn't let {marca} read the email. If it was a mistake, open the approval again."
+        "TEXTO": "Without approval, Microsoft doesn't let {marca} read the email. If it was a mistake, open the approval again.",
+        "BOTAO": "Ask for the approval again"
       },
       "SEGREDO_VENCIDO": {
         "TITULO": "Microsoft asks for a new secret",
@@ -458,9 +460,10 @@
       "ABRIR": "Open app registrations at Microsoft",
       "B": "Type the name {app}.",
       "C": "Under \"Supported account types\", keep the first option selected, this organization only, and click Register.",
-      "D": "In the left menu, open \"Authentication\", click \"Add a platform\" and choose \"Web\". Paste this address and save:",
+      "D": "In the left menu, open \"Authentication\" and click \"Add a platform\".",
       "NAO_DEIXOU": "Microsoft didn't let you register?",
-      "VER_O_QUE_FAZER": "See what to do"
+      "VER_O_QUE_FAZER": "See what to do",
+      "E": "Choose \"Web\", paste this address and save:"
     },
     "M2": {
       "TITULO": "Copy two codes here",
@@ -483,7 +486,9 @@
       "PARECE_ID": "This looks like the secret ID. Copy the Value column, next to it.",
       "PRAZO": "Period you picked",
       "FALTA": "Paste the secret value to continue.",
-      "SALVAR": "Save the key"
+      "SALVAR": "Save the key",
+      "PRAZO_ESCOLHIDO": "Expires in: {prazo}",
+      "MUDAR": "Change"
     },
     "ME1": {
       "ERRO": "Microsoft didn't accept this secret.",
@@ -525,7 +530,7 @@
       "PEDIDO": "Hi! For email support to work, I need you to approve the {app} app in the company's Microsoft. It's one click on this link: {link}",
       "DEPOIS": "When they approve it, come back here and sign in with Microsoft:",
       "PREPARANDO": "Preparing the link…",
-      "LINK_NA_PREVIA": "(the link goes along in the message)"
+      "LINK_NA_PREVIA": "(the link goes here)"
     },
     "APROVADO": {
       "TITULO": "The company approved the {app} app",
