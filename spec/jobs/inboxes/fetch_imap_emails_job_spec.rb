@@ -108,19 +108,19 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(imap_email_channel.dias_para_ler).to eq(30)
       end
 
-      it 'keeps the mark when the round stopped at the message cap' do
+      it 'moves the mark on a complete round, so the window goes back to one day' do
         Redis::Alfred.set(marca, 3.days.ago.to_i)
-        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: [], cortada?: true))
+        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: []))
 
         described_class.perform_now(imap_email_channel)
 
-        expect(imap_email_channel.dias_para_ler).to eq(4)
+        expect(imap_email_channel.dias_para_ler).to eq(1)
       end
 
       it 'keeps the mark when an email failed to enter' do
         Redis::Alfred.set(marca, 3.days.ago.to_i)
         allow(Imap::FetchEmailService).to receive(:new)
-          .and_return(instance_double(Imap::FetchEmailService, perform: [Mail.new(message_id: '<falhou@exemplo.com>')], cortada?: false))
+          .and_return(instance_double(Imap::FetchEmailService, perform: [Mail.new(message_id: '<falhou@exemplo.com>')]))
         mailbox = instance_double(Imap::ImapMailbox)
         allow(mailbox).to receive(:process).and_raise('quebrou')
         allow(Imap::ImapMailbox).to receive(:new).and_return(mailbox)

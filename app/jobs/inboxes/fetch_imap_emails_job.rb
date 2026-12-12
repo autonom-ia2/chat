@@ -81,12 +81,12 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   end
 
   def process_email_for_channel(channel, interval)
-    servico = servico_de_leitura(channel, interval)
-    inbound_emails = servico.perform
+    inbound_emails = servico_de_leitura(channel, interval).perform
 
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Fetched #{inbound_emails.length} new emails for inbox #{channel.inbox.id}"
-    # #3794 (D14): a marca da última leitura só avança quando nada ficou para trás (teto atingido ou e-mail que falhou).
-    @rodada_incompleta = servico.try(:cortada?).present?
+    # #3794 (D14): a marca da última leitura não avança quando um e-mail falhou ao entrar. O teto de mensagens não
+    # segura a marca: o teto conta também os e-mails que já entraram, e a janela cresceria até parar de ver os novos.
+    @rodada_incompleta = false
 
     inbound_emails.each do |inbound_mail|
       process_mail(inbound_mail, channel)
