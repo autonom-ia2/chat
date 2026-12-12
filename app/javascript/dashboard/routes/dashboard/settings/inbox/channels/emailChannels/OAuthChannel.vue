@@ -102,6 +102,8 @@ const ajudaDaValidade = computed(() => {
   return tk('SECRET_EXPIRY_HINT');
 });
 // Com o ID e o segredo colados, o botão só espera o prazo: o campo diz o que falta, em vez de o botão ficar cinza mudo.
+// Em cinza até a pessoa passar pelo campo e sair sem escolher; aí, vermelho.
+const prazoVisitado = ref(false);
 const faltaAValidade = computed(
   () =>
     isMicrosoft.value &&
@@ -109,14 +111,18 @@ const faltaAValidade = computed(
     clientId.value.trim() !== '' &&
     clientSecret.value.trim() !== ''
 );
+const prazoEmVermelho = computed(
+  () => faltaAValidade.value && prazoVisitado.value
+);
 const mensagemDeSalvo = computed(() => {
+  const botao = props.submitButtonText;
   if (!isMicrosoft.value || !venceEmAtualFormatado.value)
-    return tk('SAVED_GOOGLE');
+    return t('INBOX_MGMT.OAUTH_CREDENTIALS.SAVED_GOOGLE', { botao });
   return t(
     venceEmAtualEstimado.value
       ? 'INBOX_MGMT.OAUTH_CREDENTIALS.SAVED_MICROSOFT_ESTIMATED'
       : 'INBOX_MGMT.OAUTH_CREDENTIALS.SAVED_MICROSOFT',
-    { data: venceEmAtualFormatado.value }
+    { data: venceEmAtualFormatado.value, botao }
   );
 });
 
@@ -215,7 +221,14 @@ const requestAuthorization = async () => {
     } = await client.value.generateAuthorization();
     window.location.href = url;
   } catch (error) {
-    useAlert(props.errorMessage);
+    // Sem permissão e sem o segredo colocado, o erro genérico não leva a lugar nenhum: diz a quem pedir.
+    useAlert(
+      semPermissao.value
+        ? t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_MISSING', {
+            quem: quemAdministra.value,
+          })
+        : props.errorMessage
+    );
   } finally {
     isRequestingAuthorization.value = false;
   }
@@ -312,7 +325,11 @@ const requestAuthorization = async () => {
             />
           </label>
 
-          <div v-if="isMicrosoft" class="flex flex-col gap-1">
+          <div
+            v-if="isMicrosoft"
+            class="flex flex-col gap-1"
+            @focusout="prazoVisitado = true"
+          >
             <label
               for="oauth-validade-do-segredo"
               class="text-sm font-medium text-n-slate-12"
@@ -326,12 +343,12 @@ const requestAuthorization = async () => {
               described-by="oauth-validade-do-segredo-ajuda"
               :options="opcoesDeValidade"
               :placeholder="tk('SECRET_EXPIRY_PH')"
-              :invalid="faltaAValidade"
+              :invalid="prazoEmVermelho"
             />
             <span
               id="oauth-validade-do-segredo-ajuda"
               class="text-xs"
-              :class="faltaAValidade ? 'text-n-ruby-11' : 'text-n-slate-11'"
+              :class="prazoEmVermelho ? 'text-n-ruby-11' : 'text-n-slate-11'"
             >
               {{
                 faltaAValidade ? tk('SECRET_EXPIRY_MISSING') : ajudaDaValidade
@@ -364,15 +381,26 @@ const requestAuthorization = async () => {
         </form>
 
         <form v-else @submit.prevent="requestAuthorization">
-          <p
+          <div
             v-if="acabouDeSalvar"
             role="status"
-            class="m-0 mb-3 p-3 rounded-lg bg-n-teal-2 border border-n-teal-6 text-sm text-n-slate-12"
+            class="flex flex-col gap-2 mb-3 p-3 rounded-lg bg-n-teal-2 border border-n-teal-6 text-sm text-n-slate-12"
           >
-            {{ mensagemDeSalvo }}
-          </p>
+            <p class="m-0">{{ mensagemDeSalvo }}</p>
+            <router-link
+              :to="{ name: 'settings_inbox_list' }"
+              class="font-medium underline text-n-brand"
+            >
+              {{ tk('BACK_TO_CHANNELS') }}
+            </router-link>
+          </div>
           <p v-if="semPermissao" class="text-xs text-n-slate-11 mb-3">
-            {{ tk('NO_PERMISSION_CONNECT') }}
+            {{
+              t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_CONNECT', {
+                botao: submitButtonText,
+                quem: quemAdministra,
+              })
+            }}
           </p>
           <p v-if="source === 'account'" class="text-xs text-n-slate-11 mb-3">
             {{ tk('USING_ACCOUNT_APP') }}
@@ -387,7 +415,8 @@ const requestAuthorization = async () => {
           <NextButton
             :is-loading="isRequestingAuthorization"
             type="submit"
-            solid
+            :solid="!acabouDeSalvar"
+            :faded="acabouDeSalvar"
             blue
             :label="submitButtonText"
           />

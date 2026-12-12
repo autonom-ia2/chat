@@ -107,8 +107,10 @@ class Autonomia::Guide::Entrega
     @account.administrators
   end
 
+  # A função personalizada (custom_role) só existe no Enterprise: carregada junto, sem uma consulta por pessoa.
   def quem_cuida_das_integracoes
-    @account.account_users.includes(:user).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)
+    junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
+    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)
   end
 
   def por_pessoa(sinais)
@@ -145,7 +147,8 @@ class Autonomia::Guide::Entrega
   end
 
   def entregues_hoje(user)
-    AVISO.where(account: @account, user: user, created_at: @agora.all_day).where.not(turno_id: nil).count
+    AVISO.where(account: @account, user: user, created_at: @agora.all_day).where.not(turno_id: nil)
+         .where.not('chave LIKE ?', "#{RESUMO}%").count
   end
 
   # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma.

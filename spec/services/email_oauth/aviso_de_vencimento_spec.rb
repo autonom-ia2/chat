@@ -70,6 +70,7 @@ RSpec.describe EmailOauth::AvisoDeVencimento do
 
     resumo = avisos.where(user: admin).where('chave LIKE ?', 'resumo:%').first
     expect(resumo.estado).to eq(Autonomia::Guide::Aviso::NOVO)
+    expect(Autonomia::Guide::Entrega.new(conta, agora: hoje + 1.day).send(:entregues_hoje, admin)).to eq(3)
     expect(resumo.texto).to include('vence em 30 dias')
     expect(adiado.reload.estado).to eq(Autonomia::Guide::Aviso::RESUMIDO)
   end

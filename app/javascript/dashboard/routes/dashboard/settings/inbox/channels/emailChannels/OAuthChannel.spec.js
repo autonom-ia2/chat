@@ -179,7 +179,7 @@ describe('OAuthChannel secret expiry', () => {
         errorMessage: 'error',
       },
       global: {
-        stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub },
+        stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub, RouterLink: true },
         plugins: [
           createStore({
             getters: {
@@ -218,8 +218,13 @@ describe('OAuthChannel secret expiry', () => {
       '3',
       'nao_sei',
     ]);
+    expect(wrapper.text()).toContain('Just choose when the secret expires.');
+    expect(escolha.props('invalid')).toBe(false);
+    await escolha.element.parentElement.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true })
+    );
+    await wrapper.vm.$nextTick();
     expect(escolha.props('invalid')).toBe(true);
-    expect(wrapper.text()).toContain('Choose when the secret expires.');
     await escolha.vm.$emit('update:modelValue', '24');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
@@ -279,9 +284,11 @@ describe('OAuthChannel secret expiry', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain(
-      'Only whoever manages the integrations can add or change this key'
+      'Only whoever manages the account integrations adds or changes'
     );
-    expect(wrapper.text()).toContain('Ask Ana Admin to do it');
+    expect(wrapper.text()).toContain(
+      'Ask Ana Admin: they open this same screen'
+    );
     expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
   });
 });
