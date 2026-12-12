@@ -115,9 +115,14 @@ watch(
 // não tira a volta da tentativa seguinte (DA, 12/12).
 const chegouPausada = props.inbox.inbound_calls_enabled === false;
 
+// A Meta não ligou as ligações: além do motivo dela, o pedido de ajuda com o e-mail pronto (DA, 12/12).
+const recusou = ref(false);
+
 // A faixa diz o que falta nesta caixa: ligar, voltar a tocar ou nada (DA, 12/12).
 const textoDaFaixa = computed(() => {
   const nome = nomeDoAgente.value;
+  if (recusou.value)
+    return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_RECUSOU');
   if (!callingEnabled.value)
     return t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome });
   if (props.inbox.inbound_calls_enabled !== false)
@@ -126,9 +131,6 @@ const textoDaFaixa = computed(() => {
     ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO_NOVA', { nome })
     : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO_PAUSADO', { nome });
 });
-
-// A Meta não ligou as ligações: além do motivo dela, o pedido de ajuda com o e-mail pronto (DA, 12/12).
-const recusou = ref(false);
 
 // "Receber ligações" ligado de novo: de volta ao agente, como ao ativar as ligações, mas só com tudo salvo. Uma etapa que
 // falha (gravar, escrever) deixa a pessoa na tela, com o que ela mudou e o que fazer.

@@ -158,10 +158,10 @@ const BOTAO =
             <p class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.CANAL.COEXISTENCIA`, { canal }) }}
             </p>
-            <p class="m-0 text-sm text-n-slate-11">
+            <p v-if="podeGerenciar" class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.CANAL.COEXISTENCIA_TEXTO`, { nome }) }}
             </p>
-            <p v-if="!podeGerenciar" class="m-0 text-sm text-n-slate-11">
+            <p v-else class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.CANAL.COEXISTENCIA_EQUIPE`, { nome }) }}
             </p>
           </template>
@@ -281,8 +281,20 @@ const BOTAO =
       prefixo="CANAL_LIGACOES.AJUDA"
       :caixa="{ id: ligacoes.canal.id, name: ligacoes.canal.nome }"
       oficial
+      class="shrink-0 sm:max-w-xs"
       :rotulo="t(`${NS}.CANAL.PEDIR_AJUDA`)"
-    />
+    >
+      <template #botao="{ pedir, texto }">
+        <AgenteBotao
+          :class="BOTAO"
+          variante="contorno"
+          icone="i-lucide-life-buoy"
+          @click="pedir"
+        >
+          {{ texto }}
+        </AgenteBotao>
+      </template>
+    </PedirAjudaAEquipe>
     <template v-else-if="podeGerenciar">
       <AgenteBotao
         v-if="estado === 'sem_canal'"

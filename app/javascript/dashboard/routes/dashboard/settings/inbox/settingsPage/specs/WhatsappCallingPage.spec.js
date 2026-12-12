@@ -136,6 +136,22 @@ describe('WhatsappCallingPage', () => {
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(true);
   });
 
+  // DA, 12/12: depois da recusa, a faixa de quem veio do agente leva ao pedido de ajuda, e não a ativar de novo.
+  it('after WhatsApp refuses, the agent banner points to the help request', async () => {
+    rota.query = { voltar: '/app/accounts/1/agentes/84', nome: 'Bia' };
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 422, data: {} },
+    });
+    const wrapper = mountPage({ provider_config: { calling_enabled: false } });
+
+    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+
+    expect(wrapper.get('[data-veio-do-agente]').text()).toContain(
+      'VEIO_RECUSOU'
+    );
+  });
+
   // Codex, 12/12: sem resposta da Meta não é recusa; não oferece o pedido de liberação.
   it('does not blame WhatsApp when the request itself fails', async () => {
     InboxesAPI.enableWhatsappCalling.mockRejectedValue({

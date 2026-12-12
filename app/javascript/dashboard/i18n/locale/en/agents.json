@@ -2239,8 +2239,8 @@
             "POR_NUM_WHATSAPP": "Put {nome} in a WhatsApp",
             "ABRIR_CAIXA": "Open WhatsApp settings",
             "OFICIAL_DESLIGADO": "{canal} doesn't take calls yet.",
-            "OFICIAL_DESLIGADO_TEXTO": "Tap Open WhatsApp settings and turn calls on. Once they are on, you come back here on your own.",
-            "OFICIAL_DESLIGADO_EQUIPE": "Ask the account administrator to turn calls on in this WhatsApp settings. Then {nome} can answer.",
+            "OFICIAL_DESLIGADO_TEXTO": "Tap Open WhatsApp settings and turn on calls. Once you do, you come back here on your own.",
+            "OFICIAL_DESLIGADO_EQUIPE": "Ask the account administrator to turn on calls in this WhatsApp settings. Then {nome} can answer.",
             "COEXISTENCIA": "Calls to {canal} only ring on the phone.",
             "COEXISTENCIA_TEXTO": "This number is also in the WhatsApp Business app, so WhatsApp doesn't let {nome} answer its calls. To answer calls, {nome} also needs to be in another company WhatsApp number.",
             "SEM_LIGACAO_TEXTO_OFICIAL": "Only WhatsApp takes calls. To answer, {nome} also needs to be in a company WhatsApp.",
@@ -2251,7 +2251,7 @@
             "SEM_PORTA": "{canal} can't take calls yet.",
             "SEM_PORTA_TEXTO": "The {installationName} team turns it on. Tap Ask to turn on: we open a ready-made email. Once it is on, {nome} can answer.",
             "PEDIR_AJUDA": "Ask to turn on",
-            "COEXISTENCIA_EQUIPE": "Ask the account administrator to put {nome} on another company WhatsApp number."
+            "COEXISTENCIA_EQUIPE": "This number is also in the WhatsApp Business app, so WhatsApp doesn't let {nome} answer its calls. Ask the account administrator to put {nome} on another company WhatsApp number."
           },
           "GAVETA": {
             "TITULO": "How {nome} answers calls",
@@ -2395,19 +2395,20 @@
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "The voice matches the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "You chose this voice for {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
             "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
-            "TETO_DE_TOQUES": "On this WhatsApp, {nome} answers within {toques} rings. After that, WhatsApp drops the call."
+            "TETO_DE_TOQUES": "On this WhatsApp, a call rings at most {toques} times before {nome} answers. This is a WhatsApp limit."
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "PREPARANDO": "{nome} does not answer by phone yet. {installationName} is preparing it, and you do not need to do anything: once it is ready, answering starts on its own, with the rule below. Until then, calls ring only for the team.",
           "CAIXA": {
-            "VEIO": "For {nome} to answer calls, turn calls on below. Then you go back to {nome}.",
+            "VEIO": "For {nome} to answer calls, turn on calls right below. Then you go back to {nome}.",
             "VOLTAR": "Back to {nome}",
             "PRONTO": "Done. This WhatsApp now receives calls. Now choose how {nome} answers them.",
-            "PRONTO_DE_NOVO": "Done. WhatsApp calls are back on.",
+            "PRONTO_DE_NOVO": "Done. This WhatsApp now receives calls.",
             "VEIO_PAUSADO": "Calls on this WhatsApp are paused. Check Taking incoming calls and tap Save. Then you go back to {nome}.",
             "VEIO_PAUSADO_NOVA": "Calls on this WhatsApp are paused. Tap Ring here again. Then you go back to {nome}.",
             "VEIO_JA_LIGADO": "Calls on this WhatsApp are already on. Tap Back to {nome}.",
-            "ERRO_AO_SALVAR": "Couldn't save. What you checked is still here: tap Save again."
+            "ERRO_AO_SALVAR": "Couldn't save. What you checked is still here: tap Save again.",
+            "VEIO_RECUSOU": "WhatsApp hasn't allowed calls on this number yet. Tap Ask support for help, right below: our team sorts it out with you."
           }
         },
         "PARADA": {
