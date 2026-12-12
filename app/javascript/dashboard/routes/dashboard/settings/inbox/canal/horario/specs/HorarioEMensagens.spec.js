@@ -98,6 +98,19 @@ const montar = ({
   return { wrapper, dispatch };
 };
 
+// Liga a pesquisa. No WhatsApp oficial sem modelo, a chave abre a pergunta primeiro: salvar é o que manda e liga.
+const ligarPesquisa = async wrapper => {
+  await wrapper
+    .find('[data-pesquisa-de-satisfacao] [data-chave]')
+    .trigger('click');
+  await flushPromises();
+  const edicao = wrapper.find('[data-pesquisa-de-satisfacao] [data-edicao]');
+  if (edicao.exists()) {
+    await edicao.trigger('submit');
+    await flushPromises();
+  }
+};
+
 const salvos = dispatch =>
   dispatch.mock.calls
     .filter(([acao]) => acao === 'inboxes/updateInbox')
@@ -409,6 +422,66 @@ describe('HorarioEMensagens', () => {
     });
   });
 
+  describe('atalho e dias mudados', () => {
+    const SEG_DIFERENTE = {
+      ...CAIXA,
+      working_hours: [
+        { day_of_week: 0, closed_all_day: true },
+        linha(1, 480, 1020),
+        ...[2, 3, 4, 5].map(d => linha(d, 540, 1080)),
+        { day_of_week: 6, closed_all_day: true },
+      ],
+    };
+
+    it('com dias mudados e não salvos, o atalho pergunta antes de trocar', async () => {
+      const { wrapper, dispatch } = montar({ inbox: SEG_DIFERENTE });
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      await wrapper.find('[data-copiar]').trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(0);
+      // O diálogo vai para o body (Teleport).
+      const dialogo = () =>
+        [...document.querySelectorAll('dialog')].find(d =>
+          d.textContent.includes('Trocar os dias que você mudou?')
+        );
+      expect(dialogo().textContent).toContain('Se usar Todos os dias');
+
+      // Ficar: nada grava e o que ela mudou continua.
+      dialogo().querySelector('[data-seguro]').click();
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(0);
+      expect(wrapper.find('[data-falta-salvar]').exists()).toBe(true);
+
+      // Usar o atalho: grava os 7 dias.
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      dialogo().querySelector('[data-acao]').click();
+      await flushPromises();
+      expect(salvos(dispatch)[0].working_hours).toHaveLength(7);
+      expect(
+        salvos(dispatch)[0].working_hours.every(dia => !dia.closed_all_day)
+      ).toBe(true);
+    });
+
+    it('o erro do salvar dos dias continua à vista com os dias recolhidos', async () => {
+      const { wrapper } = montar({
+        inbox: SEG_DIFERENTE,
+        atualizar: () => Promise.reject(new Error('rede')),
+      });
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      await wrapper.find('[data-copiar]').trigger('click');
+      await wrapper.find('[data-salvar-dias]').trigger('click');
+      await flushPromises();
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(false);
+      const erro = wrapper.find(
+        '[data-cartao-do-horario] [data-erro-ao-salvar]'
+      );
+      expect(erro.isVisible()).toBe(true);
+      expect(erro.find('[data-tentar]').exists()).toBe(true);
+    });
+  });
+
   describe('pesquisa de satisfação', () => {
     it('liga com a pergunta e o botão em português, sem os padrões em inglês', async () => {
       const { wrapper, dispatch } = montar();
@@ -442,6 +515,24 @@ describe('HorarioEMensagens', () => {
         .find('[data-pesquisa-de-satisfacao] [data-chave]')
         .trigger('click');
       await flushPromises();
+      // A chave abre a pergunta antes: nada vai para a Meta até a pessoa salvar.
+      const pesquisa = wrapper.find('[data-pesquisa-de-satisfacao]');
+      expect(pesquisa.find('[data-edicao]').exists()).toBe(true);
+      expect(pesquisa.find('[data-salvar-texto]').attributes('label')).toBe(
+        'Ligar a pesquisa'
+      );
+      expect(
+        dispatch.mock.calls.some(
+          ([acao]) => acao === 'inboxes/createCSATTemplate'
+        )
+      ).toBe(false);
+      await pesquisa.find('textarea').setValue('De 0 a 10, como foi?');
+      await pesquisa.find('[data-edicao]').trigger('submit');
+      await flushPromises();
+      expect(salvos(dispatch)[0].csat_survey_enabled).toBe(true);
+      expect(salvos(dispatch)[0].csat_config.message).toBe(
+        'De 0 a 10, como foi?'
+      );
       const criou = dispatch.mock.calls.find(
         ([acao]) => acao === 'inboxes/createCSATTemplate'
       );
@@ -465,10 +556,7 @@ describe('HorarioEMensagens', () => {
         atualizar,
       });
       await flushPromises();
-      await wrapper
-        .find('[data-pesquisa-de-satisfacao] [data-chave]')
-        .trigger('click');
-      await flushPromises();
+      await ligarPesquisa(wrapper);
       await wrapper.find('[data-tentar]').trigger('click');
       await flushPromises();
 
@@ -519,10 +607,7 @@ describe('HorarioEMensagens', () => {
           ),
       });
       await flushPromises();
-      await recusa.wrapper
-        .find('[data-pesquisa-de-satisfacao] [data-chave]')
-        .trigger('click');
-      await flushPromises();
+      await ligarPesquisa(recusa.wrapper);
       const erroMeta = recusa.wrapper.find(
         '[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]'
       );
@@ -535,14 +620,12 @@ describe('HorarioEMensagens', () => {
         criar: () => Promise.reject(new Error('rede')),
       });
       await flushPromises();
-      await rede.wrapper
-        .find('[data-pesquisa-de-satisfacao] [data-chave]')
-        .trigger('click');
-      await flushPromises();
+      await ligarPesquisa(rede.wrapper);
       const erroRede = rede.wrapper.find(
         '[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]'
       );
-      expect(erroRede.text()).toContain('Nada mudou');
+      // O erro é do texto: o que a pessoa escreveu continua no editor.
+      expect(erroRede.text()).toContain('continua aqui');
       expect(erroRede.find('[data-tentar]').exists()).toBe(true);
     });
 

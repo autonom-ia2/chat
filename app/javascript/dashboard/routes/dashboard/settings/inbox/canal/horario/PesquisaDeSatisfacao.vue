@@ -74,9 +74,14 @@ const editando = ref(false);
 // em "Mais opções".
 const maisOpcoes = ref(false);
 const idMaisOpcoes = useId();
+// Ligando pelo editor (WhatsApp oficial sem modelo aprovado): salvar a pergunta é o que liga.
+const ligando = ref(false);
 const aoEditar = valor => {
   editando.value = valor;
-  if (!valor) return;
+  if (!valor) {
+    ligando.value = false;
+    return;
+  }
   jeitoDeResponder.value =
     config.value.display_type || CSAT_DISPLAY_TYPES.EMOJI;
   textoDoBotao.value = config.value.button_text || botaoPadrao.value;
@@ -202,6 +207,14 @@ const modeloUmaVez = base => {
 
 // `antes` (a mandar o modelo) roda dentro do salvar: se a Meta recusar, o erro aparece no cartão com Tentar de novo.
 const alternar = async novo => {
+  // No oficial sem modelo (ou com o recusado), a pergunta vai para a Meta: antes de mandar, a pessoa a vê e pode
+  // escrever a dela. Salvar o editor manda e liga; cancelar deixa tudo como estava.
+  if (novo && !ligada.value && precisaDeModeloNovo.value) {
+    if (ligando.value) return;
+    ligando.value = true;
+    mensagem.value?.abrir();
+    return;
+  }
   salvandoChave.value = true;
   const opcoes = {
     onde: 'pesquisa',
@@ -249,6 +262,21 @@ const salvarTexto = async texto => {
     texto: 'SALVOU_PESQUISA',
     tipo: 'texto',
   };
+  if (ligando.value) {
+    const base = configCompleta(mudancas);
+    const modelo = modeloUmaVez(base);
+    const deu = await props.salvar(null, {
+      ...opcoes,
+      desfazer: { csat_survey_enabled: false },
+      texto: 'LIGOU_PESQUISA',
+      antes: async () => ({
+        csat_survey_enabled: true,
+        csat_config: { ...base, template: await modelo() },
+      }),
+    });
+    lerModelo();
+    return deu;
+  }
   // Compara com o que vale hoje (o padrão quando não há texto gravado). Desligada também manda: o modelo é o que vai
   // quando ligar.
   const mudouOModelo =
@@ -334,7 +362,7 @@ onUnmounted(parar);
     :maximo="200"
     :salvar-texto="salvarTexto"
     :sem-editar="avisoDoModelo === SITUACAO_DO_MODELO.RECUSADO"
-    :rotulo-salvar="t(`${NS}.SALVAR`)"
+    :rotulo-salvar="ligando ? t(`${NS}.LIGAR`) : t(`${NS}.SALVAR`)"
     @alternar="alternar"
     @editando="aoEditar"
   >
@@ -476,7 +504,7 @@ onUnmounted(parar);
         :max-length="25"
       />
       <p
-        v-if="doModelo && ligada"
+        v-if="doModelo && (ligada || ligando)"
         class="m-0 text-sm text-n-slate-11"
         data-vai-para-a-meta
       >

@@ -144,7 +144,7 @@
           "SAIR": "Leave without saving"
         },
         "FALTA_LIGAR": "Tap Use this schedule for it to apply.",
-        "FALTA_SALVAR_CURTO": "not saved yet",
+        "FALTA_SALVAR_CURTO": "· not saved",
         "AJUSTAR": "Adjust by day",
         "DIA_CURTO": {
           "D0": "Sun",
@@ -186,6 +186,13 @@
           "H24_DICA": "Any time",
           "PERSONALIZAR": "Custom",
           "ATUAL": "current schedule"
+        },
+        "SEPARADOR": " · ",
+        "TROCAR": {
+          "TITULO": "Replace the days you changed?",
+          "TEXTO": "If you use {atalho}, what you changed in the days and did not save goes away.",
+          "FICAR": "Keep my changes",
+          "USAR": "Use {atalho}"
         }
       },
       "MENSAGENS": {
@@ -258,7 +265,8 @@
         "SALVAR": "Save the survey",
         "MAIS_OPCOES": "More options",
         "PARADA": "Stopped until Meta approves a new question.",
-        "ESPERANDO": "Waiting for Meta to approve the question."
+        "ESPERANDO": "Waiting for Meta to approve the question.",
+        "LIGAR": "Turn on the survey"
       }
     }
   }

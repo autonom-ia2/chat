@@ -144,7 +144,7 @@
           "SAIR": "Sair sem salvar"
         },
         "FALTA_LIGAR": "Falta tocar em Usar este horário para ele valer.",
-        "FALTA_SALVAR_CURTO": "falta salvar",
+        "FALTA_SALVAR_CURTO": "· falta salvar",
         "AJUSTAR": "Ajustar por dia",
         "DIA_CURTO": {
           "D0": "Dom",
@@ -186,6 +186,13 @@
           "H24_DICA": "A qualquer hora",
           "PERSONALIZAR": "Personalizar",
           "ATUAL": "horário de agora"
+        },
+        "SEPARADOR": " · ",
+        "TROCAR": {
+          "TITULO": "Trocar os dias que você mudou?",
+          "TEXTO": "Se usar {atalho}, o que você mudou nos dias e ainda não salvou sai.",
+          "FICAR": "Ficar com o que mudei",
+          "USAR": "Usar {atalho}"
         }
       },
       "MENSAGENS": {
@@ -258,7 +265,8 @@
         "SALVAR": "Salvar a pesquisa",
         "MAIS_OPCOES": "Mais opções",
         "PARADA": "Parada até a Meta aprovar uma pergunta nova.",
-        "ESPERANDO": "Esperando a Meta aprovar a pergunta."
+        "ESPERANDO": "Esperando a Meta aprovar a pergunta.",
+        "LIGAR": "Ligar a pesquisa"
       }
     }
   }

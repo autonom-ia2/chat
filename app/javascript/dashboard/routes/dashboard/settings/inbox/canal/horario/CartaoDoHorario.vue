@@ -166,11 +166,23 @@ const abrirDias = async () => {
 const alternarDias = () =>
   aberto.value ? (aberto.value = false) : abrirDias();
 
-const escolher = async atalho => {
+// Comercial e Todos os dias trocam os dias da grade: com dias mudados e não salvos, pergunta antes ("24 horas" não
+// mexe nos dias, então não pergunta).
+const confirmarAtalho = ref(null);
+const atalhoPendente = ref(null);
+const nomeDoPendente = computed(
+  () => atalhos.value.find(a => a.valor === atalhoPendente.value)?.rotulo || ''
+);
+const escolher = async (atalho, { confirmado = false } = {}) => {
   // "24 horas" com o horário ligado (os 7 dias o dia todo) ainda grava o canal sem horário.
   const jaVale =
     atalho === atual.value && !(atalho === ATALHO.H24 && ligado.value);
   if (jaVale || ocupado.value) return;
+  if (!confirmado && atalho !== ATALHO.H24 && naoSalvo.value) {
+    atalhoPendente.value = atalho;
+    confirmarAtalho.value?.abrir();
+    return;
+  }
   salvandoAtalho.value = atalho;
   if (atalho === ATALHO.H24) {
     await props.salvar(
@@ -268,6 +280,11 @@ const frase = computed(() =>
 );
 
 const naoSalvo = computed(() => props.podeMudar && mudou.value);
+const usarAtalhoPendente = () => {
+  const atalho = atalhoPendente.value;
+  atalhoPendente.value = null;
+  if (atalho) escolher(atalho, { confirmado: true });
+};
 // No celular, com algo mudado (ou com os dias abertos em "24 horas", onde o botão é "Usar este horário"), o botão
 // fica preso no pé da área que rola. `-bottom-8` desconta o `py-8` da área de
 // Configurações, que senão deixa a barra 32 px acima da borda; abaixo dela fica a faixa do botão do menu
@@ -373,7 +390,9 @@ const meuErro = computed(() =>
           data-resumo-do-horario
         >
           <template v-for="(grupo, i) in resumo" :key="i">
-            <span v-if="i" class="max-md:sr-only">{{ ' · ' }}</span>
+            <span v-if="i" class="max-md:sr-only">{{
+              $t(`${NS}.SEPARADOR`)
+            }}</span>
             <span class="block md:inline">{{ grupo }}</span>
           </template>
         </p>
@@ -386,7 +405,9 @@ const meuErro = computed(() =>
             {{ fuso ? $t(`${NS}.FUSO`, { fuso }) : $t(`${NS}.FUSO_SEM_NOME`) }}
           </span>
           <template v-if="podeMudarFuso">
-            <span class="max-md:hidden" aria-hidden="true">·</span>
+            <span class="max-md:hidden" aria-hidden="true">{{
+              $t(`${NS}.SEPARADOR`)
+            }}</span>
             <router-link
               data-mudar-fuso
               :to="{ name: 'general_settings_index' }"
@@ -499,7 +520,7 @@ const meuErro = computed(() =>
             class="text-n-amber-11"
             data-falta-salvar-fechado
           >
-            · {{ $t(`${NS}.FALTA_SALVAR_CURTO`) }}
+            {{ $t(`${NS}.FALTA_SALVAR_CURTO`) }}
           </span>
         </span>
       </button>
@@ -577,22 +598,23 @@ const meuErro = computed(() =>
             {{ ligado ? $t(`${NS}.FALTA_SALVAR`) : $t(`${NS}.FALTA_LIGAR`) }}
           </span>
         </div>
-
-        <ErroAoSalvar
-          v-if="meuErro?.onde === 'dias'"
-          :caixa="caixa"
-          :tentando="meuErro.tentando"
-          @tentar="emit('tentar')"
-        />
-        <SalvoDesfazer
-          v-else-if="meuSalvo?.onde === 'dias'"
-          :texto="$t(`HORARIO_DO_CANAL.PARTE.SALVO.${meuSalvo.texto}`)"
-          :desfazendo="desfazendo"
-          :pode-desfazer="Boolean(meuSalvo.desfazer)"
-          @desfazer="emit('desfazer')"
-        />
       </div>
     </div>
+
+    <!-- Fora do bloco que recolhe: fechar os dias não esconde o erro (nem o "Tentar de novo") do salvar. -->
+    <ErroAoSalvar
+      v-if="meuErro?.onde === 'dias'"
+      :caixa="caixa"
+      :tentando="meuErro.tentando"
+      @tentar="emit('tentar')"
+    />
+    <SalvoDesfazer
+      v-else-if="meuSalvo?.onde === 'dias'"
+      :texto="$t(`HORARIO_DO_CANAL.PARTE.SALVO.${meuSalvo.texto}`)"
+      :desfazendo="desfazendo"
+      :pode-desfazer="Boolean(meuSalvo.desfazer)"
+      @desfazer="emit('desfazer')"
+    />
 
     <p
       v-if="frase"
@@ -618,6 +640,18 @@ const meuErro = computed(() =>
       seguro-principal
       @seguro="ficarESalvar"
       @acao="responder(true)"
+    />
+    <DialogoDaCasa
+      ref="confirmarAtalho"
+      tipo="destrutivo"
+      icone="i-lucide-clock"
+      :titulo="$t(`${NS}.TROCAR.TITULO`)"
+      :texto="$t(`${NS}.TROCAR.TEXTO`, { atalho: nomeDoPendente })"
+      :seguro="$t(`${NS}.TROCAR.FICAR`)"
+      :acao="$t(`${NS}.TROCAR.USAR`, { atalho: nomeDoPendente })"
+      seguro-principal
+      @seguro="atalhoPendente = null"
+      @acao="usarAtalhoPendente"
     />
   </section>
 </template>
