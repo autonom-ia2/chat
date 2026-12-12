@@ -83,9 +83,9 @@
         "CONVERSAS": "Todas as conversas deste canal",
         "CAMPANHAS": "As campanhas que saem por ele",
         "MODELOS": "Os modelos de mensagem dele",
-        "FUNIL": "O CRM para de usar este canal. O que já está no CRM continua lá"
+        "FUNIL": "O CRM para de usar este canal"
       },
-      "FICA": "Os contatos continuam na sua lista",
+      "FICA": "Continuam: os contatos e o que já está no CRM",
       "SEM_VOLTA": "Isto não tem volta.",
       "ENTENDI": "Entendi que as conversas deste canal vão sumir",
       "NAO_APAGAR": "Não apagar",
@@ -1062,7 +1062,10 @@
         "TITULO": "Você pode ver este canal, mas não mudar.",
         "QUEM": "Para mudar algo, fale com {nomes}.",
         "QUEM_SEM_NOME": "Para mudar algo, fale com quem cuida da conta na sua empresa.",
-        "E_MAIS": "{nomes} ou mais {mais}"
+        "E_MAIS": "{nomes} ou mais {mais}",
+        "ESCREVER": "Escrever para {nome}",
+        "ASSUNTO": "Mudar o canal “{canal}”",
+        "CORPO": "Oi, {nome}. Preciso mudar uma coisa no canal “{canal}”. Pode me ajudar?"
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
@@ -1193,17 +1196,21 @@
           "DESFEITO": "Voltou ao que era",
           "ERRO_TITULO": "Não deu para salvar",
           "ERRO_TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
-          "TENTAR": "Tentar de novo"
+          "TENTAR": "Tentar de novo",
+          "NAO_SALVOU": "Não salvou “{escolha}”",
+          "CONTINUA": "Continua valendo “{valendo}”.",
+          "CLIENTE_CONTINUA": "O cliente continua vendo “{valendo}”.",
+          "NAO_SALVO": "Não salvo"
         },
         "NOME_E_FOTO": {
           "TITULO": "Nome e foto",
           "TROCAR_FOTO": "Trocar foto",
           "POR_FOTO": "Pôr uma foto",
           "REMOVER_FOTO": "Remover foto",
-          "CONFIRMAR_TIRAR": "Se tirar a foto agora, não vai dar para trazer ela de volta. Tirar mesmo assim?",
+          "CONFIRMAR_TIRAR": "A foto não volta depois. Tirar mesmo assim?",
           "MANTER_FOTO": "Manter a foto",
           "TIRAR_SEM_VOLTA": "Tirar a foto",
-          "CONFIRMAR_TROCAR": "Se trocar a foto agora, não vai dar para trazer a de antes de volta. Trocar mesmo assim?",
+          "CONFIRMAR_TROCAR": "A foto de agora não volta depois. Trocar mesmo assim?",
           "TROCAR_SEM_VOLTA": "Trocar a foto",
           "NOME": "Nome do canal",
           "NOME_SITE": "Nome no topo do chat",
@@ -1225,7 +1232,8 @@
             "FACEBOOK": "Só a sua equipe vê este nome e esta foto.",
             "TELEGRAM": "Só a sua equipe vê este nome e esta foto.",
             "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
-          }
+          },
+          "PEDIR_TROCA": "Pedir a troca do nome e da foto"
         },
         "ESCREVE_DE_NOVO": {
           "TITULO": "Quando o cliente escreve de novo",
@@ -1247,7 +1255,8 @@
           "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas. Escreva o nome da sua empresa ou toque no botão abaixo para usar o nome nos dois.",
           "USAR_CONTA": "Usar “{conta}”",
           "SALVAR_EMPRESA": "Salvar nome da empresa",
-          "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva"
+          "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva",
+          "SO_VER_SEM_EMPRESA": "Nenhum. O cliente vê “{canal}”."
         },
         "CENTRAL_DE_AJUDA": {
           "TITULO": "Central de ajuda no chat",

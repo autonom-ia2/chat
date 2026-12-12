@@ -83,9 +83,9 @@
         "CONVERSAS": "All conversations of this channel",
         "CAMPANHAS": "The campaigns sent through it",
         "MODELOS": "Its message templates",
-        "FUNIL": "The CRM stops using this channel. What is already in the CRM stays there"
+        "FUNIL": "The CRM stops using this channel"
       },
-      "FICA": "Contacts stay in your list",
+      "FICA": "Still kept: contacts and what is already in the CRM",
       "SEM_VOLTA": "This cannot be undone.",
       "ENTENDI": "I understand the conversations of this channel will disappear",
       "NAO_APAGAR": "Don't delete",
@@ -1062,7 +1062,10 @@
         "TITULO": "You can see this channel, but not change it.",
         "QUEM": "To change anything, talk to {nomes}.",
         "QUEM_SEM_NOME": "To change anything, talk to whoever looks after the account in your company.",
-        "E_MAIS": "{nomes} or {mais} more"
+        "E_MAIS": "{nomes} or {mais} more",
+        "ESCREVER": "Email {nome}",
+        "ASSUNTO": "Change the “{canal}” channel",
+        "CORPO": "Hi {nome}. I need to change something in the “{canal}” channel. Can you help?"
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Sign in with the Facebook account that looks after this WhatsApp. It takes 1 minute.",
@@ -1193,17 +1196,21 @@
           "DESFEITO": "Back to how it was",
           "ERRO_TITULO": "Couldn't save",
           "ERRO_TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
-          "TENTAR": "Try again"
+          "TENTAR": "Try again",
+          "NAO_SALVOU": "Didn’t save “{escolha}”",
+          "CONTINUA": "Still in effect: “{valendo}”.",
+          "CLIENTE_CONTINUA": "The customer still sees “{valendo}”.",
+          "NAO_SALVO": "Not saved"
         },
         "NOME_E_FOTO": {
           "TITULO": "Name and photo",
           "TROCAR_FOTO": "Change photo",
           "POR_FOTO": "Add a photo",
           "REMOVER_FOTO": "Remove photo",
-          "CONFIRMAR_TIRAR": "If you remove the photo now, you won't be able to bring it back. Remove it anyway?",
+          "CONFIRMAR_TIRAR": "The photo won’t come back later. Remove it anyway?",
           "MANTER_FOTO": "Keep the photo",
           "TIRAR_SEM_VOLTA": "Remove the photo",
-          "CONFIRMAR_TROCAR": "If you change the photo now, you won't be able to bring the old one back. Change it anyway?",
+          "CONFIRMAR_TROCAR": "The current photo won’t come back later. Change it anyway?",
           "TROCAR_SEM_VOLTA": "Change the photo",
           "NOME": "Channel name",
           "NOME_SITE": "Name at the top of the chat",
@@ -1225,7 +1232,8 @@
             "FACEBOOK": "Only your team sees this name and photo.",
             "TELEGRAM": "Only your team sees this name and photo.",
             "OUTRO": "Only your team sees this name and photo, in the channel list and in conversations."
-          }
+          },
+          "PEDIR_TROCA": "Ask to change the name and photo"
         },
         "ESCREVE_DE_NOVO": {
           "TITULO": "When the customer writes again",
@@ -1247,7 +1255,8 @@
           "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies. Write your company name or tap the button below to use it in both.",
           "USAR_CONTA": "Use “{conta}”",
           "SALVAR_EMPRESA": "Save company name",
-          "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance"
+          "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance",
+          "SO_VER_SEM_EMPRESA": "None. The customer sees “{canal}”."
         },
         "CENTRAL_DE_AJUDA": {
           "TITULO": "Help center in the chat",

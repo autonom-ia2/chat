@@ -121,7 +121,16 @@ describe('MaisAjustes', () => {
 
     const cartao = wrapper.get('[data-cartao="escreve-de-novo"]');
     expect(cartao.get('[data-opcao="true"] input').element.checked).toBe(true);
-    expect(cartao.text()).toContain('SALVO.ERRO_TITULO');
+    // A opção marcada diz que não salvou, e o aviso diz o que não salvou e o que continua valendo.
+    expect(cartao.find('[data-opcao="true"] [data-nao-salvo]').exists()).toBe(
+      true
+    );
+    expect(cartao.get('[data-erro-ao-salvar]').text()).toContain(
+      'SALVO.NAO_SALVOU'
+    );
+    expect(cartao.get('[data-erro-ao-salvar]').text()).toContain(
+      '"valendo":"CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.ESCREVE_DE_NOVO.NOVA"'
+    );
     expect(cartao.find('[data-pedir-ajuda]').exists()).toBe(false);
 
     const tentar = cartao
@@ -360,7 +369,17 @@ describe('MaisAjustes', () => {
     await flushPromises();
 
     expect(String(buscar.mock.calls[0][0])).toBe(
-      'https://painel.test/rails/active_storage/blobs/proxy/ID-ASSINADO/logo%20loja.png'
+      `${window.location.origin}/rails/active_storage/blobs/proxy/ID-ASSINADO/logo%20loja.png`
+    );
+
+    // Foto de fora do ActiveStorage: o endereço segue como está.
+    const externa = montar({
+      caixa: { ...CAIXA, avatar_url: 'https://fotos.test/perfil.png' },
+    });
+    await externa.wrapper.get('[data-tirar-foto]').trigger('click');
+    await flushPromises();
+    expect(String(buscar.mock.calls.at(-1)[0])).toBe(
+      'https://fotos.test/perfil.png'
     );
   });
 
@@ -407,6 +426,28 @@ describe('MaisAjustes', () => {
       formData: false,
       business_name: 'Loja',
       name: 'Atendimento',
+    });
+    expect(topo.element.value).toBe('Atendimento');
+  });
+
+  it('chat do site: rascunho no topo igual a um nome antigo não é apagado pelo "Usar"', async () => {
+    const { wrapper, atualizar } = montar({
+      caixa: {
+        id: 9,
+        name: 'Suporte',
+        business_name: '',
+        channel_type: 'Channel::WebWidget',
+      },
+    });
+    const topo = wrapper.get('[data-nome-do-canal]');
+    await topo.setValue('Atendimento');
+    await wrapper.get('[data-usar-nome-da-conta]').trigger('click');
+    await flushPromises();
+    expect(atualizar).toHaveBeenLastCalledWith({
+      id: 9,
+      formData: false,
+      business_name: 'Loja Exemplo',
+      name: 'Loja Exemplo',
     });
     expect(topo.element.value).toBe('Atendimento');
   });
@@ -493,9 +534,9 @@ describe('MaisAjustes', () => {
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {
     const { wrapper } = montar({ props: { podeMudar: false } });
 
-    expect(wrapper.get('[data-nome-do-canal]').attributes()).toHaveProperty(
-      'disabled'
-    );
+    // Quem só vê lê o valor como texto, não num campo travado.
+    expect(wrapper.find('[data-nome-do-canal]').exists()).toBe(false);
+    expect(wrapper.get('[data-nome-do-canal-texto]').text()).toBe(CAIXA.name);
     expect(wrapper.find('[data-salvar-nome]').exists()).toBe(false);
     expect(wrapper.find('[data-trocar-foto]').exists()).toBe(false);
     expect(wrapper.find('[data-salvo-com-desfazer]').exists()).toBe(false);

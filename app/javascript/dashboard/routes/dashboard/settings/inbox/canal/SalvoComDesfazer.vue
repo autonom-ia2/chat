@@ -2,22 +2,45 @@
 // #3669 — o retorno de quem salva uma escolha na hora: "Salvo · Desfazer", ou, quando não deu, o aviso no próprio cartão
 // com "Tentar de novo" (o que a pessoa mudou continua na tela). Da segunda falha seguida em diante, aparece também o
 // pedido de ajuda ao suporte (PedirAjudaAEquipe), para nunca ficar sem saída.
+import { nextTick, ref, watch } from 'vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 
-defineProps({
+const props = defineProps({
   // '', 'salvando', 'salvo', 'desfeito' ou 'erro'.
   estado: { type: String, default: '' },
   // Sem o valor anterior (o primeiro salvar de um texto, por exemplo), não há o que desfazer.
   podeDesfazer: { type: Boolean, default: true },
   falhas: { type: Number, default: 0 },
   caixa: { type: Object, default: null },
+  // O que a pessoa escolheu e não salvou, e o que continua valendo: o aviso diz os dois, sem chutar a causa.
+  escolha: { type: String, default: '' },
+  aviso: { type: String, default: '' },
 });
 
 defineEmits(['desfazer', 'tentar']);
+
+// Quando "Tentar de novo" ou "Desfazer" some com a troca de estado, o foco fica no aviso em vez de cair no início da página.
+const raiz = ref(null);
+watch(
+  () => props.estado,
+  () => {
+    if (!raiz.value?.contains(document.activeElement)) return;
+    nextTick(() => {
+      if (!raiz.value?.contains(document.activeElement)) raiz.value?.focus();
+    });
+  },
+  { flush: 'pre' }
+);
 </script>
 
 <template>
-  <div aria-live="polite" class="empty:sr-only" data-salvo-com-desfazer>
+  <div
+    ref="raiz"
+    tabindex="-1"
+    aria-live="polite"
+    class="empty:sr-only focus:outline-none"
+    data-salvo-com-desfazer
+  >
     <p
       v-if="estado === 'salvando'"
       class="flex items-center gap-2 m-0 text-sm text-n-slate-11"
@@ -72,11 +95,19 @@ defineEmits(['desfazer', 'tentar']);
         <div class="flex flex-col gap-0.5">
           <p class="m-0 text-sm font-semibold text-n-slate-12">
             {{
-              $t('CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.SALVO.ERRO_TITULO')
+              escolha
+                ? $t(
+                    'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.SALVO.NAO_SALVOU',
+                    { escolha }
+                  )
+                : $t(
+                    'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.SALVO.ERRO_TITULO'
+                  )
             }}
           </p>
           <p class="m-0 text-sm text-n-slate-11">
             {{
+              aviso ||
               $t('CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.SALVO.ERRO_TEXTO')
             }}
           </p>

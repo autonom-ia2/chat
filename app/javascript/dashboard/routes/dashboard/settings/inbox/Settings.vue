@@ -496,6 +496,27 @@ export default {
         mais: nomes.length - 3,
       });
     },
+    // O pedido pronto, por e-mail, ao primeiro administrador da lista: quem só vê toca e escreve.
+    pedidoAoAdmin() {
+      const eu = this.$store.getters.getCurrentUserID;
+      const admin = this.$store.getters['agents/getAgents'].find(
+        agente =>
+          agente.role === 'administrator' && agente.id !== eu && agente.email
+      );
+      if (!admin) return null;
+      const assunto = this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.ASSUNTO', {
+        canal: this.inbox.name,
+      });
+      const nome = (admin.available_name || admin.name || '').split(' ')[0];
+      const corpo = this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.CORPO', {
+        nome,
+        canal: this.inbox.name,
+      });
+      return {
+        nome,
+        endereco: `mailto:${admin.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`,
+      };
+    },
     // A saúde do oficial ou do Twilio não abriu agora (erro que não é de acesso): o topo oferece conferir de novo.
     saudeSemResposta() {
       return (
@@ -1739,7 +1760,7 @@ export default {
             "
             #aviso
           >
-            <AvisoSoVer :quem-muda="quemMuda" />
+            <AvisoSoVer :quem-muda="quemMuda" :pedido="pedidoAoAdmin" />
           </template>
           <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
           <header
@@ -1755,7 +1776,12 @@ export default {
                 $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
               }}
             </p>
-            <AvisoSoVer v-if="soPodeVer" class="mt-4" :quem-muda="quemMuda" />
+            <AvisoSoVer
+              v-if="soPodeVer"
+              class="mt-4"
+              :quem-muda="quemMuda"
+              :pedido="pedidoAoAdmin"
+            />
           </header>
           <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
                "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->

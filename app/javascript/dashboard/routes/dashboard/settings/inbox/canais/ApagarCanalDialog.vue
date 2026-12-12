@@ -2,7 +2,7 @@
 // #3614 — apagar um canal diz o que vai junto (app/models/inbox.rb: conversas, campanhas, modelos, ligação com o funil) e,
 // no WhatsApp do celular, oferece antes a saída de quem só vai trocar de celular; num canal com problema, o conserto. "Não apagar" é o principal; apagar pede a
 // caixa marcada. Falhou: nada foi apagado, a janela fica aberta e o mesmo botão tenta de novo.
-import { computed, ref, shallowRef, unref } from 'vue';
+import { computed, nextTick, ref, shallowRef, unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -49,6 +49,7 @@ const conserto = computed(() => unref(consertoDoCartao.value));
 // #3651: `recomecar` é o canal recém-criado, que nunca conectou e não tem conversa (quem digitou o número errado). A
 // janela diz só isso: sem a lista do que vai junto e sem a caixa de marcar, que assustam quem não tem nada a perder.
 const recomecar = ref(false);
+const rodape = ref(null);
 const abrir = (alvo, comConserto = null, opcoes = {}) => {
   caixa.value = alvo;
   consertoDoCartao.value = comConserto;
@@ -58,6 +59,9 @@ const abrir = (alvo, comConserto = null, opcoes = {}) => {
   falhas.value = 0;
   apagando.value = false;
   dialogRef.value?.open();
+  // A saída segura recebe o foco: Enter ou espaço logo de cara não apagam nada.
+  if (!recomecar.value)
+    nextTick(() => rodape.value?.querySelector('[data-nao-apagar]')?.focus());
 };
 defineExpose({ abrir });
 const fechar = () => dialogRef.value?.close();
@@ -227,7 +231,7 @@ const apagar = async () => {
             {{ $t(`CANAIS_DE_ATENDIMENTO.APAGAR.ITENS.${item}`) }}
           </li>
         </ul>
-        <p class="flex items-start gap-2 mb-0 text-sm text-n-slate-11">
+        <p class="flex items-start gap-2 mt-1 mb-0 text-sm text-n-slate-11">
           <span
             class="i-lucide-check size-4 shrink-0 text-n-teal-11 mt-0.5"
             aria-hidden="true"
@@ -274,25 +278,13 @@ const apagar = async () => {
     </div>
 
     <template #footer>
-      <!-- No recomeçar, apagar é o que a pessoa veio fazer: é o botão principal, e fica em cima no celular. -->
+      <!-- "Não apagar" vem primeiro no código: o Tab chega nele antes de "Apagar". No recomeçar, apagar é o que a pessoa
+           veio fazer: é o botão principal, e fica em cima no celular. -->
       <div
-        class="flex w-full gap-3 sm:flex-row"
-        :class="recomecar ? 'flex-col' : 'flex-col-reverse'"
+        ref="rodape"
+        class="flex w-full gap-3 sm:flex-row-reverse"
+        :class="recomecar ? 'flex-col-reverse' : 'flex-col'"
       >
-        <Button
-          type="submit"
-          data-confirmar
-          color="ruby"
-          :variant="recomecar ? 'solid' : 'faded'"
-          :label="
-            recomecar
-              ? $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.CONFIRMAR')
-              : $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONFIRMAR')
-          "
-          :is-loading="apagando"
-          :disabled="!podeApagar || apagando"
-          class="w-full min-h-11"
-        />
         <Button
           type="button"
           data-nao-apagar
@@ -306,6 +298,20 @@ const apagar = async () => {
           :disabled="apagando"
           class="w-full min-h-11"
           @click="fechar"
+        />
+        <Button
+          type="submit"
+          data-confirmar
+          color="ruby"
+          :variant="recomecar ? 'solid' : 'faded'"
+          :label="
+            recomecar
+              ? $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.CONFIRMAR')
+              : $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONFIRMAR')
+          "
+          :is-loading="apagando"
+          :disabled="!podeApagar || apagando"
+          class="w-full min-h-11"
         />
       </div>
     </template>
