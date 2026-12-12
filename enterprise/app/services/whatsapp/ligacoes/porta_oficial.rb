@@ -10,7 +10,7 @@
 # Erros sobem como Waha::Client::Error (Erro), o que o Ia::Atendimento já trata como "o motor falhou".
 class Whatsapp::Ligacoes::PortaOficial
   Erro = Class.new(Waha::Client::Error)
-  # A Meta respondeu que não (a ação dela devolveu false): ao contrário da falta de resposta, aqui não há dúvida.
+  # A Meta respondeu que não (4xx): ao contrário da falta de resposta ou do 5xx, aqui não há dúvida.
   MetaRecusou = Class.new(Erro)
   # O atender falhou com certeza de que a Meta não atendeu ninguém: antes do `accept`, ou com o `accept` recusado. O
   # Ia::Atendimento devolve a ligação à equipe sem perguntar à porta, que fora do ar não responderia, e "sem resposta"
@@ -159,9 +159,11 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   def na_meta!(acao, call_id, *)
-    return true if @inbox.channel.provider_service.public_send(acao, call_id, *)
+    servico = @inbox.channel.provider_service
+    return true if servico.public_send(acao, call_id, *)
 
-    raise MetaRecusou.new("Meta recusou #{acao}", motivo: acao.to_s)
+    status = servico.ultimo_status_da_meta.to_i
+    raise (status.between?(400, 499) ? MetaRecusou : Erro).new("Meta recusou #{acao}", status: status, motivo: acao.to_s)
   rescue Erro
     raise
   rescue StandardError => e

@@ -73,13 +73,22 @@ describe Whatsapp::Ligacoes::PortaOficial do
       expect(porta.ligacao('wacid.1')).to include('status' => 'in_progress')
     end
 
-    it 'a Meta que recusa o accept: larga a perna e diz que ninguém atendeu' do
+    it 'a Meta que recusa o accept (4xx): larga a perna e diz que ninguém atendeu' do
       stub_request(:get, "#{base}/pernas/wacid.1").to_return(perna('in_progress'))
-      allow(provider_service).to receive(:accept_call).and_return(false)
+      allow(provider_service).to receive_messages(accept_call: false, ultimo_status_da_meta: 400)
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)
 
       expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
       expect(apagar).to have_been_requested
+    end
+
+    it 'a Meta com erro do lado dela no accept (5xx) pode ter atendido: a perna fica, e o atendimento pergunta à porta' do
+      stub_request(:get, "#{base}/pernas/wacid.1").to_return(perna('in_progress'))
+      allow(provider_service).to receive_messages(accept_call: false, ultimo_status_da_meta: 503)
+      apagar = stub_request(:delete, "#{base}/pernas/wacid.1")
+
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::Erro) { |erro| expect(erro).not_to be_a(described_class::NaoAtendeu) }
+      expect(apagar).not_to have_been_requested
     end
 
     it 'a porta fora do ar: nem pre_accept nem accept, e diz que ninguém atendeu' do
@@ -91,7 +100,7 @@ describe Whatsapp::Ligacoes::PortaOficial do
     end
 
     it 'a Meta que recusa o pre_accept também larga a perna' do
-      allow(provider_service).to receive(:pre_accept_call).and_return(false)
+      allow(provider_service).to receive_messages(pre_accept_call: false, ultimo_status_da_meta: 400)
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)
 
       expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
@@ -100,7 +109,7 @@ describe Whatsapp::Ligacoes::PortaOficial do
   end
 
   it '#encerrar desliga na Meta e larga a perna, mesmo com a Meta recusando' do
-    allow(provider_service).to receive(:terminate_call).and_return(false)
+    allow(provider_service).to receive_messages(terminate_call: false, ultimo_status_da_meta: 400)
     apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(perna('completed'))
 
     expect { porta.encerrar('wacid.1') }.to raise_error(described_class::Erro)
