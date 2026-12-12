@@ -539,7 +539,8 @@ const CAMPO = CLASSE_DO_CAMPO;
         />
         {{ t(`${NS}.FORM.COFRE`) }}
       </p>
-      <p class="m-0 text-sm text-n-slate-11">
+      <!-- Travado, a saída é o suporte: "quem cuida sabe" seria uma segunda saída competindo com ele. -->
+      <p v-if="!travado" class="m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.FORM.NAO_SABE`) }}
       </p>
     </form>

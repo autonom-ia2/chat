@@ -47,8 +47,12 @@ const usuario = ref('');
 const mostrarSenha = ref(false);
 const trocarUsuario = ref(false);
 const faltando = ref([]);
-// Quantas vezes seguidas o envio não voltou: na segunda, a tela oferece o suporte.
+// Quantas vezes seguidas o envio não voltou: na segunda, a tela oferece o suporte. O erro só aparece depois de um
+// envio desta abertura do formulário: quem cancela e abre de novo começa limpo.
 const enviosFalhos = ref(0);
+const mostrarErro = computed(
+  () => erroAoTrocar.value && enviosFalhos.value > 0
+);
 
 const raiz = ref(null);
 const campoSenha = ref(null);
@@ -105,6 +109,7 @@ const cancelar = () => {
   usuario.value = '';
   trocarUsuario.value = false;
   faltando.value = [];
+  enviosFalhos.value = 0;
   focar('[data-digitar-senha]');
 };
 const usuarioMudou = () => {
@@ -176,7 +181,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
 
         <div
-          v-if="erroAoTrocar"
+          v-if="mostrarErro"
           data-erro-ao-trocar
           role="alert"
           class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"

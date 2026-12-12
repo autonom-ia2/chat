@@ -807,6 +807,10 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await wrapper.get('[data-form-senha-nova]').trigger('submit');
     await flushPromises();
     expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(true);
+    // Cancelar e abrir de novo começa limpo: sem o erro de antes.
+    await wrapper.get('[data-cancelar-senha]').trigger('click');
+    await wrapper.get('[data-digitar-senha]').trigger('click');
+    expect(wrapper.find('[data-erro-ao-trocar]').exists()).toBe(false);
   });
 
   it('o envio não voltou e o servidor não recebeu: a senha fica no campo e a recusa antiga não vira "também não aceitou"', async () => {
