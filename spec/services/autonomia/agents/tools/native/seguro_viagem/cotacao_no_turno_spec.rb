@@ -98,8 +98,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
       cotacao.update!(proposta: cotacao.proposta.merge('pago_em' => Time.current.iso8601))
       expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho. É sobre essa viagem ou uma nova?')
       cotacao.update!(proposta: cotacao.proposta.merge('voucher_enviado_em' => Time.current.iso8601))
-      expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho, e o documento do seguro já foi para ' \
-                             'o seu WhatsApp. É sobre essa viagem ou uma nova?')
+      expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho, e o documento dele foi para o seu ' \
+                             'WhatsApp. É sobre essa viagem ou uma nova?')
     end
 
     it 'a viagem que já passou não é oferecida de novo' do

@@ -26,7 +26,7 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
                       'Conseguiu pagar, ou ficou alguma dúvida?'.freeze
   ABERTURA_PAGA = 'O seguro da sua viagem para %<destinos>s já está pago e certinho%<voucher>s. É sobre essa viagem ou uma ' \
                   'nova?'.freeze
-  VOUCHER_ENVIADO = ', e o documento do seguro já foi para o seu WhatsApp'.freeze
+  VOUCHER_ENVIADO = ', e o documento dele foi para o seu WhatsApp'.freeze
   # A viagem cotada já passou: não se oferece seguro de viagem que já aconteceu.
   ABERTURA_PASSADA = 'Da última vez a gente cotou a viagem para %<destinos>s. Agora é uma viagem nova?'.freeze
   MESES = %w[janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro].freeze

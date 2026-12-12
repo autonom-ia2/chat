@@ -14,7 +14,7 @@ module Autonomia::Agents::Voz::Retomada
   # Diretor de arte: a frase pronta não passa na frente do que o cliente já disse; o que mudou fica no bloco da cotação.
   COM_FRASE = 'Primeira resposta desta ligação. Se o cliente já disse o que quer (uma dúvida do plano, o pagamento, outra ' \
               'viagem), responda isso primeiro, mostrando que você lembra da cotação. Se ele só cumprimentou ou pediu "uma ' \
-              'cotação", comece por esta frase, com as suas palavras, sem tirar onde ele recebeu nem as datas: "%<frase>s"'.freeze
+              'cotação", comece por esta frase, com as suas palavras, sem tirar onde ele recebeu, as datas nem a pergunta do fim: "%<frase>s"'.freeze
   COM_COTACAO = 'Primeira resposta desta ligação. Se o cliente já disse o que quer, responda isso primeiro, mostrando que ' \
                 'você lembra da cotação acima. Se não, retome a cotação numa frase sua: diga o que ele recebeu pelo ' \
                 'WhatsApp só se a cotação acima mostrar que foi enviado, e siga dali. Não pergunte de novo o que está nela.'.freeze
