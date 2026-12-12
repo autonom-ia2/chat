@@ -1,18 +1,80 @@
-# A caixa WAHA comum de uma sessão do motor (#3502), e a chave de ligações dela.
+# A caixa que atende ligações do WhatsApp pelo motor WAHA (#3502), e a chave de ligações dela. São duas formas:
+# - a caixa WAHA comum (Channel::Api com provider waha): a sessão e o motor estão no canal (`additional_attributes` e
+#   `webhook_url`), e as configurações de ligação ficam em `additional_attributes`;
+# - a caixa oficial com o WhatsApp Híbrido (#3748): em coexistência a API oficial não tem Calling, e a ligação entra e
+#   sai pela sessão WAHA auxiliar do número (WhatsappHybrid::Connection, `hybrid-<número>`), que vive no motor padrão
+#   (WAHA_API_URL, o mesmo do envio do Híbrido). As configurações de ligação ficam no `provider_config` do canal, como
+#   as outras configurações de ligação da caixa oficial (CallRecordingSettings, CallRoutingSettings).
 module Waha::Ligacoes::Caixa
-  # Gravada em `additional_attributes` do canal: a caixa atende ligações pelo painel.
-  CHAVE = 'c2y_calls'.freeze
+  # A mesma chave nas duas formas; a sessão do Híbrido a lê ao nascer de novo (WhatsappHybrid::Connection#atende_ligacoes?).
+  CHAVE = WhatsappHybrid::Connection::CHAVE_DAS_LIGACOES
 
   module_function
 
   def da_sessao(sessao)
     return if sessao.blank?
 
-    Channel::Api.where("additional_attributes ->> 'provider' = 'waha'")
-                .find_by("additional_attributes ->> 'session' = ?", sessao.to_s)&.inbox
+    waha = Channel::Api.where("additional_attributes ->> 'provider' = 'waha'")
+                       .find_by("additional_attributes ->> 'session' = ?", sessao.to_s)&.inbox
+    waha || WhatsappHybrid::Connection.find_by(session_name: sessao.to_s)&.inbox
   end
 
+  # A caixa pode atender ligações pelo motor (tem onde ligar a chave).
+  def de_ligacao?(inbox)
+    waha?(inbox) || hibrida?(inbox)
+  end
+
+  # A chave, já carregada com o canal, vem antes: a lista de agentes pergunta por todas as caixas da conta, e só as com a
+  # chave ligada pagam a conferência do Híbrido.
   def ligada?(inbox)
-    inbox.channel.try(:waha_provider?) && inbox.channel.additional_attributes.to_h[CHAVE] == true
+    atributos(inbox)[CHAVE] == true && de_ligacao?(inbox)
+  end
+
+  def waha?(inbox)
+    inbox.channel.try(:waha_provider?) == true
+  end
+
+  # Do cache de 60 s do Híbrido (WhatsappHybrid::Config.hybrid_inbox?): a lista de agentes pergunta caixa a caixa.
+  def hibrida?(inbox)
+    inbox.channel.is_a?(Channel::Whatsapp) && WhatsappHybrid::Config.hybrid_inbox?(inbox.id)
+  end
+
+  def conexao(inbox)
+    return unless inbox.channel.is_a?(Channel::Whatsapp)
+
+    WhatsappHybrid::Connection.find_by(inbox_id: inbox.id)
+  end
+
+  # A sessão do motor que atende as ligações da caixa ('' quando não há).
+  def sessao(inbox)
+    return inbox.channel.additional_attributes.to_h['session'].to_s if waha?(inbox)
+
+    conexao(inbox)&.session_name.to_s
+  end
+
+  # O motor que serve a sessão da caixa (Waha::EngineCapabilities.engine_for), ou nil quando ele não está na lista.
+  def motor(inbox)
+    url = waha?(inbox) ? inbox.channel.webhook_url : "#{Waha::Config.api_url}/"
+    Waha::EngineCapabilities.engine_for(url)
+  end
+
+  # As configurações de ligação gravadas na caixa (a chave e o limite por dia).
+  def atributos(inbox)
+    canal = inbox.channel
+    (waha?(inbox) ? canal.additional_attributes : canal.try(:provider_config)).to_h
+  end
+
+  # Grava as configurações de ligação: o bloco recebe as atuais e devolve as novas. Na caixa oficial, com a trava das
+  # configurações de ligação e sem a conferência das credenciais na Meta (como as outras configurações de ligação dela).
+  def gravar!(inbox)
+    canal = inbox.channel
+    return canal.update!(additional_attributes: yield(canal.additional_attributes.to_h)) if waha?(inbox)
+
+    canal.with_call_settings_lock do
+      canal.provider_config = yield(canal.provider_config.to_h)
+      canal.save!(validate: false)
+    end
+    # A lista de caixas do painel traz o provider_config: sem renovar, a tela segue com o de antes.
+    inbox.update_account_cache
   end
 end
