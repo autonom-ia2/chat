@@ -110,7 +110,12 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   def saudacao
-    @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: @call.account.name)
+    @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: empresa)
+  end
+
+  # O agente contratado fala em nome da corretora que o contratou, não da conta (#3759).
+  def empresa
+    @agent.marca_do_contratado&.dig('nome_corretora').presence || @call.account.name
   end
 
   # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é

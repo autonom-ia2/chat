@@ -243,7 +243,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   def delegou(evento)
     @tempo.agente_delegou(evento['offset_ms'])
     @apoio.delegou
-    cliente_calou
+    cliente_calou + [[:delegou]]
   end
 
   def do_apoio(evento)

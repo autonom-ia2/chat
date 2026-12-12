@@ -2311,6 +2311,7 @@ pt_BR:
         sem_resposta: 'O cliente escreveu durante a ligação com %{agente}, e %{agente} não conseguiu responder depois. Responda este cliente por aqui.'
         ferramenta_pedido_incerto: 'Na ligação, %{agente} fez um pedido (%{ferramentas}) e não chegou a confirmação de que deu certo. Confira se o pedido entrou antes de fazer de novo, para não ficar em dobro, e avise o cliente por aqui.'
         ferramenta_sem_retorno: 'Na ligação, %{agente} foi ver uma informação (%{ferramentas}) e a resposta não chegou ao cliente. O cliente está esperando: veja e responda por aqui.'
+        pedido_sem_retorno: 'Na ligação, %{agente} ficou de mandar por escrito o que o cliente pediu e não conseguiu. O cliente está esperando: veja o fim da ligação aqui na conversa e responda por aqui.'
     # #3719 PR 2 — a janela antes de confirmar ou parar a cobrança de um agente contratado (decisões 5, 11 e 13). O
     # texto mostrado é gravado com o toque, como registro do que a pessoa leu.
     planos_de_agente:

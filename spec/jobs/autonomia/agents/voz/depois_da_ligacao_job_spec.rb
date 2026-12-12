@@ -437,6 +437,34 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       end
     end
 
+    # #3759: o backend do GPT-Live falhou ou não respondeu, e a voz prometeu mandar por escrito.
+    describe 'que a voz não conseguiu fazer e prometeu por escrito' do
+      let(:meta) { { tardios => [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA] } }
+
+      it 'o turno de depois faz por escrito, sem chamar a equipe' do
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar)
+
+        rodar
+
+        expect(publicas.count).to eq(1)
+        expect(queries_da_lia.sole).to include('não repita', 'veja agora com as suas ferramentas', 'Se era fechar, emitir', 'sinal de silêncio')
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
+      end
+
+      it 'o turno não pode falar (uma pessoa assumiu): a equipe é chamada, o pedido não some' do
+        conversation.update!(assignee: create(:user, account: account, role: :agent))
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        expect(publicas).to be_empty
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: I18n.with_locale(account.locale) do
+            I18n.t('autonomia.voz.depois_da_ligacao.pedido_sem_retorno', agente: bia.name)
+          end))
+      end
+    end
+
     describe 'que escreve e não confirmou até o fim' do
       let(:meta) { { tardios => [{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }] } }
 
