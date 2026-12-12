@@ -167,6 +167,21 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
       expect(janeiro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2027, 1, 5))
     end
 
+    it 'um bloqueio novo não apaga o anterior, e repetir bloquear ou desbloquear não muda as datas' do
+      aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+      bloquear(Date.new(2026, 11, 20))
+      bloquear(Date.new(2026, 11, 25))
+      Autonomia::Insurance::Config.desbloquear!(conta, agora: sao_paulo.local(2027, 1, 3, 10))
+      Autonomia::Insurance::Config.desbloquear!(conta, agora: sao_paulo.local(2027, 1, 10, 10))
+      bloquear(Date.new(2027, 2, 10))
+
+      expect(Autonomia::Insurance::Config.periodos_bloqueados(conta).size).to eq(2)
+      expect(dezembro.linhas.sole).to have_attributes(situacao: 'bloqueada')
+      expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'pagando')
+      expect(described_class.new(Date.new(2027, 2, 1)).linhas.sole).to have_attributes(situacao: 'pagando')
+      expect(described_class.new(Date.new(2027, 3, 1)).linhas.sole).to have_attributes(situacao: 'bloqueada')
+    end
+
     it 'a marca do super admin é a liberação: a conta liberada fica de fora' do
       aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
       Autonomia::Insurance::Config.enable_for!(conta)

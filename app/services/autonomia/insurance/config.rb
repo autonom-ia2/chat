@@ -15,8 +15,8 @@ module Autonomia::Insurance::Config
   ENV_KEY = 'INSURANCE_QUOTING_ENABLED'
   INTERNAL_ATTR_KEY = 'autonomia_insurance_enabled'
   BLOQUEADA_KEY = 'autonomia_insurance_bloqueada'
-  BLOQUEADA_EM_KEY = 'autonomia_insurance_bloqueada_em'
-  DESBLOQUEADA_EM_KEY = 'autonomia_insurance_desbloqueada_em'
+  # A lista dos bloqueios, `{ 'de' => hora, 'ate' => hora ou nil }`, do mais antigo para o mais novo.
+  BLOQUEIOS_KEY = 'autonomia_insurance_bloqueios'
   OFERTA_FLAG = 'cotacao_oferta'
   AGENTE = ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
 
@@ -71,33 +71,43 @@ module Autonomia::Insurance::Config
 
   # -> desde quando a Cotação está bloqueada, ou nil. Bloqueio sem data (gravado à mão) vale desde sempre.
   def self.bloqueada_em(account)
-    return unless bloqueada?(account)
-
-    Time.zone.parse(account.internal_attributes.to_h[BLOQUEADA_EM_KEY].to_s) || Time.zone.at(0)
+    periodos_bloqueados(account).last&.first if bloqueada?(account)
   end
 
-  # -> [começo, fim] do último bloqueio (fim nil enquanto dura), ou nil. A Cobrança do mês lê daqui: o mês que caiu no
-  # bloqueio continua sem cobrança depois do desbloqueio.
-  def self.periodo_bloqueado(account)
-    return [bloqueada_em(account), nil] if bloqueada?(account)
+  # -> [[começo, fim], ...] de todos os bloqueios (fim nil no que ainda dura). A Cobrança do mês lê daqui: o mês que
+  # caiu num bloqueio continua sem cobrança depois do desbloqueio.
+  def self.periodos_bloqueados(account)
+    periodos = Array(account.internal_attributes.to_h[BLOQUEIOS_KEY]).filter_map do |periodo|
+      comeco = Time.zone.parse(periodo.to_h['de'].to_s)
+      [comeco, Time.zone.parse(periodo.to_h['ate'].to_s)] if comeco
+    end
+    return periodos unless bloqueada?(account) && (periodos.empty? || periodos.last.last)
 
-    salvo = account.internal_attributes.to_h
-    comeco = Time.zone.parse(salvo[BLOQUEADA_EM_KEY].to_s)
-    [comeco, Time.zone.parse(salvo[DESBLOQUEADA_EM_KEY].to_s)] if comeco
+    periodos + [[Time.zone.at(0), nil]]
   end
 
-  # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta.
+  # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta. Bloquear o que já está
+  # bloqueado, ou desbloquear o que não está, não muda nada (o começo e o fim de cada bloqueio não andam).
   def self.bloquear!(account, agora: Time.current)
-    gravar_bloqueio!(account) { |salvo| salvo.except(DESBLOQUEADA_EM_KEY).merge(BLOQUEADA_KEY => true, BLOQUEADA_EM_KEY => agora.iso8601) }
+    gravar_bloqueio!(account, bloquear: true) do |bloqueios|
+      bloqueios + [{ 'de' => agora.iso8601, 'ate' => nil }]
+    end
   end
 
   def self.desbloquear!(account, agora: Time.current)
-    gravar_bloqueio!(account) { |salvo| salvo.merge(BLOQUEADA_KEY => false, DESBLOQUEADA_EM_KEY => agora.iso8601) }
+    gravar_bloqueio!(account, bloquear: false) do |bloqueios|
+      ultimo = bloqueios.last
+      ultimo && ultimo['ate'].nil? ? bloqueios[0...-1] + [ultimo.merge('ate' => agora.iso8601)] : bloqueios
+    end
   end
 
-  def self.gravar_bloqueio!(account)
+  def self.gravar_bloqueio!(account, bloquear:)
     account.with_lock do
-      account.internal_attributes = yield(account.internal_attributes.to_h)
+      next if bloqueada?(account) == bloquear
+
+      salvo = account.internal_attributes.to_h
+      bloqueios = yield(Array(salvo[BLOQUEIOS_KEY]).map(&:to_h))
+      account.internal_attributes = salvo.merge(BLOQUEADA_KEY => bloquear, BLOQUEIOS_KEY => bloqueios)
       account.save!
     end
     account

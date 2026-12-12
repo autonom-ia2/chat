@@ -224,7 +224,7 @@ RSpec.describe 'Agente de Cotação cobrado' do # rubocop:disable RSpec/Describe
   # liberaria ou bloquearia a Cotação sem o plano saber: falha aqui até alguém revisar.
   it 'só o super admin escreve a marca e o bloqueio da Cotação' do
     escritas = ['Insurance::Config.enable_for!', 'Insurance::Config.disable_for!', 'Insurance::Config.bloquear!',
-                'Insurance::Config.desbloquear!', 'Insurance::Liberacao.mudar!', 'INTERNAL_ATTR_KEY =>', 'BLOQUEADA_KEY =>',
+                'Insurance::Config.desbloquear!', 'Insurance::Liberacao.mudar!', 'INTERNAL_ATTR_KEY =>', 'BLOQUEADA_KEY =>', 'BLOQUEIOS_KEY =>',
                 "'autonomia_insurance_enabled'", '"autonomia_insurance_enabled"', "'autonomia_insurance_bloqueada",
                 '"autonomia_insurance_bloqueada']
     conhecidos = %w[

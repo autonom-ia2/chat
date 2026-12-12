@@ -174,23 +174,21 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   # -> [o dia da cobrança no mês, se a linha aparece bloqueada]. O ciclo que venceu antes do bloqueio fica a cobrar; o
   # resto do mês e os seguintes aparecem bloqueados, sem valor.
   def com_o_bloqueio(ultima, dia)
-    bloqueio = bloqueio_da_cotacao(ultima)
-    return [dia, false] if bloqueio.nil? || (dia && !bloqueio.cover?(dia))
+    bloqueios = bloqueios_da_cotacao(ultima)
+    return [dia, false] if bloqueios.empty? || (dia && bloqueios.none? { |dias| dias.cover?(dia) })
 
     [nil, true]
   end
 
-  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra o ciclo que cai do dia do bloqueio até a véspera do
-  # desbloqueio, nem depois do desbloqueio. O ciclo devido antes fica como está (não se estorna).
-  # -> os dias do último bloqueio (calendário de São Paulo), se ele toca o mês.
-  def bloqueio_da_cotacao(ultima)
-    return unless ultima.agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO && ultima.account
+  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra o ciclo que cai do dia de um bloqueio até a véspera do
+  # desbloqueio (frase do Rodrigo: "(a). sim para as duas..."). O ciclo devido antes fica como está (não se estorna).
+  # -> os dias de cada bloqueio que toca o mês (calendário de São Paulo).
+  def bloqueios_da_cotacao(ultima)
+    return [] unless ultima.agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO && ultima.account
 
-    comeco, fim_do_bloqueio = Autonomia::Insurance::Config.periodo_bloqueado(ultima.account)
-    return if comeco.nil?
-
-    dias = dia_em_sao_paulo(comeco)...(fim_do_bloqueio && dia_em_sao_paulo(fim_do_bloqueio))
-    dias if dias.overlaps?(inicio..fim)
+    Autonomia::Insurance::Config.periodos_bloqueados(ultima.account)
+                                .map { |comeco, ate| dia_em_sao_paulo(comeco)...(ate && dia_em_sao_paulo(ate)) }
+                                .select { |dias| dias.overlaps?(inicio..fim) }
   end
 
   def dia_em_sao_paulo(momento)
