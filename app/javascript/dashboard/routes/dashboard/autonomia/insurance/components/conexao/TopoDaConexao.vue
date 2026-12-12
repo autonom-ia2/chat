@@ -1,13 +1,16 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
+import AjudaDaCotacao from './AjudaDaCotacao.vue';
+import DestaqueDaFalha from './DestaqueDaFalha.vue';
 import SenhaNova from './SenhaNova.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
-import { usePedirAjuda } from './usePedirAjuda';
+import { useFalhaDaConexao } from './useFalhaDaConexao';
+import { useTrocaASenha } from './useTrocaASenha';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
 import PassoSemProduto from './PassoSemProduto.vue';
 import AvisoDeRecusa from './AvisoDeRecusa.vue';
@@ -16,9 +19,10 @@ import AvisoDeRecusa from './AvisoDeRecusa.vue';
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
 // agente, escolher onde ele atende), o passo vem no destaque, com o botão que resolve. Quando a leitura falha, o
 // problema vem aqui, com "Abrir de novo" e, na segunda vez, o suporte.
-// Nas telas que este PR ainda não desenhou (`antiga`), o topo fica com a frase neutra da casca.
+// #3703 PR 3 e 5: nas falhas e em quem não pode conectar aqui, a frase, o selo e o destaque saem de useFalhaDaConexao.
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
 // Escolher o canal do agente é na página dele, que pede a permissão de agentes.
@@ -35,6 +39,32 @@ const {
 } = useConexaoDaCotacao();
 
 const tela = computed(() => telaPara(canManage.value));
+const { config: falha } = useFalhaDaConexao();
+// "Trocou a senha?" no Desconectar abre aqui a senha nova, com a conexão funcionando.
+const { aberta: senhaNovaAberta, pedidaPeloEndereco } = useTrocaASenha();
+// `?acao=senha` (o "Digitar a senha nova" da aba Agente): com a conexão de pé e quem pode trocar, a aba abre já no
+// campo da senha, nos estados que têm troca. Sem permissão ou sem troca no estado, o pedido é ignorado em silêncio.
+// O parâmetro sai do endereço depois de lido: recarregar a página não abre de novo.
+const TELAS_COM_SENHA = ['pronta', 'senha_recusada', 'recusado_sem_motivo'];
+// Lido quando a tela assenta (não carregando, nem a leitura que falhou, que ainda pode abrir de novo) ou quando o
+// endereço muda com a aba já aberta.
+watch(
+  [tela, () => route.query.acao],
+  ([agora]) => {
+    if (['carregando', 'nao_abriu'].includes(agora)) return;
+    if (route.query.acao !== 'senha') return;
+    if (canManage.value && TELAS_COM_SENHA.includes(agora)) {
+      pedidaPeloEndereco.value = true;
+      if (agora === 'pronta') senhaNovaAberta.value = true;
+    }
+    const { acao, ...resto } = route.query;
+    router.replace({ query: resto });
+  },
+  { immediate: true }
+);
+const senhaVoluntaria = computed(
+  () => tela.value === 'pronta' && senhaNovaAberta.value
+);
 // #3703 PR 4: a pronta com alerta. Recusa ou produto sem seguradora mudam o selo (o corpo diz o que fazer); nenhum
 // produto muda a frase e troca o passo pelo PassoSemProduto. Todas recusando: o topo não diz que o agente cota.
 const { comAlerta, semProduto, produtosQueCotam, cotaDeFato, recusaNoTopo } =
@@ -48,6 +78,7 @@ const nome = computed(
 const cotando = computed(() => situacaoDoAgente.value === 'cotando');
 
 const frase = computed(() => {
+  if (falha.value) return falha.value.frase;
   switch (tela.value) {
     case 'nao_abriu':
       return t(`${NS}.TOPO.NAO_ABRIU`);
@@ -83,19 +114,16 @@ const frase = computed(() => {
 });
 
 const linha = computed(() => {
+  if (falha.value?.linha) return falha.value.linha;
+  if (falha.value) return [conexao.value?.external_account_label];
   if (['primeira', 'senha_primeira'].includes(tela.value)) {
     return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
   }
-  // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão". Na `antiga` também: o topo
-  // fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
+  // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão".
   if (
-    [
-      'conectando',
-      'pronta',
-      'antiga',
-      'senha_recusada',
-      'conferindo_senha',
-    ].includes(tela.value)
+    ['conectando', 'pronta', 'senha_recusada', 'conferindo_senha'].includes(
+      tela.value
+    )
   ) {
     return [conexao.value?.external_account_label];
   }
@@ -103,6 +131,7 @@ const linha = computed(() => {
 });
 
 const selo = computed(() => {
+  if (falha.value) return falha.value.selo;
   if (tela.value === 'conectando') {
     return { texto: t(`${NS}.SELO.CONECTANDO`), tom: 'neutro' };
   }
@@ -125,9 +154,6 @@ const selo = computed(() => {
     ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
     : { texto: t(`${NS}.SELO.PRONTO`), tom: 'ok' };
 });
-
-// A saída de socorro é um botão de 44 px, não um link pequeno (o PR 3 troca pelo "Pedir ajuda" do Canais).
-const pedirAjuda = usePedirAjuda();
 
 // O passo que falta para o agente cotar, com a conexão pronta.
 const irParaOAgente = () =>
@@ -231,20 +257,25 @@ const senhaOk = computed(
             <p class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.NAO_ABRIU.DE_NOVO`) }}
             </p>
-            <AgenteBotao
-              data-pedir-ajuda
-              variante="contorno"
-              tamanho="lg"
-              @click="pedirAjuda"
-            >
-              {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </AgenteBotao>
+            <AjudaDaCotacao motivo="NAO_ABRIU" />
           </div>
         </div>
       </div>
     </template>
     <template v-else-if="tela === 'senha_recusada'" #destaque>
       <SenhaNova :agente="cotando ? nome : ''" />
+    </template>
+    <template v-else-if="falha" #destaque>
+      <DestaqueDaFalha />
+    </template>
+    <template v-else-if="senhaVoluntaria" #destaque>
+      <SenhaNova
+        data-senha-voluntaria
+        neutro
+        :titulo="t(`${NS}.FALHA.SENHA_NOVA.TITULO`)"
+        :texto="t(`${NS}.FALHA.SENHA_NOVA.TEXTO`)"
+        @cancelar="senhaNovaAberta = false"
+      />
     </template>
     <template v-else-if="tela === 'pronta' && semProduto" #destaque>
       <PassoSemProduto />

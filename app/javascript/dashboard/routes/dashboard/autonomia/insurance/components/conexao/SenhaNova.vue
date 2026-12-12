@@ -7,7 +7,8 @@ import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
 import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import { quando } from './quando';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
-import { usePedirAjuda } from './usePedirAjuda';
+import { useTrocaASenha } from './useTrocaASenha';
+import AjudaDaCotacao from './AjudaDaCotacao.vue';
 
 // #3703 PR 2 — o destaque do topo quando o Aggilizador parou de aceitar a senha de uma conexão que já cotava. Diz o
 // que aconteceu e desde quando, com o campo da senha nova já aberto: a resposta fica a um toque. Três níveis
@@ -16,12 +17,24 @@ import { usePedirAjuda } from './usePedirAjuda';
 const props = defineProps({
   // O nome do agente para "a {agente} volta a cotar"; vazio quando não há agente.
   agente: { type: String, default: '' },
+  // #3703 PR 3 e 5 — o mesmo formulário em outros dois caminhos: o Aggilizador recusou sem dizer que é a senha
+  // (`titulo`, `texto` e `botao` no lugar dos da senha recusada, com o suporte ao lado) e a troca a pedido, vinda do
+  // "Trocou a senha?" do Desconectar (`neutro`: azul, já aberto, e Cancelar fecha o destaque).
+  titulo: { type: String, default: '' },
+  texto: { type: String, default: '' },
+  botao: { type: String, default: '' },
+  fechado: { type: Boolean, default: false },
+  comAjuda: { type: Boolean, default: false },
+  neutro: { type: Boolean, default: false },
+  // Quando o pedido é digitar a mesma senha (o Aggilizador recusou sem dizer o motivo), o campo não é "senha nova".
+  rotuloDaSenha: { type: String, default: '' },
 });
+
+const emit = defineEmits(['cancelar']);
 
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const base = `senha-nova-${useId()}`;
-const pedirAjuda = usePedirAjuda();
 
 const {
   nivelDaSenha,
@@ -34,10 +47,11 @@ const {
   usuarioMostrado,
   trocarSenha,
 } = useConexaoDaCotacao();
+const { pedidaPeloEndereco } = useTrocaASenha();
 
 const terceira = computed(() => nivelDaSenha.value === 'terceira');
 // Aberto já na recusa: quem chega aqui quer digitar a senha nova. Na 3ª, fechado até "Já testei no Aggilizador".
-const aberto = ref(!terceira.value);
+const aberto = ref(!terceira.value && !props.fechado);
 
 const senha = ref('');
 const usuario = ref('');
@@ -69,8 +83,26 @@ const focar = async alvo => {
 
 // Voltou de uma recusa desta visita (o "Conferindo" deu lugar a esta tela): o foco vai para o título, que diz o que
 // houve. No campo, não: no celular o teclado subiria por cima do aviso.
+// A troca pelo endereço (`?acao=senha`) abre já no campo: a pessoa veio digitar a senha. Na 3ª recusa o formulário
+// continua fechado até "Já testei" (decisão 10): o foco vai para o título, que explica. Vale ao montar e também com o
+// formulário já na tela (o endereço mudou com a aba aberta).
+const atenderPedidoDoEndereco = () => {
+  if (!pedidaPeloEndereco.value) return false;
+  pedidaPeloEndereco.value = false;
+  if (terceira.value) {
+    focar(tituloEl);
+  } else {
+    aberto.value = true;
+    focar(campoSenha);
+  }
+  return true;
+};
+watch(pedidaPeloEndereco, atenderPedidoDoEndereco);
 onMounted(() => {
-  if (recusadasNaVisita.value > 0) focar(tituloEl);
+  if (atenderPedidoDoEndereco()) return;
+  // A troca a pedido do Desconectar abre já no campo.
+  if (props.neutro) focar(campoSenha);
+  else if (recusadasNaVisita.value > 0) focar(tituloEl);
 });
 // Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".
 watch(recusas, () => {
@@ -90,7 +122,7 @@ const titulo = computed(() => {
       ? t(`${NS}.SENHA.LIBERADO.TITULO`)
       : t(`${NS}.SENHA.TERCEIRA.TITULO`);
   if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.TITULO`);
-  return t(`${NS}.SENHA.MUDOU.TITULO`);
+  return props.titulo || t(`${NS}.SENHA.MUDOU.TITULO`);
 });
 
 const texto = computed(() => {
@@ -99,6 +131,7 @@ const texto = computed(() => {
       ? t(`${NS}.SENHA.LIBERADO.TEXTO`)
       : t(`${NS}.SENHA.TERCEIRA.TEXTO`);
   if (nivelDaSenha.value === 'de_novo') return t(`${NS}.SENHA.DE_NOVO.TEXTO`);
+  if (props.texto) return props.texto;
   const mudou = props.agente
     ? t(`${NS}.SENHA.MUDOU.TEXTO`, { agente: props.agente })
     : t(`${NS}.SENHA.MUDOU.TEXTO_SEM_AGENTE`);
@@ -115,6 +148,10 @@ const abrir = () => {
   focar(campoSenha);
 };
 const cancelar = () => {
+  if (props.neutro) {
+    emit('cancelar');
+    return;
+  }
   aberto.value = false;
   senha.value = '';
   usuario.value = '';
@@ -172,7 +209,10 @@ const CAMPO = CLASSE_DO_CAMPO;
   >
     <span
       aria-hidden="true"
-      class="flex items-center justify-center rounded-xl shrink-0 size-10 bg-n-ruby-3 text-n-ruby-11"
+      class="flex items-center justify-center rounded-xl shrink-0 size-10"
+      :class="
+        neutro ? 'bg-n-blue-3 text-n-blue-11' : 'bg-n-ruby-3 text-n-ruby-11'
+      "
     >
       <span class="i-lucide-key-round size-5" />
     </span>
@@ -205,19 +245,20 @@ const CAMPO = CLASSE_DO_CAMPO;
             {{ t(`${NS}.SENHA.FORM.ERRO.TEXTO`) }}
           </p>
           <!-- Na 2ª vez, o suporte como link: o botão principal continua à vista no celular. -->
-          <button
+          <AjudaDaCotacao
             v-if="enviosFalhos > 1"
-            type="button"
             data-erro-de-novo
-            data-pedir-ajuda
-            class="p-0 text-sm font-medium text-left bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="pedirAjuda"
-          >
-            {{ t(`${NS}.FORM.ERRO.AJUDA`) }}
-          </button>
+            motivo="NAO_CONECTOU"
+            variante="link"
+            :rotulo="t(`${NS}.FORM.ERRO.AJUDA`)"
+          />
         </div>
       </div>
-      <p v-else role="alert" class="m-0 text-sm text-n-slate-11">
+      <p
+        v-else
+        :role="neutro ? undefined : 'alert'"
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{ texto }}
       </p>
 
@@ -301,7 +342,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             :for="`${base}-senha`"
             class="text-sm font-medium text-n-slate-12"
           >
-            {{ t(`${NS}.SENHA.FORM.SENHA`) }}
+            {{ rotuloDaSenha || t(`${NS}.SENHA.FORM.SENHA`) }}
           </label>
           <div class="relative">
             <input
@@ -402,18 +443,13 @@ const CAMPO = CLASSE_DO_CAMPO;
           {{
             terceira
               ? t(`${NS}.SENHA.TERCEIRA.BOTAO`)
-              : t(`${NS}.SENHA.MUDOU.BOTAO`)
+              : botao || t(`${NS}.SENHA.MUDOU.BOTAO`)
           }}
         </AgenteBotao>
-        <AgenteBotao
-          v-if="terceira"
-          data-pedir-ajuda
-          variante="contorno"
-          tamanho="lg"
-          @click="pedirAjuda"
-        >
-          {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-        </AgenteBotao>
+        <AjudaDaCotacao
+          v-if="terceira || comAjuda"
+          :motivo="terceira ? 'SENHA' : 'RECUSADO'"
+        />
       </div>
     </div>
   </div>

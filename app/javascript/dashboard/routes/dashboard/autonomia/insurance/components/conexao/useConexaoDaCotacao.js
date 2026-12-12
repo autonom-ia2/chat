@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { createSharedComposable } from '@vueuse/core';
+import { createSharedComposable, useNow } from '@vueuse/core';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import {
   CONNECTION_STATES,
@@ -8,20 +8,23 @@ import {
   isTransientState,
 } from '../../insuranceContract';
 import { usuarioCurto } from './usuarioCurto';
+import { telaDaFalha } from './telaDaFalha';
 
 // #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
 // e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
 // Cotação (GET /quote_agent), porque o topo fala do objetivo: o agente cotando para o cliente, não só a conexão.
 //
 // `tela` diz o que a aba mostra. A CAUSA DECIDE ANTES DO STATUS (achado do Codex r3): `failure.cause` chega com
-// `actor: broker` tanto para senha recusada quanto para vagas ocupadas, e cada uma tem a sua tela. Neste PR, qualquer
-// conexão com falha registrada cai em `antiga`; as telas de cada causa chegam nos PRs 2 a 5 da #3703.
+// `actor: broker` tanto para senha recusada quanto para vagas ocupadas, e cada uma tem a sua tela. As falhas, quem só vê
+// e a conta sem cofre saem de `telaDaFalha` (PR 3 e 5), com a lista das telas lá.
 //   carregando — ainda lendo;
 //   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
 //   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
 //   pronta     — pronta e sem falha, com ou sem alerta nos produtos (PR 4); inclui "lendo os produtos de novo";
-//   antiga     — os demais (senha, vagas, Aggilizador fora, quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
+//   (falhas)   — #3703 PR 3 e 5: cada falha, quem só vê e a conta sem cofre têm a sua tela (telaDaFalha.js);
+//   Não há saída para a aba antiga ("Não quero tela antiga", Rodrigo, 12/12): um status que nenhuma tela conhece cai
+//   em `algo_travou`, a falha genérica, com o suporte e os detalhes.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -60,6 +63,9 @@ function useConexao() {
   const agenteFalhou = ref(false);
   // Conectar e "Conferir agora": o pedido em andamento e o que não deu certo nele.
   const enviando = ref(false);
+  // #3703 PR 3 e 5 — "Já liberei, tentar agora" e "Desconectar" em voo: um de cada vez, e a releitura das telas de
+  // espera não aplica um estado velho por cima da resposta deles.
+  const ocupado = ref(false);
   const erroAoConectar = ref(false);
   const conferirFalhou = ref(false);
   // #3703 PR 2 — a troca da senha nesta visita: em andamento, recusada pelo Aggilizador ou aceita. A contagem que
@@ -137,6 +143,24 @@ function useConexao() {
       }
       if (minha === geracao) acompanhar(consulta + 1);
     }, espera);
+  };
+
+  // #3703 PR 3 — as telas de falha que esperam o servidor (a conexão volta sozinha, a equipe conserta, quem cuida
+  // troca a senha) releem a conexão de tempos em tempos: quando ela volta, a tela muda sozinha. Sem resposta, fica a
+  // tela de antes, e a próxima volta tenta de novo.
+  const reler = async () => {
+    if (enviando.value || ocupado.value || trocandoSenha.value) return;
+    const minha = geracao;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.getConnection();
+      if (minha !== geracao || enviando.value || ocupado.value) return;
+      // eslint-disable-next-line no-use-before-define
+      trocar(data.payload);
+      // eslint-disable-next-line no-use-before-define
+      retomar();
+    } catch (e) {
+      // fica a tela de antes
+    }
   };
 
   // O agente não segura a tela: se ele não vier, a tela fala só da conexão.
@@ -255,9 +279,8 @@ function useConexao() {
     }
   };
 
-  // A aba antiga (telas que este PR ainda não desenhou) mexeu na conexão: a moldura nova passa a ler o mesmo estado,
-  // e a tela troca sozinha quando o problema se resolve lá. Enquanto ela está na tela, o acompanhamento é dela (o
-  // polling de sempre); quando a tela nova volta, quem acompanha é esta (`retomar`, no corpo).
+  // Uma ação fora do formulário (o "Já liberei", o reler a cada minuto) trouxe a conexão nova: a tela passa a ler o
+  // mesmo estado, e quem acompanha a partir daí é `retomar`.
   const trocar = payload => {
     if (!payload) return;
     pararAcompanhamento();
@@ -271,7 +294,6 @@ function useConexao() {
 
   const status = computed(() => conexao.value.status);
   const falha = computed(() => conexao.value.failure ?? null);
-  const temFalha = computed(() => Boolean(falha.value?.cause));
 
   // O Aggilizador recusou a senha da corretora. Só esta causa leva às telas de senha: `actor: broker` também chega
   // para as vagas ocupadas, que não são senha (achado do Codex r3).
@@ -338,6 +360,9 @@ function useConexao() {
       Boolean(conexao.value.last_capability_scan_at)
   );
 
+  // Os prazos das falhas (pedir ajuda depois de 2 horas, a sessão que caiu há mais de 90 minutos) mudam a tela sozinhos.
+  const agora = useNow({ interval: 60000 });
+
   const podeConectarAqui = podeGerenciar =>
     podeGerenciar && conexao.value.encryption_available === true;
 
@@ -352,15 +377,20 @@ function useConexao() {
     if (senhaRecusada.value && podeConectarAqui(podeGerenciar)) {
       return nuncaLida.value ? 'senha_primeira' : 'senha_recusada';
     }
-    if (temFalha.value) return 'antiga';
-    if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
-      return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
-    }
+    // #3703 PR 3 e 5 — as falhas, quem só vê e a conta sem cofre (telaDaFalha.js). Nenhuma cai na aba antiga.
+    const daFalha = telaDaFalha({
+      conexao: conexao.value,
+      podeGerenciar,
+      podeConectar: podeConectarAqui(podeGerenciar),
+      agora: agora.value.getTime(),
+    });
+    if (daFalha) return daFalha;
+    if (status.value === CONNECTION_STATES.NOT_CONFIGURED) return 'primeira';
     // Pronta com alerta nos produtos também é a tela nova (#3703 PR 4, useAlertasDaConexao).
     if (conferindo.value) return 'pronta';
     if (isTransientState(status.value)) return 'conectando';
     if (status.value === CONNECTION_STATES.READY) return 'pronta';
-    return 'antiga';
+    return 'algo_travou';
   };
 
   // O Agente de Cotação, na ordem do esboço: o agente nasce parado e sem canal, e o passo dele é escolher o canal.
@@ -382,6 +412,7 @@ function useConexao() {
     agente,
     agenteFalhou,
     enviando,
+    ocupado,
     erroAoConectar,
     conferirFalhou,
     erroAoTrocar,
@@ -399,7 +430,9 @@ function useConexao() {
     conferindo,
     situacaoDoAgente,
     telaPara,
+    agora,
     carregar,
+    reler,
     conectar,
     trocarSenha,
     conferirAgora,

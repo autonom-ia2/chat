@@ -59,7 +59,8 @@ watch(
   () => {
     const destino = ROTA_DA_ABA[route.query.aba];
     if (telaNova.value && destino && route.name && route.name !== destino) {
-      router.replace({ name: destino, query: { aba: route.query.aba } });
+      // O resto do endereço vai junto: `?acao=senha` (#3703) abre a senha nova na aba.
+      router.replace({ name: destino, query: { ...route.query } });
     }
   },
   { immediate: true }

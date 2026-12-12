@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { defineComponent, h } from 'vue';
-import { mount, flushPromises } from '@vue/test-utils';
+import { defineComponent, h, reactive } from 'vue';
+import { config, mount, flushPromises } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import TopoDaConexao from './TopoDaConexao.vue';
 import CorpoDaConexao from './CorpoDaConexao.vue';
 import { quando } from './quando';
@@ -13,6 +14,8 @@ const api = vi.hoisted(() => ({
   getQuoteAgent: vi.fn(),
   connect: vi.fn(),
   rescan: vi.fn(),
+  reconnect: vi.fn(),
+  removeConnection: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
 
@@ -26,9 +29,11 @@ vi.mock('dashboard/composables/useCanManage', async () => {
 });
 
 const push = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
+const rota = vi.hoisted(() => ({ params: { accountId: '7' }, query: {} }));
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
-  useRoute: () => ({ params: { accountId: '7' } }),
+  useRouter: () => ({ push, replace }),
+  useRoute: () => rota,
 }));
 
 const seguradoras = (n, extra = {}) =>
@@ -111,6 +116,45 @@ const lia = (extra = {}) => ({
   ...extra,
 });
 
+// #3703 PR 3 — o "Pedir ajuda" lê o e-mail do suporte da instalação, e o recado a quem cuida lê os administradores.
+// Sem e-mail na instalação, o "Pedir ajuda" leva à Central de Ajuda; com e-mail, abre o e-mail pronto. O recado a
+// quem cuida lê os administradores da conta.
+const abrirEmail = vi.hoisted(() => vi.fn());
+const copiarTexto = vi.hoisted(() => vi.fn());
+vi.mock('shared/helpers/clipboard', () => ({
+  copyTextToClipboard: copiarTexto,
+}));
+vi.mock(
+  'dashboard/routes/dashboard/settings/inbox/canais/adicionar/abrirEmail',
+  () => ({ abrirEmail })
+);
+const loja = createStore({
+  state: { email: '', pessoas: [] },
+  getters: {
+    'globalConfig/get': state => ({
+      whatsappConnectionHelpEmail: state.email,
+    }),
+    'agents/getAgents': state => state.pessoas,
+    getCurrentUser: () => ({ id: 1, name: 'Ana' }),
+    'accounts/getAccount': () => () => ({ name: 'Corretora Exemplo' }),
+  },
+  actions: { 'agents/get': () => {} },
+});
+config.global.plugins = [...config.global.plugins, loja];
+// A confirmação do Desconectar abre num diálogo teleportado: aqui fica no lugar, para a spec achar.
+config.global.stubs = {
+  ...config.global.stubs,
+  TeleportWithDirection: { template: '<div><slot /></div>' },
+};
+
+// O jsdom não tem o <dialog> modal: abrir e fechar só mudam o `open`.
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
+
 const AbaAntiga = defineComponent({
   name: 'AbaAntiga',
   template: '<div data-aba-antiga />',
@@ -121,8 +165,9 @@ const Pagina = defineComponent({
 });
 
 let wrapper;
-const montar = async () => {
+const montar = async (opcoes = {}) => {
   wrapper = mount(Pagina, {
+    ...opcoes,
     global: {
       stubs: {
         RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
@@ -139,6 +184,9 @@ const frase = () => wrapper.get('[data-titulo-da-tela]').text();
 describe('Conexão com o Aggilizador no desenho novo', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
+    loja.state.email = '';
+    loja.state.pessoas = [];
     permissoes.insurance_manage = true;
     permissoes.autonomia_manage = true;
     api.getConnection.mockResolvedValue({ data: { payload: pronta() } });
@@ -273,7 +321,54 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
   });
 
-  it('a causa decide antes do status: vagas ocupadas (também da corretora) ficam na aba antiga até o PR 3', async () => {
+  it('a causa decide antes do status: vagas ocupadas é a tela das vagas, com "Já liberei, tentar agora"', async () => {
+    const semVaga = pronta({
+      status: 'auth_required',
+      failure: { cause: 'sessions_full', actor: 'broker' },
+      fora_desde: '2026-12-11T12:00:00Z',
+    });
+    api.getConnection.mockResolvedValue({ data: { payload: semVaga } });
+    api.reconnect.mockResolvedValueOnce({ data: { payload: semVaga } });
+    await montar();
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PAROU');
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe('mal');
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.VAGAS.TITULO'
+    );
+    // A lista que a corretora tem fica, parada, e "Sua conexão" diz o que houve.
+    expect(wrapper.get('[data-corpo-pronta]').attributes('data-parado')).toBe(
+      'sim'
+    );
+    expect(
+      wrapper.get('[data-estado-da-conexao]').attributes('data-estado')
+    ).toBe('vagas');
+
+    // Ainda sem vaga: a tela diz que continua sem vaga, sem trocar de tela.
+    await wrapper.get('[data-tentar-agora]').trigger('click');
+    await flushPromises();
+    expect(api.reconnect).toHaveBeenCalledTimes(1);
+    expect(
+      wrapper.get('[data-resultado-da-tentativa]').attributes('data-resultado')
+    ).toBe('AINDA');
+
+    // Liberou: volta a cotar.
+    api.reconnect.mockResolvedValueOnce({ data: { payload: pronta() } });
+    await wrapper.get('[data-tentar-agora]').trigger('click');
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    expect(wrapper.find('[data-destaque-da-falha]').exists()).toBe(false);
+  });
+
+  it('vagas, quem só vê: o recado pronto para quem cuida, que é quem administra a conta', async () => {
+    permissoes.insurance_manage = false;
+    // Ana (quem olha a tela) também administra, mas não aparece como quem resolve: o recado iria para ela mesma.
+    loja.state.pessoas = [
+      { id: 1, name: 'Ana', role: 'administrator' },
+      { id: 2, name: 'Bruno', role: 'administrator' },
+      { id: 3, name: 'Carla', role: 'agent' },
+    ];
     api.getConnection.mockResolvedValue({
       data: {
         payload: pronta({
@@ -284,9 +379,43 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     });
     await montar();
 
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-    expect(frase()).toBe('INSURANCE.CASCA.CONEXAO_FRASE');
-    expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
+    expect(wrapper.find('[data-tentar-agora]').exists()).toBe(false);
+    expect(wrapper.find('[data-recado-para-quem-cuida]').exists()).toBe(true);
+    // Há um administrador: o texto o nomeia (a chave QUEM.TEXTO), em vez de "quem cuida da conta".
+    expect(wrapper.get('[data-quem-cuida]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.QUEM.TEXTO'
+    );
+    expect(wrapper.get('[data-quem-cuida]').text()).not.toContain('NINGUEM');
+
+    // Só a própria Ana administra: ninguém sobra para mandar o recado, e a tela diz isso em vez de mandar para ela.
+    wrapper.unmount();
+    loja.state.pessoas = [{ id: 1, name: 'Ana', role: 'administrator' }];
+    await montar();
+    expect(wrapper.get('[data-quem-cuida]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.QUEM.NINGUEM'
+    );
+    expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
+  });
+
+  it('falha sem a lista parada (sem cofre): a recusa antiga de seguradora não aparece junto da falha', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: pronta({
+          status: 'auth_required',
+          failure: { cause: 'credential_rejected', actor: 'broker' },
+          encryption_available: false,
+          insurers_pending_auth: {
+            codes: ['sancor'],
+            names: ['Sancor'],
+            observed_at: '2026-12-09T22:34:00Z',
+          },
+        }),
+      },
+    });
+    await montar();
+
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.SEM_COFRE');
+    expect(wrapper.find('[data-recusa]').exists()).toBe(false);
   });
 
   it('seguradora recusou numa cotação: a tela nova mostra quem, onde arrumar e que o agente segue cotando', async () => {
@@ -640,26 +769,6 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-passo-botao]').exists()).toBe(true);
   });
 
-  it('a aba antiga resolve o problema: a moldura nova passa a mostrar a tela nova', async () => {
-    api.getConnection.mockResolvedValue({
-      data: {
-        payload: pronta({
-          status: 'offline',
-          failure: { cause: 'portal_timeout' },
-        }),
-      },
-    });
-    await montar();
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-
-    wrapper.findComponent(AbaAntiga).vm.$emit('mudou', pronta());
-    await flushPromises();
-
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
-    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
-    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
-  });
-
   it('primeira vez: o formulário e o que acontece depois; sem os dois campos, aponta o que falta e não envia', async () => {
     api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
     await montar();
@@ -732,19 +841,41 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
     expect(wrapper.find('[data-erro-de-novo]').exists()).toBe(true);
   });
 
-  it('primeira vez, quem só vê ou sem cofre: a aba antiga cuida (PR 5)', async () => {
+  it('primeira vez, quem só vê: o recado para quem cuida, sem formulário', async () => {
     permissoes.insurance_manage = false;
     api.getConnection.mockResolvedValue({ data: { payload: nuncaConectou() } });
     await montar();
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-    wrapper.unmount();
 
-    permissoes.insurance_manage = true;
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.SO_VE_PRIMEIRA');
+    expect(wrapper.find('[data-recado-para-quem-cuida]').exists()).toBe(true);
+    expect(wrapper.find('[data-form-primeira]').exists()).toBe(false);
+    expect(wrapper.find('[data-corpo-pronta]').exists()).toBe(false);
+    // Ninguém cuida na lista: o recado vai para "quem cuida da conta".
+    expect(wrapper.get('[data-quem-cuida]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.QUEM.NINGUEM'
+    );
+  });
+
+  it('primeira vez sem cofre de senhas: nada de formulário, o suporte com o e-mail pronto', async () => {
+    loja.state.email = 'suporte@exemplo.com';
     api.getConnection.mockResolvedValue({
       data: { payload: nuncaConectou({ encryption_available: false }) },
     });
     await montar();
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.SEM_COFRE');
+    expect(wrapper.find('[data-form-primeira]').exists()).toBe(false);
+    expect(wrapper.get('[data-rodape-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SUPORTE.RODAPE_EMAIL'
+    );
+    await wrapper.get('[data-pedir-ajuda]').trigger('click');
+    expect(abrirEmail).toHaveBeenCalledTimes(1);
+    const email = decodeURIComponent(abrirEmail.mock.calls[0][0]);
+    expect(email).toContain('mailto:suporte@exemplo.com');
+    expect(email).toContain('INSURANCE.CONEXAO_NOVA.FALHA.AJUDA.SITUACAO');
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('conectando: o 1º passo é "Preparando" antes do login, e a tela acompanha até ficar pronta', async () => {
@@ -888,6 +1019,9 @@ const recusada = (extra = {}) =>
 describe('Conexão: o Aggilizador recusou a senha', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rota.query = {};
+    loja.state.email = '';
+    loja.state.pessoas = [];
     permissoes.insurance_manage = true;
     permissoes.autonomia_manage = true;
     api.getConnection.mockResolvedValue({ data: { payload: recusada() } });
@@ -1446,11 +1580,389 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     });
   });
 
-  it('quem só vê: a aba antiga cuida (PR 5)', async () => {
+  it('quem só vê: o recado para quem cuida trocar a senha, com a lista parada', async () => {
     permissoes.insurance_manage = false;
     await montar();
 
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SENHA_SO_VE.TITULO'
+    );
+    expect(wrapper.find('[data-recado-para-quem-cuida]').exists()).toBe(true);
+    expect(wrapper.get('[data-corpo-pronta]').attributes('data-parado')).toBe(
+      'sim'
+    );
+    expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
+  });
+});
+
+describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', () => {
+  const haHoras = horas =>
+    new Date(Date.now() - horas * 60 * 60 * 1000).toISOString();
+  const com = extra => ({ data: { payload: pronta(extra) } });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rota.query = {};
+    loja.state.email = '';
+    loja.state.pessoas = [];
+    permissoes.insurance_manage = true;
+    permissoes.autonomia_manage = true;
+    api.getConnection.mockResolvedValue(com());
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: lia() } });
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+  });
+
+  it('nenhuma falha cai na aba antiga', async () => {
+    const falhas = [
+      { status: 'offline', failure: { cause: 'portal_timeout' } },
+      { status: 'degraded', failure: { cause: 'session_lost' } },
+      {
+        status: 'degraded',
+        failure: { cause: 'misconfigured', actor: 'autonomia' },
+      },
+      { status: 'human_required' },
+      { status: 'auth_required' },
+      { status: 'degraded' },
+      // Um status que o servidor ainda vai criar: a falha genérica, com o suporte, nunca a aba antiga.
+      { status: 'status_que_nao_existe_ainda' },
+    ];
+    // Uma montagem por vez: a conexão é compartilhada pela página inteira.
+    // eslint-disable-next-line no-restricted-syntax
+    for (const falha of falhas) {
+      api.getConnection.mockResolvedValue(com(falha));
+      // eslint-disable-next-line no-await-in-loop
+      await montar();
+      expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+      expect(wrapper.find('[data-destaque-da-falha]').exists()).toBe(true);
+      expect(wrapper.find('[data-detalhes-para-o-suporte]').exists()).toBe(
+        true
+      );
+      wrapper.unmount();
+    }
+    wrapper = null;
+  });
+
+  it('Aggilizador fora há pouco: "volta sozinha", sem botão; passadas 2 horas, o suporte como passo principal', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(1),
+      })
+    );
+    await montar();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.VOLTA');
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.AGGER_FORA.TITULO'
+    );
+    expect(
+      wrapper.find('[data-destaque-da-falha] [data-pedir-ajuda]').exists()
+    ).toBe(false);
+    wrapper.unmount();
+
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(3),
+      })
+    );
+    await montar();
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DEMORANDO.TITULO'
+    );
+    expect(
+      wrapper.find('[data-destaque-da-falha] [data-pedir-ajuda]').exists()
+    ).toBe(true);
+  });
+
+  it('causa nossa: sem o aviso automático, o suporte é o passo; com a equipe avisada, a tela diz que já está com ela', async () => {
+    const nossa = extra =>
+      com({
+        status: 'degraded',
+        failure: { cause: 'integration_outdated', actor: 'autonomia' },
+        fora_desde: haHoras(1),
+        ...extra,
+      });
+    api.getConnection.mockResolvedValue(nossa());
+    await montar();
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SUPORTE.TITULO'
+    );
+    expect(wrapper.get('[data-rodape-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SUPORTE.RODAPE_CENTRAL'
+    );
+    await wrapper
+      .get('[data-destaque-da-falha] [data-pedir-ajuda]')
+      .trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'central_de_ajuda',
+      params: { accountId: '7' },
+    });
+    wrapper.unmount();
+
+    api.getConnection.mockResolvedValue(nossa({ equipe_avisada: true }));
+    await montar();
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SUPORTE.AVISADA_TITULO'
+    );
+    expect(
+      wrapper.get('[data-estado-da-conexao]').attributes('data-estado')
+    ).toBe('conserto_nosso');
+  });
+
+  it('recusou sem motivo: o formulário fechado, com "Digitar o acesso de novo" e o suporte ao lado', async () => {
+    api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
+    await montar();
+    expect(wrapper.get('[data-senha-recusada]').attributes('data-aberto')).toBe(
+      'nao'
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+    await wrapper.get('[data-digitar-senha]').trigger('click');
+    expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+  });
+
+  it('tela de espera: a conexão é relida a cada minuto e, quando volta, a tela muda sozinha', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(1),
+      })
+    );
+    await montar();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.VOLTA');
+
+    api.getConnection.mockResolvedValue(com());
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    vi.useRealTimers();
+  });
+
+  it('"Já liberei" na primeira conexão: entrou, e a leitura dos produtos começa na hora', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'auth_required',
+        failure: { cause: 'sessions_full', actor: 'broker' },
+        last_capability_scan_at: null,
+        capabilities: [],
+      })
+    );
+    api.reconnect.mockResolvedValue(
+      com({ last_capability_scan_at: null, capabilities: [] })
+    );
+    api.rescan.mockResolvedValue(
+      com({
+        status: 'discovering',
+        last_capability_scan_at: null,
+        capabilities: [],
+      })
+    );
+    await montar();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.FALTA_VAGA');
+
+    await wrapper.get('[data-tentar-agora]').trigger('click');
+    await flushPromises();
+    expect(api.rescan).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-corpo-conectando]').exists()).toBe(true);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+  });
+
+  it('desconectar pede confirmação, diz o que se perde e, confirmado, volta à primeira vez', async () => {
+    api.removeConnection.mockResolvedValue({
+      data: { payload: nuncaConectou() },
+    });
+    await montar();
+
+    await wrapper.get('[data-abrir-desconectar]').trigger('click');
+    await flushPromises();
+    const dialogo = wrapper.get('[data-dialogo-desconectar]');
+    expect(dialogo.find('[data-trocou-a-senha]').exists()).toBe(true);
+    expect(dialogo.text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DESCONECTAR.CARTEIRA'
+    );
+    expect(api.removeConnection).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-confirmar-desconectar]').trigger('click');
+    await flushPromises();
+    expect(api.removeConnection).toHaveBeenCalledTimes(1);
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRIMEIRA');
+    expect(wrapper.find('[data-form-primeira]').exists()).toBe(true);
+  });
+
+  it('desconectar sem resposta: nada muda e a tela diz que a conexão continua', async () => {
+    api.removeConnection.mockRejectedValue(new Error('rede'));
+    await montar();
+    await wrapper.get('[data-abrir-desconectar]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-confirmar-desconectar]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-erro-ao-desconectar]').exists()).toBe(true);
+    expect(wrapper.find('[data-corpo-pronta]').exists()).toBe(true);
+  });
+
+  it('"Trocou a senha?" no Desconectar abre a senha nova no topo, sem desconectar', async () => {
+    await montar();
+    await wrapper.get('[data-abrir-desconectar]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-digitar-senha-nova]').trigger('click');
+    await flushPromises();
+
+    expect(api.removeConnection).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-senha-voluntaria]').exists()).toBe(true);
+    expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+
+    await wrapper.get('[data-cancelar-senha]').trigger('click');
+    expect(wrapper.find('[data-senha-voluntaria]').exists()).toBe(false);
+  });
+
+  it('detalhes para o suporte: fechados, com as camadas e o código do problema', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'degraded',
+        failure: { cause: 'session_lost', actor: 'nobody' },
+        fora_desde: haHoras(1),
+        layers: { runtime: 'ok', platform_auth: 'failed', risk: 'qualquer' },
+      })
+    );
+    await montar();
+    const detalhes = wrapper.get('[data-detalhes-para-o-suporte]');
+    expect(detalhes.element.open).toBe(false);
+    expect(detalhes.findAll('[data-camada]')).toHaveLength(6);
+    expect(detalhes.get('[data-codigos-do-suporte]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.PROBLEMA'
+    );
+  });
+
+  it('detalhes para o suporte: "Copiar os detalhes" leva as linhas e os códigos; sem cópia, diz o outro jeito', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'degraded',
+        failure: { cause: 'session_lost', actor: 'nobody' },
+        fora_desde: haHoras(1),
+      })
+    );
+    await montar();
+    await wrapper.get('[data-copiar-detalhes]').trigger('click');
+    await flushPromises();
+    const copiado = copiarTexto.mock.calls[0][0];
+    expect(copiado).toContain('INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.RUNTIME');
+    expect(copiado).toContain('INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.PROBLEMA');
+    expect(wrapper.get('[data-detalhes-copiados]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.COPIADO'
+    );
+
+    copiarTexto.mockRejectedValueOnce(new Error('bloqueado'));
+    await wrapper.get('[data-copiar-detalhes]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-detalhes-copiados]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.NAO_COPIOU'
+    );
+  });
+
+  it('primeira conexão com o Aggilizador fora: selo "Conectando" e a linha diz a última tentativa', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(3),
+        last_capability_scan_at: null,
+        last_healthcheck_at: haHoras(0.1),
+      })
+    );
+    await montar();
+    expect(wrapper.get('[data-topo-selo]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SELO.CONECTANDO'
+    );
+    expect(wrapper.get('[data-estado-da-conexao]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.ESTADO.TENTOU'
+    );
+  });
+
+  it('quem só vê: sem Desconectar, com os detalhes', async () => {
+    permissoes.insurance_manage = false;
+    await montar();
+    expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
+    expect(wrapper.find('[data-detalhes-para-o-suporte]').exists()).toBe(true);
+  });
+
+  describe('?acao=senha (o "Digitar a senha nova" da aba Agente)', () => {
+    it('conexão pronta: abre a senha nova já no campo e tira o parâmetro do endereço', async () => {
+      rota.query = { aba: 'conexao', acao: 'senha' };
+      await montar({ attachTo: document.body });
+
+      expect(wrapper.find('[data-senha-voluntaria]').exists()).toBe(true);
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+      // O foco está no campo da senha: a pessoa digita sem tocar em nada.
+      expect(document.activeElement?.type).toBe('password');
+      expect(replace).toHaveBeenCalledWith({ query: { aba: 'conexao' } });
+      wrapper.unmount();
+    });
+
+    it('recusou sem motivo, com a aba já aberta: o endereço com ?acao=senha abre o formulário', async () => {
+      api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
+      rota.query = reactive({});
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+
+      rota.query.acao = 'senha';
+      await flushPromises();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+    });
+
+    it('recusou sem motivo: o formulário, que começa fechado, já vem aberto', async () => {
+      rota.query = { acao: 'senha' };
+      api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
+      await montar();
+
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+      expect(wrapper.find('[data-digitar-senha]').exists()).toBe(false);
+    });
+
+    it('3ª recusa: o formulário continua fechado até "Já testei" (decisão 10)', async () => {
+      rota.query = { acao: 'senha' };
+      api.getConnection.mockResolvedValue(
+        com({
+          status: 'auth_required',
+          failure: { cause: 'credential_rejected', actor: 'broker' },
+          recusas_seguidas: 3,
+        })
+      );
+      await montar();
+
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+    });
+
+    it('quem só vê, ou estado sem troca de senha: ignora o parâmetro, sem erro', async () => {
+      rota.query = { acao: 'senha' };
+      permissoes.insurance_manage = false;
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+      expect(replace).toHaveBeenCalledWith({ query: {} });
+
+      wrapper.unmount();
+      replace.mockClear();
+      rota.query = { acao: 'senha' };
+      permissoes.insurance_manage = true;
+      api.getConnection.mockResolvedValue(
+        com({
+          status: 'offline',
+          failure: { cause: 'portal_unavailable', actor: 'nobody' },
+          fora_desde: haHoras(1),
+        })
+      );
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+      expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.VOLTA');
+    });
   });
 });
 

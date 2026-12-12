@@ -395,7 +395,8 @@
         },
         "SEGURADORAS": "{n} insurer | {n} insurers",
         "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
-        "PARADO": "The list stays paused until Aggilizador accepts the password."
+        "PARADO": "The list stays paused until Aggilizador accepts the password.",
+        "PARADO_CONEXAO": "The list stays paused until the connection is back."
       },
       "CONEXAO": {
         "TITULO": "Your connection",
@@ -470,6 +471,196 @@
           "TEXTO_USUARIO_GUARDADO": "The same one you just signed in with."
         },
         "AVISO_BLOQUEIO": "If Aggilizador rejects one more, we stop trying so it does not lock the brokerage out."
+      },
+      "FALHA": {
+        "TOPO": {
+          "VOLTA": "{agente} quotes again when Aggilizador is back",
+          "VOLTA_SEM_AGENTE": "The connection comes back when Aggilizador is back",
+          "VOLTA_CONEXAO": "{agente} quotes again when the connection is back",
+          "VOLTA_CONEXAO_SEM_AGENTE": "The Aggilizador connection is coming back",
+          "ESPERANDO_AGENTE": "{agente} starts quoting when Aggilizador answers",
+          "ESPERANDO": "The connection finishes when Aggilizador answers",
+          "FALTA_VAGA": "Aggilizador needs a free seat to finish connecting",
+          "SO_VE_PRIMEIRA": "Aggilizador isn't connected yet",
+          "SO_VE_PRIMEIRA_APOIO": "Without it, the Quote Agent can't quote.",
+          "SEM_COFRE": "Aggilizador can't be connected here yet"
+        },
+        "SELO": {
+          "ESPERANDO": "Waiting for Aggilizador",
+          "SUPORTE": "Needs support",
+          "COM_O_SUPORTE": "With support",
+          "ENTRANDO": "Signing in again",
+          "TENTANDO": "Trying again",
+          "SEM_CONEXAO": "Not connected"
+        },
+        "VAGAS": {
+          "TITULO": "All Aggilizador user seats are taken",
+          "TEXTO": "Each person signed in to Aggilizador takes a seat. Ask someone at the brokerage who isn't using it now to sign out of Aggilizador. Then tap I freed one, try now.",
+          "TENTAR": "I freed one, try now",
+          "TENTANDO": "Trying…",
+          "AINDA": "The seats are still taken. Check in Aggilizador that a seat was really freed and tap I freed one, try now again.",
+          "NAO_DEU": "Couldn't try right now. Nothing changed in the connection: tap I freed one, try now again in a moment.",
+          "SOZINHO": "If nobody does anything, we try again on our own in 60 to 90 minutes.",
+          "SO_VE": "For Quoting to come back, someone at the brokerage needs to sign out of Aggilizador.",
+          "RECADO": "Quoting stopped because all Aggilizador user seats are taken. Could you ask someone who isn't using Aggilizador right now to sign out of it, and then tap \"I freed one, try now\" in Quoting?"
+        },
+        "PRIMEIRA_FORA": {
+          "TITULO": "Aggilizador didn't answer right now",
+          "TEXTO": "We saved the username and password. When Aggilizador answers, the connection finishes on its own. You can leave this screen.",
+          "DEMORANDO": "It's been {n} hour. We keep trying on our own. If you need to connect soon, ask support for help. | It's been {n} hours. We keep trying on our own. If you need to connect soon, ask support for help.",
+          "RODAPE": "If the password is wrong, this screen will tell you."
+        },
+        "AGGER_FORA": {
+          "TITULO": "Aggilizador isn't answering",
+          "TEXTO": "It isn't your password and you don't need to do anything. We check again on our own every 30 minutes, and the connection comes back when Aggilizador answers again."
+        },
+        "DEMORANDO": {
+          "TITULO": "Aggilizador hasn't answered since {quando}",
+          "TEXTO": "It's been {n} hour. It isn't your password, and we keep trying on our own. If you need Quotes now, ask support for help. | It's been {n} hours. It isn't your password, and we keep trying on our own. If you need Quotes now, ask support for help.",
+          "RODAPE": "The problem is on Aggilizador's side. When it answers again, the connection comes back by itself."
+        },
+        "SESSAO": {
+          "TITULO": "The connection with Aggilizador dropped",
+          "TEXTO": "It isn't your password and you don't need to do anything. We sign in again on our own in 60 to 90 minutes.",
+          "PRAZO": "If the connection isn't back by {prazo}, ask support for help.",
+          "PRAZO_SEM_DATA": "If the connection isn't back in 90 minutes, ask support for help.",
+          "RODAPE": "Dropped {quando}."
+        },
+        "SESSAO_PASSOU": {
+          "TITULO": "The connection with Aggilizador didn't come back",
+          "TEXTO": "The 90 minutes are over and the connection didn't come back. It isn't your password. Ask support for help."
+        },
+        "SUPORTE": {
+          "TITULO": "Support needs to check this connection",
+          "TEXTO": "It's nothing you did. Support checks the connection and lets you know if anything is missing on your side.",
+          "RODAPE_EMAIL": "Opens a ready email with what happened. Just send it.",
+          "RODAPE_CENTRAL": "Opens the Help Center, where you talk to support.",
+          "AVISADA_TITULO": "The connection stopped because of a problem on our side",
+          "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. Once it's fixed, Quoting comes back on its own. If you need it sooner, talk to support.",
+          "AVISADA_RODAPE": "Since {quando}.",
+          "FALAR": "Talk to support"
+        },
+        "RECUSADO": {
+          "TITULO": "Aggilizador refused access and didn't say why",
+          "TEXTO": "It may be the password. First, sign in to Aggilizador itself with the brokerage password. Did it work? Type the same password here. It didn't? Whoever manages Aggilizador at the brokerage changes the password.",
+          "BOTAO": "Type the password again",
+          "SO_VE": "Aggilizador refused the brokerage access and didn't say why. It may be the password.",
+          "RECADO": "Quotes stopped because Aggilizador refused the brokerage access. Can you open Quotes and type the Aggilizador password again?"
+        },
+        "TRAVOU": {
+          "TITULO": "Something got stuck in the Aggilizador connection",
+          "TEXTO": "We try again on our own every 30 minutes.",
+          "PRAZO": "If the connection isn't back by {prazo}, ask support for help.",
+          "PRAZO_SEM_DATA": "If the connection isn't back in 2 hours, ask support for help.",
+          "PASSOU": "It's been more than 2 hours and the connection didn't come back. Ask support for help: we check the connection with Aggilizador."
+        },
+        "SENHA_SO_VE": {
+          "TITULO": "Aggilizador no longer accepts the brokerage password",
+          "TITULO_PRIMEIRA": "Aggilizador didn't accept the brokerage access",
+          "TEXTO": "Once the new password is in, Quoting starts working again on its own.",
+          "RECADO": "Quotes stopped because Aggilizador no longer accepts the brokerage password. Can you open Quotes and type the new password?",
+          "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?",
+          "TEXTO_PRIMEIRA": "Once the right username and password are in, Quoting starts working on its own."
+        },
+        "SO_VE_PRIMEIRA": {
+          "TITULO": "Only the person who manages Quotes can connect",
+          "RECADO": "Can you connect the brokerage's Aggilizador in Quotes? Just sign in with the Aggilizador user and password."
+        },
+        "SEM_COFRE": {
+          "TITULO": "A security setting is missing on our side",
+          "TEXTO": "Without it, the Aggilizador password can't be stored safely. Only our support can fix it: tap Ask support for help."
+        },
+        "ESTADO": {
+          "ESPERANDO": "Waiting for Aggilizador",
+          "NAO_RESPONDEU": "Aggilizador didn't answer {quando}.",
+          "DESDE": "Aggilizador hasn't answered since {quando}.",
+          "SEM_VAGA": "No free Aggilizador seat",
+          "TENTATIVA": "Last try {quando}.",
+          "ENTRANDO": "Signing in again",
+          "CAIU": "The connection dropped {quando}.",
+          "SUPORTE": "Needs support",
+          "COM_O_SUPORTE": "With support",
+          "DESDE_QUANDO": "Since {quando}.",
+          "RECUSADO": "Access refused",
+          "RECUSOU": "Aggilizador refused access {quando}.",
+          "TENTANDO": "Trying again",
+          "SEM_HORA": "We're keeping an eye on it.",
+          "TENTOU": "We tried again {quando}."
+        },
+        "QUEM": {
+          "TEXTO": "Whoever manages Quotes in your account is {nomes}.",
+          "OU": "{primeiros} or {ultimo}",
+          "OUTRA": "{nomes} or another account administrator",
+          "NINGUEM": "Whoever manages Quotes in your account is an account administrator.",
+          "MANDE": "Send this message:",
+          "COPIAR": "Copy the message",
+          "COPIADO": "Message copied. Paste it in a chat with {nome}.",
+          "COPIADO_SEM_NOME": "Message copied. Paste it in a chat with an account administrator.",
+          "NAO_COPIOU": "Couldn't copy. Select the message above and copy it."
+        },
+        "AJUDA": {
+          "ASSUNTO": "Help with the Quotes connection to Aggilizador in account {conta}",
+          "INTRO": "Hi! I need help with the Quotes connection to Aggilizador.",
+          "SITUACAO": "Connection status: {status}, code {codigo}",
+          "DESDE": "Since: {quando}",
+          "MOTIVO": {
+            "VAGAS": "all Aggilizador user seats are taken",
+            "PRIMEIRA_FORA": "Aggilizador didn't answer on the first connection",
+            "AGGER_FORA": "Aggilizador isn't answering",
+            "SESSAO": "the connection with Aggilizador dropped and didn't come back",
+            "SUPORTE": "the screen asks support to check the connection",
+            "RECUSADO": "Aggilizador refused access without saying why",
+            "TRAVOU": "something got stuck in the Aggilizador connection",
+            "SEM_COFRE": "the password vault needed to connect Aggilizador is missing",
+            "NAO_ABRIU": "the Quotes screen didn't open",
+            "NAO_CONECTOU": "I sent the Aggilizador access and the answer didn't come back",
+            "SENHA": "Aggilizador refused the last 3 passwords"
+          }
+        },
+        "DESCONECTAR": {
+          "LINK": "Disconnect Aggilizador",
+          "TITULO": "Disconnect Aggilizador?",
+          "TROCOU_TITULO": "Changed the Aggilizador password?",
+          "TROCOU_TEXTO": "No need to disconnect. Type the new password and you're done.",
+          "TROCOU_BOTAO": "Type the new password",
+          "SE": "If you disconnect:",
+          "PARA": "{agente} stops quoting;",
+          "PARA_SEM_AGENTE": "the Quote Agent can't quote;",
+          "CARTEIRA": "the insurance portfolio stops bringing new policies from Aggilizador (the ones already here stay);",
+          "SENHA": "the saved password is deleted. To come back, someone types the Aggilizador access again.",
+          "NAO": "Don't disconnect",
+          "SIM": "Disconnect and stop {agente}",
+          "SIM_SEM_AGENTE": "Disconnect Aggilizador",
+          "ERRO": "Couldn't disconnect right now. Nothing changed: the connection continues. Try again in a moment."
+        },
+        "SENHA_NOVA": {
+          "TITULO": "Type the new Aggilizador password",
+          "TEXTO": "Save the new password and we check it with Aggilizador right away."
+        },
+        "DETALHES": {
+          "TITULO": "Details for support",
+          "APOIO": "If support asks, it's here.",
+          "RUNTIME": "The platform service answers",
+          "PLATFORM_AUTH": "Aggilizador accepts the brokerage access",
+          "INSURER_AUTH": "Insurers accept the brokerage access",
+          "PRODUCT_SUPPORT": "The platform can quote the brokerage's products",
+          "RISK": "The insurer accepted the risk on the last quote",
+          "VALOR": {
+            "OK": "Yes",
+            "FAILED": "No",
+            "PENDING": "Waiting for access",
+            "UNKNOWN": "Not checked yet"
+          },
+          "ACEITO": "accepted {quando}",
+          "PRODUTOS": "Products read from Aggilizador",
+          "PRODUTOS_VALOR": "{n} · read {quando}",
+          "PROBLEMA": "Problem code: {codigo}",
+          "FORA": "Down since {quando}",
+          "CONEXAO": "Connection code: agger · account {conta}",
+          "COPIAR": "Copy the details",
+          "COPIADO": "Details copied. Paste them in your conversation with support.",
+          "NAO_COPIOU": "Couldn't copy. Take a picture of the screen and send it to support."
+        }
       }
     }
   }

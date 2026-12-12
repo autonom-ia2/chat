@@ -90,6 +90,14 @@ describe('InsurancePage', () => {
       name: 'autonomia_insurance_agent',
       query: { aba: 'agente' },
     });
+    // O resto do endereço vai junto: `?acao=senha` (#3703) chega à aba Conexão.
+    rota.query = { aba: 'conexao', acao: 'senha' };
+    rota.name = 'autonomia_insurance_agent';
+    mountPage('agent');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_connections',
+      query: { aba: 'conexao', acao: 'senha' },
+    });
     rota.query = {};
     delete rota.name;
     flags.ligadas = [];
