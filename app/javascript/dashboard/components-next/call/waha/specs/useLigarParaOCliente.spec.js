@@ -58,6 +58,7 @@ describe('o atendente liga para o cliente (#3509)', () => {
             ligacoes,
             aoFecharOAudio,
             aoEntrarNaLigacao,
+            temModelo: inboxId => inboxId === PEDIDO.inboxId,
           });
           return () => null;
         },
@@ -253,7 +254,35 @@ describe('o atendente liga para o cliente (#3509)', () => {
 
     expect(cartao()).toMatchObject({
       estado: ESTADOS.CAIXA_DESCONECTADA,
-      saida: { podeReconectar: false, quemReconecta: 'Ana, Bia' },
+      saida: { podeReconectar: false, quemReconecta: ['Ana', 'Bia'] },
+    });
+  });
+
+  it('Híbrido desconectado (#3748): o cartão sabe se a mensagem sai e se a caixa tem modelo', async () => {
+    LigacoesWahaAPI.ligar.mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          error: 'caixa_desconectada',
+          reconnect_via: 'hibrido',
+          ask_names: [],
+          hybrid: true,
+          messages_still_go: false,
+        },
+      },
+    });
+
+    await ligar();
+
+    expect(cartao()).toMatchObject({
+      estado: ESTADOS.CAIXA_DESCONECTADA,
+      saida: {
+        podeReconectar: true,
+        caminho: 'hibrido',
+        hibrido: true,
+        mensagemSai: false,
+        temModelo: true,
+      },
     });
   });
 

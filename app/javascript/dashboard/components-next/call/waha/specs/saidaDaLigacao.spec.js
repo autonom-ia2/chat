@@ -3,6 +3,7 @@ import {
   ACOES_DE_SAIDA,
   avisoDaSaida,
   outraEmCurso,
+  rotaParaReconectar,
   seloDaSaida,
   textoDeChamando,
 } from '../saidaDaLigacao';
@@ -80,14 +81,99 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     expect(
       avisoDaSaida(
         ESTADOS.CAIXA_DESCONECTADA,
-        { podeReconectar: false, quemReconecta: 'Ana, Bia' },
+        { podeReconectar: false, quemReconecta: ['Ana', 'Bia', 'Caio'] },
         'Carlos',
         tx
       ).texto
-    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"Ana, Bia"}');
+    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"Ana, Bia SAIDA.OU Caio"}');
     expect(
       avisoDaSaida(ESTADOS.CAIXA_DESCONECTADA, {}, 'Carlos', tx).texto
     ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"SAIDA.O_ADMINISTRADOR"}');
+  });
+
+  it('Híbrido desconectado (#3748): só a ligação parou, e o texto diz que a mensagem sai', () => {
+    const admin = avisoDaSaida(
+      ESTADOS.CAIXA_DESCONECTADA,
+      { podeReconectar: true, hibrido: true, mensagemSai: true },
+      'Carlos',
+      tx
+    );
+    expect(admin.titulo).toBe('SAIDA.HIBRIDO_DESCONECTADO_TITULO');
+    expect(admin.texto).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN');
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        {
+          podeReconectar: false,
+          quemReconecta: ['Ana'],
+          hibrido: true,
+          mensagemSai: true,
+        },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE {"nomes":"Ana"}');
+    // Janela de 24 horas fechada: o texto não promete mensagem.
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { podeReconectar: true, hibrido: true, mensagemSai: false },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN_SEM_JANELA');
+    // Fechada, com modelo na caixa: o modelo sai pela oficial, e o texto leva a ele.
+    const comModelo = { hibrido: true, mensagemSai: false, temModelo: true };
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { ...comModelo, podeReconectar: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN_MODELO');
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { ...comModelo, podeReconectar: false, quemReconecta: ['Ana', 'Bia'] },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe(
+      'SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE_MODELO {"nomes":"Ana SAIDA.OU Bia"}'
+    );
+  });
+
+  it('sem WhatsApp na caixa com o Híbrido (#3748): a mensagem (ou o modelo) chega pela conversa', () => {
+    const aberta = avisoDaSaida(
+      ESTADOS.SEM_WHATSAPP,
+      { hibrido: true, mensagemSai: true },
+      'Carlos',
+      tx
+    );
+    expect(aberta.titulo).toBe(
+      'SAIDA.HIBRIDO_SEM_WHATSAPP_TITULO {"nome":"Carlos"}'
+    );
+    expect(aberta.texto).toBe(
+      'SAIDA.HIBRIDO_SEM_WHATSAPP_TEXTO {"nome":"Carlos"}'
+    );
+    expect(
+      avisoDaSaida(
+        ESTADOS.SEM_WHATSAPP,
+        { hibrido: true, mensagemSai: false, temModelo: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_SEM_WHATSAPP_MODELO {"nome":"Carlos"}');
+    // Fechada e sem modelo: nada chega agora, e o cartão diz isso sem negar o WhatsApp do cliente.
+    expect(
+      avisoDaSaida(
+        ESTADOS.SEM_WHATSAPP,
+        { hibrido: true, mensagemSai: false, temModelo: false },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_SEM_WHATSAPP_SEM_JANELA {"nome":"Carlos"}');
   });
 
   it('sem WhatsApp: confere o número e anota no contato', () => {
@@ -166,5 +252,27 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     );
     expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.EM_LIGACAO);
     expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.ENCERRADA);
+  });
+});
+
+describe('reconectar a caixa desconectada pelo cartão', () => {
+  const params = { accountId: 1, inboxId: 7 };
+
+  it('a caixa WAHA vai à aba de conexão; a oficial com o Híbrido, à página WhatsApp API (#3748)', () => {
+    expect(rotaParaReconectar('gestor', params)).toEqual({
+      name: 'settings_inbox_show',
+      params: { ...params, tab: 'connection' },
+    });
+    expect(rotaParaReconectar('hibrido', params)).toEqual({
+      name: 'settings_inbox_show',
+      params: { ...params, tab: 'whatsapp-api' },
+    });
+  });
+
+  it('quem recebeu a caixa por convite ou é membro vai à tela do convite', () => {
+    expect(rotaParaReconectar('convite', params)).toEqual({
+      name: 'autonomia_invite_connection',
+      params,
+    });
   });
 });

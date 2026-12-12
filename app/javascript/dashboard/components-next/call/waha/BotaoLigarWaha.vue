@@ -1,6 +1,6 @@
 <script setup>
-// O botão "Ligar" da caixa WAHA (#3509), no topo da conversa e na ficha do contato. Liga para o cliente da conversa
-// pela caixa dela: ninguém digita número nem escolhe caixa. O servidor diz se dá para ligar (`destino`): a caixa com a
+// O botão "Ligar" da caixa WAHA (#3509) e da oficial com o Híbrido (#3748), no topo da conversa e na ficha do
+// contato. Liga para o cliente da conversa pela caixa dela: ninguém digita número nem escolhe caixa. O servidor diz se dá para ligar (`destino`): a caixa com a
 // chave ligada e o motor que liga ("place" em callsFeatures). Sem isso, o botão não aparece. Na ficha, liga pela conversa mais
 // recente do contato numa caixa que liga; sem conversa assim, não aparece (o painel nunca cria conversa).
 // Enquanto chama, vira "Chamando…"; em ligação, "Na ligação" (abre o cartão). Com outra ligação em andamento, uma
@@ -29,10 +29,11 @@ const store = useStore();
 const ligacoes = useLigacoesWahaStore();
 const tx = chave => t(`LIGACAO_NO_PAINEL.CARTAO.SAIDA.${chave}`);
 
-// A conta tem ligações pelo painel em alguma caixa: sem isso, nem pergunta ao servidor.
+// A conta tem ligações pelo painel em alguma caixa (a WAHA, ou a oficial com o Híbrido que liga, #3748): sem isso,
+// nem pergunta ao servidor.
 const contaLiga = computed(() =>
   store.getters['inboxes/getInboxes'].some(
-    caixa => caixa.waha_ligacoes_na_conta
+    caixa => caixa.waha_ligacoes_na_conta || caixa.ligar_pelo_hibrido
   )
 );
 

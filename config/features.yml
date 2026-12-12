@@ -1668,3 +1668,13 @@
   display_name: Agentes › ligações de voz na API oficial do WhatsApp
   enabled: false
   column: feature_flags_ext_3
+# #3748 PR 5 Ligar pela caixa oficial com o WhatsApp Híbrido: com a flag (e a ligacoes_no_painel), o botão Ligar da
+# conversa e da ficha liga para o cliente pela sessão WAHA auxiliar do número (`hybrid-<número>`), como na caixa WAHA
+# comum. Desligada: a caixa híbrida só recebe ligações, como antes. Rollback: desligar a flag na conta. Sem migration.
+# Nasce desligada; liga primeiro na conta de teste para a prova da saída (PR 4), e a Orquestração liga conta a conta,
+# com o OK do Rodrigo. Posição 13 da feature_flags_ext_3 (1 << 12 = 4096); a 12 é da voz_porta_oficial (#3759), e a
+# entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: ligar_pelo_hibrido
+  display_name: Ligações › ligar para o cliente pela caixa oficial com o Híbrido
+  enabled: false
+  column: feature_flags_ext_3

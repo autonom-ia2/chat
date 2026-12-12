@@ -514,10 +514,30 @@ describe('Inbox Settings', () => {
     ['not allowed', { status: 401, data: {} }, false],
   ])('WhatsApp API tab on %s', async (_caso, response, tem) => {
     WhatsappHybridAPI.show.mockRejectedValueOnce({ response });
-    const context = { isAWhatsAppCloudChannel: true, inbox: { id: 7 } };
+    const context = {
+      isAWhatsAppCloudChannel: true,
+      inbox: { id: 7 },
+      $route: { params: {} },
+    };
     await Settings.methods.checkHybridAvailability.call(context);
 
     expect(context.hybridAvailable).toBe(tem);
+  });
+
+  // #3748: o "Reconectar a caixa" da ligação leva direto à aba WhatsApp API, que só existe depois da resposta.
+  it('opens the WhatsApp API tab of a direct link once the hybrid answers', async () => {
+    WhatsappHybridAPI.show.mockResolvedValueOnce({ data: { available: true } });
+    const setTabFromRouteParam = vi.fn();
+    const context = {
+      isAWhatsAppCloudChannel: true,
+      inbox: { id: 7 },
+      $route: { params: { tab: 'whatsapp-api' } },
+      setTabFromRouteParam,
+    };
+    await Settings.methods.checkHybridAvailability.call(context);
+
+    expect(context.hybridAvailable).toBe(true);
+    expect(setTabFromRouteParam).toHaveBeenCalled();
   });
 
   // #1487: escolha única pelo ChoiceSelect (teclado WAI-ARIA, 44 px), nunca pelo Select antigo.
