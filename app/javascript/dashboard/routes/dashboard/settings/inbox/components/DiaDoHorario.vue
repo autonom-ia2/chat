@@ -18,6 +18,8 @@ const props = defineProps({
   // { dia: 0..6, ligado, diaTodo, abre: 'HH:MM', fecha: 'HH:MM' }
   modelValue: { type: Object, required: true },
   desabilitado: { type: Boolean, default: false },
+  // O selo com o total de horas ("9h"). O cartão do canal (#3669) tira: ao lado de "09:00", lê-se "abre às 9h".
+  mostrarTotal: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -118,7 +120,7 @@ const total = computed(() => {
     </span>
 
     <span
-      v-if="modelValue.ligado && valido"
+      v-if="mostrarTotal && modelValue.ligado && valido"
       data-total
       class="justify-self-end px-2 py-1 rounded-lg whitespace-nowrap text-label-small bg-n-blue-3 text-n-blue-11"
     >

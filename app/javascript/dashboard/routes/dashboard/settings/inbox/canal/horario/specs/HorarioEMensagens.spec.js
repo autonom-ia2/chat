@@ -173,17 +173,25 @@ describe('HorarioEMensagens', () => {
     expect(fora.find('[data-edicao]').exists()).toBe(false);
   });
 
-  it('sem horário, a mensagem de fora do horário diz por quê e leva à chave do horário, com os dias à vista', async () => {
+  it('aberto 24 horas, a mensagem de fora do horário diz por quê e leva ao horário; os dias ligam com "Usar este horário"', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     const { wrapper, dispatch } = montar({
       inbox: { ...CAIXA, working_hours_enabled: false },
     });
-    expect(wrapper.find('[data-se-ligar]').exists()).toBe(true);
-    expect(wrapper.findAll('[data-dia]')).toHaveLength(7);
+    expect(wrapper.find('[data-resumo-do-horario]').text()).toBe(
+      'A qualquer hora, todos os dias'
+    );
+    expect(wrapper.find('[data-atalho="24h"]').attributes('aria-pressed')).toBe(
+      'true'
+    );
     const fora = wrapper.find('[data-fora-do-horario]');
-    expect(fora.find('[data-chave]').attributes('disabled')).toBeDefined();
+    // Travada por regra: no lugar da chave (que pareceria só desligada), o porquê curto.
+    expect(fora.find('[data-chave]').exists()).toBe(false);
+    expect(fora.find('[data-chave-travada]').text()).toBe(
+      'Não vale com 24 horas'
+    );
     expect(fora.find('[data-precisa-do-horario]').text()).toContain(
-      'só vai com o horário da equipe ligado'
+      'Ninguém chega fora do horário'
     );
 
     await fora.find('[data-ligar-horario]').trigger('click');
@@ -193,9 +201,15 @@ describe('HorarioEMensagens', () => {
     expect(document.activeElement).toBe(cartao.find('h3').element);
     expect(cartao.classes()).toContain('ring-n-blue-8');
 
-    // Com o horário desligado, o botão dos dias liga o horário com eles, em vez de só gravar os dias.
+    // "Ajustar por dia" abre os dias; com 24 horas escolhido, o botão liga o horário com eles.
+    expect(cartao.find('[data-bloco-dos-dias]').isVisible()).toBe(false);
+    await cartao.find('[data-ajustar-por-dia]').trigger('click');
+    await flushPromises();
+    expect(cartao.find('[data-bloco-dos-dias]').isVisible()).toBe(true);
+    expect(cartao.find('[data-se-ligar]').exists()).toBe(true);
+    expect(cartao.findAll('[data-dia]')).toHaveLength(7);
     const botao = cartao.find('[data-salvar-dias]');
-    expect(botao.attributes('label')).toBe('Ligar com este horário');
+    expect(botao.attributes('label')).toBe('Usar este horário');
     await botao.trigger('click');
     await flushPromises();
     expect(salvos(dispatch)[0]).toMatchObject({
@@ -238,9 +252,108 @@ describe('HorarioEMensagens', () => {
   });
 
   describe('horário da equipe', () => {
-    it('desligar o horário salva na hora e diz que o canal atende a qualquer hora', async () => {
+    it('abre com a resposta e o atalho do horário gravado; os dias ficam recolhidos', () => {
+      const { wrapper } = montar();
+      expect(wrapper.find('[data-resumo-do-horario]').text()).toBe(
+        'Seg a Sex, 9h às 18h · Sáb e Dom fechados'
+      );
+      expect(wrapper.find('[data-fuso]').text()).toContain(
+        'Fuso da conta: America/Sao Paulo'
+      );
+      expect(
+        wrapper.find('[data-atalho="comercial"]').attributes('aria-pressed')
+      ).toBe('true');
+      expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(false);
+      expect(
+        wrapper.find('[data-ajustar-por-dia]').attributes('aria-expanded')
+      ).toBe('false');
+    });
+
+    it('o atalho "Todos os dias" salva na hora, com as horas de sempre, e desfaz', async () => {
       const { wrapper, dispatch } = montar();
-      await wrapper.find('[data-chave-do-horario]').trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      const pedido = salvos(dispatch)[0];
+      expect(pedido.working_hours_enabled).toBe(true);
+      expect(pedido.working_hours).toHaveLength(7);
+      pedido.working_hours.forEach(dia => {
+        expect(dia).toMatchObject({ closed_all_day: false, open_hour: 9 });
+      });
+      expect(
+        wrapper.find('[data-cartao-do-horario] [data-salvo]').text()
+      ).toContain('atende todos os dias');
+      await wrapper.find('[data-desfazer]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)[1].working_hours[0]).toMatchObject({
+        day_of_week: 0,
+        closed_all_day: true,
+      });
+    });
+
+    it('"Tentar de novo" de um atalho que falhou deixa a grade com os dias do atalho', async () => {
+      let falhar = true;
+      let tela = null;
+      // Como o store: gravou, a caixa volta com os campos novos.
+      const { wrapper, dispatch } = montar({
+        atualizar: async dados => {
+          if (falhar) throw new Error('fora');
+          await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+        },
+      });
+      tela = wrapper;
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      expect(
+        wrapper.find('[data-cartao-do-horario] [data-erro-ao-salvar]').exists()
+      ).toBe(true);
+      // A grade não mudou: nada foi gravado.
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      expect(wrapper.find('[data-falta-salvar]').exists()).toBe(false);
+      falhar = false;
+      await wrapper
+        .find('[data-cartao-do-horario] [data-tentar]')
+        .trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(2);
+      // Os dias da grade são os que foram gravados: nada "falta salvar".
+      expect(wrapper.find('[data-falta-salvar]').exists()).toBe(false);
+      expect(
+        wrapper.find('[data-salvar-dias]').attributes('disabled')
+      ).toBeDefined();
+    });
+
+    it('"24 horas" com os 7 dias o dia todo ainda grava o canal sem horário', async () => {
+      const { wrapper, dispatch } = montar({
+        inbox: {
+          ...CAIXA,
+          working_hours: [0, 1, 2, 3, 4, 5, 6].map(d => ({
+            day_of_week: d,
+            closed_all_day: false,
+            open_all_day: true,
+          })),
+        },
+      });
+      expect(
+        wrapper.find('[data-atalho="24h"]').attributes('aria-pressed')
+      ).toBe('true');
+      await wrapper.find('[data-atalho="24h"]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)[0]).toMatchObject({
+        working_hours_enabled: false,
+      });
+    });
+
+    it('"Personalizar" abre os dias sem salvar nada', async () => {
+      const { wrapper, dispatch } = montar();
+      await wrapper.find('[data-atalho="personalizar"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(true);
+      expect(salvos(dispatch)).toHaveLength(0);
+    });
+
+    it('o atalho "24 horas" salva na hora e diz que o canal atende a qualquer hora', async () => {
+      const { wrapper, dispatch } = montar();
+      await wrapper.find('[data-atalho="24h"]').trigger('click');
       await flushPromises();
       expect(salvos(dispatch)[0]).toEqual({
         id: 7,
@@ -264,6 +377,14 @@ describe('HorarioEMensagens', () => {
           ],
         },
       });
+      // Seg diferente dos outros dias: é "Personalizar".
+      const personalizar = wrapper.find('[data-atalho="personalizar"]');
+      expect(personalizar.text()).toContain('horário de agora');
+      expect(personalizar.attributes('aria-expanded')).toBe('false');
+      expect(wrapper.find('[data-resumo-do-horario]').text()).toBe(
+        'Segunda, 8h às 17h · Ter a Sex, 9h às 18h · Sáb e Dom fechados'
+      );
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
       const salvar = wrapper.find('[data-salvar-dias]');
       expect(salvar.attributes('disabled')).toBeDefined();
       expect(wrapper.find('[data-copiar]').text()).toBe(
@@ -291,7 +412,10 @@ describe('HorarioEMensagens', () => {
   describe('pesquisa de satisfação', () => {
     it('liga com a pergunta e o botão em português, sem os padrões em inglês', async () => {
       const { wrapper, dispatch } = montar();
-      expect(wrapper.find('[data-link]').exists()).toBe(true);
+      // Desligada, é uma linha só: sem balão.
+      expect(
+        wrapper.find('[data-pesquisa-de-satisfacao] [data-balao]').exists()
+      ).toBe(false);
       await wrapper
         .find('[data-pesquisa-de-satisfacao] [data-chave]')
         .trigger('click');
@@ -310,14 +434,9 @@ describe('HorarioEMensagens', () => {
         inbox: { ...CAIXA, channel_type: 'Channel::Whatsapp' },
       });
       await flushPromises();
-      expect(
-        wrapper
-          .find('[data-aviso-do-modelo]')
-          .attributes('data-aviso-do-modelo')
-      ).toBe('SEM_MODELO');
-      expect(wrapper.find('[data-botao-do-modelo]').text()).toBe(
-        'Avaliar o atendimento'
-      );
+      // Desligada, nem o aviso da Meta nem o balão aparecem.
+      expect(wrapper.find('[data-aviso-do-modelo]').exists()).toBe(false);
+      expect(wrapper.find('[data-botao-do-modelo]').exists()).toBe(false);
 
       await wrapper
         .find('[data-pesquisa-de-satisfacao] [data-chave]')
@@ -374,12 +493,12 @@ describe('HorarioEMensagens', () => {
       await flushPromises();
       const pesquisa = wrapper.find('[data-pesquisa-de-satisfacao]');
       expect(pesquisa.find('[data-aviso-do-modelo]').text()).toContain(
-        'A Meta recusou a pergunta'
+        'A Meta não aceitou esta pergunta'
       );
       await pesquisa.find('[data-trocar-a-pergunta]').trigger('click');
       // Com o editor aberto, o aviso segue falando com quem troca, sem o botão.
       const aviso = pesquisa.find('[data-aviso-do-modelo]');
-      expect(aviso.text()).toContain('Troque o texto da pergunta e salve');
+      expect(aviso.text()).toContain('Escreva de outro jeito e salve');
       expect(pesquisa.find('[data-trocar-a-pergunta]').exists()).toBe(false);
       await pesquisa.find('[data-edicao]').trigger('submit');
       await flushPromises();

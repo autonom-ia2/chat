@@ -74,7 +74,7 @@ const gravar = campos =>
 // recusa o modelo no `antes`, o erro diz isso.
 const salvar = async (
   campos,
-  { onde, desfazer = null, texto, antes, tipo = 'chave' }
+  { onde, desfazer = null, texto, antes, tipo = 'chave', aoSalvar }
 ) => {
   salvo.value = null;
   if (erro.value?.onde === onde) erro.value = { ...erro.value, tentando: true };
@@ -83,6 +83,7 @@ const salvar = async (
     const pedido = antes ? await antes() : campos;
     noModelo = false;
     await gravar(pedido);
+    aoSalvar?.();
     if (erro.value?.onde === onde) erro.value = null;
     salvo.value = { onde, texto, desfazer };
     return true;
@@ -93,7 +94,8 @@ const salvar = async (
       onde,
       tipo: recusouNaMeta ? 'meta' : tipo,
       tentando: false,
-      tentar: () => salvar(campos, { onde, desfazer, texto, antes, tipo }),
+      tentar: () =>
+        salvar(campos, { onde, desfazer, texto, antes, tipo, aoSalvar }),
     };
     return false;
   }
@@ -225,6 +227,7 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
         <div class="pb-6" data-boas-vindas>
           <MensagemAutomatica
             :titulo="t(`${NS}.BOAS_VINDAS.TITULO`)"
+            icone="i-lucide-hand"
             :descricao="t(`${NS}.BOAS_VINDAS.QUANDO_VAI`)"
             :ligada="Boolean(inbox.greeting_enabled)"
             :texto="inbox.greeting_message || ''"
@@ -255,13 +258,14 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
         <div v-if="horarioUnico" class="py-6" data-fora-do-horario>
           <MensagemAutomatica
             :titulo="t(`${NS}.FORA.TITULO`)"
+            icone="i-lucide-moon"
             :descricao="t(`${NS}.FORA.QUANDO_VAI`)"
             :ligada="foraLigada"
             :texto="foraTexto || foraGuardado"
             :padrao="foraPadrao"
             :pode-mudar="podeMudar"
             :chave-travada="!horarioLigado"
-            so-edita-ligada
+            :rotulo-travada="t(`${NS}.FORA.TRAVADA`)"
             :maximo="10000"
             :salvar-texto="salvarFora"
             @alternar="alternarFora"
@@ -281,9 +285,9 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
                 :pode-desfazer="Boolean(salvo.desfazer)"
                 @desfazer="desfazer"
               />
-              <div
+              <p
                 v-if="!horarioLigado && !erroDaqui('fora')"
-                class="flex flex-wrap items-center p-4 text-sm gap-x-3 gap-y-1 rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
+                class="flex flex-wrap items-center m-0 text-sm gap-x-2 text-n-slate-11"
                 data-precisa-do-horario
               >
                 <span>{{ t(`${NS}.FORA.PRECISA_DO_HORARIO`) }}</span>
@@ -291,12 +295,12 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
                   v-if="podeMudar"
                   type="button"
                   data-ligar-horario
-                  class="inline-flex items-center px-1 font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+                  class="inline-flex items-center -mx-1 px-1 font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
                   @click="irAoHorario"
                 >
                   {{ t(`${NS}.FORA.LIGAR_HORARIO`) }}
                 </button>
-              </div>
+              </p>
             </template>
           </MensagemAutomatica>
         </div>

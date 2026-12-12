@@ -1,6 +1,6 @@
 <script setup>
-// #3669 (esboço 03) — uma mensagem que o canal manda sozinho: o nome, quando ela vai, a chave (salva na hora) e o balão
-// como o cliente vê. "Editar a mensagem" abre o texto ali mesmo, com o balão mudando junto; o texto salva no botão.
+// #3669 (esboço 03, régua nova) — uma mensagem que o canal manda sozinho: o nome, quando ela vai e a chave (salva na
+// hora). Desligada, é só essa linha; ligada, vem o balão como o cliente vê (no computador, ao lado do nome). "Editar a mensagem" abre o texto ali mesmo, com o balão mudando junto; o texto salva no botão.
 // Slots: `balao` (o que vem no balão depois do texto: carinhas, link, botão), `edicao` (campos a mais ao editar),
 // `aviso` (o que vem logo abaixo da linha: chave travada e por quê, erro ao salvar), `depois` (o que vem depois do
 // balão, como o aviso da Meta).
@@ -11,6 +11,7 @@ import ChaveLigaDesliga from './ChaveLigaDesliga.vue';
 
 const props = defineProps({
   titulo: { type: String, required: true },
+  icone: { type: String, required: true },
   descricao: { type: String, required: true },
   ligada: { type: Boolean, required: true },
   // O texto gravado; vazio mostra o padrão, que é o que vai quando a chave liga sem texto.
@@ -19,9 +20,12 @@ const props = defineProps({
   podeMudar: { type: Boolean, default: true },
   // A chave não pode ligar agora (o porquê e o caminho vêm no slot `aviso`).
   chaveTravada: { type: Boolean, default: false },
+  // Travada por regra e desligada: no lugar da chave (que pareceria só desligada), este rótulo curto.
+  rotuloTravada: { type: String, default: '' },
+  // Sem "Editar a mensagem" no balão (a ação já vem no aviso, como "Trocar a pergunta").
+  semEditar: { type: Boolean, default: false },
+  rotuloSalvar: { type: String, default: '' },
   salvandoChave: { type: Boolean, default: false },
-  // O texto só muda com a mensagem ligada (a de fora do horário: salvar texto nela é o mesmo que ligar).
-  soEditaLigada: { type: Boolean, default: false },
   maximo: { type: Number, default: 1000 },
   // Salva o texto; devolve true quando deu certo (o editor fecha) e false quando não deu (o texto fica na tela).
   salvarTexto: { type: Function, required: true },
@@ -67,9 +71,26 @@ const salvar = async () => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex items-start justify-between gap-4">
-      <div class="flex flex-col min-w-0 gap-0.5">
+  <!-- No computador, uma linha de três colunas: o nome e quando vai, o balão (só ligada) e a chave, que fica sempre na
+  mesma beirada. No celular, empilha: nome e chave, aviso, balão. -->
+  <div
+    class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] md:gap-x-8"
+  >
+    <!-- Desligada, sem balão: o nome ocupa também a coluna dele, sem quebrar a descrição à toa. -->
+    <div
+      class="flex items-start min-w-0 gap-4"
+      :class="ligada || editando ? '' : 'md:col-span-2'"
+    >
+      <span
+        class="items-center justify-center hidden size-10 rounded-xl shrink-0 md:flex"
+        :class="
+          ligada ? 'bg-n-blue-3 text-n-blue-11' : 'bg-n-slate-3 text-n-slate-11'
+        "
+        aria-hidden="true"
+      >
+        <span :class="icone" class="size-5" />
+      </span>
+      <div class="flex flex-col flex-1 min-w-0 gap-0.5">
         <h4 class="m-0 text-base font-semibold text-n-slate-12">
           {{ titulo }}
         </h4>
@@ -77,7 +98,20 @@ const salvar = async () => {
           {{ descricao }}
         </p>
       </div>
+    </div>
+
+    <div
+      class="self-start col-start-2 row-start-1 flex justify-end md:col-start-3"
+    >
+      <span
+        v-if="rotuloTravada && chaveTravada && !ligada"
+        class="hidden px-2.5 py-1 text-xs font-semibold rounded-lg md:inline-flex bg-n-slate-3 text-n-slate-11"
+        data-chave-travada
+      >
+        {{ rotuloTravada }}
+      </span>
       <ChaveLigaDesliga
+        v-else
         :ligada="ligada"
         :rotulo="titulo"
         :descrita-por="idDaDescricao"
@@ -87,80 +121,93 @@ const salvar = async () => {
       />
     </div>
 
-    <slot name="aviso" />
+    <div
+      class="flex flex-col col-span-2 gap-3 md:ml-14 empty:hidden md:col-start-1"
+    >
+      <!-- No celular, o porquê da chave travada abre o aviso (no computador, ele fica no lugar da chave). -->
+      <span
+        v-if="rotuloTravada && chaveTravada && !ligada"
+        class="text-sm font-medium md:hidden text-n-slate-11"
+      >
+        {{ rotuloTravada }}
+      </span>
+      <slot name="aviso" />
+    </div>
 
     <div
-      class="flex flex-col gap-3 p-4 rounded-xl bg-n-slate-2 dark:bg-n-alpha-2"
+      v-if="ligada || editando"
+      class="flex flex-col min-w-0 col-span-2 gap-1.5 md:col-span-1 md:col-start-2 md:row-start-1"
       data-balao
     >
-      <p class="m-0 text-xs font-semibold text-n-slate-11">
-        {{
-          ligada
-            ? $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.COMO_VE')
-            : $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.SE_LIGAR')
-        }}
-      </p>
+      <div class="flex items-center justify-between gap-3 min-h-11">
+        <p class="m-0 text-xs font-semibold text-n-slate-11">
+          {{ $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.COMO_VE') }}
+        </p>
+        <button
+          v-if="podeMudar && ligada && !editando && !semEditar"
+          ref="botaoEditar"
+          type="button"
+          data-editar
+          class="inline-flex items-center gap-1.5 -mx-1 px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="abrir"
+        >
+          {{ $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.EDITAR') }}
+        </button>
+      </div>
       <div
-        class="flex flex-col gap-2 max-w-sm px-4 py-3 text-sm leading-relaxed bg-n-solid-1 rounded-2xl rounded-tl-md ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-        :class="ligada ? 'text-n-slate-12' : 'text-n-slate-11'"
+        class="flex flex-col gap-2 px-4 py-3 text-sm leading-relaxed rounded-2xl rounded-tl-md bg-n-slate-2 dark:bg-n-alpha-2 text-n-slate-12"
       >
         <p class="m-0 break-words whitespace-pre-line" data-texto-do-balao>
           {{ noBalao }}
         </p>
         <slot name="balao" />
       </div>
-
-      <form
-        v-if="editando"
-        class="flex flex-col gap-3"
-        data-edicao
-        @submit.prevent="salvar"
-      >
-        <label :for="idDoTexto" class="text-sm font-medium text-n-slate-12">
-          {{ $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.TEXTO') }}
-        </label>
-        <TextArea
-          :id="idDoTexto"
-          v-model="rascunho"
-          :max-length="maximo"
-          show-character-count
-          auto-height
-          min-height="5rem"
-          autofocus
-        />
-        <slot name="edicao" />
-        <div class="flex flex-wrap items-center gap-3">
-          <NextButton
-            type="submit"
-            data-salvar-texto
-            :label="$t('HORARIO_DO_CANAL.PARTE.MENSAGENS.SALVAR')"
-            :is-loading="salvando"
-            :disabled="vazio"
-            class="min-h-11"
-          />
-          <NextButton
-            type="button"
-            slate
-            faded
-            data-cancelar
-            :label="$t('HORARIO_DO_CANAL.PARTE.MENSAGENS.CANCELAR')"
-            class="min-h-11"
-            @click="fechar"
-          />
-        </div>
-      </form>
-      <button
-        v-else-if="podeMudar && (ligada || !soEditaLigada)"
-        ref="botaoEditar"
-        type="button"
-        data-editar
-        class="inline-flex items-center self-start gap-1.5 px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="abrir"
-      >
-        {{ $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.EDITAR') }}
-      </button>
     </div>
 
-    <slot name="depois" />
+    <form
+      v-if="editando"
+      class="flex flex-col col-span-2 gap-3 md:col-span-2 md:col-start-1 md:ml-14"
+      data-edicao
+      @submit.prevent="salvar"
+    >
+      <label :for="idDoTexto" class="text-sm font-medium text-n-slate-12">
+        {{ $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.TEXTO') }}
+      </label>
+      <TextArea
+        :id="idDoTexto"
+        v-model="rascunho"
+        :max-length="maximo"
+        show-character-count
+        auto-height
+        min-height="5rem"
+        autofocus
+      />
+      <slot name="edicao" />
+      <div class="flex flex-wrap items-center gap-3">
+        <NextButton
+          type="submit"
+          data-salvar-texto
+          :label="rotuloSalvar || $t('HORARIO_DO_CANAL.PARTE.MENSAGENS.SALVAR')"
+          :is-loading="salvando"
+          :disabled="vazio"
+          class="min-h-11"
+        />
+        <NextButton
+          type="button"
+          slate
+          faded
+          data-cancelar
+          :label="$t('HORARIO_DO_CANAL.PARTE.MENSAGENS.CANCELAR')"
+          class="min-h-11"
+          @click="fechar"
+        />
+      </div>
+    </form>
+
+    <div
+      class="flex flex-col col-span-2 gap-3 md:ml-14 empty:hidden md:col-start-1"
+    >
+      <slot name="depois" />
+    </div>
   </div>
 </template>

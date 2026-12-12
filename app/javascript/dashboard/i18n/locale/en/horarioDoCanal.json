@@ -100,26 +100,26 @@
         "DESLIGOU_PESQUISA": "Saved: the satisfaction survey is off",
         "SALVOU_TEXTO": "Message saved",
         "SALVOU_PESQUISA": "Survey saved",
-        "DESFEITO": "Done, it is back as it was"
+        "DESFEITO": "Done, it is back as it was",
+        "ATALHO_COMERCIAL": "Saved: business hours, Monday to Friday",
+        "ATALHO_TODOS": "Saved: open every day"
       },
       "ERRO": {
         "TITULO": "Could not save",
-        "TEXTO": "What you changed is still here. It may be the internet. Tap Try again.",
+        "TEXTO": "What you changed is still here. It may be the internet.",
         "TENTAR": "Try again",
-        "CHAVE": "Nothing changed: it is as it was. It may be the internet. Tap Try again.",
+        "CHAVE": "Nothing changed: it is as it was. It may be the internet.",
         "META": "Meta did not accept the question right now. The survey is as it was. Change the text in Edit the message or ask support for help."
       },
       "HORARIO": {
         "TITULO": "Team hours",
-        "LIGAR": "Use business hours on this channel",
-        "FUSO": "{fuso} time, the same as the account.",
-        "FUSO_SEM_NOME": "In the account time zone.",
-        "MUDAR_FUSO": "Change",
+        "FUSO": "Account time zone: {fuso}",
+        "FUSO_SEM_NOME": "Account time zone",
+        "MUDAR_FUSO": "Change for the account",
         "SALVAR": "Save hours",
         "COPIAR": "Use the {dia} hours on the other open days",
         "FALTA_SALVAR": "Your changes are not saved yet.",
-        "NENHUM_DIA": "Select at least one day. To answer at any time, turn off business hours above.",
-        "SEM_HORARIO": "Off: the channel has no hours and the out-of-hours message is not sent.",
+        "NENHUM_DIA": "Check at least one day. To answer at any time, choose 24 hours above.",
         "VALE_PARA": "These hours apply to the team and to the out-of-hours message.",
         "DIA_MODELO": {
           "D0": "Sunday",
@@ -135,22 +135,63 @@
           "NO_HORARIO": "{nome} answers only within these hours.",
           "FORA_DO_HORARIO": "{nome} answers only outside these hours, when the team is away."
         },
-        "SE_LIGAR": "If you turn it on, these hours apply:",
-        "NENHUM_DIA_DESLIGADO": "Pick at least one day to turn the hours on.",
-        "LIGAR_COM_ESTE": "Turn on with these hours",
+        "SE_LIGAR": "Pick the days and hours, then tap Use this schedule, just below.",
+        "LIGAR_COM_ESTE": "Use this schedule",
         "SAIR": {
           "TITULO": "You changed the hours and did not save",
           "TEXTO": "If you leave now, what you changed in the days is not saved.",
           "FICAR": "Stay and save",
           "SAIR": "Leave without saving"
         },
-        "FALTA_LIGAR": "Turn it on for these hours to apply."
+        "FALTA_LIGAR": "Tap Use this schedule for it to apply.",
+        "FALTA_SALVAR_CURTO": "not saved yet",
+        "AJUSTAR": "Adjust by day",
+        "DIA_CURTO": {
+          "D0": "Sun",
+          "D1": "Mon",
+          "D2": "Tue",
+          "D3": "Wed",
+          "D4": "Thu",
+          "D5": "Fri",
+          "D6": "Sat"
+        },
+        "DIA_LONGO": {
+          "D0": "Sunday",
+          "D1": "Monday",
+          "D2": "Tuesday",
+          "D3": "Wednesday",
+          "D4": "Thursday",
+          "D5": "Friday",
+          "D6": "Saturday"
+        },
+        "RESUMO": {
+          "QUALQUER_HORA": "Any time, every day",
+          "NENHUM": "No open days",
+          "TODOS": "Every day, {horas}",
+          "GRUPO": "{dias}, {horas}",
+          "FECHADO": "{dias} closed",
+          "FECHADOS": "{dias} closed",
+          "E": "{a} and {b}",
+          "ATE": "{de} to {ate}",
+          "HORAS": "{abre} to {fecha}",
+          "DIA_TODO": "24 hours"
+        },
+        "ATALHO": {
+          "ROTULO": "Choose the schedule",
+          "COMERCIAL": "Business hours",
+          "COMERCIAL_DICA": "Mon to Fri",
+          "TODOS": "Every day",
+          "TODOS_DICA": "Mon to Sun",
+          "H24": "24 hours",
+          "H24_DICA": "Any time",
+          "PERSONALIZAR": "Custom",
+          "ATUAL": "current schedule"
+        }
       },
       "MENSAGENS": {
         "TITULO": "Automatic messages",
         "FRASE": "The channel sends them by itself, on your behalf. Turning them on or off saves right away.",
         "COMO_VE": "What the customer sees",
-        "SE_LIGAR": "If turned on, the customer sees",
         "EDITAR": "Edit the message",
         "TEXTO": "Message text",
         "SALVAR": "Save message",
@@ -165,8 +206,9 @@
         "TITULO": "Out of hours",
         "QUANDO_VAI": "When a message arrives outside the hours above.",
         "PADRAO": "Hi! We are out of office right now. We will reply during our next business hours.",
-        "PRECISA_DO_HORARIO": "This message is only sent with team hours turned on.",
-        "LIGAR_HORARIO": "Go to the hours"
+        "PRECISA_DO_HORARIO": "Nobody arrives after hours. To use it, choose a schedule.",
+        "LIGAR_HORARIO": "Choose a schedule",
+        "TRAVADA": "Not with 24 hours"
       },
       "PESQUISA": {
         "TITULO": "Satisfaction survey",
@@ -196,23 +238,27 @@
         "META": {
           "TITULO": "On WhatsApp, Meta approves the question first",
           "SEM_MODELO": "When you turn it on, we send the question to Meta, which approves it before it goes out.",
-          "EM_ANALISE": "Meta is reviewing the question and gives no deadline. Until it approves, the survey is not sent. This screen checks on its own.",
+          "EM_ANALISE": "Meta gives no deadline. Until it approves, the survey is not sent. This screen checks on its own.",
           "APROVADO": "Meta approved the question. It is sent at the end of conversations.",
-          "RECUSADO": "The survey is not being sent. Change the question text and save: we send it to Meta again.",
+          "RECUSADO": "Write it another way and save. Meta checks again.",
           "LENDO": "Checking with Meta whether the question is approved…",
-          "SEM_LEITURA": "Could not check right now whether Meta approved it. The survey is as it was.",
+          "SEM_LEITURA": "We do not know whether it has approved the question yet. If it already had, the survey keeps going.",
           "LER_DE_NOVO": "Check again",
           "TITULO_EM_ANALISE": "Meta is reviewing the question",
-          "TITULO_RECUSADO": "Meta rejected the question",
+          "TITULO_RECUSADO": "Meta did not accept this question",
           "TITULO_APROVADO": "Meta approved the question",
-          "TITULO_SEM_LEITURA": "Could not check with Meta right now",
+          "TITULO_SEM_LEITURA": "Could not reach Meta right now",
           "TROCAR": "Change the question",
           "RECUSADO_SO_VER": "The survey is not being sent. Whoever manages the channel needs to change the question text."
         },
         "RESUMO_DESLIGADA": {
           "COM": "When on, asks only in conversations with the label: {etiquetas}.",
           "SEM": "When on, does not ask in conversations with the label: {etiquetas}."
-        }
+        },
+        "SALVAR": "Save the survey",
+        "MAIS_OPCOES": "More options",
+        "PARADA": "Stopped until Meta approves a new question.",
+        "ESPERANDO": "Waiting for Meta to approve the question."
       }
     }
   }

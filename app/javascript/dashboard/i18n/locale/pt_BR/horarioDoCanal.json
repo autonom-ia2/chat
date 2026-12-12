@@ -100,26 +100,26 @@
         "DESLIGOU_PESQUISA": "Salvo: a pesquisa de satisfação está desligada",
         "SALVOU_TEXTO": "Mensagem salva",
         "SALVOU_PESQUISA": "Pesquisa salva",
-        "DESFEITO": "Pronto, voltou como estava"
+        "DESFEITO": "Pronto, voltou como estava",
+        "ATALHO_COMERCIAL": "Salvo: horário comercial, de segunda a sexta",
+        "ATALHO_TODOS": "Salvo: atende todos os dias"
       },
       "ERRO": {
         "TITULO": "Não deu para salvar",
-        "TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+        "TEXTO": "O que você mudou continua aqui. Pode ser a internet.",
         "TENTAR": "Tentar de novo",
-        "CHAVE": "Nada mudou: continua como estava. Pode ser a internet. Toque em Tentar de novo.",
+        "CHAVE": "Nada mudou: continua como estava. Pode ser a internet.",
         "META": "A Meta não aceitou a pergunta agora. A pesquisa continua como estava. Troque o texto em Editar a mensagem ou peça ajuda ao suporte."
       },
       "HORARIO": {
         "TITULO": "Horário da equipe",
-        "LIGAR": "Usar horário neste canal",
-        "FUSO": "Horário de {fuso}, o mesmo da conta.",
-        "FUSO_SEM_NOME": "No fuso da conta.",
-        "MUDAR_FUSO": "Mudar",
+        "FUSO": "Fuso da conta: {fuso}",
+        "FUSO_SEM_NOME": "Fuso da conta",
+        "MUDAR_FUSO": "Mudar na conta",
         "SALVAR": "Salvar horário",
         "COPIAR": "Usar o horário de {dia} nos outros dias abertos",
         "FALTA_SALVAR": "Falta salvar o que você mudou.",
-        "NENHUM_DIA": "Marque ao menos um dia. Para atender a qualquer hora, desligue o horário acima.",
-        "SEM_HORARIO": "Desligado: o canal não tem horário e a mensagem de fora do horário não vai.",
+        "NENHUM_DIA": "Marque ao menos um dia. Para atender a qualquer hora, escolha 24 horas acima.",
         "VALE_PARA": "Este horário vale para as pessoas da equipe e para a mensagem de fora do horário.",
         "DIA_MODELO": {
           "D0": "domingo",
@@ -135,22 +135,63 @@
           "NO_HORARIO": "{nome} responde só dentro deste horário.",
           "FORA_DO_HORARIO": "{nome} responde só fora deste horário, quando a equipe não está."
         },
-        "SE_LIGAR": "Se ligar, vale este horário:",
-        "NENHUM_DIA_DESLIGADO": "Marque ao menos um dia para poder ligar o horário.",
-        "LIGAR_COM_ESTE": "Ligar com este horário",
+        "SE_LIGAR": "Escolha os dias e as horas e toque em Usar este horário, logo abaixo.",
+        "LIGAR_COM_ESTE": "Usar este horário",
         "SAIR": {
           "TITULO": "Você mudou o horário e não salvou",
           "TEXTO": "Se sair agora, o que você mudou nos dias não fica salvo.",
           "FICAR": "Ficar e salvar",
           "SAIR": "Sair sem salvar"
         },
-        "FALTA_LIGAR": "Falta ligar para este horário valer."
+        "FALTA_LIGAR": "Falta tocar em Usar este horário para ele valer.",
+        "FALTA_SALVAR_CURTO": "falta salvar",
+        "AJUSTAR": "Ajustar por dia",
+        "DIA_CURTO": {
+          "D0": "Dom",
+          "D1": "Seg",
+          "D2": "Ter",
+          "D3": "Qua",
+          "D4": "Qui",
+          "D5": "Sex",
+          "D6": "Sáb"
+        },
+        "DIA_LONGO": {
+          "D0": "Domingo",
+          "D1": "Segunda",
+          "D2": "Terça",
+          "D3": "Quarta",
+          "D4": "Quinta",
+          "D5": "Sexta",
+          "D6": "Sábado"
+        },
+        "RESUMO": {
+          "QUALQUER_HORA": "A qualquer hora, todos os dias",
+          "NENHUM": "Nenhum dia aberto",
+          "TODOS": "Todos os dias, {horas}",
+          "GRUPO": "{dias}, {horas}",
+          "FECHADO": "{dias} fechado",
+          "FECHADOS": "{dias} fechados",
+          "E": "{a} e {b}",
+          "ATE": "{de} a {ate}",
+          "HORAS": "{abre} às {fecha}",
+          "DIA_TODO": "24 horas"
+        },
+        "ATALHO": {
+          "ROTULO": "Escolha o horário",
+          "COMERCIAL": "Comercial",
+          "COMERCIAL_DICA": "Seg a Sex",
+          "TODOS": "Todos os dias",
+          "TODOS_DICA": "Seg a Dom",
+          "H24": "24 horas",
+          "H24_DICA": "A qualquer hora",
+          "PERSONALIZAR": "Personalizar",
+          "ATUAL": "horário de agora"
+        }
       },
       "MENSAGENS": {
         "TITULO": "Mensagens automáticas",
         "FRASE": "O canal manda sozinho, no seu nome. Ligar ou desligar salva na hora.",
         "COMO_VE": "Como o cliente vê",
-        "SE_LIGAR": "Se ligar, o cliente vê",
         "EDITAR": "Editar a mensagem",
         "TEXTO": "Texto da mensagem",
         "SALVAR": "Salvar mensagem",
@@ -165,8 +206,9 @@
         "TITULO": "Fora do horário",
         "QUANDO_VAI": "Quando chega mensagem fora do horário acima.",
         "PADRAO": "Oi! Estamos fora do horário agora. Respondemos no próximo horário de atendimento.",
-        "PRECISA_DO_HORARIO": "Esta mensagem só vai com o horário da equipe ligado.",
-        "LIGAR_HORARIO": "Ir até o horário"
+        "PRECISA_DO_HORARIO": "Ninguém chega fora do horário. Para usar, escolha um horário.",
+        "LIGAR_HORARIO": "Escolher um horário",
+        "TRAVADA": "Não vale com 24 horas"
       },
       "PESQUISA": {
         "TITULO": "Pesquisa de satisfação",
@@ -196,23 +238,27 @@
         "META": {
           "TITULO": "No WhatsApp, a Meta aprova a pergunta antes",
           "SEM_MODELO": "Quando você ligar, mandamos a pergunta para a Meta, que aprova antes de ela ir.",
-          "EM_ANALISE": "A Meta está olhando a pergunta e não dá prazo. Até ela aprovar, a pesquisa não vai. Esta tela confere sozinha.",
+          "EM_ANALISE": "Ela não dá prazo. Até aprovar, a pesquisa não vai. Esta tela confere sozinha.",
           "APROVADO": "A Meta aprovou a pergunta. Ela já vai no fim das conversas.",
-          "RECUSADO": "A pesquisa não está indo. Troque o texto da pergunta e salve: mandamos de novo para a Meta.",
+          "RECUSADO": "Escreva de outro jeito e salve. Ela olha de novo.",
           "LENDO": "Vendo com a Meta se a pergunta já foi aprovada…",
-          "SEM_LEITURA": "Não deu para ver agora se a Meta já aprovou. A pesquisa continua como estava.",
+          "SEM_LEITURA": "Não sabemos se ela já aprovou a pergunta. Se já tinha aprovado, a pesquisa continua indo.",
           "LER_DE_NOVO": "Ver de novo",
           "TITULO_EM_ANALISE": "A Meta está olhando a pergunta",
-          "TITULO_RECUSADO": "A Meta recusou a pergunta",
+          "TITULO_RECUSADO": "A Meta não aceitou esta pergunta",
           "TITULO_APROVADO": "A Meta aprovou a pergunta",
-          "TITULO_SEM_LEITURA": "Não deu para ver a Meta agora",
+          "TITULO_SEM_LEITURA": "Não deu para falar com a Meta agora",
           "TROCAR": "Trocar a pergunta",
           "RECUSADO_SO_VER": "A pesquisa não está indo. Quem cuida do canal precisa trocar o texto da pergunta."
         },
         "RESUMO_DESLIGADA": {
           "COM": "Quando ligada, pergunta só nas conversas com a etiqueta: {etiquetas}.",
           "SEM": "Quando ligada, não pergunta nas conversas com a etiqueta: {etiquetas}."
-        }
+        },
+        "SALVAR": "Salvar a pesquisa",
+        "MAIS_OPCOES": "Mais opções",
+        "PARADA": "Parada até a Meta aprovar uma pergunta nova.",
+        "ESPERANDO": "Esperando a Meta aprovar a pergunta."
       }
     }
   }

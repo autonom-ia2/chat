@@ -5,7 +5,7 @@
 // perguntar. Os padrões vão em português, nunca os do Chatwoot em inglês.
 // WhatsApp oficial e WhatsApp da Twilio: a pergunta é um modelo que a Meta aprova antes. Ligar sem modelo (ou com o
 // recusado) manda o modelo primeiro; mudar o texto manda de novo. O aviso embaixo diz em que pé a Meta está.
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { CSAT_DISPLAY_TYPES } from 'shared/constants/messages';
@@ -70,6 +70,10 @@ const textoDoBotao = ref('');
 const quando = ref('todas');
 const escolhidas = ref([]);
 const editando = ref(false);
+// Na edição, à vista só o texto e em quais conversas perguntar; o jeito de responder e o texto do botão (raros) ficam
+// em "Mais opções".
+const maisOpcoes = ref(false);
+const idMaisOpcoes = useId();
 const aoEditar = valor => {
   editando.value = valor;
   if (!valor) return;
@@ -278,6 +282,16 @@ const avisoDoModelo = computed(() => {
   if (!situacao.value) return 'LENDO';
   return situacao.value;
 });
+// A linha diz o estado quando a pesquisa não está indo: esperando a Meta ou parada pela recusa.
+const descricao = computed(() => {
+  if (ligada.value && avisoDoModelo.value === SITUACAO_DO_MODELO.RECUSADO) {
+    return t(`${NS}.PARADA`);
+  }
+  if (ligada.value && avisoDoModelo.value === SITUACAO_DO_MODELO.EM_ANALISE) {
+    return t(`${NS}.ESPERANDO`);
+  }
+  return t(`${NS}.QUANDO_VAI`);
+});
 const avisoEmCima = computed(() =>
   [SITUACAO_DO_MODELO.EM_ANALISE, SITUACAO_DO_MODELO.RECUSADO].includes(
     avisoDoModelo.value
@@ -309,7 +323,8 @@ onUnmounted(parar);
     ref="mensagem"
     data-pesquisa
     :titulo="t(`${NS}.TITULO`)"
-    :descricao="t(`${NS}.QUANDO_VAI`)"
+    icone="i-lucide-smile"
+    :descricao="descricao"
     :ligada="ligada"
     :texto="config.message || ''"
     :padrao="padrao"
@@ -318,19 +333,21 @@ onUnmounted(parar);
     :salvando-chave="salvandoChave"
     :maximo="200"
     :salvar-texto="salvarTexto"
+    :sem-editar="avisoDoModelo === SITUACAO_DO_MODELO.RECUSADO"
+    :rotulo-salvar="t(`${NS}.SALVAR`)"
     @alternar="alternar"
     @editando="aoEditar"
   >
     <template #aviso>
       <p
-        v-if="resumoDoQuando"
+        v-if="ligada && resumoDoQuando && !editando"
         class="m-0 text-sm text-n-slate-11"
         data-resumo-do-quando
       >
         {{ resumoDoQuando }}
       </p>
       <AvisoDoModelo
-        v-if="avisoEmCima"
+        v-if="ligada && avisoEmCima"
         :aviso-do-modelo="avisoDoModelo"
         :pode-trocar="podeMudar"
         :editando="editando"
@@ -369,29 +386,6 @@ onUnmounted(parar);
     </template>
 
     <template #edicao>
-      <div
-        v-if="jeito === JEITO_DA_PESQUISA.SITE"
-        class="flex flex-col gap-1.5"
-      >
-        <span class="text-sm font-medium text-n-slate-12">
-          {{ t(`${NS}.JEITO.ROTULO`) }}
-        </span>
-        <div class="w-56">
-          <ChoiceSelect
-            v-model="jeitoDeResponder"
-            data-jeito
-            :options="opcoesDeJeito"
-            :aria-label="t(`${NS}.JEITO.ROTULO`)"
-          />
-        </div>
-      </div>
-      <Input
-        v-if="doModelo"
-        v-model="textoDoBotao"
-        data-texto-do-botao
-        :label="t(`${NS}.BOTAO`)"
-        :max-length="25"
-      />
       <div class="flex flex-col gap-1.5">
         <span class="text-sm font-medium text-n-slate-12">
           {{ t(`${NS}.QUANDO.ROTULO`) }}
@@ -438,6 +432,49 @@ onUnmounted(parar);
           </p>
         </div>
       </div>
+      <button
+        v-if="jeito === JEITO_DA_PESQUISA.SITE || doModelo"
+        type="button"
+        data-mais-opcoes
+        :aria-expanded="maisOpcoes"
+        :aria-controls="idMaisOpcoes"
+        class="inline-flex items-center self-start gap-1.5 -mx-1 px-1 text-sm font-semibold rounded-md min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="maisOpcoes = !maisOpcoes"
+      >
+        <span
+          class="transition-transform i-lucide-chevron-right size-4"
+          :class="maisOpcoes ? 'rotate-90' : ''"
+          aria-hidden="true"
+        />
+        {{ t(`${NS}.MAIS_OPCOES`) }}
+      </button>
+      <div
+        v-if="jeito === JEITO_DA_PESQUISA.SITE"
+        v-show="maisOpcoes"
+        :id="idMaisOpcoes"
+        class="flex flex-col gap-1.5"
+      >
+        <span class="text-sm font-medium text-n-slate-12">
+          {{ t(`${NS}.JEITO.ROTULO`) }}
+        </span>
+        <div class="w-56">
+          <ChoiceSelect
+            v-model="jeitoDeResponder"
+            data-jeito
+            :options="opcoesDeJeito"
+            :aria-label="t(`${NS}.JEITO.ROTULO`)"
+          />
+        </div>
+      </div>
+      <Input
+        v-if="doModelo"
+        v-show="maisOpcoes"
+        :id="idMaisOpcoes"
+        v-model="textoDoBotao"
+        data-texto-do-botao
+        :label="t(`${NS}.BOTAO`)"
+        :max-length="25"
+      />
       <p
         v-if="doModelo && ligada"
         class="m-0 text-sm text-n-slate-11"
@@ -449,7 +486,7 @@ onUnmounted(parar);
 
     <template #depois>
       <AvisoDoModelo
-        v-if="avisoDoModelo && !avisoEmCima"
+        v-if="ligada && avisoDoModelo && !avisoEmCima"
         :aviso-do-modelo="avisoDoModelo"
         @ler-de-novo="lerModelo"
       />

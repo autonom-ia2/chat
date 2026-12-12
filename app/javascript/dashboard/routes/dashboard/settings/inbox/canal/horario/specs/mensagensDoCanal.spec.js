@@ -1,5 +1,10 @@
 import {
+  ATALHO,
   JEITO_DA_PESQUISA,
+  atalhoDoHorario,
+  diasDoAtalho,
+  gruposDoHorario,
+  horaCurta,
   SITUACAO_DO_MODELO,
   copiarHorario,
   diasParaCopiar,
@@ -72,5 +77,63 @@ describe('mensagensDoCanal', () => {
     expect(copiados[2]).toMatchObject({ abre: '08:00', fecha: '17:00' });
     expect(copiados[0]).toEqual(dias[0]);
     expect(diasParaCopiar(copiados)).toEqual([]);
+  });
+
+  it('acha o atalho que descreve o horário gravado', () => {
+    const semana = abertos =>
+      [0, 1, 2, 3, 4, 5, 6].map(n => dia(n, abertos.includes(n)));
+    expect(atalhoDoHorario(semana([1, 2, 3, 4, 5]), true)).toBe(
+      ATALHO.COMERCIAL
+    );
+    expect(atalhoDoHorario(semana([0, 1, 2, 3, 4, 5, 6]), true)).toBe(
+      ATALHO.TODOS
+    );
+    expect(atalhoDoHorario(semana([1, 2, 3, 4, 5, 6]), true)).toBe(
+      ATALHO.PERSONALIZAR
+    );
+    expect(atalhoDoHorario(semana([1, 2, 3, 4, 5]), false)).toBe(ATALHO.H24);
+    const todoDia = semana([0, 1, 2, 3, 4, 5, 6]).map(d => ({
+      ...d,
+      diaTodo: true,
+    }));
+    expect(atalhoDoHorario(todoDia, true)).toBe(ATALHO.H24);
+    const outraHora = semana([1, 2, 3, 4, 5]).map(d =>
+      d.dia === 1 ? { ...d, abre: '08:00' } : d
+    );
+    expect(atalhoDoHorario(outraHora, true)).toBe(ATALHO.PERSONALIZAR);
+  });
+
+  it('o atalho mantém as horas que a pessoa já usa', () => {
+    const dias = [0, 1, 2, 3, 4, 5, 6].map(n =>
+      dia(n, n === 2, '08:00', '17:30')
+    );
+    const todos = diasDoAtalho(dias, ATALHO.TODOS);
+    expect(
+      todos.every(d => d.ligado && d.abre === '08:00' && d.fecha === '17:30')
+    ).toBe(true);
+    const comercial = diasDoAtalho(dias, ATALHO.COMERCIAL);
+    expect(comercial.filter(d => d.ligado).map(d => d.dia)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    // Sem nenhum dia com hora, 9h às 18h.
+    const vazio = diasDoAtalho(
+      [0, 1, 2, 3, 4, 5, 6].map(n => dia(n, false, '07:00')),
+      ATALHO.COMERCIAL
+    );
+    expect(vazio[1]).toMatchObject({
+      ligado: true,
+      abre: '09:00',
+      fecha: '18:00',
+    });
+  });
+
+  it('junta os dias seguidos de mesmo jeito, de segunda a domingo', () => {
+    const dias = [0, 1, 2, 3, 4, 5, 6].map(n => dia(n, n !== 0));
+    expect(gruposDoHorario(dias).map(g => [g.jeito, g.dias])).toEqual([
+      ['09:00-18:00', [1, 2, 3, 4, 5, 6]],
+      ['fechado', [0]],
+    ]);
+    expect(horaCurta('09:00')).toBe('9h');
+    expect(horaCurta('18:30')).toBe('18h30');
   });
 });

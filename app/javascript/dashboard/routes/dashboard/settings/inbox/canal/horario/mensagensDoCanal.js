@@ -81,3 +81,76 @@ export const copiarHorario = dias => {
       : dia
   );
 };
+
+// Os atalhos do horário (régua nova da #3669): a pessoa escolhe um padrão em 1 toque e o detalhe fica em "Ajustar por
+// dia". "24 horas" é o canal sem horário (working_hours_enabled desligado): os dias ficam guardados para quando voltar.
+export const ATALHO = {
+  COMERCIAL: 'comercial',
+  TODOS: 'todos',
+  H24: '24h',
+  PERSONALIZAR: 'personalizar',
+};
+
+const NOVAS_HORAS = { abre: '09:00', fecha: '18:00' };
+const mesmasHoras = (a, b) => a.abre === b.abre && a.fecha === b.fecha;
+const daSemana = (dias, numero) => dias.find(dia => dia.dia === numero);
+const UTEIS = [1, 2, 3, 4, 5];
+
+// Qual atalho descreve o horário gravado. Dias com horas diferentes entre si (ou qualquer outro arranjo) são
+// "Personalizar".
+export const atalhoDoHorario = (dias, ligado) => {
+  if (!ligado) return ATALHO.H24;
+  const abertos = dias.filter(dia => dia.ligado);
+  if (abertos.length === 7 && abertos.every(dia => dia.diaTodo)) {
+    return ATALHO.H24;
+  }
+  const comHora = abertos.filter(dia => !dia.diaTodo);
+  if (!comHora.length || comHora.length !== abertos.length) {
+    return ATALHO.PERSONALIZAR;
+  }
+  const igual = comHora.every(dia => mesmasHoras(dia, comHora[0]));
+  if (!igual) return ATALHO.PERSONALIZAR;
+  if (abertos.length === 7) return ATALHO.TODOS;
+  const soUteis =
+    abertos.length === 5 && UTEIS.every(n => daSemana(dias, n)?.ligado);
+  return soUteis ? ATALHO.COMERCIAL : ATALHO.PERSONALIZAR;
+};
+
+// Os dias de um atalho. Comercial e Todos os dias mantêm as horas que a pessoa já usa (as do primeiro dia aberto com
+// hora); sem nenhuma, 9h às 18h.
+export const diasDoAtalho = (dias, atalho) => {
+  const base = ORDEM.map(n => daSemana(dias, n)).find(
+    dia => dia?.ligado && !dia.diaTodo
+  );
+  const horas = base ? { abre: base.abre, fecha: base.fecha } : NOVAS_HORAS;
+  return dias.map(dia => {
+    const aberto = atalho === ATALHO.TODOS || UTEIS.includes(dia.dia);
+    return { ...dia, ligado: aberto, diaTodo: false, ...horas };
+  });
+};
+
+// "09:00" → "9h"; "09:30" → "9h30".
+export const horaCurta = hora => {
+  const [h, m] = String(hora).split(':');
+  return `${Number(h)}h${m === '00' ? '' : m}`;
+};
+
+// Os dias de segunda a domingo, em sequências de dias seguidos com o mesmo jeito (fechado, o dia todo ou as mesmas
+// horas): é o que vira "Seg a Sáb, 9h às 18h · Domingo fechado".
+export const gruposDoHorario = dias => {
+  const jeito = dia => {
+    if (!dia.ligado) return 'fechado';
+    return dia.diaTodo ? 'dia-todo' : `${dia.abre}-${dia.fecha}`;
+  };
+  return ORDEM.map(n => daSemana(dias, n))
+    .filter(Boolean)
+    .reduce((grupos, dia) => {
+      const ultimo = grupos[grupos.length - 1];
+      if (ultimo && ultimo.jeito === jeito(dia)) {
+        ultimo.dias.push(dia.dia);
+      } else {
+        grupos.push({ jeito: jeito(dia), dias: [dia.dia], modelo: dia });
+      }
+      return grupos;
+    }, []);
+};
