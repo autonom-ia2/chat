@@ -152,6 +152,8 @@ describe('Quem atende (canal conectado)', () => {
       );
       const wrapper = await montar();
       expect(modo(wrapper, 'equipe').element.checked).toBe(true);
+      // Como no navegador: o toque marca o rádio antes do change.
+      modo(wrapper, 'ia').element.checked = true;
       await modo(wrapper, 'ia').trigger('change');
       await flushPromises();
       expect(QuemAtendeAPI.trocar).not.toHaveBeenCalled();
@@ -316,6 +318,15 @@ describe('Quem atende (canal conectado)', () => {
           .find('[data-opcao="plataforma:10"] [data-saida-da-recusa]')
           .exists()
       ).toBe(true);
+      // O aviso de baixo já diz quem continua: o cartão não repete.
+      expect(wrapper.find('[data-modo="ia"]').text()).not.toContain('Até lá');
+      expect(wrapper.find('[data-recusa]').text()).toContain(
+        'A equipe continua respondendo aqui.'
+      );
+      // Desistiu: o aviso da recusa sai junto com a lista.
+      await modo(wrapper, 'equipe').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-recusa]').exists()).toBe(false);
     });
 
     it('depois da recusa: tocar no agente de IA escolhe o livre e tira o "falta escolher"', async () => {
@@ -608,12 +619,30 @@ describe('Quem atende (canal conectado)', () => {
       // Só desmarcado na tela: o que vale continua salvo, então o topo não avisa; o aviso fica na lista.
       expect(wrapper.find('[data-falta-marcar]').exists()).toBe(false);
       expect(wrapper.find('[data-pessoas-do-canal] [data-resumo]').text()).toBe(
-        'Ninguém marcado'
+        'Ninguém marcado · ainda não salvo'
       );
       expect(wrapper.find('[data-ninguem-motivo]').text()).toBe(
         'Marque pelo menos uma pessoa para salvar.'
       );
+      // A linha fica presa aberta: a seta, que não faria nada, não aparece.
+      const linha = wrapper.find('[data-pessoas-do-canal] [data-abrir-linha]');
+      expect(linha.attributes('aria-disabled')).toBe('true');
+      expect(linha.find('.i-lucide-chevron-down').exists()).toBe(false);
       await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+    });
+
+    it('mexeu na lista: "Voltar como estava" desfaz sem marcar uma por uma', async () => {
+      const wrapper = await montar();
+      expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(false);
+      await wrapper.find('[data-todas] input').setValue(true);
+      await wrapper.find('[data-todas] input').setValue(false);
+      await wrapper.find('[data-voltar-como-estava]').trigger('click');
+      expect(caixa(wrapper, EU.id).element.checked).toBe(true);
+      expect(caixa(wrapper, BRUNO.id).element.checked).toBe(true);
+      expect(caixa(wrapper, CARLA.id).element.checked).toBe(false);
+      expect(wrapper.find('[data-voltar-como-estava]').exists()).toBe(false);
+      expect(wrapper.find('[data-salvar-pessoas]').exists()).toBe(false);
       expect(InboxMembersAPI.update).not.toHaveBeenCalled();
     });
 

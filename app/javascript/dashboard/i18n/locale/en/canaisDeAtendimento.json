@@ -1041,7 +1041,8 @@
             "IA_TEXTO_SEM_NOME": "The AI agent answers right away and hands over to the team when needed.",
             "EQUIPE": "Team only",
             "EQUIPE_TEXTO": "The people you check below answer.",
-            "FALTA_AGENTE": "Choose which agent. Until then, only the team answers."
+            "FALTA_AGENTE": "Choose which agent. Until then, only the team answers.",
+            "FALTA_AGENTE_CURTO": "Choose which agent."
           },
           "AGENTE": {
             "ROTULO": "AI agent",
@@ -1078,6 +1079,7 @@
           "FALTA_SALVAR": "You changed who is checked. Tap Save team.",
           "CONVIDAR": "Someone missing? Invite them to the team",
           "NINGUEM_MOTIVO": "Check at least one person to save.",
+          "VOLTAR": "Undo changes",
           "CRM": {
             "LINHA": "What each person sees in the pipelines:",
             "SEM_LINK": "What each person sees in the pipelines is set in {lugar}, in the CRM."

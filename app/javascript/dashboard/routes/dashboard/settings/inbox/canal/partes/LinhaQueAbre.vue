@@ -27,8 +27,12 @@ const alternar = () => {
       type="button"
       data-abrir-linha
       :aria-expanded="mostra"
+      :aria-disabled="presa || undefined"
       :aria-controls="`${id}-detalhe`"
-      class="flex items-center w-full gap-4 py-3 text-start rounded-xl min-h-16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 [@media(hover:hover)]:hover:bg-n-alpha-1 -mx-2 px-2"
+      class="flex items-center w-full gap-4 py-3 text-start rounded-xl min-h-16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 -mx-2 px-2"
+      :class="
+        presa ? 'cursor-default' : '[@media(hover:hover)]:hover:bg-n-alpha-1'
+      "
       @click="alternar"
     >
       <span class="flex flex-col flex-1 min-w-0 gap-0.5">
@@ -44,7 +48,9 @@ const alternar = () => {
           {{ resumo }}
         </span>
       </span>
+      <!-- Presa aberta (algo pede atenção): a seta não faz nada, então não aparece. -->
       <span
+        v-if="!presa"
         class="i-lucide-chevron-down size-5 shrink-0 text-n-slate-11 transition-transform motion-reduce:transition-none"
         :class="mostra ? 'rotate-180' : ''"
         aria-hidden="true"

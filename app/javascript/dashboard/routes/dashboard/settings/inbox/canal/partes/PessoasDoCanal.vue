@@ -118,6 +118,11 @@ const alternar = id => {
     ? marcados.value.filter(marcado => marcado !== id)
     : [...marcados.value, id];
 };
+// Mexeu e quer desfazer: volta a lista ao que está salvo, sem marcar de novo uma por uma.
+const voltarComoEstava = () => {
+  salvou.value = false;
+  marcados.value = [...salvos.value];
+};
 const alternarTodas = () => {
   salvou.value = false;
   marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
@@ -148,7 +153,11 @@ const resumo = computed(() => {
   const nomes = pessoas.value
     .filter(pessoa => marcados.value.includes(pessoa.id))
     .map(pessoa => pessoa.nome);
-  if (!nomes.length) return tp('RESUMO.NINGUEM');
+  if (!nomes.length) {
+    return mudou.value
+      ? tp('RESUMO.NAO_SALVO', { quem: tp('RESUMO.NINGUEM') })
+      : tp('RESUMO.NINGUEM');
+  }
   let quem = tp('RESUMO.MAIS', {
     nomes: nomes.slice(0, 2).join(', '),
     n: nomes.length - 2,
@@ -345,6 +354,15 @@ const SELO = {
         >
           {{ tp('FALTA_SALVAR') }}
         </p>
+        <button
+          v-if="mudou && salvos.length && !naoSalvou"
+          type="button"
+          data-voltar-como-estava
+          class="inline-flex items-center px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="voltarComoEstava"
+        >
+          {{ tp('VOLTAR') }}
+        </button>
         <router-link
           v-if="podeConvidar"
           :to="rotaDeConvidar"

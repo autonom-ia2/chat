@@ -4,7 +4,7 @@
 // (piloto agente_ia_por_caixa, #1648) e a "Configuração do Bot" das outras contas (A10: os dois caminhos, a mesma tela).
 // A escolha salva na hora, com Desfazer. O servidor decide o que pode: a recusa dele (agente parado, em criação…) aparece
 // na própria opção, antes do toque, ou logo abaixo, se mudou entre a leitura e a troca.
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
@@ -191,6 +191,7 @@ const escolhido = ref('');
 const recusaDaTroca = ref(null);
 // A lista de agentes fica recolhida; abre com Trocar, ou sozinha quando é preciso escolher ou ver uma recusa.
 const listaAberta = ref(false);
+const raiz = ref(null);
 // Tocou no agente de IA e falta dizer qual (vários livres, ou o escolhido foi recusado): a lista fica à vista.
 const escolhendoAgente = ref(false);
 
@@ -268,6 +269,12 @@ const salvar = useSalvarNaHora({
       if (chaveSalva() === NINGUEM && escolhido.value === valor) {
         escolhendoAgente.value = true;
       }
+      // A opção em foco ficou travada: o foco vai para a primeira que ainda dá para escolher.
+      nextTick(() =>
+        raiz.value?.$el
+          ?.querySelector('[data-opcoes] input:not(:disabled)')
+          ?.focus()
+      );
     }
     return false;
   },
@@ -348,6 +355,7 @@ const escolherModo = modo => {
   if (!podeTrocar.value) return;
   if (modo === EQUIPE) {
     escolhendoAgente.value = false;
+    recusaDaTroca.value = null;
     escolher(NINGUEM);
     return;
   }
@@ -360,12 +368,21 @@ const escolherModo = modo => {
     return;
   }
   escolhendoAgente.value = true;
+  // O navegador marcou o rádio tocado, mas ainda vale "Só a equipe": o rádio volta a dizer o que vale (leitor de tela).
+  nextTick(() =>
+    raiz.value?.$el
+      ?.querySelectorAll('[data-modo] input[type="radio"]')
+      .forEach(radio => {
+        radio.checked = radio.value === modoMarcado.value;
+      })
+  );
 };
 // "Só a equipe" já marcado não dispara change: tocar nele de novo desiste de escolher o agente.
 const desistirDoAgente = modo => {
   if (modo !== EQUIPE || modoMarcado.value !== EQUIPE) return;
   escolhendoAgente.value = false;
   listaAberta.value = false;
+  recusaDaTroca.value = null;
 };
 const agenteDaTela = computed(() => {
   const valor =
@@ -375,7 +392,12 @@ const agenteDaTela = computed(() => {
   return agentes.value.find(agente => agente.chave === valor) || null;
 });
 const textoDoModoIa = computed(() => {
-  if (escolhendoAgente.value) return tq('MODO.FALTA_AGENTE');
+  if (escolhendoAgente.value) {
+    // Com o aviso da recusa logo abaixo dizendo quem continua, o cartão não repete.
+    return recusaDaTroca.value?.naOpcao
+      ? tq('MODO.FALTA_AGENTE_CURTO')
+      : tq('MODO.FALTA_AGENTE');
+  }
   if (agenteDaTela.value) {
     return tq('MODO.IA_TEXTO', { nome: agenteDaTela.value.nome });
   }
@@ -447,6 +469,7 @@ const soUmAgente = computed(
   <!-- Os dois cartões não abriram: o aviso único fica no topo da parte, sem a casca vazia deste. -->
   <CartaoDaParte
     v-if="!(carga === 'falhou' && falhaNoTopo)"
+    ref="raiz"
     data-quem-responde-primeiro
     principal
     :titulo="tq('TITULO')"

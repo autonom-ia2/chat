@@ -1041,7 +1041,8 @@
             "IA_TEXTO_SEM_NOME": "O agente de IA responde na hora e passa para a equipe quando precisa.",
             "EQUIPE": "Só a equipe",
             "EQUIPE_TEXTO": "As pessoas que você marcar abaixo respondem.",
-            "FALTA_AGENTE": "Falta escolher qual agente. Até lá, só a equipe responde."
+            "FALTA_AGENTE": "Falta escolher qual agente. Até lá, só a equipe responde.",
+            "FALTA_AGENTE_CURTO": "Falta escolher qual agente."
           },
           "AGENTE": {
             "ROTULO": "Agente de IA",
@@ -1078,6 +1079,7 @@
           "FALTA_SALVAR": "Você mudou quem está marcado. Toque em Salvar pessoas.",
           "CONVIDAR": "Falta alguém? Convidar para a equipe",
           "NINGUEM_MOTIVO": "Marque pelo menos uma pessoa para salvar.",
+          "VOLTAR": "Voltar como estava",
           "CRM": {
             "LINHA": "O que cada pessoa vê nos funis:",
             "SEM_LINK": "O que cada pessoa vê nos funis se ajusta em {lugar}, no CRM."
