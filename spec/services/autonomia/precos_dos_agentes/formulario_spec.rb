@@ -61,12 +61,13 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
     end
   end
 
-  it 'sem configuração: as três linhas no padrão do código' do
+  it 'sem configuração: as três linhas no padrão do código, com o campo cheio do valor em vigor' do
     linhas = described_class.new.linhas
 
     expect(linhas.map(&:agente)).to eq([cotacao, universal, justos])
-    expect(linhas).to all(have_attributes(preco: '', dias: '', erros: {}))
-    expect(linhas.map(&:padrao_do_codigo?)).to all(be(true))
+    expect(linhas.map(&:preco)).to eq(%w[497,00 197,00 197,00])
+    expect(linhas).to all(have_attributes(dias: '7', erros: {}, preco_padrao?: true, sem_cobranca?: false))
+    expect(linhas.map { |linha| linha.fora_do_padrao?(:preco) }).to all(be_falsey)
     expect(linhas.first.oferta).to be(false)
   end
 
@@ -74,14 +75,22 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
     configurar(universal => { 'preco_mensal_centavos' => 123_456_789, 'dias_gratis' => 3 })
 
     linha = described_class.new.linhas.find { |item| item.agente == universal }
-    expect(linha).to have_attributes(preco: '1.234.567,89', dias: '3', oferta: true, padrao_do_codigo?: false)
+    expect(linha).to have_attributes(preco: '1.234.567,89', dias: '3', oferta: true, preco_padrao?: false)
+    expect(linha.vigente).to have_attributes(preco_mensal_centavos: 123_456_789, dias_gratis: 3)
+    expect([linha.fora_do_padrao?(:preco), linha.fora_do_padrao?(:dias)]).to eq([true, true])
   end
 
-  it 'campo vazio volta ao padrão: o JSON guarda só o que muda, e tudo no padrão grava vazio' do
+  it 'preço 0 gravado: a linha está sem cobrança' do
+    configurar(universal => { 'preco_mensal_centavos' => 0 })
+
+    expect(described_class.new.linhas.find { |item| item.agente == universal }).to have_attributes(preco: '0,00', sem_cobranca?: true)
+  end
+
+  it 'campo vazio ou igual ao padrão volta ao padrão: o JSON guarda só o que muda, e tudo no padrão grava vazio' do
     configurar(universal => { 'preco_mensal_centavos' => 29_700, 'dias_gratis' => 3 }, justos => { 'dias_gratis' => 14 })
     formulario = described_class.new
 
-    expect(formulario.receber(envio(universal => { 'preco' => '297,00' }, justos => {}))).to be(true)
+    expect(formulario.receber(envio(universal => { 'preco' => '297,00', 'dias' => '7' }, justos => { 'preco' => '197,00' }))).to be(true)
     expect(JSON.parse(formulario.novo_valor)).to eq(universal => { 'preco_mensal_centavos' => 29_700 })
 
     formulario.receber(envio(universal => {}, justos => {}))
@@ -148,7 +157,7 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
     formulario = described_class.new
 
     expect(formulario.config_quebrada?).to be(true)
-    expect(formulario.linhas).to all(have_attributes(preco: '', dias: ''))
+    expect(formulario.linhas).to all(have_attributes(preco_padrao?: true))
     formulario.receber(envio(justos => { 'dias' => '10' }))
     expect(formulario.previa).to eq({})
     formulario.salvar!

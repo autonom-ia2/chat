@@ -49,6 +49,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(pagina.css('[data-agente]').map { |linha| linha['data-agente'] }).to eq(Autonomia::PlanoDeAgente.agentes)
+      expect(pagina.at_css('#precos_agente_de_cotacao_preco')['value']).to eq('497,00')
       expect(pagina.at_css("form[action='#{caminho}']").css('select')).to be_empty
     end
 
@@ -63,7 +64,9 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
       enviar(universal => { 'preco' => '-1,00', 'dias' => '3651' })
 
       expect(response).to have_http_status(:unprocessable_entity)
+      expect(pagina.css('[role="alert"] a').map { |link| link['href'] }).to eq(["#precos_#{universal}_preco", "#precos_#{universal}_dias"])
       linha = pagina.at_css("[data-agente='#{universal}']")
+      expect(linha.at_css('details')['open']).not_to be_nil
       expect(linha.css('[data-erro]').map { |erro| erro['data-erro'] }).to eq(%w[preco dias])
       expect(linha.at_css('input[aria-invalid="true"]')).to be_present
       expect(InstallationConfig.find_by(name: config)).to be_nil
@@ -86,7 +89,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
         linha = pagina.at_css("[data-previa] [data-previa-agente='#{universal}']")
         textos = 'super_admin.precos_dos_agentes'
         dias = I18n.t("#{textos}.dias_n", count: 3)
-        expect(linha.text).to include(I18n.t("#{textos}.previa.com_dias", count: 1, preco: '297,00', dias: dias))
+        expect(linha.text).to include(I18n.t("#{textos}.previa.com_dias", count: 1, preco: 'R$ 297,00', dias: dias))
         expect(linha.at_css('[data-previa-liberados]').text.strip).to eq(I18n.t("#{textos}.previa.liberados", count: 1))
         expect(gravado).to eq(universal => { 'preco_mensal_centavos' => 0 })
         expect(zerado.reload.preco_mensal_centavos).to eq(0)
@@ -99,6 +102,7 @@ RSpec.describe 'Super Admin Preços dos agentes', type: :request do
         enviar({ universal => { 'preco' => '297,00', 'dias' => '3' } }, previa_de: assinatura)
 
         expect(response).to redirect_to(caminho)
+        expect(flash[:notice]).to eq(I18n.t('super_admin.precos_dos_agentes.salvo_com_saida', count: 1))
         expect(gravado).to eq(universal => { 'preco_mensal_centavos' => 29_700, 'dias_gratis' => 3 })
         expect(zerado.reload).to have_attributes(preco_mensal_centavos: 29_700, dias_gratis: 3)
       end

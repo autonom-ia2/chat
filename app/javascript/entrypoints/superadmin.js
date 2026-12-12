@@ -465,9 +465,23 @@ const initializePriceInputs = () => {
   });
 };
 
+// "Voltar ao padrão": põe no campo o valor padrão do código; ao salvar, valor igual ao padrão sai do JSON.
+const initializeDefaultButtons = () => {
+  document.querySelectorAll('[data-voltar-padrao]').forEach(botao => {
+    botao.addEventListener('click', () => {
+      const campo = document.getElementById(botao.dataset.voltarPadrao);
+      if (!campo) return;
+      campo.value = botao.dataset.valor;
+      campo.focus();
+      botao.hidden = true;
+    });
+  });
+};
+
 initializeAccountSuspensionForm();
 initializeBannerForm();
 initializePriceInputs();
+initializeDefaultButtons();
 initializeTabs();
 initializeFilters();
 initializeToasts();

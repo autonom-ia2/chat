@@ -3,8 +3,8 @@
 #
 # - Lê o que está gravado direto do banco, não do cache: a página abre com o Redis fora. JSON quebrado na configuração
 #   não derruba a página: ela mostra os padrões e avisa que salvar grava os valores da tela no lugar.
-# - Campo vazio volta ao padrão do código: o JSON guarda só o que muda dele. A oferta só é gravada quando difere do
-#   padrão. Agentes fora da lista e campos que a página não edita ficam como estavam.
+# - Os campos abrem com o valor em vigor. O JSON guarda só o que difere do padrão do código: valor igual ao padrão, ou
+#   campo vazio, volta ao padrão. Agentes fora da lista e campos que a página não edita ficam como estavam.
 # - A validação é aqui, no servidor, com o erro na própria linha (o texto da tela diz o que fazer). O preço chega como
 #   "R$ 1.234,56" (pt_BR: ponto de milhar, vírgula de centavos) e é lido sem expressão regular.
 # - Salvar passa SEMPRE pelo `InstallationConfig#save`: o `after_save` da saída do 0 (`PlanosDeAgente::SaidaDoZero`)
@@ -14,13 +14,20 @@ class Autonomia::PrecosDosAgentes::Formulario
   CAMPOS = %w[preco_mensal_centavos dias_gratis oferta_ligada].freeze
 
   # `preco` e `dias`: o texto do campo ('' = padrão); `oferta`: o interruptor; `erros`: { campo => motivo }.
-  Linha = Data.define(:agente, :padrao, :preco, :dias, :oferta, :erros) do
-    def padrao_do_codigo?
-      preco.blank? && dias.blank? && oferta == padrao.oferta_ligada
+  # `vigente`: o que vale hoje (o gravado sobre o padrão); `padrao`: o padrão do código. Os dois são `PrecosDosAgentes::Preco`.
+  Linha = Data.define(:agente, :padrao, :vigente, :preco, :dias, :oferta, :erros) do
+    def preco_padrao?
+      %i[preco_mensal_centavos dias_gratis oferta_ligada].all? { |campo| vigente.public_send(campo) == padrao.public_send(campo) }
     end
 
     def sem_cobranca?
-      preco.present? && erros.empty? && Autonomia::PrecosDosAgentes::Formulario.centavos(preco).first&.zero?
+      vigente.preco_mensal_centavos.zero?
+    end
+
+    # O campo tem um valor que se lê e que difere do padrão: a página oferece "Voltar ao padrão".
+    def fora_do_padrao?(campo)
+      lido = campo == :preco ? Autonomia::PrecosDosAgentes::Formulario.centavos(preco) : Autonomia::PrecosDosAgentes::Formulario.dias(dias)
+      lido.first && lido.first != (campo == :preco ? padrao.preco_mensal_centavos : padrao.dias_gratis)
     end
   end
 
@@ -133,29 +140,32 @@ class Autonomia::PrecosDosAgentes::Formulario
     nil
   end
 
+  # O que vale hoje, com o campo cheio do valor em vigor.
   def linha_gravada(agente)
-    gravado = (@atual || {})[agente]
-    gravado = {} unless gravado.is_a?(Hash)
-    padrao = Autonomia::PrecosDosAgentes.padrao_de(agente)
-    preco = Autonomia::PrecosDosAgentes.inteiro(gravado['preco_mensal_centavos'], maximo: Autonomia::PrecosDosAgentes::TETO_CENTAVOS)
-    dias = Autonomia::PrecosDosAgentes.inteiro(gravado['dias_gratis'], maximo: Autonomia::PrecosDosAgentes::TETO_DIAS)
-    oferta = Autonomia::PrecosDosAgentes.booleano(gravado['oferta_ligada'])
-    Linha.new(agente: agente, padrao: padrao, preco: preco ? self.class.reais(preco) : '', dias: dias.to_s,
-              oferta: oferta.nil? ? padrao.oferta_ligada : oferta, erros: {})
+    vigente = vigente_de(agente)
+    Linha.new(agente: agente, padrao: Autonomia::PrecosDosAgentes.padrao_de(agente), vigente: vigente,
+              preco: self.class.reais(vigente.preco_mensal_centavos), dias: vigente.dias_gratis.to_s,
+              oferta: vigente.oferta_ligada, erros: {})
   end
 
   def linha_enviada(agente, campos)
     preco = campos['preco'].to_s.strip
     dias = campos['dias'].to_s.strip
     erros = { preco: self.class.centavos(preco).last, dias: self.class.dias(dias).last }.compact
-    Linha.new(agente: agente, padrao: Autonomia::PrecosDosAgentes.padrao_de(agente), preco: preco, dias: dias,
-              oferta: campos['oferta'] == '1', erros: erros)
+    Linha.new(agente: agente, padrao: Autonomia::PrecosDosAgentes.padrao_de(agente), vigente: vigente_de(agente),
+              preco: preco, dias: dias, oferta: campos['oferta'] == '1', erros: erros)
   end
 
+  def vigente_de(agente)
+    Autonomia::PrecosDosAgentes.de(agente, @atual || {})
+  end
+
+  # Só o que difere do padrão do código; igual ao padrão (ou vazio) não vai para o JSON.
   def gravavel(linha)
     centavos = self.class.centavos(linha.preco).first
     dias = self.class.dias(linha.dias).first
-    { 'preco_mensal_centavos' => centavos, 'dias_gratis' => dias,
+    { 'preco_mensal_centavos' => (centavos unless centavos == linha.padrao.preco_mensal_centavos),
+      'dias_gratis' => (dias unless dias == linha.padrao.dias_gratis),
       'oferta_ligada' => (linha.oferta unless linha.oferta == linha.padrao.oferta_ligada) }.compact
   end
 end

@@ -20,13 +20,21 @@ class SuperAdmin::PrecosDosAgentesController < SuperAdmin::ApplicationController
     return render(:show) if @previa.any? && params[:previa_de] != @formulario.assinatura
 
     @formulario.salvar!
-    redirect_to super_admin_precos_dos_agentes_path, notice: t('super_admin.precos_dos_agentes.salvo')
+    redirect_to super_admin_precos_dos_agentes_path, notice: aviso_de_salvo
   rescue *CACHE_FORA => e
     Rails.logger.warn("[autonomia][precos_dos_agentes] salvo, mas o cache não foi limpo #{e.class}")
     redirect_to super_admin_precos_dos_agentes_path, alert: t('super_admin.precos_dos_agentes.cache_fora')
   end
 
   private
+
+  # Com a saída do 0, o aviso conta quantas contas saíram do grátis (as liberadas recebem o preço e seguem sem pagar).
+  def aviso_de_salvo
+    pagantes = @previa.values.sum { |saida| saida[:planos] - saida[:liberados] }
+    return t('super_admin.precos_dos_agentes.salvo') if pagantes.zero?
+
+    t('super_admin.precos_dos_agentes.salvo_com_saida', count: pagantes)
+  end
 
   # Só o formato do formulário: `precos` que não seja um hash (PATCH feito à mão) conta como nada enviado.
   def envio

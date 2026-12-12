@@ -44,19 +44,26 @@ module Autonomia::PlanosDeAgente::SaidaDoZero
   end
 
   # -> [[agente, Preco novo]] dos agentes cujo preço sai do 0 (antes 0, depois maior que 0). A mesma regra para
-  # `aplicar` e `previa`.
+  # `aplicar` e `previa`. Com o `antes` ilegível (JSON quebrado), não há como saber se o agente estava no 0: conta como
+  # saindo quem ainda tem plano com preço 0, senão esses planos ficariam sem cobrança para sempre.
   def saindo(antes:, depois:)
     antes = ler(antes)
     depois = ler(depois)
-    return [] if antes.nil? || depois.nil?
+    return [] if depois.nil?
 
     Autonomia::PlanoDeAgente.agentes.filter_map do |agente|
       novo = Autonomia::PrecosDosAgentes.de(agente, depois)
-      [agente, novo] if Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero? && novo.preco_mensal_centavos.positive?
+      [agente, novo] if novo.preco_mensal_centavos.positive? && estava_no_zero?(agente, antes)
     end
   end
 
-  # JSON quebrado de um dos lados: não há como saber o preço, e nada muda (o save segue; quem lê cai nos padrões).
+  def estava_no_zero?(agente, antes)
+    return Autonomia::PlanoDeAgente.exists?(agente: agente, preco_mensal_centavos: 0) if antes.nil?
+
+    Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero?
+  end
+
+  # JSON quebrado: `nil`. No `depois`, nada muda (o save segue; quem lê cai nos padrões); no `antes`, ver `saindo`.
   def ler(bruto)
     Autonomia::PrecosDosAgentes.ler(bruto)
   rescue JSON::ParserError
