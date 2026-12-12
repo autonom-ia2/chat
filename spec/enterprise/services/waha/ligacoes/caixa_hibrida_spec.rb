@@ -109,6 +109,8 @@ describe Waha::Ligacoes::Caixa do
       expect(client).to have_received(:update_session)
         .with('hybrid-5511900000001', config: { 'webhooks' => [{ 'url' => 'x' }], 'c2yCalls' => { 'enabled' => true } })
       expect(canal.reload.provider_config['c2y_calls']).to be(true)
+      # O motor reinicia a sessão para aplicar: a parada de 2 s é nossa, não queda (#3748, 12/12).
+      expect(Waha::ReinicioNosso.ativo?('hybrid-5511900000001')).to be(true)
     end
 
     it 'o motor padrão sem ligações: diz o motivo e não liga' do

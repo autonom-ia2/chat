@@ -70,6 +70,23 @@ class WhatsappHybrid::Connection < ApplicationRecord
     paused_at.present?
   end
 
+  # Nós gravamos a configuração da sessão (a chave das ligações) e o motor a reinicia para aplicar: STOPPED e STARTING em
+  # seguida, WORKING em ~2 s (Waha::ReinicioNosso). Nesse minuto, a parada vira "conectando", e não "desconectado": a tela não
+  # assusta, e o roteador usa a API oficial enquanto isso. O aviso de queda continua agendado com a carência e só sai se a sessão
+  # não voltar (12/12, #3748).
+  def reiniciando?
+    Waha::ReinicioNosso.ativo?(session_name)
+  end
+
+  def estado_no_reinicio(novo)
+    status == 'connected' && novo == 'disconnected' && reiniciando? ? 'connecting' : novo
+  end
+
+  # Conectado → conectando/falhou é queda (sinal rápido de IP ruim, #1516), menos o "conectando" do reinício nosso. FAILED nele conta.
+  def queda?(novo)
+    novo == 'failed' || (novo == 'connecting' && !reiniciando?)
+  end
+
   # Pronta para o roteador escolher o transporte Web.
   def routable?
     routable_when_connected? && status == 'connected'

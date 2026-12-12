@@ -86,6 +86,7 @@ class WhatsappHybrid::SessionManager
   # (WhatsappHybrid::DownAlert::CARENCIA, #2112): o WhatsApp fecha o websocket e o motor reconecta em segundos.
   def apply_status!(status, phone: nil)
     was_connected = connection.status == 'connected'
+    status = connection.estado_no_reinicio(status)
     WhatsappProxy::Health.record_drop!(connection.session_name) if proxy_drop?(was_connected, status)
     paired = status == 'connected' && fresh_pairing?
     connection.update!(status: status, connected_phone: phone || connection.connected_phone, status_checked_at: Time.current)
@@ -151,7 +152,8 @@ class WhatsappHybrid::SessionManager
   end
 
   # Sinal rápido de IP ruim (#1516): conectado → conectando/falhou. Aparelho desvinculado (QR) e pausa (#1487) não contam.
-  def proxy_drop?(was_connected, status) = was_connected && !connection.paused? && %w[connecting failed].include?(status)
+  # O reinício que nós pedimos não conta (Connection#queda?).
+  def proxy_drop?(was_connected, status) = was_connected && !connection.paused? && connection.queda?(status)
 
   def clear_down_alert!
     WhatsappHybrid::DownAlert.new(connection).voltou!
