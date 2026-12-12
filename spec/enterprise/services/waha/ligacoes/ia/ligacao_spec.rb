@@ -188,6 +188,17 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]).to include('origem' => 'curada', 'cabe' => true)
   end
 
+  # #3759: o contratado fala em nome da corretora que o contratou, não da conta da plataforma.
+  it 'a saudação padrão do contratado diz o nome da corretora; a do agente comum, o da conta', :aggregate_failures do
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+
+    expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to include('Bia, de Corretora Exemplo')
+    expect(described_class.new(call, criar_principal(account, nome: 'Ana'), 'chave-de-teste').saudacao)
+      .to include("Ana, de #{account.name}")
+  end
+
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
   describe 'o contratado com voz.md, só no GPT-Live' do
     let(:bia) do

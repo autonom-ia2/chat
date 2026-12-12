@@ -103,7 +103,7 @@ module Autonomia
         # `conversa_em_fila`): outro turno falando, espera na fila ANTES do assunto (que costuma ser decidido enquanto isso;
         # o EsperaDoAssunto lê o marco uma vez só) e antes da posse (o settle da fila não toma o turno).
         def settle(conversation, agent_inbox, message_id, posse)
-          return unless current_token?(conversation, message_id)
+          return soltar_turno(conversation, message_id) unless current_token?(conversation, message_id)
           return esperar_na_fila(conversation, message_id, posse) if na_fila?(conversation, agent_inbox, message_id)
           return esperar_o_assunto(conversation, message_id, posse) if esperar_o_assunto?(conversation, agent_inbox, message_id)
           return respondida_junto(conversation, message_id) if respondida_junto?(conversation, agent_inbox, message_id)

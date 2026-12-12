@@ -27,6 +27,15 @@ describe Autonomia::Agents::Operate::MessageListener do
     expect { listener.message_created(created({})) }.to have_enqueued_job(reply_job)
   end
 
+  # #3759: na porta oficial, a ligação entra na conversa como um cartão do contato (voice_call). Quem atende é a voz; o
+  # turno de texto aberto por ele segurava o turno de depois da ligação.
+  it 'o cartão da ligação não chama a IA de texto' do
+    event = created({})
+    event.data[:message].update!(content_type: :voice_call)
+
+    expect { listener.message_created(event) }.not_to have_enqueued_job(reply_job)
+  end
+
   context 'with the flag on' do
     it 'aviso com recuperação em curso: a IA espera' do
       expect { listener.message_created(created(pending)) }.not_to have_enqueued_job(reply_job)
