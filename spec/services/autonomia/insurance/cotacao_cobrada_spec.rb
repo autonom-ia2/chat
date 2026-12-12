@@ -228,7 +228,9 @@ RSpec.describe 'Agente de Cotação cobrado' do # rubocop:disable RSpec/Describe
     chaves = %w[autonomia_insurance_enabled autonomia_insurance_bloqueada autonomia_insurance_bloqueios]
     escritas = ['Insurance::Config.enable_for!', 'Insurance::Config.disable_for!', 'Insurance::Config.bloquear!',
                 'Insurance::Config.desbloquear!', 'Insurance::Liberacao.mudar!',
-                *%w[INTERNAL_ATTR_KEY BLOQUEADA_KEY BLOQUEIOS_KEY].map { |constante| "Insurance::Config::#{constante} =>" },
+                *%w[INTERNAL_ATTR_KEY BLOQUEADA_KEY BLOQUEIOS_KEY].flat_map do |constante|
+                  ["Insurance::Config::#{constante} =>", "Insurance::Config::#{constante}] ="]
+                end,
                 *chaves.flat_map { |chave| ["'#{chave}' =>", "\"#{chave}\" =>", "#{chave}:"] }]
     conhecidos = %w[
       app/controllers/super_admin/accounts_controller.rb
