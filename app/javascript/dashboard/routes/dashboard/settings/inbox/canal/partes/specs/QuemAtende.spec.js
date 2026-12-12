@@ -342,6 +342,36 @@ describe('Quem atende (canal conectado)', () => {
       );
     });
 
+    it('recusa que chega depois de outra escolha não reabre a escolha', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
+      let recusar;
+      QuemAtendeAPI.trocar
+        .mockReturnValueOnce(
+          new Promise((_, rejeitar) => {
+            recusar = rejeitar;
+          })
+        )
+        .mockResolvedValueOnce(leitura([BIA], [LEO]));
+      const wrapper = await montar();
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      // Enquanto o Leo espera a resposta, a pessoa troca para a Bia.
+      await opcao(wrapper, 'plataforma:9').trigger('change');
+      recusar({ response: { status: 422, data: { code: 'agente_parado' } } });
+      await flushPromises();
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, {
+        tipo: 'plataforma',
+        id: 9,
+      });
+      expect(modo(wrapper, 'ia').element.checked).toBe(true);
+      expect(wrapper.find('[data-modo="ia"]').text()).not.toContain(
+        'Falta escolher qual agente.'
+      );
+    });
+
     it('falta escolher qual agente: tocar em "Só a equipe" de novo desiste', async () => {
       QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
       const wrapper = await montar();

@@ -264,7 +264,10 @@ const salvar = useSalvarNaHora({
       // O motivo e o caminho ficam na opção recusada: a lista abre para a pessoa ver.
       listaAberta.value = true;
       // Vinha de "Só a equipe": o bloco do agente só aparece escolhendo, então volta a "falta escolher qual agente".
-      if (chaveSalva() === NINGUEM) escolhendoAgente.value = true;
+      // Se a pessoa já escolheu outro enquanto esta resposta vinha, a escolha dela vale e não reabre nada.
+      if (chaveSalva() === NINGUEM && escolhido.value === valor) {
+        escolhendoAgente.value = true;
+      }
     }
     return false;
   },
