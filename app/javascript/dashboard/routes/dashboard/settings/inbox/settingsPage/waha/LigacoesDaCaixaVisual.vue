@@ -129,6 +129,8 @@ const estado = computed(() => {
         icone: 'i-ph-warning-circle-fill',
       };
     default:
+      // #3748: no Híbrido desligado, a linha do celular logo abaixo já diz onde toca; repetir aqui confunde.
+      if (props.hibrido && props.disponivel) return null;
       return {
         texto: tx('DESLIGADO'),
         cor: 'text-n-slate-11',
@@ -200,8 +202,9 @@ const valor = computed({
       class="flex flex-col gap-4 p-5 rounded-2xl bg-n-solid-1 outline outline-1 outline-n-weak"
     >
       <label
-        class="flex items-start gap-4 min-h-11"
+        class="flex gap-4 min-h-11"
         :class="[
+          textoDaChave ? 'items-start' : 'items-center',
           podeMudar ? 'cursor-pointer' : 'cursor-not-allowed',
           trabalhando && 'pointer-events-none opacity-70',
         ]"
@@ -214,7 +217,10 @@ const valor = computed({
             {{ textoDaChave }}
           </span>
         </div>
-        <span class="pt-1.5 shrink-0 scale-150 origin-top-right">
+        <span
+          class="shrink-0 scale-150"
+          :class="textoDaChave ? 'pt-1.5 origin-top-right' : 'origin-right'"
+        >
           <Switch v-model="valor" :disabled="travada" />
         </span>
       </label>
@@ -255,6 +261,7 @@ const valor = computed({
         />
       </div>
       <div
+        v-if="estado"
         class="flex items-start gap-2 pt-4 border-t border-n-weak text-sm"
         :class="estado.cor"
         role="status"
@@ -264,6 +271,17 @@ const valor = computed({
         <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
         <span class="flex-1">{{ estado.texto }}</span>
       </div>
+      <!-- #3748: logo abaixo do estado, dentro do bloco da chave, como na tela nova. -->
+      <LigacoesSoNoCelular
+        v-if="
+          hibrido &&
+          disponivel &&
+          !outraCaixa &&
+          !['erro', 'erro_leitura'].includes(situacao)
+        "
+        :pode-mudar="podeMudar"
+        :inbox="inbox"
+      />
       <div
         v-if="!podeMudar"
         class="flex items-start gap-2 text-sm text-n-slate-11"
@@ -377,12 +395,6 @@ const valor = computed({
         />
       </div>
     </div>
-
-    <LigacoesSoNoCelular
-      v-if="hibrido && disponivel && !outraCaixa && situacao !== 'erro_leitura'"
-      :pode-mudar="podeMudar"
-      :inbox="inbox"
-    />
 
     <div
       v-if="disponivel && (ligado || situacao === 'ligando')"

@@ -72,7 +72,7 @@
       "BOTAO": "Connect again",
       "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
       "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
-      "LIGACOES": "Calls in the dashboard also stay stopped until you connect again.",
+      "LIGACOES": "Calls in the dashboard also stay stopped until you connect again. Meanwhile, customer calls ring only on the business phone.",
       "PORQUE": "Why did this happen?",
       "CARTAO": "Replies through the phone stopped",
       "LEVA": "Takes 1 minute, with the phone in hand."

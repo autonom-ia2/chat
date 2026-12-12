@@ -20,15 +20,11 @@ describe('LigacoesSoNoCelular (#3748)', () => {
     expect(ajuda.props('motivo')).toBe('TODAS_NO_PAINEL');
   });
 
-  it('a frente é uma linha; o porquê e o caminho abrem num toque', async () => {
+  it('a frente é uma linha; o porquê e o caminho ficam recolhidos', () => {
     const wrapper = montar(true);
-    const botao = wrapper.get('[data-por-que]');
-    const recolhido = wrapper.get(`#${botao.attributes('aria-controls')}`);
-    expect(botao.attributes('aria-expanded')).toBe('false');
-    expect(recolhido.element.style.display).toBe('none');
-    await botao.trigger('click');
-    expect(botao.attributes('aria-expanded')).toBe('true');
-    expect(recolhido.element.style.display).toBe('');
+    const recolhido = wrapper.get('details[data-por-que]');
+    expect(recolhido.attributes('open')).toBeUndefined();
+    expect(recolhido.get('summary').text()).toContain('HIBRIDO.POR_QUE');
     expect(recolhido.text()).toContain('HIBRIDO.AVISO_TEXTO');
   });
 

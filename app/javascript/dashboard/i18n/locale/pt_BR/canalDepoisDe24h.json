@@ -72,7 +72,7 @@
       "BOTAO": "Conectar de novo",
       "CAUSA": "Costuma acontecer quando alguém tira a conexão em Aparelhos conectados, no celular, ou quando o WhatsApp Business fica 14 dias sem ser aberto nele.",
       "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa.",
-      "LIGACOES": "As ligações pelo painel também ficam paradas até você conectar de novo.",
+      "LIGACOES": "As ligações pelo painel também ficam paradas até você conectar de novo. Enquanto isso, as ligações dos clientes tocam só no celular da empresa.",
       "PORQUE": "Por que isso aconteceu?",
       "CARTAO": "A resposta pelo celular parou",
       "LEVA": "Leva 1 minuto, com o celular na mão."

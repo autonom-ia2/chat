@@ -153,6 +153,7 @@ const aoSair = () => {
       :texto="tx('NOVA.PAUSADO_ESTADO')"
       sem-chave
     >
+      <p class="m-0 text-sm text-n-slate-11">{{ tx('NOVA.ENQUANTO_ISSO') }}</p>
       <BotaoDaJornada
         v-if="podeMudar"
         class="self-start"
@@ -164,8 +165,9 @@ const aoSair = () => {
       />
     </FrenteDaParte>
 
-    <!-- #3748: o celular desconectou. O quadro âmbar lá em cima já diz isso e tem o botão de conectar: aqui fica o
-    texto simples, sem um segundo quadro para a mesma causa. -->
+    <!-- #3748: o celular desconectou. Na parte Depois de 24 horas o cartão some com o celular caído (o quadro âmbar lá
+    em cima diz tudo); este ramo cobre a corrida em que a chave lê "desconectado" antes de a parte saber. Texto simples,
+    sem um segundo quadro para a mesma causa. -->
     <FrenteDaParte
       v-else-if="!disponivel && motivo === 'hibrido_desconectado'"
       id="ligacoes-desconectado"
