@@ -14,6 +14,9 @@ import CotacaoNaPagina from '../../agentes/components/pagina/CotacaoNaPagina.vue
 import GavetaDaCotacao from '../../agentes/components/pagina/GavetaDaCotacao.vue';
 import { erroDoContratado } from '../../agentes/utils/contratado';
 
+// #3704: dentro da moldura nova, o topo da página lê o agente por conta própria; `mudou` leva a ele o agente novo.
+const emit = defineEmits(['mudou']);
+
 // Aba Agente (PRD §18-19). Até 08/09/2026 era um CARTAZ: o botão "Criar Agente de Cotação" apenas
 // navegava para o construtor conversacional, e quem clicasse saía de lá com um agente `custom` sem
 // ferramenta de cotação nenhuma — igual a qualquer outro, e sem saber cotar.
@@ -103,6 +106,7 @@ const fecharCriar = () => {
 // O aviso diz que deu certo e o passo seguinte, porque a gaveta fecha e a tela muda.
 const criada = payload => {
   agent.value = payload || null;
+  emit('mudou', agent.value);
   criando.value = false;
   if (!agent.value) return;
   const nome = { name: agent.value.name };
@@ -118,6 +122,7 @@ const criada = payload => {
 // pessoa preencheu não foi usado, em vez de levá-la à página de outro agente como se fosse o dela.
 const existia = payload => {
   agent.value = payload || null;
+  emit('mudou', agent.value);
   criando.value = false;
   jaExistia.value = Boolean(agent.value);
 };
@@ -147,6 +152,7 @@ const goToAgents = () => {
 // Alterou: o aviso do 409 ("o que você preencheu não foi usado") já não vale (#3574).
 const alterado = payload => {
   if (payload) agent.value = payload;
+  if (payload) emit('mudou', payload);
   jaExistia.value = false;
 };
 </script>

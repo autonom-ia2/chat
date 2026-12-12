@@ -405,8 +405,33 @@ jobs:
           IMAGE_URI="__IMAGE_URI__"
           APP_DIR="/opt/chatwoot"
 
+          # #3741: swap de 2 GB e metrica de memoria. A maquina tem 3,8 GB e nasce a cada deploy, entao vive aqui.
+          # Nenhum dos dois derruba o deploy: falhou, registra no log e segue como antes.
+          setup_swap() {
+            fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile ||
+              { rm -f /swapfile; return 1; }
+            echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+            echo 'vm.swappiness=10' > /etc/sysctl.d/90-swappiness.conf
+            sysctl -w vm.swappiness=10 || echo "AVISO #3741: swappiness nao aplicado" >&2
+          }
+          setup_swap || echo "AVISO #3741: swap nao configurado" >&2
+
           dnf update -y
           dnf install -y docker awscli openssh-clients python3 iproute
+
+          # CloudWatch Agent: mem_used_percent e swap_used_percent a cada 60 s. A serie sem dimensao ([]) segue
+          # continua entre deploys; a por InstanceId separa blue e green.
+          setup_cw_agent() {
+            local cfg=/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+            dnf install -y amazon-cloudwatch-agent || return 1
+            cat > "$cfg" <<'EOF' || return 1
+          {"agent":{"metrics_collection_interval":60,"run_as_user":"cwagent"},"metrics":{"namespace":"Chatwoot/Host",
+          "append_dimensions":{"InstanceId":"${aws:InstanceId}"},"aggregation_dimensions":[[]],
+          "metrics_collected":{"mem":{"measurement":["mem_used_percent"]},"swap":{"measurement":["swap_used_percent"]}}}}
+          EOF
+            /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c "file:$cfg"
+          }
+          setup_cw_agent || echo "AVISO #3741: CloudWatch Agent nao configurado" >&2
           # Logs dos containers no CloudWatch (#2103); `docker logs` segue pelo cache local do Docker 25.
           mkdir -p /etc/docker
           cat > /etc/docker/daemon.json <<EOF

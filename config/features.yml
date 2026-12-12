@@ -1663,8 +1663,7 @@
 # ponte de voz das caixas WAHA. Precisa da porta no ar (PORTA_OFICIAL_URL e os dois segredos). Desligada: a ligação toca
 # só para a equipe, como antes. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga
 # conta a conta, com o OK do Rodrigo, depois do PR Infra.
-# Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), a confirmar com a Orquestração: a 11 é da cotacao_tela_nova
-# (#3745), e a entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+# Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), logo depois da cotacao_tela_nova (11, #3745).
 - name: voz_porta_oficial
   display_name: Agentes › ligações de voz na API oficial do WhatsApp
   enabled: false

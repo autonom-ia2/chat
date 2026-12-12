@@ -18,7 +18,11 @@ if @agent
     # cotaria — a tela precisa poder mostrar isso. Só os que atendem nesta conta: residencial existe em todo
     # agente, mas só cota onde a conexão tem o ramo (`Builder.disponivel?`).
     disponiveis = @agent.specialists.enabled.order(:id).select { |s| Autonomia::Insurance::QuoteAgent::Builder.disponivel?(s) }
-    json.specialists(disponiveis.map { |s| { slug: s.slug, name: s.name } })
+    # #3703 — `ramo` é o produto do Aggilizador que o especialista cota (`auto`, `residencial`...): a aba Conexão marca
+    # por ele quais produtos da corretora o agente cota. Nulo em especialista que a Autonom.ia não mantém.
+    json.specialists(disponiveis.map do |s|
+      { slug: s.slug, name: s.name, ramo: Autonomia::Insurance::QuoteAgent::Builder.ramo_do_especialista(s) }
+    end)
     # #3518 — as escolhas da corretora que a tela mostra e altera (o mesmo recorte da página do agente).
     json.cotacao Autonomia::Insurance::QuoteAgent::Escolhas.para_a_tela(@agent)
   end
