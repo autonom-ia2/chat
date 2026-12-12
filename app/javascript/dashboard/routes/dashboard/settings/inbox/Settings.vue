@@ -61,6 +61,7 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import NoSeuSite from './canal/NoSeuSite.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
@@ -134,6 +135,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    HorarioEMensagens,
     NoSeuSite,
     ConexaoDoCelular,
     SaudeDaMeta,
@@ -1458,8 +1460,14 @@ export default {
           name: this.selectedInboxName?.trim(),
           enable_email_collect: this.emailCollectEnabled,
           allow_messages_after_resolved: this.allowMessagesAfterResolved,
-          greeting_enabled: this.greetingEnabled,
-          greeting_message: this.greetingMessage || '',
+          // #3669: na tela nova, as boas-vindas moram em Horário e mensagens e salvam lá; daqui iria o valor de quando a
+          // tela abriu, por cima do que a pessoa acabou de mudar.
+          ...(this.canalConectadoNovo
+            ? {}
+            : {
+                greeting_enabled: this.greetingEnabled,
+                greeting_message: this.greetingMessage || '',
+              }),
           portal_id: this.selectedPortalSlug
             ? this.portals.find(
                 portal => portal.slug === this.selectedPortalSlug
@@ -1735,7 +1743,7 @@ export default {
           :disabled="
             soPodeVer &&
             !ehVisaoGeral &&
-            !['mais-ajustes', 'no-seu-site'].includes(parteAtual)
+            !['mais-ajustes', 'no-seu-site', 'horario'].includes(parteAtual)
               ? true
               : undefined
           "
@@ -2407,6 +2415,7 @@ export default {
                 class="mt-6"
               >
                 <SettingsToggleSection
+                  v-if="!canalConectadoNovo"
                   v-model="greetingEnabled"
                   :header="
                     $t(
@@ -2573,6 +2582,14 @@ export default {
           </div>
           <div v-if="mostraAba('whatsapp-api')" class="mx-6 max-w-4xl">
             <WhatsappHybridPage :inbox="inbox" />
+          </div>
+          <!-- #3669: no desenho novo, Horário, saudação e pesquisa de satisfação são uma parte só. Ela trava sozinha quem
+               só vê (fica fora do fieldset travado): "Pedir ajuda" e "Mudar na conta" seguem funcionando. -->
+          <div
+            v-if="canalConectadoNovo && parteAtual === 'horario'"
+            class="mx-6"
+          >
+            <HorarioEMensagens :key="inbox.id" :inbox="inbox" />
           </div>
           <div v-if="mostraAba('csat')">
             <CustomerSatisfactionPage :inbox="inbox" />

@@ -333,6 +333,7 @@
           "OUTRA_CONTA": "o número já está em um canal de outra conta",
           "OUTRO_SISTEMA": "o número está conectado em outro sistema",
           "NAO_CRIOU": "não consegui criar o canal",
+          "HORARIO_NAO_SALVOU": "não consegui salvar o horário ou as mensagens automáticas do canal",
           "NAO_CONECTA": "não consegui conectar o WhatsApp do canal",
           "NAO_CONFERE": "o WhatsApp gravado no canal precisa ser conferido",
           "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
