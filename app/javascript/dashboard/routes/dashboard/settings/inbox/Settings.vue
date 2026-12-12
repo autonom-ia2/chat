@@ -61,6 +61,7 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import QuemAtende from './canal/partes/QuemAtende.vue';
 import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import NoSeuSite from './canal/NoSeuSite.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
@@ -135,6 +136,7 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    QuemAtende,
     HorarioEMensagens,
     NoSeuSite,
     ConexaoDoCelular,
@@ -273,6 +275,9 @@ export default {
     },
     ehVisaoGeral() {
       return this.parteAtual === VISAO_GERAL;
+    },
+    ehQuemAtende() {
+      return this.canalConectadoNovo && this.parteAtual === 'quem-atende';
     },
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
@@ -1733,12 +1738,13 @@ export default {
           :destino="destinoDaParte"
         />
         <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
-             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles. -->
+             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles.
+             Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas). -->
         <component
           :is="
             canalConectadoNovo && ehVisaoGeral
               ? 'VisaoGeral'
-              : soPodeVer
+              : soPodeVer && !ehQuemAtende
                 ? 'fieldset'
                 : 'div'
           "
@@ -1746,7 +1752,9 @@ export default {
           :disabled="
             soPodeVer &&
             !ehVisaoGeral &&
-            !['mais-ajustes', 'no-seu-site', 'horario'].includes(parteAtual)
+            !['mais-ajustes', 'no-seu-site', 'horario', 'quem-atende'].includes(
+              parteAtual
+            )
               ? true
               : undefined
           "
@@ -1798,6 +1806,11 @@ export default {
               :pedido="pedidoAoAdmin"
             />
           </header>
+          <QuemAtende
+            v-if="canalConectadoNovo && parteAtual === 'quem-atende'"
+            class="mx-6"
+            :inbox="inbox"
+          />
           <!-- #3669: No seu site trava sozinha quem só vê (fica fora do fieldset travado): copiar e mandar o código seguem. -->
           <NoSeuSite
             v-if="canalConectadoNovo && parteAtual === 'no-seu-site'"

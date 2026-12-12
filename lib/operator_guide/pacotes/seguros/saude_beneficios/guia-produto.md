@@ -95,17 +95,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 
 ### Gerenciar agentes da caixa
 - intent: Como coloco agentes em uma caixa?; Onde removo um agente do inbox?; Por que um agente nao ve uma caixa?; Como ajusto autoatribuicao da caixa?
-- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
+- onde_fica: Configurações > Canais de atendimento > abrir o canal > Quem atende > Ajustar > Pessoas da equipe neste canal (na tela nova do canal, flag canal_conectado_novo; a linha fechada mostra quem está marcado e abre com um toque). Sem a flag: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
 - rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
 - pre_requisitos: caixa criada; agentes convidados/ativos na conta
-- passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Colaboradores (Usuarios nas contas com a aba Agente de IA por caixa); 3. Marque ou desmarque agentes; 4. Ajuste as opcoes de atribuicao quando necessario; 5. Salve.
-- gotchas: o agente precisa estar ativo na conta; sem estar associado a caixa, ele pode nao receber/visualizar conversas daquele canal.
+- passos: 1. Abra o canal em Configurações > Canais de atendimento; 2. Toque em Quem atende e, em Ajustar, abra Pessoas da equipe neste canal (sem a tela nova: aba Colaboradores, ou Usuarios nas contas com a aba Agente de IA por caixa); 3. Marque ou desmarque as pessoas (Todas as pessoas da equipe marca todo mundo); 4. Toque em Salvar pessoas; 5. Falta alguém? Convidar para a equipe leva à lista de Agentes.
+- gotchas: o agente precisa estar ativo na conta; sem estar associado a caixa, ele pode nao receber/visualizar conversas daquele canal; administradores veem todas as conversas mesmo sem estar marcados; na tela nova, a lista só vale depois de Salvar pessoas (até lá aparece o aviso de que falta salvar), e com ninguém marcado o botão não salva e o aviso pede pelo menos uma pessoa; se não salvar, o que foi marcado continua na tela com Tentar de novo; quem só pode ver o canal vê a lista travada.
 - nav_target: `settings_inbox_show`
 
 ### Ligar o rodízio para cada conversa nova ganhar um responsável
 - intent: Quero que cada lead chegue com um responsável; Como distribuo as conversas entre o time?; Liga o rodízio na caixa Comercial; Por que os leads ficam sem responsável?; Por que o card do CRM está sem dono?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configurações > Caixas de entrada > selecionar caixa > Colaboradores > Atribuição automática (pela API: PATCH inboxes/:id com enable_auto_assignment). Na conta com atribuição avançada, a regra vem de Configurações > Atribuição de Agentes > Política de atribuição, vinculada à caixa.
+- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal > Quem atende > Ajustar > Como as conversas são divididas > Dividir as conversas sozinho (na tela nova do canal, flag canal_conectado_novo: a linha fechada mostra se está ligado; a chave salva na hora e mostra Salvo · Desfazer; o Máximo de conversas abertas por pessoa aparece ali quando a conta não usa a atribuição avançada). No menu antigo: Configurações > Caixas de entrada > selecionar caixa > Colaboradores > Atribuição automática (pela API: PATCH inboxes/:id com enable_auto_assignment). Na conta com atribuição avançada, a regra vem de Configurações > Atribuição de Agentes > Política de atribuição, vinculada à caixa.
 - rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
 - pre_requisitos: administrador; a caixa com as pessoas certas como agentes (o rodízio só escolhe entre os agentes da caixa)
@@ -1720,14 +1720,14 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - nav_target: `agent_bots`
 - highlight: `settings-add-bot`
 
-### Trocar quem atende primeiro numa caixa (aba Agente de IA)
+### Trocar quem atende primeiro numa caixa (Quem atende ou aba Agente de IA)
 - intent: Como troco o agente que atende esta caixa?; Como coloco um agente de IA no WhatsApp?; Como tiro a IA de uma caixa?; Quem atende primeiro neste canal?; Por que nao consigo escolher um agente de outro sistema nesta caixa?
-- onde_fica: Configuracoes > Caixas de entrada > selecionar caixa > aba Agente de IA
+- onde_fica: Configurações > Canais de atendimento > abrir o canal > Quem atende > Quem responde aqui? (na tela nova do canal, flag canal_conectado_novo, com ou sem a aba Agente de IA por caixa). Sem a flag: Configuracoes > Caixas de entrada > selecionar caixa > aba Agente de IA (ou aba Robo sem o piloto)
 - rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
 - perfil: ver: quem abre as configuracoes da caixa; trocar: administrador ou funcao com inbox_manage
 - pre_requisitos: a aba Agente de IA por caixa ligada na conta (piloto: contas 1, 16 e 18); sem ela, a caixa tem a aba Robo de sempre e a lista de Agentes nao mostra agentes de outro sistema; caixa criada; o agente que vai atender ja criado (na plataforma, terminado e nao interno; ou conectado de outro sistema)
-- passos: 1. Abra a caixa em Configuracoes > Caixas de entrada; 2. Entre na aba Agente de IA; 3. Veja quem atende primeiro e quem tambem recebe quando alguem passar; 4. Em Quem atende primeiro, escolha outro agente de IA, ou Ninguem, so pessoas; 5. Leia o aviso de troca e clique em Trocar (ou Confirmar quando ninguem atendia); 6. Abrir agente leva a pagina do agente.
+- passos: 1. Abra a caixa em Configuracoes > Caixas de entrada; 2. Entre na aba Agente de IA; 3. Veja quem atende primeiro e quem tambem recebe quando alguem passar; 4. Em Quem atende primeiro, escolha outro agente de IA, ou Ninguem, so pessoas; 5. Leia o aviso de troca e clique em Trocar (ou Confirmar quando ninguem atendia); 6. Abrir agente leva a pagina do agente. Na tela nova do canal: em Quem responde aqui?, toque em Agente de IA e equipe (volta ao último agente; com vários e nenhum antes, a lista abre para escolher) ou em Só a equipe; para outro agente, toque em Trocar, na linha Agente de IA; a troca salva na hora e mostra Salvo · Desfazer, sem aviso de confirmação.
 - gotchas: a troca e completa e numa vez so: quem atendia primeiro sai (as conversas dele vao para as pessoas) e o novo entra; os agentes da equipe da caixa (recebem quando alguem passa) ficam, inclusive quando o novo e um agente de outro sistema; se o outro sistema nao olhar quem e o dono da conversa, ele e o agente da equipe podem responder a mesma conversa; agente que ja e da equipe desta caixa nao vira o primeiro direto, tire esse agente da equipe antes; agente parado de proposito, rascunho ou interno e recusado com o motivo; agente parado sem canal entra e passa a atender; enquanto a leitura nao chega a aba fica carregando e tenta de novo, sem tela de erro.
 - nav_target: `settings_inbox_show`
 
