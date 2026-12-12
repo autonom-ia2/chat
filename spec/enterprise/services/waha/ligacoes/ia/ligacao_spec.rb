@@ -226,6 +226,12 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?"))
       .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
     expect(saudacao.call(ana, "Oi! Aqui é a Ana, da #{account.name}.")).to eq("Oi! Aqui é a Ana, da #{account.name}.")
+    expect(saudacao.call(ana, "Hi! This is Ana, from #{account.name}. How can I help?"))
+      .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
+    # A corretora com o mesmo nome da conta: a sugestão antiga também vira o padrão, com esse nome.
+    bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => account.name)))
+    expect(saudacao.call(bia.reload, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?"))
+      .to eq("#{account.name}, Bia falando. Em que posso ajudar?")
   end
 
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.
