@@ -112,6 +112,10 @@ describe Waha::Ligacoes::Ia::Atendimento do
     expect(motor).to have_received(:encerrar).with('C1')
     expect(call.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup', duration_seconds: 42)
     expect(described_class.nome_na_linha(call)).to eq('Bia')
+    # #3759: o nome fica na ligação: a agente renomeada (ou apagada) não muda o "Atendida por" das ligações antigas.
+    expect(call.meta).to include('agente_ia_nome' => 'Bia')
+    Autonomia::Agents::Agent.find(call.meta['agente_ia']).update!(name: 'Outra')
+    expect(described_class.nome_na_linha(call.reload)).to eq('Bia')
   end
 
   it 'desligar a ligação que já acabou não chama o motor' do

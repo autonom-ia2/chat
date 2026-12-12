@@ -112,6 +112,24 @@ class Autonomia::Agents::Operate::CartoesDoTurno
       end
     end
 
+    # A mensagem do cartão com formato (o mapa, o contato): o formato, ou a versão em texto na caixa que não o leva.
+    # `atributos`: o agente e o token; na ligação, também a marca dela (`Voz::CartoesNaLigacao`, #3759).
+    def mensagem_com_formato!(conversation, cartao, sender_id:, atributos:)
+      formato = ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', conversation)
+      Messages::MessageBuilder.new(
+        nil, conversation,
+        ActionController::Parameters.new(
+          content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot', sender_id: sender_id,
+          private: false, content_attributes: { **atributos, **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {}) }
+        )
+      ).perform
+    end
+
+    def em_texto(cartao)
+      formato = cartao['rich_message']
+      RichMessages.type_class(formato['type']).new(formato).fallback_text('')
+    end
+
     # A classe do cartão do Seguro Viagem (`DO_SEGURO_VIAGEM`), ou nil.
     def do_seguro_viagem(cartao)
       DO_SEGURO_VIAGEM.find { |entrega| entrega.cartao?(cartao) }
@@ -247,18 +265,7 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   def construir!(cartao)
     return comparativo!(cartao) if COMPARATIVO.cartao?(cartao)
 
-    formato = sai_o_formato?(cartao)
-    Messages::MessageBuilder.new(
-      nil, @conversation,
-      ActionController::Parameters.new(
-        content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot',
-        sender_id: @ancora.sender_id, private: false,
-        content_attributes: {
-          'autonomia_agent_id' => @ancora.content_attributes.to_h['autonomia_agent_id'], TOKEN => cartao['token'],
-          **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {})
-        }
-      )
-    ).perform
+    self.class.mensagem_com_formato!(@conversation, cartao, sender_id: @ancora.sender_id, atributos: atributos_do(cartao))
   end
 
   # O PDF da cotação, anexado, com o agente e o token do turno (`EntregaDoComparativo`).
@@ -271,14 +278,5 @@ class Autonomia::Agents::Operate::CartoesDoTurno
     @conversation.messages.outgoing.where(sender_type: 'AgentBot')
                  .where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(token)}%")
                  .find { |message| message.content_attributes.to_h[TOKEN].to_s == token }
-  end
-
-  def sai_o_formato?(cartao)
-    ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', @conversation)
-  end
-
-  def em_texto(cartao)
-    formato = cartao['rich_message']
-    RichMessages.type_class(formato['type']).new(formato).fallback_text('')
   end
 end

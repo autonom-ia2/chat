@@ -25,6 +25,9 @@ describe Whatsapp::Ligacoes::PortaOficial do
                       PORTA_OFICIAL_AUDIO_SEGREDO: segredo_do_audio) { example.run }
   end
 
+  # #3759: a saúde da porta mora no Redis, que não é limpo entre os exemplos; a porta que caiu aqui não vaza para os outros.
+  after { Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE) }
+
   before do
     allow(channel).to receive(:provider_service).and_return(provider_service)
     allow(inbox).to receive(:channel).and_return(channel)
@@ -97,6 +100,16 @@ describe Whatsapp::Ligacoes::PortaOficial do
       expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
       expect(provider_service).not_to have_received(:pre_accept_call)
       expect(provider_service).not_to have_received(:accept_call)
+      # #3759: a ligação que a porta não atendeu já é o sinal: as próximas tocam para a equipe.
+      expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(false)
+    end
+
+    it 'a porta que responde com erro dela (5xx) também fica fora; a Meta que recusa, não' do
+      stub_request(:post, "#{base}/pernas").to_return(status: 502, body: '')
+      stub_request(:delete, "#{base}/pernas/wacid.1")
+
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
+      expect(Whatsapp::Ligacoes::SaudeDaPorta.estado).to include('fora' => true, 'motivo' => 'http_502')
     end
 
     it 'a Meta que recusa o pre_accept também larga a perna' do
@@ -127,6 +140,16 @@ describe Whatsapp::Ligacoes::PortaOficial do
     stub_request(:get, "#{base}/pernas/wacid.1").to_timeout
 
     expect { porta.ligacao('wacid.1') }.to raise_error(Waha::Client::Timeout)
+    # #3759: o prazo cheio sem resposta prova a porta parada.
+    expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(false)
+  end
+
+  # #3759: perto do fim do prazo da ligação sobra meio segundo; estourar esse resto não derruba a porta para todos.
+  it 'o tempo que estoura num prazo curto não derruba a porta' do
+    stub_request(:get, "#{base}/pernas/wacid.1").to_timeout
+
+    expect { porta.send(:pedir, Net::HTTP::Get, '/pernas/wacid.1', prazo: 0.5) }.to raise_error(Waha::Client::Timeout)
+    expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(true)
   end
 
   it '#endereco_do_audio assina o token com o segredo do áudio da porta' do
@@ -163,6 +186,24 @@ describe Whatsapp::Ligacoes::PortaOficial do
       call.update!(provider: :waha)
 
       expect(described_class.atende?(call.reload)).to be(false)
+    end
+
+    # #3759: fora do ar, a ligação toca para a equipe.
+    it 'não com a porta fora do ar' do
+      Whatsapp::Ligacoes::SaudeDaPorta.caiu!('timeout')
+
+      expect(described_class.atende?(call.reload)).to be(false)
+    end
+  end
+
+  describe '#saude' do
+    it 'devolve o que a porta diz de si, e a falha dela não derruba a porta na hora' do
+      stub_request(:get, "#{base}/saude").to_return(status: 200, body: { ok: true, pernas: 0 }.to_json)
+      expect(described_class.new(nil).saude).to include('ok' => true)
+
+      stub_request(:get, "#{base}/saude").to_raise(Errno::ECONNREFUSED)
+      expect { described_class.new(nil).saude }.to raise_error(described_class::Erro)
+      expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(true)
     end
   end
 end

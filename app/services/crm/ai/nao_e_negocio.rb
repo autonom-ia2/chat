@@ -159,9 +159,11 @@ class Crm::Ai::NaoENegocio
   end
 
   # #3637: a ligação do cliente que terminou depois da leitura também é fato novo (Crm::Ai::Ligacoes.nova_depois?).
+  # O cartão da API oficial (#3759) não é a ligação que terminou: ela conta pela Call.
   def mensagem_nova?
-    Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
-           .exists?(['created_at > ?', @lido_em]) || Crm::Ai::Ligacoes.nova_depois?(@card.account_id, conversas, @lido_em)
+    recebidas = Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
+    Crm::Ai::Ligacoes.sem_cartoes(recebidas).exists?(['created_at > ?', @lido_em]) ||
+      Crm::Ai::Ligacoes.nova_depois?(@card.account_id, conversas, @lido_em)
   end
 
   def conversas

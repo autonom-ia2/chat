@@ -99,14 +99,36 @@ const ligacaoDeSaida = (chamada, enviada) => {
   return enviada;
 };
 
+// #3759: a ligação da API oficial que a agente de IA atendeu pela porta. Como na WAHA: o selo, "Atendida por Bia", a
+// duração e as falas com o resumo ("Tudo o que foi dito"). Só a encerrada chega aqui.
+const daAgenteIaNaCloud = chamada => {
+  if (!chamada?.agenteIaNome) return {};
+  return {
+    agenteIa: true,
+    encerrada: true,
+    agente: chamada.agenteIaNome,
+    duracao: Number.isFinite(chamada.durationSeconds)
+      ? chamada.durationSeconds
+      : null,
+    callId: chamada.providerCallId || '',
+  };
+};
+
+// A agente conversou (duração > 0): atendida, mesmo que a Meta tenha encerrado com motivo de falha (`failed`).
+const conversouComAAgente = chamada =>
+  Boolean(chamada?.agenteIaNome) && chamada.durationSeconds > 0;
+
 export const resumoDaLigacaoDaCloud = (chamada, enviada) => {
-  const resultado = ENCERRADAS[chamada?.status];
+  const resultado = conversouComAAgente(chamada)
+    ? 'accepted'
+    : ENCERRADAS[chamada?.status];
   if (!resultado) return null;
   return {
     resultado,
     video: false,
     quando: null,
     deSaida: ligacaoDeSaida(chamada, enviada),
+    ...daAgenteIaNaCloud(chamada),
   };
 };
 
@@ -157,6 +179,8 @@ export const gravacaoDaLigacao = chamada => {
     resumo: guardada ? chamada.resumo?.estado || 'fazendo' : null,
     resumoEm: chamada.resumo?.em || 0,
     quis: chamada.resumo?.quis || '',
+    // #3748 (B2): o resumo da ligação feita pela empresa diz o motivo de ter ligado, não o que o cliente quis.
+    motivo: chamada.resumo?.motivo === true,
     combinado: chamada.resumo?.combinado || '',
     falas: Array.isArray(chamada.falas) ? chamada.falas : [],
   };
@@ -306,6 +330,7 @@ export const linhaDaGravacao = chamada => {
     return {
       tipo: 'pronto',
       quis: resumo.quis,
+      motivo: resumo.motivo === true,
       combinado: resumo.combinado || '',
     };
   }
@@ -326,7 +351,12 @@ export const linhaDaGravacao = chamada => {
     return { tipo: estado.estado, avisada: estado.avisada };
   }
   if (estado.resumo === 'pronto' && estado.quis) {
-    return { tipo: 'pronto', quis: estado.quis, combinado: estado.combinado };
+    return {
+      tipo: 'pronto',
+      quis: estado.quis,
+      motivo: estado.motivo,
+      combinado: estado.combinado,
+    };
   }
   if (['fazendo', 'nao_deu', 'sem_resumo'].includes(estado.resumo)) {
     return { tipo: estado.resumo };

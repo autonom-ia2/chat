@@ -942,8 +942,8 @@
     "controller": "api/v1/accounts/email_oauth_apps#destroy",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:33",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:35",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:43"
     ],
     "sem_corpo": true
   },
@@ -7169,6 +7169,8 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
+      "segredo_vence_estimado": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -7177,9 +7179,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:25",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:61",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:43"
     ],
     "sem_corpo": false
   },
@@ -19595,16 +19597,30 @@
   },
   "POST google/authorization": {
     "campos": {
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/google/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
@@ -21176,16 +21192,30 @@
   },
   "POST microsoft/authorization": {
     "campos": {
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/microsoft/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
@@ -22328,7 +22358,7 @@
     "controller": "api/v1/accounts/waha_calls#segurar_agente",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:93",
-      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:188"
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:192"
     ],
     "sem_corpo": true
   },
@@ -28552,6 +28582,8 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
+      "segredo_vence_estimado": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -28560,9 +28592,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:25",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:61",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:43"
     ],
     "sem_corpo": false
   },

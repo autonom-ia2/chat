@@ -1053,6 +1053,15 @@ en:
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
         whatsapp_oficial_sem_acesso: 'The inbox "%{caixa}" lost its connection to the WhatsApp account at Meta and needs to be reconnected. Until then, messages through this inbox may not arrive or be sent. Do you want me to show you how to reconnect?'
+        formato_da_data: '%m/%d/%Y'
+        segredo_do_email_vencendo:
+          zero: 'The Microsoft secret that connects this account''s email expires today (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'
+          one: 'The Microsoft secret that connects this account''s email expires tomorrow (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'
+          other: 'The Microsoft secret that connects this account''s email expires in %{count} days (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'
+        segredo_do_email_pode_vencer:
+          zero: 'The Microsoft secret that connects this account''s email may expire today (we don''t know the exact date). If it does, Microsoft email stops arriving and going out. Ask whoever manages the company''s Microsoft account to check and, if needed, create a new secret for you to paste in the dashboard. Do you want the step by step?'
+          one: 'The Microsoft secret that connects this account''s email may expire tomorrow (we don''t know the exact date). If it does, Microsoft email stops arriving and going out. Ask whoever manages the company''s Microsoft account to check and, if needed, create a new secret for you to paste in the dashboard. Do you want the step by step?'
+          other: 'The Microsoft secret that connects this account''s email may expire in %{count} days, around %{data} (we don''t know the exact date). If it does, Microsoft email stops arriving and going out. Ask whoever manages the company''s Microsoft account to check and, if needed, create a new secret for you to paste in the dashboard. Do you want the step by step?'
         whatsapp_proxy:
           plano_esgotado: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) is waiting for an IP, because the %{plano} plan has no free Brazilian IP in this stack slice. A new inbox or connection stays stopped, and the connection screen shows "We are getting your WhatsApp…". What to do (platform team): 1) if the plan has no IP left, buy more on the %{plano} plan at Webshare; 2) put the free IPs in this stack slice variable (WEBSHARE_ISP_PROXY_ADDRESSES or WEBSHARE_DATACENTER_PROXY_ADDRESSES), never repeating an IP from the other stack slice; 3) deploy. Within 10 minutes after the deploy, the inbox gets the IP and starts on its own.'
           fatia_vazia: 'WhatsApp proxy: the %{plano} slice of this stack is empty, so no number gets a proxy from that plan. Set the slice variable.'
@@ -1193,6 +1202,12 @@ en:
         ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
         ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
         pedido_sem_retorno: 'On the call, %{agente} promised to send what the customer asked for in writing and could not. The customer is waiting: check the end of the call in this conversation and reply here.'
+        # #3759 — the name of the call's own tools in the note, instead of the technical name the model calls.
+        ferramentas:
+          consultar_base: "Search the agent's materials"
+          chamar_alguem_da_equipe: 'Call someone from the team'
+          mandar_por_escrito: 'Send a message to the customer'
+          encerrar_ligacao: 'End the call'
     # #3719 PR 2 — the window before confirming or stopping a hired agent's charge (decisions 5, 11 and 13). The text
     # shown is saved with the click, as the record of what the person read.
     planos_de_agente:

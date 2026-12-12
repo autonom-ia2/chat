@@ -45,6 +45,12 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
+  # Com a data estimada ("Não sei" na tela), o aviso diz que pode vencer e pede para conferir no Azure.
+  def segredo_do_email_vencendo(vence_em, dias, estimado: false)
+    chave = estimado ? 'segredo_do_email_pode_vencer' : 'segredo_do_email_vencendo'
+    I18n.with_locale(@locale) { t(chave, count: dias, data: I18n.l(vence_em, format: t('formato_da_data'))) }
+  end
+
   # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.
   def whatsapp_proxy(codigo, detalhes)
     I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes) }

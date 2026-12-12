@@ -101,9 +101,7 @@ class Voice::RingingTimeoutService
   def finalize
     call.update!(status: 'no_answer', end_reason: Call::RING_TIMEOUT, meta: (call.meta || {}).merge('ended_at' => Time.zone.now.to_i))
     Voice::CallMessageBuilder.new(call).update_status!(status: 'no_answer')
-    call.conversation.update!(
-      additional_attributes: (call.conversation.additional_attributes || {}).merge('call_status' => call.display_status)
-    )
+    call.conversation.mesclar_atributos!('call_status' => call.display_status)
     call.broadcast_voice_call_event(:ended, status: call.display_status)
   end
 end

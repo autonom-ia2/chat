@@ -24,7 +24,15 @@ RSpec.describe 'Microsoft Authorization API', type: :request do
         expect(response).to have_http_status(:unauthorized)
       end
 
+      it 'explains that the account has no Microsoft key yet' do
+        post "/api/v1/accounts/#{account.id}/microsoft/authorization", headers: administrator.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['error']).to eq('sem_chave_da_conta')
+      end
+
       it 'creates a new authorization and returns the redirect url' do
+        account.email_oauth_apps.create!(provider: 'microsoft', client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20))
         with_modified_env CRM_CALENDAR_MEETINGS_ENABLED: 'false' do
           post "/api/v1/accounts/#{account.id}/microsoft/authorization",
                headers: administrator.create_new_auth_token,
@@ -47,10 +55,8 @@ RSpec.describe 'Microsoft Authorization API', type: :request do
           expect(params['redirect_uri']).to eq(["#{ENV.fetch('FRONTEND_URL', 'http://localhost:3000')}/microsoft/callback"])
           expect(params['prompt']).to eq(['select_account'])
 
-          # Validate state parameter exists and can be decoded back to the account
-          expect(params['state']).to be_present
-          decoded_account = GlobalID::Locator.locate_signed(params['state'].first, for: 'default')
-          expect(decoded_account).to eq(account)
+          # #3793: o state novo leva a conta.
+          expect(EmailOauth::Estado.ler(params['state'].first)).to include('account_id' => account.id)
         end
       end
 

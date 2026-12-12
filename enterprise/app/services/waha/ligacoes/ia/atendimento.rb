@@ -5,6 +5,9 @@
 class Waha::Ligacoes::Ia::Atendimento
   RESERVA = Waha::Ligacoes::Atendimento::RESERVA
   MARCA = 'agente_ia'.freeze
+  # #3759: o nome da agente fica na ligação ao atender. O cartão e a linha da conversa leem daqui, sem consulta por
+  # ligação, e a ligação antiga não perde "Atendida por" quando a agente é apagada ou renomeada.
+  NOME = 'agente_ia_nome'.freeze
   EM_CURSO = Waha::Ligacoes::Atendimento::EM_CURSO
 
   def initialize(call:, agent:, motor: nil)
@@ -70,7 +73,7 @@ class Waha::Ligacoes::Ia::Atendimento
   end
 
   def self.nome_na_linha(call)
-    Autonomia::Agents::Agent.find_by(id: call.meta.to_h[MARCA])&.name
+    call.meta.to_h[NOME].presence || Autonomia::Agents::Agent.find_by(id: call.meta.to_h[MARCA])&.name
   end
 
   private
@@ -119,7 +122,8 @@ class Waha::Ligacoes::Ia::Atendimento
       reserva = @call.meta.to_h[RESERVA]
       next false unless @call.status == 'ringing' && (reserva.nil? || reserva[MARCA] == @agent.id)
 
-      @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id, **dona))
+      meta = (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id, NOME => @agent.name, **dona)
+      @call.update!(status: EM_CURSO, started_at: Time.current, meta: meta)
       marcar_conversa
       @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: nil, accepted_by_agent_name: @agent.name, agente_ia: true)
       true
@@ -141,8 +145,7 @@ class Waha::Ligacoes::Ia::Atendimento
   # A ligação da API oficial (#3759) tem a linha da conversa no registro do Voice, não a do conector WAHA.
   def marcar_conversa
     Voice::CallMessageBuilder.new(@call).update_status!(status: EM_CURSO) if @call.whatsapp?
-    conversa = @call.conversation
-    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => @call.display_status))
+    @call.conversation.mesclar_atributos!('call_status' => @call.display_status)
   end
 
   def linha_do_fim

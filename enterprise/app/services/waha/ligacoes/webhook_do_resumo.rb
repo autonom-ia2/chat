@@ -43,7 +43,7 @@ module Waha::Ligacoes::WebhookDoResumo
         started_at: call.started_at&.iso8601,
         duration_seconds: Waha::Ligacoes::Leitura.duracao(call.message, call),
         answered_by: atendentes(call),
-        summary: { wanted: resumo['quis'], agreed: resumo['combinado'] }
+        summary: resumo_do_payload(resumo)
       }
     }
   end
@@ -75,5 +75,13 @@ module Waha::Ligacoes::WebhookDoResumo
   def pessoa(call)
     user = call.accepted_by_agent
     { type: 'user', id: user.id, name: user.name } if user
+  end
+
+  # #3748 (B2): na ligação feita pela empresa, o resumo diz por que a empresa ligou. Vai em `reason`, e `wanted` (o que
+  # o cliente quis) fica vazio: quem integra não lê o nosso motivo como pedido do cliente.
+  def resumo_do_payload(resumo)
+    return { wanted: nil, reason: resumo['quis'], agreed: resumo['combinado'] } if resumo['motivo']
+
+    { wanted: resumo['quis'], agreed: resumo['combinado'] }
   end
 end

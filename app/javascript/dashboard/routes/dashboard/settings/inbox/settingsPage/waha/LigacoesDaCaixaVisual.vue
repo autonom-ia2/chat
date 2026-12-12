@@ -8,6 +8,7 @@ import Switch from 'dashboard/components-next/switch/Switch.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import LigacoesSoNoCelular from './LigacoesSoNoCelular.vue';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -29,6 +30,11 @@ const props = defineProps({
   // #3748 (D3): o número já atende ligações por outro canal { id, nome }, e se esta pessoa pode trocar.
   outraCaixa: { type: Object, default: null },
   podeTrocar: { type: Boolean, default: false },
+  // #3748: o WhatsApp oficial com o celular conectado (coexistência). A ligação que o cliente faz do celular dele toca só
+  // no celular da empresa: a tela não promete tocar aqui e diz isso no aviso (LigacoesSoNoCelular).
+  hibrido: { type: Boolean, default: false },
+  // O canal, para o pedido à equipe.
+  inbox: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -80,9 +86,22 @@ const subtitulo = computed(() =>
 const nomeDaChave = computed(() =>
   props.liga ? tx('CHAVE_LIGA') : tx('CHAVE')
 );
-const textoDaChave = computed(() =>
-  props.liga ? tx('CHAVE_TEXTO_LIGA') : tx('CHAVE_TEXTO')
-);
+// No híbrido, ligada, a linha de estado já diz o que fazer: a chave não repete.
+const textoDaChave = computed(() => {
+  if (props.hibrido) {
+    if (props.ligado) return '';
+    return props.liga
+      ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA_LIGA')
+      : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA');
+  }
+  return props.liga ? tx('CHAVE_TEXTO_LIGA') : tx('CHAVE_TEXTO');
+});
+const textoLigado = computed(() => {
+  if (!props.hibrido) return tx('LIGADO');
+  return props.liga
+    ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA_LIGA')
+    : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA');
+});
 const textoDoMotivo = computed(() =>
   tx(TEXTO_DO_MOTIVO[props.motivo] || 'MOTIVO_MOTOR_SEM_LIGACOES')
 );
@@ -99,7 +118,7 @@ const estado = computed(() => {
       };
     case 'ligado':
       return {
-        texto: tx('LIGADO'),
+        texto: textoLigado.value,
         cor: 'text-n-teal-11',
         icone: 'i-ph-check-circle-fill',
       };
@@ -110,6 +129,8 @@ const estado = computed(() => {
         icone: 'i-ph-warning-circle-fill',
       };
     default:
+      // #3748: no Híbrido desligado, a linha do celular logo abaixo já diz onde toca; repetir aqui confunde.
+      if (props.hibrido && props.disponivel) return null;
       return {
         texto: tx('DESLIGADO'),
         cor: 'text-n-slate-11',
@@ -130,7 +151,9 @@ const valor = computed({
       <h2 class="mb-0 text-lg font-semibold text-n-slate-12">
         {{ tx('TITULO') }}
       </h2>
-      <p class="mb-0 text-sm text-n-slate-11">{{ subtitulo }}</p>
+      <p v-if="!hibrido" class="mb-0 text-sm text-n-slate-11">
+        {{ subtitulo }}
+      </p>
     </div>
 
     <div
@@ -168,7 +191,9 @@ const valor = computed({
           {{ tx('PENDENTE_TITULO') }}
         </span>
         <span class="text-n-slate-11">{{ textoDoMotivo }}</span>
-        <span class="text-n-slate-11">{{ tx('ENQUANTO_ISSO') }}</span>
+        <span class="text-n-slate-11">
+          {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
+        </span>
       </div>
     </div>
 
@@ -177,8 +202,9 @@ const valor = computed({
       class="flex flex-col gap-4 p-5 rounded-2xl bg-n-solid-1 outline outline-1 outline-n-weak"
     >
       <label
-        class="flex items-start gap-4 min-h-11"
+        class="flex gap-4 min-h-11"
         :class="[
+          textoDaChave ? 'items-start' : 'items-center',
           podeMudar ? 'cursor-pointer' : 'cursor-not-allowed',
           trabalhando && 'pointer-events-none opacity-70',
         ]"
@@ -187,9 +213,14 @@ const valor = computed({
           <span class="text-base font-medium text-n-slate-12">
             {{ nomeDaChave }}
           </span>
-          <span class="text-sm text-n-slate-11">{{ textoDaChave }}</span>
+          <span v-if="textoDaChave" class="text-sm text-n-slate-11">
+            {{ textoDaChave }}
+          </span>
         </div>
-        <span class="pt-1.5 shrink-0 scale-150 origin-top-right">
+        <span
+          class="shrink-0 scale-150"
+          :class="textoDaChave ? 'pt-1.5 origin-top-right' : 'origin-right'"
+        >
           <Switch v-model="valor" :disabled="travada" />
         </span>
       </label>
@@ -229,16 +260,39 @@ const valor = computed({
           @click="emit('trocar')"
         />
       </div>
+      <!-- A região viva fica sempre montada: no Híbrido desligado a linha some da vista (o aviso abaixo diz onde toca),
+      mas o leitor de tela ainda ouve que desligou. -->
       <div
-        class="flex items-start gap-2 pt-4 border-t border-n-weak text-sm"
-        :class="estado.cor"
+        data-estado-da-chave
+        :class="
+          estado
+            ? [
+                'flex items-start gap-2 pt-4 border-t border-n-weak text-sm',
+                estado.cor,
+              ]
+            : 'sr-only'
+        "
         role="status"
         aria-live="polite"
       >
-        <Spinner v-if="estado.carregando" class="size-4 shrink-0 mt-0.5" />
-        <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
-        <span class="flex-1">{{ estado.texto }}</span>
+        <template v-if="estado">
+          <Spinner v-if="estado.carregando" class="size-4 shrink-0 mt-0.5" />
+          <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
+          <span class="flex-1">{{ estado.texto }}</span>
+        </template>
+        <span v-else>{{ tx('DESLIGADO') }}</span>
       </div>
+      <!-- #3748: logo abaixo do estado, dentro do bloco da chave, como na tela nova. -->
+      <LigacoesSoNoCelular
+        v-if="
+          hibrido &&
+          disponivel &&
+          !outraCaixa &&
+          !['erro', 'erro_leitura'].includes(situacao)
+        "
+        :pode-mudar="podeMudar"
+        :inbox="inbox"
+      />
       <div
         v-if="!podeMudar"
         class="flex items-start gap-2 text-sm text-n-slate-11"
@@ -363,7 +417,7 @@ const valor = computed({
       <ul class="mb-0 flex flex-col gap-2 text-sm text-n-slate-11">
         <li class="flex gap-2">
           <Icon icon="i-ph-browser-bold" class="size-4 shrink-0 mt-0.5" />
-          {{ tx('DICA_PAINEL') }}
+          {{ hibrido ? tx('HIBRIDO.DICA_PAINEL') : tx('DICA_PAINEL') }}
         </li>
         <li v-if="liga" class="flex gap-2">
           <Icon
@@ -380,7 +434,7 @@ const valor = computed({
           <Icon icon="i-ph-video-camera-bold" class="size-4 shrink-0 mt-0.5" />
           {{ tx('DICA_VIDEO') }}
         </li>
-        <li class="flex gap-2">
+        <li v-if="!hibrido" class="flex gap-2">
           <Icon icon="i-ph-devices-bold" class="size-4 shrink-0 mt-0.5" />
           {{ tx('DICA_APARELHOS') }}
         </li>

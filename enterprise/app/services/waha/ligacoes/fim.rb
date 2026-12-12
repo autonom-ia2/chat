@@ -11,8 +11,7 @@ module Waha::Ligacoes::Fim
   def encerrar!(call, status, **atributos)
     meta = (call.meta || {}).except(Waha::Ligacoes::Atendimento::RESERVA).merge('ended_at' => Time.zone.now.to_i)
     call.update!(status: status, meta: meta, **atributos)
-    conversa = call.conversation
-    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => call.display_status))
+    call.conversation.mesclar_atributos!('call_status' => call.display_status)
     # A ligação da API oficial (#3759) tem a linha da conversa no registro do Voice, não a do conector WAHA.
     Voice::CallMessageBuilder.new(call).update_status!(status: status, duration_seconds: call.duration_seconds) if call.whatsapp?
     call.broadcast_voice_call_event('ended', status: call.display_status, end_reason: call.end_reason,

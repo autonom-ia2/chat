@@ -175,7 +175,12 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
     { last_message: mensagem && textos([mensagem]).first }
   end
 
-  def ultima_recebida = conversation&.messages&.sem_importadas&.incoming&.reorder(id: :desc)&.first
+  # Sem o cartão da ligação da API oficial (#3759): ele não é fala do cliente.
+  def ultima_recebida
+    return if conversation.nil?
+
+    Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.incoming).reorder(id: :desc).first
+  end
 
   def ler_conversa
     return {} if conversation.nil?

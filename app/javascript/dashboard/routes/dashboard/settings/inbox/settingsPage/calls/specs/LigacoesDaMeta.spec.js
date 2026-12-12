@@ -12,6 +12,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     disableWhatsappCalling: vi.fn(),
     setInboundCalls: vi.fn(),
     setCallRecording: vi.fn(() => Promise.resolve({})),
+    show: vi.fn(() => new Promise(() => {})),
   },
 }));
 
@@ -23,6 +24,7 @@ const montar = (providerConfig = {}, inbox = {}) =>
 
 describe('LigacoesDaMeta (#3669)', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
 
   it('desligadas: explica que a Meta libera; o que vem depois da ligação não ocupa a tela', () => {
     const wrapper = montar();
@@ -74,6 +76,46 @@ describe('LigacoesDaMeta (#3669)', () => {
     await flushPromises();
     expect(InboxesAPI.enableWhatsappCalling).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
+  });
+
+  it('#3759: a porta fora do ar: o aviso diz que toca para a equipe e que a agente volta sozinha', () => {
+    const fora = montar({ calling_enabled: true }, { porta_fora: 'Bia' });
+    expect(fora.find('[data-porta-fora]').text()).toContain(
+      'PORTA_FORA_TITULO'
+    );
+    // Sem agente que atenda a caixa (o servidor manda nil), com as ligações desligadas ou pausadas: sem aviso.
+    const sem = [
+      montar({ calling_enabled: true }),
+      montar({}, { porta_fora: 'Bia' }),
+      montar(
+        { calling_enabled: true },
+        { porta_fora: 'Bia', inbound_calls_enabled: false }
+      ),
+    ];
+    sem.forEach(wrapper =>
+      expect(wrapper.find('[data-porta-fora]').exists()).toBe(false)
+    );
+  });
+
+  it('#3759: relê só a porta ao abrir e a cada minuto (o formulário fica), e para ao sair', async () => {
+    vi.useFakeTimers();
+    InboxesAPI.show.mockResolvedValue({ data: { porta_fora: 'Bia' } });
+    const wrapper = montar({ calling_enabled: true });
+    expect(InboxesAPI.show).toHaveBeenCalledWith(5);
+    await flushPromises();
+    expect(wrapper.find('[data-porta-fora]').exists()).toBe(true);
+    expect(dispatch).not.toHaveBeenCalledWith('inboxes/getItem', 5);
+
+    InboxesAPI.show.mockResolvedValue({ data: { porta_fora: null } });
+    vi.advanceTimersByTime(60000);
+    await flushPromises();
+    expect(wrapper.find('[data-porta-fora]').exists()).toBe(false);
+
+    wrapper.unmount();
+    InboxesAPI.show.mockClear();
+    vi.advanceTimersByTime(60000);
+    expect(InboxesAPI.show).not.toHaveBeenCalled();
+    InboxesAPI.show.mockImplementation(() => new Promise(() => {}));
   });
 
   it('ligadas: na frente o pronto; gravar e o pedido de permissão em Ajustar', async () => {
