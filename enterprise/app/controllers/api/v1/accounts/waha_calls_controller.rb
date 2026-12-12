@@ -4,9 +4,11 @@
 # (`destino`) e o limite opcional da caixa (`limite`). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
-# Espera e passagem (#3512) ficam no Concerns::EsperaDaLigacao; a música de espera da caixa, aqui.
+# Espera e passagem (#3512) ficam no Concerns::EsperaDaLigacao; a chave e o limite, no Concerns::ChaveDaCaixa; a música
+# de espera da caixa, aqui.
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::EsperaDaLigacao
+  include Api::V1::Accounts::Concerns::ChaveDaCaixa
 
   # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
   TAMANHO_DO_REF = 64
@@ -14,8 +16,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token agente segurar_agente resumir avisar_admin] + ESPERA_E_PASSAGEM
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
-  before_action :set_inbox, only: %i[chave mudar_chave mudar_limite musica trocar_musica apagar_musica]
-  before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite trocar_musica apagar_musica]
+  before_action :set_inbox, only: %i[chave musica trocar_musica apagar_musica] + MUDAR_A_CHAVE
+  before_action :exigir_quem_gerencia_a_caixa, only: %i[trocar_musica apagar_musica] + MUDAR_A_CHAVE
 
   rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
   rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
@@ -123,26 +125,6 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: Waha::Ligacoes::Dados.da_retomada(call, Current.user)
   end
 
-  # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
-  def chave
-    render json: dados_da_chave(pode_mudar: policy(@inbox).update?)
-  end
-
-  # O limite opcional de ligações feitas por dia (#3509): `limite_por_dia` nulo desliga.
-  def mudar_limite
-    valor = params[:limite_por_dia].presence&.to_i
-    Waha::Ligacoes::Limite.new(@inbox).mudar!(valor)
-    render json: dados_da_chave(pode_mudar: true)
-  end
-
-  def mudar_chave
-    chave_da_caixa.mudar!(ActiveModel::Type::Boolean.new.cast(params[:ligada]) == true)
-    render json: dados_da_chave(pode_mudar: true)
-  rescue Waha::Ligacoes::Chave::Recusada => e
-    Rails.logger.warn("[waha calls] chave da caixa #{@inbox.id} recusada: #{e.message}")
-    render json: { error: 'not_changed' }, status: :unprocessable_entity
-  end
-
   # A música de espera da caixa (#3512): a padrão, ou a própria que quem gerencia a caixa enviou.
   def musica
     render json: musica_da_caixa.dados.merge(pode_mudar: policy(@inbox).update?)
@@ -176,12 +158,6 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     @musica_da_caixa ||= Waha::Ligacoes::Musica.new(@inbox)
   end
 
-  def dados_da_chave(pode_mudar:)
-    limite = Waha::Ligacoes::Limite.new(@inbox)
-    { disponivel: chave_da_caixa.disponivel?, motivo: chave_da_caixa.motivo, ligada: chave_da_caixa.ligada?, pode_mudar: pode_mudar,
-      liga: Waha::Ligacoes::Motor.new(@inbox).liga?, limite_por_dia: limite.por_dia, feitas_hoje: limite.feitas_hoje }
-  end
-
   def conversa_do_destino
     candidatas = if params[:conversation_id].present?
                    Current.account.conversations.where(display_id: params[:conversation_id])
@@ -195,10 +171,6 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def atendimento
     @atendimento ||= Waha::Ligacoes::Atendimento.new(call: @call, agent: Current.user)
-  end
-
-  def chave_da_caixa
-    @chave_da_caixa ||= Waha::Ligacoes::Chave.new(@inbox)
   end
 
   # Conta sem a flag ligacoes_no_painel: as rotas não existem para ela.

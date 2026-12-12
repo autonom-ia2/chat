@@ -6,6 +6,9 @@ class WhatsappHybrid::Connection < ApplicationRecord
   # crm_follow_up: toque do follow-up de IA ou retorno agendado do CRM (a mensagem leva crm_follow_up_id).
   ORIGINS = %w[human bot automation campaign crm_follow_up].freeze
   STATUSES = %w[pending awaiting_scan connecting connected failed disconnected].freeze
+  # A chave "Atender ligações" da caixa, no `provider_config` do canal (#3748, gravada pelo Waha::Ligacoes::Chave do
+  # Enterprise): em coexistência a API oficial não tem Calling, e a ligação passa pela sessão auxiliar.
+  CHAVE_DAS_LIGACOES = 'c2y_calls'.freeze
 
   belongs_to :account
   belongs_to :inbox
@@ -31,6 +34,10 @@ class WhatsappHybrid::Connection < ApplicationRecord
 
   def risk_accepted?
     risk_accepted_at.present?
+  end
+
+  def atende_ligacoes?
+    inbox.channel.try(:provider_config).to_h[CHAVE_DAS_LIGACOES] == true
   end
 
   # O número conectado na sessão precisa ser o mesmo da caixa Cloud. O WhatsApp guarda parte dos celulares do Brasil sem o nono

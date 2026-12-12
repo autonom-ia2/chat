@@ -51,6 +51,8 @@ class Autonomia::Insurance::Connections::Sync
     sincronizar
   ensure
     registrar_mudanca(anterior)
+    # Depois do estado final gravado: é dele que sai o e-mail à equipe quando a queda é por causa nossa (#3736).
+    ::Autonomia::Insurance::Connections::AvisoAoSuporte.new(@connection).call
   end
 
   private

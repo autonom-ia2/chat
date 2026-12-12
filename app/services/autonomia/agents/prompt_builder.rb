@@ -192,11 +192,11 @@ module Autonomia
         instruction_blocks.compact_blank.join("\n\n")
       end
 
-      # Os blocos da instrução, na ordem. A voz do GPT-Live corta os maiores quando a instrução não cabe (Voz::CabeNoLive).
+      # Os blocos da instrução, na ordem. A voz do GPT-Live só os encurta em último caso (Voz::Orcamento).
       def instruction_blocks
         [
           @agent.scaffold,
-          @agent.instrucao_do_sistema,
+          instrucao_do_agente,
           # #2881: as perguntas da cotação e os documentos do modelo pronto, como o dono os deixou (nil sem a marca).
           ::Autonomia::Agents::ModelosDeRamo::Instrucao.do_agente(@agent),
           ::Autonomia::Agents::Tools::Native::Agenda.instrucao(@agent),
@@ -379,6 +379,11 @@ module Autonomia
       end
 
       private
+
+      # A instrução do agente na base. A voz troca pela dela, quando o agente tem uma (Voz::Instrucao, #3642).
+      def instrucao_do_agente
+        @agent.instrucao_do_sistema
+      end
 
       def persona_block
         return if @agent.tone.blank?

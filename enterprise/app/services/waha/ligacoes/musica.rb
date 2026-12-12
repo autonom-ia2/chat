@@ -29,7 +29,7 @@ class Waha::Ligacoes::Musica
 
   # O motor da caixa sabe pôr em espera (anuncia "hold"): só então a música aparece na aba.
   def disponivel?
-    Waha::EngineCapabilities.hold_calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
+    Waha::EngineCapabilities.hold_calls?(Waha::Ligacoes::Caixa.motor(@inbox))
   end
 
   def dados
