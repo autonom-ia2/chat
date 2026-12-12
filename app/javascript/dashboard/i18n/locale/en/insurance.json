@@ -300,7 +300,8 @@
           "TITULO": "Couldn't confirm the connection right now",
           "TEXTO": "We didn't get the answer in time. What you typed is still here: tap Connect Aggilizador again.",
           "AJUDA": "Still not working? Ask support for help"
-        }
+        },
+        "ESPACO_NO_FIM": "The password ends with a space. If that was not on purpose, delete it."
       },
       "DEPOIS": {
         "TITULO": "What happens next",
@@ -376,7 +377,7 @@
         },
         "TERCEIRA": {
           "TITULO": "Aggilizador refused the last 3 passwords",
-          "TEXTO": "We stopped so Aggilizador does not lock the brokerage out. Sign in to Aggilizador with the password. If it does not work, support can help.",
+          "TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. First, test the password in Aggilizador itself.",
           "BOTAO": "I tested it on Aggilizador"
         },
         "FORM": {
@@ -393,7 +394,7 @@
             "TITULO": "We could not confirm the password right now",
             "TEXTO": "The answer did not arrive in time. The password you typed is still here: tap Save and check again."
           },
-          "USUARIO_MESMO": "The username is the same"
+          "USUARIO_MESMO": "Keep the previous username"
         },
         "OK": {
           "TITULO": "Done. Aggilizador accepted the new password and {agente} is quoting again.",
@@ -407,17 +408,6 @@
           "DE_NOVO_TEXTO": "Before trying again, sign in to Aggilizador itself with this username and password. If it works there, type them here the same way.",
           "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts"
         },
-        "DICAS": {
-          "TITULO": "Quick tips",
-          "TESTE": {
-            "TITULO": "Test it in Aggilizador itself",
-            "TEXTO": "If you can sign in there with this user and password, they are right: type them here the same way."
-          },
-          "ESPACO": {
-            "TITULO": "Watch for a space at the end",
-            "TEXTO": "A copied password sometimes comes with an extra space."
-          }
-        },
         "CONFERINDO": {
           "TITULO": "What is happening",
           "TEXTO": "It takes about a minute. You can leave this screen: the result shows up here.",
@@ -427,9 +417,9 @@
         },
         "LIBERADO": {
           "TITULO": "Type the password that worked on Aggilizador",
-          "TEXTO": "The same one you just signed in with there.",
+          "TEXTO": "The same one you just signed in with.",
           "TITULO_ACESSO": "Type the access that worked on Aggilizador",
-          "TEXTO_ACESSO": "The same username and password you just signed in with there."
+          "TEXTO_ACESSO": "The same username and password you just signed in with."
         },
         "AVISO_BLOQUEIO": "If Aggilizador rejects one more, we stop trying so it does not lock the brokerage out."
       }

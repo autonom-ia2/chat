@@ -52,6 +52,9 @@ const mostrarErro = computed(
   () => erroAoTrocar.value && enviosFalhos.value > 0 && aberto.value
 );
 
+// O espaço no fim da senha (copiada de algum lugar) é avisado na hora, embaixo do campo.
+const senhaComEspaco = computed(() => senha.value !== senha.value.trimEnd());
+
 const raiz = ref(null);
 const tituloEl = ref(null);
 const campoSenha = ref(null);
@@ -230,24 +233,12 @@ const CAMPO = CLASSE_DO_CAMPO;
 
         <!-- O usuário vem antes da senha, como em todo login. -->
         <div v-if="trocarUsuario" class="flex flex-col gap-1">
-          <!-- "O usuário é o mesmo" fica na linha do rótulo: entre os campos, parecia rótulo do campo de baixo. -->
-          <div class="flex flex-wrap items-center justify-between gap-x-3">
-            <label
-              :for="`${base}-usuario`"
-              class="text-sm font-medium text-n-slate-12"
-            >
-              {{ t(`${NS}.FORM.USUARIO`) }}
-            </label>
-            <button
-              type="button"
-              data-usuario-mesmo
-              class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-              :disabled="enviando"
-              @click="usuarioMesmo"
-            >
-              {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
-            </button>
-          </div>
+          <label
+            :for="`${base}-usuario`"
+            class="text-sm font-medium text-n-slate-12"
+          >
+            {{ t(`${NS}.FORM.USUARIO`) }}
+          </label>
           <input
             :id="`${base}-usuario`"
             ref="campoUsuario"
@@ -271,6 +262,16 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.SENHA.FORM.FALTA_USUARIO`)"
           />
+          <!-- Logo abaixo do campo: desfaz o "Trocar o usuário" e volta ao usuário guardado. -->
+          <button
+            type="button"
+            data-usuario-mesmo
+            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMesmo"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+          </button>
         </div>
         <div v-else class="flex flex-wrap items-center gap-x-3">
           <span
@@ -317,7 +318,12 @@ const CAMPO = CLASSE_DO_CAMPO;
               :disabled="enviando"
               :aria-invalid="faltando.includes('senha') ? 'true' : 'false'"
               :aria-describedby="
-                faltando.includes('senha') ? `${base}-senha-erro` : undefined
+                [
+                  faltando.includes('senha') && `${base}-senha-erro`,
+                  senhaComEspaco && `${base}-senha-espaco`,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
               "
               :class="[CAMPO, anelDoCampo(faltando.includes('senha'))]"
               @input="mexeu('senha')"
@@ -348,6 +354,18 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-senha-erro`"
             :texto="t(`${NS}.SENHA.FORM.FALTA_SENHA`)"
           />
+          <p
+            v-if="senhaComEspaco"
+            :id="`${base}-senha-espaco`"
+            data-senha-com-espaco
+            class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-amber-11"
+            />
+            {{ t(`${NS}.FORM.ESPACO_NO_FIM`) }}
+          </p>
         </div>
 
         <div class="flex flex-wrap gap-3">

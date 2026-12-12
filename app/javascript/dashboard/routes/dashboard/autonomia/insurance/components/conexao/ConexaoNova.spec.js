@@ -832,7 +832,7 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     );
   });
 
-  it('nunca leu os produtos: o formulário da primeira vez, com o aviso e as dicas; em branco, o usuário fica o guardado', async () => {
+  it('nunca leu os produtos: o formulário da primeira vez, com o aviso, numa coluna só; em branco, o usuário fica o guardado', async () => {
     api.getConnection.mockResolvedValue({
       data: {
         payload: recusada({ last_capability_scan_at: null, capabilities: [] }),
@@ -851,7 +851,6 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
 
     expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.TOPO.PRIMEIRA');
     expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(true);
-    expect(wrapper.find('[data-dicas]').exists()).toBe(true);
     expect(wrapper.find('[data-o-que-acontece]').exists()).toBe(false);
     // O usuário guardado aparece como linha, não como texto dentro do campo (parecia já preenchido).
     expect(wrapper.get('[data-usuario-guardado]').text()).toBe(
@@ -914,10 +913,29 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await wrapper.get('[data-ja-conferi]').trigger('click');
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(true);
     expect(wrapper.find('[data-aviso-bloqueio]').exists()).toBe(true);
-    // Liberado, a recusa vira instrução: sem a caixa vermelha de alerta.
-    const recusa = wrapper.get('[data-recusa-primeira]');
-    expect(recusa.attributes('data-liberado')).toBe('sim');
-    expect(recusa.attributes('role')).toBeUndefined();
+    // Liberado, a instrução vira o título do formulário: um título só, sem a caixa vermelha.
+    expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(false);
+    expect(wrapper.get('[data-titulo-recusa]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SENHA.LIBERADO.TITULO_ACESSO'
+    );
+  });
+
+  it('senha com espaço no fim: avisa embaixo do campo, ligado ao campo para o leitor de tela', async () => {
+    api.getConnection.mockResolvedValue({
+      data: {
+        payload: recusada({ last_capability_scan_at: null, capabilities: [] }),
+      },
+    });
+    await montar();
+
+    const campo = wrapper.get('[data-campo-senha]');
+    await campo.setValue('certa ');
+    const aviso = wrapper.get('[data-senha-com-espaco]');
+    expect(campo.attributes('aria-describedby')).toContain(
+      aviso.attributes('id')
+    );
+    await campo.setValue('certa');
+    expect(wrapper.find('[data-senha-com-espaco]').exists()).toBe(false);
   });
 
   it('o envio não voltou e o servidor já contou a 3ª recusa: o cartão travado fica, com "Já testei" e o suporte', async () => {

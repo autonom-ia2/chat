@@ -144,9 +144,15 @@ const erroDoEnvio = computed(() =>
 
 const formPrimeira = ref(null);
 // O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
+// O título da recusa também rola até o alto da tela: no celular, o aviso, o campo e o botão cabem juntos a partir dele.
 const focar = async seletor => {
   await nextTick();
-  formPrimeira.value?.querySelector(seletor)?.focus();
+  const el = formPrimeira.value?.querySelector(seletor);
+  if (!el) return;
+  if (seletor === '[data-titulo-recusa]') {
+    el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    el.focus({ preventScroll: true });
+  } else el.focus();
 };
 // O envio desta tela voltou recusado (o "Conectando" deu lugar ao formulário, ou a recusa chegou na hora): o foco
 // vai para o título da recusa, que diz o que houve. No campo, não: no celular o teclado cobriria o aviso.
@@ -200,10 +206,8 @@ const enviar = async () => {
 };
 
 const DEPOIS = ['ENTRAR', 'LER', 'PRONTO'];
-// Na 3ª recusa, "teste no próprio Aggilizador" já é o texto principal.
-const dicas = computed(() =>
-  nivelDaSenha.value === 'terceira' ? ['ESPACO'] : ['TESTE', 'ESPACO']
-);
+// O espaço no fim da senha (copiada de algum lugar) é avisado na hora, embaixo do campo, em vez de uma dica fixa.
+const senhaComEspaco = computed(() => senha.value !== senha.value.trimEnd());
 
 // ---- Senha recusada numa conexão que já cotava: a lista fica, parada ----
 const parado = computed(() => tela.value === 'senha_recusada');
@@ -346,7 +350,8 @@ const CAMPO = CLASSE_DO_CAMPO;
     v-else-if="tela === 'primeira' || senhaPrimeira"
     data-corpo-primeira
     :data-senha-recusada="senhaPrimeira ? nivelDaSenha : undefined"
-    class="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+    class="grid items-start gap-6"
+    :class="{ 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': !senhaPrimeira }"
   >
     <form
       ref="formPrimeira"
@@ -357,29 +362,29 @@ const CAMPO = CLASSE_DO_CAMPO;
       @submit.prevent="enviar"
     >
       <div class="flex flex-col gap-1">
+        <!-- Depois do "Já testei", a instrução é o próprio título do formulário: um título só, não dois. -->
         <h2
           :id="`${base}-titulo`"
-          class="m-0 text-lg font-semibold text-n-slate-12"
+          :data-titulo-recusa="liberado ? '' : undefined"
+          :tabindex="liberado ? -1 : undefined"
+          class="m-0 text-lg font-semibold text-n-slate-12 focus:outline-none"
         >
-          {{ t(`${NS}.FORM.TITULO`) }}
+          {{ liberado ? avisoDaRecusa.titulo : t(`${NS}.FORM.TITULO`) }}
         </h2>
-        <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.FORM.TEXTO`) }}</p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ liberado ? avisoDaRecusa.texto : t(`${NS}.FORM.TEXTO`) }}
+        </p>
       </div>
 
-      <!-- Um cartão por vez: a recusa (com o aviso do bloqueio dentro dela) ou, se o envio não voltou, o erro. -->
+      <!-- Um cartão por vez: a recusa (com o aviso do bloqueio dentro dela) ou, se o envio não voltou, o erro.
+           Depois do "Já testei", a instrução já está no título do formulário e o cartão sai. -->
       <div
-        v-if="senhaPrimeira && !erroDoEnvio"
+        v-if="senhaPrimeira && !erroDoEnvio && !liberado"
         data-recusa-primeira
-        :data-liberado="liberado ? 'sim' : 'nao'"
-        :role="liberado ? undefined : 'alert'"
-        :class="
-          liberado
-            ? 'flex flex-col gap-3'
-            : 'flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6'
-        "
+        role="alert"
+        class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
       >
         <span
-          v-if="!liberado"
           aria-hidden="true"
           class="i-lucide-circle-alert size-5 shrink-0 text-n-ruby-11"
         />
@@ -391,14 +396,11 @@ const CAMPO = CLASSE_DO_CAMPO;
           >
             {{ avisoDaRecusa.titulo }}
           </p>
-          <p
-            class="m-0 text-sm"
-            :class="liberado ? 'text-n-slate-11' : 'text-n-slate-12'"
-          >
+          <p class="m-0 text-sm text-n-slate-12">
             {{ avisoDaRecusa.texto }}
           </p>
           <AvisoDeBloqueio
-            v-if="avisoDeBloqueio && !liberado"
+            v-if="avisoDeBloqueio"
             embutido
             :texto="avisoDeBloqueio"
           />
@@ -419,7 +421,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       </div>
 
       <AvisoDeBloqueio
-        v-if="avisoDeBloqueio && liberado"
+        v-if="avisoDeBloqueio && liberado && !erroDoEnvio"
         :texto="avisoDeBloqueio"
       />
 
@@ -485,25 +487,12 @@ const CAMPO = CLASSE_DO_CAMPO;
           </button>
         </div>
         <div v-else class="flex flex-col gap-1">
-          <!-- "O usuário é o mesmo" fica na linha do rótulo: entre os campos, parecia rótulo do campo de baixo. -->
-          <div class="flex flex-wrap items-center justify-between gap-x-3">
-            <label
-              :for="`${base}-usuario`"
-              class="text-sm font-medium text-n-slate-12"
-            >
-              {{ t(`${NS}.FORM.USUARIO`) }}
-            </label>
-            <button
-              v-if="usuarioGuardado"
-              type="button"
-              data-usuario-mesmo
-              class="p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-              :disabled="enviando"
-              @click="usuarioMesmo"
-            >
-              {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
-            </button>
-          </div>
+          <label
+            :for="`${base}-usuario`"
+            class="text-sm font-medium text-n-slate-12"
+          >
+            {{ t(`${NS}.FORM.USUARIO`) }}
+          </label>
           <input
             :id="`${base}-usuario`"
             v-model="usuario"
@@ -527,6 +516,17 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-usuario-erro`"
             :texto="t(`${NS}.FORM.FALTA_USUARIO`)"
           />
+          <!-- Logo abaixo do campo: desfaz o "Trocar o usuário" e volta ao usuário guardado. -->
+          <button
+            v-if="usuarioGuardado"
+            type="button"
+            data-usuario-mesmo
+            class="self-start p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            :disabled="enviando"
+            @click="usuarioMesmo"
+          >
+            {{ t(`${NS}.SENHA.FORM.USUARIO_MESMO`) }}
+          </button>
         </div>
         <div class="flex flex-col gap-1">
           <label
@@ -549,7 +549,12 @@ const CAMPO = CLASSE_DO_CAMPO;
               :disabled="enviando"
               :aria-invalid="faltando.includes('senha') ? 'true' : 'false'"
               :aria-describedby="
-                faltando.includes('senha') ? `${base}-senha-erro` : undefined
+                [
+                  faltando.includes('senha') && `${base}-senha-erro`,
+                  senhaComEspaco && `${base}-senha-espaco`,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
               "
               :class="[CAMPO, anelDoCampo(faltando.includes('senha'))]"
               @input="mexeu('senha')"
@@ -580,6 +585,18 @@ const CAMPO = CLASSE_DO_CAMPO;
             :id="`${base}-senha-erro`"
             :texto="t(`${NS}.FORM.FALTA_SENHA`)"
           />
+          <p
+            v-if="senhaComEspaco"
+            :id="`${base}-senha-espaco`"
+            data-senha-com-espaco
+            class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-amber-11"
+            />
+            {{ t(`${NS}.FORM.ESPACO_NO_FIM`) }}
+          </p>
         </div>
       </div>
 
@@ -610,39 +627,9 @@ const CAMPO = CLASSE_DO_CAMPO;
       </template>
     </form>
 
+    <!-- Depois de uma recusa, uma coluna só: o que acontece depois já não é a pergunta da pessoa. -->
     <section
-      v-if="senhaPrimeira"
-      data-dicas
-      :aria-labelledby="`${base}-dicas`"
-      :class="CARTAO"
-    >
-      <h2
-        :id="`${base}-dicas`"
-        class="m-0 text-lg font-semibold text-n-slate-12"
-      >
-        {{ t(`${NS}.SENHA.DICAS.TITULO`) }}
-      </h2>
-      <ul class="flex flex-col gap-4 p-0 m-0 list-none">
-        <li v-for="dica in dicas" :key="dica" class="flex gap-3">
-          <span
-            aria-hidden="true"
-            class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-blue-3 text-n-blue-11"
-          >
-            <span class="i-lucide-lightbulb size-4" />
-          </span>
-          <div class="flex flex-col gap-0.5 min-w-0">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ t(`${NS}.SENHA.DICAS.${dica}.TITULO`) }}
-            </span>
-            <span class="text-sm text-n-slate-11">
-              {{ t(`${NS}.SENHA.DICAS.${dica}.TEXTO`) }}
-            </span>
-          </div>
-        </li>
-      </ul>
-    </section>
-    <section
-      v-else
+      v-if="!senhaPrimeira"
       data-o-que-acontece
       :aria-labelledby="`${base}-depois`"
       :class="CARTAO"
