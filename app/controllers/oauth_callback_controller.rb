@@ -64,11 +64,15 @@ class OauthCallbackController < ApplicationController
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account.id) if return_to == 'onboarding'
 
-    if already_exists
-      redirect_to app_email_inbox_settings_url(account_id: account.id, inbox_id: inbox.id)
-    else
-      redirect_to app_email_inbox_agents_url(account_id: account.id, inbox_id: inbox.id)
-    end
+    redirect_to destino_da_caixa(inbox, already_exists)
+  end
+
+  def destino_da_caixa(inbox, already_exists)
+    return app_email_inbox_settings_url(account_id: account.id, inbox_id: inbox.id) if already_exists
+    # #3793 (PR 5): a jornada nova segue para o passo 2, Quem atende, no desenho do WhatsApp (#3651).
+    return "/app/accounts/#{account.id}/settings/inboxes/new/#{inbox.id}/quem-atende" if account.feature_enabled?('conectar_email_novo')
+
+    app_email_inbox_agents_url(account_id: account.id, inbox_id: inbox.id)
   end
 
   def find_or_create_inbox

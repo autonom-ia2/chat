@@ -20,6 +20,8 @@ const props = defineProps({
   pendentes: { type: Array, default: () => [] },
   // #3651 PR 2: o WhatsApp oficial (Facebook, dados da Meta ou Twilio) leva o nome e o logo dele no topo.
   oficial: { type: Boolean, default: false },
+  // #3793 PR 5: o e-mail, com o logo e o nome dele.
+  email: { type: Boolean, default: false },
   // Um "voltar" próprio ({ para, rotulo }): nos outros jeitos do oficial, volta para a tela do Facebook.
   voltar: { type: Object, default: null },
 });
@@ -30,9 +32,17 @@ const route = useRoute();
 // O logo só precisa saber qual dos dois WhatsApp é.
 const LOGO_DO_CELULAR = { channel_type: 'Channel::Api', waha_provider: true };
 const LOGO_DO_OFICIAL = { channel_type: 'Channel::Whatsapp' };
-const canalDoLogo = computed(() =>
-  props.oficial ? LOGO_DO_OFICIAL : LOGO_DO_CELULAR
-);
+const LOGO_DO_EMAIL = { channel_type: 'Channel::Email' };
+const canalDoLogo = computed(() => {
+  if (props.email) return LOGO_DO_EMAIL;
+  return props.oficial ? LOGO_DO_OFICIAL : LOGO_DO_CELULAR;
+});
+const rotuloDoCanal = computed(() => {
+  if (props.email) return t('CANAIS_DE_ATENDIMENTO.TIPO.EMAIL');
+  return props.oficial
+    ? t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_OFICIAL')
+    : t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR');
+});
 const PASSOS = ['CONECTAR', 'QUEM', 'PRONTO'];
 
 const passos = computed(() =>
@@ -114,15 +124,7 @@ onMounted(() => {
         {{ rotuloDoVoltar }}
       </router-link>
 
-      <CanaisHeroi
-        compacto
-        :frase="titulo"
-        :rotulo="
-          oficial
-            ? $t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_OFICIAL')
-            : $t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR')
-        "
-      >
+      <CanaisHeroi compacto :frase="titulo" :rotulo="rotuloDoCanal">
         <template #logo>
           <LogoDoCanal :caixa="canalDoLogo" no-escuro />
         </template>

@@ -1,6 +1,9 @@
 // #3651 — o que os testes da jornada de conectar têm em comum: os textos de verdade (pt_BR), a loja e o link do roteador.
 import { createStore } from 'vuex';
-import ptBR from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
+import canais from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
+import email from 'dashboard/i18n/locale/pt_BR/conectarEmail.json';
+
+const ptBR = { ...canais, ...email };
 
 export const traduzir = (chave, valores = {}) => {
   const achado = chave.split('.').reduce((no, parte) => no?.[parte], ptBR);
@@ -33,7 +36,8 @@ export const criarLoja = (estado, acoes = {}) =>
       'accounts/isFeatureEnabledonAccount': () => (conta, nome) =>
         conta === 7 &&
         ((nome === 'conectar_whatsapp_novo' && estado.flag) ||
-          (nome === 'conectar_whatsapp_oficial_novo' && !!estado.flagOficial)),
+          (nome === 'conectar_whatsapp_oficial_novo' && !!estado.flagOficial) ||
+          (nome === 'conectar_email_novo' && !!estado.flagEmail)),
       'accounts/getAccount': () => id =>
         id === 7 && estado.contaCarregada !== false
           ? { id: 7, name: 'Loja', features: {} }

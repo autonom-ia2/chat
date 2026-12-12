@@ -1691,3 +1691,12 @@
   display_name: Cotação › oferta do Agente de Cotação com dias grátis e aceite
   enabled: false
   column: feature_flags_ext_3
+# #3793 PR 5 Conectar e-mail: com a flag, Adicionar canal › E-mail abre a jornada nova (uma pergunta, o provedor
+# descoberto, só a senha ou o botão do Google/Microsoft, e o guia da chave da empresa), e a volta do login segue para
+# Quem atende e Pronto no desenho do WhatsApp (#3651). Desligada: as telas de sempre. Sem migration. Nasce desligada;
+# ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 15 da feature_flags_ext_3 (1 << 14 = 16384),
+# depois da cotacao_oferta (14, #3719); a Orquestração confirma a posição antes do merge.
+- name: conectar_email_novo
+  display_name: Canais › conectar e-mail na jornada nova, com o guia da chave
+  enabled: false
+  column: feature_flags_ext_3

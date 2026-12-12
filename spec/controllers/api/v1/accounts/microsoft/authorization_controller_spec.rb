@@ -60,6 +60,27 @@ RSpec.describe 'Microsoft Authorization API', type: :request do
         end
       end
 
+      # #3793 (PR 5): o link da aprovação do administrador, no tenant da chave, só com os escopos de recurso.
+      it 'returns the admin consent url when asked for the approval' do
+        account.email_oauth_apps.create!(
+          provider: 'microsoft', client_id: 'c1d2e3f4-1111-2222-3333-444455556666', client_secret: SecureRandom.hex(20),
+          tenant_id: 'a1b2c3d4-1111-2222-3333-444455556666'
+        )
+
+        post "/api/v1/accounts/#{account.id}/microsoft/authorization",
+             headers: administrator.create_new_auth_token, params: { aprovacao: true }, as: :json
+
+        expect(response).to have_http_status(:success)
+        uri = URI.parse(response.parsed_body['url'])
+        params = CGI.parse(uri.query)
+        expect("#{uri.scheme}://#{uri.host}#{uri.path}")
+          .to eq('https://login.microsoftonline.com/a1b2c3d4-1111-2222-3333-444455556666/v2.0/adminconsent')
+        expect(params['client_id']).to eq(['c1d2e3f4-1111-2222-3333-444455556666'])
+        expect(params['scope'].first.split).to all(start_with('https://'))
+        expect(params['redirect_uri']).to eq(["#{ENV.fetch('FRONTEND_URL', 'http://localhost:3000')}/microsoft/callback"])
+        expect(EmailOauth::Estado.ler(params['state'].first)).to include('account_id' => account.id)
+      end
+
       it 'builds the authorize url on the tenant-specific endpoint when the account app has a tenant_id' do
         account.email_oauth_apps.create!(
           provider: 'microsoft', client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20),
