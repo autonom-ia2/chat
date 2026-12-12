@@ -265,7 +265,8 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
       <legend class="p-0 mb-2 text-sm font-semibold text-n-slate-12">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.COR') }}
       </legend>
-      <!-- Quem só vê: as cores esmaecidas, como no Horário, mas a escolhida continua marcada. -->
+      <!-- Quem só vê: as cores esmaecidas, como no Horário, e o toque não faz nada; a escolhida continua marcada e o nome
+           da cor aparece ao parar o mouse. -->
       <div
         class="flex flex-wrap items-center gap-2"
         :class="{ 'opacity-60': travada }"
@@ -285,7 +286,7 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
               ? 'ring-2 ring-offset-2 ring-n-blue-9 ring-offset-n-solid-1'
               : 'ring-1 ring-inset ring-n-weak',
             travada
-              ? 'pointer-events-none'
+              ? 'cursor-default'
               : 'hover:scale-105 motion-reduce:hover:scale-100',
           ]"
           :data-cor="opcao"

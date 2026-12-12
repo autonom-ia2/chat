@@ -314,4 +314,17 @@ describe('NoSeuSite', () => {
     });
     expect(wrapper.find('[data-site-em-ingles]').exists()).toBe(false);
   });
+
+  it('for whoever can change, a question turned off in English does not ask to switch to Portuguese', async () => {
+    const { wrapper } = montar({
+      inbox: {
+        ...SO_A_MENSAGEM_EM_INGLES,
+        pre_chat_form_options: {
+          ...SO_A_MENSAGEM_EM_INGLES.pre_chat_form_options,
+          pre_chat_message: 'Fale com a gente',
+        },
+      },
+    });
+    expect(wrapper.find('[data-traduzimos]').exists()).toBe(false);
+  });
 });
