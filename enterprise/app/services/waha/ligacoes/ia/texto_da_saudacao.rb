@@ -3,7 +3,7 @@
 # ("Corretora Exemplo, Bia falando."): sem preposição a acertar ("de"/"da") e o cliente ouve primeiro para onde ligou.
 #
 # O contratado fala em nome da corretora que o contratou, nunca da conta da plataforma (#3759): sem o nome dela
-# (`nome_corretora` vazio), a saudação sai sem empresa ("Oi! Aqui é Bia. Em que posso ajudar?"), como a sugestão da
+# (`nome_corretora` vazio), a saudação sai sem empresa ("Oi, Bia falando. Em que posso ajudar?"), como a sugestão da
 # página, que mostra o caminho até o campo. O agente comum fala com o nome da conta.
 #
 # Até o #3797 a página sugeria ao contratado a saudação com o nome da conta ("de Hub2you"), e quem salvou sem mexer
@@ -13,7 +13,7 @@
 # vale o que está gravado (o agente renomeado depois de salvar fica com o texto).
 class Waha::Ligacoes::Ia::TextoDaSaudacao
   PADRAO = '%<empresa>s, %<nome>s falando. Em que posso ajudar?'.freeze
-  SEM_EMPRESA = 'Oi! Aqui é %<nome>s. Em que posso ajudar?'.freeze
+  SEM_EMPRESA = 'Oi, %<nome>s falando. Em que posso ajudar?'.freeze
   # A sugestão antiga da página (agents.json, SAUDACAO_ANTIGA), nos dois idiomas.
   SUGESTOES_ANTIGAS = ['Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?',
                        'Hi! This is %<nome>s, from %<empresa>s. How can I help?'].freeze

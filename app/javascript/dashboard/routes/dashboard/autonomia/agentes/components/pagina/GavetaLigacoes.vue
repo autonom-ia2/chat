@@ -101,7 +101,7 @@ const mudarToques = valor => {
 // O agente contratado fala em nome da corretora dele (#3759). Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
 // Sem o nome da corretora, o contratado não fala empresa nenhuma: nunca a conta (Waha::Ligacoes::Ia::TextoDaSaudacao).
-// A gaveta diz como pôr o nome, com o toque que abre o campo.
+// A gaveta diz como pôr o nome, com o toque que abre o campo; com algo mudado aqui, só o caminho, sem o toque.
 const semCorretora =
   !!props.agente.contratado && !props.agente.contratado.nome_corretora?.trim();
 const sugestao = () => {
@@ -285,6 +285,10 @@ const regra = () => ({
     },
   }),
 });
+
+// O que a pessoa mudou desde que abriu a gaveta: o toque que leva a outra gaveta não pode jogar isso fora.
+const naAbertura = JSON.stringify(regra());
+const mudou = computed(() => JSON.stringify(regra()) !== naAbertura);
 
 // "Escolher o sotaque" sem sotaque marcado (voz feminina): pergunta qual, em vez de salvar.
 const semSotaqueEscolhido = () =>
@@ -489,8 +493,20 @@ const CONTADOR =
         <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
+        <p
+          v-if="semCorretora && mudou"
+          data-sem-corretora
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{
+            t(`${NS}.SEM_CORRETORA_DEPOIS`, {
+              nome,
+              onde: t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO'),
+            })
+          }}
+        </p>
         <I18nT
-          v-if="semCorretora"
+          v-else-if="semCorretora"
           :keypath="`${NS}.SEM_CORRETORA`"
           tag="p"
           scope="global"

@@ -186,8 +186,10 @@ describe('GavetaLigacoes (#3530)', () => {
                   GAVETA: {
                     SEM_CORRETORA: 'Sem corretora: {acao}',
                     SEM_CORRETORA_ACAO: 'escrever',
+                    SEM_CORRETORA_DEPOIS: 'Depois de salvar, em {onde}',
                   },
                 },
+                BLOCO_JEITO: { TITULO: 'Jeito' },
               },
             },
           },
@@ -212,6 +214,12 @@ describe('GavetaLigacoes (#3530)', () => {
     );
     await semNome.find('[data-ir-corretora]').trigger('click');
     expect(semNome.emitted('corretora')).toHaveLength(1);
+    // Com algo mudado aqui, o caminho sem o toque: trocar de gaveta jogaria fora o que mudou.
+    await semNome.find('[data-saudacao]').setValue('Oi, Bia aqui.');
+    expect(semNome.find('[data-ir-corretora]').exists()).toBe(false);
+    expect(semNome.find('[data-sem-corretora]').text()).toBe(
+      'Depois de salvar, em Jeito'
+    );
     expect(
       gaveta({
         id: 8,

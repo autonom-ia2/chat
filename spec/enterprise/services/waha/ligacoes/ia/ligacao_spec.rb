@@ -219,8 +219,8 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(saudacao.call(bia, "Oi, sou a Bia da #{account.name}!")).to eq("Oi, sou a Bia da #{account.name}!")
     # Sem o nome da corretora, sem empresa: nunca a conta, nunca "de ." (#3759).
     bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
-    expect(saudacao.call(bia.reload, '')).to eq('Oi! Aqui é Bia. Em que posso ajudar?')
-    expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?")).to eq('Oi! Aqui é Bia. Em que posso ajudar?')
+    expect(saudacao.call(bia.reload, '')).to eq('Oi, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?")).to eq('Oi, Bia falando. Em que posso ajudar?')
     ana = criar_principal(account, nome: 'Ana')
     expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include("Ana, de #{account.name}")
   end
