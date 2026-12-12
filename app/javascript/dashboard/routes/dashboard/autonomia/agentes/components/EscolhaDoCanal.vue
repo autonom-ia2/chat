@@ -61,7 +61,7 @@ const NS = 'AGENTS.JORNADA.ONDE_QUANDO';
             :href="saida.href"
             target="_blank"
             rel="noopener noreferrer"
-            class="relative inline-flex items-center gap-1 text-sm font-medium underline ms-4 min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="relative inline-flex items-center gap-1 -mt-2 mb-2 text-sm font-medium underline ms-12 min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
             {{ t(`${NS}.EXTERNO_ABRIR`, { canal: saida.canal }) }}
             <span class="i-lucide-external-link size-4" aria-hidden="true" />

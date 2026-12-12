@@ -1044,6 +1044,8 @@
         "TITULO": "Where and when {nome} answers",
         "ONDE": "Where it answers",
         "QUANDO": "When it answers",
+        "MUDAR_QUANDO_ARIA": "Change when {nome} answers",
+        "MUDAR_QUANDO": "Change",
         "OCUPADO": "{canal} · {agente} already answers here",
         "OCUPADO_TEXTO": "Put {nome} in their place",
         "EXTERNO": "{canal} · Another system answers here",
@@ -1059,8 +1061,8 @@
         "DENTRO_TEXTO": "Channel hours: {horario}",
         "FORA": "Only outside business hours",
         "FORA_TEXTO": "Outside of: {horario}",
-        "SEM_HORARIO": "This channel has no business hours yet.",
-        "QUEM_RECEBE": "When it does not know, {nome} hands the conversation to the team. Who receives it is set in Assignment.",
+        "SEM_HORARIO": "For {nome} to answer only during team hours, the channel needs business hours.",
+        "QUEM_RECEBE": "When it does not know, {nome} hands the conversation to your team.",
         "ESCOLHER_QUEM_RECEBE": "Choose who receives",
         "QUEM_RECEBE_SEM_PERMISSAO": "Ask an administrator to choose who receives.",
         "TAMBEM": "Receives when someone hands over in:",
@@ -1446,7 +1448,7 @@
         },
         "BLOCO_PASSA": {
           "TITULO": "When it hands off to the team",
-          "TEXTO": "When it does not know, {nome} hands the conversation to the team. Who receives it is set in Assignment.",
+          "TEXTO": "When it does not know, {nome} hands the conversation to your team.",
           "MUDAR": "To change when {nome} hands off, use Change by chatting.",
           "MANUAL": "To change when {nome} hands off, use Edit instructions.",
           "COTACAO": "{nome} hands the conversation to the team when the person wants to close, already has insurance and needs help (accident, towing, bill, cancellation) or asks for something that can't be solved safely. This rule is fixed."

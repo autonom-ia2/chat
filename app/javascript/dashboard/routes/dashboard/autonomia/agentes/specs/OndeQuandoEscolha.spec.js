@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import OndeQuandoEscolha from '../components/OndeQuandoEscolha.vue';
 import { trocaNoCanal } from '../utils/canais';
 
@@ -298,10 +298,19 @@ describe('OndeQuandoEscolha', () => {
     wrapper.unmount();
   });
 
-  it('shows the inbox hours under "when" and disables them when there are none', async () => {
+  it('sums up "when" in one line, and "Mudar" opens the options with the focus on the chosen one', async () => {
     const wrapper = montar({
       horarios: { 10: 'seg a sex, 9h às 18h', 11: null },
     });
+    expect(wrapper.find('[data-quando] [role="radiogroup"]').exists()).toBe(
+      false
+    );
+    const resumo = wrapper.get('[data-quando-resumo]');
+    expect(resumo.text()).toContain('AGENTS.JORNADA.ONDE_QUANDO.SEMPRE');
+    expect(resumo.text()).toContain('AGENTS.JORNADA.ONDE_QUANDO.SEMPRE_TEXTO');
+
+    await wrapper.get('[data-mudar-quando]').trigger('click');
+    await flushPromises();
     let quando = opcoes(wrapper, QUANDO);
     expect(quando.map(o => o.attributes('aria-disabled'))).toEqual([
       undefined,
@@ -311,6 +320,7 @@ describe('OndeQuandoEscolha', () => {
     expect(quando[1].text()).toContain(
       'AGENTS.JORNADA.ONDE_QUANDO.DENTRO_TEXTO'
     );
+    expect(document.activeElement).toBe(quando[0].element);
 
     await wrapper.setProps({ onde: 11 });
     quando = opcoes(wrapper, QUANDO);
@@ -320,8 +330,19 @@ describe('OndeQuandoEscolha', () => {
     wrapper.unmount();
   });
 
-  it('keeps the option without hours text when the inbox is unknown', () => {
+  it('with no hours in the inbox, the summary has nothing to change and says what is missing', () => {
+    const wrapper = montar({ onde: 11, horarios: { 11: null } });
+    expect(wrapper.find('[data-mudar-quando]').exists()).toBe(false);
+    expect(wrapper.get('[data-quando-resumo]').text()).toContain(
+      'AGENTS.JORNADA.ONDE_QUANDO.SEMPRE'
+    );
+    expect(wrapper.text()).toContain('AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO');
+    wrapper.unmount();
+  });
+
+  it('keeps the option without hours text when the inbox is unknown', async () => {
     const wrapper = montar({ horarios: {} });
+    await wrapper.get('[data-mudar-quando]').trigger('click');
     const quando = opcoes(wrapper, QUANDO);
     expect(quando[1].attributes('aria-disabled')).toBeUndefined();
     expect(quando[1].text()).not.toContain('DENTRO_TEXTO');

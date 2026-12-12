@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { usePermissoesDaJornada } from '../composables/usePermissoesDaJornada';
@@ -33,6 +33,9 @@ import { useHorarioUnicoCaixa } from 'dashboard/composables/useHorarioUnicoCaixa
 // #3785 — a lista vem na ordem do peso (utils/canais: o WhatsApp livre primeiro). Com algum WhatsApp livre, só ele (e
 // a caixa marcada) aparece; as outras ficam em "Ver outros canais", a um toque. A caixa com robô de outro sistema diz
 // o caminho: quem pode mexer no canal abre as configurações dele (nova aba); quem não pode, a quem pedir.
+// "Quando atende" vem resumido numa linha (a escolha de agora e "Mudar"): o horário é o detalhe, e quase sempre fica
+// em "Sempre". "Mudar" abre as três opções, com o foco na marcada. Sem horário no canal, não há o que mudar: a linha
+// diz o que falta para atender só no horário da equipe.
 const props = defineProps({
   canais: { type: Array, required: true },
   agenteId: { type: Number, default: null },
@@ -204,6 +207,19 @@ const opcoesQuando = computed(() => {
   });
 });
 
+const abrirQuando = ref(false);
+const quandoEl = ref(null);
+const atual = computed(
+  () =>
+    opcoesQuando.value.find(opcao => opcao.valor === props.quando) ||
+    opcoesQuando.value[0]
+);
+const mudarQuando = async () => {
+  abrirQuando.value = true;
+  await nextTick();
+  quandoEl.value?.querySelector('[role="radio"][aria-checked="true"]')?.focus();
+};
+
 const escolherOnde = inboxId => {
   emit('update:onde', inboxId);
   if (props.quando !== 'always' && horarioDe(inboxId) === null) {
@@ -274,14 +290,38 @@ const linkQuemRecebe = computed(
       <h3 class="m-0 text-sm font-semibold text-n-slate-12">
         {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO') }}
       </h3>
-      <EscolhaRadio
-        :rotulo="t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO')"
-        :opcoes="opcoesQuando"
-        :model-value="quando"
-        @update:model-value="emit('update:quando', $event)"
-      />
+      <div v-if="abrirQuando" ref="quandoEl">
+        <EscolhaRadio
+          :rotulo="t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO')"
+          :opcoes="opcoesQuando"
+          :model-value="quando"
+          @update:model-value="emit('update:quando', $event)"
+        />
+      </div>
+      <div
+        v-else
+        data-quando-resumo
+        class="flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
+        <p class="m-0 text-sm text-n-slate-12">
+          <span class="font-medium">{{ atual.titulo }}</span>
+          <span v-if="atual.texto" class="text-n-slate-11">
+            · {{ atual.texto }}</span
+          >
+        </p>
+        <button
+          v-if="!semHorario"
+          type="button"
+          data-mudar-quando
+          class="inline-flex items-center text-sm font-medium underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-label="t(`${NS}.MUDAR_QUANDO_ARIA`, { nome })"
+          @click="mudarQuando"
+        >
+          {{ t(`${NS}.MUDAR_QUANDO`) }}
+        </button>
+      </div>
       <p v-if="semHorario" class="m-0 text-sm text-n-slate-11">
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO') }}
+        {{ t('AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO', { nome }) }}
       </p>
       <p
         v-if="soQuandoPassar && horarioDeCada"

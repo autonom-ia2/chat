@@ -115,6 +115,7 @@ describe('GavetaOndeQuando', () => {
 
   it('saves only the response window when only "when" changed', async () => {
     const wrapper = montar();
+    await clicar('[data-mudar-quando]'); // "Quando atende" vem resumido
     radio('AGENTS.JORNADA.ONDE_QUANDO.DENTRO').click();
     await nextTick();
     await clicar('[data-confirmar]');
@@ -194,6 +195,7 @@ describe('GavetaOndeQuando', () => {
   it('says the standard save error when saving the window fails', async () => {
     store.dispatch.mockRejectedValueOnce(new Error('500'));
     const wrapper = montar();
+    await clicar('[data-mudar-quando]'); // "Quando atende" vem resumido
     radio('AGENTS.JORNADA.ONDE_QUANDO.FORA').click();
     await nextTick();
     await clicar('[data-confirmar]');

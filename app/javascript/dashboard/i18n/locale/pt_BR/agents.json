@@ -1044,6 +1044,8 @@
         "TITULO": "Onde e quando {nome} atende",
         "ONDE": "Onde atende",
         "QUANDO": "Quando atende",
+        "MUDAR_QUANDO_ARIA": "Mudar quando {nome} atende",
+        "MUDAR_QUANDO": "Mudar",
         "OCUPADO": "{canal} · Já tem {agente} respondendo aqui",
         "OCUPADO_TEXTO": "Colocar {nome} no lugar",
         "EXTERNO": "{canal} · Outro sistema responde aqui",
@@ -1059,8 +1061,8 @@
         "DENTRO_TEXTO": "Horário do canal: {horario}",
         "FORA": "Só fora do horário de atendimento",
         "FORA_TEXTO": "Fora de: {horario}",
-        "SEM_HORARIO": "Este canal ainda não tem horário de atendimento.",
-        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+        "SEM_HORARIO": "Para {nome} atender só no horário da equipe, o canal precisa ter um horário.",
+        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
         "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
         "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
         "TAMBEM": "Recebe quando alguém passar em:",
@@ -1446,7 +1448,7 @@
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
-          "TEXTO": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+          "TEXTO": "Quando não souber, {nome} passa a conversa para a sua equipe.",
           "MUDAR": "Para mudar quando {nome} passa, use Mudar conversando.",
           "MANUAL": "Para mudar quando {nome} passa, use Editar instruções.",
           "COTACAO": "{nome} passa a conversa para a equipe quando a pessoa quer fechar, já tem seguro e precisa de ajuda (batida, guincho, boleto, cancelamento) ou pede algo que não dá para resolver com segurança. Essa regra é fixa."

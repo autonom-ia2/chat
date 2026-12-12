@@ -24,6 +24,8 @@ const classeDaOpcao = opcao => {
   if (opcao.valor === props.modelValue) {
     return 'ring-2 ring-n-blue-11 bg-n-blue-2';
   }
+  // Sem transparência: o texto de quem não pode ser escolhida costuma dizer o caminho, e precisa ser lido (#3785).
+  if (opcao.desabilitada) return 'ring-n-slate-6 bg-n-slate-2';
   if (opcao.ambar) return 'ring-n-amber-6 bg-n-amber-2 hover:bg-n-amber-3';
   return 'ring-n-slate-7 bg-n-solid-1 hover:bg-n-slate-2';
 };
@@ -79,7 +81,7 @@ const aoTeclar = (evento, opcao) => {
         class="flex items-start w-full gap-3 px-4 py-3 text-start transition rounded-xl min-h-11 ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
         :class="[
           classeDaOpcao(opcao),
-          opcao.desabilitada ? 'cursor-not-allowed opacity-70' : '',
+          opcao.desabilitada ? 'cursor-not-allowed' : '',
         ]"
         @click="escolher(opcao)"
         @keydown="aoTeclar($event, opcao)"
