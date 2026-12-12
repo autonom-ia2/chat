@@ -10,6 +10,7 @@ import {
   diasParaCopiar,
   fraseDoAgente,
   jeitoDaPesquisa,
+  motivoDaRecusa,
   situacaoDoModelo,
 } from '../mensagensDoCanal';
 
@@ -135,5 +136,26 @@ describe('mensagensDoCanal', () => {
     ]);
     expect(horaCurta('09:00')).toBe('9h');
     expect(horaCurta('18:30')).toBe('18h30');
+  });
+});
+
+// #3770: código da Meta vira a chave do texto leigo; frase da Twilio aparece como veio; código desconhecido, nada.
+describe('motivoDaRecusa', () => {
+  it.each([
+    ['PROMOTIONAL', { chave: 'DIVULGACAO' }],
+    ['incorrect_category', { chave: 'DIVULGACAO' }],
+    ['TAG_CONTENT_MISMATCH', { chave: 'DIVULGACAO' }],
+    ['SCAM', { chave: 'CONTEUDO' }],
+    ['ABUSIVE_CONTENT', { chave: 'CONTEUDO' }],
+    ['INVALID_FORMAT', { chave: 'FORMATO' }],
+    [
+      'The template has invalid content',
+      { palavras: 'The template has invalid content' },
+    ],
+    ['NEW_META_CODE', null],
+    ['', null],
+    [undefined, null],
+  ])('%s', (motivo, esperado) => {
+    expect(motivoDaRecusa({ rejected_reason: motivo })).toEqual(esperado);
   });
 });

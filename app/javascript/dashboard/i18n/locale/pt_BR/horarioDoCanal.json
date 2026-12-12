@@ -100,6 +100,7 @@
         "DESLIGOU_PESQUISA": "Salvo: a pesquisa de satisfação está desligada",
         "SALVOU_TEXTO": "Mensagem salva",
         "SALVOU_PESQUISA": "Pesquisa salva",
+        "ENVIOU_PERGUNTA_PRONTA": "Pergunta enviada. A Meta olha de novo.",
         "DESFEITO": "Pronto, voltou como estava",
         "ATALHO_COMERCIAL": "Salvo: horário comercial, de segunda a sexta",
         "ATALHO_TODOS": "Salvo: atende todos os dias"
@@ -248,9 +249,22 @@
         "META": {
           "TITULO": "No WhatsApp, a Meta aprova a pergunta antes",
           "SEM_MODELO": "Quando você ligar, mandamos a pergunta para a Meta, que aprova antes de ela ir.",
-          "EM_ANALISE": "Ela não dá prazo. Até aprovar, a pesquisa não vai. Esta tela confere sozinha.",
+          "EM_ANALISE": "A Meta não dá prazo. Até aprovar, a pesquisa não vai. Esta tela confere sozinha.",
           "APROVADO": "A Meta aprovou a pergunta. Ela já vai no fim das conversas.",
-          "RECUSADO": "Escreva de outro jeito e salve. Ela olha de novo.",
+          "RECUSADO": "Escreva de outro jeito e salve. A Meta olha de novo.",
+          "MOTIVO_DIVULGACAO": "A Meta achou que a pergunta parece propaganda. Deixe só o pedido de nota, sem oferta, desconto ou convite para comprar.",
+          "MOTIVO_CONTEUDO": "A Meta achou que a pergunta pode confundir o cliente. Comece com o nome da sua empresa e peça só uma nota para o atendimento.",
+          "MOTIVO_FORMATO": "A Meta não aceitou o jeito que o texto foi escrito. Deixe uma ou duas frases curtas e simples.",
+          "MOTIVO_PALAVRAS": "A Meta só explicou em inglês. Escreva uma pergunta curta, que só peça a nota do atendimento, sem oferta nem convite para comprar.",
+          "MOTIVO_DIVULGACAO_SO_VER": "A Meta achou que a pergunta parece propaganda.",
+          "MOTIVO_CONTEUDO_SO_VER": "A Meta achou que a pergunta pode confundir o cliente.",
+          "MOTIVO_FORMATO_SO_VER": "A Meta não aceitou o jeito que o texto foi escrito.",
+          "MOTIVO_PALAVRAS_SO_VER": "A Meta só explicou o motivo em inglês.",
+          "VER_ORIGINAL": "Ver o que a Meta escreveu (em inglês)",
+          "RECUSADO_COM_MOTIVO": "Depois que você salvar, a Meta olha de novo.",
+          "PERGUNTA_PRONTA": "Pergunta pronta",
+          "USAR_PRONTA": "Usar a pergunta pronta",
+          "ESCREVER_OUTRA": "Escrever outra",
           "LENDO": "Vendo com a Meta se a pergunta já foi aprovada…",
           "SEM_LEITURA": "Não sabemos se ela já aprovou a pergunta. Se já tinha aprovado, a pesquisa continua indo.",
           "LER_DE_NOVO": "Ver de novo",
@@ -259,7 +273,8 @@
           "TITULO_APROVADO": "A Meta aprovou a pergunta",
           "TITULO_SEM_LEITURA": "Não deu para falar com a Meta agora",
           "TROCAR": "Trocar a pergunta",
-          "RECUSADO_SO_VER": "A pesquisa não está indo. Quem cuida do canal precisa trocar o texto da pergunta."
+          "RECUSADO_SO_VER": "A pesquisa não está indo. Mostre este aviso a quem cuida do canal.",
+          "RECUSADO_COM_PRONTA": "Use a pergunta pronta abaixo. A Meta olha de novo."
         },
         "RESUMO_DESLIGADA": {
           "COM": "Quando ligada, pergunta só nas conversas com a etiqueta: {etiquetas}.",

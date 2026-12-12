@@ -17,6 +17,7 @@ import {
   JEITO_DA_PESQUISA,
   SITUACAO_DO_MODELO,
   jeitoDaPesquisa,
+  motivoDaRecusa,
   situacaoDoModelo,
 } from './mensagensDoCanal';
 
@@ -48,6 +49,7 @@ const leitura = ref(null);
 const situacao = computed(() =>
   leitura.value && !leitura.value.erro ? situacaoDoModelo(leitura.value) : null
 );
+const motivo = computed(() => motivoDaRecusa(leitura.value));
 const lerModelo = async () => {
   if (!doModelo.value) return;
   leitura.value = null;
@@ -324,6 +326,29 @@ const salvarTexto = async texto => {
   return deu;
 };
 
+// #3770 — recusada: a pergunta pronta (a padrão) vai para a Meta num toque, sem escrever nada. Não aparece quando a
+// recusada já é ela. Leva o que está gravado (botão, regras); só a pergunta muda.
+const sugerida = computed(() =>
+  (config.value.message || padrao.value) === padrao.value ? '' : padrao.value
+);
+const enviandoSugerida = ref(false);
+const usarSugerida = async () => {
+  if (enviandoSugerida.value) return;
+  enviandoSugerida.value = true;
+  const base = configCompleta({ message: padrao.value });
+  const modelo = modeloUmaVez(base);
+  await props.salvar(null, {
+    onde: 'pesquisa',
+    desfazer: null,
+    texto: 'ENVIOU_PERGUNTA_PRONTA',
+    antes: async () => ({
+      csat_config: { ...base, template: await modelo() },
+    }),
+  });
+  enviandoSugerida.value = false;
+  lerModelo();
+};
+
 const avisoDoModelo = computed(() => {
   if (!doModelo.value) return null;
   if (leitura.value?.erro) return 'SEM_LEITURA';
@@ -399,6 +424,10 @@ onUnmounted(parar);
         :aviso-do-modelo="avisoDoModelo"
         :pode-trocar="podeMudar"
         :editando="editando"
+        :motivo="motivo"
+        :sugerida="sugerida"
+        :enviando="enviandoSugerida"
+        @usar-sugerida="usarSugerida"
         @ler-de-novo="lerModelo"
         @trocar="mensagem?.abrir()"
       />
