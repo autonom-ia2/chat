@@ -78,7 +78,7 @@ module EmailOauthCallback
   end
 
   # #3793: trocar a credencial de uma caixa que já existe pede integration_manage, também quando a caixa é achada pelo
-  # e-mail do login (sem inbox_id no pedido). O `state` antigo (sgid) não traz isso e segue como antes.
+  # e-mail do login (sem inbox_id no pedido).
   def troca_sem_permissao?
     return false if estado.blank? || estado['pode_trocar'].present?
 
@@ -95,6 +95,13 @@ module EmailOauthCallback
   # Só o Google deixa desmarcar a permissão do e-mail na tela de consentimento.
   def permissao_do_email_concedida?
     true
+  end
+
+  # O retorno do Google e da Microsoft só vale no navegador que pediu o login. Os outros provedores seguem como antes.
+  def retorno_valido?
+    return true unless %w[google microsoft].include?(provider_name)
+
+    ::EmailOauth::Estado.do_mesmo_navegador?(estado, session)
   end
 
   def estado

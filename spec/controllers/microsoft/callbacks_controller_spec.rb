@@ -23,6 +23,9 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
   end
 
   describe 'GET /microsoft/callback' do
+    # Estes casos conferem o resto do retorno; o navegador que pediu o login é conferido no fim do arquivo.
+    before { allow(EmailOauth::Estado).to receive(:do_mesmo_navegador?).and_return(true) }
+
     let(:response_body_success) do
       { id_token: JWT.encode({ email: email, name: 'test' }, nil, 'none'), access_token: SecureRandom.hex(10), token_type: 'Bearer',
         refresh_token: SecureRandom.hex(10) }
@@ -198,5 +201,13 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
         expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_aviso=admin_consent")
       end
     end
+  end
+
+  it 'asks to log in again when the return does not come from the browser that started the login' do
+    stub = stub_request(:post, %r{login\.microsoftonline\.com/.+/token})
+    get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account, codigo: 'outro') }
+
+    expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=login_expirou")
+    expect(stub).not_to have_been_requested
   end
 end

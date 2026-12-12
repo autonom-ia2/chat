@@ -37,7 +37,8 @@ module EmailOauthAuthorization
   def state
     ::EmailOauth::Estado.gerar(account: Current.account, inbox: caixa_reconectada, email: params[:email],
                                return_to: state_purpose == 'onboarding' ? 'onboarding' : nil,
-                               pode_trocar: Current.account_user&.permission_granted?('integration_manage'))
+                               pode_trocar: Current.account_user&.permission_granted?('integration_manage'),
+                               codigo: ::EmailOauth::Estado.lembrar(session))
   end
 
   def login_hint
