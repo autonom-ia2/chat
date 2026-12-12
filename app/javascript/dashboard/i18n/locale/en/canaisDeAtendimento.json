@@ -74,23 +74,23 @@
       "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes.",
       "TITULO": "Delete the channel {nome}?",
       "TROCAR_CELULAR": {
-        "TITULO": "Changing phones? No need to delete.",
+        "TITULO": "Changing phone or number? No need to delete.",
         "TEXTO": "Connect the new phone to this same channel. The conversations stay here.",
-        "BOTAO": "Connect another phone"
+        "BOTAO": "Change phone or number"
       },
       "VAI_JUNTO": "If you delete it, this goes too:",
       "ITENS": {
         "CONVERSAS": "All conversations of this channel",
         "CAMPANHAS": "The campaigns sent through it",
         "MODELOS": "Its message templates",
-        "FUNIL": "The CRM stops using this channel. What is already in the CRM stays there"
+        "FUNIL": "The CRM stops using this channel"
       },
-      "FICA": "Contacts stay in your list",
+      "FICA": "Still kept: contacts and what is already in the CRM",
       "SEM_VOLTA": "This cannot be undone.",
       "ENTENDI": "I understand the conversations of this channel will disappear",
       "NAO_APAGAR": "Don't delete",
       "CONFIRMAR": "Delete channel",
-      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again. If it fails again, tap Help in the menu and talk to us.",
+      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again.",
       "MARQUE_PARA_APAGAR": "Tick the box above to be able to delete.",
       "CONSERTAR": {
         "TITULO": "Having trouble? No need to delete.",
@@ -1022,7 +1022,7 @@
         },
         "mais-ajustes": {
           "NOME": "More settings",
-          "DESCRICAO": "Name, conversations and technical"
+          "DESCRICAO": "Name, photo and other settings"
         }
       },
       "VISAO": {
@@ -1062,7 +1062,10 @@
         "TITULO": "You can see this channel, but not change it.",
         "QUEM": "To change anything, talk to {nomes}.",
         "QUEM_SEM_NOME": "To change anything, talk to whoever looks after the account in your company.",
-        "E_MAIS": "{nomes} or {mais} more"
+        "E_MAIS": "{nomes} or {mais} more",
+        "ESCREVER": "Email {nome}",
+        "ASSUNTO": "Change the “{canal}” channel",
+        "CORPO": "Hi {nome}. I need to change something in the “{canal}” channel. Can you help?"
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Sign in with the Facebook account that looks after this WhatsApp. It takes 1 minute.",
@@ -1179,7 +1182,108 @@
         "MOTIVO": {
           "LOGIN": "I couldn't sign in to the channel again (tried more than once)",
           "SAUDE": "the screen couldn't read the account health from Meta",
-          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)"
+          "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)",
+          "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)",
+          "APAGAR": "I couldn't delete a channel (tried more than once)",
+          "PERFIL": "I want to change the name or photo of the official WhatsApp profile"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Saving…",
+          "SALVO": "Saved",
+          "DESFAZER": "Undo",
+          "DESFEITO": "Back to how it was",
+          "ERRO_TITULO": "Couldn't save",
+          "ERRO_TEXTO": "Your change is still here. It may be the internet. Tap Try again.",
+          "TENTAR": "Try again",
+          "NAO_SALVOU": "Didn’t save “{escolha}”",
+          "CONTINUA": "Still in effect: “{valendo}”.",
+          "CLIENTE_CONTINUA": "The customer still sees “{valendo}”.",
+          "NAO_SALVO": "Not saved"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Name and photo",
+          "TROCAR_FOTO": "Change photo",
+          "POR_FOTO": "Add a photo",
+          "REMOVER_FOTO": "Remove photo",
+          "CONFIRMAR_TIRAR": "The photo won’t come back later. Remove it anyway?",
+          "MANTER_FOTO": "Keep the photo",
+          "TIRAR_SEM_VOLTA": "Remove the photo",
+          "CONFIRMAR_TROCAR": "The current photo won’t come back later. Change it anyway?",
+          "TROCAR_SEM_VOLTA": "Change the photo",
+          "NOME": "Channel name",
+          "NOME_SITE": "Name at the top of the chat",
+          "NOME_VAZIO": "Write a name for the channel.",
+          "SALVAR": "Save",
+          "CLIENTE_VE": {
+            "WHATSAPP": "The customer sees your WhatsApp profile name and photo. To change it, update it in WhatsApp on the company phone.",
+            "OFICIAL": "The customer sees your WhatsApp profile name and photo. To change it, ask our team.",
+            "INSTAGRAM": "The customer sees your Instagram profile. To change it, use the Instagram app.",
+            "FACEBOOK": "The customer sees your Facebook page. To change it, edit the page on Facebook.",
+            "TELEGRAM": "The customer sees your Telegram account name and photo. To change it, update it in Telegram."
+          },
+          "AJUDA": {
+            "WHATSAPP": "Only your team sees this name and photo.",
+            "OFICIAL": "Only your team sees this name and photo.",
+            "SITE": "Shown at the top of the chat on your website.",
+            "EMAIL": "Only your team sees this name, in the channel list.",
+            "INSTAGRAM": "Only your team sees this name and photo.",
+            "FACEBOOK": "Only your team sees this name and photo.",
+            "TELEGRAM": "Only your team sees this name and photo.",
+            "OUTRO": "Only your team sees this name and photo, in the channel list and in conversations."
+          },
+          "PEDIR_TROCA": "Ask to change the name and photo"
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "When the customer writes again",
+          "FRASE": "After the previous conversation was resolved.",
+          "NOVA": "Start a new conversation",
+          "NOVA_APOIO": "Makes it easier to spot a new subject.",
+          "MESMA": "Continue the same conversation",
+          "MESMA_APOIO": "Everything with the customer stays in one conversation."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Name the customer sees in replies",
+          "FRASE": "How your team's replies appear to the customer.",
+          "PESSOA": "The name of who replied",
+          "PESSOA_EXEMPLO": "{pessoa} from {empresa}",
+          "EMPRESA": "Only the company name",
+          "EMPRESA_NOME": "Company name",
+          "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
+          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name or tap the button below.",
+          "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies. Write your company name or tap the button below to use it in both.",
+          "USAR_CONTA": "Use “{conta}”",
+          "SALVAR_EMPRESA": "Save company name",
+          "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance",
+          "SO_VER_SEM_EMPRESA": "None. The customer sees “{canal}”."
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Help center in the chat",
+          "FRASE": "Articles show in the website chat, so the customer finds the answer on their own.",
+          "NENHUMA": "None",
+          "SEM_CENTRAL": "You don't have a help center yet.",
+          "CRIAR": "Create the help center"
+        },
+        "OPCOES": {
+          "TITULO": "More options",
+          "RESUMO_ESCREVE": "Returning customer: {opcao}",
+          "ESCREVE_NOVA": "starts a new conversation",
+          "ESCREVE_MESMA": "continues the same conversation",
+          "RESUMO_CENTRAL": "Help center: {central}"
+        },
+        "TECNICO": {
+          "TITULO": "For whoever looks after the technology",
+          "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
+          "SALVAR_ENDERECO": "Save address",
+          "SO_ADMINISTRADOR": "The Meta account codes are only shown to the account administrator.",
+          "ENDERECO_DA_API": "Address that receives the messages",
+          "CODIGO_SECRETO": "Secret code"
+        },
+        "APAGAR": {
+          "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
+          "TROCAR": "Change phone or number",
+          "BOTAO": "Delete channel"
         }
       }
     }
