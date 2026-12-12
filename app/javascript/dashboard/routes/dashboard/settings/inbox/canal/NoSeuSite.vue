@@ -20,6 +20,8 @@ import { guardarBotao, lerBotao } from './noSeuSite/codigoDoSite';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  // "Ana Souza ou Bruno Lima": a quem quem só vê pede a mudança (vem do Settings, o mesmo do aviso do cabeçalho).
+  quemMuda: { type: String, default: '' },
 });
 
 const podeMudar = usePermissionGranted('inbox_manage');
@@ -190,6 +192,7 @@ const previa = computed(() => ({
         ref="cartaoDasPerguntas"
         v-model:previa="perguntas"
         :inbox="inbox"
+        :quem-muda="quemMuda"
         :travada="!podeMudar"
       />
     </div>

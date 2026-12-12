@@ -305,6 +305,9 @@ export default {
     // O cartão de aviso só aparece quando é ele que o topo mostra (um problema na saúde vem antes da qualidade, por exemplo).
     avisoNoTopo() {
       const aviso = this.avisoDoTopo;
+      // "Já colou o código?" é o próximo passo de quem olha o canal todo: fica na Visão geral. Nas outras partes ele
+      // disputaria com a tarefa da parte (e em "No seu site" repetiria o cartão do código), então fica só o selo.
+      if (aviso?.acao === 'codigo' && !this.ehVisaoGeral) return null;
       return aviso?.estado === this.estadoNoTopo ? aviso : null;
     },
     // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
@@ -1800,6 +1803,7 @@ export default {
             v-if="canalConectadoNovo && parteAtual === 'no-seu-site'"
             :key="inbox.id"
             :inbox="inbox"
+            :quem-muda="quemMuda"
           />
           <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
                "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->
