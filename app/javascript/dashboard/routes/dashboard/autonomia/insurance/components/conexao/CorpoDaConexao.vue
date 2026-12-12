@@ -53,7 +53,7 @@ const {
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
-const { semProduto } = useAlertasDaConexao();
+const { semProduto, cotaDeFato } = useAlertasDaConexao();
 
 const tela = computed(() => telaPara(canManage.value));
 // Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
@@ -63,7 +63,8 @@ watch(tela, (agora, antes) => {
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
-const cotando = computed(() => situacaoDoAgente.value === 'cotando');
+// Cotando de fato: com o agente pronto e alguma seguradora aceitando (#3703 PR 4).
+const cotando = computed(() => cotaDeFato.value);
 
 // ---- Primeira vez: o acesso do Aggilizador ----
 const usuario = ref('');

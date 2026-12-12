@@ -67,7 +67,8 @@ export function useAlertasDaConexao() {
 
   // Quem recusou, juntando a cotação e a leitura dos produtos, POR CÓDIGO: a mesma seguradora pode vir com nomes um
   // pouco diferentes das duas fontes. Registro antigo da cotação não tem `by_code`, e os nomes dele não dizem de que
-  // código são: só completam os códigos que ficaram sem nome, sem contar ninguém duas vezes.
+  // código são: só valem quando nenhum código da cotação ganhou nome pela leitura (aí o conjunto é o mesmo, só a ordem
+  // não se sabe). Se a leitura nomeou parte deles, os nomes antigos não dizem quem falta, e a tela mostra a contagem.
   const recusadas = computed(() => {
     const mapa = new Map(daCotacao.value);
     produtos.value.filter(importa).forEach(produto =>
@@ -77,11 +78,12 @@ export function useAlertasDaConexao() {
     );
     const nomes = [...mapa.values()].filter(Boolean);
     const p = conexao.value.insurers_pending_auth;
-    const semNome = mapa.size - nomes.length;
-    if (semNome > 0 && !p?.by_code && Array.isArray(p?.names)) {
+    const codigosDaCotacao = [...daCotacao.value.keys()];
+    const nenhumNomeado = codigosDaCotacao.every(codigo => !mapa.get(codigo));
+    if (!p?.by_code && nenhumNomeado && Array.isArray(p?.names)) {
       p.names
         .filter(nome => nome && !nomes.includes(nome))
-        .slice(0, semNome)
+        .slice(0, codigosDaCotacao.length)
         .forEach(nome => nomes.push(nome));
     }
     const n = mapa.size;
