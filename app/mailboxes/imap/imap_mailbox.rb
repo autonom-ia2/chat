@@ -34,8 +34,9 @@ class Imap::ImapMailbox
     @atrasado = Imap::EmailAtrasado.atrasado?(@inbound_mail)
   end
 
-  # Conversa pendente (a do Captain, ou a resolvida que a mensagem reabriu) passa para a equipe. Quem responde não é
-  # a IA: a mensagem marcada não chega a nenhum agente (AgentBotListener, Operate, MessageTemplates).
+  # Conversa pendente (a nova numa caixa com bot, ou a que já esperava o bot) passa para a equipe; a resolvida reabre
+  # open no Message#reopen_conversation. Quem responde não é a IA: a mensagem marcada não chega a nenhum agente
+  # (AgentBotListener, Operate, MessageTemplates).
   def abrir_para_a_equipe
     return if @message.blank?
 
