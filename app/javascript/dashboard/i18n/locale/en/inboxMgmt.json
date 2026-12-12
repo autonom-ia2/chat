@@ -2227,12 +2227,15 @@
       "SAVED_MICROSOFT": "Secret saved. It expires on {data}. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
       "SAVED_MICROSOFT_ESTIMATED": "Secret saved. We'll remind you around {data}. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
       "SAVED_GOOGLE": "Credentials saved. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
-      "NO_PERMISSION_TITLE": "Only whoever manages the account integrations adds or changes the Microsoft secret",
+      "NO_PERMISSION_TITLE": "Only whoever manages the account integrations adds or changes the {provedor} secret",
       "NO_PERMISSION_TEXT": "Ask {quem}: they open this same screen and paste the secret.",
       "NO_PERMISSION_WHO": "whoever manages the account",
       "NO_PERMISSION_CONNECT": "If the secret is already in place, tap {botao}. If a message says it is missing, ask {quem}.",
       "BACK_TO_CHANNELS": "Back to Channels",
-      "NO_PERMISSION_MISSING": "The Microsoft secret is still missing. Ask {quem}."
+      "NO_PERMISSION_MISSING": "The {provedor} secret is still missing. Ask {quem}.",
+      "SIGN_IN_MICROSOFT": "Sign in with Microsoft",
+      "SECRET_EXPIRY_SUMMARY": "The Microsoft secret expires on {data}.",
+      "SECRET_EXPIRY_SUMMARY_ESTIMATED": "The Microsoft secret should expire around {data}."
     },
     "CHANNELS": {
       "MESSENGER": "Messenger",

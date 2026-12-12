@@ -58,6 +58,8 @@ const venceEmAtualEstimado = ref(false);
 const acabouDeSalvar = ref(false);
 // Quem tem acesso às caixas mas não às integrações não lê nem troca a chave (403): a tela diz a quem pedir.
 const semPermissao = ref(false);
+// Sem permissão, entrar sem o segredo colocado falha: o que fazer fica escrito embaixo do botão, não num alerta que some.
+const faltaSegredo = ref(false);
 
 const isMicrosoft = computed(() => props.provider === 'microsoft');
 // 6 meses é o que o Azure sugere ao criar o segredo; vem primeiro. "Não sei" conta 6 meses, como estimativa.
@@ -110,6 +112,9 @@ const faltaAValidade = computed(
     !validade.value &&
     clientId.value.trim() !== '' &&
     clientSecret.value.trim() !== ''
+);
+const nomeDoProvedor = computed(() =>
+  isMicrosoft.value ? 'Microsoft' : 'Google'
 );
 const prazoEmVermelho = computed(
   () => faltaAValidade.value && prazoVisitado.value
@@ -222,13 +227,11 @@ const requestAuthorization = async () => {
     window.location.href = url;
   } catch (error) {
     // Sem permissão e sem o segredo colocado, o erro genérico não leva a lugar nenhum: diz a quem pedir.
-    useAlert(
-      semPermissao.value
-        ? t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_MISSING', {
-            quem: quemAdministra.value,
-          })
-        : props.errorMessage
-    );
+    const semChave =
+      error?.response?.status === 422 &&
+      error.response.data?.error === 'sem_chave_da_conta';
+    if (semPermissao.value && semChave) faltaSegredo.value = true;
+    else useAlert(props.errorMessage);
   } finally {
     isRequestingAuthorization.value = false;
   }
@@ -253,7 +256,13 @@ const requestAuthorization = async () => {
           role="status"
           class="flex flex-col gap-2 p-4 mb-4 rounded-lg bg-n-amber-2 border border-n-amber-6 text-sm text-n-slate-12"
         >
-          <p class="m-0 font-medium">{{ tk('NO_PERMISSION_TITLE') }}</p>
+          <p class="m-0 font-medium">
+            {{
+              t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_TITLE', {
+                provedor: nomeDoProvedor,
+              })
+            }}
+          </p>
           <p class="m-0 text-n-slate-11">
             {{
               t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_TEXT', {
@@ -402,6 +411,19 @@ const requestAuthorization = async () => {
               })
             }}
           </p>
+          <p
+            v-if="isMicrosoft && venceEmAtualFormatado && !acabouDeSalvar"
+            class="text-sm text-n-slate-12 mb-1"
+          >
+            {{
+              t(
+                venceEmAtualEstimado
+                  ? 'INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_SUMMARY_ESTIMATED'
+                  : 'INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_SUMMARY',
+                { data: venceEmAtualFormatado }
+              )
+            }}
+          </p>
           <p v-if="source === 'account'" class="text-xs text-n-slate-11 mb-3">
             {{ tk('USING_ACCOUNT_APP') }}
             <button
@@ -420,6 +442,18 @@ const requestAuthorization = async () => {
             blue
             :label="submitButtonText"
           />
+          <p
+            v-if="faltaSegredo"
+            role="alert"
+            class="text-sm text-n-ruby-11 mt-2"
+          >
+            {{
+              t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_MISSING', {
+                quem: quemAdministra,
+                provedor: nomeDoProvedor,
+              })
+            }}
+          </p>
         </form>
       </div>
 

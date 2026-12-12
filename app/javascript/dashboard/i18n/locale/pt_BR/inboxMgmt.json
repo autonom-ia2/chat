@@ -2245,12 +2245,15 @@
       "SAVED_MICROSOFT": "Segredo salvo. Vence em {data}. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
       "SAVED_MICROSOFT_ESTIMATED": "Segredo salvo. Vamos avisar perto de {data}. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
       "SAVED_GOOGLE": "Credenciais salvas. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
-      "NO_PERMISSION_TITLE": "Só quem cuida das integrações da conta coloca ou troca o segredo da Microsoft",
+      "NO_PERMISSION_TITLE": "Só quem cuida das integrações da conta coloca ou troca o segredo da {provedor}",
       "NO_PERMISSION_TEXT": "Peça a {quem}: a pessoa abre esta mesma tela e cola o segredo.",
       "NO_PERMISSION_WHO": "quem administra a conta",
       "NO_PERMISSION_CONNECT": "Se o segredo já foi colocado, toque em {botao}. Se aparecer um aviso de que falta, peça a {quem}.",
       "BACK_TO_CHANNELS": "Voltar para Canais de atendimento",
-      "NO_PERMISSION_MISSING": "Ainda falta colocar o segredo da Microsoft. Peça a {quem}."
+      "NO_PERMISSION_MISSING": "Ainda falta colocar o segredo da {provedor}. Peça a {quem}.",
+      "SIGN_IN_MICROSOFT": "Entrar com a Microsoft",
+      "SECRET_EXPIRY_SUMMARY": "O segredo da Microsoft vence em {data}.",
+      "SECRET_EXPIRY_SUMMARY_ESTIMATED": "O segredo da Microsoft deve vencer perto de {data}."
     },
     "CHANNELS": {
       "MESSENGER": "Messenger",

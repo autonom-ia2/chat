@@ -29,6 +29,8 @@ vi.mock('dashboard/api/channel/googleClient', () => ({
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 import EmailOauthAppAPI from 'dashboard/api/channel/emailOauthApp';
+import MicrosoftClient from 'dashboard/api/channel/microsoftClient';
+import { useAlert } from 'dashboard/composables';
 import OAuthChannel from './OAuthChannel.vue';
 import { withFullI18n } from 'test-i18n';
 
@@ -290,5 +292,35 @@ describe('OAuthChannel secret expiry', () => {
       'Ask Ana Admin: they open this same screen'
     );
     expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
+  });
+
+  it('says who to ask, on the screen, when the secret is missing and the person cannot add it', async () => {
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    MicrosoftClient.generateAuthorization.mockRejectedValueOnce({
+      response: { status: 422, data: { error: 'sem_chave_da_conta' } },
+    });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'The Microsoft secret is still missing. Ask Ana Admin.'
+    );
+  });
+
+  it('keeps the generic error when the sign-in fails for another reason', async () => {
+    useAlert.mockClear();
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    MicrosoftClient.generateAuthorization.mockRejectedValueOnce({
+      response: { status: 500 },
+    });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(useAlert).toHaveBeenCalled();
   });
 });
