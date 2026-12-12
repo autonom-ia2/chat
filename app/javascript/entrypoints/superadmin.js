@@ -442,8 +442,32 @@ const initializePageProgress = () => {
   window.navigation.addEventListener('navigateerror', reset);
 };
 
+// Preços dos agentes (#3719): ao sair do campo, o preço em reais ganha a forma de
+// dinheiro ("350" → "350,00"; "1234,5" → "1.234,50"), pela mesma regra do servidor:
+// os dígitos antes da vírgula são reais. O que já tem ponto ou não é número fica
+// como foi digitado, e o servidor diz o que corrigir.
+const ehDigitos = texto =>
+  [...texto].every(caractere => caractere >= '0' && caractere <= '9');
+const initializePriceInputs = () => {
+  document.querySelectorAll('[data-centavos]').forEach(input => {
+    input.addEventListener('change', () => {
+      const partes = input.value.trim().split(',');
+      const [reais, centavos = ''] = partes;
+      if (partes.length > 2 || !reais || !ehDigitos(reais)) return;
+      if (!ehDigitos(centavos) || centavos.length > 2) return;
+      input.value = Number(
+        `${reais}.${centavos.padEnd(2, '0')}`
+      ).toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    });
+  });
+};
+
 initializeAccountSuspensionForm();
 initializeBannerForm();
+initializePriceInputs();
 initializeTabs();
 initializeFilters();
 initializeToasts();

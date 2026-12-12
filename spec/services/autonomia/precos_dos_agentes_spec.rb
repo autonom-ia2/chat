@@ -88,6 +88,15 @@ RSpec.describe Autonomia::PrecosDosAgentes do
     expect(described_class.de('seguro_viagem_universal').preco_mensal_centavos).to eq(100_000_000)
   end
 
+  # #3719, PR 5a: acima do teto da coluna do plano o valor estouraria a gravação; vale o padrão.
+  it 'acima do teto (preço da coluna inteira, 3650 dias) vale o padrão; no teto, o valor' do
+    configurar('agente_de_cotacao' => { 'preco_mensal_centavos' => 2_147_483_648, 'dias_gratis' => 3651 },
+               'seguro_auto_justos' => { 'preco_mensal_centavos' => 2_147_483_647, 'dias_gratis' => 3650 })
+
+    expect(described_class.de('agente_de_cotacao')).to have_attributes(preco_mensal_centavos: 49_700, dias_gratis: 7)
+    expect(described_class.de('seguro_auto_justos')).to have_attributes(preco_mensal_centavos: 2_147_483_647, dias_gratis: 3650)
+  end
+
   it 'zero dias grátis é um valor válido' do
     configurar('seguro_auto_justos' => { 'dias_gratis' => 0 })
 

@@ -1,0 +1,125 @@
+<%#
+  Preços dos agentes (#3719, PR 5a): uma linha por agente cobrado, com o preço por mês em reais, os dias grátis e a
+  oferta. Campo vazio = padrão do código. Erro na própria linha, com o que fazer. Quando o envio tira o preço de algum
+  agente do 0, a página mostra antes a prévia das contas afetadas e só grava no "Salvar e aplicar".
+  Marcas para os specs: `data-agente` na linha, `data-erro` no erro, `data-previa` na prévia.
+%>
+<% i18n = 'super_admin.precos_dos_agentes' %>
+<% content_for(:title) { t("#{i18n}.title") } %>
+
+<%= render "section", title: t("#{i18n}.title"), description: t("#{i18n}.description"), icon: "i-lucide-badge-dollar-sign" do %>
+  <% if @formulario.config_quebrada? %>
+    <div class="flex gap-2.5 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3.5 py-2.5 text-body-main text-n-amber-12" data-config-quebrada>
+      <span class="i-lucide-triangle-alert mt-0.5 size-4 shrink-0"></span>
+      <p class="m-0"><%= t("#{i18n}.config_quebrada") %></p>
+    </div>
+  <% end %>
+
+  <% unless @formulario.valido? %>
+    <%= render "alert", role: "alert" do %>
+      <p class="m-0"><%= t("#{i18n}.erros_titulo") %></p>
+    <% end %>
+  <% end %>
+
+  <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-body-main text-n-slate-11">
+    <li class="flex gap-2"><span class="i-lucide-info mt-0.5 size-4 shrink-0 text-n-blue-11"></span><%= t("#{i18n}.vazio") %></li>
+    <li class="flex gap-2"><span class="i-lucide-gift mt-0.5 size-4 shrink-0 text-n-blue-11"></span><%= t("#{i18n}.zero") %></li>
+  </ul>
+
+  <%= form_with url: super_admin_precos_dos_agentes_path, method: :patch, class: "flex flex-col gap-4" do |form| %>
+    <% if @previa.present? %>
+      <section class="rounded-xl border border-n-amber-6 bg-n-amber-2 p-4 text-n-amber-12" data-previa aria-labelledby="previa-titulo">
+        <h2 id="previa-titulo" class="m-0 flex items-center gap-2 text-heading-3">
+          <span class="i-lucide-triangle-alert size-4 shrink-0"></span><%= t("#{i18n}.previa.titulo") %>
+        </h2>
+        <p class="mt-1 text-body-main"><%= t("#{i18n}.previa.texto") %></p>
+        <ul class="mt-3 flex list-none flex-col gap-2 p-0 text-body-main">
+          <% @previa.each do |agente, saida| %>
+            <% nome = t("#{i18n}.agentes.#{agente}", default: agente.humanize) %>
+            <% preco = Autonomia::PrecosDosAgentes::Formulario.reais(saida[:preco].preco_mensal_centavos) %>
+            <li data-previa-agente="<%= agente %>">
+              <% if saida[:planos].zero? %>
+                <%= t("#{i18n}.previa.nenhuma", agente: nome, preco: preco) %>
+              <% elsif saida[:preco].dias_gratis.zero? %>
+                <%= t("#{i18n}.previa.sem_dias", count: saida[:planos], agente: nome, preco: preco) %>
+              <% else %>
+                <%= t("#{i18n}.previa.com_dias", count: saida[:planos], agente: nome, preco: preco,
+                                                   dias: t("#{i18n}.dias_n", count: saida[:preco].dias_gratis)) %>
+              <% end %>
+              <% if saida[:liberados].positive? %>
+                <%= t("#{i18n}.previa.liberados", count: saida[:liberados]) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+        <p class="mt-3 text-label-small"><%= t("#{i18n}.previa.aceite") %></p>
+        <%= hidden_field_tag :previa_de, @formulario.assinatura, id: nil %>
+      </section>
+    <% end %>
+
+    <% @formulario.linhas.each do |linha| %>
+      <% nome = t("#{i18n}.agentes.#{linha.agente}", default: linha.agente.humanize) %>
+      <% campo = ->(nome_do_campo) { "precos_#{linha.agente}_#{nome_do_campo}" } %>
+      <section class="rounded-xl border border-n-weak bg-n-solid-1" data-agente="<%= linha.agente %>" aria-labelledby="<%= campo.call('titulo') %>">
+        <header class="flex min-h-11 flex-wrap items-center gap-2 border-b border-n-weak px-4 py-2">
+          <h2 id="<%= campo.call('titulo') %>" class="m-0 text-heading-3 text-n-slate-12"><%= nome %></h2>
+          <% if linha.sem_cobranca? %>
+            <%= render "badge", label: t("#{i18n}.sem_cobranca"), tone: :info %>
+          <% elsif linha.padrao_do_codigo? %>
+            <%= render "badge", label: t("#{i18n}.padrao_do_codigo"), tone: :neutral %>
+          <% end %>
+        </header>
+
+        <div class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+          <% [[:preco, "R$", Autonomia::PrecosDosAgentes::Formulario.reais(linha.padrao.preco_mensal_centavos)],
+              [:dias, nil, linha.padrao.dias_gratis.to_s]].each do |chave, prefixo, padrao| %>
+            <% erro = linha.erros[chave] %>
+            <% descricao = [campo.call("#{chave}_padrao"), (campo.call("#{chave}_erro") if erro)].compact.join(" ") %>
+            <div class="min-w-0">
+              <label for="<%= campo.call(chave) %>" class="text-label text-n-slate-12"><%= t("#{i18n}.#{chave}") %></label>
+              <div class="relative mt-1.5">
+                <% if prefixo %>
+                  <span class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-body-main text-n-slate-11" aria-hidden="true"><%= prefixo %></span>
+                <% end %>
+                <%= text_field_tag "precos[#{linha.agente}][#{chave}]", linha.public_send(chave),
+                                   id: campo.call(chave), inputmode: "decimal", autocomplete: "off", placeholder: padrao,
+                                   class: ui(:input, class_names("tabular-nums", "ps-10" => prefixo, "border-n-ruby-8" => erro)),
+                                   aria: { describedby: descricao, invalid: (true if erro) },
+                                   data: { centavos: (true if chave == :preco) } %>
+              </div>
+              <p id="<%= campo.call("#{chave}_padrao") %>" class="mt-1 text-label-small text-n-slate-11">
+                <%= chave == :preco ? t("#{i18n}.padrao_preco", valor: padrao) : t("#{i18n}.padrao_dias", dias: t("#{i18n}.dias_n", count: padrao.to_i)) %>
+              </p>
+              <% if erro %>
+                <p id="<%= campo.call("#{chave}_erro") %>" class="mt-1 flex gap-1.5 text-label-small text-n-ruby-11" data-erro="<%= chave %>">
+                  <span class="i-lucide-circle-alert mt-0.5 size-3.5 shrink-0"></span><%= t("#{i18n}.erros.#{erro}") %>
+                </p>
+              <% end %>
+            </div>
+          <% end %>
+
+          <div class="min-w-0 sm:col-span-2 lg:col-span-1">
+            <span class="text-label text-n-slate-12"><%= t("#{i18n}.oferta") %></span>
+            <div class="mt-1.5">
+              <%= hidden_field_tag "precos[#{linha.agente}][oferta]", "0", id: nil %>
+              <%= render "check_tile", label: t("#{i18n}.oferta_ligada"), input_id: campo.call("oferta") do %>
+                <%= check_box_tag "precos[#{linha.agente}][oferta]", "1", linha.oferta, id: campo.call("oferta"), class: ui(:checkbox),
+                                  aria: { describedby: campo.call("oferta_ajuda") } %>
+              <% end %>
+            </div>
+            <p id="<%= campo.call("oferta_ajuda") %>" class="mt-1 text-label-small text-n-slate-11"><%= t("#{i18n}.oferta_ajuda") %></p>
+          </div>
+        </div>
+      </section>
+    <% end %>
+
+    <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3" data-form-actions>
+      <% if @previa.present? %>
+        <%= render "button", label: t("#{i18n}.previa.aplicar"), submit: form %>
+        <%= render "button", label: t("#{i18n}.previa.cancelar"), url: super_admin_precos_dos_agentes_path, variant: :secondary %>
+      <% else %>
+        <%= render "button", label: t("#{i18n}.salvar"), submit: form %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

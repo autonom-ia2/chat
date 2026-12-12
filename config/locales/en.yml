@@ -2091,6 +2091,57 @@ en:
       submit: 'Finish Setup'
 
   super_admin:
+    # Fork (#3719, PR 5a): agents' prices.
+    precos_dos_agentes:
+      title: "Agents' prices"
+      card_description: 'Monthly price, free days and offer of each charged agent.'
+      description: 'A new price applies to whoever has not started yet. Accounts that already have a plan keep the recorded price.'
+      vazio: 'An empty field goes back to the default in the code.'
+      zero: 'R$ 0,00 means no charge only while it stays at zero. When the price leaves 0, accounts that started at 0 move to the new price, with the free days counted from the day of the change.'
+      config_quebrada: 'The saved configuration is not valid JSON, so the defaults in the code apply today. Saving replaces the broken configuration with the values on this page.'
+      erros_titulo: 'Nothing was saved. Check the fields marked in red.'
+      padrao_do_codigo: 'Default in the code'
+      sem_cobranca: 'No charge while at zero'
+      preco: 'Price per month'
+      dias: 'Free days'
+      oferta: 'Offer'
+      oferta_ligada: 'Offer on'
+      oferta_ajuda: 'When off, no new account sees the offer for this agent. Accounts that already started carry on as usual.'
+      padrao_preco: 'Default: R$ %{valor}'
+      padrao_dias: 'Default: %{dias}'
+      dias_n:
+        zero: 'no free days'
+        one: '1 free day'
+        other: '%{count} free days'
+      salvar: 'Save'
+      salvo: 'Prices saved. They apply to whoever starts from now on.'
+      cache_fora: 'The prices were saved, but the cache was not cleared now because Redis did not answer. Until it is back, the dashboard may show the old price. When Redis is back, tap Save again.'
+      agentes:
+        agente_de_cotacao: 'Quote Agent'
+        seguro_viagem_universal: 'Seguro Viagem Universal'
+        seguro_auto_justos: 'Seguro Auto Justos'
+      erros:
+        formato: 'Type the price in reais, with a comma before the cents. Example: 297,00.'
+        negativo: 'The price cannot be negative. To charge nothing, use 0,00.'
+        teto: 'The price goes up to R$ 21.474.836,47. Type a smaller value.'
+        dias_formato: 'Type the free days as a whole number, from 0 to 3650.'
+        dias_faixa: 'Free days go from 0 to 3650. Type a number in that range.'
+      previa:
+        titulo: 'Check before saving'
+        texto: 'With these values, the price leaves 0. Nothing has been saved yet.'
+        com_dias:
+          one: '%{agente}: 1 account with no charge moves to R$ %{preco} per month, with %{dias} starting today.'
+          other: '%{agente}: %{count} accounts with no charge move to R$ %{preco} per month, with %{dias} starting today.'
+        sem_dias:
+          one: '%{agente}: 1 account with no charge moves to R$ %{preco} per month. No free days: it stays free until midnight today.'
+          other: '%{agente}: %{count} accounts with no charge move to R$ %{preco} per month. No free days: they stay free until midnight today.'
+        nenhuma: '%{agente}: no account is at 0 right now. Only those who start later pay R$ %{preco} per month.'
+        liberados:
+          one: 'One of them is unlocked by the super admin and stays free while unlocked.'
+          other: '%{count} of them are unlocked by the super admin and stay free while unlocked.'
+        aceite: 'Each account sees the notice on the agent page and only starts paying after tapping OK. Accounts that do not tap have the agent paused when the free days end.'
+        aplicar: 'Save and apply'
+        cancelar: 'Cancel'
     instagram_automation:
       title: 'Instagram — automation'
       card_description: 'Configure the Meta app and check the health of Instagram tester automation.'

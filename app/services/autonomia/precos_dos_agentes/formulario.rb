@@ -1,0 +1,159 @@
+# O FORMULÁRIO DA PÁGINA "PREÇOS DOS AGENTES" do super admin (#3719, PR 5a). Uma linha por agente cobrado
+# (`PlanoDeAgente.agentes`): o preço por mês em reais, os dias grátis e o interruptor da oferta (decisão 17).
+#
+# - Lê o que está gravado direto do banco, não do cache: a página abre com o Redis fora. JSON quebrado na configuração
+#   não derruba a página: ela mostra os padrões e avisa que salvar grava os valores da tela no lugar.
+# - Campo vazio volta ao padrão do código: o JSON guarda só o que muda dele. A oferta só é gravada quando difere do
+#   padrão. Agentes fora da lista e campos que a página não edita ficam como estavam.
+# - A validação é aqui, no servidor, com o erro na própria linha (o texto da tela diz o que fazer). O preço chega como
+#   "R$ 1.234,56" (pt_BR: ponto de milhar, vírgula de centavos) e é lido sem expressão regular.
+# - Salvar passa SEMPRE pelo `InstallationConfig#save`: o `after_save` da saída do 0 (`PlanosDeAgente::SaidaDoZero`)
+#   e a limpeza do cache rodam como em qualquer save. A prévia (`previa`) é a mesma regra, sem gravar.
+class Autonomia::PrecosDosAgentes::Formulario
+  CONFIG = Autonomia::PrecosDosAgentes::CONFIG
+  CAMPOS = %w[preco_mensal_centavos dias_gratis oferta_ligada].freeze
+
+  # `preco` e `dias`: o texto do campo ('' = padrão); `oferta`: o interruptor; `erros`: { campo => motivo }.
+  Linha = Data.define(:agente, :padrao, :preco, :dias, :oferta, :erros) do
+    def padrao_do_codigo?
+      preco.blank? && dias.blank? && oferta == padrao.oferta_ligada
+    end
+
+    def sem_cobranca?
+      preco.present? && erros.empty? && Autonomia::PrecosDosAgentes::Formulario.centavos(preco).first&.zero?
+    end
+  end
+
+  attr_reader :linhas
+
+  # -> [centavos, nil], [nil, nil] (vazio) ou [nil, motivo]. Motivos: :negativo, :formato, :teto.
+  def self.centavos(texto)
+    limpo = texto.to_s.strip.delete_prefix('R$').strip
+    return [nil, nil] if limpo.empty?
+
+    reais, fracao = limpo.split(',', 2).then { |partes| [partes[0].to_s.split('.', -1), partes[1].to_s] }
+    motivo = motivo_do_preco(limpo, reais, fracao)
+    return [nil, motivo] if motivo
+
+    valor = (reais.join.to_i * 100) + fracao.ljust(2, '0').to_i
+    valor > Autonomia::PrecosDosAgentes::TETO_CENTAVOS ? [nil, :teto] : [valor, nil]
+  end
+
+  # `reais`: os grupos separados por ponto; `fracao`: o que vem depois da vírgula. -> o motivo da recusa, ou nil.
+  def self.motivo_do_preco(limpo, reais, fracao)
+    return :negativo if limpo.start_with?('-')
+
+    :formato unless limpo.delete('0-9.,').empty? && limpo.count(',') <= 1 && numero_de_reais?(reais, fracao)
+  end
+
+  # "297.50" não é R$ 29.750,00: o ponto só separa milhar, em grupos de três dígitos; os centavos têm até dois.
+  def self.numero_de_reais?(reais, fracao)
+    reais.drop(1).all? { |grupo| grupo.length == 3 } && fracao.length <= 2 && !(reais.join.empty? && fracao.empty?)
+  end
+
+  # -> [dias, nil], [nil, nil] (vazio) ou [nil, motivo]. Motivos: :dias_formato, :dias_faixa.
+  def self.dias(texto)
+    limpo = texto.to_s.strip
+    return [nil, nil] if limpo.empty?
+
+    numero = Integer(limpo, 10, exception: false)
+    return [nil, :dias_formato] if numero.nil?
+
+    numero.between?(0, Autonomia::PrecosDosAgentes::TETO_DIAS) ? [numero, nil] : [nil, :dias_faixa]
+  end
+
+  # 29_700 -> "297,00"; 123_456_789 -> "1.234.567,89".
+  def self.reais(centavos)
+    inteiro = ActiveSupport::NumberHelper.number_to_delimited(centavos / 100, delimiter: '.')
+    "#{inteiro},#{format('%02d', centavos % 100)}"
+  end
+
+  def initialize
+    @registro = InstallationConfig.find_by(name: CONFIG)
+    @bruto = @registro&.value
+    @atual = ler_atual
+    @linhas = Autonomia::PlanoDeAgente.agentes.map { |agente| linha_gravada(agente) }
+  end
+
+  # A configuração gravada não é um JSON que se leia: hoje valem os padrões.
+  def config_quebrada?
+    @atual.nil?
+  end
+
+  # Recebe o envio da página: { agente => { 'preco' => '297,00', 'dias' => '7', 'oferta' => '1' } }. Agente ausente do
+  # envio fica como está gravado. -> true quando todas as linhas valem.
+  def receber(envio)
+    @linhas = Autonomia::PlanoDeAgente.agentes.map do |agente|
+      campos = envio[agente]
+      campos ? linha_enviada(agente, campos) : linha_gravada(agente)
+    end
+    valido?
+  end
+
+  def valido?
+    linhas.all? { |linha| linha.erros.empty? }
+  end
+
+  # O valor que a página grava: JSON em texto (o mesmo formato da página de código do super admin), ou nil quando
+  # tudo é o padrão.
+  def novo_valor
+    novo = (@atual || {}).deep_dup
+    linhas.each do |linha|
+      entrada = (novo[linha.agente].is_a?(Hash) ? novo[linha.agente] : {}).except(*CAMPOS)
+      entrada.merge!(gravavel(linha))
+      entrada.empty? ? novo.delete(linha.agente) : novo[linha.agente] = entrada
+    end
+    novo.empty? ? nil : JSON.pretty_generate(novo)
+  end
+
+  # -> { agente => { preco:, planos:, liberados: } } dos agentes cujo preço sai do 0 com este envio.
+  def previa
+    Autonomia::PlanosDeAgente::SaidaDoZero.previa(antes: @bruto, depois: novo_valor)
+  end
+
+  # Identifica o par (o que estava gravado, o que vai gravar) mostrado na prévia: se um dos dois mudou até a
+  # confirmação, a página mostra a prévia de novo em vez de gravar o que ninguém viu.
+  def assinatura
+    Digest::SHA256.hexdigest([@bruto, novo_valor].to_json)
+  end
+
+  def salvar!
+    registro = @registro || InstallationConfig.new(name: CONFIG, locked: false)
+    registro.value = novo_valor
+    registro.save!
+  end
+
+  private
+
+  def ler_atual
+    Autonomia::PrecosDosAgentes.ler(@bruto)
+  rescue JSON::ParserError
+    nil
+  end
+
+  def linha_gravada(agente)
+    gravado = (@atual || {})[agente]
+    gravado = {} unless gravado.is_a?(Hash)
+    padrao = Autonomia::PrecosDosAgentes.padrao_de(agente)
+    preco = Autonomia::PrecosDosAgentes.inteiro(gravado['preco_mensal_centavos'], maximo: Autonomia::PrecosDosAgentes::TETO_CENTAVOS)
+    dias = Autonomia::PrecosDosAgentes.inteiro(gravado['dias_gratis'], maximo: Autonomia::PrecosDosAgentes::TETO_DIAS)
+    oferta = Autonomia::PrecosDosAgentes.booleano(gravado['oferta_ligada'])
+    Linha.new(agente: agente, padrao: padrao, preco: preco ? self.class.reais(preco) : '', dias: dias.to_s,
+              oferta: oferta.nil? ? padrao.oferta_ligada : oferta, erros: {})
+  end
+
+  def linha_enviada(agente, campos)
+    preco = campos['preco'].to_s.strip
+    dias = campos['dias'].to_s.strip
+    erros = { preco: self.class.centavos(preco).last, dias: self.class.dias(dias).last }.compact
+    Linha.new(agente: agente, padrao: Autonomia::PrecosDosAgentes.padrao_de(agente), preco: preco, dias: dias,
+              oferta: campos['oferta'] == '1', erros: erros)
+  end
+
+  def gravavel(linha)
+    centavos = self.class.centavos(linha.preco).first
+    dias = self.class.dias(linha.dias).first
+    { 'preco_mensal_centavos' => centavos, 'dias_gratis' => dias,
+      'oferta_ligada' => (linha.oferta unless linha.oferta == linha.padrao.oferta_ligada) }.compact
+  end
+end

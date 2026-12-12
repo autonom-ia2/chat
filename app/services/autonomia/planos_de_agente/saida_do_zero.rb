@@ -26,17 +26,33 @@ module Autonomia::PlanosDeAgente::SaidaDoZero
   # `antes` e `depois`: o valor da configuração antes e depois do save (Hash ou JSON em texto).
   # -> { agente => quantos planos mudaram } dos agentes que saíram do 0 neste save.
   def aplicar(antes:, depois:, agora: Time.current)
+    saindo(antes: antes, depois: depois).to_h do |agente, novo|
+      [agente, Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0).update_all( # rubocop:disable Rails/SkipsModelValidations
+        preco_mensal_centavos: novo.preco_mensal_centavos, dias_gratis: novo.dias_gratis, gratis_desde: agora, updated_at: agora
+      )]
+    end
+  end
+
+  # A prévia do que `aplicar` faria, sem gravar (a página "Preços dos agentes" a mostra antes de salvar).
+  # -> { agente => { preco: o Preco novo, planos: quantos planos com preço 0 passam a ter o preço novo, liberados:
+  # quantos deles estão liberados pelo super admin e seguem sem cobrança enquanto liberados } }.
+  def previa(antes:, depois:)
+    saindo(antes: antes, depois: depois).to_h do |agente, novo|
+      zerados = Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0)
+      [agente, { preco: novo, planos: zerados.count, liberados: zerados.where(liberado: true).count }]
+    end
+  end
+
+  # -> [[agente, Preco novo]] dos agentes cujo preço sai do 0 (antes 0, depois maior que 0). A mesma regra para
+  # `aplicar` e `previa`.
+  def saindo(antes:, depois:)
     antes = ler(antes)
     depois = ler(depois)
-    return {} if antes.nil? || depois.nil?
+    return [] if antes.nil? || depois.nil?
 
-    Autonomia::PlanoDeAgente.agentes.each_with_object({}) do |agente, mudou|
+    Autonomia::PlanoDeAgente.agentes.filter_map do |agente|
       novo = Autonomia::PrecosDosAgentes.de(agente, depois)
-      next unless Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero? && novo.preco_mensal_centavos.positive?
-
-      mudou[agente] = Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0).update_all( # rubocop:disable Rails/SkipsModelValidations
-        preco_mensal_centavos: novo.preco_mensal_centavos, dias_gratis: novo.dias_gratis, gratis_desde: agora, updated_at: agora
-      )
+      [agente, novo] if Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero? && novo.preco_mensal_centavos.positive?
     end
   end
 

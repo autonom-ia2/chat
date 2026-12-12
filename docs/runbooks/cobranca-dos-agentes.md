@@ -6,6 +6,14 @@ Decisão do Rodrigo de 12/12/2026: preço 0 em `AUTONOMIA_PRECOS_DOS_AGENTES` é
 - **Quando o super admin salva a configuração com o preço saindo do 0:** `Autonomia::PlanosDeAgente::SaidaDoZero` passa todos os planos daquele agente com preço 0, liberados inclusive, para o preço e os dias grátis da instalação daquele momento. Também grava `gratis_desde` = agora, então os dias grátis contam dali. Isso roda no save do Rails, na mesma transação.
 - **Planos com preço maior que 0 não mudam.**
 
+## Onde mudar o preço: a página "Preços dos agentes"
+
+No super admin, em Configurações, a página **Preços dos agentes** (`/super_admin/precos_dos_agentes`) tem uma linha por agente cobrado: o preço por mês em reais, os dias grátis (de 0 a 3650) e a oferta. Campo vazio volta ao padrão do código. Ela grava pelo model (`InstallationConfig#save`), então a saída do 0 roda sozinha. Mudar o JSON pela página de código do super admin também grava pelo model, mas sem validar os valores.
+
+Quando o envio tira o preço de algum agente do 0, a página não grava de primeira. Antes, mostra quantas contas sem cobrança passam a ter o preço novo, quantas delas estão liberadas e os dias grátis a partir de hoje. A conta é a mesma da prévia abaixo. Só o "Salvar e aplicar" dessa prévia grava.
+
+Se o Redis estiver fora na hora de salvar, os preços ficam gravados, mas o cache não é limpo. A página avisa: quando o Redis voltar, salve de novo.
+
 ## Quando usar o SQL abaixo
 
 Em dois casos:
