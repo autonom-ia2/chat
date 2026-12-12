@@ -431,6 +431,10 @@ const titulo = computed(() =>
 const semCanalAtual = computed(
   () => !props.atuais.length && !props.agente.channels_count
 );
+// #3785 — o botão apagado diz o que falta: escolher a caixa (há caixas na lista e nenhuma marcada).
+const faltaEscolher = computed(
+  () => !onde.value && !semCanal.value && !semLista.value
+);
 const rotuloVoltar = computed(() => {
   if (troca.value) return t(`${NS}.TROCAR`);
   return semCanalAtual.value ? t(`${NS}.COMECAR`) : t(`${NS}.VOLTAR`);
@@ -594,7 +598,11 @@ const rotuloVoltar = computed(() => {
           id="onde-voltar-texto"
           class="m-0 text-sm text-center text-n-slate-11"
         >
-          {{ t(`${NS}.VOLTAR_TEXTO`, { nome }) }}
+          {{
+            faltaEscolher
+              ? t(`${NS}.ESCOLHA_ANTES`, { nome })
+              : t(`${NS}.VOLTAR_TEXTO`, { nome })
+          }}
         </p>
       </template>
       <div

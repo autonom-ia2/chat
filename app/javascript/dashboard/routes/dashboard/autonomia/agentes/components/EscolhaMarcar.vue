@@ -37,10 +37,24 @@ const descritaPor = opcao =>
     .join(' ') || undefined;
 
 const classeDaOpcao = opcao => {
+  // Marcada e desabilitada (já ligada, fora do alcance de quem vê): a marca fica, em cinza.
+  if (marcado(opcao) && opcao.desabilitada) {
+    return 'ring-2 ring-n-slate-8 bg-n-slate-3';
+  }
   if (marcado(opcao)) return 'ring-2 ring-n-blue-11 bg-n-blue-2';
+  // Como o EscolhaRadio (#3787): sem transparência, que apagava o motivo; fundo, caixinha e título dizem "não dá".
   return opcao.desabilitada
-    ? 'ring-n-slate-7 bg-n-solid-1'
+    ? 'ring-n-slate-5 bg-n-slate-3'
     : 'ring-n-slate-7 bg-n-solid-1 hover:bg-n-slate-2';
+};
+
+const classeDaCaixinha = opcao => {
+  if (opcao.desabilitada) {
+    return marcado(opcao)
+      ? 'ring-n-slate-9 bg-n-slate-9'
+      : 'ring-n-slate-6 bg-n-slate-4';
+  }
+  return marcado(opcao) ? 'ring-n-blue-11 bg-n-blue-11' : 'ring-n-slate-8';
 };
 </script>
 
@@ -58,16 +72,14 @@ const classeDaOpcao = opcao => {
       class="flex items-start w-full gap-3 px-4 py-3 text-start transition rounded-xl min-h-11 ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
       :class="[
         classeDaOpcao(opcao),
-        opcao.desabilitada ? 'cursor-not-allowed opacity-70' : '',
+        opcao.desabilitada ? 'cursor-not-allowed' : '',
       ]"
       @click="escolher(opcao)"
     >
       <span
         aria-hidden="true"
         class="grid mt-0.5 rounded place-items-center size-5 shrink-0 ring-2 ring-inset"
-        :class="
-          marcado(opcao) ? 'ring-n-blue-11 bg-n-blue-11' : 'ring-n-slate-8'
-        "
+        :class="classeDaCaixinha(opcao)"
       >
         <span
           v-if="marcado(opcao)"
@@ -76,7 +88,10 @@ const classeDaOpcao = opcao => {
       </span>
       <span class="flex flex-col gap-0.5 grow min-w-0">
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="text-sm font-medium text-n-slate-12">
+          <span
+            class="text-sm font-medium"
+            :class="opcao.desabilitada ? 'text-n-slate-11' : 'text-n-slate-12'"
+          >
             {{ opcao.titulo }}
           </span>
           <span

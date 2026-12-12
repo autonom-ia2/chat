@@ -1035,7 +1035,6 @@
           "INSTAGRAM": "Instagram",
           "SITE": "Website chat",
           "EMAIL": "Email",
-          "API": "API",
           "FACEBOOK": "Facebook",
           "TELEGRAM": "Telegram",
           "SMS": "SMS",
@@ -1045,10 +1044,12 @@
         "TITULO": "Where and when {nome} answers",
         "ONDE": "Where it answers",
         "QUANDO": "When it answers",
+        "MUDAR_QUANDO_ARIA": "Change when {nome} answers",
+        "MUDAR_QUANDO": "Change",
         "OCUPADO": "{canal} · {agente} already answers here",
         "OCUPADO_TEXTO": "Put {nome} in their place",
-        "EXTERNO": "{canal} · An external agent already answers here",
-        "EXTERNO_TEXTO": "An external agent already answers here. To use this channel, stop the external agent first.",
+        "EXTERNO": "{canal} · Another system answers here",
+        "EXTERNO_TEXTO": "For {nome} to answer here, first turn off the other system’s bot in the channel settings.",
         "FORA_DO_ALCANCE_TEXTO": "You are not a member of this channel. Ask an administrator to change the agent here.",
         "TROCA": "{outro} stops answering on {canal}, but stays on your list. The open conversations on {canal} go back to the team.",
         "TROCA_PARA": "{outro} is on no other channel: it stops answering until you choose a channel for it.",
@@ -1060,8 +1061,10 @@
         "DENTRO_TEXTO": "Channel hours: {horario}",
         "FORA": "Only outside business hours",
         "FORA_TEXTO": "Outside of: {horario}",
-        "SEM_HORARIO": "This channel has no business hours yet.",
-        "QUEM_RECEBE": "When it does not know, {nome} hands the conversation to the team. Who receives it is set in Assignment.",
+        "SEM_HORARIO": "For {nome} to answer only at certain times, the channel needs business hours.",
+        "SEM_HORARIO_SALVO": "The channel has no business hours yet, so the earlier choice does not apply now. Set the channel's hours or choose Always.",
+        "ESCOLHA_DE_ANTES": "Earlier choice",
+        "QUEM_RECEBE": "When it does not know, {nome} hands the conversation to your team.",
         "ESCOLHER_QUEM_RECEBE": "Choose who receives",
         "QUEM_RECEBE_SEM_PERMISSAO": "Ask an administrator to choose who receives.",
         "TAMBEM": "Receives when someone hands over in:",
@@ -1071,7 +1074,10 @@
         "PRIMEIRO_SIM": "Yes, in the channel:",
         "PRIMEIRO_NAO": "No, only when someone hands over the conversation",
         "PRIMEIRO_CANAL": "Channel where {nome} answers first",
-        "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation."
+        "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation.",
+        "EXTERNO_PEDIR": "For {nome} to answer here, ask whoever manages the account to turn off the other system’s bot.",
+        "EXTERNO_ABRIR": "Open the settings of {canal}",
+        "VER_TODOS": "See another channel | See {n} other channels"
       },
       "COMPOSITOR": {
         "ESCREVA": "Write here",
@@ -1444,7 +1450,7 @@
         },
         "BLOCO_PASSA": {
           "TITULO": "When it hands off to the team",
-          "TEXTO": "When it does not know, {nome} hands the conversation to the team. Who receives it is set in Assignment.",
+          "TEXTO": "When it does not know, {nome} hands the conversation to your team.",
           "MUDAR": "To change when {nome} hands off, use Change by chatting.",
           "MANUAL": "To change when {nome} hands off, use Edit instructions.",
           "COTACAO": "{nome} hands the conversation to the team when the person wants to close, already has insurance and needs help (accident, towing, bill, cancellation) or asks for something that can't be solved safely. This rule is fixed."
@@ -1793,7 +1799,8 @@
           "NAO_ATENDER_TITULO": "Do not answer anywhere?",
           "NAO_ATENDER_TEXTO": "{nome} leaves {canal}. The conversations there go back to the team.",
           "NAO_ATENDER_CONFIRMAR": "Do not answer",
-          "CONTINUA_NO_ANTIGO": "{nome} started answering on {novo}, but is still on {antigo} too."
+          "CONTINUA_NO_ANTIGO": "{nome} started answering on {novo}, but is still on {antigo} too.",
+          "ESCOLHA_ANTES": "Choose above where {nome} will answer."
         },
         "HORARIO": {
           "DIAS": {
