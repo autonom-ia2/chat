@@ -135,10 +135,12 @@ export const resumoDaLigacaoDaCloud = (chamada, enviada) => {
 export const ligacaoDaCloudNoCartao = ({ chamada, enviada, anexos }) => {
   const resumo = resumoDaLigacaoDaCloud(chamada, enviada);
   if (!resumo) return false;
-  const gravacao =
-    Boolean(chamada?.recordingUrl) ||
-    (anexos || []).some(anexo => anexo.fileType === 'audio');
-  if (gravacao) return false;
+  // #3759: a gravação da ligação da agente toca no próprio cartão (GravacaoDaLigacao), como na WAHA.
+  const gravacaoForaDoCartao =
+    !chamada?.gravacao?.estado &&
+    (Boolean(chamada?.recordingUrl) ||
+      (anexos || []).some(anexo => anexo.fileType === 'audio'));
+  if (gravacaoForaDoCartao) return false;
   return resumo.deSaida || resumo.resultado === 'accepted';
 };
 

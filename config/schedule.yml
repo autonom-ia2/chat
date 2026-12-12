@@ -501,6 +501,13 @@ whatsapp_ligacoes_saude_da_porta_job:
   class: 'Whatsapp::Ligacoes::SaudeDaPortaJob'
   queue: scheduled_jobs
 
+# As gravações que esperam na porta oficial (#3759). O fim da ligação já busca a dela; isto cobre a porta ou o painel
+# fora do ar naquela hora. Sem a porta na instalação, o job não faz nada.
+whatsapp_ligacoes_gravacoes_da_porta_job:
+  cron: '*/2 * * * *'
+  class: 'Whatsapp::Ligacoes::GravacoesDaPortaJob'
+  queue: scheduled_jobs
+
 # A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8): a ponte morreu com ela em curso, ou o
 # motor a encerrou por falha. A equipe fica sabendo e chama o cliente por escrito.
 waha_ligacoes_ia_sem_ponte_job:
