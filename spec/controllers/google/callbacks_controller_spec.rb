@@ -7,6 +7,9 @@ RSpec.describe 'Google::CallbacksController', type: :request do
   let(:state) { account.to_sgid(expires_in: 15.minutes).to_s }
 
   describe 'GET /google/callback' do
+    # Estes casos conferem o resto do retorno; o navegador que pediu o login é conferido no fim do arquivo.
+    before { allow(EmailOauth::Estado).to receive(:do_mesmo_navegador?).and_return(true) }
+
     let(:response_body_success) do
       { id_token: JWT.encode({ email: email, name: 'test' }, nil, 'none'), access_token: SecureRandom.hex(10), token_type: 'Bearer',
         refresh_token: SecureRandom.hex(10), scope: gmail_scope }
@@ -174,6 +177,69 @@ RSpec.describe 'Google::CallbacksController', type: :request do
 
         expect(response).to redirect_to("#{erro}email_ja_conectado")
       end
+    end
+  end
+
+  # O retorno só vale no navegador que pediu o login (o código do `state` está na sessão dele).
+  describe 'GET /google/callback, from the browser that started the login' do
+    let(:administrador) { create(:user, account: account, role: :administrator) }
+    let(:volta) { "/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=" }
+
+    before do
+      allow(EmailOauth::Estado).to receive(:do_mesmo_navegador?).and_call_original
+      account.email_oauth_apps.create!(provider: 'google', client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20))
+      stub_request(:post, 'https://accounts.google.com/o/oauth2/token').to_return(
+        status: 200, headers: { 'Content-Type' => 'application/json' },
+        body: { id_token: JWT.encode({ email: email, name: 'test' }, nil, 'none'), access_token: SecureRandom.hex(10),
+                token_type: 'Bearer', refresh_token: SecureRandom.hex(10),
+                scope: 'openid https://www.googleapis.com/auth/userinfo.email https://mail.google.com/' }.to_json
+      )
+    end
+
+    # Pelo caminho, não pela URL completa: o login e o retorno precisam do mesmo endereço para a sessão ir junto.
+    def iniciar_login
+      post "/api/v1/accounts/#{account.id}/google/authorization", headers: administrador.create_new_auth_token,
+                                                                  params: { email: email }, as: :json
+      CGI.parse(URI.parse(response.parsed_body['url']).query)['state'].first
+    end
+
+    it 'saves the inbox when the login returns to the same browser, once' do
+      estado = iniciar_login
+
+      expect { get '/google/callback', params: { code: code, state: estado } }.to change(Inbox, :count).by(1)
+      get '/google/callback', params: { code: code, state: estado }
+      expect(response).to redirect_to("#{volta}login_expirou")
+    end
+
+    it 'keeps both logins when two tabs start one at the same time' do
+      estados = [iniciar_login, iniciar_login]
+
+      estados.each do |estado|
+        get '/google/callback', params: { code: code, state: estado }
+        expect(response.location).not_to include('login_expirou')
+      end
+    end
+
+    it 'saves nothing when the code was already used by another return' do
+      estado = iniciar_login
+      allow(Rails.cache).to receive(:write).and_call_original
+      allow(Rails.cache).to receive(:write).with(start_with('email_oauth_usado:'), any_args).and_return(false)
+
+      expect { get '/google/callback', params: { code: code, state: estado } }.not_to change(Inbox, :count)
+      expect(response).to redirect_to("#{volta}login_expirou")
+    end
+
+    it 'saves nothing when the login returns to another browser' do
+      estado = iniciar_login
+      reset!
+
+      expect { get '/google/callback', params: { code: code, state: estado } }.not_to change(Inbox, :count)
+      expect(response).to redirect_to("#{volta}login_expirou")
+    end
+
+    it 'asks to log in again with a state from before this change' do
+      expect { get '/google/callback', params: { code: code, state: state } }.not_to change(Inbox, :count)
+      expect(response).to redirect_to("#{volta}login_expirou")
     end
   end
 end

@@ -11,6 +11,8 @@ class OauthCallbackController < ApplicationController
     # volta às configurações de inbox com o código do erro.
     return handle_admin_consent if admin_consent_sem_codigo?
     return handle_provider_error if params[:error].present? || oauth_code.blank?
+    # Pedido de outro navegador, vencido ou de antes do deploy: nada é trocado, e a pessoa entra de novo.
+    return redirect_to error_redirect_path('login_expirou') unless retorno_valido?
 
     @response = oauth_client.auth_code.get_token(oauth_code, token_exchange_params)
 
