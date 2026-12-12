@@ -120,7 +120,10 @@ describe('GavetaLigacoes (#3530)', () => {
             JORNADA: {
               PAGINA: {
                 LIGACOES: {
-                  GAVETA: { SAUDACAO_PADRAO: '{nome}, de {empresa}' },
+                  GAVETA: {
+                    SAUDACAO_PADRAO: '{nome}, de {empresa}',
+                    SAUDACAO_SEM_EMPRESA: '{nome}.',
+                  },
                 },
               },
             },
@@ -156,6 +159,10 @@ describe('GavetaLigacoes (#3530)', () => {
     );
     expect(saudacao(bia, 'Oi, sou a Bia da Vendas Centro')).toBe(
       'Oi, sou a Bia da Vendas Centro'
+    );
+    // Sem o nome da corretora, a sugestão sem empresa: nunca a conta.
+    expect(saudacao({ id: 9, contratado: {} }, 'Bia, de Vendas Centro')).toBe(
+      'Bia.'
     );
     expect(saudacao({ id: 7 }, 'Bia, de Vendas Centro')).toBe(
       'Bia, de Vendas Centro'

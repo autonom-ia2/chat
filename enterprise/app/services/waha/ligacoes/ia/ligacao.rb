@@ -10,7 +10,6 @@ class Waha::Ligacoes::Ia::Ligacao
   TARDIOS_ATE = 'tardios_ate'.freeze
   MARGEM_DOS_TARDIOS = 15
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
-  SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
   # A última mensagem da conversa que a instrução da ligação já leu (#3606 C4): o que chega depois vai para a voz durante a
   # ligação e, o que ficou sem resposta, para o turno de depois (Voz::DepoisDaLigacao).
   DESDE = 'mensagens_desde'.freeze
@@ -109,23 +108,7 @@ class Waha::Ligacoes::Ia::Ligacao
     instrucao
   end
 
-  def saudacao
-    gravada = @agent.ligacoes&.dig('greeting').to_s.squish.presence
-    gravada = nil if gravada && sugestao_com_a_conta?(gravada)
-    gravada || format(SAUDACAO, nome: @agent.name, empresa: empresa)
-  end
-
-  # O agente contratado fala em nome da corretora que o contratou, não da conta (#3759).
-  def empresa
-    @agent.marca_do_contratado&.dig('nome_corretora').presence || @call.account.name
-  end
-
-  # A saudação gravada do contratado que é a sugestão antiga, com o nome da conta (Waha::Ligacoes::Ia::SugestaoAntiga).
-  def sugestao_com_a_conta?(texto)
-    @agent.marca_do_contratado.present? && empresa != @call.account.name &&
-      Waha::Ligacoes::Ia::SugestaoAntiga.com_a_conta?(texto, @call.account.name,
-                                                      [@agent.name, @agent.marca_do_contratado['nome_agente']])
-  end
+  def saudacao = Waha::Ligacoes::Ia::TextoDaSaudacao.new(@agent, @call.account).texto
 
   # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é
   # do sotaque desta ligação (#3662): a primeira ligação de cada região grava o dela enquanto toca.

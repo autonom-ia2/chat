@@ -100,21 +100,24 @@ const mudarToques = valor => {
 // A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
 // O agente contratado fala em nome da corretora dele (#3759). Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
+// Sem o nome da corretora, o contratado não fala empresa nenhuma: nunca a conta (Waha::Ligacoes::Ia::TextoDaSaudacao).
 const sugestao = () => {
-  const empresa =
-    props.agente.contratado?.nome_corretora || currentAccount.value?.name;
+  const empresa = props.agente.contratado
+    ? props.agente.contratado.nome_corretora?.trim()
+    : currentAccount.value?.name;
   return empresa
     ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
 // Até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto. A ligação já
-// fala o padrão com a corretora no lugar dele (Waha::Ligacoes::Ia::SugestaoAntiga); a gaveta mostra o mesmo. Só a
+// fala o padrão no lugar dele (Waha::Ligacoes::Ia::TextoDaSaudacao); a gaveta mostra o mesmo. Só a
 // sugestão exata, nos dois idiomas do painel, como na ligação: o texto escrito à mão continua valendo.
 const espacosUnicos = texto =>
   (texto || '').trim().split(' ').filter(Boolean).join(' ');
 const sugestaoComAConta = () => {
   const conta = currentAccount.value?.name;
-  if (!props.agente.contratado?.nome_corretora || !conta) return false;
+  const corretora = props.agente.contratado?.nome_corretora?.trim();
+  if (!props.agente.contratado || !conta || corretora === conta) return false;
   const gravada = espacosUnicos(inicial.greeting);
   return ['pt_BR', 'en'].some(
     locale =>
