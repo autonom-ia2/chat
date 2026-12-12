@@ -14,8 +14,8 @@ class Api::V1::Accounts::Autonomia::Insurance::OfertaController < Api::V1::Accou
   AGENTE = ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
 
   before_action -> { check_module_permission!('insurance') }
-  before_action :somente_administrador
   before_action :exigir_oferta
+  before_action :somente_administrador
 
   def show
     preco = ::Autonomia::PrecosDosAgentes.de(AGENTE)
@@ -23,10 +23,13 @@ class Api::V1::Accounts::Autonomia::Insurance::OfertaController < Api::V1::Accou
                               moeda: preco.moeda } }
   end
 
+  # Tocar de novo não mexe no plano: o começo dos dias grátis fica onde estava.
   def comecar
-    ja_tem_agente = ::Autonomia::Agents::Contratados::Gratis.inicio(Current.account, AGENTE).present?
-    ::Autonomia::PlanosDeAgente.comecar!(account: Current.account, agente: AGENTE, origem: 'oferta',
-                                         gratis_desde: (Time.current if ja_tem_agente))
+    unless config.plano(Current.account)
+      ja_tem_agente = ::Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(Current.account, AGENTE).present?
+      ::Autonomia::PlanosDeAgente.comecar!(account: Current.account, agente: AGENTE, origem: 'oferta',
+                                           gratis_desde: (Time.current if ja_tem_agente))
+    end
     render json: { payload: { pagina: config.pagina?(Current.account) } }
   end
 

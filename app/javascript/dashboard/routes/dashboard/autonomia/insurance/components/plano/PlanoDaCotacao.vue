@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PlanoNaPagina from '../../../agentes/components/pagina/PlanoNaPagina.vue';
 import FaixaDaSuspensao from './FaixaDaSuspensao.vue';
@@ -24,6 +24,7 @@ const props = defineProps({
 const { t } = useI18n();
 const {
   plano,
+  carregar,
   atualizar,
   bloqueada,
   pausadoPeloPlano,
@@ -31,11 +32,20 @@ const {
   diasGuardados,
   fonte,
 } = usePlanoDaCotacao();
-const { nome } = useAgenteDaCotacao();
+const { agente, nome } = useAgenteDaCotacao();
 
 const noTopo = computed(() => props.lugar !== 'faixa');
 const naFaixa = computed(() => props.lugar !== 'topo');
 const dias = computed(() => plano.value?.dias_gratis || 0);
+
+// O agente nasceu com os dias guardados: os dias começam a contar no servidor, e a faixa relê o plano (a contagem e o
+// aceite). Só a faixa relê, para o topo e a faixa juntos não lerem duas vezes.
+watch(
+  () => agente.value?.id,
+  (agora, antes) => {
+    if (naFaixa.value && agora && !antes && diasGuardados.value) carregar();
+  }
+);
 </script>
 
 <template>

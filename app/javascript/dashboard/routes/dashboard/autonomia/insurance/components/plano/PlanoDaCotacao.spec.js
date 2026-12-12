@@ -1,15 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
+import { ref } from 'vue';
 import PlanoDaCotacao from './PlanoDaCotacao.vue';
 import { faleComAGente } from './faleComAGente';
 import { usePlanoDaCotacao } from './usePlanoDaCotacao';
 
 // #3719 PR 3c — o plano do Agente de Cotação na página: o que vai no topo (suspensa, pausa) e o que vai na faixa
 // (dias guardados, dias grátis contando, cobrança).
-vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: {} }));
+const api = vi.hoisted(() => ({ plano: vi.fn() }));
+vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
+const agenteDaConta = vi.hoisted(() => ({ ref: null }));
 vi.mock('../agente/useAgenteDaCotacao', async () => {
   const { computed } = await import('vue');
-  return { useAgenteDaCotacao: () => ({ nome: computed(() => 'Duda') }) };
+  return {
+    useAgenteDaCotacao: () => ({
+      agente: agenteDaConta.ref,
+      nome: computed(() => 'Duda'),
+    }),
+  };
 });
 
 const montar = lugar =>
@@ -30,6 +38,8 @@ const montar = lugar =>
 describe('PlanoDaCotacao', () => {
   const estado = usePlanoDaCotacao();
   beforeEach(() => {
+    agenteDaConta.ref = ref(null);
+    api.plano.mockReset();
     estado.plano.value = null;
     estado.marcarBloqueada(false);
   });
@@ -48,6 +58,24 @@ describe('PlanoDaCotacao', () => {
     const wrapper = montar('faixa');
     expect(wrapper.find('[data-dias-guardados]').exists()).toBe(true);
     expect(wrapper.find('[data-plano-na-pagina]').exists()).toBe(false);
+  });
+
+  it('o agente nasce com os dias guardados: a faixa relê o plano e mostra os dias contando', async () => {
+    estado.plano.value = { situacao: 'gratis', agente_criado: false };
+    api.plano.mockResolvedValue({
+      data: {
+        payload: { situacao: 'gratis', agente_criado: true, dias_restantes: 7 },
+      },
+    });
+    const wrapper = montar('faixa');
+    montar('topo');
+
+    agenteDaConta.ref.value = { id: 9 };
+    await flushPromises();
+
+    expect(api.plano).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-dias-guardados]').exists()).toBe(false);
+    expect(wrapper.find('[data-plano-na-pagina]').exists()).toBe(true);
   });
 
   it('nos dias grátis, a faixa do plano com o nome do agente; o topo fica vazio', () => {

@@ -62,7 +62,7 @@ class Api::V1::Accounts::Autonomia::Insurance::PlanoController < Api::V1::Accoun
   def sem_agente
     ::Autonomia::Agents::Contratados::Gratis.para_tela(Current.account, AGENTE).merge(
       'pode_mudar' => administrador?, 'janelas' => {},
-      'quem_resolve' => Current.account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
+      'quem_resolve' => ::Autonomia::PlanosDeAgente::Cobranca.quem_resolve(Current.account)
     )
   end
 end

@@ -46,6 +46,11 @@ class Autonomia::PlanosDeAgente::Cobranca
     end
   end
 
+  # -> os nomes de quem administra a conta (sem a conta de integração): quem a tela manda procurar para aceitar ou parar.
+  def self.quem_resolve(account)
+    account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
+  end
+
   def initialize(agent:, user: nil, quem: nil)
     @agent = agent
     @account = agent.account
@@ -246,7 +251,5 @@ class Autonomia::PlanosDeAgente::Cobranca
 
   # Quem pode tocar em OK: os administradores da conta (sem os usuários de integração), para quem não administra saber
   # a quem pedir.
-  def quem_resolve
-    @account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
-  end
+  def quem_resolve = self.class.quem_resolve(@account)
 end

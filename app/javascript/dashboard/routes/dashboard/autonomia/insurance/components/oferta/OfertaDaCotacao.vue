@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
+import { useAccount } from 'dashboard/composables/useAccount';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import CanaisHeroi from 'dashboard/routes/dashboard/settings/inbox/canais/CanaisHeroi.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import FaleComAGente from '../plano/FaleComAGente.vue';
 import { precoDoPlano } from '../../../agentes/utils/planoDoContratado';
+import { soAOferta } from '../../cotacaoAbre';
 
 // #3719 PR 3c — a oferta do Agente de Cotação (r6/03), para quem administra a conta de seguros que ainda não tem a
 // Cotação (decisões 2, 3, 9 e 10). O preço e os dias vêm do servidor (o da instalação de agora). "Quero testar grátis"
@@ -16,6 +18,7 @@ import { precoDoPlano } from '../../../agentes/utils/planoDoContratado';
 // (a página abre ao recarregar: a mensagem pede para recarregar).
 const { t, locale } = useI18n();
 const store = useStore();
+const { currentAccount } = useAccount();
 const O = 'INSURANCE.OFERTA';
 
 const preco = ref(null);
@@ -54,12 +57,15 @@ const comecar = async () => {
     comecando.value = false;
     return;
   }
+  // A leitura da conta não avisa quando falha: o que diz se deu certo é a conta já abrir a página. Abrindo, a página
+  // troca a oferta pelas abas; não abrindo, a mensagem pede para recarregar, e o botão não fica girando.
   try {
     await store.dispatch('accounts/get');
   } catch {
-    erro.value = t(`${O}.ERRO_RECARREGAR`);
-    comecando.value = false;
+    // Cai na conferência abaixo.
   }
+  if (soAOferta(currentAccount.value)) erro.value = t(`${O}.ERRO_RECARREGAR`);
+  comecando.value = false;
 };
 
 const PASSOS = ['UM', 'DOIS', 'TRES'];

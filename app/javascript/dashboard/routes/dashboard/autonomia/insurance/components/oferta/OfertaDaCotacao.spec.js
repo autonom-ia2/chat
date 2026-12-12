@@ -11,6 +11,16 @@ vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
 }));
 
+const conta = vi.hoisted(() => ({ atual: null }));
+vi.mock('dashboard/composables/useAccount', async () => {
+  const { computed } = await import('vue');
+  return {
+    useAccount: () => ({ currentAccount: computed(() => conta.atual) }),
+  };
+});
+const SO_A_OFERTA = { autonomia_insurance_oferta: true };
+const ABERTA = { autonomia_insurance_pagina: true };
+
 const PRECO = { dias_gratis: 7, preco_mensal_centavos: 49700, moeda: 'BRL' };
 
 const montar = () =>
@@ -38,6 +48,10 @@ describe('OfertaDaCotacao', () => {
     api.oferta.mockReset();
     api.comecarOferta.mockReset();
     dispatch.mockReset();
+    conta.atual = SO_A_OFERTA;
+    dispatch.mockImplementation(async () => {
+      conta.atual = ABERTA;
+    });
   });
 
   it('mostra o preço do servidor e, ao começar, grava o plano e relê a conta', async () => {
@@ -57,6 +71,25 @@ describe('OfertaDaCotacao', () => {
     expect(api.comecarOferta).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith('accounts/get');
     expect(wrapper.find('[data-oferta-erro]').exists()).toBe(false);
+  });
+
+  it('o plano gravou, mas a conta relida ainda não abre a página: pede para recarregar, sem girar', async () => {
+    api.oferta.mockResolvedValue({ data: { payload: PRECO } });
+    api.comecarOferta.mockResolvedValue({
+      data: { payload: { pagina: true } },
+    });
+    dispatch.mockResolvedValue(undefined);
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get('[data-oferta-comecar]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-oferta-erro]').text()).toBe(
+      'INSURANCE.OFERTA.ERRO_RECARREGAR'
+    );
+    expect(
+      wrapper.get('[data-oferta-comecar]').attributes('data-carregando')
+    ).toBe('false');
   });
 
   it('o preço não veio: sem número nem botão de começar, com "Tentar de novo"', async () => {

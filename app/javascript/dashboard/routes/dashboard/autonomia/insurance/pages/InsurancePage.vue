@@ -93,7 +93,7 @@ watch(
   { immediate: true }
 );
 onMounted(() => {
-  if (!oferta.value) lerPlano();
+  if (!oferta.value) lerPlano({ doZero: true });
 });
 watch(oferta, (agora, antes) => {
   if (antes && !agora) lerPlano();

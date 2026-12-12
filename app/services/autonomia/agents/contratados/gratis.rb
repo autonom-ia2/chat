@@ -126,14 +126,22 @@ module Autonomia::Agents::Contratados::Gratis
     comeco.nil? ? Autonomia::PrecosDosAgentes.de(chave) : Autonomia::PrecosDosAgentes.padrao_de(chave)
   end
 
+  # A oferta da Cotação (#3719 PR 3c) grava o plano sem começo quando a conta ainda não tem o agente: os dias contam do
+  # agente criado depois do plano. Um agente de antes, já apagado, não gasta os dias da oferta.
+  def desde_da_oferta(chave, plano)
+    plano.created_at if chave == COTACAO && plano.origem == 'oferta'
+  end
+
   # O fuso da conta, com o mesmo leitor do CRM (sem fuso na conta: o padrão, America/Sao_Paulo).
   def fuso_da_conta(account)
     Crm::Timezone::Resolver.new(account: account).zone_or_default
   end
 
-  # -> quando os dias grátis começaram (o primeiro agente do modelo na conta, apagados inclusive), ou nil.
-  def inicio(account, chave)
+  # -> quando os dias grátis começaram (o primeiro agente do modelo na conta, apagados inclusive), ou nil. Com `desde`, só
+  # os agentes criados a partir dele.
+  def inicio(account, chave, desde: nil)
     agentes = Autonomia::Agents::Agent.where(account_id: account.id)
+    agentes = agentes.where(created_at: desde..) if desde
     agentes = if chave == COTACAO
                 agentes.where(agent_type: 'insurance_quote')
               else
@@ -145,7 +153,7 @@ module Autonomia::Agents::Contratados::Gratis
   # -> o começo dos dias grátis: o do plano, ou o primeiro agente do modelo. A Cotação sem plano não tem começo (fica
   # nos dias grátis, decisão 4): a conta de antes da oferta nunca pausa no deploy.
   def comeco_de(account, chave, plano)
-    return plano.gratis_desde || inicio(account, chave) if plano
+    return plano.gratis_desde || inicio(account, chave, desde: desde_da_oferta(chave, plano)) if plano
 
     inicio(account, chave) unless chave == COTACAO
   end

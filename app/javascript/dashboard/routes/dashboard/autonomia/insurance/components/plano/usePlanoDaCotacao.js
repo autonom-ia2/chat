@@ -24,7 +24,10 @@ const diasGuardados = computed(
   () => Boolean(plano.value) && plano.value.agente_criado === false
 );
 
-const carregar = async () => {
+// `doZero` ao abrir a página: o estado mora no módulo, e o plano de outra conta (troca de conta sem recarregar) não pode
+// sobrar na tela. Reler com a página aberta (o agente acabou de nascer) mantém a faixa até a resposta.
+const carregar = async ({ doZero = false } = {}) => {
+  if (doZero) plano.value = null;
   try {
     const { data } = await AutonomiaInsuranceAPI.plano();
     plano.value = data.payload || null;

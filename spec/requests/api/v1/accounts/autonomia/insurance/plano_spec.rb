@@ -45,10 +45,24 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
       expect(plano).to have_attributes(origem: 'oferta', liberado: false, gratis_desde: nil)
       expect(config.oferta?(account)).to be(false)
 
-      # Tocar de novo responde como a primeira vez, sem outro plano.
+      # Tocar de novo, já com o agente, responde como a primeira vez: sem outro plano e sem mexer no começo dos dias.
+      criar_o_agente
       pedir(:post, 'oferta/comecar', admin)
       expect(response).to have_http_status(:ok)
       expect(Autonomia::PlanoDeAgente.where(account_id: account.id).count).to eq(1)
+      expect(config.plano(account).gratis_desde).to be_nil
+    end
+
+    it 'um agente de antes, já apagado, não gasta os dias da oferta: contam do agente novo' do
+      antigo = criar_o_agente
+      antigo.update_columns(created_at: 40.days.ago, deleted_at: 39.days.ago) # rubocop:disable Rails/SkipsModelValidations
+
+      pedir(:post, 'oferta/comecar', admin)
+      expect(config.plano(account).gratis_desde).to be_nil
+      criar_o_agente
+
+      expect(Autonomia::Agents::Contratados::Gratis.estado(account, chave))
+        .to have_attributes(situacao: 'gratis', dias_restantes: 7)
     end
 
     it 'a função com a Cotação inteira não começa nem lê o preço (403): começar é plano com a Hub2You' do
@@ -60,11 +74,12 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
       expect(config.plano(account)).to be_nil
     end
 
-    it 'sem a oferta para a conta (flag desligada): 404, e nada é gravado' do
+    it 'sem a oferta para a conta (flag desligada): 404 para todos, e nada é gravado' do
       account.disable_features!('cotacao_oferta')
-      pedir(:post, 'oferta/comecar', admin)
-
-      expect(response).to have_http_status(:not_found)
+      [admin, com_a_cotacao].each do |quem|
+        pedir(:post, 'oferta/comecar', quem)
+        expect(response).to have_http_status(:not_found)
+      end
       expect(config.plano(account)).to be_nil
     end
   end
@@ -123,6 +138,17 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
       expect(response).to have_http_status(:ok)
       expect(config.pagina?(account.reload)).to be(true)
       expect(config.enabled?(account)).to be(false)
+    end
+
+    it 'suspensa, nada se grava pela página: nem criar o agente, nem aceitar' do
+      pedir(:post, 'oferta/comecar', admin)
+      config.bloquear!(account)
+
+      pedir(:post, 'quote_agent', admin, name: 'Duda')
+      expect(response).to have_http_status(:not_found)
+      expect(Autonomia::Agents::Agent.where(account_id: account.id).count).to eq(0)
+      pedir(:post, 'plano/aceitar', admin, versao: 'qualquer')
+      expect(response).to have_http_status(:not_found)
     end
   end
 end

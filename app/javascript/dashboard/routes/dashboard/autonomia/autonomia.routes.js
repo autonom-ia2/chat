@@ -103,14 +103,19 @@ const ensureDesempenhoEnabled = async (to, _from, next) => {
 // window.globalConfig) E a página abre na conta (#3719 PR 3c, decisão 15): a marca do super admin ou o plano, inclusive
 // em pausa ou com a Cotação bloqueada (`autonomia_insurance_pagina`), ou a oferta para quem administra a conta
 // (`autonomia_insurance_oferta`). Mesmo contrato do backend.
-// Link direto / F5: espera a conta (contaDaRota), como os outros guardas.
+// Link direto / F5: espera a conta (contaDaRota), como os outros guardas. O papel vem da conta do endereço (`to`): no
+// guarda, a rota da store ainda é a de antes, e o `getCurrentRole` leria a conta errada (ou nenhuma, no F5).
+const papelNaConta = to =>
+  (store.getters.getCurrentUser?.accounts || []).find(
+    conta => conta.id === Number(to.params.accountId)
+  )?.role;
 const ensureInsuranceEnabled = async (to, _from, next) => {
   const masterEnabled =
     window.globalConfig?.INSURANCE_QUOTING_ENABLED === 'true';
   const account = masterEnabled ? await contaDaRota(to) : null;
   const accountEnabled = cotacaoAbre(
     account,
-    store.getters.getCurrentRole === 'administrator'
+    papelNaConta(to) === 'administrator'
   );
 
   if (masterEnabled && accountEnabled) {
