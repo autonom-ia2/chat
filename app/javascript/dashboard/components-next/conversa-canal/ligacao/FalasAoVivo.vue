@@ -81,6 +81,10 @@ const estadoDoResumo = computed(() =>
 const resumoPronto = computed(
   () => estadoDoResumo.value === 'pronto' && Boolean(props.resumo.quis)
 );
+// #3759: com o resumo pronto, o que foi dito fica atrás de "Ver tudo o que foi dito", como na ligação gravada: o resumo é
+// o que a pessoa lê primeiro. Sem resumo (fazendo, parado), as falas são o que há, e ficam abertas.
+const comResumoPronto = computed(() => props.encerrada && resumoPronto.value);
+const recolhidas = computed(() => comResumoPronto.value && !aberta.value);
 // O servidor marca "fazendo" ao pedir o resumo das falas, no fim da ligação: só então a linha promete. Sem estado,
 // nada é prometido (o "fazendo" preso vira "não deu" no servidor, #3565).
 const fazendoResumo = computed(
@@ -168,7 +172,27 @@ const resumoSemFazer = computed(() =>
       @tentar="tentarDeNovo"
     />
     <slot />
+    <button
+      v-if="comResumoPronto"
+      type="button"
+      class="self-start inline-flex items-center gap-1 min-h-11 -my-2 px-0 bg-transparent text-[14px] font-medium text-[#008069] dark:text-[#25D366]"
+      :aria-expanded="aberta"
+      data-ver-o-que-foi-dito
+      @click="aberta = !aberta"
+    >
+      <span
+        class="size-4"
+        :class="aberta ? 'i-ph-caret-up-bold' : 'i-ph-caret-down-bold'"
+        aria-hidden="true"
+      />
+      {{
+        aberta
+          ? t('LIGACAO_NO_PAINEL.GRAVACAO.ESCONDER_FALAS')
+          : t('LIGACAO_NO_PAINEL.GRAVACAO.VER_FALAS')
+      }}
+    </button>
     <p
+      v-if="!comResumoPronto"
       class="flex items-center gap-1.5 m-0 text-[13px] font-medium"
       :class="
         encerrada
@@ -215,6 +239,7 @@ const resumoSemFazer = computed(() =>
       {{ rotuloDoBotao }}
     </button>
     <ol
+      v-if="!recolhidas"
       :role="encerrada ? undefined : 'log'"
       :aria-live="encerrada ? undefined : 'polite'"
       class="flex flex-col gap-1.5 m-0 p-0 list-none"
@@ -238,7 +263,7 @@ const resumoSemFazer = computed(() =>
       </li>
     </ol>
     <button
-      v-if="sobram > 0 && encerrada"
+      v-if="sobram > 0 && encerrada && !comResumoPronto"
       type="button"
       class="self-start inline-flex items-center gap-1 min-h-11 -my-2 px-0 bg-transparent text-[14px] font-medium text-[#008069] dark:text-[#25D366]"
       :aria-expanded="aberta"

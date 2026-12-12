@@ -265,7 +265,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }.merge(gravacao_e_resumo)
+    }.merge(gravacao_e_resumo).merge({ agente_ia_nome: agente_ia_da_porta }.compact)
   end
 
   # Push delivery can record devices after this instance is loaded.

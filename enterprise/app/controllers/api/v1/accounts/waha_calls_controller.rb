@@ -184,8 +184,9 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :not_found unless Current.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
   end
 
+  # O resumo das falas vale também para a ligação da API oficial que a agente de IA atendeu pela porta (#3759).
   def set_call
-    @call = Current.account.calls.waha.find(params[:id])
+    @call = (action_name == 'resumir' ? Current.account.calls.da_agente_de_voz : Current.account.calls.waha).find(params[:id])
     authorize @call.conversation, :show?
   end
 
