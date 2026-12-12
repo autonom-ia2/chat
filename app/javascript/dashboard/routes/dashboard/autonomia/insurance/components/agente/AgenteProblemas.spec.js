@@ -26,18 +26,14 @@ vi.mock('dashboard/composables/useCanManage', async () => {
 });
 const alerta = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
-const comecar = vi.hoisted(() => vi.fn());
-vi.mock('../../../agentes/composables/useComecarAAtender', async () => {
-  const { ref } = await import('vue');
-  return { useComecarAAtender: () => ({ comecar, comecando: ref(false) }) };
-});
 const pessoas = vi.hoisted(() => ({ lista: [] }));
+const despachar = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
   return {
     useMapGetter: chave =>
       computed(() => (chave === 'agents/getAgents' ? pessoas.lista : false)),
-    useStore: () => ({ dispatch: () => Promise.resolve() }),
+    useStore: () => ({ dispatch: despachar }),
   };
 });
 const copiar = vi.hoisted(() => vi.fn());
@@ -157,6 +153,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     permissoes.insurance_manage = true;
     permissoes.autonomia_manage = true;
     pessoas.lista = [];
+    despachar.mockResolvedValue();
     api.getMeasurement.mockResolvedValue({ data: { payload: { quotes: 3 } } });
   });
 
@@ -252,7 +249,6 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
   });
 
   it('em pausa: "Voltar a atender no canal" religa ali mesmo, sem gaveta; o canal não se repete no topo', async () => {
-    comecar.mockResolvedValue({ ok: true });
     const wrapper = await montar({ agente: pausada });
 
     expect(titulo(wrapper)).toBe(`${P}.FRASE.PAUSA`);
@@ -268,10 +264,13 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(botao.text()).toBe(`${P}.PAUSA.BOTAO_CANAL`);
     await botao.trigger('click');
     await flushPromises();
-    expect(comecar).toHaveBeenCalledWith({
-      agente: expect.objectContaining({ id: 9 }),
-      inboxId: 3,
+    // Liga o agente que já está no canal (conectar de novo seria recusado: o vínculo existe), como a gaveta.
+    expect(despachar).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 9,
+      enabled: true,
+      status: 'active',
     });
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(alerta).toHaveBeenCalledWith(`${P}.PAUSA.VOLTOU`);
     expect(wrapper.find('[data-onde-atende-na-cotacao]').exists()).toBe(false);
   });
@@ -285,8 +284,10 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
   });
 
   it('em pausa: o religar falhou; diz o motivo do servidor e deixa tentar de novo ou mudar', async () => {
-    comecar.mockResolvedValue({ ok: false, mensagem: 'Canal desconectado' });
     const wrapper = await montar({ agente: pausada });
+    despachar.mockRejectedValueOnce({
+      response: { status: 422, data: { message: 'Canal desconectado' } },
+    });
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[data-destaque-voltar-falhou]').text()).toBe(
@@ -295,7 +296,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(alerta).not.toHaveBeenCalled();
     expect(wrapper.find('[data-destaque-mudar]').exists()).toBe(true);
 
-    comecar.mockResolvedValue({ ok: false });
+    despachar.mockRejectedValueOnce(new Error('rede'));
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[data-destaque-voltar-falhou]').text()).toBe(
@@ -307,7 +308,10 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     const wrapper = await montar({ agente: { ...pausada, channels: [] } });
     expect(wrapper.find('[data-destaque-mudar]').exists()).toBe(false);
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
-    expect(comecar).not.toHaveBeenCalled();
+    expect(despachar).not.toHaveBeenCalledWith(
+      'autonomiaAgents/update',
+      expect.anything()
+    );
     expect(
       wrapper.get('[data-onde-atende-na-cotacao]').attributes('data-modo')
     ).toBe('voltar');

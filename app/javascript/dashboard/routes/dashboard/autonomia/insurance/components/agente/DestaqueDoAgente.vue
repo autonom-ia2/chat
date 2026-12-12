@@ -3,8 +3,9 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useStore } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
-import { useComecarAAtender } from '../../../agentes/composables/useComecarAAtender';
+import { mensagemDaRecusa } from '../../../agentes/composables/useComecarAAtender';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import RecadoParaQuemAdministra from './RecadoParaQuemAdministra.vue';
 import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
@@ -23,6 +24,7 @@ import { quando } from '../conexao/quando';
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const store = useStore();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const canManage = useCanManage('insurance_manage');
 const canManageAgents = useCanManage('autonomia_manage');
@@ -32,7 +34,6 @@ const {
   estado,
   nome,
   canal,
-  canais,
   problemas,
   situacaoConexao,
   dadosDaConexao,
@@ -74,21 +75,30 @@ const quandoVerificou = computed(() =>
 );
 
 // Em pausa, com o canal conhecido: volta a atender ali mesmo, pelo mesmo caminho do "Voltar a atender" da gaveta
-// (liga no canal em que ele já está, sem mudar o "quando"). Falhou: a recusa do servidor, ou "nada mudou", com tentar
-// de novo e "Mudar onde atende" ao lado.
-const { comecar, comecando: voltando } = useComecarAAtender();
+// quando o agente já está no canal (liga o agente; canal e "quando" não mudam). Conectar de novo seria recusado: o
+// vínculo existe. Falhou: a recusa do servidor, ou "nada mudou", com tentar de novo e "Mudar onde atende" ao lado.
+const voltando = ref(false);
 const voltarFalhou = ref('');
 const voltarAAtender = async () => {
+  if (voltando.value) return;
+  voltando.value = true;
   voltarFalhou.value = '';
-  const noCanal = canais.value[0];
-  const resultado = await comecar({ agente: agente.value, inboxId: noCanal.id });
-  if (!resultado.ok) {
+  const noCanal = canal.value;
+  try {
+    await store.dispatch('autonomiaAgents/update', {
+      id: agente.value.id,
+      enabled: true,
+      status: 'active',
+    });
+  } catch (error) {
     voltarFalhou.value =
-      resultado.mensagem || t(`${NS}.PAUSA.ERRO`, com.value);
+      mensagemDaRecusa(error) || t(`${NS}.PAUSA.ERRO`, com.value);
+    voltando.value = false;
     return;
   }
-  useAlert(t(`${NS}.PAUSA.VOLTOU`, { ...com.value, canal: noCanal.name }));
+  useAlert(t(`${NS}.PAUSA.VOLTOU`, { ...com.value, canal: noCanal }));
   await atualizar();
+  voltando.value = false;
 };
 
 const TOM = {
@@ -118,7 +128,11 @@ const conexaoDoTopo = situacao => {
   });
   switch (situacao) {
     case 'sem_conexao':
-      return { tom: 'azul', icone: 'i-lucide-plug-zap', ...naConexao('SEM_CONEXAO') };
+      return {
+        tom: 'azul',
+        icone: 'i-lucide-plug-zap',
+        ...naConexao('SEM_CONEXAO'),
+      };
     case 'senha':
       return {
         tom: 'rubi',
@@ -128,7 +142,11 @@ const conexaoDoTopo = situacao => {
     case 'vagas':
       return { tom: 'rubi', icone: 'i-lucide-users', ...naConexao('VAGAS') };
     case 'recusou':
-      return { tom: 'rubi', icone: 'i-lucide-shield-x', ...naConexao('RECUSOU') };
+      return {
+        tom: 'rubi',
+        icone: 'i-lucide-shield-x',
+        ...naConexao('RECUSOU'),
+      };
     case 'conectando':
       return {
         tom: 'azul',
@@ -316,6 +334,12 @@ const agir = () => {
           {{ t(`${NS}.PAUSA.MUDAR`) }}
         </AgenteBotao>
       </div>
+      <RecadoParaQuemAdministra
+        v-else-if="!destaque.pode && destaque.recado"
+        class="mt-1"
+        :recado="destaque.recado"
+        :pedido="destaque.pedido"
+      />
       <p
         v-if="destaque.acao === 'voltar' && voltarFalhou"
         data-destaque-voltar-falhou
@@ -324,12 +348,6 @@ const agir = () => {
       >
         {{ voltarFalhou }}
       </p>
-      <RecadoParaQuemAdministra
-        v-else-if="!destaque.pode && destaque.recado"
-        class="mt-1"
-        :recado="destaque.recado"
-        :pedido="destaque.pedido"
-      />
       <p
         v-if="destaque.nota"
         data-destaque-nota
