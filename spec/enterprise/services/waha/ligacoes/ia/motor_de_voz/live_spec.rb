@@ -172,10 +172,10 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(audio(2000).first(3).map(&:first)).to eq(%i[parou_de_falar fala falou])
   end
 
-  it 'a delegação ao backend também encerra a fala do cliente' do
+  it 'a delegação ao backend também encerra a fala do cliente, e a Ponte passa a esperar o backend (#3759)' do
     cliente_diz(' Vocês atendem sábado?')
 
-    expect(chega('session.delegation.created')).to eq([[:parou_de_falar]])
+    expect(chega('session.delegation.created')).to eq([[:parou_de_falar], [:delegou]])
   end
 
   it 'com a agente na vez, a transcrição do cliente sai como começo e fim juntos e não deixa a fala dele em aberto' do
@@ -235,7 +235,8 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   it 'a resposta final do backend, sem ferramenta, só conta o uso' do
     do_apoio('response.output_item.done', 'item' => { 'type' => 'message' })
 
-    expect(nomes(do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 10 } }))).to eq([:custo])
+    expect(nomes(do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 10 } })))
+      .to eq(%i[custo apoio_voltou])
   end
 
   # A rodada se conclui sempre, também quando a ponte não manda `seguir` (a ferramenta de encerrar): seguir com uma
@@ -313,11 +314,22 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(voz.fechar).to be_empty
   end
 
-  it 'o erro de crédito, do Live ou do backend, termina como sem crédito; o erro comum só vai ao log' do
-    expect(chega('error', 'error' => { 'code' => 'insufficient_quota' })).to eq([[:errou, 'insufficient_quota'], [:sem_credito]])
+  it 'o erro de crédito, do Live ou do backend, termina como sem crédito; o erro comum só vai ao log, com a mensagem' do
+    expect(chega('error', 'error' => { 'code' => 'insufficient_quota' })).to eq([[:errou, 'insufficient_quota', nil], [:sem_credito]])
     expect(nomes(do_apoio('response.failed', 'response' => { 'error' => { 'code' => 'insufficient_quota' } })))
-      .to eq(%i[custo errou sem_credito])
-    expect(chega('error', 'error' => { 'code' => 'invalid_event' })).to eq([[:errou, 'invalid_event']])
+      .to eq(%i[custo errou sem_credito apoio_falhou])
+    expect(chega('error', 'error' => { 'code' => 'invalid_event', 'message' => 'Unknown event' }))
+      .to eq([[:errou, 'invalid_event', 'Unknown event']])
+  end
+
+  # #3759: o backend que falha ou cuja configuração o Live recusa não responde mais; a Ponte deixa de esperá-lo.
+  it 'o backend que falha, ou a delegação recusada, avisa a Ponte uma vez só' do
+    expect(nomes(do_apoio('response.failed', 'response' => { 'error' => { 'code' => 'server_error' } })))
+      .to eq(%i[custo errou apoio_falhou])
+    expect(nomes(chega('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid tool' })))
+      .to eq(%i[errou apoio_falhou])
+    expect(nomes(do_apoio('response.failed', 'response' => { 'error' => { 'code' => 'responses_validation_failed' } })))
+      .to eq(%i[custo errou apoio_falhou])
   end
 
   it 'o que o cliente manda no WhatsApp vira contexto, sem pedir fala; a imagem vira o aviso de que não dá para ver' do

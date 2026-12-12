@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
 import GavetaLigacoes from '../../components/pagina/GavetaLigacoes.vue';
 
 // #3530 — a gaveta das ligações sem a chave "atende: Sim/Não": as escolhas de horário dizem tudo. "Não atende" no
@@ -63,6 +64,45 @@ describe('GavetaLigacoes (#3530)', () => {
     expect(wrapper.find('[role="switch"]').exists()).toBe(false);
     expect(wrapper.find('[data-saudacao]').exists()).toBe(true);
     expect(wrapper.find('[data-voz]').exists()).toBe(true);
+  });
+
+  // #3759: o contratado fala em nome da corretora que o contratou, não da conta.
+  it('a saudação sugerida diz a empresa: a corretora no contratado, a conta nos demais', () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: {
+        en: {
+          AGENTS: {
+            JORNADA: {
+              PAGINA: {
+                LIGACOES: {
+                  GAVETA: { SAUDACAO_PADRAO: '{nome}, de {empresa}' },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const sugerida = agente =>
+      mount(GavetaLigacoes, {
+        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: true,
+          },
+        },
+      })
+        .find('[data-saudacao]')
+        .attributes('placeholder');
+
+    expect(sugerida({ id: 7 })).toBe('Bia, de Vendas Centro');
+    expect(
+      sugerida({ id: 8, contratado: { nome_corretora: 'Corretora Exemplo' } })
+    ).toBe('Bia, de Corretora Exemplo');
   });
 
   it('"Não atende" no horário e fora dele grava inbound: false', async () => {

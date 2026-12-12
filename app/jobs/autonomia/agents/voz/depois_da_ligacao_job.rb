@@ -25,6 +25,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   FALHAS = %w[ia_falhou vazio falhou].freeze
   FALOU = %w[falou ja_falou].freeze
   TRAVA = 3.minutes.to_i
+  # O pedido que a voz não conseguiu fazer (Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA, no overlay).
+  NAO_FEITA = 'consulta_da_ligacao'.freeze
 
   def perform(call_id, adiamentos = 0, tentativa = 0)
     call = Call.find_by(id: call_id)
@@ -102,12 +104,15 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     partes + motivos_das_ferramentas(depois, calou)
   end
 
+  # O pedido que a voz prometeu por escrito e não conseguiu (#3759) tem frase própria: não é uma ferramenta.
   def motivos_das_ferramentas(depois, calou)
     pedidos = depois.pedidos_incertos
-    consultas = depois.consultas_sem_retorno(calou: calou)
+    sem_retorno = depois.consultas_sem_retorno(calou: calou)
+    consultas = sem_retorno - [NAO_FEITA]
     agente = depois.agent.name
     [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: pedidos.join(', ') }] if pedidos.any?),
-     (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?)].compact
+     (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?),
+     (['pedido_sem_retorno', { agente: agente }] if sem_retorno.include?(NAO_FEITA))].compact
   end
 
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o

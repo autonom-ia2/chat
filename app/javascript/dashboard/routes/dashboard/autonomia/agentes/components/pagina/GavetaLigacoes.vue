@@ -89,10 +89,11 @@ const atender = computed(
 );
 const toques = ref(toquesValidos(inicial.answer.rings));
 // A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
-// Depois, vale o que está gravado, até vazio.
+// O agente contratado fala em nome da corretora dele (#3759). Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
 const sugestao = () => {
-  const empresa = currentAccount.value?.name;
+  const empresa =
+    props.agente.contratado?.nome_corretora || currentAccount.value?.name;
   return empresa
     ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });

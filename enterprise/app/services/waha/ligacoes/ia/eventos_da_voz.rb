@@ -7,17 +7,26 @@
 # evento nem formato de mensagem de modelo nenhum.
 module Waha::Ligacoes::Ia::EventosDaVoz
   include Waha::Ligacoes::Ia::EsperaDaFerramenta
+  include Waha::Ligacoes::Ia::EsperaDoApoio
 
-  # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome.
-  EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito].freeze
+  # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome. Os do backend (delegou, apoio_voltou,
+  # apoio_falhou) só o GPT-Live manda (EsperaDoApoio).
+  EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito delegou apoio_voltou
+               apoio_falhou].freeze
   SEM_CORTAR = :sem_cortar
   SILENCIO = 10
   # A despedida pedida e nunca terminada (a OpenAI não respondeu): passado este prazo, a ligação encerra mesmo assim.
   PRAZO_DA_DESPEDIDA = 20
-  PERGUNTA_DO_SILENCIO = 'O cliente ficou em silêncio. Pergunte, com gentileza e em uma frase, se ele ainda está na ligação.'.freeze
+  # #3759: a agente que tinha prometido ver algo inventou andamento ("a seguradora ainda está respondendo"). Na cotação,
+  # o silêncio costuma ser o cliente procurando uma data ou um documento (DA, 12/12).
+  PERGUNTA_DO_SILENCIO = 'O cliente está calado há alguns segundos. Chame pelo nome, se souber, e pergunte numa frase curta ' \
+                         'e natural se ele está te ouvindo. Se você tinha acabado de perguntar algo, diga que ele pode ' \
+                         'responder com calma. Não fale de resposta pendente, de espera nem de nada que você não tem.'.freeze
   DESPEDIDA_DO_SILENCIO = 'O cliente continua em silêncio. Diga que vai encerrar a ligação, que ele pode chamar de novo ' \
-                          'quando quiser, e se despeça em uma frase.'.freeze
+                          'quando quiser, e se despeça em uma frase. Se você ficou de mandar algo por escrito, lembre que ' \
+                          'chega aqui no WhatsApp.'.freeze
   # A agente pediu para desligar sem ter falado nada: a despedida vem antes (a prova de 09/12 desligou calada).
+  MENSAGEM_NO_LOG = 300
   DESPEDIDA = 'Agradeça ao cliente pelo nome e se despeça em uma frase. Não chame nenhuma ferramenta.'.freeze
 
   private
@@ -71,9 +80,10 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     cliente_falou(interrompe: false)
   end
 
-  # Um erro que não para a conversa (um corte fora de hora, por exemplo).
-  def errou(codigo)
-    Rails.logger.warn("[voz] OpenAI call=#{@call_id} code=#{codigo}")
+  # Um erro que não para a conversa (um corte fora de hora, por exemplo). A mensagem vai ao log curta (#3759: só o código
+  # não dizia o que a OpenAI recusou).
+  def errou(codigo, mensagem = nil)
+    Rails.logger.warn("[voz] OpenAI call=#{@call_id} code=#{codigo} #{mensagem.to_s.squish.truncate(MENSAGEM_NO_LOG)}".rstrip)
   end
 
   # O crédito da chave acabou no meio da ligação (#3606 V1/P3): a agente ficaria muda até o cliente desistir. Termina
@@ -101,6 +111,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @encerrar = true if @despedir && resposta[:despedida]
     return if resposta[:chamadas].empty?
 
+    apoio_pediu_ferramentas
     responder(resposta[:chamadas], falou)
   end
 
@@ -114,13 +125,19 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     Async::Task.current.async do
       vez = @vez_do_cliente
       encerra = chamadas.map { |chamada| devolver(chamada) }.include?(:encerrar)
-      next para_a_voz(&:seguir) if !encerra || vez != @vez_do_cliente
+      next seguir_o_apoio if !encerra || vez != @vez_do_cliente
 
       encerrar_depois_de_despedir(falou || @falou_na_resposta)
     rescue StandardError => e
       Rails.logger.error("[voz] ferramentas call=#{@call_id} #{e.class}")
       terminar(:ia_caiu)
     end
+  end
+
+  # Devolvidas as saídas, o modelo segue; no GPT-Live, quem segue é o backend, e a espera volta a ser a dele (EsperaDoApoio).
+  def seguir_o_apoio
+    para_a_voz(&:seguir)
+    voltar_ao_apoio
   end
 
   def encerrar_depois_de_despedir(falou)

@@ -8,15 +8,19 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
   def depois_das_ferramentas
     restantes = pendentes.values.select(&:thread).reject { |pendente| pendente.superada || ouvida?(pendente) }
     pendentes.clear
-    guardar_tardios(restantes) if restantes.any?
+    do_apoio = tardios_do_apoio
+    guardar_tardios(restantes, do_apoio) if restantes.any? || do_apoio.any?
     yield
   end
 
-  def guardar_tardios(restantes)
+  # O que o backend do GPT-Live deixou sem fazer (EsperaDoApoio); nada no motor que chama a ferramenta direto.
+  def tardios_do_apoio = []
+
+  def guardar_tardios(restantes, do_apoio = [])
     @ligacao.esperar_tardios(Waha::Ligacoes::Ia::EsperaDaFerramenta::ESPERA_NO_FIM)
     limite = relogio + Waha::Ligacoes::Ia::EsperaDaFerramenta::ESPERA_NO_FIM
     restantes.each { |pendente| esperar_a_thread(pendente.thread, [limite - relogio, 0].max) }
-    @ligacao.guardar_tardios(restantes.map { |pendente| tardio(pendente) })
+    @ligacao.guardar_tardios(restantes.map { |pendente| tardio(pendente) } + do_apoio)
   rescue StandardError => e
     Rails.logger.error("[voz] resultados tardios não foram guardados call=#{@call_id} #{e.class}")
   end

@@ -5,6 +5,8 @@ require 'rails_helper'
 describe Waha::Ligacoes::Ia::MotorDeVoz do
   let(:conexao) { instance_double(Waha::Ligacoes::Ia::Conexao, enviar_json: nil, fechar: nil) }
   let(:conhecidos) { Waha::Ligacoes::Ia::EventosDaVoz::EVENTOS }
+  # A delegação ao backend das ferramentas é só do GPT-Live (#3759): a Realtime chama as ferramentas ela mesma.
+  let(:so_do_live) { %i[delegou apoio_voltou apoio_falhou] }
   let(:audio) { Base64.strict_encode64(([2000] * 1600).pack('s<*')) }
   let(:silencio) { Base64.strict_encode64("\x00".b * 3200) }
   let(:chamada) { { 'type' => 'function_call', 'name' => 'consultar_base', 'arguments' => '{}', 'call_id' => 'c1' } }
@@ -30,7 +32,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz do
     emitidos = described_class::Realtime::EVENTOS.keys.flat_map { |tipo| voz.traduzir(campos.merge('type' => tipo)) }
 
     expect(nomes(emitidos) - conhecidos).to be_empty
-    expect(nomes(emitidos).uniq).to match_array(conhecidos)
+    expect(nomes(emitidos).uniq).to match_array(conhecidos - so_do_live)
     expect(voz.fechar).to eq([])
   end
 
@@ -42,6 +44,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz do
       { 'type' => 'session.input_transcript.delta', 'delta' => ' Oi' },
       { 'type' => 'session.delegation.created' },
       { 'type' => 'response.event', 'event' => { 'type' => 'response.output_item.done', 'item' => chamada } },
+      { 'type' => 'response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } } },
       { 'type' => 'response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } } },
       { 'type' => 'response.event', 'event' => { 'type' => 'response.failed', 'response' => falha } },
       { 'type' => 'session.output_transcript.delta', 'delta' => ' Olá' },
