@@ -196,6 +196,7 @@ RSpec.describe 'Google::CallbacksController', type: :request do
       )
     end
 
+    # Pelo caminho, não pela URL completa: o login e o retorno precisam do mesmo endereço para a sessão ir junto.
     def iniciar_login
       post "/api/v1/accounts/#{account.id}/google/authorization", headers: administrador.create_new_auth_token,
                                                                   params: { email: email }, as: :json
@@ -205,8 +206,26 @@ RSpec.describe 'Google::CallbacksController', type: :request do
     it 'saves the inbox when the login returns to the same browser, once' do
       estado = iniciar_login
 
-      expect { get google_callback_url, params: { code: code, state: estado } }.to change(Inbox, :count).by(1)
-      get google_callback_url, params: { code: code, state: estado }
+      expect { get '/google/callback', params: { code: code, state: estado } }.to change(Inbox, :count).by(1)
+      get '/google/callback', params: { code: code, state: estado }
+      expect(response).to redirect_to("#{volta}login_expirou")
+    end
+
+    it 'keeps both logins when two tabs start one at the same time' do
+      estados = [iniciar_login, iniciar_login]
+
+      estados.each do |estado|
+        get '/google/callback', params: { code: code, state: estado }
+        expect(response.location).not_to include('login_expirou')
+      end
+    end
+
+    it 'saves nothing when the code was already used by another return' do
+      estado = iniciar_login
+      allow(Rails.cache).to receive(:write).and_call_original
+      allow(Rails.cache).to receive(:write).with(start_with('email_oauth_usado:'), any_args).and_return(false)
+
+      expect { get '/google/callback', params: { code: code, state: estado } }.not_to change(Inbox, :count)
       expect(response).to redirect_to("#{volta}login_expirou")
     end
 
@@ -214,12 +233,12 @@ RSpec.describe 'Google::CallbacksController', type: :request do
       estado = iniciar_login
       reset!
 
-      expect { get google_callback_url, params: { code: code, state: estado } }.not_to change(Inbox, :count)
+      expect { get '/google/callback', params: { code: code, state: estado } }.not_to change(Inbox, :count)
       expect(response).to redirect_to("#{volta}login_expirou")
     end
 
     it 'asks to log in again with a state from before this change' do
-      expect { get google_callback_url, params: { code: code, state: state } }.not_to change(Inbox, :count)
+      expect { get '/google/callback', params: { code: code, state: state } }.not_to change(Inbox, :count)
       expect(response).to redirect_to("#{volta}login_expirou")
     end
   end

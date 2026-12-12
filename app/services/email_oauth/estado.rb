@@ -1,13 +1,12 @@
 # #3793 — o `state` do login do Google e da Microsoft: assinado, vale 15 min e leva o que o retorno precisa saber, a
 # conta, a caixa que está sendo reconectada, o e-mail que a pessoa digitou e se quem pediu pode trocar a credencial de
 # uma caixa que já existe (integration_manage). O retorno só vale no navegador que pediu o login: o `state` leva um
-# código que também fica na sessão desse navegador. Quem estava no meio do login com um pedido antigo entra de novo.
+# código que também fica num cookie desse navegador. Quem estava no meio do login com um pedido antigo entra de novo.
 module EmailOauth::Estado
   PROPOSITO = 'email_oauth_state'.freeze
   VALIDADE = 15.minutes
-  CHAVE_DA_SESSAO = :email_oauth_codigos
-  # Logins abertos ao mesmo tempo no mesmo navegador (abas).
-  CODIGOS_GUARDADOS = 5
+  # Mesmo critério do cookie de sessão (config/initializers/session_store.rb).
+  COOKIE_SEGURO = ActiveModel::Type::Boolean.new.cast(ENV.fetch('FORCE_SSL', false))
 
   module_function
 
@@ -23,20 +22,33 @@ module EmailOauth::Estado
     verificador.verified(token.to_s, purpose: PROPOSITO)
   end
 
-  # Guarda um código novo na sessão do navegador que pede o login e o devolve para ir no `state`.
-  def lembrar(session)
+  # Guarda um código novo num cookie do navegador que pede o login e o devolve para ir no `state`. Um cookie por login:
+  # duas abas abertas ao mesmo tempo não apagam o código uma da outra.
+  def lembrar(cookies)
     codigo = SecureRandom.urlsafe_base64(24)
-    session[CHAVE_DA_SESSAO] = (Array(session[CHAVE_DA_SESSAO]) + [codigo]).last(CODIGOS_GUARDADOS)
+    cookies.encrypted[nome_do_cookie(codigo)] = { value: codigo, expires: VALIDADE.from_now, httponly: true, same_site: :lax,
+                                                  secure: COOKIE_SEGURO }
     codigo
   end
 
-  # O retorno veio do navegador que pediu o login: o código do `state` está na sessão. Cada código vale uma vez.
-  def do_mesmo_navegador?(estado, session)
+  # O retorno veio do navegador que pediu o login: o cookie do código está nele. Cada código vale uma vez, marcado no
+  # cache (no Redis, a marca é atômica: dois retornos com o mesmo código não passam os dois).
+  def do_mesmo_navegador?(estado, cookies)
     codigo = estado['codigo'].to_s
-    guardados = Array(session[CHAVE_DA_SESSAO])
-    achado = codigo.present? && guardados.any? { |guardado| ActiveSupport::SecurityUtils.secure_compare(guardado.to_s, codigo) }
-    session[CHAVE_DA_SESSAO] = guardados - [codigo] if achado
-    achado
+    return false if codigo.blank?
+
+    nome = nome_do_cookie(codigo)
+    guardado = cookies.encrypted[nome].to_s
+    cookies.delete(nome)
+    ActiveSupport::SecurityUtils.secure_compare(guardado, codigo) && primeiro_uso?(codigo)
+  end
+
+  def primeiro_uso?(codigo)
+    Rails.cache.write("email_oauth_usado:#{Digest::SHA256.hexdigest(codigo)}", true, expires_in: VALIDADE, unless_exist: true)
+  end
+
+  def nome_do_cookie(codigo)
+    "email_oauth_#{Digest::SHA256.hexdigest(codigo).first(16)}"
   end
 
   def verificador

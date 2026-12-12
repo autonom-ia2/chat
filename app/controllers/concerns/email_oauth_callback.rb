@@ -101,7 +101,7 @@ module EmailOauthCallback
   def retorno_valido?
     return true unless %w[google microsoft].include?(provider_name)
 
-    ::EmailOauth::Estado.do_mesmo_navegador?(estado, session)
+    ::EmailOauth::Estado.do_mesmo_navegador?(estado, cookies)
   end
 
   def estado

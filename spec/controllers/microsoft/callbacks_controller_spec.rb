@@ -204,7 +204,7 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
   end
 
   it 'asks to log in again when the return does not come from the browser that started the login' do
-    stub = stub_request(:post, %r{login\.microsoftonline\.com/.+/token})
+    stub = stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
     get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account, codigo: 'outro') }
 
     expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=login_expirou")
