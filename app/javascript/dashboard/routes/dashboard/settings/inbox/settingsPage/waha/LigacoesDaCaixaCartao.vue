@@ -280,6 +280,13 @@ const aoSair = () => {
             :rotulo="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
             @click="emit('tentarDeNovo')"
           />
+          <PedirAjudaAEquipe
+            motivo="NAO_MUDOU"
+            prefixo="LIGACAO_NO_PAINEL.CAIXA.AJUDA"
+            :caixa="inbox"
+            :oficial="hibrido"
+            discreto
+          />
         </template>
       </AvisoDaJornada>
       <p

@@ -282,7 +282,7 @@
       "DESLIGANDO": "Desativando. O WhatsApp desta caixa volta sozinho em alguns segundos. Nenhuma mensagem se perde.",
       "LIGADO": "Pronto. A próxima ligação já toca no painel.",
       "DESLIGADO": "As ligações tocam só no celular da empresa, como antes.",
-      "ERRO": "Não deu para mudar agora. O WhatsApp da caixa continua funcionando como antes. Toque em Tentar de novo. Se continuar assim, fale com a gente em Ajuda.",
+      "ERRO": "Não deu para mudar agora. O WhatsApp da caixa continua funcionando como antes. Tente de novo. Se continuar assim, peça ajuda à nossa equipe.",
       "DICAS_TITULO": "Para atender bem",
       "DICA_PAINEL": "Deixe o painel aberto no computador: a ligação toca na aba aberta.",
       "DICA_FONE": "Use um fone com microfone. Na primeira ligação, o navegador pede para usar o microfone: toque em Permitir.",
@@ -291,8 +291,8 @@
       "SO_LEITURA": "Só quem gerencia as caixas muda esta chave: o administrador, ou uma função com Caixas de entrada em Editar.",
       "LEITURA_ERRO": "Não deu para ver agora se as ligações estão ativas nesta caixa. Toque em Tentar de novo.",
       "PENDENTE_TITULO": "As ligações ainda não estão prontas nesta caixa",
-      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta a plataforma ativar o WhatsApp completo nesta conta. Quem resolve é a equipe da plataforma: fale com a gente em Ajuda.",
-      "MOTIVO_MOTOR_SEM_LIGACOES": "O servidor do WhatsApp desta caixa ainda não atende ligações. Quem resolve é a equipe da plataforma: fale com a gente em Ajuda. Se a equipe acabou de ativar, espere 5 minutos e abra esta aba de novo.",
+      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta ativar o WhatsApp completo nesta conta. Quem ativa é a nossa equipe: peça abaixo.",
+      "MOTIVO_MOTOR_SEM_LIGACOES": "Quem ativa é a nossa equipe: peça abaixo. Se acabaram de ativar, espere 5 minutos e abra esta tela de novo.",
       "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam no celular da empresa, como antes.",
       "MUSICA_TITULO": "Música de espera",
       "MUSICA_TEXTO": "É o que o cliente ouve quando o atendente toca em Espera ou passa a ligação para um colega. Já vem uma pronta: trocar é opcional.",
@@ -373,7 +373,8 @@
         "INTRO": "Olá! Preciso de ajuda para atender ligações pelo painel.",
         "MOTIVO": {
           "PENDENTE": "as ligações ainda não estão prontas neste canal",
-          "TODAS_NO_PAINEL": "quero que todas as ligações dos clientes toquem no painel"
+          "TODAS_NO_PAINEL": "quero que todas as ligações dos clientes toquem no painel",
+          "NAO_MUDOU": "não consegui ligar ou desligar as ligações pelo painel, nem tocando em Tentar de novo"
         }
       }
     },

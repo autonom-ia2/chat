@@ -67,7 +67,7 @@
       "TEXTO": "Nothing was changed in your channels. Tap Load again to see how they are.",
       "BOTAO": "Load again",
       "LISTA_VELHA": "We couldn't refresh right now. What's on this screen may be out of date.",
-      "AJUDA": "If it doesn't open again, tap Help in the menu and talk to us.",
+      "AJUDA": "If it doesn't open again, our team can help.",
       "TITULO": "We couldn't show your channels right now"
     },
     "APAGAR": {
@@ -291,7 +291,7 @@
         "ASSUNTO": "Help connecting the {canal} channel on account {conta}",
         "CORPO_LIBERAR": "Hi! I want to connect the {canal} channel on account {nome} (number {conta}), but it isn't enabled yet. Requested by {quem}.",
         "CORPO_LOGIN": "Hi! I tried to connect the {canal} channel on account {nome} (number {conta}), and the sign-in came back with the error {codigo}. Requested by {quem}.",
-        "SE_NAO_ABRIR": "We opened an email ready for our team. Press Send in it. Didn't open? Send an email to {endereco}.",
+        "SE_NAO_ABRIR": "We tried to open an email ready for our team. If it opened, tap Send. If it didn't open, send an email to {endereco}.",
         "COPIAR": "Copy the address",
         "COPIADO": "Address copied",
         "NAO_COPIOU": "Couldn't copy. Write down the address above."
@@ -360,7 +360,11 @@
           "META_LIBERAR": "Meta hasn't released the number yet (I connected with the Meta details)",
           "CADASTRO_NAO_FIRMOU": "Facebook accepted the number registration, but the channel still asks to finish it",
           "LISTA_NAO_VEIO": "Facebook accepted the number registration, but the channel screen didn't refresh afterwards, not even after tapping Refresh the screen",
-          "NAO_SALVA_SITE": "Site chat changes don't save: I tried again and it still didn't save."
+          "NAO_SALVA_SITE": "Site chat changes don't save: I tried again and it still didn't save.",
+          "QR_NAO_VEIO": "the QR code to connect WhatsApp doesn't show up",
+          "CONEXAO_SEM_RESPOSTA": "the WhatsApp connection system isn't answering",
+          "PROBLEMA_NOSSO": "the WhatsApp connection stopped and the screen says the problem is on your side",
+          "PREPARANDO_NUMERO": "the channel is still waiting for the number to be prepared"
         },
         "OFICIAL": {
           "ASSUNTO": "Help connecting the official WhatsApp in account {conta}",
@@ -1613,6 +1617,14 @@
           "TROCAR": "Change phone or number",
           "BOTAO": "Delete channel"
         }
+      }
+    },
+    "AJUDA_DO_CANAL": {
+      "ASSUNTO": "Help with the channels of account {conta}",
+      "INTRO": "Hi! I need help with the service channels.",
+      "MOTIVO": {
+        "LISTA_NAO_CARREGA": "the channel list doesn't open, not even after tapping Load again",
+        "TRAZER_CONVERSAS": "I couldn't bring the old WhatsApp conversations into the dashboard"
       }
     }
   }

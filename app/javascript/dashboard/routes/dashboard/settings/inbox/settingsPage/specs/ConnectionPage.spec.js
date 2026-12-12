@@ -54,6 +54,13 @@ const mountPage = (props = {}) =>
     },
   });
 
+// #3731: "Pedir ajuda ao suporte" é o caminho até a equipe, não uma ação da conexão.
+const acoes = wrapper =>
+  wrapper
+    .findAll('button')
+    .filter(botao => botao.attributes('data-pedir-ajuda') === undefined);
+const pedeAjuda = wrapper => wrapper.find('[data-pedir-ajuda]').exists();
+
 const connectionReturns = data =>
   WahaInboxAPI.connection.mockResolvedValue({ data });
 
@@ -116,7 +123,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
     expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
     expect(wrapper.find('img').exists()).toBe(false);
-    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(acoes(wrapper)).toHaveLength(0);
   });
 
   it('keeps the QR and its countdown when one poll comes back without a code', async () => {
@@ -579,7 +586,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         expect(wrapper.get('[data-conexao="nao-confere"]').text()).toContain(
           `${TELA}.NAO_CONFERE_AJUDA`
         );
-        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(acoes(wrapper)).toHaveLength(0);
+        expect(pedeAjuda(wrapper)).toBe(true);
         expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
 
         const consultas = WahaInboxAPI.connection.mock.calls.length;
@@ -595,12 +603,12 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       await flushPromises();
       await vi.advanceTimersByTimeAsync(80 * 1000);
       expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(12 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(1);
       expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(92 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(2);
@@ -770,8 +778,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       const painel = () => wrapper.get('[data-conexao="motor-fora"]');
       expect(painel().text()).toContain(`${TELA}.MOTOR_FORA_AJUDA`);
-      expect(painel().text()).not.toContain(`${TELA}.AJUDA_SE_QUISER`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(false);
 
       await vi.advanceTimersByTimeAsync(60 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(2);
@@ -780,7 +788,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       });
 
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-      expect(painel().text()).toContain(`${TELA}.AJUDA_SE_QUISER`);
+      expect(pedeAjuda(wrapper)).toBe(true);
     });
 
     it('convite desfeito com a tela aberta: diz quem resolve, leva de volta e para de consultar (E18)', async () => {
@@ -824,7 +832,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         );
         await vi.advanceTimersByTimeAsync(200 * 1000);
         expect(api.reconnect).not.toHaveBeenCalled();
-        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(acoes(wrapper)).toHaveLength(0);
       }
     );
 
@@ -1281,7 +1289,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       expect(wrapper.find('[data-conexao="nosso-lado"]').exists()).toBe(true);
       expect(wrapper.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.TITULO`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(true);
       expect(wrapper.find('img').exists()).toBe(false);
     });
 
@@ -1298,7 +1307,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.text()).toContain(
         'INBOX_MGMT.WAHA_CONNECTION.WAITING_IP.TEAM'
       );
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(true);
       expect(wrapper.find('img').exists()).toBe(false);
     });
   });

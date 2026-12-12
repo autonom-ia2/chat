@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
 import BloqueioDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/BloqueioDoWhatsapp.vue';
@@ -167,11 +168,7 @@ const {
           role="alert"
           class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
         >
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU', {
-              caixa: inbox.name,
-            })
-          }}
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
         </p>
         <NextButton
           :is-loading="isReconnecting"
@@ -180,6 +177,12 @@ const {
           variant="outline"
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTAR_CERTO')"
           @click="tapReconnect"
+        />
+        <PedirAjudaAEquipe
+          v-if="problem === 'failed'"
+          discreto
+          motivo="NAO_CONECTA"
+          :caixa="inbox"
         />
       </div>
 
@@ -275,13 +278,7 @@ const {
         <p class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
-              caixa: inbox.name,
-            })
-          }}
-        </p>
+        <PedirAjudaAEquipe discreto motivo="PROBLEMA_NOSSO" :caixa="inbox" />
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
         </p>
@@ -312,12 +309,9 @@ const {
           {{ tk('WAITING_IP.TEAM') }}
         </p>
         <p class="mb-0 text-sm text-n-slate-11">
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
-              caixa: inbox.name,
-            })
-          }}
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
         </p>
+        <PedirAjudaAEquipe discreto motivo="PREPARANDO_NUMERO" :caixa="inbox" />
       </div>
 
       <!-- #3407 E14: quem gerencia já está conectando. O membro acompanha o mesmo pedido, sem botão. -->
@@ -358,13 +352,12 @@ const {
         <p class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOTOR_FORA_AJUDA') }}
         </p>
-        <p v-if="helpToo" class="max-w-md mb-0 text-sm text-n-slate-12">
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
-              caixa: inbox.name,
-            })
-          }}
-        </p>
+        <PedirAjudaAEquipe
+          v-if="helpToo"
+          discreto
+          motivo="CONEXAO_SEM_RESPOSTA"
+          :caixa="inbox"
+        />
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
         </p>
@@ -382,11 +375,7 @@ const {
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU_TITULO') }}
         </p>
         <p class="max-w-md mb-0 text-sm text-n-slate-12">
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU_AJUDA', {
-              caixa: inbox.name,
-            })
-          }}
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU_AJUDA') }}
         </p>
         <NextButton
           :is-loading="isReconnecting"
@@ -396,6 +385,7 @@ const {
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.TENTAR_AGORA')"
           @click="tapReconnect"
         />
+        <PedirAjudaAEquipe discreto motivo="NAO_CONECTA" :caixa="inbox" />
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
         </p>
@@ -580,12 +570,9 @@ const {
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE') }}
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
-            {{
-              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE_AJUDA', {
-                caixa: inbox.name,
-              })
-            }}
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE_AJUDA') }}
           </p>
+          <PedirAjudaAEquipe principal motivo="NAO_CONFERE" :caixa="inbox" />
         </template>
       </div>
 
@@ -605,6 +592,11 @@ const {
           class="min-h-11"
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')"
           @click="tapReconnect"
+        />
+        <PedirAjudaAEquipe
+          discreto
+          motivo="CONEXAO_SEM_RESPOSTA"
+          :caixa="inbox"
         />
       </div>
 
@@ -676,9 +668,7 @@ const {
           {{
             canUseCode
               ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO_CODIGO')
-              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO_AJUDA', {
-                  caixa: inbox.name,
-                })
+              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO_AJUDA')
           }}
         </p>
         <p
@@ -712,6 +702,12 @@ const {
             @click="tapReconnect"
           />
         </div>
+        <PedirAjudaAEquipe
+          v-if="!canUseCode"
+          discreto
+          motivo="QR_NAO_VEIO"
+          :caixa="inbox"
+        />
       </div>
 
       <div
@@ -750,9 +746,7 @@ const {
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
               stalled
-                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.DEMORANDO_SOZINHO', {
-                    caixa: inbox.name,
-                  })
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.DEMORANDO_SOZINHO')
                 : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PREPARANDO_AJUDA')
             }}
           </p>
@@ -769,6 +763,12 @@ const {
             @click="tapReconnect"
           />
         </div>
+        <PedirAjudaAEquipe
+          v-if="stalled && status !== 'unknown' && !isFinishing"
+          discreto
+          motivo="QR_NAO_VEIO"
+          :caixa="inbox"
+        />
       </div>
 
       <div

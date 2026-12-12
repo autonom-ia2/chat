@@ -32,6 +32,8 @@ const props = defineProps({
   // #3703 — fora de Canais (a Cotação): as linhas que descrevem o que está com problema, no lugar das do canal e do
   // número. Com o `prefixo`, o mesmo botão e o mesmo e-mail pronto servem a qualquer tela (decisão 9).
   linhas: { type: Array, default: null },
+  // #3731 — sobre o fundo escuro (o topo da lista de canais): o link e o aviso do endereço em branco.
+  noEscuro: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -133,7 +135,12 @@ const texto = computed(
         v-if="discreto"
         type="button"
         data-pedir-ajuda
-        class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 underline-offset-4 focus-visible:outline focus-visible:outline-2"
+        :class="
+          noEscuro
+            ? 'text-white hover:text-white/80 focus-visible:outline-white'
+            : 'text-n-blue-11 hover:text-n-blue-12 focus-visible:outline-n-blue-11'
+        "
         @click="pedir"
       >
         <span class="i-lucide-life-buoy size-4 shrink-0" aria-hidden="true" />
@@ -149,6 +156,6 @@ const texto = computed(
         @click="pedir"
       />
     </slot>
-    <AvisoDoEndereco v-if="pediu" :endereco="endereco" />
+    <AvisoDoEndereco v-if="pediu" :endereco="endereco" :no-escuro="noEscuro" />
   </div>
 </template>

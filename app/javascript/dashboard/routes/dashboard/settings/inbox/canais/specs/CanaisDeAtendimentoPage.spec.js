@@ -27,7 +27,10 @@ vi.mock('vue-i18n', () => ({
 }));
 
 const push = vi.fn();
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ params: { accountId: '1' } }),
+}));
 
 const alerta = vi.fn();
 vi.mock('dashboard/composables', () => ({ useAlert: m => alerta(m) }));
@@ -452,10 +455,14 @@ describe('CanaisDeAtendimentoPage', () => {
       'Nada foi mexido nos seus canais'
     );
     expect(wrapper.find('[data-erro-de-carga]').text()).not.toContain('Ajuda');
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(false);
     await wrapper.find('[data-carregar-de-novo]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
-      'toque em Ajuda'
+    // #3731: na segunda falha, o caminho até a equipe fica ali mesmo, sem mandar procurar no menu.
+    const erro = wrapper.find('[data-erro-de-carga]');
+    expect(erro.text()).toContain('a nossa equipe ajuda');
+    expect(erro.find('[data-pedir-ajuda]').text()).toContain(
+      'Pedir ajuda ao suporte'
     );
     estado.carrega = true;
     await wrapper.find('[data-carregar-de-novo]').trigger('click');
