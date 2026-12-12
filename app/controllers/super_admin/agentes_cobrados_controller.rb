@@ -14,9 +14,9 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   def comecar
     return voltar(notice: t("#{I18N}.ja_tem_plano")) if Autonomia::PlanoDeAgente.de(@account, @chave)
 
-    inicio = Gratis.inicio(@account, @chave)
-    Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'super_admin', gratis_desde: comeco_dos_dias(inicio),
-                                       preco: Gratis.preco_sem_plano(@chave, inicio))
+    Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'super_admin',
+                                       gratis_desde: comeco_dos_dias(Gratis.inicio(@account, @chave)),
+                                       preco: Autonomia::PlanosDeAgente::NaConta.preco_para_comecar(@account, @chave))
     voltar(notice: t("#{I18N}.comecado"))
   end
 

@@ -46,6 +46,14 @@ class Autonomia::PlanosDeAgente::NaConta
     Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.partition(&:contratado).flatten
   end
 
+  # -> o preço que "Começar plano" grava hoje. A Cotação nunca mostrou preço antes do plano: grava o da instalação, como
+  # a oferta (#3719 PR 3c), mesmo com um agente antigo na conta. O contratado segue `Gratis.preco_sem_plano`.
+  def self.preco_para_comecar(account, agente)
+    return Autonomia::PrecosDosAgentes.de(agente) if agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+
+    Gratis.preco_sem_plano(agente, Gratis.inicio(account, agente))
+  end
+
   # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil.
   def self.agente_do_modelo(account, chave)
     if chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
@@ -74,9 +82,7 @@ class Autonomia::PlanosDeAgente::NaConta
     Autonomia::AceiteDeAgente.where(account_id: @account.id, agente: agente).order(created_at: :desc, id: :desc).to_a
   end
 
-  def preco_para_comecar(agente)
-    Gratis.preco_sem_plano(agente, Gratis.inicio(@account, agente))
-  end
+  def preco_para_comecar(agente) = self.class.preco_para_comecar(@account, agente)
 
   def janela_de_parar(agente)
     agent = self.class.agente_do_modelo(@account, agente)
