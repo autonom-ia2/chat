@@ -10,6 +10,7 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import DadosDaCorretoraForm from '../../../agentes/components/DadosDaCorretoraForm.vue';
 import { erroDoContratado } from '../../../agentes/utils/contratado';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { useCriarOAgente } from './useCriarOAgente';
 
 // #3704 PR 2 (decisão 2) — criar o Agente de Cotação sem sair da aba, na gaveta com o formulário de sempre
 // (DadosDaCorretoraForm, modo contratar). Cada resposta do servidor tem um caminho:
@@ -19,13 +20,14 @@ import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 //   sem resposta, 429 ou 5xx sem diagnóstico (um 504 do proxy pode ter criado) — não dá para saber se criou: tentar
 //   de novo é seguro, porque o 409 mostra o que existe;
 //   500 `configuracao_invalida` e os outros 4xx — nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
-// O que a pessoa escreveu fica na gaveta em todos os erros. Quem monta abre com `criando` (do useAgenteDaCotacao).
+// O que a pessoa escreveu fica na gaveta em todos os erros. O SemAgente a monta com `criando` (useCriarOAgente).
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const NS = 'INSURANCE.AGENTE_NOVO.CRIAR';
+const NS = 'INSURANCE.AGENTE_CRIAR.GAVETA';
 const canManageAgents = useCanManage('autonomia_manage');
-const { agente, criando, jaExistia, chegou, carregar } = useAgenteDaCotacao();
+const { agente, carregar } = useAgenteDaCotacao();
+const { criando, chegou, marcarExistente } = useCriarOAgente();
 
 const formulario = ref(null);
 const aviso = ref(null);
@@ -95,7 +97,7 @@ const criar = async campos => {
         // Sem o agente na resposta, a aba o lê de novo, e o aviso de que o escrito não foi usado continua valendo.
         criando.value = false;
         await carregar();
-        if (agente.value) jaExistia.value = true;
+        if (agente.value) marcarExistente();
       }
     } else if (tipo === 'campo') {
       falhasDeRede.value = 0;

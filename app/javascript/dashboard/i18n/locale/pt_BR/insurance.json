@@ -181,18 +181,96 @@
         "ASK_ADMIN": "{name} ainda não atende ninguém. Peça a quem administra a conta para escolher onde {name} atende."
       }
     },
+    "AGENTE_CRIAR": {
+      "TOPO": {
+        "FRASE": "Crie o seu Agente de Cotação",
+        "FRASE_SO_VE": "O Agente de Cotação ainda não foi criado",
+        "APOIO": "Ele conversa com o cliente no WhatsApp, cota nas seguradoras de vocês e manda o preço.",
+        "SELO": "Ainda não criado",
+        "CARREGANDO": "Carregando o Agente de Cotação…"
+      },
+      "DESTAQUE": {
+        "TITULO": "Primeiro, crie o agente",
+        "TEXTO": "Você escolhe o nome, conta sobre a corretora e diz o horário da equipe. Depois escolhe onde ele atende.",
+        "CRIAR": "Criar o agente"
+      },
+      "SO_VE": {
+        "TITULO": "Falta criar o Agente de Cotação",
+        "TEXTO": "Só quem administra a conta pode criar. Mande este recado para essa pessoa:",
+        "RECADO": "Pode criar o Agente de Cotação? É em Cotação, na aba Agente de Cotação.",
+        "COPIAR": "Copiar o recado",
+        "COPIADO": "Recado copiado. Cole no WhatsApp de quem administra a conta.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. O recado ficou selecionado: copie e mande."
+      },
+      "FAZ": {
+        "TITULO": "O que o Agente de Cotação faz",
+        "TEXTO": "Um agente que já entende de seguro. Vocês escolhem o nome e o jeito de atender.",
+        "CONVERSA": {
+          "TITULO": "Conversa com o cliente",
+          "TEXTO": "Descobre o que ele quer segurar e pede só os dados que faltam."
+        },
+        "COTA": {
+          "TITULO": "Cota e manda o preço",
+          "TEXTO": "Nas seguradoras de vocês no Aggilizador, e manda o resultado na conversa."
+        },
+        "EXPLICA": {
+          "TITULO": "Explica a cobertura",
+          "TEXTO": "Consulta as condições gerais da seguradora, nunca de memória."
+        },
+        "PASSA": {
+          "TITULO": "Passa para a sua equipe",
+          "TEXTO": "Quando o cliente quer fechar ou pede uma pessoa."
+        },
+        "MANTEMOS": "O jeito de cotar e as regras de segurança a gente mantém e atualiza para vocês."
+      },
+      "PASSOS": {
+        "TITULO": "Três passos para começar a cotar",
+        "SUB": "Pode conectar o Aggilizador antes ou depois de criar o Agente de Cotação. Com os três feitos, ele começa a atender e a cotar.",
+        "SUB_CONECTADO": "Falta pouco: crie o agente e escolha onde ele atende.",
+        "CONECTADO": "O Aggilizador está conectado",
+        "CONECTAR_TITULO": "Conectar o Aggilizador",
+        "CONECTAR_TEXTO": "É por ele que se cota nas seguradoras de vocês.",
+        "CONECTAR": "Conectar",
+        "VER_CONEXAO": "Ver a conexão",
+        "CRIAR_TITULO": "Criar o Agente de Cotação",
+        "CRIAR_TEXTO": "O nome, a corretora, o jeito de atender e o horário da equipe.",
+        "CANAL_TITULO": "Escolher onde ele atende",
+        "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com vocês.",
+        "ESTADO": {
+          "FEITO": "Feito:",
+          "AGORA": "Agora:",
+          "FALTA": "Falta:"
+        }
+      },
+      "GAVETA": {
+        "TITULO": "Criar o Agente de Cotação",
+        "SUB": "Depois de criar, você escolhe onde ele atende.",
+        "ENVIAR": "Criar o agente",
+        "ENVIANDO": "Criando…",
+        "AJUDA": "Pedir ajuda ao suporte",
+        "REDE": {
+          "TITULO": "Não deu para confirmar que o agente foi criado",
+          "TEXTO": "O que você escreveu continua aqui. Aperte Criar o agente de novo: se ele já tiver sido criado, a gente mostra o que existe.",
+          "DE_NOVO": "Não deu de novo?"
+        },
+        "NOSSO": {
+          "TITULO": "Não deu para criar por um problema nosso",
+          "TEXTO": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo não resolve: peça ajuda ao suporte para o conserto começar."
+        }
+      },
+      "JA_EXISTIA": {
+        "TITULO": "{agente} já existia nesta conta",
+        "TEXTO": "O que você escreveu agora não foi usado. Confira abaixo o que ficou e, se quiser, aperte Alterar."
+      }
+    },
     "AGENTE_NOVO": {
       "TOPO": {
         "TITULO": "Agente de Cotação",
         "COTANDO": "{agente} está cotando {n} produto | {agente} está cotando {n} produtos",
-        "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora",
-        "SEM_AGENTE": "Crie o seu Agente de Cotação",
-        "SEM_AGENTE_SO_VE": "O Agente de Cotação ainda não foi criado",
-        "SEM_AGENTE_APOIO": "Ele conversa com o cliente no WhatsApp, cota nas seguradoras de vocês e manda o preço."
+        "NAO_ABRIU": "Não deu para abrir o Agente de Cotação agora"
       },
       "SELO": {
-        "COTANDO": "Cotando",
-        "CRIAR": "Ainda não criado"
+        "COTANDO": "Cotando"
       },
       "CARREGANDO": "Carregando o Agente de Cotação…",
       "NAO_ABRIU": {
@@ -232,80 +310,7 @@
         "ABRIR": "Abrir a página de {agente}"
       },
       "SALVO": "Pronto. O que você mudou foi salvo e vale nas próximas respostas de {agente}.",
-      "SEM_NOME": "o Agente de Cotação",
-      "SEM_AGENTE": {
-        "TITULO": "Primeiro, crie o agente",
-        "TEXTO": "Você escolhe o nome, conta sobre a corretora e diz o horário da equipe. Depois escolhe onde ele atende.",
-        "CRIAR": "Criar o agente",
-        "FAZ": {
-          "TITULO": "O que o Agente de Cotação faz",
-          "TEXTO": "Um agente que já entende de seguro. Vocês escolhem o nome e o jeito de atender.",
-          "CONVERSA": {
-            "TITULO": "Conversa com o cliente",
-            "TEXTO": "Descobre o que ele quer segurar e pede só os dados que faltam."
-          },
-          "COTA": {
-            "TITULO": "Cota e manda o preço",
-            "TEXTO": "Nas seguradoras de vocês no Aggilizador, e manda o resultado na conversa."
-          },
-          "EXPLICA": {
-            "TITULO": "Explica a cobertura",
-            "TEXTO": "Consulta as condições gerais da seguradora, nunca de memória."
-          },
-          "PASSA": {
-            "TITULO": "Passa para a sua equipe",
-            "TEXTO": "Quando o cliente quer fechar ou pede uma pessoa."
-          },
-          "MANTEMOS": "O jeito de cotar e as regras de segurança a gente mantém e atualiza para vocês."
-        },
-        "PASSOS": {
-          "TITULO": "Três passos para começar a cotar",
-          "SUB": "Pode conectar o Aggilizador antes ou depois de criar o Agente de Cotação. Com os três feitos, ele começa a atender e a cotar.",
-          "SUB_CONECTADO": "Falta pouco: crie o agente e escolha onde ele atende.",
-          "CONECTADO": "O Aggilizador está conectado",
-          "CONECTAR_TITULO": "Conectar o Aggilizador",
-          "CONECTAR_TEXTO": "É por ele que se cota nas seguradoras de vocês.",
-          "CONECTAR": "Conectar",
-          "VER_CONEXAO": "Ver a conexão",
-          "CRIAR_TITULO": "Criar o Agente de Cotação",
-          "CRIAR_TEXTO": "O nome, a corretora, o jeito de atender e o horário da equipe.",
-          "CANAL_TITULO": "Escolher onde ele atende",
-          "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com vocês.",
-          "ESTADO": {
-            "FEITO": "Feito:",
-            "AGORA": "Agora:",
-            "FALTA": "Falta:"
-          }
-        }
-      },
-      "SO_VE": {
-        "TITULO": "Falta criar o Agente de Cotação",
-        "TEXTO": "Só quem administra a conta pode criar. Mande este recado para essa pessoa:",
-        "RECADO": "Pode criar o Agente de Cotação? É em Cotação, na aba Agente de Cotação.",
-        "COPIAR": "Copiar o recado",
-        "COPIADO": "Recado copiado. Cole no WhatsApp de quem administra a conta.",
-        "NAO_COPIOU": "Não deu para copiar sozinho. O recado ficou selecionado: copie e mande."
-      },
-      "CRIAR": {
-        "TITULO": "Criar o Agente de Cotação",
-        "SUB": "Depois de criar, você escolhe onde ele atende.",
-        "ENVIAR": "Criar o agente",
-        "ENVIANDO": "Criando…",
-        "AJUDA": "Pedir ajuda ao suporte",
-        "REDE": {
-          "TITULO": "Não deu para confirmar que o agente foi criado",
-          "TEXTO": "O que você escreveu continua aqui. Aperte Criar o agente de novo: se ele já tiver sido criado, a gente mostra o que existe.",
-          "DE_NOVO": "Não deu de novo?"
-        },
-        "NOSSO": {
-          "TITULO": "Não deu para criar por um problema nosso",
-          "TEXTO": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo não resolve: peça ajuda ao suporte para o conserto começar."
-        }
-      },
-      "JA_EXISTIA": {
-        "TITULO": "{agente} já existia nesta conta",
-        "TEXTO": "O que você escreveu agora não foi usado. Confira abaixo o que ficou e, se quiser, aperte Alterar."
-      }
+      "SEM_NOME": "o Agente de Cotação"
     },
     "CASCA": {
       "CONTEXTO": "Cotação · Aggilizador",

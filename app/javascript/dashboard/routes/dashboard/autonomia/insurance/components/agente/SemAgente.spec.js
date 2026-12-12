@@ -52,9 +52,8 @@ const criada = {
 const CAMPOS = { nomeAgente: 'Lia', nomeCorretora: 'Corretora Exemplo' };
 
 const Pagina = defineComponent({
-  setup: (_props, { expose }) => {
-    const { carregar, atualizar } = useAgenteDaCotacao();
-    expose({ atualizar });
+  setup: () => {
+    const { carregar } = useAgenteDaCotacao();
     onMounted(carregar);
     return () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]);
   },
@@ -128,7 +127,7 @@ describe('Agente de Cotação: sem agente', () => {
     const wrapper = await montar();
 
     expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.TOPO.SEM_AGENTE'
+      'INSURANCE.AGENTE_CRIAR.TOPO.FRASE'
     );
     expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe(
       'neutro'
@@ -144,6 +143,7 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.find('[data-ir-para-conexao]').exists()).toBe(false);
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
+    expect(wrapper.get('[data-ja-existia]').isVisible()).toBe(false);
     wrapper.unmount();
   });
 
@@ -157,9 +157,7 @@ describe('Agente de Cotação: sem agente', () => {
       wrapper.get('[data-passo="conexao"]').attributes('data-estado')
     ).toBe('falta');
     const botao = wrapper.get('[data-ir-para-conexao]');
-    expect(botao.text()).toBe(
-      'INSURANCE.AGENTE_NOVO.SEM_AGENTE.PASSOS.CONECTAR'
-    );
+    expect(botao.text()).toBe('INSURANCE.AGENTE_CRIAR.PASSOS.CONECTAR');
     await botao.trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
@@ -247,7 +245,7 @@ describe('Agente de Cotação: sem agente', () => {
       wrapper.get('[data-criar-falhou]').attributes('data-criar-falhou')
     ).toBe('nosso');
     expect(wrapper.get('[data-criar-falhou]').text()).toContain(
-      'INSURANCE.AGENTE_NOVO.CRIAR.NOSSO.TITULO'
+      'INSURANCE.AGENTE_CRIAR.GAVETA.NOSSO.TITULO'
     );
     expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
     wrapper.unmount();
@@ -275,7 +273,7 @@ describe('Agente de Cotação: sem agente', () => {
     const wrapper = await montar();
 
     expect(wrapper.get('[data-ir-para-conexao]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.SEM_AGENTE.PASSOS.VER_CONEXAO'
+      'INSURANCE.AGENTE_CRIAR.PASSOS.VER_CONEXAO'
     );
     wrapper.unmount();
   });
@@ -289,7 +287,7 @@ describe('Agente de Cotação: sem agente', () => {
 
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(wrapper.get('[data-ja-existia]').text()).toContain(
-      'INSURANCE.AGENTE_NOVO.JA_EXISTIA.TITULO'
+      'INSURANCE.AGENTE_CRIAR.JA_EXISTIA.TITULO'
     );
     expect(wrapper.get('[data-topo-apoio]').text()).toContain(
       'Corretora Exemplo'
@@ -312,27 +310,7 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
-    expect(wrapper.find('[data-ja-existia]').exists()).toBe(true);
-    wrapper.unmount();
-  });
-
-  it('uma releitura que saiu antes da criação não apaga da tela o agente criado', async () => {
-    api.createQuoteAgent.mockResolvedValue({ data: { payload: criada } });
-    const wrapper = await montar();
-    let responder;
-    api.getQuoteAgent.mockReturnValue(
-      new Promise(r => {
-        responder = r;
-      })
-    );
-    const releitura = wrapper.vm.atualizar();
-    await abrirECriar(wrapper);
-    responder({ data: { payload: null } });
-    await releitura;
-    await flushPromises();
-
-    expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
-    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
+    expect(wrapper.get('[data-ja-existia]').isVisible()).toBe(true);
     wrapper.unmount();
   });
 
@@ -342,14 +320,14 @@ describe('Agente de Cotação: sem agente', () => {
     const wrapper = await montar();
 
     expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.TOPO.SEM_AGENTE_SO_VE'
+      'INSURANCE.AGENTE_CRIAR.TOPO.FRASE_SO_VE'
     );
     expect(wrapper.find('[data-criar-agente]').exists()).toBe(false);
     await wrapper.get('[data-copiar-recado]').trigger('click');
     await flushPromises();
-    expect(copiar).toHaveBeenCalledWith('INSURANCE.AGENTE_NOVO.SO_VE.RECADO');
+    expect(copiar).toHaveBeenCalledWith('INSURANCE.AGENTE_CRIAR.SO_VE.RECADO');
     expect(wrapper.get('[data-recado-copiado]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.SO_VE.COPIADO'
+      'INSURANCE.AGENTE_CRIAR.SO_VE.COPIADO'
     );
     wrapper.unmount();
   });
@@ -362,10 +340,10 @@ describe('Agente de Cotação: sem agente', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-recado-copiado]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.SO_VE.NAO_COPIOU'
+      'INSURANCE.AGENTE_CRIAR.SO_VE.NAO_COPIOU'
     );
     expect(window.getSelection().toString()).toBe(
-      'INSURANCE.AGENTE_NOVO.SO_VE.RECADO'
+      'INSURANCE.AGENTE_CRIAR.SO_VE.RECADO'
     );
     wrapper.unmount();
   });

@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -8,14 +8,14 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CotacaoNaPagina from '../../../agentes/components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../../../agentes/components/pagina/GavetaDaCotacao.vue';
 import InsuranceAgentTab from '../InsuranceAgentTab.vue';
-import CriarOAgente from './CriarOAgente.vue';
+import AvisoJaExistia from './AvisoJaExistia.vue';
 import SemAgente from './SemAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 PR 1 — o corpo da aba Agente de Cotação no desenho novo, para o agente que está cotando: como ele está indo
 // (onde atende e as cotações dos últimos 30 dias), o que ele cota e como ele atende, com "Alterar" em cada parte.
-// Sem agente (PR 2): o que ele faz, os três passos e a gaveta de criar. Os outros estados (sem canal, pausado, sem
-// produto) ganham tela nos PRs seguintes; até lá, a aba antiga os mostra aqui dentro, para nada ficar sem caminho.
+// Os outros estados (sem agente, sem canal, pausado, sem produto) ganham tela nos PRs seguintes; até lá, a aba antiga
+// os mostra aqui dentro, para nada ficar sem caminho com a flag ligada numa conta de teste.
 const { t, te } = useI18n();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO';
@@ -31,8 +31,6 @@ const {
   canal,
   cotacoes,
   cotacoesFalhou,
-  jaExistia,
-  criando,
   trocar,
 } = useAgenteDaCotacao();
 
@@ -63,13 +61,6 @@ const alterado = (payload, { relido = false } = {}) => {
 };
 
 // A gaveta fecha sozinha ao salvar (e a das perguntas salva a cada marca): o aviso sai uma vez, quando ela fecha.
-// O 409 fecha a gaveta, e o botão que a abriu some com o topo de "sem agente": o foco vai para o aviso, que diz o que
-// aconteceu.
-const avisoJaExistia = ref(null);
-watch(jaExistia, existia => {
-  if (existia) nextTick(() => avisoJaExistia.value?.focus());
-});
-
 const fecharParte = () => {
   parte.value = null;
   if (salvou.value) useAlert(t(`${NS}.SALVO`, { agente: nome.value }));
@@ -98,6 +89,7 @@ const QUADRO =
 </script>
 
 <template>
+  <AvisoJaExistia />
   <div v-if="estado === 'carregando'" data-corpo-carregando :class="CARTAO">
     <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.CARREGANDO`) }}</p>
     <span
@@ -112,40 +104,10 @@ const QUADRO =
   <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
   <template v-else-if="estado === 'falhou'" />
 
-  <SemAgente v-else-if="estado === 'sem-agente'" />
+  <SemAgente v-else-if="estado === 'sem_agente'" />
+  <InsuranceAgentTab v-else-if="estado === 'outro'" @mudou="trocar" />
 
-  <!-- O 409 da criação: a aba mostra o agente que já existia, com o aviso em cima (decisão 2). -->
-  <div
-    v-if="jaExistia && agente"
-    ref="avisoJaExistia"
-    data-ja-existia
-    role="status"
-    tabindex="-1"
-    class="flex items-start gap-3 p-4 outline-none rounded-2xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6 focus-visible:ring-2 focus-visible:ring-n-blue-9"
-  >
-    <span
-      aria-hidden="true"
-      class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-blue-9 text-white"
-    >
-      <span class="i-lucide-info size-4" />
-    </span>
-    <div class="flex flex-col gap-1 min-w-0">
-      <p class="m-0 text-base font-semibold text-n-slate-12">
-        {{ t(`${NS}.JA_EXISTIA.TITULO`, { agente: nome }) }}
-      </p>
-      <p class="m-0 text-sm text-n-slate-12">
-        {{ t(`${NS}.JA_EXISTIA.TEXTO`) }}
-      </p>
-    </div>
-  </div>
-
-  <InsuranceAgentTab v-if="estado === 'outro'" @mudou="trocar" />
-
-  <div
-    v-else-if="estado === 'cotando'"
-    data-corpo-cotando
-    class="flex flex-col gap-6"
-  >
+  <div v-else data-corpo-cotando class="flex flex-col gap-6">
     <section
       data-como-esta-indo
       aria-labelledby="como-esta-indo-titulo"
@@ -284,6 +246,4 @@ const QUADRO =
       @atualizado="alterado"
     />
   </div>
-
-  <CriarOAgente v-if="criando" />
 </template>
