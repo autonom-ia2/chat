@@ -1,0 +1,188 @@
+<%#
+  Preços dos agentes (#3719, PR 5a): um cartão por agente cobrado. O cabeçalho resume o que vale hoje (preço, dias
+  grátis, à venda); "Ajustar" abre o preço por mês, os dias grátis e a oferta, já com o valor em vigor. Erro na própria
+  linha, com o que fazer, e o aviso do topo leva até o campo. Quando o envio tira o preço de algum agente do 0, a
+  página mostra antes a prévia das contas afetadas e só grava no segundo toque.
+  Marcas para os specs: `data-agente` no cartão, `data-erro` no erro, `data-previa` na prévia.
+%>
+<% i18n = 'super_admin.precos_dos_agentes' %>
+<% nome_de = ->(agente) { t("#{i18n}.agentes.#{agente}", default: agente.humanize) } %>
+<% campo_de = ->(agente, nome_do_campo) { "precos_#{agente}_#{nome_do_campo}" } %>
+<% reais = ->(centavos) { "R$ #{Autonomia::PrecosDosAgentes::Formulario.reais(centavos)}" } %>
+<% previa = @previa.presence || {} %>
+<% pagantes = @formulario.contas_que_saem_do_gratis %>
+<%# A barra de Salvar só aparece quando há o que salvar: um cartão aberto, a prévia, um erro, ou o aviso do Redis fora
+    (que pede "Salvar de novo") e a configuração quebrada (que pede "Salvar"). Navegador sem :has() vê a barra sempre. %>
+<% barra_sempre = previa.any? || !@formulario.valido? || flash[:alert].present? || @formulario.config_quebrada? %>
+<% content_for(:title) { t("#{i18n}.title") } %>
+
+<%= render "section", title: t("#{i18n}.title"), description: t("#{i18n}.description"), icon: "i-lucide-badge-dollar-sign" do %>
+  <% if @formulario.config_quebrada? %>
+    <div class="flex max-w-3xl gap-2.5 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3.5 py-2.5 text-body-main text-n-amber-12" data-config-quebrada>
+      <span class="i-lucide-triangle-alert mt-0.5 size-4 shrink-0"></span>
+      <p class="m-0"><%= t("#{i18n}.config_quebrada") %></p>
+    </div>
+  <% end %>
+
+  <% unless @formulario.valido? %>
+    <%= render "alert", role: "alert", extra: "max-w-3xl" do %>
+      <p class="m-0"><%= t("#{i18n}.erros_titulo") %></p>
+      <ul class="mt-1 flex list-none flex-col gap-1 p-0">
+        <% @formulario.linhas.each do |linha| %>
+          <% linha.erros.each_key do |chave| %>
+            <li>
+              <a href="#<%= campo_de.call(linha.agente, chave) %>" class="font-medium underline underline-offset-2">
+                <%= nome_de.call(linha.agente) %> · <%= t("#{i18n}.#{chave}") %>
+              </a>
+            </li>
+          <% end %>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
+  <%= form_with url: super_admin_precos_dos_agentes_path, method: :patch, class: "group/form flex max-w-3xl flex-col gap-3" do |form| %>
+    <% if previa.any? %>
+      <section class="rounded-xl border border-n-amber-6 bg-n-amber-2 p-4 text-n-amber-12" data-previa aria-labelledby="previa-titulo">
+        <h2 id="previa-titulo" class="m-0 flex items-center gap-2 text-heading-3">
+          <span class="i-lucide-triangle-alert size-4 shrink-0"></span>
+          <%= pagantes.positive? ? t("#{i18n}.previa.titulo", count: pagantes) : t("#{i18n}.previa.titulo_sem_pagantes") %>
+        </h2>
+        <p class="mt-1 text-body-main"><%= t("#{i18n}.previa.texto") %></p>
+        <ul class="mt-3 flex list-none flex-col gap-2 p-0 text-body-main">
+          <% previa.each do |agente, saida| %>
+            <% preco = reais.call(saida[:preco].preco_mensal_centavos) %>
+            <%# Liberadas à parte (decisão da coordenação): elas recebem o preço, mas seguem sem pagar. %>
+            <% da_saida = saida[:planos] - saida[:liberados] %>
+            <li data-previa-agente="<%= agente %>">
+              <span class="font-medium"><%= nome_de.call(agente) %>:</span>
+              <% if saida[:planos].zero? %>
+                <%= t("#{i18n}.previa.nenhuma", preco: preco) %>
+              <% elsif da_saida.positive? && saida[:preco].dias_gratis.zero? %>
+                <%= t("#{i18n}.previa.sem_dias", count: da_saida, preco: preco) %>
+              <% elsif da_saida.positive? %>
+                <%= t("#{i18n}.previa.com_dias", count: da_saida, preco: preco, dias: t("#{i18n}.dias_n", count: saida[:preco].dias_gratis)) %>
+              <% end %>
+              <% if saida[:liberados].positive? %>
+                <span data-previa-liberados><%= t("#{i18n}.previa.liberados", count: saida[:liberados]) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+        <%# Só quem passa a ter preço aceita; a liberada não vê aviso nem pausa. %>
+        <% if pagantes.positive? %>
+          <p class="mt-3 text-label-small"><%= t("#{i18n}.previa.aceite") %></p>
+        <% end %>
+        <%= hidden_field_tag :previa_de, @formulario.assinatura, id: nil %>
+      </section>
+    <% end %>
+
+    <% @formulario.linhas.each do |linha| %>
+      <% campo = ->(nome_do_campo) { campo_de.call(linha.agente, nome_do_campo) } %>
+      <% vigente = linha.vigente %>
+      <% na_previa = previa.key?(linha.agente) %>
+      <section data-agente="<%= linha.agente %>" aria-labelledby="<%= campo.call('titulo') %>"
+               class="<%= class_names("rounded-xl border bg-n-solid-1", na_previa ? "border-n-amber-6" : "border-n-weak") %>">
+        <details class="group" <%= "open" if linha.erros.any? || na_previa %>>
+          <summary class="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-2.5 hover:bg-n-alpha-1 [&::-webkit-details-marker]:hidden">
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex flex-wrap items-center gap-2">
+                <h2 id="<%= campo.call('titulo') %>" class="m-0 text-heading-3 text-n-slate-12"><%= nome_de.call(linha.agente) %></h2>
+                <% if linha.sem_cobranca? %>
+                  <%= render "badge", label: t("#{i18n}.sem_cobranca"), tone: :info %>
+                <% elsif linha.preco_padrao? %>
+                  <%= render "badge", label: t("#{i18n}.preco_padrao"), tone: :neutral %>
+                <% else %>
+                  <%= render "badge", label: t("#{i18n}.preco_proprio"), tone: :accent %>
+                <% end %>
+              </span>
+              <%
+                dias = t("#{i18n}.dias_n", count: vigente.dias_gratis)
+                partes = if na_previa
+                           [t("#{i18n}.hoje_depois", hoje: reais.call(vigente.preco_mensal_centavos),
+                                                     depois: reais.call(previa[linha.agente][:preco].preco_mensal_centavos))]
+                         elsif linha.sem_cobranca?
+                           [t("#{i18n}.dias_ao_sair_do_zero", dias: dias)]
+                         else
+                           [t("#{i18n}.por_mes", preco: reais.call(vigente.preco_mensal_centavos)), dias]
+                         end
+                partes << t(vigente.oferta_ligada ? "#{i18n}.a_venda" : "#{i18n}.fora_da_venda")
+              %>
+              <%# O ponto fica no fim de cada pedaço: a linha quebra depois dele, nunca começa com ele. %>
+              <span class="flex flex-wrap gap-x-1.5 text-body-main tabular-nums text-n-slate-11">
+                <% partes.each_with_index do |parte, indice| %>
+                  <span class="whitespace-nowrap"><%= parte %><%= "\u00A0·" unless indice == partes.size - 1 %></span>
+                <% end %>
+              </span>
+            </span>
+            <%# No celular só a seta: o cartão inteiro é o alvo do toque, e o nome, o selo e o resumo cabem em 2 linhas. %>
+            <span class="flex min-h-11 items-center gap-1 text-label text-n-blue-11">
+              <span class="sr-only sm:not-sr-only"><%= t("#{i18n}.ajustar") %></span>
+              <span class="i-lucide-chevron-down size-4 transition-transform group-open:rotate-180" aria-hidden="true"></span>
+            </span>
+          </summary>
+
+          <div class="grid gap-4 border-t border-n-weak p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+            <% [[:preco, linha.preco, reais.call(linha.padrao.preco_mensal_centavos)],
+                [:dias, linha.dias, t("#{i18n}.dias_n", count: linha.padrao.dias_gratis)]].each do |chave, valor, padrao| %>
+              <% erro = linha.erros[chave] %>
+              <% ajuda = chave == :preco && Autonomia::PrecosDosAgentes::Formulario.centavos(valor).first&.zero? %>
+              <% descricao = [(campo.call("#{chave}_ajuda") if ajuda), (campo.call("#{chave}_erro") if erro)].compact.join(" ").presence %>
+              <div class="min-w-0">
+                <label for="<%= campo.call(chave) %>" class="text-label text-n-slate-12"><%= t("#{i18n}.#{chave}") %></label>
+                <div class="relative mt-1.5">
+                  <% if chave == :preco %>
+                    <span class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-body-main text-n-slate-11" aria-hidden="true">R$</span>
+                  <% else %>
+                    <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-body-main text-n-slate-11" aria-hidden="true"><%= t("#{i18n}.dias_sufixo") %></span>
+                  <% end %>
+                  <%= text_field_tag "precos[#{linha.agente}][#{chave}]", valor,
+                                     id: campo.call(chave), inputmode: (chave == :preco ? "decimal" : "numeric"), autocomplete: "off",
+                                     class: ui(:input, class_names("tabular-nums", chave == :preco ? "ps-10" : "pe-14", "border-n-ruby-8" => erro)),
+                                     aria: { describedby: descricao, invalid: (true if erro) },
+                                     data: { centavos: (true if chave == :preco) } %>
+                </div>
+                <% if erro %>
+                  <p id="<%= campo.call("#{chave}_erro") %>" class="mt-1 flex gap-1.5 text-label-small text-n-ruby-11" data-erro="<%= chave %>">
+                    <span class="i-lucide-circle-alert mt-0.5 size-3.5 shrink-0"></span><%= t("#{i18n}.erros.#{erro}") %>
+                  </p>
+                <% end %>
+                <% if ajuda %>
+                  <p id="<%= campo.call("#{chave}_ajuda") %>" class="mt-1 text-label-small text-n-slate-11"><%= t("#{i18n}.zero_ajuda") %></p>
+                <% end %>
+                <% if linha.fora_do_padrao?(chave) %>
+                  <button type="button" class="mt-1 min-h-11 text-label-small sm:min-h-8 text-n-blue-11 underline underline-offset-2"
+                          data-voltar-padrao="<%= campo.call(chave) %>"
+                          data-valor="<%= chave == :preco ? Autonomia::PrecosDosAgentes::Formulario.reais(linha.padrao.preco_mensal_centavos) : linha.padrao.dias_gratis %>">
+                    <%= t("#{i18n}.voltar_ao_padrao", valor: padrao) %>
+                  </button>
+                <% end %>
+              </div>
+            <% end %>
+
+            <div class="min-w-0 sm:col-span-2 lg:col-span-1 lg:pt-6">
+              <div class="text-body-main">
+                <%= hidden_field_tag "precos[#{linha.agente}][oferta]", "0", id: nil %>
+                <%= render "check_tile", label: t("#{i18n}.oferta_ligada"), input_id: campo.call("oferta") do %>
+                  <%= check_box_tag "precos[#{linha.agente}][oferta]", "1", linha.oferta, id: campo.call("oferta"), class: ui(:checkbox),
+                                    aria: { describedby: campo.call("oferta_ajuda") } %>
+                <% end %>
+              </div>
+              <p id="<%= campo.call("oferta_ajuda") %>" class="mt-1 text-label-small text-n-slate-11"><%= t("#{i18n}.oferta_ajuda") %></p>
+            </div>
+          </div>
+        </details>
+      </section>
+    <% end %>
+
+    <div class="<%= class_names("sticky bottom-0 z-10 flex-wrap items-center gap-2 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3",
+                                barra_sempre ? "flex" : "flex supports-[selector(:has(*))]:hidden group-has-[details[open]]/form:flex") %>" data-form-actions>
+      <% if previa.any? %>
+        <%= render "button", label: (pagantes.positive? ? t("#{i18n}.previa.aplicar", count: pagantes) : t("#{i18n}.salvar")), submit: form %>
+        <%= render "button", label: t("#{i18n}.previa.cancelar"), url: super_admin_precos_dos_agentes_path, variant: :secondary %>
+      <% else %>
+        <%= render "button", label: t("#{i18n}.salvar"), submit: form %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

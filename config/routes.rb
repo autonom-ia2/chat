@@ -2026,6 +2026,8 @@ Rails.application.routes.draw do
       end
       resource :app_config, only: [:show, :create]
       post 'app_config/test_typesafe', to: 'app_configs#test_typesafe', as: :test_typesafe_app_config
+      # #3719, PR 5a: o preço por mês, os dias grátis e a oferta de cada agente cobrado.
+      resource :precos_dos_agentes, only: [:show, :update]
       # Medir para cobrar e para mostrar retorno (entrega 7): cotações e SEGURADORAS ACIONADAS por
       # corretora e por período. Leitura — nada aqui limita volume.
       resource :insurance_measurement, only: [:show]
