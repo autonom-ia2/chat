@@ -8,7 +8,6 @@ import { useI18n } from 'vue-i18n';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
 
 const props = defineProps({
   situacao: { type: String, default: 'padrao' },
@@ -27,8 +26,6 @@ const emit = defineEmits(['ouvir', 'trocar', 'voltarParaPadrao']);
 
 const { t } = useI18n();
 const tx = (chave, valores) => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`, valores);
-// Quem só pode ver não lê "trocar é opcional".
-const soPodeVer = useSoPodeVerOCanal();
 
 // Voltar para a padrão apaga a música enviada: pede confirmação antes.
 const confirmandoPadrao = ref(false);
@@ -60,10 +57,7 @@ const escolheu = evento => {
       <h3 class="mb-0 text-base font-semibold text-n-slate-12">
         {{ tx('MUSICA_TITULO') }}
       </h3>
-      <p class="mb-0 text-sm text-n-slate-11">
-        {{ tx('MUSICA_TEXTO') }}
-        <template v-if="!soPodeVer">{{ tx('MUSICA_TEXTO_MUDAR') }}</template>
-      </p>
+      <p class="mb-0 text-sm text-n-slate-11">{{ tx('MUSICA_TEXTO') }}</p>
     </div>
 
     <div

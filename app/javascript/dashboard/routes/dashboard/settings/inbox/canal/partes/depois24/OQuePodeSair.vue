@@ -6,7 +6,6 @@ import { useI18n } from 'vue-i18n';
 import CheckCard from 'dashboard/components-next/check-card/CheckCard.vue';
 import SecaoDoAjuste from './SecaoDoAjuste.vue';
 import SituacaoDoSalvar from './SituacaoDoSalvar.vue';
-import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 import { useSalvarComDesfazer } from './useSalvarComDesfazer';
 import {
   ROUTING_ORIGINS,
@@ -47,8 +46,6 @@ const alternar = (chave, marcada) => {
 // À vista só o uso recomendado; os outros tipos abrem numa linha, já com o que está marcado.
 const recomendadas = ROUTING_ORIGINS.filter(origem => origem.recommended);
 const outras = ROUTING_ORIGINS.filter(origem => !origem.recommended);
-// Quem só pode ver não abre a linha (fieldset travado): vê todos os tipos de uma vez.
-const soPodeVer = useSoPodeVerOCanal();
 const outrasAbertas = ref(false);
 const outrasMarcadas = computed(
   () => outras.filter(origem => marcadas.value.includes(origem.key)).length
@@ -70,11 +67,7 @@ const texto = (chave, campo) =>
   <SecaoDoAjuste
     data-o-que-sai
     :titulo="t('CANAL_24H.QUEM.TITULO')"
-    :apoio="
-      soPodeVer
-        ? t('CANAL_24H.QUEM.APOIO')
-        : `${t('CANAL_24H.QUEM.APOIO')} ${t('CANAL_24H.QUEM.APOIO_MUDAR')}`
-    "
+    :apoio="t('CANAL_24H.QUEM.APOIO')"
   >
     <div class="flex flex-col gap-2">
       <CheckCard

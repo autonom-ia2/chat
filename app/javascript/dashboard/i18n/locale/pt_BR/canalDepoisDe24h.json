@@ -94,8 +94,7 @@
     },
     "QUEM": {
       "TITULO": "O que pode sair pelo celular",
-      "APOIO": "Para quem escreveu há mais de 24 horas.",
-      "APOIO_MUDAR": "Marcar ou desmarcar salva na hora.",
+      "APOIO": "Para quem escreveu há mais de 24 horas. Marcar ou desmarcar salva na hora.",
       "NENHUM": "Nada marcado: depois de 24 horas, tudo sai como mensagem aprovada, pelo WhatsApp oficial.",
       "MAIS_TIPOS": "Mais tipos ({marcados} de {n} marcados)"
     },
@@ -109,8 +108,7 @@
     },
     "RITMO": {
       "TITULO": "Ritmo das mensagens",
-      "APOIO": "Quantas mensagens o celular manda por minuto, no máximo.",
-      "APOIO_MUDAR": "Muda na hora.",
+      "APOIO": "Quantas mensagens o celular manda por minuto, no máximo. Muda na hora.",
       "POR_MINUTO": "por minuto",
       "QUANTAS": "Mensagens por minuto",
       "MENOS": "Uma a menos por minuto",
@@ -161,13 +159,13 @@
       "ITEM_3": "O WhatsApp oficial e as conversas continuam como estão.",
       "ITEM_4": "Para voltar, vai precisar ler o QR Code de novo.",
       "PAUSAR_TITULO": "Quer parar só por um tempo?",
-      "PAUSAR_TEXTO": "O celular continua conectado, mas nada sai por ele. Volta sem QR Code.",
+      "PAUSAR_TEXTO": "O celular continua conectado e volta sem QR Code.",
       "PAUSAR": "Só pausar",
       "CONFIRMAR": "Desconectar",
       "CANCELAR": "Não desconectar",
       "DESISTIR": "Desistir de conectar",
       "ITEM_LIGACOES": "As ligações param de tocar aqui no painel e tocam só no celular.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado, mas nada sai por ele e as ligações param. Volta sem QR Code."
+      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado e as ligações continuam tocando aqui. Volta sem QR Code."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda com o celular que responde depois de 24 horas na conta {conta}",
@@ -240,8 +238,7 @@
     "RESUMO_GRAVA": "Grava as ligações",
     "RESUMO_GRAVA_E_ESCREVE": "Grava e escreve o que foi falado",
     "VOLTAR_A_TOCAR": "Voltar a tocar aqui",
-    "PERMISSAO_AJUDA": "Vai para o cliente quando alguém da equipe tenta ligar e ele ainda não deixou.",
-    "PERMISSAO_AJUDA_MUDAR": "Pode mudar o texto: salva ao sair do campo.",
+    "PERMISSAO_AJUDA": "Vai para o cliente quando alguém da equipe tenta ligar e ele ainda não deixou. Pode mudar o texto: salva ao sair do campo.",
     "PERMISSAO_NAO_SALVOU": "Não deu para salvar. O seu texto continua no campo.",
     "COMO_ESTAO": "Como estão as ligações"
   }

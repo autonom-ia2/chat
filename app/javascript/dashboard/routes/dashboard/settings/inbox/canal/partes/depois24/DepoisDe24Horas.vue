@@ -45,7 +45,7 @@ const { t } = useI18n();
 const route = useRoute();
 // Régua de 11/12: na frente, o estado e a chave; o que sai, o ritmo e os números ficam recolhidos em "Ajustar".
 const ajustesAbertos = ref(false);
-// Quem só pode ver não toca em "Ver os últimos 7 dias" (fieldset travado): os números já vêm abertos.
+// Quem só pode ver lê o resumo em "Ajustar" (que não abre para ela) e não vê o cartão de desconectar.
 const soPodeVer = useSoPodeVerOCanal();
 const seteDiasAbertos = ref(false);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys

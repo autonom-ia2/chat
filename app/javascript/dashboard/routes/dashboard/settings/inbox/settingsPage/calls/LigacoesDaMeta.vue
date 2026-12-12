@@ -17,7 +17,6 @@ import SituacaoDoSalvar from '../../canal/partes/depois24/SituacaoDoSalvar.vue';
 import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
-import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -105,8 +104,6 @@ const pedir = async () => {
 };
 
 const confirmandoDesligar = ref(false);
-// Quem só pode ver não lê "pode mudar o texto": a frase de ação some.
-const soPodeVer = useSoPodeVerOCanal();
 // Régua de 11/12: na frente, o estado e a chave; as que chegam, gravar, escrever e o pedido de permissão ficam em
 // "Ajustar ligações", recolhidos.
 const ajustesAbertos = ref(false);
@@ -479,9 +476,6 @@ const resumoDosAjustes = computed(() => {
               />
               <p class="m-0 text-sm text-n-slate-11">
                 {{ tl('PERMISSAO_AJUDA') }}
-                <template v-if="!soPodeVer">
-                  {{ tl('PERMISSAO_AJUDA_MUDAR') }}
-                </template>
               </p>
             </div>
             <SituacaoDoSalvar

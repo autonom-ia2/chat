@@ -94,8 +94,7 @@
     },
     "QUEM": {
       "TITULO": "What can go out through the phone",
-      "APOIO": "For people who wrote more than 24 hours ago.",
-      "APOIO_MUDAR": "Checking or unchecking saves right away.",
+      "APOIO": "For people who wrote more than 24 hours ago. Checking or unchecking saves right away.",
       "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp.",
       "MAIS_TIPOS": "More types ({marcados} of {n} checked)"
     },
@@ -109,8 +108,7 @@
     },
     "RITMO": {
       "TITULO": "Message pace",
-      "APOIO": "How many messages the phone sends per minute, at most.",
-      "APOIO_MUDAR": "Changes right away.",
+      "APOIO": "How many messages the phone sends per minute, at most. Changes right away.",
       "POR_MINUTO": "per minute",
       "QUANTAS": "Messages per minute",
       "MENOS": "One less per minute",
@@ -161,13 +159,13 @@
       "ITEM_3": "The official WhatsApp and the conversations stay as they are.",
       "ITEM_4": "To come back, you will need to scan the QR code again.",
       "PAUSAR_TITULO": "Want to stop only for a while?",
-      "PAUSAR_TEXTO": "The phone stays connected, but nothing goes out through it. It comes back without a QR code.",
+      "PAUSAR_TEXTO": "The phone stays connected and comes back without a QR code.",
       "PAUSAR": "Just pause",
       "CONFIRMAR": "Disconnect",
       "CANCELAR": "Do not disconnect",
       "DESISTIR": "Give up connecting",
       "ITEM_LIGACOES": "Calls stop ringing here in the dashboard and ring only on the phone.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected, but nothing goes out through it and calls stop. It comes back without a QR code."
+      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected and calls keep ringing here. It comes back without a QR code."
     },
     "AJUDA": {
       "ASSUNTO": "Help with the phone that replies after 24 hours on account {conta}",
@@ -240,8 +238,7 @@
     "RESUMO_GRAVA": "Records calls",
     "RESUMO_GRAVA_E_ESCREVE": "Records and writes down what was said",
     "VOLTAR_A_TOCAR": "Ring here again",
-    "PERMISSAO_AJUDA": "Sent to the customer when someone on the team tries to call and they have not allowed it yet.",
-    "PERMISSAO_AJUDA_MUDAR": "You can change the text: it saves when you leave the field.",
+    "PERMISSAO_AJUDA": "Sent to the customer when someone on the team tries to call and they have not allowed it yet. You can change the text: it saves when you leave the field.",
     "PERMISSAO_NAO_SALVOU": "Couldn't save. Your text is still in the field.",
     "COMO_ESTAO": "How calls are set"
   }

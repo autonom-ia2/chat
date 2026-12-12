@@ -98,7 +98,6 @@ describe('DepoisDe24Horas (#3669)', () => {
     expect(wrapper.findComponent({ name: 'DesconectarCelular' }).exists()).toBe(
       false
     );
-    expect(wrapper.find('[data-mudar-ritmo]').exists()).toBe(false);
   });
 
   it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {
