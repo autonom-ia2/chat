@@ -46,7 +46,8 @@ const route = useRoute();
 // Régua de 11/12: na frente, o estado e a chave; o que sai, o ritmo e os números ficam recolhidos em "Ajustar".
 const ajustesAbertos = ref(false);
 // Quem só pode ver não toca em "Ver os últimos 7 dias" (fieldset travado): os números já vêm abertos.
-const seteDiasAbertos = ref(useSoPodeVerOCanal().value);
+const soPodeVer = useSoPodeVerOCanal();
+const seteDiasAbertos = ref(false);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
 
@@ -498,16 +499,27 @@ const soPausar = () => mudarChave(false);
         />
         <CelularLigado
           :ligado="ligado"
+          :pausado="phase === 'paused'"
+          :com-ligacoes="mostraLigacoes && !semLigacoes"
           :numero="numero"
           :enviadas="enviadas"
           :mudando="mudando"
           :nao-mudou="naoMudou"
           @update:ligado="mudarChave"
         >
+          <template #estado>
+            <AvisosDoCelular
+              onde="frente"
+              :estado="state"
+              :agora="now"
+              :conta-id="route.params.accountId"
+            />
+          </template>
           <BotaoAjustar
             v-model:aberto="ajustesAbertos"
             controla="d24-ajustes"
             :titulo="t('CANAL_24H.FRENTE.AJUSTAR')"
+            :titulo-so-ver="t('CANAL_24H.FRENTE.COMO_ESTA')"
             :resumo="resumoDosAjustes"
           />
           <div
@@ -556,7 +568,9 @@ const soPausar = () => mudarChave(false);
           @religar-celular="mudarChave(true)"
         />
       </template>
+      <!-- Quem só pode ver não desconecta: o cartão some, em vez de um botão travado. -->
       <DesconectarCelular
+        v-if="!soPodeVer"
         :ocupado="isBusy && !mudando"
         :pode-pausar="ligado && !faltaAceite"
         :com-ligacoes="mostraLigacoes && !semLigacoes && !faltaAceite"

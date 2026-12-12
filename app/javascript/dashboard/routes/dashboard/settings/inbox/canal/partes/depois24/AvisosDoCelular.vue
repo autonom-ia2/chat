@@ -1,6 +1,6 @@
 <script setup>
-// #3669 (telas 43 a 45) — o que o WhatsApp avisou sobre este número e o mesmo número ligado em outro canal. Só avisam:
-// nada aqui pede ação, a não ser apagar o canal que sobrou.
+// #3669 (telas 43 a 45) — o que o WhatsApp avisou sobre este número (linha na frente) e o mesmo número ligado em outro
+// canal (aviso em cima, o único que pede ação: apagar o canal que sobrou).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -17,6 +17,9 @@ const props = defineProps({
   estado: { type: Object, required: true },
   agora: { type: Number, required: true },
   contaId: { type: [Number, String], required: true },
+  // 'topo': o aviso que pede ação (o mesmo número em outro canal), em cima. 'frente': o que o WhatsApp avisou sobre o
+  // número vira uma linha de estado dentro da frente, porque não pede nada (diretor de arte, rodada 7).
+  onde: { type: String, default: 'topo' },
 });
 
 const { t, locale } = useI18n();
@@ -52,28 +55,9 @@ const outrosCanais = computed(() =>
 </script>
 
 <template>
+  <!-- O que pede ação vem primeiro; os avisos azuis só informam. -->
   <AvisoDaJornada
-    v-if="limite"
-    data-aviso-limite
-    tom="azul"
-    icone="i-lucide-hourglass"
-    :titulo="
-      limite.data
-        ? t('CANAL_24H.AVISO.LIMITE_TITULO', { data: limite.data })
-        : t('CANAL_24H.AVISO.LIMITE_TITULO_SEM_DATA')
-    "
-    :texto="t('CANAL_24H.AVISO.LIMITE_TEXTO')"
-  />
-  <AvisoDaJornada
-    v-else-if="perto"
-    data-aviso-perto
-    tom="azul"
-    icone="i-lucide-gauge"
-    :titulo="t('CANAL_24H.AVISO.PERTO_TITULO')"
-    :texto="t('CANAL_24H.AVISO.PERTO_TEXTO')"
-  />
-  <AvisoDaJornada
-    v-if="outrosCanais"
+    v-if="onde === 'topo' && outrosCanais"
     data-aviso-mesmo-numero
     tom="ambar"
     icone="i-lucide-copy"
@@ -88,4 +72,25 @@ const outrosCanais = computed(() =>
       />
     </template>
   </AvisoDaJornada>
+  <template v-if="onde === 'frente'">
+    <p
+      v-if="limite || perto"
+      :data-aviso-limite="limite ? '' : undefined"
+      :data-aviso-perto="limite ? undefined : ''"
+      class="flex items-start gap-2 m-0 text-sm text-n-slate-12"
+    >
+      <span
+        class="size-4 mt-0.5 shrink-0 text-n-blue-11"
+        :class="limite ? 'i-lucide-hourglass' : 'i-lucide-gauge'"
+        aria-hidden="true"
+      />
+      {{
+        limite
+          ? limite.data
+            ? t('CANAL_24H.AVISO.LIMITE_LINHA', { data: limite.data })
+            : t('CANAL_24H.AVISO.LIMITE_LINHA_SEM_DATA')
+          : t('CANAL_24H.AVISO.PERTO_LINHA')
+      }}
+    </p>
+  </template>
 </template>

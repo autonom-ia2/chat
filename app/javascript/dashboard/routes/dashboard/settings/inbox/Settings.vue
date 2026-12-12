@@ -172,7 +172,7 @@ export default {
     Icon,
   },
   mixins: [inboxMixin],
-  // #3669: as partes abrem o que estaria recolhido para quem só pode ver (o fieldset trava os botões de abrir).
+  // #3669: as partes mostram a quem só pode ver o resumo, sem os ajustes travados e sem frases que mandam mudar.
   provide() {
     return { [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer) };
   },

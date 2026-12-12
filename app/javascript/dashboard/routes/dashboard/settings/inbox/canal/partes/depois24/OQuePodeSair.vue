@@ -48,7 +48,8 @@ const alternar = (chave, marcada) => {
 const recomendadas = ROUTING_ORIGINS.filter(origem => origem.recommended);
 const outras = ROUTING_ORIGINS.filter(origem => !origem.recommended);
 // Quem só pode ver não abre a linha (fieldset travado): vê todos os tipos de uma vez.
-const outrasAbertas = ref(useSoPodeVerOCanal().value);
+const soPodeVer = useSoPodeVerOCanal();
+const outrasAbertas = ref(false);
 const outrasMarcadas = computed(
   () => outras.filter(origem => marcadas.value.includes(origem.key)).length
 );
@@ -69,7 +70,11 @@ const texto = (chave, campo) =>
   <SecaoDoAjuste
     data-o-que-sai
     :titulo="t('CANAL_24H.QUEM.TITULO')"
-    :apoio="t('CANAL_24H.QUEM.APOIO')"
+    :apoio="
+      soPodeVer
+        ? t('CANAL_24H.QUEM.APOIO')
+        : `${t('CANAL_24H.QUEM.APOIO')} ${t('CANAL_24H.QUEM.APOIO_MUDAR')}`
+    "
   >
     <div class="flex flex-col gap-2">
       <CheckCard

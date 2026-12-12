@@ -88,12 +88,17 @@ describe('DepoisDe24Horas (#3669)', () => {
     expect(ajustar.attributes('aria-expanded')).toBe('true');
   });
 
-  it('quem só pode ver: Ajustar, os outros tipos e os 7 dias já vêm abertos (o fieldset trava os botões)', async () => {
+  it('quem só pode ver: o resumo do que está escolhido, sem botão de abrir nem ajustes travados', async () => {
     const wrapper = montar(LIGADO, {}, { canalSoPodeVer: true });
     await flushPromises();
-    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(true);
-    expect(visivel(wrapper.find('#d24-outros-tipos'))).toBe(true);
-    expect(wrapper.find('[data-ver-sete-dias]').exists()).toBe(false);
+    expect(wrapper.find('[data-resumo-ajustar]').exists()).toBe(true);
+    expect(wrapper.find('[data-botao-ajustar]').exists()).toBe(false);
+    expect(visivel(wrapper.find('[data-d24-ajustes]'))).toBe(false);
+    // Desconectar não é dela: o cartão some, em vez de um botão travado.
+    expect(wrapper.findComponent({ name: 'DesconectarCelular' }).exists()).toBe(
+      false
+    );
+    expect(wrapper.find('[data-mudar-ritmo]').exists()).toBe(false);
   });
 
   it('falta o aceite (tela 38): só o aviso e o desconectar, nada verde nem ajuste', async () => {

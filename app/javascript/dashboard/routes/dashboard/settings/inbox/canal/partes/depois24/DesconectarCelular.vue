@@ -20,7 +20,6 @@ const dialogo = ref(null);
 const ITENS = computed(() => [
   'ITEM_1',
   ...(props.comLigacoes ? ['ITEM_LIGACOES'] : []),
-  'ITEM_2',
   'ITEM_3',
   'ITEM_4',
 ]);
@@ -81,14 +80,18 @@ const pausar = () => {
       </ul>
       <div
         v-if="podePausar"
-        class="flex flex-col gap-2 p-4 rounded-xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-2 p-4 rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:flex-row sm:items-center sm:justify-between"
       >
         <span class="flex flex-col gap-0.5">
           <span class="text-sm font-semibold text-n-slate-12">
             {{ t('CANAL_24H.DESCONECTAR.PAUSAR_TITULO') }}
           </span>
           <span class="text-sm text-n-slate-11">
-            {{ t('CANAL_24H.DESCONECTAR.PAUSAR_TEXTO') }}
+            {{
+              comLigacoes
+                ? t('CANAL_24H.DESCONECTAR.PAUSAR_TEXTO_COM_LIGACOES')
+                : t('CANAL_24H.DESCONECTAR.PAUSAR_TEXTO')
+            }}
           </span>
         </span>
         <Button

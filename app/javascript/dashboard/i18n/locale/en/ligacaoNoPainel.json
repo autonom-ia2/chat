@@ -282,7 +282,8 @@
       "MOTIVO_MOTOR_SEM_LIGACOES": "This inbox's WhatsApp server doesn't answer calls yet. The platform team handles this: talk to us in Help. If the team just turned it on, wait 5 minutes and open this tab again.",
       "ENQUANTO_ISSO": "Meanwhile, calls ring on the business phone, as before.",
       "MUSICA_TITULO": "Hold music",
-      "MUSICA_TEXTO": "This is what the customer hears when an agent taps Hold or passes the call to a teammate. A ready-made one is included: changing it is optional.",
+      "MUSICA_TEXTO": "This is what the customer hears when an agent taps Hold or passes the call to a teammate.",
+      "MUSICA_TEXTO_MUDAR": "A ready-made one is included: changing it is optional.",
       "MUSICA_PADRAO": "Default music",
       "MUSICA_PADRAO_DETALHE": "Calm, no vocals. It loops while the customer waits.",
       "MUSICA_PROPRIA_DETALHE": "Uploaded by your team · {duracao}. It loops while the customer waits.",
@@ -320,7 +321,7 @@
         "TITULO": "This number already answers calls through the channel {nome}",
         "TEXTO": "A number answers calls through one channel only.",
         "TROCAR": "Answer through this channel",
-        "TROCAR_TEXTO": "When you tap below, the channel {nome} stops answering calls and this one starts. Its conversations do not change.",
+        "TROCAR_TEXTO": "When you tap below, calls start ringing in this channel and stop in the other one. The other channel's conversations do not change.",
         "SEM_PERMISSAO": "Whoever manages the channel {nome} can switch it: ask an administrator."
       },
       "NOVA": {
@@ -339,7 +340,7 @@
         "AJUSTAR_RESUMO": "Up to {n} team calls per day · hold music",
         "AJUSTAR_RESUMO_SEM_LIMITE": "No daily limit · hold music",
         "ESTADO_LIGADO": "Ready: rings here and on the phone. Whoever answers first takes the call.",
-        "PAUSADO_ESTADO": "Stopped while replies through the phone are off.",
+        "PAUSADO_ESTADO": "Stopped while the phone is paused.",
         "SO_VER": "Only the account administrator changes this switch. If you need it, ask them."
       },
       "AJUDA": {

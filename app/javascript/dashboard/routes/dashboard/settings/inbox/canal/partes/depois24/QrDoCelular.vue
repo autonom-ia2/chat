@@ -133,9 +133,6 @@ const usarCodigo = () => {
             <br />
             {{ $t('CANAL_24H.QR.RENOVA') }}
           </p>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ $t('CANAL_24H.QR.PELO_APP') }}
-          </p>
         </template>
         <template v-else>
           <p class="m-0 text-sm font-semibold text-n-slate-12">
@@ -198,26 +195,27 @@ const usarCodigo = () => {
       </ol>
     </div>
 
-    <div v-if="!parou" class="flex flex-col gap-1">
+    <!-- Os dois caminhos de ajuda, um embaixo do outro, com o mesmo jeito de link. -->
+    <div class="flex flex-col gap-2">
       <button
-        v-if="modo === 'qr'"
+        v-if="!parou && modo === 'qr'"
         data-usar-codigo
         type="button"
-        class="self-start p-0 text-sm font-semibold underline min-h-11 text-n-blue-11 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        class="self-start p-0 text-sm font-semibold text-start underline-offset-2 hover:underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
         @click="usarCodigo"
       >
         {{ $t('CANAL_24H.QR.VER_CODIGO') }}
       </button>
       <button
-        v-else
+        v-else-if="!parou"
         data-usar-qr
         type="button"
-        class="self-start p-0 text-sm font-semibold underline min-h-11 text-n-blue-11 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        class="self-start p-0 text-sm font-semibold text-start underline-offset-2 hover:underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
         @click="modo = 'qr'"
       >
         {{ $t('CANAL_24H.QR.VER_QR') }}
       </button>
+      <SemWhatsappBusiness :inbox="inbox" />
     </div>
-    <SemWhatsappBusiness :inbox="inbox" />
   </CartaoDaParte>
 </template>

@@ -12,12 +12,20 @@ const props = defineProps({
   enviadas: { type: Number, default: 0 },
   mudando: { type: Boolean, default: false },
   naoMudou: { type: Boolean, default: false },
+  // Pausado (o "Só pausar" do desconectar) não é o mesmo que a chave desligada: nada sai e as ligações param.
+  pausado: { type: Boolean, default: false },
+  comLigacoes: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:ligado']);
 
 const { t } = useI18n();
 const texto = computed(() => {
   if (props.mudando) return t('CANAL_24H.LIGADO.MUDANDO');
+  if (props.pausado) {
+    return props.comLigacoes
+      ? t('CANAL_24H.FRENTE.PAUSADO_TEXTO_COM_LIGACOES')
+      : t('CANAL_24H.FRENTE.PAUSADO_TEXTO');
+  }
   if (!props.ligado) return t('CANAL_24H.LIGADO.DESLIGADO_TEXTO');
   return props.numero
     ? t(
@@ -42,7 +50,9 @@ const texto = computed(() => {
     :titulo="
       ligado
         ? t('CANAL_24H.FRENTE.LIGADO_TITULO')
-        : t('CANAL_24H.FRENTE.DESLIGADO_TITULO')
+        : pausado
+          ? t('CANAL_24H.FRENTE.PAUSADO_TITULO')
+          : t('CANAL_24H.FRENTE.DESLIGADO_TITULO')
     "
     :texto="texto"
     :rotulo="t('CANAL_24H.LIGADO.TITULO')"
@@ -50,6 +60,7 @@ const texto = computed(() => {
     :travada="mudando"
     @update:ligada="valor => emit('update:ligado', valor)"
   >
+    <slot name="estado" />
     <p
       v-if="naoMudou"
       data-nao-mudou

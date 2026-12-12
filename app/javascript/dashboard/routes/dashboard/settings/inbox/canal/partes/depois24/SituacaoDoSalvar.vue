@@ -5,6 +5,8 @@ defineProps({
   // '', 'salvando', 'salvo', 'desfeito' ou 'erro'.
   situacao: { type: String, default: '' },
   podeDesfazer: { type: Boolean, default: false },
+  // A frase do erro, quando "o que você escolheu" não serve (um texto escrito num campo, por exemplo).
+  textoDoErro: { type: String, default: '' },
 });
 const emit = defineEmits(['desfazer', 'tentar']);
 </script>
@@ -59,7 +61,7 @@ const emit = defineEmits(['desfazer', 'tentar']);
           class="i-lucide-circle-alert size-4 text-n-ruby-11"
           aria-hidden="true"
         />
-        {{ $t('CANAL_24H.SALVO.NAO_SALVOU') }}
+        {{ textoDoErro || $t('CANAL_24H.SALVO.NAO_SALVOU') }}
       </span>
       <button
         data-tentar

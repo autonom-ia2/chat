@@ -1,29 +1,45 @@
 <script setup>
 // #3669 (régua de 11/12) — a linha "Ajustar" no pé de um cartão: o resumo do que está escolhido e, ao tocar, abre os
 // ajustes logo abaixo do cartão. Os detalhes ficam recolhidos; a frente mostra só o estado e a chave.
-import { watch } from 'vue';
 import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 defineProps({
   titulo: { type: String, required: true },
+  // Para quem só pode ver, "Ajustar…" promete o que ela não faz: a linha diz como está.
+  tituloSoVer: { type: String, default: '' },
   resumo: { type: String, default: '' },
   // id da região que abre e fecha
   controla: { type: String, required: true },
 });
 const aberto = defineModel('aberto', { type: Boolean, default: false });
-// Quem só pode ver não consegue tocar no botão (fieldset travado): os ajustes já vêm abertos para leitura.
+// Quem só pode ver não abre os ajustes (o fieldset trava o botão): a linha vira só o resumo do que está escolhido,
+// sem seta, em vez de um botão apagado ou de um formulário inteiro de controles travados.
 const soPodeVer = useSoPodeVerOCanal();
-watch(
-  soPodeVer,
-  valor => {
-    if (valor) aberto.value = true;
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
+  <div
+    v-if="soPodeVer"
+    data-resumo-ajustar
+    class="flex items-center gap-3 py-2"
+  >
+    <span
+      class="grid shrink-0 rounded-lg size-9 place-items-center bg-n-alpha-2 text-n-slate-11"
+      aria-hidden="true"
+    >
+      <span class="i-lucide-sliders-horizontal size-4" />
+    </span>
+    <span class="flex flex-col flex-1 min-w-0">
+      <span class="text-sm font-semibold text-n-slate-12">
+        {{ tituloSoVer || titulo }}
+      </span>
+      <span v-if="resumo" class="text-sm text-n-slate-11">
+        {{ resumo }}
+      </span>
+    </span>
+  </div>
   <button
+    v-else
     type="button"
     data-botao-ajustar
     :aria-expanded="aberto"

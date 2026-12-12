@@ -11,6 +11,7 @@ import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
+import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -45,6 +46,9 @@ const emit = defineEmits([
 const { t } = useI18n();
 // Régua de 11/12: na frente, o estado e a chave; o limite e a música ficam em "Ajustar ligações", recolhidos.
 const ajustesAbertos = ref(false);
+// Quem só pode ver o canal já lê no topo quem muda: a linha "só quem administra" fica para quem edita o canal e não as
+// ligações.
+const soPodeVer = useSoPodeVerOCanal();
 const idDosAjustes = computed(() => `ligacoes-ajustes-${props.inbox?.id ?? 0}`);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
@@ -258,7 +262,7 @@ const aoSair = () => {
         </template>
       </AvisoDaJornada>
       <p
-        v-else-if="!podeMudar"
+        v-else-if="!podeMudar && !soPodeVer"
         data-so-ver
         class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
       >
@@ -271,6 +275,7 @@ const aoSair = () => {
           v-model:aberto="ajustesAbertos"
           :controla="idDosAjustes"
           :titulo="tx('NOVA.AJUSTAR')"
+          :titulo-so-ver="t('CANAL_LIGACOES.COMO_ESTAO')"
           :resumo="
             liga && limiteLigado
               ? t('LIGACAO_NO_PAINEL.CAIXA.NOVA.AJUSTAR_RESUMO', {

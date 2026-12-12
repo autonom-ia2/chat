@@ -163,8 +163,13 @@ describe('LigacoesDaMeta (#3669)', () => {
     await wrapper.find('[data-chave-meta]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
-    expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
+    const aviso = wrapper.find('[data-meta-nao-pediu]');
+    expect(aviso.exists()).toBe(true);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
+    // Sem beco sem saída: se pedir de novo também falhar, a equipe resolve.
+    expect(
+      aviso.findComponent({ name: 'PedirAjudaAEquipe' }).attributes('motivo')
+    ).toBe('NAO_PEDIU');
   });
 
   it('ligar Gravar e falhar: mostra que não salvou e Tentar de novo, mesmo com Gravar voltando a desligada', async () => {

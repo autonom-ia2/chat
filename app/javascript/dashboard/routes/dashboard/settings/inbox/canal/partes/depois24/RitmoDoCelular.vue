@@ -6,6 +6,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SecaoDoAjuste from './SecaoDoAjuste.vue';
 import SituacaoDoSalvar from './SituacaoDoSalvar.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 import { useSalvarComDesfazer } from './useSalvarComDesfazer';
 import {
   PACE_MIN,
@@ -25,6 +26,8 @@ const valor = ref(props.ritmo || PACE_RECOMMENDED);
 const salvo = ref(valor.value);
 // O ritmo raramente muda: à vista, o valor numa frase; o controle abre em Mudar.
 const mudando = ref(false);
+// Quem só pode ver lê o ritmo na frase; o "Mudar" e o "muda na hora" não aparecem.
+const soPodeVer = useSoPodeVerOCanal();
 const { situacao, anterior, mudar, tentar, desfazer } = useSalvarComDesfazer(
   async novo => {
     const ok = await props.salvar({ rate_limit_per_minute: novo });
@@ -100,13 +103,18 @@ const campanha = computed(() =>
   <SecaoDoAjuste
     data-ritmo
     :titulo="t('CANAL_24H.RITMO.TITULO')"
-    :apoio="t('CANAL_24H.RITMO.APOIO')"
+    :apoio="
+      soPodeVer
+        ? t('CANAL_24H.RITMO.APOIO')
+        : `${t('CANAL_24H.RITMO.APOIO')} ${t('CANAL_24H.RITMO.APOIO_MUDAR')}`
+    "
   >
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span data-ritmo-resumo class="text-base text-n-slate-12">
         {{ t('CANAL_24H.RITMO.RESUMO', { n: salvo }) }}
       </span>
       <button
+        v-if="!soPodeVer"
         type="button"
         data-mudar-ritmo
         class="px-0 text-sm font-semibold min-h-11 text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"

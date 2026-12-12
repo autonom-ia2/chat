@@ -17,6 +17,7 @@ import SituacaoDoSalvar from '../../canal/partes/depois24/SituacaoDoSalvar.vue';
 import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
+import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -104,6 +105,8 @@ const pedir = async () => {
 };
 
 const confirmandoDesligar = ref(false);
+// Quem só pode ver não lê "pode mudar o texto": a frase de ação some.
+const soPodeVer = useSoPodeVerOCanal();
 // Régua de 11/12: na frente, o estado e a chave; as que chegam, gravar, escrever e o pedido de permissão ficam em
 // "Ajustar ligações", recolhidos.
 const ajustesAbertos = ref(false);
@@ -302,7 +305,6 @@ const resumoDosAjustes = computed(() => {
         :titulo="tl('RECUSOU_TITULO')"
         :texto="tl('RECUSOU_SEM_MOTIVO')"
       >
-        <p class="m-0 text-sm text-n-slate-12">{{ tl('RECUSOU_PROXIMO') }}</p>
         <template #acoes>
           <BotaoDaJornada
             data-pedir-de-novo
@@ -324,7 +326,8 @@ const resumoDosAjustes = computed(() => {
         data-meta-nao-pediu
         tom="ambar"
         alerta
-        :titulo="tl('NAO_PEDIU')"
+        :titulo="tl('NAO_PEDIU_TITULO')"
+        :texto="tl('NAO_PEDIU')"
       >
         <template #acoes>
           <BotaoDaJornada
@@ -332,6 +335,13 @@ const resumoDosAjustes = computed(() => {
             icone="i-lucide-refresh-cw"
             :rotulo="tl('PEDIR_DE_NOVO')"
             @click="pedir"
+          />
+          <PedirAjudaAEquipe
+            motivo="NAO_PEDIU"
+            prefixo="CANAL_LIGACOES.AJUDA"
+            :caixa="inbox"
+            oficial
+            discreto
           />
         </template>
       </AvisoDaJornada>
@@ -374,6 +384,7 @@ const resumoDosAjustes = computed(() => {
           v-model:aberto="ajustesAbertos"
           :controla="`meta-ajustes-${inbox.id}`"
           :titulo="tl('AJUSTAR')"
+          :titulo-so-ver="tl('COMO_ESTAO')"
           :resumo="resumoDosAjustes"
         />
         <div
@@ -468,11 +479,15 @@ const resumoDosAjustes = computed(() => {
               />
               <p class="m-0 text-sm text-n-slate-11">
                 {{ tl('PERMISSAO_AJUDA') }}
+                <template v-if="!soPodeVer">
+                  {{ tl('PERMISSAO_AJUDA_MUDAR') }}
+                </template>
               </p>
             </div>
             <SituacaoDoSalvar
               data-meta-permissao-situacao
               :situacao="situacaoDaPermissao"
+              :texto-do-erro="tl('PERMISSAO_NAO_SALVOU')"
               @tentar="salvarPermissao"
             />
           </SecaoDoAjuste>

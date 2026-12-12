@@ -282,7 +282,8 @@
       "MOTIVO_MOTOR_SEM_LIGACOES": "O servidor do WhatsApp desta caixa ainda não atende ligações. Quem resolve é a equipe da plataforma: fale com a gente em Ajuda. Se a equipe acabou de ativar, espere 5 minutos e abra esta aba de novo.",
       "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam no celular da empresa, como antes.",
       "MUSICA_TITULO": "Música de espera",
-      "MUSICA_TEXTO": "É o que o cliente ouve quando o atendente toca em Espera ou passa a ligação para um colega. Já vem uma pronta: trocar é opcional.",
+      "MUSICA_TEXTO": "É o que o cliente ouve quando o atendente toca em Espera ou passa a ligação para um colega.",
+      "MUSICA_TEXTO_MUDAR": "Já vem uma pronta: trocar é opcional.",
       "MUSICA_PADRAO": "Música padrão",
       "MUSICA_PADRAO_DETALHE": "Calma e sem voz. Repete enquanto o cliente espera.",
       "MUSICA_PROPRIA_DETALHE": "Enviada por vocês · {duracao}. Repete enquanto o cliente espera.",
@@ -320,7 +321,7 @@
         "TITULO": "Este número já atende ligações pelo canal {nome}",
         "TEXTO": "Um número atende ligações por um canal só.",
         "TROCAR": "Atender por este canal",
-        "TROCAR_TEXTO": "Ao tocar abaixo, o canal {nome} para de atender ligações e este passa a atender. As conversas dele não mudam.",
+        "TROCAR_TEXTO": "Ao tocar abaixo, as ligações passam a tocar neste canal e param no outro. As conversas do outro não mudam.",
         "SEM_PERMISSAO": "Quem gerencia o canal {nome} pode trocar: peça a um administrador."
       },
       "NOVA": {
@@ -339,8 +340,8 @@
         "AJUSTAR_RESUMO": "Até {n} ligações da equipe por dia · música de espera",
         "AJUSTAR_RESUMO_SEM_LIMITE": "Sem limite por dia · música de espera",
         "ESTADO_LIGADO": "Pronto: toca aqui e no celular. Quem atender primeiro fica com a ligação.",
-        "PAUSADO_ESTADO": "Paradas enquanto a resposta pelo celular está desligada.",
-        "SO_VER": "Só o administrador da conta muda esta chave. Se precisar, peça a ele."
+        "PAUSADO_ESTADO": "Paradas enquanto o celular está pausado.",
+        "SO_VER": "Só quem administra a conta muda esta chave. Se precisar, peça a essa pessoa."
       },
       "AJUDA": {
         "ASSUNTO": "Ajuda com as ligações pelo painel na conta {conta}",
