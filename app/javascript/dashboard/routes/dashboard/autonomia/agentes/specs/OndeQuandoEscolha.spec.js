@@ -157,6 +157,41 @@ describe('OndeQuandoEscolha', () => {
     wrapper.unmount();
   });
 
+  it('focuses the first inbox that appeared, even with the chosen one in the middle', async () => {
+    const wrapper = montar({
+      canais: [
+        {
+          inbox_id: 30,
+          name: 'Zap',
+          channel_type: 'Channel::Whatsapp',
+          occupied_by: null,
+        },
+        {
+          inbox_id: 31,
+          name: 'Site',
+          channel_type: 'Channel::WebWidget',
+          occupied_by: null,
+        },
+        {
+          inbox_id: 32,
+          name: 'E-mail',
+          channel_type: 'Channel::Email',
+          occupied_by: null,
+        },
+      ],
+      onde: 32,
+    });
+    await wrapper.get('[data-ver-todos]').trigger('click');
+    const onde = opcoes(wrapper, ONDE);
+    expect(onde.map(o => o.text())).toEqual([
+      expect.stringContaining('Zap'),
+      expect.stringContaining('Site'),
+      expect.stringContaining('E-mail'),
+    ]);
+    expect(document.activeElement).toBe(onde[1].element);
+    wrapper.unmount();
+  });
+
   it('shows the whole list when there is no free WhatsApp', () => {
     const wrapper = montar();
     expect(opcoes(wrapper, ONDE)).toHaveLength(4);

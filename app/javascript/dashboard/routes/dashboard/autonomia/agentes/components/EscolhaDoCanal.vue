@@ -23,11 +23,13 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'verTodos']);
 const lista = ref(null);
+// O foco vai para a primeira caixa que apareceu (a marcada pode estar no meio da lista inteira).
 const mostrarTodos = async () => {
-  const antes = props.opcoes.length;
+  const antes = new Set(props.opcoes.map(opcao => opcao.valor));
   emit('verTodos');
   await nextTick();
-  lista.value?.querySelectorAll('[role="radio"]')[antes]?.focus();
+  const indice = props.opcoes.findIndex(opcao => !antes.has(opcao.valor));
+  lista.value?.querySelectorAll('[role="radio"]')[indice]?.focus();
 };
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.ONDE_QUANDO';
