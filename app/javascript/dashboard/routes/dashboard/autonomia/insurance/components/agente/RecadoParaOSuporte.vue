@@ -77,7 +77,7 @@ const copiar = async () => {
       rows="6"
       :aria-label="t(`${NS}.RECADO.TITULO`)"
       :value="recado"
-      class="w-full px-3 py-2 m-0 text-sm border-0 outline-none resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak focus-visible:ring-2 focus-visible:ring-n-blue-9"
+      class="w-full px-3 py-2 m-0 text-sm border-0 outline-none resize-none min-h-32 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak focus-visible:ring-2 focus-visible:ring-n-blue-9"
     />
     <div class="flex flex-wrap items-center gap-3">
       <AgenteBotao
