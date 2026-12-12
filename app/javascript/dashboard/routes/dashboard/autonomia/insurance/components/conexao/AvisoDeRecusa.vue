@@ -64,7 +64,10 @@ const passos = computed(() =>
         t(`${NS}.ARRUMAR_2`),
         ...(conferidaDepois.value ? [] : [t(`${NS}.ARRUMAR_3`)]),
       ]
-    : [t(`${NS}.ARRUMAR_SO_VE_1`), t(`${NS}.ARRUMAR_SO_VE_2`)]
+    : [
+        t(`${NS}.ARRUMAR_SO_VE_1`),
+        ...(conferidaDepois.value ? [] : [t(`${NS}.ARRUMAR_SO_VE_2`)]),
+      ]
 );
 </script>
 

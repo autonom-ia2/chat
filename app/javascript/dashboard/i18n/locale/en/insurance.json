@@ -381,9 +381,7 @@
           "TEXTO": "Takes about a minute and the screen changes on its own. You can leave this screen.",
           "TEXTO_COTANDO": "Takes about a minute and the screen changes on its own. {agente} keeps quoting meanwhile."
         },
-        "NAO_COTA": "{agente} doesn't quote",
         "SEGURADORAS": "{n} insurer | {n} insurers",
-        "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
         "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date."
       },
       "CONEXAO": {

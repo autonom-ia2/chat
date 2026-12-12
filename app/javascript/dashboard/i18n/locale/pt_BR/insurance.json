@@ -381,9 +381,7 @@
           "TEXTO": "Leva cerca de um minuto e a tela muda sozinha. Pode sair desta tela.",
           "TEXTO_COTANDO": "Leva cerca de um minuto e a tela muda sozinha. {agente} continua cotando enquanto isso."
         },
-        "NAO_COTA": "{agente} não cota",
         "SEGURADORAS": "{n} seguradora | {n} seguradoras",
-        "SEGURADORAS_NO_AGGILIZADOR": "{n} seguradora no Aggilizador | {n} seguradoras no Aggilizador",
         "RODAPE": "Mudou algo no Aggilizador, como uma seguradora nova? Toque em Conferir agora para a lista ficar em dia."
       },
       "CONEXAO": {

@@ -580,7 +580,10 @@ const CAMPO = CLASSE_DO_CAMPO;
         </p>
       </div>
 
-      <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
+      <ul
+        v-if="produtosEmOrdem.length"
+        class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3"
+      >
         <ProdutoDaConexao
           v-for="produto in produtosEmOrdem"
           :key="produto.product"

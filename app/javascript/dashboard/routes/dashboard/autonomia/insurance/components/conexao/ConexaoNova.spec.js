@@ -167,11 +167,6 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
 
     const produtos = wrapper.findAll('[data-produto]');
     expect(produtos).toHaveLength(3);
-    expect(produtos.map(p => p.attributes('data-cota'))).toEqual([
-      'sim',
-      'sim',
-      'sim',
-    ]);
     expect(produtos.some(p => p.text().includes('Vida'))).toBe(false);
     // O "não cota" vem explicado: o que acontece se o cliente pedir.
     expect(wrapper.get('[data-outros-produtos]').text()).toBe(

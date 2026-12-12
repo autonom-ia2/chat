@@ -2,11 +2,10 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCanManage } from 'dashboard/composables/useCanManage';
-import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
 
-// #3703 PR 4 — um produto em "O que a corretora tem no Aggilizador". Nos que o agente cota (ou em todos, sem agente),
-// diz quantas seguradoras cotam, quem não aceitou o acesso da corretora e o que conferir quando nenhuma cota.
+// #3703 PR 4 — um produto em "O que a corretora tem no Aggilizador": só os que o agente cota (ou todos, sem agente;
+// o resto vira uma linha no CorpoDaConexao). Diz quantas seguradoras cotam, quem não aceitou o acesso da corretora e o que conferir quando nenhuma cota.
 const props = defineProps({
   produto: { type: Object, required: true },
   rotulo: { type: String, required: true },
@@ -15,14 +14,8 @@ const props = defineProps({
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
-const { agente, agenteCota } = useConexaoDaCotacao();
-const { temAgente, recusadasDo, cotamDe, alertaDo, recusaNoTopo } =
-  useAlertasDaConexao();
+const { recusadasDo, cotamDe, alertaDo, recusaNoTopo } = useAlertasDaConexao();
 
-const nome = computed(
-  () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
-);
-const naoCota = computed(() => temAgente.value && !agenteCota(props.produto));
 const alerta = computed(() => alertaDo(props.produto));
 const recusadas = computed(() =>
   recusadasDo(props.produto).map(seg => seg.nome)
@@ -49,13 +42,6 @@ const selo = computed(() => {
 const contagem = computed(() => {
   const { seguradoras } = props.produto;
   const cotam = cotamDe(props.produto);
-  if (naoCota.value) {
-    return t(
-      `${NS}.PRODUTOS.SEGURADORAS_NO_AGGILIZADOR`,
-      { n: seguradoras },
-      seguradoras
-    );
-  }
   if (cotam > 0 && cotam < seguradoras) {
     return t(
       `${NS}.ALERTA.PRODUTO.COTAM_DE`,
@@ -71,27 +57,16 @@ const contagem = computed(() => {
 <template>
   <li
     data-produto
-    :data-cota="naoCota ? 'nao' : 'sim'"
     :data-alerta="alerta || undefined"
-    class="flex flex-col gap-1 p-4 rounded-xl ring-1 ring-inset"
-    :class="[
-      naoCota ? 'bg-n-alpha-1' : 'bg-n-solid-1',
-      alerta ? 'ring-n-amber-6' : 'ring-n-weak dark:ring-n-slate-6',
-    ]"
+    class="flex flex-col gap-1 p-4 rounded-xl ring-1 ring-inset bg-n-solid-1"
+    :class="alerta ? 'ring-n-amber-6' : 'ring-n-weak dark:ring-n-slate-6'"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="text-base font-semibold text-n-slate-12">
         {{ rotulo }}
       </span>
       <span
-        v-if="naoCota"
-        data-nao-cota
-        class="px-2 py-0.5 text-xs font-medium rounded-full bg-n-alpha-2 text-n-slate-11"
-      >
-        {{ t(`${NS}.PRODUTOS.NAO_COTA`, { agente: nome }) }}
-      </span>
-      <span
-        v-else-if="alerta"
+        v-if="alerta"
         data-selo-alerta
         class="px-2 py-0.5 text-xs font-medium rounded-full bg-n-amber-3 text-n-amber-11"
       >
