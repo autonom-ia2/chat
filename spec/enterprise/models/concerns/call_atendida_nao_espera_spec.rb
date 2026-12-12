@@ -33,6 +33,28 @@ RSpec.describe Concerns::CallAtendidaNaoEspera do
     expect(conversation.reload.waiting_since).to be_nil
   end
 
+  it 'o encerramento recarrega a ligação antes do commit (o resumo): a espera acaba mesmo assim' do
+    call = pela_agente(ligacao)
+
+    call.transaction do
+      call.update!(status: 'completed', duration_seconds: 90)
+      call.reload
+    end
+
+    expect(conversation.reload.waiting_since).to be_nil
+  end
+
+  it 'a mensagem do cliente depois da ligação abre uma espera que a ligação já encerrada não apaga' do
+    call = pela_agente(ligacao)
+    call.update!(status: 'completed', duration_seconds: 90, meta: call.meta.merge('ended_at' => 1.minute.ago.to_i))
+    depois = Time.current.change(usec: 0)
+    conversation.update!(waiting_since: depois)
+
+    call.update!(meta: call.meta.merge('gravacao' => 'pronta'))
+
+    expect(conversation.reload.waiting_since).to eq(depois)
+  end
+
   it 'a agente marca a ligação em curso, mas o áudio não abre: a espera continua' do
     pela_agente(ligacao).update!(status: 'no_answer')
 
