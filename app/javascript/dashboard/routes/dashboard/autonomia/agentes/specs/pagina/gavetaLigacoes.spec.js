@@ -82,8 +82,8 @@ describe('GavetaLigacoes (#3530)', () => {
               PAGINA: {
                 LIGACOES: {
                   GAVETA: {
-                    SAUDACAO_PADRAO: '{nome}, de {empresa}',
-                    SAUDACAO_CONTRATADO: '{empresa}, {nome} falando',
+                    SAUDACAO_PADRAO: '{empresa}, {nome} falando',
+                    SAUDACAO_ANTIGA: '{nome}, de {empresa}',
                   },
                 },
               },
@@ -106,7 +106,7 @@ describe('GavetaLigacoes (#3530)', () => {
         .find('[data-saudacao]')
         .attributes('placeholder');
 
-    expect(sugerida({ id: 7 })).toBe('Bia, de Vendas Centro');
+    expect(sugerida({ id: 7 })).toBe('Vendas Centro, Bia falando');
     expect(
       sugerida({ id: 8, contratado: { nome_corretora: 'Corretora Exemplo' } })
     ).toBe('Corretora Exemplo, Bia falando');
@@ -124,8 +124,8 @@ describe('GavetaLigacoes (#3530)', () => {
               PAGINA: {
                 LIGACOES: {
                   GAVETA: {
-                    SAUDACAO_PADRAO: '{nome}, de {empresa}',
-                    SAUDACAO_CONTRATADO: '{empresa}, {nome} falando',
+                    SAUDACAO_PADRAO: '{empresa}, {nome} falando',
+                    SAUDACAO_ANTIGA: '{nome}, de {empresa}',
                     SAUDACAO_SEM_EMPRESA: '{nome}.',
                     SEM_CORRETORA: 'Sem corretora: {acao}',
                     SEM_CORRETORA_ACAO: 'escrever',
@@ -170,8 +170,12 @@ describe('GavetaLigacoes (#3530)', () => {
     expect(saudacao({ id: 9, contratado: {} }, 'Bia, de Vendas Centro')).toBe(
       'Bia.'
     );
+    // O agente comum também: a sugestão antiga vira o padrão; o texto dele, não.
     expect(saudacao({ id: 7 }, 'Bia, de Vendas Centro')).toBe(
-      'Bia, de Vendas Centro'
+      'Vendas Centro, Bia falando'
+    );
+    expect(saudacao({ id: 7 }, 'Oi, sou a Bia da Vendas Centro')).toBe(
+      'Oi, sou a Bia da Vendas Centro'
     );
   });
 
