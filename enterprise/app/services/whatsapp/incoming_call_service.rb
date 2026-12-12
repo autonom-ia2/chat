@@ -208,11 +208,7 @@ class Whatsapp::IncomingCallService
   end
 
   def update_conversation(call)
-    call.conversation.update!(
-      additional_attributes: (call.conversation.additional_attributes || {}).merge(
-        'call_status' => call.display_status, 'call_direction' => call.direction_label
-      )
-    )
+    call.conversation.mesclar_atributos!('call_status' => call.display_status, 'call_direction' => call.direction_label)
   end
 
   # Ring the assignee if any, else online inbox agents, else fall back to the

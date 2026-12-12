@@ -11,8 +11,7 @@ module Waha::Ligacoes::Saida
       next false unless call.status == 'ringing'
 
       call.update!(status: EM_CURSO, started_at: inicio(evento))
-      conversa = call.conversation
-      conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => call.display_status))
+      call.conversation.mesclar_atributos!('call_status' => call.display_status)
       true
     end
     return unless atendida

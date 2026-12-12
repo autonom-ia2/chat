@@ -70,6 +70,29 @@ RSpec.describe Waha::Ligacoes::Leitura do
     end
   end
 
+  describe 'a ligação da API oficial (#3759)' do
+    def cartao(minuto:, status: 'completed')
+      linha = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming,
+                               content: 'WhatsApp Call', content_type: :voice_call, sender: contact, created_at: inicio + minuto.minutes)
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :whatsapp, message: linha,
+                    direction: :incoming, status: status, accepted_by_agent: marina, started_at: linha.created_at,
+                    duration_seconds: 185, meta: pronto('Cotar o seguro', 'Enviar a proposta'))
+      linha
+    end
+
+    it 'o cartão sai como fala do cliente e entra como ligação; o que ainda toca, não entra' do
+      oi = mensagem('Oi', minuto: 0)
+      atendida = cartao(minuto: 5)
+      cartao(minuto: 8, status: 'ringing')
+
+      lista = described_class.mensagens_com_ligacoes(conversation, da_transcricao)
+
+      expect(lista).to eq([oi, atendida])
+      expect(described_class.linhas_de_texto(atendida).first).not_to include('WhatsApp Call')
+      expect(described_class.linhas_de_texto(atendida).join("\n")).to include('Cotar o seguro')
+    end
+  end
+
   describe '.linhas_de_texto' do
     it 'com resumo: quem atendeu, a duração, o que o cliente quis e o combinado' do
       atendida = linha('Ligação atendida por Marina', minuto: 0, resumo: { 'duracao' => 185 })
@@ -80,6 +103,16 @@ RSpec.describe Waha::Ligacoes::Leitura do
                                                                        'O cliente quis: Cotar seguro auto.',
                                                                        'Ficou combinado: Enviar a proposta amanhã.'
                                                                      ])
+    end
+
+    it 'a ligação feita pela equipe: o motivo de ter ligado, no lugar do que o cliente quis (#3748)' do
+      feita = linha('Ligação feita por Marina', minuto: 0, resumo: { 'duracao' => 65 })
+      ligacao(feita, direction: :outgoing, meta: { 'resumo' => pronto('Confirmar o horário da visita.', '')['resumo'].merge('motivo' => true) })
+
+      expect(described_class.linhas_de_texto(feita.reload)).to eq([
+                                                                    'Ligação feita por Marina · 1 min',
+                                                                    'Motivo da ligação: Confirmar o horário da visita.'
+                                                                  ])
     end
 
     it 'sem resumo: as últimas falas, das mais antigas para as mais novas, só as últimas' do

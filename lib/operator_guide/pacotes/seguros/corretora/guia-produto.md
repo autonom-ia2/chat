@@ -1644,6 +1644,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gotchas: `settings_inboxes_page_channel` precisa do `sub_page` correto; WhatsApp API nesta fork e o conector WAHA, nao a campanha WhatsApp API; Instagram fica desabilitado se o app id nao estiver configurado; email via Google/Microsoft pode exigir credenciais OAuth; o passo de agentes usa `settings_inboxes_add_agents` e o final usa `settings_inbox_finish`.
 - nav_target: `settings_inbox_new`
 
+### Trocar o segredo da chave da Microsoft antes de vencer
+- intent: A chave da Microsoft vai vencer, o que eu faço?; Como troco o segredo do Azure?; O aviso disse que a chave do e-mail vence, como renovo?; Meu e-mail da Microsoft parou e o motivo é a chave
+- onde_fica: No menu novo: Configurações > Canais de atendimento > Novo canal > E-mail > Microsoft > Editar credenciais (isso nao cria caixa nova). No menu antigo: Configuracoes > Caixas de entrada > Nova caixa > E-mail > Microsoft > Editar credenciais
+- rota: `settings_inbox_new` - `/app/accounts/:accountId/settings/inboxes/new`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_manage`
+- perfil: `administrator` ou funcao personalizada com `integration_manage` troca a chave e recebe o aviso de vencimento. `agent` nao troca; diga para pedir a quem administra a conta.
+- pre_requisitos: acesso ao portal do Azure (Microsoft Entra) da empresa, no aplicativo que a conta usa para o e-mail.
+- passos: 0. Se nao foi voce quem criou o aplicativo na Microsoft, mande este passo a passo para quem criou; 1. No portal do Azure, abra Registros de aplicativo e o aplicativo da conta; 2. Em Certificados e segredos, toque em Novo segredo do cliente, escolha 730 dias (24 meses) e copie o Valor na hora (ele some depois); 3. No painel, abra Novo canal > E-mail > Microsoft e toque em Editar credenciais; 4. Cole o Valor em Segredo do cliente, em Quando este segredo vence?, escolha o mesmo prazo do Azure (24 meses, se seguiu o passo 2) e toque em Salvar e continuar; 5. Pronto: a tela mostra a data em que o segredo novo vence. Nao precisa tocar em Entrar com a Microsoft: as caixas de e-mail que ja existem continuam funcionando.
+- gotchas: o painel avisa 30 e 7 dias antes de vencer, pelo Guia e, perto do fim, no sino; com "Nao sei", o painel conta 6 meses (o prazo que o Azure sugere) e avisa que o segredo pode vencer, pedindo para conferir no Azure; quem tem acesso as caixas mas nao as integracoes ve na tela a quem pedir; o segredo antigo pode ser apagado no Azure depois que o novo estiver salvo; o ID do aplicativo e o ID do diretorio nao mudam.
+- nav_target: `settings_inbox_new`
+
 ### Usar o proprio Guia da Plataforma
 - intent: O que o Guia faz?; Voce consegue me levar para uma tela?; O Guia pode configurar por mim?; Como pergunto onde fica uma funcao?; Onde vejo minhas conversas anteriores com o Guia?; Como apago uma conversa com o Guia?
 - onde_fica: Barra lateral > botao Pergunte ao Guia, no pe da barra, acima da foto do perfil (com a barra recolhida, so o icone de interrogacao); no celular, bolinha azul no canto inferior direito; quando habilitado

@@ -107,7 +107,12 @@ const naConversa = computed(() => ({
           class="min-w-0 flex-1 max-w-prose text-n-slate-12"
           data-resumo-na-linha
         >
-          <b class="font-medium">{{ t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS') }}</b>
+          <!-- #3748 (B2): na ligação feita pela empresa, o resumo diz o motivo de ter ligado. -->
+          <b class="font-medium">{{
+            linha.motivo
+              ? t('LIGACAO_NO_PAINEL.GRAVACAO.MOTIVO')
+              : t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS')
+          }}</b>
           {{ linha.quis }}
           <template v-if="linha.combinado">
             <span aria-hidden="true" class="before:content-['·']" />

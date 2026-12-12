@@ -178,6 +178,27 @@ describe('useLigacoesDoAgente', () => {
     );
     expect(estadoDasLigacoes({ ...ligacoes, pronta: true })).toBe('ligado');
   });
+
+  it('#3759: a porta oficial fora do ar: diz que toca para a equipe, só na caixa da API oficial', () => {
+    const regra = { ...REGRA_PADRAO };
+    const oficial = { ...canal, oficial: true };
+    const ligacoes = {
+      canal: oficial,
+      regra,
+      chave_propria: true,
+      porta_fora: true,
+    };
+
+    expect(estadoDasLigacoes(ligacoes)).toBe('porta_fora');
+    expect(estadoDasLigacoes({ ...ligacoes, porta_fora: false })).toBe(
+      'ligado'
+    );
+    expect(estadoDasLigacoes({ ...ligacoes, canal })).toBe('ligado');
+    // O que a pessoa resolve vem antes.
+    expect(estadoDasLigacoes({ ...ligacoes, chave_propria: false })).toBe(
+      'sem_chave'
+    );
+  });
 });
 
 describe('useCaminhosDasLigacoes · resolverAChave (#3530, o mesmo caminho da gravação #3508)', () => {

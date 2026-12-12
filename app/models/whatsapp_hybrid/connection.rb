@@ -87,6 +87,12 @@ class WhatsappHybrid::Connection < ApplicationRecord
     novo == 'failed' || (novo == 'connecting' && !reiniciando?)
   end
 
+  # Sinal rápido de IP ruim para a saúde do proxy (#1516): estava conectada e caiu. Aparelho desvinculado (QR) e pausa
+  # (#1487) não contam, nem o reinício que nós pedimos (queda?).
+  def queda_do_proxy?(estava_conectada, novo)
+    estava_conectada && !paused? && queda?(novo)
+  end
+
   # Pronta para o roteador escolher o transporte Web.
   def routable?
     routable_when_connected? && status == 'connected'

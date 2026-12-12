@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import { describe, it, expect, vi } from 'vitest';
 
 // Stub the network/config layer so onMounted resolves to an unconfigured app and
@@ -28,6 +29,8 @@ vi.mock('dashboard/api/channel/googleClient', () => ({
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 import EmailOauthAppAPI from 'dashboard/api/channel/emailOauthApp';
+import MicrosoftClient from 'dashboard/api/channel/microsoftClient';
+import { useAlert } from 'dashboard/composables';
 import OAuthChannel from './OAuthChannel.vue';
 import { withFullI18n } from 'test-i18n';
 
@@ -156,5 +159,173 @@ describe('OAuthChannel onboarding redesign', () => {
     expect(wrapper.find('input').exists()).toBe(false);
     // Guide stays visible in the authorize state too.
     expect(wrapper.find('aside').exists()).toBe(true);
+  });
+});
+
+// D11 (#3793): a validade do segredo da Microsoft vai junto com a chave, para o lembrete de 30 e 7 dias.
+describe('OAuthChannel secret expiry', () => {
+  const ChoiceSelectStub = {
+    name: 'ChoiceSelect',
+    props: ['modelValue', 'options', 'invalid'],
+    emits: ['update:modelValue'],
+    template: '<div class="choice-select-stub" />',
+  };
+
+  const montarComEscolha = provider =>
+    mount(OAuthChannel, {
+      props: {
+        provider,
+        title: 'Connect',
+        description: 'desc',
+        submitButtonText: 'Sign in',
+        errorMessage: 'error',
+      },
+      global: {
+        stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub, RouterLink: true },
+        plugins: [
+          createStore({
+            getters: {
+              'agents/getAgents': () => [
+                { role: 'administrator', name: 'Ana Admin' },
+              ],
+            },
+            actions: { 'agents/get': () => {} },
+          }),
+        ],
+      },
+    });
+
+  const preencher = async wrapper => {
+    const [id, segredo] = wrapper.findAll('input:not([readonly])');
+    await id.setValue('abc');
+    await segredo.setValue('s3gr3d0');
+  };
+
+  it('asks how long the Microsoft secret lasts before saving and sends the expiry date', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await preencher(wrapper);
+
+    await wrapper.find('form').trigger('submit');
+    expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
+
+    const escolha = wrapper.findComponent(ChoiceSelectStub);
+    expect(escolha.props('options').map(o => o.value)).toEqual([
+      '6',
+      '12',
+      '18',
+      '24',
+      '3',
+      'nao_sei',
+    ]);
+    expect(wrapper.text()).toContain('Just choose when the secret expires.');
+    expect(escolha.props('invalid')).toBe(false);
+    await escolha.element.parentElement.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true })
+    );
+    await wrapper.vm.$nextTick();
+    expect(escolha.props('invalid')).toBe(true);
+    await escolha.vm.$emit('update:modelValue', '24');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    const esperado = new Date();
+    esperado.setMonth(esperado.getMonth() + 24);
+    const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
+    expect(dados.segredoVenceEstimado).toBe(false);
+    expect(wrapper.text()).toContain('Secret saved. It expires on');
+    expect(dados.segredoVenceEm).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dados.segredoVenceEm.slice(0, 7)).toBe(
+      `${esperado.getFullYear()}-${String(esperado.getMonth() + 1).padStart(2, '0')}`
+    );
+  });
+
+  it('saves an estimated 6-month date when the person does not know', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await preencher(wrapper);
+
+    await wrapper
+      .findComponent(ChoiceSelectStub)
+      .vm.$emit('update:modelValue', 'nao_sei');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    const esperado = new Date();
+    esperado.setMonth(esperado.getMonth() + 6);
+    const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
+    expect(dados.segredoVenceEstimado).toBe(true);
+    expect(dados.segredoVenceEm.slice(0, 7)).toBe(
+      `${esperado.getFullYear()}-${String(esperado.getMonth() + 1).padStart(2, '0')}`
+    );
+  });
+
+  it('does not ask for an expiry for Google', async () => {
+    EmailOauthAppAPI.update.mockClear();
+    EmailOauthAppAPI.update.mockResolvedValueOnce({});
+    const wrapper = montarComEscolha('google');
+    await flushPromises();
+    await preencher(wrapper);
+
+    expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(EmailOauthAppAPI.update.mock.calls[0][1].segredoVenceEm).toBe(
+      undefined
+    );
+  });
+
+  it('tells who to ask when the person cannot manage integrations', async () => {
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      'Only whoever manages the account integrations adds or changes'
+    );
+    expect(wrapper.text()).toContain(
+      'Ask Ana Admin: they open this same screen'
+    );
+    expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
+  });
+
+  it('says who to ask, on the screen, when the secret is missing and the person cannot add it', async () => {
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    MicrosoftClient.generateAuthorization.mockRejectedValueOnce({
+      response: { status: 422, data: { error: 'sem_chave_da_conta' } },
+    });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'The secret from Microsoft is still missing. Ask Ana Admin.'
+    );
+  });
+
+  it('swaps the missing-secret note for the generic error when a later try fails for another reason', async () => {
+    useAlert.mockClear();
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    MicrosoftClient.generateAuthorization
+      .mockRejectedValueOnce({
+        response: { status: 422, data: { error: 'sem_chave_da_conta' } },
+      })
+      .mockRejectedValueOnce({ response: { status: 500 } });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(useAlert).toHaveBeenCalled();
   });
 });

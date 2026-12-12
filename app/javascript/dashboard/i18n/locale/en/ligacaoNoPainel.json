@@ -327,8 +327,8 @@
       "DICA_LIGAR": "To call, tap Call in the conversation or on the contact's page.",
       "LIMITE_SALVO": "Saved.",
       "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again.",
-      "MOTIVO_HIBRIDO_PAUSADO": "This number's phone is turned off here. Turn on Reply through the connected phone, above, for calls to ring in the panel.",
-      "MOTIVO_HIBRIDO_DESCONECTADO": "This number's phone disconnected. Connect it again, above, for calls to ring in the panel.",
+      "MOTIVO_HIBRIDO_PAUSADO": "This number's phone is paused here. Turn on Reply through the phone, just above, to use calls in the dashboard again.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "This number's phone disconnected. Connect it again, just above, to use calls in the dashboard again.",
       "OUTRA_CAIXA": {
         "TITULO": "This number already answers calls through the channel {nome}",
         "TEXTO": "A number answers calls through one channel only.",
@@ -337,17 +337,17 @@
         "SEM_PERMISSAO": "Whoever manages the channel {nome} can switch it: ask an administrator."
       },
       "NOVA": {
-        "TITULO_HIBRIDO": "Answer calls in the dashboard",
+        "TITULO_HIBRIDO": "Calls in the dashboard",
         "CHAVE_TEXTO": "When the customer calls on WhatsApp, it rings here on the computer. Answer with a headset and microphone.",
         "LIMITE_TITULO": "Calls the team makes per day",
         "LIMITE_TEXTO": "Counts only the calls the team makes to customers. A number that calls too much can be blocked by WhatsApp.",
         "PENDENTE_TITULO": "Calls are not ready in this channel yet",
         "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "We still need to turn on full WhatsApp for this account. Our team handles it: tap below and ask.",
         "MOTIVO_MOTOR_SEM_LIGACOES": "This channel's WhatsApp does not answer calls yet. Our team handles it: tap below and ask. If the team just turned it on, wait 5 minutes and open this screen again.",
-        "RELIGAR": "Turn the phone back on",
-        "DESCONECTADO_TITULO": "Calls are stopped because the phone disconnected",
-        "DESCONECTADO_TEXTO": "Connect the phone again, just above, and the next call rings in the dashboard.",
-        "ENQUANTO_ISSO": "Meanwhile, calls ring only on the number's phone.",
+        "RELIGAR": "Use the phone again",
+        "DESCONECTADO_TITULO": "Calls in the dashboard stopped because the phone disconnected",
+        "DESCONECTADO_TEXTO": "Connect the phone again, just above, and calls in the dashboard come back.",
+        "ENQUANTO_ISSO": "Meanwhile, customer calls ring only on the business phone.",
         "AJUSTAR": "Adjust calls",
         "AJUSTAR_RESUMO": "Up to {n} team calls per day · hold music",
         "AJUSTAR_RESUMO_SEM_LIMITE": "No daily limit · hold music",
@@ -355,11 +355,25 @@
         "PAUSADO_ESTADO": "Stopped while the phone is paused.",
         "SO_VER": "Only the account administrator changes this switch. If you need it, ask them."
       },
+      "HIBRIDO": {
+        "DESLIGADA_LIGA": "Call the customer from here, with a headset and microphone.",
+        "LIGADA_LIGA": "Done. To call, open the customer's conversation and tap Call.",
+        "DESLIGADA": "Answer here the calls the customer makes from a computer.",
+        "LIGADA": "Done. When the customer calls from a computer, it rings here.",
+        "AVISO_TITULO": "When the customer calls from their phone, it rings only on the business phone",
+        "AVISO_TEXTO": "This is a WhatsApp rule: this number is also on WhatsApp Business on the business phone, and those calls go only there. If the customer calls from a computer, it rings here in the dashboard too.",
+        "CAMINHO": "For all calls to ring here, the number stops working in WhatsApp Business on the phone and stays only in the dashboard. Our team explains and does it with you, if you decide to.",
+        "CAMINHO_SO_VER": "For all calls to ring here, the number leaves WhatsApp Business on the phone. Whoever manages the account decides.",
+        "POR_QUE": "Why and how to change it",
+        "FALAR_COM_A_EQUIPE": "Talk to the team",
+        "DICA_PAINEL": "Keep the dashboard open on the computer: a call the customer makes from a computer rings in the open tab."
+      },
       "AJUDA": {
         "ASSUNTO": "Help with dashboard calls in account {conta}",
         "INTRO": "Hi! I need help to answer calls in the dashboard.",
         "MOTIVO": {
-          "PENDENTE": "calls are not ready in this channel yet"
+          "PENDENTE": "calls are not ready in this channel yet",
+          "TODAS_NO_PAINEL": "I want all customer calls to ring in the dashboard"
         }
       }
     },
@@ -382,6 +396,7 @@
       "PARCIAL_SEM_TEMPO": "The recording stopped before the end. The end of the call was not recorded.",
       "RESUMO_TITULO": "Summary by AI",
       "QUIS": "Asked for:",
+      "MOTIVO": "Reason for the call:",
       "COMBINADO": "Agreed:",
       "FAZENDO": "The summary is being made and shows up here on its own.",
       "NAO_DEU": "The summary could not be made this time.",

@@ -43,7 +43,23 @@ class Waha::Ligacoes::SemSilencio
     cortes.reduce(cortado) { |tempo, (inicio, fim)| tempo >= inicio ? tempo + (fim - inicio) : tempo }
   end
 
+  # O segundo da gravação (com fração) em que começa um trecho que a IA devolveu para este lado: o da primeira palavra
+  # dele (`words`, o tempo de cada palavra), porque o começo do trecho do whisper-1 vem em 0 mesmo com silêncio antes e as
+  # falas dos dois lados empatavam em "0:00". Se ainda cair num silêncio medido (a folga do corte), vai para o fim dele.
+  def inicio(trecho, palavras)
+    ponto = tempo(primeira_palavra(trecho, palavras))
+    silencio = @silencios.find { |de, ate| (de...ate).cover?(ponto) }
+    silencio ? silencio.last : ponto
+  end
+
   private
+
+  # O começo da primeira palavra que cai dentro do trecho; sem o tempo das palavras, o do próprio trecho.
+  def primeira_palavra(trecho, palavras)
+    dentro = trecho['start'].to_f...(trecho['end'] || Float::INFINITY).to_f
+    palavra = Array(palavras).find { |item| dentro.cover?(item['start'].to_f) }
+    (palavra || trecho)['start'].to_f
+  end
 
   def mono
     "pan=mono|c0=#{@canal}"

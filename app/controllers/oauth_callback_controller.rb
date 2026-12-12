@@ -1,4 +1,6 @@
 class OauthCallbackController < ApplicationController
+  include EmailOauthCallback
+
   # Tokens/códigos têm 32+ chars alfanuméricos — redige antes de logar.
   SENSITIVE_VALUE = /[A-Za-z0-9_.-]{32,}/
 
@@ -7,15 +9,16 @@ class OauthCallbackController < ApplicationController
     # /common) ou sem code: não há o que trocar por token. Antes isso caía no
     # rescue e virava redirect mudo para a home; agora loga e leva o admin de
     # volta às configurações de inbox com o código do erro.
+    return handle_admin_consent if admin_consent_sem_codigo?
     return handle_provider_error if params[:error].present? || oauth_code.blank?
+    # Pedido de outro navegador, vencido ou de antes do deploy: nada é trocado, e a pessoa entra de novo.
+    return redirect_to error_redirect_path('login_expirou') unless retorno_valido?
 
     @response = oauth_client.auth_code.get_token(oauth_code, token_exchange_params)
 
     handle_response
   rescue StandardError => e
-    ChatwootExceptionTracker.new(e).capture_exception
-    Rails.logger.error("[OauthCallback] #{provider_name} failed: #{e.class}: #{sanitize_for_log(e.message)}")
-    redirect_to error_redirect_path('token_exchange_failed')
+    falha_no_retorno(e)
   end
 
   # Provedores que precisam fixar o escopo de UM recurso na troca do code
@@ -40,15 +43,12 @@ class OauthCallbackController < ApplicationController
   # Erro visível: se o `state` resolve a conta, o admin volta pra tela de nova
   # inbox com o código do erro (o frontend mostra o alerta). Home ('/') fica
   # só para quando nem a conta é identificável.
-  def error_redirect_path(error_code)
-    acct = begin
-      account
-    rescue StandardError
-      nil
-    end
+  def error_redirect_path(error_code, caixa: nil)
+    acct = conta_ou_nada
     return '/' if acct.nil?
 
-    "/app/accounts/#{acct.id}/settings/inboxes/new?oauth_error=#{ERB::Util.url_encode(error_code.to_s.first(64))}"
+    caminho = "/app/accounts/#{acct.id}/settings/inboxes/new?oauth_error=#{ERB::Util.url_encode(error_code.to_s.first(64))}"
+    caixa ? "#{caminho}&caixa=#{caixa.to_i}" : caminho
   end
 
   def sanitize_for_log(value)
@@ -56,6 +56,10 @@ class OauthCallbackController < ApplicationController
   end
 
   def handle_response
+    # #3793: conferências antes de gravar qualquer coisa na caixa.
+    motivo = motivo_para_nao_gravar
+    return redirect_to error_redirect_path(motivo, caixa: caixa_do_motivo(motivo)) if motivo
+
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account.id) if return_to == 'onboarding'
@@ -68,7 +72,7 @@ class OauthCallbackController < ApplicationController
   end
 
   def find_or_create_inbox
-    channel_email = find_channel_by_email
+    channel_email = canal_reconectado || find_channel_by_email
     # we need this value to know where to redirect on sucessful processing of the callback
     channel_exists = channel_email.present?
 
@@ -164,6 +168,11 @@ class OauthCallbackController < ApplicationController
   # default purpose used by every other caller.
   def account_from_signed_id
     raise ActionController::BadRequest, 'Missing state variable' if params[:state].blank?
+
+    if estado['account_id'].present?
+      @return_to = estado['return_to']
+      return Account.find(estado['account_id'])
+    end
 
     if (account = GlobalID::Locator.locate_signed(params[:state], for: 'onboarding'))
       @return_to = 'onboarding'

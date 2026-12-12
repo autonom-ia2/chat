@@ -119,6 +119,31 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
         expect(canal).to include('id' => channel.inbox.id, 'recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true,
                                  'coexistencia' => false, 'teto_de_toques' => 3, 'pausado' => false, 'sem_porta' => false)
         expect(described_class.para(agent)['porta_oficial']).to be(true)
+        expect(described_class.para(agent)['porta_fora']).to be(false)
+      end
+
+      # #3759: a porta fora do ar: a linha diz que as ligações tocam para a equipe (a caixa continua recebendo).
+      it 'diz quando a porta está fora do ar' do
+        Whatsapp::Ligacoes::SaudeDaPorta.caiu!('timeout')
+
+        expect(described_class.para(agent.reload)).to include('porta_fora' => true)
+        expect(canal).to include('recebe_ligacao' => true)
+      ensure
+        Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE)
+      end
+
+      # #3759: a aba Ligações da caixa avisa com o nome da agente que atende ali, e só com a porta fora.
+      it 'a caixa diz o nome da agente que atende quando a porta está fora; sem agente que atenda, nada', :aggregate_failures do
+        agent.update!(config: agent.config.merge('calls' => { 'inbound' => true }))
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to be_nil
+
+        Whatsapp::Ligacoes::SaudeDaPorta.caiu!('timeout')
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to eq(agent.name)
+
+        agent.update!(config: agent.config.merge('calls' => { 'inbound' => false }))
+        expect(Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(channel.inbox)).to be_nil
+      ensure
+        Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE)
       end
 
       it 'não relê a conta a cada canal oficial: usa a da requisição' do
@@ -146,10 +171,11 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
                                  'sem_porta' => false)
       end
 
-      it 'sem as ligações liberadas na conta (channel_voice), a caixa oficial não tem a aba Ligações' do
+      # #3759: a porta só atende com a channel_voice, que vem junto com a flag da porta (features.yml `implies`).
+      it 'com a porta ligada e sem a channel_voice ligada à mão, a caixa oficial recebe do mesmo jeito' do
         account.disable_features!('channel_voice')
 
-        expect(canal).to include('recebe_ligacao' => false, 'whatsapp' => false, 'oficial' => false, 'sem_porta' => true)
+        expect(canal).to include('recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true, 'sem_porta' => false)
       end
 
       it 'sem a flag da porta, a caixa segue como hoje' do

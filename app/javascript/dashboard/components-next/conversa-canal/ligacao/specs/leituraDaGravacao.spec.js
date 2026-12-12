@@ -142,7 +142,12 @@ describe('página Ligações', () => {
       linhaDaGravacao(
         pronta({ estado: 'pronto', quis: 'Mudar o plano', combinado: 'Sexta' })
       )
-    ).toEqual({ tipo: 'pronto', quis: 'Mudar o plano', combinado: 'Sexta' });
+    ).toEqual({
+      tipo: 'pronto',
+      quis: 'Mudar o plano',
+      motivo: false,
+      combinado: 'Sexta',
+    });
     expect(
       linhaDaGravacao(chamada({ estado: 'nao_gravada', equipeAvisada: true }))
     ).toEqual({ tipo: 'nao_gravada', avisada: true });

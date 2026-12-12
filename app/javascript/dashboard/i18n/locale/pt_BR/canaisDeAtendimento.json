@@ -267,6 +267,8 @@
         "ROTULO": "Não deu para conectar o e-mail",
         "ENTRAR_DE_NOVO": "Entrar de novo",
         "PEDIR_AJUDA": "Pedir ajuda",
+        "VER_MEUS_CANAIS": "Ver meus canais",
+        "VER_A_CAIXA": "Ver a caixa deste e-mail",
         "CANCELADO": {
           "TITULO": "Você saiu antes de terminar",
           "TEXTO": "A entrada no e-mail não foi até o fim. Nada foi conectado. Entre de novo para terminar."
@@ -274,6 +276,11 @@
         "RECUSADO": {
           "TITULO": "O Google ou a Microsoft não deixou conectar",
           "TEXTO": "Nada foi conectado. Tentar de novo não resolve: a nossa equipe resolve para você."
+        },
+        "SO_O_ADMINISTRADOR": {
+          "TITULO": "Este e-mail já tem uma caixa na conta",
+          "TEXTO": "Nada foi mudado. Se ela parou de receber e-mails, peça a {quem} para entrar de novo nela. Tentar de novo daqui dá o mesmo aviso.",
+          "QUEM": "quem administra a conta"
         },
         "FALHOU": {
           "TITULO": "A conexão com o e-mail não terminou",
@@ -1150,7 +1157,7 @@
         "depois-de-24-horas": {
           "NOME": "Depois de 24 horas",
           "DESCRICAO": "Resposta pelo celular",
-          "DESCRICAO_COM_LIGACOES": "Resposta e ligações pelo celular"
+          "DESCRICAO_COM_LIGACOES": "Resposta pelo celular e ligações pelo painel"
         },
         "no-seu-site": {
           "NOME": "No seu site",

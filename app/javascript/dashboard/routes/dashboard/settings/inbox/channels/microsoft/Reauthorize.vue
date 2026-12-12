@@ -25,6 +25,7 @@ async function requestAuthorization() {
     isRequestingAuthorization.value = true;
     const response = await microsoftClient.generateAuthorization({
       email: props.inbox.email,
+      inbox_id: props.inbox.id,
     });
 
     const {

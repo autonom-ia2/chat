@@ -70,7 +70,7 @@ module Crm::Memoria::Origem
 
   # -> [autor_tipo, [ref_type, ref_id] | nil, regra]
   def autor_de(message)
-    return autor_da_atividade(message) if message.activity?
+    return autor_da_atividade(message) if linha_ou_atividade?(message)
     return ['cliente', ref(message), 'entrada'] if message.incoming?
     return ['sistema', nil, 'template'] if message.template?
 
@@ -81,6 +81,9 @@ module Crm::Memoria::Origem
     else ['desconhecido', ref(message), 'remetente_desconhecido']
     end
   end
+
+  # #3759: o cartão da ligação encerrada da API oficial é ligação, como a linha da WAHA, nunca mensagem do cliente.
+  def linha_ou_atividade?(message) = message.activity? || Crm::Ai::Ligacoes.linha?(message)
 
   def autor_da_atividade(message)
     Crm::Ai::Ligacoes.linha?(message) ? ['ligacao', nil, 'ligacao'] : ['sistema', nil, 'atividade']
@@ -143,7 +146,7 @@ module Crm::Memoria::Origem
   end
 
   def duplicata_de(message, hash)
-    return if message.private? || message.activity?
+    return if message.private? || Crm::Ai::Ligacoes.cartao?(message)
 
     mesmo_source_id(message) || mesmo_conteudo(message, hash)
   end
@@ -159,7 +162,7 @@ module Crm::Memoria::Origem
   # é dos dois lados: o "sim" repetido depois dela é resposta, não duplicata.
   def mesmo_conteudo(message, hash)
     anteriores(message).each do |anterior|
-      break if anterior.activity? || anterior.incoming? != message.incoming?
+      break if Crm::Ai::Ligacoes.cartao?(anterior) || anterior.incoming? != message.incoming?
       return anterior.id if conteudo_hash(anterior) == hash
     end
     nil

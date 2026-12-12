@@ -2059,6 +2059,12 @@
     "controller": "api/v1/accounts/email_campaigns/templates#show",
     "parametros": []
   },
+  "email_descoberta": {
+    "controller": "api/v1/accounts/email_descobertas#show",
+    "parametros": [
+      "email"
+    ]
+  },
   "email_oauth_apps/:provider": {
     "controller": "api/v1/accounts/email_oauth_apps#show",
     "parametros": []
