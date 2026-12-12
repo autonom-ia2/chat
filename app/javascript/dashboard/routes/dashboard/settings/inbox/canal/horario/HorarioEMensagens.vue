@@ -311,9 +311,13 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
             :pode-mudar="podeMudar"
             :salvar="salvar"
           >
-            <template #aviso>
+            <!-- O aviso de "ligar" manda tocar no botão do editor: cancelado o editor, a pesquisa ficou como estava e o
+            aviso sai junto. -->
+            <template #aviso="{ ligando }">
               <ErroAoSalvar
-                v-if="erroDaqui('pesquisa')"
+                v-if="
+                  erroDaqui('pesquisa') && (erro.tipo !== 'ligar' || ligando)
+                "
                 :caixa="inbox"
                 :tipo="erro.tipo"
                 :tentando="erro.tentando"

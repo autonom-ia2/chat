@@ -698,6 +698,17 @@ describe('HorarioEMensagens', () => {
       // Ao ligar, o botão do editor é o único jeito de tentar de novo: o aviso não traz outro botão azul.
       expect(erroRede.text()).toContain('Ligar a pesquisa, logo abaixo');
       expect(erroRede.find('[data-tentar]').exists()).toBe(false);
+      // Cancelou: a pesquisa ficou desligada, como estava, e o aviso que aponta para o botão do editor sai junto.
+      const cancelar = rede.wrapper
+        .findAll('[data-pesquisa-de-satisfacao] button')
+        .find(b => b.attributes('label') === 'Cancelar');
+      await cancelar.trigger('click');
+      await flushPromises();
+      expect(
+        rede.wrapper
+          .find('[data-pesquisa-de-satisfacao] [data-erro-ao-salvar]')
+          .exists()
+      ).toBe(false);
     });
 
     it('salvar a pesquisa sem mudar a pergunta não manda outro modelo à Meta', async () => {

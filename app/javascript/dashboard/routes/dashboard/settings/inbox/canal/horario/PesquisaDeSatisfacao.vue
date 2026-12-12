@@ -398,7 +398,7 @@ onUnmounted(parar);
         @ler-de-novo="lerModelo"
         @trocar="mensagem?.abrir()"
       />
-      <slot name="aviso" />
+      <slot name="aviso" :ligando="ligando" />
     </template>
 
     <template #balao>
