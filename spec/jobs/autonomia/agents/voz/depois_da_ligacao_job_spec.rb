@@ -253,6 +253,15 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       expect(depois.new(call).nota_do_sistema).to include('"o comparativo da cotação"')
     end
 
+    it 'o turno fala e a equipe é avisada do que não saiu' do
+      resumo_com_falta
+
+      rodar
+
+      expect(estado).to eq('falou')
+      expect(notas.pluck(:content).join).to include('"o comparativo da cotação"')
+    end
+
     it 'o turno que já tinha terminado sem nada a dizer é pedido de novo quando o resumo fica pronto; o que falou, não' do
       depois.new(call).marcar!('nada_a_dizer')
       resumo_com_falta
