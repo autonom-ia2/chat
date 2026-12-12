@@ -149,7 +149,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 v-if="falhou"
                 data-oferta-erro
                 role="alert"
-                class="px-3 py-2 m-0 text-base rounded-lg bg-white text-n-ruby-11"
+                class="px-3 py-2 m-0 text-base rounded-lg bg-white dark:bg-n-ruby-3 text-n-ruby-11"
               >
                 {{ erro }}
               </p>

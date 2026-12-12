@@ -1,11 +1,11 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { CONNECTION_STATES } from '../../insuranceContract';
-import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { statusDaConexao } from '../conexao/statusDaConexao';
+import { useConectarPrimeiro } from './useConectarPrimeiro';
 import { useCriarOAgente } from './useCriarOAgente';
 import CriarOAgente from './CriarOAgente.vue';
 
@@ -13,12 +13,12 @@ import CriarOAgente from './CriarOAgente.vue';
 // ele cotar com o cliente (conectar o Aggilizador, criar, escolher onde atende). Cada passo lê o estado real; o passo
 // principal (criar) está no topo (TopoSemAgente), e a gaveta de criar mora aqui. Criar não exige a conexão; a lista
 // segue o estado: o que está feito primeiro, depois o passo de agora (criar), depois o que falta. Assim o "1" da lista é
-// sempre o que já está feito ou o mesmo passo do topo.
+// sempre o que já está feito ou o mesmo passo do topo. Com os dias grátis guardados, conectar vem antes de criar.
 const { t } = useI18n();
-const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR';
 const canManage = useCanManage('insurance_manage');
-const { conexao } = useAgenteDaCotacao();
+const { conectarPrimeiro, podeConectar, verAConexao, irParaAConexao } =
+  useConectarPrimeiro();
 const { criando } = useCriarOAgente();
 
 const FAZ = [
@@ -28,26 +28,20 @@ const FAZ = [
   { chave: 'PASSA', icone: 'i-lucide-users' },
 ];
 
-const conectado = computed(() => conexao.value === CONNECTION_STATES.READY);
-// Sem conexão começada (`not_configured`), quem pode vê "Conectar"; com ela no meio do caminho, sem leitura (null) ou
-// para quem só vê, "Ver a conexão": a aba Conexão diz o estado real.
-const rotuloDaConexao = computed(() =>
-  canManage.value && conexao.value === CONNECTION_STATES.NOT_CONFIGURED
-    ? t(`${NS}.PASSOS.CONECTAR`)
-    : t(`${NS}.PASSOS.VER_CONEXAO`)
+const conectado = computed(
+  () => statusDaConexao.value === CONNECTION_STATES.READY
 );
-const irParaAConexao = () =>
-  router.push({
-    name: 'autonomia_insurance_connections',
-    query: { aba: 'conexao' },
-  });
+const estadoDaConexao = computed(() => {
+  if (conectado.value) return 'feito';
+  return conectarPrimeiro.value ? 'agora' : 'falta';
+});
 
 const ORDEM = { feito: 0, agora: 1, falta: 2 };
 const passos = computed(() =>
   [
     {
       chave: 'conexao',
-      estado: conectado.value ? 'feito' : 'falta',
+      estado: estadoDaConexao.value,
       titulo: conectado.value
         ? t(`${NS}.PASSOS.CONECTADO`)
         : t(`${NS}.PASSOS.CONECTAR_TITULO`),
@@ -55,7 +49,7 @@ const passos = computed(() =>
     },
     {
       chave: 'criar',
-      estado: 'agora',
+      estado: conectarPrimeiro.value ? 'falta' : 'agora',
       titulo: canManage.value
         ? t(`${NS}.PASSOS.CRIAR_TITULO`)
         : t(`${NS}.PASSOS.CRIAR_TITULO_SO_VE`),
@@ -180,7 +174,7 @@ const CARTAO =
             tamanho="lg"
             @click="irParaAConexao"
           >
-            {{ rotuloDaConexao }}
+            {{ podeConectar ? t(`${NS}.PASSOS.CONECTAR`) : verAConexao }}
           </AgenteBotao>
         </li>
       </ol>

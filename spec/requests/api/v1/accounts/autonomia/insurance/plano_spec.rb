@@ -68,7 +68,7 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
     it 'o plano começado pelo super admin também: o agente de antes, já apagado, não faz a Cotação nascer pausada' do
       antigo = criar_o_agente
       antigo.update_columns(created_at: 60.days.ago, deleted_at: 50.days.ago) # rubocop:disable Rails/SkipsModelValidations
-      Autonomia::PlanosDeAgente.comecar!(account: account, agente: chave, origem: 'super_admin')
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: chave, origem: 'super_admin', gratis_desde: nil)
 
       expect(Autonomia::Agents::Contratados::Gratis.estado(account, chave).situacao).to eq('gratis')
     end

@@ -46,6 +46,10 @@ const COR = {
   blue: 'bg-n-blue-3 border-n-blue-4 text-n-blue-11',
 };
 
+// Na pausa da Cotação, a faixa é o cartão do topo da página, igual ao da suspensão (#3719 PR 3c).
+const CARTAO =
+  'p-5 rounded-2xl shadow-sm bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak';
+
 // Copiar o recado: deu certo, ou não deu (aí o recado continua na tela para copiar à mão).
 const copia = ref('');
 const copiar = async () => {
@@ -81,21 +85,45 @@ const copiar = async () => {
     v-else
     :data-faixa-plano="faixa.situacao"
     :role="faixa.papel"
-    class="px-4 py-3 text-sm border rounded-xl"
-    :class="COR[faixa.cor]"
+    :data-cartao="faixa.cartao || undefined"
+    :class="
+      faixa.cartao
+        ? CARTAO
+        : `px-4 py-3 text-sm border rounded-xl ${COR[faixa.cor]}`
+    "
   >
-    <div class="flex flex-col w-full gap-3 sm:flex-row sm:items-start">
-      <span class="flex items-start flex-1 gap-2 text-base">
+    <div
+      class="flex flex-col w-full gap-3"
+      :class="faixa.cartao ? '' : 'sm:flex-row sm:items-start'"
+    >
+      <span
+        class="flex items-start flex-1 text-base"
+        :class="faixa.cartao ? 'flex-col gap-4 sm:flex-row' : 'gap-2'"
+      >
         <span
+          v-if="faixa.cartao"
+          class="flex items-center justify-center rounded-xl size-11 shrink-0 bg-n-amber-3 text-n-amber-11"
+          aria-hidden="true"
+        >
+          <span class="size-5" :class="faixa.icone" />
+        </span>
+        <span
+          v-else
           class="mt-0.5 size-5 shrink-0"
           :class="faixa.icone"
           aria-hidden="true"
         />
-        <span class="flex flex-col gap-1">
-          <strong v-if="faixa.titulo" class="font-semibold">
+        <span class="flex flex-col min-w-0 gap-1">
+          <strong
+            v-if="faixa.titulo"
+            class="font-semibold"
+            :class="faixa.cartao ? 'text-lg' : ''"
+          >
             {{ faixa.titulo }}
           </strong>
-          <span>{{ faixa.texto }}</span>
+          <span :class="faixa.cartao ? 'text-n-slate-11' : ''">
+            {{ faixa.texto }}
+          </span>
           <span v-if="faixa.pedido" data-pedido-plano class="mt-1">
             {{ faixa.pedido }}
           </span>
@@ -109,7 +137,8 @@ const copiar = async () => {
           <span v-if="faixa.recado" class="flex flex-wrap items-center gap-2">
             <AgenteBotao
               data-copiar-recado
-              variante="contorno"
+              :variante="faixa.cartao ? 'primario' : 'contorno'"
+              :tamanho="faixa.cartao ? 'lg' : 'md'"
               icone="i-lucide-copy"
               @click="copiar"
             >
@@ -128,10 +157,25 @@ const copiar = async () => {
               }}
             </span>
           </span>
+          <span
+            v-if="faixa.cartao && faixa.acao === 'aceitar'"
+            class="flex flex-col items-start gap-2 mt-3"
+          >
+            <AgenteBotao
+              data-acao-plano="aceitar"
+              tamanho="lg"
+              @click="emit('acao', faixa.acao)"
+            >
+              {{ faixa.rotuloAcao }}
+            </AgenteBotao>
+            <span data-preco-plano class="text-sm text-n-slate-11">
+              {{ faixa.preco }}
+            </span>
+          </span>
         </span>
       </span>
       <AgenteBotao
-        v-if="faixa.acao === 'aceitar'"
+        v-if="!faixa.cartao && faixa.acao === 'aceitar'"
         data-acao-plano="aceitar"
         class="shrink-0"
         @click="emit('acao', faixa.acao)"

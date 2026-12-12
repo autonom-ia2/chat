@@ -16,6 +16,7 @@ export const faleComAGente = (globalConfig, { mensagem, assunto }) => {
   if (email) {
     return {
       tipo: 'email',
+      email,
       endereco: `mailto:${email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`,
     };
   }

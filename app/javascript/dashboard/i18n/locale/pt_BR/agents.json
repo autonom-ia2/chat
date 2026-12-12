@@ -4684,7 +4684,12 @@
           "PAROU_TEXTO_SO_VE": "{por} parou a cobrança em {em}. Para {nome} continuar depois de {ate}, quem administra a conta precisa tocar em continuar.",
           "VOLTOU_TITULO": "Pronto: {nome} voltou a atender",
           "VOLTOU_TEXTO": "Atende as próximas conversas. As que a equipe pegou durante a pausa continuam com a equipe. {preco} por mês a partir de {cobra}.",
-          "POR_SEM_NOME": "Quem administra a conta"
+          "POR_SEM_NOME": "Quem administra a conta",
+          "COTACAO_PAUSADO_GRATIS": "Os dias grátis acabaram",
+          "COTACAO_PAUSADO_PAROU": "A cobrança foi parada",
+          "COTACAO_PAUSADO_TEXTO": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. Toque em OK e {nome} volta na hora para as próximas conversas.",
+          "COTACAO_PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta na hora quando quem administra a conta tocar em OK.",
+          "COTACAO_PAUSADO_PRECO": "{preco} por mês na fatura da Hub2You."
         },
         "JANELA": {
           "CARREGANDO": "Abrindo a confirmação",

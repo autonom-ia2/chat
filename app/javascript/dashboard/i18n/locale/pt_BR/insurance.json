@@ -192,7 +192,11 @@
         "TITULO": "Só falta o nome da sua corretora",
         "TEXTO": "O resto já vem pronto. Dá para mudar depois.",
         "CRIAR": "Criar o agente",
-        "ROTULO": "Comece por aqui"
+        "ROTULO": "Comece por aqui",
+        "CONECTAR_TITULO": "Conecte o Aggilizador primeiro",
+        "CONECTAR_TEXTO": "Assim você aproveita todos os dias grátis. Eles só começam quando você criar o agente.",
+        "CONECTAR": "Conectar o Aggilizador",
+        "CRIAR_AGORA": "Criar o agente agora"
       },
       "SO_VE": {
         "TITULO": "Peça para quem administra a conta",
@@ -930,10 +934,10 @@
       "BOTAO": "Quero testar grátis",
       "COMECANDO": "Abrindo a Cotação…",
       "LENDO": "Lendo o preço…",
-      "NAO_LEU": "Não deu para ler o preço agora. Nada foi gravado.",
+      "NAO_LEU": "Não consegui mostrar o preço agora. Toque em Tentar de novo.",
       "TENTAR": "Tentar de novo",
       "LINHA_PRECO": "1 dia grátis, contado de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, contados de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK.",
-      "ERRO_COMECAR": "A Cotação não abriu. Nada foi gravado e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
+      "ERRO_COMECAR": "A Cotação não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
       "PRONTO": "Pronto, a Cotação é sua. Falta só abrir.",
       "ABRIR": "Abrir a Cotação",
       "COMO": {
@@ -954,7 +958,7 @@
         "DECIDE_TITULO": "Você decide se continua",
         "DECIDE_TEXTO": "Durante os dias grátis aparece o botão \"OK, quero continuar\". Sem o seu OK, o agente pausa no fim e nada é cobrado.",
         "DEPOIS_TITULO": "Depois: {preco} por mês",
-        "DEPOIS_SEM_NUMERO": "Depois, um valor por mês",
+        "DEPOIS_SEM_NUMERO": "O preço aparece aqui antes de você começar",
         "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na própria tela."
       },
       "AGGILIZADOR": {
@@ -968,23 +972,32 @@
       "BOTAO": "Fale com a gente",
       "NOVA_ABA": "(abre em outra aba)",
       "DICA_WHATSAPP": "Abre o WhatsApp de vendas da Hub2You com a mensagem pronta.",
-      "DICA_EMAIL": "Abre o seu e-mail com a mensagem pronta para a equipe da Hub2You.",
+      "DICA_EMAIL": "Abre o seu e-mail com a mensagem pronta. Não abriu? Escreva para:",
       "DICA_CENTRAL": "Abre a Central de Ajuda da Hub2You, com o chat da equipe.",
       "MENSAGEM_OFERTA": "Olá! Sou da conta {conta} na Hub2You e quero saber mais sobre o Agente de Cotação.",
       "ASSUNTO_OFERTA": "Agente de Cotação: conta {conta}",
       "MENSAGEM_SUSPENSA": "Olá! Sou da conta {conta} na Hub2You. A Cotação da nossa conta está suspensa e queremos voltar a usar.",
-      "ASSUNTO_SUSPENSA": "Cotação suspensa: conta {conta}"
+      "ASSUNTO_SUSPENSA": "Cotação suspensa: conta {conta}",
+      "COPIAR": "Copiar",
+      "COPIADO": "Copiado",
+      "NAO_COPIOU": "Não consegui copiar. Selecione o endereço e copie à mão."
     },
     "PLANO": {
       "GUARDADOS_TITULO": "Seu dia grátis está guardado | Seus {dias} dias grátis estão guardados",
-      "GUARDADOS_TEXTO": "Eles só começam a contar quando você criar o Agente de Cotação. Primeiro, conecte o Aggilizador; depois, crie o agente na aba Agente de Cotação.",
+      "GUARDADOS_TEXTO": "Só começam a contar quando você criar o agente.",
+      "GUARDADOS_CONECTE": "Só começam a contar quando você criar o agente. Primeiro, conecte o Aggilizador aqui embaixo.",
+      "GUARDADOS_CONECTADO": "Começam a contar quando você criar o agente.",
+      "GUARDADOS_SO_VE": "Só começam a contar quando o agente for criado.",
       "SUSPENSA": {
         "TITULO": "A Cotação desta conta está suspensa",
-        "TEXTO": "A Hub2You suspendeu a Cotação. Enquanto isso, o Agente de Cotação não começa cotações novas, e nada é cobrado.",
+        "TEXTO": "A Hub2You suspendeu a Cotação. Enquanto isso, quem chama no WhatsApp é atendido pela sua equipe, e nada é cobrado.",
         "ANDAMENTO": "As cotações que já tinham começado terminam e chegam ao cliente normalmente.",
         "PASSO": "Para voltar a cotar, fale com a gente.",
-        "TRAVA": "Suspensa: fale com a gente para voltar.",
-        "ATUALIZAR": "Atualizar a página"
+        "TRAVA": "Por enquanto, aqui dá só para ver. Os botões voltam quando a Cotação voltar.",
+        "ATUALIZAR": "Atualizar a página",
+        "TEXTO_SEM_AGENTE": "A Hub2You suspendeu a Cotação. Enquanto isso, não dá para conectar nem criar o agente, e nada é cobrado.",
+        "QUEM_ADMINISTRA": "Quem administra a conta é {nomes}. Avise essa pessoa também.",
+        "QUEM_ADMINISTRA_GERAL": "Avise também quem administra a conta."
       }
     }
   }

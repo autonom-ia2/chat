@@ -114,7 +114,7 @@ const onTabChanged = item => {
       <PlanoDaCotacao lugar="topo" />
     </template>
     <template v-if="temPlano" #faixa>
-      <PlanoDaCotacao lugar="faixa" />
+      <PlanoDaCotacao lugar="faixa" :aba="aba" />
     </template>
   </CascaDaCotacao>
   <div
@@ -162,7 +162,7 @@ const onTabChanged = item => {
 
     <div class="flex-1 min-h-0 overflow-y-auto px-6 py-6">
       <div v-if="temPlano" class="flex flex-col gap-3 mb-6">
-        <PlanoDaCotacao lugar="tudo" />
+        <PlanoDaCotacao lugar="tudo" :aba="aba" />
       </div>
       <TravaDaSuspensao>
         <InsuranceConnectionsTab v-if="tab === 'connections'" />

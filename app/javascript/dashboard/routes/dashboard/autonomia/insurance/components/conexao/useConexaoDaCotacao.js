@@ -9,6 +9,7 @@ import {
 } from '../../insuranceContract';
 import { usuarioCurto } from './usuarioCurto';
 import { telaDaFalha } from './telaDaFalha';
+import { statusDaConexao } from './statusDaConexao';
 
 // #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
 // e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
@@ -110,6 +111,7 @@ function useConexao() {
 
   const aplicar = payload => {
     conexao.value = { ...buildConnection(), ...(payload || {}) };
+    statusDaConexao.value = conexao.value.status;
   };
 
   const lerAgente = async () => {

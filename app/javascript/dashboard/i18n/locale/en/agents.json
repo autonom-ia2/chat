@@ -4684,7 +4684,12 @@
           "PAROU_TEXTO_SO_VE": "{por} stopped the charge on {em}. For {nome} to keep going after {ate}, someone who manages the account needs to tap continue.",
           "VOLTOU_TITULO": "Done: {nome} is answering again",
           "VOLTOU_TEXTO": "It answers the next chats. The ones your team took during the pause stay with the team. {preco} per month from {cobra}.",
-          "POR_SEM_NOME": "Whoever manages the account"
+          "POR_SEM_NOME": "Whoever manages the account",
+          "COTACAO_PAUSADO_GRATIS": "The free days are over",
+          "COTACAO_PAUSADO_PAROU": "Billing was stopped",
+          "COTACAO_PAUSADO_TEXTO": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. Tap OK and {nome} comes back right away for the next conversations.",
+          "COTACAO_PAUSADO_TEXTO_SO_VE": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. {nome} comes back right away when whoever manages the account taps OK.",
+          "COTACAO_PAUSADO_PRECO": "{preco} per month on the Hub2You invoice."
         },
         "JANELA": {
           "CARREGANDO": "Opening the confirmation",

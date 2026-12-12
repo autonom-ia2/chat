@@ -6,6 +6,9 @@ import FaixaDaSuspensao from './FaixaDaSuspensao.vue';
 import { mostraFaixa } from '../../../agentes/utils/planoDoContratado';
 import { usePlanoDaCotacao } from './usePlanoDaCotacao';
 import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
+import { statusDaConexao } from '../conexao/statusDaConexao';
+import { isConnectedState } from '../../insuranceContract';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 
 // #3719 PR 3c — o plano do Agente de Cotação na página, em dois lugares:
 // - `topo`: o que para o agente (a suspensão; a pausa do plano, com "OK, quero continuar"), no lugar do destaque;
@@ -19,6 +22,8 @@ const props = defineProps({
     default: 'faixa',
     validator: v => ['topo', 'faixa', 'tudo'].includes(v),
   },
+  // A aba aberta: na Conexão, a faixa dos dias guardados aponta o formulário logo abaixo.
+  aba: { type: String, default: 'agente' },
 });
 
 const { t } = useI18n();
@@ -42,6 +47,17 @@ const semAgente = computed(
 const noTopo = computed(() => props.lugar !== 'faixa');
 const naFaixa = computed(() => props.lugar !== 'topo');
 const dias = computed(() => plano.value?.dias_gratis || 0);
+const canManage = useCanManage('insurance_manage');
+// Os dias guardados, pela situação: já conectado, só falta criar; na aba Conexão sem conectar, o passo está logo abaixo.
+// Sem saber se conectou (null), a faixa não manda conectar.
+const textoDosGuardados = computed(() => {
+  if (!canManage.value) return t('INSURANCE.PLANO.GUARDADOS_SO_VE');
+  if (isConnectedState(statusDaConexao.value))
+    return t('INSURANCE.PLANO.GUARDADOS_CONECTADO');
+  return props.aba === 'conexao' && statusDaConexao.value
+    ? t('INSURANCE.PLANO.GUARDADOS_CONECTE')
+    : t('INSURANCE.PLANO.GUARDADOS_TEXTO');
+});
 
 // O agente nasceu com os dias guardados: os dias começam a contar no servidor, e a faixa relê o plano (a contagem e o
 // aceite). Só a faixa relê, para o topo e a faixa juntos não lerem duas vezes.
@@ -72,14 +88,17 @@ watch(
       v-if="diasGuardados"
       data-dias-guardados
       role="status"
-      class="flex items-start gap-3 px-4 py-3 text-base border rounded-xl bg-n-blue-3 border-n-blue-4 text-n-blue-11"
+      class="flex items-start gap-3 px-4 py-3 text-base border rounded-xl bg-n-blue-3 border-n-blue-4 text-n-slate-12"
     >
-      <span class="mt-0.5 i-lucide-gift size-5 shrink-0" aria-hidden="true" />
+      <span
+        class="mt-0.5 i-lucide-gift size-5 shrink-0 text-n-blue-11"
+        aria-hidden="true"
+      />
       <span class="flex flex-col gap-1">
         <strong class="font-semibold">
           {{ t('INSURANCE.PLANO.GUARDADOS_TITULO', { dias }, dias) }}
         </strong>
-        <span>{{ t('INSURANCE.PLANO.GUARDADOS_TEXTO') }}</span>
+        <span>{{ textoDosGuardados }}</span>
       </span>
     </div>
     <PlanoNaPagina

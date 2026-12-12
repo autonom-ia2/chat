@@ -26,6 +26,7 @@ const atualizar = () => window.location.reload();
         data-atualizar-pagina
         variante="fantasma"
         icone="i-lucide-rotate-cw"
+        class="-ms-4 sm:ms-0"
         @click="atualizar"
       >
         {{ t('INSURANCE.PLANO.SUSPENSA.ATUALIZAR') }}

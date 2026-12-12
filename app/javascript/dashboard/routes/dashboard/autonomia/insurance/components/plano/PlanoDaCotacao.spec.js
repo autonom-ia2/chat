@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import PlanoDaCotacao from './PlanoDaCotacao.vue';
 import { faleComAGente } from './faleComAGente';
 import { usePlanoDaCotacao } from './usePlanoDaCotacao';
+import { statusDaConexao } from '../conexao/statusDaConexao';
 
 // #3719 PR 3c — o plano do Agente de Cotação na página: o que vai no topo (suspensa, pausa) e o que vai na faixa
 // (dias guardados, dias grátis contando, cobrança).
@@ -21,9 +22,15 @@ vi.mock('../agente/useAgenteDaCotacao', async () => {
   };
 });
 
-const montar = lugar =>
+const permissao = vi.hoisted(() => ({ pode: true }));
+vi.mock('dashboard/composables/useCanManage', async () => {
+  const { computed } = await import('vue');
+  return { useCanManage: () => computed(() => permissao.pode) };
+});
+
+const montar = (lugar, aba = 'agente') =>
   mount(PlanoDaCotacao, {
-    props: { lugar },
+    props: { lugar, aba },
     global: {
       stubs: {
         FaixaDaSuspensao: {
@@ -45,6 +52,8 @@ describe('PlanoDaCotacao', () => {
     agenteDaConta.ref = ref(null);
     agenteDaConta.estado = ref('cotando');
     api.plano.mockReset();
+    permissao.pode = true;
+    statusDaConexao.value = null;
     estado.plano.value = null;
     estado.marcarBloqueada(false);
   });
@@ -63,6 +72,26 @@ describe('PlanoDaCotacao', () => {
     const wrapper = montar('faixa');
     expect(wrapper.find('[data-dias-guardados]').exists()).toBe(true);
     expect(wrapper.find('[data-plano-na-pagina]').exists()).toBe(false);
+  });
+
+  it('os dias guardados dizem o passo que falta nesta aba, e param de mandar conectar quando conecta', async () => {
+    estado.plano.value = {
+      situacao: 'gratis',
+      agente_criado: false,
+      dias_gratis: 7,
+    };
+    const texto = aba =>
+      montar('faixa', aba).get('[data-dias-guardados]').text();
+    const P = 'INSURANCE.PLANO.GUARDADOS';
+
+    expect(texto('conexao')).toContain(`${P}_TEXTO`);
+    statusDaConexao.value = 'not_configured';
+    expect(texto('conexao')).toContain(`${P}_CONECTE`);
+    expect(texto('agente')).toContain(`${P}_TEXTO`);
+    statusDaConexao.value = 'ready';
+    expect(texto('conexao')).toContain(`${P}_CONECTADO`);
+    permissao.pode = false;
+    expect(texto('conexao')).toContain(`${P}_SO_VE`);
   });
 
   it('o agente nasce com os dias guardados: a faixa relê o plano e mostra os dias contando', async () => {
