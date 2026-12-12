@@ -104,15 +104,19 @@ const { currentAccount } = useAccount();
 // A gaveta diz como pôr o nome, com o toque que abre o campo; com algo mudado aqui, só o caminho, sem o toque.
 const semCorretora =
   !!props.agente.contratado && !props.agente.contratado.nome_corretora?.trim();
+// O contratado atende como se atende telefone ("Corretora Exemplo, Bia falando."); o agente comum, com a frase de sempre.
 const sugestao = () => {
-  const empresa = props.agente.contratado
-    ? props.agente.contratado.nome_corretora?.trim()
-    : currentAccount.value?.name;
+  if (!props.agente.contratado)
+    return t(`${NS}.SAUDACAO_PADRAO`, {
+      nome: props.nome,
+      empresa: currentAccount.value?.name,
+    });
+  const empresa = props.agente.contratado.nome_corretora?.trim();
   return empresa
-    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
+    ? t(`${NS}.SAUDACAO_CONTRATADO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
-// Até o #3797 o contratado recebia a sugestão antiga (SAUDACAO_ANTIGA) com o nome da conta, e quem salvou sem mexer
+// Até o #3797 o contratado recebia a sugestão do agente comum (SAUDACAO_PADRAO) com o nome da conta, e quem salvou sem mexer
 // gravou esse texto. A ligação já fala o padrão no lugar dele (Waha::Ligacoes::Ia::TextoDaSaudacao); a gaveta mostra o
 // mesmo. Só a sugestão exata, nos dois idiomas do painel, como na ligação: o texto escrito à mão continua valendo.
 const espacosUnicos = texto =>
@@ -127,7 +131,7 @@ const sugestaoComAConta = () => {
       gravada ===
       espacosUnicos(
         t(
-          `${NS}.SAUDACAO_ANTIGA`,
+          `${NS}.SAUDACAO_PADRAO`,
           { nome: props.nome, empresa: conta },
           { locale }
         )

@@ -196,7 +196,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
 
     expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
     expect(described_class.new(call, criar_principal(account, nome: 'Ana'), 'chave-de-teste').saudacao)
-      .to eq("#{account.name}, Ana falando. Em que posso ajudar?")
+      .to eq("Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")
   end
 
   # #3759: até o #3797 a página sugeria ao contratado a saudação com o nome da conta, e quem salvou sem mexer gravou esse
