@@ -5,36 +5,51 @@ require 'rails_helper'
 RSpec.describe Concerns::CallAtendidaNaoEspera do
   let(:conversation) { create(:conversation) }
   let(:esperando) { 6.minutes.ago.change(usec: 0) }
+  let(:pessoa) { create(:user, account: conversation.account) }
 
   before { conversation.update!(waiting_since: esperando) }
 
-  def ligacao(provider: :whatsapp, direction: :incoming)
-    create(:call, conversation: conversation, provider: provider, direction: direction, status: 'ringing')
+  def ligacao(provider: :whatsapp)
+    create(:call, conversation: conversation, provider: provider, direction: :incoming, status: 'ringing')
   end
 
-  it 'atendida pela pessoa no painel: a espera acaba' do
-    ligacao.update!(status: 'in_progress', started_at: Time.current)
+  def pela_agente(call)
+    call.update!(status: 'in_progress', started_at: Time.current, meta: { 'agente_ia' => 7 })
+    call
+  end
+
+  it 'a pessoa atende no painel: a espera acaba na hora' do
+    ligacao.update!(status: 'in_progress', started_at: Time.current, accepted_by_agent_id: pessoa.id)
 
     expect(conversation.reload.waiting_since).to be_nil
   end
 
-  it 'atendida pela agente de IA pela porta: a espera acaba' do
-    ligacao.update!(status: 'in_progress', started_at: Time.current, meta: { 'agente_ia' => 7 })
+  it 'a agente de IA atende pela porta: a espera acaba quando a ligação termina com conversa' do
+    call = pela_agente(ligacao)
+    expect(conversation.reload.waiting_since).to eq(esperando)
+
+    call.update!(status: 'completed', duration_seconds: 90)
 
     expect(conversation.reload.waiting_since).to be_nil
   end
 
-  it 'a agente atende enquanto a conversa aguarda uma pessoa: a espera continua' do
+  it 'a agente marca a ligação em curso, mas o áudio não abre: a espera continua' do
+    pela_agente(ligacao).update!(status: 'no_answer')
+
+    expect(conversation.reload.waiting_since).to eq(esperando)
+  end
+
+  it 'a agente conversa enquanto a conversa aguarda uma pessoa: a espera continua' do
     conversation.update!(additional_attributes: { 'bot_handoff_waiting_since' => esperando.iso8601 })
 
-    ligacao.update!(status: 'in_progress', started_at: Time.current, meta: { 'agente_ia' => 7 })
+    pela_agente(ligacao).update!(status: 'completed', duration_seconds: 90)
 
     expect(conversation.reload.waiting_since).to eq(esperando)
   end
 
   it 'perdida, ou da WAHA (linha de atividade, não espera): nada muda' do
     ligacao.update!(status: 'no_answer')
-    ligacao(provider: :waha).update!(status: 'in_progress', started_at: Time.current)
+    ligacao(provider: :waha).update!(status: 'completed', started_at: Time.current, duration_seconds: 30)
 
     expect(conversation.reload.waiting_since).to eq(esperando)
   end
