@@ -14,6 +14,9 @@ describe Whatsapp::IncomingCallService do
   let(:sdp_offer) { "v=0\r\n...sdp..." }
   let(:atendente) { create(:user, account: account) }
   let(:agent) { criar_principal(account) }
+  # As flags entram antes de criar a caixa: o InboxMember carrega `inbox.account`, e a ligação herda essa instância.
+  # Ligada depois, a flag não chegaria à conta que a ligação lê (em produção, cada webhook lê a conta de novo).
+  let(:flags) { ['channel_voice', Autonomia::Agents::LigacoesNaTela::FLAG] }
 
   around do |example|
     with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', PORTA_OFICIAL_URL: 'http://porta:8090',
@@ -22,7 +25,7 @@ describe Whatsapp::IncomingCallService do
   end
 
   before do
-    account.enable_features!('channel_voice', Autonomia::Agents::LigacoesNaTela::FLAG)
+    account.enable_features!(*flags)
     channel.update!(provider_config: channel.provider_config.merge('source' => 'embedded_signup', 'calling_enabled' => true))
     create(:inbox_member, inbox: inbox, user: atendente)
     agent.update!(config: agent.config.merge('calls' => { 'inbound' => true,
@@ -95,7 +98,7 @@ describe Whatsapp::IncomingCallService do
   end
 
   context 'with voz_porta_oficial on' do
-    before { account.enable_features!(Whatsapp::Ligacoes::PortaOficial::FLAG) }
+    let(:flags) { ['channel_voice', Autonomia::Agents::LigacoesNaTela::FLAG, Whatsapp::Ligacoes::PortaOficial::FLAG] }
 
     it 'a mesma conta passa a ter a agente atendendo, com a promessa no cartão' do
       expect { tocar }.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(kind_of(Integer), agent.id)
