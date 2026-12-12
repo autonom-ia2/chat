@@ -193,7 +193,7 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       travel_to(comeco + 4.days) do
         expect(described_class.para_tela(account, chave)).to eq(
           'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 3,
-          'ultimo_dia_gratis' => '2026-11-09', 'aceite' => nil, 'parada' => nil
+          'ultimo_dia_gratis' => '2026-11-09', 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false
         )
       end
     end
@@ -203,7 +203,8 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       travel_to(comeco + 9.days) do
         expect(described_class.para_tela(account, chave)).to include('situacao' => 'pausado', 'dias_restantes' => nil)
         liberar
-        expect(described_class.para_tela(account.reload, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil)
+        expect(described_class.para_tela(account.reload, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil,
+                                                                            'liberado_por' => 'liberacao')
       end
     end
   end
@@ -299,7 +300,7 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
         expect(estado_em(comeco)).to have_attributes(situacao: 'liberado')
         travel_to(comeco) do
           expect(described_class.para_tela(account, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil,
-                                                                       'preco_mensal_centavos' => 0)
+                                                                       'preco_mensal_centavos' => 0, 'liberado_por' => 'preco_zero')
         end
       end
 
@@ -333,7 +334,7 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
         gravar_plano(preco_mensal_centavos: 19_700, dias_gratis: 5)
         expect(described_class.para_tela(account, chave)).to eq(
           'dias_gratis' => 5, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 4,
-          'ultimo_dia_gratis' => '2026-11-07', 'aceite' => nil, 'parada' => nil
+          'ultimo_dia_gratis' => '2026-11-07', 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false
         )
       end
     end

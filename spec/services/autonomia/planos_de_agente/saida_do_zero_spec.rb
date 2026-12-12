@@ -49,6 +49,24 @@ RSpec.describe Autonomia::PlanosDeAgente::SaidaDoZero do
     expect(estado_em(sao_paulo.local(2026, 11, 24, 0, 0, 0))).to be_pausado
   end
 
+  it 'a tela sabe que o plano saiu do 0 (para a faixa explicar por que a cobrança começou)' do
+    agente = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                              config: { 'contratado' => { 'modelo' => chave } })
+    agente.update_columns(created_at: contratou) # rubocop:disable Rails/SkipsModelValidations
+    configurar(chave => { 'preco_mensal_centavos' => 0 })
+    plano
+    gratis = Autonomia::Agents::Contratados::Gratis
+
+    travel_to(contratou + 1.day) do
+      expect(gratis.para_tela(account, chave)).to include('situacao' => 'liberado', 'liberado_por' => 'preco_zero', 'saiu_do_zero' => false)
+    end
+    travel_to(saiu) { configurar(chave => { 'preco_mensal_centavos' => 29_700 }) }
+    travel_to(saiu) do
+      expect(gratis.para_tela(account, chave)).to include('situacao' => 'gratis', 'preco_mensal_centavos' => 29_700,
+                                                          'liberado_por' => nil, 'saiu_do_zero' => true)
+    end
+  end
+
   it 'sai do 0 com 0 dias grátis: grátis até a meia-noite, pausa no dia seguinte ("No dia seguinte")' do
     configurar(chave => { 'preco_mensal_centavos' => 0 })
     plano

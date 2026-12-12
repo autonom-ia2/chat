@@ -46,6 +46,18 @@ class Autonomia::PlanoDeAgente < ApplicationRecord
     find_by(account_id: account.id, agente: agente.to_s)
   end
 
+  # O plano saiu do preço 0 (#3719, "Só enquanto zerado")? INVARIANTE: `gratis_desde` só passa do dia do início (o
+  # primeiro contratado do modelo na conta, `Contratados::Gratis.inicio`) pela `PlanosDeAgente::SaidaDoZero`. Todo
+  # outro caminho (legado, contratação, liberação do super admin, o SQL das contas atuais) grava o próprio início. O
+  # spec de guarda (`plano_de_agente_spec.rb`) quebra se um caminho novo gravar `gratis_desde`; se ele precisar de outra
+  # data, troque esta conta por um campo explícito (`saiu_do_zero_em`). A comparação é pelo dia no fuso da conta, como
+  # a contagem, nunca pelo horário. Nenhum outro lugar refaz esta conta.
+  def saiu_do_zero?(inicio, fuso)
+    return false if gratis_desde.nil? || inicio.nil?
+
+    gratis_desde.in_time_zone(fuso).to_date > inicio.in_time_zone(fuso).to_date
+  end
+
   private
 
   # Quando a liberação foi ligada: o banco exige `liberado_em` com ela ligada e nulo com ela desligada.

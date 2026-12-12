@@ -46,12 +46,14 @@ const textoDosDiasGratis = (t, plano, locale) => {
 // A linha do cartão e da página do modelo. Quem nunca contratou: "7 dias grátis, depois R$ 197,00 por mês". Quem já
 // começou os dias grátis: os que faltam, com os textos da faixa ("Faltam 3 dias grátis. Depois…", ou o último dia).
 // Quem já usou os dias grátis: "R$ 197,00 por mês. Os dias grátis já foram usados.". Sem plano: nada.
-// Conta liberada (pelo super admin, ou com o preço 0, "Zero = sem cobrança", #3719): sem preço nem dias, nunca
-// "R$ 0,00".
+// Conta liberada: sem preço nem dias, nunca "R$ 0,00". Pelo super admin, "Sem cobrança para você"; com o preço 0 da
+// instalação (`liberado_por: 'preco_zero'`, que vale só enquanto zerado, #3719), "Sem cobrança por enquanto".
 export const linhaDoPreco = (t, plano, locale) => {
   if (!plano) return '';
   if (plano.situacao === SITUACAO.LIBERADO) {
-    return t('AGENTS.CONTRATADOS.PLANO.PRECO_LIBERADO');
+    return plano.liberado_por === 'preco_zero'
+      ? t('AGENTS.CONTRATADOS.PLANO.PRECO_POR_ENQUANTO')
+      : t('AGENTS.CONTRATADOS.PLANO.PRECO_LIBERADO');
   }
   const preco = precoDoPlano(plano, locale);
   if (semGratis(plano)) {
@@ -113,11 +115,14 @@ const tipoDaFaixa = (plano, voltou) => {
   if (plano.parada) return 'parou';
   if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
   if (plano.aceite) return 'aceito';
-  return plano.dias_restantes === 0 ? 'ultimo_dia' : 'gratis';
+  if (plano.dias_restantes === 0) return 'ultimo_dia';
+  // #3719: o plano acabou de sair do preço 0. A faixa diz por que a cobrança começou ("Bia agora tem preço").
+  return plano.saiu_do_zero ? 'saiu' : 'gratis';
 };
 
 const COR = {
   gratis: 'blue',
+  saiu: 'blue',
   ultimo_dia: 'amber',
   aceito: 'teal',
   voltou: 'teal',
@@ -128,6 +133,7 @@ const COR = {
 
 const ICONE = {
   gratis: ICONE_GRATIS,
+  saiu: ICONE_GRATIS,
   ultimo_dia: ICONE_GRATIS,
   aceito: 'i-lucide-circle-check',
   voltou: 'i-lucide-circle-check',
@@ -138,6 +144,7 @@ const ICONE = {
 
 const ACAO = {
   gratis: 'aceitar',
+  saiu: 'aceitar',
   ultimo_dia: 'aceitar',
   aceito: 'parar',
   voltou: 'parar',
@@ -149,7 +156,13 @@ const ACAO = {
 const titulos = (t, tipo, valores, plano) =>
   ({
     gratis: t(`${FAIXA}.GRATIS_TITULO`, valores, plano.dias_restantes),
-    ultimo_dia: t(`${FAIXA}.ULTIMO_TITULO`),
+    saiu: t(`${FAIXA}.SAIU_TITULO`, valores, plano.dias_restantes),
+    ultimo_dia: t(
+      plano.saiu_do_zero
+        ? `${FAIXA}.SAIU_ULTIMO_TITULO`
+        : `${FAIXA}.ULTIMO_TITULO`,
+      valores
+    ),
     aceito: t(`${FAIXA}.ACEITO_TITULO`, valores),
     voltou: t(`${FAIXA}.VOLTOU_TITULO`, valores),
     parou: t(`${FAIXA}.PAROU_TITULO`, valores),
@@ -163,7 +176,9 @@ const titulos = (t, tipo, valores, plano) =>
   })[tipo];
 
 // Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
-const textos = (t, tipo, valores, plano, admin) => {
+// #3719: a faixa `saiu` diz o motivo só no título; o texto é o mesmo dos dias grátis.
+const textos = (t, situacao, valores, plano, admin) => {
+  const tipo = situacao === 'saiu' ? 'gratis' : situacao;
   if (!admin && ACAO[tipo] === 'aceitar') {
     return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
   }
@@ -182,7 +197,8 @@ const recadoDe = (t, tipo, valores, plano) => {
   if (ACAO[tipo] !== 'aceitar') return '';
   const chave = {
     gratis: 'RECADO_GRATIS',
-    ultimo_dia: 'RECADO_ULTIMO',
+    saiu: 'RECADO_SAIU',
+    ultimo_dia: plano.saiu_do_zero ? 'RECADO_SAIU' : 'RECADO_ULTIMO',
     parou: 'RECADO_PAROU',
     pausado: 'RECADO_PAUSADO',
   }[tipo];

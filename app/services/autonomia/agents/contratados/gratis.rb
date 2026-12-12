@@ -125,14 +125,27 @@ module Autonomia::Agents::Contratados::Gratis
   # Com plano, o preço gravado nele; sem plano, o de `preco_sem_plano`.
   # #3719 PR 2: as datas para a faixa (ISO, dia do calendário no fuso da conta): o último dia grátis, e do registro o
   # aceite (quem, quando, a partir de quando cobra) ou a parada (quem, quando, até quando atende).
+  # `liberado_por` (só na conta liberada): 'liberacao' (super admin) ou 'preco_zero' (sem cobrança enquanto a instalação
+  # estiver em 0), para a tela não prometer para sempre o que dura só enquanto zerado.
+  # `saiu_do_zero`: o plano saiu do preço 0 (`PlanoDeAgente#saiu_do_zero?`), para a faixa dizer por que a cobrança
+  # começou.
   def para_tela(account, chave)
     plano = Autonomia::PlanoDeAgente.de(account, chave)
-    preco = plano || preco_sem_plano(chave, inicio(account, chave))
+    comeco = inicio(account, chave)
+    preco = plano || preco_sem_plano(chave, comeco)
     atual = estado(account, chave, plano: plano)
     { 'dias_gratis' => preco.dias_gratis, 'preco_mensal_centavos' => preco.preco_mensal_centavos,
       'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes,
       'ultimo_dia_gratis' => atual.ultimo_dia_gratis&.iso8601,
-      'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate') }
+      'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate'),
+      'liberado_por' => liberado_por(account, chave, plano, atual),
+      'saiu_do_zero' => plano.present? && plano.saiu_do_zero?(comeco, fuso_da_conta(account)) }
+  end
+
+  def liberado_por(account, chave, plano, atual)
+    return unless atual.situacao == LIBERADO
+
+    liberado?(account, chave, plano) ? 'liberacao' : 'preco_zero'
   end
 
   def registro_para_tela(linha, data)
