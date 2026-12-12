@@ -8,7 +8,7 @@ import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
 //   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, oficial, teto_de_toques, pausado,
 //           coexistencia, sem_porta, com_horario },
-//           chave_propria, voz, parada, sotaques, pronta, porta_oficial } (`pronta`: false enquanto a instrução do
+//           chave_propria, voz, parada, sotaques, pronta, porta_oficial, porta_fora } (`pronta`: false enquanto a instrução do
 //           contratado não cabe na ligação, #3642; `porta_oficial`: a conta atende ligações da API oficial, e `oficial`,
 //           a caixa é dessas, #3759;
 //           `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
@@ -70,7 +70,8 @@ const nuncaAtende = ligacoes => {
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
 // o atender, o agente desligado no topo da página (`atende: false`), falta a chave da conta, a OpenAI recusou a chave
 // (sem crédito ou chave que não vale mais), a voz do contratado ainda em preparo (`pronta: false`, #3642: só a
-// plataforma resolve, e ele começa a atender sozinho), tudo certo.
+// plataforma resolve, e ele começa a atender sozinho), a porta oficial fora do ar na caixa da API oficial (#3759: as
+// ligações tocam para a equipe e voltam sozinhas para o agente), tudo certo.
 export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes) return null;
   if (!ligacoes.canal) return 'sem_canal';
@@ -81,6 +82,7 @@ export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes.chave_propria) return 'sem_chave';
   if (PARADAS.includes(ligacoes.parada)) return ligacoes.parada;
   if (ligacoes.pronta === false) return 'preparando';
+  if (ligacoes.porta_fora && ligacoes.canal.oficial) return 'porta_fora';
   return 'ligado';
 };
 

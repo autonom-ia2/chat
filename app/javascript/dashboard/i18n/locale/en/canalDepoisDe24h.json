@@ -241,6 +241,8 @@
     "VOLTAR_A_TOCAR": "Ring here again",
     "PERMISSAO_AJUDA": "Sent to the customer when someone on the team tries to call and they have not allowed it yet. You can change the text: it saves when you leave the field.",
     "PERMISSAO_NAO_SALVOU": "Couldn't save. Your text is still in the field.",
-    "COMO_ESTAO": "How calls are set"
+    "COMO_ESTAO": "How calls are set",
+    "PORTA_FORA_TITULO": "Calls are ringing your team",
+    "PORTA_FORA_TEXTO": "{nome}'s connection to this WhatsApp's calls dropped. You don't need to do anything: {nome} starts answering again on its own."
   }
 }
