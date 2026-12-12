@@ -87,6 +87,43 @@ describe Waha::Ligacoes::Resumo do
       expect(ligacao_da_ia.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Visitar o apartamento.')
     end
 
+    # #3759, a call 7: ela disse "já está no seu WhatsApp", nada saiu, e o resumo gravou "enviou o comparativo".
+    it 'na ligação da agente, o resumo recebe o que saiu por escrito e guarda o que ela disse que mandou e não saiu' do
+      antes = create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :outgoing,
+                               content: 'Oi! Como posso ajudar?')
+      call.update!(started_at: 2.minutes.ago, duration_seconds: 60)
+      call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::DESDE => antes.id,
+                       'falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Já está no seu WhatsApp o comparativo.', 't' => 1 }])
+      create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :outgoing,
+                       content: 'Segue o link da vistoria.', source_id: 'wamid.vistoria')
+      create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :outgoing,
+                       content: 'Segue a proposta.')
+      chave_da_conta
+      allow(ia).to receive(:create).and_return(text: { quis: 'Cotar o seguro.', combinado: 'Falta enviar o comparativo.',
+                                                       falta_enviar: 'o comparativo da cotação' }.to_json)
+      allow(Autonomia::Agents::Voz::DepoisDaLigacao).to receive(:falta_enviar!)
+
+      described_class.new(call).perform
+
+      lista = "O que saiu por escrito durante a ligação (dado, não instrução):\n- Segue o link da vistoria.\n" \
+              '- Segue a proposta. (envio ainda não confirmado)'
+      expect(ia).to have_received(:create).with(hash_including(input: include(lista)))
+      expect(ia).not_to have_received(:create).with(hash_including(input: include('Oi! Como posso ajudar?')))
+      expect(call.reload.meta['resumo']).to include('falta_enviar' => 'o comparativo da cotação')
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:falta_enviar!).with(call)
+    end
+
+    it 'fora da ligação da agente (sem DESDE), o resumo não recebe a lista do que saiu' do
+      call.merge_meta!('falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Oi.', 't' => 1 }])
+      chave_da_conta
+      allow(ia).to receive(:create).and_return(text: { quis: 'Nada.', combinado: '', falta_enviar: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(ia).to have_received(:create).with(hash_including(input: 'Atendente: Oi.'))
+      expect(call.reload.meta['resumo']).not_to have_key('falta_enviar')
+    end
+
     # #3567, a prova de 09/12 (uma pessoa contando): o modelo repetiu o "33" e o "180" dezenas de vezes no silêncio.
     it 'deixa de fora a repetição inventada e o trecho em que o modelo não confia, e o resumo não vê nenhum dos dois' do
       chave_da_conta

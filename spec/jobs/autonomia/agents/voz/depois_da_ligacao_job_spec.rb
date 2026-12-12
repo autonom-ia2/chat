@@ -243,6 +243,49 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(evento.respondidas?).to be(true)
   end
 
+  describe 'o que a agente disse que mandou e não saiu (#3759)' do
+    def resumo_com_falta = call.merge_meta!('resumo' => { 'estado' => 'pronto', 'falta_enviar' => 'o comparativo da cotação' })
+
+    it 'mesmo sem a opção escreve_depois, o turno de depois fala, com o que falta' do
+      resumo_com_falta
+
+      expect(depois.new(call).tem_o_que_dizer?).to be(true)
+      expect(depois.new(call).nota_do_sistema).to include('"o comparativo da cotação"')
+    end
+
+    it 'o turno fala e a equipe é avisada do que não saiu' do
+      resumo_com_falta
+
+      rodar
+
+      expect(estado).to eq('falou')
+      expect(notas.pluck(:content).join).to include('"o comparativo da cotação"')
+    end
+
+    it 'o turno que já tinha terminado sem nada a dizer é pedido de novo quando o resumo fica pronto; o que falou, não' do
+      depois.new(call).marcar!('nada_a_dizer')
+      resumo_com_falta
+
+      depois.falta_enviar!(call)
+      expect(reagendados).to eq([[call.id]])
+      expect(estado).to eq(depois::PEDIDO)
+
+      clear_enqueued_jobs
+      depois.new(call).marcar!('falou')
+      depois.falta_enviar!(call)
+      expect(reagendados).to be_empty
+    end
+
+    it 'a ligação que caiu sem crédito não é pedida de novo (o turno não fala nela)' do
+      call.merge_meta!(Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito')
+      depois.new(call).marcar!('nada_a_dizer')
+      resumo_com_falta
+
+      depois.falta_enviar!(call)
+      expect(reagendados).to be_empty
+    end
+  end
+
   it 'o cartão da ligação da API oficial ("WhatsApp Call") não é pendente do cliente (#3759)' do
     call
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming,
