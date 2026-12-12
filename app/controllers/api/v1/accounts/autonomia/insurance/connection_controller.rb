@@ -63,7 +63,7 @@ class Api::V1::Accounts::Autonomia::Insurance::ConnectionController < Api::V1::A
   # só tem a carteira conecta o Agger por aqui para trazer os seguros dela, e não ganha cotação: o resto do módulo
   # (agente de cotação, medida) continua só com a Cotação (`BaseController`). Uma conexão só por conta, nas duas portas.
   def ensure_feature_enabled
-    return if ::Autonomia::Insurance::Config.conexao_permitida?(Current.account)
+    return if ::Autonomia::Insurance::Config.conexao_permitida?(Current.account) || (request.get? && pedido_liberado?)
 
     render json: { error: 'autonomia.insurance.disabled' }, status: :not_found
   end

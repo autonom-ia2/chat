@@ -21,12 +21,24 @@ import { SITUACAO } from '../../utils/planoDoContratado';
 //   antes de dizer o que aconteceu: valeu (fecha e atualiza a página), não valeu (o que continua igual: nada foi
 //   cobrado) ou ainda não sabemos. E tenta de novo sozinha, em 5, 15 e 30 segundos, enquanto a janela está aberta (o
 //   servidor não grava duas vezes); o botão continua para tentar na hora.
+// `fonte` (#3719 PR 3c): de onde a janela lê e grava. Sem ela, as rotas do agente contratado; a página Cotação passa
+// as dela (`autonomia/insurance/plano`), com as mesmas respostas.
 const props = defineProps({
-  agenteId: { type: [Number, String], required: true },
+  agenteId: { type: [Number, String], default: null },
   nome: { type: String, required: true },
+  fonte: { type: Object, default: null },
 });
 
 const emit = defineEmits(['atualizado']);
+
+const api = computed(
+  () =>
+    props.fonte || {
+      plano: () => ContratadosAPI.plano(props.agenteId),
+      aceitar: versao => ContratadosAPI.aceitar(props.agenteId, versao),
+      parar: versao => ContratadosAPI.parar(props.agenteId, versao),
+    }
+);
 
 const { t } = useI18n();
 const J = 'AGENTS.CONTRATADOS.PLANO.JANELA';
@@ -64,7 +76,7 @@ const receber = payload => {
 const carregar = async () => {
   estado.value = 'carregando';
   try {
-    const { data } = await ContratadosAPI.plano(props.agenteId);
+    const { data } = await api.value.plano();
     receber(data.payload);
     if (!janela.value) {
       emit('atualizado', data.payload);
@@ -99,7 +111,7 @@ const vaiTentar = ref(false);
 // janela fecha. Com ela, nada foi gravado. Sem resposta de novo, ainda não sabemos.
 const conferir = async enviada => {
   try {
-    const { data } = await ContratadosAPI.plano(props.agenteId);
+    const { data } = await api.value.plano();
     if (!data.payload.janelas?.[tipo.value]) {
       emit('atualizado', data.payload);
       fechar();
@@ -123,10 +135,10 @@ const confirmarAgora = async () => {
   pararRelogio();
   vaiTentar.value = false;
   estado.value = 'guardando';
-  const enviar = parar.value ? ContratadosAPI.parar : ContratadosAPI.aceitar;
+  const enviar = parar.value ? api.value.parar : api.value.aceitar;
   const enviada = janela.value.versao;
   try {
-    const { data } = await enviar.call(ContratadosAPI, props.agenteId, enviada);
+    const { data } = await enviar(enviada);
     estado.value = 'pronta';
     emit('atualizado', data.payload);
     fechar();
@@ -145,7 +157,8 @@ const confirmarAgora = async () => {
       estado.value = 'recusada';
       // A situação mudou por fora (a conta foi liberada, a cobrança já não existe): a faixa atrás se atualiza.
       if (status === 422) {
-        ContratadosAPI.plano(props.agenteId)
+        api.value
+          .plano()
           .then(({ data: atual }) => emit('atualizado', atual.payload))
           .catch(() => {});
       }

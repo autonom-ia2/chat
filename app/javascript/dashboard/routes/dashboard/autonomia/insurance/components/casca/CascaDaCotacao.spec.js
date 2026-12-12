@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import CascaDaCotacao from './CascaDaCotacao.vue';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 vi.mock('dashboard/api/autonomiaInsurance', () => ({
   default: {
@@ -13,6 +14,7 @@ vi.mock('dashboard/api/autonomiaInsurance', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  usePlanoDaCotacao().marcarBloqueada(false);
   AutonomiaInsuranceAPI.getQuoteAgent.mockResolvedValue({
     data: { payload: null },
   });
@@ -63,6 +65,19 @@ describe('CascaDaCotacao', () => {
     ).toBe(true);
     await wrapper.get('[data-aba="agente"]').trigger('click');
     expect(wrapper.emitted('trocar')).toEqual([['agente']]);
+  });
+
+  it('Cotação suspensa: nas duas abas, o topo diz isso, sem o topo do agente nem o da conexão', () => {
+    usePlanoDaCotacao().marcarBloqueada(true);
+    ['agente', 'conexao'].forEach(aba => {
+      const wrapper = montar(aba, { plano: '<div data-plano />' });
+      const topo = wrapper.get('[data-topo-da-suspensao]');
+
+      expect(topo.get('h1').text()).toBe('INSURANCE.PLANO.SUSPENSA.TITULO');
+      expect(topo.find('[data-plano]').exists()).toBe(true);
+      expect(wrapper.find('[data-topo-agente]').exists()).toBe(false);
+      expect(wrapper.find('[data-topo-conexao]').exists()).toBe(false);
+    });
   });
 
   it('lê o agente ao abrir; voltando à aba Agente, relê agente e conexão em silêncio (o que mudou na Conexão aparece)', async () => {

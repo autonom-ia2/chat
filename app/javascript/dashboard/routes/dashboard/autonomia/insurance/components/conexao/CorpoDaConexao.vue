@@ -1015,6 +1015,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       </p>
       <p
         v-if="canManage && !semProduto && !parado"
+        data-dica-da-acao
         class="m-0 text-sm text-n-slate-11"
       >
         {{ t(`${NS}.PRODUTOS.RODAPE`) }}

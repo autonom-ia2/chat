@@ -2534,6 +2534,16 @@
 - gotchas: é um agente de cotação por conta, e se já existir a tela mostra o que existe em vez de criar outro; nome do agente e da corretora são obrigatórios; a apresentação da corretora é informação que o agente conta ao cliente, nunca ordem, e não muda preço; o horário da equipe é quando as pessoas atendem, não quando o agente responde, e fora dele o agente continua atendendo e diz quando a equipe volta; o nome do agente se muda em Foto e nome da página dele e vale também na conversa; a jornada de cotação, os formulários e as regras de segurança são mantidos pela plataforma e não se editam aqui; nos dois jeitos o agente responde cobertura consultando as condições gerais, nunca de memória; quem só vê a Cotação lê as escolhas sem o Alterar.
 - nav_target: `autonomia_insurance_agent`
 
+### testar_e_manter_o_agente_de_cotacao
+- titulo: Testar grátis, manter ou parar o Agente de Cotação
+- rota: autonomia_insurance
+- intent: Quanto custa o Agente de Cotação?; Como testo o Agente de Cotação grátis?; Quando começam a contar os dias grátis da Cotação?; O que é o botão "OK, quero continuar"?; Por que o Agente de Cotação está em pausa?; Como paro de pagar a Cotação?; Por que a Cotação da minha conta está suspensa?
+- onde_fica: Cotação
+- pre_requisitos: conta de corretora de seguros com a oferta liberada pela Hub2You; começar, aceitar e parar são só do administrador da conta
+- passos: 1. Abra Cotação no menu; 2. Leia o preço e os dias grátis e toque em Quero testar grátis; 3. Conecte o Aggilizador; 4. Crie o Agente de Cotação, e os dias grátis começam a contar; 5. Antes de acabarem, toque em OK, quero continuar e confirme o valor.
+- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Cotação; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias só contam quando o agente é criado; sem o OK, o agente entra em pausa no fim dos dias grátis, nada é cobrado e a conversa vai para a equipe, e o OK a qualquer momento faz o agente voltar; quem não administra vê o mesmo aviso, com o nome de quem administra; com a Cotação suspensa pela Hub2You a página abre só para ler, nada é cobrado, as cotações que já tinham começado terminam, e o caminho para voltar é o botão Fale com a gente.
+- nav_target: `autonomia_insurance`
+
 ### perguntas_do_agente_de_cotacao
 - titulo: Escolher o que o agente de cotação pergunta ao cliente
 - rota: autonomia_insurance_agent

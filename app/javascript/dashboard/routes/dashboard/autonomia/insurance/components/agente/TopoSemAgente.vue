@@ -7,15 +7,19 @@ import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useCriarOAgente } from './useCriarOAgente';
 import { useQuemAdministraAConta } from './useQuemAdministraAConta';
+import { useConectarPrimeiro } from './useConectarPrimeiro';
 
 // #3704 PR 2 — o topo da aba quando a conta ainda não tem o Agente de Cotação: a frase e um passo só, "Criar o agente",
 // que abre a gaveta. Criar segue a permissão da Cotação (decisão 6); quem só vê ganha o nome de quem administra a conta
 // e o recado pronto para mandar a essa pessoa.
+// #3719 PR 3c: com os dias grátis guardados e o Aggilizador sem conectar, o passo é conectar (useConectarPrimeiro).
 const { t } = useI18n();
 const NS = 'INSURANCE.AGENTE_CRIAR';
 const canManage = useCanManage('insurance_manage');
 const { criando } = useCriarOAgente();
 const { nomes, quantos } = useQuemAdministraAConta();
+const { conectarPrimeiro, podeConectar, verAConexao, irParaAConexao } =
+  useConectarPrimeiro();
 
 const abrirCriar = () => {
   criando.value = true;
@@ -72,13 +76,38 @@ const copiarRecado = async () => {
               {{ t(`${NS}.DESTAQUE.ROTULO`) }}
             </span>
             <p class="m-0 text-base font-semibold">
-              {{ t(`${NS}.DESTAQUE.TITULO`) }}
+              {{
+                conectarPrimeiro
+                  ? t(`${NS}.DESTAQUE.CONECTAR_TITULO`)
+                  : t(`${NS}.DESTAQUE.TITULO`)
+              }}
             </p>
             <p class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.DESTAQUE.TEXTO`) }}
+              {{
+                conectarPrimeiro
+                  ? t(`${NS}.DESTAQUE.CONECTAR_TEXTO`)
+                  : t(`${NS}.DESTAQUE.TEXTO`)
+              }}
             </p>
           </div>
+          <div
+            v-if="conectarPrimeiro"
+            data-conectar-primeiro
+            class="flex flex-col w-full gap-2 shrink-0 sm:w-auto"
+          >
+            <AgenteBotao tamanho="lg" @click="irParaAConexao">
+              {{ podeConectar ? t(`${NS}.DESTAQUE.CONECTAR`) : verAConexao }}
+            </AgenteBotao>
+            <AgenteBotao
+              data-criar-agente
+              variante="fantasma"
+              @click="abrirCriar"
+            >
+              {{ t(`${NS}.DESTAQUE.CRIAR_AGORA`) }}
+            </AgenteBotao>
+          </div>
           <AgenteBotao
+            v-else
             data-criar-agente
             tamanho="lg"
             class="w-full shrink-0 sm:w-auto"

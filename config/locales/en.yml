@@ -1014,6 +1014,7 @@ en:
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
+        plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'

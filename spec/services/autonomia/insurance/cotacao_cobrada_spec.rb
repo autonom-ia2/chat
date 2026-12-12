@@ -125,7 +125,8 @@ RSpec.describe 'Agente de Cotação cobrado' do # rubocop:disable RSpec/Describe
       config.bloquear!(account)
 
       expect(config.enabled?(account)).to be(false)
-      expect(config.pagina?(account)).to be(false)
+      # #3719 PR 3c: a página continua abrindo, para dizer que a Cotação está suspensa e com quem falar.
+      expect(config.pagina?(account)).to be(true)
       expect(operate.authorized_agent_inbox(conversation)).to be_nil
 
       config.desbloquear!(account)

@@ -60,6 +60,7 @@ import ComposeConversation from 'dashboard/components-next/NovaConversa/NovaConv
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useAtalhoDaBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useQuemVeNumeros } from 'dashboard/routes/dashboard/crm/components/numeros/useQuemVeNumeros';
+import { cotacaoAbre } from 'dashboard/routes/dashboard/autonomia/insurance/cotacaoAbre';
 import {
   SIDEBAR_SORT_SECTIONS,
   getSidebarSortOptions,
@@ -284,14 +285,14 @@ const autonomiaProspectingEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_prospecting_enabled ===
       true
 );
-// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E conta
-// marcada pelo SuperAdmin (`autonomia_insurance_enabled` no payload da conta). Admin ou função com
-// insurance_view/insurance_manage (#452), como no backend.
+// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E a página abre na conta, ou a oferta
+// para quem administra (#3719 PR 3c, `cotacaoAbre`). Admin ou função com insurance_view/insurance_manage (#452), como
+// no backend.
 const autonomiaInsuranceEnabled = computed(
   () =>
     globalConfig.value?.insuranceQuotingEnabled === true &&
     (isAdministrator.value || hasAnyPermission(INSURANCE_PERMISSIONS)) &&
-    currentAccount.value(accountId.value)?.autonomia_insurance_enabled === true
+    cotacaoAbre(currentAccount.value(accountId.value), isAdministrator.value)
 );
 
 // LOCKED DECISION: administrators and plain (non-custom-role) agents keep full

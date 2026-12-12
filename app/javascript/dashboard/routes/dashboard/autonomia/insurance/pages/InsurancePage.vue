@@ -1,10 +1,16 @@
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import InsuranceConnectionsTab from '../components/InsuranceConnectionsTab.vue';
 import InsuranceAgentTab from '../components/InsuranceAgentTab.vue';
 import CascaDaCotacao from '../components/casca/CascaDaCotacao.vue';
+import OfertaDaCotacao from '../components/oferta/OfertaDaCotacao.vue';
+import PlanoDaCotacao from '../components/plano/PlanoDaCotacao.vue';
+import TravaDaSuspensao from '../components/plano/TravaDaSuspensao.vue';
+import { usePlanoDaCotacao } from '../components/plano/usePlanoDaCotacao';
+import { soAOferta } from '../cotacaoAbre';
+import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useFlags } from '../../agentes/composables/useAgentesDoPost';
 
@@ -70,6 +76,31 @@ const trocarAba = chave => {
   router.push({ name: ROTA_DA_ABA[chave], query: { aba: chave } });
 };
 
+// #3719 PR 3c — a oferta (quem administra a conta sem a Cotação) no lugar das abas; com a página aberta, o plano: a
+// faixa entre o topo e as abas, e a pausa do plano ou a suspensão no topo. "Quero testar grátis" relê a conta: a página
+// troca a oferta pelas abas e lê o plano.
+const { currentAccount } = useAccount();
+const oferta = computed(() => soAOferta(currentAccount.value));
+const {
+  carregar: lerPlano,
+  marcarBloqueada,
+  paradoPeloPlano,
+  plano,
+  bloqueada,
+} = usePlanoDaCotacao();
+watch(
+  () => currentAccount.value?.autonomia_insurance_bloqueada,
+  marcarBloqueada,
+  { immediate: true }
+);
+onMounted(() => {
+  if (!oferta.value) lerPlano({ doZero: true });
+});
+watch(oferta, (agora, antes) => {
+  if (antes && !agora) lerPlano();
+});
+const temPlano = computed(() => Boolean(plano.value) || bloqueada.value);
+
 const onTabChanged = item => {
   if (item.key === props.tab) return;
   router.push({ name: item.route });
@@ -77,7 +108,15 @@ const onTabChanged = item => {
 </script>
 
 <template>
-  <CascaDaCotacao v-if="telaNova" :aba="aba" @trocar="trocarAba" />
+  <OfertaDaCotacao v-if="oferta" />
+  <CascaDaCotacao v-else-if="telaNova" :aba="aba" @trocar="trocarAba">
+    <template v-if="paradoPeloPlano" #plano>
+      <PlanoDaCotacao lugar="topo" />
+    </template>
+    <template v-if="temPlano" #faixa>
+      <PlanoDaCotacao lugar="faixa" :aba="aba" />
+    </template>
+  </CascaDaCotacao>
   <div
     v-else
     class="flex flex-col w-full h-full overflow-hidden bg-n-background"
@@ -122,8 +161,13 @@ const onTabChanged = item => {
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-      <InsuranceConnectionsTab v-if="tab === 'connections'" />
-      <InsuranceAgentTab v-else />
+      <div v-if="temPlano" class="flex flex-col gap-3 mb-6">
+        <PlanoDaCotacao lugar="tudo" :aba="aba" />
+      </div>
+      <TravaDaSuspensao>
+        <InsuranceConnectionsTab v-if="tab === 'connections'" />
+        <InsuranceAgentTab v-else />
+      </TravaDaSuspensao>
     </div>
   </div>
 </template>

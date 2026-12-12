@@ -42,6 +42,7 @@ json.autonomia_insurance_enabled Autonomia::Insurance::Config.enabled?(@account)
 # (com o plano em pausa também, para o botão de voltar).
 json.autonomia_insurance_oferta Autonomia::Insurance::Config.oferta?(@account)
 json.autonomia_insurance_pagina Autonomia::Insurance::Config.pagina?(@account)
+json.autonomia_insurance_bloqueada Autonomia::Insurance::Config.bloqueada?(@account)
 # #1433 (tema 13) — Fase 2 dos Agentes ligada na conta (piloto): a página "Criar agente" oferece o agente da equipe.
 json.autonomia_agents_fase2 Autonomia::Agents::Config.enabled?(@account) && Autonomia::Agents::Fase2.ligada?(@account)
 json.autonomia_pacote Autonomia::Segmentos::Pacotes.nome(@account)

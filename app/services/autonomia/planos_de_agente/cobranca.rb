@@ -29,10 +29,13 @@ class Autonomia::PlanosDeAgente::Cobranca
   # Aceitar e parar a cobrança é dinheiro da conta: só o administrador, tocando na janela que leu na tela. O Guia não
   # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
-                       .index_with('plano_do_contratado').freeze
+                       .index_with('plano_do_contratado')
+                       .merge(['POST autonomia/insurance/plano/aceitar', 'POST autonomia/insurance/plano/parar',
+                               'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao')).freeze
   # Ler o plano e o histórico também fica fora do Guia: dinheiro da conta não entra no catálogo dele (`Guide::Acoes`).
   # A faixa da página do agente já mostra a situação a quem abre a tela.
-  FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico'].freeze
+  FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico',
+                  'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta'].freeze
 
   class Invalida < StandardError
     attr_reader :codigo
@@ -41,6 +44,11 @@ class Autonomia::PlanosDeAgente::Cobranca
       @codigo = codigo
       super
     end
+  end
+
+  # -> os nomes de quem administra a conta (sem a conta de integração): quem a tela manda procurar para aceitar ou parar.
+  def self.quem_resolve(account)
+    account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
   end
 
   def initialize(agent:, user: nil, quem: nil)
@@ -154,11 +162,13 @@ class Autonomia::PlanosDeAgente::Cobranca
   end
 
   # A conta que contratou antes do plano existir (sem a tarefa das contas atuais) ganha o plano agora, com o preço e o
-  # começo que a tela já mostrava: o aceite aponta para ele.
+  # começo que a tela já mostrava: o aceite aponta para ele. O plano que já existe sem começo grava o começo que a tela
+  # mostra (`Gratis.comeco_de`): na Cotação, o agente criado depois do plano, não um de antes já apagado (#3719 PR 3c).
   def plano!
-    inicio = Gratis.inicio(@account, @chave)
+    existente = Autonomia::PlanoDeAgente.de(@account, @chave)
+    inicio = existente ? Gratis.comeco_de(@account, @chave, existente) : Gratis.inicio(@account, @chave)
     Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'legado', gratis_desde: inicio,
-                                       preco: Autonomia::PlanoDeAgente.de(@account, @chave) || Gratis.preco_sem_plano(@chave, inicio))
+                                       preco: existente || Gratis.preco_sem_plano(@chave, inicio))
   end
 
   # O preço que a janela mostra: o do plano, ou o que ele vai gravar.
@@ -243,7 +253,5 @@ class Autonomia::PlanosDeAgente::Cobranca
 
   # Quem pode tocar em OK: os administradores da conta (sem os usuários de integração), para quem não administra saber
   # a quem pedir.
-  def quem_resolve
-    @account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
-  end
+  def quem_resolve = self.class.quem_resolve(@account)
 end

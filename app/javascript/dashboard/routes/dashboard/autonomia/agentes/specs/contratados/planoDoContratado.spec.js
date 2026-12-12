@@ -382,6 +382,38 @@ describe('planoDoContratado (#3270)', () => {
     );
   });
 
+  it('#3719: on the Cotação page, the message points to that page, where the button is', () => {
+    const faixa = faixaDoPlano(
+      t,
+      plano({ situacao: 'pausado', dias_restantes: null }),
+      'pt_BR',
+      { nome: 'Duda', naCotacao: true }
+    );
+
+    expect(faixa.recado).toBe(
+      'Oi! Duda está em pausa. Para Duda voltar a atender, é só tocar em "OK, quero continuar" na página Cotação.'
+    );
+  });
+
+  it('#3719: the pause on Quoting is the top card, with the reason in the title and the price apart', () => {
+    const pausado = plano({ situacao: 'pausado', dias_restantes: null });
+    const naCotacao = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+    });
+
+    expect(naCotacao.cartao).toBe(true);
+    expect(naCotacao.titulo).toBe('Os dias grátis acabaram');
+    expect(naCotacao.texto).not.toContain('R$');
+    expect(naCotacao.preco).toContain('por mês na fatura da Hub2You');
+    const noContratado = faixaDoPlano(t, pausado, 'pt_BR', { nome: 'Bia' });
+    expect(noContratado.cartao).toBe(false);
+    expect(noContratado.titulo).toBe(
+      'Bia está em pausa: os dias grátis acabaram'
+    );
+  });
+
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {
     const faixa = faixaDoPlano(
       t,
