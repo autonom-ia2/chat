@@ -24,7 +24,13 @@ vi.mock('dashboard/composables/useCanManage', async () => {
   const { computed } = await import('vue');
   return { useCanManage: chave => computed(() => permissoes[chave]) };
 });
-vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+const alerta = vi.hoisted(() => vi.fn());
+vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
+const comecar = vi.hoisted(() => vi.fn());
+vi.mock('../../../agentes/composables/useComecarAAtender', async () => {
+  const { ref } = await import('vue');
+  return { useComecarAAtender: () => ({ comecar, comecando: ref(false) }) };
+});
 const pessoas = vi.hoisted(() => ({ lista: [] }));
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
@@ -223,6 +229,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     const wrapper = await montar({ agente: semCanal });
 
     expect(wrapper.find('[data-destaque-botao]').exists()).toBe(false);
+    expect(destaque(wrapper).text()).toContain(`${P}.SEM_CANAL.TEXTO_SO_VE`);
     expect(wrapper.get('[data-recado]').text()).toContain(`${P}.RECADO.QUEM`);
     expect(wrapper.get('[data-recado-texto]').text()).toBe(
       `${P}.SEM_CANAL.RECADO`
@@ -244,18 +251,63 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(wrapper.find('[data-recado-nao-copiou]').exists()).toBe(true);
   });
 
-  it('em pausa: o topo diz, com o canal; "Voltar a atender" abre a gaveta aqui; o rodapé não fala em pausar', async () => {
+  it('em pausa: "Voltar a atender no canal" religa ali mesmo, sem gaveta; o canal não se repete no topo', async () => {
+    comecar.mockResolvedValue({ ok: true });
     const wrapper = await montar({ agente: pausada });
 
     expect(titulo(wrapper)).toBe(`${P}.FRASE.PAUSA`);
-    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
-      `${P}.CANAL_NO_TOPO`
+    expect(wrapper.get('[data-topo-apoio]').text()).not.toContain(
+      'WhatsApp Vendas'
     );
+    expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.TEXTO_CANAL`);
     expect(destaque(wrapper).text()).toContain(`${P}.PAUSA.DE_PROPOSITO`);
     expect(wrapper.get('[data-rodape-do-agente]').text()).toContain(
       `${P}.RODAPE_PAUSA`
     );
+    const botao = destaque(wrapper).get('[data-destaque-botao]');
+    expect(botao.text()).toBe(`${P}.PAUSA.BOTAO_CANAL`);
+    await botao.trigger('click');
+    await flushPromises();
+    expect(comecar).toHaveBeenCalledWith({
+      agente: expect.objectContaining({ id: 9 }),
+      inboxId: 3,
+    });
+    expect(alerta).toHaveBeenCalledWith(`${P}.PAUSA.VOLTOU`);
+    expect(wrapper.find('[data-onde-atende-na-cotacao]').exists()).toBe(false);
+  });
+
+  it('em pausa: "Mudar onde atende" abre a gaveta no modo voltar', async () => {
+    const wrapper = await montar({ agente: pausada });
+    await destaque(wrapper).get('[data-destaque-mudar]').trigger('click');
+    expect(
+      wrapper.get('[data-onde-atende-na-cotacao]').attributes('data-modo')
+    ).toBe('voltar');
+  });
+
+  it('em pausa: o religar falhou; diz o motivo do servidor e deixa tentar de novo ou mudar', async () => {
+    comecar.mockResolvedValue({ ok: false, mensagem: 'Canal desconectado' });
+    const wrapper = await montar({ agente: pausada });
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-destaque-voltar-falhou]').text()).toBe(
+      'Canal desconectado'
+    );
+    expect(alerta).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-destaque-mudar]').exists()).toBe(true);
+
+    comecar.mockResolvedValue({ ok: false });
+    await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-destaque-voltar-falhou]').text()).toBe(
+      `${P}.PAUSA.ERRO`
+    );
+  });
+
+  it('em pausa sem canal conhecido: "Voltar a atender" abre a gaveta, sem "Mudar"', async () => {
+    const wrapper = await montar({ agente: { ...pausada, channels: [] } });
+    expect(wrapper.find('[data-destaque-mudar]').exists()).toBe(false);
+    await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
+    expect(comecar).not.toHaveBeenCalled();
     expect(
       wrapper.get('[data-onde-atende-na-cotacao]').attributes('data-modo')
     ).toBe('voltar');
@@ -272,9 +324,11 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
 
     expect(titulo(wrapper)).toBe(`${P}.FRASE.PAUSA`);
     const aviso = wrapper.get('[data-aviso="conexao-senha"]');
-    expect(aviso.text()).toContain(`${P}.ALEM.CONEXAO_PAUSA`);
+    expect(aviso.text()).toContain(`${P}.ALEM.SENHA_PAUSA`);
     expect(wrapper.find('[data-aviso="enquanto"]').exists()).toBe(false);
-    await aviso.get('[data-aviso-botao]').trigger('click');
+    const botao = aviso.get('[data-aviso-botao]');
+    expect(botao.text()).toBe(`${P}.CONEXAO.SENHA.BOTAO`);
+    await botao.trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
       query: { aba: 'conexao' },
@@ -300,7 +354,11 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(titulo(wrapper)).toBe(`${P}.FRASE.PAROU`);
     expect(selo(wrapper).attributes('data-tom')).toBe('mal');
     expect(wrapper.find('[data-aviso="enquanto"]').exists()).toBe(true);
-    expect(wrapper.find('[data-o-que-cota]').exists()).toBe(false);
+    // A lista fica, apagada, e "volta a valer" (como na aba Conexão).
+    expect(wrapper.get('[data-o-que-cota]').text()).toContain(
+      `${P}.COTA.PARADA`
+    );
+    expect(wrapper.find('[data-outros-produtos]').exists()).toBe(false);
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
@@ -319,6 +377,14 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(wrapper.find('[data-destaque-botao]').exists()).toBe(false);
     expect(wrapper.get('[data-recado-texto]').text()).toBe(
       `${P}.CONEXAO.SENHA.RECADO`
+    );
+    // Sem a ordem que a pessoa não pode cumprir, e os nomes só no recado do topo.
+    expect(destaque(wrapper).text()).toContain(
+      `${P}.CONEXAO.SENHA.TEXTO_SO_VE`
+    );
+    expect(destaque(wrapper).text()).not.toContain(`${P}.CONEXAO.SENHA.NOTA`);
+    expect(wrapper.get('[data-como-atende]').text()).toBe(
+      `${P}.RECADO.PARA_MUDAR_GERAL`
     );
   });
 
@@ -371,6 +437,10 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     const wrapper = await montar({ agente: { ...lia, specialists: [] } });
     expect(titulo(wrapper)).toBe(`${P}.FRASE.SEM_PRODUTO`);
     expect(wrapper.find('[data-o-que-cota]').exists()).toBe(false);
+    // O que ele faz com o cliente que pede cotação enquanto isso.
+    expect(wrapper.get('[data-aviso="enquanto"]').text()).toContain(
+      `${P}.ENQUANTO.TEXTO_SEM_PRODUTO`
+    );
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'central_de_ajuda',

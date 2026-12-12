@@ -39,8 +39,9 @@ const {
 
 // #3704 PR 3/4 — o corpo serve a todo agente que existe; o problema e o passo ficam no topo (DestaqueDoAgente), os
 // outros problemas em AvisosDoAgente. O que muda por estado: "Como está indo" só cotando; o título de "O que cota"
-// (vai cotar, sem canal ou sem o Aggilizador; cota quando atende, em pausa); sem a lista com a conexão parada ou sem
-// produto (ele não cota nada agora); o rodapé em pausa não fala em pausar, e sem canal não aparece.
+// (vai cotar, sem canal ou sem o Aggilizador; cota quando atende, em pausa); com a conexão parada, a lista fica apagada
+// e "volta a valer" (como na aba Conexão); sem produto não há lista; o rodapé em pausa não fala em pausar, e sem canal
+// não aparece.
 const P = `${NS}.PROBLEMA`;
 const CONEXAO_PARADA = ['senha', 'vagas', 'recusou', 'caiu', 'fora', 'suporte'];
 const oQueCota = computed(() => {
@@ -51,7 +52,11 @@ const oQueCota = computed(() => {
   );
   if (estado.value === 'conexao' && !semAggilizador) {
     return CONEXAO_PARADA.includes(situacaoConexao.value)
-      ? null
+      ? {
+          titulo: t(`${NS}.COTA.TITULO`, com),
+          texto: t(`${P}.COTA.PARADA`, com),
+          parada: true,
+        }
       : { titulo: t(`${NS}.COTA.TITULO`, com), texto: t(`${NS}.COTA.TEXTO`) };
   }
   if (estado.value === 'pausado') {
@@ -71,10 +76,22 @@ const oQueCota = computed(() => {
   return { titulo: t(`${NS}.COTA.TITULO`, com), texto: t(`${NS}.COTA.TEXTO`) };
 });
 
-// Quem só vê: a quem pedir para mudar "Como atende", pelo nome (decisão 6).
+// Quem só vê: a quem pedir para mudar "Como atende", pelo nome (decisão 6). Se o topo já traz o recado com os nomes,
+// aqui fica o texto geral, para os nomes não aparecerem duas vezes na mesma tela.
 const { nomes, quantos } = useQuemAdministraAConta();
+const RECADO_DA_CONEXAO = ['sem_conexao', 'senha', 'vagas', 'recusou'];
+const recadoNoTopo = computed(() => {
+  if (['sem_canal', 'pausado'].includes(estado.value)) {
+    return !canManageAgents.value;
+  }
+  return (
+    estado.value === 'conexao' &&
+    !canManage.value &&
+    RECADO_DA_CONEXAO.includes(situacaoConexao.value)
+  );
+});
 const semPermissao = computed(() =>
-  nomes.value
+  nomes.value && !recadoNoTopo.value
     ? t(`${P}.RECADO.PARA_MUDAR`, { nomes: nomes.value }, quantos.value)
     : t(`${P}.RECADO.PARA_MUDAR_GERAL`)
 );
@@ -247,7 +264,10 @@ const QUADRO =
           {{ oQueCota.texto }}
         </p>
       </div>
-      <ul class="flex flex-wrap gap-2 p-0 m-0 list-none">
+      <ul
+        class="flex flex-wrap gap-2 p-0 m-0 list-none"
+        :class="{ 'opacity-60': oQueCota.parada }"
+      >
         <li
           v-for="produto in produtos"
           :key="produto.slug"
@@ -257,7 +277,11 @@ const QUADRO =
           {{ rotuloDoProduto(produto) }}
         </li>
       </ul>
-      <p data-outros-produtos class="m-0 text-sm text-n-slate-11">
+      <p
+        v-if="!oQueCota.parada"
+        data-outros-produtos
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{ t(`${NS}.COTA.OUTROS`, { agente: nome }) }}
       </p>
     </section>

@@ -232,9 +232,9 @@
       "PROBLEMA": {
         "SELO": {
           "FALTA_UM": "Falta um passo",
-          "FALTAM_DOIS": "Faltam 2 passos",
+          "FALTAM_DOIS": "Faltam dois passos",
           "PAUSA": "Em pausa",
-          "PARADO": "Parado",
+          "PARADO": "Cotação parada",
           "CONECTANDO": "Conectando",
           "ESPERANDO": "Esperando o Aggilizador",
           "ENTRANDO": "Entrando de novo",
@@ -252,30 +252,36 @@
           "NAO_LIDA": "Não deu para conferir se {agente} está cotando",
           "SEM_PRODUTO": "Não encontramos produtos para {agente} cotar"
         },
-        "CANAL_NO_TOPO": "Canal: {canal}",
         "SEM_CANAL": {
           "TITULO": "Falta escolher onde {agente} atende",
-          "TEXTO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Escolha o WhatsApp (ou outro canal da conta).",
+          "TEXTO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Escolha o WhatsApp em que {agente} vai conversar com os clientes.",
           "TEXTO_SEM_CONEXAO": "Enquanto não tiver onde atender, {agente} não conversa com cliente. Depois, falta conectar o Aggilizador para {agente} cotar.",
           "BOTAO": "Escolher onde {agente} atende",
-          "RECADO": "{agente}, o nosso Agente de Cotação, já existe, mas ainda não atende ninguém. Pode escolher onde atende? É em Cotação, na aba Agente de Cotação."
+          "RECADO": "Oi! Nosso Agente de Cotação, {agente}, ainda não atende ninguém. Você pode escolher onde ele atende? Fica em Cotação, na aba Agente de Cotação.",
+          "TEXTO_SO_VE": "Enquanto não tiver onde atender, {agente} não conversa com cliente."
         },
         "PAUSA": {
           "TITULO": "{agente} não está respondendo os clientes",
-          "TEXTO": "Até voltar, {agente} não responde ninguém. Para voltar a atender:",
-          "TEXTO_CANAL": "Até voltar, {agente} não responde ninguém no {canal}. Para voltar a atender:",
+          "TEXTO": "Até voltar, {agente} não responde ninguém.",
+          "TEXTO_CANAL": "Até voltar, {agente} não responde ninguém no {canal}.",
           "TEXTO_SO_VE": "Até voltar, {agente} não responde ninguém.",
           "BOTAO": "Voltar a atender",
           "DE_PROPOSITO": "Pausou de propósito? Pode deixar assim.",
-          "RECADO": "{agente}, o nosso Agente de Cotação, está em pausa. Pode apertar Voltar a atender? É em Cotação, na aba Agente de Cotação.",
-          "PEDIDO": "Se não foi de propósito, mande este recado:"
+          "RECADO": "Oi! Nosso Agente de Cotação, {agente}, está em pausa e não responde os clientes. Você pode tocar em Voltar a atender? Fica em Cotação, na aba Agente de Cotação.",
+          "PEDIDO": "Se não foi de propósito, mande este recado:",
+          "BOTAO_CANAL": "Voltar a atender no {canal}",
+          "MUDAR": "Mudar onde atende",
+          "VOLTANDO": "Voltando…",
+          "VOLTOU": "Pronto. {agente} voltou a atender no {canal}.",
+          "ERRO": "Não deu para {agente} voltar a atender agora. Nada mudou: tente de novo ou escolha onde atende."
         },
         "CONEXAO": {
           "SEM_CONEXAO": {
             "TITULO": "Falta conectar o Aggilizador",
             "TEXTO": "É por ele que {agente} cota nas seguradoras de vocês. Use o mesmo usuário e a mesma senha do Aggilizador.",
             "BOTAO": "Conectar o Aggilizador",
-            "RECADO": "Pode conectar o Aggilizador da corretora? É em Cotação, na aba Conexão com o Aggilizador. Sem ele, {agente} não cota."
+            "RECADO": "Oi! Você pode conectar o Aggilizador da corretora? Fica em Cotação, na aba Conexão com o Aggilizador. Sem ele, nosso Agente de Cotação, {agente}, não cota.",
+            "TEXTO_SO_VE": "É por ele que {agente} cota nas seguradoras de vocês."
           },
           "CONECTANDO": {
             "TITULO": "O Aggilizador está sendo conectado",
@@ -287,19 +293,22 @@
             "TEXTO": "Alguém pode ter trocado a senha do Aggilizador. Digite a senha nova. Quando o Aggilizador aceitar, {agente} volta a cotar.",
             "BOTAO": "Digitar a senha nova",
             "NOTA": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.",
-            "RECADO": "{agente} parou de cotar porque o Aggilizador não aceita mais a senha da corretora. Pode entrar em Cotação e digitar a senha nova?"
+            "RECADO": "Oi! Nosso Agente de Cotação, {agente}, parou de cotar porque o Aggilizador não aceita mais a senha da corretora. Você pode digitar a senha nova? Fica em Cotação, na aba Conexão com o Aggilizador.",
+            "TEXTO_SO_VE": "Alguém pode ter trocado a senha do Aggilizador. Quando a senha nova for digitada, {agente} volta a cotar."
           },
           "VAGAS": {
             "TITULO": "Todos os acessos da corretora ao Aggilizador estão em uso",
             "TEXTO": "Para {agente} voltar a cotar, um acesso precisa ficar livre no Aggilizador. O passo a passo está na Conexão com o Aggilizador.",
             "BOTAO": "Ver o que fazer",
-            "RECADO": "{agente} parou de cotar porque todos os acessos da corretora ao Aggilizador estão em uso. Pode ver o que fazer em Cotação, na aba Conexão com o Aggilizador?"
+            "RECADO": "Oi! Nosso Agente de Cotação, {agente}, parou de cotar porque todos os acessos da corretora ao Aggilizador estão em uso. Você pode ver o que fazer? Fica em Cotação, na aba Conexão com o Aggilizador.",
+            "TEXTO_SO_VE": "Para {agente} voltar a cotar, um acesso precisa ficar livre no Aggilizador."
           },
           "RECUSOU": {
             "TITULO": "O Aggilizador recusou o acesso e não disse por quê",
             "TEXTO": "Pode ser a senha. O que fazer está na Conexão com o Aggilizador.",
             "BOTAO": "Ver o que fazer",
-            "RECADO": "{agente} parou de cotar porque o Aggilizador recusou o acesso da corretora. Pode ver o que fazer em Cotação, na aba Conexão com o Aggilizador?"
+            "RECADO": "Oi! Nosso Agente de Cotação, {agente}, parou de cotar porque o Aggilizador recusou o acesso da corretora. Você pode ver o que fazer? Fica em Cotação, na aba Conexão com o Aggilizador.",
+            "TEXTO_SO_VE": "Quando o acesso for resolvido na Conexão com o Aggilizador, {agente} volta a cotar."
           },
           "CAIU": {
             "TITULO": "A conexão com o Aggilizador caiu",
@@ -307,8 +316,8 @@
           },
           "FORA": {
             "TITULO": "O Aggilizador não está respondendo",
-            "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente confere de novo sozinho, e {agente} volta a cotar quando o Aggilizador voltar a responder.",
-            "DEMORANDO": "Está demorando? O suporte acompanha com vocês."
+            "TEXTO": "Não é a sua senha e você não precisa fazer nada. A gente confere de novo sozinho.",
+            "DEMORANDO": "Está demorando? O suporte acompanha com você."
           },
           "SUPORTE": {
             "TITULO": "O suporte precisa conferir esta conexão",
@@ -324,25 +333,31 @@
           "ULTIMA": "Última verificação: {quando}."
         },
         "SEM_PRODUTO": {
-          "TITULO": "Não é nada que você fez",
-          "TEXTO": "A gente confere o que {agente} cota nesta conta. Toque em Pedir ajuda ao suporte para o conserto começar."
+          "TITULO": "Falta liberar os seguros que {agente} cota",
+          "TEXTO": "Não é nada que você fez. O conserto é do nosso lado: peça ajuda ao suporte e a gente libera."
         },
         "ENQUANTO": {
           "TITULO": "Enquanto isso, {agente} continua conversando",
-          "TEXTO": "Quando o cliente pede cotação, {agente} diz que não consegue cotar agora e oferece chamar alguém da sua equipe."
+          "TEXTO": "Quando o cliente pede cotação, {agente} diz que não consegue cotar agora e oferece chamar alguém da sua equipe.",
+          "TEXTO_SEM_PRODUTO": "Quando o cliente pede cotação, {agente} não cota: avisa que alguém da sua equipe vai cuidar e passa a conversa."
         },
         "ALEM": {
-          "CONEXAO": "Além disso: {problema}",
+          "CONEXAO": "Além disso, {problema}",
           "CONEXAO_PAUSA": "Quando {agente} voltar a atender, só cota depois que a conexão com o Aggilizador voltar.",
           "CONEXAO_SEM_CANAL": "Quando {agente} começar a atender, só cota depois que a conexão com o Aggilizador voltar.",
           "VER_CONEXAO": "Ver na Conexão com o Aggilizador",
           "SEM_PRODUTO": "Além disso, não encontramos produtos para {agente} cotar",
-          "SEM_PRODUTO_TEXTO": "Não é nada que você fez. Peça ajuda ao suporte para a gente conferir."
+          "SEM_PRODUTO_TEXTO": "Não é nada que você fez. Peça ajuda ao suporte para a gente conferir.",
+          "SENHA_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
+          "SENHA_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
+          "ACAO_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador.",
+          "ACAO_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador."
         },
         "COTA": {
           "VAI": "O que {agente} vai cotar",
           "QUANDO_ATENDE": "O que {agente} cota quando atende",
-          "DEPOIS_DE_CONECTAR": "Depois de conectar o Aggilizador, {agente} cota nestes produtos nas seguradoras de vocês."
+          "DEPOIS_DE_CONECTAR": "Depois de conectar o Aggilizador, {agente} cota nestes produtos nas seguradoras de vocês.",
+          "PARADA": "Volta a valer quando {agente} voltar a cotar."
         },
         "RODAPE_PAUSA": "Para ver as conversas de {agente}, abra a página do agente.",
         "AJUDA": "Pedir ajuda ao suporte",

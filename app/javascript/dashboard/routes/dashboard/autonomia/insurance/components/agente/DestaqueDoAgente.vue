@@ -2,17 +2,21 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
-import { messageStamp } from 'shared/helpers/timeHelper';
+import { useComecarAAtender } from '../../../agentes/composables/useComecarAAtender';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import RecadoParaQuemAdministra from './RecadoParaQuemAdministra.vue';
 import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { quando } from '../conexao/quando';
 
 // #3704 PR 3/4 — o problema no topo da aba Agente, com o passo que resolve (decisões 3 a 8). Um só: o primeiro na
 // ordem da decisão 5. Cada um diz o que fazer e onde tocar, ou que o sistema está resolvendo, ou quem resolve:
-//   sem canal / em pausa — "Escolher onde atende" / "Voltar a atender" abrem a gaveta "Onde e quando" aqui mesmo
-//     (permissão de agentes); sem ela, o recado pronto para quem administra a conta;
+//   sem canal — "Escolher onde atende" abre a gaveta "Onde e quando" aqui mesmo (permissão de agentes);
+//   em pausa — "Voltar a atender no {canal}" religa direto, no mesmo canal e no mesmo "quando"; "Mudar onde atende"
+//     abre a gaveta (e é o caminho quando o canal não é conhecido ou o religar falha);
+//   sem a permissão, o texto não manda fazer o que a pessoa não pode, e o recado pronto vai para quem administra;
 //   conexão — a causa decide (senha, vagas, recusou, caiu, fora, suporte, ainda não conectada, conectando, não lida);
 //     o conserto mora na aba Conexão, e o botão leva até lá (permissão da Cotação; sem ela, o recado);
 //   sem produto — o conserto é nosso: "Pedir ajuda ao suporte".
@@ -28,6 +32,7 @@ const {
   estado,
   nome,
   canal,
+  canais,
   problemas,
   situacaoConexao,
   dadosDaConexao,
@@ -63,14 +68,28 @@ const conferirDeNovo = async () => {
   conferindo.value = false;
 };
 
-const quandoVerificou = computed(() => {
-  const em = dadosDaConexao.value?.last_healthcheck_at;
-  if (!em) return '';
-  const segundos = Math.floor(new Date(em).getTime() / 1000);
-  return Number.isFinite(segundos)
-    ? messageStamp(segundos, 'd MMM, HH:mm')
-    : '';
-});
+// "hoje às 20h26", do jeito da aba Conexão.
+const quandoVerificou = computed(() =>
+  quando(t, dadosDaConexao.value?.last_healthcheck_at)
+);
+
+// Em pausa, com o canal conhecido: volta a atender ali mesmo, pelo mesmo caminho do "Voltar a atender" da gaveta
+// (liga no canal em que ele já está, sem mudar o "quando"). Falhou: a recusa do servidor, ou "nada mudou", com tentar
+// de novo e "Mudar onde atende" ao lado.
+const { comecar, comecando: voltando } = useComecarAAtender();
+const voltarFalhou = ref('');
+const voltarAAtender = async () => {
+  voltarFalhou.value = '';
+  const noCanal = canais.value[0];
+  const resultado = await comecar({ agente: agente.value, inboxId: noCanal.id });
+  if (!resultado.ok) {
+    voltarFalhou.value =
+      resultado.mensagem || t(`${NS}.PAUSA.ERRO`, com.value);
+    return;
+  }
+  useAlert(t(`${NS}.PAUSA.VOLTOU`, { ...com.value, canal: noCanal.name }));
+  await atualizar();
+};
 
 const TOM = {
   azul: 'bg-n-blue-3 text-n-blue-11',
@@ -84,14 +103,18 @@ const conexaoDoTopo = situacao => {
   const ultima = quandoVerificou.value
     ? t(`${c}.ULTIMA`, { quando: quandoVerificou.value })
     : '';
+  // Quem só vê lê o que houve sem a ordem que não pode cumprir ("Digite a senha nova"); o recado faz o pedido.
   const naConexao = (chave, extra = {}) => ({
     titulo: t(`${c}.${chave}.TITULO`),
-    texto: t(`${c}.${chave}.TEXTO`, com.value),
+    texto: t(
+      `${c}.${chave}.${canManage.value ? 'TEXTO' : 'TEXTO_SO_VE'}`,
+      com.value
+    ),
     botao: t(`${c}.${chave}.BOTAO`),
     acao: 'conexao',
     recado: t(`${c}.${chave}.RECADO`, com.value),
     pode: canManage.value,
-    ...extra,
+    ...(canManage.value ? extra : {}),
   });
   switch (situacao) {
     case 'sem_conexao':
@@ -165,6 +188,11 @@ const conexaoDoTopo = situacao => {
   }
 };
 
+const textoSemCanal = semConexao => {
+  if (!canManageAgents.value) return 'TEXTO_SO_VE';
+  return semConexao ? 'TEXTO_SEM_CONEXAO' : 'TEXTO';
+};
+
 const destaque = computed(() => {
   switch (estado.value) {
     case 'sem_canal': {
@@ -176,10 +204,7 @@ const destaque = computed(() => {
         tom: 'azul',
         icone: 'i-lucide-arrow-right',
         titulo: t(`${NS}.SEM_CANAL.TITULO`, com.value),
-        texto: t(
-          `${NS}.SEM_CANAL.${semConexao ? 'TEXTO_SEM_CONEXAO' : 'TEXTO'}`,
-          com.value
-        ),
+        texto: t(`${NS}.SEM_CANAL.${textoSemCanal(semConexao)}`, com.value),
         botao: t(`${NS}.SEM_CANAL.BOTAO`, com.value),
         acao: 'gaveta',
         pode: canManageAgents.value,
@@ -200,8 +225,11 @@ const destaque = computed(() => {
         icone: 'i-lucide-pause',
         titulo: t(`${NS}.PAUSA.TITULO`, com.value),
         texto,
-        botao: t(`${NS}.PAUSA.BOTAO`),
-        acao: 'gaveta',
+        botao: canal.value
+          ? t(`${NS}.PAUSA.BOTAO_CANAL`, { canal: canal.value })
+          : t(`${NS}.PAUSA.BOTAO`),
+        acao: canal.value ? 'voltar' : 'gaveta',
+        mudar: Boolean(canal.value),
         nota: pode ? t(`${NS}.PAUSA.DE_PROPOSITO`) : '',
         pode,
         recado: t(`${NS}.PAUSA.RECADO`, com.value),
@@ -232,6 +260,7 @@ const destaque = computed(() => {
 const agir = () => {
   const { acao } = destaque.value;
   if (acao === 'gaveta') gavetaAberta.value = true;
+  else if (acao === 'voltar') voltarAAtender();
   else if (acao === 'conexao') irParaConexao();
   else if (acao === 'conferir') conferirDeNovo();
   else pedirAjuda();
@@ -244,11 +273,11 @@ const agir = () => {
     data-destaque-do-agente
     :data-destaque="destaque.chave"
     :role="destaque.tom === 'rubi' ? 'alert' : undefined"
-    class="flex flex-col gap-4 p-5 shadow-sm sm:flex-row sm:items-start rounded-2xl bg-n-solid-1 text-n-slate-12"
+    class="flex flex-row items-start gap-3 p-5 shadow-sm sm:gap-4 rounded-2xl bg-n-solid-1 text-n-slate-12"
   >
     <span
       aria-hidden="true"
-      class="flex items-center justify-center rounded-xl shrink-0 size-10"
+      class="flex items-center justify-center rounded-xl shrink-0 size-8 sm:size-10"
       :class="TOM[destaque.tom]"
     >
       <span class="size-5" :class="destaque.icone" />
@@ -256,18 +285,45 @@ const agir = () => {
     <div class="flex flex-col flex-1 min-w-0 gap-2">
       <p class="m-0 text-base font-semibold">{{ destaque.titulo }}</p>
       <p class="m-0 text-sm text-n-slate-11">{{ destaque.texto }}</p>
-      <div v-if="destaque.pode && destaque.botao" class="mt-1">
+      <div
+        v-if="destaque.pode && destaque.botao"
+        class="flex flex-wrap items-center gap-3 mt-1"
+      >
         <AgenteBotao
           data-destaque-botao
           tamanho="lg"
           :variante="destaque.secundario ? 'contorno' : 'primario'"
-          :carregando="destaque.acao === 'conferir' && conferindo"
-          :rotulo-carregando="t(`${NS}.CONEXAO.NAO_LIDA.CONFERINDO`)"
+          :carregando="
+            (destaque.acao === 'conferir' && conferindo) ||
+            (destaque.acao === 'voltar' && voltando)
+          "
+          :rotulo-carregando="
+            destaque.acao === 'voltar'
+              ? t(`${NS}.PAUSA.VOLTANDO`)
+              : t(`${NS}.CONEXAO.NAO_LIDA.CONFERINDO`)
+          "
           @click="agir"
         >
           {{ destaque.botao }}
         </AgenteBotao>
+        <AgenteBotao
+          v-if="destaque.mudar"
+          data-destaque-mudar
+          tamanho="lg"
+          variante="contorno"
+          @click="gavetaAberta = true"
+        >
+          {{ t(`${NS}.PAUSA.MUDAR`) }}
+        </AgenteBotao>
       </div>
+      <p
+        v-if="destaque.acao === 'voltar' && voltarFalhou"
+        data-destaque-voltar-falhou
+        role="alert"
+        class="m-0 text-sm text-n-ruby-11"
+      >
+        {{ voltarFalhou }}
+      </p>
       <RecadoParaQuemAdministra
         v-else-if="!destaque.pode && destaque.recado"
         class="mt-1"

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
@@ -14,6 +15,21 @@ const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
+const canManage = useCanManage('insurance_manage');
+
+// O "além disso" da conexão diz o que destrava a cotação: a senha, um passo na Conexão, ou só esperar. O botão usa o
+// rótulo da causa ("Digitar a senha nova"), e quem só vê tem "Ver na Conexão com o Aggilizador".
+const SENHA = ['senha'];
+const PRECISA_DE_ACAO = ['sem_conexao', 'vagas', 'recusou'];
+const ROTULO_DA_CAUSA = ['sem_conexao', 'senha', 'vagas', 'recusou'];
+const textoDoAlem = (conexao, pausado) => {
+  const quando = pausado ? 'PAUSA' : 'SEM_CANAL';
+  if (SENHA.includes(conexao)) return `SENHA_${quando}`;
+  if (PRECISA_DE_ACAO.includes(conexao)) return `ACAO_${quando}`;
+  return pausado ? 'CONEXAO_PAUSA' : 'CONEXAO_SEM_CANAL';
+};
+// "O Aggilizador não aceita…" vira "o Aggilizador não aceita…" depois de "Além disso,".
+const minuscula = texto => texto.charAt(0).toLowerCase() + texto.slice(1);
 
 const TITULO_DA_CONEXAO = {
   sem_conexao: 'SEM_CONEXAO',
@@ -41,12 +57,21 @@ const avisos = computed(() => {
   const com = { agente: nome.value };
   const lista = [];
   const conexao = situacaoConexao.value;
+  // Atendendo e sem cotar (conexão parada ou sem produto): o que ele faz com o cliente que pede cotação.
   if (estado.value === 'conexao' && conexao !== 'nao_lida') {
     lista.push({
       chave: 'enquanto',
       tom: 'azul',
       titulo: t(`${NS}.ENQUANTO.TITULO`, com),
       texto: t(`${NS}.ENQUANTO.TEXTO`, com),
+    });
+  }
+  if (estado.value === 'sem_produto') {
+    lista.push({
+      chave: 'enquanto',
+      tom: 'azul',
+      titulo: t(`${NS}.ENQUANTO.TITULO`, com),
+      texto: t(`${NS}.ENQUANTO.TEXTO_SEM_PRODUTO`, com),
     });
   }
   const antesDaConexao = ['sem_canal', 'pausado'].includes(estado.value);
@@ -62,13 +87,18 @@ const avisos = computed(() => {
       chave: `conexao-${conexao}`,
       tom: 'ambar',
       titulo: t(`${NS}.ALEM.CONEXAO`, {
-        problema: t(`${NS}.CONEXAO.${TITULO_DA_CONEXAO[conexao]}.TITULO`),
+        problema: minuscula(
+          t(`${NS}.CONEXAO.${TITULO_DA_CONEXAO[conexao]}.TITULO`)
+        ),
       }),
       texto: t(
-        `${NS}.ALEM.${estado.value === 'pausado' ? 'CONEXAO_PAUSA' : 'CONEXAO_SEM_CANAL'}`,
+        `${NS}.ALEM.${textoDoAlem(conexao, estado.value === 'pausado')}`,
         com
       ),
-      botao: t(`${NS}.ALEM.VER_CONEXAO`),
+      botao:
+        canManage.value && ROTULO_DA_CAUSA.includes(conexao)
+          ? t(`${NS}.CONEXAO.${TITULO_DA_CONEXAO[conexao]}.BOTAO`)
+          : t(`${NS}.ALEM.VER_CONEXAO`),
       acao: irParaConexao,
     });
   }

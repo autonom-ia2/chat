@@ -21,7 +21,6 @@ const {
   falhas,
   tentando,
   produtos,
-  canal,
   problemas,
   situacaoConexao,
   carregar,
@@ -52,13 +51,8 @@ const frase = computed(() => {
   return t(`${NS}.TOPO.TITULO`);
 });
 
-// Em pausa, o canal dele (quando o servidor já o manda): é lá que ele volta a atender.
-const linha = computed(() => [
-  corretora.value,
-  estado.value === 'pausado' && canal.value
-    ? t(`${NS}.PROBLEMA.CANAL_NO_TOPO`, { canal: canal.value })
-    : '',
-]);
+// Só a corretora: em pausa, o canal já está na frase e no botão do destaque.
+const linha = computed(() => [corretora.value]);
 const selo = computed(() => {
   if (estado.value === 'cotando') {
     return { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' };
