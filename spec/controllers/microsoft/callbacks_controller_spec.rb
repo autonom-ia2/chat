@@ -167,5 +167,36 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
 
       expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=token_exchange_failed")
     end
+
+    # #3793 — o login certo.
+    context 'when the login is checked before saving' do
+      let(:erro) { "/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=" }
+
+      it 'turns a refused token exchange into the AADSTS code' do
+        stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+          .to_return(status: 401, headers: { 'Content-Type' => 'application/json' },
+                     body: { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret provided.' }.to_json)
+
+        get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account) }
+
+        expect(response).to redirect_to("#{erro}AADSTS7000215")
+      end
+
+      it 'accepts the typed email when it is the login name of the Microsoft account' do
+        corpo = response_body_success.merge(id_token: JWT.encode({ email: 'apelido@exemplo.com', preferred_username: email }, nil, 'none'))
+        stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+          .to_return(status: 200, body: corpo.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account, email: email) }
+
+        expect(account.inboxes.count).to eq(1)
+      end
+
+      it 'sends the admin back to the channel screen after the admin consent' do
+        get microsoft_callback_url, params: { admin_consent: 'True', tenant: tenant_guid, state: EmailOauth::Estado.gerar(account: account) }
+
+        expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_aviso=admin_consent")
+      end
+    end
   end
 end
