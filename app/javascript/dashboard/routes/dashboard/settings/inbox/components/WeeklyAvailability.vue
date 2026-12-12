@@ -43,6 +43,12 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    // #3790: quem só vê o canal lê o horário e a mensagem, sem mudar nada. O editor rico e os seletores (variáveis,
+    // respostas prontas, emoji) saem do fieldset (contenteditable e teleport), então a trava vai em cada controle.
+    travado: {
+      type: Boolean,
+      default: false,
+    },
   },
   setup() {
     return { canManage: useCanManage('inbox_manage') };
@@ -155,6 +161,7 @@ export default {
   <div class="mx-6">
     <SettingsToggleSection
       v-model="isBusinessHoursEnabled"
+      :disabled="travado"
       :header="$t('INBOX_MGMT.BUSINESS_HOURS.TOGGLE_AVAILABILITY')"
       :description="$t('INBOX_MGMT.BUSINESS_HOURS.TOGGLE_HELP')"
     >
@@ -165,12 +172,19 @@ export default {
             v-model="unavailableMessage"
             enable-variables
             is-format-mode
+            :disabled="travado"
+            :class="{ '!opacity-100': travado }"
             :placeholder="
               $t('INBOX_MGMT.BUSINESS_HOURS.UNAVAILABLE_MESSAGE_LABEL')
             "
             :min-height="4"
           />
-          <textarea v-else v-model="unavailableMessage" type="text" />
+          <textarea
+            v-else
+            v-model="unavailableMessage"
+            type="text"
+            :disabled="travado"
+          />
         </div>
       </template>
     </SettingsToggleSection>
@@ -191,6 +205,7 @@ export default {
         :key="timeZoneKey"
         v-model="timeZoneValue"
         :options="timeZones"
+        :disabled="travado"
         :placeholder="$t('INBOX_MGMT.BUSINESS_HOURS.DAY.CHOOSE')"
         class="[&>div>button]:!bg-n-alpha-black2"
       />
@@ -227,6 +242,7 @@ export default {
                 :key="timeSlot.day"
                 :day-name="dayNames[timeSlot.day]"
                 :time-slot="timeSlot"
+                :travado="travado"
                 @update="data => onSlotUpdate(timeSlot.day, data)"
               />
             </tbody>

@@ -207,10 +207,11 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
       <h3 class="m-0 mx-6 mb-4 text-lg font-semibold text-n-slate-12">
         {{ t(`${NS}.HORARIO.TITULO`) }}
       </h3>
-      <!-- A tela de sempre não conhece o modo leitura: quem só vê enxerga, mas não mexe (a parte fica fora do fieldset
-      travado da página). -->
+      <!-- Quem só vê enxerga, mas não mexe (a parte fica fora do fieldset travado da página). O fieldset trava os campos
+      nativos; o editor rico e os seletores que vão para o body escapam dele, e por isso a trava vai também em cada
+      controle (#3790). -->
       <fieldset :disabled="!podeMudar" class="contents" data-horario-travado>
-        <WeeklyAvailability :inbox="inbox" />
+        <WeeklyAvailability :inbox="inbox" :travado="!podeMudar" />
       </fieldset>
     </section>
 

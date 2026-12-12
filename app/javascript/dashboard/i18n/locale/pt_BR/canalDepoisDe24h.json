@@ -196,6 +196,17 @@
       "PAUSADO_TEXTO": "Nada sai por ele. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
       "PAUSADO_TEXTO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
       "COMO_ESTA": "Como está a resposta pelo celular"
+    },
+    "SO_VER": {
+      "QUEM_CUIDA": "quem cuida da conta na sua empresa",
+      "CONECTAR": "Para conectar o celular, peça a {nomes}.",
+      "CONECTAR_DE_NOVO": "Para conectar de novo, peça a {nomes}. Leva 1 minuto, com o celular na mão.",
+      "PREPARANDO": "O QR Code aparece para quem está conectando, quando ficar pronto.",
+      "QR_TITULO": "O celular deste número está sendo conectado",
+      "QR_TEXTO": "O QR Code aparece só para quem está conectando. Enquanto isso, o WhatsApp oficial continua normal.",
+      "OUTRO_NUMERO": "Este canal é do {numero}. Peça a {nomes} para ler o QR Code com o celular certo.",
+      "OUTRO_NUMERO_SEM_NUMERO": "Peça a {nomes} para ler o QR Code com o celular deste número.",
+      "FALTA_ACEITE": "O celular está conectado, mas ainda não responde ninguém. Peça a {nomes} para confirmar o aviso e começar."
     }
   },
   "CANAL_LIGACOES": {

@@ -12,8 +12,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:ligada']);
 
-// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro do fieldset travado de
-// quem só vê (Depois de 24 horas e Ligações), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
+// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro de um fieldset travado
+// (telas de sempre), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
 const cor = computed(() => {
   if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
   return props.travada

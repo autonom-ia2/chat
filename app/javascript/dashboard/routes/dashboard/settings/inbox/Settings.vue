@@ -85,7 +85,10 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
-import { CANAL_SO_PODE_VER } from './canal/partes/depois24/soPodeVerOCanal';
+import {
+  CANAL_SO_PODE_VER,
+  CANAL_QUEM_MUDA,
+} from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
 // #3669: o endereço que pede para a tela descer até o bloco do código do chat ou das credenciais.
@@ -182,7 +185,10 @@ export default {
   mixins: [inboxMixin],
   // #3669: as partes mostram a quem só pode ver o resumo, sem os ajustes travados e sem frases que mandam mudar.
   provide() {
-    return { [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer) };
+    return {
+      [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer),
+      [CANAL_QUEM_MUDA]: computed(() => this.quemMuda),
+    };
   },
   setup() {
     // Trocar a credencial do canal fica com integration_manage; os segredos da plataforma, com token_manage (#2027).
@@ -1818,7 +1824,9 @@ export default {
         />
         <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
              travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles.
-             Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas). -->
+             Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas).
+             Depois de 24 horas e Ligações também (#3791): cada controle trava sozinho, e Pedir ajuda e Ver os últimos 7
+             dias seguem funcionando. -->
         <component
           :is="
             canalConectadoNovo && ehVisaoGeral
@@ -1831,9 +1839,14 @@ export default {
           :disabled="
             soPodeVer &&
             !ehVisaoGeral &&
-            !['mais-ajustes', 'no-seu-site', 'horario', 'quem-atende'].includes(
-              parteAtual
-            )
+            ![
+              'mais-ajustes',
+              'no-seu-site',
+              'horario',
+              'quem-atende',
+              'depois-de-24-horas',
+              'ligacoes',
+            ].includes(parteAtual)
               ? true
               : undefined
           "
@@ -2678,10 +2691,14 @@ export default {
             <ConfigurationPage v-else :inbox="inbox" />
           </div>
           <div v-if="mostraAba('voice-configuration')" class="mx-6 max-w-4xl">
-            <VoiceConfigurationPage
-              :inbox="inbox"
-              @open-business-hours="irParaAba('business-hours')"
-            />
+            <!-- #3791: a configuração de voz (Twilio) é a tela de sempre, sem modo leitura nem Pedir ajuda: na parte
+                 Ligações, fora do fieldset da página, ela leva o próprio. -->
+            <fieldset :disabled="soPodeVer" class="contents">
+              <VoiceConfigurationPage
+                :inbox="inbox"
+                @open-business-hours="irParaAba('business-hours')"
+              />
+            </fieldset>
           </div>
           <div v-if="mostraAba('calls-configuration')" class="mx-6 max-w-4xl">
             <WhatsappCallingPage

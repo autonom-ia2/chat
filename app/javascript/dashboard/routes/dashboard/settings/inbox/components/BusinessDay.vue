@@ -34,6 +34,11 @@ export default {
         to: '',
       }),
     },
+    // #3790: quem só vê o canal (WeeklyAvailability travado).
+    travado: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: ['update'],
   computed: {
@@ -156,6 +161,7 @@ export default {
           name="enable-day"
           class="m-0"
           type="checkbox"
+          :disabled="travado"
           :title="$t('INBOX_MGMT.BUSINESS_HOURS.DAY.ENABLE')"
         />
         <span class="text-body-main text-n-slate-12 font-medium">
@@ -172,6 +178,7 @@ export default {
               name="enable-open-all-day"
               class="m-0"
               type="checkbox"
+              :disabled="travado"
               :title="$t('INBOX_MGMT.BUSINESS_HOURS.ALL_DAY')"
             />
             <span class="text-body-main text-n-slate-12">{{
@@ -185,7 +192,7 @@ export default {
             "
             :groups="fromTimeSlots"
             :placeholder="$t('INBOX_MGMT.BUSINESS_HOURS.DAY.CHOOSE')"
-            :disabled="isOpenAllDay"
+            :disabled="isOpenAllDay || travado"
           />
           <div class="flex items-center">
             <Icon icon="i-lucide-minus size-4" />
@@ -197,7 +204,7 @@ export default {
             "
             :groups="toTimeSlots"
             :placeholder="$t('INBOX_MGMT.BUSINESS_HOURS.DAY.CHOOSE')"
-            :disabled="isOpenAllDay"
+            :disabled="isOpenAllDay || travado"
           />
         </div>
         <span v-if="hasError" class="error text-label-small text-n-ruby-9">

@@ -89,8 +89,11 @@ const montar = ({
     global: {
       plugins: [store],
       stubs: {
+        // A trava de cada controle da tela de sempre (editor rico, seletores) está em WeeklyAvailability.spec.js (#3790).
         WeeklyAvailability: {
-          template: '<div data-semana-de-sempre><input data-campo /></div>',
+          props: ['travado'],
+          template:
+            '<div data-semana-de-sempre :data-travado="String(travado)"><input data-campo /></div>',
         },
         'router-link': {
           props: ['to'],
@@ -250,11 +253,17 @@ describe('HorarioEMensagens', () => {
     expect(
       wrapper.find('[data-horario-travado]').attributes('disabled')
     ).toBeDefined();
+    // O editor rico e os seletores escapam do fieldset: a trava vai também para a tela de sempre (#3790).
     expect(
-      montar({ horarioUnico: false })
-        .wrapper.find('[data-horario-travado]')
-        .attributes('disabled')
+      wrapper.find('[data-semana-de-sempre]').attributes('data-travado')
+    ).toBe('true');
+    const dono = montar({ horarioUnico: false }).wrapper;
+    expect(
+      dono.find('[data-horario-travado]').attributes('disabled')
     ).toBeUndefined();
+    expect(
+      dono.find('[data-semana-de-sempre]').attributes('data-travado')
+    ).toBe('false');
   });
 
   it('a frase do agente de IA sai do "Quando atende" dele', async () => {

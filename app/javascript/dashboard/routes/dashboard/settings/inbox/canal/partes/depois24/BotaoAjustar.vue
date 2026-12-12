@@ -12,7 +12,7 @@ defineProps({
   controla: { type: String, required: true },
 });
 const aberto = defineModel('aberto', { type: Boolean, default: false });
-// Quem só pode ver não abre os ajustes (o fieldset trava o botão): a linha vira só o resumo do que está escolhido,
+// Quem só pode ver não abre os ajustes: a linha vira só o resumo do que está escolhido,
 // sem seta, em vez de um botão apagado ou de um formulário inteiro de controles travados.
 const soPodeVer = useSoPodeVerOCanal();
 </script>

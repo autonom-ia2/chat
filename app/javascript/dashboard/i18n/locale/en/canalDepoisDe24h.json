@@ -196,6 +196,17 @@
       "PAUSADO_TEXTO": "Nothing goes out through it. To resume, turn on the switch beside it: no QR code needed.",
       "PAUSADO_TEXTO_COM_LIGACOES": "Nothing goes out through it, and calls in the dashboard stop. To resume, turn on the switch beside it: no QR code needed.",
       "COMO_ESTA": "How replies through the phone are set"
+    },
+    "SO_VER": {
+      "QUEM_CUIDA": "whoever manages the account at your company",
+      "CONECTAR": "To connect the phone, ask {nomes}.",
+      "CONECTAR_DE_NOVO": "To connect it again, ask {nomes}. It takes 1 minute, with the phone in hand.",
+      "PREPARANDO": "The QR code shows up for whoever is connecting, once it is ready.",
+      "QR_TITULO": "This number's phone is being connected",
+      "QR_TEXTO": "The QR code shows up only for whoever is connecting. Meanwhile, the official WhatsApp keeps working.",
+      "OUTRO_NUMERO": "This channel belongs to {numero}. Ask {nomes} to scan the QR code with the right phone.",
+      "OUTRO_NUMERO_SEM_NUMERO": "Ask {nomes} to scan the QR code with this number's phone.",
+      "FALTA_ACEITE": "The phone is connected, but it does not reply to anyone yet. Ask {nomes} to confirm the notice and start."
     }
   },
   "CANAL_LIGACOES": {
