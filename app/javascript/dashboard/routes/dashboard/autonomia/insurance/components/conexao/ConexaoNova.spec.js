@@ -910,11 +910,21 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
 
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(false);
     expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+    // Travada, o recado é o título do formulário: nada de "Entre com o acesso" nem caixa vermelha.
+    expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(false);
+    expect(wrapper.get('[data-titulo-recusa]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SENHA.PRIMEIRA.TERCEIRA_TITULO'
+    );
     await wrapper.get('[data-ja-conferi]').trigger('click');
     expect(wrapper.find('[data-campo-senha]').exists()).toBe(true);
     expect(wrapper.find('[data-aviso-bloqueio]').exists()).toBe(true);
     // Liberado, a instrução vira o título do formulário: um título só, sem a caixa vermelha.
     expect(wrapper.find('[data-recusa-primeira]').exists()).toBe(false);
+    expect(wrapper.get('[data-titulo-recusa]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SENHA.LIBERADO.TITULO'
+    );
+    // Com o campo do usuário aberto, o título pede o acesso inteiro.
+    await wrapper.get('[data-usuario-mudou]').trigger('click');
     expect(wrapper.get('[data-titulo-recusa]').text()).toBe(
       'INSURANCE.CONEXAO_NOVA.SENHA.LIBERADO.TITULO_ACESSO'
     );

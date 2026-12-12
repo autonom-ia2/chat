@@ -232,7 +232,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         <AvisoDeBloqueio v-if="avisoDeBloqueio" :texto="avisoDeBloqueio" />
 
         <!-- O usuário vem antes da senha, como em todo login. -->
-        <div v-if="trocarUsuario" class="flex flex-col gap-1">
+        <div v-if="trocarUsuario" class="flex flex-col gap-1 mt-2">
           <label
             :for="`${base}-usuario`"
             class="text-sm font-medium text-n-slate-12"

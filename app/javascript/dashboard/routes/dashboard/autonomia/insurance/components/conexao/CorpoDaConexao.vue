@@ -110,6 +110,12 @@ const liberado = computed(
 // Na primeira conexão o erro pode estar no usuário, não só na senha: os textos falam do acesso.
 const avisoDaRecusa = computed(() => {
   const S = `${NS}.SENHA`;
+  // O título segue o campo que está na tela: com o usuário guardado, só a senha.
+  if (liberado.value && !pedeUsuario.value)
+    return {
+      titulo: t(`${S}.LIBERADO.TITULO`),
+      texto: t(`${S}.LIBERADO.TEXTO_USUARIO_GUARDADO`),
+    };
   if (liberado.value)
     return {
       titulo: t(`${S}.LIBERADO.TITULO_ACESSO`),
@@ -220,6 +226,10 @@ const enviar = async () => {
     enviosFalhos.value += 1;
   }
 };
+
+// Travada (a 3ª recusa) e depois do "Já testei", o recado é o próprio título do formulário, como na senha nova do
+// topo: o título não manda entrar enquanto a tela espera.
+const tituloDaRecusa = computed(() => travado.value || liberado.value);
 
 const DEPOIS = ['ENTRAR', 'LER', 'PRONTO'];
 // O espaço no fim da senha (copiada de algum lugar) é avisado na hora, embaixo do campo, em vez de uma dica fixa.
@@ -383,21 +393,39 @@ const CAMPO = CLASSE_DO_CAMPO;
         <!-- Depois do "Já testei", a instrução é o próprio título do formulário: um título só, não dois. -->
         <h2
           :id="`${base}-titulo`"
-          :data-titulo-recusa="liberado ? '' : undefined"
-          :tabindex="liberado ? -1 : undefined"
+          :data-titulo-recusa="tituloDaRecusa ? '' : undefined"
+          :tabindex="tituloDaRecusa ? -1 : undefined"
           class="m-0 text-lg font-semibold text-n-slate-12 focus:outline-none"
         >
-          {{ liberado ? avisoDaRecusa.titulo : t(`${NS}.FORM.TITULO`) }}
+          {{ tituloDaRecusa ? avisoDaRecusa.titulo : t(`${NS}.FORM.TITULO`) }}
         </h2>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ liberado ? avisoDaRecusa.texto : t(`${NS}.FORM.TEXTO`) }}
+        <!-- Na recusa, quem explica é o cartão: o apoio repetiria a mesma frase logo acima dele. -->
+        <p
+          v-if="!senhaPrimeira || tituloDaRecusa"
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ tituloDaRecusa ? avisoDaRecusa.texto : t(`${NS}.FORM.TEXTO`) }}
         </p>
       </div>
 
+      <div v-if="travado" class="flex flex-wrap gap-3">
+        <AgenteBotao data-ja-conferi tamanho="lg" @click="jaTestei">
+          {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
+        </AgenteBotao>
+        <AgenteBotao
+          data-pedir-ajuda
+          variante="contorno"
+          tamanho="lg"
+          @click="pedirAjuda"
+        >
+          {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
+        </AgenteBotao>
+      </div>
+
       <!-- Um cartão por vez: a recusa (com o aviso do bloqueio dentro dela) ou, se o envio não voltou, o erro.
-           Depois do "Já testei", a instrução já está no título do formulário e o cartão sai. -->
+           Travada ou depois do "Já testei", o recado já está no título do formulário e o cartão sai. -->
       <div
-        v-if="senhaPrimeira && !erroDoEnvio && !liberado"
+        v-if="senhaPrimeira && !erroDoEnvio && !tituloDaRecusa"
         data-recusa-primeira
         role="alert"
         class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
@@ -422,19 +450,6 @@ const CAMPO = CLASSE_DO_CAMPO;
             embutido
             :texto="avisoDeBloqueio"
           />
-          <div v-if="travado" class="flex flex-wrap gap-3 mt-1">
-            <AgenteBotao data-ja-conferi tamanho="lg" @click="jaTestei">
-              {{ t(`${NS}.SENHA.TERCEIRA.BOTAO`) }}
-            </AgenteBotao>
-            <AgenteBotao
-              data-pedir-ajuda
-              variante="contorno"
-              tamanho="lg"
-              @click="pedirAjuda"
-            >
-              {{ t(`${NS}.NAO_ABRIU.AJUDA`) }}
-            </AgenteBotao>
-          </div>
         </div>
       </div>
 
