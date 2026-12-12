@@ -80,7 +80,7 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   # vez, sem nova tentativa. A conversa é relida: o objeto da ligação é usado por outras threads da Ponte ao mesmo tempo.
   # -> { enviados: [o que saiu], nao_enviados: [o que não saiu] }
   def postar(marcados, turno, sender_id)
-    @conversation = Conversation.find(@call.conversation_id)
+    @conversation = Conversation.find_by(id: @call.conversation_id)
     marcados.each_with_object({ enviados: [], nao_enviados: [] }) do |cartao, resultado|
       cartao = cartao.merge('token' => CartoesDoTurno.token(turno, cartao))
       @tratados[cartao['token']] = saiu?(cartao, sender_id) unless @tratados.key?(cartao['token'])
@@ -91,7 +91,7 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   private
 
   def saiu?(cartao, sender_id)
-    return false if sender_id.nil?
+    return false if sender_id.nil? || @conversation.nil?
 
     atributos = { 'autonomia_agent_id' => @agent.id, CartoesDoTurno::TOKEN => cartao['token'],
                   Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO => @call.id }
@@ -103,7 +103,7 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
                end
     mensagem.present? && !mensagem.private?
   rescue StandardError => e
-    Rails.logger.warn("[voz] cartao_nao_enviado call=#{@call.id} conv=#{@conversation.id} tipo=#{cartao['tipo']} #{e.class.name}")
+    Rails.logger.warn("[voz] cartao_nao_enviado call=#{@call.id} conv=#{@call.conversation_id} tipo=#{cartao['tipo']} #{e.class.name}")
     false
   end
 
