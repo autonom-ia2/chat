@@ -176,6 +176,16 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(imap_email_channel.motivo_da_queda).to eq('login_recusado')
       end
 
+      it 'only logs a login refusal of a Microsoft or Google mailbox, as before' do
+        texto = Net::IMAP::ResponseText.new(Net::IMAP::ResponseCode.new('AUTHENTICATIONFAILED', nil), 'Invalid credentials')
+        allow(Imap::MicrosoftFetchEmailService).to receive(:new)
+          .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+        described_class.perform_now(microsoft_channel)
+
+        expect(microsoft_channel.reauthorization_required?).to be false
+      end
+
       it 'only logs a login refusal without an authentication code' do
         texto = Net::IMAP::ResponseText.new(nil, 'Too many connections')
         allow(Imap::FetchEmailService).to receive(:new)

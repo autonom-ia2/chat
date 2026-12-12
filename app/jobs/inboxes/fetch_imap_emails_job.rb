@@ -28,10 +28,14 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     channel.imap_enabled? && !channel.reauthorization_required?
   end
 
-  # #3794 — o servidor recusou o login. Com o código de autenticação, a caixa cai na hora (e é testada de novo a cada
-  # 15 min); sem ele (limite de conexões, servidor ocupado), fica só no log, como antes, e a próxima leitura tenta.
+  # #3794 — o servidor recusou o login. Na caixa de senha, com o código de autenticação, a caixa cai na hora (e é
+  # testada de novo a cada 15 min); sem ele (limite de conexões, servidor ocupado), fica só no log, como antes, e a
+  # próxima leitura tenta. Na caixa do Google ou da Microsoft fica só no log, como antes: o token acabou de ser renovado,
+  # o NO do XOAUTH2 pode ser passageiro, e a queda dessas caixas vem da renovação do token (oauth_recusado).
   def login_recusado(channel, error)
     Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Login refused for inbox #{channel.inbox.id} : #{error.message}"
+    return if channel.provider.present?
+
     motivo = Imap::QuedaDaConexao.do_login(error)
     channel.queda!(motivo) if motivo
   end
