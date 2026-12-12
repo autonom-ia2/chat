@@ -12,6 +12,12 @@ module Waha::Client::Ligacoes
     get("/api/#{session}/c2y/calls", **limite)
   end
 
+  # O telefone de um `@lid`, como a sessão o conhece (#3748: quem liga para a caixa oficial com o Híbrido escondendo o
+  # telefone): { 'lid' => '…@lid', 'pn' => '…@c.us' ou nil }. Só leitura.
+  def phone_of_lid(session:, lid:, **limite)
+    get("/api/#{URI.encode_www_form_component(session)}/lids/#{URI.encode_www_form_component(lid)}", **limite)
+  end
+
   # Ligar para o cliente (#3509, motor com "place" em callsFeatures): o motor consulta o número e manda a oferta. `ref` é a chave de
   # idempotência do painel: o mesmo ref em até 2 min devolve a mesma ligação, sem outra oferta.
   def c2y_call_place(session:, to:, ref:)

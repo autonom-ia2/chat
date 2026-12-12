@@ -66,6 +66,7 @@ import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
 import AvisoSoVer from './canal/AvisoSoVer.vue';
 import CodigoDoChat from './canal/CodigoDoChat.vue';
+import MaisAjustes from './canal/MaisAjustes.vue';
 import {
   VEREDITOS,
   numeroComProblema,
@@ -137,6 +138,7 @@ export default {
     ConexaoDoCelular,
     SaudeDaMeta,
     CodigoDoChat,
+    MaisAjustes,
     AvisoSoVer,
     SettingsToggleSection,
     SettingsFieldSection,
@@ -463,6 +465,19 @@ export default {
       return null;
     },
     // #3669: quem só pode ver o canal lê, em cada parte, que não muda e quem muda.
+    // #3669: o canal tem a aba "Configuração" de sempre; em Mais ajustes ela vai para "Para quem cuida da tecnologia".
+    temConfiguracao() {
+      return this.partesDoCanal.some(({ abas }) =>
+        abas.includes('configuration')
+      );
+    },
+    // Quem chega pelo botão do topo (#codigo-do-canal) ou por um link antigo da aba "Configuração" já o encontra aberto.
+    abrirTecnico() {
+      return (
+        this.$route.hash === BLOCO_DA_CONFIGURACAO ||
+        this.$route.params.tab === 'configuration'
+      );
+    },
     soPodeVer() {
       return this.canalConectadoNovo && !this.podeConectar;
     },
@@ -482,6 +497,27 @@ export default {
         nomes: lista.format(nomes.slice(0, 3)),
         mais: nomes.length - 3,
       });
+    },
+    // O pedido pronto, por e-mail, ao primeiro administrador da lista: quem só vê toca e escreve.
+    pedidoAoAdmin() {
+      const eu = this.$store.getters.getCurrentUserID;
+      const admin = this.$store.getters['agents/getAgents'].find(
+        agente =>
+          agente.role === 'administrator' && agente.id !== eu && agente.email
+      );
+      if (!admin) return null;
+      const assunto = this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.ASSUNTO', {
+        canal: this.inbox.name,
+      });
+      const nome = (admin.available_name || admin.name || '').split(' ')[0];
+      const corpo = this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.CORPO', {
+        nome,
+        canal: this.inbox.name,
+      });
+      return {
+        nome,
+        endereco: `mailto:${admin.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`,
+      };
     },
     // A saúde do oficial ou do Twilio não abriu agora (erro que não é de acesso): o topo oferece conferir de novo.
     saudeSemResposta() {
@@ -1696,7 +1732,13 @@ export default {
                 : 'div'
           "
           ref="visaoGeral"
-          :disabled="soPodeVer && !ehVisaoGeral ? true : undefined"
+          :disabled="
+            soPodeVer &&
+            !ehVisaoGeral &&
+            !['mais-ajustes', 'no-seu-site'].includes(parteAtual)
+              ? true
+              : undefined
+          "
           v-bind="
             canalConectadoNovo && ehVisaoGeral
               ? {
@@ -1722,7 +1764,7 @@ export default {
             "
             #aviso
           >
-            <AvisoSoVer :quem-muda="quemMuda" />
+            <AvisoSoVer :quem-muda="quemMuda" :pedido="pedidoAoAdmin" />
           </template>
           <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
           <header
@@ -1738,13 +1780,46 @@ export default {
                 $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
               }}
             </p>
-            <AvisoSoVer v-if="soPodeVer" class="mt-4" :quem-muda="quemMuda" />
+            <AvisoSoVer
+              v-if="soPodeVer"
+              class="mt-4"
+              :quem-muda="quemMuda"
+              :pedido="pedidoAoAdmin"
+            />
           </header>
+          <!-- #3669: No seu site trava sozinha quem só vê (fica fora do fieldset travado): copiar e mandar o código seguem. -->
           <NoSeuSite
             v-if="canalConectadoNovo && parteAtual === 'no-seu-site'"
             :key="inbox.id"
             :inbox="inbox"
           />
+          <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
+               "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->
+          <MaisAjustes
+            v-if="canalConectadoNovo && parteAtual === 'mais-ajustes'"
+            :inbox="inbox"
+            :pode-mudar="podeConectar"
+            :pode-integracoes="canManageIntegrations"
+            :pode-segredos="canManageTokens"
+            :tem-tecnico="temConfiguracao"
+            :abrir-tecnico="abrirTecnico"
+          >
+            <template v-if="temConfiguracao" #tecnico>
+              <div
+                ref="blocoDaConfiguracao"
+                tabindex="-1"
+                class="scroll-mt-6 rounded-2xl focus:outline-none data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-8 data-[destaque]:ring-offset-n-background"
+              >
+                <BandwidthConfiguration
+                  v-if="isBandwidthInbox"
+                  :key="inbox.id"
+                  :inbox="inbox"
+                  tela-nova
+                />
+                <ConfigurationPage v-else :inbox="inbox" />
+              </div>
+            </template>
+          </MaisAjustes>
           <!-- #3669: na tela nova, as credenciais antigas do Bandwidth são um aviso no cartão do topo. -->
           <template v-if="!canalConectadoNovo">
             <InboxReconnectionRequired

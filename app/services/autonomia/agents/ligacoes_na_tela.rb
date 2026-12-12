@@ -13,8 +13,8 @@
 # - `sotaques`: os sotaques que a conta pode escolher (Voz::Sotaque::ESCOLHIVEIS), na ordem da lista; nil sem a flag do
 #   GPT-Live (`agente_voz_live`), e a gaveta não mostra a escolha do sotaque (#3662);
 # - `pronta`: a instrução cabe inteira na ligação (LigacoesDoAgente#voz_pronta?). false só no contratado que ainda não
-#   tem a instrução de voz dele: a gaveta deixa configurar, e a linha diz que ele começa a atender quando ela ficar
-#   pronta (#3642).
+#   tem a instrução de voz dele, ou na conta sem o GPT-Live, o único motor em que ela atende: a gaveta deixa configurar,
+#   e a linha diz que ele começa a atender quando ela ficar pronta (#3642).
 module Autonomia::Agents::LigacoesNaTela
   FLAG = 'agente_de_voz'.freeze
   FLAG_DO_LIVE = 'agente_voz_live'.freeze

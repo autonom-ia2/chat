@@ -40,6 +40,7 @@ export const PARTES = [
     chave: 'mais-ajustes',
     icone: 'i-lucide-sliders-horizontal',
     abas: ['inbox-settings', 'configuration'],
+    refeita: true,
   },
 ];
 

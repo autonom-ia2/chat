@@ -74,23 +74,23 @@
       "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
       "TITULO": "Apagar o canal {nome}?",
       "TROCAR_CELULAR": {
-        "TITULO": "Vai trocar de celular? Não precisa apagar.",
+        "TITULO": "Vai trocar de celular ou de número? Não precisa apagar.",
         "TEXTO": "Conecte o celular novo neste mesmo canal. As conversas continuam aqui.",
-        "BOTAO": "Conectar outro celular"
+        "BOTAO": "Trocar de celular ou de número"
       },
       "VAI_JUNTO": "Se apagar, vai junto:",
       "ITENS": {
         "CONVERSAS": "Todas as conversas deste canal",
         "CAMPANHAS": "As campanhas que saem por ele",
         "MODELOS": "Os modelos de mensagem dele",
-        "FUNIL": "O CRM para de usar este canal. O que já está no CRM continua lá"
+        "FUNIL": "O CRM para de usar este canal"
       },
-      "FICA": "Os contatos continuam na sua lista",
+      "FICA": "Continuam: os contatos e o que já está no CRM",
       "SEM_VOLTA": "Isto não tem volta.",
       "ENTENDI": "Entendi que as conversas deste canal vão sumir",
       "NAO_APAGAR": "Não apagar",
       "CONFIRMAR": "Apagar canal",
-      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo.",
       "MARQUE_PARA_APAGAR": "Marque a caixa acima para poder apagar.",
       "CONSERTAR": {
         "TITULO": "Está com problema? Não precisa apagar.",
@@ -1023,7 +1023,7 @@
         },
         "mais-ajustes": {
           "NOME": "Mais ajustes",
-          "DESCRICAO": "Nome, conversas e técnico"
+          "DESCRICAO": "Nome, foto e outros ajustes"
         }
       },
       "SITE": {
@@ -1246,7 +1246,10 @@
         "TITULO": "Você pode ver este canal, mas não mudar.",
         "QUEM": "Para mudar algo, fale com {nomes}.",
         "QUEM_SEM_NOME": "Para mudar algo, fale com quem cuida da conta na sua empresa.",
-        "E_MAIS": "{nomes} ou mais {mais}"
+        "E_MAIS": "{nomes} ou mais {mais}",
+        "ESCREVER": "Escrever para {nome}",
+        "ASSUNTO": "Mudar o canal “{canal}”",
+        "CORPO": "Oi, {nome}. Preciso mudar uma coisa no canal “{canal}”. Pode me ajudar?"
       },
       "LOGIN": {
         "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
@@ -1363,7 +1366,108 @@
         "MOTIVO": {
           "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
           "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
-          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)"
+          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
+          "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
+          "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
+          "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Salvando…",
+          "SALVO": "Salvo",
+          "DESFAZER": "Desfazer",
+          "DESFEITO": "Voltou ao que era",
+          "ERRO_TITULO": "Não deu para salvar",
+          "ERRO_TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TENTAR": "Tentar de novo",
+          "NAO_SALVOU": "Não salvou “{escolha}”",
+          "CONTINUA": "Continua valendo “{valendo}”.",
+          "CLIENTE_CONTINUA": "O cliente continua vendo “{valendo}”.",
+          "NAO_SALVO": "Não salvo"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Nome e foto",
+          "TROCAR_FOTO": "Trocar foto",
+          "POR_FOTO": "Pôr uma foto",
+          "REMOVER_FOTO": "Remover foto",
+          "CONFIRMAR_TIRAR": "A foto não volta depois. Tirar mesmo assim?",
+          "MANTER_FOTO": "Manter a foto",
+          "TIRAR_SEM_VOLTA": "Tirar a foto",
+          "CONFIRMAR_TROCAR": "A foto de agora não volta depois. Trocar mesmo assim?",
+          "TROCAR_SEM_VOLTA": "Trocar a foto",
+          "NOME": "Nome do canal",
+          "NOME_SITE": "Nome no topo do chat",
+          "NOME_VAZIO": "Escreva um nome para o canal.",
+          "SALVAR": "Salvar",
+          "CLIENTE_VE": {
+            "WHATSAPP": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, troque no WhatsApp do celular da empresa.",
+            "OFICIAL": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, peça à nossa equipe.",
+            "INSTAGRAM": "O cliente vê o seu perfil no Instagram. Para mudar, troque no aplicativo do Instagram.",
+            "FACEBOOK": "O cliente vê a sua página no Facebook. Para mudar, troque na página, pelo Facebook.",
+            "TELEGRAM": "O cliente vê o nome e a foto da sua conta no Telegram. Para mudar, troque no Telegram."
+          },
+          "AJUDA": {
+            "WHATSAPP": "Só a sua equipe vê este nome e esta foto.",
+            "OFICIAL": "Só a sua equipe vê este nome e esta foto.",
+            "SITE": "Aparece no topo do chat do seu site.",
+            "EMAIL": "Só a sua equipe vê este nome, na lista de canais.",
+            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto.",
+            "FACEBOOK": "Só a sua equipe vê este nome e esta foto.",
+            "TELEGRAM": "Só a sua equipe vê este nome e esta foto.",
+            "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
+          },
+          "PEDIR_TROCA": "Pedir a troca do nome e da foto"
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "Quando o cliente escreve de novo",
+          "FRASE": "Depois que a conversa anterior foi resolvida.",
+          "NOVA": "Começar uma conversa nova",
+          "NOVA_APOIO": "Fica mais fácil ver o que é assunto novo.",
+          "MESMA": "Continuar a mesma conversa",
+          "MESMA_APOIO": "Tudo com o cliente fica numa conversa só."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Nome que o cliente vê nas respostas",
+          "FRASE": "Como as respostas da sua equipe aparecem para o cliente.",
+          "PESSOA": "O nome de quem respondeu",
+          "PESSOA_EXEMPLO": "{pessoa} de {empresa}",
+          "EMPRESA": "Só o nome da empresa",
+          "EMPRESA_NOME": "Nome da empresa",
+          "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”. Escreva o nome da sua empresa ou toque no botão abaixo.",
+          "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas. Escreva o nome da sua empresa ou toque no botão abaixo para usar o nome nos dois.",
+          "USAR_CONTA": "Usar “{conta}”",
+          "SALVAR_EMPRESA": "Salvar nome da empresa",
+          "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva",
+          "SO_VER_SEM_EMPRESA": "Nenhum. O cliente vê “{canal}”."
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Central de ajuda no chat",
+          "FRASE": "Os artigos aparecem no chat do site, para o cliente achar a resposta sozinho.",
+          "NENHUMA": "Nenhuma",
+          "SEM_CENTRAL": "Você ainda não tem uma central de ajuda.",
+          "CRIAR": "Criar a central de ajuda"
+        },
+        "OPCOES": {
+          "TITULO": "Mais opções",
+          "RESUMO_ESCREVE": "Cliente que volta: {opcao}",
+          "ESCREVE_NOVA": "começa uma conversa nova",
+          "ESCREVE_MESMA": "continua a mesma conversa",
+          "RESUMO_CENTRAL": "Central de ajuda: {central}"
+        },
+        "TECNICO": {
+          "TITULO": "Para quem cuida da tecnologia",
+          "FRASE": "Códigos, endereços e contas ligadas. Não precisa mexer no dia a dia.",
+          "SALVAR_ENDERECO": "Salvar endereço",
+          "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta.",
+          "ENDERECO_DA_API": "Endereço que recebe as mensagens",
+          "CODIGO_SECRETO": "Código secreto"
+        },
+        "APAGAR": {
+          "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
+          "TROCAR": "Trocar de celular ou de número",
+          "BOTAO": "Apagar canal"
         }
       }
     }
