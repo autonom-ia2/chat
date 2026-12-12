@@ -99,6 +99,8 @@ describe('WeeklyAvailability travado (#3790)', () => {
       .findAll('button')
       .filter(botao => botao.attributes('type') !== 'submit');
     expect(botoes.length).toBeGreaterThan(5);
+    // Sem o "Atualizar" travado no pé: não há o que salvar.
+    expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
     botoes.forEach(botao => {
       expect(botao.attributes('disabled')).toBeDefined();
     });

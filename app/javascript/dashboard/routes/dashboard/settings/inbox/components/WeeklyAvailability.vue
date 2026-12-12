@@ -250,7 +250,7 @@ export default {
         </div>
       </div>
       <div
-        v-if="canManage"
+        v-if="canManage && !travado"
         class="w-full flex justify-end items-center py-4 mt-2"
       >
         <NextButton
