@@ -2150,6 +2150,8 @@ en:
         parada: 'Stopped, works until %{dia}'
         pausado: 'Paused'
         pagando: 'Paying'
+        pagando_desde: 'Paying since %{dia}'
+        preco_zero: 'Price 0, no charge'
         gratis_com_aceite: 'In free days, bills from %{dia}'
         gratis:
           one: 'In free days, 1 day left'
@@ -2179,7 +2181,9 @@ en:
       notas:
         cotacao: "The Quote Agent's billing arrives with the offer."
         comecar_nova: "The account has not hired this agent yet. Starting saves today's installation price."
-        comecar_antiga: 'The account used this agent before plans existed. Starting saves the standard price, as for accounts already using it.'
+        comecar_existente: 'The account already has this agent, still without a plan. Starting saves the plan with the price on the button.'
+        pausado_sem_aceite: 'The free days ended on %{dia} and nobody accepted billing. The agent comes back when the account administrator accepts, or if you release it with no charge.'
+        pausado_parada: 'Billing stopped by %{quem}. The agent worked until %{dia} and paused. It comes back when the account administrator accepts again, or if you release it with no charge.'
         parada: 'Billing stopped by %{quem}. The agent works until %{dia} and then pauses.'
       historico:
         titulo:

@@ -53,6 +53,14 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       expect(flash[:notice]).to eq(I18n.t('super_admin.agentes_cobrados.avisos.ja_tem_plano'))
     end
 
+    it 'preço 0 não é liberação: o cartão diz o preço e oferece liberar, não tirar' do
+      Autonomia::PlanoDeAgente.create!(account: account, agente: chave, preco_mensal_centavos: 0, moeda: 'BRL', dias_gratis: 7,
+                                       origem: 'contratacao', gratis_desde: comeco)
+
+      expect(cartao.text).to include(I18n.t('super_admin.agentes_cobrados.situacoes.preco_zero'))
+      expect(cartao.text).not_to include(I18n.t('super_admin.agentes_cobrados.acoes.tirar_liberacao'))
+    end
+
     it 'o Agente de Cotação é só leitura, com o porquê' do
       expect(cartao('agente_de_cotacao').text).to include(I18n.t('super_admin.agentes_cobrados.notas.cotacao'))
       expect(cartao('agente_de_cotacao').css('form')).to be_empty

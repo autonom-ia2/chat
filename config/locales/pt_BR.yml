@@ -1014,6 +1014,8 @@ pt_BR:
         parada: 'Parada, atende até %{dia}'
         pausado: 'Pausado'
         pagando: 'Pagando'
+        pagando_desde: 'Pagando desde %{dia}'
+        preco_zero: 'Preço 0, sem cobrança'
         gratis_com_aceite: 'Nos dias grátis, cobra a partir de %{dia}'
         gratis:
           one: 'Nos dias grátis, falta 1 dia'
@@ -1043,7 +1045,9 @@ pt_BR:
       notas:
         cotacao: 'A cobrança do Agente de Cotação chega com a oferta.'
         comecar_nova: 'A conta ainda não contratou este agente. Começar grava o preço de hoje da instalação.'
-        comecar_antiga: 'A conta já usava este agente antes dos planos. Começar grava o preço padrão, como nas contas que já usavam.'
+        comecar_existente: 'A conta já tem este agente, ainda sem plano. Começar grava o plano com o preço do botão.'
+        pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. O agente volta quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
+        pausado_parada: 'Cobrança parada por %{quem}. O agente atendeu até %{dia} e pausou. Volta quando o administrador da conta aceitar de novo, ou se você liberar sem cobrança.'
         parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
       historico:
         titulo:

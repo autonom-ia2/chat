@@ -30,12 +30,14 @@
                     [t("#{i18n}.situacoes.nao_comecou"), :neutral]
                   elsif cartao.liberado?
                     [t("#{i18n}.situacoes.liberado"), :accent]
+                  elsif cartao.preco_zero?
+                    [t("#{i18n}.situacoes.preco_zero"), :neutral]
                   elsif parada
                     [t("#{i18n}.situacoes.parada", dia: dia.call(parada.atende_ate)), :warning]
                   elsif estado.situacao == gratis::PAUSADO
                     [t("#{i18n}.situacoes.pausado"), :danger]
                   elsif estado.situacao == gratis::PAGANDO
-                    [t("#{i18n}.situacoes.pagando"), :success]
+                    [estado.aceite ? t("#{i18n}.situacoes.pagando_desde", dia: dia.call(estado.aceite.cobra_desde)) : t("#{i18n}.situacoes.pagando"), :success]
                   elsif estado.aceite
                     [t("#{i18n}.situacoes.gratis_com_aceite", dia: dia.call(estado.aceite.cobra_desde)), :info]
                   else
@@ -82,14 +84,22 @@
         <% end %>
       </dl>
 
-      <% nota = if !cartao.contratado
-                  t("#{i18n}.notas.cotacao")
-                elsif plano.nil? && !cartao.liberado?
-                  t(cartao.nunca_comecou? ? "#{i18n}.notas.comecar_nova" : "#{i18n}.notas.comecar_antiga")
-                elsif parada
-                  t("#{i18n}.notas.parada", quem: parada.quem, dia: dia.call(parada.atende_ate))
-                end %>
-      <% if nota %>
+      <%
+        notas = []
+        notas << t("#{i18n}.notas.cotacao") unless cartao.contratado
+        if estado&.pausado?
+          notas << if estado.parada
+                     t("#{i18n}.notas.pausado_parada", quem: estado.parada.quem, dia: dia.call(estado.parada.atende_ate))
+                   else
+                     t("#{i18n}.notas.pausado_sem_aceite", dia: dia.call(estado.ultimo_dia_gratis))
+                   end
+        end
+        notas << t("#{i18n}.notas.parada", quem: parada.quem, dia: dia.call(parada.atende_ate)) if parada
+        if cartao.contratado && plano.nil? && !cartao.liberado?
+          notas << t(cartao.nunca_comecou? ? "#{i18n}.notas.comecar_nova" : "#{i18n}.notas.comecar_existente")
+        end
+      %>
+      <% notas.each do |nota| %>
         <p class="m-0 px-4 pb-3 text-label-small text-n-slate-11"><%= nota %></p>
       <% end %>
 

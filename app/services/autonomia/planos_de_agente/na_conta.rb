@@ -10,13 +10,17 @@
 class Autonomia::PlanosDeAgente::NaConta
   Gratis = Autonomia::Agents::Contratados::Gratis
 
-  Cartao = Data.define(:agente, :contratado, :plano, :estado, :preco_para_comecar, :janela_de_parar, :historico) do
+  # `liberado`: a liberação sem cobrança de verdade (plano ou marca). O Estado também diz LIBERADO para o preço 0, que
+  # não é liberação: o cartão separa os dois.
+  Cartao = Data.define(:agente, :contratado, :plano, :estado, :liberado, :preco_para_comecar, :janela_de_parar, :historico) do
     def nunca_comecou?
       plano.nil? && estado&.ultimo_dia_gratis.nil?
     end
 
-    def liberado?
-      estado&.situacao == Gratis::LIBERADO
+    def liberado? = liberado
+
+    def preco_zero?
+      !liberado && estado&.situacao == Gratis::LIBERADO
     end
 
     def parada_vigente
@@ -47,6 +51,7 @@ class Autonomia::PlanosDeAgente::NaConta
     contratado = Autonomia::Agents::Contratados::MODELOS.key?(agente)
     Cartao.new(agente: agente, contratado: contratado, plano: plano,
                estado: (Gratis.estado(@account, agente, plano: plano) if contratado),
+               liberado: contratado && Gratis.liberado?(@account, agente, plano),
                preco_para_comecar: (preco_para_comecar(agente) if contratado && plano.nil?),
                janela_de_parar: (janela_de_parar(agente) if contratado && plano),
                historico: Autonomia::AceiteDeAgente.where(account_id: @account.id, agente: agente).order(created_at: :desc, id: :desc).to_a)
