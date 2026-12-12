@@ -112,19 +112,30 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     aceite = registros.reverse.find(&:aceitou?)
     return if aceite.nil? || sem_cobranca?(ultima)
 
-    situacao = situacao_de(ultima)
+    dia = dia_da_cobranca(registros)
+    situacao = situacao_de(ultima, dia)
     return if situacao.nil?
 
-    atende_ate = (ultima.atende_ate if ultima.parou?)
     Linha.new(account_id: ultima.account_id, account: ultima.account, agente: ultima.agente,
               preco_mensal_centavos: aceite.preco_mensal_centavos, moeda: aceite.moeda, situacao: situacao,
               cobra_desde: aceite.cobra_desde, aceito_por: aceite.quem, aceito_em: aceite.created_at,
-              atende_ate: atende_ate, dia_da_cobranca: dia_da_cobranca(aceite.cobra_desde, atende_ate))
+              atende_ate: (ultima.atende_ate if ultima.parou?), dia_da_cobranca: dia)
+  end
+
+  # O dia cobrado neste mês, olhando cada aceite até a parada que o seguiu: desfazer uma parada grava um aceite novo
+  # que só cobra no ciclo seguinte, e o ciclo que já corria (do aceite anterior) continua devido.
+  def dia_da_cobranca(registros)
+    registros.each_with_index.filter_map do |registro, indice|
+      next unless registro.aceitou?
+
+      seguinte = registros[indice + 1]
+      dia_do_ciclo(registro.cobra_desde, (seguinte.atende_ate if seguinte&.parou?))
+    end.min
   end
 
   # O dia do ciclo que cai neste mês (`cobra_desde` mês a mês; `>>` leva o dia 31 ao último dia do mês curto), se ele
-  # já é cobrado: não antes de `cobra_desde` e, na parada, até o último dia que ela atende.
-  def dia_da_cobranca(cobra_desde, atende_ate)
+  # já é cobrado: não antes de `cobra_desde` e, havendo parada, até o último dia que ela atende.
+  def dia_do_ciclo(cobra_desde, atende_ate)
     meses = ((inicio.year * 12) + inicio.month) - ((cobra_desde.year * 12) + cobra_desde.month)
     return if meses.negative?
 
@@ -132,9 +143,10 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     dia unless atende_ate && dia > atende_ate
   end
 
-  def situacao_de(ultima)
+  # Aceite que cobra no mês (inclusive pelo ciclo de antes de desfazer uma parada): PAGANDO.
+  def situacao_de(ultima, dia)
     if ultima.aceitou?
-      ultima.cobra_desde <= fim ? PAGANDO : GRATIS_COM_ACEITE
+      dia ? PAGANDO : GRATIS_COM_ACEITE
     elsif ultima.de_onde == 'pagando' && ultima.atende_ate >= inicio
       PARADA
     end

@@ -989,6 +989,7 @@ pt_BR:
         aceito_por: 'Aceito por'
         situacao: 'Situação'
       desde: 'cobra desde %{dia}'
+      comeca_em: 'começa a cobrar em %{dia}'
       no_dia: 'no dia %{dia}'
       nada: 'Nada'
       por_mes: '%{preco} por mês'
@@ -1043,6 +1044,9 @@ pt_BR:
       dias:
         one: '1 dia grátis'
         other: '%{count} dias grátis'
+      campo_dias:
+        one: '1 dia'
+        other: '%{count} dias'
       preco_de_hoje: 'Sem plano. Preço de hoje: %{preco} por mês · %{dias}'
       preco_gravado: 'Plano de %{preco} por mês · %{dias}'
       liberado_desde: 'Sim, desde %{dia}'
@@ -1061,6 +1065,12 @@ pt_BR:
         super_admin: 'Super admin'
       notas:
         cotacao: 'A cobrança do Agente de Cotação chega com a oferta.'
+        pagando: 'Paga %{preco} por mês, sempre no dia %{dia_do_mes}. Aceito por %{quem} em %{data}.'
+        gratis_com_aceite: '%{quem} aceitou a cobrança: paga %{preco} por mês a partir de %{dia}.'
+        gratis: 'Nos dias grátis até %{dia}. Depois, só continua se o administrador da conta aceitar a cobrança.'
+        liberado: 'Não paga nada desde %{dia} e nunca pausa.'
+        liberado_pela_marca: 'Não paga nada e nunca pausa: está marcada na edição da conta.'
+        preco_zero: 'Não paga nada enquanto o preço deste agente na conta for 0.'
         parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
         pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. O agente volta quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
         pausado_parada: 'Cobrança parada por %{quem}. O agente atendeu até %{dia} e pausou. Volta quando o administrador da conta aceitar de novo, ou se você liberar sem cobrança.'
@@ -1097,6 +1107,7 @@ pt_BR:
         titulo: 'Tirar a liberação?'
         pausa: 'O agente pausa agora: os dias grátis acabaram em %{dia} e ninguém aceitou. O administrador da conta vê o aviso para aceitar.'
         pausa_parada: 'O agente pausa agora: a cobrança foi parada e ele atendeu até %{dia}. Volta quando o administrador da conta aceitar de novo.'
+        parada: 'A cobrança continua parada: o agente atende até %{dia} e depois pausa. Volta só se o administrador da conta aceitar de novo.'
         pagando: 'A conta volta a pagar %{preco} por mês, pelo aceite que já tinha.'
         gratis_com_aceite: 'A conta volta aos dias grátis e já aceitou a cobrança: começa a pagar em %{dia}.'
         gratis:

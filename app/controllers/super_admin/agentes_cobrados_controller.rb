@@ -48,9 +48,12 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
     head :not_found unless Autonomia::Agents::Contratados::MODELOS.key?(@chave)
   end
 
+  # Com a conta travada: duas ações ao mesmo tempo (outro modelo, outra aba) não gravam a lista uma por cima da outra.
   def mudar_liberacao(ligar)
-    atuais = Autonomia::Agents::Contratados::Liberacao.modelos(@account)
-    @account.update!(contratados_liberados: ligar ? atuais | [@chave] : atuais - [@chave])
+    @account.with_lock do
+      atuais = Autonomia::Agents::Contratados::Liberacao.modelos(@account)
+      @account.update!(contratados_liberados: ligar ? atuais | [@chave] : atuais - [@chave])
+    end
   end
 
   def quem

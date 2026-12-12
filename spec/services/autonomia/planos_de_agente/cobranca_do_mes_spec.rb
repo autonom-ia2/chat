@@ -57,6 +57,18 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
     expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'parada', dia_da_cobranca: nil)
   end
 
+  it 'desfazer a parada não apaga o ciclo que já corria: cobra no mês e segue pagando' do
+    conta = create(:account, name: 'Parou e desfez')
+    aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+    registro(conta, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2026, 12, 10), de_onde: 'pagando',
+                                                      atende_ate: Date.new(2027, 1, 4))
+    aceitou(conta, Date.new(2027, 1, 5), quando: sao_paulo.local(2026, 12, 15), de_onde: 'desfazer')
+
+    expect(dezembro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2026, 12, 5),
+                                                    a_cobrar_centavos: 19_700)
+    expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole.dia_da_cobranca).to eq(Date.new(2027, 1, 5))
+  end
+
   it 'o dia 31 cobra no último dia do mês curto' do
     aceitou(create(:account), Date.new(2026, 10, 31), quando: sao_paulo.local(2026, 10, 20))
 

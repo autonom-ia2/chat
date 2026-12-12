@@ -2125,6 +2125,7 @@ en:
         aceito_por: 'Accepted by'
         situacao: 'Status'
       desde: 'billed since %{dia}'
+      comeca_em: 'starts billing on %{dia}'
       no_dia: 'on %{dia}'
       nada: 'Nothing'
       por_mes: '%{preco} per month'
@@ -2179,6 +2180,9 @@ en:
       dias:
         one: '1 free day'
         other: '%{count} free days'
+      campo_dias:
+        one: '1 day'
+        other: '%{count} days'
       preco_de_hoje: "No plan. Today's price: %{preco} per month · %{dias}"
       preco_gravado: 'Plan at %{preco} per month · %{dias}'
       liberado_desde: 'Yes, since %{dia}'
@@ -2197,6 +2201,12 @@ en:
         super_admin: 'Super admin'
       notas:
         cotacao: "The Quote Agent's billing arrives with the offer."
+        pagando: 'Pays %{preco} per month, always on day %{dia_do_mes}. Accepted by %{quem} on %{data}.'
+        gratis_com_aceite: '%{quem} accepted billing: pays %{preco} per month from %{dia}.'
+        gratis: 'In free days until %{dia}. After that, it only continues if the account administrator accepts billing.'
+        liberado: 'Pays nothing since %{dia} and never pauses.'
+        liberado_pela_marca: 'Pays nothing and never pauses: it is checked in the account edit.'
+        preco_zero: "Pays nothing while this agent's price in the account is 0."
         parada: 'Billing stopped by %{quem}. The agent works until %{dia} and then pauses.'
         pausado_sem_aceite: 'The free days ended on %{dia} and nobody accepted billing. The agent comes back when the account administrator accepts, or if you release it with no charge.'
         pausado_parada: 'Billing stopped by %{quem}. The agent worked until %{dia} and paused. It comes back when the account administrator accepts again, or if you release it with no charge.'
@@ -2233,6 +2243,7 @@ en:
         titulo: 'Remove the release?'
         pausa: "The agent pauses now: the free days ended on %{dia} and nobody accepted. The account's administrator sees the notice to accept."
         pausa_parada: 'The agent pauses now: billing was stopped and it worked until %{dia}. It comes back when the account administrator accepts again.'
+        parada: 'Billing stays stopped: the agent works until %{dia} and then pauses. It only comes back if the account administrator accepts again.'
         pagando: 'The account pays %{preco} per month again, under the acceptance it already had.'
         gratis_com_aceite: 'The account goes back to free days and has already accepted billing: it starts paying on %{dia}.'
         gratis:

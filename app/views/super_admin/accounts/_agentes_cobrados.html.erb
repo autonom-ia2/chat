@@ -64,6 +64,18 @@
                 t("#{i18n}.notas.pausado_sem_aceite", dia: dia.call(estado.ultimo_dia_gratis))
               elsif parada
                 t("#{i18n}.notas.parada", quem: parada.quem, dia: dia.call(parada.atende_ate))
+              elsif cartao.liberado?
+                plano&.liberado_em ? t("#{i18n}.notas.liberado", dia: dia.call(plano.liberado_em.in_time_zone(fuso))) : t("#{i18n}.notas.liberado_pela_marca")
+              elsif cartao.preco_zero?
+                t("#{i18n}.notas.preco_zero")
+              elsif estado.aceite && estado.situacao == gratis::PAGANDO
+                t("#{i18n}.notas.pagando", preco: reais.call(estado.aceite.preco_mensal_centavos), dia_do_mes: estado.aceite.cobra_desde.day,
+                                           quem: estado.aceite.quem, data: quando.call(estado.aceite.created_at).split.first)
+              elsif estado.aceite
+                t("#{i18n}.notas.gratis_com_aceite", quem: estado.aceite.quem, preco: reais.call(estado.aceite.preco_mensal_centavos),
+                                                     dia: dia.call(estado.aceite.cobra_desde))
+              elsif estado.ultimo_dia_gratis
+                t("#{i18n}.notas.gratis", dia: dia.call(estado.ultimo_dia_gratis))
               end
       liberacao = cartao.liberado? ? "tirar_liberacao" : "liberar"
     %>
@@ -75,7 +87,8 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <% if plano.nil? && !cartao.liberado? %>
-            <%= render "button", label: t("#{i18n}.acoes.comecar", preco: reais.call(preco.preco_mensal_centavos)), data: { dialog_open: "comecar-#{agente}" } %>
+            <%= render "button", label: t("#{i18n}.acoes.comecar", preco: reais.call(preco.preco_mensal_centavos)),
+                                 variant: cartao.nunca_comecou? ? :secondary : :primary, data: { dialog_open: "comecar-#{agente}" } %>
           <% end %>
           <%= render "button", label: t("#{i18n}.acoes.#{liberacao}"), variant: :secondary, data: { dialog_open: "#{liberacao}-#{agente}" } %>
           <% if cartao.janela_de_parar %>
@@ -92,7 +105,7 @@
         <dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-3 lg:grid-cols-5">
           <% [
                [:preco, reais.call(plano.preco_mensal_centavos)],
-               [:dias, t("#{i18n}.dias", count: plano.dias_gratis)],
+               [:dias, t("#{i18n}.campo_dias", count: plano.dias_gratis)],
                [:gratis_desde, plano.gratis_desde && dia.call(plano.gratis_desde.in_time_zone(fuso))],
                [:liberacao, if !cartao.liberado? then t("#{i18n}.nao")
                             elsif plano.liberado_em then t("#{i18n}.liberado_desde", dia: dia.call(plano.liberado_em.in_time_zone(fuso)))
@@ -165,6 +178,8 @@
                           t("#{i18n}.tirar_liberacao.pausa_parada", dia: dia.call(depois.parada.atende_ate))
                         elsif depois.pausado?
                           t("#{i18n}.tirar_liberacao.pausa", dia: dia.call(depois.ultimo_dia_gratis))
+                        elsif depois.parada
+                          t("#{i18n}.tirar_liberacao.parada", dia: dia.call(depois.parada.atende_ate))
                         elsif depois.situacao == gratis::PAGANDO
                           t("#{i18n}.tirar_liberacao.pagando", preco: reais.call(preco.preco_mensal_centavos))
                         elsif depois.ultimo_dia_gratis.nil?
