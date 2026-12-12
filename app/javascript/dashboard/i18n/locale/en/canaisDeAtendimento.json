@@ -1181,8 +1181,10 @@
           "AJUSTAR_RESUMO": "Message, order and what's required",
           "RESPONDE": "The customer answers:",
           "NO_RESUMO_OPCIONAL": "{pergunta} (optional)",
-          "NENHUMA_CURTA": "no question turned on yet",
-          "EM_PORTUGUES": "Switch to Portuguese"
+          "EM_PORTUGUES": "Switch to Portuguese",
+          "SO_A_MENSAGEM": "only their message (name, email and phone are not asked)",
+          "TRADUZIMOS_MENSAGEM": "On the site, the message before chatting is still in English.",
+          "MENSAGEM_EM_INGLES_SO_VER": "On the site, the message before chatting shows in English. Ask whoever takes care of the account to switch it to Portuguese: it takes one tap."
         },
         "PREVIA": {
           "TITULO": "How the customer sees it",

@@ -1181,8 +1181,10 @@
           "AJUSTAR_RESUMO": "Mensagem, ordem e o que é obrigatório",
           "RESPONDE": "O cliente responde:",
           "NO_RESUMO_OPCIONAL": "{pergunta} (opcional)",
-          "NENHUMA_CURTA": "nenhuma pergunta ligada ainda",
-          "EM_PORTUGUES": "Deixar em português"
+          "EM_PORTUGUES": "Deixar em português",
+          "SO_A_MENSAGEM": "só a mensagem dele (nome, e-mail e telefone não são pedidos)",
+          "TRADUZIMOS_MENSAGEM": "No site, a mensagem antes de conversar ainda está em inglês.",
+          "MENSAGEM_EM_INGLES_SO_VER": "No site, a mensagem antes de conversar aparece em inglês. Peça a quem cuida da conta para deixar em português: é um toque."
         },
         "PREVIA": {
           "TITULO": "Como o cliente vê",

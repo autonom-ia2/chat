@@ -47,22 +47,26 @@ const doCanal = () => {
   };
 };
 
-// Quem só pode ver lê o que o site mostra; se for o padrão em inglês, a tela diz isso e quem resolve.
-const siteEmIngles = computed(
-  () =>
-    props.travada &&
-    perguntasDoCanal({
-      inbox: props.inbox,
-      atributos: atributos.value || [],
-      traduzir: () => '',
-    }).traduziu
-);
+// Quem só pode ver lê o que o site mostra; se o cliente vê o padrão em inglês, a tela diz o quê (as perguntas ou só a
+// mensagem) e quem resolve. Pergunta desligada em inglês não aparece no site, então não vira aviso.
+const siteEmIngles = computed(() => {
+  if (!props.travada) return '';
+  const lido = perguntasDoCanal({
+    inbox: props.inbox,
+    atributos: atributos.value || [],
+    traduzir: () => '',
+  });
+  if (lido.perguntasEmIngles) return 'perguntas';
+  return lido.mensagemEmIngles ? 'mensagem' : '';
+});
 
 const perguntar = ref(Boolean(props.inbox.pre_chat_form_enabled));
 const inicial = doCanal();
 const mensagem = ref(inicial.mensagem);
 const perguntas = ref(inicial.perguntas);
 const traduziu = ref(inicial.traduziu);
+// Sem pergunta ligada em inglês, o aviso fala só da mensagem: "as perguntas em inglês" contradiria "só a mensagem".
+const soAMensagemEmIngles = ref(!inicial.perguntasEmIngles);
 const lidoPorUltimo = ref(
   JSON.stringify([inicial.mensagem.trim(), inicial.perguntas])
 );
@@ -93,6 +97,7 @@ watch(
     mensagem.value = lido.mensagem;
     perguntas.value = lido.perguntas;
     traduziu.value = lido.traduziu;
+    soAMensagemEmIngles.value = !lido.perguntasEmIngles;
   },
   { deep: true }
 );
@@ -261,7 +266,13 @@ const apoioDa = pergunta => {
             class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-blue-11"
             aria-hidden="true"
           />
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS') }}
+          {{
+            soAMensagemEmIngles
+              ? $t(
+                  'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS_MENSAGEM'
+                )
+              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS')
+          }}
         </p>
         <BotaoDaJornada
           secundario
@@ -283,7 +294,13 @@ const apoioDa = pergunta => {
           class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-amber-11"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER') }}
+        {{
+          siteEmIngles === 'perguntas'
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER')
+            : $t(
+                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.MENSAGEM_EM_INGLES_SO_VER'
+              )
+        }}
       </p>
 
       <p
@@ -301,7 +318,7 @@ const apoioDa = pergunta => {
           </span>
           {{
             resumoDasPerguntas ||
-            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.NENHUMA_CURTA')
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.SO_A_MENSAGEM')
           }}
         </span>
       </p>

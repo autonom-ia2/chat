@@ -28,7 +28,7 @@ const CANAL = {
   pre_chat_form_options: { pre_chat_message: '', pre_chat_fields: [] },
 };
 
-const montar = ({ permissoes = ['administrator'] } = {}) => {
+const montar = ({ permissoes = ['administrator'], inbox = CANAL } = {}) => {
   const dispatch = vi.fn().mockResolvedValue();
   const store = createStore({
     getters: {
@@ -45,7 +45,7 @@ const montar = ({ permissoes = ['administrator'] } = {}) => {
   });
   store.dispatch = dispatch;
   const wrapper = mount(NoSeuSite, {
-    props: { inbox: CANAL },
+    props: { inbox },
     attachTo: document.body,
     global: {
       plugins: [store],
@@ -255,5 +255,63 @@ describe('NoSeuSite', () => {
     expect(wrapper.find('[data-trocar-site]').exists()).toBe(false);
     expect(wrapper.find('[data-copiar-codigo]').exists()).toBe(true);
     expect(wrapper.find('[data-mandar-whatsapp]').exists()).toBe(true);
+    // As cores aparecem esmaecidas e sem toque, com a escolhida ainda marcada.
+    expect(wrapper.find('[data-cores]').classes()).toContain('opacity-60');
+    await wrapper.find('[data-cor="#1F93FF"]').trigger('click');
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  // O padrão do servidor: perguntas desligadas e em inglês, mensagem em inglês. O site mostra só a mensagem.
+  const SO_A_MENSAGEM_EM_INGLES = {
+    ...CANAL,
+    pre_chat_form_enabled: true,
+    pre_chat_form_options: {
+      pre_chat_message: 'Share your queries or comments here.',
+      pre_chat_fields: [
+        {
+          name: 'emailAddress',
+          label: 'Email Id',
+          placeholder: 'Please enter your email address',
+          type: 'email',
+          field_type: 'standard',
+          required: true,
+          enabled: false,
+        },
+      ],
+    },
+  };
+
+  it('with no question on, says the customer only writes the message and warns only about it', async () => {
+    const { wrapper } = montar({
+      permissoes: [],
+      inbox: SO_A_MENSAGEM_EM_INGLES,
+    });
+    const resumo = wrapper.find('[data-resumo-das-perguntas]').text();
+    expect(resumo).toContain('só a mensagem dele');
+    expect(resumo).not.toContain('nenhuma pergunta');
+    const aviso = wrapper.find('[data-site-em-ingles]').text();
+    expect(aviso).toContain('a mensagem antes de conversar aparece em inglês');
+    expect(aviso).not.toContain('perguntas');
+  });
+
+  it('for whoever can change, the English notice also talks only about the message', async () => {
+    const { wrapper } = montar({ inbox: SO_A_MENSAGEM_EM_INGLES });
+    expect(wrapper.find('[data-traduzimos]').text()).toContain(
+      'a mensagem antes de conversar ainda está em inglês'
+    );
+  });
+
+  it('a question turned off in English is not a notice: the site does not show it', async () => {
+    const { wrapper } = montar({
+      permissoes: [],
+      inbox: {
+        ...SO_A_MENSAGEM_EM_INGLES,
+        pre_chat_form_options: {
+          ...SO_A_MENSAGEM_EM_INGLES.pre_chat_form_options,
+          pre_chat_message: 'Fale com a gente',
+        },
+      },
+    });
+    expect(wrapper.find('[data-site-em-ingles]').exists()).toBe(false);
   });
 });
