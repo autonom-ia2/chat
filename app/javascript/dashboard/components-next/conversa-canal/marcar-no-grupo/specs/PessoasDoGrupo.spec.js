@@ -21,9 +21,9 @@ const PESSOAS = prepararPessoas(
     { id: '4@lid', name: null, phone_number: '+5511900000004' },
     {
       id: '5@lid',
-      name: 'Marcos Antigo',
+      name: 'Marcos <b>Antigo</b>',
       phone_number: '+5511900000005',
-      nome_no_grupo: 'Ciro <b>Lima</b>',
+      nome_no_grupo: 'Ciro Lima',
     },
   ],
   () => ''
@@ -71,13 +71,13 @@ describe('PessoasDoGrupo', () => {
     expect(tela.emitted('select')[0][0]).toMatchObject({ id: '2@lid' });
   });
 
-  it('acha pelo nome que a conversa mostra e o põe embaixo, com o telefone (#3743)', async () => {
+  it('mostra o nome que a conversa mostra, com o do painel e o telefone embaixo (#3743)', async () => {
     abrir();
-    await buscar('ciro');
+    await buscar('marcos');
 
-    expect(lista().textContent).toContain('Marcos Antigo');
+    expect(lista().textContent).toContain('Ciro Lima');
     expect(lista().textContent).toContain(
-      'No grupo: Ciro <b>Lima</b> · +55 11 90000-0005'
+      'Salvo como Marcos <b>Antigo</b> · +55 11 90000-0005'
     );
     expect(lista().querySelector('b')).toBeNull();
     expect(lista().textContent).not.toContain('Bruno Lima');
@@ -85,7 +85,7 @@ describe('PessoasDoGrupo', () => {
     await flushPromises();
     expect(tela.emitted('select')[0][0]).toMatchObject({
       id: '5@lid',
-      rotulo: '@Marcos Antigo',
+      rotulo: '@Ciro Lima',
     });
   });
 

@@ -26,10 +26,11 @@ const semHtml = texto => {
   return no.innerHTML;
 };
 
-// Embaixo do nome: o que a conversa mostra, quando é outro (#3743), e o telefone.
-const embaixo = ({ nome, noGrupo, telefone }) =>
+// Embaixo do nome: o do painel, quando a conversa mostra outro (#3743), e o telefone.
+const embaixo = ({ nome, salvoComo, telefone }) =>
   [
-    noGrupo && t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NO_GRUPO', { nome: noGrupo }),
+    salvoComo &&
+      t('CONVERSA_CANAL.MARCAR_NO_GRUPO.SALVO_COMO', { nome: salvoComo }),
     nome && telefone,
   ]
     .filter(Boolean)

@@ -42,28 +42,38 @@ const semRotuloRepetido = pessoas => {
     .map(pessoa => ({ ...pessoa, rotulo: unico(pessoa.rotulo) }));
 };
 
-// O nome que a conversa mostra, quando o do painel é outro (#3743). Fica de fora o que já está dentro do nome do painel:
-// quem digita uma parte dele já acha a pessoa.
-const outroNome = (nome, noGrupo) =>
-  noGrupo && !semAcento(nome).includes(semAcento(noGrupo)) ? noGrupo : '';
+const palavras = texto => semAcento(texto).split(' ').filter(Boolean);
+
+// O nome que a conversa mostra, quando o do painel é outro (#3743). Fica de fora quando cada palavra dele é o começo de
+// uma palavra do nome do painel ("Ana Souza" em "Ana Souza Loja"): quem digita o que vê já acha a pessoa. "Ana" em
+// "Mariana" é outro nome.
+const outroNome = (nome, noGrupo) => {
+  const doPainel = palavras(nome);
+  const jaEsta = palavras(noGrupo).every(palavra =>
+    doPainel.some(outra => outra.startsWith(palavra))
+  );
+  return noGrupo && !jaEsta ? noGrupo : '';
+};
 
 // Com nome primeiro, em ordem alfabética; quem só tem telefone fica no fim. Nome repetido no grupo entra na mensagem com o
-// fim do telefone: `repetido({ nome, final })`. Na mensagem vai sempre o nome do painel; o da conversa só ajuda a achar.
+// fim do telefone: `repetido({ nome, final })`. Vale o nome que a conversa mostra, quando é outro (#3743): é ele que a
+// pessoa vê no grupo e é ele que entra na mensagem. O do painel fica em `salvoComo`, e também acha a pessoa.
 export const prepararPessoas = (lista, repetido) => {
   const vezes = new Map();
   const pessoas = lista.map(
     ({ id, name, phone_number: numero, nome_no_grupo: noGrupo }) => {
-      const limpo = nomeNoTexto(name);
+      const doPainel = name || '';
+      const noGrupoOutro = outroNome(doPainel, noGrupo);
+      const nome = noGrupoOutro || doPainel;
+      const limpo = nomeNoTexto(nome);
       const chave = semAcento(limpo);
       vezes.set(chave, (vezes.get(chave) || 0) + 1);
       const telefone = telefoneLegivel(numero);
       const digitos = soDigitosDoTelefone(numero);
-      const nome = name || '';
-      const noGrupoOutro = outroNome(nome, noGrupo);
       return {
         id,
         nome,
-        noGrupo: noGrupoOutro,
+        salvoComo: noGrupoOutro ? doPainel : '',
         telefone,
         digitos,
         limpo,
@@ -108,14 +118,14 @@ const telefoneProcurado = busca => {
   return digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
 };
 
-// Pelo nome do painel e pelo que a conversa mostra (#3743): vale o que estiver mais perto do que foi digitado.
+// Pelo nome que a conversa mostra e pelo do painel (#3743): vale o que estiver mais perto do que foi digitado.
 export const filtrarPessoas = (pessoas, busca) => {
   const procurado = semAcento(busca.trim());
   if (!procurado) return pessoas;
   const digitos = telefoneProcurado(busca);
   return pessoas
     .map(pessoa => {
-      const nomes = [pessoa.nome, pessoa.noGrupo]
+      const nomes = [pessoa.nome, pessoa.salvoComo]
         .filter(Boolean)
         .map(semAcento)
         .filter(nome => nome.includes(procurado));
