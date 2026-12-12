@@ -208,11 +208,18 @@ const recadoDe = (t, tipo, valores, plano) => {
 // A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 // `admin`: quem administra a conta toca no botão; quem não administra lê quem resolve e o recado (decisão 6).
+// `naCotacao` (#3719 PR 3c): o botão do Agente de Cotação fica na página Cotação, e o recado manda para lá.
 export const faixaDoPlano = (
   t,
   plano,
   locale,
-  { nome = '', admin = false, quemResolve = [], voltou = false } = {}
+  {
+    nome = '',
+    admin = false,
+    quemResolve = [],
+    voltou = false,
+    naCotacao = false,
+  } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
   const tipo = tipoDaFaixa(plano, voltou);
@@ -230,6 +237,7 @@ export const faixaDoPlano = (
     em: diaDoPlano(plano.parada?.em, locale),
     por: plano.parada?.por || t(`${FAIXA}.POR_SEM_NOME`),
     quem: nomesEmLista(quemResolve, locale),
+    onde: t(`${FAIXA}.${naCotacao ? 'ONDE_COTACAO' : 'ONDE_AGENTE'}`, { nome }),
   };
   const acao = ACAO[tipo];
   const rotuloAcao = {

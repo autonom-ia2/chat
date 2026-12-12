@@ -382,6 +382,19 @@ describe('planoDoContratado (#3270)', () => {
     );
   });
 
+  it('#3719: on the Cotação page, the message points to that page, where the button is', () => {
+    const faixa = faixaDoPlano(
+      t,
+      plano({ situacao: 'pausado', dias_restantes: null }),
+      'pt_BR',
+      { nome: 'Duda', naCotacao: true }
+    );
+
+    expect(faixa.recado).toBe(
+      'Oi! Duda está em pausa. Para Duda voltar a atender, é só tocar em "OK, quero continuar" na página Cotação.'
+    );
+  });
+
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {
     const faixa = faixaDoPlano(
       t,

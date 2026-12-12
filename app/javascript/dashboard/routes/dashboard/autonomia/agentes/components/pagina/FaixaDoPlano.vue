@@ -19,6 +19,8 @@ const props = defineProps({
   admin: { type: Boolean, default: false },
   quemResolve: { type: Array, default: () => [] },
   voltou: { type: Boolean, default: false },
+  // O recado manda para a página Cotação, onde fica o botão do Agente de Cotação (#3719 PR 3c).
+  naCotacao: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['acao']);
@@ -31,6 +33,7 @@ const faixa = computed(() =>
     admin: props.admin,
     quemResolve: props.quemResolve,
     voltou: props.voltou,
+    naCotacao: props.naCotacao,
   })
 );
 

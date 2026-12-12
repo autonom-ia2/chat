@@ -16,6 +16,8 @@ const props = defineProps({
   nome: { type: String, required: true },
   plano: { type: Object, required: true },
   fonte: { type: Object, default: null },
+  // A página é a Cotação: o recado para quem administra manda para ela.
+  naCotacao: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
@@ -65,6 +67,7 @@ onMounted(async () => {
     :admin="isAdmin"
     :quem-resolve="quemResolve"
     :voltou="voltou"
+    :na-cotacao="naCotacao"
     @acao="tipo => janela?.abrir(tipo)"
   />
   <JanelaDaCobranca

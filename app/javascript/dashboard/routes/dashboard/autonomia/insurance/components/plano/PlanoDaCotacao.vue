@@ -64,6 +64,7 @@ watch(
     :plano="plano"
     :nome="nome"
     :fonte="fonte"
+    na-cotacao
     @atualizado="atualizar"
   />
   <template v-if="naFaixa && !paradoPeloPlano">
@@ -86,6 +87,7 @@ watch(
       :plano="plano"
       :nome="nome"
       :fonte="fonte"
+      na-cotacao
       @atualizado="atualizar"
     />
   </template>
