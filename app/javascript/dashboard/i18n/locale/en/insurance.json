@@ -377,7 +377,7 @@
         },
         "TERCEIRA": {
           "TITULO": "Aggilizador refused the last 3 passwords",
-          "TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. First, test the password in Aggilizador itself.",
+          "TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. To try again, first sign in to Aggilizador itself with the password.",
           "BOTAO": "I tested it on Aggilizador"
         },
         "FORM": {
@@ -407,7 +407,7 @@
           "DE_NOVO_TITULO": "Aggilizador did not accept this access either",
           "DE_NOVO_TEXTO": "Before trying again, sign in to Aggilizador itself with this username and password. If it works there, type them here the same way.",
           "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts",
-          "TERCEIRA_TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. First, sign in to Aggilizador itself with that username and password."
+          "TERCEIRA_TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. To try again, first sign in to Aggilizador itself."
         },
         "CONFERINDO": {
           "TITULO": "What is happening",
@@ -420,7 +420,8 @@
           "TITULO": "Type the password that worked on Aggilizador",
           "TEXTO": "The same one you just signed in with.",
           "TITULO_ACESSO": "Type the access that worked on Aggilizador",
-          "TEXTO_ACESSO": "The same username and password you just signed in with."
+          "TEXTO_ACESSO": "The same username and password you just signed in with.",
+          "TEXTO_USUARIO_GUARDADO": "The same one you just signed in with. Signed in with another username? Tap Change the username."
         },
         "AVISO_BLOQUEIO": "If Aggilizador rejects one more, we stop trying so it does not lock the brokerage out."
       },

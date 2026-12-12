@@ -377,7 +377,7 @@
         },
         "TERCEIRA": {
           "TITULO": "O Aggilizador recusou as 3 últimas senhas",
-          "TEXTO": "Paramos de tentar para o Aggilizador não bloquear a corretora. Antes, teste a senha no próprio Aggilizador.",
+          "TEXTO": "Paramos de tentar para o Aggilizador não bloquear a corretora. Para tentar de novo, primeiro entre no próprio Aggilizador com a senha.",
           "BOTAO": "Já testei no Aggilizador"
         },
         "FORM": {
@@ -407,7 +407,7 @@
           "DE_NOVO_TITULO": "O Aggilizador também não aceitou esse acesso",
           "DE_NOVO_TEXTO": "Antes de tentar de novo, entre no próprio Aggilizador com esse usuário e essa senha. Se lá entrar, digite aqui do mesmo jeito.",
           "TERCEIRA_TITULO": "O Aggilizador recusou as 3 últimas tentativas",
-          "TERCEIRA_TEXTO": "Paramos de tentar para o Aggilizador não bloquear a corretora. Antes, entre no próprio Aggilizador com esse usuário e essa senha."
+          "TERCEIRA_TEXTO": "Paramos de tentar para o Aggilizador não bloquear a corretora. Para tentar de novo, primeiro entre no próprio Aggilizador."
         },
         "CONFERINDO": {
           "TITULO": "O que está acontecendo",
@@ -420,7 +420,8 @@
           "TITULO": "Digite a senha que funcionou no Aggilizador",
           "TEXTO": "A mesma com que você acabou de entrar.",
           "TITULO_ACESSO": "Digite o acesso que funcionou no Aggilizador",
-          "TEXTO_ACESSO": "O mesmo usuário e a mesma senha com que você acabou de entrar."
+          "TEXTO_ACESSO": "O mesmo usuário e a mesma senha com que você acabou de entrar.",
+          "TEXTO_USUARIO_GUARDADO": "A mesma com que você acabou de entrar. Entrou com outro usuário? Toque em Trocar o usuário."
         },
         "AVISO_BLOQUEIO": "Se o Aggilizador recusar mais uma, paramos de tentar, para não bloquear a corretora."
       },
