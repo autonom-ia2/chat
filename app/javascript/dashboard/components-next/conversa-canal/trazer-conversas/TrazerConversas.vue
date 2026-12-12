@@ -14,6 +14,7 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import { useMapGetter } from 'dashboard/composables/store';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import Button from 'dashboard/components-next/button/Button.vue';
+import PedirAjudaAEquipe from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
 import AndamentoDaTrazida from './AndamentoDaTrazida.vue';
 import EscolhaDoPeriodo from './EscolhaDoPeriodo.vue';
 import ResultadoDaTrazida from './ResultadoDaTrazida.vue';
@@ -394,6 +395,12 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-balance">
           {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NAO_DEU_AJUDA') }}
         </p>
+        <PedirAjudaAEquipe
+          discreto
+          motivo="TRAZER_CONVERSAS"
+          prefixo="CANAIS_DE_ATENDIMENTO.AJUDA_DO_CANAL"
+          :caixa="inbox"
+        />
       </div>
       <div
         class="flex flex-col w-full gap-2 sm:w-auto sm:flex-row-reverse sm:justify-center"
@@ -484,6 +491,12 @@ onBeforeUnmount(() => {
             : t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.AJUDA')
         }}
       </p>
+      <PedirAjudaAEquipe
+        discreto
+        motivo="TRAZER_CONVERSAS"
+        prefixo="CANAIS_DE_ATENDIMENTO.AJUDA_DO_CANAL"
+        :caixa="inbox"
+      />
     </div>
   </div>
 </template>

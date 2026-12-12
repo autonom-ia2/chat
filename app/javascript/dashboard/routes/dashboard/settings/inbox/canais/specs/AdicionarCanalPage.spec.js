@@ -266,7 +266,7 @@ describe('AdicionarCanalPage', () => {
     );
     expect(decodeURIComponent(endereco)).toContain('ainda não está liberado');
     const aviso = cartao.find('[data-endereco-da-ajuda]');
-    expect(aviso.text()).toContain('Aperte Enviar nele.');
+    expect(aviso.text()).toContain('Se ele abriu, toque em Enviar.');
     expect(aviso.text()).toContain('ajuda@exemplo.com');
     expect(aviso.find('[data-copiar-endereco]').text()).toBe(
       'Copiar o endereço'

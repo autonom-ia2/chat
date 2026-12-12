@@ -67,7 +67,7 @@
       "TEXTO": "Nada foi mexido nos seus canais. Toque em Carregar de novo para ver como eles estão.",
       "BOTAO": "Carregar de novo",
       "LISTA_VELHA": "Não conseguimos atualizar agora. O que está nesta tela pode estar desatualizado.",
-      "AJUDA": "Se não abrir de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "AJUDA": "Se não abrir de novo, a nossa equipe ajuda.",
       "TITULO": "Não conseguimos mostrar seus canais agora"
     },
     "APAGAR": {
@@ -291,7 +291,7 @@
         "ASSUNTO": "Ajuda para conectar o canal {canal} na conta {conta}",
         "CORPO_LIBERAR": "Olá! Quero conectar o canal {canal} na conta {nome} (número {conta}), mas ele ainda não está liberado. Pedido de {quem}.",
         "CORPO_LOGIN": "Olá! Tentei conectar o canal {canal} na conta {nome} (número {conta}), e a entrada na conta voltou com o erro {codigo}. Pedido de {quem}.",
-        "SE_NAO_ABRIR": "Abrimos um e-mail pronto para a nossa equipe. Aperte Enviar nele. Não abriu? Mande um e-mail para {endereco}.",
+        "SE_NAO_ABRIR": "Tentamos abrir um e-mail pronto para a nossa equipe. Se ele abriu, toque em Enviar. Se não abriu, mande um e-mail para {endereco}.",
         "COPIAR": "Copiar o endereço",
         "COPIADO": "Endereço copiado",
         "NAO_COPIOU": "Não deu para copiar. Anote o endereço acima."
@@ -360,7 +360,11 @@
           "META_LIBERAR": "a Meta ainda não liberou o número (conectei com os dados da Meta)",
           "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir",
           "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela",
-          "NAO_SALVA_SITE": "As mudanças do chat do site não salvam: tentei de novo e continuou sem salvar."
+          "NAO_SALVA_SITE": "As mudanças do chat do site não salvam: tentei de novo e continuou sem salvar.",
+          "QR_NAO_VEIO": "o QR Code para conectar o WhatsApp não aparece",
+          "CONEXAO_SEM_RESPOSTA": "o sistema de conexão do WhatsApp não está respondendo",
+          "PROBLEMA_NOSSO": "a conexão do WhatsApp parou e a tela diz que o problema é do lado de vocês",
+          "PREPARANDO_NUMERO": "o canal continua esperando a preparação do número"
         },
         "OFICIAL": {
           "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
@@ -1613,6 +1617,14 @@
           "TROCAR": "Trocar de celular ou de número",
           "BOTAO": "Apagar canal"
         }
+      }
+    },
+    "AJUDA_DO_CANAL": {
+      "ASSUNTO": "Ajuda com os canais da conta {conta}",
+      "INTRO": "Olá! Preciso de ajuda com os canais de atendimento.",
+      "MOTIVO": {
+        "LISTA_NAO_CARREGA": "a lista de canais não abre, nem tocando em Carregar de novo",
+        "TRAZER_CONVERSAS": "não consegui trazer as conversas antigas do WhatsApp para o painel"
       }
     }
   }

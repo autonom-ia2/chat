@@ -16,6 +16,7 @@ import { normalizar } from 'dashboard/helper/normalizarTexto';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LogoDoCanal from './LogoDoCanal.vue';
 import CanaisHeroi from './CanaisHeroi.vue';
+import PedirAjudaAEquipe from './conectar/PedirAjudaAEquipe.vue';
 import ComecePorAqui from './ComecePorAqui.vue';
 import CartaoDoCanal from './CartaoDoCanal.vue';
 import ApagarCanalDialog from './ApagarCanalDialog.vue';
@@ -253,6 +254,16 @@ const pedirApagar = (caixa, conserto) =>
             <span class="i-lucide-rotate-ccw size-5" aria-hidden="true" />
             {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.BOTAO') }}
           </button>
+          <!-- #3731: falhou de novo, o caminho até a equipe fica aqui mesmo, com o pedido já escrito. -->
+          <PedirAjudaAEquipe
+            v-if="falhas > 1"
+            class="mt-3"
+            motivo="LISTA_NAO_CARREGA"
+            prefixo="CANAIS_DE_ATENDIMENTO.AJUDA_DO_CANAL"
+            :linhas="[]"
+            discreto
+            no-escuro
+          />
         </div>
       </template>
     </CanaisHeroi>

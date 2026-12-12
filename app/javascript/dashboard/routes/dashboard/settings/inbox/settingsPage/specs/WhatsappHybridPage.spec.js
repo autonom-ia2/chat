@@ -78,6 +78,10 @@ const mountPage = () =>
         SidePanel: true,
         Switch: true,
         Checkbox: true,
+        PedirAjudaAEquipe: {
+          props: ['motivo'],
+          template: '<button data-pedir-ajuda :data-motivo="motivo" />',
+        },
       },
     },
   });
@@ -281,7 +285,11 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     const panel = wrapper.find('[data-hybrid-preparing]');
     expect(panel.text()).toContain(`${KEY}.WAITING_IP.TITLE`);
     expect(panel.text()).toContain(
-      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER|Vendas'
+      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER'
+    );
+    // #3731: o caminho até a equipe está ali, com o pedido já escrito.
+    expect(panel.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
+      'PREPARANDO_NUMERO'
     );
     expect(panel.find('.animate-spin').exists()).toBe(false);
     expect(buttonWith(wrapper, `${KEY}.DISCONNECT`)).toBeUndefined();
@@ -509,7 +517,7 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     wrapper.unmount();
   });
 
-  it('#3407: after 10 minutes without the server, it keeps trying and also shows the way to Help with the inbox name', async () => {
+  it('#3407: after 10 minutes without the server, it keeps trying and also shows the button to ask support for help', async () => {
     WhatsappHybridAPI.show.mockRejectedValue({
       response: { status: 503, data: { error: 'engine_unavailable' } },
     });
@@ -521,7 +529,10 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
 
     await vi.advanceTimersByTimeAsync(60 * 1000);
     expect(wrapper.find('[data-hybrid-help]').text()).toBe(
-      `${KEY}.HELP_AFTER_WAIT|Vendas`
+      `${KEY}.HELP_AFTER_WAIT`
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
+      'CONEXAO_SEM_RESPOSTA'
     );
     const calls = WhatsappHybridAPI.show.mock.calls.length;
 

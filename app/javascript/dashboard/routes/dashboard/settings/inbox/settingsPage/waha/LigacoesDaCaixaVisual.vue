@@ -9,6 +9,7 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import LigacoesSoNoCelular from './LigacoesSoNoCelular.vue';
+import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -71,6 +72,12 @@ const TEXTO_DO_MOTIVO = {
   hibrido_pausado: 'MOTIVO_HIBRIDO_PAUSADO',
   hibrido_desconectado: 'MOTIVO_HIBRIDO_DESCONECTADO',
 };
+
+// #3731: quem resolve é a equipe da plataforma; o pedido já vai pronto. As pausas do híbrido são da própria empresa.
+const DA_EQUIPE = ['conta_sem_motor_proprio', 'motor_sem_ligacoes'];
+const daEquipe = computed(
+  () => !props.motivo || DA_EQUIPE.includes(props.motivo)
+);
 
 const { t } = useI18n();
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
@@ -194,6 +201,15 @@ const valor = computed({
         <span class="text-n-slate-11">
           {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
         </span>
+        <PedirAjudaAEquipe
+          v-if="daEquipe"
+          class="mt-1"
+          motivo="PENDENTE"
+          prefixo="LIGACAO_NO_PAINEL.CAIXA.AJUDA"
+          :caixa="inbox"
+          :oficial="hibrido"
+          discreto
+        />
       </div>
     </div>
 
@@ -300,14 +316,22 @@ const valor = computed({
         <Icon icon="i-ph-lock-simple-bold" class="size-4 shrink-0 mt-0.5" />
         <span class="flex-1">{{ tx('SO_LEITURA') }}</span>
       </div>
-      <NextButton
-        v-if="situacao === 'erro'"
-        :label="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
-        icon="i-ph-arrow-clockwise-bold"
-        blue
-        class="self-start !h-11"
-        @click="emit('tentarDeNovo')"
-      />
+      <div v-if="situacao === 'erro'" class="flex flex-wrap items-center gap-3">
+        <NextButton
+          :label="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
+          icon="i-ph-arrow-clockwise-bold"
+          blue
+          class="self-start !h-11"
+          @click="emit('tentarDeNovo')"
+        />
+        <PedirAjudaAEquipe
+          motivo="NAO_MUDOU"
+          prefixo="LIGACAO_NO_PAINEL.CAIXA.AJUDA"
+          :caixa="inbox"
+          :oficial="hibrido"
+          discreto
+        />
+      </div>
     </div>
 
     <div
