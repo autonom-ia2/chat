@@ -1,0 +1,170 @@
+require 'rails_helper'
+require 'async'
+
+# #3759 (a ligação 6 pela porta oficial) — no GPT-Live, a agente delega ao backend das ferramentas e espera. A Ponte passa
+# a saber dessa espera: a linha não fica calada nem vira "você ainda está aí?", e o backend que falha ou não responde vira
+# uma frase verdadeira e o pedido feito por escrito depois da ligação, nunca andamento inventado.
+describe Waha::Ligacoes::Ia::EsperaDoApoio do
+  let(:conexao) do
+    Class.new do
+      attr_reader :enviadas, :a_ler
+
+      def initialize
+        @enviadas = []
+        @a_ler = []
+      end
+
+      def enviar_json(mensagem)
+        @enviadas << mensagem
+      end
+
+      def ler = @a_ler.shift
+
+      def fechar; end
+    end.new
+  end
+  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil) }
+  let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
+  let(:ponte) do
+    Class.new do
+      include Waha::Ligacoes::Ia::EventosDaVoz
+
+      attr_accessor :agora
+
+      def initialize(voz, ligacao)
+        @voz = voz
+        @ligacao = ligacao
+        @saida = Waha::Ligacoes::Ia::Saida.new
+        @ultima_atividade = 0
+        @agora = 0
+        @call_id = 6
+      end
+
+      private
+
+      def relogio = @agora
+
+      def segundos_de_ligacao = 0
+
+      def fora_do_laco = yield
+
+      def terminar(motivo)
+        @fim = motivo if @fim.nil?
+      end
+    end.new(voz, ligacao)
+  end
+
+  # Um evento do Live chega: o motor traduz e a ponte trata (a fala escrita e o custo vão para a Ligacao, fora daqui).
+  def do_live(tipo, dados = {})
+    conexao.a_ler << { 'type' => tipo }.merge(dados)
+    voz.ler.each { |evento| ponte.send(:tratar, *evento) unless %i[fala custo].include?(evento.first) }
+  end
+
+  def do_backend(tipo, dados = {})
+    do_live('response.event', 'event' => { 'type' => tipo }.merge(dados))
+  end
+
+  def orientacoes
+    conexao.enviadas.select { |mensagem| mensagem[:type] == 'session.instructions.append' }.pluck(:content)
+  end
+
+  def esperando? = ponte.send(:esperando_o_sistema?)
+
+  def uma_volta_do_vigia_da_espera = ponte.send(:lembrar_a_espera)
+
+  def fim_da_ligacao = ponte.send(:depois_das_ferramentas) { nil }
+
+  it 'da delegação até o backend responder, a agente está esperando: não é silêncio do cliente' do
+    do_live('session.delegation.created')
+
+    expect(esperando?).to be(true)
+
+    do_backend('response.completed', 'response' => { 'usage' => { 'input_tokens' => 10 } })
+
+    expect(esperando?).to be(false)
+  end
+
+  it 'a espera do backend não deixa a linha calada: o vigia lembra a agente de dizer que segue vendo' do
+    do_live('session.delegation.created')
+    ponte.agora = Waha::Ligacoes::Ia::EsperaDaFerramenta::FALA_DEPOIS + 0.5
+
+    uma_volta_do_vigia_da_espera
+
+    expect(orientacoes).to eq([Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::ESPERA.first])
+  end
+
+  it 'o backend que falha: a agente diz a verdade, e o pedido vai por escrito depois da ligação' do
+    do_live('session.delegation.created')
+    do_backend('response.failed', 'response' => { 'error' => { 'code' => 'server_error', 'message' => 'boom' } })
+
+    expect(esperando?).to be(false)
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+
+    fim_da_ligacao
+
+    expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+  end
+
+  it 'a delegação recusada pelo Live (o backend nunca responde): a agente não fica esperando à toa' do
+    do_live('session.delegation.created')
+    do_live('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid schema' })
+
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+    expect(esperando?).to be(false)
+  end
+
+  it 'o backend que não responde até o prazo: a agente para de esperar e promete por escrito' do
+    do_live('session.delegation.created')
+    ponte.instance_variable_set(:@ultima_atividade, described_class::PRAZO)
+    ponte.agora = described_class::PRAZO + 1
+
+    uma_volta_do_vigia_da_espera
+
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+    expect(esperando?).to be(false)
+  end
+
+  it 'a ligação que acaba com o backend ainda sem resposta também deixa o pedido para o turno de depois' do
+    do_live('session.delegation.created')
+
+    fim_da_ligacao
+
+    expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+  end
+
+  it 'o backend que respondeu não deixa nada para depois' do
+    do_live('session.delegation.created')
+    do_backend('response.completed', 'response' => { 'usage' => {} })
+
+    fim_da_ligacao
+
+    expect(ligacao).not_to have_received(:guardar_tardios)
+  end
+
+  it 'com as ferramentas pedidas, a espera passa a ser delas; devolvidas as saídas, volta a ser do backend' do
+    do_live('session.delegation.created')
+    do_backend('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'cotar_seguro_viagem',
+                                                        'arguments' => '{}', 'call_id' => 'c1' })
+    allow(ponte).to receive(:executar) do
+      expect(ponte.send(:esperas)).to be_empty
+      ['{"ok":true}', nil]
+    end
+
+    Sync { do_backend('response.completed', 'response' => { 'usage' => {} }) }
+
+    expect(ponte).to have_received(:executar)
+    expect(esperando?).to be(true)
+  end
+
+  it 'no motor que chama a ferramenta direto (Realtime), nada espera backend nenhum' do
+    realtime = Waha::Ligacoes::Ia::MotorDeVoz::Realtime.new(conexao)
+    ponte.instance_variable_set(:@voz, realtime)
+    allow(ponte).to receive(:executar).and_return(['{"ok":true}', nil])
+
+    Sync { ponte.send(:tratar, :respondeu, { despedida: false, chamadas: [{ nome: 'consultar_base', argumentos: '{}', id: 'c1' }] }) }
+
+    expect(esperando?).to be(false)
+    fim_da_ligacao
+    expect(ligacao).not_to have_received(:guardar_tardios)
+  end
+end

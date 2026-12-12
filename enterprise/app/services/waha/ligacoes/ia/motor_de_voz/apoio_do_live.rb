@@ -9,11 +9,18 @@
 class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
   MODELO = Autonomia::Agents::Voz::SessaoLive::APOIO
 
-  # Um erro do modelo (do Live ou do backend) como eventos: vai ao log e, se for falta de crédito, termina a ligação.
+  # A configuração da delegação recusada: o Live valida depois do início, a sessão segue aberta e o backend não responde
+  # (guia da OpenAI, live-delegation). #3759.
+  RECUSADA = 'responses_validation_failed'.freeze
+
+  # Um erro do modelo (do Live ou do backend) como eventos: vai ao log com a mensagem; se for falta de crédito, termina a
+  # ligação; se for a delegação recusada, a Ponte deixa de esperar o backend (EsperaDoApoio).
   def self.erro(erro)
-    codigos = [erro.to_h['code'], erro.to_h['type']].compact.map(&:to_s)
-    eventos = [[:errou, erro.to_h['code']]]
+    dados = erro.to_h
+    codigos = [dados['code'], dados['type']].compact.map(&:to_s)
+    eventos = [[:errou, dados['code'], dados['message']]]
     eventos << [:sem_credito] if codigos.intersect?(Crm::Ai::ResponsesClient::Error::SEM_CREDITO)
+    eventos << [:apoio_falhou] if codigos.include?(RECUSADA)
     eventos
   end
 
@@ -57,7 +64,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
   def respondeu(resposta)
     custo = [:custo, MODELO, resposta['usage']]
     @ocupado = @chamadas.any?
-    return [custo] if @chamadas.empty?
+    return [custo, [:apoio_voltou]] if @chamadas.empty?
 
     chamadas = @chamadas
     @chamadas = []
@@ -68,6 +75,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
   def falhou(resposta)
     @ocupado = false
     @chamadas = []
-    [[:custo, MODELO, resposta['usage']]] + self.class.erro(resposta['error'])
+    eventos = [[:custo, MODELO, resposta['usage']]] + self.class.erro(resposta['error'])
+    eventos.include?([:apoio_falhou]) ? eventos : eventos + [[:apoio_falhou]]
   end
 end

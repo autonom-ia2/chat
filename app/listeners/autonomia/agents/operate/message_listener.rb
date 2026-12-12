@@ -37,6 +37,7 @@ module Autonomia
             !message.incoming? ||      # ANTI-LOOP: só mensagens do contato disparam
             message.private? ||        # nunca processa notas privadas
             message.activity? ||       # eventos de atividade não são respondíveis
+            message.voice_call? ||     # o cartão da ligação (#3759): quem atende é a voz, e o turno de depois escreve
             message.conversation_id.blank?
         end
 
