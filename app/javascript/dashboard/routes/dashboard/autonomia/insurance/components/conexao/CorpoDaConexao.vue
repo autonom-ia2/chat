@@ -395,6 +395,7 @@ const CAMPO = CLASSE_DO_CAMPO;
           :id="`${base}-titulo`"
           :data-titulo-recusa="tituloDaRecusa ? '' : undefined"
           :tabindex="tituloDaRecusa ? -1 : undefined"
+          :aria-describedby="tituloDaRecusa ? `${base}-apoio` : undefined"
           class="m-0 text-lg font-semibold text-n-slate-12 focus:outline-none"
         >
           {{ tituloDaRecusa ? avisoDaRecusa.titulo : t(`${NS}.FORM.TITULO`) }}
@@ -402,6 +403,7 @@ const CAMPO = CLASSE_DO_CAMPO;
         <!-- Na recusa, quem explica é o cartão: o apoio repetiria a mesma frase logo acima dele. -->
         <p
           v-if="!senhaPrimeira || tituloDaRecusa"
+          :id="`${base}-apoio`"
           class="m-0 text-sm text-n-slate-11"
         >
           {{ tituloDaRecusa ? avisoDaRecusa.texto : t(`${NS}.FORM.TEXTO`) }}

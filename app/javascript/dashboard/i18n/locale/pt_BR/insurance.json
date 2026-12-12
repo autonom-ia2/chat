@@ -421,7 +421,7 @@
           "TEXTO": "A mesma com que você acabou de entrar.",
           "TITULO_ACESSO": "Digite o acesso que funcionou no Aggilizador",
           "TEXTO_ACESSO": "O mesmo usuário e a mesma senha com que você acabou de entrar.",
-          "TEXTO_USUARIO_GUARDADO": "A mesma com que você acabou de entrar. Entrou com outro usuário? Toque em Trocar o usuário."
+          "TEXTO_USUARIO_GUARDADO": "A mesma com que você acabou de entrar."
         },
         "AVISO_BLOQUEIO": "Se o Aggilizador recusar mais uma, paramos de tentar, para não bloquear a corretora."
       }
