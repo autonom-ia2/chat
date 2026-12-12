@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
@@ -9,6 +8,7 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import DadosDaCorretoraForm from '../../../agentes/components/DadosDaCorretoraForm.vue';
 import { erroDoContratado } from '../../../agentes/utils/contratado';
 import PedirAjudaAEquipe from '../../../../settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
+import RecadoParaOSuporte from './RecadoParaOSuporte.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import { useCriarOAgente } from './useCriarOAgente';
 
@@ -21,12 +21,11 @@ import { useCriarOAgente } from './useCriarOAgente';
 //   de novo é seguro, porque o 409 mostra o que existe;
 //   500 `configuracao_invalida` e os outros 4xx — nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
 // O suporte é o e-mail pronto para a equipe (PedirAjudaAEquipe, o mesmo dos Canais): a gaveta fica aberta, com o que foi
-// escrito. Sem o endereço da equipe na instalação, a Central de Ajuda abre numa aba nova: a gaveta também fica. Sair
+// escrito. Sem o endereço da equipe na instalação (a reserva; produção tem), a Central de Ajuda abre numa aba nova, com o
+// recado pronto para o chat de suporte dela à vista (RecadoParaOSuporte): a gaveta também fica. Sair
 // com algo escrito (X, Esc, clique fora) pergunta antes.
 // O que a pessoa escreveu fica na gaveta em todos os erros. O SemAgente a monta com `criando` (useCriarOAgente).
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR.GAVETA';
 const { agente, carregar } = useAgenteDaCotacao();
 const { criando, chegou, marcarExistente } = useCriarOAgente();
@@ -35,13 +34,6 @@ const globalConfig = useMapGetter('globalConfig/get');
 const temEmailDaEquipe = computed(
   () => !!globalConfig.value?.whatsappConnectionHelpEmail?.trim()
 );
-const abrirCentral = () => {
-  const { href } = router.resolve({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
-  window.open(href, '_blank', 'noopener');
-};
 
 const formulario = ref(null);
 const aviso = ref(null);
@@ -226,16 +218,7 @@ const criar = async campos => {
               :prefixo="`${NS}.PEDIDO`"
               :rotulo="t(`${NS}.AJUDA`)"
             />
-            <AgenteBotao
-              v-else
-              data-abrir-central
-              variante="contorno"
-              tamanho="lg"
-              @click="abrirCentral"
-            >
-              <span class="i-lucide-external-link size-4" aria-hidden="true" />
-              {{ t(`${NS}.CENTRAL`) }}
-            </AgenteBotao>
+            <RecadoParaOSuporte v-else motivo="REDE" class="self-stretch" />
           </div>
           <div v-if="falhou === 'nosso'" class="mt-1">
             <PedirAjudaAEquipe
@@ -245,15 +228,7 @@ const criar = async campos => {
               :prefixo="`${NS}.PEDIDO`"
               :rotulo="t(`${NS}.AJUDA`)"
             />
-            <AgenteBotao
-              v-else
-              data-abrir-central
-              tamanho="lg"
-              @click="abrirCentral"
-            >
-              <span class="i-lucide-external-link size-4" aria-hidden="true" />
-              {{ t(`${NS}.CENTRAL`) }}
-            </AgenteBotao>
+            <RecadoParaOSuporte v-else motivo="NOSSO" principal />
           </div>
         </div>
       </div>

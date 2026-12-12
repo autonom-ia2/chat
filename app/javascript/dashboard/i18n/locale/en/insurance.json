@@ -259,7 +259,7 @@
         "NOSSO": {
           "TITULO": "We couldn't create it because of a problem on our side",
           "TEXTO": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Send the help request: our support fixes it and replies to your email.",
-          "TEXTO_CENTRAL": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. The Help Center opens in a tab alongside, and this screen stays here."
+          "TEXTO_CENTRAL": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Open the Help Center (it opens in a tab alongside) and send the message below in its support chat. This screen stays here."
         },
         "PEDIDO": {
           "ASSUNTO": "Help creating the Quote Agent for account {conta}",
@@ -274,7 +274,13 @@
           "CONTINUAR": "Keep writing",
           "SAIR": "Leave without creating"
         },
-        "CENTRAL": "Open the Help Center (new tab)"
+        "CENTRAL": "Open the Help Center (new tab)",
+        "RECADO": {
+          "TITULO": "Message for the Help Center support chat:",
+          "COPIAR": "Copy the message",
+          "COPIADO": "Message copied. Paste it in the Help Center support chat.",
+          "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message)."
+        }
       },
       "JA_EXISTIA": {
         "TITULO": "This account already had an agent: {agente}",

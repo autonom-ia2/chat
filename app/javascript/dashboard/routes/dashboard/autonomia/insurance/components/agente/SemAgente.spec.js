@@ -290,7 +290,7 @@ describe('Agente de Cotação: sem agente', () => {
     wrapper.unmount();
   });
 
-  it('sem o e-mail da equipe na instalação: a Central abre numa aba nova e a gaveta continua', async () => {
+  it('sem o e-mail da equipe na instalação: a Central abre numa aba nova, com o recado pronto, e a gaveta continua', async () => {
     getters['globalConfig/get'] = {};
     const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
     api.createQuoteAgent.mockRejectedValue({
@@ -311,6 +311,17 @@ describe('Agente de Cotação: sem agente', () => {
     );
     expect(push).not.toHaveBeenCalled();
     expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
+    // O recado para o chat de suporte da Central fica à vista: o que aconteceu, para a pessoa ter o que levar.
+    const recado = wrapper.get('[data-recado-suporte-campo]').element.value;
+    expect(recado).toContain('INSURANCE.AGENTE_CRIAR.GAVETA.PEDIDO.INTRO');
+    expect(recado).toContain('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE');
+    copiar.mockResolvedValue();
+    await wrapper.get('[data-copiar-recado-suporte]').trigger('click');
+    await flushPromises();
+    expect(copiar).toHaveBeenCalledWith(recado);
+    expect(wrapper.get('[data-recado-suporte-copiado]').text()).toBe(
+      'INSURANCE.AGENTE_CRIAR.GAVETA.RECADO.COPIADO'
+    );
     abrir.mockRestore();
     wrapper.unmount();
   });
