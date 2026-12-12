@@ -11,6 +11,10 @@
 # - só com a opção do dono `escreve_depois` (LigacoesDoAgente, desligada por padrão; decisão do Rodrigo, 10/12): o
 #   combinado da agente (Voz::Ferramentas::COMBINADO) vai por escrito, e a ligação que caiu (Ia::FimRuim, menos sem
 #   crédito) vira um convite para seguir por aqui. Desligada, o combinado fica só no resumo e na nota da equipe.
+# - #3759, sempre: na ligação a agente disse que mandou algo por escrito que não saiu (o resumo confere a fala com o
+#   que saiu, Waha::Ligacoes::Resumo, `falta_enviar`). O cliente ouviu que já estava no WhatsApp: o turno de depois
+#   manda, ou diz com honestidade quando chega. O resumo fica pronto depois do fim: se este turno já tinha terminado sem
+#   nada a dizer, o resumo pede de novo (`falta_enviar!`).
 # Sem nada disso, nada sai. A frase é do modelo (R19): esta classe só conta a ele o que aconteceu (nota_do_sistema).
 #
 # Quem pede: a Ponte no fim bom (Ia::Ligacao#depois) e o FimRuim no fim ruim. Quem garante que o pedido não se perde: o
@@ -46,6 +50,13 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     Autonomia::Agents::Voz::DepoisDaLigacaoJob.perform_later(call.id)
   rescue StandardError => e
     Rails.logger.error("[voz] turno de depois não foi pedido call=#{call.id} #{e.class}")
+  end
+
+  # O resumo achou o que a agente disse que mandou e não saiu: o turno que já tinha terminado sem nada a dizer é pedido de
+  # novo. O que ainda vai rodar lê o mesmo resumo; o que já falou não fala de novo.
+  def self.falta_enviar!(call)
+    depois = new(call)
+    pedir(call) if depois.falta_enviar && depois.agent && depois.estado == 'nada_a_dizer'
   end
 
   def initialize(call)
@@ -103,6 +114,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
 
   def ferramentas_em(*estados)
     tardios.select { |tardio| estados.include?(tardio['estado']) }.pluck('ferramenta').uniq
+  end
+
+  # O que a agente disse na ligação que mandou por escrito e não saiu (o resumo, #3759).
+  def falta_enviar
+    meta.dig(Waha::Ligacoes::Resumo::CHAVE, 'falta_enviar').to_s.squish.presence
   end
 
   def depende_da_equipe?
@@ -180,7 +196,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
 
   # O que vai por escrito mesmo sem mensagem do cliente: o combinado e a queda (com a opção), o resultado tardio.
   def escreve_por_si?
-    combinado_por_escrito.present? || caiu_e_escreve? || tardios.any?
+    combinado_por_escrito.present? || caiu_e_escreve? || tardios.any? || falta_enviar.present?
   end
 
   def mensagem(conversa = conversation)
@@ -200,6 +216,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
       como_terminou,
       (do_combinado if combinado_por_escrito),
       *tardios.map { |tardio| Autonomia::Agents::Voz::TardioDaLigacao.texto(tardio) },
+      ("#{FALTA_ENVIAR} \"#{falta_enviar}\"" if falta_enviar),
       (DAS_PENDENTES if pendentes.any?),
       FECHO
     ].compact.join("\n")
@@ -210,6 +227,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
          'a conversa por aqui, retomando o assunto da ligação, sem culpar a pessoa e sem detalhes técnicos.'.freeze
   DAS_PENDENTES = 'Durante a ligação a pessoa escreveu aqui: são as últimas mensagens dela no histórico. Responda o que ' \
                   'ainda não foi resolvido na ligação.'.freeze
+  FALTA_ENVIAR = 'Na ligação você disse à pessoa que mandou por escrito algo que não saiu. Mande agora, se puder, com a ' \
+                 'ferramenta certa. Se não puder, diga com honestidade quando vai chegar e quem manda. Nunca diga que já ' \
+                 'tinha mandado. O que não saiu:'.freeze
   FECHO = 'O que você mandou por escrito durante a ligação já está no histórico: não repita. Nunca diga que a ligação foi ' \
           'gravada nem que você é uma IA. Se nada precisa ser dito agora, responda só com o sinal de silêncio.'.freeze
 
