@@ -103,6 +103,7 @@ const buscarChave = async qual => {
   chave.value = { estado: 'buscando', provedor: qual };
   try {
     const { data } = await EmailOauthAppAPI.get(qual);
+    if (provedor.value !== qual) return;
     chave.value = {
       estado: 'pronta',
       provedor: qual,
@@ -112,6 +113,7 @@ const buscarChave = async qual => {
       tenantId: data.tenant_id || '',
     };
   } catch (error) {
+    if (provedor.value !== qual) return;
     chave.value = {
       estado: error?.response?.status === 403 ? 'sem_permissao' : 'falhou',
       provedor: qual,

@@ -4,7 +4,7 @@
 // um endereço não responde, tenta o próximo. O que deu errado vira um texto próprio: a senha recusada, o acesso por apps
 // que falta ligar, o servidor que não respondeu, o envio recusado, o e-mail que já está em outra conta. Quem cuida da
 // tecnologia vê e muda os servidores em "Para quem cuida da tecnologia".
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -76,6 +76,7 @@ const faltaSenha = ref(false);
 
 // Os servidores: os da descoberta (ou os mais comuns no domínio). O primeiro aparece para quem cuida da tecnologia
 // mudar; mudou, só ele é tentado.
+// A tela é montada de novo a cada e-mail (`key` no ResultadoDoEmail): a lista vale para este e-mail.
 const tentativas = servidoresParaTentar(descoberta.value, ctx.email.value);
 const primeiro = tentativas[0];
 const tecnico = ref({
@@ -108,6 +109,12 @@ const servidorDoTecnico = () => ({
 });
 
 const conectando = ref(false);
+// Saiu da tela (outro e-mail, outra busca) no meio das tentativas: as que faltam não seguem, e a resposta que chegar
+// depois não leva a pessoa a lugar nenhum.
+let naTela = true;
+onBeforeUnmount(() => {
+  naTela = false;
+});
 // O motivo do servidor (EmailConexao::FalhaNoTeste) que explica a falha, ou ''.
 const motivo = ref('');
 const conectar = async () => {
@@ -117,20 +124,23 @@ const conectar = async () => {
   conectando.value = true;
   motivo.value = '';
   const servidores = mudouOTecnico() ? [servidorDoTecnico()] : tentativas;
+  const email = ctx.email.value;
   const codigos = [];
   /* eslint-disable no-await-in-loop, no-restricted-syntax -- um servidor por vez: o próximo só se o anterior não respondeu */
   for (const servidor of servidores) {
     try {
       const { data } = await WebChannel.create(
-        caixaComSenha({ email: ctx.email.value, senha: senha.value, servidor })
+        caixaComSenha({ email, senha: senha.value, servidor })
       );
       store.commit('inboxes/ADD_INBOXES', data);
+      if (!naTela) return;
       router.push({
         name: ROTAS.QUEM,
         params: { accountId: route.params.accountId, inbox_id: data.id },
       });
       return;
     } catch (error) {
+      if (!naTela) return;
       const codigo = error?.response?.data?.codigo || 'entrada_falhou';
       codigos.push(codigo);
       if (!tentaOProximo(codigo)) break;
@@ -138,7 +148,11 @@ const conectar = async () => {
   }
   /* eslint-enable no-await-in-loop, no-restricted-syntax */
   motivo.value = motivoQueExplica(codigos);
-  if (['entrada_servidor', 'saida_servidor'].includes(motivo.value))
+  if (
+    ['servidor_recusado', 'entrada_servidor', 'saida_servidor'].includes(
+      motivo.value
+    )
+  )
     abertoOTecnico.value = true;
   conectando.value = false;
 };
@@ -335,6 +349,21 @@ const erroParaAjuda = computed(() => motivo.value);
             }}</span>
           </li>
         </ul>
+        <template #acoes>
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="motivo === 'servidor_recusado'"
+        data-motivo="servidor_recusado"
+        alerta
+        :titulo="$t('CONECTAR_EMAIL.ERRO_SENHA.RECUSADO.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.RECUSADO.TEXTO')"
+      >
         <template #acoes>
           <AjudaDoEmail
             motivo="SENHA"

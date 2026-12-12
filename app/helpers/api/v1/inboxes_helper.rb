@@ -26,14 +26,13 @@ module Api::V1::InboxesHelper
   def validate_smtp(channel_data)
     return unless channel_data.key?('smtp_enabled') && channel_data[:smtp_enabled]
 
-    smtp = Net::SMTP.new(channel_data[:smtp_address], channel_data[:smtp_port])
-
-    set_smtp_encryption(channel_data, smtp)
-    check_smtp_connection(channel_data, smtp)
+    check_smtp_connection(channel_data)
   end
 
   def check_imap_connection(channel_data, authentication)
     imap = open_imap_connection(channel_data, authentication)
+  rescue EmailConexao::ServidorInformado::Recusado => e
+    raise servidor_recusado
   rescue SocketError => e
     raise falha(I18n.t('errors.inboxes.imap.socket_error'), 'entrada_servidor')
   rescue Net::IMAP::NoResponseError => e
@@ -59,6 +58,11 @@ module Api::V1::InboxesHelper
     EmailConexao::FalhaNoTeste.new(mensagem, codigo)
   end
 
+  # O servidor informado que o painel não aceita: um motivo só, antes de qualquer conexão.
+  def servidor_recusado
+    falha(I18n.t('errors.inboxes.servidor_recusado'), 'servidor_recusado')
+  end
+
   def open_imap_connection(channel_data, authentication)
     imap = build_imap_connection(channel_data)
     Imap::Authentication.authenticate!(imap, authentication, channel_data[:imap_login], channel_data[:imap_password])
@@ -66,14 +70,18 @@ module Api::V1::InboxesHelper
   end
 
   def build_imap_connection(channel_data)
-    Net::IMAP.new(channel_data[:imap_address], port: channel_data[:imap_port], ssl: channel_data[:imap_enable_ssl])
+    EmailConexao::ServidorInformado.imap(channel_data[:imap_address], port: channel_data[:imap_port], ssl: channel_data[:imap_enable_ssl])
   end
 
-  def check_smtp_connection(channel_data, smtp)
+  def check_smtp_connection(channel_data)
+    smtp = EmailConexao::ServidorInformado.smtp(channel_data[:smtp_address], channel_data[:smtp_port])
+    set_smtp_encryption(channel_data, smtp)
     smtp.open_timeout = 10
     smtp.start(channel_data[:smtp_domain], channel_data[:smtp_login], channel_data[:smtp_password],
                channel_data[:smtp_authentication]&.to_sym || :login)
     smtp.finish
+  rescue EmailConexao::ServidorInformado::Recusado
+    raise servidor_recusado
   rescue Net::SMTPAuthenticationError
     raise falha(I18n.t('errors.inboxes.smtp.authentication_error'), 'saida_senha')
   rescue SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Net::OpenTimeout

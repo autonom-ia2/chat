@@ -160,7 +160,11 @@
         "TITULO": "Não deu para conectar agora",
         "TEXTO": "Tente de novo em instantes. Se continuar, peça ajuda com este passo."
       },
-      "TENTAR": "Tentar de novo"
+      "TENTAR": "Tentar de novo",
+      "RECUSADO": {
+        "TITULO": "Esse endereço de servidor não é aceito",
+        "TEXTO": "Confira com o seu provedor o endereço certo e coloque em \"Para quem cuida da tecnologia\", logo abaixo. Se não souber, peça ajuda com este passo."
+      }
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "Este e-mail já atende em outra conta do painel",

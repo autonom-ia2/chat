@@ -643,9 +643,72 @@ RSpec.describe 'Inboxes API', type: :request do
                                         imap_authentication: 'login' } }
         end
 
+        before { allow(Resolv).to receive(:getaddresses).with('imap.loja.com.br').and_return(['93.184.216.34']) }
+
+        it 'connects to the address it checked, keeping the server name for TLS' do
+          imap_connection = instance_double(Net::IMAP, disconnected?: false)
+          allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
+          allow(imap_connection).to receive(:login)
+          allow(imap_connection).to receive(:disconnect)
+
+          post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: email_params, as: :json
+
+          expect(EmailConexao::ServidorInformado::Imap).to have_received(:new)
+            .with('imap.loja.com.br', ip: '93.184.216.34', port: 993, ssl: true)
+        end
+
+        # A validação do servidor informado: um motivo só, sem conectar.
+        [['127.0.0.1', nil], ['10.0.0.5', nil], ['169.254.169.254', nil], ['mail.interno.example', '192.168.1.20']].each do |host, resolve_para|
+          it "refuses #{host} before connecting" do
+            allow(Resolv).to receive(:getaddresses).with(host).and_return([resolve_para || host])
+            allow(Net::IMAP).to receive(:new)
+
+            expect do
+              post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token,
+                                                             params: email_params.deep_merge(channel: { imap_address: host }), as: :json
+            end.not_to change(Inbox, :count)
+
+            expect(response).to have_http_status(:unprocessable_entity)
+            expect(response.parsed_body['codigo']).to eq('servidor_recusado')
+            expect(Net::IMAP).not_to have_received(:new)
+          end
+        end
+
+        it 'refuses an internal outgoing server too, with the same reason' do
+          imap_connection = instance_double(Net::IMAP, disconnected?: false)
+          allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
+          allow(imap_connection).to receive(:login)
+          allow(imap_connection).to receive(:disconnect)
+          allow(Resolv).to receive(:getaddresses).with('smtp.interno.example').and_return(['10.1.2.3'])
+          allow(Net::SMTP).to receive(:new)
+          params = email_params.deep_merge(channel: { smtp_enabled: true, smtp_address: 'smtp.interno.example', smtp_port: 587,
+                                                      smtp_login: 'contato@loja.com.br', smtp_password: 'senha' })
+
+          post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: params, as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['codigo']).to eq('servidor_recusado')
+          expect(Net::SMTP).not_to have_received(:new)
+        end
+
+        it 'accepts the internal server in a self-hosted install that allows the private network' do
+          imap_connection = instance_double(Net::IMAP, disconnected?: false)
+          allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
+          allow(imap_connection).to receive(:login)
+          allow(imap_connection).to receive(:disconnect)
+          allow(Resolv).to receive(:getaddresses).with('10.0.0.5').and_return(['10.0.0.5'])
+
+          with_modified_env SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true' do
+            post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token,
+                                                           params: email_params.deep_merge(channel: { imap_address: '10.0.0.5' }), as: :json
+          end
+
+          expect(response).to have_http_status(:success)
+        end
+
         it 'does not create the inbox and returns the reason when the server refuses the password' do
           imap_connection = instance_double(Net::IMAP, disconnected?: false)
-          allow(Net::IMAP).to receive(:new).and_return(imap_connection)
+          allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
           allow(imap_connection).to receive(:login).and_raise(
             Net::IMAP::NoResponseError.new(Net::IMAP::TaggedResponse.new('A1', 'NO', Net::IMAP::ResponseText.new(nil, 'denied'), 'NO'))
           )
@@ -660,7 +723,7 @@ RSpec.describe 'Inboxes API', type: :request do
         end
 
         it 'returns the server reason when the incoming server does not answer' do
-          allow(Net::IMAP).to receive(:new).and_raise(SocketError)
+          allow(Resolv).to receive(:getaddresses).with('imap.loja.com.br').and_return([])
 
           post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: email_params, as: :json
 
@@ -670,7 +733,7 @@ RSpec.describe 'Inboxes API', type: :request do
 
         it 'creates the inbox when the server accepts the login' do
           imap_connection = instance_double(Net::IMAP, disconnected?: false)
-          allow(Net::IMAP).to receive(:new).and_return(imap_connection)
+          allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
           allow(imap_connection).to receive(:login)
           allow(imap_connection).to receive(:disconnect)
 
@@ -1148,7 +1211,8 @@ RSpec.describe 'Inboxes API', type: :request do
         email_inbox = create(:inbox, channel: email_channel, account: account)
 
         imap_connection = instance_double(Net::IMAP, disconnected?: false)
-        allow(Net::IMAP).to receive(:new).and_return(imap_connection)
+        allow(Resolv).to receive(:getaddresses).with('imap.gmail.com').and_return(['142.250.0.108'])
+        allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
         allow(imap_connection).to receive(:login)
         allow(imap_connection).to receive(:disconnect)
 
@@ -1216,6 +1280,8 @@ RSpec.describe 'Inboxes API', type: :request do
       let(:email_channel) { create(:channel_email, account: account) }
       let(:email_inbox) { create(:inbox, channel: email_channel, account: account) }
 
+      before { allow(Resolv).to receive(:getaddresses).with('smtp.gmail.com').and_return(['142.250.0.108']) }
+
       it 'updates smtp configuration with starttls encryption' do
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=).and_return(10)
@@ -1223,7 +1289,7 @@ RSpec.describe 'Inboxes API', type: :request do
         allow(smtp_connection).to receive(:finish).and_return(true)
         allow(smtp_connection).to receive(:respond_to?).and_return(true)
         allow(smtp_connection).to receive(:enable_starttls_auto).and_return(true)
-        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
@@ -1254,7 +1320,7 @@ RSpec.describe 'Inboxes API', type: :request do
         allow(smtp_connection).to receive(:finish).and_return(true)
         allow(smtp_connection).to receive(:respond_to?).and_return(true)
         allow(smtp_connection).to receive(:enable_tls).and_return(true)
-        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
@@ -1285,7 +1351,7 @@ RSpec.describe 'Inboxes API', type: :request do
         allow(smtp_connection).to receive(:finish).and_return(true)
         allow(smtp_connection).to receive(:respond_to?).and_return(true)
         allow(smtp_connection).to receive(:enable_starttls_auto).and_return(true)
-        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,

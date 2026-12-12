@@ -205,6 +205,7 @@ pt_BR:
     inboxes:
       connector_link: A conexão da caixa com o WhatsApp API é feita pela plataforma e não pode ser alterada aqui.
       password_needed: Digite de novo a senha do servidor de e-mail para apontar a caixa para outro servidor.
+      servidor_recusado: Esse endereço de servidor não é aceito. Confira com o seu provedor.
       imap:
         socket_error: Por favor, verifique a conexão de rede, endereço IMAP e tente novamente.
         no_response_error: Por favor, verifique as credenciais de IMAP e tente novamente.

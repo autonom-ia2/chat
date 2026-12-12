@@ -160,7 +160,11 @@
         "TITULO": "We couldn't connect right now",
         "TEXTO": "Try again in a moment. If it keeps happening, ask for help with this step."
       },
-      "TENTAR": "Try again"
+      "TENTAR": "Try again",
+      "RECUSADO": {
+        "TITULO": "This server address is not accepted",
+        "TEXTO": "Check the right address with your email provider and enter it under \"For whoever handles the tech\", below. Not sure? Ask for help with this step."
+      }
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "This email already serves another panel account",

@@ -102,8 +102,13 @@ const loginDo = (email, tipo) =>
   tipo === 'parte_local' ? String(email).split('@')[0] : email;
 
 // O pedido de criar a caixa com a entrada (IMAP) e a saída (SMTP) prontas. O servidor confere os dois antes de criar.
+// A entrada é sempre com TLS direto: o canal não faz STARTTLS no IMAP, e a senha nunca vai sem criptografia. O
+// servidor que a descoberta deu com STARTTLS (porta 143) é tentado na 993, a porta com TLS dele.
 export const caixaComSenha = ({ email, senha, servidor }) => {
   const { entrada, saida } = servidor;
+  const entradaComStarttls =
+    entrada.seguranca === 'starttls' &&
+    !PORTAS_COM_TLS_DIRETO.includes(Number(entrada.porta));
   const saidaTlsDireto =
     saida.seguranca === 'ssl' || PORTAS_COM_TLS_DIRETO.includes(saida.porta);
   return {
@@ -113,8 +118,8 @@ export const caixaComSenha = ({ email, senha, servidor }) => {
       email,
       imap_enabled: true,
       imap_address: entrada.endereco,
-      imap_port: Number(entrada.porta),
-      imap_enable_ssl: entrada.seguranca !== 'starttls',
+      imap_port: entradaComStarttls ? 993 : Number(entrada.porta),
+      imap_enable_ssl: true,
       imap_login: loginDo(email, entrada.login),
       imap_password: senha,
       imap_authentication: 'login',
@@ -139,6 +144,7 @@ export const tentaOProximo = codigo => DE_SERVIDOR.includes(codigo);
 // De todas as tentativas, o motivo que explica: a senha recusada pesa mais que o servidor que não respondeu.
 const PESO = [
   'email_ja_conectado',
+  'servidor_recusado',
   'entrada_senha',
   'saida_senha',
   'saida_recusou',

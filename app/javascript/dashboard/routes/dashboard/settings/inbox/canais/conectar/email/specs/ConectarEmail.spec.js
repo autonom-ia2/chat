@@ -346,6 +346,22 @@ describe('com senha', () => {
     );
   });
 
+  it('o servidor que o painel não aceita: um motivo só, sem tentar o próximo, e o painel técnico aberto', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: LOCAWEB });
+    WebChannel.create.mockRejectedValue(
+      erroDoServidor(422, { codigo: 'servidor_recusado' })
+    );
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    await senha(wrapper);
+    expect(WebChannel.create).toHaveBeenCalledTimes(1);
+    const aviso = wrapper.find('[data-motivo="servidor_recusado"]');
+    expect(aviso.text()).toContain(
+      traduzir('CONECTAR_EMAIL.ERRO_SENHA.RECUSADO.TITULO')
+    );
+    expect(aviso.find('[data-pedir-ajuda-a-equipe]').exists()).toBe(true);
+  });
+
   it('conectou: segue para Quem atende com o canal novo', async () => {
     EmailDescobertaAPI.descobrir.mockResolvedValue({ data: LOCAWEB });
     WebChannel.create.mockResolvedValue({

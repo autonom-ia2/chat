@@ -99,7 +99,7 @@ describe('a senha', () => {
     ]);
   });
 
-  it('monta o canal com a entrada e a saída, e o login pela parte do e-mail quando o provedor pede', () => {
+  it('monta o canal com a entrada e a saída, e o login pela parte do e-mail quando o provedor pede (a entrada vai com TLS direto)', () => {
     const pedido = caixaComSenha({
       email: 'ana@loja.com.br',
       senha: 'segredo',
@@ -123,8 +123,8 @@ describe('a senha', () => {
       email: 'ana@loja.com.br',
       imap_enabled: true,
       imap_address: 'imap.loja.com.br',
-      imap_port: 143,
-      imap_enable_ssl: false,
+      imap_port: 993,
+      imap_enable_ssl: true,
       imap_login: 'ana',
       smtp_address: 'smtp.loja.com.br',
       smtp_port: 587,
@@ -139,6 +139,10 @@ describe('a senha', () => {
     expect(tentaOProximo('entrada_servidor')).toBe(true);
     expect(tentaOProximo('entrada_senha')).toBe(false);
     expect(tentaOProximo('saida_servidor')).toBe(true);
+    expect(tentaOProximo('servidor_recusado')).toBe(false);
+    expect(motivoQueExplica(['servidor_recusado', 'entrada_senha'])).toBe(
+      'servidor_recusado'
+    );
     expect(motivoQueExplica(['saida_servidor', 'entrada_senha'])).toBe(
       'entrada_senha'
     );

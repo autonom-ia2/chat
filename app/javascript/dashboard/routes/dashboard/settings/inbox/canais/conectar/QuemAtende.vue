@@ -20,6 +20,7 @@ import BotaoDaJornada from './BotaoDaJornada.vue';
 import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
+import { esquecerLogin } from './email/emailDaJornada';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -62,7 +63,12 @@ const buscarEquipe = async () => {
     carga.value = 'falhou';
   }
 };
-onMounted(buscarEquipe);
+onMounted(() => {
+  buscarEquipe();
+  // Um canal chegou aqui: o login do e-mail que estivesse marcado terminou, e a marca de "saiu para entrar" não vale
+  // mais (senão a próxima conexão abriria em "você voltou sem terminar").
+  esquecerLogin();
+});
 
 // Quem está criando vem primeiro, como "Você".
 const pessoas = computed(() =>
