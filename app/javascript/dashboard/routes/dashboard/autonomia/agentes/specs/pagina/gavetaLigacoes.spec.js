@@ -187,7 +187,7 @@ describe('GavetaLigacoes (#3530)', () => {
               PAGINA: {
                 LIGACOES: {
                   GAVETA: {
-                    SEM_CORRETORA: 'Sem corretora: {acao}',
+                    PREPARANDO_TEXTO_SEM_CORRETORA: 'Falta a corretora',
                     SEM_CORRETORA_ACAO: 'escrever',
                     SEM_CORRETORA_DEPOIS: 'Depois de salvar, em {onde}',
                   },
@@ -201,26 +201,35 @@ describe('GavetaLigacoes (#3530)', () => {
     });
     const gaveta = agente =>
       mount(GavetaLigacoes, {
-        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: null, pronta: false },
+        },
         global: {
           plugins: [i18n],
           stubs: {
             AgenteGaveta: { template: '<div><slot /></div>' },
-            AgenteBotao: true,
+            AgenteBotao: {
+              emits: ['click'],
+              template:
+                '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+            },
           },
         },
       });
 
     const semNome = gaveta({ id: 9, contratado: { nome_corretora: ' ' } });
-    expect(semNome.find('[data-sem-corretora]').text()).toBe(
-      'Sem corretora: escrever'
+    // O quadro do topo diz o que falta e traz o toque: nada de "a plataforma está preparando".
+    expect(semNome.find('[data-sem-corretora]').text()).toContain(
+      'Falta a corretora'
     );
     await semNome.find('[data-ir-corretora]').trigger('click');
     expect(semNome.emitted('corretora')).toHaveLength(1);
     // Com algo mudado aqui, o caminho sem o toque: trocar de gaveta jogaria fora o que mudou.
     await semNome.find('[data-saudacao]').setValue('Oi, Bia aqui.');
     expect(semNome.find('[data-ir-corretora]').exists()).toBe(false);
-    expect(semNome.find('[data-sem-corretora]').text()).toBe(
+    expect(semNome.find('[data-sem-corretora-depois]').text()).toBe(
       'Depois de salvar, em Jeito'
     );
     expect(
@@ -619,7 +628,34 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       expect(wrapper.get('[data-preparando]').text()).toContain(
         `${G}.PREPARANDO_TEXTO_SEM_CORRETORA`
       );
-      expect(wrapper.find('[data-sem-corretora]').exists()).toBe(true);
+      expect(wrapper.find('[data-ir-corretora]').exists()).toBe(true);
+    });
+
+    it('sem o nome da corretora: o aviso de salvo diz o que falta, não "sem você fazer nada"', async () => {
+      const { useAlert } = await import('dashboard/composables');
+      useAlert.mockClear();
+      const wrapper = mount(GavetaLigacoes, {
+        props: {
+          agente: { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: null, pronta: false },
+        },
+        global: {
+          stubs: {
+            AgenteGaveta: {
+              template: '<div><slot /><slot name="rodape" /></div>',
+            },
+            AgenteBotao: {
+              emits: ['click'],
+              template:
+                '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+            },
+          },
+        },
+      });
+      await wrapper.get('[data-salvar]').trigger('click');
+      await flushPromises();
+      expect(useAlert).toHaveBeenCalledWith(`${G}.SALVO_SEM_CORRETORA`);
     });
 
     it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {

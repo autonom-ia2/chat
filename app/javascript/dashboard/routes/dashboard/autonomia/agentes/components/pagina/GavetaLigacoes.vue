@@ -78,6 +78,9 @@ const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
 // #3642: o contratado sem a instrução de voz dele ainda não atende; a regra fica salva e vale quando ela ficar pronta.
 const preparando = props.ligacoes.pronta === false;
+// #3759: sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos): quem resolve é a
+// pessoa, em "Nome e jeito de falar". Os textos dizem isso no lugar de "a plataforma está preparando".
+const ondeFicaACorretora = t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO');
 const { installationName } = useBranding();
 // O que muda no contratado: na ligação ele cota (a frase do topo diz isso) e "Depois da ligação" só chama o cliente
 // quando a ligação cai.
@@ -231,6 +234,12 @@ const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
 
+// O quadro da chave, quando também falta algo do atendimento por telefone: o nome da corretora, que é da pessoa, ou o
+// preparo da plataforma.
+let sufixoDaChave = '';
+if (semCorretora) sufixoDaChave = '_SEM_CORRETORA';
+else if (preparando) sufixoDaChave = '_PREPARANDO';
+
 // "Não atende" no horário e fora dele: não há o que ativar nem chave para ir buscar, só Salvar.
 const vaiParaAChave = computed(
   () => semChave && podeColocarChave.value && atender.value
@@ -243,13 +252,20 @@ const avisoDeSalvo = () => {
   if (primeiraVez && atender.value) {
     // Sem a chave da conta (a equipe não pode colocá-la), ainda não atende: não dizer que já atende.
     if (semChave)
-      return t(
-        `${NS}.${preparando ? 'SALVO_ATIVADO_SEM_CHAVE_PREPARANDO' : 'SALVO_ATIVADO_SEM_CHAVE'}`,
-        { nome: props.nome, installationName: installationName.value }
-      );
+      return t(`${NS}.SALVO_ATIVADO_SEM_CHAVE${sufixoDaChave}`, {
+        nome: props.nome,
+        installationName: installationName.value,
+        onde: ondeFicaACorretora,
+      });
     // Agente parado no topo da página: a regra está salva, mas a ligação ainda toca só para a equipe.
     if (props.ligacoes.atende === false)
       return t(`${NS}.SALVO_ATIVADO_AGENTE_PARADO`, { nome: props.nome });
+    // Sem o nome da corretora, falta a pessoa escrevê-lo: nada de "sem você fazer nada" (#3759).
+    if (semCorretora)
+      return t(`${NS}.SALVO_SEM_CORRETORA`, {
+        nome: props.nome,
+        onde: ondeFicaACorretora,
+      });
     // A voz do contratado ainda não está pronta (#3642): a regra vale quando ela ficar.
     if (preparando)
       return t(`${NS}.SALVO_ATIVADO_PREPARANDO`, {
@@ -259,6 +275,11 @@ const avisoDeSalvo = () => {
       });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
+  if (semCorretora)
+    return t(`${NS}.SALVO_SEM_CORRETORA`, {
+      nome: props.nome,
+      onde: ondeFicaACorretora,
+    });
   return t(`${NS}.${preparando ? 'SALVO_PREPARANDO' : 'SALVO'}`, {
     nome: props.nome,
   });
@@ -353,11 +374,43 @@ const CONTADOR =
         <p class="m-0 text-n-slate-11">
           {{
             t(
-              `${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}${preparando ? '_PREPARANDO' : ''}`,
-              { nome, installationName }
+              `${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}${sufixoDaChave}`,
+              { nome, installationName, onde: ondeFicaACorretora }
             )
           }}
         </p>
+      </div>
+      <div
+        v-else-if="semCorretora"
+        data-preparando
+        data-sem-corretora
+        class="flex items-start gap-3 p-4 text-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6"
+      >
+        <span
+          class="i-lucide-building-2 size-4 mt-0.5 shrink-0 text-n-amber-11"
+          aria-hidden="true"
+        />
+        <div class="flex flex-col items-start gap-2">
+          <p class="m-0 font-semibold text-n-slate-12">
+            {{ t(`${NS}.PREPARANDO_TITULO`, { nome }) }}
+          </p>
+          <p class="m-0 text-n-slate-11">
+            {{ t(`${NS}.PREPARANDO_TEXTO_SEM_CORRETORA`, { nome }) }}
+          </p>
+          <!-- Com algo mudado aqui, só o caminho: trocar de gaveta jogaria fora o que mudou. -->
+          <p v-if="mudou" data-sem-corretora-depois class="m-0 text-n-slate-11">
+            {{ t(`${NS}.SEM_CORRETORA_DEPOIS`, { onde: ondeFicaACorretora }) }}
+          </p>
+          <AgenteBotao
+            v-else
+            data-ir-corretora
+            variante="contorno"
+            icone="i-lucide-pencil"
+            @click="emit('corretora')"
+          >
+            {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
+          </AgenteBotao>
+        </div>
       </div>
       <div
         v-else-if="preparando"
@@ -487,39 +540,6 @@ const CONTADOR =
         <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
-        <p
-          v-if="semCorretora && mudou"
-          data-sem-corretora
-          class="m-0 text-sm text-n-slate-11"
-        >
-          {{
-            t(`${NS}.SEM_CORRETORA_DEPOIS`, {
-              nome,
-              onde: t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO'),
-            })
-          }}
-        </p>
-        <I18nT
-          v-else-if="semCorretora"
-          :keypath="`${NS}.SEM_CORRETORA`"
-          tag="p"
-          scope="global"
-          data-sem-corretora
-          class="m-0 text-sm text-n-slate-11"
-        >
-          <template #nome>{{ nome }}</template>
-          <template #acao>
-            <!-- Mesmo link em linha do da voz: a área de toque de 44 px vem do ::after. -->
-            <button
-              data-ir-corretora
-              type="button"
-              class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
-              @click="emit('corretora')"
-            >
-              {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
-            </button>
-          </template>
-        </I18nT>
       </section>
 
       <section
