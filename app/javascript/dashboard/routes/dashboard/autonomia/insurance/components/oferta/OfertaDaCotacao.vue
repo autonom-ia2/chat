@@ -15,7 +15,7 @@ import { soAOferta } from '../../cotacaoAbre';
 // grava o plano e abre a Cotação: a conta é lida de novo e a página troca a oferta pelas abas, na Conexão.
 // Caminhos tristes: o preço não veio (a oferta mostra "Tentar de novo" no lugar do botão, sem prometer número); o
 // começo falhou (nada foi gravado: a mensagem diz isso e o botão continua); a resposta veio e a conta não releu
-// (a página abre ao recarregar: a mensagem pede para recarregar).
+// (o plano está gravado: no lugar do começar, "Abrir a Cotação" recarrega a página).
 const { t, locale } = useI18n();
 const store = useStore();
 const { currentAccount } = useAccount();
@@ -26,6 +26,7 @@ const lendo = ref(true);
 const naoLeu = ref(false);
 const comecando = ref(false);
 const erro = ref('');
+const comecou = ref(false);
 
 const ler = async () => {
   lendo.value = true;
@@ -58,15 +59,16 @@ const comecar = async () => {
     return;
   }
   // A leitura da conta não avisa quando falha: o que diz se deu certo é a conta já abrir a página. Abrindo, a página
-  // troca a oferta pelas abas; não abrindo, a mensagem pede para recarregar, e o botão não fica girando.
+  // troca a oferta pelas abas; não abrindo, o botão vira "Abrir a Cotação", que recarrega.
   try {
     await store.dispatch('accounts/get');
   } catch {
     // Cai na conferência abaixo.
   }
-  if (soAOferta(currentAccount.value)) erro.value = t(`${O}.ERRO_RECARREGAR`);
+  comecou.value = soAOferta(currentAccount.value);
   comecando.value = false;
 };
+const recarregar = () => window.location.reload();
 
 const PASSOS = ['UM', 'DOIS', 'TRES'];
 </script>
@@ -105,6 +107,24 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 @click="ler"
               >
                 {{ t(`${O}.TENTAR`) }}
+              </AgenteBotao>
+            </template>
+            <template v-else-if="comecou">
+              <p
+                data-oferta-recarregar-texto
+                role="status"
+                class="m-0 text-base text-white"
+              >
+                {{ t(`${O}.PRONTO`) }}
+              </p>
+              <AgenteBotao
+                data-oferta-recarregar
+                variante="branco"
+                tamanho="lg"
+                icone="i-lucide-arrow-right"
+                @click="recarregar"
+              >
+                {{ t(`${O}.ABRIR`) }}
               </AgenteBotao>
             </template>
             <template v-else>

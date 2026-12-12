@@ -934,7 +934,8 @@
       "TENTAR": "Try again",
       "LINHA_PRECO": "1 free day, counted from when you create your agent. Then {preco} per month, only if you tap OK. | {dias} free days, counted from when you create your agent. Then {preco} per month, only if you tap OK.",
       "ERRO_COMECAR": "Quoting didn't open. Nothing was saved and nothing is billed. Tap \"Try it free\" again.",
-      "ERRO_RECARREGAR": "Done, Quoting is yours. Reload the page to open it.",
+      "PRONTO": "Done, Quoting is yours. You just need to open it.",
+      "ABRIR": "Open Quoting",
       "COMO": {
         "TITULO": "How it works",
         "SUBTITULO": "It takes about 10 minutes to set up.",
@@ -968,6 +969,7 @@
       "NOVA_ABA": "(opens in a new tab)",
       "DICA_WHATSAPP": "Opens the Hub2You sales WhatsApp with the message ready.",
       "DICA_EMAIL": "Opens your email with the message ready for the Hub2You team.",
+      "DICA_CENTRAL": "Opens the Hub2You Help Center, with the team chat.",
       "MENSAGEM_OFERTA": "Hi! I'm from the {conta} account on Hub2You and I'd like to know more about the Quote Agent.",
       "ASSUNTO_OFERTA": "Quote Agent: account {conta}",
       "MENSAGEM_SUSPENSA": "Hi! I'm from the {conta} account on Hub2You. Our account's Quoting is suspended and we want to use it again.",

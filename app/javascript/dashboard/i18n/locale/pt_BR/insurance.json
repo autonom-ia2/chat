@@ -934,7 +934,8 @@
       "TENTAR": "Tentar de novo",
       "LINHA_PRECO": "1 dia grátis, contado de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, contados de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK.",
       "ERRO_COMECAR": "A Cotação não abriu. Nada foi gravado e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
-      "ERRO_RECARREGAR": "Pronto, a Cotação é sua. Recarregue a página para abri-la.",
+      "PRONTO": "Pronto, a Cotação é sua. Falta só abrir.",
+      "ABRIR": "Abrir a Cotação",
       "COMO": {
         "TITULO": "Como funciona",
         "SUBTITULO": "Leva uns 10 minutos para deixar pronto.",
@@ -968,6 +969,7 @@
       "NOVA_ABA": "(abre em outra aba)",
       "DICA_WHATSAPP": "Abre o WhatsApp de vendas da Hub2You com a mensagem pronta.",
       "DICA_EMAIL": "Abre o seu e-mail com a mensagem pronta para a equipe da Hub2You.",
+      "DICA_CENTRAL": "Abre a Central de Ajuda da Hub2You, com o chat da equipe.",
       "MENSAGEM_OFERTA": "Olá! Sou da conta {conta} na Hub2You e quero saber mais sobre o Agente de Cotação.",
       "ASSUNTO_OFERTA": "Agente de Cotação: conta {conta}",
       "MENSAGEM_SUSPENSA": "Olá! Sou da conta {conta} na Hub2You. A Cotação da nossa conta está suspensa e queremos voltar a usar.",

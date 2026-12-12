@@ -65,7 +65,7 @@ module Autonomia::Insurance::Config
   end
 
   # O FREIO DA COTAÇÃO NA CONTA (#3719 PR 3a, opção "Dois botões" do Rodrigo, 12/12). Bloqueada, a Cotação para de
-  # atender na hora (`Operate.authorized_agent_inbox`), a página e a oferta somem e nada é cobrado (Cobrança do mês).
+  # atender na hora (`Operate.authorized_agent_inbox`), a página só abre para ler e nada é cobrado (Cobrança do mês).
   # Vale com marca ou plano; não mexe em nenhum dos dois, e desbloquear devolve a conta como estava. Só o super admin
   # escreve (spec de guarda). `bloqueada_em` é o começo do bloqueio: o que começou antes ainda é entregue (decisão 16).
   def self.bloqueada?(account)

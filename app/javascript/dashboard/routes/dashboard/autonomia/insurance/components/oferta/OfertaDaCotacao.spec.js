@@ -73,7 +73,7 @@ describe('OfertaDaCotacao', () => {
     expect(wrapper.find('[data-oferta-erro]').exists()).toBe(false);
   });
 
-  it('o plano gravou, mas a conta relida ainda não abre a página: pede para recarregar, sem girar', async () => {
+  it('o plano gravou, mas a conta relida ainda não abre a página: um botão abre a Cotação, no lugar do começar', async () => {
     api.oferta.mockResolvedValue({ data: { payload: PRECO } });
     api.comecarOferta.mockResolvedValue({
       data: { payload: { pagina: true } },
@@ -84,12 +84,13 @@ describe('OfertaDaCotacao', () => {
     await wrapper.get('[data-oferta-comecar]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.get('[data-oferta-erro]').text()).toBe(
-      'INSURANCE.OFERTA.ERRO_RECARREGAR'
+    expect(wrapper.get('[data-oferta-recarregar-texto]').text()).toBe(
+      'INSURANCE.OFERTA.PRONTO'
     );
-    expect(
-      wrapper.get('[data-oferta-comecar]').attributes('data-carregando')
-    ).toBe('false');
+    expect(wrapper.get('[data-oferta-recarregar]').text()).toBe(
+      'INSURANCE.OFERTA.ABRIR'
+    );
+    expect(wrapper.find('[data-oferta-comecar]').exists()).toBe(false);
   });
 
   it('o preço não veio: sem número nem botão de começar, com "Tentar de novo"', async () => {

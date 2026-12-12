@@ -1,12 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { faleComAGente } from './faleComAGente';
 
 // #3719 PR 3c — o botão "Fale com a gente": abre o WhatsApp de vendas da Hub2You (ou o e-mail da equipe) com a mensagem
 // pronta, numa aba nova. A linha embaixo diz o que o toque abre. `motivo` escolhe a mensagem: a oferta ou a suspensão.
+// A instalação sem o número e sem o e-mail abre a Central de Ajuda: o texto ao lado manda falar com a gente, e sem o
+// botão seria um beco sem saída.
 const props = defineProps({
   motivo: {
     type: String,
@@ -20,20 +23,30 @@ const props = defineProps({
 const { t } = useI18n();
 const globalConfig = useMapGetter('globalConfig/get');
 const { currentAccount } = useAccount();
+const router = useRouter();
 const F = 'INSURANCE.FALE';
+const DICA = { whatsapp: 'WHATSAPP', email: 'EMAIL', central: 'CENTRAL' };
 
 const destino = computed(() => {
   const conta = currentAccount.value?.name || '';
   const M = props.motivo === 'suspensa' ? 'SUSPENSA' : 'OFERTA';
-  return faleComAGente(globalConfig.value, {
-    mensagem: t(`${F}.MENSAGEM_${M}`, { conta }),
-    assunto: t(`${F}.ASSUNTO_${M}`, { conta }),
-  });
+  return (
+    faleComAGente(globalConfig.value, {
+      mensagem: t(`${F}.MENSAGEM_${M}`, { conta }),
+      assunto: t(`${F}.ASSUNTO_${M}`, { conta }),
+    }) || {
+      tipo: 'central',
+      endereco: router.resolve({
+        name: 'central_de_ajuda',
+        params: { accountId: currentAccount.value?.id },
+      }).href,
+    }
+  );
 });
 </script>
 
 <template>
-  <span v-if="destino" class="flex flex-col items-start gap-2">
+  <span class="flex flex-col items-start gap-2">
     <a
       data-fale-com-a-gente
       :data-canal="destino.tipo"
@@ -55,11 +68,7 @@ const destino = computed(() => {
       class="text-sm"
       :class="noEscuro ? 'text-white/80' : 'text-n-slate-11'"
     >
-      {{
-        destino.tipo === 'whatsapp'
-          ? t(`${F}.DICA_WHATSAPP`)
-          : t(`${F}.DICA_EMAIL`)
-      }}
+      {{ t(`${F}.DICA_${DICA[destino.tipo]}`) }}
     </span>
   </span>
 </template>
