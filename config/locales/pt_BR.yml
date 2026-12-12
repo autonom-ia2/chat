@@ -1036,6 +1036,7 @@ pt_BR:
         preco_zero: 'Preço 0, sem cobrança'
         parada: 'Cobrança parada, atende até %{dia}'
         pausado: 'Agente pausado'
+        guardados: 'Dias grátis guardados'
         pagando: 'Pagando'
         pagando_desde: 'Pagando desde %{dia}'
         gratis_com_aceite: 'Nos dias grátis, cobra a partir de %{dia}'
@@ -1080,6 +1081,12 @@ pt_BR:
         liberado: 'Não paga nada desde %{dia} e nunca pausa.'
         liberado_pela_marca: 'Não paga nada e nunca pausa: está marcada na edição da conta.'
         preco_zero: 'Não paga nada enquanto o preço deste agente na conta for 0.'
+        guardados_cotacao:
+          one: 'A conta ainda não criou o Agente de Cotação: 1 dia grátis começa quando criar.'
+          other: 'A conta ainda não criou o Agente de Cotação: os %{count} dias grátis começam quando criar.'
+        guardados:
+          one: 'A conta ainda não contratou: 1 dia grátis começa quando contratar.'
+          other: 'A conta ainda não contratou: os %{count} dias grátis começam quando contratar.'
         tem_sem_plano: 'O agente foi criado antes de existir plano: os dias grátis não contam e nada é cobrado.'
         parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
         pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. O agente volta quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
@@ -1140,16 +1147,20 @@ pt_BR:
         botao: 'Tirar a liberação'
       bloquear:
         titulo: 'Bloquear a Cotação nesta conta?'
-        itens:
-          - 'O Agente de Cotação para de atender agora. A cotação que já tinha começado ainda é entregue.'
-          - 'Nada é cobrado enquanto estiver bloqueada. O ciclo que já venceu fica como estava, sem estorno.'
-          - 'Desbloquear devolve a conta como estava: liberada, nos dias grátis, pagando ou em pausa.'
+        agente: 'O Agente de Cotação para de atender agora, e quem chamar fica com a equipe da conta. A cotação que já tinha começado ainda é entregue.'
+        pagina: 'A página Cotação fica só para ver, com o aviso de que está suspensa.'
+        oferta: 'A oferta da Cotação não aparece para esta conta enquanto estiver bloqueada.'
+        cobranca: 'Nada é cobrado enquanto estiver bloqueada. O ciclo que já venceu fica como estava, sem estorno.'
+        dias: 'Os dias grátis continuam contando durante o bloqueio.'
+        volta: 'Você pode desbloquear quando quiser.'
         botao: 'Bloquear a Cotação'
       desbloquear:
         titulo: 'Desbloquear a Cotação?'
-        itens:
-          - 'A conta volta como estava antes do bloqueio: liberada, nos dias grátis, pagando ou em pausa.'
-          - 'Se ela paga, a cobrança volta no próximo dia de cobrança. O ciclo que venceu durante o bloqueio não é cobrado.'
+        liberada: 'A conta volta liberada, sem cobrança.'
+        sem_plano: 'A conta não tem plano: a Cotação só abre se você começar um plano ou liberar, ou se ela aceitar a oferta.'
+        pausa: 'O agente volta em pausa: os dias grátis acabaram em %{dia} e ninguém aceitou. Ele só atende quando o administrador da conta aceitar.'
+        pausa_parada: 'O agente volta em pausa: a cobrança foi parada e ele atendeu até %{dia}. Ele só atende quando o administrador da conta aceitar de novo.'
+        cobranca: 'A cobrança volta no próximo dia de cobrança. O ciclo que venceu durante o bloqueio não é cobrado.'
         botao: 'Desbloquear'
       avisos:
         ja_tem_plano: 'Esta conta já tem plano para este agente.'

@@ -72,6 +72,27 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
 
       expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(origem: 'super_admin', liberado: false)
       expect(Autonomia::Insurance::Config.plano(account.reload)).to be_present
+      # Sem agente, os dias não estão correndo: o selo não diz "faltam 7 dias".
+      texto = cartao('agente_de_cotacao').text
+      expect(texto).to include(I18n.t("#{i18n}.situacoes.guardados"), I18n.t("#{i18n}.notas.guardados_cotacao", count: 7))
+      expect(texto).not_to include(I18n.t("#{i18n}.situacoes.gratis", count: 7))
+    end
+
+    it 'as janelas de bloquear e desbloquear dizem o que acontece com esta conta' do
+      i18n = 'super_admin.agentes_cobrados'
+      bloquear = pagina.at_css('dialog#bloquear-agente_de_cotacao').text
+      expect(bloquear).to include(I18n.t("#{i18n}.bloquear.oferta"))
+      expect(bloquear).not_to include(I18n.t("#{i18n}.bloquear.agente"), I18n.t("#{i18n}.bloquear.pagina"))
+
+      Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote')
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: 'agente_de_cotacao', origem: 'super_admin', gratis_desde: 30.days.ago)
+      bloquear = pagina.at_css('dialog#bloquear-agente_de_cotacao').text
+      expect(bloquear).to include(I18n.t("#{i18n}.bloquear.agente"), I18n.t("#{i18n}.bloquear.pagina"), I18n.t("#{i18n}.bloquear.cobranca"))
+      expect(bloquear).not_to include(I18n.t("#{i18n}.bloquear.dias"))
+
+      Autonomia::Insurance::Config.bloquear!(account)
+      acabou = (30.days.ago.in_time_zone(gratis.fuso_da_conta(account)).to_date + 7).strftime('%d/%m/%Y')
+      expect(pagina.at_css('dialog#desbloquear-agente_de_cotacao').text).to include(I18n.t("#{i18n}.desbloquear.pausa", dia: acabou))
     end
 
     it 'a Cotação com um agente antigo: a janela diz que os dias começam hoje, e o plano não nasce pausado' do

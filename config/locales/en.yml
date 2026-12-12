@@ -2191,6 +2191,7 @@ en:
         parada: 'Billing stopped, works until %{dia}'
         pausado: 'Agent paused'
         pagando: 'Paying'
+        guardados: 'Free days saved'
         pagando_desde: 'Paying since %{dia}'
         gratis_com_aceite: 'In free days, bills from %{dia}'
         gratis:
@@ -2234,6 +2235,12 @@ en:
         liberado: 'Pays nothing since %{dia} and never pauses.'
         liberado_pela_marca: 'Pays nothing and never pauses: it is checked in the account edit.'
         preco_zero: "Pays nothing while this agent's price in the account is 0."
+        guardados_cotacao:
+          one: 'The account has not created the Quote Agent yet: 1 free day starts when it does.'
+          other: 'The account has not created the Quote Agent yet: the %{count} free days start when it does.'
+        guardados:
+          one: 'The account has not hired it yet: 1 free day starts when it does.'
+          other: 'The account has not hired it yet: the %{count} free days start when it does.'
         tem_sem_plano: 'The agent was created before plans existed: free days are not counted and nothing is billed.'
         parada: 'Billing stopped by %{quem}. The agent works until %{dia} and then pauses.'
         pausado_sem_aceite: 'The free days ended on %{dia} and nobody accepted billing. The agent comes back when the account administrator accepts, or if you release it with no charge.'
@@ -2294,16 +2301,20 @@ en:
         botao: 'Remove the release'
       bloquear:
         titulo: 'Block quoting on this account?'
-        itens:
-          - 'The Quote Agent stops replying now. A quote that had already started is still delivered.'
-          - 'Nothing is billed while it is blocked. A cycle that already came due stays as it was, with no refund.'
-          - 'Unblocking returns the account to how it was: released, in free days, paying or paused.'
+        agente: "The Quote Agent stops replying now, and the account's team takes whoever writes. A quote that had already started is still delivered."
+        pagina: 'The Quoting page becomes view-only, with the notice that it is suspended.'
+        oferta: 'The Quoting offer does not show on this account while it is blocked.'
+        cobranca: 'Nothing is billed while it is blocked. A cycle that already came due stays as it was, with no refund.'
+        dias: 'The free days keep counting during the block.'
+        volta: 'You can unblock it whenever you want.'
         botao: 'Block quoting'
       desbloquear:
         titulo: 'Unblock quoting?'
-        itens:
-          - 'The account returns to how it was before the block: released, in free days, paying or paused.'
-          - 'If it pays, billing resumes on the next billing day. A cycle that came due during the block is not billed.'
+        liberada: 'The account comes back released, with no billing.'
+        sem_plano: 'The account has no plan: Quoting only opens if you start a plan or release it, or if the account accepts the offer.'
+        pausa: 'The agent comes back paused: the free days ended on %{dia} and nobody accepted. It only replies once the account administrator accepts.'
+        pausa_parada: 'The agent comes back paused: billing was stopped and it replied until %{dia}. It only replies once the account administrator accepts again.'
+        cobranca: 'Billing resumes on the next billing day. A cycle that came due during the block is not billed.'
         botao: 'Unblock'
       avisos:
         ja_tem_plano: 'This account already has a plan for this agent.'

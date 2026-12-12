@@ -33,6 +33,8 @@
       bloqueada_em = cartao.bloqueada_em
       # A Cotação de antes do plano: a conta já tem o agente, e "Ainda não contratou" seria mentira.
       tem_sem_plano = cotacao && cartao.nunca_comecou? && Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, agente).present?
+      # O plano começou e a conta ainda não criou o agente: os dias grátis não estão correndo.
+      guardados = plano.present? && estado.situacao == gratis::GRATIS && estado.ultimo_dia_gratis.nil? && estado.dias_restantes.to_i.positive?
     %>
     <%
       selo, tom = if bloqueada_em
@@ -55,6 +57,8 @@
                     [estado.aceite ? t("#{i18n}.situacoes.pagando_desde", dia: dia.call(cartao.pagando_desde)) : t("#{i18n}.situacoes.pagando"), :success]
                   elsif estado.aceite
                     [t("#{i18n}.situacoes.gratis_com_aceite", dia: dia.call(estado.aceite.cobra_desde)), :info]
+                  elsif guardados
+                    [t("#{i18n}.situacoes.guardados"), :neutral]
                   else
                     [t("#{i18n}.situacoes.gratis", count: estado.dias_restantes.to_i), :info]
                   end
@@ -78,6 +82,8 @@
                                                      dia: dia.call(estado.aceite.cobra_desde))
               elsif tem_sem_plano
                 t("#{i18n}.notas.tem_sem_plano")
+              elsif guardados
+                t(cotacao ? "#{i18n}.notas.guardados_cotacao" : "#{i18n}.notas.guardados", count: estado.dias_restantes)
               elsif estado.ultimo_dia_gratis
                 t("#{i18n}.notas.gratis", dia: dia.call(estado.ultimo_dia_gratis))
               end
@@ -182,27 +188,33 @@
                           elsif estado.situacao == gratis::GRATIS
                             t("#{i18n}.comecar.gratis", count: estado.dias_restantes.to_i)
                           end
-      depois = cartao.sem_liberacao
-      efeito_de_tirar = if depois.nil?
+      # Para onde a conta vai, pelo estado que passa a valer: ao tirar a liberação e ao desbloquear. Só a pausa tem frase
+      # própria em cada janela (ao tirar, o agente pausa agora; ao desbloquear, ele volta em pausa).
+      efeito_do_estado = lambda do |depois, janela|
+        if depois.situacao == gratis::LIBERADO
+          t("#{i18n}.tirar_liberacao.preco_zero")
+        elsif depois.pausado? && depois.parada
+          t("#{i18n}.#{janela}.pausa_parada", dia: dia.call(depois.parada.atende_ate))
+        elsif depois.pausado?
+          t("#{i18n}.#{janela}.pausa", dia: dia.call(depois.ultimo_dia_gratis))
+        elsif depois.parada
+          t("#{i18n}.tirar_liberacao.parada", dia: dia.call(depois.parada.atende_ate))
+        elsif depois.situacao == gratis::PAGANDO
+          t("#{i18n}.tirar_liberacao.pagando", preco: reais.call(preco.preco_mensal_centavos))
+        elsif depois.ultimo_dia_gratis.nil?
+          t(cotacao ? "#{i18n}.tirar_liberacao.nao_contratou_cotacao" : "#{i18n}.tirar_liberacao.nao_contratou", count: depois.dias_restantes.to_i)
+        elsif depois.aceite
+          t("#{i18n}.tirar_liberacao.gratis_com_aceite", dia: dia.call(depois.aceite.cobra_desde))
+        else
+          t("#{i18n}.tirar_liberacao.gratis", count: depois.dias_restantes.to_i, dia: dia.call(depois.ultimo_dia_gratis))
+        end
+      end
+      efeito_de_tirar = if cartao.sem_liberacao.nil?
                           nil
                         elsif cotacao && plano.nil?
                           t("#{i18n}.tirar_liberacao.cotacao_sai")
-                        elsif depois.situacao == gratis::LIBERADO
-                          t("#{i18n}.tirar_liberacao.preco_zero")
-                        elsif depois.pausado? && depois.parada
-                          t("#{i18n}.tirar_liberacao.pausa_parada", dia: dia.call(depois.parada.atende_ate))
-                        elsif depois.pausado?
-                          t("#{i18n}.tirar_liberacao.pausa", dia: dia.call(depois.ultimo_dia_gratis))
-                        elsif depois.parada
-                          t("#{i18n}.tirar_liberacao.parada", dia: dia.call(depois.parada.atende_ate))
-                        elsif depois.situacao == gratis::PAGANDO
-                          t("#{i18n}.tirar_liberacao.pagando", preco: reais.call(preco.preco_mensal_centavos))
-                        elsif depois.ultimo_dia_gratis.nil?
-                          t(cotacao ? "#{i18n}.tirar_liberacao.nao_contratou_cotacao" : "#{i18n}.tirar_liberacao.nao_contratou", count: depois.dias_restantes.to_i)
-                        elsif depois.aceite
-                          t("#{i18n}.tirar_liberacao.gratis_com_aceite", dia: dia.call(depois.aceite.cobra_desde))
                         else
-                          t("#{i18n}.tirar_liberacao.gratis", count: depois.dias_restantes.to_i, dia: dia.call(depois.ultimo_dia_gratis))
+                          efeito_do_estado.call(cartao.sem_liberacao, "tirar_liberacao")
                         end
       caminho_da_liberacao = if liberacao == "liberar"
                                super_admin_liberar_agente_cobrado_path(account_id: account.id, agente: agente)
@@ -249,11 +261,30 @@
     </dialog>
 
     <% if cotacao %>
-      <% bloqueio = bloqueada_em ? "desbloquear" : "bloquear" %>
+      <%
+        bloqueio = bloqueada_em ? "desbloquear" : "bloquear"
+        # A Cotação está aberta para a conta (o plano ou a liberação). Sem ela, o bloqueio só esconde a oferta.
+        aberta = plano.present? || cartao.liberado?
+        tem_agente = Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, agente).present?
+        dias_correndo = !cartao.liberado? && estado.situacao == gratis::GRATIS && estado.ultimo_dia_gratis.present?
+        efeitos = if bloqueada_em
+                    volta = if cartao.liberado?
+                              t("#{i18n}.desbloquear.liberada")
+                            elsif aberta
+                              efeito_do_estado.call(estado, "desbloquear")
+                            else
+                              t("#{i18n}.desbloquear.sem_plano")
+                            end
+                    [volta, (t("#{i18n}.desbloquear.cobranca") if estado.situacao == gratis::PAGANDO)]
+                  else
+                    [(t("#{i18n}.bloquear.agente") if tem_agente), t(aberta ? "#{i18n}.bloquear.pagina" : "#{i18n}.bloquear.oferta"),
+                     (t("#{i18n}.bloquear.cobranca") if plano), (t("#{i18n}.bloquear.dias") if dias_correndo), t("#{i18n}.bloquear.volta")]
+                  end
+      %>
       <dialog id="<%= bloqueio %>-<%= agente %>" aria-labelledby="<%= bloqueio %>-<%= agente %>-titulo" data-backdrop-close class="<%= janela_classes %>">
         <p class="m-0 text-label-small text-n-slate-10"><%= contexto %></p>
         <h2 class="m-0 mt-1 text-heading-2" id="<%= bloqueio %>-<%= agente %>-titulo"><%= t("#{i18n}.#{bloqueio}.titulo") %></h2>
-        <% t("#{i18n}.#{bloqueio}.itens").each do |item| %>
+        <% efeitos.compact.each do |item| %>
           <p class="m-0 mt-2 text-body-main text-n-slate-12"><%= item %></p>
         <% end %>
         <div class="mt-6 flex flex-wrap justify-end gap-2">
