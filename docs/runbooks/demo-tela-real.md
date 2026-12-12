@@ -33,6 +33,10 @@ O kit não substitui essa conversa. Ele só recusa o que a regra já proíbe:
   escutando. O `up` recusa se já houver outra e diz qual é, onde está e o que dela está ligado. Redis esquecido
   ligado conta: desligue com `bin/demo down <slug>`. Religar a própria demo não esbarra nela mesma, mas passa pelo
   limite da máquina onde ela mora.
+- **Exceção: `DEMO_LIMITE=2` ou `3`.** Só com OK da Orquestração (a primeira foi para a Cotação, 12/12/2026). Aceita
+  até 2 ou 3 demos vivas, todas no `m4`: o `up` só sobe no `m4` e recusa se houver demo viva fora dele. Cada `up` continua
+  passando pelo limite da máquina (memória, carga, swap), então a terceira espera se a memória não der. Sem a
+  variável, o limite continua 1. O `bin/demo maquinas` mostra o limite em vigor.
 - **As duas máquinas têm de responder no `up`.** Sem falar com uma delas, o kit não tem como afirmar que não há
   demo viva, e recusa. Cada conferência no outro Mac (demo registrada, demos vivas, ferramentas) tem **15 segundos**
   de tempo limite (`LIMITE_SONDA_S`): conexão que abre e fica presa conta como "não respondeu". A recusa diz como
