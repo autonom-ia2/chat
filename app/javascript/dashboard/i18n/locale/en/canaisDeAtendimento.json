@@ -1041,7 +1041,7 @@
         },
         "CODIGO": {
           "TITULO": "Put the chat on your site",
-          "APOIO": "This code makes the chat show up on your site. Whoever takes care of the site pastes it on every page. Tap Send the code: the message goes ready. Then open the site and look for the chat button in the corner.",
+          "APOIO": "Whoever takes care of your site pastes a code and the chat shows up in the corner. The message to that person goes ready.",
           "SEU_SITE": "Your site:",
           "SEM_SITE": "no address yet",
           "TROCAR_SITE": "Change",
@@ -1053,11 +1053,13 @@
           "COPIADO": "Copied",
           "COPIADO_APOIO": "Code copied. Now paste it on the site or send it to whoever runs the site.",
           "NAO_COPIOU": "The browser didn't allow copying. The full code is below: tap it to select and copy.",
-          "RESUMO": "Chat code · {nome}"
+          "ABRIR_SITE": "Open my site",
+          "CONFERIR": "To check, open your site: the chat button shows up in the corner.",
+          "AJUSTES": "Code settings"
         },
         "BOTAO": {
           "TITULO": "The chat button on the site",
-          "APOIO": "These choices go inside the code and are kept only on this device. If the chat is already on the site another way, match it before copying.",
+          "APOIO": "The corner and the style of the button go inside the code. If you change them here, send the code again to whoever takes care of the site.",
           "ONDE": "Where the button sits",
           "ESQUERDA": "Left corner",
           "DIREITA": "Right corner",
@@ -1068,37 +1070,31 @@
           "COM_TEXTO_APOIO": "The icon and a short phrase.",
           "TEXTO": "Button text",
           "TEXTO_EXEMPLO": "Talk to us",
-          "COLE_DE_NOVO": "The button changed. Copy or send the code again for the site to show it this way.",
-          "APOIO_SO_VER": "The code comes out with the button like this. If the site shows it differently, ask whoever takes care of the account to send the code again."
+          "COLE_DE_NOVO": "The button changed. On the site, it only changes after whoever takes care of the site pastes the new code.",
+          "APOIO_SO_VER": "The code comes out with the button like this. If the site shows it differently, ask whoever takes care of the account to send the code again.",
+          "MANDAR_DE_NOVO": "Send the code again"
         },
         "MANDAR": {
-          "ABRIR": "Send the code to whoever runs the site",
-          "POR": "Send by",
-          "EMAIL": "Email",
-          "EMAIL_APOIO": "Opens your email with the message ready.",
-          "WHATSAPP": "WhatsApp",
-          "WHATSAPP_APOIO": "Opens your WhatsApp with the message ready.",
           "EMAIL_DE_QUEM": "Email of whoever runs the site",
           "EMAIL_EXEMPLO": "site{'@'}yourcompany.com",
-          "EMAIL_INVALIDO": "That email doesn't look complete. Check it and tap Open again.",
-          "WHATSAPP_DE_QUEM": "WhatsApp of whoever runs the site",
-          "PAIS": "Country",
-          "WHATSAPP_INVALIDO": "Type the number with the area code to open WhatsApp.",
-          "A_MENSAGEM": "The message that goes",
+          "EMAIL_INVALIDO": "This email doesn't look complete. Check it and tap Open e-mail.",
           "ASSUNTO": "Chat code for the {empresa} site",
           "MENSAGEM": "Hi! For the {empresa} chat to show up on {site}, paste the code below on the site, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply.",
           "ABRIR_EMAIL": "Open e-mail",
-          "ABRIR_WHATSAPP": "Open WhatsApp",
           "ABRIU_EMAIL": "We opened your email with the message to {destino}. Just tap Send there.",
-          "ABRIU_WHATSAPP": "We opened WhatsApp with the message to {destino}. Just tap Send there.",
+          "ABRIU_WHATSAPP": "We opened your WhatsApp with the message ready. Pick whoever takes care of the site and tap Send.",
           "SE_NAO_ABRIU": "Didn't open? Copy the message and send it any way you like.",
           "COPIAR_MENSAGEM": "Copy the message",
           "MENSAGEM_COPIADA": "Message copied",
-          "NAO_COPIOU": "The browser didn't allow copying. Select the message above and copy it."
+          "NAO_COPIOU": "The browser didn't allow copying. Select the message above and copy it.",
+          "PELO_WHATSAPP": "Send on WhatsApp",
+          "POR_EMAIL": "Send by email",
+          "CODIGO_VAI_AQUI": "[the chat code goes here]",
+          "VER_A_MENSAGEM": "See the message that goes"
         },
         "APARENCIA": {
           "TITULO": "How the chat looks",
-          "APOIO": "Color and reply time change right away. Title and line change when you tap Save title and line. The chat already on the site updates by itself, no need to paste the code again.",
+          "APOIO": "Everything here saves by itself. The chat already on your site changes too, with no code to touch.",
           "APOIO_SO_VER": "The chat's color, title, phrase and reply time.",
           "COR": "Color",
           "OUTRA_COR": "Other color",
@@ -1114,7 +1110,11 @@
           "TITULO_EXEMPLO": "Hi! How can we help?",
           "FRASE": "Phrase under the title",
           "FRASE_EXEMPLO": "We reply in a few minutes.",
-          "SALVAR_TEXTOS": "Save title and phrase"
+          "TEXTO_DO_CHAT": "Chat text:",
+          "MUDAR_TEXTO": "Change the text",
+          "PRONTO": "Done",
+          "O_TEXTO": "the chat text",
+          "TEMPO_ROTULO": "Reply time"
         },
         "RECURSOS": {
           "TITULO": "What the customer can do in the chat",
@@ -1131,12 +1131,17 @@
           "POR_EMAIL_APOIO": "If the customer leaves the site, the reply goes to their email.",
           "POR_EMAIL_TRAVADA": "Available on a paid plan. Ask whoever runs the account to enable it.",
           "FOTO_NO_ROBO": "Channel photo on automatic replies",
-          "FOTO_NO_ROBO_APOIO": "Uses this channel's photo."
+          "FOTO_NO_ROBO_APOIO": "Uses this channel's photo.",
+          "MAIS": "{n} more options",
+          "ERRO_LIGAR": "Could not turn on \"{oQue}\". On the site, it is still off. It may be the internet.",
+          "ERRO_DESLIGAR": "Could not turn off \"{oQue}\". On the site, it is still on. It may be the internet.",
+          "TENTAR_LIGAR": "Try turning on again",
+          "TENTAR_DESLIGAR": "Try turning off again"
         },
         "PERGUNTAS": {
           "TITULO": "Ask before chatting",
-          "APOIO": "The customer answers before the first message. Turning it on or off saves right away.",
-          "TRADUZIMOS": "On the site, these questions still show in English. Here they are already in Portuguese: tap Save questions for the customer to see them this way.",
+          "APOIO": "Name, email or phone before the first message.",
+          "TRADUZIMOS": "On the site, the questions are still in English.",
           "MENSAGEM": "Message before the questions",
           "MENSAGEM_PADRAO": "Before we start, tell us a bit about you.",
           "NAO_PERGUNTA": "Not asked",
@@ -1168,13 +1173,20 @@
           },
           "APOIO_SO_VER": "The customer answers before the first message.",
           "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask whoever takes care of the account to switch them to Portuguese: it takes one tap.",
-          "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site."
+          "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site.",
+          "AJUSTAR": "Adjust the questions",
+          "AJUSTAR_RESUMO": "Message, order and what's required",
+          "RESPONDE": "The customer answers:",
+          "NO_RESUMO_OPCIONAL": "{pergunta} (optional)",
+          "NENHUMA_CURTA": "no question turned on yet",
+          "EM_PORTUGUES": "Switch to Portuguese"
         },
         "PREVIA": {
           "TITULO": "How the customer sees it",
           "SEM_TITULO": "Hi! How can we help?",
           "COMECAR": "Start the conversation",
-          "ESCREVA": "Type your message…"
+          "ESCREVA": "Type your message…",
+          "BOTAO_SO_COM_CODIGO": "On the site, the button changes after the new code."
         },
         "LIGADO": "On",
         "DESLIGADO": "Off",

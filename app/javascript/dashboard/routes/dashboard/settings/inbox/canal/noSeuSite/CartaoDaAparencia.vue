@@ -1,11 +1,12 @@
 <script setup>
-// #3669 — "Como o chat aparece": a cor e o tempo de resposta salvam na hora (escolha), com "Salvo · Desfazer"; o título e
-// a frase salvam no botão do cartão (texto). O chat que já está no site lê tudo isso do servidor: muda sem colar o código.
+// #3669 — "Como o chat aparece": tudo salva sozinho, com "Salvo · Desfazer" — a cor e o tempo de resposta na hora; o
+// título e a frase quando a pessoa sai do campo. Na frente, só as cores e uma linha com o texto; o texto abre em "Mudar o
+// texto" e o tempo de resposta fica recolhido. O chat que já está no site lê tudo do servidor: muda sem colar o código.
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import ColorPicker from 'dashboard/components-next/colorpicker/ColorPicker.vue';
-import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
 
@@ -28,6 +29,12 @@ const id = useId();
 const idDoCanal = () => props.inbox.id;
 const escolha = useSalvarNoCanal(idDoCanal);
 let espera = null;
+// O que foi escolhido por último (cor ou tempo): o "Salvo · Desfazer" e o erro aparecem perto dele.
+const ultimaEscolha = ref('cor');
+// O que é raro fica recolhido: o tempo de resposta; e o texto, que a prévia ao lado já mostra.
+const maisOpcoes = ref(false);
+const mudandoTexto = ref(false);
+
 const textos = useSalvarNoCanal(idDoCanal);
 
 const cor = ref(props.inbox.widget_color || CORES[0]);
@@ -94,9 +101,10 @@ watch(
   { immediate: true }
 );
 
-const salvarEscolha = (campos, antes) =>
-  escolha.salvar({ channel: campos }, { channel: antes });
-
+const salvarEscolha = (campos, antes) => {
+  ultimaEscolha.value = 'reply_time' in campos ? 'tempo' : 'cor';
+  return escolha.salvar({ channel: campos }, { channel: antes });
+};
 // O Desfazer volta ao que está salvo no canal, não ao rascunho da tela (que pode ser uma escolha que não salvou).
 const escolherCor = nova => {
   if (props.travada || nova === cor.value) return;
@@ -138,12 +146,24 @@ const corPronta = computed(() =>
 const pendente = computed(() => !props.travada && mudouOsTextos());
 
 const salvarTextos = () =>
-  textos.salvar({
-    channel: {
-      welcome_title: titulo.value.trim(),
-      welcome_tagline: frase.value.trim(),
+  textos.salvar(
+    {
+      channel: {
+        welcome_title: titulo.value.trim(),
+        welcome_tagline: frase.value.trim(),
+      },
     },
-  });
+    {
+      channel: {
+        welcome_title: textosSalvos.value.titulo,
+        welcome_tagline: textosSalvos.value.frase,
+      },
+    }
+  );
+// Sair do campo salva; sem mudança, não chama o servidor.
+const aoSairDoCampo = () => {
+  if (pendente.value) salvarTextos();
+};
 defineExpose({ pendente, salvarPendente: salvarTextos });
 </script>
 
@@ -184,6 +204,7 @@ defineExpose({ pendente, salvarPendente: salvarTextos });
           :aria-pressed="cor.toUpperCase() === opcao"
           :aria-disabled="travada || undefined"
           :aria-label="nomeDaCor($t, opcao)"
+          :title="nomeDaCor($t, opcao)"
           class="grid transition rounded-xl size-12 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
           :class="[
             cor.toUpperCase() === opcao
@@ -197,7 +218,7 @@ defineExpose({ pendente, salvarPendente: salvarTextos });
           @click="escolherCor(opcao)"
         >
           <span
-            class="rounded-lg size-10 ring-1 ring-inset ring-n-alpha-black2 dark:ring-white/25"
+            class="rounded-lg size-10 ring-1 ring-inset ring-n-alpha-black2 dark:ring-white/40"
             :style="{ backgroundColor: opcao }"
             aria-hidden="true"
           />
@@ -214,7 +235,12 @@ defineExpose({ pendente, salvarPendente: salvarTextos });
           <span class="text-sm text-n-slate-11 ps-2">
             {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.OUTRA_COR') }}
           </span>
-          <ColorPicker :model-value="cor" @update:model-value="mexerNaCor" />
+          <!-- O código da cor (#1F93FF) fica dentro do seletor: na frente, só a bolinha. -->
+          <ColorPicker
+            :model-value="cor"
+            class="[&_.truncate]:sr-only"
+            @update:model-value="mexerNaCor"
+          />
         </div>
         <span
           v-else-if="!corPronta"
@@ -225,92 +251,155 @@ defineExpose({ pendente, salvarPendente: salvarTextos });
             :style="{ backgroundColor: cor }"
             aria-hidden="true"
           />
-          {{ cor }}
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.OUTRA_COR') }}
         </span>
       </div>
     </fieldset>
 
-    <div class="flex flex-col gap-2">
-      <label :for="`${id}-tempo`" class="text-sm font-semibold text-n-slate-12">
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO') }}
-      </label>
-      <ChoiceSelect
-        :model-value="tempo"
-        class="w-full sm:w-72"
-        :trigger-id="`${id}-tempo`"
-        variante="campo"
-        :aria-label="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO')"
-        :options="opcoesDeTempo"
-        :disabled="travada"
-        @update:model-value="escolherTempo"
-      />
-    </div>
-
     <SalvoDesfazer
-      v-if="!travada && escolha.estado.value"
+      v-if="!travada && escolha.estado.value && ultimaEscolha === 'cor'"
       :estado="escolha.estado.value"
       :falhas="escolha.falhas.value"
       :inbox="inbox"
+      :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.COR')"
       :pode-desfazer="escolha.podeDesfazer()"
       @desfazer="escolha.desfazer"
       @tentar-de-novo="escolha.tentarDeNovo"
     />
 
-    <div class="h-px bg-n-weak" aria-hidden="true" />
-
-    <div class="flex flex-col gap-2">
-      <label
-        :for="`${id}-titulo-do-chat`"
-        class="text-sm font-semibold text-n-slate-12"
+    <!-- O texto: na frente, uma linha; para mudar, os dois campos, que salvam ao sair. -->
+    <div class="flex flex-col gap-3 pt-4 border-t border-n-weak" data-texto>
+      <div class="flex items-center gap-3">
+        <p class="flex-1 min-w-0 m-0 text-sm text-n-slate-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEXTO_DO_CHAT') }}
+          <strong class="font-semibold text-n-slate-12">
+            {{
+              titulo ||
+              $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TITULO_EXEMPLO')
+            }}
+          </strong>
+        </p>
+        <button
+          v-if="!travada"
+          type="button"
+          class="px-1 text-sm font-semibold underline rounded-lg shrink-0 min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-expanded="mudandoTexto"
+          :aria-controls="`${id}-texto`"
+          data-mudar-texto-do-chat
+          @click="mudandoTexto = !mudandoTexto"
+        >
+          {{
+            mudandoTexto
+              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.PRONTO')
+              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.MUDAR_TEXTO')
+          }}
+        </button>
+      </div>
+      <div
+        v-if="mudandoTexto && !travada"
+        :id="`${id}-texto`"
+        class="flex flex-col gap-4"
       >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TITULO_DO_CHAT') }}
-      </label>
-      <input
-        :id="`${id}-titulo-do-chat`"
-        v-model="titulo"
-        type="text"
-        maxlength="255"
-        :readonly="travada"
-        :placeholder="
-          $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TITULO_EXEMPLO')
-        "
-        class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 read-only:bg-n-alpha-1"
-        data-titulo-do-chat
-      />
-    </div>
-    <div class="flex flex-col gap-2">
-      <label :for="`${id}-frase`" class="text-sm font-semibold text-n-slate-12">
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.FRASE') }}
-      </label>
-      <textarea
-        :id="`${id}-frase`"
-        v-model="frase"
-        rows="3"
-        maxlength="255"
-        :readonly="travada"
-        :placeholder="
-          $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.FRASE_EXEMPLO')
-        "
-        class="w-full h-auto px-4 py-3 mb-0 text-base resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 read-only:bg-n-alpha-1"
-        data-frase
-      />
-    </div>
-    <div v-if="!travada" class="flex flex-col items-start gap-2">
-      <BotaoDaJornada
-        data-salvar-textos
-        :secundario="!pendente"
-        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.SALVAR_TEXTOS')"
-        :carregando="textos.estado.value === 'salvando'"
-        @click="salvarTextos"
-      />
+        <div class="flex flex-col gap-2">
+          <label
+            :for="`${id}-titulo-do-chat`"
+            class="text-sm font-semibold text-n-slate-12"
+          >
+            {{
+              $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TITULO_DO_CHAT')
+            }}
+          </label>
+          <input
+            :id="`${id}-titulo-do-chat`"
+            v-model="titulo"
+            type="text"
+            maxlength="255"
+            :placeholder="
+              $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TITULO_EXEMPLO')
+            "
+            class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9"
+            data-titulo-do-chat
+            @blur="aoSairDoCampo"
+          />
+        </div>
+        <div class="flex flex-col gap-2">
+          <label
+            :for="`${id}-frase`"
+            class="text-sm font-semibold text-n-slate-12"
+          >
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.FRASE') }}
+          </label>
+          <textarea
+            :id="`${id}-frase`"
+            v-model="frase"
+            rows="3"
+            maxlength="255"
+            :placeholder="
+              $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.FRASE_EXEMPLO')
+            "
+            class="w-full h-auto px-4 py-3 mb-0 text-base resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9"
+            data-frase
+            @blur="aoSairDoCampo"
+          />
+        </div>
+      </div>
       <SalvoDesfazer
-        v-if="textos.estado.value && textos.estado.value !== 'salvando'"
+        v-if="
+          !travada && textos.estado.value && textos.estado.value !== 'salvando'
+        "
         :estado="textos.estado.value"
         :falhas="textos.falhas.value"
         :inbox="inbox"
-        :texto-salvo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SALVO_TEXTOS')"
+        :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.O_TEXTO')"
+        :pode-desfazer="textos.podeDesfazer()"
+        @desfazer="textos.desfazer"
         @tentar-de-novo="textos.tentarDeNovo"
       />
+    </div>
+
+    <!-- O tempo de resposta: raro, recolhido; abre para baixo, como os outros. -->
+    <div class="-mt-2">
+      <BotaoMaisOpcoes
+        v-model="maisOpcoes"
+        :controla="`${id}-tempo-de-resposta`"
+        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO_ROTULO')"
+        :resumo="textoDoTempo(tempo)"
+      />
+      <div
+        v-if="maisOpcoes"
+        :id="`${id}-tempo-de-resposta`"
+        class="flex flex-col gap-3 pt-2"
+        data-mais-da-aparencia
+      >
+        <div class="flex flex-col gap-2">
+          <label
+            :for="`${id}-tempo`"
+            class="text-sm font-semibold text-n-slate-12"
+          >
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO') }}
+          </label>
+          <ChoiceSelect
+            :model-value="tempo"
+            class="w-full sm:w-72"
+            :trigger-id="`${id}-tempo`"
+            variante="campo"
+            :aria-label="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO')"
+            :options="opcoesDeTempo"
+            :disabled="travada"
+            @update:model-value="escolherTempo"
+          />
+        </div>
+        <SalvoDesfazer
+          v-if="!travada && escolha.estado.value && ultimaEscolha === 'tempo'"
+          :estado="escolha.estado.value"
+          :falhas="escolha.falhas.value"
+          :inbox="inbox"
+          :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.TEMPO')"
+          :pode-desfazer="escolha.podeDesfazer()"
+          @desfazer="escolha.desfazer"
+          @tentar-de-novo="escolha.tentarDeNovo"
+        />
+      </div>
     </div>
   </section>
 </template>

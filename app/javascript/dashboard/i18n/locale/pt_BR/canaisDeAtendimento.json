@@ -1041,7 +1041,7 @@
         },
         "CODIGO": {
           "TITULO": "Colocar o chat no seu site",
-          "APOIO": "Este código faz o chat aparecer no seu site. Quem cuida do site cola ele em todas as páginas. Toque em Mandar o código: a mensagem já vai pronta. Depois, abra o site e veja o botão do chat no canto.",
+          "APOIO": "Quem cuida do seu site cola um código e o chat aparece no canto. A mensagem para essa pessoa já vai pronta.",
           "SEU_SITE": "Seu site:",
           "SEM_SITE": "ainda sem endereço",
           "TROCAR_SITE": "Trocar",
@@ -1053,11 +1053,13 @@
           "COPIADO": "Copiado",
           "COPIADO_APOIO": "Código copiado. Agora é colar no site ou mandar para quem cuida dele.",
           "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
-          "RESUMO": "Código do chat · {nome}"
+          "ABRIR_SITE": "Abrir meu site",
+          "CONFERIR": "Para conferir, abra o seu site: o botão do chat aparece no canto.",
+          "AJUSTES": "Ajustes do código"
         },
         "BOTAO": {
           "TITULO": "O botão do chat no site",
-          "APOIO": "Estas escolhas vão dentro do código e ficam guardadas só neste aparelho. Se o chat já está no site com outro jeito, marque igual antes de copiar.",
+          "APOIO": "O canto e o jeito do botão vão dentro do código. Se mudar aqui, mande o código de novo para quem cuida do site.",
           "ONDE": "Onde fica o botão",
           "ESQUERDA": "Canto esquerdo",
           "DIREITA": "Canto direito",
@@ -1068,37 +1070,31 @@
           "COM_TEXTO_APOIO": "O ícone e uma frase curta.",
           "TEXTO": "Texto do botão",
           "TEXTO_EXEMPLO": "Fale com a gente",
-          "COLE_DE_NOVO": "Mudou o botão. Copie ou mande o código de novo para o site mostrar assim.",
-          "APOIO_SO_VER": "O código sai com o botão assim. Se no site está diferente, peça a quem cuida da conta para mandar o código de novo."
+          "COLE_DE_NOVO": "Mudou o botão. No site, ele só muda depois que quem cuida do site colar o código novo.",
+          "APOIO_SO_VER": "O código sai com o botão assim. Se no site está diferente, peça a quem cuida da conta para mandar o código de novo.",
+          "MANDAR_DE_NOVO": "Mandar o código de novo"
         },
         "MANDAR": {
-          "ABRIR": "Mandar o código para quem cuida do site",
-          "POR": "Mandar por",
-          "EMAIL": "E-mail",
-          "EMAIL_APOIO": "Abre o seu e-mail com a mensagem pronta.",
-          "WHATSAPP": "WhatsApp",
-          "WHATSAPP_APOIO": "Abre o seu WhatsApp com a mensagem pronta.",
           "EMAIL_DE_QUEM": "E-mail de quem cuida do site",
           "EMAIL_EXEMPLO": "site{'@'}suaempresa.com.br",
-          "EMAIL_INVALIDO": "Esse e-mail não parece completo. Confira e toque em Abrir de novo.",
-          "WHATSAPP_DE_QUEM": "WhatsApp de quem cuida do site",
-          "PAIS": "País",
-          "WHATSAPP_INVALIDO": "Escreva o número com o DDD para abrir o WhatsApp.",
-          "A_MENSAGEM": "A mensagem que vai",
+          "EMAIL_INVALIDO": "Esse e-mail não parece completo. Confira e toque em Abrir o e-mail.",
           "ASSUNTO": "Código do chat para o site da {empresa}",
           "MENSAGEM": "Oi! Para o chat da {empresa} aparecer no site {site}, cole o código abaixo no site, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder.",
           "ABRIR_EMAIL": "Abrir o e-mail",
-          "ABRIR_WHATSAPP": "Abrir o WhatsApp",
           "ABRIU_EMAIL": "Abrimos o seu e-mail com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
-          "ABRIU_WHATSAPP": "Abrimos o WhatsApp com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
+          "ABRIU_WHATSAPP": "Abrimos o seu WhatsApp com a mensagem pronta. Escolha quem cuida do site e toque em Enviar.",
           "SE_NAO_ABRIU": "Não abriu? Copie a mensagem e mande do jeito que preferir.",
           "COPIAR_MENSAGEM": "Copiar a mensagem",
           "MENSAGEM_COPIADA": "Mensagem copiada",
-          "NAO_COPIOU": "O navegador não deixou copiar. Selecione a mensagem acima e copie."
+          "NAO_COPIOU": "O navegador não deixou copiar. Selecione a mensagem acima e copie.",
+          "PELO_WHATSAPP": "Mandar pelo WhatsApp",
+          "POR_EMAIL": "Mandar por e-mail",
+          "CODIGO_VAI_AQUI": "[aqui vai o código do chat]",
+          "VER_A_MENSAGEM": "Ver a mensagem que vai"
         },
         "APARENCIA": {
           "TITULO": "Como o chat aparece",
-          "APOIO": "A cor e o tempo de resposta mudam na hora. Título e frase mudam quando você toca em Salvar título e frase. O chat que já está no site muda sozinho, sem colar o código de novo.",
+          "APOIO": "Tudo aqui salva sozinho. O chat que já está no seu site muda junto, sem mexer no código.",
           "APOIO_SO_VER": "A cor, o título, a frase e o tempo de resposta do chat.",
           "COR": "Cor",
           "OUTRA_COR": "Outra cor",
@@ -1114,7 +1110,11 @@
           "TITULO_EXEMPLO": "Oi! Como podemos ajudar?",
           "FRASE": "Frase embaixo do título",
           "FRASE_EXEMPLO": "Respondemos em poucos minutos.",
-          "SALVAR_TEXTOS": "Salvar título e frase"
+          "TEXTO_DO_CHAT": "Texto do chat:",
+          "MUDAR_TEXTO": "Mudar o texto",
+          "PRONTO": "Pronto",
+          "O_TEXTO": "o texto do chat",
+          "TEMPO_ROTULO": "Tempo de resposta"
         },
         "RECURSOS": {
           "TITULO": "O que o cliente pode fazer no chat",
@@ -1131,12 +1131,17 @@
           "POR_EMAIL_APOIO": "Se o cliente sai do site, a resposta chega no e-mail dele.",
           "POR_EMAIL_TRAVADA": "Disponível num plano pago. Fale com quem cuida da conta para liberar.",
           "FOTO_NO_ROBO": "Foto do canal nas respostas automáticas",
-          "FOTO_NO_ROBO_APOIO": "Usa a foto deste canal."
+          "FOTO_NO_ROBO_APOIO": "Usa a foto deste canal.",
+          "MAIS": "Mais {n} opções",
+          "ERRO_LIGAR": "Não deu para ligar \"{oQue}\". No site, continua desligado. Pode ser a internet.",
+          "ERRO_DESLIGAR": "Não deu para desligar \"{oQue}\". No site, continua ligado. Pode ser a internet.",
+          "TENTAR_LIGAR": "Tentar ligar de novo",
+          "TENTAR_DESLIGAR": "Tentar desligar de novo"
         },
         "PERGUNTAS": {
           "TITULO": "Perguntar antes de conversar",
-          "APOIO": "O cliente responde antes da primeira mensagem. Ligar e desligar salva na hora.",
-          "TRADUZIMOS": "No site, estas perguntas ainda aparecem em inglês. Aqui já estão em português: toque em Salvar perguntas para o cliente ver assim.",
+          "APOIO": "Nome, e-mail ou telefone antes da primeira mensagem.",
+          "TRADUZIMOS": "No site, as perguntas ainda estão em inglês.",
           "MENSAGEM": "Mensagem antes das perguntas",
           "MENSAGEM_PADRAO": "Antes de começar, conte um pouco sobre você.",
           "NAO_PERGUNTA": "Não pergunta",
@@ -1168,13 +1173,20 @@
           },
           "APOIO_SO_VER": "O cliente responde antes da primeira mensagem.",
           "EM_INGLES_SO_VER": "No site, estas perguntas aparecem em inglês. Peça a quem cuida da conta para deixar em português: é um toque.",
-          "PENDENTE": "Você mudou as perguntas. Toque em Salvar perguntas para valer no site."
+          "PENDENTE": "Você mudou as perguntas. Toque em Salvar perguntas para valer no site.",
+          "AJUSTAR": "Ajustar as perguntas",
+          "AJUSTAR_RESUMO": "Mensagem, ordem e o que é obrigatório",
+          "RESPONDE": "O cliente responde:",
+          "NO_RESUMO_OPCIONAL": "{pergunta} (opcional)",
+          "NENHUMA_CURTA": "nenhuma pergunta ligada ainda",
+          "EM_PORTUGUES": "Deixar em português"
         },
         "PREVIA": {
           "TITULO": "Como o cliente vê",
           "SEM_TITULO": "Oi! Como podemos ajudar?",
           "COMECAR": "Começar a conversa",
-          "ESCREVA": "Escreva sua mensagem…"
+          "ESCREVA": "Escreva sua mensagem…",
+          "BOTAO_SO_COM_CODIGO": "No site, o botão muda depois do código novo."
         },
         "LIGADO": "Ligado",
         "DESLIGADO": "Desligado",

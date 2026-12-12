@@ -3,7 +3,6 @@
 // na tela de sempre (Widget.vue), e ficam guardados neste navegador. Mudou algum deles, o código a colar muda junto.
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { LocalStorage } from 'shared/helpers/localStorage';
-import { soDigitosDoTelefone } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 export const BOTAO_PADRAO = {
   position: 'right',
@@ -39,6 +38,6 @@ export const codigoComBotao = (script, linhaDasOpcoes) => {
 export const linkDoEmail = ({ para, assunto, corpo }) =>
   `mailto:${para.trim()}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
 
-// O WhatsApp de quem manda abre a conversa com quem cuida do site, com a mensagem escrita; a pessoa só toca em Enviar.
-export const linkDoWhatsapp = ({ numero, texto }) =>
-  `https://wa.me/${soDigitosDoTelefone(numero)}?text=${encodeURIComponent(texto)}`;
+// O WhatsApp de quem manda abre com a mensagem escrita, sem número: a pessoa escolhe o contato lá e só toca em Enviar.
+export const linkDoWhatsapp = texto =>
+  `https://wa.me/?text=${encodeURIComponent(texto)}`;

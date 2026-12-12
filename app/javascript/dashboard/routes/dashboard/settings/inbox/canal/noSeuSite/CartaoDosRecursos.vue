@@ -4,6 +4,7 @@
 // ajustes: este cartão manda a lista inteira, trocando só as quatro dele e mantendo as outras como estão no servidor.
 import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
 import LinhaComChave from './LinhaComChave.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
@@ -75,13 +76,16 @@ const camposDe = (chave, ligado) => {
   return { channel: { continuity_via_email: ligado } };
 };
 
-const ligada = chave =>
-  RECURSOS.includes(chave)
-    ? valores.value.flags.includes(chave)
-    : valores.value[chave];
-
 // A linha tocada por último: o "Salvando…", o "Salvo · Desfazer" e o erro aparecem nela, perto do dedo.
 const ultimaChave = ref('');
+// Com erro, a chave mostra o que vale no site (o servidor), não o toque que não salvou: a imagem não pode mentir.
+const ligada = chave => {
+  const fonte =
+    salvamento.estado.value === 'erro' && ultimaChave.value === chave
+      ? lerDoCanal()
+      : valores.value;
+  return RECURSOS.includes(chave) ? fonte.flags.includes(chave) : fonte[chave];
+};
 const mudar = (chave, ligado) => {
   if (props.travada) return;
   ultimaChave.value = chave;
@@ -137,6 +141,39 @@ const linhas = computed(() => {
   });
   return lista;
 });
+
+// O erro diz o que a pessoa tentou (ligar ou desligar) e como ficou no site; o botão diz o que vai tentar de novo.
+const tentouLigar = chave =>
+  RECURSOS.includes(chave)
+    ? valores.value.flags.includes(chave)
+    : valores.value[chave];
+const erroDa = linha =>
+  tentouLigar(linha.chave)
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.ERRO_LIGAR', {
+        oQue: linha.titulo,
+      })
+    : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.ERRO_DESLIGAR', {
+        oQue: linha.titulo,
+      });
+const tentarDa = chave =>
+  tentouLigar(chave)
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.TENTAR_LIGAR')
+    : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.TENTAR_DESLIGAR');
+
+// As três mais usadas ficam na frente; o resto abre embaixo do "Mais opções". Fechado, a linha tocada por último
+// continua à vista, com o resultado dela.
+const NA_FRENTE = 3;
+const maisOpcoes = ref(false);
+const daFrente = computed(() => linhas.value.slice(0, NA_FRENTE));
+const resto = computed(() => linhas.value.slice(NA_FRENTE));
+const restoVisivel = computed(() =>
+  maisOpcoes.value
+    ? resto.value
+    : resto.value.filter(linha => linha.chave === ultimaChave.value)
+);
+const resumoDoResto = computed(() =>
+  resto.value.map(linha => linha.titulo).join(' · ')
+);
 </script>
 
 <template>
@@ -151,33 +188,53 @@ const linhas = computed(() => {
     >
       {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.TITULO') }}
     </h3>
-    <ul class="p-0 m-0 list-none divide-y divide-n-weak">
-      <li
-        v-for="linha in linhas"
-        :key="linha.chave"
-        :data-recurso="linha.chave"
-      >
-        <LinhaComChave
-          :model-value="ligada(linha.chave)"
-          :titulo="linha.titulo"
-          :apoio="linha.apoio"
-          :travada="travada || linha.travada"
-          @update:model-value="mudar(linha.chave, $event)"
-        />
-        <SalvoDesfazer
-          v-if="
-            !travada && salvamento.estado.value && ultimaChave === linha.chave
+    <template v-for="(grupo, indice) in [daFrente, restoVisivel]" :key="indice">
+      <div v-if="indice === 1" class="pt-1 border-t border-n-weak">
+        <BotaoMaisOpcoes
+          v-model="maisOpcoes"
+          :controla="`${id}-resto`"
+          :rotulo="
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.RECURSOS.MAIS', {
+              n: resto.length,
+            })
           "
-          class="pb-3"
-          :estado="salvamento.estado.value"
-          :pode-desfazer="salvamento.podeDesfazer()"
-          :o-que="linha.titulo"
-          :falhas="salvamento.falhas.value"
-          :inbox="inbox"
-          @desfazer="salvamento.desfazer"
-          @tentar-de-novo="salvamento.tentarDeNovo"
+          :resumo="resumoDoResto"
         />
-      </li>
-    </ul>
+      </div>
+      <ul
+        v-if="grupo.length"
+        :id="indice === 1 ? `${id}-resto` : undefined"
+        class="p-0 m-0 list-none divide-y divide-n-weak"
+      >
+        <li
+          v-for="linha in grupo"
+          :key="linha.chave"
+          :data-recurso="linha.chave"
+        >
+          <LinhaComChave
+            :model-value="ligada(linha.chave)"
+            :titulo="linha.titulo"
+            :apoio="linha.apoio"
+            :travada="travada || linha.travada"
+            @update:model-value="mudar(linha.chave, $event)"
+          />
+          <SalvoDesfazer
+            v-if="
+              !travada && salvamento.estado.value && ultimaChave === linha.chave
+            "
+            class="pb-3"
+            :estado="salvamento.estado.value"
+            :pode-desfazer="salvamento.podeDesfazer()"
+            :o-que="linha.titulo"
+            :texto-do-erro="erroDa(linha)"
+            :rotulo-tentar="tentarDa(linha.chave)"
+            :falhas="salvamento.falhas.value"
+            :inbox="inbox"
+            @desfazer="salvamento.desfazer"
+            @tentar-de-novo="salvamento.tentarDeNovo"
+          />
+        </li>
+      </ul>
+    </template>
   </section>
 </template>

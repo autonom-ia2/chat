@@ -16,6 +16,8 @@ const props = defineProps({
   posicao: { type: String, default: 'right' },
   jeito: { type: String, default: 'standard' },
   textoDoBotao: { type: String, default: '' },
+  // O botão desenhado aqui ainda não está no site: só depois do código novo colado.
+  botaoSoComCodigoNovo: { type: Boolean, default: false },
 });
 
 const corDoChat = computed(() => props.cor || '#1f93ff');
@@ -92,6 +94,17 @@ const comTexto = computed(
         </span>
       </div>
     </div>
+    <p
+      v-if="botaoSoComCodigoNovo"
+      class="flex items-start gap-2 m-0 text-xs text-n-amber-11"
+      data-botao-so-com-codigo-novo
+    >
+      <span
+        class="i-lucide-refresh-cw size-3.5 shrink-0 mt-0.5"
+        aria-hidden="true"
+      />
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PREVIA.BOTAO_SO_COM_CODIGO') }}
+    </p>
     <div
       class="flex"
       :class="posicao === 'left' ? 'justify-start' : 'justify-end'"

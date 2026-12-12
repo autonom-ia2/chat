@@ -6,6 +6,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
 import LinhaComChave from './LinhaComChave.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
@@ -66,6 +67,9 @@ const lidoPorUltimo = ref(
   JSON.stringify([inicial.mensagem.trim(), inicial.perguntas])
 );
 const abertas = ref(new Set());
+// Ligada, a lista aparece curta (pergunta e se é obrigatória). Mensagem, texto, ordem e obrigatória/opcional ficam em
+// "Ajustar as perguntas".
+const ajustando = ref(false);
 
 watch(
   () => props.inbox.pre_chat_form_enabled,
@@ -152,6 +156,19 @@ const alternarTexto = nome => {
   abertas.value = novas;
 };
 
+// Fora do ajuste, uma linha só diz o que o cliente responde.
+const resumoDasPerguntas = computed(() =>
+  perguntas.value
+    .filter(pergunta => pergunta.enabled)
+    .map(pergunta =>
+      pergunta.required
+        ? pergunta.label
+        : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.NO_RESUMO_OPCIONAL', {
+            pergunta: pergunta.label,
+          })
+    )
+    .join(' · ')
+);
 const nenhumaLigada = computed(
   () => !perguntas.value.some(pergunta => pergunta.enabled)
 );
@@ -182,6 +199,10 @@ const soTraducao = computed(
       lidoPorUltimo.value
 );
 defineExpose({ pendente, soTraducao, salvarPendente: salvarPerguntas });
+// Fechou "Ajustar" com mudança sem salvar: o aviso e o botão continuam à vista, nada some calado.
+const editouFechado = computed(
+  () => !ajustando.value && pendente.value && !traduziu.value
+);
 
 const apoioDa = pergunta => {
   // Para quem só vê, o "Desligado" com o cadeado já diz isso.
@@ -189,8 +210,8 @@ const apoioDa = pergunta => {
     return props.travada
       ? ''
       : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.NAO_PERGUNTA');
-  // Quem pode mudar já vê "Obrigatória/Opcional" no controle logo abaixo.
-  if (!props.travada) return '';
+  // Ajustando, o controle "Obrigatória/Opcional" logo abaixo já diz.
+  if (ajustando.value) return '';
   return pergunta.required
     ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.OBRIGATORIA')
     : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.OPCIONAL');
@@ -215,7 +236,7 @@ const apoioDa = pergunta => {
           : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO')
       "
       :travada="travada"
-      class="[&_[data-linha-titulo]]:text-lg"
+      class="-my-2 [&_[data-linha-titulo]]:text-lg"
       data-perguntar
       @update:model-value="ligar"
     />
@@ -230,17 +251,29 @@ const apoioDa = pergunta => {
     />
 
     <template v-if="perguntar">
-      <p
-        v-if="traduziu && !travada"
-        class="flex items-start gap-3 px-4 py-3 m-0 text-sm rounded-xl bg-n-blue-2 text-n-slate-12"
+      <div
+        v-if="traduziu && !travada && !ajustando"
+        class="flex flex-col items-start gap-3 px-4 py-3 rounded-xl bg-n-blue-2 sm:flex-row sm:items-center"
         data-traduzimos
       >
-        <span
-          class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-blue-11"
-          aria-hidden="true"
+        <p class="flex items-start flex-1 gap-3 m-0 text-sm text-n-slate-12">
+          <span
+            class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-blue-11"
+            aria-hidden="true"
+          />
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS') }}
+        </p>
+        <BotaoDaJornada
+          secundario
+          icone="i-lucide-languages"
+          data-deixar-em-portugues
+          :rotulo="
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_PORTUGUES')
+          "
+          :carregando="lista.estado.value === 'salvando'"
+          @click="salvarPerguntas"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS') }}
-      </p>
+      </div>
       <p
         v-else-if="siteEmIngles"
         class="flex items-start gap-3 px-4 py-3 m-0 text-sm rounded-xl bg-n-amber-2 text-n-slate-12"
@@ -253,7 +286,35 @@ const apoioDa = pergunta => {
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER') }}
       </p>
 
-      <div class="flex flex-col gap-2">
+      <p
+        v-if="!ajustando"
+        class="flex items-start gap-3 px-4 py-3 m-0 text-sm rounded-xl bg-n-alpha-1 text-n-slate-12"
+        data-resumo-das-perguntas
+      >
+        <span
+          class="i-lucide-list-checks size-4 shrink-0 mt-0.5 text-n-slate-11"
+          aria-hidden="true"
+        />
+        <span>
+          <span class="text-n-slate-11">
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.RESPONDE') }}
+          </span>
+          {{
+            resumoDasPerguntas ||
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.NENHUMA_CURTA')
+          }}
+        </span>
+      </p>
+      <BotaoMaisOpcoes
+        v-if="!travada"
+        v-model="ajustando"
+        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.AJUSTAR')"
+        :resumo="
+          $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.AJUSTAR_RESUMO')
+        "
+      />
+
+      <div v-if="ajustando" class="flex flex-col gap-2">
         <label
           :for="`${id}-mensagem`"
           class="text-sm font-semibold text-n-slate-12"
@@ -271,6 +332,7 @@ const apoioDa = pergunta => {
       </div>
 
       <ul
+        v-if="ajustando"
         class="p-0 m-0 overflow-hidden list-none divide-y rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 divide-n-weak"
         data-lista-de-perguntas
       >
@@ -288,7 +350,7 @@ const apoioDa = pergunta => {
             @update:model-value="mudarPergunta(indice, 'enabled', $event)"
           />
           <div
-            v-if="pergunta.enabled && !travada"
+            v-if="ajustando && pergunta.enabled && !travada"
             class="flex flex-wrap items-center gap-2 pb-3"
           >
             <div
@@ -361,7 +423,12 @@ const apoioDa = pergunta => {
             </button>
           </div>
           <div
-            v-if="pergunta.enabled && !travada && abertas.has(pergunta.name)"
+            v-if="
+              ajustando &&
+              pergunta.enabled &&
+              !travada &&
+              abertas.has(pergunta.name)
+            "
             class="grid gap-3 pb-4 sm:grid-cols-2"
           >
             <label
@@ -396,7 +463,7 @@ const apoioDa = pergunta => {
         </li>
       </ul>
 
-      <p v-if="!travada" class="m-0 text-sm text-n-slate-11">
+      <p v-if="ajustando && !travada" class="m-0 text-sm text-n-slate-11">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.OUTRA') }}
         <!-- Em outra aba: o que a pessoa escreveu aqui continua na tela. -->
         <a
@@ -407,7 +474,7 @@ const apoioDa = pergunta => {
             }).href
           "
           target="_blank"
-          rel="noopener"
+          rel="noopener noreferrer"
           class="font-semibold underline text-n-blue-11 underline-offset-4"
           data-criar-campo
         >
@@ -415,9 +482,12 @@ const apoioDa = pergunta => {
         </a>
       </p>
 
-      <div v-if="!travada" class="flex flex-col items-start gap-2">
+      <div
+        v-if="!travada && (ajustando || editouFechado || lista.estado.value)"
+        class="flex flex-col items-start gap-2"
+      >
         <p
-          v-if="nenhumaLigada"
+          v-if="ajustando && nenhumaLigada"
           class="flex items-start gap-2 m-0 text-sm text-n-amber-11"
           data-nenhuma-ligada
         >
@@ -439,6 +509,7 @@ const apoioDa = pergunta => {
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.PENDENTE') }}
         </p>
         <BotaoDaJornada
+          v-if="ajustando || editouFechado"
           data-salvar-perguntas
           :secundario="!pendente"
           :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.SALVAR')"

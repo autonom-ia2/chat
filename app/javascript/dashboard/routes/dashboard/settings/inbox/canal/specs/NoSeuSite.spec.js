@@ -67,15 +67,33 @@ describe('NoSeuSite', () => {
     localStorage.clear();
   });
 
-  it('shows the four cards with the site and the code in one line', () => {
+  it('opens on putting the chat on the site, with the rare options folded', async () => {
     const { wrapper } = montar();
     ['codigo', 'aparencia', 'recursos', 'perguntas'].forEach(cartao =>
       expect(wrapper.find(`[data-cartao="${cartao}"]`).exists()).toBe(true)
     );
-    expect(wrapper.find('[data-site]').text()).toContain('lojaexemplo.com.br');
-    expect(wrapper.find('[data-codigo-numa-linha]').text()).toContain(
-      'Código do chat · Loja Exemplo'
+    expect(wrapper.find('[data-cartao]').attributes('data-cartao')).toBe(
+      'codigo'
     );
+    // O endereço fica nos ajustes recolhidos; o resumo já mostra o domínio, sem o "https://".
+    expect(
+      wrapper.find('[data-cartao="codigo"] [data-mais-opcoes]').text()
+    ).toContain('lojaexemplo.com.br');
+    expect(
+      wrapper.find('[data-acoes-do-codigo] [data-mandar-whatsapp]').exists()
+    ).toBe(true);
+    // Três chaves na frente; o resto em "Mais opções".
+    expect(wrapper.findAll('[data-recurso]')).toHaveLength(3);
+    expect(wrapper.find('[data-botao-do-chat]').exists()).toBe(false);
+    await wrapper
+      .find('[data-cartao="recursos"] [data-mais-opcoes]')
+      .trigger('click');
+    expect(wrapper.findAll('[data-recurso]').length).toBeGreaterThan(3);
+    await wrapper
+      .find('[data-cartao="codigo"] [data-mais-opcoes]')
+      .trigger('click');
+    expect(wrapper.find('[data-botao-do-chat]').exists()).toBe(true);
+    expect(wrapper.find('[data-site]').text()).toContain('lojaexemplo.com.br');
   });
 
   it('saves a switch right away, sending only its own fields and keeping the other part flag', async () => {
@@ -96,6 +114,9 @@ describe('NoSeuSite', () => {
     });
     expect(wrapper.find('[data-cartao="recursos"]').text()).toContain('Salvo');
 
+    await wrapper
+      .find('[data-cartao="recursos"] [data-mais-opcoes]')
+      .trigger('click');
     await chaveDo(wrapper, 'pedirEmail').trigger('click');
     await flushPromises();
     expect(dispatch).toHaveBeenLastCalledWith('inboxes/updateInbox', {
@@ -117,6 +138,6 @@ describe('NoSeuSite', () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(wrapper.find('[data-trocar-site]').exists()).toBe(false);
     expect(wrapper.find('[data-copiar-codigo]').exists()).toBe(true);
-    expect(wrapper.find('[data-abrir-mandar]').exists()).toBe(true);
+    expect(wrapper.find('[data-mandar-whatsapp]').exists()).toBe(true);
   });
 });

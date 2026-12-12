@@ -1,6 +1,6 @@
 <script setup>
 // #3669 — uma linha com chave de liga e desliga: a linha inteira é o alvo do toque (no mínimo 44 px), e o leitor de tela
-// ouve o nome, a frase de apoio e se está ligada. Quem só pode ver lê a linha com a chave travada.
+// ouve o nome, a frase de apoio e se está ligada. Quem só pode ver lê, no lugar da chave, o estado em palavras.
 import { useId } from 'vue';
 
 defineProps({
@@ -42,22 +42,23 @@ const alternar = travada => {
       <span v-if="apoio" :id="`${id}-apoio`" class="text-sm text-n-slate-11">
         {{ apoio }}
       </span>
-      <!-- Travada: a chave diz em palavras como está, com o cadeado, sem ficar apagada. -->
-      <span
-        v-if="travada"
-        class="inline-flex items-center gap-1 mt-0.5 text-sm font-semibold text-n-slate-11"
-        aria-hidden="true"
-        data-estado-travado
-      >
-        <span class="i-lucide-lock size-3.5" />
-        {{
-          ligada
-            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.LIGADO')
-            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.DESLIGADO')
-        }}
-      </span>
+    </span>
+    <!-- Travada: no lugar da chave, o estado em palavras com o cadeado; nada parece tocável. -->
+    <span
+      v-if="travada"
+      class="inline-flex items-center gap-1.5 px-3 text-sm font-semibold rounded-full h-8 shrink-0 bg-n-alpha-2 text-n-slate-11"
+      aria-hidden="true"
+      data-estado-travado
+    >
+      <span class="i-lucide-lock size-3.5" />
+      {{
+        ligada
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.LIGADO')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.DESLIGADO')
+      }}
     </span>
     <span
+      v-else
       class="relative inline-flex items-center h-7 transition-colors rounded-full w-12 shrink-0 motion-reduce:transition-none"
       :class="ligada ? 'bg-n-brand' : 'bg-n-slate-9'"
       aria-hidden="true"

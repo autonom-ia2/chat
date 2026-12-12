@@ -1,10 +1,11 @@
 <script setup>
 // #3669 — a linha de baixo de um cartão que salva na hora: "Salvando…", "Salvo · Desfazer", "Desfeito" ou o erro, com o
 // que fazer. O leitor de tela ouve a mudança sem a pessoa sair do lugar.
+import { inject, onBeforeUnmount, watch } from 'vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 
-defineProps({
+const props = defineProps({
   // '' | 'salvando' | 'salvo' | 'desfeito' | 'erro'
   estado: { type: String, default: '' },
   podeDesfazer: { type: Boolean, default: false },
@@ -16,9 +17,22 @@ defineProps({
   inbox: { type: Object, default: null },
   // O que dizer no lugar de "Salvo", quando o cartão tem o que contar ("O chat do site já mostra o novo título").
   textoSalvo: { type: String, default: '' },
+  // O erro dito com o sentido da ação ("Não deu para desligar… continua ligado"), e o botão que diz o que vai tentar.
+  textoDoErro: { type: String, default: '' },
+  rotuloTentar: { type: String, default: '' },
 });
 
 defineEmits(['desfazer', 'tentarDeNovo']);
+
+// Conta à parte que este erro está à vista, para a tela ter um só botão azul de cada vez.
+const avisar = inject('avisarErroDeSalvar', null);
+const eu = Symbol('salvoDesfazer');
+watch(
+  () => props.estado === 'erro',
+  comErro => avisar?.(eu, comErro),
+  { immediate: true }
+);
+onBeforeUnmount(() => avisar?.(eu, false));
 </script>
 
 <template>
@@ -70,14 +84,18 @@ defineEmits(['desfazer', 'tentarDeNovo']);
           aria-hidden="true"
         />
         {{
-          oQue
+          textoDoErro ||
+          (oQue
             ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.NAO_SALVOU_O_QUE', { oQue })
-            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.NAO_SALVOU')
+            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.NAO_SALVOU'))
         }}
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <BotaoDaJornada
-          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.TENTAR_DE_NOVO')"
+          :rotulo="
+            rotuloTentar ||
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.TENTAR_DE_NOVO')
+          "
           icone="i-lucide-rotate-cw"
           data-tentar-de-novo
           @click="$emit('tentarDeNovo')"

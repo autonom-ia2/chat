@@ -1,17 +1,18 @@
 <script setup>
-// #3669 — "Colocar o chat no seu site": o código para colar, o botão do chat (que vai escrito no código) e o caminho de
-// mandar o código para quem cuida do site. A plataforma ainda não sabe se o chat já carregou no site (#3687): o cartão
-// não afirma nem que está, nem que não está, e diz como a pessoa confere.
-// Mandar abre o e-mail ou o WhatsApp da própria pessoa com a mensagem pronta (nada sai em nome da plataforma). Como o
-// programa pode não abrir, a mensagem inteira fica a um toque de "Copiar".
+// #3669 — "Colocar o chat no seu site": o topo da parte. Um toque manda o código para quem cuida do site pelo WhatsApp da
+// própria pessoa (ela escolhe o contato lá, sem digitar número); e-mail e copiar ficam ao lado. Nada sai em nome da
+// plataforma. A plataforma ainda não sabe se o chat já carregou no site (#3687): o cartão não afirma nem que está, nem que
+// não está, e leva a pessoa a abrir o site e conferir.
+// O botão do chat (canto, jeito e texto) vai escrito no próprio código e fica só neste navegador (#3753). Por isso mora
+// aqui, recolhido: mudou, o cartão oferece mandar o código de novo na hora.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { email as emailValido } from '@vuelidate/validators';
 import { useMapGetter } from 'dashboard/composables/store';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
-import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import { abrirEmail } from '../../canais/adicionar/abrirEmail';
+import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
 import EscolhaEmCartoes from './EscolhaEmCartoes.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
@@ -20,10 +21,17 @@ import { codigoComBotao, linkDoEmail, linkDoWhatsapp } from './codigoDoSite';
 const props = defineProps({
   inbox: { type: Object, required: true },
   travada: { type: Boolean, default: false },
+  // Um erro de salvar está à vista em algum cartão: o "Tentar de novo" dele é o azul da vez.
+  haErroDeSalvar: { type: Boolean, default: false },
 });
 
 // { position, type, launcherTitle }: fica neste navegador e vai escrito no código (#3753).
 const botao = defineModel('botao', { type: Object, required: true });
+// Mudou o botão nesta visita: o site só mostra assim depois do código novo. A prévia ao lado avisa.
+const mudouOBotao = defineModel('mudouOBotao', {
+  type: Boolean,
+  default: false,
+});
 
 const { t } = useI18n();
 const id = useId();
@@ -40,6 +48,19 @@ const codigo = computed(() =>
   )
 );
 const site = computed(() => props.inbox.website_url || '');
+// O site como link: quem escreveu sem "https://" também abre.
+const linkDoSite = computed(() => {
+  if (!site.value) return '';
+  return site.value.startsWith('http') ? site.value : `https://${site.value}`;
+});
+// Na tela, só o domínio ("lojaexemplo.com.br"): o "https://" não diz nada à pessoa e roubava o espaço no celular.
+const dominio = computed(() => {
+  try {
+    return new URL(linkDoSite.value).host;
+  } catch {
+    return site.value;
+  }
+});
 
 // Copiar: '' | 'COPIADO' | 'NAO_COPIOU'. Sem cópia, o código aparece inteiro, para selecionar à mão.
 const copia = ref('');
@@ -66,10 +87,10 @@ onBeforeUnmount(() => Object.values(voltas).forEach(clearTimeout));
 const trocandoSite = ref(false);
 const novoSite = ref('');
 const erroDoSite = ref(false);
-// O botão some ao abrir o formulário e a gaveta: o foco vai junto, para quem usa teclado ou leitor de tela não se perder.
+// O que some ao abrir o formulário e a gaveta leva o foco junto, para quem usa teclado ou leitor de tela não se perder.
 const campoDoSite = ref(null);
-const tituloDaGaveta = ref(null);
-const botaoMandar = ref(null);
+const campoDoEmail = ref(null);
+const botaoWhatsapp = ref(null);
 const abrirTrocaDoSite = async () => {
   novoSite.value = site.value;
   erroDoSite.value = false;
@@ -114,484 +135,506 @@ const opcoesDoJeito = computed(() => [
     apoio: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COM_TEXTO_APOIO'),
   },
 ]);
-const mudouOBotao = ref(false);
+// "Ajustes do código": o endereço do site e o botão do chat, recolhidos num lugar só.
+const abrirAjustes = ref(false);
+const resumoDosAjustes = computed(() =>
+  [
+    dominio.value,
+    opcoesDoCanto.value.find(opcao => opcao.valor === botao.value.position)
+      ?.rotulo,
+    opcoesDoJeito.value.find(opcao => opcao.valor === botao.value.type)?.rotulo,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+);
 const mudarBotao = (campo, valor) => {
   if (props.travada) return;
   botao.value = { ...botao.value, [campo]: valor };
   mudouOBotao.value = true;
 };
 
-// Mandar para quem cuida do site.
-const mandando = ref(false);
-const meio = ref('email');
-const emailDeQuem = ref('');
-const whatsappDeQuem = ref('');
-const erroDoDestino = ref('');
-// '' | 'ABRIU': o e-mail ou o WhatsApp foi chamado com a mensagem pronta.
-const envio = ref('');
-
-const opcoesDoMeio = computed(() => [
-  {
-    valor: 'email',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL'),
-    apoio: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_APOIO'),
-  },
-  {
-    valor: 'whatsapp',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.WHATSAPP'),
-    apoio: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.WHATSAPP_APOIO'),
-  },
-]);
-watch([meio, emailDeQuem, whatsappDeQuem], () => {
-  erroDoDestino.value = '';
-  envio.value = '';
-});
-
 const empresa = computed(
   () => getAccount.value(accountId.value)?.name || props.inbox.name || ''
 );
 // A marca do fim da página vai como valor: escrita no texto traduzido, o i18n a trata como HTML.
 const FIM_DA_PAGINA = '</body>';
-const mensagem = computed(() =>
+const mensagemCom = trecho =>
   t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM', {
     empresa: empresa.value,
     site: site.value,
-    codigo: codigo.value.trim(),
+    codigo: trecho,
     fimDaPagina: FIM_DA_PAGINA,
-  })
+  });
+// A que vai, com o código inteiro; e a que a tela mostra, com o lugar do código marcado (o código assusta e é longo).
+const mensagem = computed(() => mensagemCom(codigo.value.trim()));
+const mensagemParaLer = computed(() =>
+  mensagemCom(t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.CODIGO_VAI_AQUI'))
 );
 
-const abrirGaveta = async () => {
-  mandando.value = true;
-  envio.value = '';
-  await nextTick();
-  tituloDaGaveta.value?.focus();
-};
-const fecharGaveta = async () => {
-  mandando.value = false;
-  envio.value = '';
-  erroDoDestino.value = '';
-  await nextTick();
-  botaoMandar.value?.$el?.focus();
+// '' | 'whatsapp' | 'email': por onde a mensagem foi aberta por último.
+const abriu = ref('');
+const porEmail = ref(false);
+const verMensagem = ref(false);
+const emailDeQuem = ref('');
+const erroDoEmail = ref(false);
+watch(emailDeQuem, () => {
+  erroDoEmail.value = false;
+});
+
+// Com "noopener" o navegador não diz se abriu: a frase de depois diz o que fazer se não abriu.
+const mandarPeloWhatsapp = () => {
+  window.open(linkDoWhatsapp(mensagem.value), '_blank', 'noopener,noreferrer');
+  abriu.value = 'whatsapp';
+  mudouOBotao.value = false;
 };
 
-const mandar = () => {
-  if (meio.value === 'email') {
-    const destino = emailDeQuem.value.trim();
-    if (!destino || !emailValido.$validator(destino)) {
-      erroDoDestino.value = t(
-        'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_INVALIDO'
-      );
-      return;
-    }
-    abrirEmail(
-      linkDoEmail({
-        para: emailDeQuem.value,
-        assunto: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ASSUNTO', {
-          empresa: empresa.value,
-        }),
-        corpo: mensagem.value,
-      })
-    );
-    envio.value = 'ABRIU';
+const abrirEmailDeQuem = async () => {
+  porEmail.value = true;
+  abriu.value = '';
+  await nextTick();
+  campoDoEmail.value?.focus();
+};
+const fecharEmail = async () => {
+  porEmail.value = false;
+  erroDoEmail.value = false;
+  await nextTick();
+  botaoWhatsapp.value?.$el?.focus();
+};
+const mandarPorEmail = () => {
+  const destino = emailDeQuem.value.trim();
+  if (!destino || !emailValido.$validator(destino)) {
+    erroDoEmail.value = true;
     return;
   }
-  if (!whatsappDeQuem.value) {
-    erroDoDestino.value = t(
-      'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.WHATSAPP_INVALIDO'
-    );
-    return;
-  }
-  // Com "noopener" o navegador não diz se abriu: a frase de depois diz o que fazer se não abriu.
-  window.open(
-    linkDoWhatsapp({ numero: whatsappDeQuem.value, texto: mensagem.value }),
-    '_blank',
-    'noopener,noreferrer'
+  abrirEmail(
+    linkDoEmail({
+      para: destino,
+      assunto: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ASSUNTO', {
+        empresa: empresa.value,
+      }),
+      corpo: mensagem.value,
+    })
   );
-  envio.value = 'ABRIU';
+  abriu.value = 'email';
+  porEmail.value = false;
+  mudouOBotao.value = false;
 };
-
-const destinoEscrito = computed(() =>
-  meio.value === 'email' ? emailDeQuem.value.trim() : whatsappDeQuem.value
-);
 </script>
 
 <template>
   <section
-    class="flex flex-col gap-5 p-5 shadow-sm sm:p-6 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+    class="flex flex-col gap-5 p-5 shadow-sm sm:p-7 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-blue-6 dark:ring-n-blue-7"
     data-cartao="codigo"
     :aria-labelledby="`${id}-titulo`"
   >
-    <header class="flex flex-col gap-1">
-      <h3
-        :id="`${id}-titulo`"
-        class="m-0 text-lg font-semibold text-n-slate-12"
+    <div class="flex items-start gap-4">
+      <span
+        class="hidden sm:grid place-items-center size-12 shrink-0 rounded-xl bg-n-blue-3 text-n-blue-11"
+        aria-hidden="true"
       >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO') }}
-      </h3>
-      <p class="m-0 text-sm text-n-slate-11">
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.APOIO') }}
-      </p>
-    </header>
-
-    <!-- O site onde o chat vai. -->
-    <div
-      v-if="!trocandoSite"
-      class="flex flex-wrap items-center gap-x-3 gap-y-1"
-      data-site
-    >
-      <span class="inline-flex items-center gap-2 text-sm text-n-slate-11">
-        <span class="i-lucide-globe size-4" aria-hidden="true" />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SEU_SITE') }}
-        <strong class="font-semibold text-n-slate-12 break-all">
-          {{ site || $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SEM_SITE') }}
-        </strong>
+        <span class="i-lucide-globe size-6" />
       </span>
-      <button
-        v-if="!travada"
-        type="button"
-        class="px-1 text-sm font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        data-trocar-site
-        @click="abrirTrocaDoSite"
-      >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TROCAR_SITE') }}
-      </button>
-    </div>
-    <form
-      v-else
-      class="flex flex-col gap-2"
-      data-trocando-site
-      @submit.prevent="salvarSite"
-    >
-      <label :for="`${id}-site`" class="text-sm font-semibold text-n-slate-12">
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO') }}
-      </label>
-      <input
-        :id="`${id}-site`"
-        ref="campoDoSite"
-        v-model="novoSite"
-        type="text"
-        inputmode="url"
-        autocomplete="url"
-        :aria-invalid="erroDoSite || undefined"
-        :aria-describedby="erroDoSite ? `${id}-site-erro` : undefined"
-        :placeholder="
-          $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_EXEMPLO')
-        "
-        class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9"
-      />
-      <p
-        v-if="erroDoSite"
-        :id="`${id}-site-erro`"
-        class="m-0 text-sm text-n-ruby-11"
-      >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_VAZIO') }}
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <BotaoDaJornada
-          tipo="submit"
-          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SALVAR_SITE')"
-          :carregando="endereco.estado.value === 'salvando'"
-        />
-        <button
-          type="button"
-          class="px-2 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          @click="trocandoSite = false"
+      <header class="flex flex-col gap-1.5 min-w-0">
+        <h3
+          :id="`${id}-titulo`"
+          class="m-0 text-xl font-semibold tracking-tight text-n-slate-12"
         >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CANCELAR') }}
-        </button>
-      </div>
-    </form>
-    <SalvoDesfazer
-      v-if="
-        !travada &&
-        endereco.estado.value &&
-        endereco.estado.value !== 'salvando'
-      "
-      :estado="endereco.estado.value"
-      :falhas="endereco.falhas.value"
-      :inbox="inbox"
-      :pode-desfazer="endereco.podeDesfazer()"
-      @desfazer="endereco.desfazer"
-      @tentar-de-novo="endereco.tentarDeNovo"
-    />
-
-    <!-- O código. -->
-    <div class="flex flex-col gap-2">
-      <div
-        class="flex flex-col items-stretch gap-2 p-1.5 sm:flex-row sm:items-center rounded-xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-        data-codigo-numa-linha
-      >
-        <!-- O código de verdade vai no Copiar e no Mandar; aqui, só o nome dele, sem o texto técnico. -->
-        <span
-          class="inline-flex items-center flex-1 min-w-0 gap-2 px-2 py-2 text-sm font-semibold sm:py-0 text-n-slate-12"
-        >
-          <span
-            class="i-lucide-code-xml size-4 shrink-0 text-n-slate-11"
-            aria-hidden="true"
-          />
-          <span class="truncate">
-            {{
-              $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.RESUMO', {
-                nome: empresa,
-              })
-            }}
-          </span>
-        </span>
-        <button
-          type="button"
-          class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition shrink-0 rounded-lg min-h-11 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          data-copiar-codigo
-          @click="copiar(codigo, 'codigo')"
-        >
-          <span
-            :class="copia === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'"
-            class="size-4"
-            aria-hidden="true"
-          />
-          {{
-            copia === 'COPIADO'
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIADO')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIAR')
-          }}
-        </button>
-      </div>
-      <p role="status" class="m-0 text-sm text-n-slate-11 empty:hidden">
-        <template v-if="copia === 'COPIADO'">
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIADO_APOIO') }}
-        </template>
-        <template v-else-if="copia === 'NAO_COPIOU'">
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.NAO_COPIOU') }}
-        </template>
-      </p>
-      <pre
-        v-if="copia === 'NAO_COPIOU'"
-        class="p-4 m-0 overflow-auto text-sm rounded-xl max-h-60 bg-n-alpha-1 text-n-slate-12 whitespace-pre-wrap break-all select-all"
-        data-codigo-inteiro
-      ><code>{{ codigo }}</code></pre>
-    </div>
-
-    <!-- O botão do chat no site: vai escrito no código. -->
-    <div
-      class="flex flex-col gap-4 p-4 rounded-xl bg-n-alpha-1"
-      data-botao-do-chat
-    >
-      <div class="flex flex-col gap-1">
-        <h4 class="m-0 text-base font-semibold text-n-slate-12">
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TITULO') }}
-        </h4>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{
-            travada
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO_SO_VER')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO')
-          }}
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO') }}
+        </h3>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.APOIO') }}
         </p>
-      </div>
-      <EscolhaEmCartoes
-        :model-value="botao.position"
-        :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.ONDE')"
-        :opcoes="opcoesDoCanto"
-        :travada="travada"
-        data-onde
-        @update:model-value="mudarBotao('position', $event)"
+      </header>
+    </div>
+
+    <!-- O objetivo da parte, em um toque: o WhatsApp de quem usa abre com a mensagem pronta, e ela escolhe o contato. -->
+    <div
+      class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+      data-acoes-do-codigo
+    >
+      <!-- Um primário por vez: com o e-mail aberto ou o aviso do botão à vista, o WhatsApp cede o destaque. -->
+      <BotaoDaJornada
+        ref="botaoWhatsapp"
+        :secundario="
+          porEmail || (abrirAjustes && mudouOBotao) || haErroDeSalvar
+        "
+        icone="i-ri-whatsapp-line"
+        data-mandar-whatsapp
+        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.PELO_WHATSAPP')"
+        @click="mandarPeloWhatsapp"
       />
-      <EscolhaEmCartoes
-        :model-value="botao.type"
-        :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.JEITO')"
-        :opcoes="opcoesDoJeito"
-        :travada="travada"
-        data-jeito
-        @update:model-value="mudarBotao('type', $event)"
-      />
-      <div v-if="botao.type === 'expanded_bubble'" class="flex flex-col gap-2">
-        <label
-          :for="`${id}-texto-do-botao`"
-          class="text-sm font-semibold text-n-slate-12"
-        >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO') }}
-        </label>
-        <input
-          :id="`${id}-texto-do-botao`"
-          :value="botao.launcherTitle"
-          type="text"
-          maxlength="40"
-          :readonly="travada"
-          :placeholder="
-            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO_EXEMPLO')
-          "
-          class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 read-only:bg-n-alpha-1"
-          data-texto-do-botao
-          @input="mudarBotao('launcherTitle', $event.target.value)"
-        />
-      </div>
-      <p
-        v-if="mudouOBotao"
-        role="status"
-        class="flex items-start gap-2 m-0 text-sm text-n-amber-11"
-        data-cole-de-novo
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        data-copiar-codigo
+        @click="copiar(codigo, 'codigo')"
       >
         <span
-          class="i-lucide-refresh-cw size-4 shrink-0 mt-0.5"
+          :class="copia === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'"
+          class="size-5"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COLE_DE_NOVO') }}
-      </p>
+        {{
+          copia === 'COPIADO'
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIADO')
+            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIAR')
+        }}
+      </button>
+      <button
+        v-if="!porEmail"
+        type="button"
+        class="px-2 -mx-2 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        data-abrir-email
+        @click="abrirEmailDeQuem"
+      >
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.POR_EMAIL') }}
+      </button>
     </div>
 
-    <!-- Mandar para quem cuida do site. -->
-    <BotaoDaJornada
-      v-if="!mandando"
-      ref="botaoMandar"
-      icone="i-lucide-send"
-      class="self-start"
-      data-abrir-mandar
-      :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIR')"
-      @click="abrirGaveta"
-    />
-    <div
-      v-else
-      class="flex flex-col gap-4 p-4 rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-      data-gaveta-mandar
+    <p
+      v-if="copia"
+      role="status"
+      class="m-0 -mt-2 text-sm text-n-slate-11"
+      data-resultado-da-copia
     >
-      <h4
-        ref="tituloDaGaveta"
-        tabindex="-1"
-        class="m-0 text-base font-semibold text-n-slate-12 focus:outline-none"
-      >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIR') }}
-      </h4>
-      <EscolhaEmCartoes
-        v-model="meio"
-        :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.POR')"
-        :opcoes="opcoesDoMeio"
-        data-meio
-      />
-      <div v-if="meio === 'email'" class="flex flex-col gap-2">
-        <label
-          :for="`${id}-email`"
-          class="text-sm font-semibold text-n-slate-12"
-        >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_DE_QUEM') }}
-        </label>
-        <input
-          :id="`${id}-email`"
-          v-model="emailDeQuem"
-          type="email"
-          autocomplete="email"
-          inputmode="email"
-          :aria-invalid="Boolean(erroDoDestino) || undefined"
-          :aria-describedby="erroDoDestino ? `${id}-destino-erro` : undefined"
-          :placeholder="
-            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_EXEMPLO')
-          "
-          class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9"
-          data-email-de-quem
-        />
-      </div>
-      <CampoDeTelefone
-        v-else
-        v-model="whatsappDeQuem"
-        alto
-        class="[&_input]:!bg-n-solid-1 [&_[role=combobox]]:!bg-n-solid-1"
-        :label="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.WHATSAPP_DE_QUEM')"
-        :rotulo-do-pais="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.PAIS')"
-        :erro-descrito-por="erroDoDestino ? `${id}-destino-erro` : ''"
-        data-whatsapp-de-quem
+      {{
+        copia === 'COPIADO'
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.COPIADO_APOIO')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.NAO_COPIOU')
+      }}
+    </p>
+    <pre
+      v-if="copia === 'NAO_COPIOU'"
+      class="p-4 m-0 overflow-auto text-sm rounded-xl max-h-60 bg-n-alpha-1 text-n-slate-12 whitespace-pre-wrap break-all select-all"
+      data-codigo-inteiro
+    ><code>{{ codigo }}</code></pre>
+
+    <!-- Por e-mail: só o endereço de quem cuida do site. -->
+    <form
+      v-if="porEmail"
+      class="flex flex-col gap-3 p-4 rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
+      data-gaveta-mandar
+      @submit.prevent="mandarPorEmail"
+    >
+      <label :for="`${id}-email`" class="text-sm font-semibold text-n-slate-12">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_DE_QUEM') }}
+      </label>
+      <input
+        :id="`${id}-email`"
+        ref="campoDoEmail"
+        v-model="emailDeQuem"
+        type="email"
+        autocomplete="email"
+        inputmode="email"
+        :aria-invalid="erroDoEmail || undefined"
+        :aria-describedby="erroDoEmail ? `${id}-email-erro` : undefined"
+        :placeholder="
+          $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_EXEMPLO')
+        "
+        class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-n-ruby-9"
+        data-email-de-quem
       />
       <p
-        v-if="erroDoDestino"
-        :id="`${id}-destino-erro`"
+        v-if="erroDoEmail"
+        :id="`${id}-email-erro`"
         class="m-0 text-sm text-n-ruby-11"
         data-erro-do-destino
       >
-        {{ erroDoDestino }}
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.EMAIL_INVALIDO') }}
       </p>
-
-      <div class="flex flex-col gap-2 p-3 rounded-xl bg-n-alpha-1">
-        <p class="m-0 text-xs font-semibold text-n-slate-11">
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.A_MENSAGEM') }}
-        </p>
+      <div data-mensagem-que-vai>
+        <BotaoMaisOpcoes
+          v-model="verMensagem"
+          :controla="`${id}-mensagem`"
+          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.VER_A_MENSAGEM')"
+        />
         <p
-          class="p-3 m-0 overflow-auto text-sm whitespace-pre-wrap break-words rounded-lg max-h-40 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
-          data-mensagem-que-vai
+          v-if="verMensagem"
+          :id="`${id}-mensagem`"
+          class="p-3 m-0 text-sm whitespace-pre-wrap break-words rounded-lg bg-n-alpha-1 text-n-slate-12"
         >
-          {{ mensagem }}
+          {{ mensagemParaLer }}
         </p>
       </div>
-
       <div class="flex flex-wrap items-center gap-3">
         <BotaoDaJornada
-          icone="i-lucide-send"
+          tipo="submit"
+          icone="i-lucide-mail"
           data-mandar
-          :rotulo="
-            meio === 'email'
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIR_EMAIL')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIR_WHATSAPP')
-          "
-          @click="mandar"
+          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIR_EMAIL')"
         />
         <button
           type="button"
           class="px-2 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           data-fechar-mandar
-          @click="fecharGaveta"
+          @click="fecharEmail"
         >
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CANCELAR') }}
         </button>
       </div>
+    </form>
 
-      <div
-        v-if="envio"
-        role="status"
-        class="flex flex-col items-start gap-2 p-3 rounded-xl bg-n-teal-3"
-        data-abriu
+    <!-- Abriu: o que falta é a pessoa tocar em Enviar lá. Se não abriu, a mensagem inteira está a um toque. -->
+    <div
+      v-if="abriu"
+      role="status"
+      class="flex flex-col items-start gap-2 p-4 rounded-xl bg-n-teal-3"
+      data-abriu
+    >
+      <p
+        class="flex items-start gap-2 m-0 text-sm font-semibold text-n-slate-12"
       >
-        <p
-          class="flex items-start gap-2 m-0 text-sm font-semibold text-n-slate-12"
+        <span
+          class="i-lucide-check size-4 shrink-0 mt-0.5 text-n-teal-11"
+          aria-hidden="true"
+        />
+        {{
+          abriu === 'email'
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIU_EMAIL', {
+                destino: emailDeQuem.trim(),
+              })
+            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIU_WHATSAPP')
+        }}
+      </p>
+      <p class="m-0 text-sm text-n-slate-11">
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.SE_NAO_ABRIU') }}
+      </p>
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 px-3 text-sm font-semibold transition min-h-11 rounded-xl text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        data-copiar-mensagem
+        @click="copiar(mensagem, 'mensagem')"
+      >
+        <span
+          :class="
+            copiaDaMensagem === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'
+          "
+          class="size-4"
+          aria-hidden="true"
+        />
+        {{
+          copiaDaMensagem === 'COPIADO'
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM_COPIADA')
+            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.COPIAR_MENSAGEM')
+        }}
+      </button>
+      <p
+        v-if="copiaDaMensagem === 'NAO_COPIOU'"
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.NAO_COPIOU') }}
+      </p>
+      <pre
+        v-if="copiaDaMensagem === 'NAO_COPIOU'"
+        class="w-full p-3 m-0 overflow-auto text-sm rounded-lg max-h-60 bg-n-solid-1 text-n-slate-12 whitespace-pre-wrap break-all select-all"
+      ><code>{{ mensagem }}</code></pre>
+    </div>
+
+    <!-- Conferir: a plataforma ainda não sabe se o chat carregou no site (#3687); a pessoa abre e vê. -->
+    <p
+      class="grid grid-cols-[auto_1fr] items-baseline m-0 text-sm gap-x-2 text-n-slate-11 pt-4 border-t border-n-weak"
+      data-conferir
+    >
+      <span
+        class="i-lucide-globe size-4 translate-y-0.5 text-n-slate-11"
+        aria-hidden="true"
+      />
+      <span>
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.CONFERIR') }}
+        <a
+          v-if="linkDoSite"
+          :href="linkDoSite"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline px-1 py-3 -mx-1 font-semibold underline rounded-lg whitespace-nowrap text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          data-abrir-site
         >
-          <span
-            class="i-lucide-check size-4 shrink-0 mt-0.5 text-n-teal-11"
-            aria-hidden="true"
-          />
-          {{
-            meio === 'email'
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIU_EMAIL', {
-                  destino: destinoEscrito,
-                })
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.ABRIU_WHATSAPP', {
-                  destino: destinoEscrito,
-                })
-          }}
-        </p>
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.SE_NAO_ABRIU') }}
-        </p>
-        <button
-          type="button"
-          class="inline-flex items-center gap-2 px-3 text-sm font-semibold transition min-h-11 rounded-xl text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
-          data-copiar-mensagem
-          @click="copiar(mensagem, 'mensagem')"
-        >
-          <span
-            :class="
-              copiaDaMensagem === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'
+          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ABRIR_SITE') }}
+        </a>
+      </span>
+    </p>
+
+    <!-- Ajustes do código: raros, recolhidos. O endereço do site e o botão do chat, que vai escrito no código. -->
+    <div class="-mt-3">
+      <BotaoMaisOpcoes
+        v-model="abrirAjustes"
+        :controla="`${id}-ajustes`"
+        :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.AJUSTES')"
+        :resumo="resumoDosAjustes"
+      />
+      <div
+        v-if="abrirAjustes"
+        :id="`${id}-ajustes`"
+        class="flex flex-col gap-6 pt-2"
+        data-ajustes-do-codigo
+      >
+        <div class="flex flex-col gap-2" data-site-do-canal>
+          <div
+            v-if="!trocandoSite"
+            class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
+            data-site
+          >
+            <p class="flex-1 min-w-0 m-0 text-sm text-n-slate-11">
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SEU_SITE') }}
+              <strong class="font-semibold break-all text-n-slate-12">
+                {{
+                  dominio ||
+                  $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SEM_SITE')
+                }}
+              </strong>
+            </p>
+            <button
+              v-if="!travada"
+              type="button"
+              class="self-start px-1 text-sm font-semibold underline rounded-lg shrink-0 min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              data-trocar-site
+              @click="abrirTrocaDoSite"
+            >
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TROCAR_SITE') }}
+            </button>
+          </div>
+          <form
+            v-else
+            class="flex flex-col gap-2"
+            data-trocando-site
+            @submit.prevent="salvarSite"
+          >
+            <label
+              :for="`${id}-site`"
+              class="text-sm font-semibold text-n-slate-12"
+            >
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO') }}
+            </label>
+            <input
+              :id="`${id}-site`"
+              ref="campoDoSite"
+              v-model="novoSite"
+              type="text"
+              inputmode="url"
+              autocomplete="url"
+              :aria-invalid="erroDoSite || undefined"
+              :aria-describedby="erroDoSite ? `${id}-site-erro` : undefined"
+              :placeholder="
+                $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_EXEMPLO')
+              "
+              class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9"
+            />
+            <p
+              v-if="erroDoSite"
+              :id="`${id}-site-erro`"
+              class="m-0 text-sm text-n-ruby-11"
+            >
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ENDERECO_VAZIO') }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+              <BotaoDaJornada
+                tipo="submit"
+                :rotulo="
+                  $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.SALVAR_SITE')
+                "
+                :carregando="endereco.estado.value === 'salvando'"
+              />
+              <button
+                type="button"
+                class="px-2 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+                @click="trocandoSite = false"
+              >
+                {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CANCELAR') }}
+              </button>
+            </div>
+          </form>
+          <SalvoDesfazer
+            v-if="
+              !travada &&
+              endereco.estado.value &&
+              endereco.estado.value !== 'salvando'
             "
-            class="size-4"
-            aria-hidden="true"
+            :estado="endereco.estado.value"
+            :falhas="endereco.falhas.value"
+            :inbox="inbox"
+            :pode-desfazer="endereco.podeDesfazer()"
+            @desfazer="endereco.desfazer"
+            @tentar-de-novo="endereco.tentarDeNovo"
           />
-          {{
-            copiaDaMensagem === 'COPIADO'
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM_COPIADA')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.COPIAR_MENSAGEM')
-          }}
-        </button>
-        <p
-          v-if="copiaDaMensagem === 'NAO_COPIOU'"
-          class="m-0 text-sm text-n-slate-11"
+        </div>
+
+        <div
+          class="flex flex-col gap-4 pt-5 border-t border-n-weak"
+          data-botao-do-chat
         >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.NAO_COPIOU') }}
-        </p>
+          <h4 class="m-0 text-base font-semibold text-n-slate-12">
+            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TITULO') }}
+          </h4>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{
+              travada
+                ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO_SO_VER')
+                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO')
+            }}
+          </p>
+          <EscolhaEmCartoes
+            :model-value="botao.position"
+            :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.ONDE')"
+            :opcoes="opcoesDoCanto"
+            :travada="travada"
+            data-onde
+            @update:model-value="mudarBotao('position', $event)"
+          />
+          <EscolhaEmCartoes
+            :model-value="botao.type"
+            :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.JEITO')"
+            :opcoes="opcoesDoJeito"
+            :travada="travada"
+            data-jeito
+            @update:model-value="mudarBotao('type', $event)"
+          />
+          <div
+            v-if="botao.type === 'expanded_bubble'"
+            class="flex flex-col gap-2"
+          >
+            <label
+              :for="`${id}-texto-do-botao`"
+              class="text-sm font-semibold text-n-slate-12"
+            >
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO') }}
+            </label>
+            <input
+              :id="`${id}-texto-do-botao`"
+              :value="botao.launcherTitle"
+              type="text"
+              maxlength="40"
+              :readonly="travada"
+              :placeholder="
+                $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO_EXEMPLO')
+              "
+              class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 read-only:bg-n-alpha-1"
+              data-texto-do-botao
+              @input="mudarBotao('launcherTitle', $event.target.value)"
+            />
+          </div>
+          <div
+            v-if="mudouOBotao"
+            role="status"
+            class="flex flex-col items-start gap-3 p-4 rounded-xl bg-n-amber-2"
+            data-cole-de-novo
+          >
+            <p class="flex items-start gap-2 m-0 text-sm text-n-slate-12">
+              <span
+                class="i-lucide-refresh-cw size-4 shrink-0 mt-0.5 text-n-amber-11"
+                aria-hidden="true"
+              />
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COLE_DE_NOVO') }}
+            </p>
+            <BotaoDaJornada
+              icone="i-ri-whatsapp-line"
+              data-mandar-de-novo
+              :rotulo="
+                $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.MANDAR_DE_NOVO')
+              "
+              @click="mandarPeloWhatsapp"
+            />
+          </div>
+        </div>
       </div>
     </div>
   </section>

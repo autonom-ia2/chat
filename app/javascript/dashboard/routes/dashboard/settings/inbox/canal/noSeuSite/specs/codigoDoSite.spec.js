@@ -48,8 +48,6 @@ describe('codigoDoSite', () => {
     ).toBe(
       'mailto:ti@lojaexemplo.com?subject=Chat%20%26%20site&body=Oi%0A%3Cscript%3E'
     );
-    expect(linkDoWhatsapp({ numero: '+5511987654321', texto: 'Olá!' })).toBe(
-      'https://wa.me/5511987654321?text=Ol%C3%A1!'
-    );
+    expect(linkDoWhatsapp('Olá!')).toBe('https://wa.me/?text=Ol%C3%A1!');
   });
 });

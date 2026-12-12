@@ -3,7 +3,7 @@
 // dele), como ele aparece, o que o cliente pode fazer e o que perguntar antes de conversar. Junta a aba "Formulário Chat
 // Pré" e o que era do chat do site na aba "Configurações". Ao lado, a prévia de como o cliente vê; no celular, ela fica
 // em cima, perto da cor. Quem só pode ver lê tudo, com os controles travados, e ainda copia e manda o código.
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, provide, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -43,6 +43,13 @@ const continuidade = computed(() => {
 });
 
 const botao = ref(lerBotao(props.inbox.id));
+// O botão mudou nesta visita e o código novo ainda não foi mandado: a prévia avisa que no site ainda está o de antes.
+const mudouOBotao = ref(false);
+// Algum cartão mostra "Não deu para salvar": o botão azul da tela passa a ser o "Tentar de novo" dele.
+const errosDeSalvar = reactive(new Set());
+provide('avisarErroDeSalvar', (quem, comErro) =>
+  comErro ? errosDeSalvar.add(quem) : errosDeSalvar.delete(quem)
+);
 watch(botao, novo => guardarBotao(props.inbox.id, novo), { deep: true });
 
 // Sair da parte (outra parte, outra tela) com título, frase ou perguntas sem salvar: pergunta antes, para nada se perder.
@@ -133,6 +140,7 @@ const previa = computed(() => ({
   posicao: botao.value.position,
   jeito: botao.value.type,
   textoDoBotao: botao.value.launcherTitle,
+  botaoSoComCodigoNovo: mudouOBotao.value,
   logo: props.inbox.avatar_url,
   nome: props.inbox.name,
 }));
@@ -146,6 +154,8 @@ const previa = computed(() => ({
     <div class="flex flex-col min-w-0 gap-6">
       <CartaoDoCodigo
         v-model:botao="botao"
+        v-model:mudou-o-botao="mudouOBotao"
+        :ha-erro-de-salvar="errosDeSalvar.size > 0"
         :inbox="inbox"
         :travada="!podeMudar"
       />
@@ -171,7 +181,7 @@ const previa = computed(() => ({
         :travada="!podeMudar"
       />
     </div>
-    <aside class="sticky hidden top-4 lg:block" data-previa-ao-lado>
+    <aside class="sticky hidden top-6 lg:block" data-previa-ao-lado>
       <PreviaDoChat v-bind="previa" />
     </aside>
     <Dialog
