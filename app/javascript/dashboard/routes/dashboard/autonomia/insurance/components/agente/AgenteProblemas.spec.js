@@ -347,7 +347,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     await botao.trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
-      query: { aba: 'conexao' },
+      query: { aba: 'conexao', acao: 'senha' },
     });
   });
 
@@ -378,7 +378,7 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     await destaque(wrapper).get('[data-destaque-botao]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'autonomia_insurance_connections',
-      query: { aba: 'conexao' },
+      query: { aba: 'conexao', acao: 'senha' },
     });
   });
 

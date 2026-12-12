@@ -43,10 +43,15 @@ const TITULO_DA_CONEXAO = {
   suporte: 'SUPORTE',
 };
 
+// Senha recusada: `acao=senha` pede à aba Conexão que abra direto no campo da senha; enquanto ela não lê o pedido,
+// a aba mostra o formulário da senha nesse estado (#3773).
 const irParaConexao = () =>
   router.push({
     name: 'autonomia_insurance_connections',
-    query: { aba: 'conexao' },
+    query:
+      situacaoConexao.value === 'senha'
+        ? { aba: 'conexao', acao: 'senha' }
+        : { aba: 'conexao' },
   });
 const pedirAjuda = () =>
   router.push({
