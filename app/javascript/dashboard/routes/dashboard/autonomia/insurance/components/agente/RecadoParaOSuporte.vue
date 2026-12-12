@@ -74,29 +74,29 @@ const copiar = async () => {
       ref="campo"
       data-recado-suporte-campo
       readonly
-      rows="4"
+      rows="6"
       :aria-label="t(`${NS}.RECADO.TITULO`)"
       :value="recado"
       class="w-full px-3 py-2 m-0 text-sm border-0 outline-none resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak focus-visible:ring-2 focus-visible:ring-n-blue-9"
     />
     <div class="flex flex-wrap items-center gap-3">
       <AgenteBotao
-        data-abrir-central
-        :variante="principal ? 'primario' : 'contorno'"
-        tamanho="lg"
-        @click="abrirCentral"
-      >
-        <span class="i-lucide-external-link size-4" aria-hidden="true" />
-        {{ t(`${NS}.CENTRAL`) }}
-      </AgenteBotao>
-      <AgenteBotao
         data-copiar-recado-suporte
-        variante="contorno"
+        :variante="principal ? 'primario' : 'contorno'"
         tamanho="lg"
         @click="copiar"
       >
         <span class="i-lucide-copy size-4" aria-hidden="true" />
         {{ t(`${NS}.RECADO.COPIAR`) }}
+      </AgenteBotao>
+      <AgenteBotao
+        data-abrir-central
+        variante="contorno"
+        tamanho="lg"
+        @click="abrirCentral"
+      >
+        <span class="i-lucide-external-link size-4" aria-hidden="true" />
+        {{ t(`${NS}.RECADO.ABRIR`) }}
       </AgenteBotao>
     </div>
     <p

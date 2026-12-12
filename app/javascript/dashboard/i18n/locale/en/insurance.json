@@ -189,8 +189,8 @@
         "CARREGANDO": "Loading the Quote Agent…"
       },
       "DESTAQUE": {
-        "TITULO": "Name the agent and tell it about the brokerage",
-        "TEXTO": "You can change everything later.",
+        "TITULO": "Just your brokerage name left",
+        "TEXTO": "Everything else comes ready. You can change it later.",
         "CRIAR": "Create the agent",
         "ROTULO": "Start here"
       },
@@ -235,7 +235,7 @@
         "CONECTAR": "Connect",
         "VER_CONEXAO": "See the connection",
         "CRIAR_TITULO": "Create the Quote Agent",
-        "CRIAR_TEXTO": "The name, the brokerage, how it talks and the team's hours.",
+        "CRIAR_TEXTO": "It comes with a name, a way of serving and hours. You only give the brokerage name.",
         "CANAL_TITULO": "Choose where it answers",
         "CANAL_TEXTO": "The WhatsApp (or another channel in the account) where the customer talks to you.",
         "ESTADO": {
@@ -243,7 +243,8 @@
           "AGORA": "Now:",
           "FALTA": "To do:"
         },
-        "CRIAR_TITULO_SO_VE": "The account administrator creates the agent"
+        "CRIAR_TITULO_SO_VE": "The account administrator creates the agent",
+        "CRIAR_TEXTO_SO_VE": "The name, the brokerage, how it talks and the team's hours."
       },
       "GAVETA": {
         "TITULO": "Create the Quote Agent",
@@ -274,12 +275,12 @@
           "CONTINUAR": "Keep writing",
           "SAIR": "Leave without creating"
         },
-        "CENTRAL": "Open the Help Center (new tab)",
         "RECADO": {
           "TITULO": "Message for the Help Center support chat:",
-          "COPIAR": "Copy the message",
+          "COPIAR": "1. Copy the message",
           "COPIADO": "Message copied. Paste it in the Help Center support chat.",
-          "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message)."
+          "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message).",
+          "ABRIR": "2. Open the Help Center and paste it in the chat"
         }
       },
       "JA_EXISTIA": {

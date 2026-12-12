@@ -59,7 +59,9 @@ const passos = computed(() =>
       titulo: canManage.value
         ? t(`${NS}.PASSOS.CRIAR_TITULO`)
         : t(`${NS}.PASSOS.CRIAR_TITULO_SO_VE`),
-      texto: t(`${NS}.PASSOS.CRIAR_TEXTO`),
+      texto: canManage.value
+        ? t(`${NS}.PASSOS.CRIAR_TEXTO`)
+        : t(`${NS}.PASSOS.CRIAR_TEXTO_SO_VE`),
     },
     {
       chave: 'canal',

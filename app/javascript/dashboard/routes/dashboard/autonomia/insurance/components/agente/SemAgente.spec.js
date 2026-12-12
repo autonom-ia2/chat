@@ -312,6 +312,14 @@ describe('Agente de Cotação: sem agente', () => {
     expect(push).not.toHaveBeenCalled();
     expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
     // O recado para o chat de suporte da Central fica à vista: o que aconteceu, para a pessoa ter o que levar.
+    // Copiar vem primeiro: a pessoa abre a Central já com o recado na mão.
+    const botoes = wrapper
+      .findAll('[data-recado-suporte] button')
+      .map(b => Object.keys(b.attributes()).find(k => k.startsWith('data-')));
+    expect(botoes).toEqual([
+      'data-copiar-recado-suporte',
+      'data-abrir-central',
+    ]);
     const recado = wrapper.get('[data-recado-suporte-campo]').element.value;
     expect(recado).toContain('INSURANCE.AGENTE_CRIAR.GAVETA.PEDIDO.INTRO');
     expect(recado).toContain('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE');
@@ -323,6 +331,25 @@ describe('Agente de Cotação: sem agente', () => {
       'INSURANCE.AGENTE_CRIAR.GAVETA.RECADO.COPIADO'
     );
     abrir.mockRestore();
+    wrapper.unmount();
+  });
+
+  it('com erro na tela, a pergunta de sair aparece sozinha; continuar traz o erro de volta', async () => {
+    api.createQuoteAgent.mockRejectedValue({
+      response: { status: 500, data: { error: 'configuracao_invalida' } },
+    });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+    expect(wrapper.find('[data-criar-falhou]').exists()).toBe(true);
+
+    await wrapper.get('[data-x]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-sair-sem-criar]').exists()).toBe(true);
+    expect(wrapper.find('[data-criar-falhou]').exists()).toBe(false);
+
+    await wrapper.get('[data-continuar-escrevendo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-criar-falhou]').exists()).toBe(true);
     wrapper.unmount();
   });
 

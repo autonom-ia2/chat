@@ -4961,9 +4961,11 @@
         "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
       },
       "ENXUTO": {
-        "JEITO": "Jeito de atender: {jeito}",
-        "MUDAR": "Mudar",
-        "ABRIR_SOBRE": "Contar sobre a corretora (pode deixar para depois)"
+        "PRONTO_TITULO": "Já vem pronto",
+        "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Horário da equipe: {horario}.",
+        "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
+        "AJUSTAR": "Ajustar"
       }
     },
     "COTACAO": {

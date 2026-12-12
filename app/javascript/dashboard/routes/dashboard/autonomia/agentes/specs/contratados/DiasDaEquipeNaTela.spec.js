@@ -45,20 +45,6 @@ describe('HorarioDaEquipe (#3505)', () => {
     expect(botao.attributes('aria-expanded')).toBe('true');
   });
 
-  it('folds the days on every screen size in the compact create drawer (#3704)', async () => {
-    const wrapper = montar({ recolherSempre: true });
-    const resumo = wrapper.get('[data-horario-resumo]');
-    expect(resumo.classes()).not.toContain('md:hidden');
-    expect(wrapper.get('[data-horario-dias]').classes()).not.toContain(
-      'md:flex'
-    );
-    const botao = wrapper.get('[data-horario-mudar-dias]');
-    expect(botao.classes()).not.toContain('md:hidden');
-
-    await botao.trigger('click');
-    expect(wrapper.get('[data-horario-dias]').classes()).toContain('flex');
-  });
-
   it('opens the days when there is an error', () => {
     const wrapper = montar({ recolherNoCelular: true, erro: 'Arrume o dia' });
     expect(wrapper.find('[data-horario-resumo]').exists()).toBe(false);

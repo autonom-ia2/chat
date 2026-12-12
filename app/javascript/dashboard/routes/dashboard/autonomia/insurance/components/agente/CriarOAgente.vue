@@ -168,7 +168,7 @@ const criar = async campos => {
         </div>
       </div>
       <div
-        v-if="falhou"
+        v-if="falhou && !perguntandoSair"
         ref="aviso"
         :data-criar-falhou="falhou"
         role="alert"

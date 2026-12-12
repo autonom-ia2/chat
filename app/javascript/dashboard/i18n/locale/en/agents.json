@@ -4961,9 +4961,11 @@
         "TITULO_COM_OFERTAS": "What {nome} asks and offers"
       },
       "ENXUTO": {
-        "JEITO": "How it talks: {jeito}",
-        "MUDAR": "Change",
-        "ABRIR_SOBRE": "Tell it about the brokerage (you can leave it for later)"
+        "PRONTO_TITULO": "Already set up",
+        "PRONTO_JEITO": "How it serves: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Team hours: {horario}.",
+        "PRONTO_SOBRE": "About the brokerage: you can tell it later.",
+        "AJUSTAR": "Adjust"
       }
     },
     "COTACAO": {

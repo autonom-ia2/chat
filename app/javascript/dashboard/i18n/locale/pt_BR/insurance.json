@@ -189,8 +189,8 @@
         "CARREGANDO": "Carregando o Agente de Cotação…"
       },
       "DESTAQUE": {
-        "TITULO": "Dê um nome ao agente e conte sobre a corretora",
-        "TEXTO": "Dá para mudar tudo depois.",
+        "TITULO": "Só falta o nome da sua corretora",
+        "TEXTO": "O resto já vem pronto. Dá para mudar depois.",
         "CRIAR": "Criar o agente",
         "ROTULO": "Comece por aqui"
       },
@@ -235,7 +235,7 @@
         "CONECTAR": "Conectar",
         "VER_CONEXAO": "Ver a conexão",
         "CRIAR_TITULO": "Criar o Agente de Cotação",
-        "CRIAR_TEXTO": "O nome, a corretora, o jeito de atender e o horário da equipe.",
+        "CRIAR_TEXTO": "Já vem com nome, jeito de atender e horário. Você só diz o nome da corretora.",
         "CANAL_TITULO": "Escolher onde ele atende",
         "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com você.",
         "ESTADO": {
@@ -243,7 +243,8 @@
           "AGORA": "Agora:",
           "FALTA": "Falta:"
         },
-        "CRIAR_TITULO_SO_VE": "Quem administra a conta cria o agente"
+        "CRIAR_TITULO_SO_VE": "Quem administra a conta cria o agente",
+        "CRIAR_TEXTO_SO_VE": "O nome, a corretora, o jeito de atender e o horário da equipe."
       },
       "GAVETA": {
         "TITULO": "Criar o Agente de Cotação",
@@ -274,12 +275,12 @@
           "CONTINUAR": "Continuar escrevendo",
           "SAIR": "Sair sem criar"
         },
-        "CENTRAL": "Abrir a Central de Ajuda (nova aba)",
         "RECADO": {
           "TITULO": "Recado para o chat de suporte da Central:",
-          "COPIAR": "Copiar o recado",
+          "COPIAR": "1. Copiar o recado",
           "COPIADO": "Recado copiado. Cole no chat de suporte da Central.",
-          "NAO_COPIOU": "Não deu para copiar sozinho. O recado está marcado: copie (Ctrl+C no Windows, Command+C no Mac; no celular, toque e segure no recado)."
+          "NAO_COPIOU": "Não deu para copiar sozinho. O recado está marcado: copie (Ctrl+C no Windows, Command+C no Mac; no celular, toque e segure no recado).",
+          "ABRIR": "2. Abrir a Central e colar no chat"
         }
       },
       "JA_EXISTIA": {
