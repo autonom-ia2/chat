@@ -8,8 +8,9 @@
 # - `senha_de_app`: a senha comum não funciona, o provedor exige uma senha de app.
 # `servidores` vem em ordem de tentativa: o teste de login (PR 8) tenta o seguinte quando o anterior falha.
 module EmailConexao::Provedores
-  def self.servidor(entrada, saida, login: 'email')
-    { entrada: entrada, saida: saida, login: login }.freeze
+  # `login`: o usuário é o e-mail inteiro (`email`) ou só o que vem antes do @ (`parte_local`), em cada servidor.
+  def self.servidor(entrada, saida, login: 'email', login_da_saida: login)
+    { entrada: entrada.merge(login: login).freeze, saida: saida.merge(login: login_da_saida).freeze }.freeze
   end
 
   def self.ponto(endereco, porta, seguranca)
@@ -85,6 +86,8 @@ module EmailConexao::Provedores
     }
   }.freeze
 
+  # Domínio próprio no Outlook.com pessoal (não é Microsoft 365 de empresa).
+  MX_PESSOAIS = %w[olc.protection.outlook.com].freeze
   # O endereço só repassa para outro e-mail: não há caixa para ler.
   SO_REPASSAM = %w[mx.cloudflare.net].freeze
   # Filtro de segurança na frente do provedor: o MX mostra o filtro, e a pista do provedor fica no SPF.
@@ -112,6 +115,10 @@ module EmailConexao::Provedores
 
   def self.so_repassa?(hosts)
     hosts.any? { |host| SO_REPASSAM.any? { |sufixo| termina_em?(host, sufixo) } }
+  end
+
+  def self.pessoal?(hosts)
+    hosts.any? { |host| MX_PESSOAIS.any? { |sufixo| termina_em?(host, sufixo) } }
   end
 
   def self.filtro?(hosts)

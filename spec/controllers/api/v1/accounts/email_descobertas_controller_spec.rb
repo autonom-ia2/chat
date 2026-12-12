@@ -7,14 +7,14 @@ RSpec.describe 'Email descoberta API', type: :request do
   let(:url) { "/api/v1/accounts/#{account.id}/email_descoberta" }
 
   it 'answers who can create an inbox' do
-    get url, params: { email: 'ana.loja@gmail.com' }, headers: admin.create_new_auth_token, as: :json
+    get url, params: { email: 'ana.loja@gmail.com' }, headers: admin.create_new_auth_token
 
     expect(response).to have_http_status(:success)
     expect(response.parsed_body).to include('situacao' => 'achou', 'provedor' => 'google', 'conta' => 'pessoal')
   end
 
   it 'refuses an agent who cannot create an inbox' do
-    get url, params: { email: 'ana.loja@gmail.com' }, headers: agent.create_new_auth_token, as: :json
+    get url, params: { email: 'ana.loja@gmail.com' }, headers: agent.create_new_auth_token
 
     expect(response).to have_http_status(:unauthorized)
   end

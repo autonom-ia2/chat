@@ -9,7 +9,7 @@ RSpec.describe EmailConexao::Descoberta do
       define_method(:call) { |nome, tipo| respostas.fetch([nome, tipo], { status: :ok, records: [] }) }
     end.new
   end
-  let(:autoconfig) { instance_double(EmailConexao::Autoconfig, do_dominio: nil, do_thunderbird: nil) }
+  let(:autoconfig) { instance_double(EmailConexao::Autoconfig, do_dominio: nil, do_thunderbird: nil, falhou?: false) }
 
   def descobrir(email)
     described_class.new(email, dns: dns, autoconfig: autoconfig).call
@@ -28,14 +28,18 @@ RSpec.describe EmailConexao::Descoberta do
     resultado = descobrir('contato@lojaexemplo.com.br')
 
     expect(resultado).to include(situacao: 'achou', provedor: 'hostinger', etapa: 'mx', entrada: 'senha', confianca: 'alta')
-    expect(resultado[:servidores].first).to eq(entrada: { endereco: 'imap.hostinger.com', porta: 993, seguranca: 'ssl' },
-                                               saida: { endereco: 'smtp.hostinger.com', porta: 465, seguranca: 'ssl' },
-                                               login: 'email')
+    expect(resultado[:servidores].first).to eq(entrada: { endereco: 'imap.hostinger.com', porta: 993, seguranca: 'ssl', login: 'email' },
+                                               saida: { endereco: 'smtp.hostinger.com', porta: 465, seguranca: 'ssl', login: 'email' })
   end
 
   it 'marks a Google Workspace domain as a company account' do
     registros[['lojaexemplo.com.br', :MX]] = mx('smtp.google.com.')
     expect(descobrir('contato@lojaexemplo.com.br')).to include(provedor: 'google', conta: 'empresa')
+  end
+
+  it 'marks a domain on the personal Outlook.com as a personal account' do
+    registros[['lojaexemplo.com.br', :MX]] = mx('lojaexemplo-com-br.olc.protection.outlook.com.')
+    expect(descobrir('contato@lojaexemplo.com.br')).to include(provedor: 'microsoft', conta: 'pessoal')
   end
 
   it 'derives the Zoho servers from the datacenter in the MX, the paid one first' do
@@ -65,8 +69,8 @@ RSpec.describe EmailConexao::Descoberta do
 
   it 'uses the configuration the domain publishes when the list does not know the MX' do
     registros[['lojaexemplo.com.br', :MX]] = mx('mail.lojaexemplo.com.br.')
-    servidor = { entrada: { endereco: 'mail.lojaexemplo.com.br', porta: 993, seguranca: 'ssl' },
-                 saida: { endereco: 'mail.lojaexemplo.com.br', porta: 465, seguranca: 'ssl' }, login: 'email' }
+    servidor = { entrada: { endereco: 'mail.lojaexemplo.com.br', porta: 993, seguranca: 'ssl', login: 'email' },
+                 saida: { endereco: 'mail.lojaexemplo.com.br', porta: 465, seguranca: 'ssl', login: 'email' } }
     allow(autoconfig).to receive(:do_dominio).with('lojaexemplo.com.br').and_return(nome: 'cPanel', servidor: servidor)
 
     expect(descobrir('contato@lojaexemplo.com.br')).to include(situacao: 'achou', etapa: 'autoconfig', nome: 'cPanel', servidores: [servidor])
@@ -74,8 +78,8 @@ RSpec.describe EmailConexao::Descoberta do
 
   it 'asks the Thunderbird base by the MX domain, filling in the address domain' do
     registros[['lojaexemplo.com.br', :MX]] = mx('mx-vip-01.hospedagem-exemplo.net.')
-    servidor = { entrada: { endereco: 'imap.hospedagem-exemplo.net', porta: 993, seguranca: 'ssl' },
-                 saida: { endereco: 'smtp.hospedagem-exemplo.net', porta: 465, seguranca: 'ssl' }, login: 'email' }
+    servidor = { entrada: { endereco: 'imap.hospedagem-exemplo.net', porta: 993, seguranca: 'ssl', login: 'email' },
+                 saida: { endereco: 'smtp.hospedagem-exemplo.net', porta: 465, seguranca: 'ssl', login: 'email' } }
     allow(autoconfig).to receive(:do_thunderbird).with('hospedagem-exemplo.net', 'lojaexemplo.com.br')
                                                  .and_return(nome: nil, servidor: servidor)
 
@@ -89,7 +93,7 @@ RSpec.describe EmailConexao::Descoberta do
 
     resultado = descobrir('contato@lojaexemplo.com.br')
     expect(resultado).to include(etapa: 'srv', confianca: 'media')
-    expect(resultado[:servidores].first[:saida]).to eq(endereco: 'smtp.outro-exemplo.net', porta: 587, seguranca: 'starttls')
+    expect(resultado[:servidores].first[:saida]).to eq(endereco: 'smtp.outro-exemplo.net', porta: 587, seguranca: 'starttls', login: 'email')
   end
 
   it 'guesses the site own server with low confidence' do
@@ -98,6 +102,20 @@ RSpec.describe EmailConexao::Descoberta do
 
     expect(resultado).to include(provedor: 'proprio', etapa: 'palpite', confianca: 'baixa')
     expect(resultado[:servidores].map { |servidor| servidor[:entrada][:endereco] }).to eq(%w[lojaexemplo.com.br mail.lojaexemplo.com.br])
+  end
+
+  it 'ignores an MX name that makes no sense when guessing the own server' do
+    registros[['lojaexemplo.com.br', :MX]] = mx('_mail.lojaexemplo.com.br.')
+    expect(descobrir('contato@lojaexemplo.com.br')).to eq(situacao: 'sem_email', motivo: 'sem_mx')
+  end
+
+  it 'keeps the answer for a short time when a step failed for a network reason' do
+    registros[['lojaexemplo.com.br', :MX]] = mx('mx.outro-exemplo.net.')
+    registros[['_imaps._tcp.lojaexemplo.com.br', :SRV]] = { status: :timeout, records: [] }
+    allow(Rails.cache).to receive(:write)
+
+    expect(descobrir('contato@lojaexemplo.com.br')).to eq(situacao: 'nao_achou', avisos: [])
+    expect(Rails.cache).to have_received(:write).with(anything, anything, expires_in: described_class::VALIDADE_INCOMPLETA)
   end
 
   it 'says nothing was found, with the filter warning' do

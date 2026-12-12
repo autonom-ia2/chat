@@ -10,6 +10,11 @@ class EmailConexao::Autoconfig
   # OAuth2 sozinho não serve: quem só entra por OAuth (Google, Microsoft) a lista já resolveu pelo MX.
   SENHAS = %w[password-cleartext password-encrypted].freeze
 
+  # true quando alguma leitura caiu por falha de rede (prazo, conexão): a resposta "não achei" não é definitiva.
+  def falhou?
+    @falhou == true
+  end
+
   def do_dominio(dominio, dominio_do_email = dominio)
     ler("https://autoconfig.#{dominio}/mail/config-v1.1.xml", dominio_do_email) ||
       ler("https://#{dominio}/.well-known/autoconfig/mail/config-v1.1.xml", dominio_do_email)
@@ -32,18 +37,26 @@ class EmailConexao::Autoconfig
     saida = ponto(doc.xpath('//outgoingServer[@type="smtp"]'), dominio_do_email)
     return unless entrada && saida
 
-    { nome: doc.at_xpath('//emailProvider/displayName')&.text.to_s.strip.first(60).presence,
-      servidor: { entrada: entrada.except(:login), saida: saida.except(:login), login: entrada[:login] } }
+    servidor = EmailConexao::Provedores.servidor(entrada.except(:login), saida.except(:login),
+                                                 login: entrada[:login], login_da_saida: saida[:login])
+    { nome: doc.at_xpath('//emailProvider/displayName')&.text.to_s.strip.first(60).presence, servidor: servidor }
   end
 
   private
 
+  # O `Timeout` cobre o que o prazo do SafeFetch não cobre (DNS do site, cabeçalhos que chegam aos poucos).
   def buscar(url)
-    SafeFetch.fetch(url, max_bytes: TETO_DE_BYTES, total_timeout: PRAZO, open_timeout: 2, read_timeout: PRAZO,
-                         max_redirects: 2, validate_content_type: false, schemes: %w[https]) do |resultado|
-      resultado.tempfile.read
+    Timeout.timeout(PRAZO + 1) do
+      SafeFetch.fetch(url, max_bytes: TETO_DE_BYTES, total_timeout: PRAZO, open_timeout: 2, read_timeout: PRAZO,
+                           max_retries: 0, max_redirects: 2, validate_content_type: false, schemes: %w[https]) do |resultado|
+        resultado.tempfile.read
+      end
     end
-  rescue SafeFetch::Error
+  # Endereço que não existe ou que responde com erro é um "não tem" definitivo; prazo e conexão caída, não.
+  rescue SafeFetch::HttpError, SafeFetch::InvalidUrlError, SafeFetch::UnsafeUrlError, SafeFetch::CrossOriginRedirectError
+    nil
+  rescue SafeFetch::Error, Timeout::Error, Net::HTTPBadResponse
+    @falhou = true
     nil
   end
 
