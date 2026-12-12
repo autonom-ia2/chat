@@ -12,20 +12,20 @@
 <% previa = @previa.presence || {} %>
 <% pagantes = @formulario.contas_que_saem_do_gratis %>
 <%# A barra de Salvar só aparece quando há o que salvar: um cartão aberto, a prévia, um erro, ou o aviso do Redis fora
-    (que pede "Salvar de novo"). %>
-<% barra_sempre = previa.any? || !@formulario.valido? || flash[:alert].present? %>
+    (que pede "Salvar de novo") e a configuração quebrada (que pede "Salvar"). Navegador sem :has() vê a barra sempre. %>
+<% barra_sempre = previa.any? || !@formulario.valido? || flash[:alert].present? || @formulario.config_quebrada? %>
 <% content_for(:title) { t("#{i18n}.title") } %>
 
 <%= render "section", title: t("#{i18n}.title"), description: t("#{i18n}.description"), icon: "i-lucide-badge-dollar-sign" do %>
   <% if @formulario.config_quebrada? %>
-    <div class="flex max-w-2xl gap-2.5 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3.5 py-2.5 text-body-main text-n-amber-12" data-config-quebrada>
+    <div class="flex max-w-3xl gap-2.5 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3.5 py-2.5 text-body-main text-n-amber-12" data-config-quebrada>
       <span class="i-lucide-triangle-alert mt-0.5 size-4 shrink-0"></span>
       <p class="m-0"><%= t("#{i18n}.config_quebrada") %></p>
     </div>
   <% end %>
 
   <% unless @formulario.valido? %>
-    <%= render "alert", role: "alert" do %>
+    <%= render "alert", role: "alert", extra: "max-w-3xl" do %>
       <p class="m-0"><%= t("#{i18n}.erros_titulo") %></p>
       <ul class="mt-1 flex list-none flex-col gap-1 p-0">
         <% @formulario.linhas.each do |linha| %>
@@ -102,7 +102,7 @@
                            [t("#{i18n}.hoje_depois", hoje: reais.call(vigente.preco_mensal_centavos),
                                                      depois: reais.call(previa[linha.agente][:preco].preco_mensal_centavos))]
                          elsif linha.sem_cobranca?
-                           [t("#{i18n}.sem_cobranca_curto"), t("#{i18n}.dias_ao_sair_do_zero", dias: dias)]
+                           [t("#{i18n}.dias_ao_sair_do_zero", dias: dias)]
                          else
                            [t("#{i18n}.por_mes", preco: reais.call(vigente.preco_mensal_centavos)), dias]
                          end
@@ -111,12 +111,13 @@
               <%# O ponto fica no fim de cada pedaço: a linha quebra depois dele, nunca começa com ele. %>
               <span class="flex flex-wrap gap-x-1.5 text-body-main tabular-nums text-n-slate-11">
                 <% partes.each_with_index do |parte, indice| %>
-                  <span class="whitespace-nowrap"><%= parte %><%= " ·" unless indice == partes.size - 1 %></span>
+                  <span class="whitespace-nowrap"><%= parte %><%= "\u00A0·" unless indice == partes.size - 1 %></span>
                 <% end %>
               </span>
             </span>
+            <%# No celular só a seta: o cartão inteiro é o alvo do toque, e o nome, o selo e o resumo cabem em 2 linhas. %>
             <span class="flex min-h-11 items-center gap-1 text-label text-n-blue-11">
-              <%= t("#{i18n}.ajustar") %>
+              <span class="sr-only sm:not-sr-only"><%= t("#{i18n}.ajustar") %></span>
               <span class="i-lucide-chevron-down size-4 transition-transform group-open:rotate-180" aria-hidden="true"></span>
             </span>
           </summary>
@@ -175,7 +176,7 @@
     <% end %>
 
     <div class="<%= class_names("sticky bottom-0 z-10 flex-wrap items-center gap-2 rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3",
-                                barra_sempre ? "flex" : "hidden group-has-[details[open]]/form:flex") %>" data-form-actions>
+                                barra_sempre ? "flex" : "flex supports-[selector(:has(*))]:hidden group-has-[details[open]]/form:flex") %>" data-form-actions>
       <% if previa.any? %>
         <%= render "button", label: (pagantes.positive? ? t("#{i18n}.previa.aplicar", count: pagantes) : t("#{i18n}.salvar")), submit: form %>
         <%= render "button", label: t("#{i18n}.previa.cancelar"), url: super_admin_precos_dos_agentes_path, variant: :secondary %>
