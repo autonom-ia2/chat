@@ -32,7 +32,12 @@ const {
   diasGuardados,
   fonte,
 } = usePlanoDaCotacao();
-const { agente, nome } = useAgenteDaCotacao();
+const { agente, nome, estado } = useAgenteDaCotacao();
+// Só o que se sabe que não tem agente (o plano diz, ou a leitura do agente): na dúvida, o aviso fala das cotações em
+// andamento.
+const semAgente = computed(
+  () => plano.value?.agente_criado === false || estado.value === 'sem_agente'
+);
 
 const noTopo = computed(() => props.lugar !== 'faixa');
 const naFaixa = computed(() => props.lugar !== 'topo');
@@ -52,7 +57,7 @@ watch(
   <FaixaDaSuspensao
     v-if="noTopo && bloqueada"
     :com-titulo="lugar === 'tudo'"
-    :com-agente="Boolean(agente)"
+    :com-agente="!semAgente"
   />
   <PlanoNaPagina
     v-else-if="noTopo && pausadoPeloPlano"

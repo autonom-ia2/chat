@@ -9,13 +9,14 @@ import { usePlanoDaCotacao } from './usePlanoDaCotacao';
 // (dias guardados, dias grátis contando, cobrança).
 const api = vi.hoisted(() => ({ plano: vi.fn() }));
 vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
-const agenteDaConta = vi.hoisted(() => ({ ref: null }));
+const agenteDaConta = vi.hoisted(() => ({ ref: null, estado: null }));
 vi.mock('../agente/useAgenteDaCotacao', async () => {
   const { computed } = await import('vue');
   return {
     useAgenteDaCotacao: () => ({
       agente: agenteDaConta.ref,
       nome: computed(() => 'Duda'),
+      estado: agenteDaConta.estado,
     }),
   };
 });
@@ -25,7 +26,10 @@ const montar = lugar =>
     props: { lugar },
     global: {
       stubs: {
-        FaixaDaSuspensao: { template: '<div data-suspensa />' },
+        FaixaDaSuspensao: {
+          props: ['comAgente'],
+          template: '<div data-suspensa :data-com-agente="comAgente" />',
+        },
         PlanoNaPagina: {
           props: ['plano', 'nome', 'fonte'],
           template:
@@ -39,6 +43,7 @@ describe('PlanoDaCotacao', () => {
   const estado = usePlanoDaCotacao();
   beforeEach(() => {
     agenteDaConta.ref = ref(null);
+    agenteDaConta.estado = ref('cotando');
     api.plano.mockReset();
     estado.plano.value = null;
     estado.marcarBloqueada(false);
@@ -105,6 +110,15 @@ describe('PlanoDaCotacao', () => {
     expect(montar('faixa').find('[data-suspensa]').exists()).toBe(false);
     expect(montar('tudo').find('[data-suspensa]').exists()).toBe(true);
     expect(estado.paradoPeloPlano.value).toBe(true);
+  });
+
+  it('suspensa sem agente: o aviso não fala de cotação em andamento', () => {
+    const comAgente = () =>
+      montar('topo').get('[data-suspensa]').attributes('data-com-agente');
+    estado.marcarBloqueada(true);
+    expect(comAgente()).toBe('true');
+    agenteDaConta.estado.value = 'sem_agente';
+    expect(comAgente()).toBe('false');
   });
 });
 

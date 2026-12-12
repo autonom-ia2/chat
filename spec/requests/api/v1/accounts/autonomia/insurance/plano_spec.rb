@@ -65,6 +65,14 @@ RSpec.describe 'Autonomia Insurance: oferta e plano', type: :request do
         .to have_attributes(situacao: 'gratis', dias_restantes: 7)
     end
 
+    it 'o plano começado pelo super admin também: o agente de antes, já apagado, não faz a Cotação nascer pausada' do
+      antigo = criar_o_agente
+      antigo.update_columns(created_at: 60.days.ago, deleted_at: 50.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: chave, origem: 'super_admin')
+
+      expect(Autonomia::Agents::Contratados::Gratis.estado(account, chave).situacao).to eq('gratis')
+    end
+
     it 'a função com a Cotação inteira não começa nem lê o preço (403): começar é plano com a Hub2You' do
       expect(pedir(:get, 'oferta', com_a_cotacao)).to include('error' => 'somente_administrador')
       expect(response).to have_http_status(:forbidden)

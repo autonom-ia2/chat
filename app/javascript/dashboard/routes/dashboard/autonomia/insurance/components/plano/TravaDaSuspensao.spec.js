@@ -29,5 +29,10 @@ describe('TravaDaSuspensao', () => {
     );
     expect(wrapper.get('fieldset').attributes()).toHaveProperty('disabled');
     expect(wrapper.find('fieldset [data-criar]').exists()).toBe(true);
+    // Fora da trava: é por onde a página relê.
+    expect(wrapper.find('[data-atualizar-pagina]').exists()).toBe(true);
+    expect(wrapper.find('fieldset [data-atualizar-pagina]').exists()).toBe(
+      false
+    );
   });
 });

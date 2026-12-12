@@ -22,7 +22,7 @@ const props = defineProps({
 
 const { t } = useI18n();
 const globalConfig = useMapGetter('globalConfig/get');
-const { currentAccount } = useAccount();
+const { accountId, currentAccount } = useAccount();
 const router = useRouter();
 const F = 'INSURANCE.FALE';
 const DICA = { whatsapp: 'WHATSAPP', email: 'EMAIL', central: 'CENTRAL' };
@@ -38,7 +38,7 @@ const destino = computed(() => {
       tipo: 'central',
       endereco: router.resolve({
         name: 'central_de_ajuda',
-        params: { accountId: currentAccount.value?.id },
+        params: { accountId: accountId.value },
       }).href,
     }
   );
