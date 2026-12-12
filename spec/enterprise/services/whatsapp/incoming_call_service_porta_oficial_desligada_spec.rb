@@ -30,6 +30,8 @@ describe Whatsapp::IncomingCallService do
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
                                           agent_bot: create(:agent_bot, account: account))
     allow(ActionCable.server).to receive(:broadcast)
+    # Com a chave da IA a decisão promete no cartão (Decisao#pode_prometer?): sem ela, a ausência da promessa não provaria nada.
+    allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
   end
 
   def evento(**dados)
@@ -95,8 +97,11 @@ describe Whatsapp::IncomingCallService do
   context 'with voz_porta_oficial on' do
     before { account.enable_features!(Whatsapp::Ligacoes::PortaOficial::FLAG) }
 
-    it 'a mesma conta passa a ter a agente atendendo' do
+    it 'a mesma conta passa a ter a agente atendendo, com a promessa no cartão' do
       expect { tocar }.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(kind_of(Integer), agent.id)
+
+      expect(Call.find_by!(provider_call_id: provider_call_id).meta[Waha::Ligacoes::Ia::Decisao::PROMESSA]).to include('nome' => agent.name)
+      expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.agente_vai_atender')).at_least(:once)
     end
   end
 end
