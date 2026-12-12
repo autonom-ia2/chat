@@ -128,7 +128,7 @@ function useAgente() {
     if (tentando.value) return 'falhou';
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'falhou';
-    if (!agente.value) return 'outro';
+    if (!agente.value) return 'sem_agente'; // #3704 PR 2: a tela de criar (SemAgente)
     return problemas.value[0] || 'cotando';
   });
 
@@ -154,6 +154,7 @@ function useAgente() {
     problemas,
     cotacoes,
     cotacoesFalhou,
+    lerCotacoes,
     carregar,
     atualizar,
     trocar,

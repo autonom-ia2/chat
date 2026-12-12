@@ -192,20 +192,6 @@ describe('Agente de Cotação no desenho novo', () => {
     expect(wrapper.get('[data-como-atende]').text()).toContain('false');
   });
 
-  it.each([['sem agente', null]])(
-    '%s: até o PR 2, a aba antiga mostra o caso dentro da moldura nova',
-    async (_caso, payload) => {
-      api.getQuoteAgent.mockResolvedValue({ data: { payload } });
-      const wrapper = await montar();
-
-      expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
-      expect(wrapper.find('[data-topo-selo]').exists()).toBe(false);
-      expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
-        'INSURANCE.AGENTE_NOVO.TOPO.TITULO'
-      );
-    }
-  );
-
   it('a leitura falhou: o topo diz que não abriu, que nada mudou, e abre de novo; na segunda falha, oferece o suporte', async () => {
     api.getQuoteAgent.mockRejectedValue(new Error('rede'));
     const wrapper = await montar();
@@ -297,23 +283,6 @@ describe('Agente de Cotação no desenho novo', () => {
 
     expect(wrapper.get('[data-cotacoes]').text()).toContain(
       'INSURANCE.AGENTE_NOVO.INDO.SEM_LEITURA'
-    );
-  });
-
-  it('a aba antiga criou ou mudou o agente: o topo passa a mostrar o novo', async () => {
-    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
-    const wrapper = await montar();
-    expect(wrapper.text()).not.toContain('Corretora Exemplo');
-
-    const aba = wrapper.findComponent(AbaAntiga);
-    aba.vm.$emit('mudou', { ...cotando, enabled: false, status: 'draft' });
-    await flushPromises();
-
-    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
-      'Corretora Exemplo'
-    );
-    expect(wrapper.get('[data-topo-selo]').text()).toBe(
-      'INSURANCE.AGENTE_NOVO.PROBLEMA.SELO.PAUSA'
     );
   });
 

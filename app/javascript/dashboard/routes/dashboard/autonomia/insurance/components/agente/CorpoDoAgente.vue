@@ -7,7 +7,8 @@ import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CotacaoNaPagina from '../../../agentes/components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../../../agentes/components/pagina/GavetaDaCotacao.vue';
-import InsuranceAgentTab from '../InsuranceAgentTab.vue';
+import AvisoDaCriacao from './AvisoDaCriacao.vue';
+import SemAgente from './SemAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import AvisosDoAgente from './AvisosDoAgente.vue';
 import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
@@ -149,6 +150,7 @@ const QUADRO =
 </script>
 
 <template>
+  <AvisoDaCriacao />
   <div v-if="estado === 'carregando'" data-corpo-carregando :class="CARTAO">
     <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.CARREGANDO`) }}</p>
     <span
@@ -163,7 +165,7 @@ const QUADRO =
   <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
   <template v-else-if="estado === 'falhou'" />
 
-  <InsuranceAgentTab v-else-if="estado === 'outro'" @mudou="trocar" />
+  <SemAgente v-else-if="estado === 'sem_agente'" />
 
   <div
     v-else
