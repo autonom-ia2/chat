@@ -53,7 +53,7 @@ const copiar = async () => {
     <p
       ref="texto"
       data-recado-texto
-      class="px-4 py-3 m-0 text-sm italic rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8"
+      class="px-4 py-3 m-0 text-sm rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8"
     >
       {{ recado }}
     </p>

@@ -330,7 +330,7 @@ const agir = () => {
   >
     <span
       aria-hidden="true"
-      class="flex items-center justify-center rounded-xl shrink-0 size-8 sm:size-10"
+      class="items-center justify-center hidden rounded-xl shrink-0 sm:flex sm:size-10"
       :class="TOM[destaque.tom]"
     >
       <span class="size-5" :class="destaque.icone" />
