@@ -1628,6 +1628,8 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
       { status: 'human_required' },
       { status: 'auth_required' },
       { status: 'degraded' },
+      // Um status que o servidor ainda vai criar: a falha genérica, com o suporte, nunca a aba antiga.
+      { status: 'status_que_nao_existe_ainda' },
     ];
     // Uma montagem por vez: a conexão é compartilhada pela página inteira.
     // eslint-disable-next-line no-restricted-syntax
@@ -1637,6 +1639,9 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
       await montar();
       expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
       expect(wrapper.find('[data-destaque-da-falha]').exists()).toBe(true);
+      expect(wrapper.find('[data-detalhes-para-o-suporte]').exists()).toBe(
+        true
+      );
       wrapper.unmount();
     }
     wrapper = null;

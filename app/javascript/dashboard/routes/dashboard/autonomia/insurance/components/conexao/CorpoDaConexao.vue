@@ -6,7 +6,6 @@ import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../../agentes/utils/campo';
-import InsuranceConnectionsTab from '../InsuranceConnectionsTab.vue';
 import AvisoDeBloqueio from './AvisoDeBloqueio.vue';
 import AjudaDaCotacao from './AjudaDaCotacao.vue';
 import DesconectarAggilizador from './DesconectarAggilizador.vue';
@@ -24,8 +23,8 @@ import ProdutosVazios from './ProdutosVazios.vue';
 // #3703 PR 1 — o corpo da aba Conexão com o Aggilizador no desenho novo, no caminho feliz: a primeira vez (o acesso
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
 // e a conexão). #3703 PR 3 e 5: as falhas mostram o mesmo corpo, parado, com a linha do estado em "Sua conexão", o
-// "Desconectar" (com confirmação) e os "Detalhes para o suporte". Com os alertas do PR 4, nenhum estado conhecido
-// cai mais na aba antiga: ela fica só para um status que a tela não conhece.
+// "Desconectar" (com confirmação) e os "Detalhes para o suporte". Nenhum estado cai na aba antiga: um status que a
+// tela não conhece é a falha genérica (`algo_travou`).
 const { t, te } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA';
 const canManage = useCanManage('insurance_manage');
@@ -54,8 +53,6 @@ const {
   reler,
   conectar,
   conferirAgora,
-  trocar,
-  retomar,
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
@@ -63,10 +60,6 @@ const { semProduto, cotaDeFato, listaQueCota, alertaDo, recusaNoTopo } =
   useAlertasDaConexao();
 
 const tela = computed(() => telaPara(canManage.value));
-// Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
-watch(tela, (agora, antes) => {
-  if (antes === 'antiga' && agora !== 'antiga') retomar();
-});
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
@@ -432,8 +425,6 @@ const CAMPO = CLASSE_DO_CAMPO;
       (['so_ve_primeira', 'sem_cofre'].includes(tela) && !temConexao)
     "
   />
-
-  <InsuranceConnectionsTab v-else-if="tela === 'antiga'" @mudou="trocar" />
 
   <!-- Primeira vez: o acesso e o que acontece depois. -->
   <div

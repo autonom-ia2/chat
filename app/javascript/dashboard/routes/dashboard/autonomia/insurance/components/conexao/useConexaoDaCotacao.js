@@ -23,7 +23,8 @@ import { telaDaFalha } from './telaDaFalha';
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
 //   pronta     — pronta e sem falha, com ou sem alerta nos produtos (PR 4); inclui "lendo os produtos de novo";
 //   (falhas)   — #3703 PR 3 e 5: cada falha, quem só vê e a conta sem cofre têm a sua tela (telaDaFalha.js);
-//   antiga     — só um status que nenhuma tela conhece. Com a flag ligada, nenhum estado conhecido cai nela.
+//   Não há saída para a aba antiga ("Não quero tela antiga", Rodrigo, 12/12): um status que nenhuma tela conhece cai
+//   em `algo_travou`, a falha genérica, com o suporte e os detalhes.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -278,9 +279,8 @@ function useConexao() {
     }
   };
 
-  // A aba antiga (telas que este PR ainda não desenhou) mexeu na conexão: a moldura nova passa a ler o mesmo estado,
-  // e a tela troca sozinha quando o problema se resolve lá. Enquanto ela está na tela, o acompanhamento é dela (o
-  // polling de sempre); quando a tela nova volta, quem acompanha é esta (`retomar`, no corpo).
+  // Uma ação fora do formulário (o "Já liberei", o reler a cada minuto) trouxe a conexão nova: a tela passa a ler o
+  // mesmo estado, e quem acompanha a partir daí é `retomar`.
   const trocar = payload => {
     if (!payload) return;
     pararAcompanhamento();
@@ -390,7 +390,7 @@ function useConexao() {
     if (conferindo.value) return 'pronta';
     if (isTransientState(status.value)) return 'conectando';
     if (status.value === CONNECTION_STATES.READY) return 'pronta';
-    return 'antiga';
+    return 'algo_travou';
   };
 
   // O Agente de Cotação, na ordem do esboço: o agente nasce parado e sem canal, e o passo dele é escolher o canal.

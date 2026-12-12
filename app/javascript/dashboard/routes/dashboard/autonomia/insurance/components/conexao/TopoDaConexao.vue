@@ -20,7 +20,6 @@ import AvisoDeRecusa from './AvisoDeRecusa.vue';
 // agente, escolher onde ele atende), o passo vem no destaque, com o botão que resolve. Quando a leitura falha, o
 // problema vem aqui, com "Abrir de novo" e, na segunda vez, o suporte.
 // #3703 PR 3 e 5: nas falhas e em quem não pode conectar aqui, a frase, o selo e o destaque saem de useFalhaDaConexao.
-// Num status que a tela não conhece (`antiga`), o topo fica com a frase neutra da casca.
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -120,16 +119,11 @@ const linha = computed(() => {
   if (['primeira', 'senha_primeira'].includes(tela.value)) {
     return [t(`${NS}.TOPO.PRIMEIRA_APOIO`)];
   }
-  // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão". Na `antiga` também: o topo
-  // fica com a mesma altura do topo do Agente, e as abas não pulam ao trocar.
+  // A corretora, como no topo do Agente; o usuário mascarado fica no cartão "Sua conexão".
   if (
-    [
-      'conectando',
-      'pronta',
-      'antiga',
-      'senha_recusada',
-      'conferindo_senha',
-    ].includes(tela.value)
+    ['conectando', 'pronta', 'senha_recusada', 'conferindo_senha'].includes(
+      tela.value
+    )
   ) {
     return [conexao.value?.external_account_label];
   }
