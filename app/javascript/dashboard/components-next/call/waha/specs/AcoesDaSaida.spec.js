@@ -77,6 +77,60 @@ describe('AcoesDaSaida: nenhum beco sem saída (#3509)', () => {
     ).toEqual(['Try again', 'Close']);
   });
 
+  it('Híbrido desconectado, janela fechada, com modelo: quem reconecta tem Reconectar e Escolher modelo (#3748)', async () => {
+    const wrapper = montar(ESTADOS.CAIXA_DESCONECTADA, {
+      podeReconectar: true,
+      hibrido: true,
+      mensagemSai: false,
+      temModelo: true,
+    });
+
+    expect(rotulos(wrapper)).toEqual([
+      'Reconnect the inbox',
+      'Choose a template',
+      'Close',
+    ]);
+    expect(await clicar(wrapper, 'Choose a template')).toBe('escolherModelo');
+  });
+
+  it('Híbrido desconectado, janela fechada, com modelo: quem não reconecta tem Escolher modelo primeiro (#3748)', () => {
+    expect(
+      rotulos(
+        montar(ESTADOS.CAIXA_DESCONECTADA, {
+          podeReconectar: false,
+          hibrido: true,
+          mensagemSai: false,
+          temModelo: true,
+        })
+      )
+    ).toEqual(['Choose a template', 'Try again', 'Close']);
+  });
+
+  it('sem WhatsApp na caixa com o Híbrido: falar com o cliente primeiro, depois conferir o número (#3748)', async () => {
+    const aberta = montar(ESTADOS.SEM_WHATSAPP, {
+      hibrido: true,
+      mensagemSai: true,
+    });
+    expect(rotulos(aberta)).toEqual([
+      'Send a message',
+      'Check the number',
+      'Close',
+    ]);
+    expect(await clicar(aberta, 'Send a message')).toBe('escrever');
+
+    const fechada = montar(ESTADOS.SEM_WHATSAPP, {
+      hibrido: true,
+      mensagemSai: false,
+      temModelo: true,
+    });
+    expect(rotulos(fechada)).toEqual([
+      'Choose a template',
+      'Check the number',
+      'Close',
+    ]);
+    expect(await clicar(fechada, 'Choose a template')).toBe('escolherModelo');
+  });
+
   it('sem WhatsApp: só Conferir o número, que leva ao contato (nada de outro canal)', () => {
     expect(rotulos(montar(ESTADOS.SEM_WHATSAPP))).toEqual([
       'Check the number',

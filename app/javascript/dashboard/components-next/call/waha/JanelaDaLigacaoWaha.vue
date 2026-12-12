@@ -16,6 +16,8 @@ import { useStore } from 'vuex';
 import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
+import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import { consultaEmLaco } from 'dashboard/helper/consultaEmLaco';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
@@ -805,6 +807,9 @@ const saida = useLigarParaOCliente({
   ligacoes,
   aoFecharOAudio,
   aoEntrarNaLigacao: marcar,
+  // A mesma regra do botão do aviso das 24 horas (AvisoJanelaFechada): só com modelo para escolher.
+  temModelo: inboxId =>
+    (store.getters['inboxes/getWhatsAppTemplates'](inboxId) || []).length > 0,
 });
 const irPara = rota => router.push(rota);
 const reconectarACaixa = ligacao =>
@@ -827,6 +832,16 @@ const ACOES_DA_SAIDA = {
   ligarDeNovo: saida.ligarDeNovo,
   escrever,
   reconectarCaixa: reconectarACaixa,
+  // Janela de 24 horas fechada na caixa com o Híbrido (#3748): o modelo sai pela oficial. Na conversa aberta, abre a
+  // escolha de modelo (a mesma do aviso das 24 horas); fora dela, leva à conversa, onde o aviso tem o mesmo botão.
+  escolherModelo: ligacao => {
+    if (!naConversa(ligacao)) {
+      irParaConversa(ligacao);
+      return;
+    }
+    sairDaSelecao();
+    emitter.emit(ABRIR_MODELOS_DO_WHATSAPP);
+  },
   pedirAjuda: () => irPara({ name: 'central_de_ajuda' }),
   // Sem WhatsApp ou sem caixa: a ficha da pessoa, onde estão os outros canais e as anotações.
   anotarNoContato: ligacao =>

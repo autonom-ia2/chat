@@ -51,6 +51,13 @@ module Waha::Ligacoes::Caixa
     inbox.channel.is_a?(Channel::Whatsapp) && WhatsappHybrid::Config.hybrid_inbox?(inbox.id)
   end
 
+  # O número do cliente na caixa oficial com o Híbrido: o `wa_id` da Meta (só dígitos), que o vínculo da conversa guarda.
+  # nil fora dela.
+  def numero_na_oficial(conversation)
+    numero = conversation.contact_inbox&.source_id.to_s
+    numero if hibrida?(conversation.inbox) && numero.present? && numero.delete('0-9').empty?
+  end
+
   def conexao(inbox)
     return unless inbox.channel.is_a?(Channel::Whatsapp)
 

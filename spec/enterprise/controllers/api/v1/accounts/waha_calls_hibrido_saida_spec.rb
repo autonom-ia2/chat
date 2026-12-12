@@ -154,6 +154,34 @@ RSpec.describe 'Ligar pela caixa oficial com o Híbrido (#3748)', type: :request
     end
   end
 
+  describe 'telefone da ficha sem WhatsApp' do
+    let(:outro) { '5511911112222' }
+
+    before do
+      contato.update!(phone_number: "+#{outro}")
+      allow(motor).to receive(:endereco_do_numero).with(outro).and_return(nil)
+    end
+
+    it 'pergunta também pelo número da conversa (o da Meta) e liga por ele' do
+      ligar
+
+      expect(response).to have_http_status(:ok)
+      expect(motor).to have_received(:endereco_do_numero).with(telefone)
+      expect(motor).to have_received(:ligar).with(to: "#{telefone}@c.us", ref: 'r1')
+    end
+
+    it 'nenhum dos dois no WhatsApp: diz se a mensagem ainda chega pela conversa' do
+      allow(motor).to receive(:endereco_do_numero).with(telefone).and_return(nil)
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'oi')
+
+      ligar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'sem_whatsapp', 'hybrid' => true, 'messages_still_go' => true)
+      expect(Call.count).to eq(0)
+    end
+  end
+
   it 'motor fora: tenta mais uma vez e não liga, sem registro' do
     allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 503))
 

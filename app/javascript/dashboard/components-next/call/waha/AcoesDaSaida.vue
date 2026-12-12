@@ -11,11 +11,11 @@ import {
   SEM_RESPOSTA,
   PROBLEMA_NO_MICROFONE,
 } from './estados';
-import { outraEmCurso } from './saidaDaLigacao';
+import { mensagemChega, outraEmCurso, soModelo } from './saidaDaLigacao';
 
 const props = defineProps({
   estado: { type: String, required: true },
-  // { podeReconectar, hibrido, mensagemSai, outra }
+  // { podeReconectar, hibrido, mensagemSai, temModelo, outra }
   saida: { type: Object, required: true },
 });
 
@@ -86,6 +86,36 @@ watch(
       />
     </template>
 
+    <!-- Caixa oficial com o Híbrido (#3748): o cliente escreveu por esta conversa, então a mensagem chega a ele. Falar
+         com ele vem primeiro (Mandar mensagem, ou Escolher modelo com a janela de 24 horas fechada); a ficha, depois. -->
+    <template v-else-if="e === ESTADOS.SEM_WHATSAPP && mensagemChega(saida)">
+      <NextButton
+        :label="
+          saida.mensagemSai
+            ? tx('SAIDA.MANDAR_MENSAGEM')
+            : tx('SAIDA.ESCOLHER_MODELO')
+        "
+        :icon="
+          saida.mensagemSai
+            ? 'i-ph-chat-circle-text-bold'
+            : 'i-ph-chat-text-bold'
+        "
+        blue
+        lg
+        :class="BOTAO"
+        @click="emit('acao', saida.mensagemSai ? 'escrever' : 'escolherModelo')"
+      />
+      <NextButton
+        :label="tx('SAIDA.CONFERIR_O_NUMERO')"
+        icon="i-ph-address-book-bold"
+        slate
+        faded
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'anotarNoContato')"
+      />
+    </template>
+
     <NextButton
       v-else-if="e === ESTADOS.SEM_WHATSAPP"
       :label="tx('SAIDA.CONFERIR_O_NUMERO')"
@@ -117,6 +147,39 @@ watch(
         lg
         :class="BOTAO"
         @click="emit('acao', 'escrever')"
+      />
+    </template>
+
+    <!-- Híbrido desconectado com a janela de 24 horas fechada (#3748): o modelo ainda sai pela oficial. Quem reconecta
+         tem Reconectar primeiro e Escolher modelo; quem não reconecta, Escolher modelo e Tentar de novo. -->
+    <template v-else-if="e === ESTADOS.CAIXA_DESCONECTADA && soModelo(saida)">
+      <NextButton
+        v-if="saida.podeReconectar"
+        :label="tx('SAIDA.RECONECTAR_CAIXA')"
+        icon="i-ph-qr-code-bold"
+        blue
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'reconectarCaixa')"
+      />
+      <NextButton
+        :label="tx('SAIDA.ESCOLHER_MODELO')"
+        icon="i-ph-chat-text-bold"
+        :color="saida.podeReconectar ? 'slate' : 'blue'"
+        :variant="saida.podeReconectar ? 'faded' : 'solid'"
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'escolherModelo')"
+      />
+      <NextButton
+        v-if="!saida.podeReconectar"
+        :label="tx('TENTAR_DE_NOVO')"
+        icon="i-ph-phone-bold"
+        slate
+        faded
+        lg
+        :class="BOTAO"
+        @click="emit('acao', 'ligarDeNovo')"
       />
     </template>
 

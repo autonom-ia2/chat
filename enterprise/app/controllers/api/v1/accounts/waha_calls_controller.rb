@@ -219,10 +219,12 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def render_unknown_state = render(json: { error: 'unknown_state' }, status: :unprocessable_entity)
 
-  # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326).
+  # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326). Sem o
+  # WhatsApp achado para ligar, na caixa com o Híbrido, se a mensagem ainda chega a ele por esta conversa (#3748).
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
+    corpo.merge!(mensagem_sem_o_hibrido) if erro.motivo == 'sem_whatsapp' && Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
     # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação"), com a passagem que esta pessoa começou.
     # A outra é sempre de quem pediu (Ligar#outra_em_curso). Current.user não serve: o rescue_from roda depois do
     # `Current.reset` do handle_with_exception.
@@ -240,7 +242,9 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   # #3748: na caixa oficial com o Híbrido, só a ligação parou. A mensagem continua saindo pela oficial enquanto a janela
-  # de 24 horas está aberta; fechada, o texto livre também espera o Híbrido voltar.
+  # de 24 horas está aberta; fechada, o texto livre também espera o Híbrido voltar. Sem o WhatsApp achado para ligar,
+  # vale a mesma janela: fora dela o Híbrido mandaria pelo telefone da ficha (WebTransport#resolve_chat_id), o mesmo que
+  # o WhatsApp não achou, e só o modelo pela oficial chega.
   def mensagem_sem_o_hibrido
     hibrida = Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
     { hybrid: hibrida, messages_still_go: hibrida && Conversations::MessageWindowService.new(@conversa).can_reply? }

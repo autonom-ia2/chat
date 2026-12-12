@@ -81,11 +81,11 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     expect(
       avisoDaSaida(
         ESTADOS.CAIXA_DESCONECTADA,
-        { podeReconectar: false, quemReconecta: 'Ana, Bia' },
+        { podeReconectar: false, quemReconecta: ['Ana', 'Bia', 'Caio'] },
         'Carlos',
         tx
       ).texto
-    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"Ana, Bia"}');
+    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"Ana, Bia SAIDA.OU Caio"}');
     expect(
       avisoDaSaida(ESTADOS.CAIXA_DESCONECTADA, {}, 'Carlos', tx).texto
     ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"SAIDA.O_ADMINISTRADOR"}');
@@ -105,7 +105,7 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
         ESTADOS.CAIXA_DESCONECTADA,
         {
           podeReconectar: false,
-          quemReconecta: 'Ana',
+          quemReconecta: ['Ana'],
           hibrido: true,
           mensagemSai: true,
         },
@@ -122,6 +122,58 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
         tx
       ).texto
     ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN_SEM_JANELA');
+    // Fechada, com modelo na caixa: o modelo sai pela oficial, e o texto leva a ele.
+    const comModelo = { hibrido: true, mensagemSai: false, temModelo: true };
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { ...comModelo, podeReconectar: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN_MODELO');
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { ...comModelo, podeReconectar: false, quemReconecta: ['Ana', 'Bia'] },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe(
+      'SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE_MODELO {"nomes":"Ana SAIDA.OU Bia"}'
+    );
+  });
+
+  it('sem WhatsApp na caixa com o Híbrido (#3748): a mensagem (ou o modelo) chega pela conversa', () => {
+    const aberta = avisoDaSaida(
+      ESTADOS.SEM_WHATSAPP,
+      { hibrido: true, mensagemSai: true },
+      'Carlos',
+      tx
+    );
+    expect(aberta.titulo).toBe(
+      'SAIDA.HIBRIDO_SEM_WHATSAPP_TITULO {"nome":"Carlos"}'
+    );
+    expect(aberta.texto).toBe(
+      'SAIDA.HIBRIDO_SEM_WHATSAPP_TEXTO {"nome":"Carlos"}'
+    );
+    expect(
+      avisoDaSaida(
+        ESTADOS.SEM_WHATSAPP,
+        { hibrido: true, mensagemSai: false, temModelo: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_SEM_WHATSAPP_MODELO {"nome":"Carlos"}');
+    // Fechada e sem modelo: nada chega agora, e o cartão diz isso sem negar o WhatsApp do cliente.
+    expect(
+      avisoDaSaida(
+        ESTADOS.SEM_WHATSAPP,
+        { hibrido: true, mensagemSai: false, temModelo: false },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_SEM_WHATSAPP_SEM_JANELA {"nome":"Carlos"}');
   });
 
   it('sem WhatsApp: confere o número e anota no contato', () => {

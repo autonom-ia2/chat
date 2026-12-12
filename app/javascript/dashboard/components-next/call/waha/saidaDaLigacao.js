@@ -83,6 +83,23 @@ const textoDeJaEmLigacao = (outra, tx) => {
     : tx('SAIDA.JA_CHAMANDO_TEXTO', { atual });
 };
 
+// A quem pedir para reconectar: "Ana", "Ana ou Bia", "Ana, Bia ou Caio"; sem nomes, o administrador.
+const quemPedir = (nomes, tx) => {
+  if (!nomes?.length) return tx('SAIDA.O_ADMINISTRADOR');
+  if (nomes.length === 1) return nomes[0];
+  return `${nomes.slice(0, -1).join(', ')} ${tx('SAIDA.OU')} ${nomes.at(-1)}`;
+};
+
+// Caixa oficial com o Híbrido (#3748) e a janela de 24 horas fechada: a ligação e o texto livre esperam, mas o modelo
+// do WhatsApp sai pela oficial.
+export const soModelo = saida =>
+  Boolean(saida?.hibrido && !saida.mensagemSai && saida.temModelo);
+
+// Caixa oficial com o Híbrido: o cliente escreveu por esta conversa, então a mensagem (ou o modelo) chega a ele mesmo
+// sem o número achado para ligar.
+export const mensagemChega = saida =>
+  Boolean(saida?.hibrido && (saida.mensagemSai || soModelo(saida)));
+
 const avisoDeEstado = (estado, saida, nome, tx) => {
   switch (estado) {
     case ESTADOS.ABRINDO_MICROFONE:
@@ -113,6 +130,19 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         ],
       };
     case ESTADOS.SEM_WHATSAPP:
+      // Caixa oficial com o Híbrido (#3748): o cliente escreve por esta conversa, então ele tem WhatsApp; só a ligação
+      // não achou o número. O texto diz como falar com ele agora: mensagem, modelo ou, sem os dois, nada por enquanto.
+      if (saida?.hibrido) {
+        let texto = 'SAIDA.HIBRIDO_SEM_WHATSAPP_SEM_JANELA';
+        if (saida.mensagemSai) texto = 'SAIDA.HIBRIDO_SEM_WHATSAPP_TEXTO';
+        else if (soModelo(saida)) texto = 'SAIDA.HIBRIDO_SEM_WHATSAPP_MODELO';
+        return {
+          tom: 'ambar',
+          icone: 'i-ph-address-book-bold',
+          titulo: tx('SAIDA.HIBRIDO_SEM_WHATSAPP_TITULO', { nome }),
+          texto: tx(texto, { nome }),
+        };
+      }
       return {
         tom: 'ambar',
         icone: 'i-ph-address-book-bold',
@@ -121,9 +151,11 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
       };
     case ESTADOS.CAIXA_DESCONECTADA:
       // Caixa oficial com o Híbrido (#3748): a ligação espera o QR Code; a mensagem sai pela oficial se a janela de 24
-      // horas está aberta.
+      // horas está aberta; fechada, o modelo sai (se a caixa tem um).
       if (saida.hibrido) {
-        const sufixo = saida.mensagemSai ? '' : '_SEM_JANELA';
+        let sufixo = '_SEM_JANELA';
+        if (saida.mensagemSai) sufixo = '';
+        else if (soModelo(saida)) sufixo = '_MODELO';
         return {
           tom: 'ambar',
           icone: 'i-ph-plugs-bold',
@@ -131,7 +163,7 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
           texto: saida.podeReconectar
             ? tx(`SAIDA.HIBRIDO_DESCONECTADO_ADMIN${sufixo}`)
             : tx(`SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE${sufixo}`, {
-                nomes: saida.quemReconecta || tx('SAIDA.O_ADMINISTRADOR'),
+                nomes: quemPedir(saida.quemReconecta, tx),
               }),
         };
       }
@@ -142,7 +174,7 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         texto: saida.podeReconectar
           ? tx('SAIDA.DESCONECTADA_ADMIN')
           : tx('SAIDA.DESCONECTADA_ATENDENTE', {
-              nomes: saida.quemReconecta || tx('SAIDA.O_ADMINISTRADOR'),
+              nomes: quemPedir(saida.quemReconecta, tx),
             }),
       };
     case ESTADOS.LIMITE:
@@ -173,7 +205,8 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
 };
 
 // A caixa de aviso da ligação feita: { tom, icone, titulo, texto, passos?, rodape? }, null para nenhuma, ou undefined
-// para usar a de quem recebe. `saida` = { podeReconectar, quemReconecta, outra }.
+// para usar a de quem recebe. `saida` = { podeReconectar, quemReconecta (nomes), hibrido,
+// mensagemSai, temModelo, outra }.
 export const avisoDaSaida = (estado, saida, nome, tx) => {
   if (CHAMANDO_O_CLIENTE.includes(estado)) return null;
   if (SEM_RESPOSTA.includes(estado))

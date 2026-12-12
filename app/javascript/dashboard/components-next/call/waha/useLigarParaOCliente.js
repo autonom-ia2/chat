@@ -74,6 +74,8 @@ export const useLigarParaOCliente = ({
   ligacoes,
   aoFecharOAudio,
   aoEntrarNaLigacao,
+  // A caixa tem modelo do WhatsApp para mandar fora da janela de 24 horas (#3748): (inboxId) => boolean.
+  temModelo = () => false,
 }) => {
   const atual = id => ligacoes.ligacoes.find(l => l.id === id);
   const mudar = (id, mudancas) => ligacoes.mudar(id, mudancas);
@@ -116,10 +118,12 @@ export const useLigarParaOCliente = ({
         ...ligacao?.saida,
         podeReconectar: Boolean(corpo.reconnect_via),
         caminho: corpo.reconnect_via || null,
-        quemReconecta: (corpo.ask_names || []).join(', '),
-        // Caixa oficial com o Híbrido (#3748): só a ligação parou; a mensagem sai se a janela de 24 horas está aberta.
+        quemReconecta: corpo.ask_names || [],
+        // Caixa oficial com o Híbrido (#3748): só a ligação parou; a mensagem sai se a janela de 24 horas está aberta,
+        // e o modelo sai pela oficial com ela fechada.
         hibrido: corpo.hybrid === true,
         mensagemSai: corpo.messages_still_go === true,
+        temModelo: temModelo(ligacao?.inboxId),
         // Já em ligação (em outra aba ou aparelho): qual, para "Abrir a ligação".
         outra: corpo.outra || null,
       },
