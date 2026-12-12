@@ -305,7 +305,7 @@ describe('OAuthChannel secret expiry', () => {
     await flushPromises();
 
     expect(wrapper.find('[role="alert"]').text()).toContain(
-      'The Microsoft secret is still missing. Ask Ana Admin.'
+      'The secret from Microsoft is still missing. Ask Ana Admin.'
     );
   });
 

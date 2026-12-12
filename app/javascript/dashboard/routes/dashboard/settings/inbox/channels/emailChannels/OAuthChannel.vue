@@ -113,8 +113,9 @@ const faltaAValidade = computed(
     clientId.value.trim() !== '' &&
     clientSecret.value.trim() !== ''
 );
-const nomeDoProvedor = computed(() =>
-  isMicrosoft.value ? 'Microsoft' : 'Google'
+// "da Microsoft", "do Google": o artigo muda com o provedor.
+const doProvedor = computed(() =>
+  tk(isMicrosoft.value ? 'OF_MICROSOFT' : 'OF_GOOGLE')
 );
 const prazoEmVermelho = computed(
   () => faltaAValidade.value && prazoVisitado.value
@@ -259,7 +260,7 @@ const requestAuthorization = async () => {
           <p class="m-0 font-medium">
             {{
               t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_TITLE', {
-                provedor: nomeDoProvedor,
+                doProvedor,
               })
             }}
           </p>
@@ -450,7 +451,7 @@ const requestAuthorization = async () => {
             {{
               t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_MISSING', {
                 quem: quemAdministra,
-                provedor: nomeDoProvedor,
+                doProvedor,
               })
             }}
           </p>
