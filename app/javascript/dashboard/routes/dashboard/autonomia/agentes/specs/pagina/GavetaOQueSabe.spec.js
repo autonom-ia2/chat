@@ -4,7 +4,7 @@ import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
 import { MAX_ARQUIVO, MAX_FONTES, MAX_FOTO } from '../../utils/pagina';
 import { comFila } from './filaDaPagina';
 
-// T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 MB) ou site,
+// T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 ou 50 MB, conforme o formato) ou site,
 // ler de novo, tirar com confirmação, erro padrão e as perguntas de clientes (FAQ que já existe).
 const store = vi.hoisted(() => ({ dispatch: vi.fn(), state: null }));
 vi.mock('dashboard/composables/store', async () => {
@@ -351,12 +351,12 @@ describe('GavetaOQueSabe', () => {
     await clicar('[data-mandar]');
     expect(no('[data-adicionar]')).not.toBeNull();
 
-    escolherArquivo({ name: 'grande.pdf', size: MAX_ARQUIVO + 1 });
+    escolherArquivo({ name: 'grande.txt', size: MAX_ARQUIVO + 1 });
     await flushPromises();
     expect(no('[data-erro-arquivo]').textContent).toContain('SABE.GRANDE_ATE');
     expect(store.dispatch).not.toHaveBeenCalled();
 
-    // #3540 — Word, PowerPoint e planilha vão até 50 MB; o servidor confere de novo.
+    // #3540 — Word, PowerPoint, planilha e PDF vão até 50 MB; o servidor confere de novo.
     const word = { name: 'manual.DOCX', size: MAX_ARQUIVO + 1 };
     escolherArquivo(word);
     await flushPromises();

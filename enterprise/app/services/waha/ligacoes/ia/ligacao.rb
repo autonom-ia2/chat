@@ -19,17 +19,19 @@ class Waha::Ligacoes::Ia::Ligacao
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
   # O motivo de o GPT-Live ter caído para a Realtime nesta ligação (#3673): conta quantas foram, e por quê.
   QUEDA_DO_LIVE = 'live_caiu_para_realtime'.freeze
+  # A instrução da voz no GPT-Live (#3727), sem conteúdo: de onde veio a do agente (curada ou crua), os tokens de cada
+  # seção e quanto saiu de cada uma para caber (Voz::Orcamento.registro).
+  INSTRUCAO_DA_VOZ = 'instrucao_da_voz'.freeze
   # O agente com instrução de voz atende só no GPT-Live (#3642; na conta sem ele, nem é chamado: LigacoesDoAgente#voz_pronta?):
   # quando o Live não deu, a ligação segue tocando para a equipe, e o motivo fica aqui, para contar como o QUEDA_DO_LIVE.
   SO_NO_LIVE = 'live_nao_deu_tocou_para_a_equipe'.freeze
-  # Quanto da instrução saiu para caber no GPT-Live (#3714), sem conteúdo: os tokens antes e depois e os bytes de cada
-  # parte (Voz::CabeNoLive.caber). Sem a marca, a instrução coube inteira.
-  CORTE_DO_LIVE = 'instrucao_do_live_cortada'.freeze
   # Em toda ligação do GPT-Live (#3714): os tokens da instrução que foi e a contagem da frase de conferência
   # (Agents::OrcamentoDeContexto::CONFERENCIA, 10 com o contador certo). A produção confere por SELECT, sem console.
   MEDIDA_DO_LIVE = 'instrucao_do_live'.freeze
 
   Chegada = Data.define(:itens, :quantas, :ultima_em)
+  # As mensagens novas, ainda sem ler, e o que delas vai ser aberto agora ("uma foto"; nil sem nada a abrir, #3711).
+  Novas = Data.define(:mensagens, :a_abrir)
 
   attr_reader :call, :agent, :chave
 
@@ -92,15 +94,18 @@ class Waha::Ligacoes::Ia::Ligacao
       apoio: Autonomia::Agents::Voz::Instrucao.do_apoio(partes) }
   end
 
-  # A da voz tem teto (#3673): o que não cabe sai dela e fica só com o backend, que recebe a instrução inteira.
+  # A da voz tem teto (#3673), e é montada por orçamento (#3727): o que não cabe sai dela e fica só com o backend, que
+  # recebe a instrução inteira. O registro vai ao meta da call em toda ligação, coubesse ou não.
   def instrucao_do_live(partes)
-    instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+    instrucao, registro = Autonomia::Agents::Voz::Orcamento.caber(partes) do |cabem|
       Autonomia::Agents::Voz::Instrucao.do_live(Autonomia::Agents::Voz::Instrucao.juntar(cabem), @sotaque)
     end
-    medida = { 'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(instrucao),
-               'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
-    @call.merge_meta!({ MEDIDA_DO_LIVE => medida, CORTE_DO_LIVE => corte }.compact)
-    Rails.logger.info("[voz] instrução do Live cortada call=#{@call.id} #{corte}") if corte
+    medida = { 'tokens' => registro.dig('tokens', 'total'), 'conferencia' => Autonomia::Agents::OrcamentoDeContexto.conferencia }
+    # Em sombra (#3729): se havia versão de voz preparada para a instrução de agora. A ligação ainda não a usa.
+    registro = registro.merge('preparada' => Autonomia::Agents::Voz::Preparo.na_ligacao(@agent)).compact
+    @call.merge_meta!(MEDIDA_DO_LIVE => medida, INSTRUCAO_DA_VOZ => registro)
+    Rails.logger.info("[voz] instrução do Live call=#{@call.id} origem=#{registro['origem']} cabe=#{registro['cabe']} " \
+                      "cabe_no_live=#{registro['cabe_no_live']} tokens=#{registro['tokens']} cortes=#{registro['cortes']}")
     instrucao
   end
 
@@ -149,16 +154,34 @@ class Waha::Ligacoes::Ia::Ligacao
                                              lado: lado, texto: texto, t: segundos)
   end
 
-  # As mensagens que o cliente mandou desde a última olhada: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e
-  # quando chegou a última (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). Uma
-  # consulta pelo índice da conversa; a leitura de mídia que faltar acontece aqui, fora do laço.
+  # As mensagens que o cliente mandou desde a última olhada, ainda sem ler: uma consulta pelo índice da conversa. Junto,
+  # o que delas vai ser aberto agora (Voz::ChegouNaLigacao.a_abrir): a Ponte avisa a voz antes da leitura, que pode
+  # levar até ~20 s (#3711).
   def mensagens_novas
     novas = @call.conversation.messages.incoming.where(private: false).where('messages.id > ?', @vista.to_i)
                  .includes(:attachments).reorder(:id).limit(MENSAGENS_POR_VEZ).to_a
-    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if novas.empty?
+    return Novas.new(mensagens: [], a_abrir: nil) if novas.empty?
 
     @vista = novas.last.id
-    Chegada.new(itens: novas.flat_map { |mensagem| itens_da(mensagem) }, quantas: novas.size, ultima_em: novas.last.created_at)
+    Novas.new(mensagens: novas, a_abrir: a_abrir(novas))
+  end
+
+  # Sem saber o que abrir, a ponte só não avisa antes: as mensagens seguem para a leitura, que já passou do @vista.
+  def a_abrir(novas)
+    Autonomia::Agents::Voz::ChegouNaLigacao.a_abrir(novas, agent: @agent, live: live?)
+  rescue StandardError => e
+    Rails.logger.warn("[voz] não soube o que abrir call=#{@call.id} #{e.class}")
+    nil
+  end
+
+  # A leitura das mensagens novas: os itens da Realtime (Voz::ChegouNaLigacao), quantas eram e quando chegou a última
+  # (#3642 M2: a ponte espera a sequência de fotos acabar para a voz comentar uma vez só). A leitura de mídia que faltar
+  # acontece aqui, fora do laço.
+  def ler(novas)
+    mensagens = novas.mensagens
+    return Chegada.new(itens: [], quantas: 0, ultima_em: nil) if mensagens.empty?
+
+    Chegada.new(itens: mensagens.flat_map { |mensagem| itens_da(mensagem) }, quantas: mensagens.size, ultima_em: mensagens.last.created_at)
   end
 
   # O que a agente mandou por escrito nesta ligação chegou, foi visto ou ficou para trás (#3642 M2, Voz::EntregaNaLigacao).
@@ -167,12 +190,14 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # A mensagem que não deu para ler (o arquivo sumiu, o banco falhou) fica de fora, no log: as outras seguem, e o texto
-  # a responde depois da ligação.
+  # a responde depois da ligação. A que trazia anexo vira o aviso de que não abriu (#3711): a voz já disse que chegou e
+  # que ia ver, e assim pede o dado falado em vez de ficar sem resposta.
   def itens_da(mensagem)
     Autonomia::Agents::Voz::ChegouNaLigacao.itens(mensagem, agent: @agent, live: live?)
   rescue StandardError => e
     Rails.logger.warn("[voz] mensagem não chegou à ligação call=#{@call.id} message=#{mensagem.id} #{e.class}")
-    []
+    nao_abriu = Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura]
+    mensagem.attachments.any? ? [Autonomia::Agents::Voz::ChegouNaLigacao.sistema(nao_abriu)] : []
   end
 
   # A ligação terminou bem (a agente se despediu ou o cliente desligou): o turno de depois manda por escrito o combinado e

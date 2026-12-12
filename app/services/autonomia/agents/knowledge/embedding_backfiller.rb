@@ -30,7 +30,7 @@ module Autonomia
           scoped = account_scope
           Preview.new(
             accounts: scoped.count,
-            pending: KnowledgeEntry.where(account_id: scoped.select(:id), embedding_large: nil).count
+            pending: KnowledgeEntry.ready.where(account_id: scoped.select(:id), embedding_large: nil).count
           )
         end
 
@@ -67,7 +67,8 @@ module Autonomia
         end
 
         def pending_entries(account)
-          KnowledgeEntry.where(account_id: account.id, embedding_large: nil)
+          # #3540 — só o servido: o trecho `pending` é de uma leitura em curso (ou interrompida) e pode sair no fim dela.
+          KnowledgeEntry.ready.where(account_id: account.id, embedding_large: nil)
         end
 
         def embed_batch(service, batch, result)

@@ -2,7 +2,7 @@ module Autonomia
   module Agents
     module Knowledge
       # Orquestrador síncrono da ingestão de UMA fonte (rodado dentro do ProcessJob):
-      # extrai texto -> chunka -> embeda em lote -> substitui o conhecimento antigo da fonte por
+      # extrai texto -> chunka -> embeda e grava em lotes (`pending`) -> troca o conhecimento antigo da fonte pelos
       # KnowledgeEntry novos (content + embedding + chunk_index, status: ready). Retorna a contagem
       # de chunks gravados; qualquer erro sobe p/ o job marcar a fonte como `failed`.
       class Ingestor
@@ -13,15 +13,27 @@ module Autonomia
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
 
-        # #3540 — o máximo de trechos de um material (vetores na memória do worker e embedding pago por trecho), agora que o
-        # PDF lê até 1000 páginas. No text-embedding-3-small (produção), 6 mil vetores são ~75 MB no pior caso. Zero
-        # regressão: o que vem até a página MAX_PAGINAS_DE_ANTES (o teto de páginas de antes) nunca sai, mesmo passando de 6
-        # mil (medido no M4: a tabela de 300 páginas com 20 fileiras por página dá 6.300 trechos; com 40, 12.600). O teto
-        # corta só o que passa disso, e o cartão das páginas de fora avisa quando o texto de alguma página saiu. Só onde há o
-        # teto de páginas (Fase 2, fora da Lia), como ele.
-        MAX_TRECHOS = 6_000
+        # #3540 — o máximo de trechos de um material. Com a gravação em lotes (LOTE), os vetores não ficam mais todos na memória,
+        # e o teto passou de 6 mil para 50 mil (PR 3): uma tabela de 1000 páginas com 40 fileiras por página (o PDF mais denso
+        # que o teto de páginas deixa ler) dá 42 mil trechos, e entra inteira. Medido no M4 nessa tabela: 440 MB de pico em
+        # lotes, contra 970 MB guardando os vetores (o que o teto de 6 mil evitava). O teto fica pelo banco e pelo embedding
+        # pago por trecho: cada trecho ocupa ~9 KB na tabela (50 mil, ~450 MB) e o pior caso custa ~US$ 0,50 no
+        # text-embedding-3-small. Zero regressão: o que vem até a página MAX_PAGINAS_DE_ANTES (o teto de páginas de antes)
+        # nunca sai. O teto corta só o que passa disso, e o cartão das páginas de fora avisa quando o texto de alguma página
+        # saiu. Só onde há o teto de páginas (Fase 2, fora da Lia), como ele.
+        MAX_TRECHOS = 50_000
         MAX_PAGINAS_DE_ANTES = 300
         ITEM = 'item'.freeze
+        # #3540 (PR 3) — a leitura é gravada em lotes: cada lote é embedado e gravado `pending` (fora da busca, que só lê
+        # `ready`), e os vetores dele saem da memória antes do próximo. Antes, os vetores do material inteiro ficavam na
+        # memória até o fim (~12 KB por trecho no text-embedding-3-small). No fim, numa transação curta, a geração anterior
+        # sai e a nova vira `ready`, de uma vez. A falha no meio apaga os pendentes desta leitura, e a geração anterior fica
+        # como estava, como antes. 480 são 5 chamadas cheias da API (EmbeddingService::EMBED_BATCH_SIZE, 96).
+        LOTE = 480
+        # A execução dona do trecho pendente, no metadata, até a promoção: duas leituras da mesma fonte (a releitura pedida no
+        # meio de outra, ou o mesmo job entregue duas vezes, com o mesmo token) gravam pendentes ao mesmo tempo, e cada uma só
+        # promove ou apaga os seus.
+        LEITURA = 'leitura'.freeze
 
         def initialize(source:, token:)
           @source = source
@@ -31,6 +43,7 @@ module Autonomia
           # Resolve o modelo/coluna UMA vez por ingestão: embed e write usam o MESMO modelo, mesmo se a
           # config global virar no meio (coerência dimensão↔coluna). Backfill pode injetar override aqui.
           @model = Config.active_embedding_model
+          @leitura = SecureRandom.hex(8)
         end
 
         def perform
@@ -42,7 +55,7 @@ module Autonomia
           # devolvendo a metadata determinística por chunk (heading/material_type/keywords/char_span).
           entries = trechos_que_cabem(trechos(text))
           # DATA-LOSS GUARD: extração vazia (PDF escaneado, página em branco, só espaços, tudo abaixo
-          # do MIN_CHUNK) NÃO pode virar replace_knowledge([],[]) — isso apagaria o conhecimento bom
+          # do MIN_CHUNK) NÃO pode trocar a geração por nada — isso apagaria o conhecimento bom
           # anterior num re-sync ruim/transitório. Levanta ANTES de qualquer delete → o job marca a
           # fonte como `failed` e os KnowledgeEntry antigos ficam INTACTOS.
           raise EmptyExtraction, vazio if entries.empty?
@@ -51,13 +64,7 @@ module Autonomia
           # chunk. Best-effort: nunca derruba a ingestão (degrada p/ vazio).
           @doc_classification = DocumentClassifier.new(source: @source, text: text).classify
 
-          contents = entries.pluck(:text)
-          vectors = Autonomia::Agents::EmbeddingService.new(account: @account, model: @model).embed_batch(contents)
-          raise EmptyExtraction, 'empty_embeddings' if vectors.none?(&:present?)
-
-          # #1431 (PR 1b) — o vetor vazio é pulado no replace_knowledge sem renumerar: o chunk_index fica o índice da
-          # lista, que é para onde aponta o `trecho_da_secao` do trecho de item.
-          replace_knowledge(entries, vectors)
+          gravar_em_lotes(entries)
         end
 
         private
@@ -171,29 +178,67 @@ module Autonomia
           nil
         end
 
-        # Apaga os entries antigos da fonte e cria os novos numa transação (re-sync idempotente).
-        # Token-guard (padrão Fase C): trava a row da fonte e SÓ substitui se o sync_token desta
-        # execução ainda for o ativo E a fonte ainda estiver processing — senão `Superseded` (no-op),
-        # evitando que um job velho apague o conhecimento de uma ingestão nova (race de resync).
-        # Descarta pares cujo vetor veio vazio. Cria via model (não insert_all) p/ o cast de vetor da
-        # gem `neighbor`. Retorna a contagem gravada.
-        def replace_knowledge(entries, vectors)
-          count = 0
+        # #1431 (PR 1b) — o vetor vazio é pulado sem renumerar: o chunk_index fica o índice da lista, que é para onde aponta o
+        # `trecho_da_secao` do trecho de item. Antes de cada lote, a leitura confere que ainda é a vigente: a superada para
+        # ali, sem pagar o embedding do resto. Extração com todos os vetores vazios não troca nada (EmptyExtraction).
+        def gravar_em_lotes(entries)
+          embedder = Autonomia::Agents::EmbeddingService.new(account: @account, model: @model)
+          @gravados = 0
+          algum_vetor = false
+          entries.each_slice(LOTE).with_index do |lote, numero|
+            raise Superseded unless vigente?
+
+            vectors = embedder.embed_batch(lote.pluck(:text))
+            algum_vetor ||= vectors.any?(&:present?)
+            gravar_lote(lote, vectors, numero * LOTE)
+          end
+          raise EmptyExtraction, 'empty_embeddings' unless algum_vetor
+
+          promover
+        ensure
+          pendentes.delete_all unless @promovida
+        end
+
+        def vigente?
+          Source.exists?(id: @source.id, sync_token: @token, status: Source.statuses[:processing])
+        end
+
+        def gravar_lote(lote, vectors, inicio)
+          KnowledgeEntry.transaction do
+            lote.each_with_index do |entry, posicao|
+              vector = vectors[posicao]
+              next if vector.blank?
+
+              create_entry(entry, vector, inicio + posicao)
+              # O "N trechos" do material (chunk_count) conta o material, não os trechos de item (só para a busca).
+              @gravados += 1 unless entry.dig(:metadata, :material_type) == ITEM
+            end
+          end
+        end
+
+        # Troca a geração (re-sync idempotente). Token-guard (padrão Fase C): trava a row da fonte e SÓ troca se o sync_token
+        # desta execução ainda for o ativo E a fonte ainda estiver processing — senão `Superseded` (no-op), evitando que um
+        # job velho apague o conhecimento de uma ingestão nova (race de resync). Sai tudo da fonte que não é pendente desta
+        # leitura: a geração anterior e o pendente de uma leitura superada (ou interrompida no meio, num deploy). Retorna a
+        # contagem gravada.
+        def promover
           KnowledgeEntry.transaction do
             @source.lock!
             raise Superseded unless @source.sync_token == @token && @source.processing?
 
-            KnowledgeEntry.where(source_id: @source.id).delete_all
-            entries.each_with_index do |entry, index|
-              vector = vectors[index]
-              next if vector.blank?
-
-              create_entry(entry, vector, index)
-              # O "N trechos" do material (chunk_count) conta o material, não os trechos de item (só para a busca).
-              count += 1 unless entry.dig(:metadata, :material_type) == 'item'
-            end
+            KnowledgeEntry.where(source_id: @source.id)
+                          .where("status <> ? OR metadata->>'#{LEITURA}' IS DISTINCT FROM ?", KnowledgeEntry.statuses[:pending], @leitura)
+                          .delete_all
+            # update_all: troca só o status e tira a marca da leitura, sem validação a rodar.
+            pendentes.update_all(["status = ?, metadata = metadata - '#{LEITURA}', updated_at = ?", # rubocop:disable Rails/SkipsModelValidations
+                                  KnowledgeEntry.statuses[:ready], Time.current])
           end
-          count
+          @promovida = true
+          @gravados
+        end
+
+        def pendentes
+          KnowledgeEntry.pending.where(source_id: @source.id).where("metadata->>'#{LEITURA}' = ?", @leitura)
         end
 
         # B1 + B2 combinados. COLUNA do modelo ativo (B1): 3-small -> :embedding (a gem neighbor casta o
@@ -204,8 +249,8 @@ module Autonomia
         def create_entry(entry, vector, index)
           record = KnowledgeEntry.create!(
             autonomia_agent_id: @agent.id, account_id: @account.id, source_id: @source.id,
-            content: entry[:text], chunk_index: index, status: :ready,
-            metadata: metadata_for(entry, index),
+            content: entry[:text], chunk_index: index, status: :pending,
+            metadata: metadata_for(entry, index).merge(LEITURA => @leitura),
             **small_embedding_attr(vector)
           )
           write_large_embedding!(record, vector) if large_embedding?

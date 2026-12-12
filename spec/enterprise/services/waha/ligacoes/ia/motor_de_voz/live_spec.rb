@@ -333,14 +333,14 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   end
 
   it 'o texto longo do WhatsApp vai em partes, uma por acréscimo, sem perder nada' do
-    longo = (['palavra'] * 400).join(' ')
+    longo = (['palavra'] * 900).join(' ')
 
     voz.chegou([{ type: 'message', role: 'system', content: [{ type: 'input_text', text: longo }] }])
 
     expect(tipos_enviados.uniq).to eq(%w[session.thinking.append])
     expect(conexao.enviadas.size).to be > 1
-    expect(conexao.enviadas.pluck(:content)).to all(satisfy { |parte| parte.size <= Autonomia::Agents::Voz::SessaoLive::MAX_DO_ACRESCIMO })
-    expect(conexao.enviadas.pluck(:content).join(' ').scan('palavra').size).to eq(400)
+    expect(conexao.enviadas.pluck(:content)).to all(satisfy { |parte| Autonomia::Agents::OrcamentoDeContexto.tokens(parte) <= 500 })
+    expect(conexao.enviadas.pluck(:content).join(' ').scan('palavra').size).to eq(900)
   end
 
   # #3673 — enquanto a saudação gravada é buscada, a conexão é lida (o Live manda um pedaço a cada 100 ms; aqui, a

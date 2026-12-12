@@ -50,6 +50,8 @@ class Autonomia::Insurance::Connection < ApplicationRecord
   # isso o healthcheck tem uma rede de segurança para eles. A tela conhece a mesma lista
   # (`insuranceContract.js`), e `insuranceStates.spec.js` falha se as duas divergirem.
   TRANSIENT_STATUSES = %w[provisioning authenticating discovering].freeze
+  # A marca, em `metadata`, de que a equipe já recebeu o e-mail desta queda (#3736). Ver `Connections::AvisoAoSuporte`.
+  SUPORTE_AVISADO = 'suporte_avisado'.freeze
 
   belongs_to :account
 
@@ -151,8 +153,23 @@ class Autonomia::Insurance::Connection < ApplicationRecord
       layers: layers,
       insurers_pending_auth: insurers_pending_auth,
       fora_desde: fora_desde,
-      recusas_seguidas: recusas_seguidas
+      recusas_seguidas: recusas_seguidas,
+      equipe_avisada: equipe_avisada?
     }
+  end
+
+  # A equipe recebeu o e-mail DESTA queda, e a causa de agora continua sendo nossa (#3736). É o que deixa a tela
+  # trocar "Pedir ajuda ao suporte" por "A equipe já sabe e está consertando". Se, na mesma queda, a causa passar
+  # a ser da corretora (senha recusada), volta a ser falso: o que a tela pede então é a ação dela.
+  def equipe_avisada?
+    fora_desde.present? && suporte_avisado.to_h['fora_desde'] == fora_desde &&
+      last_failure.is_a?(Hash) && last_failure['actor'] == ::Autonomia::Insurance::Connections::AvisoAoSuporte::NOSSA
+  end
+
+  # A marca do último aviso mandado à equipe: `fora_desde` da queda, `causa` e `avisado_em`.
+  def suporte_avisado
+    aviso = metadata.to_h[SUPORTE_AVISADO]
+    aviso.is_a?(Hash) ? aviso : nil
   end
 
   # Desde quando a conexão está fora, isto é, sem servir às ferramentas por uma falha (#3703, S3). Gravado

@@ -25,6 +25,29 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     expect(bloco).to include('Nunca prometa ligar de volta')
   end
 
+  describe '.partes (#3713)' do
+    let(:account) { conta_da_fase2 }
+    let(:conversation) { create(:conversation, account: account, contact: create(:contact, account: account, name: 'Carla')) }
+    let(:bia) { criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false }) }
+    let(:pedido) { linha_da_memoria(id: 9, rotulo: 'Pedido encerrado', valor: 'Higienização de 2 splits, R$ 360 no total') }
+
+    before { memoria_do_crm(leitura_da_memoria(antes: [pedido])) }
+
+    # #3727 — a memória vai em peças, da menos recente (o que o cliente contou antes desta conversa) ao estado dela.
+    it 'a memória do CRM vai na memória, para a voz e para o backend, e sai peça por peça no orçamento do Live' do
+      partes = described_class.partes(agent: bia, conversation: conversation)
+
+      expect(partes[:memoria].first).to include('O QUE O CLIENTE JÁ CONTOU ANTES DESTA CONVERSA', 'R$ 360 no total')
+      expect(partes[:memoria].last).to include('ESTADO DESTA CONVERSA')
+      expect(described_class.do_apoio(partes)).to include('R$ 360 no total')
+
+      cortadas = partes.merge(mensagens: [])
+      expect(Autonomia::Agents::Voz::Orcamento.cortar!(cortadas, 1)).to be_truthy
+      expect(described_class.juntar(cortadas)).not_to include('R$ 360')
+      expect(described_class.juntar(cortadas)).to include(Autonomia::Agents::Voz::Orcamento::AVISO, 'ESTADO DESTA CONVERSA')
+    end
+  end
+
   # #3642 PR 0 — o contratado (e a Lia, quando voltar a ter ligação) atende com a instrução do modelo e, depois do jeito de falar ao telefone,
   # o que vale na ligação sobre ela: sem cotar nem emitir, o pedido coletado e a cotação pelo WhatsApp, com a equipe.
   describe 'a instrução mantida na ligação' do
@@ -126,10 +149,10 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     it 'no GPT-Live, o corte da base não a tira', :aggregate_failures do
       sem_voz_md
       partes = described_class.partes(agent: contratado('seguro_viagem_universal'), conversation: conversation)
-      instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) { |cabem| described_class.juntar(cabem) }
+      instrucao, registro = Autonomia::Agents::Voz::Orcamento.caber(partes) { |cabem| described_class.juntar(cabem) }
 
-      expect(corte['bytes_que_sairam']).to include('bloco')
-      expect(Autonomia::Agents::Voz::CabeNoLive.tokens(instrucao)).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
+      expect(registro['cortes']['instrucao']).to be > 0
+      expect(Autonomia::Agents::Voz::Orcamento.tokens(instrucao)).to be <= Autonomia::Agents::Voz::Orcamento::TETO
       expect(instrucao).to end_with("#{bloco}\n\n#{mantida}")
     end
 
@@ -159,11 +182,11 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
           end
 
           it 'no GPT-Live, o voz.md cabe sem corte' do
-            _instrucao, corte = Autonomia::Agents::Voz::CabeNoLive.caber(partes) do |cabem|
+            _instrucao, registro = Autonomia::Agents::Voz::Orcamento.caber(partes) do |cabem|
               described_class.do_live(described_class.juntar(cabem), Autonomia::Agents::Voz::Sotaque.para(agente))
             end
 
-            expect(corte).to be_nil
+            expect(registro).to include('origem' => 'curada', 'cabe' => true, 'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
           end
 
           it 'o backend recebe a instrução do WhatsApp inteira e o adendo no fim, sem o voz.md', :aggregate_failures do

@@ -2,7 +2,7 @@
 # e vem desligado: sem a chave gravada, a equipe liga quantas vezes precisar. Conta só as ligações feitas pelo painel
 # (as que o cliente faz nunca entram), do dia, no fuso da caixa (o do horário de atendimento). O motor não tem limite (decisão do Rodrigo).
 class Waha::Ligacoes::Limite
-  # Gravada em `additional_attributes` do canal, ao lado da chave de ligações (Waha::Ligacoes::Caixa::CHAVE).
+  # Gravada ao lado da chave de ligações (Waha::Ligacoes::Caixa.atributos).
   CHAVE = 'c2y_calls_limite_por_dia'.freeze
   MINIMO = 1
   MAXIMO = 999
@@ -15,7 +15,7 @@ class Waha::Ligacoes::Limite
 
   # Ligações por dia, ou nil quando a empresa não ligou o limite.
   def por_dia
-    valor = @inbox.channel.additional_attributes.to_h[CHAVE]
+    valor = Waha::Ligacoes::Caixa.atributos(@inbox)[CHAVE]
     valor.is_a?(Integer) && valor.between?(MINIMO, MAXIMO) ? valor : nil
   end
 
@@ -53,10 +53,9 @@ class Waha::Ligacoes::Limite
 
   # nil desliga; um número entre MINIMO e MAXIMO liga com esse valor.
   def mudar!(valor)
-    canal = @inbox.channel
-    atributos = canal.additional_attributes.to_h
-    atributos = valor.nil? ? atributos.except(CHAVE) : atributos.merge(CHAVE => valor.to_i.clamp(MINIMO, MAXIMO))
-    canal.update!(additional_attributes: atributos)
+    Waha::Ligacoes::Caixa.gravar!(@inbox) do |atributos|
+      valor.nil? ? atributos.except(CHAVE) : atributos.merge(CHAVE => valor.to_i.clamp(MINIMO, MAXIMO))
+    end
   end
 
   private

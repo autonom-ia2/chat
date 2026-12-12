@@ -36,7 +36,7 @@ class Waha::Ligacoes::Espera
   end
 
   def disponivel?
-    Waha::EngineCapabilities.hold_calls?(Waha::EngineCapabilities.engine_for(@call.inbox.channel.webhook_url))
+    Waha::EngineCapabilities.hold_calls?(Waha::Ligacoes::Caixa.motor(@call.inbox))
   end
 
   def segurar
