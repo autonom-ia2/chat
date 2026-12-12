@@ -330,6 +330,14 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.get('[data-recado-suporte-copiado]').text()).toBe(
       'INSURANCE.AGENTE_CRIAR.GAVETA.RECADO.COPIADO'
     );
+    // Continuar escrevendo leva ao primeiro campo que se escreve, não ao recado (só leitura).
+    await wrapper.get('[data-x]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-continuar-escrevendo]').trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-primeiro-campo]').element
+    );
     abrir.mockRestore();
     wrapper.unmount();
   });
@@ -349,6 +357,14 @@ describe('Agente de Cotação: sem agente', () => {
 
     await wrapper.get('[data-continuar-escrevendo]').trigger('click');
     await flushPromises();
+    expect(wrapper.find('[data-criar-falhou]').exists()).toBe(true);
+
+    // Criar com a pergunta aberta: ela sai, e a nova falha aparece.
+    await wrapper.get('[data-x]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-criar-enviar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-sair-sem-criar]').exists()).toBe(false);
     expect(wrapper.find('[data-criar-falhou]').exists()).toBe(true);
     wrapper.unmount();
   });

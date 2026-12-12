@@ -77,12 +77,15 @@ const fechar = () => {
   if (salvando.value) return;
   criando.value = false;
 };
-// Continuar escrevendo: a pergunta sai e o foco volta ao primeiro campo, para o teclado e o leitor de tela seguirem dali.
+// Continuar escrevendo: a pergunta sai e o foco volta ao primeiro campo que se escreve (o recado do suporte é só de
+// leitura), para o teclado e o leitor de tela seguirem dali.
 const conteudo = ref(null);
 const continuar = async () => {
   perguntandoSair.value = false;
   await nextTick();
-  conteudo.value?.querySelector('input, textarea')?.focus();
+  conteudo.value
+    ?.querySelector('input:not([readonly]), textarea:not([readonly])')
+    ?.focus();
 };
 
 // Criado: a aba passa a mostrar o agente, com o aviso de pronto no alto (AvisoDaCriacao, que leva o foco) e o próximo
@@ -92,6 +95,8 @@ const continuar = async () => {
 const criar = async campos => {
   if (salvando.value) return;
   salvando.value = true;
+  // Criar com a pergunta de sair aberta é escolher continuar: ela sai, para o resultado aparecer.
+  perguntandoSair.value = false;
   erro.value = null;
   falhou.value = null;
   try {
