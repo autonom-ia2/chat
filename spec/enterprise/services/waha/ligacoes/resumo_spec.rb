@@ -157,12 +157,13 @@ describe Waha::Ligacoes::Resumo do
 
       it 'no mesmo segundo, a ordem sai da fração: quem falou primeiro vem primeiro' do
         allow(transcricao).to receive(:transcribe_segments) do |caminho|
-          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?', 1.67) : trecho_em_zero('Oi! Tudo bem?', 3.05)
+          # O cliente aos 3,05 s da gravação (1,39 s no áudio cortado) e o atendente aos 3,33 s.
+          caminho.end_with?('cliente.ogg') ? trecho_em_zero('Alô, quem fala?', 1.39) : trecho_em_zero('Oi! Tudo bem?', 3.33)
         end
 
         described_class.new(call).perform
 
-        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['atendente', 3], ['cliente', 3]])
+        expect(call.reload.meta['falas'].pluck('lado', 't')).to eq([['cliente', 3], ['atendente', 3]])
       end
 
       it 'sem o tempo das palavras, o trecho começa onde o som do lado começa' do
