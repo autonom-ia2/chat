@@ -27,7 +27,7 @@ const soPodeVer = useSoPodeVerOCanal();
       class="grid shrink-0 rounded-lg size-9 place-items-center bg-n-alpha-2 text-n-slate-11"
       aria-hidden="true"
     >
-      <span class="i-lucide-sliders-horizontal size-4" />
+      <span class="i-lucide-info size-4" />
     </span>
     <span class="flex flex-col flex-1 min-w-0">
       <span class="text-sm font-semibold text-n-slate-12">

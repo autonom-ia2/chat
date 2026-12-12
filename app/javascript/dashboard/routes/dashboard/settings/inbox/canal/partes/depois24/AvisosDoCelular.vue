@@ -12,6 +12,7 @@ import {
   limitDate,
   limitDateTime,
 } from '../../../settingsPage/whatsappHybridState';
+import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   estado: { type: Object, required: true },
@@ -23,6 +24,9 @@ const props = defineProps({
 });
 
 const { t, locale } = useI18n();
+// Quem só vê (#3791) não apaga canal: o aviso diz a quem pedir, sem o botão que leva à lista.
+const soPodeVer = useSoPodeVerOCanal();
+const quemMuda = useQuemMudaOCanal();
 const { currentAccount } = useAccount();
 const opcoesDeData = computed(() => ({
   locale: locale.value,
@@ -62,9 +66,13 @@ const outrosCanais = computed(() =>
     tom="ambar"
     icone="i-lucide-copy"
     :titulo="t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO', { nomes: outrosCanais })"
-    :texto="t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO')"
+    :texto="
+      soPodeVer
+        ? t('CANAL_24H.SO_VER.MESMO_NUMERO', { nomes: quemMuda })
+        : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO')
+    "
   >
-    <template #acoes>
+    <template v-if="!soPodeVer" #acoes>
       <BotaoDaJornada
         secundario
         :rotulo="t('CANAL_24H.AVISO.MESMO_NUMERO_BOTAO')"

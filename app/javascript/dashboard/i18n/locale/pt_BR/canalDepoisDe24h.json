@@ -60,7 +60,7 @@
       "DESISTIR": "Desistir por agora"
     },
     "OUTRO_NUMERO": {
-      "TITULO": "Esse celular é de outro número",
+      "TITULO": "O celular conectado é de outro número",
       "TEXTO": "Esse celular é de outro número, e este canal é do {numero}. Estamos tirando ele daqui e preparando um QR Code novo.",
       "BOTAO": "Ler com o celular certo",
       "PRONTO": "Já tiramos ele daqui. Toque abaixo e leia o QR Code com o celular do {numero}.",
@@ -68,11 +68,11 @@
     },
     "CAIU": {
       "TITULO": "O celular desconectou",
-      "TEXTO": "O WhatsApp oficial continua normal. Até você conectar o celular de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada.",
+      "TEXTO": "O WhatsApp oficial continua normal. Até o celular ser conectado de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada.",
       "BOTAO": "Conectar de novo",
       "CAUSA": "Costuma acontecer quando alguém tira a conexão em Aparelhos conectados, no celular, ou quando o WhatsApp Business fica 14 dias sem ser aberto nele.",
       "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa.",
-      "LIGACOES": "As ligações pelo painel também ficam paradas até você conectar de novo. Enquanto isso, as ligações dos clientes tocam só no celular da empresa.",
+      "LIGACOES": "As ligações pelo painel também ficam paradas até o celular ser conectado de novo. Enquanto isso, as ligações dos clientes tocam só no celular da empresa.",
       "PORQUE": "Por que isso aconteceu?",
       "CARTAO": "A resposta pelo celular parou",
       "LEVA": "Leva 1 minuto, com o celular na mão."
@@ -173,12 +173,13 @@
       "MOTIVO": {
         "FORA_DO_AR": "o celular que responde depois de 24 horas está fora do ar do lado de vocês há mais de 10 minutos",
         "SEM_BUSINESS": "o número não está no WhatsApp Business de nenhum celular",
-        "PREPARANDO": "a conexão do celular está em preparo há muito tempo"
+        "PREPARANDO": "a conexão do celular está em preparo há muito tempo",
+        "SO_VER": "quem só vê o canal precisa de quem cuida do celular que responde depois de 24 horas, e não achou um administrador para pedir"
       }
     },
     "TOPO": {
       "CAIU_TITULO": "O celular que responde depois de 24 horas desconectou",
-      "CAIU_TEXTO": "O WhatsApp oficial continua normal. Até você conectar o celular de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada. Leva 1 minuto.",
+      "CAIU_TEXTO": "O WhatsApp oficial continua normal. Até o celular ser conectado de novo, quem escreveu há mais de 24 horas só pode receber mensagem aprovada. Leva 1 minuto.",
       "CAIU_BOTAO": "Conectar de novo",
       "OUTRO_TITULO": "O celular conectado para depois de 24 horas é de outro número",
       "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Quem escreveu há mais de 24 horas só recebe mensagem aprovada até o celular certo ler o QR Code.",
@@ -195,7 +196,8 @@
       "PAUSADO_TITULO": "O celular está pausado aqui",
       "PAUSADO_TEXTO": "Nada sai por ele. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
       "PAUSADO_TEXTO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
-      "COMO_ESTA": "Como está a resposta pelo celular"
+      "COMO_ESTA": "Como está a resposta pelo celular",
+      "AJUSTAR_RESUMO_TODAS": "Todas as mensagens · até {ritmo} por minuto"
     },
     "SO_VER": {
       "QUEM_CUIDA": "quem cuida da conta na sua empresa",
@@ -203,10 +205,22 @@
       "CONECTAR_DE_NOVO": "Para conectar de novo, peça a {nomes}. Leva 1 minuto, com o celular na mão.",
       "PREPARANDO": "O QR Code aparece para quem está conectando, quando ficar pronto.",
       "QR_TITULO": "O celular deste número está sendo conectado",
-      "QR_TEXTO": "O QR Code aparece só para quem está conectando. Enquanto isso, o WhatsApp oficial continua normal.",
+      "QR_TEXTO": "O QR Code aparece só para quem está conectando.",
       "OUTRO_NUMERO": "Este canal é do {numero}. Peça a {nomes} para ler o QR Code com o celular certo.",
       "OUTRO_NUMERO_SEM_NUMERO": "Peça a {nomes} para ler o QR Code com o celular deste número.",
-      "FALTA_ACEITE": "O celular está conectado, mas ainda não responde ninguém. Peça a {nomes} para confirmar o aviso e começar."
+      "FALTA_ACEITE": "Para começar, peça a {nomes}: falta confirmar e tocar em Começar a responder.",
+      "CONECTAR_TITULO": "O celular deste número ainda não está conectado",
+      "CONECTAR_TEXTO": "Com ele conectado, a equipe responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem aprovada.",
+      "QR_DEPOIS": "Quando terminar, esta tela muda sozinha. Enquanto isso, o WhatsApp oficial continua normal.",
+      "QR_VENCEU_TITULO": "O celular ainda não foi conectado",
+      "QR_VENCEU": "O QR Code venceu sem ser lido. Para conectar, peça a {nomes}.",
+      "FALTA_ACEITE_TEXTO": "O celular está conectado, mas ainda não responde ninguém.",
+      "DESLIGADO": "O celular continua conectado. Para voltar a responder por ele, peça a {nomes}: não precisa ler QR Code.",
+      "PAUSADO": "Nada sai por ele. Para voltar, peça a {nomes}: não precisa ler QR Code.",
+      "PAUSADO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, peça a {nomes}: não precisa ler QR Code.",
+      "MESMO_NUMERO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, peça a {nomes} para apagá-lo.",
+      "VOLTAR_A_TOCAR": "Para as ligações voltarem a tocar aqui, peça a {nomes}.",
+      "LIBERAR_LIGACOES": "Para pedir a liberação das ligações, peça a {nomes}."
     }
   },
   "CANAL_LIGACOES": {
@@ -233,7 +247,8 @@
       "MOTIVO": {
         "META_RECUSOU": "a Meta não liberou as ligações neste número",
         "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações",
-        "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp"
+        "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp",
+        "SO_VER": "quem só vê o canal precisa de quem cuida das ligações, e não achou um administrador para pedir"
       }
     },
     "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",
@@ -254,6 +269,7 @@
     "PERMISSAO_NAO_SALVOU": "Não deu para salvar. O seu texto continua no campo.",
     "COMO_ESTAO": "Como estão as ligações",
     "PORTA_FORA_TITULO": "As ligações estão tocando para a sua equipe",
-    "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações deste WhatsApp caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho."
+    "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações deste WhatsApp caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho.",
+    "PAUSADO": "Pausado"
   }
 }

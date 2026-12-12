@@ -9,6 +9,8 @@ const props = defineProps({
   // Travada, a palavra "Ligado/Desligado" aparece também no celular. Falso quando a tela já a põe numa linha própria
   // no celular (Quem atende), para ela não aparecer duas vezes.
   palavraNoCelular: { type: Boolean, default: true },
+  // Travada, a palavra no lugar de "Ligado/Desligado", quando o estado é outro (as ligações pausadas, #3791).
+  palavra: { type: String, default: '' },
 });
 const emit = defineEmits(['update:ligada']);
 
@@ -58,9 +60,10 @@ const alternar = () => {
       aria-hidden="true"
     >
       {{
-        ligada
+        palavra ||
+        (ligada
           ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
-          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA'))
       }}
     </span>
   </button>

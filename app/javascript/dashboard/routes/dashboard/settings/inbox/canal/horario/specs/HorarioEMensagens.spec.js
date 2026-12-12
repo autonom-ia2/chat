@@ -89,11 +89,8 @@ const montar = ({
     global: {
       plugins: [store],
       stubs: {
-        // A trava de cada controle da tela de sempre (editor rico, seletores) está em WeeklyAvailability.spec.js (#3790).
         WeeklyAvailability: {
-          props: ['travado'],
-          template:
-            '<div data-semana-de-sempre :data-travado="String(travado)"><input data-campo /></div>',
+          template: '<div data-semana-de-sempre><input data-campo /></div>',
         },
         'router-link': {
           props: ['to'],
@@ -248,22 +245,38 @@ describe('HorarioEMensagens', () => {
     expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
   });
 
-  it('sem a flag do horário único, quem só vê não mexe no horário de sempre', () => {
+  it('sem a flag do horário único, quem só vê lê o horário e a mensagem de fora do horário, sem formulário (#3790)', () => {
     const { wrapper } = montar({ papel: 'agent', horarioUnico: false });
+    // O formulário de sempre (editor rico, seletores que vão para o body) não aparece: nada para escrever nem abrir.
+    expect(wrapper.find('[data-semana-de-sempre]').exists()).toBe(false);
+    expect(wrapper.find('[contenteditable]').exists()).toBe(false);
+    // Só as caixas dos dias, recolhidas em "Ajustar por dia" e travadas: nenhum campo de escrever.
     expect(
-      wrapper.find('[data-horario-travado]').attributes('disabled')
-    ).toBeDefined();
-    // O editor rico e os seletores escapam do fieldset: a trava vai também para a tela de sempre (#3790).
-    expect(
-      wrapper.find('[data-semana-de-sempre]').attributes('data-travado')
-    ).toBe('true');
+      wrapper.findAll('textarea, select, input:not([type="checkbox"])').length
+    ).toBe(0);
+    wrapper.findAll('input').forEach(caixa => {
+      expect(caixa.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-resumo-do-horario]').text()).toContain(
+      '9h às 18h'
+    );
+    expect(wrapper.find('[data-fora-do-horario]').text()).toContain(
+      'Voltamos às 9h.'
+    );
+    expect(wrapper.find('[data-mensagens-automaticas]').text()).not.toContain(
+      'salva na hora'
+    );
+    wrapper.findAll('[data-chave]').forEach(chave => {
+      expect(chave.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-editar]').exists()).toBe(false);
+    expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
+
+    // Quem muda continua no horário de sempre.
     const dono = montar({ horarioUnico: false }).wrapper;
-    expect(
-      dono.find('[data-horario-travado]').attributes('disabled')
-    ).toBeUndefined();
-    expect(
-      dono.find('[data-semana-de-sempre]').attributes('data-travado')
-    ).toBe('false');
+    expect(dono.find('[data-semana-de-sempre]').exists()).toBe(true);
+    expect(dono.find('[data-resumo-do-horario]').exists()).toBe(false);
+    expect(dono.find('[data-fora-do-horario]').exists()).toBe(false);
   });
 
   it('a frase do agente de IA sai do "Quando atende" dele', async () => {

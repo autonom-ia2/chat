@@ -200,6 +200,7 @@
       "MENSAGENS": {
         "TITULO": "Mensagens automáticas",
         "FRASE": "O canal manda sozinho, no seu nome. Ligar ou desligar salva na hora.",
+        "FRASE_SO_VER": "O canal manda sozinho, no seu nome.",
         "COMO_VE": "Como o cliente vê",
         "EDITAR": "Editar a mensagem",
         "TEXTO": "Texto da mensagem",

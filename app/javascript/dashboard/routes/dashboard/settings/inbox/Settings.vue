@@ -88,6 +88,7 @@ import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
 import {
   CANAL_SO_PODE_VER,
   CANAL_QUEM_MUDA,
+  CANAL_PEDIDO_AO_ADMIN,
 } from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
@@ -188,6 +189,7 @@ export default {
     return {
       [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer),
       [CANAL_QUEM_MUDA]: computed(() => this.quemMuda),
+      [CANAL_PEDIDO_AO_ADMIN]: computed(() => this.pedidoAoAdmin),
     };
   },
   setup() {

@@ -5,6 +5,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import FrenteDaParte from './FrenteDaParte.vue';
+import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   ligado: { type: Boolean, default: false },
@@ -19,13 +20,23 @@ const props = defineProps({
 const emit = defineEmits(['update:ligado']);
 
 const { t } = useI18n();
+// Quem só vê (#3791) não liga a chave: a frase diz a quem pedir, em vez de "ative a chave ao lado".
+const soPodeVer = useSoPodeVerOCanal();
+const nomes = useQuemMudaOCanal();
 const texto = computed(() => {
   if (props.mudando) return t('CANAL_24H.LIGADO.MUDANDO');
+  if (props.pausado && soPodeVer.value) {
+    return props.comLigacoes
+      ? t('CANAL_24H.SO_VER.PAUSADO_COM_LIGACOES', { nomes: nomes.value })
+      : t('CANAL_24H.SO_VER.PAUSADO', { nomes: nomes.value });
+  }
   if (props.pausado) {
     return props.comLigacoes
       ? t('CANAL_24H.FRENTE.PAUSADO_TEXTO_COM_LIGACOES')
       : t('CANAL_24H.FRENTE.PAUSADO_TEXTO');
   }
+  if (!props.ligado && soPodeVer.value)
+    return t('CANAL_24H.SO_VER.DESLIGADO', { nomes: nomes.value });
   if (!props.ligado) return t('CANAL_24H.LIGADO.DESLIGADO_TEXTO');
   return props.numero
     ? t(

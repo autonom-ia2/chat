@@ -44,10 +44,18 @@ const aoMarcar = valor => {
 <template>
   <CartaoDaParte
     data-conectar
-    :titulo="$t('CANAL_24H.CONECTAR.TITULO')"
-    :apoio="$t('CANAL_24H.CONECTAR.TEXTO')"
+    :titulo="
+      soPodeVer
+        ? $t('CANAL_24H.SO_VER.CONECTAR_TITULO')
+        : $t('CANAL_24H.CONECTAR.TITULO')
+    "
+    :apoio="
+      soPodeVer
+        ? $t('CANAL_24H.SO_VER.CONECTAR_TEXTO')
+        : $t('CANAL_24H.CONECTAR.TEXTO')
+    "
   >
-    <PecaAQuemMuda v-if="soPodeVer" chave="CONECTAR" />
+    <PecaAQuemMuda v-if="soPodeVer" chave="CONECTAR" :caixa="inbox" />
     <div v-else ref="aceite">
       <CheckCard
         data-aceite

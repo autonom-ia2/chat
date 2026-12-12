@@ -16,6 +16,8 @@ const props = defineProps({
   ativa: { type: Boolean, default: undefined },
   travada: { type: Boolean, default: false },
   semChave: { type: Boolean, default: false },
+  // a palavra da chave travada, quando não é "Ligado/Desligado" (ChaveDaParte)
+  palavra: { type: String, default: '' },
   // atributo data-* da chave, para os testes e a vitrine
   marca: { type: String, default: '' },
 });
@@ -60,6 +62,7 @@ const soPodeVer = useSoPodeVerOCanal();
         :rotulo-id="rotulo ? `${id}-rotulo` : `${id}-titulo`"
         :texto-id="texto ? `${id}-texto` : ''"
         :travada="travada || soPodeVer"
+        :palavra="palavra"
         @update:ligada="valor => emit('update:ligada', valor)"
       />
       <!-- role=status: a frase muda junto com a chave, e o leitor de tela anuncia o estado novo. -->

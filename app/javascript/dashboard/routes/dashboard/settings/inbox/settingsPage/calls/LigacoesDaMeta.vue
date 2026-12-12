@@ -18,6 +18,7 @@ import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
 import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
+import PecaAQuemMuda from '../../canal/partes/depois24/PecaAQuemMuda.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -310,6 +311,7 @@ const resumoDosAjustes = computed(() => {
       :ligada="chaveLigada"
       :ativa="chaveLigada && (!ligadas || chegamNoServidor)"
       :travada="Boolean(mudando)"
+      :palavra="ligadas && !chegamNoServidor ? tl('PAUSADO') : ''"
       @update:ligada="mudarChave"
     >
       <AvisoDaJornada
@@ -402,11 +404,24 @@ const resumoDosAjustes = computed(() => {
         tom="azul"
         icone="i-lucide-info"
         :titulo="tl('META_INFO_TITULO')"
-        :texto="tl('META_INFO_TEXTO')"
-      />
+        :texto="soPodeVer ? '' : tl('META_INFO_TEXTO')"
+      >
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="LIBERAR_LIGACOES"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
+      </AvisoDaJornada>
       <template v-else>
+        <PecaAQuemMuda
+          v-if="!chegamNoServidor && soPodeVer"
+          chave="VOLTAR_A_TOCAR"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
         <BotaoDaJornada
-          v-if="!chegamNoServidor && !soPodeVer"
+          v-else-if="!chegamNoServidor"
           class="self-start"
           data-meta-pausadas
           data-voltar-a-tocar

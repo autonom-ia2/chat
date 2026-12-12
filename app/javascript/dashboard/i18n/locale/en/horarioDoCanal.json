@@ -200,6 +200,7 @@
       "MENSAGENS": {
         "TITULO": "Automatic messages",
         "FRASE": "The channel sends them by itself, on your behalf. Turning them on or off saves right away.",
+        "FRASE_SO_VER": "The channel sends them by itself, on your behalf.",
         "COMO_VE": "What the customer sees",
         "EDITAR": "Edit the message",
         "TEXTO": "Message text",

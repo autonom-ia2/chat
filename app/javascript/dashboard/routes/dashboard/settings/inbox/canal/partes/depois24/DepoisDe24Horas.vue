@@ -115,13 +115,18 @@ const ligado = computed(
 const faltaAceite = computed(
   () => temCelular.value && !state.value.risk_accepted
 );
-const resumoDosAjustes = computed(() =>
-  t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
-    tipos: enabledOriginsFor(state.value.disabled_origins || []).length,
-    total: ROUTING_ORIGINS.length,
-    ritmo: state.value.rate_limit_per_minute || 0,
-  })
-);
+// Com todos os tipos escolhidos, "Todas as mensagens", em vez de "5 de 5 tipos".
+const resumoDosAjustes = computed(() => {
+  const tipos = enabledOriginsFor(state.value.disabled_origins || []).length;
+  const ritmo = state.value.rate_limit_per_minute || 0;
+  return tipos === ROUTING_ORIGINS.length
+    ? t('CANAL_24H.FRENTE.AJUSTAR_RESUMO_TODAS', { ritmo })
+    : t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
+        tipos,
+        total: ROUTING_ORIGINS.length,
+        ritmo,
+      });
+});
 const enviadas = computed(() =>
   Object.values(state.value.stats?.by_origin || {}).reduce(
     (total, conta) => total + (conta?.sent || 0),
@@ -439,7 +444,11 @@ const soPausar = () => mudarChave(false);
         :titulo="t('CANAL_24H.CAIU.TITULO')"
         :texto="t('CANAL_24H.CAIU.TEXTO')"
       >
-        <PecaAQuemMuda v-if="soPodeVer" chave="CONECTAR_DE_NOVO" />
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="CONECTAR_DE_NOVO"
+          :caixa="inbox"
+        />
         <p v-else class="m-0 text-sm text-n-slate-11">
           {{ t('CANAL_24H.CAIU.LEVA') }}
         </p>
@@ -481,8 +490,10 @@ const soPausar = () => mudarChave(false);
       </p>
     </CartaoDaParte>
 
+    <!-- Quem só vê não lê o QR Code: lendo (pairing), alguém está conectando e a tela muda sozinha; vencido sem ser lido,
+    ninguém está, e a tela diz a quem pedir (não "está sendo conectado" para sempre). -->
     <CartaoDaParte
-      v-else-if="(phase === 'pairing' || venceuSemLer) && soPodeVer"
+      v-else-if="phase === 'pairing' && soPodeVer"
       data-conectando-so-ver
       :titulo="t('CANAL_24H.SO_VER.QR_TITULO')"
     >
@@ -490,7 +501,16 @@ const soPausar = () => mudarChave(false);
         tom="azul"
         icone="i-lucide-qr-code"
         :titulo="t('CANAL_24H.SO_VER.QR_TEXTO')"
+        :texto="t('CANAL_24H.SO_VER.QR_DEPOIS')"
       />
+    </CartaoDaParte>
+
+    <CartaoDaParte
+      v-else-if="venceuSemLer && soPodeVer"
+      data-qr-venceu-so-ver
+      :titulo="t('CANAL_24H.SO_VER.QR_VENCEU_TITULO')"
+    >
+      <PecaAQuemMuda chave="QR_VENCEU" :caixa="inbox" />
     </CartaoDaParte>
 
     <QrDoCelular
@@ -518,6 +538,7 @@ const soPausar = () => mudarChave(false);
       <!-- Falta o aceite (tela 38): só ele e o desconectar, para nada verde dizer que já está respondendo. -->
       <FaltaAceite
         v-if="faltaAceite"
+        :caixa="inbox"
         :ocupado="isBusy"
         :nao-salvou="aceiteNaoSalvou"
         @confirmar="confirmarAceite"

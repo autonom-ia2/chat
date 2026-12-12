@@ -120,6 +120,7 @@ const salvar = async () => {
         :rotulo="titulo"
         :descrita-por="idDaDescricao"
         :travada="!podeMudar || chaveTravada || salvandoChave"
+        :so-ver="!podeMudar"
         :ocupada="salvandoChave"
         @alternar="emit('alternar', $event)"
       />

@@ -357,4 +357,52 @@ describe('LigacoesDaMeta (#3669)', () => {
       );
     }
   );
+
+  it('quem só vê as ligações pausadas: a chave diz "Pausado" e a frase diz a quem pedir', async () => {
+    const wrapper = mount(LigacoesDaMeta, {
+      props: {
+        inbox: {
+          id: 5,
+          inbound_calls_enabled: false,
+          provider_config: { calling_enabled: true },
+        },
+      },
+      global: {
+        provide: {
+          canalSoPodeVer: true,
+          canalQuemMuda: 'Bruno Lima',
+          canalPedidoAoAdmin: {
+            nome: 'Bruno',
+            endereco: 'mailto:b@exemplo.com',
+          },
+        },
+        stubs: { PedirAjudaAEquipe: true },
+      },
+    });
+    await flushPromises();
+    expect(
+      wrapper.find('[data-chave-meta] [data-estado-da-chave]').text()
+    ).toBe('CANAL_LIGACOES.PAUSADO');
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'CANAL_24H.SO_VER.VOLTAR_A_TOCAR'
+    );
+    expect(wrapper.find('[data-peca-escrever]').exists()).toBe(true);
+  });
+
+  it('quem só vê as ligações desligadas: sem "Ao ligar a chave", com a quem pedir', async () => {
+    const wrapper = mount(LigacoesDaMeta, {
+      props: { inbox: { id: 5, provider_config: {} } },
+      global: {
+        provide: { canalSoPodeVer: true, canalQuemMuda: 'Bruno Lima' },
+        stubs: { PedirAjudaAEquipe: true },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-meta-info]').text()).not.toContain(
+      'META_INFO_TEXTO'
+    );
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'CANAL_24H.SO_VER.LIBERAR_LIGACOES'
+    );
+  });
 });

@@ -47,13 +47,21 @@ const LIGADO = {
   stats: { days: 7, by_origin: { manual: { sent: 4 } } },
 };
 
-const montar = (dados, { soVer = true, quem = 'Bruno Lima' } = {}) => {
+const PEDIDO = { nome: 'Bruno', endereco: 'mailto:bruno@exemplo.com' };
+const montar = (
+  dados,
+  { soVer = true, quem = 'Bruno Lima', pedido = PEDIDO } = {}
+) => {
   if (dados instanceof Error) WhatsappHybridAPI.show.mockRejectedValue(dados);
   else WhatsappHybridAPI.show.mockResolvedValue({ data: dados });
   return mount(DepoisDe24Horas, {
     props: { inbox: { id: 9, phone_number: '+5511900000001' } },
     global: {
-      provide: { canalSoPodeVer: soVer, canalQuemMuda: quem },
+      provide: {
+        canalSoPodeVer: soVer,
+        canalQuemMuda: quem,
+        canalPedidoAoAdmin: pedido,
+      },
       stubs: {
         LigacoesDaCaixa: { template: '<div data-ligacoes-stub />' },
         PedirAjudaAEquipe: { template: '<a data-pedir-ajuda href="#" />' },
@@ -185,10 +193,70 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     const wrapper = montar({ ...LIGADO, risk_accepted: false });
     await flushPromises();
     expect(wrapper.find('[data-falta-aceite-card]').text()).toContain(
-      'Peça a Bruno Lima para confirmar o aviso e começar.'
+      'Para começar, peça a Bruno Lima: falta confirmar e tocar em Começar a responder.'
     );
     expect(wrapper.find('[data-comecar]').exists()).toBe(false);
     semNadaQueMude(wrapper);
+  });
+
+  it('a frase com cadeado traz o caminho: o e-mail pronto a quem cuida da conta', async () => {
+    const wrapper = montar({ available: true, status: 'not_connected' });
+    await flushPromises();
+    expect(wrapper.find('[data-conectar]').text()).toContain(
+      'O celular deste número ainda não está conectado'
+    );
+    const escrever = wrapper.find('[data-peca-escrever]');
+    expect(escrever.attributes('href')).toBe('mailto:bruno@exemplo.com');
+    expect(escrever.text()).toContain('Bruno');
+  });
+
+  it('sem administrador com e-mail, o caminho é pedir ajuda à equipe', async () => {
+    const wrapper = montar(
+      { available: true, status: 'not_connected' },
+      { quem: '', pedido: null }
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-peca-escrever]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-peca-pedir-ajuda] [data-pedir-ajuda]').exists()
+    ).toBe(true);
+  });
+
+  it('QR Code vencido sem ser lido: não diz que está sendo conectado, diz a quem pedir', async () => {
+    const wrapper = montar({ available: true, status: 'failed' });
+    await flushPromises();
+    expect(wrapper.find('[data-conectando-so-ver]').exists()).toBe(false);
+    expect(wrapper.find('[data-qr-venceu-so-ver]').text()).toContain(
+      'O QR Code venceu sem ser lido. Para conectar, peça a Bruno Lima.'
+    );
+    semNadaQueMude(wrapper);
+    nadaMudou();
+  });
+
+  it('desligado e pausado: a frase diz a quem pedir, nunca "ative a chave"', async () => {
+    const desligado = montar({ ...LIGADO, routing_enabled: false });
+    await flushPromises();
+    expect(desligado.find('[data-frente-texto]').text()).toBe(
+      'O celular continua conectado. Para voltar a responder por ele, peça a Bruno Lima: não precisa ler QR Code.'
+    );
+    const pausado = montar({ ...LIGADO, paused: true });
+    await flushPromises();
+    expect(pausado.find('[data-frente-texto]').text()).toContain(
+      'Para voltar, peça a Bruno Lima'
+    );
+    expect(pausado.text()).not.toContain('ative a chave');
+    semNadaQueMude(pausado);
+  });
+
+  it('o mesmo número em outro canal: sem o botão da lista, com a quem pedir', async () => {
+    const wrapper = montar({
+      ...LIGADO,
+      same_number_inboxes: ['WhatsApp Loja Sul'],
+    });
+    await flushPromises();
+    const aviso = wrapper.find('[data-aviso-mesmo-numero]');
+    expect(aviso.text()).toContain('peça a Bruno Lima para apagá-lo');
+    expect(aviso.find('a, button').exists()).toBe(false);
   });
 
   it('fora do ar: "Tentar agora" continua, porque só relê', async () => {
@@ -201,6 +269,56 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     await flushPromises();
     expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(2);
     nadaMudou();
+  });
+
+  // O QR Code venceu com a tela aberta: para quem muda, a tela pede outro sozinha; para quem só vê, não pede nada.
+  describe.each([
+    [true, 0],
+    [false, 1],
+  ])('o QR Code venceu (só vê: %s)', (soVer, pedidos) => {
+    afterEach(() => vi.useRealTimers());
+
+    it('pede outro QR Code só para quem muda', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval'] });
+      WhatsappHybridAPI.reconnect.mockResolvedValue({ data: {} });
+      const wrapper = montar(
+        { available: true, status: 'SCAN_QR_CODE', qr: 'abc' },
+        { soVer }
+      );
+      await flushPromises();
+      WhatsappHybridAPI.show.mockResolvedValue({
+        data: { available: true, status: 'failed' },
+      });
+      vi.advanceTimersByTime(3000);
+      await flushPromises();
+      expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(pedidos);
+      wrapper.unmount();
+    });
+  });
+
+  // Celular de tela pequena abre no modo código: para quem muda, a tela pede o código sozinha; para quem só vê, não.
+  describe.each([
+    [true, 0],
+    [false, 1],
+  ])('modo código (só vê: %s)', (soVer, pedidos) => {
+    const matchMediaAntes = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = vi.fn(() => ({ matches: true }));
+    });
+    afterEach(() => {
+      window.matchMedia = matchMediaAntes;
+    });
+
+    it('pede o código só para quem muda', async () => {
+      WhatsappHybridAPI.requestCode.mockResolvedValue({ data: {} });
+      const wrapper = montar(
+        { available: true, status: 'SCAN_QR_CODE', qr: 'abc' },
+        { soVer }
+      );
+      await flushPromises();
+      expect(WhatsappHybridAPI.requestCode).toHaveBeenCalledTimes(pedidos);
+      wrapper.unmount();
+    });
   });
 
   it('quem muda continua com tudo (a mesma tela, sem só ver)', async () => {
