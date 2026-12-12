@@ -1554,7 +1554,7 @@ Rails.application.routes.draw do
           # Cadastro POR CONTA das credenciais do app OAuth de e-mail (Azure/Google).
           resources :email_oauth_apps, only: [:show, :update, :destroy], param: :provider
           # #3793 (PR 4): o provedor do e-mail, descoberto pelo endereço.
-          resource :email_descoberta, only: [:show]
+          resource :email_descoberta, only: [:show], controller: 'email_descobertas'
 
 
           namespace :instagram do
