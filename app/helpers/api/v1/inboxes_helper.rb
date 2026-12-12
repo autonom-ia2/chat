@@ -6,11 +6,28 @@ module Api::V1::InboxesHelper
   end
 
   def validate_email_channel(attributes, channel_data = permitted_params(attributes)[:channel])
+    conferir_servidores_informados(channel_data)
     validate_imap(channel_data)
     validate_smtp(channel_data)
   end
 
   private
+
+  # #3793: o servidor informado passa pela régua mesmo quando o pedido não liga o teste de conexão (só o endereço novo).
+  # O nome que não resolve segue como antes: o teste de conexão, quando houver, é que explica.
+  def conferir_servidores_informados(channel_data)
+    %i[imap_address smtp_address].each do |campo|
+      next if channel_data[campo].blank?
+
+      begin
+        EmailConexao::ServidorInformado.ip!(channel_data[campo])
+      rescue SocketError
+        next
+      end
+    end
+  rescue EmailConexao::ServidorInformado::Recusado
+    raise servidor_recusado
+  end
 
   def validate_imap(channel_data)
     return unless channel_data.key?('imap_enabled') && channel_data[:imap_enabled]

@@ -66,7 +66,7 @@ watch(ctx.problema, problema => {
     <div v-else class="flex flex-col sm:flex-row">
       <BotaoDaJornada
         data-entrar
-        :secundario="secundario"
+        :secundario="secundario || ctx.problema.value === 'sem_chave'"
         :icone="microsoft ? 'i-woot-outlook' : 'i-woot-gmail'"
         :carregando="ctx.entrando.value"
         :rotulo="texto"

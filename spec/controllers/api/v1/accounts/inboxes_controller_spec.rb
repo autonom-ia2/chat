@@ -1282,6 +1282,21 @@ RSpec.describe 'Inboxes API', type: :request do
 
       before { allow(Resolv).to receive(:getaddresses).with('smtp.gmail.com').and_return(['142.250.0.108']) }
 
+      # #3793: o endereço novo passa pela validação do servidor informado mesmo sem o teste de conexão no pedido.
+      it 'refuses an internal server sent alone, without saving it' do
+        email_channel.update!(imap_enabled: true, imap_address: 'imap.loja.test')
+        allow(Resolv).to receive(:getaddresses).with('10.0.0.9').and_return(['10.0.0.9'])
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { imap_address: '10.0.0.9', imap_password: 'senha-nova' } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['codigo']).to eq('servidor_recusado')
+        expect(email_channel.reload.imap_address).to eq('imap.loja.test')
+      end
+
       it 'updates smtp configuration with starttls encryption' do
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=).and_return(10)

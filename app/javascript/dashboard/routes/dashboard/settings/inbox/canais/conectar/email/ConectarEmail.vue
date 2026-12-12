@@ -99,11 +99,18 @@ const escolheuOnde = escolha => {
 // A chave da conta no Google ou na Microsoft: já existe? Quem não mexe nas integrações não lê (403).
 const chave = ref({ estado: 'parada' });
 const callbackPadrao = qual => `${window.location.origin}/${qual}/callback`;
+// A resposta que chega depois de o provedor mudar não vale; a busca que ela deixou "buscando" volta a parada, para a
+// próxima vez que o provedor aparecer buscar de novo.
+const descartar = qual => {
+  if (provedor.value === qual) return false;
+  if (chave.value.provedor === qual) chave.value = { estado: 'parada' };
+  return true;
+};
 const buscarChave = async qual => {
   chave.value = { estado: 'buscando', provedor: qual };
   try {
     const { data } = await EmailOauthAppAPI.get(qual);
-    if (provedor.value !== qual) return;
+    if (descartar(qual)) return;
     chave.value = {
       estado: 'pronta',
       provedor: qual,
@@ -113,7 +120,7 @@ const buscarChave = async qual => {
       tenantId: data.tenant_id || '',
     };
   } catch (error) {
-    if (provedor.value !== qual) return;
+    if (descartar(qual)) return;
     chave.value = {
       estado: error?.response?.status === 403 ? 'sem_permissao' : 'falhou',
       provedor: qual,
@@ -125,7 +132,11 @@ const buscarChave = async qual => {
 watch(
   provedor,
   qual => {
-    if (qual && chave.value.provedor !== qual) buscarChave(qual);
+    if (
+      qual &&
+      (chave.value.provedor !== qual || chave.value.estado === 'parada')
+    )
+      buscarChave(qual);
   },
   { immediate: true }
 );
