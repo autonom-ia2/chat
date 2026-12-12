@@ -216,6 +216,18 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(wrapper.find('[data-aviso-do-agente]').exists()).toBe(false);
   });
 
+  it('sem canal e sem o Aggilizador, quem só vê: o topo fala do canal e o Aggilizador vem como aviso', async () => {
+    permissoes.autonomia_manage = false;
+    const wrapper = await montar({
+      agente: semCanal,
+      conexao: { status: 'not_configured' },
+    });
+    expect(destaque(wrapper).text()).toContain(`${P}.SEM_CANAL.TEXTO_SO_VE`);
+    expect(wrapper.find('[data-aviso="conexao-sem_conexao"]').exists()).toBe(
+      true
+    );
+  });
+
   it('sem canal, sem a permissão de agentes: o recado para quem administra, pelo nome, com copiar', async () => {
     permissoes.autonomia_manage = false;
     pessoas.lista = [

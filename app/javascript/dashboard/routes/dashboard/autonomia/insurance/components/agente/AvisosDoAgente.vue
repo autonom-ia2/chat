@@ -16,6 +16,7 @@ const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
 const canManage = useCanManage('insurance_manage');
+const canManageAgents = useCanManage('autonomia_manage');
 
 // O "além disso" da conexão diz o que destrava a cotação: a senha, um passo na Conexão, ou só esperar. O botão usa o
 // rótulo da causa ("Digitar a senha nova"), e quem só vê tem "Ver na Conexão com o Aggilizador".
@@ -75,8 +76,12 @@ const avisos = computed(() => {
     });
   }
   const antesDaConexao = ['sem_canal', 'pausado'].includes(estado.value);
-  // Sem canal e sem o Aggilizador, o próprio topo já diz os dois passos.
-  const jaNoTopo = estado.value === 'sem_canal' && conexao === 'sem_conexao';
+  // Sem canal e sem o Aggilizador, o próprio topo já diz os dois passos (só para quem pode escolher o canal; quem só
+  // vê lê no topo só o canal, e o Aggilizador fica no aviso).
+  const jaNoTopo =
+    estado.value === 'sem_canal' &&
+    conexao === 'sem_conexao' &&
+    canManageAgents.value;
   if (
     antesDaConexao &&
     problemas.value.includes('conexao') &&

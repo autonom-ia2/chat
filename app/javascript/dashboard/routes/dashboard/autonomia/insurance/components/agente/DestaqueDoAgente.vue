@@ -264,7 +264,7 @@ const destaque = computed(() => {
         chave: 'sem-produto',
         tom: 'ambar',
         icone: 'i-lucide-life-buoy',
-        titulo: t(`${NS}.SEM_PRODUTO.TITULO`),
+        titulo: t(`${NS}.SEM_PRODUTO.TITULO`, com.value),
         texto: t(`${NS}.SEM_PRODUTO.TEXTO`, com.value),
         botao: t(`${NS}.AJUDA`),
         acao: 'ajuda',
