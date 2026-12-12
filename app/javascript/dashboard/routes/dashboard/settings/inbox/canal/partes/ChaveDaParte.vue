@@ -9,7 +9,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:ligada']);
 
-// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede.
+// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro do fieldset travado de
+// quem só vê (Depois de 24 horas e Ligações), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
 const cor = computed(() => {
   if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
   return props.travada
@@ -30,7 +31,7 @@ const alternar = () => {
     :aria-labelledby="rotuloId"
     :aria-describedby="textoId || undefined"
     :aria-disabled="travada || undefined"
-    class="inline-flex items-center gap-2 shrink-0 rounded-full min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+    class="inline-flex items-center gap-2 shrink-0 rounded-full min-h-11 min-w-11 disabled:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
     :class="travada ? 'cursor-not-allowed' : 'cursor-pointer'"
     @click="alternar"
   >
@@ -44,11 +45,12 @@ const alternar = () => {
         :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
       />
     </span>
-    <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). -->
+    <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). Também no
+         celular: chave cinza sem a palavra parece desligada (diretor de arte, #3771). -->
     <span
       v-if="travada"
       data-estado-da-chave
-      class="hidden order-first text-sm font-medium text-n-slate-11 sm:inline"
+      class="order-first text-sm font-medium text-n-slate-11"
       aria-hidden="true"
     >
       {{
