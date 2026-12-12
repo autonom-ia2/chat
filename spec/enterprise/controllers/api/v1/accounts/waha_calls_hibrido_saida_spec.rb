@@ -10,7 +10,9 @@ RSpec.describe 'Ligar pela caixa oficial com o Híbrido (#3748)', type: :request
   end
   let(:inbox) { canal.inbox }
   let(:account) { canal.account }
-  let(:agent) { create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves') }
+  let(:agent) do
+    create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves', email: 'marina@example.com')
+  end
   let(:admin) { create(:user, account: account, role: :administrator, name: 'Rita Dona', confirmed_at: Time.current) }
   let(:contato) { create(:contact, account: account, name: 'Carlos Pereira', phone_number: "+#{telefone}") }
   let(:contact_inbox) { create(:contact_inbox, contact: contato, inbox: inbox, source_id: telefone) }
