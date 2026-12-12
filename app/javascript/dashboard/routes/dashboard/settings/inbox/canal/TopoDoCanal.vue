@@ -67,10 +67,13 @@ const tipo = computed(() =>
   t(`CANAIS_DE_ATENDIMENTO.TIPO.${tipoDoCanal(props.caixa)}`)
 );
 const selo = computed(() => SELOS[props.estado]);
-// Conferindo a saúde não é problema: o selo fica neutro e não há cartão.
-const comProblema = computed(
-  () => ![ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(props.estado)
-);
+// Conferindo a saúde não é problema: o selo fica neutro e não há cartão. "Pronto para o site" só tem o que dizer pelo
+// aviso: sem ele (a parte aberta já é a do código), fica só o selo, sem cartão vazio.
+const comProblema = computed(() => {
+  if ([ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(props.estado))
+    return false;
+  return props.estado !== ESTADOS.PRONTO_PARA_O_SITE || Boolean(props.aviso);
+});
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
 // Atenção, não queda: a saúde da conta mostra um problema ou não abriu agora (#3669, A1). Âmbar, como o selo.
 const atencao = computed(() =>

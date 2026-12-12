@@ -275,7 +275,7 @@ const apoioDa = pergunta => {
     <template v-if="perguntar">
       <div
         v-if="traduziu && !travada && !ajustando"
-        class="flex flex-col items-start gap-3 px-4 py-3 rounded-xl bg-n-blue-2 sm:flex-row sm:items-center"
+        class="flex flex-col items-start gap-3 px-4 py-3 rounded-xl bg-n-blue-2"
         data-traduzimos
       >
         <p class="flex items-start flex-1 gap-3 m-0 text-sm text-n-slate-12">

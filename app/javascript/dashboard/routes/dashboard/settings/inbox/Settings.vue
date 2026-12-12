@@ -305,6 +305,9 @@ export default {
     // O cartão de aviso só aparece quando é ele que o topo mostra (um problema na saúde vem antes da qualidade, por exemplo).
     avisoNoTopo() {
       const aviso = this.avisoDoTopo;
+      // Em "No seu site" o cartão "Colocar o chat no seu site" está logo abaixo: o "Ver o código" do topo repetiria.
+      if (aviso?.acao === 'codigo' && this.parteAtual === 'no-seu-site')
+        return null;
       return aviso?.estado === this.estadoNoTopo ? aviso : null;
     },
     // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
