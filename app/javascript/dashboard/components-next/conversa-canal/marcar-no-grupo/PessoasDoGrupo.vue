@@ -26,11 +26,25 @@ const semHtml = texto => {
   return no.innerHTML;
 };
 
+// Embaixo do nome: o do painel, quando a conversa mostra outro (#3743), e o telefone.
+const embaixo = ({ nome, salvoComo, telefone }) =>
+  [
+    salvoComo &&
+      t('CONVERSA_CANAL.MARCAR_NO_GRUPO.SALVO_COMO', { nome: salvoComo }),
+    nome && telefone,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 const carregada = computed(() => Boolean(props.grupo.pessoas));
 const achadas = computed(() =>
   filtrarPessoas(props.grupo.pessoas || [], busca.value)
 );
 const ninguem = computed(() => carregada.value && !achadas.value.length);
+// O grupo inteiro sem nome nem telefone que se possa mostrar: só com o código do WhatsApp, e ninguém falou ainda.
+const semNinguem = computed(
+  () => carregada.value && !props.grupo.pessoas.length
+);
 
 const itens = computed(() => {
   if (ninguem.value)
@@ -39,7 +53,7 @@ const itens = computed(() => {
     id: pessoa.id,
     pessoa,
     title: semHtml(pessoa.nome || pessoa.telefone),
-    subtitle: pessoa.nome ? pessoa.telefone : '',
+    subtitle: semHtml(embaixo(pessoa)),
   }));
 });
 
@@ -117,7 +131,11 @@ watch(
   >
     <template v-if="ninguem" #filters>
       <p role="status" class="px-2 pt-1 m-0 text-xs text-n-slate-11">
-        {{ t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NINGUEM') }}
+        {{
+          semNinguem
+            ? t('CONVERSA_CANAL.MARCAR_NO_GRUPO.GRUPO_SEM_NOMES')
+            : t('CONVERSA_CANAL.MARCAR_NO_GRUPO.NINGUEM')
+        }}
       </p>
     </template>
     <template #leading="{ item }">
