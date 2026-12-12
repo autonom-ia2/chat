@@ -54,8 +54,8 @@ class OauthCallbackController < ApplicationController
 
   def handle_response
     # #3793: conferências antes de gravar qualquer coisa na caixa.
-    return redirect_to error_redirect_path('conta_diferente') if conta_diferente?
-    return redirect_to error_redirect_path('gmail_sem_permissao') unless permissao_do_email_concedida?
+    motivo = motivo_para_nao_gravar
+    return redirect_to error_redirect_path(motivo) if motivo
 
     inbox, already_exists = find_or_create_inbox
 

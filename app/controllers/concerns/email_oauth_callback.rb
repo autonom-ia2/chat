@@ -8,6 +8,8 @@ module EmailOauthCallback
   def falha_no_retorno(error)
     case error
     when OAuth2::Error
+      return falha_desconhecida(error) unless %w[google microsoft].include?(provider_name)
+
       # A troca do código falhou com um motivo que a tela explica (segredo errado, endereço de retorno, código vencido).
       Rails.logger.error("[OauthCallback] #{provider_name} token exchange: #{error.code} #{sanitize_for_log(error.description)}")
       redirect_to error_redirect_path(codigo_da_troca(error))
@@ -54,14 +56,31 @@ module EmailOauthCallback
     @canal_reconectado ||= account.inboxes.find_by(id: estado['inbox_id'])&.channel.then { |canal| canal if canal.is_a?(Channel::Email) }
   end
 
-  # #3793: quem entrou no provedor não é o e-mail esperado (o digitado, ou o da caixa reconectada). Gravar seria ler e
-  # responder pela caixa errada. Sem nada esperado (onboarding, pedido antigo), não há o que conferir.
+  def motivo_para_nao_gravar
+    return 'conta_diferente' if conta_diferente?
+    return 'gmail_sem_permissao' unless permissao_do_email_concedida?
+
+    'sem_permissao_para_trocar' if troca_sem_permissao?
+  end
+
+  # #3793: quem entrou no provedor não é o e-mail esperado. Na reconexão, só as identidades da caixa gravada contam (o
+  # e-mail do pedido não pode ampliar o que a caixa aceita); no resto, o e-mail digitado. Gravar seria ler e responder
+  # pela caixa errada. Sem nada esperado (onboarding, pedido antigo), não há o que conferir.
   def conta_diferente?
-    esperados = [estado['email'], canal_reconectado&.email, canal_reconectado&.imap_login].compact_blank.map(&:downcase)
+    esperados = (canal_reconectado ? [canal_reconectado.email, canal_reconectado.imap_login] : [estado['email']])
+    esperados = esperados.compact_blank.map(&:downcase)
     return false if esperados.empty?
 
     identidades = [users_data['email'], users_data['preferred_username'], users_data['upn']].compact_blank.map(&:downcase)
     esperados.intersect?(identidades).!
+  end
+
+  # #3793: trocar a credencial de uma caixa que já existe pede integration_manage, também quando a caixa é achada pelo
+  # e-mail do login (sem inbox_id no pedido). O `state` antigo (sgid) não traz isso e segue como antes.
+  def troca_sem_permissao?
+    return false if estado.blank? || estado['pode_trocar'].present?
+
+    (canal_reconectado || find_channel_by_email).present?
   end
 
   # Só o Google deixa desmarcar a permissão do e-mail na tela de consentimento.

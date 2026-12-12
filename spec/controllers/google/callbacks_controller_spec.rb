@@ -25,7 +25,7 @@ RSpec.describe 'Google::CallbacksController', type: :request do
     end
 
     def novo_estado(**dados)
-      EmailOauth::Estado.gerar(account: account, **dados)
+      EmailOauth::Estado.gerar(account: account, pode_trocar: true, **dados)
     end
 
     it 'creates inboxes if authentication is successful' do
@@ -132,6 +132,26 @@ RSpec.describe 'Google::CallbacksController', type: :request do
         get google_callback_url, params: { code: code, state: novo_estado(inbox: outro.inbox) }
         expect(response).to redirect_to("#{erro}conta_diferente")
         expect(outro.reload.provider).to be_nil
+      end
+
+      it 'does not take the typed email as an identity of the reconnected inbox' do
+        canal = create(:channel_email, account: account, email: 'caixa@exemplo.com')
+        stub_token(response_body_success)
+
+        get google_callback_url, params: { code: code, state: novo_estado(inbox: canal.inbox, email: email) }
+
+        expect(response).to redirect_to("#{erro}conta_diferente")
+        expect(canal.reload.provider).to be_nil
+      end
+
+      it 'refuses to replace the key of an existing inbox without the integration permission' do
+        canal = create(:channel_email, account: account, email: email)
+        stub_token(response_body_success)
+
+        get google_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account) }
+
+        expect(response).to redirect_to("#{erro}sem_permissao_para_trocar")
+        expect(canal.reload.provider).to be_nil
       end
 
       it 'explains when the email is already an inbox of another account' do
