@@ -244,28 +244,31 @@ else if (preparando) sufixoDaChave = '_PREPARANDO';
 const vaiParaAChave = computed(
   () => semChave && podeColocarChave.value && atender.value
 );
+// Sem o nome da corretora, o Salvar grava e leva ao campo do nome: trocar de gaveta antes de salvar jogaria fora a
+// ativação (#3759). A chave, quando falta e a pessoa pode colocá-la, vem antes.
+const vaiParaACorretora = computed(
+  () => semCorretora && atender.value && !vaiParaAChave.value
+);
+const iconeSalvar = computed(() => {
+  if (vaiParaAChave.value) return 'i-lucide-key-round';
+  return vaiParaACorretora.value ? 'i-lucide-pencil' : '';
+});
 const rotuloSalvar = computed(() => {
   if (vaiParaAChave.value) return t(`${NS}.SALVAR_E_CHAVE`);
+  if (vaiParaACorretora.value) return t(`${NS}.SALVAR_E_CORRETORA`);
   return t(`${NS}.${primeiraVez && atender.value ? 'ATIVAR' : 'SALVAR'}`);
 });
 const avisoDeSalvo = () => {
   if (primeiraVez && atender.value) {
     // Sem a chave da conta (a equipe não pode colocá-la), ainda não atende: não dizer que já atende.
     if (semChave)
-      return t(`${NS}.SALVO_ATIVADO_SEM_CHAVE${sufixoDaChave}`, {
-        nome: props.nome,
-        installationName: installationName.value,
-        onde: ondeFicaACorretora,
-      });
+      return t(
+        `${NS}.${preparando ? 'SALVO_ATIVADO_SEM_CHAVE_PREPARANDO' : 'SALVO_ATIVADO_SEM_CHAVE'}`,
+        { nome: props.nome, installationName: installationName.value }
+      );
     // Agente parado no topo da página: a regra está salva, mas a ligação ainda toca só para a equipe.
     if (props.ligacoes.atende === false)
       return t(`${NS}.SALVO_ATIVADO_AGENTE_PARADO`, { nome: props.nome });
-    // Sem o nome da corretora, falta a pessoa escrevê-lo: nada de "sem você fazer nada" (#3759).
-    if (semCorretora)
-      return t(`${NS}.SALVO_SEM_CORRETORA`, {
-        nome: props.nome,
-        onde: ondeFicaACorretora,
-      });
     // A voz do contratado ainda não está pronta (#3642): a regra vale quando ela ficar.
     if (preparando)
       return t(`${NS}.SALVO_ATIVADO_PREPARANDO`, {
@@ -275,11 +278,6 @@ const avisoDeSalvo = () => {
       });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
-  if (semCorretora)
-    return t(`${NS}.SALVO_SEM_CORRETORA`, {
-      nome: props.nome,
-      onde: ondeFicaACorretora,
-    });
   return t(`${NS}.${preparando ? 'SALVO_PREPARANDO' : 'SALVO'}`, {
     nome: props.nome,
   });
@@ -340,6 +338,10 @@ const salvar = async () => {
       colocarChave(props.nome);
       return;
     }
+    if (vaiParaACorretora.value) {
+      emit('corretora');
+      return;
+    }
     useAlert(avisoDeSalvo());
     emit('fechar');
   } catch (falha) {
@@ -397,8 +399,20 @@ const CONTADOR =
           <p class="m-0 text-n-slate-11">
             {{ t(`${NS}.PREPARANDO_TEXTO_SEM_CORRETORA`, { nome }) }}
           </p>
-          <!-- Com algo mudado aqui, só o caminho: trocar de gaveta jogaria fora o que mudou. -->
-          <p v-if="mudou" data-sem-corretora-depois class="m-0 text-n-slate-11">
+          <!-- Atendendo, o Salvar do rodapé grava e leva ao nome. Sem atender, o toque daqui; com algo mudado, só o
+               caminho: trocar de gaveta jogaria fora o que mudou. -->
+          <p
+            v-if="vaiParaACorretora"
+            data-sem-corretora-rodape
+            class="m-0 text-n-slate-11"
+          >
+            {{ t(`${NS}.SEM_CORRETORA_NO_RODAPE`) }}
+          </p>
+          <p
+            v-else-if="mudou"
+            data-sem-corretora-depois
+            class="m-0 text-n-slate-11"
+          >
             {{ t(`${NS}.SEM_CORRETORA_DEPOIS`, { onde: ondeFicaACorretora }) }}
           </p>
           <AgenteBotao
@@ -659,7 +673,7 @@ const CONTADOR =
           data-salvar
           tamanho="lg"
           class="max-sm:w-full"
-          :icone="vaiParaAChave ? 'i-lucide-key-round' : ''"
+          :icone="iconeSalvar"
           :carregando="salvando"
           :rotulo-carregando="t(`${NS}.SALVANDO`)"
           @click="salvar"

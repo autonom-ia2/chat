@@ -190,6 +190,8 @@ describe('GavetaLigacoes (#3530)', () => {
                     PREPARANDO_TEXTO_SEM_CORRETORA: 'Falta a corretora',
                     SEM_CORRETORA_ACAO: 'escrever',
                     SEM_CORRETORA_DEPOIS: 'Depois de salvar, em {onde}',
+                    SEM_CORRETORA_NO_RODAPE: 'Toque abaixo',
+                    SALVAR_E_CORRETORA: 'Salvar e escrever',
                   },
                 },
                 BLOCO_JEITO: { TITULO: 'Jeito' },
@@ -199,17 +201,19 @@ describe('GavetaLigacoes (#3530)', () => {
         },
       },
     });
-    const gaveta = agente =>
+    const gaveta = (agente, regra = { inbound: false }) =>
       mount(GavetaLigacoes, {
         props: {
           agente,
           nome: 'Bia',
-          ligacoes: { ...LIGACOES, regra: null, pronta: false },
+          ligacoes: { ...LIGACOES, regra, pronta: false },
         },
         global: {
           plugins: [i18n],
           stubs: {
-            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteGaveta: {
+              template: '<div><slot /><slot name="rodape" /></div>',
+            },
             AgenteBotao: {
               emits: ['click'],
               template:
@@ -219,8 +223,8 @@ describe('GavetaLigacoes (#3530)', () => {
         },
       });
 
+    // Sem atender ("Não atende" gravado): o quadro do topo diz o que falta e traz o toque.
     const semNome = gaveta({ id: 9, contratado: { nome_corretora: ' ' } });
-    // O quadro do topo diz o que falta e traz o toque: nada de "a plataforma está preparando".
     expect(semNome.find('[data-sem-corretora]').text()).toContain(
       'Falta a corretora'
     );
@@ -241,6 +245,41 @@ describe('GavetaLigacoes (#3530)', () => {
         .exists()
     ).toBe(false);
     expect(gaveta({ id: 7 }).find('[data-sem-corretora]').exists()).toBe(false);
+  });
+
+  // #3759: atendendo, trocar de gaveta antes de salvar jogaria fora a ativação: o Salvar grava e leva ao nome.
+  it('sem o nome da corretora, o Salvar grava e depois leva ao campo do nome', async () => {
+    gravar.mockClear();
+    const wrapper = mount(GavetaLigacoes, {
+      props: {
+        agente: { id: 9, contratado: { nome_corretora: '' } },
+        nome: 'Bia',
+        ligacoes: { ...LIGACOES, regra: null, pronta: false },
+      },
+      global: {
+        stubs: {
+          AgenteGaveta: {
+            template: '<div><slot /><slot name="rodape" /></div>',
+          },
+          AgenteBotao: {
+            emits: ['click'],
+            template:
+              '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+      },
+    });
+    const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+    expect(wrapper.find('[data-ir-corretora]').exists()).toBe(false);
+    expect(wrapper.get('[data-sem-corretora-rodape]').text()).toBe(
+      `${G}.SEM_CORRETORA_NO_RODAPE`
+    );
+    expect(wrapper.get('[data-salvar]').text()).toBe(`${G}.SALVAR_E_CORRETORA`);
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('corretora')).toHaveLength(1);
+    expect(wrapper.emitted('fechar')).toBeUndefined();
   });
 
   it('"Não atende" no horário e fora dele grava inbound: false', async () => {
@@ -628,34 +667,7 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       expect(wrapper.get('[data-preparando]').text()).toContain(
         `${G}.PREPARANDO_TEXTO_SEM_CORRETORA`
       );
-      expect(wrapper.find('[data-ir-corretora]').exists()).toBe(true);
-    });
-
-    it('sem o nome da corretora: o aviso de salvo diz o que falta, não "sem você fazer nada"', async () => {
-      const { useAlert } = await import('dashboard/composables');
-      useAlert.mockClear();
-      const wrapper = mount(GavetaLigacoes, {
-        props: {
-          agente: { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
-          nome: 'Bia',
-          ligacoes: { ...LIGACOES, regra: null, pronta: false },
-        },
-        global: {
-          stubs: {
-            AgenteGaveta: {
-              template: '<div><slot /><slot name="rodape" /></div>',
-            },
-            AgenteBotao: {
-              emits: ['click'],
-              template:
-                '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
-            },
-          },
-        },
-      });
-      await wrapper.get('[data-salvar]').trigger('click');
-      await flushPromises();
-      expect(useAlert).toHaveBeenCalledWith(`${G}.SALVO_SEM_CORRETORA`);
+      expect(wrapper.find('[data-sem-corretora-rodape]').exists()).toBe(true);
     });
 
     it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {
