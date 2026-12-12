@@ -89,6 +89,18 @@ describe Waha::Ligacoes::Ia::Ponte do
       expect(quedas).to eq(['nao_abriu_404'])
     end
 
+    # #3642 — o contratado com voz.md atende só no Live (Ligacao#cair_para_a_realtime não troca o motor): a Realtime não
+    # abre e a ligação segue tocando para a equipe. O agente comum cai para a Realtime (os exemplos ao lado).
+    it 'o agente que atende só no Live: o Live falha, a Realtime não abre e a ligação segue para a equipe', :aggregate_failures do
+      allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir) { raise EOFError }
+      ligacao = ligacao_com(motor_falso(pela_realtime))
+      allow(ligacao).to receive(:cair_para_a_realtime) { |motivo| quedas << motivo }
+
+      expect(saudacao).to be_nil
+      expect(quedas).to eq(['nao_abriu_conexao'])
+      expect(Waha::Ligacoes::Ia::Conexao).to have_received(:abrir).once
+    end
+
     it 'a conexão com o Live cai na abertura (EOF no handshake): atende pela Realtime' do
       allow(Waha::Ligacoes::Ia::Conexao).to receive(:abrir) { raise EOFError if quedas.empty? }
       ligacao_com(motor_falso(pela_realtime))

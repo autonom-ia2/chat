@@ -132,6 +132,8 @@ export const FEATURE_FLAGS = {
   CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
   // #3651 PR 2 — a mesma jornada para o WhatsApp oficial (Facebook, dados da Meta e Twilio).
   CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
+  // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
+  COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

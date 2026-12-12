@@ -23,8 +23,9 @@ module Autonomia::Agents::Contratados::Instrucao
 
   module_function
 
-  # -> o texto pronto; nil para quem não é contratado ou tem modelo fora do catálogo.
-  def renderizar(agent, hoje: nil)
+  # -> o texto pronto; nil para quem não é contratado ou tem modelo fora do catálogo. `arquivo`: outro texto da pasta do
+  # modelo, com as mesmas variáveis (o da voz, `da_voz`); o padrão é a instrução do WhatsApp.
+  def renderizar(agent, hoje: nil, arquivo: nil)
     modelo = Autonomia::Agents::Contratados.modelo(agent)
     return if modelo.nil?
 
@@ -33,7 +34,14 @@ module Autonomia::Agents::Contratados::Instrucao
       raise Autonomia::Agents::Contratados::DadosIncompletos, campo if marca[campo].to_s.strip.empty?
     end
     hoje ||= Autonomia::FerramentasProntas.fuso_da_conta(agent.account).today
-    substituir(modelo[:pasta].join(modelo[:arquivo]).read, valores(agent, marca, hoje))
+    substituir(modelo[:pasta].join(arquivo || modelo[:arquivo]).read, valores(agent, marca, hoje))
+  end
+
+  # A instrução da voz do contratado (#3642): o arquivo de `MODELOS[...][:voz][:instrucao]`, escrito à mão para a
+  # ligação, com as variáveis do texto. nil para quem não é contratado ou tem modelo sem ela.
+  def da_voz(agent, hoje: nil)
+    arquivo = Autonomia::Agents::Contratados.modelo(agent)&.dig(:voz, :instrucao)
+    renderizar(agent, hoje: hoje, arquivo: arquivo) if arquivo
   end
 
   # Os valores das variáveis: os campos da marca, a data, o horário da equipe e o jeito de atender (o padrão no

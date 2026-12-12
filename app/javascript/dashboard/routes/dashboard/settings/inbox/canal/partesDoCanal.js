@@ -35,11 +35,13 @@ export const PARTES = [
     chave: 'no-seu-site',
     icone: 'i-lucide-globe',
     abas: ['pre-chat-form'],
+    refeita: true,
   },
   {
     chave: 'mais-ajustes',
     icone: 'i-lucide-sliders-horizontal',
     abas: ['inbox-settings', 'configuration'],
+    refeita: true,
   },
 ];
 
