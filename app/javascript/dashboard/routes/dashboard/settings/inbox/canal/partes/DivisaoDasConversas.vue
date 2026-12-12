@@ -183,6 +183,7 @@ const tentar = () => {
     data-divisao
     :titulo="td('TITULO')"
     :resumo="resumo"
+    resumo-so-fechada
     :presa="falhou"
   >
     <div class="flex flex-col divide-y divide-n-weak">
@@ -217,6 +218,7 @@ const tentar = () => {
           :rotulo-id="`${id}-chave`"
           :texto-id="`${id}-chave-texto`"
           :travada="!podeMudar"
+          :palavra-no-celular="false"
           @update:ligada="ligar"
         />
       </div>

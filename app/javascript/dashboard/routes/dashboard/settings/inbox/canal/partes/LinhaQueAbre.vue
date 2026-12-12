@@ -11,6 +11,8 @@ const props = defineProps({
   presa: { type: Boolean, default: false },
   // O resumo pede atenção (ninguém marcado): em âmbar.
   alerta: { type: Boolean, default: false },
+  // O resumo só com a linha fechada: aberta, o detalhe já diz o mesmo ("Ligado" duas vezes, no Quem atende).
+  resumoSoFechada: { type: Boolean, default: false },
 });
 
 const aberta = ref(props.abertaDeInicio);
@@ -40,7 +42,7 @@ const alternar = () => {
           {{ titulo }}
         </span>
         <span
-          v-if="resumo"
+          v-if="resumo && !(resumoSoFechada && mostra)"
           data-resumo
           class="text-sm break-words"
           :class="alerta ? 'font-medium text-n-amber-11' : 'text-n-slate-11'"

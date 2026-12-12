@@ -6,6 +6,9 @@ const props = defineProps({
   rotuloId: { type: String, required: true },
   textoId: { type: String, default: '' },
   travada: { type: Boolean, default: false },
+  // Travada, a palavra "Ligado/Desligado" aparece também no celular. Falso quando a tela já a põe numa linha própria
+  // no celular (Quem atende), para ela não aparecer duas vezes.
+  palavraNoCelular: { type: Boolean, default: true },
 });
 const emit = defineEmits(['update:ligada']);
 
@@ -51,6 +54,7 @@ const alternar = () => {
       v-if="travada"
       data-estado-da-chave
       class="order-first text-sm font-medium text-n-slate-11"
+      :class="palavraNoCelular ? '' : 'hidden sm:inline'"
       aria-hidden="true"
     >
       {{
