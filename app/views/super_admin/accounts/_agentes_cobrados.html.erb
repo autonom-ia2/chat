@@ -275,7 +275,7 @@
                             else
                               t("#{i18n}.desbloquear.sem_plano")
                             end
-                    [volta, (t("#{i18n}.desbloquear.cobranca") if estado.situacao == gratis::PAGANDO)]
+                    [volta, (t("#{i18n}.desbloquear.cobranca") if estado.situacao == gratis::PAGANDO && estado.aceite)]
                   else
                     [(t("#{i18n}.bloquear.agente") if tem_agente), t(aberta ? "#{i18n}.bloquear.pagina" : "#{i18n}.bloquear.oferta"),
                      (t("#{i18n}.bloquear.cobranca") if plano), (t("#{i18n}.bloquear.dias") if dias_correndo), t("#{i18n}.bloquear.volta")]
