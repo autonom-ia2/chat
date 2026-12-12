@@ -489,10 +489,10 @@
           "TEXTO": "Não é nada que você fez. O suporte confere a conexão e avisa se faltar algo do seu lado.",
           "RODAPE_EMAIL": "Abre um e-mail pronto, já com o que aconteceu. É só enviar.",
           "RODAPE_CENTRAL": "Abre a Central de Ajuda, onde você fala com o suporte.",
-          "AVISADA_TITULO": "O suporte já está cuidando desta conexão",
-          "AVISADA_TEXTO": "Não é nada que você fez e você não precisa fazer nada. O suporte recebeu o aviso sozinho, e a conexão volta quando o conserto terminar.",
+          "AVISADA_TITULO": "A conexão parou por um problema do nosso lado",
+          "AVISADA_TEXTO": "Não é nada que você fez. A gente já registrou o problema para o suporte consertar. Se precisar da conexão logo, fale com o suporte.",
           "AVISADA_RODAPE": "Desde {quando}.",
-          "FALAR": "Falar com o suporte mesmo assim"
+          "FALAR": "Falar com o suporte"
         },
         "RECUSADO": {
           "TITULO": "O Aggilizador recusou o acesso e não disse por quê",

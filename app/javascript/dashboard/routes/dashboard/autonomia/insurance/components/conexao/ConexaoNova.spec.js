@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import { config, mount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import TopoDaConexao from './TopoDaConexao.vue';
@@ -161,8 +161,9 @@ const Pagina = defineComponent({
 });
 
 let wrapper;
-const montar = async () => {
+const montar = async (opcoes = {}) => {
   wrapper = mount(Pagina, {
+    ...opcoes,
     global: {
       stubs: {
         RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
@@ -386,6 +387,14 @@ describe('Conexão com o Aggilizador no desenho novo', () => {
       'INSURANCE.CONEXAO_NOVA.FALHA.QUEM.TEXTO'
     );
     expect(wrapper.get('[data-quem-cuida]').text()).not.toContain('NINGUEM');
+
+    // Só a própria Ana administra: ninguém sobra para mandar o recado, e a tela diz isso em vez de mandar para ela.
+    wrapper.unmount();
+    loja.state.pessoas = [{ id: 1, name: 'Ana', role: 'administrator' }];
+    await montar();
+    expect(wrapper.get('[data-quem-cuida]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.QUEM.NINGUEM'
+    );
     expect(wrapper.find('[data-abrir-desconectar]').exists()).toBe(false);
   });
 
@@ -1419,11 +1428,25 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
   describe('?acao=senha (o "Digitar a senha nova" da aba Agente)', () => {
     it('conexão pronta: abre a senha nova já no campo e tira o parâmetro do endereço', async () => {
       rota.query = { aba: 'conexao', acao: 'senha' };
-      await montar();
+      await montar({ attachTo: document.body });
 
       expect(wrapper.find('[data-senha-voluntaria]').exists()).toBe(true);
       expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
+      // O foco está no campo da senha: a pessoa digita sem tocar em nada.
+      expect(document.activeElement?.type).toBe('password');
       expect(replace).toHaveBeenCalledWith({ query: { aba: 'conexao' } });
+      wrapper.unmount();
+    });
+
+    it('recusou sem motivo, com a aba já aberta: o endereço com ?acao=senha abre o formulário', async () => {
+      api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
+      rota.query = reactive({});
+      await montar();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(false);
+
+      rota.query.acao = 'senha';
+      await flushPromises();
+      expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
     });
 
     it('recusou sem motivo: o formulário, que começa fechado, já vem aberto', async () => {

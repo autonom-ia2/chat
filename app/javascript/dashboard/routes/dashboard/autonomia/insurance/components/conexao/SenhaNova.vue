@@ -83,16 +83,25 @@ const focar = async alvo => {
 
 // Voltou de uma recusa desta visita (o "Conferindo" deu lugar a esta tela): o foco vai para o título, que diz o que
 // houve. No campo, não: no celular o teclado subiria por cima do aviso.
-onMounted(() => {
-  // A troca a pedido (no Desconectar ou pelo endereço, `?acao=senha`) abre já no campo: a pessoa veio digitar a senha.
-  // Na 3ª recusa o formulário continua fechado até "Já testei" (decisão 10): o foco vai para o título, que explica.
-  const peloEndereco = pedidaPeloEndereco.value;
+// A troca pelo endereço (`?acao=senha`) abre já no campo: a pessoa veio digitar a senha. Na 3ª recusa o formulário
+// continua fechado até "Já testei" (decisão 10): o foco vai para o título, que explica. Vale ao montar e também com o
+// formulário já na tela (o endereço mudou com a aba aberta).
+const atenderPedidoDoEndereco = () => {
+  if (!pedidaPeloEndereco.value) return false;
   pedidaPeloEndereco.value = false;
-  if (peloEndereco && !terceira.value) {
+  if (terceira.value) {
+    focar(tituloEl);
+  } else {
     aberto.value = true;
     focar(campoSenha);
-  } else if (props.neutro) focar(campoSenha);
-  else if (peloEndereco) focar(tituloEl);
+  }
+  return true;
+};
+watch(pedidaPeloEndereco, atenderPedidoDoEndereco);
+onMounted(() => {
+  if (atenderPedidoDoEndereco()) return;
+  // A troca a pedido do Desconectar abre já no campo.
+  if (props.neutro) focar(campoSenha);
   else if (recusadasNaVisita.value > 0) focar(tituloEl);
 });
 // Cada recusa nova decide de novo: na 3ª em diante o formulário fecha, mesmo depois do "Já testei".

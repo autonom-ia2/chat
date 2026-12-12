@@ -489,10 +489,10 @@
           "TEXTO": "It's nothing you did. Support checks the connection and lets you know if anything is missing on your side.",
           "RODAPE_EMAIL": "Opens a ready email with what happened. Just send it.",
           "RODAPE_CENTRAL": "Opens the Help Center, where you talk to support.",
-          "AVISADA_TITULO": "Support is already handling this connection",
-          "AVISADA_TEXTO": "It's nothing you did and you don't need to do anything. Support was notified automatically, and the connection comes back when the fix is done.",
+          "AVISADA_TITULO": "The connection stopped because of a problem on our side",
+          "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. If you need the connection soon, talk to support.",
           "AVISADA_RODAPE": "Since {quando}.",
-          "FALAR": "Talk to support anyway"
+          "FALAR": "Talk to support"
         },
         "RECUSADO": {
           "TITULO": "Aggilizador refused access and didn't say why",
