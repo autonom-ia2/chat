@@ -115,7 +115,11 @@ RSpec.describe 'Ligar pela caixa oficial com o Híbrido (#3748)', type: :request
   end
 
   describe 'Híbrido desconectado' do
-    before { allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Error.new('x', status: 422)) }
+    before do
+      allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Error.new('x', status: 422))
+      # O cliente escreveu agora: a janela de 24 horas da oficial está aberta.
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'oi')
+    end
 
     it 'quem gerencia caixas recebe o caminho da página WhatsApp API, onde fica o QR Code' do
       create(:inbox_member, user: admin, inbox: inbox)
@@ -124,7 +128,8 @@ RSpec.describe 'Ligar pela caixa oficial com o Híbrido (#3748)', type: :request
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => 'hibrido', 'ask_names' => [],
-                                              'inbox_id' => inbox.id, 'messages_still_go' => true)
+                                              'inbox_id' => inbox.id, 'hybrid' => true,
+                                              'messages_still_go' => true)
       expect(Call.count).to eq(0)
     end
 
@@ -136,6 +141,14 @@ RSpec.describe 'Ligar pela caixa oficial com o Híbrido (#3748)', type: :request
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => nil, 'messages_still_go' => true)
       expect(response.parsed_body['ask_names']).to include('Rita Dona')
+    end
+
+    it 'janela de 24 horas fechada: o texto livre também espera o Híbrido, e o cartão não promete mensagem' do
+      conversation.messages.incoming.update_all(created_at: 2.days.ago) # rubocop:disable Rails/SkipsModelValidations
+
+      ligar
+
+      expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'hybrid' => true, 'messages_still_go' => false)
     end
   end
 

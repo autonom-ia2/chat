@@ -94,7 +94,7 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
   it('Híbrido desconectado (#3748): só a ligação parou, e o texto diz que a mensagem sai', () => {
     const admin = avisoDaSaida(
       ESTADOS.CAIXA_DESCONECTADA,
-      { podeReconectar: true, mensagemSai: true },
+      { podeReconectar: true, hibrido: true, mensagemSai: true },
       'Carlos',
       tx
     );
@@ -103,11 +103,25 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     expect(
       avisoDaSaida(
         ESTADOS.CAIXA_DESCONECTADA,
-        { podeReconectar: false, quemReconecta: 'Ana', mensagemSai: true },
+        {
+          podeReconectar: false,
+          quemReconecta: 'Ana',
+          hibrido: true,
+          mensagemSai: true,
+        },
         'Carlos',
         tx
       ).texto
     ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE {"nomes":"Ana"}');
+    // Janela de 24 horas fechada: o texto não promete mensagem.
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { podeReconectar: true, hibrido: true, mensagemSai: false },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.HIBRIDO_DESCONECTADO_ADMIN_SEM_JANELA');
   });
 
   it('sem WhatsApp: confere o número e anota no contato', () => {

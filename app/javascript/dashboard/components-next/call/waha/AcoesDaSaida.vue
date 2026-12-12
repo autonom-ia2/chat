@@ -15,7 +15,7 @@ import { outraEmCurso } from './saidaDaLigacao';
 
 const props = defineProps({
   estado: { type: String, required: true },
-  // { podeReconectar, mensagemSai, outra }
+  // { podeReconectar, hibrido, mensagemSai, outra }
   saida: { type: Object, required: true },
 });
 
@@ -96,8 +96,9 @@ watch(
       @click="emit('acao', 'anotarNoContato')"
     />
 
-    <!-- Caixa oficial com o Híbrido desconectado (#3748): só a ligação parou, a mensagem sai pela oficial. Quem
-         reconecta tem Reconectar primeiro; quem não reconecta, Mandar mensagem. -->
+    <!-- Caixa oficial com o Híbrido desconectado (#3748), janela de 24 horas aberta: só a ligação parou, a mensagem sai
+         pela oficial. Quem reconecta tem Reconectar primeiro; quem não reconecta, Mandar mensagem. Janela fechada: como
+         a caixa WAHA desconectada, abaixo. -->
     <template v-else-if="e === ESTADOS.CAIXA_DESCONECTADA && saida.mensagemSai">
       <NextButton
         v-if="saida.podeReconectar"

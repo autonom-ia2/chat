@@ -117,7 +117,8 @@ export const useLigarParaOCliente = ({
         podeReconectar: Boolean(corpo.reconnect_via),
         caminho: corpo.reconnect_via || null,
         quemReconecta: (corpo.ask_names || []).join(', '),
-        // Caixa oficial com o Híbrido (#3748): só a ligação parou, a mensagem continua saindo.
+        // Caixa oficial com o Híbrido (#3748): só a ligação parou; a mensagem sai se a janela de 24 horas está aberta.
+        hibrido: corpo.hybrid === true,
         mensagemSai: corpo.messages_still_go === true,
         // Já em ligação (em outra aba ou aparelho): qual, para "Abrir a ligação".
         outra: corpo.outra || null,

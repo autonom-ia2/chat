@@ -587,7 +587,18 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => 'gestor', 'ask_names' => [],
-                                              'messages_still_go' => false)
+                                              'hybrid' => false, 'messages_still_go' => false)
+    end
+
+    # Pelo token de API não há o `@user` do painel: quem pediu vem do Current, guardado antes do serviço.
+    it 'caixa desconectada pelo token de API: responde a quem pedir, sem quebrar' do
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 409))
+
+      post base, params: { conversation_id: conversation.display_id, ref: 'r1' },
+                 headers: { api_access_token: agent.access_token.token }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => nil)
     end
 
     describe 'contato só com o telefone: o endereço real vem do WhatsApp (#3564)' do

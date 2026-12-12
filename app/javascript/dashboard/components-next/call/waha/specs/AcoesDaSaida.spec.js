@@ -65,6 +65,18 @@ describe('AcoesDaSaida: nenhum beco sem saída (#3509)', () => {
     expect(await clicar(wrapper, 'Send a message')).toBe('escrever');
   });
 
+  it('Híbrido desconectado com a janela de 24 horas fechada: sem Mandar mensagem, como a caixa WAHA (#3748)', () => {
+    expect(
+      rotulos(
+        montar(ESTADOS.CAIXA_DESCONECTADA, {
+          podeReconectar: false,
+          hibrido: true,
+          mensagemSai: false,
+        })
+      )
+    ).toEqual(['Try again', 'Close']);
+  });
+
   it('sem WhatsApp: só Conferir o número, que leva ao contato (nada de outro canal)', () => {
     expect(rotulos(montar(ESTADOS.SEM_WHATSAPP))).toEqual([
       'Check the number',

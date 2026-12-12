@@ -120,18 +120,21 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         texto: tx('SAIDA.SEM_WHATSAPP_TEXTO', { nome }),
       };
     case ESTADOS.CAIXA_DESCONECTADA:
-      // Caixa oficial com o Híbrido (#3748): a mensagem sai pela oficial; só a ligação espera o QR Code.
-      if (saida.mensagemSai)
+      // Caixa oficial com o Híbrido (#3748): a ligação espera o QR Code; a mensagem sai pela oficial se a janela de 24
+      // horas está aberta.
+      if (saida.hibrido) {
+        const sufixo = saida.mensagemSai ? '' : '_SEM_JANELA';
         return {
           tom: 'ambar',
           icone: 'i-ph-plugs-bold',
           titulo: tx('SAIDA.HIBRIDO_DESCONECTADO_TITULO'),
           texto: saida.podeReconectar
-            ? tx('SAIDA.HIBRIDO_DESCONECTADO_ADMIN')
-            : tx('SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE', {
+            ? tx(`SAIDA.HIBRIDO_DESCONECTADO_ADMIN${sufixo}`)
+            : tx(`SAIDA.HIBRIDO_DESCONECTADO_ATENDENTE${sufixo}`, {
                 nomes: saida.quemReconecta || tx('SAIDA.O_ADMINISTRADOR'),
               }),
         };
+      }
       return {
         tom: 'ambar',
         icone: 'i-ph-plugs-bold',

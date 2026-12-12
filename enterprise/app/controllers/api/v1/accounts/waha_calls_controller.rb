@@ -33,6 +33,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def create
     @conversa = Current.account.conversations.find_by!(display_id: params[:conversation_id])
     authorize @conversa, :show?
+    # Quem pediu, guardado antes do serviço: o rescue_from roda depois do `Current.reset`, e no pedido com token de API
+    # o `@user` do painel não existe.
+    @quem_pede = Current.user
+    @quem_pede_na_conta = Current.account_user
     render json: Waha::Ligacoes::Ligar.new(conversation: @conversa, agent: Current.user, ref: params.require(:ref)).ligar
   end
 
@@ -226,23 +230,28 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: corpo, status: :unprocessable_entity
   end
 
-  # Roda no rescue_from, depois do `Current.reset`: quem pediu vem do `@user` e do `@current_account_user` do pedido
-  # (ApplicationController#set_current_user, EnsureCurrentAccountHelper). Com o Current, o caminho saía sempre nil, e
-  # nem o administrador via "Reconectar a caixa".
+  # Roda no rescue_from, depois do `Current.reset`: quem pediu vem do que o `create` guardou. Com o Current, o caminho
+  # saía sempre nil, e nem o administrador via "Reconectar a caixa".
   def quem_reconecta
     quem = Waha::Conexoes::QuemReconecta.new(@conversa.inbox)
     caminho = caminho_para_reconectar(quem)
-    # #3748: na caixa oficial com o Híbrido, só a ligação parou; a mensagem continua saindo pela oficial.
-    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id,
-      messages_still_go: Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox) }
+    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
+      .merge(mensagem_sem_o_hibrido)
+  end
+
+  # #3748: na caixa oficial com o Híbrido, só a ligação parou. A mensagem continua saindo pela oficial enquanto a janela
+  # de 24 horas está aberta; fechada, o texto livre também espera o Híbrido voltar.
+  def mensagem_sem_o_hibrido
+    hibrida = Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
+    { hybrid: hibrida, messages_still_go: hibrida && Conversations::MessageWindowService.new(@conversa).can_reply? }
   end
 
   # #3748: o Híbrido reconecta pelo QR Code da página WhatsApp API da caixa oficial, que só quem gerencia caixas abre
   # (`hibrido`); quem não gerencia recebe os nomes a quem pedir. A caixa oficial não tem convite nem a regra do membro.
   def caminho_para_reconectar(quem)
-    return quem.caminho(@user, @current_account_user) unless Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
+    return quem.caminho(@quem_pede, @quem_pede_na_conta) unless Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
 
-    CAMINHO_DO_HIBRIDO if @current_account_user&.permission_granted?('inbox_manage')
+    CAMINHO_DO_HIBRIDO if @quem_pede_na_conta&.permission_granted?('inbox_manage')
   end
 
   def render_ended = render(json: { error: 'already_ended' }, status: :conflict)
