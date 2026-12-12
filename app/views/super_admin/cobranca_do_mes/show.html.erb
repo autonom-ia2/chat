@@ -19,12 +19,13 @@
 <% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info } %>
 <% conta_link = ->(linha) { linha.account ? link_to(linha.account.name, super_admin_account_path(linha.account, aba: "agentes_cobrados")) : t("#{i18n}.conta_apagada") } %>
 <%
+  ate_quando = ->(linha) { t(linha.atende_ate < hoje ? "#{i18n}.atendeu_ate" : "#{i18n}.atende_ate", dia: dia.call(linha.atende_ate)) }
+  selo = ->(linha) { render("badge", label: t("#{i18n}.situacoes.#{linha.situacao}"), tone: tons.fetch(linha.situacao)) }
   situacao = lambda do |linha|
     ate = if linha.atende_ate
-            tag.span(t(linha.atende_ate < hoje ? "#{i18n}.atendeu_ate" : "#{i18n}.atende_ate", dia: dia.call(linha.atende_ate)),
-                     class: "block text-label-small tabular-nums text-n-slate-10")
+            tag.span(ate_quando.call(linha), class: "block text-label-small tabular-nums text-n-slate-10")
           end
-    safe_join([render("badge", label: t("#{i18n}.situacoes.#{linha.situacao}"), tone: tons.fetch(linha.situacao)), ate].compact)
+    safe_join([selo.call(linha), ate].compact)
   end
 %>
 <% content_for(:title) { t("#{i18n}.title") } %>
@@ -105,7 +106,7 @@
             <li class="flex flex-col gap-1 px-4 py-3">
               <div class="flex items-start justify-between gap-3">
                 <span class="min-w-0 text-body-main font-medium"><%= conta_link.call(linha) %></span>
-                <span class="shrink-0 text-end"><%= situacao.call(linha) %></span>
+                <span class="shrink-0"><%= selo.call(linha) %></span>
               </div>
               <p class="m-0 text-body-main text-n-slate-11">
                 <%= servico.nome_do_agente(linha.agente) %> · <span class="whitespace-nowrap tabular-nums"><%= t("#{i18n}.por_mes", preco: reais.call(linha.preco_mensal_centavos)) %></span>
@@ -113,6 +114,9 @@
               <p class="m-0 text-label-small tabular-nums text-n-slate-10">
                 <%= linha.cobrar_no_mes? ? t("#{i18n}.cobra_no_dia", dia: dia.call(linha.dia_da_cobranca)) : t("#{i18n}.sem_cobranca_no_mes") %>
                 · <%= t("#{i18n}.aceito_por", quem: linha.aceito_por) %>
+                <% if linha.atende_ate %>
+                  <span class="block"><%= ate_quando.call(linha) %></span>
+                <% end %>
               </p>
             </li>
           <% end %>

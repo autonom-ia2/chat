@@ -2202,6 +2202,7 @@ en:
       notas:
         cotacao: "The Quote Agent's billing arrives with the offer."
         pagando: 'Pays %{preco} per month, always on day %{dia_do_mes}. Accepted by %{quem} on %{data}.'
+        pagando_fim_do_mes: 'Pays %{preco} per month, on day %{dia_do_mes} or the last day of shorter months. Accepted by %{quem} on %{data}.'
         gratis_com_aceite: '%{quem} accepted billing: pays %{preco} per month from %{dia}.'
         gratis: 'In free days until %{dia}. After that, it only continues if the account administrator accepts billing.'
         liberado: 'Pays nothing since %{dia} and never pauses.'

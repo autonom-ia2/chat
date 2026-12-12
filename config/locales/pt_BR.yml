@@ -1066,6 +1066,7 @@ pt_BR:
       notas:
         cotacao: 'A cobrança do Agente de Cotação chega com a oferta.'
         pagando: 'Paga %{preco} por mês, sempre no dia %{dia_do_mes}. Aceito por %{quem} em %{data}.'
+        pagando_fim_do_mes: 'Paga %{preco} por mês, no dia %{dia_do_mes} ou no último dia dos meses mais curtos. Aceito por %{quem} em %{data}.'
         gratis_com_aceite: '%{quem} aceitou a cobrança: paga %{preco} por mês a partir de %{dia}.'
         gratis: 'Nos dias grátis até %{dia}. Depois, só continua se o administrador da conta aceitar a cobrança.'
         liberado: 'Não paga nada desde %{dia} e nunca pausa.'
