@@ -150,6 +150,12 @@ const atalhos = computed(() => [
   },
 ]);
 const salvandoAtalho = ref(null);
+const salvandoDias = ref(false);
+// Um pedido de cada vez: atalho e dias não se atropelam (o último a chegar ganharia).
+const ocupado = computed(() =>
+  Boolean(salvandoAtalho.value || salvandoDias.value)
+);
+const naoSalvo = computed(() => props.podeMudar && mudou.value);
 
 // "Ajustar por dia": recolhido; abre e fecha pelo Personalizar.
 const aberto = ref(false);
@@ -163,8 +169,10 @@ const abrirDias = async () => {
   });
 };
 
-const alternarDias = () =>
-  aberto.value ? (aberto.value = false) : abrirDias();
+const alternarDias = () => {
+  if (aberto.value) aberto.value = false;
+  else abrirDias();
+};
 
 // Comercial e Todos os dias trocam os dias da grade: com dias mudados e não salvos, pergunta antes ("24 horas" não
 // mexe nos dias, então não pergunta).
@@ -218,11 +226,6 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
   salvandoAtalho.value = null;
 };
 
-const salvandoDias = ref(false);
-// Um pedido de cada vez: atalho e dias não se atropelam (o último a chegar ganharia).
-const ocupado = computed(() =>
-  Boolean(salvandoAtalho.value || salvandoDias.value)
-);
 // Na tela, a semana começa na segunda, como a pessoa pensa o horário (esboço 03); o servidor guarda do domingo.
 const diasNaTela = computed(() =>
   dias.value
@@ -279,7 +282,6 @@ const frase = computed(() =>
     .join(' ')
 );
 
-const naoSalvo = computed(() => props.podeMudar && mudou.value);
 const usarAtalhoPendente = () => {
   const atalho = atalhoPendente.value;
   atalhoPendente.value = null;

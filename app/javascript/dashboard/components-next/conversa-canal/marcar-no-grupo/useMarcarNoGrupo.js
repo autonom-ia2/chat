@@ -39,7 +39,9 @@ const criarGrupo = (chave, conversaId, repetido) => {
       grupo.pessoas = prepararPessoas(data.payload, repetido);
       valeAte =
         Date.now() +
-        (data.complete ? VALIDADE_DA_LISTA_MS : VALIDADE_SEM_AGENDA_MS);
+        (data.complete && data.payload.length
+          ? VALIDADE_DA_LISTA_MS
+          : VALIDADE_SEM_AGENDA_MS);
     } catch {
       // Motor fora do ar ou lento: a tela avisa que a mensagem vai sem marcar.
       grupo.falhou = true;

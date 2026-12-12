@@ -29,6 +29,9 @@ const props = defineProps({
   // Onde estão o assunto, a abertura e os motivos (ASSUNTO, INTRO, MOTIVO.*), quando a tela tem os dela (#3669).
   // Vazio: os da jornada de conectar.
   prefixo: { type: String, default: '' },
+  // #3703 — fora de Canais (a Cotação): as linhas que descrevem o que está com problema, no lugar das do canal e do
+  // número. Com o `prefixo`, o mesmo botão e o mesmo e-mail pronto servem a qualquer tela (decisão 9).
+  linhas: { type: Array, default: null },
 });
 
 const { t } = useI18n();
@@ -50,6 +53,30 @@ const raiz = computed(
 );
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const ta = (chave, valores) => t(`${raiz.value}.${chave}`, valores);
+
+// As linhas do canal: o nome e o número, quando já existem.
+const linhasDoCanal = digitos => [
+  props.caixa
+    ? t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CANAL', {
+        nome: props.caixa.name,
+        id: props.caixa.id,
+      })
+    : t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.SEM_CANAL'),
+  ...(digitos
+    ? [
+        t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.NUMERO', {
+          numero: `+${digitos}`,
+        }),
+      ]
+    : []),
+  ...(props.enderecoDasMensagens
+    ? [
+        t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ENDERECO_DAS_MENSAGENS', {
+          endereco: props.enderecoDasMensagens,
+        }),
+      ]
+    : []),
+];
 
 const pedir = () => {
   const conta = route.params.accountId;
@@ -76,26 +103,7 @@ const pedir = () => {
       nome: getAccount.value(Number(conta))?.name || '',
       conta,
     }),
-    props.caixa
-      ? t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CANAL', {
-          nome: props.caixa.name,
-          id: props.caixa.id,
-        })
-      : t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.SEM_CANAL'),
-    ...(digitos
-      ? [
-          t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.NUMERO', {
-            numero: `+${digitos}`,
-          }),
-        ]
-      : []),
-    ...(props.enderecoDasMensagens
-      ? [
-          t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ENDERECO_DAS_MENSAGENS', {
-            endereco: props.enderecoDasMensagens,
-          }),
-        ]
-      : []),
+    ...(props.linhas ? props.linhas : linhasDoCanal(digitos)),
     t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.QUEM', {
       quem: currentUser.value?.available_name || currentUser.value?.name || '',
     }),
@@ -119,25 +127,28 @@ const texto = computed(
     class="flex flex-col items-start gap-3"
     :class="{ 'w-full sm:w-auto': !discreto }"
   >
-    <button
-      v-if="discreto"
-      type="button"
-      data-pedir-ajuda
-      class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-      @click="pedir"
-    >
-      <span class="i-lucide-life-buoy size-4 shrink-0" aria-hidden="true" />
-      {{ texto }}
-    </button>
-    <BotaoDaJornada
-      v-else
-      data-pedir-ajuda
-      class="w-full sm:w-auto"
-      icone="i-lucide-life-buoy"
-      :secundario="!principal"
-      :rotulo="texto"
-      @click="pedir"
-    />
+    <!-- Quem tem o próprio botão (a Cotação, com o AgenteBotao do módulo) usa este espaço; o e-mail pronto é o mesmo. -->
+    <slot name="botao" :pedir="pedir" :texto="texto">
+      <button
+        v-if="discreto"
+        type="button"
+        data-pedir-ajuda
+        class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="pedir"
+      >
+        <span class="i-lucide-life-buoy size-4 shrink-0" aria-hidden="true" />
+        {{ texto }}
+      </button>
+      <BotaoDaJornada
+        v-else
+        data-pedir-ajuda
+        class="w-full sm:w-auto"
+        icone="i-lucide-life-buoy"
+        :secundario="!principal"
+        :rotulo="texto"
+        @click="pedir"
+      />
+    </slot>
     <AvisoDoEndereco v-if="pediu" :endereco="endereco" />
   </div>
 </template>

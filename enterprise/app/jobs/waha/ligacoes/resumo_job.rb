@@ -15,7 +15,7 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
 
   # `passageiras` e `sem_credito` contam as tentativas de cada espera em separado.
   def perform(call_id, passageiras = 0, sem_credito = 0, cadeia = nil)
-    @call = Call.waha.find_by(id: call_id)
+    @call = Call.da_agente_de_voz.find_by(id: call_id)
     return if @call.nil?
 
     @passageiras = passageiras

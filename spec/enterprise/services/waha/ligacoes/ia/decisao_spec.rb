@@ -285,4 +285,35 @@ describe Waha::Ligacoes::Ia::Decisao do
       expect(described_class.new(call).segurar!).to be_nil
     end
   end
+
+  # #3759: a ligação das caixas da API oficial, pela porta oficial.
+  describe 'na caixa da API oficial' do
+    let(:channel) do
+      create(:channel_whatsapp, provider: 'whatsapp_cloud', account: account, validate_provider_config: false, sync_templates: false)
+    end
+    let(:inbox) { channel.inbox }
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :whatsapp, provider_call_id: 'wacid.1',
+                    status: 'ringing')
+    end
+
+    it 'sem a porta oficial, a agente não atende' do
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive(:atende?).and_return(false)
+      regra({ 'business_hours' => 'now' })
+      com_caixa(true)
+
+      expect(described_class.new(call).quem_atende).to be_nil
+    end
+
+    it 'com a porta, atende no máximo aos 15 s de toque (a Meta derruba depois)' do
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive(:atende?).and_return(true)
+      regra({ 'business_hours' => 'after_rings', 'rings' => 8 })
+      com_caixa(true)
+
+      freeze_time do
+        expect { described_class.new(call).agendar }
+          .to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, agent.id).at(15.seconds.from_now)
+      end
+    end
+  end
 end

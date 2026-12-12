@@ -7,7 +7,7 @@ class Waha::Ligacoes::NotaParaADonaJob < ApplicationJob
   VOLTAS = 8
 
   def perform(call_id, volta = 0)
-    call = Call.waha.find_by(id: call_id)
+    call = Call.da_agente_de_voz.find_by(id: call_id)
     return if call.nil?
     return self.class.set(wait: Waha::Ligacoes::NotaParaADona::GARANTIA).perform_later(call.id, volta + 1) if volta < VOLTAS && esperar?(call)
 

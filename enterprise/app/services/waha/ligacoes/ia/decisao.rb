@@ -41,8 +41,7 @@ class Waha::Ligacoes::Ia::Decisao
   # valem também na voz. A Lia não atende, e o contratado só com a instrução inteira (#3642,
   # LigacoesDoAgente#atende_ligacao?). Fora disso, a ligação toca só para a equipe.
   def quem_atende
-    return unless @call.incoming?
-    return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
+    return unless @call.incoming? && canal_atende?
 
     agente = Autonomia::Agents::Operate.authorized_agent_inbox(@call.conversation)&.agent
     agente if agente&.atende_ligacao?
@@ -77,6 +76,13 @@ class Waha::Ligacoes::Ia::Decisao
   end
 
   private
+
+  # #3759: na caixa da API oficial, só com a porta oficial (configurada, flag da conta e ligações ligadas na caixa).
+  def canal_atende?
+    return false unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
+
+    !@call.whatsapp? || Whatsapp::Ligacoes::PortaOficial.atende?(@call)
+  end
 
   # SEGURA_POR a partir de agora, até SEGURA_ATE depois do primeiro toque, e nunca antes da hora já marcada.
   def nova_hora(meta, agora, desde)
@@ -129,12 +135,14 @@ class Waha::Ligacoes::Ia::Decisao
     nil
   end
 
+  # A Meta derruba a ligação que toca demais sem atender (#3759): na API oficial, a agente atende até o teto.
   def espera(resposta)
     regra = aberta? ? resposta['business_hours'] : resposta['outside']
-    case regra
-    when 'now' then 0
-    when 'after_rings' then resposta['rings'].to_i * SEGUNDOS_POR_TOQUE
-    end
+    segundos = case regra
+               when 'now' then 0
+               when 'after_rings' then resposta['rings'].to_i * SEGUNDOS_POR_TOQUE
+               end
+    segundos && @call.whatsapp? ? [segundos, Whatsapp::Ligacoes::PortaOficial::TETO_DO_TOQUE].min : segundos
   end
 
   # C6 (#3606): a pessoa dona da conversa. A ligação toca para ela antes (Waha::Ligacoes::Toque); a agente segue a regra

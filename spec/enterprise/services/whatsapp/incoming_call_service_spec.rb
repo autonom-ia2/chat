@@ -379,6 +379,55 @@ describe Whatsapp::IncomingCallService do
     end
   end
 
+  # #3759: a agente de voz atende pela porta oficial.
+  describe 'with the AI voice agent' do
+    let(:sdp_offer) { "v=0\r\n...sdp..." }
+
+    it 'lets the agent decide before ringing the team (Ia::Decisao)' do
+      create(:inbox_member, inbox: inbox, user: create(:user, account: account))
+      allow(ActionCable.server).to receive(:broadcast)
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+      allow(decisao).to receive(:agendar) { |antes_de_atender:| antes_de_atender.call }
+
+      params = call_payload(event: 'connect', session: { sdp: sdp_offer, sdp_type: 'offer' })
+      described_class.new(inbox: inbox, params: params).perform
+
+      expect(Waha::Ligacoes::Ia::Decisao).to have_received(:new).with(Call.last)
+      expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
+    end
+
+    it 'drops the porta leg and asks for the summary when the customer hangs up on the agent' do
+      allow(ActionCable.server).to receive(:broadcast)
+      conversation = create(:conversation, account: account, inbox: inbox)
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                           provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id,
+                           meta: { 'agente_ia' => 7, Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }] })
+      porta = instance_double(Whatsapp::Ligacoes::PortaOficial, largar: nil)
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive_messages(configurada?: true, new: porta)
+
+      params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
+      expect { described_class.new(inbox: inbox, params: params).perform }
+        .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+
+      expect(porta).to have_received(:largar).with(provider_call_id)
+      expect(call.reload.status).to eq('completed')
+    end
+
+    it 'leaves the porta alone on a call the team answered' do
+      allow(ActionCable.server).to receive(:broadcast)
+      conversation = create(:conversation, account: account, inbox: inbox)
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                    provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id)
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive(:new)
+
+      params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
+      described_class.new(inbox: inbox, params: params).perform
+
+      expect(Whatsapp::Ligacoes::PortaOficial).not_to have_received(:new)
+    end
+  end
+
   describe 'terminate with no local row yet' do
     # Unique per example: the 60s tombstone isn't rolled back between specs.
     let(:tombstone_call_id) { "wacid.#{SecureRandom.hex(6)}" }

@@ -4,12 +4,12 @@ import { useI18n } from 'vue-i18n';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
-import FaixaDoPlano from './FaixaDoPlano.vue';
-import { mostraFaixa } from '../../utils/planoDoContratado';
+import PlanoNaPagina from './PlanoNaPagina.vue';
 import { descritorDe } from '../../constants/contratados';
 
 // #3211 (Tarefa 28) — o que só o agente contratado tem na página (mockup aprovado, estados 13, 14 e 16):
-// - #3270: a faixa do período grátis (FaixaDoPlano), primeiro: quantos dias faltam, ou que o agente está pausado;
+// - #3270: a faixa do período grátis (PlanoNaPagina), primeiro: quantos dias faltam, ou que o agente está pausado;
+//   #3719: com o "OK, quero continuar" e o "Parar a cobrança";
 // - o aviso de que começou a atender, logo depois do último passo (`atendendoNo`: o nome da caixa, ou vazio);
 // - o aviso da Universal que recusou o acesso depois (a senha mudou), com "Cadastrar a senha nova";
 // - o acesso ao fornecedor: o estado dele, com "Alterar" (ou "Cadastrar"), que abre a gaveta do acesso. #3505: a
@@ -69,7 +69,12 @@ const itensFaz = computed(() => [
 </script>
 
 <template>
-  <FaixaDoPlano v-if="mostraFaixa(dados.plano)" :plano="dados.plano" />
+  <PlanoNaPagina
+    v-if="dados.plano"
+    :agente-id="agente.id"
+    :nome="nome"
+    :plano="dados.plano"
+  />
   <p
     v-if="atendendoNo"
     data-contratado-atendendo

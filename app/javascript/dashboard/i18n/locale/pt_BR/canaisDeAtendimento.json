@@ -1278,7 +1278,7 @@
         },
         "PERGUNTAS": {
           "TITULO": "Perguntar antes de conversar",
-          "APOIO": "Nome, e-mail ou telefone antes da primeira mensagem.",
+          "APOIO": "O cliente responde antes da primeira mensagem.",
           "TRADUZIMOS": "No site, as perguntas ainda estão em inglês.",
           "MENSAGEM": "Mensagem antes das perguntas",
           "MENSAGEM_PADRAO": "Antes de começar, conte um pouco sobre você.",
@@ -1309,15 +1309,17 @@
               "EXEMPLO": "Com DDD"
             }
           },
-          "APOIO_SO_VER": "O cliente responde antes da primeira mensagem.",
-          "EM_INGLES_SO_VER": "No site, estas perguntas aparecem em inglês. Peça a quem cuida da conta para deixar em português: é um toque.",
+          "EM_INGLES_SO_VER": "No site, estas perguntas aparecem em inglês. Peça a {quem} para deixar em português: é um toque.",
           "PENDENTE": "Você mudou as perguntas. Toque em Salvar perguntas para valer no site.",
           "AJUSTAR": "Ajustar as perguntas",
           "AJUSTAR_RESUMO": "Mensagem, ordem e o que é obrigatório",
           "RESPONDE": "O cliente responde:",
           "NO_RESUMO_OPCIONAL": "{pergunta} (opcional)",
-          "NENHUMA_CURTA": "nenhuma pergunta ligada ainda",
-          "EM_PORTUGUES": "Deixar em português"
+          "EM_PORTUGUES": "Deixar em português",
+          "SO_A_MENSAGEM": "só a mensagem dele. Nome, e-mail e telefone não são pedidos.",
+          "TRADUZIMOS_MENSAGEM": "No site, a mensagem antes de conversar ainda está em inglês. Com um toque, ela fica: “{mensagem}”",
+          "MENSAGEM_EM_INGLES_SO_VER": "No site, a mensagem antes de conversar aparece em inglês. Peça a {quem} para deixar em português: é um toque.",
+          "QUEM_CUIDA_DA_CONTA": "quem cuida da conta"
         },
         "PREVIA": {
           "TITULO": "Como o cliente vê",
@@ -1570,8 +1572,8 @@
           "EMPRESA": "Só o nome da empresa",
           "EMPRESA_NOME": "Nome da empresa",
           "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
-          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”. Escreva o nome da sua empresa ou toque no botão abaixo.",
-          "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas. Escreva o nome da sua empresa ou toque no botão abaixo para usar o nome nos dois.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”.",
+          "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas.",
           "USAR_CONTA": "Usar “{conta}”",
           "SALVAR_EMPRESA": "Salvar nome da empresa",
           "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva",

@@ -72,6 +72,63 @@ describe('prepararPessoas', () => {
   });
 });
 
+describe('o nome que a conversa mostra (#3743)', () => {
+  // Como o servidor manda: `name` é o que a conversa mostra, `salvo_como` o guardado quando é outro, `nome_no_grupo` só busca.
+  const com = (numero, name, extras) => ({
+    ...pessoa(numero, name),
+    ...extras,
+  });
+  const lista = preparar(
+    com(1, 'Críscian Lima', { salvo_como: 'Marcos Antigo AKAD' }),
+    com(2, 'Bia Souza Loja', { nome_no_grupo: 'bia souza' }),
+    pessoa(3, 'Cristina Dias'),
+    pessoa(4, 'Davi'),
+    com(5, 'Ana', { salvo_como: 'Mariana Alves' }),
+    pessoa(6, 'Bacris Rocha'),
+    com(7, 'Maria de Souza', { nome_no_grupo: 'Maria Souza' }),
+    com(8, 'Bela', { salvo_como: 'Anabela Costa' })
+  );
+  const achar = busca => filtrarPessoas(lista, busca).map(({ nome }) => nome);
+
+  it('mostra o nome que o servidor escolheu, com o guardado embaixo', () => {
+    expect(lista.map(({ nome, salvoComo }) => [nome, salvoComo])).toEqual([
+      ['Ana', 'Mariana Alves'],
+      ['Bacris Rocha', ''],
+      ['Bela', 'Anabela Costa'],
+      ['Bia Souza Loja', ''],
+      ['Críscian Lima', 'Marcos Antigo AKAD'],
+      ['Cristina Dias', ''],
+      ['Davi', ''],
+      ['Maria de Souza', ''],
+    ]);
+    expect(lista[4].rotulo).toBe('@Críscian Lima');
+  });
+
+  it('acha a pessoa por todos os nomes, sem acento, e primeiro quem começa com o que foi digitado', () => {
+    expect(achar('crisc')).toEqual(['Críscian Lima']);
+    expect(achar('cris')).toEqual([
+      'Críscian Lima',
+      'Cristina Dias',
+      'Bacris Rocha',
+    ]);
+    expect(achar('lima')).toEqual(['Críscian Lima']);
+    expect(achar('ana')).toEqual(['Ana', 'Bela']);
+    expect(achar('mariana')).toEqual(['Ana']);
+    expect(achar('marcos')).toEqual(['Críscian Lima']);
+    expect(achar('maria souza')).toEqual(['Maria de Souza']);
+    expect(achar('anabela')).toEqual(['Bela']);
+    expect(achar('zeca')).toEqual([]);
+  });
+
+  it('dois com o mesmo nome na conversa entram na mensagem com o fim do telefone', () => {
+    const iguais = preparar(
+      com(1, 'Ana', { salvo_como: 'Mariana Alves' }),
+      pessoa(2, 'Ana')
+    );
+    expect(rotulos(iguais)).toEqual(['@Ana (final 0001)', '@Ana (final 0002)']);
+  });
+});
+
 describe('filtrarPessoas', () => {
   const lista = preparar(
     pessoa(1, 'Mariana Alves'),

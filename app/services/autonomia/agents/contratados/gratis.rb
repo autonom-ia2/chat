@@ -1,19 +1,26 @@
-# O PERÍODO GRÁTIS E A PAUSA DO AGENTE CONTRATADO (#3270). Cada modelo do catálogo diz os dias grátis e o preço
-# (`Contratados::MODELOS`). Os dias contam da PRIMEIRA contratação do modelo na conta, uma vez por conta: contratar de
-# novo, apagar e recriar não reinicia.
+# O PERÍODO GRÁTIS E A PAUSA DO AGENTE CONTRATADO (#3270). Os dias contam da PRIMEIRA contratação do modelo na conta,
+# uma vez por conta: contratar de novo, apagar e recriar não reinicia.
 #
-# O começo é DERIVADO, não gravado: o `created_at` do agente contratado mais antigo daquele modelo na conta, contando os
-# apagados. Dá para confiar porque o agente só sai do banco pelo apagar lógico (`Agents::SoftDelete`, que deixa a linha
-# com `deleted_at`); nenhum caminho do painel ou da API apaga a linha de verdade, e a marca do modelo não muda depois de
-# gravada (`Agents::Contratado`). Assim não há data a mais para gravar, migrar ou corrigir à mão.
+# #3719: com o plano da conta (`Autonomia::PlanoDeAgente`), valem o preço, os dias, o começo e a liberação GRAVADOS
+# nele. Sem plano (a conta que ainda não contratou, ou a que contratou antes da tarefa das contas atuais), vale a regra
+# de antes: o preço e os dias de `preco_sem_plano` e o começo DERIVADO, o `created_at` do agente contratado mais antigo
+# daquele modelo na conta, contando os apagados. Dá para confiar porque o agente só sai do banco pelo apagar lógico
+# (`Agents::SoftDelete`, que deixa a linha com `deleted_at`), e a marca do modelo não muda depois de gravada
+# (`Agents::Contratado`). O plano sem começo (liberado antes de contratar) também cai no derivado.
 #
-# Conta liberada pelo super admin (`Contratados::Liberacao`) nunca pausa e não tem contagem. Sem a liberação, passados
-# os dias grátis, o agente fica PAUSADO: não responde aos clientes (`Operate.authorized_agent_inbox`), nada é apagado nem
-# desligado no banco, e a Atribuição não muda. A liberação ligada, ele volta no turno seguinte.
+# Conta liberada (no plano, ou pela marca do super admin, `Contratados::Liberacao`) nunca pausa e não tem contagem.
+# Sem a liberação, passados os dias grátis, o agente fica PAUSADO: não responde aos clientes
+# (`Operate.authorized_agent_inbox`), nada é apagado nem desligado no banco, e a Atribuição não muda. A liberação
+# ligada, ele volta no turno seguinte.
+#
+# #3719 PR 2: o aceite da cobrança (`Autonomia::AceiteDeAgente`, a última linha da conta e do modelo) muda o fim:
+# - com o aceite, o agente não pausa: nos dias grátis segue GRATIS (os dias não se perdem) e depois fica PAGANDO;
+# - com a parada, ele atende até `atende_ate` (o último dia grátis, ou o fim do mês pago) e depois pausa.
 module Autonomia::Agents::Contratados::Gratis
   GRATIS = 'gratis'.freeze
   PAUSADO = 'pausado'.freeze
   LIBERADO = 'liberado'.freeze
+  PAGANDO = 'pagando'.freeze
 
   # `situacao`: GRATIS, PAUSADO ou LIBERADO. `dias_restantes`: só no GRATIS. Enquanto a conta não contratou, os dias
   # inteiros do modelo. Depois, os dias do calendário que faltam até o último dia grátis, no fuso da conta.
@@ -22,7 +29,13 @@ module Autonomia::Agents::Contratados::Gratis
   # vale INTEIRO: contratou no dia D, a qualquer hora, o grátis vai até 23:59:59 do dia D+7 e a pausa começa à
   # meia-noite do dia seguinte. A pausa e a contagem saem da mesma data: 7 no dia em que contratou, 1 na véspera e 0 o
   # dia inteiro do último dia ("Hoje é o último dia grátis" é verdade até a meia-noite).
-  Estado = Data.define(:situacao, :dias_restantes) do
+  # #3719 PR 2: `hoje` (no fuso da conta), `ultimo_dia_gratis` e a última linha do registro, separada em `aceite` (a
+  # cobrança vale) e `parada` (atende até `atende_ate`). Fora do grátis e da pausa, sem essas datas.
+  Estado = Data.define(:situacao, :dias_restantes, :hoje, :ultimo_dia_gratis, :aceite, :parada) do
+    def initialize(situacao:, dias_restantes:, **datas)
+      super(situacao: situacao, dias_restantes: dias_restantes, hoje: nil, ultimo_dia_gratis: nil, aceite: nil, parada: nil, **datas)
+    end
+
     def pausado?
       situacao == PAUSADO
     end
@@ -31,19 +44,49 @@ module Autonomia::Agents::Contratados::Gratis
   module_function
 
   # -> o Estado do modelo `chave` na conta, em `agora`.
-  def estado(account, chave, agora: Time.current)
-    return Estado.new(situacao: LIBERADO, dias_restantes: nil) if Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
+    return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
-    dias = Autonomia::Agents::Contratados::MODELOS.fetch(chave).fetch(:dias_gratis)
-    comeco = inicio(account, chave)
+    comeco = plano&.gratis_desde || inicio(account, chave)
+    dias = (plano || preco_sem_plano(chave, comeco)).dias_gratis
     return Estado.new(situacao: GRATIS, dias_restantes: dias) if comeco.nil?
 
     fuso = fuso_da_conta(account)
     ultimo_dia = comeco.in_time_zone(fuso).to_date + dias
-    hoje = agora.in_time_zone(fuso).to_date
-    return Estado.new(situacao: PAUSADO, dias_restantes: nil) if hoje > ultimo_dia
+    # A última linha do registro só é lida aqui, depois da liberação: a conta liberada não paga a consulta a cada turno.
+    estado_do_dia(agora.in_time_zone(fuso).to_date, ultimo_dia, Autonomia::AceiteDeAgente.ultima(account, chave))
+  end
 
-    Estado.new(situacao: GRATIS, dias_restantes: (ultimo_dia - hoje).to_i)
+  # O estado de um dia do calendário (no fuso da conta), dado o último dia grátis e a última linha do registro.
+  def estado_do_dia(hoje, ultimo_dia, ultima)
+    datas = { hoje: hoje, ultimo_dia_gratis: ultimo_dia, aceite: (ultima if ultima&.aceitou?), parada: (ultima if ultima&.parou?) }
+    return Estado.new(situacao: PAUSADO, dias_restantes: nil, **datas) if pausado_em?(hoje, ultimo_dia, ultima)
+    return Estado.new(situacao: PAGANDO, dias_restantes: nil, **datas) if hoje > ultimo_dia
+
+    Estado.new(situacao: GRATIS, dias_restantes: (ultimo_dia - hoje).to_i, **datas)
+  end
+
+  # Parou: pausa depois do último dia que atende. Aceitou: não pausa. Sem nenhum dos dois: pausa depois do último dia
+  # grátis, como antes.
+  def pausado_em?(hoje, ultimo_dia, ultima)
+    return hoje > ultima.atende_ate if ultima&.parou?
+    return false if ultima&.aceitou?
+
+    hoje > ultimo_dia
+  end
+
+  # Liberado no plano OU pela marca do super admin. A marca segue valendo até a página do plano no super admin (PR 5):
+  # é ela que o formulário da conta liga e desliga, e o formulário espelha a escolha no plano
+  # (`Autonomia::ContratadosLiberados`). Na dúvida entre os dois, a conta não pausa.
+  def liberado?(account, chave, plano)
+    plano&.liberado? || Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+  end
+
+  # Sem plano: quem ainda não contratou vê o preço e os dias da instalação (os que o plano grava se contratar agora);
+  # quem contratou antes do plano existir segue com o padrão do código, o que a tela mostrava, até a tarefa das contas
+  # atuais gravar o plano dele. Assim, mudar o preço da instalação nunca mexe nos dias de quem já começou.
+  def preco_sem_plano(chave, comeco)
+    comeco.nil? ? Autonomia::PrecosDosAgentes.de(chave) : Autonomia::PrecosDosAgentes.padrao_de(chave)
   end
 
   # O fuso da conta, com o mesmo leitor do CRM (sem fuso na conta: o padrão, America/Sao_Paulo).
@@ -67,10 +110,20 @@ module Autonomia::Agents::Contratados::Gratis
   end
 
   # O preço e o estado, como as telas leem (o catálogo e a página do agente). Valor em centavos: quem formata é a tela.
+  # Com plano, o preço gravado nele; sem plano, o de `preco_sem_plano`.
+  # #3719 PR 2: as datas para a faixa (ISO, dia do calendário no fuso da conta): o último dia grátis, e do registro o
+  # aceite (quem, quando, a partir de quando cobra) ou a parada (quem, quando, até quando atende).
   def para_tela(account, chave)
-    modelo = Autonomia::Agents::Contratados::MODELOS.fetch(chave)
-    atual = estado(account, chave)
-    { 'dias_gratis' => modelo.fetch(:dias_gratis), 'preco_mensal_centavos' => modelo.fetch(:preco_mensal_centavos),
-      'moeda' => modelo.fetch(:moeda), 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes }
+    plano = Autonomia::PlanoDeAgente.de(account, chave)
+    preco = plano || preco_sem_plano(chave, inicio(account, chave))
+    atual = estado(account, chave, plano: plano)
+    { 'dias_gratis' => preco.dias_gratis, 'preco_mensal_centavos' => preco.preco_mensal_centavos,
+      'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes,
+      'ultimo_dia_gratis' => atual.ultimo_dia_gratis&.iso8601,
+      'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate') }
+  end
+
+  def registro_para_tela(linha, data)
+    linha && { 'por' => linha.quem, 'em' => linha.created_at.iso8601, data => linha.public_send(data).iso8601 }
   end
 end

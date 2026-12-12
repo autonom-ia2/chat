@@ -139,7 +139,8 @@ class Autonomia::Guide::Acoes
   # #3408: a lupa dentro da conversa (ver o serviço).
   # #3502, #3508, #3512 e #3564: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
   FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
-                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES].freeze
+                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES,
+                  *::Autonomia::PlanosDeAgente::Cobranca::FORA_DO_GUIA].freeze
 
   def self.fora_do_catalogo?(acao) = SO_NA_TELA.key?(acao.to_s) || FORA_DO_GUIA.include?(acao.to_s)
 

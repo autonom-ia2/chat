@@ -17,7 +17,8 @@ class Whatsapp::CallService
 
   def reject
     call.with_lock do
-      next if call.terminal? || call.in_progress?
+      # A agente de voz está atendendo (#3759): recusar na Meta derrubaria o atendimento dela. O cartão some quando ela atende.
+      next if call.terminal? || call.in_progress? || reservada_pela_agente?
 
       invoke_provider!(:reject_call)
       call.update!(accepted_by_agent_id: agent.id) if call.accepted_by_agent_id.nil?
@@ -53,10 +54,18 @@ class Whatsapp::CallService
     raise Voice::CallErrors::AlreadyAccepted, 'Call already accepted by another agent' if call.in_progress?
     raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' if call.terminal?
     raise Voice::CallErrors::NotRinging, 'Call is not in ringing state' unless call.ringing?
+    # A agente de voz está atendendo pela porta oficial (#3759, Ia::Atendimento#reservar): dois `accept` na Meta derrubariam
+    # a ligação. Quem tocou "Atender" recebe o mesmo aviso de quando outra pessoa atendeu.
+    raise Voice::CallErrors::AlreadyAccepted, 'Call is being answered by the AI agent' if reservada_pela_agente?
 
     forward_answer_to_meta!
     call.update!(status: 'in_progress', accepted_by_agent_id: agent.id, started_at: Time.current,
                  meta: (call.meta || {}).merge({ 'sdp_answer' => sdp_answer, 'agent_client' => agent_client }.compact))
+  end
+
+  def reservada_pela_agente?
+    reserva = call.meta.to_h[Waha::Ligacoes::Atendimento::RESERVA].to_h
+    reserva[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && reserva['ate'].to_i > Time.zone.now.to_i
   end
 
   def forward_answer_to_meta!

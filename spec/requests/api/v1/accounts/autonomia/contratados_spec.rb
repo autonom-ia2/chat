@@ -12,7 +12,12 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
   let(:tres_campos) { { nome_agente: 'Bia', nome_corretora: 'Corretora Exemplo', sobre_corretora: 'Corretora de seguros desde 2010.' } }
   let(:embedder) { instance_double(Autonomia::Agents::EmbeddingService, embed_batch: []) }
   let(:plano_novo) do
-    { 'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7 }
+    { 'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7,
+      'ultimo_dia_gratis' => nil, 'aceite' => nil, 'parada' => nil }
+  end
+  # #3719 PR 2: contratado, o plano diz também o último dia grátis (no fuso da conta, São Paulo por padrão).
+  let(:plano_contratado) do
+    plano_novo.merge('ultimo_dia_gratis' => (Time.current.in_time_zone('America/Sao_Paulo').to_date + 7).iso8601)
   end
 
   around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
@@ -108,7 +113,7 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
       expect(contratado.except('perguntas')).to eq(
         'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo',
         'sobre_corretora' => 'Corretora de seguros desde 2010.', 'comportamento' => 'consultivo', 'acesso' => nil,
-        'plano' => plano_novo
+        'plano' => plano_contratado
       )
       # #3505: a lista do catálogo, só com o mínimo fixo ligado.
       expect(contratado['perguntas'].reject { |item| item['tirada'] }.pluck('id')).to eq(%w[destinos datas idades])

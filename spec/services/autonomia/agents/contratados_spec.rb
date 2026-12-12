@@ -165,7 +165,8 @@ RSpec.describe Autonomia::Agents::Contratados do
 
     it 'Gratis.para_tela do Justos: 7 dias, 19700 BRL' do
       expect(Autonomia::Agents::Contratados::Gratis.para_tela(account, justos)).to eq(
-        'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7
+        'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7,
+        'ultimo_dia_gratis' => nil, 'aceite' => nil, 'parada' => nil
       )
     end
 
