@@ -284,6 +284,46 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       travel_to(comeco) { expect(described_class.para_tela(account, chave)).to include('preco_mensal_centavos' => 19_700) }
     end
 
+    describe '"Zero = sem cobrança" (decisão de 12/12)' do
+      it 'plano com preço 0: liberado, sem contagem e sem pausa' do
+        contratar(quando: comeco)
+        gravar_plano(preco_mensal_centavos: 0)
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+        expect(estado_em(comeco + 365.days)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+      end
+
+      it 'sem plano e com o preço da instalação 0 (quem ainda não contratou): liberado, e a tela recebe liberado' do
+        configurar(chave => { 'preco_mensal_centavos' => 0 })
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'liberado')
+        travel_to(comeco) do
+          expect(described_class.para_tela(account, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil,
+                                                                       'preco_mensal_centavos' => 0)
+        end
+      end
+
+      it 'contratou antes do plano: o preço 0 da instalação não vale para ele (vale o padrão do catálogo, até o plano)' do
+        contratar(quando: comeco)
+        configurar(chave => { 'preco_mensal_centavos' => 0 })
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 7)
+        expect(estado_em(sao_paulo.local(2026, 11, 10, 0, 0, 0))).to be_pausado
+      end
+    end
+
+    describe 'zero dias grátis ("No dia seguinte")' do
+      it 'o dia da criação segue grátis até a meia-noite; a pausa começa no dia seguinte' do
+        contratar(quando: comeco)
+        gravar_plano(dias_gratis: 0)
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 0,
+                                                     ultimo_dia_gratis: Date.new(2026, 11, 2))
+        expect(estado_em(sao_paulo.local(2026, 11, 2, 23, 59, 59))).to have_attributes(situacao: 'gratis', dias_restantes: 0)
+        expect(estado_em(sao_paulo.local(2026, 11, 3, 0, 0, 0))).to be_pausado
+      end
+    end
+
     it '.para_tela mostra o preço gravado no plano; sem plano, o da instalação' do
       configurar(chave => { 'preco_mensal_centavos' => 29_900 })
       travel_to(comeco + 1.day) do

@@ -9,6 +9,10 @@
 # (`Agents::Contratado`). O plano sem começo (liberado antes de contratar) também cai no derivado.
 #
 # Conta liberada (no plano, ou pela marca do super admin, `Contratados::Liberacao`) nunca pausa e não tem contagem.
+# "Zero = sem cobrança", só enquanto zerado (#3719, decisões do Rodrigo de 12/12): o preço que vale para a conta em 0
+# (o gravado no plano, ou, sem plano, o de `preco_sem_plano`) também é LIBERADO: sem contagem, sem pausa e sem janela
+# de aceite, e a tela nunca mostra "R$ 0,00". Quando a instalação sai do 0, `PlanosDeAgente::SaidaDoZero` passa o plano
+# 0 ao preço de agora, no save da configuração; aqui nada grava.
 # Sem a liberação, passados os dias grátis, o agente fica PAUSADO: não responde aos clientes
 # (`Operate.authorized_agent_inbox`), nada é apagado nem desligado no banco, e a Atribuição não muda. A liberação
 # ligada, ele volta no turno seguinte.
@@ -48,7 +52,10 @@ module Autonomia::Agents::Contratados::Gratis
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
     comeco = plano&.gratis_desde || inicio(account, chave)
-    dias = (plano || preco_sem_plano(chave, comeco)).dias_gratis
+    preco = plano || preco_sem_plano(chave, comeco)
+    return Estado.new(situacao: LIBERADO, dias_restantes: nil) if sem_cobranca?(preco)
+
+    dias = preco.dias_gratis
     return Estado.new(situacao: GRATIS, dias_restantes: dias) if comeco.nil?
 
     fuso = fuso_da_conta(account)
@@ -80,6 +87,11 @@ module Autonomia::Agents::Contratados::Gratis
   # (`Autonomia::ContratadosLiberados`). Na dúvida entre os dois, a conta não pausa.
   def liberado?(account, chave, plano)
     plano&.liberado? || Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+  end
+
+  # Preço 0 = sem cobrança: a conta fica como liberada.
+  def sem_cobranca?(preco)
+    preco.preco_mensal_centavos.zero?
   end
 
   # Sem plano: quem ainda não contratou vê o preço e os dias da instalação (os que o plano grava se contratar agora);

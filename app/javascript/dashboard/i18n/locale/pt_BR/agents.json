@@ -4607,6 +4607,7 @@
       "PLANO": {
         "PRECO_COM_GRATIS": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
         "PRECO_SEM_GRATIS": "{preco} por mês. Os dias grátis já foram usados.",
+        "PRECO_LIBERADO": "Sem cobrança para você",
         "PRECO_FALHOU": "Não consegui mostrar o preço agora. Tente de novo em instantes.",
         "PRECO_CARREGANDO": "Carregando o preço",
         "FAIXA_GRATIS": "Falta 1 dia grátis. Depois, {preco} por mês na fatura da Hub2You. | Faltam {dias} dias grátis. Depois, {preco} por mês na fatura da Hub2You.",

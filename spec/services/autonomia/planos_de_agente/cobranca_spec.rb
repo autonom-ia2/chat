@@ -235,6 +235,22 @@ RSpec.describe Autonomia::PlanosDeAgente::Cobranca do
     end
   end
 
+  it '"Zero = sem cobrança": plano com preço 0 é liberado, sem janela, e aceitar e parar devolvem liberado' do
+    agente
+    Autonomia::PlanoDeAgente.create!(account: account, agente: chave, preco_mensal_centavos: 0, moeda: 'BRL', dias_gratis: 7,
+                                     gratis_desde: comeco, origem: 'super_admin')
+
+    em(2026, 11, 20) do
+      expect(cobranca.estado(administrador: true)).to include('situacao' => 'liberado', 'janelas' => {})
+      expect { cobranca.aceitar(versao: 'qualquer') }
+        .to raise_error(described_class::Invalida) { |erro| expect(erro.codigo).to eq('liberado') }
+      expect { cobranca.parar(versao: 'qualquer') }
+        .to raise_error(described_class::Invalida) { |erro| expect(erro.codigo).to eq('liberado') }
+    end
+    expect(linhas).to be_empty
+    expect(pausado_em?(2026, 12, 20)).to be(false)
+  end
+
   it 'o histórico, da linha mais nova para a mais antiga' do
     em(2026, 11, 5) { aceitar! }
     em(2026, 11, 6) { parar! }

@@ -46,8 +46,13 @@ const textoDosDiasGratis = (t, plano, locale) => {
 // A linha do cartão e da página do modelo. Quem nunca contratou: "7 dias grátis, depois R$ 197,00 por mês". Quem já
 // começou os dias grátis: os que faltam, com os textos da faixa ("Faltam 3 dias grátis. Depois…", ou o último dia).
 // Quem já usou os dias grátis: "R$ 197,00 por mês. Os dias grátis já foram usados.". Sem plano: nada.
+// Conta liberada (pelo super admin, ou com o preço 0, "Zero = sem cobrança", #3719): sem preço nem dias, nunca
+// "R$ 0,00".
 export const linhaDoPreco = (t, plano, locale) => {
   if (!plano) return '';
+  if (plano.situacao === SITUACAO.LIBERADO) {
+    return t('AGENTS.CONTRATADOS.PLANO.PRECO_LIBERADO');
+  }
   const preco = precoDoPlano(plano, locale);
   if (semGratis(plano)) {
     return t('AGENTS.CONTRATADOS.PLANO.PRECO_SEM_GRATIS', { preco });

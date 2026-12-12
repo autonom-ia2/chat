@@ -7,6 +7,11 @@
 # Campo ausente ou inválido vale o padrão do código (o do contratado mora em `Contratados::MODELOS`). A moeda não é
 # editável. Sem Redis ou banco para ler a configuração, valem os padrões.
 #
+# Preço 0 é válido e quer dizer SEM COBRANÇA ENQUANTO ZERADO (decisão do Rodrigo, 12/12, "Só enquanto zerado"): a
+# conta que começa com o 0 grava o plano com preço 0 e fica como liberada (`Contratados::Gratis.estado`), sem contagem,
+# sem pausa e sem janela de aceite. Quando a instalação sai do 0, esses planos passam a valer o preço e os dias da
+# instalação daquele momento, com os dias grátis contados dali (`PlanosDeAgente::SaidaDoZero`).
+#
 # Este é o preço de QUEM AINDA NÃO COMEÇOU. A conta que começou tem o preço e os dias gravados no plano
 # (`Autonomia::PlanoDeAgente`), que não mudam com a configuração.
 #
@@ -29,14 +34,15 @@ module Autonomia::PrecosDosAgentes
   module_function
 
   # -> o Preco do agente (uma das chaves de `Autonomia::PlanoDeAgente.agentes`). Agente fora da lista: KeyError.
-  def de(agente)
+  # `configuracao`: o JSON da instalação já lido (`ler`); sem ele, o de agora.
+  def de(agente, configuracao = configurado)
     chave = agente.to_s
     base = padrao(chave)
-    gravado = configurado.fetch(chave, {})
+    gravado = configuracao.fetch(chave, {})
     gravado = {} unless gravado.is_a?(Hash)
 
     Preco.new(agente: chave,
-              preco_mensal_centavos: inteiro(gravado['preco_mensal_centavos'], minimo: 1) || base.fetch(:preco_mensal_centavos),
+              preco_mensal_centavos: inteiro(gravado['preco_mensal_centavos'], minimo: 0) || base.fetch(:preco_mensal_centavos),
               dias_gratis: inteiro(gravado['dias_gratis'], minimo: 0) || base.fetch(:dias_gratis),
               moeda: base.fetch(:moeda),
               oferta_ligada: booleano(gravado['oferta_ligada']).then { |valor| valor.nil? ? base.fetch(:oferta_ligada) : valor })
@@ -64,12 +70,17 @@ module Autonomia::PrecosDosAgentes
 
   # -> o JSON da instalação como Hash de chaves texto; {} sem configuração ou sem como lê-la.
   def configurado
-    bruto = GlobalConfig.get_value(CONFIG)
-    valor = bruto.is_a?(String) ? JSON.parse(bruto.presence || '{}') : bruto
-    valor.is_a?(Hash) ? valor.deep_stringify_keys : {}
+    ler(GlobalConfig.get_value(CONFIG))
   rescue *ERROS_DA_LEITURA => e
     Rails.logger.warn("[autonomia][precos_dos_agentes] configuração indisponível, valem os padrões #{e.class}")
     {}
+  end
+
+  # -> o valor da configuração (Hash, ou o JSON em texto que a página de código do super admin grava) como Hash de
+  # chaves texto; {} quando vazio ou de outro tipo. JSON quebrado: JSON::ParserError.
+  def ler(bruto)
+    valor = bruto.is_a?(String) ? JSON.parse(bruto.presence || '{}') : bruto
+    valor.is_a?(Hash) ? valor.deep_stringify_keys : {}
   end
 
   # Inteiro de verdade (número sem casa decimal, ou texto só com dígitos) e no mínimo `minimo`; senão nil.

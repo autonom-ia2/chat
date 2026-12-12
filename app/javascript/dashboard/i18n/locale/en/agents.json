@@ -4607,6 +4607,7 @@
       "PLANO": {
         "PRECO_COM_GRATIS": "1 free day, then {preco} per month | {dias} free days, then {preco} per month",
         "PRECO_SEM_GRATIS": "{preco} per month. The free days were already used.",
+        "PRECO_LIBERADO": "No charge for you",
         "PRECO_FALHOU": "I could not show the price right now. Try again in a moment.",
         "PRECO_CARREGANDO": "Loading the price",
         "FAIXA_GRATIS": "1 free day left. After that, {preco} per month on the Hub2You invoice. | {dias} free days left. After that, {preco} per month on the Hub2You invoice.",

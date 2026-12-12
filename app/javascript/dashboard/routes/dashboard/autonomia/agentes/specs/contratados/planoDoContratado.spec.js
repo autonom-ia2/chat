@@ -119,6 +119,29 @@ describe('planoDoContratado (#3270)', () => {
     expect(linhaDoPreco(t, null, 'pt_BR')).toBe('');
   });
 
+  // #3719: "Zero = sem cobrança". O servidor manda a conta de preço 0 como liberada; a tela nunca mostra "R$ 0,00".
+  it('price line for an unlocked account (by the super admin or price 0): no price, no free days', () => {
+    const liberado = { situacao: 'liberado', dias_restantes: null };
+
+    expect(linhaDoPreco(t, plano(liberado), 'pt_BR')).toBe(
+      'Sem cobrança para você'
+    );
+    expect(
+      linhaDoPreco(t, plano({ ...liberado, preco_mensal_centavos: 0 }), 'pt_BR')
+    ).toBe('Sem cobrança para você');
+  });
+
+  it('an unlocked account at price 0 has no banner, so "R$ 0,00" never shows', () => {
+    const zero = plano({
+      situacao: 'liberado',
+      dias_restantes: null,
+      preco_mensal_centavos: 0,
+    });
+
+    expect(mostraFaixa(zero)).toBe(false);
+    expect(faixaDoPlano(t, zero, 'pt_BR', { admin: true })).toBeNull();
+  });
+
   it('banner during the free period: days left and the OK with the price after', () => {
     const faixa = faixaDoPlano(t, plano({ dias_restantes: 3 }), 'pt_BR', {
       nome: 'Bia',
