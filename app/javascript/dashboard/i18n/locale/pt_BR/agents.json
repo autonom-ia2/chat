@@ -4959,6 +4959,13 @@
         "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
         "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
+      },
+      "ENXUTO": {
+        "PRONTO_TITULO": "Já vem pronto",
+        "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Sua equipe responde {horario}. Fora desse horário, o agente diz ao cliente quando vocês voltam.",
+        "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
+        "AJUSTAR": "Ajustar"
       }
     },
     "COTACAO": {

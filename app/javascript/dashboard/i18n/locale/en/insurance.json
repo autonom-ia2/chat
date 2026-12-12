@@ -181,6 +181,118 @@
         "ASK_ADMIN": "{name} is not answering anyone yet. Ask whoever manages the account to choose where {name} answers."
       }
     },
+    "AGENTE_CRIAR": {
+      "TOPO": {
+        "FRASE": "Create your Quote Agent",
+        "FRASE_SO_VE": "The Quote Agent hasn't been created yet",
+        "APOIO": "It talks to the customer on WhatsApp, quotes with your insurers and sends the price.",
+        "CARREGANDO": "Loading the Quote Agent…"
+      },
+      "DESTAQUE": {
+        "TITULO": "Just your brokerage name left",
+        "TEXTO": "Everything else comes ready. You can change it later.",
+        "CRIAR": "Create the agent",
+        "ROTULO": "Start here"
+      },
+      "SO_VE": {
+        "TITULO": "Ask the account administrator",
+        "TEXTO": "Only {nomes} can create it. Send this message: | Only the account administrators ({nomes}) can create it. Send this message:",
+        "RECADO": "Hi! Can you create our Quote Agent? In the dashboard, open Quotes and press Create the agent.",
+        "COPIAR": "Copy the message",
+        "COPIADO": "Message copied. Paste it in a WhatsApp to {nomes}.",
+        "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message) and paste it in WhatsApp.",
+        "TEXTO_GERAL": "Only an account administrator can create it. Send them this message:",
+        "COPIADO_GERAL": "Message copied. Paste it in a WhatsApp to the account administrator."
+      },
+      "FAZ": {
+        "TITULO": "What it does",
+        "TEXTO": "An agent that already understands insurance. You choose its name and how it talks.",
+        "CONVERSA": {
+          "TITULO": "Talks to the customer",
+          "TEXTO": "Finds out what they want to insure and asks only for the missing details."
+        },
+        "COTA": {
+          "TITULO": "Quotes and sends the price",
+          "TEXTO": "With your insurers in Aggilizador, and sends the result in the conversation."
+        },
+        "EXPLICA": {
+          "TITULO": "Explains the coverage",
+          "TEXTO": "Checks the insurer's policy terms, never from memory."
+        },
+        "PASSA": {
+          "TITULO": "Hands over to your team",
+          "TEXTO": "When the customer wants to close or asks for a person."
+        },
+        "MANTEMOS": "We maintain and update the quoting method and the safety rules for you.",
+        "TEXTO_SO_VE": "An agent that already understands insurance. The account administrator chooses its name and how it talks."
+      },
+      "PASSOS": {
+        "TITULO": "Three steps to start quoting",
+        "SUB": "With all three done, it starts answering.",
+        "CONECTADO": "Aggilizador is connected",
+        "CONECTAR_TITULO": "Connect Aggilizador",
+        "CONECTAR_TEXTO": "It's how quotes reach your insurers.",
+        "CONECTAR": "Connect",
+        "VER_CONEXAO": "See the connection",
+        "CRIAR_TITULO": "Create the Quote Agent",
+        "CRIAR_TEXTO": "It comes with a name, a way of serving and hours. You only give the brokerage name.",
+        "CANAL_TITULO": "Choose where it answers",
+        "CANAL_TEXTO": "The WhatsApp (or another channel in the account) where the customer talks to you.",
+        "ESTADO": {
+          "FEITO": "Done:",
+          "AGORA": "Now:",
+          "FALTA": "To do:"
+        },
+        "CRIAR_TITULO_SO_VE": "The account administrator creates the agent",
+        "CRIAR_TEXTO_SO_VE": "The name, the brokerage, how it talks and the team's hours."
+      },
+      "GAVETA": {
+        "TITULO": "Create the Quote Agent",
+        "SUB": "Next, you choose where it answers.",
+        "ENVIAR": "Create the agent",
+        "ENVIANDO": "Creating…",
+        "AJUDA": "Ask support for help",
+        "REDE": {
+          "TITULO": "We couldn't finish right now",
+          "TEXTO": "What you wrote is still here. Press Create the agent again. If it was already created, we'll show you what exists and won't create another.",
+          "DE_NOVO": "It failed again. If it keeps happening, ask for help:"
+        },
+        "NOSSO": {
+          "TITULO": "We couldn't create it because of a problem on our side",
+          "TEXTO": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Send the help request: our support fixes it and replies to your email.",
+          "TEXTO_CENTRAL": "Nothing was created, and what you wrote is still here. Trying again now won't fix it. Copy the message below and paste it in the Help Center support chat, which opens in a tab alongside."
+        },
+        "PEDIDO": {
+          "ASSUNTO": "Help creating the Quote Agent for account {conta}",
+          "INTRO": "Hi! I couldn't create the Quote Agent.",
+          "MOTIVO": {
+            "REDE": "I tried to create it more than once and the screen couldn't confirm whether the agent was created",
+            "NOSSO": "the screen said it couldn't create it because of a platform problem"
+          }
+        },
+        "SAIR": {
+          "TITULO": "Leave without creating? What you wrote won't be saved.",
+          "CONTINUAR": "Keep writing",
+          "SAIR": "Leave without creating"
+        },
+        "RECADO": {
+          "TITULO": "Message for the Help Center support chat:",
+          "COPIAR": "1. Copy the message",
+          "COPIADO": "Message copied. Paste it in the Help Center support chat.",
+          "NAO_COPIOU": "Couldn't copy it automatically. The message is highlighted: copy it (Ctrl+C on Windows, Command+C on Mac; on a phone, touch and hold the message).",
+          "ABRIR": "2. Open the Help Center and paste it in the chat"
+        }
+      },
+      "JA_EXISTIA": {
+        "TITULO": "This account already had an agent: {agente}",
+        "TEXTO": "What you just wrote wasn't used. Check below how {agente} is set up. To change something, press Change next to it."
+      },
+      "CRIADO": {
+        "TITULO": "Done, the agent {agente} was created",
+        "TEXTO": "Now choose where it answers, just below.",
+        "TEXTO_SEM_CANAL": "It still needs a place to answer: ask the account administrator."
+      }
+    },
     "AGENTE_NOVO": {
       "TOPO": {
         "TITULO": "Quote Agent",

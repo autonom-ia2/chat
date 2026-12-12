@@ -111,6 +111,7 @@ function useAgente() {
     if (carregando.value) return 'carregando';
     if (falhou.value) return 'falhou';
     const a = agente.value;
+    if (!a) return 'sem_agente'; // #3704 PR 2: a tela de criar (SemAgente)
     const cota =
       a &&
       a.enabled &&
@@ -140,6 +141,7 @@ function useAgente() {
     conexao,
     cotacoes,
     cotacoesFalhou,
+    lerCotacoes,
     carregar,
     atualizar,
     trocar,

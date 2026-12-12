@@ -8,6 +8,8 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CotacaoNaPagina from '../../../agentes/components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../../../agentes/components/pagina/GavetaDaCotacao.vue';
 import InsuranceAgentTab from '../InsuranceAgentTab.vue';
+import AvisoDaCriacao from './AvisoDaCriacao.vue';
+import SemAgente from './SemAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 PR 1 — o corpo da aba Agente de Cotação no desenho novo, para o agente que está cotando: como ele está indo
@@ -87,6 +89,7 @@ const QUADRO =
 </script>
 
 <template>
+  <AvisoDaCriacao />
   <div v-if="estado === 'carregando'" data-corpo-carregando :class="CARTAO">
     <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.CARREGANDO`) }}</p>
     <span
@@ -101,6 +104,7 @@ const QUADRO =
   <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
   <template v-else-if="estado === 'falhou'" />
 
+  <SemAgente v-else-if="estado === 'sem_agente'" />
   <InsuranceAgentTab v-else-if="estado === 'outro'" @mudou="trocar" />
 
   <div v-else data-corpo-cotando class="flex flex-col gap-6">

@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import TopoDaCotacao from '../casca/TopoDaCotacao.vue';
+import TopoSemAgente from './TopoSemAgente.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
@@ -44,7 +45,11 @@ watch(estado, (agora, antes) => {
 </script>
 
 <template>
+  <TopoSemAgente v-if="estado === 'sem_agente'">
+    <template v-if="$slots.plano" #plano><slot name="plano" /></template>
+  </TopoSemAgente>
   <TopoDaCotacao
+    v-else
     ref="topo"
     data-topo-do-agente
     :contexto="t('INSURANCE.CASCA.CONTEXTO')"

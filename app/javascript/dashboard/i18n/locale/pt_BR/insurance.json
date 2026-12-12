@@ -181,6 +181,118 @@
         "ASK_ADMIN": "{name} ainda não atende ninguém. Peça a quem administra a conta para escolher onde {name} atende."
       }
     },
+    "AGENTE_CRIAR": {
+      "TOPO": {
+        "FRASE": "Crie o seu Agente de Cotação",
+        "FRASE_SO_VE": "O Agente de Cotação ainda não foi criado",
+        "APOIO": "Ele conversa com o cliente no WhatsApp, cota nas suas seguradoras e manda o preço.",
+        "CARREGANDO": "Carregando o Agente de Cotação…"
+      },
+      "DESTAQUE": {
+        "TITULO": "Só falta o nome da sua corretora",
+        "TEXTO": "O resto já vem pronto. Dá para mudar depois.",
+        "CRIAR": "Criar o agente",
+        "ROTULO": "Comece por aqui"
+      },
+      "SO_VE": {
+        "TITULO": "Peça para quem administra a conta",
+        "TEXTO": "Só {nomes} pode criar. Mande este recado: | Só quem administra a conta ({nomes}) pode criar. Mande este recado:",
+        "RECADO": "Oi! Pode criar o nosso Agente de Cotação? No painel, abra Cotação e aperte Criar o agente.",
+        "COPIAR": "Copiar o recado",
+        "COPIADO": "Recado copiado. Cole no WhatsApp de {nomes}.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. O recado está marcado: copie (Ctrl+C no Windows, Command+C no Mac; no celular, toque e segure no recado) e cole no WhatsApp.",
+        "TEXTO_GERAL": "Só quem administra a conta pode criar. Mande este recado para essa pessoa:",
+        "COPIADO_GERAL": "Recado copiado. Cole no WhatsApp de quem administra a conta."
+      },
+      "FAZ": {
+        "TITULO": "O que ele faz",
+        "TEXTO": "Um agente que já entende de seguro. Você escolhe o nome e o jeito de atender.",
+        "CONVERSA": {
+          "TITULO": "Conversa com o cliente",
+          "TEXTO": "Descobre o que ele quer segurar e pede só os dados que faltam."
+        },
+        "COTA": {
+          "TITULO": "Cota e manda o preço",
+          "TEXTO": "Nas suas seguradoras no Aggilizador, e manda o resultado na conversa."
+        },
+        "EXPLICA": {
+          "TITULO": "Explica a cobertura",
+          "TEXTO": "Consulta as condições gerais da seguradora, nunca de memória."
+        },
+        "PASSA": {
+          "TITULO": "Passa para a sua equipe",
+          "TEXTO": "Quando o cliente quer fechar ou pede uma pessoa."
+        },
+        "MANTEMOS": "O jeito de cotar e as regras de segurança a gente mantém e atualiza para você.",
+        "TEXTO_SO_VE": "Um agente que já entende de seguro. Quem administra a conta escolhe o nome e o jeito de atender."
+      },
+      "PASSOS": {
+        "TITULO": "Três passos para começar a cotar",
+        "SUB": "Com os três feitos, ele começa a atender.",
+        "CONECTADO": "O Aggilizador está conectado",
+        "CONECTAR_TITULO": "Conectar o Aggilizador",
+        "CONECTAR_TEXTO": "É por ele que se cota nas suas seguradoras.",
+        "CONECTAR": "Conectar",
+        "VER_CONEXAO": "Ver a conexão",
+        "CRIAR_TITULO": "Criar o Agente de Cotação",
+        "CRIAR_TEXTO": "Já vem com nome, jeito de atender e horário. Você só diz o nome da corretora.",
+        "CANAL_TITULO": "Escolher onde ele atende",
+        "CANAL_TEXTO": "O WhatsApp (ou outro canal da conta) em que o cliente fala com você.",
+        "ESTADO": {
+          "FEITO": "Feito:",
+          "AGORA": "Agora:",
+          "FALTA": "Falta:"
+        },
+        "CRIAR_TITULO_SO_VE": "Quem administra a conta cria o agente",
+        "CRIAR_TEXTO_SO_VE": "O nome, a corretora, o jeito de atender e o horário da equipe."
+      },
+      "GAVETA": {
+        "TITULO": "Criar o Agente de Cotação",
+        "SUB": "Depois, você escolhe onde ele atende.",
+        "ENVIAR": "Criar o agente",
+        "ENVIANDO": "Criando…",
+        "AJUDA": "Pedir ajuda ao suporte",
+        "REDE": {
+          "TITULO": "Não deu para terminar agora",
+          "TEXTO": "O que você escreveu continua aqui. Aperte Criar o agente de novo. Se ele já tiver sido criado, a gente mostra o que existe e não cria outro.",
+          "DE_NOVO": "Falhou de novo. Se continuar, peça ajuda:"
+        },
+        "NOSSO": {
+          "TITULO": "Não deu para criar por um problema nosso",
+          "TEXTO": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo agora não resolve. Mande o pedido de ajuda: o nosso suporte conserta e responde no seu e-mail.",
+          "TEXTO_CENTRAL": "Nada foi criado, e o que você escreveu continua aqui. Tentar de novo agora não resolve. Copie o recado abaixo e cole no chat de suporte da Central de Ajuda, que abre numa aba ao lado."
+        },
+        "PEDIDO": {
+          "ASSUNTO": "Ajuda para criar o Agente de Cotação da conta {conta}",
+          "INTRO": "Olá! Não consegui criar o Agente de Cotação.",
+          "MOTIVO": {
+            "REDE": "tentei criar mais de uma vez e a tela não conseguiu confirmar se o agente foi criado",
+            "NOSSO": "a tela disse que não deu para criar por um problema da plataforma"
+          }
+        },
+        "SAIR": {
+          "TITULO": "Sair sem criar? O que você escreveu não fica guardado.",
+          "CONTINUAR": "Continuar escrevendo",
+          "SAIR": "Sair sem criar"
+        },
+        "RECADO": {
+          "TITULO": "Recado para o chat de suporte da Central:",
+          "COPIAR": "1. Copiar o recado",
+          "COPIADO": "Recado copiado. Cole no chat de suporte da Central.",
+          "NAO_COPIOU": "Não deu para copiar sozinho. O recado está marcado: copie (Ctrl+C no Windows, Command+C no Mac; no celular, toque e segure no recado).",
+          "ABRIR": "2. Abrir a Central e colar no chat"
+        }
+      },
+      "JA_EXISTIA": {
+        "TITULO": "Esta conta já tinha um agente: {agente}",
+        "TEXTO": "O que você escreveu agora não foi usado. Confira abaixo como {agente} está. Para mudar algo, aperte Alterar ao lado do que quer mudar."
+      },
+      "CRIADO": {
+        "TITULO": "Pronto, o agente {agente} foi criado",
+        "TEXTO": "Agora escolha onde ele atende, logo abaixo.",
+        "TEXTO_SEM_CANAL": "Falta escolher onde ele atende: peça a quem administra a conta."
+      }
+    },
     "AGENTE_NOVO": {
       "TOPO": {
         "TITULO": "Agente de Cotação",
