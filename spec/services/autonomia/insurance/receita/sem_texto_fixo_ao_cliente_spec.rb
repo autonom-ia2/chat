@@ -41,10 +41,10 @@ module TextoAoCliente
       { tipo: :nota_privada, motivo: 'o evento da cotação de que a IA não falou, para quem atende' },
     'app/services/autonomia/agents/operate/aviso_da_viagem.rb::Autonomia::Agents::Operate::AvisoDaViagem#postar_nota' =>
       { tipo: :nota_privada, motivo: 'o aviso de pagamento do seguro viagem de que a IA não falou, para a equipe (#3246b)' },
-    'app/services/autonomia/agents/operate/cartoes_do_turno.rb::Autonomia::Agents::Operate::CartoesDoTurno#construir!' =>
-      { tipo: :outro, motivo: 'o mapa ou o cartão de contato da página que o modelo pediu pela ferramenta (#1479 F3): ' \
-                              'conteúdo vazio com o formato, ou só a versão em texto do cartão (nome, endereço, link do ' \
-                              'mapa; nome e telefone), feita do dado da página, sem frase nossa' },
+    'app/services/autonomia/agents/operate/cartoes_do_turno.rb::Autonomia::Agents::Operate::CartoesDoTurno#mensagem_com_formato!' =>
+      { tipo: :outro, motivo: 'o mapa ou o cartão de contato da página que o modelo pediu pela ferramenta (#1479 F3), no ' \
+                              'turno ou na ligação (#3759): conteúdo vazio com o formato, ou só a versão em texto do ' \
+                              'cartão (nome, endereço, link do mapa; nome e telefone), feita do dado da página, sem frase nossa' },
     'app/services/autonomia/agents/operate/interacao_depois_do_audio.rb::Autonomia::Agents::Operate::InteracaoDepoisDoAudio#construir!' =>
       { tipo: :fala_do_modelo, motivo: 'a interação da resposta em voz (as opções, o link ou o pedido de localização que o ' \
                                        'modelo escreveu), postada depois que o áudio saiu (#1479)' },
