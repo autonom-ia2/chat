@@ -41,9 +41,26 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
     aceitou(gratis, Date.new(2027, 1, 3))
 
     expect(situacoes).to eq('Grátis' => 'gratis_com_aceite', 'Pagando' => 'pagando', 'Parada' => 'parada')
-    totais = dezembro.totais[chave]
-    expect(totais['pagando']).to have_attributes(contas: 1, centavos: 19_700)
-    expect(totais['gratis_com_aceite']).to have_attributes(contas: 1, a_partir_de: Date.new(2027, 1, 3))
+    total = dezembro.totais[chave]
+    expect(total).to have_attributes(a_cobrar_centavos: 19_700, a_cobrar_contas: 1)
+    expect(total.sem_cobranca).to eq('parada' => 1, 'gratis_com_aceite' => 1)
+  end
+
+  it 'a parada cobra no mês quando o dia do ciclo vem antes do fim do que ela atende' do
+    conta = create(:account, name: 'Parou depois de pagar dezembro')
+    aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+    registro(conta, Autonomia::AceiteDeAgente::PAROU, quando: sao_paulo.local(2026, 12, 20), de_onde: 'pagando',
+                                                      atende_ate: Date.new(2027, 1, 4))
+
+    linha = dezembro.linhas.sole
+    expect(linha).to have_attributes(situacao: 'parada', dia_da_cobranca: Date.new(2026, 12, 5), a_cobrar_centavos: 19_700)
+    expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'parada', dia_da_cobranca: nil)
+  end
+
+  it 'o dia 31 cobra no último dia do mês curto' do
+    aceitou(create(:account), Date.new(2026, 10, 31), quando: sao_paulo.local(2026, 10, 20))
+
+    expect(described_class.new(Date.new(2026, 11, 1)).linhas.sole.dia_da_cobranca).to eq(Date.new(2026, 11, 30))
   end
 
   it 'deixa de fora quem não paga no mês' do
@@ -91,5 +108,6 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
     linhas = CSV.parse(csv.delete_prefix("\uFEFF"), col_sep: ';')
     expect(linhas.size).to eq(2)
     expect(linhas.last).to include('Corretora Exemplo', '197,00', '05/12/2026', 'Ana Souza')
+    expect(linhas.last[linhas.first.index(I18n.t('super_admin.cobranca_do_mes.csv.a_cobrar_no_mes'))]).to eq('197,00')
   end
 end

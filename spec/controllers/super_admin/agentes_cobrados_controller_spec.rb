@@ -47,7 +47,7 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
 
       acao(:comecar)
 
-      expect(response).to redirect_to("/super_admin/accounts/#{account.id}")
+      expect(response).to redirect_to("/super_admin/accounts/#{account.id}?aba=agentes_cobrados")
       expect(Autonomia::PlanoDeAgente.de(account, chave)).to have_attributes(preco_mensal_centavos: 19_700, origem: 'super_admin')
       acao(:comecar)
       expect(flash[:notice]).to eq(I18n.t('super_admin.agentes_cobrados.avisos.ja_tem_plano'))
@@ -77,6 +77,7 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
         acao(:liberar)
         expect(gratis.pausado?(agente.reload)).to be(false)
         expect(Autonomia::PlanoDeAgente.de(account, chave)).to have_attributes(liberado: true, origem: 'super_admin')
+        expect(pagina.text).to include(I18n.t('super_admin.agentes_cobrados.tirar_liberacao.pausa', dia: '09/11/2026'))
 
         acao(:tirar_liberacao)
         expect(gratis.pausado?(agente.reload)).to be(true)

@@ -8,6 +8,9 @@ require 'csv'
 # - ACEITOU e cobra só depois do fim do mês: NOS DIAS GRÁTIS COM ACEITE (o que entra no mês seguinte);
 # - PAROU vindo de "pagando" e atende até um dia deste mês ou depois: PARADA (o mês já pago, depois pausa).
 #
+# A cobrar no mês: o dia do ciclo (o dia de `cobra_desde`, mês a mês, decisão 13) que cai dentro do mês. A parada só
+# conta quando esse dia vem antes do fim do que ela atende; os dias grátis com aceite nunca contam.
+#
 # Fica de fora quem não paga no mês: a conta liberada, o preço 0, quem parou nos dias grátis e quem já estava em
 # pausa o mês inteiro. Os dias e o mês são do calendário de São Paulo (o fuso padrão das contas).
 class Autonomia::PlanosDeAgente::CobrancaDoMes
@@ -19,8 +22,13 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   I18N = 'super_admin.cobranca_do_mes'.freeze
 
   Linha = Data.define(:account_id, :account, :agente, :preco_mensal_centavos, :moeda, :situacao, :cobra_desde,
-                      :aceito_por, :aceito_em, :atende_ate)
-  Total = Data.define(:contas, :centavos, :a_partir_de)
+                      :aceito_por, :aceito_em, :atende_ate, :dia_da_cobranca) do
+    def cobrar_no_mes? = !dia_da_cobranca.nil?
+
+    def a_cobrar_centavos = cobrar_no_mes? ? preco_mensal_centavos : 0
+  end
+  # Por agente: o que se cobra no mês (centavos e contas) e quantas contas ficam sem cobrança nele, por situação.
+  Total = Data.define(:a_cobrar_centavos, :a_cobrar_contas, :sem_cobranca)
 
   # -> o primeiro dia do mês pedido (`2026-12`); fora desse formato, o mês de hoje.
   def self.mes(texto)
@@ -45,12 +53,12 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
                                  .sort_by { |linha| [linha.agente, linha.account&.name.to_s.downcase, linha.account_id] }
   end
 
-  # -> { agente => { situacao => Total } }, só com as situações que têm conta.
+  # -> { agente => Total }. `sem_cobranca`: { situacao => contas } das linhas que não cobram no mês.
   def totais
     linhas.group_by(&:agente).transform_values do |do_agente|
-      do_agente.group_by(&:situacao).transform_values do |grupo|
-        Total.new(contas: grupo.size, centavos: grupo.sum(&:preco_mensal_centavos), a_partir_de: grupo.map(&:cobra_desde).min)
-      end
+      cobradas, sem = do_agente.partition(&:cobrar_no_mes?)
+      Total.new(a_cobrar_centavos: cobradas.sum(&:preco_mensal_centavos), a_cobrar_contas: cobradas.size,
+                sem_cobranca: sem.group_by(&:situacao).transform_values(&:size))
     end
   end
 
@@ -58,7 +66,8 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   # abrir os acentos.
   def csv
     planilha = CSV.generate(col_sep: ';') do |csv|
-      csv << %w[conta id_da_conta agente preco_por_mes cobra_desde aceito_por aceito_em situacao atende_ate].map { |c| t("csv.#{c}") }
+      csv << %w[conta id_da_conta agente preco_por_mes a_cobrar_no_mes cobra_desde aceito_por aceito_em situacao atende_ate]
+             .map { |c| t("csv.#{c}") }
       linhas.each { |linha| csv << colunas(linha) }
     end
     "\uFEFF#{planilha}"
@@ -77,7 +86,8 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
 
   def colunas(linha)
     [linha.account&.name || t('conta_apagada'), linha.account_id, self.class.nome_do_agente(linha.agente),
-     self.class.centavos_em_reais(linha.preco_mensal_centavos), data(linha.cobra_desde), linha.aceito_por,
+     self.class.centavos_em_reais(linha.preco_mensal_centavos), self.class.centavos_em_reais(linha.a_cobrar_centavos),
+     data(linha.cobra_desde), linha.aceito_por,
      linha.aceito_em&.in_time_zone(FUSO)&.strftime('%d/%m/%Y %H:%M'),
      t("situacoes.#{linha.situacao}"), data(linha.atende_ate)]
   end
@@ -105,10 +115,21 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     situacao = situacao_de(ultima)
     return if situacao.nil?
 
+    atende_ate = (ultima.atende_ate if ultima.parou?)
     Linha.new(account_id: ultima.account_id, account: ultima.account, agente: ultima.agente,
               preco_mensal_centavos: aceite.preco_mensal_centavos, moeda: aceite.moeda, situacao: situacao,
               cobra_desde: aceite.cobra_desde, aceito_por: aceite.quem, aceito_em: aceite.created_at,
-              atende_ate: (ultima.atende_ate if ultima.parou?))
+              atende_ate: atende_ate, dia_da_cobranca: dia_da_cobranca(aceite.cobra_desde, atende_ate))
+  end
+
+  # O dia do ciclo que cai neste mês (`cobra_desde` mês a mês; `>>` leva o dia 31 ao último dia do mês curto), se ele
+  # já é cobrado: não antes de `cobra_desde` e, na parada, até o último dia que ela atende.
+  def dia_da_cobranca(cobra_desde, atende_ate)
+    meses = ((inicio.year * 12) + inicio.month) - ((cobra_desde.year * 12) + cobra_desde.month)
+    return if meses.negative?
+
+    dia = cobra_desde >> meses
+    dia unless atende_ate && dia > atende_ate
   end
 
   def situacao_de(ultima)

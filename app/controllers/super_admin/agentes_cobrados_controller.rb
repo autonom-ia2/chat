@@ -58,6 +58,6 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   end
 
   def voltar(**flash)
-    redirect_to super_admin_account_path(@account), **flash
+    redirect_to super_admin_account_path(@account, aba: 'agentes_cobrados'), **flash
   end
 end

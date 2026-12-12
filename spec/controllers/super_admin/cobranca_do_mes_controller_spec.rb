@@ -36,7 +36,7 @@ RSpec.describe 'Super Admin Cobrança do mês', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(pagina.at_css("[data-linha='#{conta.id}.#{chave}']").text).to include('Corretora Exemplo', 'R$ 197,00', '05/12/2026', 'Ana Souza')
-      expect(pagina.at_css("[data-total='#{chave}.pagando']").text).to include('R$ 197,00')
+      expect(pagina.at_css("[data-total='#{chave}'] [data-a-cobrar]").text).to eq('R$ 197,00')
       expect(pagina.at_css("a[href='#{caminho}?mes=2026-11']")).to be_present
     end
 

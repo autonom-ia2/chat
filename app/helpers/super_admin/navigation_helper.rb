@@ -130,7 +130,11 @@ module SuperAdmin::NavigationHelper
   end
 
   # superadmin.js keeps the tab last opened on a page in this cookie, so the page renders with that tab open.
+  # A aba pedida no link (`?aba=`, #3719 PR 5b) vale antes da guardada no cookie.
   def active_tab(tabs)
+    pedida = params[:aba].to_s
+    return pedida if tabs.any? { |tab| tab[:key] == pedida }
+
     path, key = cookies[:super_admin_tab].to_s.split('#', 2)
     path == request.path && tabs.any? { |tab| tab[:key] == key } ? key : tabs.first[:key]
   end

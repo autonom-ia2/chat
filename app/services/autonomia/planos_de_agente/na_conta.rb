@@ -12,7 +12,9 @@ class Autonomia::PlanosDeAgente::NaConta
 
   # `liberado`: a liberação sem cobrança de verdade (plano ou marca). O Estado também diz LIBERADO para o preço 0, que
   # não é liberação: o cartão separa os dois.
-  Cartao = Data.define(:agente, :contratado, :plano, :estado, :liberado, :preco_para_comecar, :janela_de_parar, :historico) do
+  # `sem_liberacao`: o Estado que vale se a liberação sair (só na conta liberada), para a janela dizer o que acontece.
+  Cartao = Data.define(:agente, :contratado, :plano, :estado, :liberado, :sem_liberacao, :preco_para_comecar, :janela_de_parar,
+                       :historico) do
     def nunca_comecou?
       plano.nil? && estado&.ultimo_dia_gratis.nil?
     end
@@ -33,8 +35,9 @@ class Autonomia::PlanosDeAgente::NaConta
     @quem = quem
   end
 
+  # Os contratados primeiro; o Agente de Cotação, só leitura, por último.
   def cartoes
-    Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }
+    Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.sort_by { |cartao| cartao.contratado ? 0 : 1 }
   end
 
   # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil.
@@ -48,13 +51,22 @@ class Autonomia::PlanosDeAgente::NaConta
 
   def cartao(agente)
     plano = Autonomia::PlanoDeAgente.de(@account, agente)
-    contratado = Autonomia::Agents::Contratados::MODELOS.key?(agente)
-    Cartao.new(agente: agente, contratado: contratado, plano: plano,
-               estado: (Gratis.estado(@account, agente, plano: plano) if contratado),
-               liberado: contratado && Gratis.liberado?(@account, agente, plano),
-               preco_para_comecar: (preco_para_comecar(agente) if contratado && plano.nil?),
-               janela_de_parar: (janela_de_parar(agente) if contratado && plano),
-               historico: Autonomia::AceiteDeAgente.where(account_id: @account.id, agente: agente).order(created_at: :desc, id: :desc).to_a)
+    return contratado(agente, plano) if Autonomia::Agents::Contratados::MODELOS.key?(agente)
+
+    Cartao.new(agente: agente, contratado: false, plano: plano, estado: nil, liberado: false, sem_liberacao: nil,
+               preco_para_comecar: nil, janela_de_parar: nil, historico: historico(agente))
+  end
+
+  def contratado(agente, plano)
+    liberado = Gratis.liberado?(@account, agente, plano)
+    Cartao.new(agente: agente, contratado: true, plano: plano, estado: Gratis.estado(@account, agente, plano: plano),
+               liberado: liberado, sem_liberacao: (Gratis.estado_sem_liberacao(@account, agente, plano: plano) if liberado),
+               preco_para_comecar: (preco_para_comecar(agente) if plano.nil?),
+               janela_de_parar: (janela_de_parar(agente) if plano), historico: historico(agente))
+  end
+
+  def historico(agente)
+    Autonomia::AceiteDeAgente.where(account_id: @account.id, agente: agente).order(created_at: :desc, id: :desc).to_a
   end
 
   def preco_para_comecar(agente)
