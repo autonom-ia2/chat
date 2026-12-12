@@ -27,6 +27,8 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
   ESPERA_DA_DESCRICAO = 5.seconds
   LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
   DOCUMENTO = Autonomia::Agents::Voz::DocumentoNaLigacao
+  # O que se abre na chegada (#3711): no singular e no plural, como a voz diz ao cliente.
+  A_ABRIR = { 'image' => ['uma foto', 'fotos'], 'file' => ['um arquivo', 'arquivos'], 'audio' => ['um áudio', 'áudios'] }.freeze
 
   module_function
 
@@ -40,6 +42,31 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     avisos = texto.present? ? [sistema(format(AVISO, o_que: JSON.generate(texto)))] : []
     avisos + regras(mensagem, sem_leitura, lido) + Array(lido&.images).map { |imagem| com_imagem(imagem) }
   end
+
+  # O que destas mensagens ainda vai ser lido (a foto, o arquivo e o áudio sem leitura guardada), para a Ponte avisar a
+  # voz antes da leitura (#3711): "uma foto", "2 fotos e um áudio". nil quando não há o que abrir: só texto, tudo já
+  # lido, ou o agente que não lê mídia (nada seria aberto).
+  def a_abrir(mensagens, agent:, live: false)
+    return unless Autonomia::Agents::Config.operate_media_enabled?(agent)
+
+    tipos = anexos_a_abrir(mensagens, live).map { |anexo| anexo.file_type.to_s }.select { |tipo| A_ABRIR.key?(tipo) }.tally
+    tipos.map { |tipo, quantos| quantos_de(tipo, quantos) }.to_sentence(two_words_connector: ' e ', last_word_connector: ' e ').presence
+  end
+
+  def anexos_a_abrir(mensagens, live)
+    documentos = live && Crm::Ai::LeitorDeMidia.ligada?(mensagens.first.account)
+    mensagens.flat_map { |mensagem| mensagem.attachments.select { |anexo| a_abrir?(anexo, documentos) } }
+  end
+
+  # No Live, a foto e o PDF passam pelo leitor de documento mesmo quando a descrição da chegada já está pronta
+  # (ler_no_live): o que ele ainda não leu vai ser aberto agora.
+  def a_abrir?(anexo, documentos)
+    return anexo.meta.to_h[Crm::Ai::LeitorDeDocumento::CHAVE].blank? if documentos && %w[image file].include?(anexo.file_type.to_s)
+
+    !ja_lido?(anexo)
+  end
+
+  def quantos_de(tipo, quantos) = quantos == 1 ? A_ABRIR[tipo].first : "#{quantos} #{A_ABRIR[tipo].last}"
 
   def texto_de(mensagem, sem_leitura, lido, live)
     partes = [mensagem.content.to_s.squish.presence, *guardadas(mensagem), *lidas_agora(lido), *sem_como_ler(sem_leitura, lido)]

@@ -248,4 +248,34 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
     expect(texto_do_aviso(itens)).to include('1 arquivo(s) que você não consegue ver na ligação')
     expect(itens.last[:content].first[:text]).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
   end
+
+  # #3711 — o que vai ser aberto, para a ponte avisar a voz antes da leitura.
+  describe '.a_abrir' do
+    it 'conta a foto, o arquivo e o áudio sem leitura, no jeito de falar; o texto e o que já foi lido ficam de fora' do
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(true)
+      frente_e_verso = anexar(anexar(mensagem, :image), :image)
+      com_audio = anexar(anexar(mensagem(content: 'segue'), :audio), :image, 'ai_caption' => 'foto de um RG')
+
+      expect(described_class.a_abrir([frente_e_verso, com_audio], agent: agent)).to eq('2 fotos e um áudio')
+      expect(described_class.a_abrir([anexar(mensagem, :file)], agent: agent)).to eq('um arquivo')
+      expect(described_class.a_abrir([mensagem(content: 'oi'), anexar(mensagem, :image, 'ai_caption' => 'foto do carro')],
+                                     agent: agent)).to be_nil
+    end
+
+    it 'no Live, a foto já descrita na chegada ainda passa pelo leitor de documento: vai ser aberta' do
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(true)
+      allow(Crm::Ai::LeitorDeMidia).to receive(:ligada?).and_return(true)
+      descrita = anexar(mensagem, :image, 'ai_caption' => 'foto de uma CNH')
+      lida = anexar(mensagem, :image, Crm::Ai::LeitorDeDocumento::CHAVE => { 'tipo' => 'cnh' })
+
+      expect(described_class.a_abrir([descrita, lida], agent: agent, live: true)).to eq('uma foto')
+      expect(described_class.a_abrir([descrita], agent: agent)).to be_nil
+    end
+
+    it 'o agente que não lê mídia não abre nada: sem aviso' do
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(false)
+
+      expect(described_class.a_abrir([anexar(mensagem, :image)], agent: agent)).to be_nil
+    end
+  end
 end
