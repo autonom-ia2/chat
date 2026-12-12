@@ -1,6 +1,6 @@
 # As ações da aba "Agentes cobrados" da conta no super admin (#3719 PR 5b): começar o plano de um contratado, ligar e
 # desligar a liberação sem cobrança e parar a cobrança (decisão 11). O preço gravado não muda aqui (decisão 1). O
-# Agente de Cotação é só leitura até a cobrança dele chegar com a oferta (PR 3).
+# Agente de Cotação entra nas mesmas ações a partir do PR 3a (servidor); o cartão dele ganha os botões no 3b.
 #
 # A liberação passa pelo mesmo caminho do formulário da conta (`contratados_liberados=`), que liga a marca e espelha
 # a escolha no plano. Parar usa a janela do administrador da conta (`PlanosDeAgente::Cobranca`) com o nome e o e-mail
@@ -45,11 +45,14 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   def carregar
     @account = Account.find(params[:account_id])
     @chave = params[:agente].to_s
-    head :not_found unless Autonomia::Agents::Contratados::MODELOS.key?(@chave)
+    head :not_found unless Autonomia::PlanoDeAgente.agentes.include?(@chave)
   end
 
   # Com a conta travada: duas ações ao mesmo tempo (outro modelo, outra aba) não gravam a lista uma por cima da outra.
+  # A Cotação (#3719 PR 3a) liga e tira pela marca dela, com o mesmo espelho no plano do botão da conta.
   def mudar_liberacao(ligar)
+    return Autonomia::Insurance::Liberacao.mudar!(@account, ligar) if @chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+
     @account.with_lock do
       atuais = Autonomia::Agents::Contratados::Liberacao.modelos(@account)
       @account.update!(contratados_liberados: ligar ? atuais | [@chave] : atuais - [@chave])

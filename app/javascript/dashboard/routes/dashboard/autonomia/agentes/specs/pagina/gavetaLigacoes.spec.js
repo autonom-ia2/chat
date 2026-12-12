@@ -81,7 +81,10 @@ describe('GavetaLigacoes (#3530)', () => {
             JORNADA: {
               PAGINA: {
                 LIGACOES: {
-                  GAVETA: { SAUDACAO_PADRAO: '{nome}, de {empresa}' },
+                  GAVETA: {
+                    SAUDACAO_PADRAO: '{nome}, de {empresa}',
+                    SAUDACAO_CONTRATADO: '{empresa}, {nome} falando',
+                  },
                 },
               },
             },
@@ -106,7 +109,129 @@ describe('GavetaLigacoes (#3530)', () => {
     expect(sugerida({ id: 7 })).toBe('Bia, de Vendas Centro');
     expect(
       sugerida({ id: 8, contratado: { nome_corretora: 'Corretora Exemplo' } })
-    ).toBe('Bia, de Corretora Exemplo');
+    ).toBe('Corretora Exemplo, Bia falando');
+  });
+
+  // #3759: até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto.
+  it('a saudação antiga do contratado, com o nome da conta, aparece como a sugestão com a corretora', () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: {
+        en: {
+          AGENTS: {
+            JORNADA: {
+              PAGINA: {
+                LIGACOES: {
+                  GAVETA: {
+                    SAUDACAO_PADRAO: '{nome}, de {empresa}',
+                    SAUDACAO_CONTRATADO: '{empresa}, {nome} falando',
+                    SAUDACAO_SEM_EMPRESA: '{nome}.',
+                    SEM_CORRETORA: 'Sem corretora: {acao}',
+                    SEM_CORRETORA_ACAO: 'escrever',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const saudacao = (agente, greeting) =>
+      mount(GavetaLigacoes, {
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: { inbound: true, greeting } },
+        },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: true,
+          },
+        },
+      }).find('[data-saudacao]').element.value;
+    const bia = { id: 8, contratado: { nome_corretora: 'Corretora Exemplo' } };
+
+    expect(saudacao(bia, 'Bia, de Vendas Centro')).toBe(
+      'Corretora Exemplo, Bia falando'
+    );
+    expect(saudacao(bia, 'Bia,  de Vendas Centro')).toBe(
+      'Corretora Exemplo, Bia falando'
+    );
+    expect(saudacao(bia, 'Bia, sua consultora, de Vendas Centro')).toBe(
+      'Bia, sua consultora, de Vendas Centro'
+    );
+    expect(saudacao(bia, 'Oi, sou a Bia da Vendas Centro')).toBe(
+      'Oi, sou a Bia da Vendas Centro'
+    );
+    // Sem o nome da corretora, a sugestão sem empresa: nunca a conta.
+    expect(saudacao({ id: 9, contratado: {} }, 'Bia, de Vendas Centro')).toBe(
+      'Bia.'
+    );
+    expect(saudacao({ id: 7 }, 'Bia, de Vendas Centro')).toBe(
+      'Bia, de Vendas Centro'
+    );
+  });
+
+  // #3759: sem o nome da corretora, a gaveta diz como pôr o nome e o toque leva até o campo.
+  it('o contratado sem o nome da corretora vê o caminho até o campo', async () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: {
+        en: {
+          AGENTS: {
+            JORNADA: {
+              PAGINA: {
+                LIGACOES: {
+                  GAVETA: {
+                    SEM_CORRETORA: 'Sem corretora: {acao}',
+                    SEM_CORRETORA_ACAO: 'escrever',
+                    SEM_CORRETORA_DEPOIS: 'Depois de salvar, em {onde}',
+                  },
+                },
+                BLOCO_JEITO: { TITULO: 'Jeito' },
+              },
+            },
+          },
+        },
+      },
+    });
+    const gaveta = agente =>
+      mount(GavetaLigacoes, {
+        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            AgenteGaveta: { template: '<div><slot /></div>' },
+            AgenteBotao: true,
+          },
+        },
+      });
+
+    const semNome = gaveta({ id: 9, contratado: { nome_corretora: ' ' } });
+    expect(semNome.find('[data-sem-corretora]').text()).toBe(
+      'Sem corretora: escrever'
+    );
+    await semNome.find('[data-ir-corretora]').trigger('click');
+    expect(semNome.emitted('corretora')).toHaveLength(1);
+    // Com algo mudado aqui, o caminho sem o toque: trocar de gaveta jogaria fora o que mudou.
+    await semNome.find('[data-saudacao]').setValue('Oi, Bia aqui.');
+    expect(semNome.find('[data-ir-corretora]').exists()).toBe(false);
+    expect(semNome.find('[data-sem-corretora]').text()).toBe(
+      'Depois de salvar, em Jeito'
+    );
+    expect(
+      gaveta({
+        id: 8,
+        contratado: { nome_corretora: 'Corretora Exemplo' },
+      })
+        .find('[data-sem-corretora]')
+        .exists()
+    ).toBe(false);
+    expect(gaveta({ id: 7 }).find('[data-sem-corretora]').exists()).toBe(false);
   });
 
   it('"Não atende" no horário e fora dele grava inbound: false', async () => {

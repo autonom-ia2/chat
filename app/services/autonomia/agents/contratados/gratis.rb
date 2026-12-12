@@ -17,6 +17,12 @@
 # (`Operate.authorized_agent_inbox`), nada é apagado nem desligado no banco, e a Atribuição não muda. A liberação
 # ligada, ele volta no turno seguinte.
 #
+# #3719 PR 3a: o Agente de Cotação usa a mesma regra, com a chave `agente_de_cotacao` (`chave_do`). Diferenças:
+# - o começo é o primeiro agente `insurance_quote` da conta, apagados inclusive (decisão 3);
+# - a liberação é o plano liberado OU a marca da Cotação do super admin (`Insurance::Config.account_enabled?`);
+# - sem plano, os dias não contam: a conta que chega pela oferta sempre grava o plano antes de criar o agente, e a que
+#   tem agente sem plano e sem marca é de antes da oferta. Ela nunca pausa no deploy (decisão 4).
+#
 # #3719 PR 2: o aceite da cobrança (`Autonomia::AceiteDeAgente`, a última linha da conta e do modelo) muda o fim:
 # - com o aceite, o agente não pausa: nos dias grátis segue GRATIS (os dias não se perdem) e depois fica PAGANDO;
 # - com a parada, ele atende até `atende_ate` (o último dia grátis, ou o fim do mês pago) e depois pausa.
@@ -45,7 +51,17 @@ module Autonomia::Agents::Contratados::Gratis
     end
   end
 
+  COTACAO = Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+
   module_function
+
+  # -> a chave do plano do agente (o modelo do contratado, ou a Cotação), ou nil para quem não é cobrado.
+  def chave_do(agent)
+    return if agent.nil?
+    return COTACAO if agent.agent_type == 'insurance_quote'
+
+    agent.marca_do_contratado&.dig('modelo')
+  end
 
   # -> o Estado do modelo `chave` na conta, em `agora`.
   def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
@@ -57,7 +73,7 @@ module Autonomia::Agents::Contratados::Gratis
   # -> o Estado como se a conta não estivesse liberada: o de quem não é, e o que valeria ao tirar a liberação (a janela
   # do super admin diz isso antes de tirar, #3719 PR 5b).
   def estado_sem_liberacao(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
-    comeco = plano&.gratis_desde || inicio(account, chave)
+    comeco = comeco_de(account, chave, plano)
     preco = plano || preco_sem_plano(chave, comeco)
     return Estado.new(situacao: LIBERADO, dias_restantes: nil) if sem_cobranca?(preco)
 
@@ -92,7 +108,10 @@ module Autonomia::Agents::Contratados::Gratis
   # é ela que o formulário da conta liga e desliga, e o formulário espelha a escolha no plano
   # (`Autonomia::ContratadosLiberados`). Na dúvida entre os dois, a conta não pausa.
   def liberado?(account, chave, plano)
-    plano&.liberado? || Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+    return true if plano&.liberado?
+    return Autonomia::Insurance::Config.account_enabled?(account) if chave == COTACAO
+
+    Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
   end
 
   # Preço 0 = sem cobrança: a conta fica como liberada.
@@ -112,19 +131,41 @@ module Autonomia::Agents::Contratados::Gratis
     Crm::Timezone::Resolver.new(account: account).zone_or_default
   end
 
-  # -> quando os dias grátis começaram (o primeiro contratado do modelo na conta, apagados inclusive), ou nil.
+  # -> quando os dias grátis começaram (o primeiro agente do modelo na conta, apagados inclusive), ou nil.
   def inicio(account, chave)
-    Autonomia::Agents::Agent.where(account_id: account.id)
-                            .where("config->'#{Autonomia::Agents::Contratados::MARCA}'->>'modelo' = ?", chave)
-                            .minimum(:created_at)
+    agentes = Autonomia::Agents::Agent.where(account_id: account.id)
+    agentes = if chave == COTACAO
+                agentes.where(agent_type: 'insurance_quote')
+              else
+                agentes.where("config->'#{Autonomia::Agents::Contratados::MARCA}'->>'modelo' = ?", chave)
+              end
+    agentes.minimum(:created_at)
   end
 
-  # O agente contratado está pausado agora? Quem não é contratado do catálogo nunca está.
-  def pausado?(agent, agora: Time.current)
-    chave = agent&.marca_do_contratado&.dig('modelo')
-    return false if chave.nil?
+  # -> o começo dos dias grátis: o do plano, ou o primeiro agente do modelo. A Cotação sem plano não tem começo (fica
+  # nos dias grátis, decisão 4): a conta de antes da oferta nunca pausa no deploy.
+  def comeco_de(account, chave, plano)
+    return plano.gratis_desde || inicio(account, chave) if plano
 
-    estado(agent.account, chave, agora: agora).pausado?
+    inicio(account, chave) unless chave == COTACAO
+  end
+
+  # O agente cobrado está pausado agora? Quem não é cobrado (nem contratado, nem a Cotação) nunca está.
+  def pausado?(agent, agora: Time.current)
+    !pausado_desde(agent, agora: agora).nil?
+  end
+
+  # -> desde quando o agente está pausado (a meia-noite, no fuso da conta, do dia seguinte ao último dia grátis ou ao
+  # último dia que a parada atende), ou nil se não está. A decisão 16 lê daqui: o que começou antes ainda é entregue.
+  def pausado_desde(agent, agora: Time.current)
+    chave = chave_do(agent)
+    return if chave.nil?
+
+    atual = estado(agent.account, chave, agora: agora)
+    return unless atual.pausado?
+
+    ultimo = atual.parada ? atual.parada.atende_ate : atual.ultimo_dia_gratis
+    (ultimo + 1).in_time_zone(fuso_da_conta(agent.account))
   end
 
   # O preço e o estado, como as telas leem (o catálogo e a página do agente). Valor em centavos: quem formata é a tela.

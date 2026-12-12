@@ -98,6 +98,19 @@ describe('GravacaoDaLigacao', () => {
     expect(wrapper.get('[data-falas]').text()).toContain('Quero mudar.');
   });
 
+  // #3748 (B2): o resumo da ligação feita pela empresa diz o motivo de ter ligado.
+  it('o resumo com a marca de motivo: "Motivo:" no lugar de "Pedido:"', () => {
+    const wrapper = montar({
+      call: gravada(
+        { estado: 'pronto', quis: 'Confirmar a visita.', motivo: true },
+        { falas: [] }
+      ),
+    });
+
+    expect(wrapper.get('[data-resumo]').text()).toContain(TEXTO.MOTIVO);
+    expect(wrapper.get('[data-resumo]').text()).not.toContain(TEXTO.QUIS);
+  });
+
   describe('o custo na Gestão de IA (#3530)', () => {
     const pronta = () =>
       gravada({ estado: 'pronto', quis: 'Mudar o plano.' }, { falas: [] });

@@ -58,7 +58,7 @@ const props = defineProps({
   podeMudar: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['fechar', 'mudar']);
+const emit = defineEmits(['fechar', 'mudar', 'corretora']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -100,15 +100,48 @@ const mudarToques = valor => {
 // A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
 // O agente contratado fala em nome da corretora dele (#3759). Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
+// Sem o nome da corretora, o contratado não fala empresa nenhuma: nunca a conta (Waha::Ligacoes::Ia::TextoDaSaudacao).
+// A gaveta diz como pôr o nome, com o toque que abre o campo; com algo mudado aqui, só o caminho, sem o toque.
+const semCorretora =
+  !!props.agente.contratado && !props.agente.contratado.nome_corretora?.trim();
+// O contratado atende como se atende telefone ("Corretora Exemplo, Bia falando."); o agente comum, com a frase de sempre.
 const sugestao = () => {
-  const empresa =
-    props.agente.contratado?.nome_corretora || currentAccount.value?.name;
+  if (!props.agente.contratado)
+    return t(`${NS}.SAUDACAO_PADRAO`, {
+      nome: props.nome,
+      empresa: currentAccount.value?.name,
+    });
+  const empresa = props.agente.contratado.nome_corretora?.trim();
   return empresa
-    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
+    ? t(`${NS}.SAUDACAO_CONTRATADO`, { nome: props.nome, empresa })
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
 };
+// Até o #3797 o contratado recebia a sugestão do agente comum (SAUDACAO_PADRAO) com o nome da conta, e quem salvou sem mexer
+// gravou esse texto. A ligação já fala o padrão no lugar dele (Waha::Ligacoes::Ia::TextoDaSaudacao); a gaveta mostra o
+// mesmo. Só a sugestão exata, nos dois idiomas do painel, como na ligação: o texto escrito à mão continua valendo.
+const espacosUnicos = texto =>
+  (texto || '').trim().split(' ').filter(Boolean).join(' ');
+const sugestaoComAConta = () => {
+  const conta = currentAccount.value?.name;
+  const corretora = props.agente.contratado?.nome_corretora?.trim();
+  if (!props.agente.contratado || !conta || corretora === conta) return false;
+  const gravada = espacosUnicos(inicial.greeting);
+  return ['pt_BR', 'en'].some(
+    locale =>
+      gravada ===
+      espacosUnicos(
+        t(
+          `${NS}.SAUDACAO_PADRAO`,
+          { nome: props.nome, empresa: conta },
+          { locale }
+        )
+      )
+  );
+};
 const saudacao = ref(
-  primeiraVez ? inicial.greeting || sugestao() : inicial.greeting
+  sugestaoComAConta() || (primeiraVez && !inicial.greeting)
+    ? sugestao()
+    : inicial.greeting
 );
 const escreveDepois = ref(inicial.escreve_depois === true);
 const ESCREVE = 'escreve';
@@ -256,6 +289,10 @@ const regra = () => ({
     },
   }),
 });
+
+// O que a pessoa mudou desde que abriu a gaveta: o toque que leva a outra gaveta não pode jogar isso fora.
+const naAbertura = JSON.stringify(regra());
+const mudou = computed(() => JSON.stringify(regra()) !== naAbertura);
 
 // "Escolher o sotaque" sem sotaque marcado (voz feminina): pergunta qual, em vez de salvar.
 const semSotaqueEscolhido = () =>
@@ -460,6 +497,39 @@ const CONTADOR =
         <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
+        <p
+          v-if="semCorretora && mudou"
+          data-sem-corretora
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{
+            t(`${NS}.SEM_CORRETORA_DEPOIS`, {
+              nome,
+              onde: t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO'),
+            })
+          }}
+        </p>
+        <I18nT
+          v-else-if="semCorretora"
+          :keypath="`${NS}.SEM_CORRETORA`"
+          tag="p"
+          scope="global"
+          data-sem-corretora
+          class="m-0 text-sm text-n-slate-11"
+        >
+          <template #nome>{{ nome }}</template>
+          <template #acao>
+            <!-- Mesmo link em linha do da voz: a área de toque de 44 px vem do ::after. -->
+            <button
+              data-ir-corretora
+              type="button"
+              class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
+              @click="emit('corretora')"
+            >
+              {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
+            </button>
+          </template>
+        </I18nT>
       </section>
 
       <section

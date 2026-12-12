@@ -4,7 +4,7 @@
 // pedindo; se a Meta recusar, diz o que fazer. O texto do servidor não aparece (pode vir técnico e em inglês). O servidor
 // não guarda a recusa (#3761): o aviso aparece só nesta visita. As outras chaves salvam na hora, como no resto do canal.
 // Desligar a de cima pede confirmação e oferece só pausar as que chegam.
-import { computed, ref, toRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import InboxesAPI from 'dashboard/api/inboxes';
@@ -227,6 +227,26 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
+// #3759: a porta oficial fora do ar (o nome da agente que atende a caixa, ou nada). Relido ao abrir a aba e a cada
+// minuto enquanto ela está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5. Só este dado:
+// trocar a caixa da loja refaria o formulário e levaria o texto que a pessoa está escrevendo.
+const agenteSemPorta = ref(props.inbox.porta_fora || null);
+const portaFora = computed(
+  () => ligadas.value && chegamNoServidor.value && agenteSemPorta.value
+);
+const RELER_A_PORTA = 60000;
+let relendo = null;
+const relerAPorta = () =>
+  InboxesAPI.show(props.inbox.id)
+    .then(({ data }) => {
+      agenteSemPorta.value = data.porta_fora || null;
+    })
+    .catch(() => {});
+onMounted(() => {
+  relerAPorta();
+  relendo = setInterval(relerAPorta, RELER_A_PORTA);
+});
+onBeforeUnmount(() => clearInterval(relendo));
 // O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
 const salvarPermissao = async () => {
   if (!changed(['permissionRequestBody'])) return;
@@ -262,6 +282,15 @@ const resumoDosAjustes = computed(() => {
 
 <template>
   <div data-ligacoes-meta class="flex flex-col gap-4">
+    <!-- #3759: a porta oficial fora do ar. Nada para a pessoa fazer: as ligações tocam para a equipe e voltam sozinhas. -->
+    <AvisoDaJornada
+      v-if="portaFora"
+      data-porta-fora
+      tom="ambar"
+      icone="i-lucide-phone-forwarded"
+      :titulo="tl('PORTA_FORA_TITULO')"
+      :texto="t('CANAL_LIGACOES.PORTA_FORA_TEXTO', { nome: agenteSemPorta })"
+    />
     <FrenteDaParte
       id="meta-ligacoes"
       marca="chave-meta"

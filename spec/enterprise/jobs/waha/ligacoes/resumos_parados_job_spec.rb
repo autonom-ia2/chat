@@ -42,4 +42,17 @@ RSpec.describe Waha::Ligacoes::ResumosParadosJob do
     enfileiradas = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == Waha::Ligacoes::ResumoJob }
     expect(enfileiradas.map { |job| job[:args].first }).to contain_exactly(da_ia.id)
   end
+
+  # #3759: a da API oficial que a agente atendeu pela porta também; a do Twilio, nunca.
+  it 'refaz o resumo da ligação da API oficial que a agente de IA atendeu pela porta' do
+    falas = [{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 1 }]
+    meta = { 'agente_ia' => 7, 'falas_ao_vivo' => falas, 'resumo' => { 'estado' => 'sem_chave' } }
+    da_porta = create(:call, conversation: conversation, provider: :whatsapp, status: 'completed', meta: meta)
+    create(:call, conversation: conversation, provider: :twilio, status: 'completed', meta: meta)
+
+    described_class.perform_now(account.id)
+
+    enfileiradas = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == Waha::Ligacoes::ResumoJob }
+    expect(enfileiradas.map { |job| job[:args].first }).to contain_exactly(da_porta.id)
+  end
 end

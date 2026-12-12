@@ -254,6 +254,9 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   json.recording_enabled resource.channel.try(:recording_enabled?)
   json.transcription_enabled resource.channel.try(:transcription_enabled?)
   json.partial! 'api/v1/models/call_routing', channel: resource.channel if ChatwootApp.enterprise?
+  # #3759: a porta oficial fora do ar (Whatsapp::Ligacoes::SaudeDaPorta): o nome da agente que atende as ligações desta
+  # caixa, que agora tocam para a equipe até a porta voltar, e a aba Ligações diz isso. Sem agente que atenda, nil.
+  json.porta_fora Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(resource) if ChatwootApp.enterprise?
 end
 
 ## Bandwidth SMS callback authentication

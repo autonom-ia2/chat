@@ -194,9 +194,35 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
                                            config: { 'contratado' => marca })
 
-    expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to include('Bia, de Corretora Exemplo')
+    expect(described_class.new(call, bia, 'chave-de-teste').saudacao).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
     expect(described_class.new(call, criar_principal(account, nome: 'Ana'), 'chave-de-teste').saudacao)
-      .to include("Ana, de #{account.name}")
+      .to eq("Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")
+  end
+
+  # #3759: até o #3797 a página sugeria ao contratado a saudação com o nome da conta, e quem salvou sem mexer gravou esse
+  # texto ("Bia, de Hub2you"). A sugestão antiga vira o padrão com a corretora; o texto que a pessoa escreveu, não.
+  it 'a sugestão antiga do contratado, com o nome da conta, dá lugar ao padrão com a corretora', :aggregate_failures do
+    marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                           config: { 'contratado' => marca })
+    saudacao = lambda do |agente, texto|
+      agente.update!(config: agente.config.merge('calls' => { 'greeting' => texto }))
+      described_class.new(call, agente.reload, 'chave-de-teste').saudacao
+    end
+
+    expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?"))
+      .to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, "Hi! This is Bia, from #{account.name}. How can I help?")).to include('Corretora Exemplo, Bia falando')
+    # O texto escrito à mão, com o começo e o fim da sugestão, continua valendo.
+    personalizada = "Oi! Aqui é Bia, sua consultora de seguros, de #{account.name}. Em que posso ajudar?"
+    expect(saudacao.call(bia, personalizada)).to eq(personalizada)
+    expect(saudacao.call(bia, "Oi, sou a Bia da #{account.name}!")).to eq("Oi, sou a Bia da #{account.name}!")
+    # Sem o nome da corretora, sem empresa: nunca a conta, nunca "de ." (#3759).
+    bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
+    expect(saudacao.call(bia.reload, '')).to eq('Oi, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?")).to eq('Oi, Bia falando. Em que posso ajudar?')
+    ana = criar_principal(account, nome: 'Ana')
+    expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?")).to include("Ana, de #{account.name}")
   end
 
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.

@@ -1683,3 +1683,11 @@
   display_name: Ligações › ligar para o cliente pela caixa oficial com o Híbrido
   enabled: false
   column: feature_flags_ext_3
+# #3719 PR 3 Oferta do Agente de Cotação: com a flag, o interruptor "Oferta" da página Preços dos agentes ligado e a
+# conta de seguros sem a Cotação, a conta vê a oferta (7 dias grátis e o aceite). Sem migration. Nasce desligada; ligar
+# em produção é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 14 da feature_flags_ext_3 (1 << 13 = 8192),
+# depois da ligar_pelo_hibrido (13, #3748); a Orquestração confirma a posição antes do merge.
+- name: cotacao_oferta
+  display_name: Cotação › oferta do Agente de Cotação com dias grátis e aceite
+  enabled: false
+  column: feature_flags_ext_3

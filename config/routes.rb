@@ -1553,6 +1553,8 @@ Rails.application.routes.draw do
 
           # Cadastro POR CONTA das credenciais do app OAuth de e-mail (Azure/Google).
           resources :email_oauth_apps, only: [:show, :update, :destroy], param: :provider
+          # #3793 (PR 4): o provedor do e-mail, descoberto pelo endereço.
+          resource :email_descoberta, only: [:show], controller: 'email_descobertas'
 
 
           namespace :instagram do
@@ -2053,6 +2055,8 @@ Rails.application.routes.draw do
         post :toggle_prospecting_research, on: :member
         post :toggle_prospecting_score_engine, on: :member
         post :toggle_insurance, on: :member
+        post :bloquear_insurance, on: :member
+        post :desbloquear_insurance, on: :member
         post :toggle_insurance_ramo, on: :member
         # #2899 e #2901 — as chaves da carteira de seguros: leitura de PDF e cotação da renovação.
         post :toggle_carteira, on: :member

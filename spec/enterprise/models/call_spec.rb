@@ -178,6 +178,29 @@ RSpec.describe Call do
                                                                to_number: contact.phone_number)
       end
     end
+
+    # #3759: a ligação da API oficial que a agente de IA atendeu pela porta. O cartão mostra quem atendeu, as falas e o
+    # resumo, como na WAHA; sem a agente (uma pessoa atendeu no navegador), nada muda.
+    context 'with a call of the official API that the AI agent answered through the porta' do
+      let(:inbox) do
+        create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+      end
+      let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :whatsapp) }
+      let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true) }
+      let(:falas) { [{ 'lado' => 'agente', 'texto' => 'Oi! Aqui é a Bia.', 't' => 1 }] }
+      let(:resumo) { { 'estado' => 'pronto', 'quis' => 'Seguro viagem', 'combinado' => 'Proposta', 'em' => 1 } }
+
+      it 'carries who answered, what was said and the summary' do
+        call.update!(meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agente.id, Waha::Ligacoes::Ia::Ligacao::FALAS => falas,
+                             Waha::Ligacoes::Resumo::CHAVE => resumo })
+
+        expect(call.push_event_data).to include(agente_ia_nome: 'Bia', falas_ao_vivo: falas, resumo: resumo)
+      end
+
+      it 'leaves a call a person answered as it was' do
+        expect(call.push_event_data.keys).not_to include(:agente_ia_nome, :falas_ao_vivo, :resumo, :gravacao)
+      end
+    end
   end
 
   describe 'agent legs' do

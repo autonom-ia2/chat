@@ -16,6 +16,12 @@
 #   do cliente (a prova da memória, o OptOutClassifier): a fala do atendente é eco nosso.
 # - `por_gente?`: uma pessoa falou com o cliente (LastTurns, com a passagem para pessoa pendente).
 #
+# A linha da ligação da API oficial (e do Twilio) é outra (#3759): o cartão `voice_call` (Voice::CallMessageBuilder), que o
+# Chatwoot grava como mensagem do cliente na recebida ("WhatsApp Call") e nossa na feita. É a mesma ligação, com a mesma
+# Call apontando para ele: aqui conta como linha (`cartao?`), nunca como fala de alguém. O cartão de ligação que ainda toca
+# fica de fora, como a atividade; quem lê `incoming`/`outgoing` sem passar por `com_linhas` tira os cartões com
+# `sem_cartoes`. O message_type do Chatwoot não muda: muda quem lê.
+#
 # Conversa sem ligação: o escopo devolve as mesmas mensagens de antes, e a IA lê exatamente o que lia. A ligação que
 # ainda toca, e a que não tem linha na conversa (calls.message_id vazio), ficam de fora.
 #
@@ -38,8 +44,15 @@ module Crm::Ai::Ligacoes
     base = tipos ? escopo.where(message_type: tipos) : escopo.where.not(message_type: :activity)
     return base unless ativa?
 
-    base.or(escopo.where(message_type: :activity, id: linhas(account_id, conversation_ids)))
+    sem_cartoes(base).or(escopo.where(id: linhas(account_id, conversation_ids)))
   end
+
+  # A mensagem tem a forma de uma linha de ligação: a atividade da WAHA ou o cartão da API oficial e do Twilio. Se é
+  # mesmo a linha de uma ligação encerrada, quem diz é `linha?` (ou a Leitura).
+  def cartao?(message) = message.activity? || message.voice_call?
+
+  # As mensagens escritas, sem os cartões de ligação (`voice_call`): para quem lê `incoming`/`outgoing` como fala.
+  def sem_cartoes(escopo) = escopo.where.not(content_type: :voice_call)
 
   # Os estados de ligação encerrada, para a consulta em SQL de quem lê a tabela direto (Crm::Conversations::LastTurns).
   def terminais = (ativa? ? ::Call::TERMINAL_STATUSES : [])
@@ -117,9 +130,9 @@ module Crm::Ai::Ligacoes
     call.accepted_by_agent_id.present?
   end
 
-  # A mensagem é a linha de uma ligação encerrada. Só a atividade consulta a ligação.
+  # A mensagem é a linha de uma ligação encerrada. Só a atividade e o cartão de ligação consultam a ligação.
   def linha?(message)
-    message.activity? && ativa? && ::Call::TERMINAL_STATUSES.include?(message.call&.status)
+    cartao?(message) && ativa? && ::Call::TERMINAL_STATUSES.include?(message.call&.status)
   end
 
   # As ligações das linhas de uma lista de mensagens, lidas de uma vez (`carregar`) e guardadas por id da mensagem.
@@ -143,11 +156,11 @@ module Crm::Ai::Ligacoes
     end
 
     def nao_lidas(messages)
-      messages.select { |message| message.activity? && !@calls.key?(message.id) }.map(&:id)
+      messages.select { |message| Crm::Ai::Ligacoes.cartao?(message) && !@calls.key?(message.id) }.map(&:id)
     end
 
     def call(message)
-      return unless message.activity?
+      return unless Crm::Ai::Ligacoes.cartao?(message)
 
       carregar([message]) unless @calls.key?(message.id)
       @calls[message.id]

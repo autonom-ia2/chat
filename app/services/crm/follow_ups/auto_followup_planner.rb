@@ -79,9 +79,10 @@ module Crm
       # agente. "Agente" = mensagens outgoing (humano OU IA/bot); ignora notas privadas, eventos de
       # sistema (activity) e templates automáticos — só conta troca real com o cliente. Usa os scopes
       # do enum (WHERE message_type = 0/1), sem depender de como group(:message_type) chaveia.
-      # #3637: cada ligação atendida é uma troca dos dois lados (uma do cliente e uma nossa).
+      # #3637: cada ligação atendida é uma troca dos dois lados (uma do cliente e uma nossa). O cartão da ligação da API
+      # oficial (#3759) não conta de novo como mensagem do cliente.
       def sufficient_two_way_exchange?(conversation)
-        non_private = conversation.messages.sem_importadas.where(private: false)
+        non_private = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.where(private: false))
         ligacoes = Crm::Ai::Ligacoes.atendidas(conversation.account_id, conversation.id)
         non_private.incoming.count + ligacoes >= MIN_CONTACT_MESSAGES &&
           non_private.outgoing.count + ligacoes >= MIN_AGENT_MESSAGES
@@ -237,7 +238,7 @@ module Crm
                                 .reorder(id: :desc)
                                 .first
         return 'customer' if last.nil?
-        return last.incoming? ? 'customer' : 'agent' unless last.activity?
+        return last.incoming? ? 'customer' : 'agent' unless Crm::Ai::Ligacoes.cartao?(last)
 
         call = last.call
         call.incoming? && !Crm::Ai::Ligacoes.atendida?(call) ? 'customer' : 'agent'

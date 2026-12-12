@@ -16,7 +16,7 @@
 <% anterior = @mes.prev_month %>
 <% proximo = @mes.next_month %>
 <% tem_proximo = proximo <= este_mes.next_month %>
-<% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info } %>
+<% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info, servico::BLOQUEADA => :danger } %>
 <% conta_link = ->(linha) { linha.account ? link_to(linha.account.name, super_admin_account_path(linha.account, aba: "agentes_cobrados")) : t("#{i18n}.conta_apagada") } %>
 <%
   ate_quando = ->(linha) { t(linha.atende_ate < hoje ? "#{i18n}.atendeu_ate" : "#{i18n}.atende_ate", dia: dia.call(linha.atende_ate)) }

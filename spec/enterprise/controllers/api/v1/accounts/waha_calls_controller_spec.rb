@@ -802,6 +802,31 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(Waha::Ligacoes::Resumo.estado(call.reload)).to eq('fazendo')
   end
 
+  # #3759: o mesmo "Tentar de novo" na ligação da API oficial que a agente atendeu pela porta.
+  it 'pede de novo o resumo das falas na ligação da API oficial que a agente de IA atendeu' do
+    da_porta = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :whatsapp, provider_call_id: 'wacid.1',
+                             status: 'completed', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }],
+                                                          'resumo' => { 'estado' => 'nao_deu' } })
+
+    expect { post "#{base}/#{da_porta.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(da_porta.id)
+    expect(response).to have_http_status(:accepted)
+  end
+
+  it 'na conta só com a porta oficial (sem as ligações do painel), o "Tentar de novo" também acha a ligação' do
+    account.disable_features!(Waha::Ligacoes::Chave::FLAG)
+    account.enable_features!(Whatsapp::Ligacoes::PortaOficial::FLAG)
+    da_porta = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :whatsapp, provider_call_id: 'wacid.2',
+                             status: 'completed', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }],
+                                                          'resumo' => { 'estado' => 'nao_deu' } })
+
+    with_modified_env(PORTA_OFICIAL_URL: 'http://porta:8090', PORTA_OFICIAL_API_SEGREDO: 'segredo-da-api-de-teste-com-32-caracteres',
+                      PORTA_OFICIAL_AUDIO_SEGREDO: 'segredo-do-audio-de-teste-com-32-caracteres') do
+      post "#{base}/#{da_porta.id}/resumir", headers: agent.create_new_auth_token, as: :json
+    end
+    expect(response).to have_http_status(:accepted)
+  end
+
   it 'sem gravação e sem as falas da agente de IA, ou com a ligação em curso, não há o que resumir' do
     call.update!(status: 'completed', meta: { 'agente_ia' => 7, 'resumo' => { 'estado' => 'nao_deu' } })
     post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json

@@ -842,8 +842,14 @@ module Autonomia
         # desligado, conversa movida de caixa) — em qualquer um desses casos NÃO posta.
         # Guarda quem a releitura achou (@quem_responde_agora), para o silêncio dizer se foi pessoa ou outro dono.
         def still_eligible?
-          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload)
+          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload, iniciado_em: method(:iniciado_em))
           @quem_responde_agora.present? && @quem_responde_agora.id == @agent_inbox.id
+        end
+
+        # Quando começou o pedido que esta fala continua (#3719, decisão 16). O turno do cliente é pedido novo: nil, e o
+        # agente pausado ou bloqueado não fala. O turno de evento devolve o começo do pedido.
+        def iniciado_em
+          nil
         end
 
         # #1606: outro vínculo ativo da caixa virou o dono da conversa (Sync do CRM, passagem). Só com a Fase 2; fora
@@ -1105,8 +1111,10 @@ module Autonomia
                                                   .reverse
         end
 
+        # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao
+        # turno pela memória (LinhaDoTempo.contexto).
         def janela_do_historico
-          chat = @conversation.messages.chat
+          chat = ::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.chat)
           desde = chat.incoming.reorder(created_at: :desc, id: :desc)
                       .offset(::Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1)
                       .pick(:created_at)

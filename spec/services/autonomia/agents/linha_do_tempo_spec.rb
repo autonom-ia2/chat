@@ -263,6 +263,27 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                           'dia 19, às 9h". Últimas falas: "Atendente: Remarquei para sábado às 9h. / Cliente: até"')
       expect(described_class.do_cliente(call)).to eq('Últimas falas: "Cliente: até"')
     end
+
+    # #3748 (B2): na ligação feita pela empresa, a primeira parte do resumo é o motivo de ter ligado.
+    it 'a ligação feita pela equipe: o motivo, e nada dele como fala do cliente' do
+      falas = [{ 'lado' => 'atendente', 'texto' => 'Liguei para confirmar a visita.' }, { 'lado' => 'cliente', 'texto' => 'Confirmado.' }]
+      call = ligacao('C1', ha_minutos: 0, direction: :outgoing, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio,
+                           meta: { 'resumo' => resumo('Confirmar o horário da visita', 'Visita no sábado às 9h.')['resumo']
+                                                .merge('motivo' => true), 'falas' => falas })
+
+      linha = described_class.contexto(conversation, agent: bia).lines.last.chomp
+
+      expect(linha).to eq('- 09/12 13:00 · Ligação feita ao cliente por Marina, da equipe (1 min). Motivo da ligação: ' \
+                          '"Confirmar o horário da visita". Ficou combinado: "Visita no sábado às 9h".')
+      expect(described_class.do_cliente(call)).to eq('Últimas falas: "Cliente: Confirmado."')
+    end
+
+    it 'o resumo da ligação feita escrito antes do motivo (sem a marca) continua dizendo o que o cliente quis' do
+      call = ligacao('C1', ha_minutos: 0, direction: :outgoing, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio,
+                           meta: resumo('Saber o preço do plano'))
+
+      expect(described_class.do_cliente(call)).to eq('O cliente quis: "Saber o preço do plano".')
+    end
   end
 
   describe '.da_voz' do
@@ -293,6 +314,20 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
         '',
         described_class.contexto(conversation, agent: bia)
       ].join("\n"))
+    end
+
+    it 'o cartão da ligação da API oficial não vira "Cliente: WhatsApp Call"; a ligação entra pelo contexto (#3759)' do
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'Oi')
+      cartao = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming,
+                                content: 'WhatsApp Call', content_type: :voice_call)
+      ligacao('C1', ha_minutos: 0, provider: :whatsapp, message: cartao, accepted_by_agent: marina, duration_seconds: 120,
+                    meta: resumo('Tirar dúvida', 'Pagar em 10x'))
+
+      memoria = described_class.da_voz(conversation, agent: bia)
+
+      expect(memoria).to include('Cliente: Oi')
+      expect(memoria).not_to include('WhatsApp Call')
+      expect(memoria).to include('Tirar dúvida')
     end
 
     it 'a instrução da ligação usa a memória única' do
