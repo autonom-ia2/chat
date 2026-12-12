@@ -54,6 +54,12 @@ describe Waha::Ligacoes::Musica do
     expect(musica.dados).to include(propria: true, nome: 'minha.wav', duracao_segundos: 2)
   end
 
+  # #3775: a padrão também tem o que ouvir, e o arquivo existe onde o endereço aponta.
+  it 'sem a própria, o endereço para ouvir é o da música padrão' do
+    expect(musica.dados).to include(propria: false, ouvir_url: described_class::OUVIR_PADRAO)
+    expect(Rails.public_path.join(described_class::OUVIR_PADRAO.delete_prefix('/'))).to be_file
+  end
+
   it 'motor recusou: a música da caixa não muda' do
     allow(client).to receive(:c2y_calls_music_put).and_raise(Waha::Client::Error.new('sha_mismatch', status: 422))
 

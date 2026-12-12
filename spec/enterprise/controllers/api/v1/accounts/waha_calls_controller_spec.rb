@@ -479,7 +479,8 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       allow(Waha::EngineCapabilities).to receive(:hold_calls?).and_return(true)
 
       get "#{base}/musica", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
-      expect(response.parsed_body).to include('disponivel' => true, 'propria' => false, 'pode_mudar' => false)
+      expect(response.parsed_body).to include('disponivel' => true, 'propria' => false, 'pode_mudar' => false,
+                                              'ouvir_url' => Waha::Ligacoes::Musica::OUVIR_PADRAO)
 
       delete "#{base}/musica", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
       expect(response).to have_http_status(:unauthorized)

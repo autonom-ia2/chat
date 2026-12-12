@@ -16,7 +16,7 @@ const props = defineProps({
   nomeDoArquivo: { type: String, default: '' },
   duracao: { type: String, default: '' },
   tocando: { type: Boolean, default: false },
-  // A padrão mora no motor e o painel não tem o arquivo dela: só a própria dá para ouvir aqui.
+  // O servidor manda onde ouvir a própria e a padrão (#3775); sem o endereço, o botão some.
   podeOuvir: { type: Boolean, default: true },
   // #3669: na tela nova do canal, uma seção dentro do "Ajustar ligações" do cartão.
   telaNova: { type: Boolean, default: false },

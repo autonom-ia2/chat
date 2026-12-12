@@ -16,6 +16,9 @@ class Waha::Ligacoes::Musica
   MAXIMO_BYTES = (BYTES_POR_SEGUNDO * MAXIMO) + 4096
   VALIDADE_DO_LINK = 10.minutes
   REENVIO = 10.minutes
+  # A padrão para ouvir na aba (#3775). O motor gera a dele no código (waha-c2y, c2ycalls/music.go, defaultHoldLoop):
+  # este MP3 é o mesmo laço de 16 s, feito com a mesma receita. Mudou a receita no motor, gere o arquivo de novo.
+  OUVIR_PADRAO = '/audio/dashboard/musica-de-espera-padrao.mp3'.freeze
 
   # O arquivo não é o WAV que o navegador prepara (`formato`) ou passa de 10 min (`longa`).
   Invalida = Class.new(StandardError)
@@ -38,7 +41,7 @@ class Waha::Ligacoes::Musica
       disponivel: disponivel?, propria: propria,
       nome: propria ? anexo.filename.to_s : nil,
       duracao_segundos: propria ? anexo.blob.metadata['duracao'] : nil,
-      ouvir_url: propria ? Rails.application.routes.url_helpers.rails_blob_path(anexo, only_path: true) : nil
+      ouvir_url: propria ? Rails.application.routes.url_helpers.rails_blob_path(anexo, only_path: true) : OUVIR_PADRAO
     }
   end
 
