@@ -103,7 +103,7 @@ const contagem = computed(() =>
         <span class="i-lucide-key-round size-4 shrink-0" aria-hidden="true" />
         {{ rotulo }}
         <template v-if="contagem">
-          <span aria-hidden="true">·</span>
+          <span class="rounded-full size-1 bg-current" aria-hidden="true" />
           {{ contagem }}
         </template>
       </p>

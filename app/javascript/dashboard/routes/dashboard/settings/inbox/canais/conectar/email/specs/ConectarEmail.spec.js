@@ -624,6 +624,9 @@ it('a instrução da IA tem o endereço de retorno e manda parar antes do últim
   atual.query = { passo: 'x0' };
   const wrapper = await montar();
   const instrucao = wrapper.find('[data-instrucao]').text();
+  // A instrução é copiada e lida como está: nenhum espaço do template na borda.
+  const bruto = wrapper.find('[data-instrucao]').element.textContent;
+  expect(bruto).toBe(bruto.trim());
   expect(instrucao).toContain('https://app.test/google/callback');
   expect(instrucao).toContain('Pessoal');
   expect(instrucao).toContain(

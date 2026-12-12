@@ -7644,10 +7644,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:267",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:253",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:228",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -20008,7 +20008,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:39",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:267",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:91",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -21192,6 +21192,7 @@
   },
   "POST microsoft/authorization": {
     "campos": {
+      "aprovacao": {},
       "email": {},
       "inbox_id": {
         "tipo": "id",
@@ -21206,7 +21207,7 @@
     "controller": "api/v1/accounts/microsoft/authorizations#create",
     "modelo": "Inbox",
     "motivos": [
-      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+      "leitura crua sem tipo: aprovacao, email (repassada a ::EmailOauth::Estado.gerar)"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:5",
@@ -21215,6 +21216,7 @@
       "app/controllers/concerns/email_oauth_authorization.rb:45",
       "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
       "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:6",
       "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
@@ -29037,10 +29039,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:267",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:253",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:228",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",

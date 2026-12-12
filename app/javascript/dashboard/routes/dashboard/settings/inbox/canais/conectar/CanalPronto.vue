@@ -47,6 +47,7 @@ const {
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`, valores);
 
 const eu = useMapGetter('getCurrentUser');

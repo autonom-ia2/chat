@@ -1,10 +1,12 @@
 <script setup>
 // #3793 PR 5 — "Como você abre o seu e-mail?": quando a descoberta não achou, ou achou errado, a pessoa diz pelo que
 // ela vê no dia a dia (Gmail, Outlook, o site da hospedagem), sem precisar saber o que é IMAP.
+import { useI18n } from 'vue-i18n';
 import { useContextoDoEmail } from './contexto';
 
 const emit = defineEmits(['escolheu']);
 const ctx = useContextoDoEmail();
+const { t } = useI18n();
 
 const OPCOES = [
   { chave: 'gmail', icone: 'i-woot-gmail', rotulo: 'GMAIL' },
@@ -12,6 +14,10 @@ const OPCOES = [
   { chave: 'site', icone: 'i-lucide-globe', rotulo: 'SITE' },
   { chave: 'nao_sei', icone: 'i-lucide-circle-help', rotulo: 'NAO_SEI' },
 ];
+
+const daOpcao = chave =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CONECTAR_EMAIL.ONDE.${chave}`);
 </script>
 
 <template>
@@ -44,14 +50,12 @@ const OPCOES = [
             <span class="size-6 text-n-slate-12" :class="opcao.icone" />
           </span>
           <span class="flex flex-col min-w-0">
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            <span class="text-base font-semibold text-n-slate-12">{{
-              $t(`CONECTAR_EMAIL.ONDE.${opcao.rotulo}`)
-            }}</span>
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            <span class="text-sm text-n-slate-11">{{
-              $t(`CONECTAR_EMAIL.ONDE.${opcao.rotulo}_TEXTO`)
-            }}</span>
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ daOpcao(opcao.rotulo) }}
+            </span>
+            <span class="text-sm text-n-slate-11">
+              {{ daOpcao(`${opcao.rotulo}_TEXTO`) }}
+            </span>
           </span>
         </button>
       </li>

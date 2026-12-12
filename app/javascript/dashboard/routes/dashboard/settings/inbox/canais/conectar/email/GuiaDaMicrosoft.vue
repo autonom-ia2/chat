@@ -40,6 +40,7 @@ const valores = computed(() => ({
 }));
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tm = (chave, extra = {}) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CONECTAR_EMAIL.${chave}`, { ...valores.value, ...extra });
 const rotulo = computed(() => t('CONECTAR_EMAIL.GUIA.CHAVE_DA_MICROSOFT'));
 const semPermissao = computed(() => ctx.chave.value.estado === 'sem_permissao');
@@ -435,11 +436,12 @@ const previaDoPedido = computed(() =>
         </button>
       </p>
       <div v-else class="flex flex-col gap-1.5">
-        <span
+        <p
           id="conectar-email-prazo"
-          class="text-sm font-medium text-n-slate-12"
-          >{{ tm('M3.PRAZO') }}</span
+          class="m-0 text-sm font-medium text-n-slate-12"
         >
+          {{ tm('M3.PRAZO') }}
+        </p>
         <ChoiceSelect
           v-model="meses"
           trigger-id="conectar-email-prazo-do-segredo"

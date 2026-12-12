@@ -94,7 +94,12 @@ const rotulo = computed(() =>
 );
 
 // Instalar (x1): a IA que a pessoa já usa. Nada vem marcado: quem escolhe é ela.
+// O número de cada passo, só para os olhos (aria-hidden).
+const NUMERO = [1, 2, 3];
 const IAS = ['CLAUDE', 'CHATGPT', 'GEMINI'];
+const daIa = (qual, parte) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CONECTAR_EMAIL.IA.${qual}.${parte}`);
 const ia = ref('');
 
 const LINK =
@@ -119,7 +124,7 @@ const SUBLINHADO =
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
           aria-hidden="true"
         >
-          {{ 1 }}
+          {{ NUMERO[0] }}
         </span>
         <div class="flex flex-col flex-1 min-w-0 gap-3 pt-1">
           <p class="m-0 text-base text-n-slate-12">
@@ -166,11 +171,12 @@ const SUBLINHADO =
               />
               {{ $t('CONECTAR_EMAIL.IA.VER') }}
             </summary>
-            <pre
+            <div
               data-instrucao
               class="px-4 pb-4 m-0 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap text-n-slate-12"
-              >{{ instrucao }}</pre
             >
+              {{ instrucao }}
+            </div>
           </details>
         </div>
       </li>
@@ -179,7 +185,7 @@ const SUBLINHADO =
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
           aria-hidden="true"
         >
-          {{ 2 }}
+          {{ NUMERO[1] }}
         </span>
         <div class="flex flex-col flex-1 min-w-0 gap-3 pt-1">
           <p class="m-0 text-base text-n-slate-12">
@@ -210,7 +216,7 @@ const SUBLINHADO =
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
           aria-hidden="true"
         >
-          {{ 3 }}
+          {{ NUMERO[2] }}
         </span>
         <div class="flex flex-col flex-1 min-w-0 gap-3 pt-1">
           <p class="m-0 text-base text-n-slate-12">
@@ -331,14 +337,12 @@ const SUBLINHADO =
             class="mt-1 size-4 accent-n-blue-9"
           />
           <span class="flex flex-col">
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            <span class="text-base font-semibold text-n-slate-12">{{
-              $t(`CONECTAR_EMAIL.IA.${qual}.NOME`)
-            }}</span>
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            <span class="text-sm text-n-slate-11">{{
-              $t(`CONECTAR_EMAIL.IA.${qual}.TEXTO`)
-            }}</span>
+            <span class="text-base font-semibold text-n-slate-12">
+              {{ daIa(qual, 'NOME') }}
+            </span>
+            <span class="text-sm text-n-slate-11">
+              {{ daIa(qual, 'TEXTO') }}
+            </span>
           </span>
         </label>
       </div>
@@ -349,14 +353,14 @@ const SUBLINHADO =
       data-passos-da-ia
     >
       <li v-for="n in [1, 2, 3]" :key="n" class="flex gap-4">
-        <span
+        <div
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
           aria-hidden="true"
-          >{{ n }}</span
         >
-        <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ n }}
+        </div>
         <p class="pt-1 m-0 text-base text-n-slate-12">
-          {{ $t(`CONECTAR_EMAIL.IA.${ia}.P${n}`) }}
+          {{ daIa(ia, `P${n}`) }}
         </p>
       </li>
     </ol>

@@ -39,6 +39,7 @@ const valores = computed(() => ({
 }));
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tg = (chave, extra = {}) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CONECTAR_EMAIL.${chave}`, { ...valores.value, ...extra });
 const link = qual => linkDoGoogle(qual, email.value, pessoal.value);
 const rotulo = computed(() => t('CONECTAR_EMAIL.GUIA.CHAVE_DO_GOOGLE'));

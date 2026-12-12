@@ -16,7 +16,7 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 259 |
-| Leituras cruas tipadas | 261 de 360 |
+| Leituras cruas tipadas | 261 de 361 |
 
 ## Incompletas por motivo
 
@@ -110,7 +110,7 @@ Uma ação pode ter mais de um motivo.
 - `POST instagram/authorization` — leitura crua sem tipo: purpose (repassada a REAUTH_PURPOSES.[])
 - `POST integrations/hooks/:id/process_event` — leitura crua sem tipo: event (repassada a @hook.process_event)
 - `POST integrations/slack` — leitura crua sem tipo: code (repassada a Integrations::Slack::HookBuilder.new)
-- `POST microsoft/authorization` — leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)
+- `POST microsoft/authorization` — leitura crua sem tipo: aprovacao, email (repassada a ::EmailOauth::Estado.gerar)
 - `POST portals` — leitura crua sem tipo: portal.config.analytics
 - `POST portals/:portal_id/articles/reorder` — leitura crua sem tipo: positions_hash (repassada a Article.update_positions)
 - `POST portals/:portal_id/categories/reorder` — leitura crua sem tipo: positions_hash (repassada a Category.update_positions)
@@ -217,6 +217,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/instagram/authorizations#create` purpose — repassada a REAUTH_PURPOSES.[]
 - `api/v1/accounts/integrations/hooks#process_event` event — repassada a @hook.process_event
 - `api/v1/accounts/integrations/slack#create` code — repassada a Integrations::Slack::HookBuilder.new
+- `api/v1/accounts/microsoft/authorizations#create` aprovacao — o código não converte nem compara o valor
 - `api/v1/accounts/microsoft/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/portals#create` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/portals#update` portal.config.analytics — o código não converte nem compara o valor

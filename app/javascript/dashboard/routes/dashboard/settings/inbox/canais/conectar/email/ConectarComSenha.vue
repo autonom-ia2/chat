@@ -26,6 +26,8 @@ import {
   tentaOProximo,
 } from './emailDaJornada';
 
+// O número de cada passo, só para os olhos (aria-hidden).
+const NUMERO = [1, 2];
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -170,6 +172,7 @@ const kinghost = computed(
 );
 const ondeLigar = computed(() => {
   const qual = ondeLigarOAcesso(descoberta.value.provedor);
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   return qual ? t(`CONECTAR_EMAIL.ERRO_SENHA.ONDE_LIGAR.${qual}`) : '';
 });
 const erroParaAjuda = computed(() => motivo.value);
@@ -224,7 +227,7 @@ const avisoKinghost = computed(() =>
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-alpha-2"
           aria-hidden="true"
         >
-          {{ 1 }}
+          {{ NUMERO[0] }}
         </span>
         <span class="flex flex-col items-start gap-2 pt-0.5">
           {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_A') }}
@@ -245,7 +248,7 @@ const avisoKinghost = computed(() =>
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-alpha-2"
           aria-hidden="true"
         >
-          {{ 2 }}
+          {{ NUMERO[1] }}
         </span>
         <span class="pt-0.5">{{
           $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_B', { app: ctx.app.value })
