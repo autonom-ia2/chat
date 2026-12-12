@@ -41,14 +41,15 @@ describe Whatsapp::Ligacoes::SaudeDaPorta do
     expect(described_class.no_ar?).to be(true)
   end
 
+  # O MockRedis dos testes não aborta o MULTI depois do WATCH: o aborto é simulado na gravação.
   it 'a ligação que derruba no meio de um batimento não some: o batimento lê de novo e refaz' do
-    gravar_no_meio = true
-    allow(described_class).to receive(:boa).and_wrap_original do |original, atual|
-      if gravar_no_meio
-        gravar_no_meio = false
-        Redis::Alfred.set(described_class::CHAVE, { 'fora' => true, 'falhas' => 3, 'boas' => 0 }.to_json)
-      end
-      original.call(atual)
+    abortou = false
+    allow(described_class).to receive(:gravar).and_wrap_original do |original, redis, novo|
+      next original.call(redis, novo) if abortou
+
+      abortou = true
+      Redis::Alfred.set(described_class::CHAVE, { 'fora' => true, 'falhas' => 3, 'boas' => 0 }.to_json)
+      nil
     end
 
     described_class.bateu!(nil)

@@ -227,18 +227,24 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
-// #3759: a porta oficial fora do ar. O dado vem da caixa, e a caixa é relida ao abrir a aba e a cada minuto enquanto ela
-// está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5.
+// #3759: a porta oficial fora do ar (o nome da agente que atende a caixa, ou nada). Relido ao abrir a aba e a cada
+// minuto enquanto ela está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5. Só este dado:
+// trocar a caixa da loja refaria o formulário e levaria o texto que a pessoa está escrevendo.
+const agenteSemPorta = ref(props.inbox.porta_fora || null);
 const portaFora = computed(
-  () => ligadas.value && chegamNoServidor.value && props.inbox.porta_fora
+  () => ligadas.value && chegamNoServidor.value && agenteSemPorta.value
 );
-const RELER_A_CAIXA = 60000;
+const RELER_A_PORTA = 60000;
 let relendo = null;
-const relerACaixa = () =>
-  store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+const relerAPorta = () =>
+  InboxesAPI.show(props.inbox.id)
+    .then(({ data }) => {
+      agenteSemPorta.value = data.porta_fora || null;
+    })
+    .catch(() => {});
 onMounted(() => {
-  relerACaixa();
-  relendo = setInterval(relerACaixa, RELER_A_CAIXA);
+  relerAPorta();
+  relendo = setInterval(relerAPorta, RELER_A_PORTA);
 });
 onBeforeUnmount(() => clearInterval(relendo));
 // O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
@@ -283,7 +289,7 @@ const resumoDosAjustes = computed(() => {
       tom="ambar"
       icone="i-lucide-phone-forwarded"
       :titulo="tl('PORTA_FORA_TITULO')"
-      :texto="t('CANAL_LIGACOES.PORTA_FORA_TEXTO', { nome: inbox.porta_fora })"
+      :texto="t('CANAL_LIGACOES.PORTA_FORA_TEXTO', { nome: agenteSemPorta })"
     />
     <FrenteDaParte
       id="meta-ligacoes"

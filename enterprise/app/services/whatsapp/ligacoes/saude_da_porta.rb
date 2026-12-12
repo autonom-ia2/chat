@@ -48,7 +48,7 @@ module Whatsapp::Ligacoes::SaudeDaPorta
         redis.watch(CHAVE) do
           atual = ler(redis.get(CHAVE))
           novo = yield(atual)
-          [atual, novo] if redis.multi { |tx| tx.set(CHAVE, novo.to_json, ex: VALIDADE) }
+          [atual, novo] if gravar(redis, novo)
         end
       end
       next unless novo
@@ -56,7 +56,13 @@ module Whatsapp::Ligacoes::SaudeDaPorta
       avisar(atual, novo)
       return novo
     end
+    Rails.logger.warn("[porta] saúde não gravada: #{TENTATIVAS} corridas perdidas")
     nil
+  end
+
+  # nil quando outro escritor mudou a chave depois do WATCH (o MULTI não roda).
+  def gravar(redis, novo)
+    redis.multi { |tx| tx.set(CHAVE, novo.to_json, ex: VALIDADE) }
   end
 
   def ler(valor)

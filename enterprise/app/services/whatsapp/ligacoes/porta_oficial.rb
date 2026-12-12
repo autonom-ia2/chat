@@ -52,12 +52,17 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   # #3759: com a porta fora do ar, o nome da agente que atenderia as ligações desta caixa (e que agora tocam para a
-  # equipe), ou nil. A consulta ao vínculo só roda com a porta fora: no dia a dia, a resposta sai do Redis.
+  # equipe), ou nil. Mesmas condições do Ia::Decisao#quem_atende (a agente ligada e com "Atender ligações"). A consulta
+  # ao vínculo só roda com a porta fora e na caixa com ligações: no dia a dia, a resposta sai do Redis.
   def self.fora_na_caixa(inbox)
-    return unless na_conta?(inbox.account) && !Whatsapp::Ligacoes::SaudeDaPorta.no_ar?
+    return unless inbox.channel.try(:voice_enabled?) && na_conta?(inbox.account) && !Whatsapp::Ligacoes::SaudeDaPorta.no_ar?
 
-    Autonomia::Agents::AgentInbox.kept.porta.where(inbox_id: inbox.id).includes(:agent)
-                                 .map(&:agent).find { |agente| agente&.atende_ligacao? }&.name
+    Autonomia::Agents::AgentInbox.kept.porta.where(inbox_id: inbox.id).includes(:agent).filter_map(&:agent)
+                                 .find { |agente| atende_pela_porta?(agente) }&.name
+  end
+
+  def self.atende_pela_porta?(agente)
+    agente.atende_cliente? && agente.atende_ligacao?
   end
 
   # O cliente desligou (webhook `terminate`) a ligação que a agente atende ou está atendendo: a perna sai da porta já, e
@@ -146,7 +151,8 @@ class Whatsapp::Ligacoes::PortaOficial
     esperar_a_midia(call_id, limite)
     resposta
   rescue Waha::Client::Error => e
-    largar(call_id)
+    # A porta que acabou de cair não larga nada: o DELETE seria mais um prazo inteiro, com a ligação esperando a equipe.
+    largar(call_id) if Whatsapp::Ligacoes::SaudeDaPorta.no_ar?
     raise NaoAtendeu.new(e.message, status: e.status, motivo: e.motivo)
   end
 
@@ -203,7 +209,8 @@ class Whatsapp::Ligacoes::PortaOficial
                                                    max_retries: 0) { |http| http.request(montar(classe, uri, corpo)) }
     ler(resposta, aceita)
   rescue Net::OpenTimeout, Net::ReadTimeout => e
-    porta_falhou!('timeout')
+    # Só o prazo cheio prova a porta parada: perto do fim do PRAZO_PARA_ATENDER, o que resta pode ser meio segundo.
+    porta_falhou!('timeout') if prazo >= TIMEOUT
     raise Waha::Client::Timeout, "porta oficial: #{e.class}"
   rescue IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError => e
     porta_falhou!(e.class.name.demodulize.underscore)

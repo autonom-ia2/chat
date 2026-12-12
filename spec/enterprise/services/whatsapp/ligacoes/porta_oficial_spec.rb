@@ -140,6 +140,16 @@ describe Whatsapp::Ligacoes::PortaOficial do
     stub_request(:get, "#{base}/pernas/wacid.1").to_timeout
 
     expect { porta.ligacao('wacid.1') }.to raise_error(Waha::Client::Timeout)
+    # #3759: o prazo cheio sem resposta prova a porta parada.
+    expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(false)
+  end
+
+  # #3759: perto do fim do prazo da ligação sobra meio segundo; estourar esse resto não derruba a porta para todos.
+  it 'o tempo que estoura num prazo curto não derruba a porta' do
+    stub_request(:get, "#{base}/pernas/wacid.1").to_timeout
+
+    expect { porta.send(:pedir, Net::HTTP::Get, '/pernas/wacid.1', prazo: 0.5) }.to raise_error(Waha::Client::Timeout)
+    expect(Whatsapp::Ligacoes::SaudeDaPorta.no_ar?).to be(true)
   end
 
   it '#endereco_do_audio assina o token com o segredo do áudio da porta' do

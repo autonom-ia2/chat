@@ -12,6 +12,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     disableWhatsappCalling: vi.fn(),
     setInboundCalls: vi.fn(),
     setCallRecording: vi.fn(() => Promise.resolve({})),
+    show: vi.fn(() => new Promise(() => {})),
   },
 }));
 
@@ -23,6 +24,7 @@ const montar = (providerConfig = {}, inbox = {}) =>
 
 describe('LigacoesDaMeta (#3669)', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
 
   it('desligadas: explica que a Meta libera; o que vem depois da ligação não ocupa a tela', () => {
     const wrapper = montar();
@@ -95,18 +97,25 @@ describe('LigacoesDaMeta (#3669)', () => {
     );
   });
 
-  it('#3759: relê a caixa ao abrir e a cada minuto, e para ao sair', () => {
+  it('#3759: relê só a porta ao abrir e a cada minuto (o formulário fica), e para ao sair', async () => {
     vi.useFakeTimers();
+    InboxesAPI.show.mockResolvedValue({ data: { porta_fora: 'Bia' } });
     const wrapper = montar({ calling_enabled: true });
-    expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
-    dispatch.mockClear();
+    expect(InboxesAPI.show).toHaveBeenCalledWith(5);
+    await flushPromises();
+    expect(wrapper.find('[data-porta-fora]').exists()).toBe(true);
+    expect(dispatch).not.toHaveBeenCalledWith('inboxes/getItem', 5);
+
+    InboxesAPI.show.mockResolvedValue({ data: { porta_fora: null } });
     vi.advanceTimersByTime(60000);
-    expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
+    await flushPromises();
+    expect(wrapper.find('[data-porta-fora]').exists()).toBe(false);
+
     wrapper.unmount();
-    dispatch.mockClear();
+    InboxesAPI.show.mockClear();
     vi.advanceTimersByTime(60000);
-    expect(dispatch).not.toHaveBeenCalled();
-    vi.useRealTimers();
+    expect(InboxesAPI.show).not.toHaveBeenCalled();
+    InboxesAPI.show.mockImplementation(() => new Promise(() => {}));
   });
 
   it('ligadas: na frente o pronto; gravar e o pedido de permissão em Ajustar', async () => {
@@ -133,8 +142,6 @@ describe('LigacoesDaMeta (#3669)', () => {
         return new Promise(r => {
           soltar = r;
         });
-      // A releitura ao abrir a aba (#3759) vem antes de o wrapper existir.
-      if (acao === 'inboxes/getItem' && !wrapper) return Promise.resolve();
       if (acao === 'inboxes/getItem')
         return wrapper.setProps({
           inbox: {
