@@ -11,10 +11,11 @@ module Autonomia
       # Usado pelo ReplyJob (decidir agir) E no momento de postar (Responder/ChunkedDelivery), com estado
       # FRESCO, para nunca postar se algo mudou durante a chamada de IA (humano assumiu, agente desligado,
       # conversa movida de caixa). Devolve o AgentInbox ou nil.
-      def self.eligible_agent_inbox(conversation)
+      # `iniciado_em`: quando o pedido que esta fala continua começou (#3719, decisão 16; ver `authorized_agent_inbox`).
+      def self.eligible_agent_inbox(conversation, iniciado_em: nil)
         return if conversation.blank? || conversation.assignee_id.present?
 
-        authorized_agent_inbox(conversation)
+        authorized_agent_inbox(conversation, iniciado_em: iniciado_em)
       end
 
       # O vínculo `agent_inbox` ainda responde a conversa: o contrato inteiro (`eligible_agent_inbox`), com estado fresco,

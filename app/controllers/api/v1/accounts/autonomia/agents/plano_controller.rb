@@ -41,10 +41,14 @@ class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts:
 
   private
 
-  # O contratado ou o Agente de Cotação (#3719 PR 3a): quem tem plano de cobrança. O resto é 404.
+  # O contratado ou o Agente de Cotação com plano (#3719 PR 3a): quem tem cobrança. A Cotação de antes da oferta não tem
+  # plano nem dias contados, e não tem o que mostrar aqui. O resto é 404.
   def buscar_agente_cobrado
     @agent = agents_scope.find(params[:agent_id])
-    raise ActiveRecord::RecordNotFound if ::Autonomia::Agents::Contratados::Gratis.chave_do(@agent).nil?
+    chave = ::Autonomia::Agents::Contratados::Gratis.chave_do(@agent)
+    raise ActiveRecord::RecordNotFound if chave.nil?
+    raise ActiveRecord::RecordNotFound if chave == ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO &&
+                                          ::Autonomia::PlanoDeAgente.de(Current.account, chave).nil?
   end
 
   def cobranca

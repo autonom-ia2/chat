@@ -16,6 +16,7 @@ module Autonomia::Insurance::Config
   INTERNAL_ATTR_KEY = 'autonomia_insurance_enabled'
   BLOQUEADA_KEY = 'autonomia_insurance_bloqueada'
   BLOQUEADA_EM_KEY = 'autonomia_insurance_bloqueada_em'
+  DESBLOQUEADA_EM_KEY = 'autonomia_insurance_desbloqueada_em'
   OFERTA_FLAG = 'cotacao_oferta'
   AGENTE = ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
 
@@ -75,17 +76,33 @@ module Autonomia::Insurance::Config
     Time.zone.parse(account.internal_attributes.to_h[BLOQUEADA_EM_KEY].to_s) || Time.zone.at(0)
   end
 
-  def self.bloquear!(account, agora: Time.current)
-    account.internal_attributes = account.internal_attributes.to_h.merge(BLOQUEADA_KEY => true, BLOQUEADA_EM_KEY => agora.iso8601)
-    account.save!
-    account
+  # -> [começo, fim] do último bloqueio (fim nil enquanto dura), ou nil. A Cobrança do mês lê daqui: o mês que caiu no
+  # bloqueio continua sem cobrança depois do desbloqueio.
+  def self.periodo_bloqueado(account)
+    return [bloqueada_em(account), nil] if bloqueada?(account)
+
+    salvo = account.internal_attributes.to_h
+    comeco = Time.zone.parse(salvo[BLOQUEADA_EM_KEY].to_s)
+    [comeco, Time.zone.parse(salvo[DESBLOQUEADA_EM_KEY].to_s)] if comeco
   end
 
-  def self.desbloquear!(account)
-    account.internal_attributes = account.internal_attributes.to_h.except(BLOQUEADA_EM_KEY).merge(BLOQUEADA_KEY => false)
-    account.save!
+  # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta.
+  def self.bloquear!(account, agora: Time.current)
+    gravar_bloqueio!(account) { |salvo| salvo.except(DESBLOQUEADA_EM_KEY).merge(BLOQUEADA_KEY => true, BLOQUEADA_EM_KEY => agora.iso8601) }
+  end
+
+  def self.desbloquear!(account, agora: Time.current)
+    gravar_bloqueio!(account) { |salvo| salvo.merge(BLOQUEADA_KEY => false, DESBLOQUEADA_EM_KEY => agora.iso8601) }
+  end
+
+  def self.gravar_bloqueio!(account)
+    account.with_lock do
+      account.internal_attributes = yield(account.internal_attributes.to_h)
+      account.save!
+    end
     account
   end
+  private_class_method :gravar_bloqueio!
 
   # A CONEXÃO COM O AGGER SEM A COTAÇÃO (E7, #2900; decisão do Rodrigo de 13/11). A conta pode conectar o Agger pela
   # Cotação ou pela carteira de seguros (trazer as apólices que a corretora já tem lá). É uma conexão só por conta, com

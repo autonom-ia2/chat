@@ -157,12 +157,14 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
       expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'bloqueada', dia_da_cobranca: nil)
     end
 
-    it 'desbloqueada, volta a cobrar' do
+    it 'desbloqueada, volta a cobrar do desbloqueio em diante; o mês que caiu no bloqueio segue sem cobrança' do
       aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
       bloquear(Date.new(2026, 11, 20))
-      Autonomia::Insurance::Config.desbloquear!(conta)
+      Autonomia::Insurance::Config.desbloquear!(conta, agora: sao_paulo.local(2027, 1, 3, 10))
 
-      expect(dezembro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2026, 12, 5))
+      expect(dezembro.linhas.sole).to have_attributes(situacao: 'bloqueada', dia_da_cobranca: nil)
+      janeiro = described_class.new(Date.new(2027, 1, 1))
+      expect(janeiro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2027, 1, 5))
     end
 
     it 'a marca do super admin é a liberação: a conta liberada fica de fora' do

@@ -153,6 +153,9 @@ RSpec.describe 'Agente de Cotação cobrado' do # rubocop:disable RSpec/Describe
       expect(config.bloqueada_em(account)).to eq(bloqueio)
       expect(operate.authorized_agent_inbox(conversation, iniciado_em: bloqueio - 1.minute)).to eq(vinculo)
       expect(operate.authorized_agent_inbox(conversation, iniciado_em: bloqueio + 1.minute)).to be_nil
+      # A entrega por evento (EventoJob e ResponderAoEvento) confere pelo eligible_agent_inbox, com o mesmo começo.
+      expect(operate.eligible_agent_inbox(conversation, iniciado_em: bloqueio - 1.minute)).to eq(vinculo)
+      expect(operate.eligible_agent_inbox(conversation)).to be_nil
     end
 
     it 'não para outro agente da conta' do

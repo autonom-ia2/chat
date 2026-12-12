@@ -113,7 +113,8 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   # O vínculo que pode falar AGORA: o contrato inteiro do atendimento (sem responsável, agente ligado e ativo,
   # allowlist) e o MESMO vínculo que aceitou a execução. nil em qualquer outro caso.
   def vinculo(run, conversation)
-    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
+    # A pausa ou o bloqueio de depois do pedido não cala o desfecho dele (#3719, decisão 16).
+    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload, iniciado_em: run.created_at)
     return nil if agent_inbox.nil? || agent_inbox.autonomia_agent_id != run.autonomia_agent_id
     return nil if run.agent_inbox_id.present? && run.agent_inbox_id != agent_inbox.id
 

@@ -49,6 +49,11 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
 
   private
 
+  # A execução nasceu antes da pausa ou do bloqueio: o desfecho dela ainda sai (#3719, decisão 16).
+  def iniciado_em
+    @evento.run.created_at
+  end
+
   def silencio(motivo)
     registrar_silencio(motivo)
     descartar_cartoes(motivo) # #1479 F3: o cartão marcado num turno sem resposta não sai

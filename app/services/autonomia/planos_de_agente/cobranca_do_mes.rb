@@ -175,17 +175,25 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   # resto do mês e os seguintes aparecem bloqueados, sem valor.
   def com_o_bloqueio(ultima, dia)
     bloqueio = bloqueio_da_cotacao(ultima)
-    return [dia, false] if bloqueio.nil? || (dia && dia < bloqueio)
+    return [dia, false] if bloqueio.nil? || (dia && !bloqueio.cover?(dia))
 
     [nil, true]
   end
 
-  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra o ciclo que cai no dia do bloqueio ou depois. O ciclo
-  # devido antes fica como está (não se estorna). -> o dia do bloqueio (calendário de São Paulo), se ele vale no mês.
+  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra o ciclo que cai do dia do bloqueio até a véspera do
+  # desbloqueio, nem depois do desbloqueio. O ciclo devido antes fica como está (não se estorna).
+  # -> os dias do último bloqueio (calendário de São Paulo), se ele toca o mês.
   def bloqueio_da_cotacao(ultima)
     return unless ultima.agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO && ultima.account
 
-    dia = Autonomia::Insurance::Config.bloqueada_em(ultima.account)&.in_time_zone(FUSO)&.to_date
-    dia if dia && dia <= fim
+    comeco, fim_do_bloqueio = Autonomia::Insurance::Config.periodo_bloqueado(ultima.account)
+    return if comeco.nil?
+
+    dias = dia_em_sao_paulo(comeco)...(fim_do_bloqueio && dia_em_sao_paulo(fim_do_bloqueio))
+    dias if dias.overlaps?(inicio..fim)
+  end
+
+  def dia_em_sao_paulo(momento)
+    momento.in_time_zone(FUSO).to_date
   end
 end
