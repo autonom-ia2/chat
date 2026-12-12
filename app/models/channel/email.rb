@@ -136,7 +136,7 @@ class Channel::Email < ApplicationRecord
 
   # #3794 — a leitura funcionou: as falhas que ficaram para trás não somam com as próximas. Só o contador desta caixa;
   # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais). A marca da última
-  # leitura só avança quando nenhum e-mail falhou ao entrar.
+  # leitura só avança quando a rodada leu tudo: cortada no teto de mensagens, a próxima continua do mesmo dia.
   def conexao_ok!(leu_tudo: true)
     ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
     ::Redis::Alfred.delete(primeira_recusa_key)
