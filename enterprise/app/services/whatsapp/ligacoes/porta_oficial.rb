@@ -10,6 +10,12 @@
 # Erros sobem como Waha::Client::Error (Erro), o que o Ia::Atendimento já trata como "o motor falhou".
 class Whatsapp::Ligacoes::PortaOficial
   Erro = Class.new(Waha::Client::Error)
+  # A Meta respondeu que não (a ação dela devolveu false): ao contrário da falta de resposta, aqui não há dúvida.
+  MetaRecusou = Class.new(Erro)
+  # O atender falhou com certeza de que a Meta não atendeu ninguém: antes do `accept`, ou com o `accept` recusado. O
+  # Ia::Atendimento devolve a ligação à equipe sem perguntar à porta, que fora do ar não responderia, e "sem resposta"
+  # faria a agente seguir numa ligação que ninguém atendeu (o cartão sumia da equipe e o cliente ficava tocando).
+  NaoAtendeu = Class.new(Erro)
 
   URL = 'PORTA_OFICIAL_URL'.freeze
   SEGREDO_DA_API = 'PORTA_OFICIAL_API_SEGREDO'.freeze
@@ -63,14 +69,17 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   # Cria a perna com a oferta da Meta, entrega a resposta no `pre_accept`, espera a mídia e confirma no `accept`, tudo
-  # dentro de PRAZO_PARA_ATENDER. Antes do `accept`, uma falha larga a perna (a Meta não atendeu ninguém). Se o próprio
-  # `accept` falha, a perna fica: a Meta pode ter atendido sem a resposta chegar, e o Ia::Atendimento#aceitar_no_motor
-  # pergunta à porta (`ligacao`) se a mídia está de pé antes de desistir.
+  # dentro de PRAZO_PARA_ATENDER. Antes do `accept`, ou com o `accept` recusado pela Meta, a perna sai e o erro é
+  # NaoAtendeu. Se o `accept` fica sem resposta, a perna fica: a Meta pode ter atendido sem a resposta chegar, e o
+  # Ia::Atendimento#aceitar_no_motor pergunta à porta (`ligacao`) se a mídia está de pé antes de desistir.
   def aceitar(call_id)
     limite = agora + PRAZO_PARA_ATENDER
     resposta = preparar_o_atendimento(call_id, limite)
     na_meta!(:accept_call, call_id, resposta)
     true
+  rescue MetaRecusou => e
+    largar(call_id)
+    raise NaoAtendeu.new(e.message, motivo: e.motivo)
   end
 
   def recusar(call_id)
@@ -114,9 +123,9 @@ class Whatsapp::Ligacoes::PortaOficial
     na_meta!(:pre_accept_call, call_id, resposta)
     esperar_a_midia(call_id, limite)
     resposta
-  rescue Waha::Client::Error
+  rescue Waha::Client::Error => e
     largar(call_id)
-    raise
+    raise NaoAtendeu.new(e.message, status: e.status, motivo: e.motivo)
   end
 
   def agora
@@ -152,7 +161,7 @@ class Whatsapp::Ligacoes::PortaOficial
   def na_meta!(acao, call_id, *)
     return true if @inbox.channel.provider_service.public_send(acao, call_id, *)
 
-    raise Erro.new("Meta recusou #{acao}", motivo: acao.to_s)
+    raise MetaRecusou.new("Meta recusou #{acao}", motivo: acao.to_s)
   rescue Erro
     raise
   rescue StandardError => e

@@ -47,6 +47,19 @@ describe Waha::Ligacoes::Ia::Atendimento do
     expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
   end
 
+  # #3759: a porta oficial fora do ar. Sem a certeza, a pergunta à porta também falharia e a agente seguiria: o cartão
+  # sumia da equipe e o cliente ficava tocando sem ninguém.
+  it 'a porta oficial diz que a Meta não atendeu: volta para a equipe sem perguntar à porta' do
+    allow(motor).to receive(:aceitar).and_raise(Whatsapp::Ligacoes::PortaOficial::NaoAtendeu.new('porta oficial: Errno::ECONNREFUSED'))
+    allow(motor).to receive(:ligacao).and_raise(Whatsapp::Ligacoes::PortaOficial::Erro.new('porta oficial: Errno::ECONNREFUSED'))
+
+    expect(atendimento.atender).to be(false)
+    expect(motor).not_to have_received(:ligacao)
+    expect(call.reload.status).to eq('ringing')
+    expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
+    expect(ActionCable.server).not_to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.accepted'))
+  end
+
   it 'o atender ficou sem resposta mas o motor atendeu: a agente segue, o cliente não fica numa ligação muda' do
     allow(motor).to receive(:aceitar).and_raise(Waha::Client::Timeout.new('sem resposta'))
 

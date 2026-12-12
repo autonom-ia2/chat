@@ -93,12 +93,13 @@ class Waha::Ligacoes::Ia::Atendimento
   # - sem resposta também: a agente segue (se o motor não tinha atendido, o áudio não abre e a ponte desliga a ligação;
   #   ligação desligada o cliente percebe e chama de novo, ligação muda não);
   # - ainda tocando ou acabou: a reserva volta para a equipe (a que acabou fecha pelo evento do conector).
+  # A porta oficial (#3759) sabe quando a Meta não atendeu ninguém (PortaOficial::NaoAtendeu): volta para a equipe já.
   def aceitar_no_motor
     @motor.aceitar(@call.provider_call_id)
     true
   rescue Waha::Client::Error => e
     Rails.logger.warn("[voz] motor recusou atender #{e.class}")
-    return true unless em_curso_no_motor? == false
+    return true unless e.is_a?(Whatsapp::Ligacoes::PortaOficial::NaoAtendeu) || em_curso_no_motor? == false
 
     liberar
     false

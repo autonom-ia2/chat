@@ -57,7 +57,7 @@ describe Whatsapp::Ligacoes::PortaOficial do
       stub_request(:get, "#{base}/pernas/wacid.1").to_return(perna('failed'))
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(perna('failed'))
 
-      expect { porta.aceitar('wacid.1') }.to raise_error(Waha::Client::Error)
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
 
       expect(provider_service).not_to have_received(:accept_call)
       expect(apagar).to have_been_requested
@@ -68,16 +68,33 @@ describe Whatsapp::Ligacoes::PortaOficial do
       allow(provider_service).to receive(:accept_call).and_raise(Net::ReadTimeout)
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1")
 
-      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::Erro)
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::Erro) { |erro| expect(erro).not_to be_a(described_class::NaoAtendeu) }
       expect(apagar).not_to have_been_requested
       expect(porta.ligacao('wacid.1')).to include('status' => 'in_progress')
+    end
+
+    it 'a Meta que recusa o accept: larga a perna e diz que ninguém atendeu' do
+      stub_request(:get, "#{base}/pernas/wacid.1").to_return(perna('in_progress'))
+      allow(provider_service).to receive(:accept_call).and_return(false)
+      apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)
+
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
+      expect(apagar).to have_been_requested
+    end
+
+    it 'a porta fora do ar: nem pre_accept nem accept, e diz que ninguém atendeu' do
+      stub_request(:any, %r{\Ahttp://porta:8090/}).to_raise(Errno::ECONNREFUSED)
+
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
+      expect(provider_service).not_to have_received(:pre_accept_call)
+      expect(provider_service).not_to have_received(:accept_call)
     end
 
     it 'a Meta que recusa o pre_accept também larga a perna' do
       allow(provider_service).to receive(:pre_accept_call).and_return(false)
       apagar = stub_request(:delete, "#{base}/pernas/wacid.1").to_return(status: 404)
 
-      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::Erro)
+      expect { porta.aceitar('wacid.1') }.to raise_error(described_class::NaoAtendeu)
       expect(apagar).to have_been_requested
     end
   end
