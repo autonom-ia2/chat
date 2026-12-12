@@ -11,7 +11,12 @@ import { quando } from './quando';
 // as outras. Substitui o cartão "Seguradoras com credencial pendente" da aba antiga, com a mesma informação (quantas,
 // quais, quando foi vista, onde se corrige, que o cliente não fica sabendo). No topo (`noTopo`), é o passo da tela,
 // com o "Conferir agora" que deixa a lista em dia; o aviso em si só some na próxima cotação em que ela aceitar.
-const props = defineProps({ noTopo: { type: Boolean, default: false } });
+// `senhaAceita` (#3703 PR 2): a senha nova do Aggilizador acabou de passar. O aviso confirma isso primeiro e diz que
+// falta uma coisa, para a pessoa não ler "não aceitou a senha" como se a senha nova tivesse falhado.
+const props = defineProps({
+  noTopo: { type: Boolean, default: false },
+  senhaAceita: { type: Boolean, default: false },
+});
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA';
 const canManage = useCanManage('insurance_manage');
@@ -37,11 +42,14 @@ const recusa = computed(() => {
   const r = recusadas.value;
   if (!r) return null;
   const todos = r.nomes.length === r.n;
+  const falta = props.senhaAceita ? '_FALTA' : '';
   return {
     titulo:
       todos && r.n === 1
-        ? t(`${NS}.TITULO_UMA`, { seguradora: r.nomes[0] })
-        : t(`${NS}.TITULO`, { n: r.n }, r.n),
+        ? t(`${NS}.TITULO_UMA${falta}`, { seguradora: r.nomes[0] })
+        : t(`${NS}.TITULO${falta}`, { n: r.n }, r.n),
+    // Uma seguradora só, com nome: o passo diz qual, em vez de "cada seguradora acima".
+    uma: todos && r.n === 1 ? r.nomes[0] : '',
     nomes: todos && r.n > 1 ? emLista(r.nomes) : '',
     vista: r.em ? quando(t, r.em) : '',
   };
@@ -57,18 +65,27 @@ const segue = computed(() => {
   if (cotaDeFato.value) return t(`${NS}.SEGUE_COTANDO`, { agente: nome.value });
   return algumaCota.value ? t(`${NS}.SEGUE`) : t(`${NS}.SEGUE_NENHUMA`);
 });
-const passos = computed(() =>
-  canManage.value
+const senhaOk = computed(() =>
+  cotaDeFato.value
+    ? t(`${NS}.SENHA_OK`, { agente: nome.value })
+    : t(`${NS}.SENHA_OK_SEM_AGENTE`)
+);
+const passos = computed(() => {
+  const uma = recusa.value?.uma;
+  const comNome = { seguradora: uma };
+  return canManage.value
     ? [
-        t(`${NS}.ARRUMAR_1`),
+        uma ? t(`${NS}.ARRUMAR_1_UMA`, comNome) : t(`${NS}.ARRUMAR_1`),
         t(`${NS}.ARRUMAR_2`),
         ...(conferidaDepois.value ? [] : [t(`${NS}.ARRUMAR_3`)]),
       ]
     : [
-        t(`${NS}.ARRUMAR_SO_VE_1`),
+        uma
+          ? t(`${NS}.ARRUMAR_SO_VE_1_UMA`, comNome)
+          : t(`${NS}.ARRUMAR_SO_VE_1`),
         ...(conferidaDepois.value ? [] : [t(`${NS}.ARRUMAR_SO_VE_2`)]),
-      ]
-);
+      ];
+});
 </script>
 
 <template>
@@ -92,6 +109,15 @@ const passos = computed(() =>
       <span class="i-lucide-key-round size-5" />
     </span>
     <div class="flex flex-col gap-2 min-w-0">
+      <p
+        v-if="props.senhaAceita"
+        data-recusa-senha-ok
+        role="status"
+        class="flex items-center gap-2 m-0 text-sm font-medium text-n-teal-11"
+      >
+        <span aria-hidden="true" class="i-lucide-check size-4 shrink-0" />
+        {{ senhaOk }}
+      </p>
       <h2 :id="id" class="m-0 text-base font-semibold text-n-slate-12">
         {{ recusa.titulo }}
       </h2>

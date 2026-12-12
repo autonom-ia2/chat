@@ -179,7 +179,8 @@ const passo = computed(() => {
 });
 
 // A senha nova foi aceita nesta visita: o aviso verde fica até a pessoa sair da página. Se ainda falta um passo para
-// o agente cotar, ou uma seguradora recusa o acesso (PR 4), o passo vem antes: é o que a pessoa precisa fazer agora.
+// o agente cotar, o passo vem antes: é o que a pessoa precisa fazer agora. Com uma seguradora recusando (PR 4), o aviso
+// dela vem no lugar, e é ele que confirma a senha nova (`senha-aceita`).
 const senhaOk = computed(
   () => tela.value === 'pronta' && senhaAceita.value && !passo.value
 );
@@ -272,7 +273,7 @@ const senhaOk = computed(
       </div>
     </template>
     <template v-else-if="tela === 'pronta' && recusaNoTopo" #destaque>
-      <AvisoDeRecusa no-topo />
+      <AvisoDeRecusa no-topo :senha-aceita="senhaAceita" />
     </template>
     <template v-else-if="senhaOk" #destaque>
       <div

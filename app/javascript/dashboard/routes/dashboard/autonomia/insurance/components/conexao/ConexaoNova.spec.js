@@ -961,6 +961,47 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     // Os cartões também: nem seguradora recusando nem produto sem seguradora viram alerta com a senha parada.
     expect(wrapper.findAll('[data-produto]').length).toBe(2);
     expect(wrapper.find('[data-alerta]').exists()).toBe(false);
+    // Nem a contagem: "3 de 4 cotam" contradiria o "parou" do topo.
+    const auto = wrapper.findAll('[data-produto]')[0].text();
+    expect(auto).toContain('INSURANCE.CONEXAO_NOVA.PRODUTOS.SEGURADORAS');
+    expect(auto).not.toContain('COTAM_DE');
+  });
+
+  it('senha aceita com uma seguradora recusando: o aviso dela confirma a senha nova e diz o que falta', async () => {
+    vi.useFakeTimers();
+    const pendente = {
+      insurers_pending_auth: {
+        codes: ['darwin'],
+        names: ['Darwin'],
+        by_code: { darwin: 'Darwin' },
+        observed_at: '2026-12-09T22:34:00Z',
+      },
+    };
+    api.connect.mockResolvedValue({
+      data: { payload: recusada({ status: 'authenticating' }) },
+    });
+    await montar();
+    await wrapper.get('[data-campo-senha-nova]').setValue('nova');
+    await wrapper.get('[data-form-senha-nova]').trigger('submit');
+    await flushPromises();
+
+    api.getConnection.mockResolvedValue({
+      data: { payload: pronta(pendente) },
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+
+    const aviso = wrapper.get('[data-passo="recusa"]');
+    expect(aviso.get('[data-recusa-senha-ok]').attributes('role')).toBe(
+      'status'
+    );
+    expect(aviso.text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.TITULO_UMA_FALTA'
+    );
+    expect(aviso.text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.ALERTA.RECUSA.ARRUMAR_1_UMA'
+    );
+    expect(wrapper.find('[data-senha-ok]').exists()).toBe(false);
   });
 
   it('sem `fora_desde` (antes do #3738): a tela não inventa a hora', async () => {
