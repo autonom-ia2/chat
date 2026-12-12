@@ -45,6 +45,8 @@ class Channel::Email < ApplicationRecord
   include Reauthorizable
 
   AUTHORIZATION_ERROR_THRESHOLD = 10
+  # #3794 (D14): até onde a leitura volta depois de uma queda longa.
+  DIAS_MAXIMOS_DE_LEITURA = 30
 
   # TODO: Remove guard once encryption keys become mandatory (target 3-4 releases out).
   if Chatwoot.encryption_configured?
@@ -108,6 +110,53 @@ class Channel::Email < ApplicationRecord
     calendar_identity.presence || email
   end
 
+  # #3794 — queda que não volta sozinha: marca na hora, com o motivo (Imap::QuedaDaConexao), sem esperar o contador.
+  def queda!(motivo)
+    ::Redis::Alfred.set(motivo_da_queda_key, motivo)
+    prompt_reauthorization!
+  end
+
+  def motivo_da_queda
+    ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
+  end
+
+  # #3794 — `acesso_revogado` (invalid_grant) só derruba na segunda vez seguida, em até 10 min: a primeira pode ser a
+  # corrida com a rotação do refresh token da Microsoft, que o envio pelo Graph grava fora do lock da leitura.
+  def queda_confirmada?(motivo)
+    return true unless motivo == 'acesso_revogado'
+
+    !::Redis::Alfred.set(primeira_recusa_key, 1, nx: true, ex: 10.minutes.to_i)
+  end
+
+  # #3794 — a caixa de senha recusada é testada de novo a cada 15 min; true quando é hora de testar.
+  def retestar_login?
+    provider.blank? && motivo_da_queda == 'login_recusado' &&
+      ::Redis::Alfred.set(format(::Redis::Alfred::EMAIL_RETESTE_DO_LOGIN, channel_id: id), 1, nx: true, ex: 15.minutes.to_i).present?
+  end
+
+  # #3794 — a leitura funcionou: as falhas que ficaram para trás não somam com as próximas. Só o contador desta caixa;
+  # a marca de reconectar e o cache da conta ficam como estão (o Reauthorizable é de todos os canais). A marca da última
+  # leitura só avança quando a rodada leu tudo: cortada no teto de mensagens, a próxima continua do mesmo dia.
+  def conexao_ok!(leu_tudo: true)
+    ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
+    ::Redis::Alfred.delete(primeira_recusa_key)
+    ::Redis::Alfred.set(ultima_leitura_key, Time.current.to_i, ex: 1.year.to_i) if leu_tudo
+  end
+
+  # #3794 (D14) — quantos dias a leitura volta: desde a última leitura completa, para não perder o que chegou durante
+  # uma queda. Sem marca (caixa nova ou antes deste conserto), 1 dia, como sempre foi.
+  def dias_para_ler
+    marca = ::Redis::Alfred.get(ultima_leitura_key)
+    return 1 if marca.blank?
+
+    ((Time.zone.today - Time.zone.at(marca.to_i).to_date).to_i + 1).clamp(1, DIAS_MAXIMOS_DE_LEITURA)
+  end
+
+  def reauthorized!
+    ::Redis::Alfred.delete(motivo_da_queda_key)
+    super
+  end
+
   def calendar_provider_label
     return I18n.t('crm.providers.teams') if microsoft?
     return I18n.t('crm.providers.google_meet') if google?
@@ -116,6 +165,18 @@ class Channel::Email < ApplicationRecord
   end
 
   private
+
+  def ultima_leitura_key
+    format(::Redis::Alfred::EMAIL_ULTIMA_LEITURA, channel_id: id)
+  end
+
+  def primeira_recusa_key
+    format(::Redis::Alfred::EMAIL_PRIMEIRA_RECUSA, channel_id: id)
+  end
+
+  def motivo_da_queda_key
+    format(::Redis::Alfred::EMAIL_MOTIVO_DA_QUEDA, channel_id: id)
+  end
 
   def ensure_forward_to_email
     self.forward_to_email ||= "#{SecureRandom.hex}@#{account.inbound_email_domain}"

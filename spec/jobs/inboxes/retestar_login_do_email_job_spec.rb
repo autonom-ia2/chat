@@ -1,0 +1,38 @@
+require 'rails_helper'
+
+RSpec.describe Inboxes::RetestarLoginDoEmailJob do
+  let(:channel) { create(:channel_email, :imap_email) }
+  let(:imap) { instance_double(Net::IMAP, disconnect: nil, disconnected?: false) }
+
+  before do
+    allow(Net::IMAP).to receive(:new).and_return(imap)
+    channel.queda!('login_recusado')
+  end
+
+  it 'clears the mark when the login passes again' do
+    allow(Imap::Authentication).to receive(:authenticate!)
+
+    described_class.perform_now(channel)
+
+    expect(channel.reauthorization_required?).to be false
+  end
+
+  it 'keeps the mark while the server still refuses the login' do
+    texto = Net::IMAP::ResponseText.new(Net::IMAP::ResponseCode.new('AUTHENTICATIONFAILED', nil), 'Invalid credentials')
+    allow(Imap::Authentication).to receive(:authenticate!)
+      .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+    described_class.perform_now(channel)
+
+    expect(channel.motivo_da_queda).to eq('login_recusado')
+  end
+
+  it 'does not test a mailbox that fell for another reason' do
+    channel.reauthorized!
+    channel.prompt_reauthorization!
+
+    described_class.perform_now(channel)
+
+    expect(Net::IMAP).not_to have_received(:new)
+  end
+end

@@ -4,6 +4,8 @@ class MessageTemplates::HookExecutionService
   def perform
     return if conversation.last_incoming_message.blank?
     return if message.auto_reply_email?
+    # #3794 (D14): e-mail que chegou com mais de 24 h não recebe saudação, aviso de fora do horário nem o Captain.
+    return if Imap::EmailAtrasado.marcado?(message)
 
     trigger_templates
   end

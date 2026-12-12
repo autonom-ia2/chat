@@ -9,6 +9,8 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     return log_skipped_fetch(channel) unless should_fetch_email?(channel)
 
     fetch_mails_with_lock(channel, interval)
+  rescue Imap::LoginRecusado => e
+    login_recusado(channel, e)
   rescue *ExceptionList::IMAP_EXCEPTIONS => e
     Rails.logger.error "Authorization error for email channel - #{channel.inbox.id} : #{e.message}"
   rescue IOError, OpenSSL::SSL::SSLError, Net::IMAP::NoResponseError, Net::IMAP::BadResponseError, Net::IMAP::InvalidResponseError,
@@ -26,12 +28,33 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     channel.imap_enabled? && !channel.reauthorization_required?
   end
 
+  # #3794 — o servidor recusou o login. Com o código de autenticação, a caixa cai na hora (e é testada de novo a cada
+  # 15 min); sem ele (limite de conexões, servidor ocupado), fica só no log, como antes, e a próxima leitura tenta.
+  def login_recusado(channel, error)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Login refused for inbox #{channel.inbox.id} : #{error.message}"
+    motivo = Imap::QuedaDaConexao.do_login(error)
+    channel.queda!(motivo) if motivo
+  end
+
+  # #3794 — passageira não conta; a que não volta sozinha marca na hora (invalid_grant, na segunda seguida).
+  def oauth_recusado(channel, error)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] OAuth error for inbox #{channel.inbox.id} : #{error.message}"
+    motivo = Imap::QuedaDaConexao.do_oauth(error)
+    return if motivo == :passageira
+    return channel.authorization_error! if motivo.nil?
+    return channel.authorization_error! unless channel.queda_confirmada?(motivo)
+
+    channel.queda!(motivo)
+  end
+
   def handle_unexpected_error(error, channel)
     Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Unexpected error for inbox #{channel.inbox.id} : #{error.class} - #{error.message}"
     ChatwootExceptionTracker.new(error, account: channel.account).capture_exception
   end
 
+  # #3794 (D14): a rodada volta até a última leitura completa, se for mais que o pedido.
   def fetch_mails_with_lock(channel, interval)
+    interval = [interval.to_i, channel.dias_para_ler].max
     inbox_id = channel.inbox.id
     key = format(::Redis::Alfred::EMAIL_MESSAGE_MUTEX, inbox_id: inbox_id)
     success = false
@@ -45,6 +68,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
     duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).round(1)
     if success
+      channel.conexao_ok!(leu_tudo: !@rodada_incompleta)
       Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Job completed for inbox #{inbox_id} in #{duration}s"
     else
       Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Job completed with authorization error for inbox #{inbox_id} in #{duration}s"
@@ -57,15 +81,12 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   end
 
   def process_email_for_channel(channel, interval)
-    inbound_emails = if channel.microsoft?
-                       Imap::MicrosoftFetchEmailService.new(channel: channel, interval: interval).perform
-                     elsif channel.google?
-                       Imap::GoogleFetchEmailService.new(channel: channel, interval: interval).perform
-                     else
-                       Imap::FetchEmailService.new(channel: channel, interval: interval).perform
-                     end
+    servico = servico_de_leitura(channel, interval)
+    inbound_emails = servico.perform
 
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Fetched #{inbound_emails.length} new emails for inbox #{channel.inbox.id}"
+    # #3794 (D14): a marca da última leitura só avança quando nada ficou para trás (teto atingido ou e-mail que falhou).
+    @rodada_incompleta = servico.try(:cortada?).present?
 
     inbound_emails.each do |inbound_mail|
       process_mail(inbound_mail, channel)
@@ -74,9 +95,18 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Finished processing fetched emails for inbox #{channel.inbox.id}"
     true
   rescue OAuth2::Error => e
-    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] OAuth error for inbox #{channel.inbox.id} : #{e.message}"
-    channel.authorization_error!
+    oauth_recusado(channel, e)
     false
+  end
+
+  def servico_de_leitura(channel, interval)
+    if channel.microsoft?
+      Imap::MicrosoftFetchEmailService.new(channel: channel, interval: interval)
+    elsif channel.google?
+      Imap::GoogleFetchEmailService.new(channel: channel, interval: interval)
+    else
+      Imap::FetchEmailService.new(channel: channel, interval: interval)
+    end
   end
 
   def should_skip_email?(message_id)
@@ -101,9 +131,11 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
         Imap::ImapMailbox.new.process(inbound_mail, channel)
       end
     rescue Timeout::Error
+      @rodada_incompleta = true
       mark_email_as_failed(inbound_mail.message_id)
       Rails.logger.error "[IMAP] Email processing timeout (#{email_processing_timeout}s): #{inbound_mail.message_id}"
     rescue StandardError => e
+      @rodada_incompleta = true
       mark_email_as_failed(inbound_mail.message_id)
       Rails.logger.error "[IMAP] Failed to process email #{inbound_mail.message_id}: #{e.message}"
       ChatwootExceptionTracker.new(e, account: channel.account).capture_exception

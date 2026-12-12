@@ -87,6 +87,126 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
       end
     end
 
+    # #3794 (D14) — depois de uma queda, a leitura volta até a última leitura completa.
+    context 'when reading after a gap' do
+      let(:fetch_service) { instance_double(Imap::FetchEmailService, perform: []) }
+      let(:marca) { format(Redis::Alfred::EMAIL_ULTIMA_LEITURA, channel_id: imap_email_channel.id) }
+
+      it 'reads back to the day of the last complete read' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        allow(Imap::FetchEmailService).to receive(:new).with(channel: imap_email_channel, interval: 4).and_return(fetch_service)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(fetch_service).to have_received(:perform)
+        expect(Redis::Alfred.get(marca).to_i).to be_within(5).of(Time.current.to_i)
+      end
+
+      it 'never reads back more than 30 days' do
+        Redis::Alfred.set(marca, 90.days.ago.to_i)
+
+        expect(imap_email_channel.dias_para_ler).to eq(30)
+      end
+
+      it 'keeps the mark when the round stopped at the message cap' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: [], cortada?: true))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.dias_para_ler).to eq(4)
+      end
+
+      it 'keeps the mark when an email failed to enter' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_return(instance_double(Imap::FetchEmailService, perform: [Mail.new(message_id: '<falhou@exemplo.com>')], cortada?: false))
+        mailbox = instance_double(Imap::ImapMailbox)
+        allow(mailbox).to receive(:process).and_raise('quebrou')
+        allow(Imap::ImapMailbox).to receive(:new).and_return(mailbox)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.dias_para_ler).to eq(4)
+      end
+    end
+
+    # #3794 — o que cada falha faz com a caixa.
+    context 'when the connection fails' do
+      let(:microsoft_channel) { create(:channel_email, :microsoft_email) }
+
+      def erro_do_oauth(status:, codigo: nil)
+        OAuth2::Error.new(instance_double(OAuth2::Response, status: status, parsed: codigo ? { 'error' => codigo } : nil, body: ''))
+      end
+
+      def falhar_com(erro)
+        allow(Imap::MicrosoftFetchEmailService).to receive(:new).and_raise(erro)
+        described_class.perform_now(microsoft_channel)
+      end
+
+      it 'marks the mailbox at once, with the reason, when the app key is refused' do
+        falhar_com(erro_do_oauth(status: 401, codigo: 'invalid_client'))
+
+        expect(microsoft_channel.reauthorization_required?).to be true
+        expect(microsoft_channel.motivo_da_queda).to eq('chave_recusada')
+      end
+
+      it 'does not count a provider outage' do
+        falhar_com(erro_do_oauth(status: 503))
+
+        expect(microsoft_channel.authorization_error_count).to eq(0)
+        expect(microsoft_channel.reauthorization_required?).to be false
+      end
+
+      it 'marks invalid_grant only on the second one in a row (the first may be the token rotation race)' do
+        falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
+        expect(microsoft_channel.reauthorization_required?).to be false
+
+        falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
+        expect(microsoft_channel.motivo_da_queda).to eq('acesso_revogado')
+      end
+
+      it 'marks a password mailbox at once when the server refuses the login with an authentication code' do
+        texto = Net::IMAP::ResponseText.new(Net::IMAP::ResponseCode.new('AUTHENTICATIONFAILED', nil), 'Invalid credentials')
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.motivo_da_queda).to eq('login_recusado')
+      end
+
+      it 'only logs a login refusal without an authentication code' do
+        texto = Net::IMAP::ResponseText.new(nil, 'Too many connections')
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.authorization_error_count).to eq(0)
+        expect(imap_email_channel.reauthorization_required?).to be false
+      end
+
+      it 'clears the reason when the mailbox is reconnected' do
+        falhar_com(erro_do_oauth(status: 401, codigo: 'invalid_client'))
+        microsoft_channel.reauthorized!
+
+        expect(Redis::Alfred.get("EMAIL_MOTIVO_DA_QUEDA:#{microsoft_channel.id}")).to be_nil
+      end
+    end
+
+    context 'when a read succeeds after earlier failures' do
+      it 'starts the counter over' do
+        3.times { imap_email_channel.authorization_error! }
+        fetch_service = instance_double(Imap::FetchEmailService, perform: [])
+        allow(Imap::FetchEmailService).to receive(:new).and_return(fetch_service)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.authorization_error_count).to eq(0)
+      end
+    end
+
     context 'when the fetch service returns the email objects' do
       let(:inbound_mail) { instance_double(Mail::Message, message_id: 'message-id') }
       let(:failure_cache_key) { "email_failures:#{inbound_mail.message_id}" }
