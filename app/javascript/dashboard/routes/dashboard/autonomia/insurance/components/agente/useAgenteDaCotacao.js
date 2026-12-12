@@ -27,10 +27,15 @@ function useAgente() {
   const cotacoesFalhou = ref(false);
   // O status da conexão com o Aggilizador (null quando não deu para ler).
   const conexao = ref(null);
+  // A leitura da conexão falhou (diferente de "não configurada", que também chega como null).
+  const conexaoFalhou = ref(false);
   // A gaveta "Criar o Agente de Cotação" aberta: o botão fica no topo, a gaveta no corpo.
   const criando = ref(false);
   // O 409 da criação: alguém já tinha criado. O que a pessoa escreveu não foi usado, e o corpo diz isso.
   const jaExistia = ref(false);
+  // Muda a cada resultado novo (carregar, criar, alterar): uma releitura que saiu antes dele é descartada, para um GET
+  // atrasado não apagar da tela o agente que acabou de ser criado.
+  let versao = 0;
 
   const lerCotacoes = async () => {
     cotacoesFalhou.value = false;
@@ -49,13 +54,16 @@ function useAgente() {
     try {
       const { data } = await AutonomiaInsuranceAPI.getConnection();
       conexao.value = data.payload?.status || null;
+      conexaoFalhou.value = false;
     } catch (e) {
       conexao.value = null;
+      conexaoFalhou.value = true;
     }
   };
 
   // A medida não segura a tela: o quadro das cotações mostra o número quando ele chegar.
   const carregar = async () => {
+    versao += 1;
     carregando.value = true;
     falhou.value = false;
     cotacoes.value = null;
@@ -82,11 +90,13 @@ function useAgente() {
   // Sem agente, também relê: alguém pode ter criado em outra aba do navegador.
   const atualizar = async () => {
     if (carregando.value || falhou.value) return;
+    const minha = versao;
     try {
       const [{ data }] = await Promise.all([
         AutonomiaInsuranceAPI.getQuoteAgent(),
         lerConexao(),
       ]);
+      if (minha !== versao) return;
       const antes = agente.value;
       agente.value = data.payload;
       if (!antes && agente.value) lerCotacoes();
@@ -133,6 +143,7 @@ function useAgente() {
   // Alterou "Como o agente atende": o servidor devolve o agente inteiro. O aviso do 409 ("o que você escreveu não foi
   // usado") já não vale depois de alterar (#3574).
   const trocar = payload => {
+    versao += 1;
     if (payload) agente.value = payload;
     jaExistia.value = false;
   };
@@ -140,6 +151,7 @@ function useAgente() {
   // Criou (201) ou já existia (409, que traz o agente que existe): a tela passa a mostrar esse agente.
   const chegou = (payload, { existia = false } = {}) => {
     if (!payload) return;
+    versao += 1;
     agente.value = payload;
     jaExistia.value = existia;
     criando.value = false;
@@ -158,6 +170,7 @@ function useAgente() {
     canal,
     pausado,
     conexao,
+    conexaoFalhou,
     cotacoes,
     cotacoesFalhou,
     criando,

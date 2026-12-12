@@ -52,8 +52,9 @@ const criada = {
 const CAMPOS = { nomeAgente: 'Lia', nomeCorretora: 'Corretora Exemplo' };
 
 const Pagina = defineComponent({
-  setup: () => {
-    const { carregar } = useAgenteDaCotacao();
+  setup: (_props, { expose }) => {
+    const { carregar, atualizar } = useAgenteDaCotacao();
+    expose({ atualizar });
     onMounted(carregar);
     return () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]);
   },
@@ -252,6 +253,33 @@ describe('Agente de Cotação: sem agente', () => {
     wrapper.unmount();
   });
 
+  it.each([
+    ['504 do proxy', { response: { status: 504, data: {} } }],
+    ['429', { response: { status: 429, data: {} } }],
+  ])(
+    '%s: não dá para saber se criou, então pede para criar de novo',
+    async (_caso, falha) => {
+      api.createQuoteAgent.mockRejectedValue(falha);
+      const wrapper = await montar();
+      await abrirECriar(wrapper);
+
+      expect(
+        wrapper.get('[data-criar-falhou]').attributes('data-criar-falhou')
+      ).toBe('rede');
+      wrapper.unmount();
+    }
+  );
+
+  it('a conexão não leu: o primeiro passo leva a ver a conexão, sem dizer que falta conectar', async () => {
+    api.getConnection.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+
+    expect(wrapper.get('[data-ir-para-conexao]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.SEM_AGENTE.PASSOS.VER_CONEXAO'
+    );
+    wrapper.unmount();
+  });
+
   it('já existia (409): a gaveta fecha, a aba mostra o agente que existe e avisa que o escrito não foi usado', async () => {
     api.createQuoteAgent.mockRejectedValue({
       response: { status: 409, data: { payload: criada } },
@@ -267,6 +295,9 @@ describe('Agente de Cotação: sem agente', () => {
       'Corretora Exemplo'
     );
     expect(push).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-ja-existia]').element
+    );
     wrapper.unmount();
   });
 
@@ -281,6 +312,27 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
+    expect(wrapper.find('[data-ja-existia]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('uma releitura que saiu antes da criação não apaga da tela o agente criado', async () => {
+    api.createQuoteAgent.mockResolvedValue({ data: { payload: criada } });
+    const wrapper = await montar();
+    let responder;
+    api.getQuoteAgent.mockReturnValue(
+      new Promise(r => {
+        responder = r;
+      })
+    );
+    const releitura = wrapper.vm.atualizar();
+    await abrirECriar(wrapper);
+    responder({ data: { payload: null } });
+    await releitura;
+    await flushPromises();
+
+    expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
     wrapper.unmount();
   });
 

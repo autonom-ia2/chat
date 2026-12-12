@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -63,6 +63,13 @@ const alterado = (payload, { relido = false } = {}) => {
 };
 
 // A gaveta fecha sozinha ao salvar (e a das perguntas salva a cada marca): o aviso sai uma vez, quando ela fecha.
+// O 409 fecha a gaveta, e o botão que a abriu some com o topo de "sem agente": o foco vai para o aviso, que diz o que
+// aconteceu.
+const avisoJaExistia = ref(null);
+watch(jaExistia, existia => {
+  if (existia) nextTick(() => avisoJaExistia.value?.focus());
+});
+
 const fecharParte = () => {
   parte.value = null;
   if (salvou.value) useAlert(t(`${NS}.SALVO`, { agente: nome.value }));
@@ -110,9 +117,11 @@ const QUADRO =
   <!-- O 409 da criação: a aba mostra o agente que já existia, com o aviso em cima (decisão 2). -->
   <div
     v-if="jaExistia && agente"
+    ref="avisoJaExistia"
     data-ja-existia
     role="status"
-    class="flex items-start gap-3 p-4 rounded-2xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6"
+    tabindex="-1"
+    class="flex items-start gap-3 p-4 outline-none rounded-2xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6 focus-visible:ring-2 focus-visible:ring-n-blue-9"
   >
     <span
       aria-hidden="true"

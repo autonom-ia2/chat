@@ -14,7 +14,7 @@ const { t } = useI18n();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.SEM_AGENTE';
 const canManage = useCanManage('insurance_manage');
-const { conexao } = useAgenteDaCotacao();
+const { conexao, conexaoFalhou } = useAgenteDaCotacao();
 
 const FAZ = [
   { chave: 'CONVERSA', icone: 'i-lucide-message-circle' },
@@ -24,9 +24,11 @@ const FAZ = [
 ];
 
 const conectado = computed(() => conexao.value === CONNECTION_STATES.READY);
-// Sem conexão começada, quem pode vê "Conectar"; com ela no meio do caminho (ou para quem só vê), "Ver a conexão".
+// Sem conexão começada, quem pode vê "Conectar"; com ela no meio do caminho, sem leitura (ou para quem só vê), "Ver a
+// conexão": a aba Conexão diz o estado real.
 const rotuloDaConexao = computed(() =>
   canManage.value &&
+  !conexaoFalhou.value &&
   (!conexao.value || conexao.value === CONNECTION_STATES.NOT_CONFIGURED)
     ? t(`${NS}.PASSOS.CONECTAR`)
     : t(`${NS}.PASSOS.VER_CONEXAO`)

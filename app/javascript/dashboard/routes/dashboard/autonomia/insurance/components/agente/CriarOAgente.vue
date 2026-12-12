@@ -16,15 +16,16 @@ import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 //   201 — criado: quem pode escolher o canal vai para lá (a gaveta "Onde e quando" chega a esta aba no PR 3);
 //   409 — já existia: a gaveta fecha, a aba mostra o agente que existe e avisa que o que foi escrito não foi usado;
 //   422 — o campo recusado ganha a marca e o foco (o formulário já faz isso com `erro`);
-//   sem resposta (rede) — não dá para saber se criou: tentar de novo é seguro, porque o 409 mostra o que existe;
-//   500 e o resto — erro nosso: nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
+//   sem resposta, 429 ou 5xx sem diagnóstico (um 504 do proxy pode ter criado) — não dá para saber se criou: tentar
+//   de novo é seguro, porque o 409 mostra o que existe;
+//   500 `configuracao_invalida` e os outros 4xx — nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
 // O que a pessoa escreveu fica na gaveta em todos os erros. Quem monta abre com `criando` (do useAgenteDaCotacao).
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.CRIAR';
 const canManageAgents = useCanManage('autonomia_manage');
-const { criando, chegou, carregar } = useAgenteDaCotacao();
+const { agente, criando, jaExistia, chegou, carregar } = useAgenteDaCotacao();
 
 const formulario = ref(null);
 const aviso = ref(null);
@@ -40,7 +41,9 @@ const tipoDaFalha = falha => {
   const status = falha?.response?.status;
   if (status === 409) return 'existia';
   if (status === 422) return 'campo';
-  if (!status) return 'rede';
+  if (!status || status === 429) return 'rede';
+  if (status >= 500 && falha.response.data?.error !== 'configuracao_invalida')
+    return 'rede';
   return 'nosso';
 };
 
@@ -89,9 +92,10 @@ const criar = async campos => {
       const existente = falha.response.data?.payload;
       if (existente) chegou(existente, { existia: true });
       else {
-        // Sem o agente na resposta, a aba o lê de novo.
+        // Sem o agente na resposta, a aba o lê de novo, e o aviso de que o escrito não foi usado continua valendo.
         criando.value = false;
-        carregar();
+        await carregar();
+        if (agente.value) jaExistia.value = true;
       }
     } else if (tipo === 'campo') {
       falhasDeRede.value = 0;
