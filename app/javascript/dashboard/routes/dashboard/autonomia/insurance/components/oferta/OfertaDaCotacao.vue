@@ -25,7 +25,9 @@ const preco = ref(null);
 const lendo = ref(true);
 const naoLeu = ref(false);
 const comecando = ref(false);
-const erro = ref('');
+const falhou = ref(false);
+const motivo = ref('');
+const erro = computed(() => motivo.value || t(`${O}.ERRO_COMECAR`));
 const comecou = ref(false);
 
 const ler = async () => {
@@ -50,11 +52,12 @@ const valor = computed(() =>
 const comecar = async () => {
   if (comecando.value) return;
   comecando.value = true;
-  erro.value = '';
+  falhou.value = false;
   try {
     await AutonomiaInsuranceAPI.comecarOferta();
   } catch (e) {
-    erro.value = e?.response?.data?.message || t(`${O}.ERRO_COMECAR`);
+    motivo.value = e?.response?.data?.message || '';
+    falhou.value = true;
     comecando.value = false;
     return;
   }
@@ -143,7 +146,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 {{ t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias) }}
               </p>
               <p
-                v-if="erro"
+                v-if="falhou"
                 data-oferta-erro
                 role="alert"
                 class="px-3 py-2 m-0 text-base rounded-lg bg-white text-n-ruby-11"
