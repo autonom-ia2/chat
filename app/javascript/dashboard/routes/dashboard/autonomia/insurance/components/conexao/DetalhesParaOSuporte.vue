@@ -28,7 +28,10 @@ const linhas = computed(() => {
     camadas.push({
       chave: 'produtos',
       rotulo: t(`${NS}.PRODUTOS`),
-      valor: `${produtos.value.length} · ${lidos}`,
+      valor: t(`${NS}.PRODUTOS_VALOR`, {
+        n: produtos.value.length,
+        quando: lidos,
+      }),
     });
   }
   return camadas;

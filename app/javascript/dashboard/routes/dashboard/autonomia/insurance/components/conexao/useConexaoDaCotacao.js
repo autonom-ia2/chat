@@ -62,6 +62,9 @@ function useConexao() {
   const agenteFalhou = ref(false);
   // Conectar e "Conferir agora": o pedido em andamento e o que não deu certo nele.
   const enviando = ref(false);
+  // #3703 PR 3 e 5 — "Já liberei, tentar agora" e "Desconectar" em voo: um de cada vez, e a releitura das telas de
+  // espera não aplica um estado velho por cima da resposta deles.
+  const ocupado = ref(false);
   const erroAoConectar = ref(false);
   const conferirFalhou = ref(false);
   // #3703 PR 2 — a troca da senha nesta visita: em andamento, recusada pelo Aggilizador ou aceita. A contagem que
@@ -139,6 +142,24 @@ function useConexao() {
       }
       if (minha === geracao) acompanhar(consulta + 1);
     }, espera);
+  };
+
+  // #3703 PR 3 — as telas de falha que esperam o servidor (a conexão volta sozinha, a equipe conserta, quem cuida
+  // troca a senha) releem a conexão de tempos em tempos: quando ela volta, a tela muda sozinha. Sem resposta, fica a
+  // tela de antes, e a próxima volta tenta de novo.
+  const reler = async () => {
+    if (enviando.value || ocupado.value || trocandoSenha.value) return;
+    const minha = geracao;
+    try {
+      const { data } = await AutonomiaInsuranceAPI.getConnection();
+      if (minha !== geracao || enviando.value || ocupado.value) return;
+      // eslint-disable-next-line no-use-before-define
+      trocar(data.payload);
+      // eslint-disable-next-line no-use-before-define
+      retomar();
+    } catch (e) {
+      // fica a tela de antes
+    }
   };
 
   // O agente não segura a tela: se ele não vier, a tela fala só da conexão.
@@ -403,6 +424,7 @@ function useConexao() {
     agente,
     agenteFalhou,
     enviando,
+    ocupado,
     erroAoConectar,
     conferirFalhou,
     erroAoTrocar,
@@ -422,6 +444,7 @@ function useConexao() {
     telaPara,
     agora,
     carregar,
+    reler,
     conectar,
     trocarSenha,
     conferirAgora,

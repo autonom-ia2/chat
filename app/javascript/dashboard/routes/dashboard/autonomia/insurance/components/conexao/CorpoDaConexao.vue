@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useIntervalFn } from '@vueuse/core';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CampoErro from '../../../agentes/components/CampoErro.vue';
@@ -46,6 +47,7 @@ const {
   trocarSenha,
   telaPara,
   carregar,
+  reler,
   conectar,
   conferirAgora,
   trocar,
@@ -224,6 +226,15 @@ const recusouEm = computed(() => quando(t, foraDesde.value));
 // A lista do que a corretora tem só aparece se a conexão já leu alguma vez: numa falha da primeira leitura, não há o
 // que listar, e "0 produtos" pareceria que a corretora não tem nada.
 const mostraProdutos = computed(() => !falha.value || parado.value);
+// Em toda tela de falha, a conexão é relida a cada minuto: quando o servidor resolve (o Aggilizador voltou, a equipe
+// consertou, quem cuida trocou a senha), a tela muda sozinha, sem a pessoa recarregar a página.
+const RELER_MS = 60 * 1000;
+const releitura = useIntervalFn(reler, RELER_MS, { immediate: false });
+watch(
+  () => Boolean(falha.value),
+  emFalha => (emFalha ? releitura.resume() : releitura.pause()),
+  { immediate: true }
+);
 // A conexão existe (há usuário guardado): o cartão "Sua conexão" e os detalhes aparecem. Quem só vê a conta sem
 // conexão, ou a conta sem cofre que nunca conectou, não têm conexão para mostrar.
 const temConexao = computed(

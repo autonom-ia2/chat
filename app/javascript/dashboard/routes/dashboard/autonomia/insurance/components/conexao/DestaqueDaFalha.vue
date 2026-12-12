@@ -17,7 +17,7 @@ import { FAILURE_CAUSES } from '../../insuranceContract';
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA.FALHA';
 const { config } = useFalhaDaConexao();
-const { conexao, trocar, retomar } = useConexaoDaCotacao();
+const { conexao, ocupado, trocar, retomar } = useConexaoDaCotacao();
 const globalConfig = useMapGetter('globalConfig/get');
 
 const destaque = computed(() => config.value?.destaque);
@@ -51,10 +51,21 @@ watch(
 );
 const tentarAgora = async () => {
   tentando.value = true;
+  ocupado.value = true;
   resultado.value = '';
   try {
     const { data } = await AutonomiaInsuranceAPI.reconnect();
     trocar(data.payload);
+    // O reconectar só entra; na primeira conexão (nada lido ainda), a leitura dos produtos começa aqui, e a tela
+    // mostra as etapas até ficar pronta (Codex r1).
+    if (
+      conexao.value.status === 'ready' &&
+      !conexao.value.failure?.cause &&
+      !conexao.value.last_capability_scan_at
+    ) {
+      const lida = await AutonomiaInsuranceAPI.rescan();
+      trocar(lida.data.payload);
+    }
     retomar();
     if (conexao.value.failure?.cause === FAILURE_CAUSES.SESSIONS_FULL) {
       resultado.value = 'AINDA';
@@ -63,6 +74,7 @@ const tentarAgora = async () => {
     resultado.value = 'NAO_DEU';
   } finally {
     tentando.value = false;
+    ocupado.value = false;
   }
 };
 </script>
@@ -104,6 +116,7 @@ const tentarAgora = async () => {
             tamanho="lg"
             icone="i-lucide-refresh-cw"
             :carregando="tentando"
+            :desabilitado="ocupado && !tentando"
             :rotulo-carregando="t(`${NS}.VAGAS.TENTANDO`)"
             @click="tentarAgora"
           >

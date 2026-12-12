@@ -605,6 +605,7 @@
           },
           "ACEITO": "aceito {quando}",
           "PRODUTOS": "Produtos lidos no Aggilizador",
+          "PRODUTOS_VALOR": "{n} · lidos {quando}",
           "PROBLEMA": "Código do problema: {codigo}",
           "FORA": "Fora desde {quando}",
           "CONEXAO": "Código da conexão: agger · conta {conta}"

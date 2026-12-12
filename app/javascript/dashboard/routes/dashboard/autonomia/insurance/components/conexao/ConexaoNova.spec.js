@@ -1277,6 +1277,54 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
     expect(wrapper.find('[data-form-senha-nova]').exists()).toBe(true);
   });
 
+  it('tela de espera: a conexão é relida a cada minuto e, quando volta, a tela muda sozinha', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(1),
+      })
+    );
+    await montar();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.VOLTA');
+
+    api.getConnection.mockResolvedValue(com());
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    await flushPromises();
+    expect(frase()).toBe('INSURANCE.AGENTE_NOVO.TOPO.COTANDO');
+    vi.useRealTimers();
+  });
+
+  it('"Já liberei" na primeira conexão: entrou, e a leitura dos produtos começa na hora', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'auth_required',
+        failure: { cause: 'sessions_full', actor: 'broker' },
+        last_capability_scan_at: null,
+        capabilities: [],
+      })
+    );
+    api.reconnect.mockResolvedValue(
+      com({ last_capability_scan_at: null, capabilities: [] })
+    );
+    api.rescan.mockResolvedValue(
+      com({
+        status: 'discovering',
+        last_capability_scan_at: null,
+        capabilities: [],
+      })
+    );
+    await montar();
+    expect(frase()).toBe('INSURANCE.CONEXAO_NOVA.FALHA.TOPO.FALTA_VAGA');
+
+    await wrapper.get('[data-tentar-agora]').trigger('click');
+    await flushPromises();
+    expect(api.rescan).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-corpo-conectando]').exists()).toBe(true);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+  });
+
   it('desconectar pede confirmação, diz o que se perde e, confirmado, volta à primeira vez', async () => {
     api.removeConnection.mockResolvedValue({
       data: { payload: nuncaConectou() },

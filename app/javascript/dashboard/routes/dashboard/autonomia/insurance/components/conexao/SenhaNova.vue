@@ -234,7 +234,11 @@ const CAMPO = CLASSE_DO_CAMPO;
           />
         </div>
       </div>
-      <p v-else role="alert" class="m-0 text-sm text-n-slate-11">
+      <p
+        v-else
+        :role="neutro ? undefined : 'alert'"
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{ texto }}
       </p>
 

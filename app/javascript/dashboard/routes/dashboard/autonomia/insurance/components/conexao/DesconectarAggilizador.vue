@@ -6,6 +6,7 @@ import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { useTrocaASenha } from './useTrocaASenha';
+import { useFalhaDaConexao } from './useFalhaDaConexao';
 
 // #3703 PR 5 — desconectar deixou de ser um clique (decisão 3). É um link discreto no fim de "Sua conexão" e abre a
 // confirmação: primeiro a saída real ("Trocou a senha? Não precisa desconectar"), depois o que se perde. A carteira
@@ -13,14 +14,19 @@ import { useTrocaASenha } from './useTrocaASenha';
 const { t } = useI18n();
 const NS = 'INSURANCE.CONEXAO_NOVA.FALHA.DESCONECTAR';
 const base = `desconectar-${useId()}`;
-const { agente, situacaoDoAgente, conexao, trocar } = useConexaoDaCotacao();
+const { agente, situacaoDoAgente, conexao, ocupado, trocar } =
+  useConexaoDaCotacao();
+const { config: falha } = useFalhaDaConexao();
 const { aberta: senhaNovaAberta } = useTrocaASenha();
 
 const dialogo = ref(null);
 const desconectando = ref(false);
 const erro = ref(false);
 
-const cotando = computed(() => situacaoDoAgente.value === 'cotando');
+// Numa falha o agente já parou: o diálogo não diz que ele "para de cotar".
+const cotando = computed(
+  () => situacaoDoAgente.value === 'cotando' && !falha.value
+);
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
@@ -39,7 +45,9 @@ const digitarSenhaNova = () => {
 };
 
 const desconectar = async () => {
+  if (ocupado.value) return;
   desconectando.value = true;
+  ocupado.value = true;
   erro.value = false;
   try {
     const { data } = await AutonomiaInsuranceAPI.removeConnection();
@@ -49,6 +57,7 @@ const desconectar = async () => {
     erro.value = true;
   } finally {
     desconectando.value = false;
+    ocupado.value = false;
   }
 };
 </script>
@@ -58,6 +67,7 @@ const desconectar = async () => {
     <button
       type="button"
       data-abrir-desconectar
+      :disabled="ocupado"
       class="inline-flex items-center gap-1.5 p-0 text-sm font-medium bg-transparent border-0 rounded min-h-11 text-n-ruby-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-11"
       @click="abrir"
     >
@@ -92,6 +102,7 @@ const desconectar = async () => {
             <AgenteBotao
               data-digitar-senha-nova
               variante="contorno"
+              :desabilitado="desconectando"
               @click="digitarSenhaNova"
             >
               {{ t(`${NS}.TROCOU_BOTAO`) }}
@@ -143,6 +154,7 @@ const desconectar = async () => {
             data-confirmar-desconectar
             variante="perigo"
             :carregando="desconectando"
+            :desabilitado="ocupado && !desconectando"
             @click="desconectar"
           >
             {{

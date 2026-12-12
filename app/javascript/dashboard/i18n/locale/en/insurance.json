@@ -605,6 +605,7 @@
           },
           "ACEITO": "accepted {quando}",
           "PRODUTOS": "Products read from Aggilizador",
+          "PRODUTOS_VALOR": "{n} · read {quando}",
           "PROBLEMA": "Problem code: {codigo}",
           "FORA": "Down since {quando}",
           "CONEXAO": "Connection code: agger · account {conta}"
