@@ -321,6 +321,10 @@ export const linkDaMicrosoft = (qual, appId) => {
 };
 
 export const PAGINA_DO_CLAUDE = 'https://claude.ai/chrome';
+export const PAGINA_DO_CHATGPT = 'https://chatgpt.com';
+// A página oficial da KingHost que mostra onde ligar o SMTP internacional.
+export const AJUDA_DA_KINGHOST =
+  'https://king.host/wiki/artigo/como-ativar-o-smtp-internacional/';
 
 // O pedido pronto, para a pessoa mandar pelo WhatsApp dela a quem administra.
 export const linkDoWhatsapp = texto =>

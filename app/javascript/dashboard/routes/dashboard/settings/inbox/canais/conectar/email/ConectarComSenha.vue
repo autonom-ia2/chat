@@ -16,6 +16,7 @@ import { ROTAS } from '../jornada';
 import AjudaDoEmail from './AjudaDoEmail.vue';
 import { useContextoDoEmail } from './contexto';
 import {
+  AJUDA_DA_KINGHOST,
   PAGINA_DA_SENHA_DE_APP,
   caixaComSenha,
   motivoQueExplica,
@@ -188,7 +189,6 @@ const comTecnico = computed(
     (!senhaDeApp.value ||
       ['entrada_servidor', 'saida_servidor'].includes(motivo.value))
 );
-const PAINEL_DA_KINGHOST = 'https://painel.kinghost.com.br';
 // A KingHost recusa o envio de fora do Brasil sem o SMTP internacional: o aviso vem antes da senha.
 const avisoKinghost = computed(() =>
   avisos.value.includes('smtp_internacional')
@@ -262,8 +262,8 @@ const avisoKinghost = computed(() =>
     >
       <template #acoes>
         <a
-          data-painel-kinghost
-          :href="PAINEL_DA_KINGHOST"
+          data-ajuda-kinghost
+          :href="AJUDA_DA_KINGHOST"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
@@ -329,6 +329,9 @@ const avisoKinghost = computed(() =>
         :titulo="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TITULO')"
         :texto="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TEXTO')"
       >
+        <p data-prazo-da-equipe class="m-0 text-base text-n-slate-12">
+          {{ $t('CONECTAR_EMAIL.PRAZO_DA_EQUIPE') }}
+        </p>
         <template #acoes>
           <AjudaDoEmail
             principal
@@ -355,8 +358,8 @@ const avisoKinghost = computed(() =>
       >
         <template #acoes>
           <a
-            data-painel-kinghost
-            :href="PAINEL_DA_KINGHOST"
+            data-ajuda-kinghost
+            :href="AJUDA_DA_KINGHOST"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"

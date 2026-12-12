@@ -10,6 +10,7 @@ import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
 import { useContextoDoEmail } from './contexto';
 import {
+  PAGINA_DO_CHATGPT,
   PAGINA_DO_CLAUDE,
   linkDaMicrosoft,
   linkDoGoogle,
@@ -360,21 +361,25 @@ const SUBLINHADO =
       </li>
     </ol>
     <a
-      v-if="ia === 'CLAUDE'"
-      :href="PAGINA_DO_CLAUDE"
+      v-if="ia === 'CLAUDE' || ia === 'CHATGPT'"
+      :href="ia === 'CLAUDE' ? PAGINA_DO_CLAUDE : PAGINA_DO_CHATGPT"
       target="_blank"
       rel="noopener noreferrer"
       data-abrir-claude
       class="self-start text-white bg-n-brand hover:brightness-110"
       :class="[LINK]"
     >
-      {{ $t('CONECTAR_EMAIL.IA.CLAUDE.ABRIR') }}
+      {{
+        ia === 'CLAUDE'
+          ? $t('CONECTAR_EMAIL.IA.CLAUDE.ABRIR')
+          : $t('CONECTAR_EMAIL.IA.CHATGPT.ABRIR')
+      }}
       <span class="i-lucide-external-link size-4" aria-hidden="true" />
     </a>
     <div class="flex flex-col sm:flex-row">
       <BotaoDaJornada
         data-voltar-instrucao
-        :secundario="ia === 'CLAUDE' || !ia"
+        :secundario="ia !== 'GEMINI'"
         icone="i-lucide-arrow-left"
         :rotulo="$t('CONECTAR_EMAIL.IA.VOLTAR')"
         @click="ctx.ir('x0')"

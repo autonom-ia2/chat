@@ -99,8 +99,8 @@
       },
       "AVISO_KINGHOST": {
         "TITULO": "Antes de conectar: ligue o SMTP internacional",
-        "TEXTO": "No painel da KingHost, ligue o \"SMTP internacional\". É uma vez só, e sem ele o envio é recusado.",
-        "ABRIR": "Abrir o painel da KingHost"
+        "TEXTO": "No painel da KingHost, ligue o \"SMTP internacional\". É uma vez só, e sem ele o envio é recusado. Depois de ligar, a KingHost leva até 2 horas para liberar.",
+        "ABRIR": "Ver como ligar, na ajuda da KingHost"
       }
     },
     "SENHA_DE_APP": {
@@ -168,7 +168,7 @@
       },
       "KINGHOST": {
         "TITULO": "Falta ligar o SMTP internacional na KingHost",
-        "TEXTO": "A senha está certa. O envio sai de um servidor fora do Brasil, e a KingHost só deixa com o SMTP internacional ligado. Ligue no painel da KingHost, uma vez só, e conecte de novo."
+        "TEXTO": "A senha está certa. O envio sai de um servidor fora do Brasil, e a KingHost só deixa com o SMTP internacional ligado. Ligue no painel da KingHost, uma vez só. Ela leva até 2 horas para liberar; depois, conecte de novo."
       },
       "FALHOU": {
         "TITULO": "Não deu para conectar agora",
@@ -576,10 +576,11 @@
       },
       "CHATGPT": {
         "NOME": "ChatGPT",
-        "TEXTO": "Faz junto, nas abas. Instala pelo app do ChatGPT no computador.",
-        "P1": "Abra o app do ChatGPT no computador e procure a extensão do Chrome nas configurações.",
-        "P2": "Aceite a extensão no Chrome.",
-        "P3": "Quando ela pedir, permita só o site do Google ou da Microsoft."
+        "TEXTO": "Explica a tela, mas você clica.",
+        "P1": "Abra o ChatGPT no navegador e entre com a sua conta.",
+        "P2": "Volte aqui e copie a instrução pronta.",
+        "P3": "Cole a instrução no ChatGPT: ele diz onde clicar, e você clica.",
+        "ABRIR": "Abrir o ChatGPT"
       },
       "GEMINI": {
         "NOME": "Gemini",
@@ -663,6 +664,7 @@
       "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft",
       "SO_ADMIN": "Falta quem administra a conta",
       "EM_OUTRA_CONTA": "Falta trazer o e‑mail para esta conta"
-    }
+    },
+    "PRAZO_DA_EQUIPE": "Nossa equipe responde em até 1 dia útil."
   }
 }

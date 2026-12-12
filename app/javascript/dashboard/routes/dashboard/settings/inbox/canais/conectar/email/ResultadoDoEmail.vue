@@ -229,6 +229,9 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
       <p class="m-0 text-base leading-relaxed text-n-slate-12">
         {{ $t('CONECTAR_EMAIL.OUTLOOK_PESSOAL.AINDA_NAO') }}
       </p>
+      <p data-prazo-da-equipe class="m-0 text-base text-n-slate-12">
+        {{ $t('CONECTAR_EMAIL.PRAZO_DA_EQUIPE') }}
+      </p>
       <template #acoes>
         <AjudaDoEmail
           principal

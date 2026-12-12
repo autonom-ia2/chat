@@ -172,6 +172,13 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         >
           {{ tl('LOGIN.FALTOU_PERMISSAO.CALMO') }}
         </p>
+        <p
+          v-if="motivo === 'em_outra_conta'"
+          data-prazo-da-equipe
+          class="m-0 text-base text-n-slate-12"
+        >
+          {{ $t('CONECTAR_EMAIL.PRAZO_DA_EQUIPE') }}
+        </p>
         <PedidoPronto
           v-if="motivo === 'so_admin'"
           :texto="tl('LOGIN.SO_ADMIN.PEDIDO')"

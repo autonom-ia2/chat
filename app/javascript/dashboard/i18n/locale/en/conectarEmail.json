@@ -99,8 +99,8 @@
       },
       "AVISO_KINGHOST": {
         "TITULO": "Before connecting: turn on international SMTP",
-        "TEXTO": "In the KingHost panel, turn on \"international SMTP\". It is a one-time step, and without it sending is refused.",
-        "ABRIR": "Open the KingHost panel"
+        "TEXTO": "In the KingHost panel, turn on \"International SMTP\". You do it once, and without it sending is refused. After you turn it on, KingHost takes up to 2 hours to release it.",
+        "ABRIR": "See how to turn it on, in the KingHost help"
       }
     },
     "SENHA_DE_APP": {
@@ -168,7 +168,7 @@
       },
       "KINGHOST": {
         "TITULO": "International SMTP needs to be on at KingHost",
-        "TEXTO": "The password is right. Sending goes out from a server outside Brazil, and KingHost only allows it with international SMTP on. Turn it on in the KingHost panel, just once, and connect again."
+        "TEXTO": "The password is right. Sending goes out from a server outside Brazil, and KingHost only allows it with International SMTP turned on. Turn it on in the KingHost panel, once. It takes up to 2 hours to release; then connect again."
       },
       "FALHOU": {
         "TITULO": "We couldn't connect right now",
@@ -576,10 +576,11 @@
       },
       "CHATGPT": {
         "NOME": "ChatGPT",
-        "TEXTO": "Works with you, across tabs. Installs from the ChatGPT app on the computer.",
-        "P1": "Open the ChatGPT app on the computer and look for the Chrome extension in settings.",
-        "P2": "Accept the extension in Chrome.",
-        "P3": "When it asks, allow only the Google or Microsoft site."
+        "TEXTO": "Explains the screen, but you click.",
+        "P1": "Open ChatGPT in the browser and sign in to your account.",
+        "P2": "Come back here and copy the ready-made instruction.",
+        "P3": "Paste the instruction into ChatGPT: it tells you where to click, and you click.",
+        "ABRIR": "Open ChatGPT"
       },
       "GEMINI": {
         "NOME": "Gemini",
@@ -663,6 +664,7 @@
       "AJUSTE_MICROSOFT": "One fix left in Microsoft",
       "SO_ADMIN": "An administrator is needed",
       "EM_OUTRA_CONTA": "The email needs to move to this account"
-    }
+    },
+    "PRAZO_DA_EQUIPE": "Our team replies within 1 business day."
   }
 }
