@@ -406,10 +406,16 @@ defineExpose({ enviar, temMudanca });
         autocomplete="off"
         :disabled="ocupado"
         :aria-invalid="erroDe('nome_corretora') ? 'true' : 'false'"
-        :aria-describedby="descricao('nome_corretora')"
+        :aria-describedby="
+          descricao('nome_corretora', `${base}-corretora-ajuda`)
+        "
         :class="[CAMPO, anel('nome_corretora')]"
         @input="mexeu('nome_corretora')"
       />
+      <!-- #3759: o nome vai para a voz ao atender a ligação. -->
+      <p :id="`${base}-corretora-ajuda`" class="m-0 text-sm text-n-slate-11">
+        {{ t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.AJUDA') }}
+      </p>
       <CampoErro
         v-if="erroDe('nome_corretora')"
         :id="`${base}-nome_corretora-erro`"
