@@ -52,7 +52,7 @@ import {
 //   "Depois da ligação", para ele, só chama o cliente quando a ligação cai: o combinado não vai por escrito
 //   (Voz::DepoisDaLigacao#combinado_por_escrito), porque a cotação e o resumo já foram por escrito durante ela.
 //   Sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos) e ele não atende: o quadro
-//   do topo diz que falta o nome, e a linha da saudação leva ao campo.
+//   do topo diz que falta o nome; atendendo, o Salvar grava e leva ao campo (como o "Salvar e colocar a chave").
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -80,7 +80,9 @@ const semChave = !props.ligacoes.chave_propria;
 const preparando = props.ligacoes.pronta === false;
 // #3759: sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos): quem resolve é a
 // pessoa, em "Nome e jeito de falar". Os textos dizem isso no lugar de "a plataforma está preparando".
-const ondeFicaACorretora = t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO');
+const ondeFicaACorretora = computed(() =>
+  t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO')
+);
 const { installationName } = useBranding();
 // O que muda no contratado: na ligação ele cota (a frase do topo diz isso) e "Depois da ligação" só chama o cliente
 // quando a ligação cai.
@@ -440,12 +442,7 @@ const CONTADOR =
             {{ t(`${NS}.PREPARANDO_TITULO`, { nome }) }}
           </p>
           <p class="m-0 text-n-slate-11">
-            {{
-              t(
-                `${NS}.${semCorretora ? 'PREPARANDO_TEXTO_SEM_CORRETORA' : 'PREPARANDO_TEXTO'}`,
-                { nome, installationName }
-              )
-            }}
+            {{ t(`${NS}.PREPARANDO_TEXTO`, { nome, installationName }) }}
           </p>
         </div>
       </div>
