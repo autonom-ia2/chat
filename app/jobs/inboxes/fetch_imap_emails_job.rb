@@ -28,12 +28,12 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     channel.imap_enabled? && !channel.reauthorization_required?
   end
 
-  # #3794 — o servidor recusou o login. Com o código de autenticação, a caixa cai na hora; sem ele (limite de conexões,
-  # servidor ocupado), conta como antes, e a caixa só cai se repetir.
+  # #3794 — o servidor recusou o login. Com o código de autenticação, a caixa cai na hora (e é testada de novo a cada
+  # 15 min); sem ele (limite de conexões, servidor ocupado), fica só no log, como antes, e a próxima leitura tenta.
   def login_recusado(channel, error)
     Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Login refused for inbox #{channel.inbox.id} : #{error.message}"
     motivo = Imap::QuedaDaConexao.do_login(error)
-    motivo ? channel.queda!(motivo) : channel.authorization_error!
+    channel.queda!(motivo) if motivo
   end
 
   # #3794 — passageira não conta; a que não volta sozinha marca na hora (invalid_grant, na segunda seguida).

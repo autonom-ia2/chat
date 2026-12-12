@@ -132,14 +132,14 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(imap_email_channel.motivo_da_queda).to eq('login_recusado')
       end
 
-      it 'only counts a login refusal without an authentication code' do
+      it 'only logs a login refusal without an authentication code' do
         texto = Net::IMAP::ResponseText.new(nil, 'Too many connections')
         allow(Imap::FetchEmailService).to receive(:new)
           .and_raise(Imap::LoginRecusado.new(Net::IMAP::TaggedResponse.new('A1', 'NO', texto, '')))
 
         described_class.perform_now(imap_email_channel)
 
-        expect(imap_email_channel.authorization_error_count).to eq(1)
+        expect(imap_email_channel.authorization_error_count).to eq(0)
         expect(imap_email_channel.reauthorization_required?).to be false
       end
 
