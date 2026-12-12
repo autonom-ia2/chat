@@ -1,0 +1,320 @@
+/* eslint-disable vue/one-component-per-file -- a página e os stubs do teste vivem aqui */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { defineComponent, h, onMounted } from 'vue';
+import { mount, flushPromises } from '@vue/test-utils';
+import TopoDoAgente from './TopoDoAgente.vue';
+import CorpoDoAgente from './CorpoDoAgente.vue';
+import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+
+// #3704 PR 2 — a conta sem o Agente de Cotação: o topo convida a criar, o corpo mostra o que ele faz e os três
+// passos, e a gaveta cria com um caminho para cada resposta do servidor (decisão 2).
+const api = vi.hoisted(() => ({
+  getQuoteAgent: vi.fn(),
+  getMeasurement: vi.fn(),
+  getConnection: vi.fn(),
+  createQuoteAgent: vi.fn(),
+}));
+vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
+
+const permissoes = vi.hoisted(() => ({
+  insurance_manage: true,
+  autonomia_manage: true,
+}));
+vi.mock('dashboard/composables/useCanManage', async () => {
+  const { computed } = await import('vue');
+  return { useCanManage: chave => computed(() => permissoes[chave]) };
+});
+const useAlert = vi.hoisted(() => vi.fn());
+vi.mock('dashboard/composables', () => ({ useAlert }));
+vi.mock('dashboard/composables/store', async () => {
+  const { computed } = await import('vue');
+  return { useMapGetter: () => computed(() => false) };
+});
+const copiar = vi.hoisted(() => vi.fn());
+vi.mock('shared/helpers/clipboard', () => ({ copyTextToClipboard: copiar }));
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ params: { accountId: '7' } }),
+}));
+
+const criada = {
+  id: 9,
+  name: 'Lia',
+  agent_type: 'insurance_quote',
+  enabled: true,
+  status: 'active',
+  tem_onde_trabalhar: false,
+  specialists: [{ slug: 'cotacao_auto', name: 'Automóvel' }],
+  cotacao: { nome_corretora: 'Corretora Exemplo', comportamento: 'consultivo' },
+};
+const CAMPOS = { nomeAgente: 'Lia', nomeCorretora: 'Corretora Exemplo' };
+
+const Pagina = defineComponent({
+  setup: () => {
+    const { carregar } = useAgenteDaCotacao();
+    onMounted(carregar);
+    return () => h('div', [h(TopoDoAgente), h(CorpoDoAgente)]);
+  },
+});
+
+// A gaveta e o formulário de verdade têm teleporte, foco e validação próprios (com specs deles); aqui basta o
+// formulário mandar os campos e mostrar a recusa que recebe.
+const Gaveta = defineComponent({
+  setup:
+    (_props, { slots }) =>
+    () =>
+      h('div', { 'data-gaveta': '' }, [
+        slots.default?.(),
+        h('footer', slots.rodape?.()),
+      ]),
+});
+const Formulario = defineComponent({
+  props: { erro: { type: Object, default: null } },
+  emits: ['enviar'],
+  setup(props, { emit, expose }) {
+    expose({
+      enviar: () => emit('enviar', CAMPOS),
+      temMudanca: () => true,
+    });
+    return () =>
+      h('div', { 'data-formulario': '', 'data-campo': props.erro?.campo }, [
+        props.erro?.texto,
+      ]);
+  },
+});
+const AbaAntiga = defineComponent({ template: '<div data-aba-antiga />' });
+
+const montar = async () => {
+  const wrapper = mount(Pagina, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
+        AgenteGaveta: Gaveta,
+        DadosDaCorretoraForm: Formulario,
+        InsuranceAgentTab: AbaAntiga,
+        CotacaoNaPagina: { template: '<section data-como-atende />' },
+        GavetaDaCotacao: { template: '<div />' },
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+};
+
+const abrirECriar = async wrapper => {
+  await wrapper.get('[data-criar-agente]').trigger('click');
+  await flushPromises();
+  await wrapper.get('[data-criar-enviar]').trigger('click');
+  await flushPromises();
+};
+
+describe('Agente de Cotação: sem agente', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    permissoes.insurance_manage = true;
+    permissoes.autonomia_manage = true;
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+    api.getMeasurement.mockResolvedValue({ data: { payload: { quotes: 0 } } });
+    api.getConnection.mockResolvedValue({
+      data: { payload: { status: 'ready' } },
+    });
+  });
+
+  it('o topo convida a criar, com o selo neutro, e o corpo mostra o que ele faz e os três passos', async () => {
+    const wrapper = await montar();
+
+    expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.TOPO.SEM_AGENTE'
+    );
+    expect(wrapper.get('[data-topo-selo]').attributes('data-tom')).toBe(
+      'neutro'
+    );
+    expect(wrapper.find('[data-criar-agente]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-o-que-faz] li')).toHaveLength(4);
+    const passos = wrapper.findAll('[data-passo]');
+    expect(passos.map(p => p.attributes('data-estado'))).toEqual([
+      'feito',
+      'agora',
+      'falta',
+    ]);
+    expect(wrapper.find('[data-ir-para-conexao]').exists()).toBe(false);
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('sem a conexão, o primeiro passo leva à aba Conexão', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: { status: 'not_configured' } },
+    });
+    const wrapper = await montar();
+
+    expect(
+      wrapper.get('[data-passo="conexao"]').attributes('data-estado')
+    ).toBe('falta');
+    const botao = wrapper.get('[data-ir-para-conexao]');
+    expect(botao.text()).toBe(
+      'INSURANCE.AGENTE_NOVO.SEM_AGENTE.PASSOS.CONECTAR'
+    );
+    await botao.trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_connections',
+      query: { aba: 'conexao' },
+    });
+    wrapper.unmount();
+  });
+
+  it('criou (201): a tela passa ao agente e quem pode escolher o canal vai para lá', async () => {
+    api.createQuoteAgent.mockResolvedValue({ data: { payload: criada } });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(api.createQuoteAgent).toHaveBeenCalledWith(CAMPOS);
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
+    expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
+    expect(useAlert).toHaveBeenCalledWith('INSURANCE.AGENT.CREATE.FEITO');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_agent_panel',
+      params: { agentId: 9, tab: 'channels' },
+    });
+    wrapper.unmount();
+  });
+
+  it('criou sem a permissão de agentes: fica na aba e diz a quem pedir o canal', async () => {
+    permissoes.autonomia_manage = false;
+    api.createQuoteAgent.mockResolvedValue({ data: { payload: criada } });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(useAlert).toHaveBeenCalledWith(
+      'INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL'
+    );
+    expect(push).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('recusa de um campo (422): o formulário recebe o campo, e a gaveta continua aberta', async () => {
+    api.createQuoteAgent.mockRejectedValue({
+      response: {
+        status: 422,
+        data: { code: 'obrigatorio', campo: 'nome_corretora', error: 'x' },
+      },
+    });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(wrapper.get('[data-formulario]').attributes('data-campo')).toBe(
+      'nome_corretora'
+    );
+    expect(wrapper.find('[data-criar-falhou]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('sem resposta (rede): pede para criar de novo; na segunda vez, oferece o suporte', async () => {
+    api.createQuoteAgent.mockRejectedValue(new Error('Network Error'));
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    const aviso = wrapper.get('[data-criar-falhou]');
+    expect(aviso.attributes('data-criar-falhou')).toBe('rede');
+    expect(aviso.attributes('role')).toBe('alert');
+    expect(wrapper.find('[data-rede-de-novo]').exists()).toBe(false);
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(true);
+
+    await wrapper.get('[data-criar-enviar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-rede-de-novo]').exists()).toBe(true);
+    await wrapper.get('[data-pedir-ajuda]').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'central_de_ajuda',
+      params: { accountId: '7' },
+    });
+    wrapper.unmount();
+  });
+
+  it('erro nosso (500): diz que nada foi criado e leva ao suporte; o botão de criar vira secundário', async () => {
+    api.createQuoteAgent.mockRejectedValue({
+      response: { status: 500, data: { error: 'configuracao_invalida' } },
+    });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(
+      wrapper.get('[data-criar-falhou]').attributes('data-criar-falhou')
+    ).toBe('nosso');
+    expect(wrapper.get('[data-criar-falhou]').text()).toContain(
+      'INSURANCE.AGENTE_NOVO.CRIAR.NOSSO.TITULO'
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('já existia (409): a gaveta fecha, a aba mostra o agente que existe e avisa que o escrito não foi usado', async () => {
+    api.createQuoteAgent.mockRejectedValue({
+      response: { status: 409, data: { payload: criada } },
+    });
+    const wrapper = await montar();
+    await abrirECriar(wrapper);
+
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
+    expect(wrapper.get('[data-ja-existia]').text()).toContain(
+      'INSURANCE.AGENTE_NOVO.JA_EXISTIA.TITULO'
+    );
+    expect(wrapper.get('[data-topo-apoio]').text()).toContain(
+      'Corretora Exemplo'
+    );
+    expect(push).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('409 sem o agente na resposta: a gaveta fecha e a aba lê de novo', async () => {
+    api.createQuoteAgent.mockRejectedValue({
+      response: { status: 409, data: {} },
+    });
+    const wrapper = await montar();
+    api.getQuoteAgent.mockResolvedValue({ data: { payload: criada } });
+    await abrirECriar(wrapper);
+
+    expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
+    expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('quem só vê: o topo diz que falta criar e copia o recado para quem administra', async () => {
+    permissoes.insurance_manage = false;
+    copiar.mockResolvedValue();
+    const wrapper = await montar();
+
+    expect(wrapper.get('[data-titulo-da-tela]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.TOPO.SEM_AGENTE_SO_VE'
+    );
+    expect(wrapper.find('[data-criar-agente]').exists()).toBe(false);
+    await wrapper.get('[data-copiar-recado]').trigger('click');
+    await flushPromises();
+    expect(copiar).toHaveBeenCalledWith('INSURANCE.AGENTE_NOVO.SO_VE.RECADO');
+    expect(wrapper.get('[data-recado-copiado]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.SO_VE.COPIADO'
+    );
+    wrapper.unmount();
+  });
+
+  it('quem só vê e a cópia falha: não diz que copiou e deixa o recado selecionado', async () => {
+    permissoes.insurance_manage = false;
+    copiar.mockRejectedValue(new Error('negado'));
+    const wrapper = await montar();
+    await wrapper.get('[data-copiar-recado]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-recado-copiado]').text()).toBe(
+      'INSURANCE.AGENTE_NOVO.SO_VE.NAO_COPIOU'
+    );
+    expect(window.getSelection().toString()).toBe(
+      'INSURANCE.AGENTE_NOVO.SO_VE.RECADO'
+    );
+    wrapper.unmount();
+  });
+});

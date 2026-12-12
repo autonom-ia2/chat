@@ -1,0 +1,201 @@
+<script setup>
+import { nextTick, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useAlert } from 'dashboard/composables';
+import { useCanManage } from 'dashboard/composables/useCanManage';
+import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
+import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
+import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
+import DadosDaCorretoraForm from '../../../agentes/components/DadosDaCorretoraForm.vue';
+import { erroDoContratado } from '../../../agentes/utils/contratado';
+import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+
+// #3704 PR 2 (decisão 2) — criar o Agente de Cotação sem sair da aba, na gaveta com o formulário de sempre
+// (DadosDaCorretoraForm, modo contratar). Cada resposta do servidor tem um caminho:
+//   201 — criado: quem pode escolher o canal vai para lá (a gaveta "Onde e quando" chega a esta aba no PR 3);
+//   409 — já existia: a gaveta fecha, a aba mostra o agente que existe e avisa que o que foi escrito não foi usado;
+//   422 — o campo recusado ganha a marca e o foco (o formulário já faz isso com `erro`);
+//   sem resposta (rede) — não dá para saber se criou: tentar de novo é seguro, porque o 409 mostra o que existe;
+//   500 e o resto — erro nosso: nada foi criado, e tentar de novo não resolve; o caminho é o suporte.
+// O que a pessoa escreveu fica na gaveta em todos os erros. Quem monta abre com `criando` (do useAgenteDaCotacao).
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const NS = 'INSURANCE.AGENTE_NOVO.CRIAR';
+const canManageAgents = useCanManage('autonomia_manage');
+const { criando, chegou, carregar } = useAgenteDaCotacao();
+
+const formulario = ref(null);
+const aviso = ref(null);
+const salvando = ref(false);
+// A recusa de um campo (422), no formato do formulário: { campo, texto, code }.
+const erro = ref(null);
+// 'rede' | 'nosso' | null: o aviso no alto da gaveta.
+const falhou = ref(null);
+// Quantas vezes seguidas a rede falhou: na segunda, o aviso oferece o suporte.
+const falhasDeRede = ref(0);
+
+const tipoDaFalha = falha => {
+  const status = falha?.response?.status;
+  if (status === 409) return 'existia';
+  if (status === 422) return 'campo';
+  if (!status) return 'rede';
+  return 'nosso';
+};
+
+// O aviso aparece no alto da gaveta; quem estava no botão lá embaixo é levado até ele.
+const mostrarAviso = async tipo => {
+  falhou.value = tipo;
+  await nextTick();
+  aviso.value?.scrollIntoView?.({ block: 'nearest' });
+  aviso.value?.focus?.();
+};
+
+// Esc e o clique fora não fecham com o que a pessoa escreveu, nem enquanto cria (o X continua fechando).
+const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
+const fechar = () => {
+  if (salvando.value) return;
+  criando.value = false;
+};
+
+const criado = payload => {
+  chegou(payload);
+  const nome = { name: payload.name };
+  if (canManageAgents.value) {
+    useAlert(t('INSURANCE.AGENT.CREATE.FEITO', nome));
+    router.push({
+      name: 'autonomia_agent_panel',
+      params: { agentId: payload.id, tab: 'channels' },
+    });
+  } else {
+    useAlert(t('INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL', nome));
+  }
+};
+
+const criar = async campos => {
+  if (salvando.value) return;
+  salvando.value = true;
+  erro.value = null;
+  falhou.value = null;
+  try {
+    const { data } = await AutonomiaInsuranceAPI.createQuoteAgent(campos);
+    falhasDeRede.value = 0;
+    if (data?.payload) criado(data.payload);
+    else mostrarAviso('nosso');
+  } catch (falha) {
+    const tipo = tipoDaFalha(falha);
+    if (tipo === 'existia') {
+      const existente = falha.response.data?.payload;
+      if (existente) chegou(existente, { existia: true });
+      else {
+        // Sem o agente na resposta, a aba o lê de novo.
+        criando.value = false;
+        carregar();
+      }
+    } else if (tipo === 'campo') {
+      falhasDeRede.value = 0;
+      erro.value = erroDoContratado(t, falha);
+    } else if (tipo === 'rede') {
+      falhasDeRede.value += 1;
+      mostrarAviso('rede');
+    } else {
+      falhasDeRede.value = 0;
+      mostrarAviso('nosso');
+    }
+  } finally {
+    salvando.value = false;
+  }
+};
+
+const pedirAjuda = () =>
+  router.push({
+    name: 'central_de_ajuda',
+    params: { accountId: route.params.accountId },
+  });
+</script>
+
+<template>
+  <AgenteGaveta
+    :titulo="t(`${NS}.TITULO`)"
+    :pode-fechar="podeFechar"
+    @fechar="fechar"
+  >
+    <div class="flex flex-col gap-5">
+      <div
+        v-if="falhou"
+        ref="aviso"
+        :data-criar-falhou="falhou"
+        role="alert"
+        tabindex="-1"
+        class="flex items-start gap-3 p-4 outline-none rounded-xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6 focus-visible:ring-2 focus-visible:ring-n-ruby-9"
+      >
+        <span
+          aria-hidden="true"
+          class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-ruby-9 text-white"
+        >
+          <span class="i-lucide-triangle-alert size-4" />
+        </span>
+        <div class="flex flex-col gap-2 min-w-0">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{
+              falhou === 'rede'
+                ? t(`${NS}.REDE.TITULO`)
+                : t(`${NS}.NOSSO.TITULO`)
+            }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-12">
+            {{
+              falhou === 'rede' ? t(`${NS}.REDE.TEXTO`) : t(`${NS}.NOSSO.TEXTO`)
+            }}
+          </p>
+          <div
+            v-if="falhou === 'rede' && falhasDeRede > 1"
+            data-rede-de-novo
+            class="flex flex-col items-start gap-2 mt-1"
+          >
+            <p class="m-0 text-sm text-n-slate-12">
+              {{ t(`${NS}.REDE.DE_NOVO`) }}
+            </p>
+            <AgenteBotao
+              data-pedir-ajuda
+              variante="contorno"
+              tamanho="lg"
+              @click="pedirAjuda"
+            >
+              {{ t(`${NS}.AJUDA`) }}
+            </AgenteBotao>
+          </div>
+          <div v-if="falhou === 'nosso'" class="mt-1">
+            <AgenteBotao data-pedir-ajuda tamanho="lg" @click="pedirAjuda">
+              {{ t(`${NS}.AJUDA`) }}
+            </AgenteBotao>
+          </div>
+        </div>
+      </div>
+      <DadosDaCorretoraForm
+        ref="formulario"
+        modo="contratar"
+        :inicial="{ nomeAgente: t('INSURANCE.AGENT.CREATE.NOME_SUGERIDO') }"
+        :passo="t(`${NS}.SUB`)"
+        :acao="t(`${NS}.ENVIAR`)"
+        :ocupado="salvando"
+        :erro="erro"
+        @enviar="criar"
+      />
+    </div>
+    <template #rodape>
+      <AgenteBotao
+        data-criar-enviar
+        tamanho="xl"
+        bloco
+        :variante="falhou === 'nosso' ? 'contorno' : 'primario'"
+        :carregando="salvando"
+        :rotulo-carregando="t(`${NS}.ENVIANDO`)"
+        @click="formulario?.enviar()"
+      >
+        {{ t(`${NS}.ENVIAR`) }}
+      </AgenteBotao>
+    </template>
+  </AgenteGaveta>
+</template>

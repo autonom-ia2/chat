@@ -8,12 +8,14 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CotacaoNaPagina from '../../../agentes/components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../../../agentes/components/pagina/GavetaDaCotacao.vue';
 import InsuranceAgentTab from '../InsuranceAgentTab.vue';
+import CriarOAgente from './CriarOAgente.vue';
+import SemAgente from './SemAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 PR 1 — o corpo da aba Agente de Cotação no desenho novo, para o agente que está cotando: como ele está indo
 // (onde atende e as cotações dos últimos 30 dias), o que ele cota e como ele atende, com "Alterar" em cada parte.
-// Os outros estados (sem agente, sem canal, pausado, sem produto) ganham tela nos PRs seguintes; até lá, a aba antiga
-// os mostra aqui dentro, para nada ficar sem caminho com a flag ligada numa conta de teste.
+// Sem agente (PR 2): o que ele faz, os três passos e a gaveta de criar. Os outros estados (sem canal, pausado, sem
+// produto) ganham tela nos PRs seguintes; até lá, a aba antiga os mostra aqui dentro, para nada ficar sem caminho.
 const { t, te } = useI18n();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO';
@@ -29,6 +31,8 @@ const {
   canal,
   cotacoes,
   cotacoesFalhou,
+  jaExistia,
+  criando,
   trocar,
 } = useAgenteDaCotacao();
 
@@ -101,9 +105,38 @@ const QUADRO =
   <!-- A leitura falhou: o problema e o passo estão no topo; aqui não há nada a mostrar. -->
   <template v-else-if="estado === 'falhou'" />
 
-  <InsuranceAgentTab v-else-if="estado === 'outro'" @mudou="trocar" />
+  <SemAgente v-else-if="estado === 'sem-agente'" />
 
-  <div v-else data-corpo-cotando class="flex flex-col gap-6">
+  <!-- O 409 da criação: a aba mostra o agente que já existia, com o aviso em cima (decisão 2). -->
+  <div
+    v-if="jaExistia && agente"
+    data-ja-existia
+    role="status"
+    class="flex items-start gap-3 p-4 rounded-2xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6"
+  >
+    <span
+      aria-hidden="true"
+      class="flex items-center justify-center rounded-full shrink-0 size-7 bg-n-blue-9 text-white"
+    >
+      <span class="i-lucide-info size-4" />
+    </span>
+    <div class="flex flex-col gap-1 min-w-0">
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ t(`${NS}.JA_EXISTIA.TITULO`, { agente: nome }) }}
+      </p>
+      <p class="m-0 text-sm text-n-slate-12">
+        {{ t(`${NS}.JA_EXISTIA.TEXTO`) }}
+      </p>
+    </div>
+  </div>
+
+  <InsuranceAgentTab v-if="estado === 'outro'" @mudou="trocar" />
+
+  <div
+    v-else-if="estado === 'cotando'"
+    data-corpo-cotando
+    class="flex flex-col gap-6"
+  >
     <section
       data-como-esta-indo
       aria-labelledby="como-esta-indo-titulo"
@@ -242,4 +275,6 @@ const QUADRO =
       @atualizado="alterado"
     />
   </div>
+
+  <CriarOAgente v-if="criando" />
 </template>

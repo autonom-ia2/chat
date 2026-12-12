@@ -186,7 +186,6 @@ describe('Agente de Cotação no desenho novo', () => {
   });
 
   it.each([
-    ['sem agente', null],
     ['pausado', { ...cotando, enabled: false, status: 'paused' }],
     ['sem canal', { ...cotando, tem_onde_trabalhar: false }],
     ['sem produto', { ...cotando, specialists: [] }],
@@ -295,8 +294,16 @@ describe('Agente de Cotação no desenho novo', () => {
     );
   });
 
-  it('a aba antiga criou ou mudou o agente: o topo passa a mostrar o novo', async () => {
-    api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+  it('a aba antiga mudou o agente: o topo passa a mostrar o novo', async () => {
+    api.getQuoteAgent.mockResolvedValue({
+      data: {
+        payload: {
+          ...cotando,
+          tem_onde_trabalhar: false,
+          cotacao: { ...cotando.cotacao, nome_corretora: 'Outra Corretora' },
+        },
+      },
+    });
     const wrapper = await montar();
     expect(wrapper.text()).not.toContain('Corretora Exemplo');
 
