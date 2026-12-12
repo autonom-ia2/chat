@@ -124,7 +124,7 @@ describe('WhatsappCallingPage', () => {
 
   it("explains why calling couldn't be turned on when WhatsApp refuses the hours", async () => {
     InboxesAPI.enableWhatsappCalling.mockRejectedValue({
-      response: { data: { message: 'Invalid timezone_id' } },
+      response: { status: 422, data: { message: 'Invalid timezone_id' } },
     });
     const wrapper = mountPage({ provider_config: { calling_enabled: false } });
 
@@ -134,6 +134,20 @@ describe('WhatsappCallingPage', () => {
     expect(alert).toHaveBeenCalledWith('Invalid timezone_id');
     // DA, 12/12: além do motivo, o pedido de ajuda com o e-mail pronto.
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(true);
+  });
+
+  // Codex, 12/12: sem resposta da Meta não é recusa; não oferece o pedido de liberação.
+  it('does not blame WhatsApp when the request itself fails', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 500, data: {} },
+    });
+    const wrapper = mountPage({ provider_config: { calling_enabled: false } });
+
+    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+
+    expect(alert).toHaveBeenCalled();
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
   });
 
   // #3759 — quem veio da linha "Ligações" de um agente vê de onde veio e volta para lá ao ativar as ligações.

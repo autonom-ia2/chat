@@ -167,7 +167,8 @@ const toggleCalling = async value => {
     useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
   } catch (error) {
     callingEnabled.value = !value;
-    recusou.value = value;
+    // Só a recusa da Meta (422) leva ao pedido de ajuda; sem resposta dela (internet, tempo, erro nosso), vale o aviso.
+    recusou.value = value && error?.response?.status === 422;
     // Fork (upgrade 4.20.1, #3120): shows the API reason (message, error or errors[0]) on both
     // turning on and off, as the fork did.
     const apiError = parseAPIErrorResponse(error);
