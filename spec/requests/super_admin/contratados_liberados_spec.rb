@@ -57,6 +57,39 @@ RSpec.describe 'Super Admin agentes contratados liberados', type: :request do
       expect(liberacao.liberado?(account.reload, chave)).to be(false)
     end
 
+    # #3719: até a página do plano (PR 5), o campo liga e desliga também a liberação gravada no plano do contratado.
+    it 'marcar grava o plano liberado (origem super admin); desmarcar desliga a liberação do plano' do
+      patch path, params: { account: { name: account.name, contratados_liberados: ['', chave] } }
+
+      plano = Autonomia::PlanoDeAgente.de(account, chave)
+      expect(plano).to have_attributes(liberado: true, origem: 'super_admin', preco_mensal_centavos: 19_700, dias_gratis: 7)
+
+      patch path, params: { account: { name: account.name, contratados_liberados: [''] } }
+
+      expect(plano.reload).to have_attributes(liberado: false, liberado_em: nil, origem: 'super_admin')
+      expect(Autonomia::PlanoDeAgente.de(account, 'seguro_auto_justos')).to be_nil
+    end
+
+    it 'desmarcar pausa de novo a conta que a tarefa das contas atuais gravou como liberada' do
+      Autonomia::PlanoDeAgente.create!(account: account, agente: chave, preco_mensal_centavos: 19_700, moeda: 'BRL',
+                                       dias_gratis: 7, gratis_desde: 30.days.ago, liberado: true, origem: 'legado')
+      liberacao.atribuir(account, [chave])
+      account.save!
+
+      patch path, params: { account: { name: account.name, contratados_liberados: [''] } }
+
+      expect(Autonomia::Agents::Contratados::Gratis.estado(account.reload, chave)).to be_pausado
+    end
+
+    it 'salvar a conta sem mexer no campo não toca nos planos' do
+      plano = Autonomia::PlanoDeAgente.create!(account: account, agente: chave, preco_mensal_centavos: 19_700, moeda: 'BRL',
+                                               dias_gratis: 7, liberado: true, origem: 'legado')
+
+      patch path, params: { account: { name: 'Outro nome' } }
+
+      expect(plano.reload.liberado).to be(true)
+    end
+
     it 'a página da conta mostra quem está liberado' do
       get path
       expect(Nokogiri::HTML(response.body).at_css('[data-contratados-liberados]').text.squish).to eq('None')

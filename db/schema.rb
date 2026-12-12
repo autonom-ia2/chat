@@ -1238,6 +1238,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
     t.index ["account_id", "provider"], name: "idx_autonomia_insurance_connections_account_provider", unique: true
   end
 
+  create_table "autonomia_planos_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "agente", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.integer "dias_gratis", null: false
+    t.datetime "gratis_desde"
+    t.boolean "liberado", default: false, null: false
+    t.datetime "liberado_em"
+    t.string "origem", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "agente"], name: "idx_autonomia_planos_de_agente_conta_agente", unique: true
+    t.index ["agente", "liberado"], name: "idx_autonomia_planos_de_agente_agente_liberado"
+    t.check_constraint "dias_gratis >= 0", name: "chk_autonomia_planos_de_agente_dias"
+    t.check_constraint "liberado = (liberado_em IS NOT NULL)", name: "chk_autonomia_planos_de_agente_liberado_em"
+    t.check_constraint "preco_mensal_centavos >= 0", name: "chk_autonomia_planos_de_agente_preco"
+  end
+
   create_table "autonomia_prontas_aeronaves", force: :cascade do |t|
     t.integer "geracao", null: false
     t.string "matricula", null: false
@@ -5897,6 +5916,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_193000) do
   add_foreign_key "autonomia_guide_vigias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_vigias", "users", column: "criado_por_id", on_delete: :nullify
   add_foreign_key "autonomia_insurance_connections", "accounts"
+  add_foreign_key "autonomia_planos_de_agente", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prontas_proxies", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "autonomia_prospecting_company_profiles", column: "company_profile_id", on_delete: :nullify

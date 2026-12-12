@@ -206,4 +206,94 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       end
     end
   end
+
+  # #3719: com o plano da conta, valem o preço, os dias, o começo e a liberação gravados nele. A pausa e a contagem das
+  # contas de hoje são as mesmas com e sem o plano que a tarefa das contas atuais grava.
+  describe 'com o plano da conta (#3719)' do
+    let(:config) { Autonomia::PrecosDosAgentes::CONFIG }
+
+    after { GlobalConfig.clear_cache(config) }
+
+    def gravar_plano(**mudancas)
+      Autonomia::PlanoDeAgente.create!({ account: account, agente: chave, preco_mensal_centavos: 19_700, moeda: 'BRL',
+                                         dias_gratis: 7, gratis_desde: comeco, origem: 'legado' }.merge(mudancas))
+    end
+
+    def configurar(valor)
+      InstallationConfig.create!(name: config, value: valor)
+      GlobalConfig.clear_cache(config)
+    end
+
+    it 'o plano das contas de hoje dá a mesma contagem e a mesma pausa, em cada fronteira' do
+      contratar(quando: comeco)
+      momentos = [comeco, sao_paulo.local(2026, 11, 8, 12), sao_paulo.local(2026, 11, 9, 23, 59, 59),
+                  sao_paulo.local(2026, 11, 10, 0, 0, 0), comeco + 30.days]
+      antes = momentos.map { |momento| estado_em(momento) }
+
+      gravar_plano(gratis_desde: described_class.inicio(account, chave))
+
+      expect(momentos.map { |momento| estado_em(momento) }).to eq(antes)
+      expect(antes.map(&:situacao)).to eq(%w[gratis gratis gratis pausado pausado])
+    end
+
+    it 'os dias e o começo gravados no plano mandam, não o agente nem a instalação' do
+      contratar(quando: comeco + 20.days)
+      configurar(chave => { 'dias_gratis' => 30 })
+      gravar_plano(dias_gratis: 3)
+
+      expect(estado_em(sao_paulo.local(2026, 11, 5, 12))).to have_attributes(situacao: 'gratis', dias_restantes: 0)
+      expect(estado_em(sao_paulo.local(2026, 11, 6, 0, 0, 0))).to be_pausado
+    end
+
+    it 'plano sem começo (liberado antes de contratar, depois desligado): cai no primeiro contratado' do
+      contratar(quando: comeco)
+      gravar_plano(gratis_desde: nil)
+
+      expect(estado_em(comeco + 2.days)).to have_attributes(situacao: 'gratis', dias_restantes: 5)
+      expect(estado_em(comeco + 8.days)).to be_pausado
+    end
+
+    it 'plano liberado: nunca pausa, mesmo sem a marca do super admin' do
+      contratar(quando: comeco)
+      gravar_plano(liberado: true)
+
+      expect(estado_em(comeco + 365.days)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+    end
+
+    it 'a marca do super admin ainda libera a conta com plano não liberado: na dúvida, a conta não pausa' do
+      contratar(quando: comeco)
+      gravar_plano
+      liberar
+
+      expect(estado_em(comeco + 30.days)).to have_attributes(situacao: 'liberado')
+    end
+
+    it 'sem plano e sem contratar: os dias da instalação (os que o plano grava ao contratar)' do
+      configurar(chave => { 'dias_gratis' => 3 })
+
+      expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 3)
+    end
+
+    it 'contratou antes do plano: a instalação nova não mexe nos dias dele (vale o padrão do catálogo)' do
+      contratar(quando: comeco)
+      configurar(chave => { 'dias_gratis' => 30, 'preco_mensal_centavos' => 39_900 })
+
+      expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 7)
+      expect(estado_em(sao_paulo.local(2026, 11, 10, 0, 0, 0))).to be_pausado
+      travel_to(comeco) { expect(described_class.para_tela(account, chave)).to include('preco_mensal_centavos' => 19_700) }
+    end
+
+    it '.para_tela mostra o preço gravado no plano; sem plano, o da instalação' do
+      configurar(chave => { 'preco_mensal_centavos' => 29_900 })
+      travel_to(comeco + 1.day) do
+        expect(described_class.para_tela(account, chave)).to include('preco_mensal_centavos' => 29_900, 'dias_gratis' => 7)
+
+        contratar(quando: comeco)
+        gravar_plano(preco_mensal_centavos: 19_700, dias_gratis: 5)
+        expect(described_class.para_tela(account, chave)).to eq(
+          'dias_gratis' => 5, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 4
+        )
+      end
+    end
+  end
 end

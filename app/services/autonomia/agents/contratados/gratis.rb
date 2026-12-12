@@ -1,15 +1,17 @@
-# O PERÍODO GRÁTIS E A PAUSA DO AGENTE CONTRATADO (#3270). Cada modelo do catálogo diz os dias grátis e o preço
-# (`Contratados::MODELOS`). Os dias contam da PRIMEIRA contratação do modelo na conta, uma vez por conta: contratar de
-# novo, apagar e recriar não reinicia.
+# O PERÍODO GRÁTIS E A PAUSA DO AGENTE CONTRATADO (#3270). Os dias contam da PRIMEIRA contratação do modelo na conta,
+# uma vez por conta: contratar de novo, apagar e recriar não reinicia.
 #
-# O começo é DERIVADO, não gravado: o `created_at` do agente contratado mais antigo daquele modelo na conta, contando os
-# apagados. Dá para confiar porque o agente só sai do banco pelo apagar lógico (`Agents::SoftDelete`, que deixa a linha
-# com `deleted_at`); nenhum caminho do painel ou da API apaga a linha de verdade, e a marca do modelo não muda depois de
-# gravada (`Agents::Contratado`). Assim não há data a mais para gravar, migrar ou corrigir à mão.
+# #3719: com o plano da conta (`Autonomia::PlanoDeAgente`), valem o preço, os dias, o começo e a liberação GRAVADOS
+# nele. Sem plano (a conta que ainda não contratou, ou a que contratou antes da tarefa das contas atuais), vale a regra
+# de antes: o preço e os dias de `preco_sem_plano` e o começo DERIVADO, o `created_at` do agente contratado mais antigo
+# daquele modelo na conta, contando os apagados. Dá para confiar porque o agente só sai do banco pelo apagar lógico
+# (`Agents::SoftDelete`, que deixa a linha com `deleted_at`), e a marca do modelo não muda depois de gravada
+# (`Agents::Contratado`). O plano sem começo (liberado antes de contratar) também cai no derivado.
 #
-# Conta liberada pelo super admin (`Contratados::Liberacao`) nunca pausa e não tem contagem. Sem a liberação, passados
-# os dias grátis, o agente fica PAUSADO: não responde aos clientes (`Operate.authorized_agent_inbox`), nada é apagado nem
-# desligado no banco, e a Atribuição não muda. A liberação ligada, ele volta no turno seguinte.
+# Conta liberada (no plano, ou pela marca do super admin, `Contratados::Liberacao`) nunca pausa e não tem contagem.
+# Sem a liberação, passados os dias grátis, o agente fica PAUSADO: não responde aos clientes
+# (`Operate.authorized_agent_inbox`), nada é apagado nem desligado no banco, e a Atribuição não muda. A liberação
+# ligada, ele volta no turno seguinte.
 module Autonomia::Agents::Contratados::Gratis
   GRATIS = 'gratis'.freeze
   PAUSADO = 'pausado'.freeze
@@ -31,11 +33,11 @@ module Autonomia::Agents::Contratados::Gratis
   module_function
 
   # -> o Estado do modelo `chave` na conta, em `agora`.
-  def estado(account, chave, agora: Time.current)
-    return Estado.new(situacao: LIBERADO, dias_restantes: nil) if Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+  def estado(account, chave, agora: Time.current, plano: Autonomia::PlanoDeAgente.de(account, chave))
+    return Estado.new(situacao: LIBERADO, dias_restantes: nil) if liberado?(account, chave, plano)
 
-    dias = Autonomia::Agents::Contratados::MODELOS.fetch(chave).fetch(:dias_gratis)
-    comeco = inicio(account, chave)
+    comeco = plano&.gratis_desde || inicio(account, chave)
+    dias = (plano || preco_sem_plano(chave, comeco)).dias_gratis
     return Estado.new(situacao: GRATIS, dias_restantes: dias) if comeco.nil?
 
     fuso = fuso_da_conta(account)
@@ -44,6 +46,20 @@ module Autonomia::Agents::Contratados::Gratis
     return Estado.new(situacao: PAUSADO, dias_restantes: nil) if hoje > ultimo_dia
 
     Estado.new(situacao: GRATIS, dias_restantes: (ultimo_dia - hoje).to_i)
+  end
+
+  # Liberado no plano OU pela marca do super admin. A marca segue valendo até a página do plano no super admin (PR 5):
+  # é ela que o formulário da conta liga e desliga, e o formulário espelha a escolha no plano
+  # (`Autonomia::ContratadosLiberados`). Na dúvida entre os dois, a conta não pausa.
+  def liberado?(account, chave, plano)
+    plano&.liberado? || Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
+  end
+
+  # Sem plano: quem ainda não contratou vê o preço e os dias da instalação (os que o plano grava se contratar agora);
+  # quem contratou antes do plano existir segue com o padrão do código, o que a tela mostrava, até a tarefa das contas
+  # atuais gravar o plano dele. Assim, mudar o preço da instalação nunca mexe nos dias de quem já começou.
+  def preco_sem_plano(chave, comeco)
+    comeco.nil? ? Autonomia::PrecosDosAgentes.de(chave) : Autonomia::PrecosDosAgentes.padrao_de(chave)
   end
 
   # O fuso da conta, com o mesmo leitor do CRM (sem fuso na conta: o padrão, America/Sao_Paulo).
@@ -67,10 +83,12 @@ module Autonomia::Agents::Contratados::Gratis
   end
 
   # O preço e o estado, como as telas leem (o catálogo e a página do agente). Valor em centavos: quem formata é a tela.
+  # Com plano, o preço gravado nele; sem plano, o de `preco_sem_plano`.
   def para_tela(account, chave)
-    modelo = Autonomia::Agents::Contratados::MODELOS.fetch(chave)
-    atual = estado(account, chave)
-    { 'dias_gratis' => modelo.fetch(:dias_gratis), 'preco_mensal_centavos' => modelo.fetch(:preco_mensal_centavos),
-      'moeda' => modelo.fetch(:moeda), 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes }
+    plano = Autonomia::PlanoDeAgente.de(account, chave)
+    preco = plano || preco_sem_plano(chave, inicio(account, chave))
+    atual = estado(account, chave, plano: plano)
+    { 'dias_gratis' => preco.dias_gratis, 'preco_mensal_centavos' => preco.preco_mensal_centavos,
+      'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes }
   end
 end
