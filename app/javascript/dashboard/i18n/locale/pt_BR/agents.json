@@ -4963,7 +4963,7 @@
       "ENXUTO": {
         "PRONTO_TITULO": "Já vem pronto",
         "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
-        "PRONTO_HORARIO": "Horário da equipe: {horario}.",
+        "PRONTO_HORARIO": "Sua equipe responde {horario}. Fora desse horário, o agente diz ao cliente quando vocês voltam.",
         "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
         "AJUSTAR": "Ajustar"
       }

@@ -4963,7 +4963,7 @@
       "ENXUTO": {
         "PRONTO_TITULO": "Already set up",
         "PRONTO_JEITO": "How it serves: {jeito}. {texto}",
-        "PRONTO_HORARIO": "Team hours: {horario}.",
+        "PRONTO_HORARIO": "Your team replies {horario}. Outside those hours, the agent tells the customer when you're back.",
         "PRONTO_SOBRE": "About the brokerage: you can tell it later.",
         "AJUSTAR": "Adjust"
       }
