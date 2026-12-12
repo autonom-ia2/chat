@@ -45,9 +45,7 @@ const copiar = async () => {
 <template>
   <div data-recado class="flex flex-col gap-3">
     <p class="m-0 text-sm text-n-slate-11">
-      {{
-        nomes ? t(`${NS}.QUEM`, { nomes }, quantos) : t(`${NS}.QUEM_GERAL`)
-      }}
+      {{ nomes ? t(`${NS}.QUEM`, { nomes }, quantos) : t(`${NS}.QUEM_GERAL`) }}
       {{ pedido || t(`${NS}.MANDE`) }}
     </p>
     <p
@@ -73,9 +71,7 @@ const copiar = async () => {
         class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-teal-11"
       >
         <span class="i-lucide-check size-4 shrink-0" aria-hidden="true" />
-        {{
-          nomes ? t(`${NS}.COPIADO`, { nomes }) : t(`${NS}.COPIADO_GERAL`)
-        }}
+        {{ nomes ? t(`${NS}.COPIADO`, { nomes }) : t(`${NS}.COPIADO_GERAL`) }}
       </p>
       <p
         v-else-if="resultado === 'falhou'"

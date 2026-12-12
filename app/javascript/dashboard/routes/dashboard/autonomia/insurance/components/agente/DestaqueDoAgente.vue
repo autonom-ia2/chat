@@ -342,7 +342,10 @@ const agir = () => {
         data-destaque-criado
         class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-teal-11"
       >
-        <span class="i-lucide-circle-check size-4 shrink-0" aria-hidden="true" />
+        <span
+          class="i-lucide-circle-check size-4 shrink-0"
+          aria-hidden="true"
+        />
         {{ t('INSURANCE.AGENTE_CRIAR.CRIADO.NO_TOPO', { agente: nome }) }}
       </p>
       <p id="destaque-titulo" class="m-0 text-base font-semibold">

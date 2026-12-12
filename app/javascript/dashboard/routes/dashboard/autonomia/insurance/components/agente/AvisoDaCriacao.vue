@@ -17,8 +17,7 @@ const { jaExistia, acabouDeCriar } = useCriarOAgente();
 // Criado com um passo faltando: o "pronto" vai no cartão do topo, junto do passo (DestaqueDoAgente); aqui, só quando
 // não falta nada.
 const mostra = computed(
-  () =>
-    jaExistia.value || (acabouDeCriar.value && estado.value === 'cotando')
+  () => jaExistia.value || (acabouDeCriar.value && estado.value === 'cotando')
 );
 
 const aviso = ref(null);
