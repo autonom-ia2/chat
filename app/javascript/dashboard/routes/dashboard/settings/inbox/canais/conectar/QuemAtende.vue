@@ -30,6 +30,7 @@ const {
   comIa,
   caixa,
   oficial,
+  email,
   buscando,
   falhou,
   buscarCanais,
@@ -126,12 +127,17 @@ const avisoDoOficial = computed(() => {
 });
 const canal = computed(() => nomeEEndereco(caixa.value));
 
+// #3793 PR 5: no e-mail, os textos falam do e-mail, não do número.
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const te = chave => t(`CONECTAR_EMAIL.QUEM.${chave}`);
 const titulo = computed(() => {
-  if (soEu.value) return tk('TITULO_SO_EU');
-  return comIa.value ? tk('TITULO_IA') : tk('TITULO');
+  if (soEu.value) return email.value ? te('TITULO_SO_EU') : tk('TITULO_SO_EU');
+  if (comIa.value) return tk('TITULO_IA');
+  return email.value ? te('TITULO') : tk('TITULO');
 });
 const apoio = computed(() => {
   if (soEu.value) return tk('APOIO_SO_EU');
+  if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
 
@@ -174,7 +180,8 @@ const salvar = async () => {
     :passo="2"
     :titulo="titulo"
     :oficial="oficial"
-    :pendentes="conexao === 'conectado' ? [] : [1]"
+    :email="email"
+    :pendentes="email || conexao === 'conectado' ? [] : [1]"
   >
     <template #apoio>
       <p>{{ apoio }}</p>
@@ -196,8 +203,16 @@ const salvar = async () => {
       @submit.prevent="salvar"
     >
       <!-- Sem a lista de pessoas, o aviso da conexão sai: ele fala em escolher a equipe, e aqui não dá. -->
+      <!-- #3793 PR 5: o e-mail só chega aqui depois de entrar e conferir: está recebendo. -->
       <AvisoDaJornada
-        v-if="carga !== 'falhou' && oficial"
+        v-if="carga !== 'falhou' && email"
+        data-conexao="conectou"
+        tom="verde"
+        :titulo="te('CONECTOU.TITULO')"
+        :texto="te('CONECTOU.TEXTO')"
+      />
+      <AvisoDaJornada
+        v-else-if="carga !== 'falhou' && oficial"
         :data-conexao="avisoDoOficial.grupo"
         :tom="avisoDoOficial.tom"
         :icone="avisoDoOficial.icone || ''"

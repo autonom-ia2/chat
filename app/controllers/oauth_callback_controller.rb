@@ -66,6 +66,9 @@ class OauthCallbackController < ApplicationController
 
     if already_exists
       redirect_to app_email_inbox_settings_url(account_id: account.id, inbox_id: inbox.id)
+    elsif account.feature_enabled?('conectar_email_novo')
+      # #3793 (PR 5): a jornada nova segue para o passo 2, Quem atende, no desenho do WhatsApp (#3651).
+      redirect_to "/app/accounts/#{account.id}/settings/inboxes/new/#{inbox.id}/quem-atende"
     else
       redirect_to app_email_inbox_agents_url(account_id: account.id, inbox_id: inbox.id)
     end

@@ -52,6 +52,18 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
       expect(inbox.channel.imap_address).to eq 'outlook.office365.com'
     end
 
+    # #3793 (PR 5): com a jornada nova, a caixa criada segue para o passo 2, Quem atende.
+    it 'sends the new journey to the who-answers step' do
+      account.enable_features!('conectar_email_novo')
+      stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+        .with(body: token_body)
+        .to_return(status: 200, body: response_body_success.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      get microsoft_callback_url, params: { code: code, state: state }
+
+      expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new/#{account.inboxes.last.id}/quem-atende")
+    end
+
     it 'marks the mailbox calendar-enabled since calendar is part of the Microsoft consent' do
       stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
         .with(body: token_body)

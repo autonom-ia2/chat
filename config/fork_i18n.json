@@ -182,6 +182,9 @@
     },
     {
       "file": "canaisDeAtendimento.json"
+    },
+    {
+      "file": "conectarEmail.json"
     }
   ],
   "pacotes": {

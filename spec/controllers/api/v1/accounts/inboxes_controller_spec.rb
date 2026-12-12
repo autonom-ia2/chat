@@ -635,6 +635,64 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(response.body).to include('test@test.com')
       end
 
+      # #3793 (PR 5): o e-mail com a entrada e a saída é conferido antes de existir, e a falha diz o motivo.
+      context 'when the email arrives with the incoming server (new connect screen)' do
+        let(:email_params) do
+          { name: 'Contato', channel: { type: 'email', email: 'contato@loja.com.br', imap_enabled: true, imap_address: 'imap.loja.com.br',
+                                        imap_port: 993, imap_enable_ssl: true, imap_login: 'contato@loja.com.br', imap_password: 'senha',
+                                        imap_authentication: 'login' } }
+        end
+
+        it 'does not create the inbox and returns the reason when the server refuses the password' do
+          imap_connection = instance_double(Net::IMAP, disconnected?: false)
+          allow(Net::IMAP).to receive(:new).and_return(imap_connection)
+          allow(imap_connection).to receive(:login).and_raise(
+            Net::IMAP::NoResponseError.new(Net::IMAP::TaggedResponse.new('A1', 'NO', Net::IMAP::ResponseText.new(nil, 'denied'), 'NO'))
+          )
+          allow(imap_connection).to receive(:disconnect)
+
+          expect do
+            post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: email_params, as: :json
+          end.not_to change(Inbox, :count)
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['codigo']).to eq('entrada_senha')
+        end
+
+        it 'returns the server reason when the incoming server does not answer' do
+          allow(Net::IMAP).to receive(:new).and_raise(SocketError)
+
+          post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: email_params, as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['codigo']).to eq('entrada_servidor')
+        end
+
+        it 'creates the inbox when the server accepts the login' do
+          imap_connection = instance_double(Net::IMAP, disconnected?: false)
+          allow(Net::IMAP).to receive(:new).and_return(imap_connection)
+          allow(imap_connection).to receive(:login)
+          allow(imap_connection).to receive(:disconnect)
+
+          post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: email_params, as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(account.inboxes.last.channel.imap_address).to eq('imap.loja.com.br')
+        end
+      end
+
+      it 'says the email is already connected in another account' do
+        create(:channel_email, email: 'contato@loja.com.br', account: create(:account))
+
+        post "/api/v1/accounts/#{account.id}/inboxes",
+             headers: admin.create_new_auth_token,
+             params: { name: 'Contato', channel: { type: 'email', email: 'contato@loja.com.br' } },
+             as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['codigo']).to eq('email_ja_conectado')
+      end
+
       it 'creates an api inbox when administrator' do
         post "/api/v1/accounts/#{account.id}/inboxes",
              headers: admin.create_new_auth_token,

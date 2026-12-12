@@ -1,0 +1,477 @@
+<script setup>
+// #3793 PR 5 — o e-mail que entra com senha (Locaweb, Hostinger, UOL, Zoho, o servidor do próprio site). A pessoa só
+// digita a senha: os servidores vêm da descoberta e o servidor confere a entrada e a saída antes de criar o canal. Se
+// um endereço não responde, tenta o próximo. O que deu errado vira um texto próprio: a senha recusada, o acesso por apps
+// que falta ligar, o servidor que não respondeu, o envio recusado, o e-mail que já está em outra conta. Quem cuida da
+// tecnologia vê e muda os servidores em "Para quem cuida da tecnologia".
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useStore } from 'dashboard/composables/store';
+import WebChannel from 'dashboard/api/channel/webChannel';
+import Input from 'dashboard/components-next/input/Input.vue';
+import AvisoDaJornada from '../AvisoDaJornada.vue';
+import BotaoDaJornada from '../BotaoDaJornada.vue';
+import { ROTAS } from '../jornada';
+import AjudaDoEmail from './AjudaDoEmail.vue';
+import { useContextoDoEmail } from './contexto';
+import {
+  PAGINA_DA_SENHA_DE_APP,
+  caixaComSenha,
+  motivoQueExplica,
+  ondeLigarOAcesso,
+  resultadoDaDescoberta,
+  servidoresParaTentar,
+  tentaOProximo,
+} from './emailDaJornada';
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const store = useStore();
+const ctx = useContextoDoEmail();
+
+const descoberta = computed(() => ctx.descoberta.value || {});
+const resultado = computed(() => resultadoDaDescoberta(descoberta.value));
+const nome = computed(() => descoberta.value.nome || '');
+const avisos = computed(() => descoberta.value.avisos || []);
+
+const cabecalho = computed(() => {
+  const email = ctx.email.value;
+  if (resultado.value === 'senha_de_app')
+    return {
+      titulo: t('CONECTAR_EMAIL.SENHA_DE_APP.TITULO', { nome: nome.value }),
+      texto: t('CONECTAR_EMAIL.SENHA_DE_APP.TEXTO', {
+        nome: nome.value,
+        marca: ctx.marca.value,
+      }),
+    };
+  if (resultado.value === 'desconhecido')
+    return {
+      titulo: t('CONECTAR_EMAIL.SENHA.DESCONHECIDO.TITULO', { email }),
+      texto: t('CONECTAR_EMAIL.SENHA.DESCONHECIDO.APOIO'),
+    };
+  if (resultado.value === 'indisponivel')
+    return {
+      titulo: t('CONECTAR_EMAIL.SENHA.INDISPONIVEL.TITULO'),
+      texto: t('CONECTAR_EMAIL.SENHA.INDISPONIVEL.APOIO'),
+    };
+  if (nome.value)
+    return {
+      titulo: t('CONECTAR_EMAIL.SENHA.PROVEDOR', { nome: nome.value }),
+      texto: t('CONECTAR_EMAIL.SENHA.PROVEDOR_TEXTO'),
+    };
+  return {
+    titulo: t('CONECTAR_EMAIL.SENHA.SITE'),
+    texto: t('CONECTAR_EMAIL.SENHA.SITE_TEXTO'),
+  };
+});
+const paginaDaSenhaDeApp = computed(
+  () => PAGINA_DA_SENHA_DE_APP[descoberta.value.provedor] || ''
+);
+
+const senha = ref('');
+const mostrar = ref(false);
+const faltaSenha = ref(false);
+
+// Os servidores: os da descoberta (ou os mais comuns no domínio). O primeiro aparece para quem cuida da tecnologia
+// mudar; mudou, só ele é tentado.
+const tentativas = servidoresParaTentar(descoberta.value, ctx.email.value);
+const primeiro = tentativas[0];
+const tecnico = ref({
+  entrada: primeiro?.entrada.endereco || '',
+  portaDeEntrada: String(primeiro?.entrada.porta || 993),
+  saida: primeiro?.saida.endereco || '',
+  portaDeSaida: String(primeiro?.saida.porta || 465),
+});
+const abertoOTecnico = ref(false);
+const mudouOTecnico = () =>
+  !primeiro ||
+  tecnico.value.entrada.trim() !== primeiro.entrada.endereco ||
+  tecnico.value.saida.trim() !== primeiro.saida.endereco ||
+  Number(tecnico.value.portaDeEntrada) !== Number(primeiro.entrada.porta) ||
+  Number(tecnico.value.portaDeSaida) !== Number(primeiro.saida.porta);
+const servidorDoTecnico = () => ({
+  entrada: {
+    endereco: tecnico.value.entrada.trim(),
+    porta: Number(tecnico.value.portaDeEntrada),
+    seguranca:
+      Number(tecnico.value.portaDeEntrada) === 143 ? 'starttls' : 'ssl',
+    login: primeiro?.entrada.login || 'email',
+  },
+  saida: {
+    endereco: tecnico.value.saida.trim(),
+    porta: Number(tecnico.value.portaDeSaida),
+    seguranca: Number(tecnico.value.portaDeSaida) === 465 ? 'ssl' : 'starttls',
+    login: primeiro?.saida.login || 'email',
+  },
+});
+
+const conectando = ref(false);
+// O motivo do servidor (EmailConexao::FalhaNoTeste) que explica a falha, ou ''.
+const motivo = ref('');
+const conectar = async () => {
+  if (conectando.value) return;
+  faltaSenha.value = !senha.value;
+  if (faltaSenha.value) return;
+  conectando.value = true;
+  motivo.value = '';
+  const servidores = mudouOTecnico() ? [servidorDoTecnico()] : tentativas;
+  const codigos = [];
+  /* eslint-disable no-await-in-loop, no-restricted-syntax -- um servidor por vez: o próximo só se o anterior não respondeu */
+  for (const servidor of servidores) {
+    try {
+      const { data } = await WebChannel.create(
+        caixaComSenha({ email: ctx.email.value, senha: senha.value, servidor })
+      );
+      store.commit('inboxes/ADD_INBOXES', data);
+      router.push({
+        name: ROTAS.QUEM,
+        params: { accountId: route.params.accountId, inbox_id: data.id },
+      });
+      return;
+    } catch (error) {
+      const codigo = error?.response?.data?.codigo || 'entrada_falhou';
+      codigos.push(codigo);
+      if (!tentaOProximo(codigo)) break;
+    }
+  }
+  /* eslint-enable no-await-in-loop, no-restricted-syntax */
+  motivo.value = motivoQueExplica(codigos);
+  if (['entrada_servidor', 'saida_servidor'].includes(motivo.value))
+    abertoOTecnico.value = true;
+  conectando.value = false;
+};
+
+// O texto de cada motivo.
+const senhaRecusada = computed(() =>
+  ['entrada_senha', 'saida_senha'].includes(motivo.value)
+);
+const kinghost = computed(
+  () =>
+    motivo.value.startsWith('saida') &&
+    avisos.value.includes('smtp_internacional')
+);
+const ondeLigar = computed(() => {
+  const qual = ondeLigarOAcesso(descoberta.value.provedor);
+  return qual ? t(`CONECTAR_EMAIL.ERRO_SENHA.ONDE_LIGAR.${qual}`) : '';
+});
+const erroParaAjuda = computed(() => motivo.value);
+</script>
+
+<template>
+  <div data-conectar-com-senha class="flex flex-col gap-5">
+    <div class="flex items-start gap-4">
+      <span
+        class="grid shrink-0 place-items-center size-12 rounded-2xl bg-n-alpha-2"
+        aria-hidden="true"
+      >
+        <span class="i-lucide-mail size-6 text-n-slate-12" />
+      </span>
+      <div class="flex flex-col min-w-0 gap-0.5">
+        <p class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+          {{ cabecalho.titulo }}
+        </p>
+        <p class="m-0 text-base leading-relaxed text-n-slate-11">
+          {{ cabecalho.texto }}
+        </p>
+      </div>
+    </div>
+
+    <ol
+      v-if="resultado === 'senha_de_app'"
+      class="flex flex-col gap-3 p-0 m-0 list-none"
+      data-senha-de-app
+    >
+      <li class="flex gap-3 text-base text-n-slate-12">
+        <span
+          class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-alpha-2"
+          aria-hidden="true"
+        >
+          {{ 1 }}
+        </span>
+        <span class="flex flex-col items-start gap-2 pt-0.5">
+          {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_A', { nome }) }}
+          <a
+            v-if="paginaDaSenhaDeApp"
+            :href="paginaDaSenhaDeApp"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          >
+            {{ $t('CONECTAR_EMAIL.SENHA_DE_APP.ABRIR', { nome }) }}
+            <span class="i-lucide-external-link size-4" aria-hidden="true" />
+          </a>
+        </span>
+      </li>
+      <li class="flex gap-3 text-base text-n-slate-12">
+        <span
+          class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-alpha-2"
+          aria-hidden="true"
+        >
+          {{ 2 }}
+        </span>
+        <span class="pt-0.5">{{
+          $t('CONECTAR_EMAIL.SENHA_DE_APP.PASSO_B', { app: ctx.app.value })
+        }}</span>
+      </li>
+    </ol>
+
+    <form novalidate class="flex flex-col gap-4" @submit.prevent="conectar">
+      <div class="flex items-end gap-2">
+        <Input
+          v-model="senha"
+          data-campo="senha"
+          class="flex-1"
+          :type="mostrar ? 'text' : 'password'"
+          custom-input-class="!h-12 !text-base"
+          wrap-message
+          :label="
+            resultado === 'senha_de_app'
+              ? $t('CONECTAR_EMAIL.SENHA_DE_APP.CAMPO')
+              : $t('CONECTAR_EMAIL.SENHA.CAMPO')
+          "
+          :message="
+            faltaSenha
+              ? $t('CONECTAR_EMAIL.SENHA.FALTA_SENHA')
+              : nome
+                ? $t('CONECTAR_EMAIL.SENHA.DICA_PROVEDOR', { nome })
+                : $t('CONECTAR_EMAIL.SENHA.DICA')
+          "
+          :message-type="faltaSenha ? 'error' : 'info'"
+          @update:model-value="faltaSenha = false"
+        />
+      </div>
+      <button
+        type="button"
+        data-mostrar-senha
+        :aria-pressed="mostrar"
+        class="inline-flex items-center self-start gap-1.5 px-1 -mt-2 text-sm font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="mostrar = !mostrar"
+      >
+        <span
+          class="size-4"
+          :class="mostrar ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+          aria-hidden="true"
+        />
+        {{
+          mostrar
+            ? $t('CONECTAR_EMAIL.SENHA.ESCONDER')
+            : $t('CONECTAR_EMAIL.SENHA.MOSTRAR')
+        }}
+      </button>
+
+      <AvisoDaJornada
+        v-if="motivo === 'email_ja_conectado'"
+        data-motivo="email_ja_conectado"
+        alerta
+        tom="rubi"
+        :titulo="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.TEXTO')"
+      >
+        <template #acoes>
+          <AjudaDoEmail
+            principal
+            motivo="EM_OUTRA_CONTA"
+            :email="ctx.email.value"
+            :rotulo="$t('CONECTAR_EMAIL.EM_OUTRA_CONTA.BOTAO')"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="kinghost"
+        data-motivo="kinghost"
+        alerta
+        :titulo="$t('CONECTAR_EMAIL.ERRO_SENHA.KINGHOST.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.KINGHOST.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            tipo="submit"
+            icone="i-lucide-refresh-cw"
+            :carregando="conectando"
+            :rotulo="$t('CONECTAR_EMAIL.ERRO_SENHA.TENTAR')"
+          />
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="senhaRecusada"
+        :data-motivo="motivo"
+        alerta
+        tom="rubi"
+        icone="i-lucide-key-round"
+        :titulo="
+          nome
+            ? $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU', { nome })
+            : $t('CONECTAR_EMAIL.ERRO_SENHA.RECUSOU_SEM_NOME')
+        "
+      >
+        <ul
+          class="flex flex-col gap-1.5 p-0 m-0 list-none text-base text-n-slate-12"
+        >
+          <li class="flex gap-2">
+            <span
+              class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
+              aria-hidden="true"
+            /><span>{{ $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_SENHA') }}</span>
+          </li>
+          <li class="flex gap-2">
+            <span
+              class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
+              aria-hidden="true"
+            /><span>{{ $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_TROCAR') }}</span>
+          </li>
+          <li v-if="ondeLigar" class="flex gap-2" data-ligar-acesso>
+            <span
+              class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
+              aria-hidden="true"
+            /><span>{{
+              $t('CONECTAR_EMAIL.ERRO_SENHA.LIGAR_ACESSO', { onde: ondeLigar })
+            }}</span>
+          </li>
+        </ul>
+        <template #acoes>
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="motivo === 'entrada_servidor'"
+        data-motivo="entrada_servidor"
+        alerta
+        :titulo="$t('CONECTAR_EMAIL.ERRO_SENHA.SERVIDOR.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.SERVIDOR.TEXTO')"
+      >
+        <template #acoes>
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="motivo === 'saida_servidor' || motivo === 'saida_recusou'"
+        :data-motivo="motivo"
+        alerta
+        :titulo="$t('CONECTAR_EMAIL.ERRO_SENHA.SAIDA.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.SAIDA.TEXTO')"
+      >
+        <template #acoes>
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="motivo"
+        :data-motivo="motivo"
+        alerta
+        :titulo="$t('CONECTAR_EMAIL.ERRO_SENHA.FALHOU.TITULO')"
+        :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.FALHOU.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            tipo="submit"
+            icone="i-lucide-refresh-cw"
+            :carregando="conectando"
+            :rotulo="$t('CONECTAR_EMAIL.ERRO_SENHA.TENTAR')"
+          />
+          <AjudaDoEmail
+            motivo="SENHA"
+            :email="ctx.email.value"
+            :erro="erroParaAjuda"
+          />
+        </template>
+      </AvisoDaJornada>
+
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <BotaoDaJornada
+          data-conectar
+          tipo="submit"
+          seta
+          :carregando="conectando"
+          :rotulo="$t('CONECTAR_EMAIL.SENHA.CONECTAR')"
+        />
+        <p
+          v-if="conectando"
+          role="status"
+          class="m-0 text-base text-n-slate-11 sm:ms-2"
+        >
+          {{ $t('CONECTAR_EMAIL.SENHA.CONECTANDO') }}
+        </p>
+      </div>
+
+      <details
+        data-tecnico
+        :open="abertoOTecnico"
+        class="rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak group"
+        @toggle="abertoOTecnico = $event.target.open"
+      >
+        <summary
+          class="flex items-center gap-2 px-4 text-base font-semibold list-none cursor-pointer min-h-12 text-n-slate-12 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+        >
+          <span
+            class="transition i-lucide-chevron-right size-4 group-open:rotate-90 rtl:rotate-180"
+            aria-hidden="true"
+          />
+          {{ $t('CONECTAR_EMAIL.SENHA.TECNICO.TITULO') }}
+        </summary>
+        <div class="flex flex-col gap-4 px-4 pb-4">
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ $t('CONECTAR_EMAIL.SENHA.TECNICO.APOIO') }}
+          </p>
+          <fieldset
+            class="grid grid-cols-1 gap-3 p-0 m-0 border-0 sm:grid-cols-[1fr_8rem]"
+          >
+            <legend class="mb-2 text-sm font-semibold text-n-slate-12">
+              {{ $t('CONECTAR_EMAIL.SENHA.TECNICO.ENTRADA') }}
+            </legend>
+            <Input
+              v-model="tecnico.entrada"
+              data-campo="imap"
+              :label="$t('CONECTAR_EMAIL.SENHA.TECNICO.SERVIDOR')"
+            />
+            <Input
+              v-model="tecnico.portaDeEntrada"
+              data-campo="imap-porta"
+              type="number"
+              :label="$t('CONECTAR_EMAIL.SENHA.TECNICO.PORTA')"
+            />
+          </fieldset>
+          <fieldset
+            class="grid grid-cols-1 gap-3 p-0 m-0 border-0 sm:grid-cols-[1fr_8rem]"
+          >
+            <legend class="mb-2 text-sm font-semibold text-n-slate-12">
+              {{ $t('CONECTAR_EMAIL.SENHA.TECNICO.SAIDA') }}
+            </legend>
+            <Input
+              v-model="tecnico.saida"
+              data-campo="smtp"
+              :label="$t('CONECTAR_EMAIL.SENHA.TECNICO.SERVIDOR')"
+            />
+            <Input
+              v-model="tecnico.portaDeSaida"
+              data-campo="smtp-porta"
+              type="number"
+              :label="$t('CONECTAR_EMAIL.SENHA.TECNICO.PORTA')"
+            />
+          </fieldset>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{ $t('CONECTAR_EMAIL.SENHA.TECNICO.LOGIN') }}
+          </p>
+        </div>
+      </details>
+    </form>
+  </div>
+</template>

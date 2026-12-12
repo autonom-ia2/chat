@@ -9,6 +9,8 @@ import { INBOX_TYPES } from 'dashboard/helper/inbox';
 
 export const FLAG_DO_CELULAR = FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO;
 export const FLAG_DO_OFICIAL = FEATURE_FLAGS.CONECTAR_WHATSAPP_OFICIAL_NOVO;
+// #3793 PR 5: o e-mail entra na mesma jornada, com a flag dele.
+export const FLAG_DO_EMAIL = FEATURE_FLAGS.CONECTAR_EMAIL_NOVO;
 
 export const ROTAS = {
   CONECTAR: 'settings_inboxes_conectar',
@@ -21,11 +23,13 @@ const DA_JORNADA = Object.values(ROTAS);
 const FLAG_DO_FORMULARIO = {
   whatsapp_api: FLAG_DO_CELULAR,
   whatsapp: FLAG_DO_OFICIAL,
+  email: FLAG_DO_EMAIL,
 };
 
-// As flags que abrem a jornada nesta rota: Quem atende e Pronto são dos dois WhatsApp.
+// As flags que abrem a jornada nesta rota: Quem atende e Pronto são dos dois WhatsApp e do e-mail.
 const flagsDaRota = rota => {
-  if (DA_JORNADA.includes(rota.name)) return [FLAG_DO_CELULAR, FLAG_DO_OFICIAL];
+  if (DA_JORNADA.includes(rota.name))
+    return [FLAG_DO_CELULAR, FLAG_DO_OFICIAL, FLAG_DO_EMAIL];
   const doFormulario =
     rota.name === 'settings_inboxes_page_channel' &&
     FLAG_DO_FORMULARIO[rota.params?.sub_page];
@@ -37,6 +41,9 @@ export const ehRotaDaJornada = rota => flagsDaRota(rota).length > 0;
 // `ligada` diz se a flag está ligada na conta.
 export const jornadaLigadaNaRota = (rota, ligada) =>
   flagsDaRota(rota).some(ligada);
+
+// #3793 PR 5: o canal de e-mail.
+export const ehEmail = caixa => caixa?.channel_type === INBOX_TYPES.EMAIL;
 
 // O WhatsApp oficial: o da Meta (pelo Facebook ou com os dados à mão) e o da Twilio.
 export const ehDoOficial = caixa =>

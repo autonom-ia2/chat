@@ -1,0 +1,215 @@
+<script setup>
+// #3793 PR 5 — a volta do login do Google ou da Microsoft sem o e-mail conectado. Cada motivo tem o seu texto e o
+// caminho até o resultado: entrar de novo (quase sempre), a caixinha que faltou marcar, a conta certa, a aprovação do
+// administrador, ou a equipe da plataforma quando só ela resolve (o e-mail que já atende em outra conta). Quem voltou
+// pelo "voltar" do navegador vê "você voltou sem terminar" e, se o Google ou a Microsoft mostrou uma página de erro,
+// toca no código que viu e cai no conserto dele.
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import AvisoDaJornada from '../AvisoDaJornada.vue';
+import BotaoDaJornada from '../BotaoDaJornada.vue';
+import AjudaDoEmail from './AjudaDoEmail.vue';
+import BotaoDeEntrar from './BotaoDeEntrar.vue';
+import { useContextoDoEmail } from './contexto';
+import { errosDaPaginaDoProvedor } from './emailDaJornada';
+
+const props = defineProps({
+  voltou: { type: Boolean, default: false },
+  motivo: { type: String, default: 'falhou' },
+  erro: { type: String, default: '' },
+});
+
+const { t } = useI18n();
+const route = useRoute();
+const ctx = useContextoDoEmail();
+const microsoft = computed(() => ctx.provedor.value === 'microsoft');
+const valores = computed(() => ({
+  email: ctx.email.value,
+  marca: ctx.marca.value,
+  app: ctx.app.value,
+  quem: ctx.quemAdministra.value,
+}));
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tl = chave => t(`CONECTAR_EMAIL.${chave}`, valores.value);
+
+const CHAVES = {
+  cancelado: 'LOGIN.CANCELADO',
+  faltou_permissao: 'LOGIN.FALTOU_PERMISSAO',
+  outra_conta: 'LOGIN.OUTRA_CONTA',
+  expirou: 'LOGIN.EXPIROU',
+  so_admin: 'LOGIN.SO_ADMIN',
+  segredo_vencido: 'LOGIN.SEGREDO_VENCIDO',
+  recusou_aprovacao: 'LOGIN.RECUSOU_APROVACAO',
+  em_outra_conta: 'EM_OUTRA_CONTA',
+  falhou: 'LOGIN.FALHOU',
+};
+const chave = computed(() => CHAVES[props.motivo] || CHAVES.falhou);
+const titulo = computed(() => tl(`${chave.value}.TITULO`));
+const texto = computed(() => {
+  if (props.motivo === 'cancelado')
+    return tl(
+      `LOGIN.CANCELADO.${microsoft.value ? 'TEXTO_MICROSOFT' : 'TEXTO_GOOGLE'}`
+    );
+  return tl(`${chave.value}.TEXTO`);
+});
+// Entrar de novo resolve: a pessoa só precisa ir até o fim (ou marcar a caixinha, ou escolher a conta certa).
+const entrarDeNovo = computed(() =>
+  [
+    'cancelado',
+    'faltou_permissao',
+    'outra_conta',
+    'expirou',
+    'falhou',
+  ].includes(props.motivo)
+);
+const tom = computed(() =>
+  ['em_outra_conta', 'so_admin'].includes(props.motivo) ? 'rubi' : 'ambar'
+);
+
+const caixa = computed(() => Number(route.query.caixa) || null);
+const caminhoDaCaixa = computed(() =>
+  caixa.value
+    ? {
+        name: 'settings_inbox_show',
+        params: { accountId: route.params.accountId, inboxId: caixa.value },
+      }
+    : {
+        name: 'settings_inbox_list',
+        params: { accountId: route.params.accountId },
+      }
+);
+
+// As páginas de erro do Google e da Microsoft (o código que a pessoa viu lá).
+const errosDaPagina = computed(() =>
+  errosDaPaginaDoProvedor(ctx.provedor.value, ctx.gmailPessoal.value)
+);
+const irParaOErro = tela => ctx.ir(tela === 'aprovar' ? 'm4' : tela);
+const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
+</script>
+
+<template>
+  <section
+    data-erro-do-login
+    :data-motivo="voltou ? 'voltou' : motivo"
+    class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
+  >
+    <template v-if="voltou">
+      <AvisoDaJornada
+        alerta
+        tom="azul"
+        icone="i-lucide-undo-2"
+        :titulo="tl('VOLTOU.AVISO')"
+        :texto="tl('VOLTOU.AVISO_TEXTO')"
+      />
+      <BotaoDeEntrar :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
+      <div
+        class="flex flex-col gap-3 pt-4 border-t border-n-weak"
+        data-erros-da-pagina
+      >
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tl(`VOLTOU.ERRO_NA_PAGINA_${lado}`) }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tl(`VOLTOU.DICA_${lado}`) }}
+        </p>
+        <ul class="grid grid-cols-1 gap-2 p-0 m-0 list-none sm:grid-cols-2">
+          <li v-for="item in errosDaPagina" :key="item.codigo">
+            <button
+              type="button"
+              :data-codigo="item.codigo"
+              class="flex flex-col items-start w-full gap-0.5 px-4 py-3 text-start transition min-h-14 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+              @click="irParaOErro(item.tela)"
+            >
+              <code class="font-mono text-sm text-n-slate-11">{{
+                item.codigo
+              }}</code>
+              <span class="text-base font-semibold text-n-slate-12">{{
+                tl(`VOLTOU.ERROS.${item.codigo}`)
+              }}</span>
+            </button>
+          </li>
+        </ul>
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <span class="text-base text-n-slate-11">{{
+            tl('VOLTOU.OUTRA_COISA')
+          }}</span>
+          <AjudaDoEmail
+            discreto
+            motivo="LOGIN"
+            :email="ctx.email.value"
+            :passo="tl('VOLTOU.TITULO')"
+          />
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <AvisoDaJornada alerta :tom="tom" :titulo="titulo" :texto="texto">
+        <div
+          v-if="motivo === 'faltou_permissao'"
+          data-caixinha
+          class="flex items-start gap-3 p-3 rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-weak"
+        >
+          <span
+            class="grid shrink-0 rounded place-items-center size-5 bg-n-blue-9 mt-0.5"
+            aria-hidden="true"
+          >
+            <span class="text-white i-lucide-check size-4" />
+          </span>
+          <span class="flex-1 text-base text-n-slate-12">{{
+            tl('LOGIN.FALTOU_PERMISSAO.CAIXINHA')
+          }}</span>
+          <span
+            class="px-2 py-0.5 text-xs font-semibold uppercase rounded-full bg-n-amber-4 text-n-amber-11"
+          >
+            {{ tl('LOGIN.FALTOU_PERMISSAO.MARQUE') }}
+          </span>
+        </div>
+        <p
+          v-if="motivo === 'faltou_permissao'"
+          class="m-0 text-base text-n-slate-11"
+        >
+          {{ tl('LOGIN.FALTOU_PERMISSAO.CALMO') }}
+        </p>
+      </AvisoDaJornada>
+
+      <BotaoDeEntrar v-if="entrarDeNovo" :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
+      <div v-else-if="motivo === 'so_admin'" class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          secundario
+          seta
+          :para="caminhoDaCaixa"
+          :rotulo="tl('LOGIN.SO_ADMIN.VER')"
+        />
+      </div>
+      <div
+        v-else-if="motivo === 'segredo_vencido'"
+        class="flex flex-col sm:flex-row"
+      >
+        <BotaoDaJornada
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="tl('M3.TITULO')"
+          @click="ctx.ir('m3')"
+        />
+      </div>
+      <div
+        v-else-if="motivo === 'recusou_aprovacao'"
+        class="flex flex-col sm:flex-row"
+      >
+        <BotaoDaJornada seta :rotulo="tl('M4.ABRIR')" @click="ctx.ir('m4')" />
+      </div>
+
+      <AjudaDoEmail
+        :principal="motivo === 'em_outra_conta'"
+        :discreto="motivo !== 'em_outra_conta'"
+        :motivo="motivo === 'em_outra_conta' ? 'EM_OUTRA_CONTA' : 'LOGIN'"
+        :rotulo="motivo === 'em_outra_conta' ? tl('EM_OUTRA_CONTA.BOTAO') : ''"
+        :email="ctx.email.value"
+        :passo="titulo"
+        :erro="erro"
+      />
+    </template>
+  </section>
+</template>
