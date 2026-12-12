@@ -2,7 +2,7 @@
 # que chegou, como itens da conversa da Realtime (`conversation.item.create`).
 #
 # A leitura já guardada no anexo vem primeiro, para nada ser pago duas vezes: a transcrição do áudio, a descrição da
-# imagem e o texto do PDF (as chaves do leitor de mídia, LinhaDoTempo::LEITURA). Sem ela, o mesmo leitor do agente de
+# imagem e o texto do PDF (as chaves do leitor de mídia, LinhaDoTempo::Escritas::LEITURA). Sem ela, o mesmo leitor do agente de
 # texto (Operate::MessageMedia): o áudio é transcrito e a transcrição fica no anexo (o texto, depois, não paga de novo);
 # o PDF é lido pela camada de texto, sem IA. A imagem sem descrição vai crua para a Realtime (`input_image`), com os
 # limites do MessageMedia (tipo, tamanho e quantas por mensagem).
@@ -25,7 +25,7 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
   CORTADO = ' [o resto da mensagem ficou de fora: se precisar, peça ao cliente o ponto principal]'.freeze
   # A descrição de uma imagem levou 1,9 s na prova de 11/12/2026.
   ESPERA_DA_DESCRICAO = 5.seconds
-  LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
+  LEITURA = Autonomia::Agents::LinhaDoTempo::Escritas::LEITURA
   DOCUMENTO = Autonomia::Agents::Voz::DocumentoNaLigacao
   # O que se abre na chegada (#3711): no singular e no plural, como a voz diz ao cliente.
   A_ABRIR = { 'image' => ['uma foto', 'fotos'], 'file' => ['um arquivo', 'arquivos'], 'audio' => ['um áudio', 'áudios'] }.freeze
