@@ -459,8 +459,9 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         expect(publicas).to be_empty
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta(I18n.t('autonomia.voz.depois_da_ligacao.pedido_da_ligacao',
-                                                               locale: account.locale), 'ferramenta_sem_retorno')))
+          .with(hash_including(nota: I18n.with_locale(account.locale) do
+            I18n.t('autonomia.voz.depois_da_ligacao.pedido_sem_retorno', agente: bia.name)
+          end))
       end
     end
 

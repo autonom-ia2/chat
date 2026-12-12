@@ -192,6 +192,21 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
     expect(ligacao).to have_received(:guardar_tardios).with([{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }])
   end
 
+  it 'a resposta atrasada de outro pedido abandonado não tira o que falhou antes' do
+    do_live('session.delegation.created')
+    do_backend('response.failed', 'response' => { 'error' => { 'code' => 'server_error' } })
+    ponte.agora = 30
+    do_live('session.delegation.created')
+    ponte.agora = 30 + described_class::PRAZO + 1
+    uma_volta_do_vigia_da_espera
+    do_backend('response.completed', 'response' => { 'usage' => {} })
+
+    fim_da_ligacao
+
+    expect(orientacoes).to eq([described_class::NAO_RESPONDEU] * 2)
+    expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+  end
+
   it 'a configuração recusada antes de qualquer delegação: nada é dito fora de hora, e a primeira delegação não espera' do
     do_live('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid schema' })
 

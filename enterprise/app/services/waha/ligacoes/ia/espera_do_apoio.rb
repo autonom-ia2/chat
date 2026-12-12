@@ -25,6 +25,9 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
                   'não tente ver de novo: diga, com outras palavras, que vai junto na mensagem. ' \
                   "#{Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::SEM_JARGAO}".freeze
 
+  # Um pedido de que a agente desistiu, com o que fica para depois da ligação.
+  Abandonado = Struct.new(:tardios, :pode_voltar, keyword_init: true)
+
   # A espera do backend, com o que o vigia da espera usa de uma ferramenta pendente. `nas_ferramentas`: o backend pediu
   # ferramentas e espera as saídas; a espera é delas (EsperaDaFerramenta) até a Ponte devolver todas.
   # `escritas`: as ferramentas que escrevem (Bound#escreve?, a emissão) que o backend rodou nesta espera.
@@ -48,7 +51,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # configuração do backend já recusada, ele não vai responder: a agente diz a verdade na hora.
   def delegou
     @espera_do_apoio ||= Espera.comecar(relogio)
-    desistir_do_apoio if @apoio_recusado
+    desistir_do_apoio(pode_voltar: false) if @apoio_recusado
   end
 
   # O backend pediu ferramentas: enquanto elas rodam, a espera é delas.
@@ -71,9 +74,15 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # que a agente desistiu (o backend lento): foi atendido na ligação, e o turno de depois não refaz. Com outra aberta, é a
   # resposta dela, e o pedido abandonado continua para depois.
   def apoio_voltou
-    @apoio_nao_feito = false if @espera_do_apoio.nil?
-    @apoio_incertas = [] if @espera_do_apoio.nil?
+    tirar_o_atrasado if @espera_do_apoio.nil?
     @espera_do_apoio = nil
+  end
+
+  # A resposta atrasada é do último pedido abandonado por prazo (o backend responde um de cada vez); o que falhou não
+  # volta mais, e os outros abandonados continuam.
+  def tirar_o_atrasado
+    indice = abandonados.rindex(&:pode_voltar)
+    abandonados.delete_at(indice) if indice
   end
 
   # O backend falhou, ou a configuração dele foi recusada (`:recusada`). Só desiste de uma espera que existe (a falha
@@ -81,11 +90,12 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   def apoio_falhou(motivo = nil)
     Rails.logger.warn("[voz] backend das ferramentas falhou call=#{@call_id} motivo=#{motivo || 'resposta'}")
     @apoio_recusado = true if motivo == :recusada
-    desistir_do_apoio if @espera_do_apoio
+    desistir_do_apoio(pode_voltar: false) if @espera_do_apoio
   end
 
-  def desistir_do_apoio
-    abandonar(@espera_do_apoio)
+  # `pode_voltar`: abandonado por prazo, o backend ainda pode responder (tirar_o_atrasado).
+  def desistir_do_apoio(pode_voltar:)
+    abandonados << Abandonado.new(tardios: tardios_de(@espera_do_apoio), pode_voltar: pode_voltar)
     @espera_do_apoio = nil
     @ultima_atividade = relogio
     para_a_voz { |voz| voz.orientar(NAO_RESPONDEU) }
@@ -100,29 +110,28 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   def lembrar_a_espera
     if esperando_o_apoio? && relogio - @espera_do_apoio.desde > PRAZO && !linha_ocupada?
       Rails.logger.warn("[voz] backend das ferramentas sem resposta call=#{@call_id} prazo=#{PRAZO}")
-      desistir_do_apoio
+      desistir_do_apoio(pode_voltar: true)
     end
     super
   end
 
-  # O pedido abandonado. Com uma ferramenta que escreve já rodada, ele pode ter entrado: fica "incerta" (a equipe confere,
-  # nada roda de novo). Sem ela, fica para o turno de depois fazer por escrito.
-  def abandonar(espera)
-    return @apoio_nao_feito = true if espera.nil? || espera.escritas.empty?
-
-    (@apoio_incertas ||= []).concat(espera.escritas)
+  def abandonados
+    @abandonados ||= []
   end
 
-  # No fim da ligação, o que a agente prometeu por escrito e não entregou: desistiu do backend, ou a espera passou da
+  # O pedido abandonado. Com uma ferramenta que escreve já rodada, ele pode ter entrado: fica "incerta" (a equipe confere,
+  # nada roda de novo). Sem ela, fica para o turno de depois fazer por escrito.
+  def tardios_de(espera)
+    return [NAO_FEITA] if espera.nil? || espera.escritas.empty?
+
+    espera.escritas.map { |nome| { 'ferramenta' => nome, 'estado' => 'incerta' } }
+  end
+
+  # No fim da ligação, o que a agente prometeu por escrito e não entregou: os pedidos abandonados, e a espera que passou da
   # janela (a fala da janela diz que chega por escrito). A espera curta que a ligação cortou (a despedida delegada, o
   # cliente que desligou logo) não vira pedido.
   def tardios_do_apoio
-    incertas = Array(@apoio_incertas)
-    nao_feito = @apoio_nao_feito
-    if esperando_o_apoio? && @espera_do_apoio.janela_avisada
-      incertas += @espera_do_apoio.escritas
-      nao_feito ||= @espera_do_apoio.escritas.empty?
-    end
-    incertas.uniq.map { |nome| { 'ferramenta' => nome, 'estado' => 'incerta' } } + (nao_feito ? [NAO_FEITA] : [])
+    aberta = esperando_o_apoio? && @espera_do_apoio.janela_avisada ? tardios_de(@espera_do_apoio) : []
+    (abandonados.flat_map(&:tardios) + aberta).uniq
   end
 end
