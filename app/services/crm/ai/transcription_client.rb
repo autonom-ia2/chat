@@ -42,11 +42,13 @@ module Crm
       end
 
       # O texto em trechos, com o tempo de cada um (verbose_json), de um arquivo local. A ligação gravada (#3508) usa os
-      # tempos para pôr as falas dos dois lados em ordem. Sem log de conteúdo, como o `transcribe`.
+      # tempos para pôr as falas dos dois lados em ordem. Vem também o tempo de cada palavra (mesmo preço): o começo do
+      # trecho do whisper-1 sai em 0 mesmo com silêncio antes, o da primeira palavra não. Sem log de conteúdo.
       def transcribe_segments(path)
         File.open(path, 'rb') do |file|
           client.audio.transcribe(
-            parameters: { model: SEGMENTS_MODEL, file: file, temperature: 0.0, language: 'pt', response_format: 'verbose_json' }
+            parameters: { model: SEGMENTS_MODEL, file: file, temperature: 0.0, language: 'pt', response_format: 'verbose_json',
+                          timestamp_granularities: %w[word segment] }
           )
         end
       end
