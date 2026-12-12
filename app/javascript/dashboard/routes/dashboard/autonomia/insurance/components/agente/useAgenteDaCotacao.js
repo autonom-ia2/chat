@@ -3,6 +3,7 @@ import { createSharedComposable } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import { problemasDoAgente, situacaoDaConexao } from './situacaoDoAgente';
+import { paradoPeloPlano } from '../plano/usePlanoDaCotacao';
 
 // #3704 — o Agente de Cotação da conta, lido uma vez e dividido entre o topo da página (TopoDoAgente) e o corpo da aba
 // (CorpoDoAgente), que ficam em lugares diferentes: o topo vem antes das abas.
@@ -120,6 +121,7 @@ function useAgente() {
           agente: agente.value,
           produtos: produtos.value,
           conexao: situacaoConexao.value,
+          paradoPeloPlano: paradoPeloPlano.value,
         })
       : []
   );

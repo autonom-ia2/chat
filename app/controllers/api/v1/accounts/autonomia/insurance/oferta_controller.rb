@@ -1,0 +1,40 @@
+# #3719 PR 3c — a oferta do Agente de Cotação (decisões 2, 3 e 6).
+#
+#   GET  .../insurance/oferta         -> { payload: { dias_gratis, preco_mensal_centavos, moeda } }, o preço da instalação
+#   POST .../insurance/oferta/comecar -> { payload: { pagina: true } }
+# "Quero testar grátis" grava o plano da conta com o preço e os dias de agora (origem `oferta`). Os dias grátis contam a
+# partir de quando a conta criar o agente (decisão 3); se ela já tem um, de agora.
+# Só o administrador da conta (403 somente_administrador): começar é plano com a Hub2You, que não vira chave de função.
+# Sem a oferta para esta conta: 404. Tocar de novo (a conta já tem o plano): responde como a primeira vez.
+#
+# Fica fora do `Insurance::BaseController`: ele exige a página aberta, e quem vê a oferta ainda não a tem.
+class Api::V1::Accounts::Autonomia::Insurance::OfertaController < Api::V1::Accounts::BaseController
+  include ::Autonomia::RespostasDoPlano
+
+  AGENTE = ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+
+  before_action -> { check_module_permission!('insurance') }
+  before_action :somente_administrador
+  before_action :exigir_oferta
+
+  def show
+    preco = ::Autonomia::PrecosDosAgentes.de(AGENTE)
+    render json: { payload: { dias_gratis: preco.dias_gratis, preco_mensal_centavos: preco.preco_mensal_centavos,
+                              moeda: preco.moeda } }
+  end
+
+  def comecar
+    ja_tem_agente = ::Autonomia::Agents::Contratados::Gratis.inicio(Current.account, AGENTE).present?
+    ::Autonomia::PlanosDeAgente.comecar!(account: Current.account, agente: AGENTE, origem: 'oferta',
+                                         gratis_desde: (Time.current if ja_tem_agente))
+    render json: { payload: { pagina: config.pagina?(Current.account) } }
+  end
+
+  private
+
+  def config = ::Autonomia::Insurance::Config
+
+  def exigir_oferta
+    raise ActiveRecord::RecordNotFound unless config.oferta?(Current.account) || config.plano(Current.account)
+  end
+end

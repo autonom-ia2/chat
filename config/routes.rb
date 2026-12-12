@@ -903,6 +903,15 @@ Rails.application.routes.draw do
               # O Agente de Cotação da conta. `show` responde se já existe (a tela decide entre
               # criar e abrir); `create` o monta pronto, com o especialista e as instruções.
               resource :quote_agent, only: [:show, :create, :update], controller: :quote_agent
+              # #3719 PR 3c: a cobrança do Agente de Cotação (faixa, aceite e parada) e o "Quero testar grátis" da oferta.
+              resource :plano, only: [:show], controller: :plano do
+                post :aceitar
+                post :parar
+                get :historico
+              end
+              resource :oferta, only: [:show], controller: :oferta do
+                post :comecar
+              end
               # A MEDIDA (entrega 7): quantas cotações e quantas SEGURADORAS foram acionadas no
               # período. Leitura, nunca freio — quem decide volume é a corretora que paga.
               resource :measurement, only: [:show], controller: :measurement

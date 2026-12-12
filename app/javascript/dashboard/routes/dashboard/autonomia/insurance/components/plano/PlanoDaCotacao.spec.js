@@ -1,0 +1,111 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount } from '@vue/test-utils';
+import PlanoDaCotacao from './PlanoDaCotacao.vue';
+import { faleComAGente } from './faleComAGente';
+import { usePlanoDaCotacao } from './usePlanoDaCotacao';
+
+// #3719 PR 3c — o plano do Agente de Cotação na página: o que vai no topo (suspensa, pausa) e o que vai na faixa
+// (dias guardados, dias grátis contando, cobrança).
+vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: {} }));
+vi.mock('../agente/useAgenteDaCotacao', async () => {
+  const { computed } = await import('vue');
+  return { useAgenteDaCotacao: () => ({ nome: computed(() => 'Duda') }) };
+});
+
+const montar = lugar =>
+  mount(PlanoDaCotacao, {
+    props: { lugar },
+    global: {
+      stubs: {
+        FaixaDaSuspensao: { template: '<div data-suspensa />' },
+        PlanoNaPagina: {
+          props: ['plano', 'nome', 'fonte'],
+          template:
+            '<div data-plano-na-pagina :data-situacao="plano.situacao" :data-nome="nome" />',
+        },
+      },
+    },
+  });
+
+describe('PlanoDaCotacao', () => {
+  const estado = usePlanoDaCotacao();
+  beforeEach(() => {
+    estado.plano.value = null;
+    estado.marcarBloqueada(false);
+  });
+
+  it('sem plano e sem suspensão, nada aparece', () => {
+    expect(montar('faixa').html()).not.toContain('data-');
+    expect(montar('topo').html()).not.toContain('data-');
+  });
+
+  it('o plano começou e o agente não existe: os dias guardados na faixa', () => {
+    estado.plano.value = {
+      situacao: 'gratis',
+      agente_criado: false,
+      dias_gratis: 7,
+    };
+    const wrapper = montar('faixa');
+    expect(wrapper.find('[data-dias-guardados]').exists()).toBe(true);
+    expect(wrapper.find('[data-plano-na-pagina]').exists()).toBe(false);
+  });
+
+  it('nos dias grátis, a faixa do plano com o nome do agente; o topo fica vazio', () => {
+    estado.plano.value = {
+      situacao: 'gratis',
+      agente_criado: true,
+      dias_gratis: 7,
+    };
+    expect(
+      montar('faixa').get('[data-plano-na-pagina]').attributes('data-nome')
+    ).toBe('Duda');
+    expect(montar('topo').find('[data-plano-na-pagina]').exists()).toBe(false);
+  });
+
+  it('em pausa, o aviso vai para o topo e sai da faixa', () => {
+    estado.plano.value = { situacao: 'pausado', agente_criado: true };
+    expect(
+      montar('topo').get('[data-plano-na-pagina]').attributes('data-situacao')
+    ).toBe('pausado');
+    expect(montar('faixa').find('[data-plano-na-pagina]').exists()).toBe(false);
+    expect(estado.paradoPeloPlano.value).toBe(true);
+  });
+
+  it('suspensa: o aviso da suspensão no topo, mesmo sem plano; na tela antiga, junto', () => {
+    estado.marcarBloqueada(true);
+    expect(montar('topo').find('[data-suspensa]').exists()).toBe(true);
+    expect(montar('faixa').find('[data-suspensa]').exists()).toBe(false);
+    expect(montar('tudo').find('[data-suspensa]').exists()).toBe(true);
+    expect(estado.paradoPeloPlano.value).toBe(true);
+  });
+});
+
+describe('faleComAGente', () => {
+  const texto = { mensagem: 'Olá, conta X', assunto: 'Assunto' };
+
+  it('com o WhatsApp de vendas, abre o WhatsApp só com os dígitos e a mensagem pronta', () => {
+    const destino = faleComAGente(
+      {
+        hub2youWhatsappVendas: '+55 (11) 99999-0000',
+        whatsappConnectionHelpEmail: 'a@b.test',
+      },
+      texto
+    );
+    expect(destino.tipo).toBe('whatsapp');
+    expect(destino.endereco).toBe(
+      'https://wa.me/5511999990000?text=Ol%C3%A1%2C%20conta%20X'
+    );
+  });
+
+  it('sem o número, o e-mail da equipe; sem nenhum dos dois, nada', () => {
+    const email = faleComAGente(
+      { whatsappConnectionHelpEmail: ' a@b.test ' },
+      texto
+    );
+    expect(email.tipo).toBe('email');
+    expect(email.endereco).toBe(
+      'mailto:a@b.test?subject=Assunto&body=Ol%C3%A1%2C%20conta%20X'
+    );
+    expect(faleComAGente({}, texto)).toBeNull();
+  });
+});

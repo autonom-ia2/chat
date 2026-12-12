@@ -27,7 +27,8 @@ module Autonomia::Insurance::Config
   # #3719 PR 3a (decisão 15): três respostas separadas.
   # - `enabled?`: o agente cota (ferramentas, APIs, Central de Ajuda). ENV, não bloqueada, e a marca do super admin OU
   #   um plano do Agente de Cotação. A pausa do plano não entra aqui: quem a aplica é o `Operate.authorized_agent_inbox`.
-  # - `pagina?`: a página da Cotação abre. A mesma regra, inclusive com o plano em pausa, para o botão de voltar existir.
+  # - `pagina?`: a página da Cotação abre. A marca ou o plano, inclusive com o plano em pausa (o botão de voltar existe)
+  #   e com a Cotação bloqueada (#3719 PR 3c: a página diz que está suspensa e com quem falar, em vez de sumir).
   # - `oferta?`: a oferta aparece. ENV, não bloqueada, a flag `cotacao_oferta` da conta, o interruptor da oferta na
   #   instalação (decisão 17), conta de seguros, e sem marca nem plano. Quem administra é a tela que confere (3b).
   # A marca é a liberação sem cobrança (decisão 4 e opção "Dois botões" do Rodrigo, 12/12); o freio é o bloqueio.
@@ -41,7 +42,9 @@ module Autonomia::Insurance::Config
   end
 
   def self.pagina?(account)
-    enabled?(account)
+    return false if account.blank?
+
+    master_enabled? && (account_enabled?(account) || plano(account).present?)
   end
 
   def self.oferta?(account)

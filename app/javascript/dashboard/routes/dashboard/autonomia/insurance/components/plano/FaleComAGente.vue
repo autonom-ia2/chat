@@ -1,0 +1,65 @@
+<script setup>
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useMapGetter } from 'dashboard/composables/store';
+import { useAccount } from 'dashboard/composables/useAccount';
+import { faleComAGente } from './faleComAGente';
+
+// #3719 PR 3c — o botão "Fale com a gente": abre o WhatsApp de vendas da Hub2You (ou o e-mail da equipe) com a mensagem
+// pronta, numa aba nova. A linha embaixo diz o que o toque abre. `motivo` escolhe a mensagem: a oferta ou a suspensão.
+const props = defineProps({
+  motivo: {
+    type: String,
+    default: 'oferta',
+    validator: v => ['oferta', 'suspensa'].includes(v),
+  },
+  // Sobre o topo escuro, o botão branco.
+  noEscuro: { type: Boolean, default: false },
+});
+
+const { t } = useI18n();
+const globalConfig = useMapGetter('globalConfig/get');
+const { currentAccount } = useAccount();
+const F = 'INSURANCE.FALE';
+
+const destino = computed(() => {
+  const conta = currentAccount.value?.name || '';
+  const M = props.motivo === 'suspensa' ? 'SUSPENSA' : 'OFERTA';
+  return faleComAGente(globalConfig.value, {
+    mensagem: t(`${F}.MENSAGEM_${M}`, { conta }),
+    assunto: t(`${F}.ASSUNTO_${M}`, { conta }),
+  });
+});
+</script>
+
+<template>
+  <span v-if="destino" class="flex flex-col items-start gap-2">
+    <a
+      data-fale-com-a-gente
+      :data-canal="destino.tipo"
+      :href="destino.endereco"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold no-underline transition rounded-xl min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      :class="
+        noEscuro
+          ? 'bg-white text-[#0D2344] hover:bg-n-slate-2 focus-visible:outline-white'
+          : 'bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline-n-blue-11'
+      "
+    >
+      <span class="i-lucide-message-circle size-4" aria-hidden="true" />
+      {{ t(`${F}.BOTAO`) }}
+      <span class="sr-only">{{ t(`${F}.NOVA_ABA`) }}</span>
+    </a>
+    <span
+      class="text-sm"
+      :class="noEscuro ? 'text-white/80' : 'text-n-slate-11'"
+    >
+      {{
+        destino.tipo === 'whatsapp'
+          ? t(`${F}.DICA_WHATSAPP`)
+          : t(`${F}.DICA_EMAIL`)
+      }}
+    </span>
+  </span>
+</template>

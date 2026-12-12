@@ -6,7 +6,9 @@ import {
   PROSPECTING_PERMISSIONS,
   INSURANCE_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
+import store from 'dashboard/store';
 import { contaDaRota, ensureProspectingEnabled } from './contaDaRota';
+import { cotacaoAbre } from './insurance/cotacaoAbre';
 import { painelDesempenhoLigado } from './agentes/composables/usePainelDesempenho';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { comFlags } from 'dashboard/helper/comFlags';
@@ -98,14 +100,18 @@ const ensureDesempenhoEnabled = async (to, _from, next) => {
 };
 
 // Módulo Cotação (Insurance): ENV master INSURANCE_QUOTING_ENABLED (kill-switch global,
-// window.globalConfig) E conta marcada pelo SuperAdmin (`autonomia_insurance_enabled` no
-// payload da conta -> Autonomia::Insurance::Config.enabled?). Mesmo contrato do backend.
+// window.globalConfig) E a página abre na conta (#3719 PR 3c, decisão 15): a marca do super admin ou o plano, inclusive
+// em pausa ou com a Cotação bloqueada (`autonomia_insurance_pagina`), ou a oferta para quem administra a conta
+// (`autonomia_insurance_oferta`). Mesmo contrato do backend.
 // Link direto / F5: espera a conta (contaDaRota), como os outros guardas.
 const ensureInsuranceEnabled = async (to, _from, next) => {
   const masterEnabled =
     window.globalConfig?.INSURANCE_QUOTING_ENABLED === 'true';
   const account = masterEnabled ? await contaDaRota(to) : null;
-  const accountEnabled = account?.autonomia_insurance_enabled === true;
+  const accountEnabled = cotacaoAbre(
+    account,
+    store.getters.getCurrentRole === 'administrator'
+  );
 
   if (masterEnabled && accountEnabled) {
     next();

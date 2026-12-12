@@ -4,9 +4,9 @@ class Api::V1::Accounts::Autonomia::Insurance::BaseController < Api::V1::Account
 
   private
 
-  # Mesmo gate do menu/rotas do frontend: ENV master + conta marcada. Conta OFF = 404 (recurso invisível).
+  # Gate do menu/rotas: a página abre (`pagina?`, inclusive suspensa, #3719 PR 3c). Conta OFF = 404 (recurso invisível).
   def ensure_feature_enabled
-    return if ::Autonomia::Insurance::Config.enabled?(Current.account)
+    return if ::Autonomia::Insurance::Config.pagina?(Current.account)
 
     render json: { error: 'autonomia.insurance.disabled' }, status: :not_found
   end

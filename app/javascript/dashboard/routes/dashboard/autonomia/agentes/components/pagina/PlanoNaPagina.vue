@@ -10,11 +10,16 @@ import { SITUACAO, mostraFaixa } from '../../utils/planoDoContratado';
 // (JanelaDaCobranca). Começa com o plano que veio com o agente (`contratado.plano`) e troca pelo que o servidor devolve
 // depois de aceitar ou parar, sem recarregar a página. Quem não administra busca, ao abrir, os nomes de quem administra
 // (`quem_resolve`), para a faixa dizer a quem pedir; sem eles, a faixa diz "quem administra a conta".
+// `fonte` (#3719 PR 3c): as rotas do plano; sem ela, as do agente contratado (ver JanelaDaCobranca).
 const props = defineProps({
-  agenteId: { type: [Number, String], required: true },
+  agenteId: { type: [Number, String], default: null },
   nome: { type: String, required: true },
   plano: { type: Object, required: true },
+  fonte: { type: Object, default: null },
 });
+
+// O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
+const emit = defineEmits(['atualizado']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
@@ -36,12 +41,15 @@ const atualizar = payload => {
     payload.situacao !== SITUACAO.PAUSADO;
   atual.value = payload;
   quemResolve.value = payload.quem_resolve || quemResolve.value;
+  emit('atualizado', payload);
 };
 
 onMounted(async () => {
   if (isAdmin.value) return;
   try {
-    const { data } = await ContratadosAPI.plano(props.agenteId);
+    const { data } = await (props.fonte
+      ? props.fonte.plano()
+      : ContratadosAPI.plano(props.agenteId));
     atualizar(data.payload);
   } catch {
     // Sem os nomes, a faixa pede "para quem administra a conta": o recado continua valendo.
@@ -64,6 +72,7 @@ onMounted(async () => {
     ref="janela"
     :agente-id="agenteId"
     :nome="nome"
+    :fonte="fonte"
     @atualizado="atualizar"
   />
 </template>
