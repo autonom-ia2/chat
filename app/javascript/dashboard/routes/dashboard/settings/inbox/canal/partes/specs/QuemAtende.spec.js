@@ -535,14 +535,8 @@ describe('Quem atende (canal conectado)', () => {
       const wrapper = await montar();
       await wrapper.find('[data-todas] input').setValue(true);
       await wrapper.find('[data-todas] input').setValue(false);
-      // Com agente de IA: o aviso diz o que acontece quando ele passar a conversa, e o cartão de cima também avisa.
-      expect(wrapper.find('[data-ninguem]').text()).toContain(
-        'Quando Bia passar a conversa, ninguém da equipe vai receber.'
-      );
-      expect(wrapper.find('[data-ninguem]').text()).not.toContain(
-        'Marque pelo menos'
-      );
-      expect(wrapper.find('[data-falta-marcar]').exists()).toBe(true);
+      // Só desmarcado na tela: o que vale continua salvo, então o topo não avisa; o aviso fica na lista.
+      expect(wrapper.find('[data-falta-marcar]').exists()).toBe(false);
       expect(wrapper.find('[data-pessoas-do-canal] [data-resumo]').text()).toBe(
         'Ninguém marcado'
       );
@@ -551,6 +545,21 @@ describe('Quem atende (canal conectado)', () => {
       );
       await wrapper.find('[data-salvar-pessoas]').trigger('click');
       expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+    });
+
+    it('ninguém salvo no canal: o topo avisa e leva à lista', async () => {
+      InboxMembersAPI.show.mockResolvedValue({ data: { payload: [] } });
+      const wrapper = await montar();
+      // Com agente de IA: o aviso diz o que acontece quando ele passar a conversa.
+      expect(wrapper.find('[data-falta-marcar] [data-ninguem]').text()).toBe(
+        'Quando Bia passar a conversa, ninguém da equipe vai receber.'
+      );
+      expect(wrapper.find('[data-marcar-pessoas]').exists()).toBe(true);
+      // Marcou alguém e salvou: o aviso sai.
+      await caixa(wrapper, BRUNO.id).setValue(true);
+      await wrapper.find('[data-salvar-pessoas]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-falta-marcar]').exists()).toBe(false);
     });
 
     it('não salvou: o aviso fica no cartão e as marcações continuam (tela 80)', async () => {

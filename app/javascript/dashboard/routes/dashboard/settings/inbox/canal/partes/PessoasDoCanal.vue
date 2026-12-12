@@ -163,8 +163,12 @@ const resumo = computed(() => {
   // Marcado na tela e ainda não salvo: o resumo não pode parecer valendo.
   return mudou.value ? tp('RESUMO.NAO_SALVO', { quem }) : quem;
 });
+// O aviso do topo diz o que vale de verdade: ninguém salvo. Só desmarcar na tela fica aqui (resumo e motivo no Salvar).
+const ninguemSalvo = computed(
+  () => carga.value === 'pronta' && salvos.value.length === 0
+);
+watch(ninguemSalvo, valor => emit('ninguem', valor), { immediate: true });
 // Algo pede atenção: a linha não fecha.
-watch(ninguem, valor => emit('ninguem', valor), { immediate: true });
 const presa = computed(
   () =>
     (carga.value === 'falhou' && !props.falhaNoTopo) ||
