@@ -22,6 +22,15 @@ RSpec.describe Conversation, type: :model do
       expect(conversation.reload.additional_attributes).to include('call_status' => 'in-progress', 'autonomia_debounce' => 'x')
     end
 
+    it 'works on a conversation just created, which comes back from the DB triggers with display_id and uuid' do
+      nova = create(:conversation)
+
+      nova.mesclar_atributos!('call_status' => 'ringing')
+
+      expect(nova.reload.additional_attributes).to include('call_status' => 'ringing')
+      expect(nova.display_id).to be_present
+    end
+
     it 'decides the other attributes of the save with the conversation read again' do
       lida_antes = described_class.find(conversation.id)
       conversation.update!(assignee: agent)
