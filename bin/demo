@@ -24,9 +24,10 @@ set -euo pipefail
 # escolhe (maquina_do_up) e os outros comandos acham onde a demo está registrada (achar_maquina). AQUI é este Mac.
 MAQUINAS=(m2 m4)
 # Quantas demos podem ficar vivas ao mesmo tempo, somando as máquinas. O padrão é 1 (regra do Rodrigo). Mais que 1
-# só com OK da Orquestração, até TETO_DEMOS, e então só no MAQUINA_DE_VARIAS: cada up continua passando pelo medir.
+# só com OK da Orquestração, até 3, e então só no MAQUINA_DE_VARIAS: cada up continua passando pelo medir. Com 2 já
+# vivas, a terceira só sobe com RAM_MIN_VARIAS_GB livres (combinado com a Orquestração, 12/12/2026).
 DEMO_LIMITE=${DEMO_LIMITE:-1}
-TETO_DEMOS=3
+RAM_MIN_VARIAS_GB=4
 MAQUINA_DE_VARIAS=m4
 HOST=''
 AQUI=''
@@ -356,6 +357,7 @@ Nada subiu."
   [ "$quantas" -lt "$DEMO_LIMITE" ] || falha "já há $quantas demo(s) viva(s), e o limite é $DEMO_LIMITE somando ${MAQUINAS[*]}:
 $(mostrar_vivas "$outras")
 Desligue antes (bin/demo down <slug>) ou combine com a Orquestração Deploy. Nada subiu."
+  [ "$quantas" -lt 2 ] || RAM_MIN_GB=$RAM_MIN_VARIAS_GB
   medir
   listar_faltas
   alvos=${JA_REGISTRADA:-${DEMO_MAQUINA:-${MAQUINAS[*]}}}
@@ -843,8 +845,7 @@ cmd_maquinas() {
 
 [ $# -ge 1 ] || uso
 case "$DEMO_LIMITE" in
-  1) ;;
-  2 | 3) [ "$DEMO_LIMITE" -le "$TETO_DEMOS" ] || falha "DEMO_LIMITE=$DEMO_LIMITE passa do teto de $TETO_DEMOS" ;;
+  1 | 2 | 3) ;;
   *) falha "DEMO_LIMITE='$DEMO_LIMITE' não vale: use 1, 2 ou 3 (2 e 3 só com OK da Orquestração, só no $MAQUINA_DE_VARIAS)" ;;
 esac
 case "${DEMO_MAQUINA:-}" in
