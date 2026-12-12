@@ -158,9 +158,7 @@ describe('OndeQuandoEscolha com o horário do canal', () => {
     // Nem a nota é montada: o DOM fica igual ao da main.
     expect(comHorario.findComponent(NotaHorarioDoCanal).exists()).toBe(false);
     expect(comHorario.find('.contents').exists()).toBe(false);
-    expect(semHorario.text()).toContain(
-      'Este canal ainda não tem horário de atendimento.'
-    );
+    expect(semHorario.text()).toContain('o canal precisa ter um horário de atendimento.');
   });
 });
 

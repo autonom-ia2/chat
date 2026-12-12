@@ -97,7 +97,7 @@ describe('cópia da página do agente em pt_BR', () => {
     expect(passadas.text()).not.toContain('passadas');
   });
 
-  it('writes the blocks with the Assignment sentence', () => {
+  it('writes the blocks with who receives the conversation', () => {
     const wrapper = mount(PaginaBlocos, {
       props: {
         agente: AGENTE,
@@ -122,7 +122,7 @@ describe('cópia da página do agente em pt_BR', () => {
       'Chama-se Bia. Para ouvir como fala, faça um teste.'
     );
     expect(texto).toContain(
-      'Quando não souber, Bia passa a conversa para a equipe. Quem recebe é definido em Atribuição.'
+      'Quando não souber, Bia passa a conversa para a sua equipe.'
     );
     expect(texto).toContain('Escolher quem recebe');
     expect(texto).toContain(

@@ -132,6 +132,11 @@
         "DESCONECTADA_TITULO": "O WhatsApp desta caixa está desconectado",
         "DESCONECTADA_ADMIN": "O cliente não foi chamado. Reconecte lendo o QR Code no celular da empresa e tente de novo.",
         "DESCONECTADA_ATENDENTE": "O cliente não foi chamado. Agora nada sai por esta caixa: nem ligação, nem mensagem. Peça para {nomes} reconectar. Quando voltar, toque em Tentar de novo.",
+        "HIBRIDO_DESCONECTADO_TITULO": "As ligações desta caixa estão paradas",
+        "HIBRIDO_DESCONECTADO_ADMIN": "O cliente não foi chamado, mas as mensagens continuam saindo. Para voltar a ligar, toque em Reconectar a caixa e leia o QR Code com o celular da empresa. Depois, volte a esta conversa e toque em Ligar.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE": "O cliente não foi chamado. As mensagens continuam saindo: toque em Mandar mensagem. Para voltar a ligar, peça para {nomes} ler o QR Code de novo. Quando a caixa voltar, toque em Ligar na conversa.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE_SEM_JANELA": "O cliente não foi chamado. Como ele não escreve há mais de 24 horas, a mensagem também espera a reconexão. Peça para {nomes} ler o QR Code de novo. Quando a caixa voltar, toque em Tentar de novo.",
+        "HIBRIDO_DESCONECTADO_ADMIN_SEM_JANELA": "O cliente não foi chamado. Como ele não escreve há mais de 24 horas, a mensagem também espera a reconexão. Toque em Reconectar a caixa e leia o QR Code com o celular da empresa. Depois, volte a esta conversa e toque em Ligar.",
         "RECONECTAR_CAIXA": "Reconectar a caixa",
         "LIMITE_TITULO": "As ligações de hoje desta caixa acabaram",
         "LIMITE_TEXTO": "Sua empresa escolheu um número de ligações por dia. Mande uma mensagem; amanhã dá para ligar de novo.",
@@ -160,7 +165,15 @@
         "JA_EM_LIGACAO_TITULO": "Você já está numa ligação",
         "JA_EM_LIGACAO_TEXTO": "Com {atual}, em outra aba ou aparelho. Toque em Abrir a ligação para continuar por aqui.",
         "JA_CHAMANDO_TEXTO": "Você está chamando {atual} em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo.",
-        "JA_EM_LIGACAO_SEM_NOME": "Em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo."
+        "JA_EM_LIGACAO_SEM_NOME": "Em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo.",
+        "OU": "ou",
+        "ESCOLHER_MODELO": "Escolher modelo",
+        "HIBRIDO_DESCONECTADO_ADMIN_MODELO": "O cliente não foi chamado. Toque em Reconectar a caixa e leia o QR Code com o celular da empresa. Depois, volte a esta conversa e toque em Ligar. Para falar com ele agora, toque em Escolher modelo: ele não escreve há mais de 24 horas.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE_MODELO": "O cliente não foi chamado. Como ele não escreve há mais de 24 horas, por enquanto só dá para mandar um modelo: toque em Escolher modelo. Para voltar a ligar, peça para {nomes} ler o QR Code de novo. Quando a caixa voltar, toque em Tentar de novo.",
+        "HIBRIDO_SEM_WHATSAPP_TITULO": "Não deu para ligar para {nome} pelo WhatsApp",
+        "HIBRIDO_SEM_WHATSAPP_TEXTO": "As mensagens continuam chegando a {nome} por esta conversa: toque em Mandar mensagem.",
+        "HIBRIDO_SEM_WHATSAPP_MODELO": "Como {nome} não escreve há mais de 24 horas, por enquanto só dá para mandar um modelo: toque em Escolher modelo.",
+        "HIBRIDO_SEM_WHATSAPP_SEM_JANELA": "Como {nome} não escreve há mais de 24 horas e a caixa não tem modelo, não dá para falar com ele agora."
       },
       "RECUSOU_SELO": "Recusou",
       "CELULAR_SEGURA_TITULO": "Pegue o celular da empresa",
@@ -313,7 +326,42 @@
       "SEM_LIMITE": "Sem limite: a equipe liga quantas vezes precisar.",
       "DICA_LIGAR": "Para ligar, toque em Ligar na conversa ou na ficha do contato.",
       "LIMITE_SALVO": "Salvo.",
-      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo."
+      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo.",
+      "MOTIVO_HIBRIDO_PAUSADO": "O celular deste número está desligado aqui. Ligue Responder pelo celular conectado, logo acima, para as ligações tocarem no painel.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "O celular deste número desconectou. Conecte de novo, logo acima, para as ligações tocarem no painel.",
+      "OUTRA_CAIXA": {
+        "TITULO": "Este número já atende ligações pelo canal {nome}",
+        "TEXTO": "Um número atende ligações por um canal só.",
+        "TROCAR": "Atender por este canal",
+        "TROCAR_TEXTO": "Ao tocar abaixo, as ligações passam a tocar neste canal e param no outro. As conversas do outro não mudam.",
+        "SEM_PERMISSAO": "Quem gerencia o canal {nome} pode trocar: peça a um administrador."
+      },
+      "NOVA": {
+        "TITULO_HIBRIDO": "Atender ligações pelo painel",
+        "CHAVE_TEXTO": "Quando o cliente liga pelo WhatsApp, toca aqui no computador. Atenda com fone e microfone.",
+        "LIMITE_TITULO": "Ligações que a equipe faz por dia",
+        "LIMITE_TEXTO": "Conta só as ligações que a equipe faz para os clientes. Um número que liga demais pode ser bloqueado pelo WhatsApp.",
+        "PENDENTE_TITULO": "As ligações ainda não estão prontas neste canal",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta ativarmos o WhatsApp completo nesta conta. Quem resolve é a nossa equipe: toque abaixo e peça.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "O WhatsApp deste canal ainda não atende ligações. Quem resolve é a nossa equipe: toque abaixo e peça. Se a equipe acabou de ativar, espere 5 minutos e abra esta tela de novo.",
+        "RELIGAR": "Ligar o celular de novo",
+        "DESCONECTADO_TITULO": "As ligações estão paradas porque o celular desconectou",
+        "DESCONECTADO_TEXTO": "Conecte o celular de novo, logo acima, e a próxima ligação já toca no painel.",
+        "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam só no celular do número.",
+        "AJUSTAR": "Ajustar ligações",
+        "AJUSTAR_RESUMO": "Até {n} ligações da equipe por dia · música de espera",
+        "AJUSTAR_RESUMO_SEM_LIMITE": "Sem limite por dia · música de espera",
+        "ESTADO_LIGADO": "Pronto: toca aqui e no celular. Quem atender primeiro fica com a ligação.",
+        "PAUSADO_ESTADO": "Paradas enquanto o celular está pausado.",
+        "SO_VER": "Só quem administra a conta muda esta chave. Se precisar, peça a essa pessoa."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda com as ligações pelo painel na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para atender ligações pelo painel.",
+        "MOTIVO": {
+          "PENDENTE": "as ligações ainda não estão prontas neste canal"
+        }
+      }
     },
     "GRAVACAO": {
       "A_CAMINHO": "A gravação chega em instantes",

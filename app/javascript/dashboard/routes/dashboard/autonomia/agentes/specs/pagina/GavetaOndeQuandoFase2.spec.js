@@ -124,6 +124,7 @@ describe('GavetaOndeQuandoFase2', () => {
 
   it('saves the response window in the single request when only "when" changed', async () => {
     const wrapper = montar();
+    await clicar('[data-mudar-quando]'); // "Quando atende" vem resumido
     radio('AGENTS.JORNADA.ONDE_QUANDO.DENTRO').click();
     await nextTick();
     await clicar('[data-confirmar]');
@@ -213,6 +214,7 @@ describe('GavetaOndeQuandoFase2', () => {
   it('says the standard save error when the request does not reach the server', async () => {
     canaisApi.ondeAtende.mockRejectedValueOnce(new Error('network'));
     const wrapper = montar();
+    await clicar('[data-mudar-quando]'); // "Quando atende" vem resumido
     radio('AGENTS.JORNADA.ONDE_QUANDO.FORA').click();
     await nextTick();
     await clicar('[data-confirmar]');

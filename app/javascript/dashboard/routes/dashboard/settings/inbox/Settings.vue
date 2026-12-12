@@ -1,4 +1,5 @@
 <script>
+import { computed } from 'vue';
 import { mapGetters } from 'vuex';
 import { shouldBeUrl } from 'shared/helpers/Validators';
 import { useAlert } from 'dashboard/composables';
@@ -61,6 +62,9 @@ import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
 import MenuDasPartes from './canal/MenuDasPartes.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
+import DepoisDe24Horas from './canal/partes/depois24/DepoisDe24Horas.vue';
+import { phaseFor, stoppedKeyFor } from './settingsPage/whatsappHybridState';
+import QuemAtende from './canal/partes/QuemAtende.vue';
 import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import NoSeuSite from './canal/NoSeuSite.vue';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
@@ -81,10 +85,13 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { CANAL_SO_PODE_VER } from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
 // #3669: o endereço que pede para a tela descer até o bloco do código do chat ou das credenciais.
 const BLOCO_DA_CONFIGURACAO = '#codigo-do-canal';
+// #3669: a parte do celular que responde depois de 24 horas.
+const PARTE_24H = 'depois-de-24-horas';
 // Onde a Meta mostra a qualidade da conta e pede a revisão de um número limitado.
 const GERENCIADOR_DO_WHATSAPP = 'https://business.facebook.com/wa/manage/home/';
 const PROBLEMAS_COM_PONTO = [
@@ -135,6 +142,8 @@ export default {
     TopoDoCanal,
     MenuDasPartes,
     VisaoGeral,
+    DepoisDe24Horas,
+    QuemAtende,
     HorarioEMensagens,
     NoSeuSite,
     ConexaoDoCelular,
@@ -171,6 +180,10 @@ export default {
     Icon,
   },
   mixins: [inboxMixin],
+  // #3669: as partes mostram a quem só pode ver o resumo, sem os ajustes travados e sem frases que mandam mudar.
+  provide() {
+    return { [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer) };
+  },
   setup() {
     // Trocar a credencial do canal fica com integration_manage; os segredos da plataforma, com token_manage (#2027).
     return {
@@ -191,6 +204,8 @@ export default {
   data() {
     return {
       hybridAvailable: false,
+      // #3669: o último estado do celular de depois de 24 horas (a consulta da abertura e a parte, quando aberta).
+      celular24h: null,
       avatarFile: null,
       avatarUrl: '',
       greetingEnabled: true,
@@ -266,13 +281,25 @@ export default {
       );
     },
     partesDoCanal() {
-      return partesDoCanal(this.tabs.map(tab => tab.key));
+      return partesDoCanal(
+        this.tabs.map(tab => tab.key),
+        { ligacoesNo24h: Boolean(this.inbox.whatsapp_hibrido) }
+      );
     },
     parteAtual() {
       return parteDoEndereco(this.partesDoCanal, this.$route.params.tab);
     },
+    descricaoDaParte() {
+      return (
+        this.partesDoCanal.find(({ chave }) => chave === this.parteAtual)
+          ?.descricao || 'DESCRICAO'
+      );
+    },
     ehVisaoGeral() {
       return this.parteAtual === VISAO_GERAL;
+    },
+    ehQuemAtende() {
+      return this.canalConectadoNovo && this.parteAtual === 'quem-atende';
     },
     estadoDoCanal() {
       return estadoDoCanal(this.inbox);
@@ -305,6 +332,9 @@ export default {
     // O cartão de aviso só aparece quando é ele que o topo mostra (um problema na saúde vem antes da qualidade, por exemplo).
     avisoNoTopo() {
       const aviso = this.avisoDoTopo;
+      // "Já colou o código?" é o próximo passo de quem olha o canal todo: fica na Visão geral. Nas outras partes ele
+      // disputaria com a tarefa da parte (e em "No seu site" repetiria o cartão do código), então fica só o selo.
+      if (aviso?.acao === 'codigo' && !this.ehVisaoGeral) return null;
       return aviso?.estado === this.estadoNoTopo ? aviso : null;
     },
     // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
@@ -433,6 +463,12 @@ export default {
           aba: 'configuration',
         };
       }
+      const qualidadeBaixa =
+        this.vereditoDaMeta === VEREDITOS.QUALIDADE &&
+        this.healthData?.quality_rating === 'RED';
+      if (this.avisoDoCelular24h && !qualidadeBaixa) {
+        return this.avisoDoCelular24h;
+      }
       if (this.vereditoDaMeta === VEREDITOS.QUALIDADE) {
         const baixa = this.healthData?.quality_rating === 'RED';
         const nivel = baixa ? 'BAIXA' : 'ALERTA';
@@ -465,6 +501,35 @@ export default {
         };
       }
       return null;
+    },
+    // #3669 (telas 30 e 31): o celular que responde depois de 24 horas caiu ou é de outro número. O WhatsApp oficial
+    // funciona; o topo fica âmbar e leva à parte. Pausado de propósito e QR Code que venceu sem ser lido não são queda.
+    avisoDoCelular24h() {
+      if (!this.canalConectadoNovo || !this.mostraParte24h) return null;
+      const dados = this.celular24h;
+      if (!dados) return null;
+      const fase = phaseFor(dados);
+      const caiu = fase === 'stopped' && stoppedKeyFor(dados) !== 'EXPIRED';
+      if (!caiu && fase !== 'wrong_number') return null;
+      const chave = caiu ? 'CAIU' : 'OUTRO';
+      return {
+        estado: ESTADOS.COM_ALERTA,
+        tom: 'ambar',
+        icone: caiu ? 'i-lucide-unplug' : 'i-lucide-smartphone',
+        titulo: this.$t(`CANAL_24H.TOPO.${chave}_TITULO`),
+        texto: this.$t(`CANAL_24H.TOPO.${chave}_TEXTO`),
+        rotulo: this.$t(`CANAL_24H.TOPO.${chave}_BOTAO`),
+        acao: 'parte',
+        aba: PARTE_24H,
+      };
+    },
+    // #3748: um celular que já está conectado continua com a parte, mesmo fora da coexistência: é ali que se desliga.
+    celularJaConectado() {
+      const status = this.celular24h?.status;
+      return Boolean(status) && status !== 'not_connected';
+    },
+    mostraParte24h() {
+      return this.partesDoCanal.some(({ chave }) => chave === PARTE_24H);
     },
     // #3669: quem só pode ver o canal lê, em cada parte, que não muda e quem muda.
     // #3669: o canal tem a aba "Configuração" de sempre; em Mais ajustes ela vai para "Para quem cuida da tecnologia".
@@ -551,7 +616,13 @@ export default {
     },
     // O problema do canal se resolve na Visão geral (conexão e saúde moram nela): é ela que leva o ponto no menu.
     // Os avisos de um canal que funciona (qualidade, análise, chat do site) não levam ponto: não é problema.
+    // O celular de depois de 24 horas caiu: o ponto âmbar fica na parte dele, mesmo quando o topo mostra outra coisa.
     pontosDasPartes() {
+      return this.avisoDoCelular24h
+        ? { ...this.pontosDoCanal, [PARTE_24H]: 'ambar' }
+        : this.pontosDoCanal;
+    },
+    pontosDoCanal() {
       const estado = this.estadoNoTopo;
       if (
         [
@@ -739,7 +810,12 @@ export default {
         ];
       }
 
-      if (this.hybridAvailable) {
+      // #3748: em coexistência aparece "Depois de 24 horas" e não a Ligações da Meta (que não funciona nela); no Cloud
+      // direto, o contrário. Sem o campo (servidor antigo), fica como era.
+      if (
+        this.hybridAvailable &&
+        (this.inbox.coexistencia !== false || this.celularJaConectado)
+      ) {
         visibleToAllChannelTabs = [
           ...visibleToAllChannelTabs,
           {
@@ -779,6 +855,7 @@ export default {
 
       if (
         this.isAWhatsAppCloudChannel &&
+        this.inbox.coexistencia !== true &&
         this.isFeatureEnabledonAccount(
           this.accountId,
           FEATURE_FLAGS.CHANNEL_VOICE
@@ -1075,10 +1152,12 @@ export default {
     // chat#1067: a aba "WhatsApp API" só aparece quando o servidor libera o híbrido para a caixa.
     async checkHybridAvailability() {
       this.hybridAvailable = false;
+      this.celular24h = null;
       if (!this.isAWhatsAppCloudChannel) return;
       try {
         const { data } = await WhatsappHybridAPI.show(this.inbox.id);
         this.hybridAvailable = Boolean(data.available);
+        this.celular24h = data;
       } catch (error) {
         // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele (#3407). Qualquer outro
         // erro, o servidor do WhatsApp sem resposta inclusive (#3388), mantém a aba: ela mesma diz que não abriu e tenta de novo.
@@ -1086,6 +1165,10 @@ export default {
           error?.response?.status
         );
       }
+      // A aba chega depois da tela: quem veio por um link direto a ela (o "Reconectar a caixa" da ligação, #3748)
+      // caía na primeira aba.
+      if (this.$route.params.tab === 'whatsapp-api')
+        this.setTabFromRouteParam();
     },
     openWhatsAppManualMigrationDialog() {
       this.$refs.whatsappManualMigrationDialog?.open();
@@ -1388,6 +1471,10 @@ export default {
       }
       if (acao === 'link') {
         window.open(this.avisoDoTopo.link, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (acao === 'parte') {
+        this.$router.push(this.destinoDaParte(aba));
         return;
       }
       if (!aba) return;
@@ -1730,12 +1817,13 @@ export default {
           :destino="destinoDaParte"
         />
         <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
-             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles. -->
+             travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles.
+             Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas). -->
         <component
           :is="
             canalConectadoNovo && ehVisaoGeral
               ? 'VisaoGeral'
-              : soPodeVer
+              : soPodeVer && !ehQuemAtende
                 ? 'fieldset'
                 : 'div'
           "
@@ -1743,7 +1831,9 @@ export default {
           :disabled="
             soPodeVer &&
             !ehVisaoGeral &&
-            !['mais-ajustes', 'no-seu-site', 'horario'].includes(parteAtual)
+            !['mais-ajustes', 'no-seu-site', 'horario', 'quem-atende'].includes(
+              parteAtual
+            )
               ? true
               : undefined
           "
@@ -1785,7 +1875,9 @@ export default {
             </h2>
             <p class="m-0 text-base text-n-slate-11">
               {{
-                $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.DESCRICAO`)
+                $t(
+                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.${descricaoDaParte}`
+                )
               }}
             </p>
             <AvisoSoVer
@@ -1795,11 +1887,24 @@ export default {
               :pedido="pedidoAoAdmin"
             />
           </header>
+          <DepoisDe24Horas
+            v-if="canalConectadoNovo && parteAtual === 'depois-de-24-horas'"
+            :key="`d24-${inbox.id}`"
+            class="mx-6 max-w-4xl"
+            :inbox="inbox"
+            @estado="celular24h = $event"
+          />
+          <QuemAtende
+            v-if="canalConectadoNovo && parteAtual === 'quem-atende'"
+            class="mx-6"
+            :inbox="inbox"
+          />
           <!-- #3669: No seu site trava sozinha quem só vê (fica fora do fieldset travado): copiar e mandar o código seguem. -->
           <NoSeuSite
             v-if="canalConectadoNovo && parteAtual === 'no-seu-site'"
             :key="inbox.id"
             :inbox="inbox"
+            :quem-muda="quemMuda"
           />
           <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
                "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->
@@ -2548,7 +2653,11 @@ export default {
             <ConnectionPage v-else :key="inbox.id" :inbox="inbox" />
           </div>
           <div v-if="mostraAba('ligacoes')" class="mx-6 max-w-4xl">
-            <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />
+            <LigacoesDaCaixa
+              :key="inbox.id"
+              :inbox="inbox"
+              :tela-nova="canalConectadoNovo"
+            />
           </div>
           <div v-if="mostraAba('collaborators')" class="mx-6 max-w-4xl">
             <CollaboratorsPage :inbox="inbox" />
@@ -2577,6 +2686,7 @@ export default {
           <div v-if="mostraAba('calls-configuration')" class="mx-6 max-w-4xl">
             <WhatsappCallingPage
               :inbox="inbox"
+              :tela-nova="canalConectadoNovo"
               @open-business-hours="irParaAba('business-hours')"
             />
           </div>

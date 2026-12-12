@@ -26,6 +26,9 @@ const props = defineProps({
   limiteSalvo: { type: Boolean, default: false },
   // O servidor não gravou o limite: o número voltou ao que estava e a pessoa pode tentar de novo.
   limiteNaoSalvo: { type: Boolean, default: false },
+  // #3748 (D3): o número já atende ligações por outro canal { id, nome }, e se esta pessoa pode trocar.
+  outraCaixa: { type: Object, default: null },
+  podeTrocar: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -34,6 +37,7 @@ const emit = defineEmits([
   'alternarLimite',
   'mudarLimite',
   'tentarSalvarLimite',
+  'trocar',
 ]);
 
 const LIMITE_MINIMO = 1;
@@ -58,13 +62,15 @@ const digitarLimite = evento => {
 const TEXTO_DO_MOTIVO = {
   conta_sem_motor_proprio: 'MOTIVO_CONTA_SEM_MOTOR_PROPRIO',
   motor_sem_ligacoes: 'MOTIVO_MOTOR_SEM_LIGACOES',
+  hibrido_pausado: 'MOTIVO_HIBRIDO_PAUSADO',
+  hibrido_desconectado: 'MOTIVO_HIBRIDO_DESCONECTADO',
 };
 
 const { t } = useI18n();
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
 
 const trabalhando = computed(() =>
-  ['ligando', 'desligando'].includes(props.situacao)
+  ['ligando', 'desligando', 'trocando'].includes(props.situacao)
 );
 const travada = computed(() => trabalhando.value || !props.podeMudar);
 // O motor que só atende (sem "place") não promete ligar para o cliente (#3509).
@@ -188,6 +194,41 @@ const valor = computed({
         </span>
       </label>
 
+      <div
+        v-if="outraCaixa"
+        data-outra-caixa
+        class="flex flex-col gap-3 p-4 text-sm rounded-xl bg-n-amber-2 outline outline-1 outline-n-amber-6"
+        role="status"
+      >
+        <span class="text-base font-medium text-n-slate-12">
+          {{
+            t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.TITULO', {
+              nome: outraCaixa.nome,
+            })
+          }}
+        </span>
+        <span class="text-n-slate-12">
+          {{
+            podeTrocar
+              ? t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.TROCAR_TEXTO', {
+                  nome: outraCaixa.nome,
+                })
+              : t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.SEM_PERMISSAO', {
+                  nome: outraCaixa.nome,
+                })
+          }}
+        </span>
+        <NextButton
+          v-if="podeTrocar"
+          data-trocar-caixa
+          :label="t('LIGACAO_NO_PAINEL.CAIXA.OUTRA_CAIXA.TROCAR')"
+          icon="i-ph-arrows-left-right-bold"
+          blue
+          class="self-start !h-11"
+          :is-loading="situacao === 'trocando'"
+          @click="emit('trocar')"
+        />
+      </div>
       <div
         class="flex items-start gap-2 pt-4 border-t border-n-weak text-sm"
         :class="estado.cor"

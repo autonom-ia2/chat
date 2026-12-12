@@ -8,6 +8,9 @@
 module Waha::Ligacoes::Caixa
   # A mesma chave nas duas formas; a sessão do Híbrido a lê ao nascer de novo (WhatsappHybrid::Connection#atende_ligacoes?).
   CHAVE = WhatsappHybrid::Connection::CHAVE_DAS_LIGACOES
+  # #3748 PR 5: ligar para o cliente pela caixa oficial com o Híbrido. Desligada, a caixa híbrida só recebe ligações;
+  # liga conta a conta depois da prova da saída (PR 4).
+  FLAG_DA_SAIDA = 'ligar_pelo_hibrido'.freeze
 
   module_function
 
@@ -30,6 +33,15 @@ module Waha::Ligacoes::Caixa
     atributos(inbox)[CHAVE] == true && de_ligacao?(inbox)
   end
 
+  # A caixa liga para o cliente pelo painel: a WAHA comum sempre; a híbrida só com a flag da saída na conta e o Híbrido
+  # não pausado. Pausado, a sessão está parada no motor: como a chave, que não liga com ele pausado, o botão some (o
+  # cartão diria "leia o QR Code", e o que resolve é Retomar).
+  def liga_para_o_cliente?(inbox)
+    return true if waha?(inbox)
+
+    hibrida?(inbox) && inbox.account.feature_enabled?(FLAG_DA_SAIDA) && !conexao(inbox)&.paused?
+  end
+
   def waha?(inbox)
     inbox.channel.try(:waha_provider?) == true
   end
@@ -37,6 +49,13 @@ module Waha::Ligacoes::Caixa
   # Do cache de 60 s do Híbrido (WhatsappHybrid::Config.hybrid_inbox?): a lista de agentes pergunta caixa a caixa.
   def hibrida?(inbox)
     inbox.channel.is_a?(Channel::Whatsapp) && WhatsappHybrid::Config.hybrid_inbox?(inbox.id)
+  end
+
+  # O número do cliente na caixa oficial com o Híbrido: o `wa_id` da Meta (só dígitos), que o vínculo da conversa guarda.
+  # nil fora dela.
+  def numero_na_oficial(conversation)
+    numero = conversation.contact_inbox&.source_id.to_s
+    numero if hibrida?(conversation.inbox) && numero.present? && numero.delete('0-9').empty?
   end
 
   def conexao(inbox)

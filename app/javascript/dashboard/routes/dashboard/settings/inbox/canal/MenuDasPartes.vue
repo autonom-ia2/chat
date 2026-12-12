@@ -3,7 +3,9 @@
 // de pílulas no celular, que rola para o lado. A parte com problema leva um ponto (vermelho: a pessoa resolve; âmbar: é
 // nosso), e o ponto tem texto para leitor de tela. Cada item é um link de verdade: abre em outra aba e volta com o
 // "voltar" do navegador.
-defineProps({
+import { nextTick, onMounted, ref, watch } from 'vue';
+
+const props = defineProps({
   // [{ chave, icone }]
   partes: { type: Array, required: true },
   atual: { type: String, required: true },
@@ -16,6 +18,22 @@ defineProps({
 const emit = defineEmits(['trocar']);
 
 const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
+
+// No celular a fila de pílulas rola para o lado: a parte aberta vem para o meio, para a pessoa ver onde está. Só a fila
+// rola; a página fica onde está.
+const fila = ref(null);
+const centralizarAtual = async () => {
+  await nextTick();
+  const lista = fila.value;
+  const item = lista?.querySelector('[aria-current="page"]')?.parentElement;
+  if (!item || lista.scrollWidth <= lista.clientWidth) return;
+  lista.scrollLeft =
+    item.offsetLeft -
+    lista.offsetLeft -
+    (lista.clientWidth - item.offsetWidth) / 2;
+};
+onMounted(centralizarAtual);
+watch(() => props.atual, centralizarAtual);
 </script>
 
 <template>
@@ -25,6 +43,7 @@ const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
     data-menu-das-partes
   >
     <ul
+      ref="fila"
       class="flex gap-2 p-0 m-0 -mx-1 overflow-x-auto list-none lg:flex-col lg:gap-1 lg:mx-0 lg:overflow-visible [scrollbar-width:none]"
     >
       <li
@@ -63,7 +82,7 @@ const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
             >
               {{
                 $t(
-                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.DESCRICAO`
+                  `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.${parte.descricao || 'DESCRICAO'}`
                 )
               }}
             </span>

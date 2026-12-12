@@ -206,3 +206,75 @@ describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () =>
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+// #3748: no WhatsApp oficial com o celular conectado, um número atende ligações por um canal só (D3).
+describe('LigacoesDaCaixa no híbrido (#3748)', () => {
+  const montar = async () => {
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7, whatsapp_hibrido: true }, telaNova: true },
+      global: { stubs: { LigacoesDaCaixaCartao: true, Spinner: true } },
+    });
+    await flushPromises();
+    return wrapper;
+  };
+  const cartao = w => w.findComponent({ name: 'LigacoesDaCaixaCartao' });
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('sem as ligações na conta (404): o bloco some e avisa a parte', async () => {
+    LigacoesWahaAPI.chave.mockRejectedValue({ response: { status: 404 } });
+    const wrapper = await montar();
+    expect(cartao(wrapper).exists()).toBe(false);
+    expect(wrapper.emitted('semLigacoes')).toHaveLength(1);
+  });
+
+  it('número já atendido por outro canal: mostra qual e troca em um toque', async () => {
+    LigacoesWahaAPI.chave.mockResolvedValue({
+      data: { ...CHAVE, ligada: false },
+    });
+    LigacoesWahaAPI.mudarChave.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          error: 'numero_ja_atendido',
+          caixa: { id: 3, nome: 'Vendas' },
+          pode_trocar: true,
+        },
+      },
+    });
+    const wrapper = await montar();
+    cartao(wrapper).vm.$emit('alternar');
+    await flushPromises();
+    expect(cartao(wrapper).props('outraCaixa')).toEqual({
+      id: 3,
+      nome: 'Vendas',
+    });
+    expect(cartao(wrapper).props('podeTrocar')).toBe(true);
+    expect(cartao(wrapper).props('situacao')).toBe('desligado');
+
+    LigacoesWahaAPI.mudarChave.mockResolvedValueOnce({
+      data: { ...CHAVE, ligada: true },
+    });
+    cartao(wrapper).vm.$emit('trocar');
+    await flushPromises();
+    expect(LigacoesWahaAPI.mudarChave).toHaveBeenLastCalledWith(7, true, {
+      trocar: true,
+    });
+    expect(cartao(wrapper).props('outraCaixa')).toBe(null);
+    expect(cartao(wrapper).props('ligado')).toBe(true);
+  });
+
+  it('nada mudou (422): relê a situação e oferece tentar de novo', async () => {
+    LigacoesWahaAPI.chave.mockResolvedValue({
+      data: { ...CHAVE, ligada: false },
+    });
+    LigacoesWahaAPI.mudarChave.mockRejectedValueOnce({
+      response: { status: 422, data: { error: 'not_changed' } },
+    });
+    const wrapper = await montar();
+    cartao(wrapper).vm.$emit('alternar');
+    await flushPromises();
+    expect(LigacoesWahaAPI.chave).toHaveBeenCalledTimes(2);
+    expect(cartao(wrapper).props('situacao')).toBe('erro');
+  });
+});

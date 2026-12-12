@@ -654,10 +654,30 @@ const BOTAO_PRINCIPAL =
 // Opção marcada que não salvou: vermelha e com "Não salvo", para ninguém sair achando que valeu.
 const naoSalvou = (escolha, opcao) =>
   escolha.estado === 'erro' && escolha.valor === opcao.valor;
+// Quem só vê: a escolha aparece como os outros campos travados (fundo cinza, como EscolhaEmCartoes travada), sem o azul
+// de "toque aqui".
 const classeDaOpcao = (escolha, opcao) => {
-  if (naoSalvou(escolha, opcao)) return 'ring-2 ring-n-ruby-9 bg-n-ruby-2';
-  if (escolha.valor === opcao.valor) return 'ring-2 ring-n-blue-9 bg-n-blue-2';
-  return 'ring-1 ring-n-weak dark:ring-n-slate-6';
+  const escolhida = escolha.valor === opcao.valor;
+  if (somenteVer.value)
+    return escolhida
+      ? 'cursor-default ring-2 ring-n-slate-8 bg-n-alpha-2'
+      : 'cursor-default ring-1 ring-n-slate-6 bg-n-alpha-1';
+  const hover = naoSalvou(escolha, opcao) ? '' : 'hover:ring-n-blue-8';
+  if (naoSalvou(escolha, opcao))
+    return 'cursor-pointer ring-2 ring-n-ruby-9 bg-n-ruby-2';
+  if (escolhida)
+    return `cursor-pointer ring-2 ring-n-blue-9 bg-n-blue-2 ${hover}`;
+  return `cursor-pointer ring-1 ring-n-weak dark:ring-n-slate-6 ${hover}`;
+};
+// A bolinha da opção: vermelha se não salvou, cinza para quem só vê, azul para quem muda.
+const anelDaBolinha = (escolha, opcao) => {
+  if (naoSalvou(escolha, opcao)) return 'ring-n-ruby-9';
+  if (escolha.valor !== opcao.valor) return 'ring-n-slate-8';
+  return somenteVer.value ? 'ring-n-slate-10' : 'ring-n-blue-9';
+};
+const pontoDaBolinha = (escolha, opcao) => {
+  if (naoSalvou(escolha, opcao)) return 'bg-n-ruby-9';
+  return somenteVer.value ? 'bg-n-slate-10' : 'bg-n-blue-9';
 };
 const rotuloDe = (opcoes, valor) => {
   const opcao = opcoes.find(item => (item.valor ?? item.value) === valor);
@@ -920,23 +940,40 @@ const BOTAO_CONTORNO =
             })
           }}
         </p>
-        <input
-          v-else
-          id="ajustes-nome-da-empresa"
-          v-model="nomeDaEmpresa"
-          type="text"
-          maxlength="255"
-          :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
-          :disabled="somenteVer"
-          :class="[
-            CAMPO,
-            empresaDaConta.estado === 'erro' ? '!ring-2 !ring-n-ruby-9' : '',
-          ]"
-          :aria-invalid="empresaDaConta.estado === 'erro' ? 'true' : undefined"
-          aria-describedby="ajustes-empresa-ajuda"
-          data-nome-da-empresa
-          @input="editouEmpresa"
-        />
+        <!-- Sem nome da empresa: o atalho "Usar o nome da conta" fica ao lado do campo, uma decisão só. -->
+        <div v-else class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            id="ajustes-nome-da-empresa"
+            v-model="nomeDaEmpresa"
+            type="text"
+            maxlength="255"
+            :placeholder="$t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_PLACEHOLDER`)"
+            :disabled="somenteVer"
+            :class="[
+              CAMPO,
+              empresaDaConta.estado === 'erro' ? '!ring-2 !ring-n-ruby-9' : '',
+            ]"
+            :aria-invalid="
+              empresaDaConta.estado === 'erro' ? 'true' : undefined
+            "
+            aria-describedby="ajustes-empresa-ajuda"
+            data-nome-da-empresa
+            @input="editouEmpresa"
+          />
+          <button
+            v-if="sugestaoDaEmpresa"
+            type="button"
+            :class="BOTAO_CONTORNO"
+            class="shrink-0"
+            data-sugestao-empresa
+            data-usar-nome-da-conta
+            @click="usarNomeDaConta"
+          >
+            {{
+              $t(`${P}.NOME_NAS_RESPOSTAS.USAR_CONTA`, { conta: nomeDaConta })
+            }}
+          </button>
+        </div>
         <p
           v-if="!somenteVer"
           id="ajustes-empresa-ajuda"
@@ -953,20 +990,6 @@ const BOTAO_CONTORNO =
               : $t(`${P}.NOME_NAS_RESPOSTAS.EMPRESA_AJUDA`)
           }}
         </p>
-      </div>
-      <div
-        v-if="sugestaoDaEmpresa"
-        class="flex flex-wrap items-center gap-3 -mt-2"
-        data-sugestao-empresa
-      >
-        <button
-          type="button"
-          :class="BOTAO_CONTORNO"
-          data-usar-nome-da-conta
-          @click="usarNomeDaConta"
-        >
-          {{ $t(`${P}.NOME_NAS_RESPOSTAS.USAR_CONTA`, { conta: nomeDaConta }) }}
-        </button>
       </div>
       <SalvoComDesfazer
         v-if="!somenteVer"
@@ -1024,13 +1047,7 @@ const BOTAO_CONTORNO =
           v-for="opcao in opcoesNomeNasRespostas"
           :key="opcao.valor"
           class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
-          :class="[
-            classeDaOpcao(nomeNasRespostas, opcao),
-            somenteVer ? 'cursor-not-allowed' : 'cursor-pointer',
-            somenteVer || naoSalvou(nomeNasRespostas, opcao)
-              ? ''
-              : 'hover:ring-n-blue-8',
-          ]"
+          :class="classeDaOpcao(nomeNasRespostas, opcao)"
           :data-opcao="opcao.valor"
         >
           <input
@@ -1043,23 +1060,13 @@ const BOTAO_CONTORNO =
           />
           <span
             class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
-            :class="
-              naoSalvou(nomeNasRespostas, opcao)
-                ? 'ring-n-ruby-9'
-                : nomeNasRespostas.valor === opcao.valor
-                  ? 'ring-n-blue-9'
-                  : 'ring-n-slate-8'
-            "
+            :class="anelDaBolinha(nomeNasRespostas, opcao)"
             aria-hidden="true"
           >
             <span
               v-if="nomeNasRespostas.valor === opcao.valor"
               class="rounded-full size-2.5"
-              :class="
-                naoSalvou(nomeNasRespostas, opcao)
-                  ? 'bg-n-ruby-9'
-                  : 'bg-n-blue-9'
-              "
+              :class="pontoDaBolinha(nomeNasRespostas, opcao)"
             />
           </span>
           <span class="flex flex-col min-w-0 gap-0.5">
@@ -1163,13 +1170,7 @@ const BOTAO_CONTORNO =
               v-for="opcao in opcoesEscreveDeNovo"
               :key="String(opcao.valor)"
               class="relative flex items-start gap-3 p-4 transition rounded-xl ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
-              :class="[
-                classeDaOpcao(escreveDeNovo, opcao),
-                somenteVer ? 'cursor-not-allowed' : 'cursor-pointer',
-                somenteVer || naoSalvou(escreveDeNovo, opcao)
-                  ? ''
-                  : 'hover:ring-n-blue-8',
-              ]"
+              :class="classeDaOpcao(escreveDeNovo, opcao)"
               :data-opcao="String(opcao.valor)"
             >
               <input
@@ -1182,23 +1183,13 @@ const BOTAO_CONTORNO =
               />
               <span
                 class="grid mt-0.5 rounded-full size-5 shrink-0 place-items-center ring-2 ring-inset"
-                :class="
-                  naoSalvou(escreveDeNovo, opcao)
-                    ? 'ring-n-ruby-9'
-                    : escreveDeNovo.valor === opcao.valor
-                      ? 'ring-n-blue-9'
-                      : 'ring-n-slate-8'
-                "
+                :class="anelDaBolinha(escreveDeNovo, opcao)"
                 aria-hidden="true"
               >
                 <span
                   v-if="escreveDeNovo.valor === opcao.valor"
                   class="rounded-full size-2.5"
-                  :class="
-                    naoSalvou(escreveDeNovo, opcao)
-                      ? 'bg-n-ruby-9'
-                      : 'bg-n-blue-9'
-                  "
+                  :class="pontoDaBolinha(escreveDeNovo, opcao)"
                 />
               </span>
               <span class="flex flex-col gap-0.5">

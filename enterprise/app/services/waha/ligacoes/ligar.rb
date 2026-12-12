@@ -30,6 +30,9 @@ class Waha::Ligacoes::Ligar
   JID = '@s.whatsapp.net'.freeze
   # Consulta do número (#3564) mais demorada que isto não liga no mesmo pedido (ver endereco_pelo_whatsapp).
   CONSULTA_QUE_AINDA_LIGA = 4
+  # A segunda consulta do número (o da conversa, na caixa com o Híbrido) só cabe no prazo do pedido (15 s, com a consulta
+  # podendo levar Motor::CONSULTA_DO_NUMERO) se a primeira levou menos que isto.
+  SEGUNDA_CONSULTA_ATE = 2
   # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
   TRAVA_DO_ATENDENTE = 90
   # Quanto vale o cancelamento que chegou antes de o servidor ligar (#3564): mais que o pior caso do pedido.
@@ -69,10 +72,12 @@ class Waha::Ligacoes::Ligar
     resultado
   end
 
-  # Dá para mostrar o botão Ligar nesta conversa: a chave da caixa, o motor que liga e um destino 1:1.
+  # Dá para mostrar o botão Ligar nesta conversa: a caixa que liga para o cliente (na híbrida, com a flag da saída,
+  # #3748), a chave dela, o motor que liga e um destino 1:1.
   def self.disponivel?(conversation)
     inbox = conversation.inbox
-    Waha::Ligacoes::Caixa.ligada?(inbox) && Waha::Ligacoes::TokenDoAudio.configurado? &&
+    Waha::Ligacoes::Caixa.liga_para_o_cliente?(inbox) && Waha::Ligacoes::Caixa.ligada?(inbox) &&
+      Waha::Ligacoes::TokenDoAudio.configurado? &&
       Waha::Ligacoes::Motor.new(inbox).liga? && destino_de(conversation).present?
   end
 
@@ -155,7 +160,7 @@ class Waha::Ligacoes::Ligar
   def endereco_pelo_whatsapp(contato)
     telefone = contato.phone_number
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    endereco = consultar(telefone, 1)
+    endereco = consultar_tambem_o_da_conversa(telefone, inicio)
     destino = self.class.endereco_direto([endereco])
     # O WhatsApp respondeu, mas com um endereço que não é de uma pessoa (grupo): perguntar de novo dá o mesmo.
     raise NaoLigou, 'nao_ligou' if destino.nil?
@@ -164,6 +169,19 @@ class Waha::Ligacoes::Ligar
     raise NaoLigou, 'tentar_ja' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio > CONSULTA_QUE_AINDA_LIGA
 
     destino
+  end
+
+  # Na caixa oficial com o Híbrido (#3748) o cliente escreveu por esta conversa: o número pelo qual a Meta entrega (o
+  # vínculo da caixa) está no WhatsApp. Telefone da ficha sem WhatsApp (trocado ou digitado errado): pergunta também por
+  # esse número antes de dizer que o cliente não tem, se ainda cabe no prazo do pedido.
+  def consultar_tambem_o_da_conversa(telefone, inicio)
+    consultar(telefone, 1)
+  rescue NaoLigou => e
+    da_conversa = Waha::Ligacoes::Caixa.numero_na_oficial(@conversa)
+    raise unless e.motivo == 'sem_whatsapp' && da_conversa.present? && da_conversa != telefone.delete_prefix('+') &&
+                 Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio < SEGUNDA_CONSULTA_ATE
+
+    consultar(da_conversa, 1)
   end
 
   def consultar(telefone, tentativa)

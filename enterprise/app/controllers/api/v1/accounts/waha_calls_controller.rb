@@ -12,6 +12,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
   TAMANHO_DO_REF = 64
+  # O caminho do cartão para reconectar a caixa híbrida desconectada (#3748): a página WhatsApp API dela.
+  CAMINHO_DO_HIBRIDO = 'hibrido'.freeze
 
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token agente segurar_agente resumir avisar_admin] + ESPERA_E_PASSAGEM
@@ -31,6 +33,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def create
     @conversa = Current.account.conversations.find_by!(display_id: params[:conversation_id])
     authorize @conversa, :show?
+    # Quem pediu, guardado antes do serviço: o rescue_from roda depois do `Current.reset`, e no pedido com token de API
+    # o `@user` do painel não existe.
+    @quem_pede = Current.user
+    @quem_pede_na_conta = Current.account_user
     render json: Waha::Ligacoes::Ligar.new(conversation: @conversa, agent: Current.user, ref: params.require(:ref)).ligar
   end
 
@@ -213,10 +219,12 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def render_unknown_state = render(json: { error: 'unknown_state' }, status: :unprocessable_entity)
 
-  # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326).
+  # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326). Sem o
+  # WhatsApp achado para ligar, na caixa com o Híbrido, se a mensagem ainda chega a ele por esta conversa (#3748).
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
+    corpo.merge!(mensagem_sem_o_hibrido) if erro.motivo == 'sem_whatsapp' && Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
     # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação"), com a passagem que esta pessoa começou.
     # A outra é sempre de quem pediu (Ligar#outra_em_curso). Current.user não serve: o rescue_from roda depois do
     # `Current.reset` do handle_with_exception.
@@ -224,10 +232,30 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: corpo, status: :unprocessable_entity
   end
 
+  # Roda no rescue_from, depois do `Current.reset`: quem pediu vem do que o `create` guardou. Com o Current, o caminho
+  # saía sempre nil, e nem o administrador via "Reconectar a caixa".
   def quem_reconecta
     quem = Waha::Conexoes::QuemReconecta.new(@conversa.inbox)
-    caminho = quem.caminho(Current.user, Current.account_user)
+    caminho = caminho_para_reconectar(quem)
     { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
+      .merge(mensagem_sem_o_hibrido)
+  end
+
+  # #3748: na caixa oficial com o Híbrido, só a ligação parou. A mensagem continua saindo pela oficial enquanto a janela
+  # de 24 horas está aberta; fechada, o texto livre também espera o Híbrido voltar. Sem o WhatsApp achado para ligar,
+  # vale a mesma janela: fora dela o Híbrido mandaria pelo telefone da ficha (WebTransport#resolve_chat_id), o mesmo que
+  # o WhatsApp não achou, e só o modelo pela oficial chega.
+  def mensagem_sem_o_hibrido
+    hibrida = Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
+    { hybrid: hibrida, messages_still_go: hibrida && Conversations::MessageWindowService.new(@conversa).can_reply? }
+  end
+
+  # #3748: o Híbrido reconecta pelo QR Code da página WhatsApp API da caixa oficial, que só quem gerencia caixas abre
+  # (`hibrido`); quem não gerencia recebe os nomes a quem pedir. A caixa oficial não tem convite nem a regra do membro.
+  def caminho_para_reconectar(quem)
+    return quem.caminho(@quem_pede, @quem_pede_na_conta) unless Waha::Ligacoes::Caixa.hibrida?(@conversa.inbox)
+
+    CAMINHO_DO_HIBRIDO if @quem_pede_na_conta&.permission_granted?('inbox_manage')
   end
 
   def render_ended = render(json: { error: 'already_ended' }, status: :conflict)

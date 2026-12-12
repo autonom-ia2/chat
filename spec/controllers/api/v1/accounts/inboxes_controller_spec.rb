@@ -284,8 +284,25 @@ RSpec.describe 'Inboxes API', type: :request do
         get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}", headers: admin.create_new_auth_token, as: :json
 
         expect(response.parsed_body).to include('whatsapp_hibrido' => true, 'coexistencia' => true)
-        # O botão "Ligar" da conversa segue só na caixa WAHA comum: a ligação de saída pelo Híbrido ainda não foi provada.
+        # A aba Ligações da caixa WAHA não aparece na híbrida; o botão "Ligar" dela segue o `ligar_pelo_hibrido` (PR 5).
         expect(response.parsed_body).not_to have_key('waha_ligacoes_na_conta')
+      end
+
+      # #3748 PR 5: o botão Ligar da conversa só pergunta nas caixas híbridas com as ligações e a flag da saída.
+      it 'says whether the hybrid inbox places calls to the customer' do
+        whatsapp_channel = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                                     validate_provider_config: false)
+        whatsapp_inbox = whatsapp_channel.inbox
+        WhatsappHybrid::Connection.create!(account: account, inbox: whatsapp_inbox, session_name: 'hybrid-5511900000001', status: 'connected')
+        WhatsappHybrid::Config.forget_inbox(whatsapp_inbox.id)
+        account.enable_features!('ligacoes_no_painel')
+
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}", headers: admin.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('ligar_pelo_hibrido' => false)
+
+        account.enable_features!('ligar_pelo_hibrido')
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}", headers: admin.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('ligar_pelo_hibrido' => true)
       end
 
       it 'returns the inbox if assigned inbox is assigned as agent' do

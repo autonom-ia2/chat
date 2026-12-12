@@ -1035,7 +1035,6 @@
           "INSTAGRAM": "Instagram",
           "SITE": "Chat do site",
           "EMAIL": "E-mail",
-          "API": "API",
           "FACEBOOK": "Facebook",
           "TELEGRAM": "Telegram",
           "SMS": "SMS",
@@ -1045,10 +1044,12 @@
         "TITULO": "Onde e quando {nome} atende",
         "ONDE": "Onde atende",
         "QUANDO": "Quando atende",
+        "MUDAR_QUANDO_ARIA": "Mudar quando {nome} atende",
+        "MUDAR_QUANDO": "Mudar",
         "OCUPADO": "{canal} · Já tem {agente} respondendo aqui",
         "OCUPADO_TEXTO": "Colocar {nome} no lugar",
-        "EXTERNO": "{canal} · Já tem um agente externo atendendo aqui",
-        "EXTERNO_TEXTO": "Um agente externo já atende aqui. Para usar este canal, pare o agente externo antes.",
+        "EXTERNO": "{canal} · Outro sistema responde aqui",
+        "EXTERNO_TEXTO": "Para {nome} atender aqui, desligue antes o robô do outro sistema nas configurações do canal.",
         "FORA_DO_ALCANCE_TEXTO": "Você não faz parte deste canal. Peça a um administrador para mudar o agente aqui.",
         "TROCA": "{outro} para de responder no {canal}, mas continua na sua lista. As conversas abertas no {canal} voltam para a equipe.",
         "TROCA_PARA": "{outro} não está em nenhum outro canal: para de atender até você escolher um canal para ele.",
@@ -1060,8 +1061,10 @@
         "DENTRO_TEXTO": "Horário do canal: {horario}",
         "FORA": "Só fora do horário de atendimento",
         "FORA_TEXTO": "Fora de: {horario}",
-        "SEM_HORARIO": "Este canal ainda não tem horário de atendimento.",
-        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+        "SEM_HORARIO": "Para {nome} atender só em alguns horários, o canal precisa ter um horário de atendimento.",
+        "SEM_HORARIO_SALVO": "O canal ainda não tem horário de atendimento, por isso a escolha de antes não vale agora. Defina o horário do canal ou escolha Sempre.",
+        "ESCOLHA_DE_ANTES": "Escolha de antes",
+        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
         "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
         "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
         "TAMBEM": "Recebe quando alguém passar em:",
@@ -1071,7 +1074,10 @@
         "PRIMEIRO_SIM": "Sim, no canal:",
         "PRIMEIRO_NAO": "Não, só quando alguém passar a conversa",
         "PRIMEIRO_CANAL": "Canal em que {nome} atende primeiro",
-        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa."
+        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa.",
+        "EXTERNO_PEDIR": "Para {nome} atender aqui, peça a quem administra a conta para desligar o robô do outro sistema.",
+        "EXTERNO_ABRIR": "Abrir as configurações de {canal}",
+        "VER_TODOS": "Ver outro canal | Ver outros {n} canais"
       },
       "COMPOSITOR": {
         "ESCREVA": "Escreva aqui",
@@ -1444,7 +1450,7 @@
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
-          "TEXTO": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+          "TEXTO": "Quando não souber, {nome} passa a conversa para a sua equipe.",
           "MUDAR": "Para mudar quando {nome} passa, use Mudar conversando.",
           "MANUAL": "Para mudar quando {nome} passa, use Editar instruções.",
           "COTACAO": "{nome} passa a conversa para a equipe quando a pessoa quer fechar, já tem seguro e precisa de ajuda (batida, guincho, boleto, cancelamento) ou pede algo que não dá para resolver com segurança. Essa regra é fixa."
@@ -1793,7 +1799,8 @@
           "NAO_ATENDER_TITULO": "Não atender em nenhum lugar?",
           "NAO_ATENDER_TEXTO": "{nome} sai do {canal}. As conversas de lá voltam para a equipe.",
           "NAO_ATENDER_CONFIRMAR": "Não atender",
-          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}."
+          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}.",
+          "ESCOLHA_ANTES": "Escolha acima onde {nome} vai atender."
         },
         "HORARIO": {
           "DIAS": {

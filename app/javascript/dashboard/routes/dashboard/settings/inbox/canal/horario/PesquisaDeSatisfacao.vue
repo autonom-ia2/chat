@@ -206,6 +206,10 @@ const precisaDeModeloNovo = computed(
       (Boolean(leitura.value?.erro) && !config.value.template))
 );
 
+// O balão da prévia mostra a escala como o cliente vê (estrelas ou carinhas): símbolos, não texto para traduzir.
+const ESTRELA = '★';
+const CARINHAS = ['😞', '😕', '😐', '🙂', '😍'];
+
 // O modelo vai uma vez por salvar: no "Tentar de novo" (a Meta aceitou, mas a caixa não gravou), reusa o que já foi,
 // em vez de apagar e criar outro.
 const modeloUmaVez = base => {
@@ -409,11 +413,12 @@ onUnmounted(parar);
         data-carinhas
       >
         <template v-if="noBalao.jeito === CSAT_DISPLAY_TYPES.STAR">
-          <span v-for="n in 5" :key="n" class="text-n-amber-9">★</span>
+          <span v-for="n in 5" :key="n" class="text-n-amber-9">{{
+            ESTRELA
+          }}</span>
         </template>
         <template v-else>
-          <span>😞</span><span>😕</span><span>😐</span><span>🙂</span>
-          <span>😍</span>
+          <span v-for="carinha in CARINHAS" :key="carinha">{{ carinha }}</span>
         </template>
       </p>
       <span

@@ -265,7 +265,13 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
       <legend class="p-0 mb-2 text-sm font-semibold text-n-slate-12">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.COR') }}
       </legend>
-      <div class="flex flex-wrap items-center gap-2" data-cores>
+      <!-- Quem só vê: as cores esmaecidas, como no Horário, e o toque não faz nada; a escolhida continua marcada e o nome
+           da cor aparece ao parar o mouse. -->
+      <div
+        class="flex flex-wrap items-center gap-2"
+        :class="{ 'opacity-60': travada }"
+        data-cores
+      >
         <button
           v-for="opcao in CORES"
           :key="opcao"

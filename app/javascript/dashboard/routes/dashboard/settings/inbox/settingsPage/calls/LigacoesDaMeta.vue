@@ -1,0 +1,492 @@
+<script setup>
+// #3669 (telas 20, 28 e 29) — as ligações do WhatsApp oficial (Calling da Meta) no desenho da tela nova do canal. Mesma
+// lógica do WhatsappCallingPage: uma chave pede à Meta; enquanto ela responde, a chave fica travada e a tela diz que está
+// pedindo; se a Meta recusar, diz o que fazer. O texto do servidor não aparece (pode vir técnico e em inglês). O servidor
+// não guarda a recusa (#3761): o aviso aparece só nesta visita. As outras chaves salvam na hora, como no resto do canal.
+// Desligar a de cima pede confirmação e oferece só pausar as que chegam.
+import { computed, ref, toRef, watch } from 'vue';
+import { useStore } from 'vuex';
+import { useI18n } from 'vue-i18n';
+import InboxesAPI from 'dashboard/api/inboxes';
+import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
+import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
+import SituacaoDoSalvar from '../../canal/partes/depois24/SituacaoDoSalvar.vue';
+import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
+import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
+import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
+import {
+  useCallSettingsForm,
+  sharedSavedValues,
+  sharedSteps,
+} from './useCallSettingsForm';
+
+const props = defineProps({
+  inbox: { type: Object, default: () => ({}) },
+});
+
+const store = useStore();
+const { t } = useI18n();
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const tl = chave => t(`CANAL_LIGACOES.${chave}`);
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const label = chave => t(`INBOX_MGMT.CALL_SETTINGS.${chave}`);
+
+const savedValues = () => ({
+  ...sharedSavedValues(props.inbox),
+  // Vazio no servidor, vale a frase padrão: o campo já mostra ela como texto de verdade, pronto para mudar.
+  permissionRequestBody:
+    props.inbox.provider_config?.call_permission_request_body ||
+    label('CALLING_CUSTOMERS.PERMISSION_PLACEHOLDER'),
+});
+const buildSteps = (changed, values) => {
+  const { id } = props.inbox;
+  const steps = [];
+  if (changed(['permissionRequestBody'])) {
+    steps.push(() =>
+      store.dispatch('inboxes/updateInbox', {
+        id,
+        formData: false,
+        channel: {
+          provider_config: {
+            ...props.inbox.provider_config,
+            call_permission_request_body:
+              values.permissionRequestBody.trim() || null,
+          },
+        },
+      })
+    );
+  }
+  return [...steps, ...sharedSteps(id, changed, values)];
+};
+const { form, isSaving, changed, save } = useCallSettingsForm(
+  toRef(props, 'inbox'),
+  savedValues,
+  buildSteps
+);
+
+const ligadas = ref(!!props.inbox.provider_config?.calling_enabled);
+watch(
+  () => props.inbox.provider_config?.calling_enabled,
+  valor => {
+    ligadas.value = !!valor;
+  }
+);
+
+// '' | 'pedindo' | 'desligando'
+const mudando = ref('');
+// A Meta recusou nesta visita (422). Sem resposta dela (internet, tempo, erro nosso), é outro aviso: nada mudou.
+const recusa = ref(false);
+const naoPediu = ref(false);
+const naoDesligou = ref(false);
+
+const pedir = async () => {
+  if (mudando.value) return;
+  recusa.value = false;
+  naoPediu.value = false;
+  mudando.value = 'pedindo';
+  try {
+    await InboxesAPI.enableWhatsappCalling(props.inbox.id);
+    ligadas.value = true;
+    await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+  } catch (erro) {
+    if (erro?.response?.status === 422) recusa.value = true;
+    else {
+      // Sem resposta, a Meta pode ter liberado do lado dela: relê o canal antes de dizer que nada mudou.
+      await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+      naoPediu.value = !props.inbox.provider_config?.calling_enabled;
+    }
+  } finally {
+    mudando.value = '';
+  }
+};
+
+const confirmandoDesligar = ref(false);
+// Régua de 11/12: na frente, o estado e a chave; as que chegam, gravar, escrever e o pedido de permissão ficam em
+// "Ajustar ligações", recolhidos.
+const ajustesAbertos = ref(false);
+const desligar = async () => {
+  if (mudando.value) return;
+  confirmandoDesligar.value = false;
+  naoDesligou.value = false;
+  mudando.value = 'desligando';
+  try {
+    await InboxesAPI.disableWhatsappCalling(props.inbox.id);
+    ligadas.value = false;
+    await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+  } catch (_) {
+    naoDesligou.value = true;
+  } finally {
+    mudando.value = '';
+  }
+};
+
+const mudarChave = valor => {
+  if (valor) {
+    confirmandoDesligar.value = false;
+    pedir();
+    return;
+  }
+  confirmandoDesligar.value = true;
+};
+// Pedindo, a chave mostra ligada: é o que a pessoa pediu.
+const chaveLigada = computed(
+  () => ligadas.value || mudando.value === 'pedindo'
+);
+
+// As chaves de baixo salvam na hora. Sem salvar, a chave volta ao que estava (o form é restaurado pelo servidor) e a
+// tela oferece tentar de novo.
+// onde: 'chegam' (cartão de cima) ou 'depois' (Depois da ligação), para o resultado aparecer junto da chave tocada.
+const situacaoDasChaves = ref('');
+const ondeSalvou = ref('');
+const CHAVES = [
+  'inboundCallsEnabled',
+  'recordingEnabled',
+  'transcriptionEnabled',
+];
+let escolha = null;
+// As chaves e o pedido de permissão salvam um depois do outro: quem escreve a permissão e toca numa chave logo em
+// seguida não perde o toque (o save recusa quando já há outro em curso).
+let fila = Promise.resolve();
+const naFila = tarefa => {
+  const vez = fila.then(tarefa);
+  fila = vez.catch(() => {});
+  return vez;
+};
+const salvarChaves = async onde => {
+  ondeSalvou.value = onde;
+  situacaoDasChaves.value = 'salvando';
+  const pedido = Object.fromEntries(
+    CHAVES.map(chave => [chave, form.value[chave]])
+  );
+  escolha = pedido;
+  // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
+  // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
+  const rascunho = form.value;
+  const ok = await naFila(() => {
+    // Um save da permissão que terminou antes relê a caixa e troca o formulário: a escolha volta antes de salvar.
+    Object.assign(form.value, pedido);
+    return save({ semAviso: true, so: CHAVES });
+  });
+  form.value.permissionRequestBody = rascunho.permissionRequestBody;
+  situacaoDasChaves.value = ok ? 'salvo' : 'erro';
+  if (!ok) {
+    const salvo = savedValues();
+    CHAVES.forEach(chave => {
+      form.value[chave] = salvo[chave];
+    });
+  }
+};
+const tentarDeNovo = () => {
+  if (escolha) Object.assign(form.value, escolha);
+  salvarChaves(ondeSalvou.value);
+};
+const mudarChegam = valor => {
+  form.value.inboundCallsEnabled = valor;
+  salvarChaves('chegam');
+};
+// Escrever depende de gravar: sem gravação, não há o que escrever.
+const mudarGravar = valor => {
+  form.value.recordingEnabled = valor;
+  if (!valor) form.value.transcriptionEnabled = false;
+  salvarChaves('depois');
+};
+const mudarEscrever = valor => {
+  form.value.transcriptionEnabled = valor;
+  salvarChaves('depois');
+};
+const soPausar = () => {
+  confirmandoDesligar.value = false;
+  mudarChegam(false);
+};
+// O aviso diz o que o servidor tem, não o que ainda está salvando.
+const chegamNoServidor = computed(
+  () => props.inbox.inbound_calls_enabled !== false
+);
+// O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
+const situacaoDaPermissao = ref('');
+const salvarPermissao = async () => {
+  if (!changed(['permissionRequestBody'])) return;
+  situacaoDaPermissao.value = 'salvando';
+  const texto = form.value.permissionRequestBody;
+  const { ok, continuou } = await naFila(async () => {
+    form.value.permissionRequestBody = texto;
+    if (!changed(['permissionRequestBody'])) return { ok: true };
+    // Quem volta ao campo e continua escrevendo enquanto salva não perde o que escreveu: o save relê a caixa e troca o
+    // formulário, e o que foi digitado durante o pedido ficou no objeto de antes. Ele vai no próximo sair do campo.
+    const rascunho = form.value;
+    const salvou = await save({
+      semAviso: true,
+      so: ['permissionRequestBody'],
+    });
+    const escrito = rascunho.permissionRequestBody;
+    if (escrito === texto) return { ok: salvou };
+    form.value.permissionRequestBody = escrito;
+    return { ok: salvou, continuou: true };
+  });
+  if (continuou) situacaoDaPermissao.value = ok ? '' : 'erro';
+  else situacaoDaPermissao.value = ok ? 'salvo' : 'erro';
+};
+// As chaves travam só enquanto elas mesmas salvam; a permissão salvando não segura o toque, que entra na fila.
+const chavesSalvando = computed(() => situacaoDasChaves.value === 'salvando');
+const resumoDosAjustes = computed(() => {
+  if (!form.value.recordingEnabled) return tl('RESUMO_SEM_GRAVAR');
+  return form.value.transcriptionEnabled
+    ? tl('RESUMO_GRAVA_E_ESCREVE')
+    : tl('RESUMO_GRAVA');
+});
+</script>
+
+<template>
+  <div data-ligacoes-meta class="flex flex-col gap-4">
+    <FrenteDaParte
+      id="meta-ligacoes"
+      marca="chave-meta"
+      icone="i-lucide-phone"
+      :titulo="tl('RECEBER_TITULO')"
+      :texto="
+        !ligadas
+          ? tl('RECEBER_APOIO')
+          : chegamNoServidor
+            ? tl('PRONTO_TITULO')
+            : tl('PAUSADAS_ESTADO')
+      "
+      :ligada="chaveLigada"
+      :ativa="chaveLigada && (!ligadas || chegamNoServidor)"
+      :travada="Boolean(mudando)"
+      @update:ligada="mudarChave"
+    >
+      <AvisoDaJornada
+        v-if="confirmandoDesligar"
+        data-meta-confirmar-desligar
+        tom="ambar"
+        alerta
+        :titulo="tl('DESLIGAR_PERGUNTA')"
+        :texto="tl('DESLIGAR_TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-so-pausar-meta
+            icone="i-lucide-circle-pause"
+            :rotulo="tl('SO_PAUSAR')"
+            @click="soPausar"
+          />
+          <BotaoDaJornada
+            data-desligar-meta
+            secundario
+            :rotulo="tl('DESLIGAR_CONFIRMAR')"
+            @click="desligar"
+          />
+          <BotaoDaJornada
+            secundario
+            :rotulo="tl('DESLIGAR_CANCELAR')"
+            @click="confirmandoDesligar = false"
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="mudando === 'pedindo'"
+        data-meta-pedindo
+        tom="azul"
+        girando
+        :titulo="tl('PEDINDO_TITULO')"
+        :texto="tl('PEDINDO_TEXTO')"
+      />
+      <AvisoDaJornada
+        v-else-if="recusa"
+        data-meta-recusou
+        tom="ambar"
+        alerta
+        :titulo="tl('RECUSOU_TITULO')"
+        :texto="tl('RECUSOU_SEM_MOTIVO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-pedir-de-novo
+            icone="i-lucide-refresh-cw"
+            :rotulo="tl('PEDIR_DE_NOVO')"
+            @click="pedir"
+          />
+          <PedirAjudaAEquipe
+            motivo="META_RECUSOU"
+            prefixo="CANAL_LIGACOES.AJUDA"
+            :caixa="inbox"
+            oficial
+            discreto
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="naoPediu"
+        data-meta-nao-pediu
+        tom="ambar"
+        alerta
+        :titulo="tl('NAO_PEDIU_TITULO')"
+        :texto="tl('NAO_PEDIU')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-pedir-de-novo
+            icone="i-lucide-refresh-cw"
+            :rotulo="tl('PEDIR_DE_NOVO')"
+            @click="pedir"
+          />
+          <PedirAjudaAEquipe
+            motivo="NAO_PEDIU"
+            prefixo="CANAL_LIGACOES.AJUDA"
+            :caixa="inbox"
+            oficial
+            discreto
+          />
+        </template>
+      </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="!ligadas"
+        data-meta-info
+        tom="azul"
+        icone="i-lucide-info"
+        :titulo="tl('META_INFO_TITULO')"
+        :texto="tl('META_INFO_TEXTO')"
+      />
+      <template v-else>
+        <BotaoDaJornada
+          v-if="!chegamNoServidor"
+          class="self-start"
+          data-meta-pausadas
+          data-voltar-a-tocar
+          icone="i-lucide-phone-incoming"
+          :rotulo="tl('VOLTAR_A_TOCAR')"
+          :carregando="isSaving && ondeSalvou === 'chegam'"
+          @click="mudarChegam(true)"
+        />
+        <SituacaoDoSalvar
+          v-if="ondeSalvou === 'chegam'"
+          data-meta-situacao
+          :situacao="situacaoDasChaves"
+          @tentar="tentarDeNovo"
+        />
+      </template>
+      <p
+        v-if="naoDesligou"
+        role="alert"
+        class="m-0 text-sm font-semibold text-n-ruby-11"
+      >
+        {{ tl('DESLIGAR_NAO_DEU') }}
+      </p>
+
+      <template v-if="ligadas" #rodape>
+        <BotaoAjustar
+          v-model:aberto="ajustesAbertos"
+          :controla="`meta-ajustes-${inbox.id}`"
+          :titulo="tl('AJUSTAR')"
+          :titulo-so-ver="tl('COMO_ESTAO')"
+          :resumo="resumoDosAjustes"
+        />
+        <div
+          v-show="ajustesAbertos"
+          :id="`meta-ajustes-${inbox.id}`"
+          data-meta-ajustes
+          class="flex flex-col divide-y divide-n-weak"
+        >
+          <SecaoDoAjuste data-meta-depois :titulo="tl('DEPOIS_TITULO')">
+            <div class="flex flex-col divide-y divide-n-weak">
+              <div
+                class="pb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4"
+              >
+                <div class="flex flex-col gap-1">
+                  <span
+                    id="meta-gravar-titulo"
+                    class="text-sm font-semibold text-n-slate-12"
+                  >
+                    {{ tl('GRAVAR') }}
+                  </span>
+                  <span id="meta-gravar-texto" class="text-sm text-n-slate-11">
+                    {{ tl('GRAVAR_TEXTO') }}
+                  </span>
+                </div>
+                <ChaveDaParte
+                  class="-my-1"
+                  data-chave-gravar
+                  :ligada="form.recordingEnabled"
+                  rotulo-id="meta-gravar-titulo"
+                  texto-id="meta-gravar-texto"
+                  :travada="chavesSalvando"
+                  @update:ligada="mudarGravar"
+                />
+              </div>
+              <div
+                class="pt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4"
+              >
+                <div class="flex flex-col gap-1">
+                  <span
+                    id="meta-escrever-titulo"
+                    class="text-sm font-semibold text-n-slate-12"
+                  >
+                    {{ tl('ESCREVER') }}
+                  </span>
+                  <span
+                    id="meta-escrever-texto"
+                    class="text-sm text-n-slate-11"
+                  >
+                    {{
+                      form.recordingEnabled
+                        ? tl('ESCREVER_TEXTO')
+                        : tl('ESCREVER_PRECISA_GRAVAR')
+                    }}
+                  </span>
+                </div>
+                <ChaveDaParte
+                  class="-my-1"
+                  data-chave-escrever
+                  :ligada="form.transcriptionEnabled"
+                  rotulo-id="meta-escrever-titulo"
+                  texto-id="meta-escrever-texto"
+                  :travada="!form.recordingEnabled || chavesSalvando"
+                  @update:ligada="mudarEscrever"
+                />
+              </div>
+            </div>
+            <SituacaoDoSalvar
+              v-if="ondeSalvou === 'depois'"
+              data-meta-situacao
+              :situacao="situacaoDasChaves"
+              @tentar="tentarDeNovo"
+            />
+          </SecaoDoAjuste>
+
+          <SecaoDoAjuste
+            data-meta-permissao
+            :titulo="tl('PEDIR_PERMISSAO_TITULO')"
+            :apoio="label('CALLING_CUSTOMERS.DESCRIPTION')"
+          >
+            <div class="flex flex-col gap-1.5">
+              <label
+                :for="`meta-permissao-${inbox.id}`"
+                class="mb-0 text-sm font-semibold text-n-slate-12"
+              >
+                {{ label('CALLING_CUSTOMERS.PERMISSION_MESSAGE') }}
+              </label>
+              <TextArea
+                :id="`meta-permissao-${inbox.id}`"
+                v-model="form.permissionRequestBody"
+                auto-height
+                @blur="salvarPermissao"
+              />
+              <p class="m-0 text-sm text-n-slate-11">
+                {{ tl('PERMISSAO_AJUDA') }}
+              </p>
+            </div>
+            <SituacaoDoSalvar
+              data-meta-permissao-situacao
+              :situacao="situacaoDaPermissao"
+              :texto-do-erro="tl('PERMISSAO_NAO_SALVOU')"
+              @tentar="salvarPermissao"
+            />
+          </SecaoDoAjuste>
+        </div>
+      </template>
+    </FrenteDaParte>
+  </div>
+</template>

@@ -997,6 +997,139 @@
         "PONTO_VERMELHO": "needs you",
         "PONTO_AMBAR": "our team is fixing it"
       },
+      "QUEM_ATENDE": {
+        "SALVANDO": "Saving…",
+        "SALVO": "Saved",
+        "DESFAZER": "Undo",
+        "DESFEITO": "Undone. It's back to how it was.",
+        "NAO_SALVOU": {
+          "TITULO": "Couldn't save",
+          "TEXTO": "What you changed is still here. It may be the internet.",
+          "BOTAO": "Try again"
+        },
+        "NAO_CARREGOU": {
+          "TEXTO": "It may be the internet. We'll try again by ourselves in 10 seconds.",
+          "PARADA": "Tap Load now. If it doesn't open, ask support for help.",
+          "BOTAO": "Load now"
+        },
+        "PRIMEIRO": {
+          "TITULO": "Who answers here?",
+          "CARREGANDO": "Loading who answers here…",
+          "NAO_CARREGOU": "We couldn't show who answers here right now",
+          "NAO_TROCOU": "Couldn't change to {nome}.",
+          "SO_QUEM_CUIDA": "To switch this channel's AI agent, talk to whoever manages AI agents at your company.",
+          "ABRIR": "Open {nome}",
+          "SEM_IA": {
+            "TITULO": "You don't have an AI agent yet",
+            "TEXTO": "Meanwhile, the people checked below answer.",
+            "CRIAR": "Create an AI agent",
+            "QUEM_CRIA": "Whoever manages AI agents at your company can create one."
+          },
+          "TAMBEM_RECEBEM": "When {agente} hands over the conversation, it can also go to: {nomes}.",
+          "RECUSA": {
+            "AGENTE_INTERNO": "{nome} only works inside the dashboard and doesn't answer customers. Choose another agent.",
+            "AGENTE_RASCUNHO": "Still being created.",
+            "AGENTE_PARADO": "It is turned off. Turn the agent on and come back here to choose.",
+            "AGENTE_JA_E_DA_EQUIPE": "{nome} already receives conversations another agent hands over in this channel. For {nome} to answer first, remove it from the channel's team in the CRM.",
+            "MUDOU_AGORA": "Someone changed this channel just now. We are showing how it is now: choose again."
+          },
+          "TERMINAR": "Finish creating",
+          "ABRIR_NO_CRM": "Open the channel's team in the CRM",
+          "CONTINUA": "{nome} still answers here.",
+          "CONTINUA_PESSOAS": "The team still answers here.",
+          "MODO": {
+            "IA": "AI agent and team",
+            "IA_TEXTO": "{nome} answers right away and hands over to the team when needed.",
+            "IA_TEXTO_SEM_NOME": "The AI agent answers right away and hands over to the team when needed.",
+            "EQUIPE": "Team only",
+            "EQUIPE_TEXTO": "The people you check below answer.",
+            "FALTA_AGENTE": "Choose which agent. Until then, only the team answers.",
+            "FALTA_AGENTE_CURTO": "Choose which agent."
+          },
+          "AGENTE": {
+            "ROTULO": "AI agent",
+            "ESCOLHA": "Choose the AI agent",
+            "TROCAR": "Change",
+            "DETALHES": "Details",
+            "FECHAR": "Close"
+          },
+          "NAO_TROCOU_SEM_NOME": "Couldn't change.",
+          "SALVO_IA": "Saved. {nome} now answers here.",
+          "SALVO_EQUIPE": "Saved. Only the team answers here now."
+        },
+        "PESSOAS": {
+          "TITULO": "Team members in this channel",
+          "APOIO": "Only the people checked see and answer this channel's conversations. Administrators always see everything.",
+          "CARREGANDO": "Loading the team…",
+          "NAO_CARREGOU": "Couldn't see the team right now",
+          "TODAS": "Everyone on the team",
+          "VOCE": "you",
+          "PAPEL": {
+            "ADMIN": "Administrator",
+            "ATENDENTE": "Agent"
+          },
+          "STATUS": {
+            "ONLINE": "Online",
+            "BUSY": "Busy",
+            "OFFLINE": "Away"
+          },
+          "NINGUEM": {
+            "TITULO": "With nobody checked, this channel's conversations have no one to answer them.",
+            "TITULO_IA": "When {agente} hands over a conversation, nobody on the team will receive it."
+          },
+          "SALVAR": "Save team",
+          "FALTA_SALVAR": "You changed who is checked. Tap Save team.",
+          "CONVIDAR": "Someone missing? Invite them to the team",
+          "NINGUEM_MOTIVO": "Check at least one person to save.",
+          "VOLTAR": "Undo changes",
+          "CRM": {
+            "LINHA": "What each person sees in the pipelines:",
+            "SEM_LINK": "What each person sees in the pipelines is set in {lugar}, in the CRM."
+          },
+          "RESUMO": {
+            "NINGUEM": "Nobody checked",
+            "TODAS": "All {n} team members",
+            "DOIS": "{a} and {b}",
+            "MAIS": "{nomes} and {n} more",
+            "NAO_SALVO": "{quem} · not saved yet"
+          }
+        },
+        "DIVISAO": {
+          "TITULO": "How conversations are split",
+          "SOZINHO": "Split conversations automatically",
+          "SOZINHO_TEXTO": "Each new conversation goes to one online person, one at a time. Off, whoever is free picks it up.",
+          "MAXIMO": "Maximum open conversations per person",
+          "MAXIMO_TEXTO": "Whoever reaches the limit stops receiving until they resolve one.",
+          "SEM_LIMITE": "No limit",
+          "MENOS": "Lower the maximum conversations per person",
+          "MAIS": "Raise the maximum conversations per person",
+          "REGRA": {
+            "NOME": "Rule in use: {nome}",
+            "PADRAO": "Rule in use: the same as the whole account",
+            "PRIORIDADE": {
+              "EARLIEST_CREATED": "The oldest conversations are answered first",
+              "LONGEST_WAITING": "Whoever has waited longest is answered first"
+            },
+            "ORDEM": {
+              "ROUND_ROBIN": "One person at a time, in turns",
+              "BALANCED": "Goes to whoever has the fewest conversations"
+            }
+          },
+          "ONDE_FICA": "Rules for several teams, limits per person and round robin apply to the whole account.",
+          "ATRIBUICAO": "Change them in the account settings",
+          "ATRIBUICAO_SEM_LINK": "Whoever handles how conversations are split at your company changes this in the account settings.",
+          "RESUMO": {
+            "LIGADA": "On · one person at a time",
+            "LIGADA_LIMITE": "On · up to {n} conversations per person",
+            "DESLIGADA": "Off · whoever is free picks it up"
+          }
+        },
+        "NAO_ABRIU": "Couldn't open who answers right now",
+        "LIGADA": "On",
+        "DESLIGADA": "Off",
+        "AJUSTAR": "Adjust",
+        "MARCAR_PESSOAS": "Check people"
+      },
       "PARTES": {
         "visao-geral": {
           "NOME": "Overview",
@@ -1004,7 +1137,7 @@
         },
         "quem-atende": {
           "NOME": "Who answers",
-          "DESCRICAO": "AI agent and people"
+          "DESCRICAO": "Who answers and who receives"
         },
         "horario": {
           "NOME": "Hours and messages",
@@ -1012,11 +1145,12 @@
         },
         "ligacoes": {
           "NOME": "Calls",
-          "DESCRICAO": "Answer from the dashboard"
+          "DESCRICAO": "Receive and make calls"
         },
         "depois-de-24-horas": {
           "NOME": "After 24 hours",
-          "DESCRICAO": "Reply from the phone"
+          "DESCRICAO": "Reply from the phone",
+          "DESCRICAO_COM_LIGACOES": "Replies and calls from the phone"
         },
         "no-seu-site": {
           "NOME": "On your website",
@@ -1144,7 +1278,7 @@
         },
         "PERGUNTAS": {
           "TITULO": "Ask before chatting",
-          "APOIO": "Name, email or phone before the first message.",
+          "APOIO": "The customer answers before the first message.",
           "TRADUZIMOS": "On the site, the questions are still in English.",
           "MENSAGEM": "Message before the questions",
           "MENSAGEM_PADRAO": "Before we start, tell us a bit about you.",
@@ -1175,15 +1309,17 @@
               "EXEMPLO": "With area code"
             }
           },
-          "APOIO_SO_VER": "The customer answers before the first message.",
-          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask whoever takes care of the account to switch them to Portuguese: it takes one tap.",
+          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask {quem} to switch them to Portuguese: it takes one tap.",
           "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site.",
           "AJUSTAR": "Adjust the questions",
           "AJUSTAR_RESUMO": "Message, order and what's required",
           "RESPONDE": "The customer answers:",
           "NO_RESUMO_OPCIONAL": "{pergunta} (optional)",
-          "NENHUMA_CURTA": "no question turned on yet",
-          "EM_PORTUGUES": "Switch to Portuguese"
+          "EM_PORTUGUES": "Switch to Portuguese",
+          "SO_A_MENSAGEM": "only their message. Name, email and phone are not asked.",
+          "TRADUZIMOS_MENSAGEM": "On the site, the message before chatting is still in English. With one tap, it becomes: “{mensagem}”",
+          "MENSAGEM_EM_INGLES_SO_VER": "On the site, the message before chatting shows in English. Ask {quem} to switch it to Portuguese: it takes one tap.",
+          "QUEM_CUIDA_DA_CONTA": "whoever takes care of the account"
         },
         "PREVIA": {
           "TITULO": "How the customer sees it",
@@ -1436,8 +1572,8 @@
           "EMPRESA": "Only the company name",
           "EMPRESA_NOME": "Company name",
           "EMPRESA_AJUDA": "If left blank, the customer sees the channel name.",
-          "EMPRESA_VAZIA": "Today the customer sees “{canal}”. Write your company name or tap the button below.",
-          "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies. Write your company name or tap the button below to use it in both.",
+          "EMPRESA_VAZIA": "Today the customer sees “{canal}”.",
+          "EMPRESA_VAZIA_SITE": "Today the customer sees “{canal}” at the top of the chat and in replies.",
           "USAR_CONTA": "Use “{conta}”",
           "SALVAR_EMPRESA": "Save company name",
           "EMPRESA_PLACEHOLDER": "E.g.: Silva Insurance",

@@ -80,13 +80,49 @@ describe('Inbox Settings', () => {
       $t: chave => chave,
       accountId: 1,
       isFeatureEnabledonAccount: () => true,
-      inbox: tudoSim({ medium: 'sms', phone_number: '+5511900000001' }),
+      // #3748: sem o campo, o servidor não disse se é coexistência; as duas abas (Depois de 24 horas e Ligações) contam.
+      inbox: tudoSim({
+        medium: 'sms',
+        phone_number: '+5511900000001',
+        coexistencia: undefined,
+      }),
     });
     const chaves = Settings.computed.tabs.call(contexto).map(aba => aba.key);
     const noMapa = new Set(PARTES.flatMap(parte => parte.abas));
 
     expect(chaves.length).toBeGreaterThanOrEqual(14);
     expect(chaves.filter(chave => !noMapa.has(chave))).toEqual([]);
+  });
+
+  // #3669: a parte refeita (Quem atende) tem componente próprio; as abas de antes só voltam sem a flag.
+  it('hides the old tabs of a redone part, and keeps them without the flag', () => {
+    const partesDoCanal = [
+      {
+        chave: 'quem-atende',
+        abas: ['collaborators', 'bot-configuration'],
+        refeita: true,
+      },
+      { chave: 'horario', abas: ['business-hours', 'csat'] },
+    ];
+    const mostra = (contexto, chave) =>
+      Settings.methods.mostraAba.call(
+        { partesDoCanal, parteAtual: 'quem-atende', ...contexto },
+        chave
+      );
+
+    expect(mostra({ canalConectadoNovo: true }, 'collaborators')).toBe(false);
+    expect(mostra({ canalConectadoNovo: true }, 'bot-configuration')).toBe(
+      false
+    );
+    expect(
+      mostra({ canalConectadoNovo: true, parteAtual: 'horario' }, 'csat')
+    ).toBe(true);
+    expect(
+      mostra(
+        { canalConectadoNovo: false, selectedTabKey: 'collaborators' },
+        'collaborators'
+      )
+    ).toBe(true);
   });
 
   it('shows WhatsApp reauthorization for embedded signup inboxes without checking account feature flags', () => {
@@ -483,10 +519,30 @@ describe('Inbox Settings', () => {
     ['not allowed', { status: 401, data: {} }, false],
   ])('WhatsApp API tab on %s', async (_caso, response, tem) => {
     WhatsappHybridAPI.show.mockRejectedValueOnce({ response });
-    const context = { isAWhatsAppCloudChannel: true, inbox: { id: 7 } };
+    const context = {
+      isAWhatsAppCloudChannel: true,
+      inbox: { id: 7 },
+      $route: { params: {} },
+    };
     await Settings.methods.checkHybridAvailability.call(context);
 
     expect(context.hybridAvailable).toBe(tem);
+  });
+
+  // #3748: o "Reconectar a caixa" da ligação leva direto à aba WhatsApp API, que só existe depois da resposta.
+  it('opens the WhatsApp API tab of a direct link once the hybrid answers', async () => {
+    WhatsappHybridAPI.show.mockResolvedValueOnce({ data: { available: true } });
+    const setTabFromRouteParam = vi.fn();
+    const context = {
+      isAWhatsAppCloudChannel: true,
+      inbox: { id: 7 },
+      $route: { params: { tab: 'whatsapp-api' } },
+      setTabFromRouteParam,
+    };
+    await Settings.methods.checkHybridAvailability.call(context);
+
+    expect(context.hybridAvailable).toBe(true);
+    expect(setTabFromRouteParam).toHaveBeenCalled();
   });
 
   // #1487: escolha única pelo ChoiceSelect (teclado WAI-ARIA, 44 px), nunca pelo Select antigo.

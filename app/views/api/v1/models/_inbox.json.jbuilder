@@ -202,6 +202,12 @@ if resource.whatsapp?
   # WhatsApp API pergunta a chave; sem as ligações na conta, 404).
   json.coexistencia resource.channel.coexistencia?
   json.whatsapp_hibrido WhatsappHybrid::Config.hybrid_inbox?(resource.id)
+  # #3748 PR 5: o botão Ligar da conversa pergunta ao servidor (`waha_calls/destino`) só nas caixas que ligam para o
+  # cliente: a híbrida, com as ligações pelo painel e a flag da saída na conta.
+  if ChatwootApp.enterprise?
+    json.ligar_pelo_hibrido resource.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG) &&
+                            Waha::Ligacoes::Caixa.hibrida?(resource) && Waha::Ligacoes::Caixa.liga_para_o_cliente?(resource)
+  end
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth
   json.reauthorization_required(
     whatsapp_config['source'] == 'embedded_signup' &&

@@ -60,8 +60,13 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.get(`${this.url}/chave`, { params: { inbox_id: inboxId } });
   }
 
-  mudarChave(inboxId, ligada) {
-    return axios.patch(`${this.url}/chave`, { inbox_id: inboxId, ligada });
+  // #3748: `trocar` liga esta caixa e desliga a outra que já atende o mesmo número (o servidor confere quem pode).
+  mudarChave(inboxId, ligada, { trocar = false } = {}) {
+    return axios.patch(`${this.url}/chave`, {
+      inbox_id: inboxId,
+      ligada,
+      ...(trocar ? { trocar: true } : {}),
+    });
   }
 
   // Espera com música e passar para colega (#3512).

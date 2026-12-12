@@ -22327,8 +22327,8 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_calls#segurar_agente",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:87",
-      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:182"
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:93",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:188"
     ],
     "sem_corpo": true
   },

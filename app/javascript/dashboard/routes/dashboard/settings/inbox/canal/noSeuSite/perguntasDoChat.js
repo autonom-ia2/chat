@@ -29,7 +29,8 @@ const textoPadrao = valor => (valor || '').trim();
 
 // As perguntas como a tela mostra, na ordem salva, com as dos campos personalizados da conta no fim.
 // `traduzir({ nome, campo })` devolve o texto em português de uma pergunta padrão ('ROTULO' ou 'EXEMPLO'). Sem ele (quem
-// só pode ver), a tela mostra o que está salvo, em inglês ou não.
+// só pode ver), a tela mostra o que está salvo, em inglês ou não. `perguntasEmIngles` e `mensagemEmIngles` dizem o que o
+// cliente vê em inglês no site: pergunta desligada não aparece lá, então não conta.
 export const perguntasDoCanal = ({ inbox, atributos, traduzir }) => {
   const { pre_chat_message: mensagem, pre_chat_fields: campos } =
     getPreChatFields({
@@ -40,7 +41,7 @@ export const perguntasDoCanal = ({ inbox, atributos, traduzir }) => {
   const salvos = inbox.pre_chat_form_options?.pre_chat_fields || [];
   const exemploVazio = nome =>
     salvos.some(({ name, placeholder }) => name === nome && !placeholder);
-  let traduziu = false;
+  let perguntasEmIngles = false;
   const perguntas = (campos || []).map(campo => {
     const padrao = Boolean(traduzir) && PERGUNTAS_PADRAO.includes(campo.name);
     const vazio = exemploVazio(campo.name);
@@ -50,7 +51,8 @@ export const perguntasDoCanal = ({ inbox, atributos, traduzir }) => {
       padrao &&
       !vazio &&
       EXEMPLOS_EM_INGLES.includes(textoPadrao(campo.placeholder));
-    if (rotuloEmIngles || exemploEmIngles) traduziu = true;
+    if (campo.enabled && (rotuloEmIngles || exemploEmIngles))
+      perguntasEmIngles = true;
     return {
       ...campo,
       label: rotuloEmIngles
@@ -68,7 +70,9 @@ export const perguntasDoCanal = ({ inbox, atributos, traduzir }) => {
   return {
     mensagem: mensagemEmIngles ? null : mensagem || '',
     perguntas,
-    traduziu: traduziu || mensagemEmIngles,
+    perguntasEmIngles,
+    mensagemEmIngles,
+    traduziu: perguntasEmIngles || mensagemEmIngles,
   };
 };
 

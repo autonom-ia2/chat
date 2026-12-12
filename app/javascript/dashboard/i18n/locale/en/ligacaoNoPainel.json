@@ -132,6 +132,11 @@
         "DESCONECTADA_TITULO": "This inbox's WhatsApp is disconnected",
         "DESCONECTADA_ADMIN": "The customer was not called. Reconnect by scanning the QR code with the company phone and try again.",
         "DESCONECTADA_ATENDENTE": "The customer was not called. Nothing goes out through this inbox right now: no calls, no messages. Ask {nomes} to reconnect. When it's back, tap Try again.",
+        "HIBRIDO_DESCONECTADO_TITULO": "Calls from this inbox are paused",
+        "HIBRIDO_DESCONECTADO_ADMIN": "The customer was not called, but messages still go out. To call again, tap Reconnect the inbox and scan the QR code with the company phone. Then come back to this conversation and tap Call.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE": "The customer was not called. Messages still go out: tap Send a message. To call again, ask {nomes} to scan the QR code again. When the inbox is back, tap Call in the conversation.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE_SEM_JANELA": "The customer was not called. They haven't written in over 24 hours, so messages also wait for the reconnection. Ask {nomes} to scan the QR code again. When the inbox is back, tap Try again.",
+        "HIBRIDO_DESCONECTADO_ADMIN_SEM_JANELA": "The customer was not called. They haven't written in over 24 hours, so messages also wait for the reconnection. Tap Reconnect the inbox and scan the QR code with the company phone. Then come back to this conversation and tap Call.",
         "RECONECTAR_CAIXA": "Reconnect the inbox",
         "LIMITE_TITULO": "This inbox's calls for today are used up",
         "LIMITE_TEXTO": "Your company chose a number of calls per day. Send a message; tomorrow you can call again.",
@@ -160,7 +165,15 @@
         "JA_EM_LIGACAO_TITULO": "You're already on a call",
         "JA_EM_LIGACAO_TEXTO": "With {atual}, in another tab or device. Tap Open the call to continue here.",
         "JA_CHAMANDO_TEXTO": "You're calling {atual} in another tab or device. When that one ends, tap Try again.",
-        "JA_EM_LIGACAO_SEM_NOME": "In another tab or device. When that one ends, tap Try again."
+        "JA_EM_LIGACAO_SEM_NOME": "In another tab or device. When that one ends, tap Try again.",
+        "OU": "or",
+        "ESCOLHER_MODELO": "Choose a template",
+        "HIBRIDO_DESCONECTADO_ADMIN_MODELO": "The customer was not called. Tap Reconnect the inbox and scan the QR code with the company phone. Then come back to this conversation and tap Call. To reach them now, tap Choose a template: they haven't written in over 24 hours.",
+        "HIBRIDO_DESCONECTADO_ATENDENTE_MODELO": "The customer was not called. They haven't written in over 24 hours, so for now you can only send a template: tap Choose a template. To call again, ask {nomes} to scan the QR code again. When the inbox is back, tap Try again.",
+        "HIBRIDO_SEM_WHATSAPP_TITULO": "Couldn't call {nome} on WhatsApp",
+        "HIBRIDO_SEM_WHATSAPP_TEXTO": "Messages still reach {nome} through this conversation: tap Send a message.",
+        "HIBRIDO_SEM_WHATSAPP_MODELO": "{nome} hasn't written in over 24 hours, so for now you can only send a template: tap Choose a template.",
+        "HIBRIDO_SEM_WHATSAPP_SEM_JANELA": "{nome} hasn't written in over 24 hours and the inbox has no template, so you can't reach them right now."
       },
       "RECUSOU_SELO": "Declined",
       "CELULAR_SEGURA_TITULO": "Grab the business phone",
@@ -313,7 +326,42 @@
       "SEM_LIMITE": "No limit: the team calls as often as needed.",
       "DICA_LIGAR": "To call, tap Call in the conversation or on the contact's page.",
       "LIMITE_SALVO": "Saved.",
-      "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again."
+      "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again.",
+      "MOTIVO_HIBRIDO_PAUSADO": "This number's phone is turned off here. Turn on Reply through the connected phone, above, for calls to ring in the panel.",
+      "MOTIVO_HIBRIDO_DESCONECTADO": "This number's phone disconnected. Connect it again, above, for calls to ring in the panel.",
+      "OUTRA_CAIXA": {
+        "TITULO": "This number already answers calls through the channel {nome}",
+        "TEXTO": "A number answers calls through one channel only.",
+        "TROCAR": "Answer through this channel",
+        "TROCAR_TEXTO": "When you tap below, calls start ringing in this channel and stop in the other one. The other channel's conversations do not change.",
+        "SEM_PERMISSAO": "Whoever manages the channel {nome} can switch it: ask an administrator."
+      },
+      "NOVA": {
+        "TITULO_HIBRIDO": "Answer calls in the dashboard",
+        "CHAVE_TEXTO": "When the customer calls on WhatsApp, it rings here on the computer. Answer with a headset and microphone.",
+        "LIMITE_TITULO": "Calls the team makes per day",
+        "LIMITE_TEXTO": "Counts only the calls the team makes to customers. A number that calls too much can be blocked by WhatsApp.",
+        "PENDENTE_TITULO": "Calls are not ready in this channel yet",
+        "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "We still need to turn on full WhatsApp for this account. Our team handles it: tap below and ask.",
+        "MOTIVO_MOTOR_SEM_LIGACOES": "This channel's WhatsApp does not answer calls yet. Our team handles it: tap below and ask. If the team just turned it on, wait 5 minutes and open this screen again.",
+        "RELIGAR": "Turn the phone back on",
+        "DESCONECTADO_TITULO": "Calls are stopped because the phone disconnected",
+        "DESCONECTADO_TEXTO": "Connect the phone again, just above, and the next call rings in the dashboard.",
+        "ENQUANTO_ISSO": "Meanwhile, calls ring only on the number's phone.",
+        "AJUSTAR": "Adjust calls",
+        "AJUSTAR_RESUMO": "Up to {n} team calls per day · hold music",
+        "AJUSTAR_RESUMO_SEM_LIMITE": "No daily limit · hold music",
+        "ESTADO_LIGADO": "Ready: rings here and on the phone. Whoever answers first takes the call.",
+        "PAUSADO_ESTADO": "Stopped while the phone is paused.",
+        "SO_VER": "Only the account administrator changes this switch. If you need it, ask them."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Help with dashboard calls in account {conta}",
+        "INTRO": "Hi! I need help to answer calls in the dashboard.",
+        "MOTIVO": {
+          "PENDENTE": "calls are not ready in this channel yet"
+        }
+      }
     },
     "GRAVACAO": {
       "A_CAMINHO": "The recording arrives in a moment",

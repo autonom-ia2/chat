@@ -15,6 +15,7 @@ import { moverPergunta, perguntasDoCanal } from './perguntasDoChat';
 const props = defineProps({
   inbox: { type: Object, required: true },
   travada: { type: Boolean, default: false },
+  quemMuda: { type: String, default: '' },
 });
 
 // Para a prévia: { perguntar, mensagem, perguntas: [rótulos ligados] }.
@@ -47,15 +48,24 @@ const doCanal = () => {
   };
 };
 
-// Quem só pode ver lê o que o site mostra; se for o padrão em inglês, a tela diz isso e quem resolve.
-const siteEmIngles = computed(
+// Quem só pode ver lê o que o site mostra; se o cliente vê o padrão em inglês, a tela diz o quê (as perguntas ou só a
+// mensagem) e quem resolve. Pergunta desligada em inglês não aparece no site, então não vira aviso.
+const siteEmIngles = computed(() => {
+  if (!props.travada) return '';
+  const lido = perguntasDoCanal({
+    inbox: props.inbox,
+    atributos: atributos.value || [],
+    traduzir: () => '',
+  });
+  if (lido.perguntasEmIngles) return 'perguntas';
+  return lido.mensagemEmIngles ? 'mensagem' : '';
+});
+
+// O aviso diz a quem pedir pelo nome, como o aviso do cabeçalho; sem nome, "quem cuida da conta".
+const quemPede = computed(
   () =>
-    props.travada &&
-    perguntasDoCanal({
-      inbox: props.inbox,
-      atributos: atributos.value || [],
-      traduzir: () => '',
-    }).traduziu
+    props.quemMuda ||
+    t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.QUEM_CUIDA_DA_CONTA')
 );
 
 const perguntar = ref(Boolean(props.inbox.pre_chat_form_enabled));
@@ -63,6 +73,8 @@ const inicial = doCanal();
 const mensagem = ref(inicial.mensagem);
 const perguntas = ref(inicial.perguntas);
 const traduziu = ref(inicial.traduziu);
+// Sem pergunta ligada em inglês, o aviso fala só da mensagem: "as perguntas em inglês" contradiria "só a mensagem".
+const soAMensagemEmIngles = ref(!inicial.perguntasEmIngles);
 const lidoPorUltimo = ref(
   JSON.stringify([inicial.mensagem.trim(), inicial.perguntas])
 );
@@ -93,17 +105,31 @@ watch(
     mensagem.value = lido.mensagem;
     perguntas.value = lido.perguntas;
     traduziu.value = lido.traduziu;
+    soAMensagemEmIngles.value = !lido.perguntasEmIngles;
   },
   { deep: true }
 );
 
+// A prévia mostra o que o cliente vê no site. Enquanto o português é só proposta (nada mexido, nada salvo), ela mostra o
+// texto salvo, em inglês, como o aviso diz; depois de mexer, mostra o que a pessoa está montando.
+const mexeu = () =>
+  JSON.stringify([mensagem.value.trim(), perguntas.value]) !==
+  lidoPorUltimo.value;
 watch(
-  [perguntar, mensagem, perguntas],
+  [perguntar, mensagem, perguntas, traduziu, lidoPorUltimo],
   () => {
+    const doSite =
+      traduziu.value && !mexeu()
+        ? perguntasDoCanal({
+            inbox: props.inbox,
+            atributos: atributos.value || [],
+            traduzir: null,
+          })
+        : { mensagem: mensagem.value, perguntas: perguntas.value };
     previa.value = {
       perguntar: perguntar.value,
-      mensagem: mensagem.value,
-      perguntas: perguntas.value
+      mensagem: doSite.mensagem,
+      perguntas: doSite.perguntas
         .filter(pergunta => pergunta.enabled)
         .map(pergunta => pergunta.label),
     };
@@ -230,11 +256,7 @@ const apoioDa = pergunta => {
     <LinhaComChave
       :model-value="perguntar"
       :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TITULO')"
-      :apoio="
-        travada
-          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO_SO_VER')
-          : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO')
-      "
+      :apoio="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO')"
       :travada="travada"
       class="-my-2 [&_[data-linha-titulo]]:text-lg"
       data-perguntar
@@ -253,7 +275,7 @@ const apoioDa = pergunta => {
     <template v-if="perguntar">
       <div
         v-if="traduziu && !travada && !ajustando"
-        class="flex flex-col items-start gap-3 px-4 py-3 rounded-xl bg-n-blue-2 sm:flex-row sm:items-center"
+        class="flex flex-col items-start gap-3 px-4 py-3 rounded-xl bg-n-blue-2"
         data-traduzimos
       >
         <p class="flex items-start flex-1 gap-3 m-0 text-sm text-n-slate-12">
@@ -261,7 +283,14 @@ const apoioDa = pergunta => {
             class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-blue-11"
             aria-hidden="true"
           />
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS') }}
+          {{
+            soAMensagemEmIngles
+              ? $t(
+                  'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS_MENSAGEM',
+                  { mensagem: mensagem.trim() }
+                )
+              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS')
+          }}
         </p>
         <BotaoDaJornada
           secundario
@@ -283,7 +312,19 @@ const apoioDa = pergunta => {
           class="i-lucide-languages size-4 shrink-0 mt-0.5 text-n-amber-11"
           aria-hidden="true"
         />
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER') }}
+        {{
+          siteEmIngles === 'perguntas'
+            ? $t(
+                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER',
+                {
+                  quem: quemPede,
+                }
+              )
+            : $t(
+                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.MENSAGEM_EM_INGLES_SO_VER',
+                { quem: quemPede }
+              )
+        }}
       </p>
 
       <p
@@ -301,7 +342,7 @@ const apoioDa = pergunta => {
           </span>
           {{
             resumoDasPerguntas ||
-            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.NENHUMA_CURTA')
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.SO_A_MENSAGEM')
           }}
         </span>
       </p>

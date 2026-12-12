@@ -84,7 +84,12 @@ class Inboxes extends CacheEnabledApiClient {
   }
 
   enableWhatsappCalling(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/enable_whatsapp_calling`);
+    // A Meta responde em segundos; sem resposta em 30 s, a tela diz que não deu e oferece pedir de novo (#3669).
+    return axios.post(
+      `${this.url}/${inboxId}/enable_whatsapp_calling`,
+      {},
+      { timeout: 30000 }
+    );
   }
 
   getWhatsappCallHours(inboxId) {

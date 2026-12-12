@@ -1,0 +1,67 @@
+<script setup>
+// #3669 — a chave de ligar e desligar das partes do canal: 44 px para o dedo, o nome vem de quem a usa (aria-labelledby).
+import { computed } from 'vue';
+const props = defineProps({
+  ligada: { type: Boolean, default: false },
+  rotuloId: { type: String, required: true },
+  textoId: { type: String, default: '' },
+  travada: { type: Boolean, default: false },
+  // Travada, a palavra "Ligado/Desligado" aparece também no celular. Falso quando a tela já a põe numa linha própria
+  // no celular (Quem atende), para ela não aparecer duas vezes.
+  palavraNoCelular: { type: Boolean, default: true },
+});
+const emit = defineEmits(['update:ligada']);
+
+// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro do fieldset travado de
+// quem só vê (Depois de 24 horas e Ligações), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
+const cor = computed(() => {
+  if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
+  return props.travada
+    ? 'bg-n-slate-10 ring-n-slate-10'
+    : 'bg-n-brand ring-n-brand';
+});
+
+const alternar = () => {
+  if (!props.travada) emit('update:ligada', !props.ligada);
+};
+</script>
+
+<template>
+  <button
+    type="button"
+    role="switch"
+    :aria-checked="ligada"
+    :aria-labelledby="rotuloId"
+    :aria-describedby="textoId || undefined"
+    :aria-disabled="travada || undefined"
+    class="inline-flex items-center gap-2 shrink-0 rounded-full min-h-11 min-w-11 disabled:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+    :class="travada ? 'cursor-not-allowed' : 'cursor-pointer'"
+    @click="alternar"
+  >
+    <span
+      class="relative flex items-center h-7 transition-colors rounded-full w-12 ring-1 ring-inset"
+      :class="cor"
+      aria-hidden="true"
+    >
+      <span
+        class="absolute bg-white rounded-full shadow size-5 transition-transform ltr:left-1 rtl:right-1"
+        :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
+      />
+    </span>
+    <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). Também no
+         celular: chave cinza sem a palavra parece desligada (diretor de arte, #3771). -->
+    <span
+      v-if="travada"
+      data-estado-da-chave
+      class="order-first text-sm font-medium text-n-slate-11"
+      :class="palavraNoCelular ? '' : 'hidden sm:inline'"
+      aria-hidden="true"
+    >
+      {{
+        ligada
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+      }}
+    </span>
+  </button>
+</template>

@@ -83,6 +83,26 @@ describe('perguntasDoCanal', () => {
     expect(traduziu).toBe(false);
     expect(perguntas[0].placeholder).toBe('');
   });
+
+  it('counts only what the site shows: a question turned off in English does not', () => {
+    const lido = perguntasDoCanal({
+      inbox: {
+        pre_chat_form_options: {
+          pre_chat_message: 'Fale com a gente',
+          pre_chat_fields: [PADRAO[0]],
+        },
+      },
+      atributos: [],
+      traduzir,
+    });
+    expect(lido).toMatchObject({
+      perguntasEmIngles: false,
+      mensagemEmIngles: false,
+      traduziu: false,
+    });
+    // A tela continua mostrando o texto em português, para quando a pessoa ligar a pergunta.
+    expect(lido.perguntas[0].label).toBe('pt:emailAddress:ROTULO');
+  });
 });
 
 describe('moverPergunta', () => {

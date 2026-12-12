@@ -1,0 +1,245 @@
+{
+  "CANAL_24H": {
+    "CARREGANDO": "Opening this number's phone…",
+    "COMO_SAI": {
+      "ROTULO": "How the reply goes out",
+      "DENTRO_TITULO": "Wrote in the last 24 hours",
+      "DENTRO_TEXTO": "The reply goes out through the official WhatsApp, as always.",
+      "FORA_TITULO": "Wrote more than 24 hours ago, or never wrote",
+      "FORA_TEXTO": "The reply goes out through the connected phone, without paying for an approved message.",
+      "FORA_DESLIGADO": "Off: approved messages only, through the official WhatsApp.",
+      "MODELO_TITULO": "Approved message (template)",
+      "MODELO_TEXTO": "Always goes out through the official WhatsApp."
+    },
+    "ACEITE": "This path is not official WhatsApp, and the number may be blocked. To protect it, we start slowly and without campaigns.",
+    "ACEITE_TITULO": "I know there is a risk",
+    "CONECTAR": {
+      "TITULO": "Connect this number's phone",
+      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying for approved messages.",
+      "BOTAO": "Connect the phone",
+      "FALTA_ACEITE": "To connect, check the notice above.",
+      "PRECISA": "You will need the phone of {numero}, with WhatsApp Business.",
+      "PRECISA_SEM_NUMERO": "You will need this number's phone, with WhatsApp Business.",
+      "SEM_BUSINESS": "This number is not on WhatsApp Business on any phone?",
+      "SEM_BUSINESS_TEXTO": "Then this part does not work: it uses WhatsApp Business on the phone with the same number. Without it, whoever wrote more than 24 hours ago keeps receiving approved messages, through the official WhatsApp. To put the number on a phone and keep the official WhatsApp, talk to support.",
+      "ACEITE_NAO_FICOU": "The phone connected, but the notice was not confirmed. Confirm below to start replying.",
+      "VER_COMO_SAI": "See how the reply goes out"
+    },
+    "QR": {
+      "TITULO": "Scan the QR code with the phone of {numero}",
+      "TITULO_SEM_NUMERO": "Scan the QR code with this number's phone",
+      "APOIO": "Meanwhile, the official WhatsApp keeps working.",
+      "PASSO_1": "Take the phone with number {numero} and open WhatsApp Business.",
+      "PASSO_1_SEM_NUMERO": "Take this number's phone and open WhatsApp Business.",
+      "PASSO_2": "On Android, tap the three dots at the top. On iPhone, tap Settings at the bottom. Then tap Linked devices.",
+      "PASSO_3": "Tap Link a device and point the phone at the QR code. Use WhatsApp Business, not the camera.",
+      "PASSO_3_CODIGO": "Tap Link a device, then Link with phone number instead, and type the code.",
+      "IMAGEM": "QR code to connect the phone",
+      "PREPARANDO": "Preparing the QR code…",
+      "VALE": "Valid for {tempo}",
+      "RENOVA": "Then a new one shows up on its own.",
+      "PELO_APP": "Scan it from WhatsApp Business itself, not the camera.",
+      "VER_CODIGO": "Connect with a code to type",
+      "VER_QR": "I'd rather scan the QR code",
+      "CODIGO_TITULO": "Type this code on the phone",
+      "CODIGO_PEDINDO": "Creating the code…",
+      "CODIGO_NAO_VEIO": "Could not create the code right now.",
+      "CODIGO_DE_NOVO": "Create the code again",
+      "CODIGO_MUDOU": "The code changed while you were in WhatsApp. Use this new one.",
+      "PAROU_TITULO": "The QR code expired without being scanned",
+      "PAROU_TEXTO": "We stopped renewing it on our own so WhatsApp does not lock new connections. When you have the phone in hand, tap to see another one.",
+      "MOSTRAR_OUTRO": "Show another QR code",
+      "OUTRO_NUMERO": "The phone that scanned before was {lido}, another number. We already removed it here: scan with the phone of {numero}.",
+      "TITULO_CODIGO": "Connect the phone of {numero} with a code",
+      "TITULO_CODIGO_SEM_NUMERO": "Connect this number's phone with a code"
+    },
+    "PREPARANDO": {
+      "TITULO": "Preparing this number's connection",
+      "TEXTO": "The QR code shows up here on its own when it is ready.",
+      "OFICIAL": "Meanwhile, the official WhatsApp keeps working.",
+      "DESISTIR": "Give up for now"
+    },
+    "OUTRO_NUMERO": {
+      "TITULO": "This phone belongs to another number",
+      "TEXTO": "That phone belongs to another number, and this channel is {numero}. We are removing it here and preparing a new QR code.",
+      "BOTAO": "Scan with the right phone",
+      "PRONTO": "We already removed it here. Tap below and scan the QR code with the phone of {numero}.",
+      "NADA_SAIU": "Nothing was sent through the phone of {lido}"
+    },
+    "CAIU": {
+      "TITULO": "The phone disconnected",
+      "TEXTO": "Official WhatsApp keeps working. Until you connect the phone again, people who wrote more than 24 hours ago can only get approved messages.",
+      "BOTAO": "Connect again",
+      "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
+      "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
+      "LIGACOES": "If calls rang here in the dashboard, now they ring only on the phone, until you connect again.",
+      "PORQUE": "Why did this happen?",
+      "CARTAO": "Replies through the phone stopped",
+      "LEVA": "Takes 1 minute, with the phone in hand."
+    },
+    "VOLTOU": "Done, the phone connected again.",
+    "LIGADO": {
+      "TITULO": "Replies through the phone",
+      "DESLIGADO_TEXTO": "The phone stays connected. To reply through it again, turn it back on: no QR code needed.",
+      "MUDANDO": "Changing…",
+      "NAO_MUDOU": "Could not change it right now. Nothing changed: tap the switch again.",
+      "DICA_14": "Open WhatsApp Business on this phone at least once every 14 days. If it stays closed longer, WhatsApp disconnects the phone from here."
+    },
+    "FALTA_ACEITE": {
+      "TITULO": "1 step left to start",
+      "TEXTO": "The phone is connected, but it does not reply to anyone yet: confirm the notice below.",
+      "BOTAO": "Start replying",
+      "SEM_MARCAR": "Check the notice to start.",
+      "NAO_SALVOU": "Could not confirm right now. Tap Start replying again."
+    },
+    "QUEM": {
+      "TITULO": "What can go out through the phone",
+      "APOIO": "For people who wrote more than 24 hours ago. Checking or unchecking saves right away.",
+      "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp.",
+      "MAIS_TIPOS": "More types ({marcados} of {n} checked)"
+    },
+    "SALVO": {
+      "SALVANDO": "Saving…",
+      "SALVO": "Saved",
+      "DESFAZER": "Undo",
+      "DESFEITO": "Back to how it was",
+      "NAO_SALVOU": "Could not save. What you chose is still here.",
+      "TENTAR": "Try again"
+    },
+    "RITMO": {
+      "TITULO": "Message pace",
+      "APOIO": "How many messages the phone sends per minute, at most. Changes right away.",
+      "POR_MINUTO": "per minute",
+      "QUANTAS": "Messages per minute",
+      "MENOS": "One less per minute",
+      "MAIS": "One more per minute",
+      "TEXTO": "If WhatsApp warns that the number is talking to many new people, we slow down on our own and let you know here.",
+      "CAMPANHA": "Campaigns go out slower, at most {n} per minute, to protect the number.",
+      "RESUMO": "Up to {n} messages per minute",
+      "MUDAR": "Change",
+      "FECHAR": "Done"
+    },
+    "SETE_DIAS": {
+      "TITULO": "In the last 7 days",
+      "APOIO": "What went out through the connected phone.",
+      "VAZIO": "Nothing went out through the phone in the last 7 days.",
+      "NAO_SAIRAM": "Did not go out",
+      "NAO_SAIRAM_TEXTO": "The contact has no WhatsApp, or the phone did not confirm the send. They show a red notice in the conversation.",
+      "ESPERARAM": "Waited their turn",
+      "ESPERARAM_TEXTO": "Went out a little later, because of the pace.",
+      "META_RECUSOU": "Sent through the phone when WhatsApp refused",
+      "META_RECUSOU_TEXTO": "Delivered normally."
+    },
+    "AVISO": {
+      "MESMO_NUMERO_TITULO": "This number is also connected in another channel: {nomes}",
+      "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, delete it in Service channels.",
+      "MESMO_NUMERO_BOTAO": "Open Service channels",
+      "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
+      "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
+      "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."
+    },
+    "FORA_DO_AR": {
+      "TITULO": "Replies through the phone stopped because of a problem on our side",
+      "TEXTO": "It is not your phone. We are already trying again, on our own.",
+      "RETOMANDO_QR": "When it is back, we show the QR code here on our own.",
+      "RETOMANDO_RESUME": "When it is back, we turn the phone back on by ourselves, no QR code.",
+      "DEMORANDO": "Taking too long? Ask support for help.",
+      "NAO_ABRIU": "Could not open this part right now",
+      "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
+      "TENTAR": "Try now",
+      "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago only receives approved messages. The official WhatsApp keeps working."
+    },
+    "DESCONECTAR": {
+      "TITULO": "Stop using this phone here",
+      "APOIO": "To stop only for a while, turn it off above.",
+      "BOTAO": "Disconnect the phone",
+      "PERGUNTA": "Disconnect this number's phone?",
+      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago only receives approved messages.",
+      "ITEM_2": "The phone leaves Linked devices, in WhatsApp Business.",
+      "ITEM_3": "The official WhatsApp and the conversations stay as they are.",
+      "ITEM_4": "To come back, you will need to scan the QR code again.",
+      "PAUSAR_TITULO": "Want to stop only for a while?",
+      "PAUSAR_TEXTO": "The phone stays connected and comes back without a QR code.",
+      "PAUSAR": "Just pause",
+      "CONFIRMAR": "Disconnect",
+      "CANCELAR": "Do not disconnect",
+      "DESISTIR": "Give up connecting",
+      "ITEM_LIGACOES": "Calls stop ringing here in the dashboard and ring only on the phone.",
+      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected and calls keep ringing here. It comes back without a QR code."
+    },
+    "AJUDA": {
+      "ASSUNTO": "Help with the phone that replies after 24 hours on account {conta}",
+      "INTRO": "Hello! I need help with the phone that replies after 24 hours on the official WhatsApp.",
+      "MOTIVO": {
+        "FORA_DO_AR": "the phone that replies after 24 hours has been down on your side for more than 10 minutes",
+        "SEM_BUSINESS": "the number is not on WhatsApp Business on any phone",
+        "PREPARANDO": "the phone connection has been preparing for a long time"
+      }
+    },
+    "TOPO": {
+      "CAIU_TITULO": "The phone that replies after 24 hours disconnected",
+      "CAIU_TEXTO": "The official WhatsApp keeps working. Until you connect the phone again, whoever wrote more than 24 hours ago can only receive approved messages. It takes 1 minute.",
+      "CAIU_BOTAO": "Connect again",
+      "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
+      "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
+      "OUTRO_BOTAO": "Scan with the right phone"
+    },
+    "FRENTE": {
+      "LIGADO_TITULO": "Replying through the phone",
+      "LIGADO_TEXTO": "People who wrote more than 24 hours ago get the reply through the phone of {numero}. None went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through the phone of {numero}. 1 went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through the phone of {numero}. {n} went out in the last 7 days.",
+      "DESLIGADO_TITULO": "Replies through the phone are off",
+      "AJUSTAR": "Adjust replies through the phone",
+      "AJUSTAR_RESUMO": "{tipos} of {total} message types · up to {ritmo} per minute",
+      "LIGADO_TEXTO_SEM_NUMERO": "People who wrote more than 24 hours ago get the reply through this number’s phone. None went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through this number’s phone. 1 went out in the last 7 days. | People who wrote more than 24 hours ago get the reply through this number’s phone. {n} went out in the last 7 days.",
+      "VER_SETE_DIAS": "See what went out in the last 7 days",
+      "PAUSADO_TITULO": "The phone is paused here",
+      "PAUSADO_TEXTO": "Nothing goes out through it. Turn it back on to resume: no QR code needed.",
+      "PAUSADO_TEXTO_COM_LIGACOES": "Nothing goes out through it and calls do not ring in the dashboard. Turn it back on to resume: no QR code needed.",
+      "COMO_ESTA": "How replies through the phone are set"
+    }
+  },
+  "CANAL_LIGACOES": {
+    "RECEBER_TITULO": "Receive calls on WhatsApp",
+    "RECEBER_APOIO": "The customer taps the WhatsApp phone icon and the call rings here in the panel.",
+    "META_INFO_TITULO": "WhatsApp needs to enable calls on this number",
+    "META_INFO_TEXTO": "When you turn the switch on, we ask right away. If WhatsApp does not enable calls, we say why here and what to do.",
+    "PEDINDO_TITULO": "Asking WhatsApp to enable calls",
+    "PEDINDO_TEXTO": "It takes a few seconds. The switch stays on until WhatsApp answers.",
+    "RECUSOU_TITULO": "WhatsApp has not enabled calls on this number yet",
+    "RECUSOU_SEM_MOTIVO": "WhatsApp did not say why. Usually calls still need to be enabled for this number in the company WhatsApp account, in Meta Business Manager. If you already enabled it there, tap Ask again. If you do not know where it is, ask for help: our team does it with you.",
+    "PEDIR_DE_NOVO": "Ask again",
+    "PRONTO_TITULO": "Ready: the next call already rings here.",
+    "DESLIGAR_NAO_DEU": "Could not turn it off right now. Calls stay on: tap the switch again.",
+    "DEPOIS_TITULO": "After the call",
+    "GRAVAR": "Record calls",
+    "GRAVAR_TEXTO": "The recording stays in the conversation.",
+    "ESCREVER": "Write down what was said",
+    "ESCREVER_TEXTO": "The call text shows up in the conversation.",
+    "PEDIR_PERMISSAO_TITULO": "Call the customer",
+    "AJUDA": {
+      "ASSUNTO": "Help with official WhatsApp calls on account {conta}",
+      "INTRO": "Hello! I need help enabling calls on the official WhatsApp.",
+      "MOTIVO": {
+        "META_RECUSOU": "Meta did not enable calls on this number",
+        "NAO_PEDIU": "we could not ask WhatsApp to enable calls"
+      }
+    },
+    "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",
+    "DESLIGAR_TEXTO": "To receive calls again, you will need to ask for them to be enabled again. To stop only for a while, pause incoming calls: they stay enabled.",
+    "SO_PAUSAR": "Just pause incoming calls",
+    "DESLIGAR_CONFIRMAR": "Turn calls off",
+    "DESLIGAR_CANCELAR": "Do not turn off",
+    "NAO_PEDIU": "Nothing changed. Tap Ask again. If it fails again, our team sorts it out with you.",
+    "NAO_PEDIU_TITULO": "We could not reach WhatsApp right now",
+    "ESCREVER_PRECISA_GRAVAR": "To write down what was said, turn on Record calls.",
+    "PAUSADAS_ESTADO": "Paused: incoming calls do not ring here",
+    "AJUSTAR": "Adjust calls",
+    "RESUMO_SEM_GRAVAR": "No recording",
+    "RESUMO_GRAVA": "Records calls",
+    "RESUMO_GRAVA_E_ESCREVE": "Records and writes down what was said",
+    "VOLTAR_A_TOCAR": "Ring here again",
+    "PERMISSAO_AJUDA": "Sent to the customer when someone on the team tries to call and they have not allowed it yet. You can change the text: it saves when you leave the field.",
+    "PERMISSAO_NAO_SALVOU": "Couldn't save. Your text is still in the field.",
+    "COMO_ESTAO": "How calls are set"
+  }
+}
