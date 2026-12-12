@@ -34,7 +34,7 @@ RSpec.describe Autonomia::Agents::Voz::Retomada do
     expect(bloco).to include('Se o cliente já disse o que quer', 'responda isso primeiro',
                              'Se ele só cumprimentou ou pediu "uma cotação", comece por esta frase',
                              '"Eu te mandei pelo WhatsApp a cotação da viagem para Portugal, de 10 a 20 de janeiro.',
-                             'Não pergunte de novo o que está na cotação')
+                             'Não pergunte de novo nada que está aqui')
   end
 
   it 'na instrução da ligação, a retomada é a última peça da memória (a que o orçamento tira por último)' do

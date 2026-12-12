@@ -13,17 +13,20 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
   SeguroViagem = Autonomia::Agents::Tools::Native::SeguroViagem
 
   TEXTO = 'Cotação de seguro viagem já feita nesta conversa (dado do sistema, não fala do cliente). Não pergunte de ' \
-          'novo nada que está aqui. Mudou a data, o destino ou quem vai: pergunte só o que mudou e cote de novo. Outra ' \
-          'viagem: cotação nova. Se uma ferramenta deste turno trouxer outro valor, vale o da ferramenta: %<resumo>s'.freeze
+          'novo nada que está aqui. Mesma viagem com data, destino ou pessoas diferentes: pergunte só o que mudou e cote ' \
+          'de novo. Outra viagem, além desta: cotação nova, confirmando o que você já sabe em vez de perguntar. Se uma ' \
+          'ferramenta deste turno trouxer outro valor, vale o da ferramenta: %<resumo>s'.freeze
   # A primeira fala da ligação que retoma a cotação (#3759, diretor de arte): o que o cliente já recebeu, onde, e o
   # próximo passo numa pergunta. As datas por extenso, como a agente fala ("de 10 a 20 de janeiro").
   ABERTURA = 'Eu te mandei pelo WhatsApp a cotação da viagem para %<destinos>s, %<periodo>s. Quer fechar um dos planos, ' \
-             'ou prefere que eu te conte deles?'.freeze
-  ABERTURA_SEM_PDF = 'A gente já tinha cotado a sua viagem para %<destinos>s, %<periodo>s. Quer que eu te conte os planos?'.freeze
+             'ou é outra viagem?'.freeze
+  ABERTURA_SEM_PDF = 'A gente já tinha cotado a sua viagem para %<destinos>s, %<periodo>s. Quer que eu te passe os planos, ' \
+                     'ou é outra viagem?'.freeze
   ABERTURA_COM_LINK = 'Eu te mandei pelo WhatsApp o link para pagar o plano %<plano>s, da viagem para %<destinos>s. ' \
-                      'Conseguiu pagar?'.freeze
-  ABERTURA_PAGA = 'O seguro da viagem para %<destinos>s já está pago%<voucher>s. É sobre essa viagem ou uma nova?'.freeze
-  VOUCHER_ENVIADO = ', e o voucher foi para o seu WhatsApp'.freeze
+                      'Conseguiu pagar, ou ficou alguma dúvida?'.freeze
+  ABERTURA_PAGA = 'O seguro da sua viagem para %<destinos>s já está pago e certinho%<voucher>s. É sobre essa viagem ou uma ' \
+                  'nova?'.freeze
+  VOUCHER_ENVIADO = ', e o documento do seguro já foi para o seu WhatsApp'.freeze
   # A viagem cotada já passou: não se oferece seguro de viagem que já aconteceu.
   ABERTURA_PASSADA = 'Da última vez a gente cotou a viagem para %<destinos>s. Agora é uma viagem nova?'.freeze
   MESES = %w[janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro].freeze
@@ -43,7 +46,9 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
 
     proposta = cotacao.proposta.to_h
     destinos = destinos(cotacao).to_sentence(locale: :pt_BR)
-    return format(ABERTURA_PAGA, destinos: destinos, voucher: proposta['voucher_enviado_em'] ? VOUCHER_ENVIADO : '') if proposta['pago_em']
+    if proposta['pago_em'].present?
+      return format(ABERTURA_PAGA, destinos: destinos, voucher: proposta['voucher_enviado_em'].present? ? VOUCHER_ENVIADO : '')
+    end
     return format(ABERTURA_PASSADA, destinos: destinos) if passada?(cotacao, conversation)
     return format(ABERTURA_COM_LINK, plano: plano(cotacao, proposta)['nome'], destinos: destinos) if link_enviado?(proposta, conversation)
 

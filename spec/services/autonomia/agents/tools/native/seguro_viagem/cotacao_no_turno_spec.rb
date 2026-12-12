@@ -44,7 +44,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     texto = described_class.texto(conversation: conversa, agent: bia)
 
     expect(texto).to start_with('Cotação de seguro viagem já feita nesta conversa')
-    expect(texto).to include('Não pergunte de novo nada que está aqui', 'Mudou a data, o destino ou quem vai')
+    expect(texto).to include('Não pergunte de novo nada que está aqui', 'pergunte só o que mudou', 'Outra viagem, além desta')
     expect(dados).to include('destinos' => ['Portugal'], 'ida' => '10/01', 'volta' => '20/01', 'idades' => [50, 48],
                              'pdf_enviado_ao_cliente' => false)
     expect(dados['planos'].first).to include('codigo' => 'P1', 'nome' => 'Plus')
@@ -76,10 +76,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
     def abertura = described_class.abertura(conversation: conversa, agent: bia)
 
     it 'com o PDF enviado, retoma pela cotação mandada; sem ele, pela cotação feita', :aggregate_failures do
-      expect(abertura).to eq('A gente já tinha cotado a sua viagem para Portugal, de 10 a 20 de janeiro. Quer que eu te conte os planos?')
+      expect(abertura).to eq('A gente já tinha cotado a sua viagem para Portugal, de 10 a 20 de janeiro. Quer que eu te passe os ' \
+                             'planos, ou é outra viagem?')
       pdf!
       expect(abertura).to eq('Eu te mandei pelo WhatsApp a cotação da viagem para Portugal, de 10 a 20 de janeiro. Quer fechar ' \
-                             'um dos planos, ou prefere que eu te conte deles?')
+                             'um dos planos, ou é outra viagem?')
     end
 
     it 'em meses diferentes, os dois meses por extenso' do
@@ -91,13 +92,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno do
       cotacao.update!(proposta: { 'codigo_do_plano' => 'P1', 'link' => 'https://pagamento.exemplo/x' })
       expect(abertura).to start_with('A gente já tinha cotado')
       escrever!('O link para pagar: https://pagamento.exemplo/x')
-      expect(abertura).to eq('Eu te mandei pelo WhatsApp o link para pagar o plano Plus, da viagem para Portugal. Conseguiu pagar?')
+      expect(abertura).to eq('Eu te mandei pelo WhatsApp o link para pagar o plano Plus, da viagem para Portugal. Conseguiu ' \
+                             'pagar, ou ficou alguma dúvida?')
 
       cotacao.update!(proposta: cotacao.proposta.merge('pago_em' => Time.current.iso8601))
-      expect(abertura).to eq('O seguro da viagem para Portugal já está pago. É sobre essa viagem ou uma nova?')
+      expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho. É sobre essa viagem ou uma nova?')
       cotacao.update!(proposta: cotacao.proposta.merge('voucher_enviado_em' => Time.current.iso8601))
-      expect(abertura).to eq('O seguro da viagem para Portugal já está pago, e o voucher foi para o seu WhatsApp. É sobre essa ' \
-                             'viagem ou uma nova?')
+      expect(abertura).to eq('O seguro da sua viagem para Portugal já está pago e certinho, e o documento do seguro já foi para ' \
+                             'o seu WhatsApp. É sobre essa viagem ou uma nova?')
     end
 
     it 'a viagem que já passou não é oferecida de novo' do
