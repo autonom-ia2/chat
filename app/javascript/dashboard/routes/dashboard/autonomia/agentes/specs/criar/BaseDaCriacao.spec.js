@@ -151,9 +151,9 @@ describe('BaseDaCriacao', () => {
     );
   });
 
-  it('refuses a file over 25 MB and the 31st item before sending', async () => {
+  it('refuses a file over its limit and the 31st item before sending', async () => {
     const grande = montar();
-    await escolherArquivo(grande, arquivoDe('Grande.pdf', 26 * 1024 * 1024));
+    await escolherArquivo(grande, arquivoDe('Grande.pdf', 51 * 1024 * 1024));
     expect(grande.emitted('anexar')).toBeUndefined();
     expect(grande.get('[data-base-aviso]').text()).toContain(
       'AGENTS.JORNADA.PAGINA.SABE.GRANDE'
