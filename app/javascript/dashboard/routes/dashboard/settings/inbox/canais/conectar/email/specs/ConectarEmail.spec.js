@@ -276,6 +276,8 @@ describe('Google e Microsoft', () => {
     await flushPromises();
     expect(wrapper.find('[data-sem-permissao]').exists()).toBe(true);
     expect(push).not.toHaveBeenCalled();
+    // Um principal por tela: o pedido pronto é o caminho; o "Entrar" que acabou de falhar vira contorno.
+    expect(wrapper.find('[data-entrar]').classes()).toContain('bg-n-solid-1');
   });
 
   it('a chave criada depois de um "sem chave" não deixa o aviso de pedir a quem administra', async () => {
