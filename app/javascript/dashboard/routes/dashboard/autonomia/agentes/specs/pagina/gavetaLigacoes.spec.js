@@ -148,8 +148,11 @@ describe('GavetaLigacoes (#3530)', () => {
     expect(saudacao(bia, 'Bia, de Vendas Centro')).toBe(
       'Bia, de Corretora Exemplo'
     );
-    expect(saudacao(bia, 'Ana,  de Vendas Centro')).toBe(
+    expect(saudacao(bia, 'Bia,  de Vendas Centro')).toBe(
       'Bia, de Corretora Exemplo'
+    );
+    expect(saudacao(bia, 'Bia, sua consultora, de Vendas Centro')).toBe(
+      'Bia, sua consultora, de Vendas Centro'
     );
     expect(saudacao(bia, 'Oi, sou a Bia da Vendas Centro')).toBe(
       'Oi, sou a Bia da Vendas Centro'

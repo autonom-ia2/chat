@@ -123,7 +123,8 @@ class Waha::Ligacoes::Ia::Ligacao
   # A saudação gravada do contratado que é a sugestão antiga, com o nome da conta (Waha::Ligacoes::Ia::SugestaoAntiga).
   def sugestao_com_a_conta?(texto)
     @agent.marca_do_contratado.present? && empresa != @call.account.name &&
-      Waha::Ligacoes::Ia::SugestaoAntiga.com_a_conta?(texto, @call.account.name)
+      Waha::Ligacoes::Ia::SugestaoAntiga.com_a_conta?(texto, @call.account.name,
+                                                      [@agent.name, @agent.marca_do_contratado['nome_agente']])
   end
 
   # A saudação na voz do GPT-Live (#3659): o clipe guardado, ou gravado agora, e cobrado, se ainda não há um. O clipe é
