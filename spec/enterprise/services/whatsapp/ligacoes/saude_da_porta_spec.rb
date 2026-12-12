@@ -1,0 +1,49 @@
+require 'rails_helper'
+
+# #3759, item 1: a porta que cai faz a ligação tocar para a equipe; um soluço não derruba, e ela volta sozinha.
+describe Whatsapp::Ligacoes::SaudeDaPorta do
+  after { Redis::Alfred.delete(described_class::CHAVE) }
+
+  it 'sem batimento, está no ar' do
+    expect(described_class.no_ar?).to be(true)
+  end
+
+  it 'cai só depois de 3 batimentos ruins seguidos, e volta com 2 bons' do
+    2.times { described_class.bateu!('timeout') }
+    expect(described_class.no_ar?).to be(true)
+
+    described_class.bateu!('http_502')
+    expect(described_class.no_ar?).to be(false)
+    expect(described_class.estado).to include('motivo' => 'http_502')
+
+    described_class.bateu!(nil)
+    expect(described_class.no_ar?).to be(false)
+
+    described_class.bateu!(nil)
+    expect(described_class.no_ar?).to be(true)
+  end
+
+  it 'um batimento bom no meio zera a conta das falhas' do
+    2.times { described_class.bateu!('timeout') }
+    described_class.bateu!(nil)
+    2.times { described_class.bateu!('timeout') }
+
+    expect(described_class.no_ar?).to be(true)
+  end
+
+  it 'a ligação que a porta não atendeu derruba na hora, e só os batimentos bons a trazem de volta' do
+    described_class.caiu!('timeout')
+    expect(described_class.no_ar?).to be(false)
+
+    described_class.bateu!(nil)
+    expect(described_class.no_ar?).to be(false)
+    described_class.bateu!(nil)
+    expect(described_class.no_ar?).to be(true)
+  end
+
+  it 'o estado vence: sem batimento, a porta não fica fora para sempre' do
+    described_class.caiu!('timeout')
+
+    expect(Redis::Alfred.ttl(described_class::CHAVE)).to be_between(1, described_class::VALIDADE)
+  end
+end

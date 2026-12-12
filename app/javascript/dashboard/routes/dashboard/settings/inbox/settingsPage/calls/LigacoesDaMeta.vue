@@ -262,6 +262,14 @@ const resumoDosAjustes = computed(() => {
 
 <template>
   <div data-ligacoes-meta class="flex flex-col gap-4">
+    <!-- #3759: a porta oficial fora do ar. Nada para a pessoa fazer: as ligações tocam para a equipe e voltam sozinhas. -->
+    <AvisoDaJornada
+      v-if="inbox.porta_fora && ligadas"
+      data-porta-fora
+      tom="ambar"
+      :titulo="tl('PORTA_FORA_TITULO')"
+      :texto="tl('PORTA_FORA_TEXTO')"
+    />
     <FrenteDaParte
       id="meta-ligacoes"
       marca="chave-meta"

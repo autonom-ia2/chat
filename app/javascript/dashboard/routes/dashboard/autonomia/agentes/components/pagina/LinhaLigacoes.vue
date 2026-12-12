@@ -65,6 +65,7 @@ const comRegra = computed(() =>
     'chave_invalida',
     'agente_desligado',
     'preparando',
+    'porta_fora',
   ].includes(estado.value)
 );
 // O aviso de quando falta a chave. Chaves por extenso: a trava de i18n confere cada uma.
@@ -84,6 +85,7 @@ const aviso = computed(() => AVISOS[estado.value] || null);
 const PARADOS = {
   agente_desligado: `${NS}.AGENTE_DESLIGADO`,
   preparando: `${NS}.PREPARANDO`,
+  porta_fora: `${NS}.PORTA_FORA`,
   sem_credito: `${NS}.PARADO_SEM_CREDITO`,
   chave_invalida: `${NS}.PARADO_CHAVE_INVALIDA`,
 };
@@ -91,6 +93,7 @@ const { installationName } = useBranding();
 const textoParado = computed(() =>
   t(PARADOS[estado.value] || `${NS}.PARADO`, {
     nome: props.nome,
+    canal: canal.value,
     ...(estado.value === 'preparando' && {
       installationName: installationName.value,
     }),
@@ -230,7 +233,7 @@ const BOTAO =
             v-else
             class="flex items-start gap-1.5 m-0 text-sm font-medium"
             :class="
-              ['agente_desligado', 'preparando'].includes(estado)
+              ['agente_desligado', 'preparando', 'porta_fora'].includes(estado)
                 ? 'text-n-amber-11'
                 : 'text-n-ruby-11'
             "
@@ -238,9 +241,10 @@ const BOTAO =
             <span
               class="size-4 mt-0.5 shrink-0"
               :class="
-                estado === 'preparando'
-                  ? 'i-lucide-clock'
-                  : 'i-lucide-phone-off'
+                {
+                  preparando: 'i-lucide-clock',
+                  porta_fora: 'i-lucide-phone-forwarded',
+                }[estado] || 'i-lucide-phone-off'
               "
               aria-hidden="true"
             />

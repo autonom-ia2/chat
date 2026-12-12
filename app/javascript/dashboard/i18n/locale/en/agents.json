@@ -2399,6 +2399,7 @@
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "PREPARANDO": "{nome} does not answer by phone yet. {installationName} is preparing it, and you do not need to do anything: once it is ready, answering starts on its own, with the rule below. Until then, calls ring only for the team.",
+          "PORTA_FORA": "Calls to {canal} are ringing your team right now, because {nome}'s connection to calls dropped. You don't need to do anything: once the connection is back, {nome} starts answering again on its own.",
           "CAIXA": {
             "VEIO": "For {nome} to answer calls, turn on calls right below. Then you go back to {nome}.",
             "VOLTAR": "Back to {nome}",

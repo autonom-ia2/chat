@@ -76,6 +76,19 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
   });
 
+  it('#3759: a porta fora do ar: o aviso diz que toca para a equipe e volta sozinho, só com as ligações ligadas', () => {
+    const fora = montar({ calling_enabled: true }, { porta_fora: true });
+    expect(fora.find('[data-porta-fora]').text()).toContain(
+      'PORTA_FORA_TITULO'
+    );
+    expect(
+      montar({ calling_enabled: true }).find('[data-porta-fora]').exists()
+    ).toBe(false);
+    expect(
+      montar({}, { porta_fora: true }).find('[data-porta-fora]').exists()
+    ).toBe(false);
+  });
+
   it('ligadas: na frente o pronto; gravar e o pedido de permissão em Ajustar', async () => {
     const wrapper = montar({ calling_enabled: true });
     expect(wrapper.find('[data-frente-texto]').text()).toContain(

@@ -119,6 +119,17 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
         expect(canal).to include('id' => channel.inbox.id, 'recebe_ligacao' => true, 'whatsapp' => true, 'oficial' => true,
                                  'coexistencia' => false, 'teto_de_toques' => 3, 'pausado' => false, 'sem_porta' => false)
         expect(described_class.para(agent)['porta_oficial']).to be(true)
+        expect(described_class.para(agent)['porta_fora']).to be(false)
+      end
+
+      # #3759: a porta fora do ar: a linha diz que as ligações tocam para a equipe (a caixa continua recebendo).
+      it 'diz quando a porta está fora do ar' do
+        Whatsapp::Ligacoes::SaudeDaPorta.caiu!('timeout')
+
+        expect(described_class.para(agent.reload)).to include('porta_fora' => true)
+        expect(canal).to include('recebe_ligacao' => true)
+      ensure
+        Redis::Alfred.delete(Whatsapp::Ligacoes::SaudeDaPorta::CHAVE)
       end
 
       it 'não relê a conta a cada canal oficial: usa a da requisição' do

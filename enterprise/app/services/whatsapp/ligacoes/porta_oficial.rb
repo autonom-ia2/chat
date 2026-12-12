@@ -39,9 +39,10 @@ class Whatsapp::Ligacoes::PortaOficial
     ENV.fetch(URL, '').present? && segredo(SEGREDO_DA_API).present? && segredo(SEGREDO_DO_AUDIO).present?
   end
 
-  # A agente pode atender esta ligação pela porta: ligação da API oficial, porta na conta e a caixa com ligações ligadas.
+  # A agente pode atender esta ligação pela porta: ligação da API oficial, porta na conta, a caixa com ligações ligadas e
+  # a porta no ar (SaudeDaPorta, #3759). Fora do ar, a ligação toca para a equipe.
   def self.atende?(call)
-    call.whatsapp? && na_conta?(call.account) && call.inbox.channel.voice_enabled?
+    call.whatsapp? && na_conta?(call.account) && call.inbox.channel.voice_enabled? && Whatsapp::Ligacoes::SaudeDaPorta.no_ar?
   end
 
   # A instalação tem a porta e a conta, a flag. A linha "Ligações" da página do agente pergunta o mesmo
@@ -121,6 +122,13 @@ class Whatsapp::Ligacoes::PortaOficial
     ENV.fetch(SESSAO, '').presence || SESSAO_PADRAO
   end
 
+  # O batimento (SaudeDaPortaJob): o que a porta diz de si. A falha dele conta como uma (SaudeDaPorta#bateu!), e não
+  # derruba a porta na hora como a de uma ligação.
+  def saude
+    @batimento = true
+    pedir(Net::HTTP::Get, '/saude', prazo: Whatsapp::Ligacoes::SaudeDaPorta::PRAZO)
+  end
+
   private
 
   def preparar_o_atendimento(call_id, limite)
@@ -182,19 +190,31 @@ class Whatsapp::Ligacoes::PortaOficial
   # nil quando a porta respondeu um dos códigos de `aceita` (404: ela não conhece a perna).
   def pedir(classe, caminho, corpo: nil, aceita: [], prazo: TIMEOUT)
     uri = URI.parse("#{ENV.fetch(URL).chomp('/')}#{caminho}")
-    pedido = classe.new(uri)
-    pedido['Authorization'] = "Bearer #{self.class.segredo(SEGREDO_DA_API)}"
-    if corpo
-      pedido['Content-Type'] = 'application/json'
-      pedido.body = corpo.to_json
-    end
     resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: prazo, read_timeout: prazo,
-                                                   max_retries: 0) { |http| http.request(pedido) }
+                                                   max_retries: 0) { |http| http.request(montar(classe, uri, corpo)) }
     ler(resposta, aceita)
   rescue Net::OpenTimeout, Net::ReadTimeout => e
+    porta_falhou!('timeout')
     raise Waha::Client::Timeout, "porta oficial: #{e.class}"
   rescue IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError => e
+    porta_falhou!(e.class.name.demodulize.underscore)
     raise Erro, "porta oficial: #{e.class}"
+  end
+
+  def montar(classe, uri, corpo)
+    pedido = classe.new(uri)
+    pedido['Authorization'] = "Bearer #{self.class.segredo(SEGREDO_DA_API)}"
+    return pedido unless corpo
+
+    pedido['Content-Type'] = 'application/json'
+    pedido.body = corpo.to_json
+    pedido
+  end
+
+  # A porta não respondeu, ou respondeu com erro dela (5xx), numa ligação: fora na hora (SaudeDaPorta#caiu!). A Meta que
+  # recusa (`na_meta!`) e a perna que a porta não conhece (404) não contam.
+  def porta_falhou!(motivo)
+    Whatsapp::Ligacoes::SaudeDaPorta.caiu!(motivo) unless @batimento
   end
 
   def ler(resposta, aceita)
@@ -202,6 +222,7 @@ class Whatsapp::Ligacoes::PortaOficial
     return if aceita.include?(codigo)
 
     corpo = json(resposta.body)
+    porta_falhou!("http_#{codigo}") if codigo >= 500
     raise Erro.new("porta oficial #{codigo}", status: codigo, motivo: corpo.is_a?(Hash) ? corpo['erro'] : nil) unless resposta.is_a?(Net::HTTPSuccess)
     raise Erro.new('porta oficial: resposta não é JSON', status: codigo) unless corpo.is_a?(Hash)
 

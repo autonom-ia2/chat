@@ -241,6 +241,8 @@
     "VOLTAR_A_TOCAR": "Voltar a tocar aqui",
     "PERMISSAO_AJUDA": "Vai para o cliente quando alguém da equipe tenta ligar e ele ainda não deixou. Pode mudar o texto: salva ao sair do campo.",
     "PERMISSAO_NAO_SALVOU": "Não deu para salvar. O seu texto continua no campo.",
-    "COMO_ESTAO": "Como estão as ligações"
+    "COMO_ESTAO": "Como estão as ligações",
+    "PORTA_FORA_TITULO": "As ligações estão tocando para a sua equipe",
+    "PORTA_FORA_TEXTO": "A conexão do agente de IA com as ligações deste WhatsApp caiu. Você não precisa fazer nada: quando ela voltar, o agente volta a atender sozinho."
   }
 }
