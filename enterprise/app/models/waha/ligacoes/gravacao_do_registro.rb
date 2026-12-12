@@ -15,9 +15,10 @@ module Waha::Ligacoes::GravacaoDoRegistro
     recording if recording.attached?
   end
 
-  # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA.
+  # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA, e da ligação da API oficial
+  # que a agente de IA atendeu pela porta (#3759): o mesmo resumo e as mesmas falas, sem gravação (a porta não grava).
   def gravacao_e_resumo
-    return {} unless waha?
+    return {} unless waha? || whatsapp?
 
     dados = meta.to_h
     resumo = Waha::Ligacoes::Resumo.visivel(self)&.except('cadeia')
@@ -26,10 +27,19 @@ module Waha::Ligacoes::GravacaoDoRegistro
     # #3606 (P6): `falas_ao_vivo` é o que a agente de IA e o cliente disseram, para quem abre a conversa no meio ou
     # depois da ligação ("Tudo o que foi dito"), com ou sem gravação.
     { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'],
-      falas_ao_vivo: dados[Waha::Ligacoes::Ia::Ligacao::FALAS].presence, admin_avisado: admin_avisado }.compact
+      falas_ao_vivo: dados[Waha::Ligacoes::Ia::Ligacao::FALAS].presence, admin_avisado: admin_avisado,
+      agente_ia_nome: agente_ia_da_porta(dados) }.compact
   end
 
   private
+
+  # Quem atendeu a ligação da API oficial pela porta (#3759). Na WAHA, o nome já vai na linha da ligação; na API oficial, a
+  # linha é a mensagem da ligação, e o cartão o lê daqui.
+  def agente_ia_da_porta(dados)
+    return unless whatsapp? && dados[Waha::Ligacoes::Ia::Atendimento::MARCA].present?
+
+    Waha::Ligacoes::Ia::Atendimento.nome_na_linha(self)
+  end
 
   # O áudio da linha da ligação na conversa, com o arquivo já guardado.
   def gravacao_na_linha
