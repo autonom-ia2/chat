@@ -172,9 +172,10 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
 
   def email_conferido_com_falha?
     channel = permitted_params(Channel::Email::EDITABLE_ATTRS)[:channel]
-    return false unless channel&.dig(:type) == 'email' && channel[:imap_enabled]
+    return false unless channel&.dig(:type) == 'email'
 
-    validate_email_channel(Channel::Email::EDITABLE_ATTRS, channel)
+    # Sem o teste de conexão (IMAP desligado), o servidor informado passa pela validação do mesmo jeito.
+    channel[:imap_enabled] ? validate_email_channel(Channel::Email::EDITABLE_ATTRS, channel) : conferir_servidores_informados(channel)
     false
   rescue StandardError => e
     render json: { message: e.message, codigo: e.try(:codigo) || 'entrada_falhou' }, status: :unprocessable_entity

@@ -691,6 +691,18 @@ RSpec.describe 'Inboxes API', type: :request do
           expect(Net::SMTP).not_to have_received(:new)
         end
 
+        it 'refuses an internal outgoing server even with incoming mail off' do
+          allow(Resolv).to receive(:getaddresses).with('10.0.0.9').and_return(['10.0.0.9'])
+          params = email_params.deep_merge(channel: { imap_enabled: false, smtp_enabled: true, smtp_address: '10.0.0.9', smtp_port: 587 })
+
+          expect do
+            post "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, params: params, as: :json
+          end.not_to change(Inbox, :count)
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['codigo']).to eq('servidor_recusado')
+        end
+
         it 'accepts the internal server in a self-hosted install that allows the private network' do
           imap_connection = instance_double(Net::IMAP, disconnected?: false)
           allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_return(imap_connection)
