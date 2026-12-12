@@ -594,15 +594,32 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
 
     const contratado = {
       id: 7,
-      contratado: { modelo: 'seguro_viagem_universal' },
+      contratado: {
+        modelo: 'seguro_viagem_universal',
+        nome_corretora: 'Corretora Exemplo',
+      },
     };
 
     it('pronto: nada de "não cota", e o "depois" próprio', () => {
       const wrapper = abrir(contratado, { pronta: true });
-      expect(wrapper.text()).not.toContain('COTACAO');
+      expect(wrapper.text()).not.toContain(`${G}.COTACAO_TITULO`);
+      expect(wrapper.text()).not.toContain(`${G}.COTACAO_TEXTO`);
       expect(wrapper.find('[data-preparando]').exists()).toBe(false);
       expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
       expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_CONTRATADO`);
+      expect(wrapper.text()).toContain(`${G}.ATENDER_TEXTO_CONTRATADO`);
+    });
+
+    // Sem o nome da corretora a instrução de voz não se monta e ele não atende: o quadro não diz "não precisa fazer nada".
+    it('sem o nome da corretora: o quadro diz que falta o nome', () => {
+      const wrapper = abrir(
+        { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
+        { pronta: false }
+      );
+      expect(wrapper.get('[data-preparando]').text()).toContain(
+        `${G}.PREPARANDO_TEXTO_SEM_CORRETORA`
+      );
+      expect(wrapper.find('[data-sem-corretora]').exists()).toBe(true);
     });
 
     it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {

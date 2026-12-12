@@ -51,6 +51,8 @@ import {
 //   (Voz::Ferramentas::DoModelo); sem ela, não atende (`pronta: false`, acima). Por isso a gaveta não diz que ele não cota.
 //   "Depois da ligação", para ele, só chama o cliente quando a ligação cai: o combinado não vai por escrito
 //   (Voz::DepoisDaLigacao#combinado_por_escrito), porque a cotação e o resumo já foram por escrito durante ela.
+//   Sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos) e ele não atende: o quadro
+//   do topo diz que falta o nome, e a linha da saudação leva ao campo.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -77,7 +79,8 @@ const semChave = !props.ligacoes.chave_propria;
 // #3642: o contratado sem a instrução de voz dele ainda não atende; a regra fica salva e vale quando ela ficar pronta.
 const preparando = props.ligacoes.pronta === false;
 const { installationName } = useBranding();
-// O que muda em "Depois da ligação" no contratado: a opção só chama o cliente quando a ligação cai.
+// O que muda no contratado: na ligação ele cota (a frase do topo diz isso) e "Depois da ligação" só chama o cliente
+// quando a ligação cai.
 const doContratado = chave =>
   ehContratado(props.agente) ? `${chave}_CONTRATADO` : chave;
 
@@ -370,7 +373,12 @@ const CONTADOR =
             {{ t(`${NS}.PREPARANDO_TITULO`, { nome }) }}
           </p>
           <p class="m-0 text-n-slate-11">
-            {{ t(`${NS}.PREPARANDO_TEXTO`, { nome, installationName }) }}
+            {{
+              t(
+                `${NS}.${semCorretora ? 'PREPARANDO_TEXTO_SEM_CORRETORA' : 'PREPARANDO_TEXTO'}`,
+                { nome, installationName }
+              )
+            }}
           </p>
         </div>
       </div>
@@ -379,7 +387,7 @@ const CONTADOR =
         <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
           {{
             t(
-              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : 'ATENDER_TEXTO'}`,
+              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : doContratado('ATENDER_TEXTO')}`,
               {
                 nome,
                 canal,
