@@ -140,6 +140,8 @@ if resource.email?
   if resource.channel.try(:microsoft?) || resource.channel.try(:google?) || resource.channel.try(:legacy_google?)
     json.reauthorization_required resource.channel.try(:provider_config).empty? || resource.channel.try(:reauthorization_required?)
   end
+  # #3794 — por que caiu: `chave_recusada` leva à troca da chave, não a entrar de novo.
+  json.email_motivo_da_queda resource.channel.motivo_da_queda
 
   ## SMTP
   if Current.account_user&.permission_granted?('integration_manage')
