@@ -23,6 +23,18 @@ describe Whatsapp::Ligacoes::SaudeDaPorta do
     expect(described_class.no_ar?).to be(true)
   end
 
+  it 'avisa a equipe da plataforma uma vez por queda, na passagem para fora' do
+    rastreador = instance_double(ChatwootExceptionTracker, capture_exception: true)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
+
+    described_class.caiu!('timeout')
+    3.times { described_class.bateu!('timeout') }
+    described_class.caiu!('http_502')
+
+    queda = having_attributes(class: described_class::PortaFora, message: '[porta] fora motivo=timeout')
+    expect(ChatwootExceptionTracker).to have_received(:new).with(queda).once
+  end
+
   it 'um batimento bom no meio zera a conta das falhas' do
     2.times { described_class.bateu!('timeout') }
     described_class.bateu!(nil)

@@ -8,6 +8,10 @@
 # De volta depois de BOAS_PARA_VOLTAR batimentos bons seguidos. O estado vence em VALIDADE sem batimento: se o job parar,
 # a porta não fica "fora" para sempre (e as ligações tocando para a equipe sem ninguém saber por quê).
 module Whatsapp::Ligacoes::SaudeDaPorta
+  # A queda que a equipe da plataforma vê no que já acompanha (Sentry, com SENTRY_DSN; e o log com o prefixo fixo
+  # `[porta] fora`, para o filtro do CloudWatch). Uma por queda, na passagem para fora, nunca uma por batimento.
+  class PortaFora < StandardError; end
+
   CHAVE = 'whatsapp:porta_oficial:saude'.freeze
   FALHAS_PARA_CAIR = 3
   BOAS_PARA_VOLTAR = 2
@@ -88,12 +92,12 @@ module Whatsapp::Ligacoes::SaudeDaPorta
     novo.merge('fora' => true, 'desde' => Time.zone.now.to_i)
   end
 
-  # A mudança fica no log da stack, com o motivo: é por ele que a equipe da plataforma vê a queda (o e-mail é o PR 2).
+  # A mudança, com o motivo, só na passagem: é por ela que a equipe da plataforma vê a queda até o e-mail (PR 2).
   def avisar(atual, novo)
     return if (atual['fora'] == true) == (novo['fora'] == true)
 
     if novo['fora'] == true
-      Rails.logger.error("[porta] fora motivo=#{novo['motivo']}")
+      ChatwootExceptionTracker.new(PortaFora.new("[porta] fora motivo=#{novo['motivo']}")).capture_exception
     else
       Rails.logger.info('[porta] de volta')
     end
