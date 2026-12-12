@@ -47,8 +47,9 @@ const faltando = ref([]);
 // Quantas vezes seguidas o envio não voltou: na segunda, a tela oferece o suporte. O erro só aparece depois de um
 // envio desta abertura do formulário: quem cancela e abre de novo começa limpo.
 const enviosFalhos = ref(0);
+// Com o formulário fechado (a 3ª recusa já contada), o erro pediria para tocar num botão que não está na tela.
 const mostrarErro = computed(
-  () => erroAoTrocar.value && enviosFalhos.value > 0
+  () => erroAoTrocar.value && enviosFalhos.value > 0 && aberto.value
 );
 
 const raiz = ref(null);

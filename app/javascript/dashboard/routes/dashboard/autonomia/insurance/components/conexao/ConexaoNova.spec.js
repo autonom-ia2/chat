@@ -920,6 +920,28 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(recusa.attributes('role')).toBeUndefined();
   });
 
+  it('o envio não voltou e o servidor já contou a 3ª recusa: o cartão travado fica, com "Já testei" e o suporte', async () => {
+    const nuncaLida = extra =>
+      recusada({ last_capability_scan_at: null, capabilities: [], ...extra });
+    api.getConnection
+      .mockResolvedValueOnce({
+        data: { payload: nuncaLida({ recusas_seguidas: 2 }) },
+      })
+      .mockResolvedValue({
+        data: { payload: nuncaLida({ recusas_seguidas: 3 }) },
+      });
+    api.connect.mockRejectedValue(new Error('rede'));
+    await montar();
+
+    await wrapper.get('[data-campo-senha]').setValue('errada');
+    await wrapper.get('[data-form-primeira]').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[data-erro-ao-conectar]').exists()).toBe(false);
+    expect(wrapper.find('[data-ja-conferi]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+  });
+
   it('primeira conexão recusada: "Trocar o usuário" abre com o usuário digitado nesta visita, para corrigir', async () => {
     api.getConnection.mockResolvedValue({
       data: { payload: nuncaConectou() },

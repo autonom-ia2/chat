@@ -134,6 +134,14 @@ const avisoDeBloqueio = computed(() =>
     : ''
 );
 
+// O envio não voltou. Travado (o servidor recebeu e já contou a 3ª recusa), o cartão da recusa fica, porque é ele que
+// tem o "Já testei" e o suporte: o erro pediria para tocar num botão que não está na tela.
+const erroDoEnvio = computed(() =>
+  senhaPrimeira.value
+    ? erroAoTrocar.value && !travado.value
+    : erroAoConectar.value
+);
+
 const formPrimeira = ref(null);
 // O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
 const focar = async seletor => {
@@ -360,7 +368,7 @@ const CAMPO = CLASSE_DO_CAMPO;
 
       <!-- Um cartão por vez: a recusa (com o aviso do bloqueio dentro dela) ou, se o envio não voltou, o erro. -->
       <div
-        v-if="senhaPrimeira && !erroAoTrocar"
+        v-if="senhaPrimeira && !erroDoEnvio"
         data-recusa-primeira
         :data-liberado="liberado ? 'sim' : 'nao'"
         :role="liberado ? undefined : 'alert'"
@@ -416,7 +424,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       />
 
       <div
-        v-if="senhaPrimeira ? erroAoTrocar : erroAoConectar"
+        v-if="erroDoEnvio"
         data-erro-ao-conectar
         role="alert"
         class="flex items-start gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6"
