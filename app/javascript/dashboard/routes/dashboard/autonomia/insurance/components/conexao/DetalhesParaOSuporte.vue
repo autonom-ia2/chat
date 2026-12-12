@@ -1,7 +1,9 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { layerRows } from '../../insuranceContract';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
@@ -48,6 +50,32 @@ const codigos = computed(() => {
   lista.push(t(`${NS}.CONEXAO`, { conta: route.params.accountId }));
   return lista;
 });
+
+// O suporte pede os detalhes: um toque copia tudo, para colar na conversa. Sem a cópia (navegador que bloqueia), a
+// tela diz o outro jeito.
+const texto = computed(() =>
+  [
+    t(`${NS}.TITULO`),
+    ...linhas.value.map(linha => `${linha.rotulo}: ${linha.valor}`),
+    ...codigos.value,
+  ].join('\n')
+);
+// '' | 'COPIADO' | 'NAO_COPIOU'
+const resultado = ref('');
+let saiu = false;
+onBeforeUnmount(() => {
+  saiu = true;
+});
+const copiar = async () => {
+  let copiou = true;
+  try {
+    await copyTextToClipboard(texto.value);
+  } catch {
+    copiou = false;
+  }
+  if (saiu) return;
+  resultado.value = copiou ? 'COPIADO' : 'NAO_COPIOU';
+};
 </script>
 
 <template>
@@ -84,6 +112,27 @@ const codigos = computed(() => {
           {{ codigo }}
         </li>
       </ul>
+      <div class="flex flex-wrap items-center gap-3">
+        <AgenteBotao
+          data-copiar-detalhes
+          variante="contorno"
+          :icone="resultado === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'"
+          @click="copiar"
+        >
+          {{ t(`${NS}.COPIAR`) }}
+        </AgenteBotao>
+        <p
+          v-if="resultado"
+          data-detalhes-copiados
+          role="status"
+          class="m-0 text-sm"
+          :class="
+            resultado === 'COPIADO' ? 'text-n-teal-11' : 'text-n-slate-12'
+          "
+        >
+          {{ t(`${NS}.${resultado}`) }}
+        </p>
+      </div>
     </div>
   </details>
 </template>

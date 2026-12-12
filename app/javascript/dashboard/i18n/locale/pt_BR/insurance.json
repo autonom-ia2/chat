@@ -501,12 +501,12 @@
           "AINDA": "As vagas continuam ocupadas. Confira no Aggilizador se a vaga foi liberada mesmo e toque em Já liberei, tentar agora de novo.",
           "NAO_DEU": "Não deu para tentar agora. Nada mudou na conexão: toque em Já liberei, tentar agora de novo daqui a pouco.",
           "SOZINHO": "Se ninguém fizer nada, a gente tenta de novo sozinho em 60 a 90 minutos.",
-          "SO_VE": "Cada pessoa conectada no Aggilizador ocupa uma vaga, e todas estão ocupadas.",
-          "RECADO": "A Cotação parou porque as vagas de usuário do Aggilizador estão todas ocupadas. Pode desconectar alguém que não está usando e tocar em \"Já liberei, tentar agora\" na Cotação?"
+          "SO_VE": "Para a Cotação voltar, alguém da corretora precisa sair do Aggilizador.",
+          "RECADO": "A Cotação parou porque todas as vagas de usuário do Aggilizador estão ocupadas. Pode pedir a quem não está usando o Aggilizador agora para sair dele, e depois tocar em \"Já liberei, tentar agora\" na Cotação?"
         },
         "PRIMEIRA_FORA": {
           "TITULO": "O Aggilizador não respondeu agora",
-          "TEXTO": "Guardamos o usuário e a senha. Quando o Aggilizador responder, a conexão termina sozinha.",
+          "TEXTO": "Guardamos o usuário e a senha. Quando o Aggilizador responder, a conexão termina sozinha. Pode sair desta tela.",
           "DEMORANDO": "Já faz {n} hora. A gente continua tentando sozinho. Se precisar conectar logo, peça ajuda ao suporte. | Já faz {n} horas. A gente continua tentando sozinho. Se precisar conectar logo, peça ajuda ao suporte.",
           "RODAPE": "Se a senha estiver errada, esta tela avisa."
         },
@@ -536,7 +536,7 @@
           "RODAPE_EMAIL": "Abre um e-mail pronto, já com o que aconteceu. É só enviar.",
           "RODAPE_CENTRAL": "Abre a Central de Ajuda, onde você fala com o suporte.",
           "AVISADA_TITULO": "A conexão parou por um problema do nosso lado",
-          "AVISADA_TEXTO": "Não é nada que você fez. A gente já registrou o problema para o suporte consertar. Se precisar da conexão logo, fale com o suporte.",
+          "AVISADA_TEXTO": "Não é nada que você fez. A gente já registrou o problema para o suporte consertar. Quando estiver consertado, a Cotação volta sozinha. Se precisar dela antes, fale com o suporte.",
           "AVISADA_RODAPE": "Desde {quando}.",
           "FALAR": "Falar com o suporte"
         },
@@ -557,7 +557,7 @@
         "SENHA_SO_VE": {
           "TITULO": "O Aggilizador não aceita mais a senha da corretora",
           "TITULO_PRIMEIRA": "O Aggilizador não aceitou o acesso da corretora",
-          "TEXTO": "Só quem cuida da Cotação pode digitar a senha.",
+          "TEXTO": "Quando a senha nova entrar, a Cotação volta a funcionar sozinha.",
           "RECADO": "A Cotação parou porque o Aggilizador não aceita mais a senha da corretora. Pode entrar em Cotação e digitar a senha nova?",
           "RECADO_PRIMEIRA": "O Aggilizador não aceitou o usuário e a senha digitados na Cotação. Pode conferir e digitar de novo?"
         },
@@ -583,7 +583,8 @@
           "RECUSADO": "Acesso recusado",
           "RECUSOU": "O Aggilizador recusou o acesso {quando}.",
           "TENTANDO": "Tentando de novo",
-          "SEM_HORA": "A gente está acompanhando."
+          "SEM_HORA": "A gente está acompanhando.",
+          "TENTOU": "A gente tentou de novo {quando}."
         },
         "QUEM": {
           "TEXTO": "Quem cuida da Cotação na sua conta é {nomes}.",
@@ -641,7 +642,7 @@
           "RUNTIME": "O serviço da plataforma responde",
           "PLATFORM_AUTH": "O Aggilizador aceita o acesso da corretora",
           "INSURER_AUTH": "As seguradoras aceitam o acesso da corretora",
-          "PRODUCT_SUPPORT": "A integração cota os produtos da corretora",
+          "PRODUCT_SUPPORT": "A plataforma sabe cotar os produtos da corretora",
           "RISK": "A seguradora aceitou o risco na última cotação",
           "VALOR": {
             "OK": "Sim",
@@ -654,7 +655,10 @@
           "PRODUTOS_VALOR": "{n} · lidos {quando}",
           "PROBLEMA": "Código do problema: {codigo}",
           "FORA": "Fora desde {quando}",
-          "CONEXAO": "Código da conexão: agger · conta {conta}"
+          "CONEXAO": "Código da conexão: agger · conta {conta}",
+          "COPIAR": "Copiar os detalhes",
+          "COPIADO": "Detalhes copiados. Cole na conversa com o suporte.",
+          "NAO_COPIOU": "Não deu para copiar. Tire uma foto da tela e mande ao suporte."
         }
       }
     }

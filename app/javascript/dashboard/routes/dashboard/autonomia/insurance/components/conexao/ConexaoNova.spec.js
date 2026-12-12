@@ -120,6 +120,10 @@ const lia = (extra = {}) => ({
 // Sem e-mail na instalação, o "Pedir ajuda" leva à Central de Ajuda; com e-mail, abre o e-mail pronto. O recado a
 // quem cuida lê os administradores da conta.
 const abrirEmail = vi.hoisted(() => vi.fn());
+const copiarTexto = vi.hoisted(() => vi.fn());
+vi.mock('shared/helpers/clipboard', () => ({
+  copyTextToClipboard: copiarTexto,
+}));
 vi.mock(
   'dashboard/routes/dashboard/settings/inbox/canais/adicionar/abrirEmail',
   () => ({ abrirEmail })
@@ -1830,6 +1834,51 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
     expect(detalhes.findAll('[data-camada]')).toHaveLength(6);
     expect(detalhes.get('[data-codigos-do-suporte]').text()).toContain(
       'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.PROBLEMA'
+    );
+  });
+
+  it('detalhes para o suporte: "Copiar os detalhes" leva as linhas e os códigos; sem cópia, diz o outro jeito', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'degraded',
+        failure: { cause: 'session_lost', actor: 'nobody' },
+        fora_desde: haHoras(1),
+      })
+    );
+    await montar();
+    await wrapper.get('[data-copiar-detalhes]').trigger('click');
+    await flushPromises();
+    const copiado = copiarTexto.mock.calls[0][0];
+    expect(copiado).toContain('INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.RUNTIME');
+    expect(copiado).toContain('INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.PROBLEMA');
+    expect(wrapper.get('[data-detalhes-copiados]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.COPIADO'
+    );
+
+    copiarTexto.mockRejectedValueOnce(new Error('bloqueado'));
+    await wrapper.get('[data-copiar-detalhes]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-detalhes-copiados]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.DETALHES.NAO_COPIOU'
+    );
+  });
+
+  it('primeira conexão com o Aggilizador fora: selo "Conectando" e a linha diz a última tentativa', async () => {
+    api.getConnection.mockResolvedValue(
+      com({
+        status: 'offline',
+        failure: { cause: 'portal_unavailable', actor: 'nobody' },
+        fora_desde: haHoras(3),
+        last_capability_scan_at: null,
+        last_healthcheck_at: haHoras(0.1),
+      })
+    );
+    await montar();
+    expect(wrapper.get('[data-topo-selo]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.SELO.CONECTANDO'
+    );
+    expect(wrapper.get('[data-estado-da-conexao]').text()).toContain(
+      'INSURANCE.CONEXAO_NOVA.FALHA.ESTADO.TENTOU'
     );
   });
 

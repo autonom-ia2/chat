@@ -104,7 +104,11 @@ export const useFalhaDaConexao = () => {
             `${NS}.TOPO.ESPERANDO_AGENTE`,
             `${NS}.TOPO.ESPERANDO`
           ),
-          selo: SELO_ESPERANDO,
+          // A primeira conexão ainda está a caminho: "Conectando", e não o "Esperando o Aggilizador" que a linha repete.
+          selo: {
+            texto: t('INSURANCE.CONEXAO_NOVA.SELO.CONECTANDO'),
+            tom: 'esp',
+          },
           destaque: {
             tom: 'ambar',
             icone: 'i-lucide-hourglass',
@@ -121,9 +125,11 @@ export const useFalhaDaConexao = () => {
             // A hora já está em "Sua conexão": o rodapé só diz o que acontece se a senha estiver errada.
             rodape: t(`${NS}.PRIMEIRA_FORA.RODAPE`),
           },
+          // A linha diz a última tentativa, não "não respondeu": com o título "não responde desde 21h12", a hora da
+          // tentativa (00h08) parecia outro fato.
           estado: estado(
             'ESPERANDO',
-            tentativa && t(`${NS}.ESTADO.NAO_RESPONDEU`, { quando: tentativa })
+            tentativa && t(`${NS}.ESTADO.TENTOU`, { quando: tentativa })
           ),
         };
       }

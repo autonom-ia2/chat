@@ -501,12 +501,12 @@
           "AINDA": "The seats are still taken. Check in Aggilizador that a seat was really freed and tap I freed one, try now again.",
           "NAO_DEU": "Couldn't try right now. Nothing changed in the connection: tap I freed one, try now again in a moment.",
           "SOZINHO": "If nobody does anything, we try again on our own in 60 to 90 minutes.",
-          "SO_VE": "Each person signed in to Aggilizador takes a seat, and all of them are taken.",
-          "RECADO": "Quotes stopped because all Aggilizador user seats are taken. Can you disconnect someone who isn't using it and tap \"I freed one, try now\" in Quotes?"
+          "SO_VE": "For Quoting to come back, someone at the brokerage needs to sign out of Aggilizador.",
+          "RECADO": "Quoting stopped because all Aggilizador user seats are taken. Could you ask someone who isn't using Aggilizador right now to sign out of it, and then tap \"I freed one, try now\" in Quoting?"
         },
         "PRIMEIRA_FORA": {
           "TITULO": "Aggilizador didn't answer right now",
-          "TEXTO": "We saved the username and password. When Aggilizador responds, the connection finishes on its own.",
+          "TEXTO": "We saved the username and password. When Aggilizador answers, the connection finishes on its own. You can leave this screen.",
           "DEMORANDO": "It's been {n} hour. We keep trying on our own. If you need to connect soon, ask support for help. | It's been {n} hours. We keep trying on our own. If you need to connect soon, ask support for help.",
           "RODAPE": "If the password is wrong, this screen will tell you."
         },
@@ -536,7 +536,7 @@
           "RODAPE_EMAIL": "Opens a ready email with what happened. Just send it.",
           "RODAPE_CENTRAL": "Opens the Help Center, where you talk to support.",
           "AVISADA_TITULO": "The connection stopped because of a problem on our side",
-          "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. If you need the connection soon, talk to support.",
+          "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. Once it's fixed, Quoting comes back on its own. If you need it sooner, talk to support.",
           "AVISADA_RODAPE": "Since {quando}.",
           "FALAR": "Talk to support"
         },
@@ -557,7 +557,7 @@
         "SENHA_SO_VE": {
           "TITULO": "Aggilizador no longer accepts the brokerage password",
           "TITULO_PRIMEIRA": "Aggilizador didn't accept the brokerage access",
-          "TEXTO": "Only the person who manages Quotes can type the password.",
+          "TEXTO": "Once the new password is in, Quoting starts working again on its own.",
           "RECADO": "Quotes stopped because Aggilizador no longer accepts the brokerage password. Can you open Quotes and type the new password?",
           "RECADO_PRIMEIRA": "Aggilizador didn't accept the user and password typed in Quotes. Can you check and type them again?"
         },
@@ -583,7 +583,8 @@
           "RECUSADO": "Access refused",
           "RECUSOU": "Aggilizador refused access {quando}.",
           "TENTANDO": "Trying again",
-          "SEM_HORA": "We're keeping an eye on it."
+          "SEM_HORA": "We're keeping an eye on it.",
+          "TENTOU": "We tried again {quando}."
         },
         "QUEM": {
           "TEXTO": "Whoever manages Quotes in your account is {nomes}.",
@@ -641,7 +642,7 @@
           "RUNTIME": "The platform service answers",
           "PLATFORM_AUTH": "Aggilizador accepts the brokerage access",
           "INSURER_AUTH": "Insurers accept the brokerage access",
-          "PRODUCT_SUPPORT": "The integration quotes the brokerage products",
+          "PRODUCT_SUPPORT": "The platform can quote the brokerage's products",
           "RISK": "The insurer accepted the risk on the last quote",
           "VALOR": {
             "OK": "Yes",
@@ -654,7 +655,10 @@
           "PRODUTOS_VALOR": "{n} · read {quando}",
           "PROBLEMA": "Problem code: {codigo}",
           "FORA": "Down since {quando}",
-          "CONEXAO": "Connection code: agger · account {conta}"
+          "CONEXAO": "Connection code: agger · account {conta}",
+          "COPIAR": "Copy the details",
+          "COPIADO": "Details copied. Paste them in your conversation with support.",
+          "NAO_COPIOU": "Couldn't copy. Take a picture of the screen and send it to support."
         }
       }
     }
