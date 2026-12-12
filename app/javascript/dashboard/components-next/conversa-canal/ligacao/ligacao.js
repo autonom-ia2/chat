@@ -157,6 +157,8 @@ export const gravacaoDaLigacao = chamada => {
     resumo: guardada ? chamada.resumo?.estado || 'fazendo' : null,
     resumoEm: chamada.resumo?.em || 0,
     quis: chamada.resumo?.quis || '',
+    // #3748 (B2): o resumo da ligação feita pela empresa diz o motivo de ter ligado, não o que o cliente quis.
+    motivo: chamada.resumo?.motivo === true,
     combinado: chamada.resumo?.combinado || '',
     falas: Array.isArray(chamada.falas) ? chamada.falas : [],
   };
@@ -306,6 +308,7 @@ export const linhaDaGravacao = chamada => {
     return {
       tipo: 'pronto',
       quis: resumo.quis,
+      motivo: resumo.motivo === true,
       combinado: resumo.combinado || '',
     };
   }
@@ -326,7 +329,12 @@ export const linhaDaGravacao = chamada => {
     return { tipo: estado.estado, avisada: estado.avisada };
   }
   if (estado.resumo === 'pronto' && estado.quis) {
-    return { tipo: 'pronto', quis: estado.quis, combinado: estado.combinado };
+    return {
+      tipo: 'pronto',
+      quis: estado.quis,
+      motivo: estado.motivo,
+      combinado: estado.combinado,
+    };
   }
   if (['fazendo', 'nao_deu', 'sem_resumo'].includes(estado.resumo)) {
     return { tipo: estado.resumo };

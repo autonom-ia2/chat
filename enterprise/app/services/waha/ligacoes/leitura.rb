@@ -55,6 +55,7 @@ module Waha::Ligacoes::Leitura
       titulo: (mensagem.content.to_s.squish unless mensagem.voice_call?),
       duracao_segundos: duracao(mensagem, call),
       quis: resumo['quis'],
+      motivo: resumo['motivo'],
       combinado: resumo['combinado'],
       ultimas_falas: resumo.empty? ? ultimas_falas(call) : []
     }
@@ -67,7 +68,7 @@ module Waha::Ligacoes::Leitura
     cabeca = [dados[:titulo].presence || traduzir(conta, 'ligacao'), tempo(conta, dados[:duracao_segundos])].compact.join(' · ')
     [
       cabeca,
-      (traduzir(conta, 'quis', texto: dados[:quis]) if dados[:quis]),
+      (traduzir(conta, dados[:motivo] ? 'motivo' : 'quis', texto: dados[:quis]) if dados[:quis]),
       (traduzir(conta, 'combinado', texto: dados[:combinado]) if dados[:combinado]),
       *falas_em_texto(conta, dados[:ultimas_falas])
     ].compact
@@ -87,7 +88,7 @@ module Waha::Ligacoes::Leitura
     return {} unless resumo['estado'] == 'pronto'
 
     limpo = { 'quis' => resumo['quis'].to_s.squish.presence, 'combinado' => resumo['combinado'].to_s.squish.presence }.compact
-    limpo.empty? ? {} : limpo
+    limpo.empty? ? {} : limpo.merge('motivo' => (true if resumo['motivo'])).compact
   end
 
   def duracao(mensagem, call)

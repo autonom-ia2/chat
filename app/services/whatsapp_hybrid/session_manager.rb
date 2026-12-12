@@ -87,7 +87,7 @@ class WhatsappHybrid::SessionManager
   def apply_status!(status, phone: nil)
     was_connected = connection.status == 'connected'
     status = connection.estado_no_reinicio(status)
-    WhatsappProxy::Health.record_drop!(connection.session_name) if proxy_drop?(was_connected, status)
+    WhatsappProxy::Health.record_drop!(connection.session_name) if connection.queda_do_proxy?(was_connected, status)
     paired = status == 'connected' && fresh_pairing?
     connection.update!(status: status, connected_phone: phone || connection.connected_phone, status_checked_at: Time.current)
     WhatsappHybrid::ReachOut.paired!(connection) if paired
@@ -150,10 +150,6 @@ class WhatsappHybrid::SessionManager
   rescue Redis::BaseError
     sync_remote_config!(fetch_remote, proxy_mode: :skip)
   end
-
-  # Sinal rápido de IP ruim (#1516): conectado → conectando/falhou. Aparelho desvinculado (QR) e pausa (#1487) não contam.
-  # O reinício que nós pedimos não conta (Connection#queda?).
-  def proxy_drop?(was_connected, status) = was_connected && !connection.paused? && connection.queda?(status)
 
   def clear_down_alert!
     WhatsappHybrid::DownAlert.new(connection).voltou!

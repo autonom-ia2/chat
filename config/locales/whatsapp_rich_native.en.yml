@@ -18,6 +18,7 @@ en:
       leitura:
         ligacao: "Call"
         quis: "The customer wanted: %{texto}"
+        motivo: "Reason for the call: %{texto}"
         combinado: "Agreed: %{texto}"
         ultimas_falas: "Last lines of the call:"
         cliente: "Customer"

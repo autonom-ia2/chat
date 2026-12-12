@@ -88,7 +88,12 @@ describe('linhaDaGravacao da ligação da agente de IA', () => {
       linhaDaGravacao(
         daIa({ resumo: { estado: 'pronto', quis: 'Cotar viagem' } })
       )
-    ).toEqual({ tipo: 'pronto', quis: 'Cotar viagem', combinado: '' });
+    ).toEqual({
+      tipo: 'pronto',
+      quis: 'Cotar viagem',
+      motivo: false,
+      combinado: '',
+    });
   });
 
   it('em curso, diz que a agente está na ligação', () => {

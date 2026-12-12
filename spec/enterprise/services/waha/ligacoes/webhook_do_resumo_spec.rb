@@ -54,6 +54,15 @@ RSpec.describe Waha::Ligacoes::WebhookDoResumo do
                                       summary: { wanted: 'Cotar seguro auto', agreed: 'Enviar a proposta amanhã' })
   end
 
+  # #3748 (B2): o motivo de a empresa ter ligado não vai como o que o cliente quis.
+  it 'a ligação feita pela empresa leva o motivo em reason, com wanted vazio' do
+    create(:webhook, account: account, url: 'https://integracao.example/ligacoes', subscriptions: ['call_summary_ready'])
+    call.update!(meta: call.meta.merge('resumo' => call.meta['resumo'].merge('quis' => 'Confirmar a visita', 'motivo' => true)))
+
+    (_url, payload, _tipo), _opcoes = entregas.sole
+    expect(payload[:call][:summary]).to eq(wanted: nil, reason: 'Confirmar a visita', agreed: 'Enviar a proposta amanhã')
+  end
+
   it 'nunca leva as falas, a transcrição nem a gravação' do
     create(:webhook, account: account, url: 'https://integracao.example/ligacoes', subscriptions: ['call_summary_ready'],
                      include_contact_pii: true)
