@@ -124,11 +124,12 @@ describe('OfertaDaCotacao', () => {
     );
     expect(dispatch).not.toHaveBeenCalled();
 
+    // A segunda falha seguida aponta o "Fale com a gente", em vez da mesma frase.
     api.comecarOferta.mockRejectedValueOnce(new Error('rede'));
     await wrapper.get('[data-oferta-comecar]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[data-oferta-erro]').text()).toBe(
-      'INSURANCE.OFERTA.ERRO_COMECAR'
+      'INSURANCE.OFERTA.ERRO_DE_NOVO'
     );
   });
 });

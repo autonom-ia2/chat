@@ -207,7 +207,11 @@ const jeitoTexto = computed(() =>
           <span class="text-sm text-n-slate-11">
             {{ t('AGENTS.COTACAO.PERGUNTAS.BASICO') }}
           </span>
-          <span v-if="podeGerenciar && !aMais" class="text-sm text-n-slate-11">
+          <span
+            v-if="podeGerenciar && !aMais"
+            data-dica-da-acao
+            class="text-sm text-n-slate-11"
+          >
             {{ t('AGENTS.COTACAO.PERGUNTAS.CONVITE') }}
           </span>
         </span>

@@ -39,11 +39,19 @@ const faixa = computed(() =>
 
 // As cores do Banner do painel. O Banner embrulha o conteúdo num bloco do tamanho do texto; a faixa precisa da largura
 // toda para o botão ficar à direita (no celular, embaixo).
+// O texto é sempre slate-12: o 11 de cada cor sobre o fundo 3 fica abaixo do contraste AA no tema claro (#3719 PR 3c,
+// diretor de arte). A cor da faixa fica no fundo, na borda e no ícone.
 const COR = {
-  slate: 'bg-n-slate-3 border-n-slate-4 text-n-slate-11',
-  amber: 'bg-n-amber-3 border-n-amber-4 text-n-amber-11',
-  teal: 'bg-n-teal-3 border-n-teal-4 text-n-teal-11',
-  blue: 'bg-n-blue-3 border-n-blue-4 text-n-blue-11',
+  slate: 'bg-n-slate-3 border-n-slate-4 text-n-slate-12',
+  amber: 'bg-n-amber-3 border-n-amber-4 text-n-slate-12',
+  teal: 'bg-n-teal-3 border-n-teal-4 text-n-slate-12',
+  blue: 'bg-n-blue-3 border-n-blue-4 text-n-slate-12',
+};
+const COR_DO_ICONE = {
+  slate: 'text-n-slate-11',
+  amber: 'text-n-amber-11',
+  teal: 'text-n-teal-11',
+  blue: 'text-n-blue-11',
 };
 
 // Na pausa da Cotação, a faixa é o cartão do topo da página, igual ao da suspensão (#3719 PR 3c).
@@ -110,7 +118,7 @@ const copiar = async () => {
         <span
           v-else
           class="mt-0.5 size-5 shrink-0"
-          :class="faixa.icone"
+          :class="[faixa.icone, COR_DO_ICONE[faixa.cor]]"
           aria-hidden="true"
         />
         <span class="flex flex-col min-w-0 gap-1">

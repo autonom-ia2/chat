@@ -167,11 +167,13 @@ const CARTAO =
             </span>
             <span class="text-sm text-n-slate-11">{{ passo.texto }}</span>
           </div>
+          <!-- Com o conectar no destaque do topo (dias guardados), a lista não repete o botão. -->
           <AgenteBotao
-            v-if="passo.chave === 'conexao' && !conectado"
+            v-if="passo.chave === 'conexao' && !conectado && !conectarPrimeiro"
             data-ir-para-conexao
             variante="contorno"
             tamanho="lg"
+            class="w-full ms-11 sm:w-auto sm:ms-0"
             @click="irParaAConexao"
           >
             {{ podeConectar ? t(`${NS}.PASSOS.CONECTAR`) : verAConexao }}

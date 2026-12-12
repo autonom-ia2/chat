@@ -14,6 +14,7 @@ import { useTrocaASenha } from './useTrocaASenha';
 import { useAlertasDaConexao } from './useAlertasDaConexao';
 import PassoSemProduto from './PassoSemProduto.vue';
 import AvisoDeRecusa from './AvisoDeRecusa.vue';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3703 PR 1 — o topo da página Cotação quando a aba é a Conexão com o Aggilizador. A frase fala do objetivo: o
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
@@ -76,6 +77,13 @@ const nome = computed(
 // #3703 PR 2 — "{agente} parou de cotar" só quando ele estava cotando; agente pausado ou sem canal não volta a cotar
 // com a senha nova, e a frase fala da conexão.
 const cotando = computed(() => situacaoDoAgente.value === 'cotando');
+// #3719 PR 3c — o agente em pausa pelo plano: o topo diz o mesmo da aba Agente ("{agente} está em pausa"), e o cartão
+// do plano fica no lugar do passo.
+const { pausadoPeloPlano } = usePlanoDaCotacao();
+const pausaDoPlano = computed(
+  () =>
+    tela.value === 'pronta' && pausadoPeloPlano.value && Boolean(agente.value)
+);
 
 const frase = computed(() => {
   if (falha.value) return falha.value.frase;
@@ -94,6 +102,11 @@ const frase = computed(() => {
     case 'conectando':
       return t(`${NS}.TOPO.CONECTANDO`);
     case 'pronta': {
+      if (pausaDoPlano.value) {
+        return t('INSURANCE.AGENTE_NOVO.PROBLEMA.FRASE.PAUSA', {
+          agente: nome.value,
+        });
+      }
       if (semProduto.value) return t(`${NS}.ALERTA.SEM_PRODUTO.FRASE`);
       const n = produtosQueCotam.value;
       if (cotaDeFato.value) {
@@ -142,6 +155,12 @@ const selo = computed(() => {
     return { texto: t(`${NS}.SELO.CONFERINDO`), tom: 'neutro' };
   }
   if (tela.value !== 'pronta') return null;
+  if (pausaDoPlano.value) {
+    return {
+      texto: t('INSURANCE.AGENTE_NOVO.PROBLEMA.SELO.PAUSA'),
+      tom: 'neutro',
+    };
+  }
   if (semProduto.value) {
     return { texto: t(`${NS}.ALERTA.SEM_PRODUTO.SELO`), tom: 'esp' };
   }

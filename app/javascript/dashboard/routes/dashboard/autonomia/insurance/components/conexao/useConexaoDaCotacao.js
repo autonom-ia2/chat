@@ -10,6 +10,7 @@ import {
 import { usuarioCurto } from './usuarioCurto';
 import { telaDaFalha } from './telaDaFalha';
 import { statusDaConexao } from './statusDaConexao';
+import { paradoPeloPlano } from '../plano/usePlanoDaCotacao';
 
 // #3703 PR 1 — a conexão da corretora com o Aggilizador, lida uma vez e dividida entre o topo da página (TopoDaConexao)
 // e o corpo da aba (CorpoDaConexao), que ficam em lugares diferentes: o topo vem antes das abas. Lê também o Agente de
@@ -396,11 +397,16 @@ function useConexao() {
   };
 
   // O Agente de Cotação, na ordem do esboço: o agente nasce parado e sem canal, e o passo dele é escolher o canal.
+  // A pausa do plano ou a suspensão também param o agente (#3719 PR 3c), como na aba Agente.
   const situacaoDoAgente = computed(() => {
     if (agente.value === undefined) return 'desconhecido';
     if (agente.value === null) return 'sem_agente';
     if (!agente.value.tem_onde_trabalhar) return 'sem_canal';
-    if (!agente.value.enabled || agente.value.status !== 'active') {
+    if (
+      paradoPeloPlano.value ||
+      !agente.value.enabled ||
+      agente.value.status !== 'active'
+    ) {
       return 'pausado';
     }
     return produtosDoAgente.value.length ? 'cotando' : 'sem_produto';

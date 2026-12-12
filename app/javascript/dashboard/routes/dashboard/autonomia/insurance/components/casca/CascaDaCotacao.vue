@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import TopoDoAgente from '../agente/TopoDoAgente.vue';
 import CorpoDoAgente from '../agente/CorpoDoAgente.vue';
@@ -9,6 +9,8 @@ import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
 import TravaDaSuspensao from '../plano/TravaDaSuspensao.vue';
 import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 import TopoDaCotacao from './TopoDaCotacao.vue';
+import { statusDaConexao } from '../conexao/statusDaConexao';
+import { CONNECTION_STATES } from '../../insuranceContract';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
 // encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
@@ -32,8 +34,20 @@ const { bloqueada } = usePlanoDaCotacao();
 // A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
 // nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê o
 // agente e a conexão em silêncio: o que mudou na aba Conexão (desconectou, um ramo a mais) aparece sem piscar.
-const { carregar, atualizar } = useAgenteDaCotacao();
+const { carregar, atualizar, estado } = useAgenteDaCotacao();
 onMounted(carregar);
+
+// #3719 PR 3c — suspensa e sem nada para ler na aba (sem o agente, ou sem a conexão): a trava diz numa linha o que vem
+// quando a Cotação voltar, em vez de mostrar a configuração inteira desligada.
+const vazia = computed(() => {
+  const semAgente = estado.value === 'sem_agente';
+  const semConexao = statusDaConexao.value === CONNECTION_STATES.NOT_CONFIGURED;
+  if (props.aba === 'agente') {
+    if (!semAgente) return null;
+    return semConexao ? 'AMBOS' : 'AGENTE';
+  }
+  return semConexao ? 'CONEXAO' : null;
+});
 watch(
   () => props.aba,
   aba => {
@@ -111,7 +125,7 @@ const ABAS = [
           </span>
         </button>
       </nav>
-      <TravaDaSuspensao>
+      <TravaDaSuspensao :vazia="vazia">
         <CorpoDoAgente v-if="aba === 'agente'" />
         <CorpoDaConexao v-else />
       </TravaDaSuspensao>

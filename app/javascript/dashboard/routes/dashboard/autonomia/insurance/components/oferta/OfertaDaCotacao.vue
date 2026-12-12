@@ -27,7 +27,13 @@ const naoLeu = ref(false);
 const comecando = ref(false);
 const falhou = ref(false);
 const motivo = ref('');
-const erro = computed(() => motivo.value || t(`${O}.ERRO_COMECAR`));
+// Na segunda falha seguida, a frase muda e aponta o "Fale com a gente": tocar de novo no mesmo botão não é caminho.
+const falhasAoComecar = ref(0);
+const erro = computed(
+  () =>
+    motivo.value ||
+    t(`${O}.${falhasAoComecar.value > 1 ? 'ERRO_DE_NOVO' : 'ERRO_COMECAR'}`)
+);
 const comecou = ref(false);
 
 const ler = async () => {
@@ -57,6 +63,7 @@ const comecar = async () => {
     await AutonomiaInsuranceAPI.comecarOferta();
   } catch (e) {
     motivo.value = e?.response?.data?.message || '';
+    falhasAoComecar.value += 1;
     falhou.value = true;
     comecando.value = false;
     return;

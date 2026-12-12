@@ -194,7 +194,7 @@
         "CRIAR": "Create the agent",
         "ROTULO": "Start here",
         "CONECTAR_TITULO": "Connect Aggilizador first",
-        "CONECTAR_TEXTO": "That way you get every free day. They only start when you create the agent.",
+        "CONECTAR_TEXTO": "With the username and password you already use in Aggilizador.",
         "CONECTAR": "Connect Aggilizador",
         "CRIAR_AGORA": "Create the agent now"
       },
@@ -938,6 +938,7 @@
       "TENTAR": "Try again",
       "LINHA_PRECO": "1 free day, counted from when you create your agent. Then {preco} per month, only if you tap OK. | {dias} free days, counted from when you create your agent. Then {preco} per month, only if you tap OK.",
       "ERRO_COMECAR": "Quoting didn't open. Nothing changed on your account and nothing is billed. Tap \"Try it free\" again.",
+      "ERRO_DE_NOVO": "Quoting did not open again. Nothing changed and nothing is billed. Tap Talk to us, below, and we will sort it out with you.",
       "PRONTO": "Done, Quoting is yours. You just need to open it.",
       "ABRIR": "Open Quoting",
       "COMO": {
@@ -993,7 +994,12 @@
         "TEXTO": "Hub2You suspended Quoting. Meanwhile, your team answers whoever writes on WhatsApp, and nothing is billed.",
         "ANDAMENTO": "Quotes that had already started finish and reach the customer as usual.",
         "PASSO": "To quote again, talk to us.",
-        "TRAVA": "For now, you can only look here. The buttons come back when Quoting comes back.",
+        "TRAVA": "For now, this is view-only. You can change things again when Quoting is back.",
+        "DEPOIS": {
+          "AMBOS": "When Quoting is back, you connect Aggilizador and create the agent here.",
+          "AGENTE": "When Quoting is back, you create the agent here.",
+          "CONEXAO": "When Quoting is back, you connect Aggilizador here."
+        },
         "ATUALIZAR": "Refresh the page",
         "TEXTO_SEM_AGENTE": "Hub2You suspended Quoting. Meanwhile, you can't connect or create the agent, and nothing is billed.",
         "QUEM_ADMINISTRA": "The account is managed by {nomes}. Let them know too.",

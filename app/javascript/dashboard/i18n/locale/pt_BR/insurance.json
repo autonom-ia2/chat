@@ -194,7 +194,7 @@
         "CRIAR": "Criar o agente",
         "ROTULO": "Comece por aqui",
         "CONECTAR_TITULO": "Conecte o Aggilizador primeiro",
-        "CONECTAR_TEXTO": "Assim você aproveita todos os dias grátis. Eles só começam quando você criar o agente.",
+        "CONECTAR_TEXTO": "Com o usuário e a senha que vocês já usam no Aggilizador.",
         "CONECTAR": "Conectar o Aggilizador",
         "CRIAR_AGORA": "Criar o agente agora"
       },
@@ -938,6 +938,7 @@
       "TENTAR": "Tentar de novo",
       "LINHA_PRECO": "1 dia grátis, contado de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, contados de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK.",
       "ERRO_COMECAR": "A Cotação não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
+      "ERRO_DE_NOVO": "A Cotação não abriu de novo. Nada mudou e nada é cobrado. Toque em Fale com a gente, aqui embaixo, que a gente resolve com você.",
       "PRONTO": "Pronto, a Cotação é sua. Falta só abrir.",
       "ABRIR": "Abrir a Cotação",
       "COMO": {
@@ -993,7 +994,12 @@
         "TEXTO": "A Hub2You suspendeu a Cotação. Enquanto isso, quem chama no WhatsApp é atendido pela sua equipe, e nada é cobrado.",
         "ANDAMENTO": "As cotações que já tinham começado terminam e chegam ao cliente normalmente.",
         "PASSO": "Para voltar a cotar, fale com a gente.",
-        "TRAVA": "Por enquanto, aqui dá só para ver. Os botões voltam quando a Cotação voltar.",
+        "TRAVA": "Por enquanto, aqui é só para ver. Dá para mudar de novo quando a Cotação voltar.",
+        "DEPOIS": {
+          "AMBOS": "Quando a Cotação voltar, você conecta o Aggilizador e cria o agente por aqui.",
+          "AGENTE": "Quando a Cotação voltar, você cria o agente por aqui.",
+          "CONEXAO": "Quando a Cotação voltar, você conecta o Aggilizador por aqui."
+        },
         "ATUALIZAR": "Atualizar a página",
         "TEXTO_SEM_AGENTE": "A Hub2You suspendeu a Cotação. Enquanto isso, não dá para conectar nem criar o agente, e nada é cobrado.",
         "QUEM_ADMINISTRA": "Quem administra a conta é {nomes}. Avise essa pessoa também.",
