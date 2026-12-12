@@ -9,6 +9,9 @@
 # - O urgente também vira notificação (`guide_alert`): sino, push e e-mail que já existem.
 class Autonomia::Guide::Entrega
   ORCAMENTO_DIARIO = 3
+  # O resumo do dia é como o que o orçamento segurou chega: ele não conta no orçamento, senão ficaria adiado também e os
+  # avisos que ele resume se perderiam (#3793).
+  RESUMO = 'resumo:'.freeze
   EVENTO = 'guide.aviso.created'.freeze
   AVISO = Autonomia::Guide::Aviso
 
@@ -53,6 +56,18 @@ class Autonomia::Guide::Entrega
     end
   end
 
+  # D11 (#3793): o segredo da chave da Microsoft que conecta os e-mails da conta vence logo. 30 dias antes avisa; 7 dias
+  # antes é urgente (sino e push). A `chave` leva a data e o marco: cada marco sai uma vez por segredo, e um segredo
+  # novo (outra data) volta a avisar. Vai a quem pode trocar a chave: o administrador e a função com integration_manage.
+  def segredo_do_email_vencendo!(app, vence_em, marco)
+    dias = (vence_em - @agora.to_date).to_i
+    texto = @texto.segredo_do_email_vencendo(vence_em, dias, estimado: app.segredo_vence_estimado?)
+    quem_cuida_das_integracoes.each do |user|
+      entregar(user, chave: "segredo_do_email:#{user.id}:#{app.id}:#{vence_em.iso8601}:#{marco}",
+                     gravidade: marco <= 7 ? AVISO::URGENTE : 'agir', sinal: { 'email_oauth_app_id' => app.id }, texto: texto)
+    end
+  end
+
   # O WhatsApp avisou que o número está perto (ou no) limite de conversas novas (chat#1067).
   # Uma vez por estado e ciclo; urgente só no bloqueio.
   def whatsapp_api_limite!(inbox, estado, inicio_ciclo, fim_ciclo)
@@ -80,7 +95,7 @@ class Autonomia::Guide::Entrega
   def resumir_adiados!
     adiados = AVISO.where(account: @account, estado: AVISO::ADIADO).where(created_at: ...@agora.beginning_of_day).includes(:user)
     adiados.group_by(&:user).each do |user, lista|
-      aviso = entregar(user, chave: "resumo:#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
+      aviso = entregar(user, chave: "#{RESUMO}#{user.id}:#{@agora.to_date.iso8601}", gravidade: 'info',
                              sinal: { 'avisos' => lista.map(&:id) }, texto: @texto.resumo(lista))
       AVISO.where(id: lista.map(&:id)).update_all(estado: AVISO::RESUMIDO, updated_at: @agora) if aviso # rubocop:disable Rails/SkipsModelValidations
     end
@@ -90,6 +105,12 @@ class Autonomia::Guide::Entrega
 
   def administradores
     @account.administrators
+  end
+
+  # A função personalizada (custom_role) só existe no Enterprise: carregada junto, sem uma consulta por pessoa.
+  def quem_cuida_das_integracoes
+    junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
+    @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)
   end
 
   def por_pessoa(sinais)
@@ -111,7 +132,8 @@ class Autonomia::Guide::Entrega
   # nil quando o aviso já existia (a chave é única).
   def entregar(user, chave:, gravidade:, sinal:, texto:)
     urgente = gravidade == AVISO::URGENTE
-    estado = !urgente && entregues_hoje(user) >= ORCAMENTO_DIARIO ? AVISO::ADIADO : AVISO::NOVO
+    no_orcamento = !urgente && !chave.start_with?(RESUMO)
+    estado = no_orcamento && entregues_hoje(user) >= ORCAMENTO_DIARIO ? AVISO::ADIADO : AVISO::NOVO
     aviso = AVISO.create!(account: @account, user: user, chave: chave, estado: estado, gravidade: gravidade, sinal: sinal,
                           texto: texto, created_at: @agora)
     return aviso if aviso.estado == AVISO::ADIADO
@@ -125,7 +147,8 @@ class Autonomia::Guide::Entrega
   end
 
   def entregues_hoje(user)
-    AVISO.where(account: @account, user: user, created_at: @agora.all_day).where.not(turno_id: nil).count
+    AVISO.where(account: @account, user: user, created_at: @agora.all_day).where.not(turno_id: nil)
+         .where.not('chave LIKE ?', "#{RESUMO}%").count
   end
 
   # O aviso entra na conversa mais recente da pessoa com o Guia; sem nenhuma, abre uma.
