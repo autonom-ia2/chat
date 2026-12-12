@@ -364,7 +364,8 @@
         "AVISO_TEXTO": "É regra do WhatsApp: este número também está no WhatsApp Business do celular da empresa, e as ligações vão só para lá. Se o cliente ligar pelo computador, toca aqui também.",
         "CAMINHO": "Para todas tocarem aqui, o número deixa de funcionar no WhatsApp Business do celular e fica só no painel. A nossa equipe explica e faz com você, se você decidir.",
         "CAMINHO_SO_VER": "Quem administra a conta pode pedir à nossa equipe para todas tocarem aqui.",
-        "FALAR_COM_A_EQUIPE": "Falar com a equipe"
+        "FALAR_COM_A_EQUIPE": "Falar com a equipe",
+        "DICA_PAINEL": "Deixe o painel aberto no computador: a ligação que o cliente faz pelo computador toca na aba aberta."
       },
       "AJUDA": {
         "ASSUNTO": "Ajuda com as ligações pelo painel na conta {conta}",

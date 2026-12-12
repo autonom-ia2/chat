@@ -61,6 +61,7 @@ describe Waha::Ligacoes::Resumo do
       expect(call.meta['falas'].pluck('lado', 't')).to eq([['cliente', 0], ['atendente', 4], ['cliente', 9]])
       expect(call.transcript).to eq("Cliente: Quero mudar o plano.\nAtendente: Mando a proposta na sexta.\nCliente: Obrigado")
       expect(call.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Mudar o plano.', 'combinado' => 'Proposta na sexta.')
+      expect(call.meta['resumo']).not_to have_key('motivo')
       expect(chamadas.flatten).to include('pan=mono|c0=c0', 'pan=mono|c0=c1')
       expect(Crm::Ai::TranscriptionClient).to have_received(:new).with(credential: hash_including(api_key: 'sk-da-conta', source: :hook))
     end
@@ -163,7 +164,7 @@ describe Waha::Ligacoes::Resumo do
                                                     quis: { type: 'string', description: described_class::MOTIVO }
                                                   )))
                                                 ))
-      expect(call.reload.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Confirmar a visita.')
+      expect(call.reload.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Confirmar a visita.', 'motivo' => true)
     end
 
     it 'a resposta vazia da IA levanta o erro de leitura, com as falas já guardadas' do

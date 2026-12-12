@@ -268,13 +268,21 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
     it 'a ligação feita pela equipe: o motivo, e nada dele como fala do cliente' do
       falas = [{ 'lado' => 'atendente', 'texto' => 'Liguei para confirmar a visita.' }, { 'lado' => 'cliente', 'texto' => 'Confirmado.' }]
       call = ligacao('C1', ha_minutos: 0, direction: :outgoing, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio,
-                           meta: resumo('Confirmar o horário da visita', 'Visita no sábado às 9h.').merge('falas' => falas))
+                           meta: { 'resumo' => resumo('Confirmar o horário da visita', 'Visita no sábado às 9h.')['resumo']
+                                                .merge('motivo' => true), 'falas' => falas })
 
       linha = described_class.contexto(conversation, agent: bia).lines.last.chomp
 
       expect(linha).to eq('- 09/12 13:00 · Ligação feita ao cliente por Marina, da equipe (1 min). Motivo da ligação: ' \
                           '"Confirmar o horário da visita". Ficou combinado: "Visita no sábado às 9h".')
       expect(described_class.do_cliente(call)).to eq('Últimas falas: "Cliente: Confirmado."')
+    end
+
+    it 'o resumo da ligação feita escrito antes do motivo (sem a marca) continua dizendo o que o cliente quis' do
+      call = ligacao('C1', ha_minutos: 0, direction: :outgoing, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio,
+                           meta: resumo('Saber o preço do plano'))
+
+      expect(described_class.do_cliente(call)).to eq('O cliente quis: "Saber o preço do plano".')
     end
   end
 

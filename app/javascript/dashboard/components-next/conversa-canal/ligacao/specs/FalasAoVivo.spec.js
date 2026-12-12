@@ -120,6 +120,17 @@ describe('FalasAoVivo: o resumo das falas que não saiu tem caminho', () => {
     expect(wrapper.find('[data-tentar-agora]').exists()).toBe(true);
   });
 
+  // #3748 (B2): o resumo da ligação feita pela empresa diz o motivo de ter ligado.
+  it('o resumo com a marca de motivo: "Motivo:" no lugar de "Pedido:"', () => {
+    const wrapper = montar({
+      estado: 'pronto',
+      quis: 'Confirmar a visita.',
+      motivo: true,
+    });
+    expect(wrapper.text()).toContain(`${GRAVACAO.MOTIVO}Confirmar a visita.`);
+    expect(wrapper.text()).not.toContain(GRAVACAO.QUIS);
+  });
+
   it('em curso, nada de "não deu" nem botão', () => {
     const wrapper = montar(
       { estado: 'nao_deu', em: 100 },

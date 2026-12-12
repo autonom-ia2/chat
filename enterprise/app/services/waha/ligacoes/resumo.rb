@@ -58,7 +58,8 @@ class Waha::Ligacoes::Resumo
     }
   }.freeze
   # #3748 (B2): na ligação feita pela empresa, a primeira parte é o motivo de ter ligado, não um pedido do cliente. A
-  # chave continua `quis`: quem lê o resumo olha a direção da ligação (`Call#outgoing?`) para saber qual dos dois é.
+  # chave continua `quis`, e o resumo guarda `motivo: true`: quem lê olha a marca, não a direção, porque o resumo feito
+  # antes desta instrução diz o que o cliente quis mesmo na ligação feita.
   MOTIVO = 'Por que a empresa ligou para o cliente, numa frase curta, em português do Brasil, começando pelo verbo ' \
            '(por exemplo: confirmar o horário da visita). Se a ligação não deixar claro, escreva: não ficou claro na ligação.'.freeze
 
@@ -152,7 +153,7 @@ class Waha::Ligacoes::Resumo
     return marcar!(estado: 'nao_deu') if falas.empty?
 
     resumo = resumir(credencial, falas)
-    marcar!(estado: 'pronto', quis: resumo['quis'], combinado: resumo['combinado'].presence)
+    marcar!(estado: 'pronto', quis: resumo['quis'], combinado: resumo['combinado'].presence, motivo: (true if @call.outgoing?))
   end
 
   # O resumo pronto avisa a Automação e o CRM (#3637, Call::Eventos), uma vez por ligação, também depois de um

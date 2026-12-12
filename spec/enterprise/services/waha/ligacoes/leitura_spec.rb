@@ -84,7 +84,7 @@ RSpec.describe Waha::Ligacoes::Leitura do
 
     it 'a ligação feita pela equipe: o motivo de ter ligado, no lugar do que o cliente quis (#3748)' do
       feita = linha('Ligação feita por Marina', minuto: 0, resumo: { 'duracao' => 65 })
-      ligacao(feita, direction: :outgoing, meta: pronto('Confirmar o horário da visita.', ''))
+      ligacao(feita, direction: :outgoing, meta: { 'resumo' => pronto('Confirmar o horário da visita.', '')['resumo'].merge('motivo' => true) })
 
       expect(described_class.linhas_de_texto(feita.reload)).to eq([
                                                                     'Ligação feita por Marina · 1 min',

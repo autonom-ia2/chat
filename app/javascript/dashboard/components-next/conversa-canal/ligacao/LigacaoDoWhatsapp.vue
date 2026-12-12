@@ -399,7 +399,6 @@ const icone = computed(() => {
       :do-servidor="falasGuardadas"
       :resumo="resumoDasFalas"
       :conversation-id="conversationId"
-      :de-saida="deSaida"
     >
       <div
         v-if="gravacaoNasFalas && comGravacao"
@@ -411,7 +410,6 @@ const icone = computed(() => {
           :hora="hora"
           :quem-atendeu="resumo.agente || ''"
           :com-resumo-das-falas="resumoDasFalas?.estado === 'pronto'"
-          :de-saida="deSaida"
         />
       </div>
     </FalasAoVivo>
@@ -421,7 +419,6 @@ const icone = computed(() => {
         :conversation-id="conversationId"
         :hora="hora"
         :quem-atendeu="resumo.agente || ''"
-        :de-saida="deSaida"
       />
     </div>
   </div>

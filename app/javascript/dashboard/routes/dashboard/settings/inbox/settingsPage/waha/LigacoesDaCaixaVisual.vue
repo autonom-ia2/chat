@@ -86,8 +86,10 @@ const subtitulo = computed(() =>
 const nomeDaChave = computed(() =>
   props.liga ? tx('CHAVE_LIGA') : tx('CHAVE')
 );
+// No híbrido, ligada, a linha de estado já diz o que fazer: a chave não repete.
 const textoDaChave = computed(() => {
   if (props.hibrido) {
+    if (props.ligado) return '';
     return props.liga
       ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA_LIGA')
       : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA');
@@ -208,7 +210,9 @@ const valor = computed({
           <span class="text-base font-medium text-n-slate-12">
             {{ nomeDaChave }}
           </span>
-          <span class="text-sm text-n-slate-11">{{ textoDaChave }}</span>
+          <span v-if="textoDaChave" class="text-sm text-n-slate-11">
+            {{ textoDaChave }}
+          </span>
         </div>
         <span class="pt-1.5 shrink-0 scale-150 origin-top-right">
           <Switch v-model="valor" :disabled="travada" />
@@ -390,7 +394,7 @@ const valor = computed({
       <ul class="mb-0 flex flex-col gap-2 text-sm text-n-slate-11">
         <li class="flex gap-2">
           <Icon icon="i-ph-browser-bold" class="size-4 shrink-0 mt-0.5" />
-          {{ tx('DICA_PAINEL') }}
+          {{ hibrido ? tx('HIBRIDO.DICA_PAINEL') : tx('DICA_PAINEL') }}
         </li>
         <li v-if="liga" class="flex gap-2">
           <Icon

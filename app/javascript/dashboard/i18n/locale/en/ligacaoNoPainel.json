@@ -364,7 +364,8 @@
         "AVISO_TEXTO": "This is a WhatsApp rule: this number is also on WhatsApp Business on the business phone, and calls go only there. If the customer calls from a computer, it rings here too.",
         "CAMINHO": "For all calls to ring here, the number stops working in WhatsApp Business on the phone and stays only in the dashboard. Our team explains and does it with you, if you decide to.",
         "CAMINHO_SO_VER": "Whoever manages the account can ask our team for all calls to ring here.",
-        "FALAR_COM_A_EQUIPE": "Talk to the team"
+        "FALAR_COM_A_EQUIPE": "Talk to the team",
+        "DICA_PAINEL": "Keep the dashboard open on the computer: a call the customer makes from a computer rings in the open tab."
       },
       "AJUDA": {
         "ASSUNTO": "Help with dashboard calls in account {conta}",

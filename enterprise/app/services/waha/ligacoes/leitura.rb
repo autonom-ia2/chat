@@ -48,7 +48,7 @@ module Waha::Ligacoes::Leitura
       titulo: mensagem.content.to_s.squish,
       duracao_segundos: duracao(mensagem, call),
       quis: resumo['quis'],
-      motivo: call&.outgoing?,
+      motivo: resumo['motivo'],
       combinado: resumo['combinado'],
       ultimas_falas: resumo.empty? ? ultimas_falas(call) : []
     }
@@ -81,7 +81,7 @@ module Waha::Ligacoes::Leitura
     return {} unless resumo['estado'] == 'pronto'
 
     limpo = { 'quis' => resumo['quis'].to_s.squish.presence, 'combinado' => resumo['combinado'].to_s.squish.presence }.compact
-    limpo.empty? ? {} : limpo
+    limpo.empty? ? {} : limpo.merge('motivo' => (true if resumo['motivo'])).compact
   end
 
   def duracao(mensagem, call)

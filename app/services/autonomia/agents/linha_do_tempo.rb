@@ -197,17 +197,17 @@ module Autonomia::Agents::LinhaDoTempo
   # O resumo pronto (Waha::Ligacoes::Resumo) ou, sem ele, o que a agente registrou e as últimas falas guardadas.
   def resumo(call, so_do_cliente: false)
     pronto = call.meta.to_h['resumo'].to_h
-    return sem_resumo(call, so_do_cliente) unless pronto['estado'] == 'pronto' && !(so_do_cliente && call.outgoing?)
+    return sem_resumo(call, so_do_cliente) unless pronto['estado'] == 'pronto' && !(so_do_cliente && pronto['motivo'])
 
     quis = citado(pronto['quis'].to_s.squish.delete_suffix('.'))
     combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.')) unless so_do_cliente
-    [("#{primeira_parte(call)}: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
+    [("#{primeira_parte(pronto)}: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
   end
 
   # #3748 (B2): na ligação feita pela empresa, a primeira parte do resumo é o nosso motivo de ligar, não algo do cliente
-  # (por isso fica fora do que vem só do cliente: ali entram as falas dele).
-  def primeira_parte(call)
-    call.outgoing? ? 'Motivo da ligação' : 'O cliente quis'
+  # (por isso fica fora do que vem só do cliente: ali entram as falas dele). A marca é do resumo (Waha::Ligacoes::Resumo).
+  def primeira_parte(pronto)
+    pronto['motivo'] ? 'Motivo da ligação' : 'O cliente quis'
   end
 
   # Sem o resumo pronto (sem gravação, sem chave OpenAI na conta, ou ainda fazendo, #3713): o combinado que a agente de

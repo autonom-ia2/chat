@@ -28,11 +28,10 @@ const props = defineProps({
   encerrada: { type: Boolean, default: false },
   // As falas guardadas no servidor (`falas_ao_vivo` da ligação).
   doServidor: { type: Array, default: () => [] },
-  // O resumo da ligação ({ estado, quis, combinado }), quando o servidor já o fez das falas.
+  // O resumo da ligação ({ estado, quis, combinado, motivo }), quando o servidor já o fez das falas. `motivo` (#3748):
+  // na ligação feita pela empresa, `quis` é o motivo de ter ligado.
   resumo: { type: Object, default: null },
   conversationId: { type: Number, default: null },
-  // #3748 (B2): a ligação feita pela empresa: o resumo diz o motivo de ter ligado, não um pedido do cliente.
-  deSaida: { type: Boolean, default: false },
 });
 // "Ver tudo" aberto: a linha da ligação segura as falas enquanto a pessoa lê, mesmo que a gravação chegue.
 const aberta = defineModel('aberta', { type: Boolean, default: false });
@@ -127,7 +126,7 @@ const resumoSemFazer = computed(() =>
         <li>
           <b class="font-medium me-1">
             {{
-              deSaida
+              resumo.motivo
                 ? t('LIGACAO_NO_PAINEL.GRAVACAO.MOTIVO')
                 : t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS')
             }}
