@@ -46,6 +46,7 @@ const montar = ({
   atualizar = () => Promise.resolve(),
   modelo = { template_exists: false },
   criar = null,
+  horarioUnico = true,
 } = {}) => {
   const dispatch = vi.fn((acao, dados) => {
     if (acao === 'inboxes/updateInbox') return atualizar(dados);
@@ -73,7 +74,7 @@ const montar = ({
         accounts: [{ id: 1, role: papel, permissions: [papel] }],
       }),
       getCurrentCustomRoleId: () => null,
-      'accounts/isFeatureEnabledonAccount': () => () => true,
+      'accounts/isFeatureEnabledonAccount': () => () => horarioUnico,
       'accounts/getAccount': () => () => ({
         id: 1,
         autonomia_agente_ia_por_caixa: porCaixa,
@@ -88,6 +89,9 @@ const montar = ({
     global: {
       plugins: [store],
       stubs: {
+        WeeklyAvailability: {
+          template: '<div data-semana-de-sempre><input data-campo /></div>',
+        },
         'router-link': {
           props: ['to'],
           template: '<a :data-to="to.name"><slot /></a>',
@@ -239,6 +243,18 @@ describe('HorarioEMensagens', () => {
     });
     expect(wrapper.find('[data-editar]').exists()).toBe(false);
     expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
+  });
+
+  it('sem a flag do horário único, quem só vê não mexe no horário de sempre', () => {
+    const { wrapper } = montar({ papel: 'agent', horarioUnico: false });
+    expect(
+      wrapper.find('[data-horario-travado]').attributes('disabled')
+    ).toBeDefined();
+    expect(
+      montar({ horarioUnico: false })
+        .wrapper.find('[data-horario-travado]')
+        .attributes('disabled')
+    ).toBeUndefined();
   });
 
   it('a frase do agente de IA sai do "Quando atende" dele', async () => {

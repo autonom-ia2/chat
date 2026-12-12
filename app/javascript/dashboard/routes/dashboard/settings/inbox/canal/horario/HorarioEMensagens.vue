@@ -207,7 +207,11 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
       <h3 class="m-0 mx-6 mb-4 text-lg font-semibold text-n-slate-12">
         {{ t(`${NS}.HORARIO.TITULO`) }}
       </h3>
-      <WeeklyAvailability :inbox="inbox" />
+      <!-- A tela de sempre não conhece o modo leitura: quem só vê enxerga, mas não mexe (a parte fica fora do fieldset
+      travado da página). -->
+      <fieldset :disabled="!podeMudar" class="contents" data-horario-travado>
+        <WeeklyAvailability :inbox="inbox" />
+      </fieldset>
     </section>
 
     <section
