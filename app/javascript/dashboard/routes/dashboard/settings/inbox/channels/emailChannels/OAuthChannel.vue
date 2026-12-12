@@ -222,6 +222,7 @@ const saveCredentials = async () => {
 const requestAuthorization = async () => {
   try {
     isRequestingAuthorization.value = true;
+    faltaSegredo.value = false;
     const {
       data: { url },
     } = await client.value.generateAuthorization();

@@ -309,14 +309,19 @@ describe('OAuthChannel secret expiry', () => {
     );
   });
 
-  it('keeps the generic error when the sign-in fails for another reason', async () => {
+  it('swaps the missing-secret note for the generic error when a later try fails for another reason', async () => {
     useAlert.mockClear();
     EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
-    MicrosoftClient.generateAuthorization.mockRejectedValueOnce({
-      response: { status: 500 },
-    });
+    MicrosoftClient.generateAuthorization
+      .mockRejectedValueOnce({
+        response: { status: 422, data: { error: 'sem_chave_da_conta' } },
+      })
+      .mockRejectedValueOnce({ response: { status: 500 } });
     const wrapper = montarComEscolha('microsoft');
     await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
