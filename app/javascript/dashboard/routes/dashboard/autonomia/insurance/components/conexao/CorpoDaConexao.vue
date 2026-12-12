@@ -118,7 +118,7 @@ const avisoDaRecusa = computed(() => {
   if (nivelDaSenha.value === 'terceira')
     return {
       titulo: t(`${S}.PRIMEIRA.TERCEIRA_TITULO`),
-      texto: t(`${S}.TERCEIRA.TEXTO`),
+      texto: t(`${S}.PRIMEIRA.TERCEIRA_TEXTO`),
     };
   if (nivelDaSenha.value === 'de_novo')
     return {
@@ -144,15 +144,22 @@ const erroDoEnvio = computed(() =>
 
 const formPrimeira = ref(null);
 // O foco vai para o campo em que a pessoa vai agir (teclado, leitor de tela e o teclado do celular).
-// O título da recusa também rola até o alto da tela: no celular, o aviso, o campo e o botão cabem juntos a partir dele.
+// Se o botão da vez ficou abaixo da tela (no celular), a tela rola até o título da recusa: a partir dele, o aviso, o
+// campo e o botão cabem juntos. Com o botão à vista (computador), nada rola.
 const focar = async seletor => {
   await nextTick();
   const el = formPrimeira.value?.querySelector(seletor);
   if (!el) return;
-  if (seletor === '[data-titulo-recusa]') {
+  if (seletor !== '[data-titulo-recusa]') {
+    el.focus();
+    return;
+  }
+  const botao = formPrimeira.value.querySelector(
+    '[data-conectar], [data-ja-conferi]'
+  );
+  if (botao && botao.getBoundingClientRect().bottom > window.innerHeight)
     el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-    el.focus({ preventScroll: true });
-  } else el.focus();
+  el.focus({ preventScroll: true });
 };
 // O envio desta tela voltou recusado (o "Conectando" deu lugar ao formulário, ou a recusa chegou na hora): o foco
 // vai para o título da recusa, que diz o que houve. No campo, não: no celular o teclado cobriria o aviso.
@@ -351,7 +358,9 @@ const CAMPO = CLASSE_DO_CAMPO;
     data-corpo-primeira
     :data-senha-recusada="senhaPrimeira ? nivelDaSenha : undefined"
     class="grid items-start gap-6"
-    :class="{ 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': !senhaPrimeira }"
+    :class="
+      senhaPrimeira ? 'max-w-3xl' : 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+    "
   >
     <form
       ref="formPrimeira"

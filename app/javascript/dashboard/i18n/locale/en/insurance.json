@@ -406,7 +406,8 @@
           "TEXTO": "Check they are the ones you use to sign in to Aggilizador and type them again.",
           "DE_NOVO_TITULO": "Aggilizador did not accept this access either",
           "DE_NOVO_TEXTO": "Before trying again, sign in to Aggilizador itself with this username and password. If it works there, type them here the same way.",
-          "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts"
+          "TERCEIRA_TITULO": "Aggilizador refused the last 3 attempts",
+          "TERCEIRA_TEXTO": "We stopped trying so Aggilizador does not lock the brokerage out. First, sign in to Aggilizador itself with that username and password."
         },
         "CONFERINDO": {
           "TITULO": "What is happening",
