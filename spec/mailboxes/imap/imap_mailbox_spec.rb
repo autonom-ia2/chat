@@ -30,27 +30,27 @@ RSpec.describe Imap::ImapMailbox do
       end
     end
 
-    # #3794 (D14): o e-mail que chega com mais de 24 h entra sem resposta da IA, com a conversa aberta para a equipe.
+    # #3794 (D14): o e-mail que chega com mais de 24 h entra marcado, sem resposta da IA, e a conversa fica com a equipe.
     context 'when the email arrives more than 24 hours late' do
-      let(:velho) { create_inbound_email_from_mail(from: 'cliente@exemplo.com', to: 'imap@gmail.com', subject: 'Orçamento', date: 3.days.ago) }
-      let(:novo) { create_inbound_email_from_mail(from: 'cliente@exemplo.com', to: 'imap@gmail.com', subject: 'Orçamento') }
-
-      before do
-        create(:agent_bot_inbox, inbox: inbox, agent_bot: create(:agent_bot))
+      def chega(**extra)
+        create_inbound_email_from_mail(from: 'cliente@exemplo.com', to: 'imap@gmail.com', **extra).mail
       end
 
-      it 'marks the message and opens the conversation for the team', :aggregate_failures do
-        class_instance.process(velho.mail, channel)
+      it 'marks a late email and leaves a fresh one alone', :aggregate_failures do
+        class_instance.process(chega(date: 3.days.ago), channel)
+        expect(Imap::EmailAtrasado.marcado?(Message.incoming.last)).to be true
 
-        expect(conversation.status).to eq('open')
-        expect(Imap::EmailAtrasado.marcado?(conversation.messages.incoming.last)).to be true
+        described_class.new.process(chega(message_id: '<novo@exemplo.com>'), channel)
+        expect(Imap::EmailAtrasado.marcado?(Message.incoming.last)).to be false
       end
 
-      it 'leaves a fresh email with the AI', :aggregate_failures do
-        class_instance.process(novo.mail, channel)
+      it 'hands a pending conversation to the team' do
+        pendente = create(:conversation, account: channel.account, inbox: inbox, status: :pending)
+        create(:message, conversation: pendente, account: channel.account, inbox: inbox, source_id: 'pedido@exemplo.com')
 
-        expect(conversation.status).to eq('pending')
-        expect(Imap::EmailAtrasado.marcado?(conversation.messages.incoming.last)).to be false
+        class_instance.process(chega(date: 3.days.ago, in_reply_to: '<pedido@exemplo.com>'), channel)
+
+        expect(pendente.reload.status).to eq('open')
       end
     end
 

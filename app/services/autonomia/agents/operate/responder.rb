@@ -909,8 +909,9 @@ module Autonomia
           @email_autoria ||= ::Crm::Email::Autoria.new(@conversation.account)
         end
 
+        # #3794 (D14): o e-mail que chegou com mais de 24 h fica com a equipe e não vira a pergunta do turno.
         def last_incoming_message
-          recent_messages.reverse.find(&:incoming?)
+          recent_messages.reverse.find { |message| message.incoming? && !::Imap::EmailAtrasado.marcado?(message) }
         end
 
         # #3211 (P1): a mensagem do cliente entra na pergunta da rajada? Aqui, toda; o guard do WAHA

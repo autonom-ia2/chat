@@ -68,7 +68,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
     duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).round(1)
     if success
-      channel.conexao_ok!(leu_tudo: !@rodada_cortada)
+      channel.conexao_ok!(leu_tudo: !@rodada_incompleta)
       Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Job completed for inbox #{inbox_id} in #{duration}s"
     else
       Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Job completed with authorization error for inbox #{inbox_id} in #{duration}s"
@@ -81,16 +81,12 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   end
 
   def process_email_for_channel(channel, interval)
-    inbound_emails = if channel.microsoft?
-                       Imap::MicrosoftFetchEmailService.new(channel: channel, interval: interval).perform
-                     elsif channel.google?
-                       Imap::GoogleFetchEmailService.new(channel: channel, interval: interval).perform
-                     else
-                       Imap::FetchEmailService.new(channel: channel, interval: interval).perform
-                     end
+    servico = servico_de_leitura(channel, interval)
+    inbound_emails = servico.perform
 
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Fetched #{inbound_emails.length} new emails for inbox #{channel.inbox.id}"
-    @rodada_cortada = inbound_emails.length >= Imap::BaseFetchEmailService::MAX_MESSAGES_PER_SYNC
+    # #3794 (D14): a marca da última leitura só avança quando nada ficou para trás (teto atingido ou e-mail que falhou).
+    @rodada_incompleta = servico.try(:cortada?).present?
 
     inbound_emails.each do |inbound_mail|
       process_mail(inbound_mail, channel)
@@ -101,6 +97,16 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   rescue OAuth2::Error => e
     oauth_recusado(channel, e)
     false
+  end
+
+  def servico_de_leitura(channel, interval)
+    if channel.microsoft?
+      Imap::MicrosoftFetchEmailService.new(channel: channel, interval: interval)
+    elsif channel.google?
+      Imap::GoogleFetchEmailService.new(channel: channel, interval: interval)
+    else
+      Imap::FetchEmailService.new(channel: channel, interval: interval)
+    end
   end
 
   def should_skip_email?(message_id)
@@ -125,9 +131,11 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
         Imap::ImapMailbox.new.process(inbound_mail, channel)
       end
     rescue Timeout::Error
+      @rodada_incompleta = true
       mark_email_as_failed(inbound_mail.message_id)
       Rails.logger.error "[IMAP] Email processing timeout (#{email_processing_timeout}s): #{inbound_mail.message_id}"
     rescue StandardError => e
+      @rodada_incompleta = true
       mark_email_as_failed(inbound_mail.message_id)
       Rails.logger.error "[IMAP] Failed to process email #{inbound_mail.message_id}: #{e.message}"
       ChatwootExceptionTracker.new(e, account: channel.account).capture_exception

@@ -20,9 +20,9 @@ class Imap::ImapMailbox
     ActiveRecord::Base.transaction do
       find_or_create_contact
       find_or_create_conversation
-      abrir_para_a_equipe if atrasado?
       create_message
       add_attachments_to_message
+      abrir_para_a_equipe if atrasado?
     end
   end
 
@@ -34,8 +34,12 @@ class Imap::ImapMailbox
     @atrasado = Imap::EmailAtrasado.atrasado?(@inbound_mail)
   end
 
-  # Conversa com a IA (pendente) passa para a equipe antes da mensagem entrar: nenhum agente de IA responde a ela.
+  # Conversa pendente (a do Captain, ou a resolvida que a mensagem reabriu) passa para a equipe. Quem responde não é
+  # a IA: a mensagem marcada não chega a nenhum agente (AgentBotListener, Operate, MessageTemplates).
   def abrir_para_a_equipe
+    return if @message.blank?
+
+    @conversation.reload
     @conversation.update!(status: :open) if @conversation.pending?
   end
 

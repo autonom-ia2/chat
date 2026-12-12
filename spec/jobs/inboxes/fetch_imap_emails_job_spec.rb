@@ -110,9 +110,20 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
 
       it 'keeps the mark when the round stopped at the message cap' do
         Redis::Alfred.set(marca, 3.days.ago.to_i)
-        cheia = Array.new(Imap::BaseFetchEmailService::MAX_MESSAGES_PER_SYNC) { Mail.new }
-        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: cheia))
-        allow(Imap::ImapMailbox).to receive(:new).and_return(instance_double(Imap::ImapMailbox, process: true))
+        allow(Imap::FetchEmailService).to receive(:new).and_return(instance_double(Imap::FetchEmailService, perform: [], cortada?: true))
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.dias_para_ler).to eq(4)
+      end
+
+      it 'keeps the mark when an email failed to enter' do
+        Redis::Alfred.set(marca, 3.days.ago.to_i)
+        allow(Imap::FetchEmailService).to receive(:new)
+          .and_return(instance_double(Imap::FetchEmailService, perform: [Mail.new(message_id: '<falhou@exemplo.com>')], cortada?: false))
+        mailbox = instance_double(Imap::ImapMailbox)
+        allow(mailbox).to receive(:process).and_raise('quebrou')
+        allow(Imap::ImapMailbox).to receive(:new).and_return(mailbox)
 
         described_class.perform_now(imap_email_channel)
 
