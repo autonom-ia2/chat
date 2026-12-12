@@ -11,6 +11,9 @@
 # 3. a memória do cliente: a do CRM (#3713) e as ligações e notas da conversa. Fica à frente das mensagens até
 #    TETO_DA_MEMORIA; sai peça inteira, na ordem de Voz::Instrucao.memoria (o que veio antes desta conversa primeiro);
 # 4. as mensagens escritas antes da ligação: o que sobrar. Sai mensagem inteira, da mais antiga.
+# A retomada (#3759: a cotação em andamento e a frase que retoma, Voz::Retomada) conta como memória no registro, mas não
+# entra no teto da memória nem no corte das peças: sai só depois das mensagens e da memória, antes de a instrução
+# encolher. Nunca é ela que sai primeiro.
 # A base de conhecimento não entra: a voz pede ao backend (consultar_base). Tudo o que sai continua com o backend, que
 # recebe a instrução e a conversa inteiras, e a voz é avisada (AVISO) de que deve delegar o fato que não estiver com
 # ela, em vez de responder de cabeça.
@@ -70,7 +73,7 @@ module Autonomia::Agents::Voz::Orcamento
   end
 
   def por_secao(partes)
-    { 'instrucao' => tokens(partes[:base].join("\n\n")), 'memoria' => tokens(partes[:memoria].join("\n\n")),
+    { 'instrucao' => tokens(partes[:base].join("\n\n")), 'memoria' => tokens([*partes[:memoria], partes[:retomada]].compact.join("\n\n")),
       'mensagens' => tokens(partes[:mensagens].join("\n")) }
   end
 
@@ -79,7 +82,10 @@ module Autonomia::Agents::Voz::Orcamento
     excesso += tokens(AVISO) + 2 unless partes[:aviso]
     partes[:aviso] = AVISO
     pecas = partes[:mensagens].empty? || memoria_acima_do_teto?(partes) ? partes[:memoria] : partes[:mensagens]
-    pecas.any? ? pecas.shift : encurtar_a_instrucao!(partes[:base], excesso)
+    return pecas.shift if pecas.any?
+    return partes.delete(:retomada) if partes[:retomada]
+
+    encurtar_a_instrucao!(partes[:base], excesso)
   end
 
   def memoria_acima_do_teto?(partes)

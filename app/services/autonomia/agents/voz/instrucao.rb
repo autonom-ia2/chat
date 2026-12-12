@@ -136,8 +136,10 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   def self.partes(agent:, conversation:)
     linha = Autonomia::Agents::LinhaDoTempo
     voz = da_voz(agent)
+    retomada = Autonomia::Agents::Voz::Retomada.da_ligacao(agent: agent, conversation: conversation)
     { base: new(agent: agent, query: '', instrucao: voz).instruction_blocks.compact_blank, conversa: conversation, agente: agent,
       mensagens: linha.mensagens(conversation, agent), memoria: memoria(agent, conversation),
+      retomada: retomada[:bloco], cotacao: retomada[:dados],
       dona: Autonomia::Agents::Voz::ConversaComDona.bloco(conversation),
       mantida: (MANTIDA if agent.instrucao_mantida? && voz.nil?), voz: voz.present? }
   end
@@ -150,10 +152,13 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
     [crm.antes, crm.fatos, crm.sistema, Autonomia::Agents::LinhaDoTempo.contexto(conversation, agent: agent)].compact_blank
   end
 
-  # `aviso`: o de Voz::Orcamento, quando alguma parte saiu.
+  # `aviso`: o de Voz::Orcamento, quando alguma parte saiu. `retomada` (#3759): a cotação em andamento, a mesma do texto,
+  # e a frase que retoma, depois da memória: o agente é um só, em qualquer canal. Ela fica na parte que muda de uma
+  # ligação para outra, depois da base (o prefixo que o cache de prompt reaproveita, #3582), e o orçamento a tira por
+  # último (Voz::Orcamento).
   def self.juntar(partes)
     escritas = Autonomia::Agents::LinhaDoTempo.escritas(partes[:conversa], partes[:agente], partes[:mensagens])
-    memoria = [escritas, *partes[:memoria]].compact.join("\n\n").presence
+    memoria = [escritas, *partes[:memoria], partes[:retomada]].compact_blank.join("\n\n").presence
     [*partes[:base], partes[:aviso], memoria, partes[:dona], BLOCO, partes[:mantida]].compact_blank.join("\n\n")
   end
 
@@ -165,8 +170,10 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   # A do backend é o papel dele e a instrução da ligação, sem o DELEGAR: quem executa as ferramentas é ele. Com a
   # instrução de voz, o backend fica com a do WhatsApp, inteira, e o ADENDO no fim (#3642). `partes` vem de `partes`, sem
-  # o corte do Live (Orcamento.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte.
+  # o corte do Live (Orcamento.caber trabalha numa cópia): o backend recebe a conversa inteira e sem o aviso do corte. Da
+  # retomada, só os dados da cotação (`cotacao`): a ordem da primeira resposta é de fala, da voz.
   def self.do_apoio(partes)
+    partes = partes.merge(retomada: partes[:cotacao])
     return "#{APOIO}\n#{juntar(partes)}" unless partes[:voz]
 
     inteira = partes.merge(base: new(agent: partes[:agente], query: '').instruction_blocks.compact_blank)
