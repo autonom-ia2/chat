@@ -78,6 +78,11 @@ function useConexao() {
   const guardarUsuario = username => {
     if (username) usuarioDigitado.value = username;
   };
+  // O envio com usuário novo não voltou: não dá para saber qual usuário o servidor guardou. A tela volta ao mascarado
+  // do servidor, que reflete o que ficou lá, em vez de mostrar um usuário de antes (achado do Codex).
+  const esquecerUsuario = username => {
+    if (username) usuarioDigitado.value = '';
+  };
   const usuarioMostrado = computed(
     () => usuarioDigitado.value || usuarioCurto(conexao.value.username_hint)
   );
@@ -171,6 +176,7 @@ function useConexao() {
       return true;
     } catch (e) {
       erroAoConectar.value = true;
+      esquecerUsuario(username);
       // A resposta pode ter se perdido depois de o servidor guardar o acesso: a tela relê o estado, e se a conexão
       // já começou, ela segue para as etapas sozinha.
       try {
@@ -216,6 +222,7 @@ function useConexao() {
       // a troca, para o estado de antes (a recusa antiga) não contar como recusa desta senha.
       trocandoSenha.value = false;
       erroAoTrocar.value = true;
+      esquecerUsuario(username);
       try {
         const { data } = await AutonomiaInsuranceAPI.getConnection();
         aplicar(data.payload);
