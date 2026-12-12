@@ -8,6 +8,7 @@ import Switch from 'dashboard/components-next/switch/Switch.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import LigacoesSoNoCelular from './LigacoesSoNoCelular.vue';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -29,6 +30,11 @@ const props = defineProps({
   // #3748 (D3): o número já atende ligações por outro canal { id, nome }, e se esta pessoa pode trocar.
   outraCaixa: { type: Object, default: null },
   podeTrocar: { type: Boolean, default: false },
+  // #3748: o WhatsApp oficial com o celular conectado (coexistência). A ligação que o cliente faz do celular dele toca só
+  // no celular da empresa: a tela não promete tocar aqui e diz isso no aviso (LigacoesSoNoCelular).
+  hibrido: { type: Boolean, default: false },
+  // O canal, para o pedido à equipe.
+  inbox: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -80,9 +86,20 @@ const subtitulo = computed(() =>
 const nomeDaChave = computed(() =>
   props.liga ? tx('CHAVE_LIGA') : tx('CHAVE')
 );
-const textoDaChave = computed(() =>
-  props.liga ? tx('CHAVE_TEXTO_LIGA') : tx('CHAVE_TEXTO')
-);
+const textoDaChave = computed(() => {
+  if (props.hibrido) {
+    return props.liga
+      ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA_LIGA')
+      : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA');
+  }
+  return props.liga ? tx('CHAVE_TEXTO_LIGA') : tx('CHAVE_TEXTO');
+});
+const textoLigado = computed(() => {
+  if (!props.hibrido) return tx('LIGADO');
+  return props.liga
+    ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA_LIGA')
+    : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA');
+});
 const textoDoMotivo = computed(() =>
   tx(TEXTO_DO_MOTIVO[props.motivo] || 'MOTIVO_MOTOR_SEM_LIGACOES')
 );
@@ -99,7 +116,7 @@ const estado = computed(() => {
       };
     case 'ligado':
       return {
-        texto: tx('LIGADO'),
+        texto: textoLigado.value,
         cor: 'text-n-teal-11',
         icone: 'i-ph-check-circle-fill',
       };
@@ -130,7 +147,9 @@ const valor = computed({
       <h2 class="mb-0 text-lg font-semibold text-n-slate-12">
         {{ tx('TITULO') }}
       </h2>
-      <p class="mb-0 text-sm text-n-slate-11">{{ subtitulo }}</p>
+      <p v-if="!hibrido" class="mb-0 text-sm text-n-slate-11">
+        {{ subtitulo }}
+      </p>
     </div>
 
     <div
@@ -168,7 +187,9 @@ const valor = computed({
           {{ tx('PENDENTE_TITULO') }}
         </span>
         <span class="text-n-slate-11">{{ textoDoMotivo }}</span>
-        <span class="text-n-slate-11">{{ tx('ENQUANTO_ISSO') }}</span>
+        <span class="text-n-slate-11">
+          {{ hibrido ? tx('NOVA.ENQUANTO_ISSO') : tx('ENQUANTO_ISSO') }}
+        </span>
       </div>
     </div>
 
@@ -353,6 +374,12 @@ const valor = computed({
       </div>
     </div>
 
+    <LigacoesSoNoCelular
+      v-if="hibrido && disponivel && !outraCaixa && situacao !== 'erro_leitura'"
+      :pode-mudar="podeMudar"
+      :inbox="inbox"
+    />
+
     <div
       v-if="disponivel && (ligado || situacao === 'ligando')"
       class="flex flex-col gap-3"
@@ -380,7 +407,7 @@ const valor = computed({
           <Icon icon="i-ph-video-camera-bold" class="size-4 shrink-0 mt-0.5" />
           {{ tx('DICA_VIDEO') }}
         </li>
-        <li class="flex gap-2">
+        <li v-if="!hibrido" class="flex gap-2">
           <Icon icon="i-ph-devices-bold" class="size-4 shrink-0 mt-0.5" />
           {{ tx('DICA_APARELHOS') }}
         </li>

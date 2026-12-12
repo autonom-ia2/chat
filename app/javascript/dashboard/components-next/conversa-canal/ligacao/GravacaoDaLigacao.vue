@@ -42,6 +42,8 @@ const props = defineProps({
   // #3606 (P6): a ligação da agente de IA já tem o resumo e o que foi dito, feitos das falas. Sem o áudio, nada se
   // perdeu: o texto diz isso e anotar vira um extra, não o passo principal.
   comResumoDasFalas: { type: Boolean, default: false },
+  // #3748 (B2): a ligação feita pela empresa: o resumo diz o motivo de ter ligado, não um pedido do cliente.
+  deSaida: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -95,7 +97,12 @@ const linkParaBaixar = computed(() =>
 
 const pontos = computed(() =>
   [
-    { rotulo: t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS'), texto: estado.value.quis },
+    {
+      rotulo: props.deSaida
+        ? t('LIGACAO_NO_PAINEL.GRAVACAO.MOTIVO')
+        : t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS'),
+      texto: estado.value.quis,
+    },
     {
       rotulo: t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO'),
       texto: estado.value.combinado,

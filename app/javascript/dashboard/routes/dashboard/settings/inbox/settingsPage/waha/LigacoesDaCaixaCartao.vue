@@ -12,6 +12,7 @@ import ChaveDaParte from '../../canal/partes/ChaveDaParte.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
+import LigacoesSoNoCelular from './LigacoesSoNoCelular.vue';
 
 const props = defineProps({
   situacao: { type: String, required: true },
@@ -52,11 +53,26 @@ const soPodeVer = useSoPodeVerOCanal();
 const idDosAjustes = computed(() => `ligacoes-ajustes-${props.inbox?.id ?? 0}`);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tx = chave => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`);
+// #3748: com o celular conectado, a ligação que o cliente faz do celular dele não toca aqui (LigacoesSoNoCelular). O
+// texto da chave promete só o que acontece: ligar daqui, ou atender quem liga pelo computador.
+const textoDaChave = computed(() => {
+  if (!props.hibrido) {
+    return props.ligado ? tx('NOVA.ESTADO_LIGADO') : tx('NOVA.CHAVE_TEXTO');
+  }
+  if (props.liga) {
+    return props.ligado
+      ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA_LIGA')
+      : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA_LIGA');
+  }
+  return props.ligado
+    ? t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.LIGADA')
+    : t('LIGACAO_NO_PAINEL.CAIXA.HIBRIDO.DESLIGADA');
+});
 const estado = computed(() => {
-  if (!props.ligado) return tx('NOVA.CHAVE_TEXTO');
+  if (!props.ligado) return textoDaChave.value;
   return props.outraCaixa || props.situacao === 'erro'
     ? ''
-    : tx('NOVA.ESTADO_LIGADO');
+    : textoDaChave.value;
 });
 
 const doCelularLaEmCima = computed(
@@ -269,6 +285,11 @@ const aoSair = () => {
         <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
         {{ tx('NOVA.SO_VER') }}
       </p>
+      <LigacoesSoNoCelular
+        v-if="hibrido && !outraCaixa"
+        :pode-mudar="podeMudar"
+        :inbox="inbox"
+      />
 
       <template v-if="ligado" #rodape>
         <BotaoAjustar

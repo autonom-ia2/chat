@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import { VOICE_CALL_DIRECTION } from 'dashboard/components-next/message/constants';
 import {
   gravacaoDaLigacao,
   linhaDaGravacao,
@@ -76,6 +77,12 @@ const naConversa = computed(() => ({
   },
   query: props.call.messageId ? { messageId: props.call.messageId } : {},
 }));
+// #3748 (B2): na ligação feita pela empresa, o resumo diz o motivo de ter ligado, não um pedido do cliente.
+const rotuloDoResumo = computed(() =>
+  props.call.direction === VOICE_CALL_DIRECTION.OUTBOUND
+    ? t('LIGACAO_NO_PAINEL.GRAVACAO.MOTIVO')
+    : t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS')
+);
 </script>
 
 <template>
@@ -107,7 +114,7 @@ const naConversa = computed(() => ({
           class="min-w-0 flex-1 max-w-prose text-n-slate-12"
           data-resumo-na-linha
         >
-          <b class="font-medium">{{ t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS') }}</b>
+          <b class="font-medium">{{ rotuloDoResumo }}</b>
           {{ linha.quis }}
           <template v-if="linha.combinado">
             <span aria-hidden="true" class="before:content-['·']" />

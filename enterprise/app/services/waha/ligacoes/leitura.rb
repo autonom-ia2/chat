@@ -48,6 +48,7 @@ module Waha::Ligacoes::Leitura
       titulo: mensagem.content.to_s.squish,
       duracao_segundos: duracao(mensagem, call),
       quis: resumo['quis'],
+      motivo: call&.outgoing?,
       combinado: resumo['combinado'],
       ultimas_falas: resumo.empty? ? ultimas_falas(call) : []
     }
@@ -60,7 +61,7 @@ module Waha::Ligacoes::Leitura
     cabeca = [dados[:titulo].presence || traduzir(conta, 'ligacao'), tempo(conta, dados[:duracao_segundos])].compact.join(' · ')
     [
       cabeca,
-      (traduzir(conta, 'quis', texto: dados[:quis]) if dados[:quis]),
+      (traduzir(conta, dados[:motivo] ? 'motivo' : 'quis', texto: dados[:quis]) if dados[:quis]),
       (traduzir(conta, 'combinado', texto: dados[:combinado]) if dados[:combinado]),
       *falas_em_texto(conta, dados[:ultimas_falas])
     ].compact

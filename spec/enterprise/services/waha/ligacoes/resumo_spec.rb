@@ -148,6 +148,24 @@ describe Waha::Ligacoes::Resumo do
       expect(call.reload.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Mudar o plano.')
     end
 
+    # #3748 (B2): na ligação feita pela empresa, a IA diz por que a empresa ligou, e não o que o cliente quis.
+    it 'a ligação feita pela empresa pede o motivo de ter ligado' do
+      chave_da_conta
+      call.update!(direction: :outgoing)
+      call.merge_meta!('falas' => [{ 't' => 0, 'lado' => 'atendente', 'texto' => 'Liguei para confirmar a visita.' }])
+      allow(ia).to receive(:create).and_return(text: { quis: 'Confirmar a visita.', combinado: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(ia).to have_received(:create).with(hash_including(
+                                                  instructions: include('por que a empresa ligou para o cliente'),
+                                                  schema: hash_including(schema: hash_including(properties: hash_including(
+                                                    quis: { type: 'string', description: described_class::MOTIVO }
+                                                  )))
+                                                ))
+      expect(call.reload.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Confirmar a visita.')
+    end
+
     it 'a resposta vazia da IA levanta o erro de leitura, com as falas já guardadas' do
       chave_da_conta
       allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Quero mudar o plano.']))

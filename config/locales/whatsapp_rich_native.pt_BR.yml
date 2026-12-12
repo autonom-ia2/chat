@@ -18,6 +18,7 @@ pt_BR:
       leitura:
         ligacao: "Ligação"
         quis: "O cliente quis: %{texto}"
+        motivo: "Motivo da ligação: %{texto}"
         combinado: "Ficou combinado: %{texto}"
         ultimas_falas: "Últimas falas da ligação:"
         cliente: "Cliente"

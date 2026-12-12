@@ -72,7 +72,7 @@
       "BOTAO": "Conectar de novo",
       "CAUSA": "Costuma acontecer quando alguém tira a conexão em Aparelhos conectados, no celular, ou quando o WhatsApp Business fica 14 dias sem ser aberto nele.",
       "MENSAGENS": "Mensagens para quem escreveu há mais de 24 horas podem não ter saído enquanto ele estava desconectado. Elas aparecem com aviso vermelho na conversa.",
-      "LIGACOES": "Se as ligações tocavam aqui no painel, agora elas tocam só no celular, até você conectar de novo.",
+      "LIGACOES": "As ligações pelo painel também param até você conectar de novo.",
       "PORQUE": "Por que isso aconteceu?",
       "CARTAO": "A resposta pelo celular parou",
       "LEVA": "Leva 1 minuto, com o celular na mão."
@@ -164,8 +164,8 @@
       "CONFIRMAR": "Desconectar",
       "CANCELAR": "Não desconectar",
       "DESISTIR": "Desistir de conectar",
-      "ITEM_LIGACOES": "As ligações param de tocar aqui no painel e tocam só no celular.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado e as ligações continuam tocando aqui. Volta sem QR Code."
+      "ITEM_LIGACOES": "As ligações pelo painel param até você conectar o celular de novo.",
+      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado e volta sem QR Code. Durante a pausa, as ligações pelo painel param."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda com o celular que responde depois de 24 horas na conta {conta}",
@@ -194,7 +194,7 @@
       "VER_SETE_DIAS": "Ver o que saiu nos últimos 7 dias",
       "PAUSADO_TITULO": "O celular está pausado aqui",
       "PAUSADO_TEXTO": "Nada sai por ele. Ligue de novo para voltar: não precisa ler QR Code.",
-      "PAUSADO_TEXTO_COM_LIGACOES": "Nada sai por ele e as ligações não tocam no painel. Ligue de novo para voltar: não precisa ler QR Code.",
+      "PAUSADO_TEXTO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, ative de novo: não precisa ler QR Code.",
       "COMO_ESTA": "Como está a resposta pelo celular"
     }
   },

@@ -72,7 +72,7 @@
       "BOTAO": "Connect again",
       "CAUSA": "It usually happens when someone removes the connection in Linked devices, on the phone, or when WhatsApp Business is not opened on it for 14 days.",
       "MENSAGENS": "Messages to whoever wrote more than 24 hours ago may not have gone out while it was disconnected. They show a red notice in the conversation.",
-      "LIGACOES": "If calls rang here in the dashboard, now they ring only on the phone, until you connect again.",
+      "LIGACOES": "Calls in the dashboard also stop until you connect again.",
       "PORQUE": "Why did this happen?",
       "CARTAO": "Replies through the phone stopped",
       "LEVA": "Takes 1 minute, with the phone in hand."
@@ -164,8 +164,8 @@
       "CONFIRMAR": "Disconnect",
       "CANCELAR": "Do not disconnect",
       "DESISTIR": "Give up connecting",
-      "ITEM_LIGACOES": "Calls stop ringing here in the dashboard and ring only on the phone.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected and calls keep ringing here. It comes back without a QR code."
+      "ITEM_LIGACOES": "Calls in the dashboard stop until you connect the phone again.",
+      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected and comes back without a QR code. During the pause, calls in the dashboard stop."
     },
     "AJUDA": {
       "ASSUNTO": "Help with the phone that replies after 24 hours on account {conta}",
@@ -194,7 +194,7 @@
       "VER_SETE_DIAS": "See what went out in the last 7 days",
       "PAUSADO_TITULO": "The phone is paused here",
       "PAUSADO_TEXTO": "Nothing goes out through it. Turn it back on to resume: no QR code needed.",
-      "PAUSADO_TEXTO_COM_LIGACOES": "Nothing goes out through it and calls do not ring in the dashboard. Turn it back on to resume: no QR code needed.",
+      "PAUSADO_TEXTO_COM_LIGACOES": "Nothing goes out through it, and calls in the dashboard stop. To resume, turn it back on: no QR code needed.",
       "COMO_ESTA": "How replies through the phone are set"
     }
   },
