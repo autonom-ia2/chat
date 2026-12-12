@@ -104,10 +104,17 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
   def motivos_das_ferramentas(depois, calou)
     pedidos = depois.pedidos_incertos
-    consultas = depois.consultas_sem_retorno(calou: calou)
+    consultas = depois.consultas_sem_retorno(calou: calou).map { |nome| nome_na_nota(nome, depois) }
     agente = depois.agent.name
     [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: pedidos.join(', ') }] if pedidos.any?),
      (['ferramenta_sem_retorno', { agente: agente, ferramentas: consultas.join(', ') }] if consultas.any?)].compact
+  end
+
+  # O pedido que a voz não conseguiu fazer (#3759) não tem ferramenta: a nota diz o que foi, em palavras.
+  def nome_na_nota(nome, depois)
+    return nome unless nome == Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA['ferramenta']
+
+    I18n.t('autonomia.voz.depois_da_ligacao.pedido_da_ligacao', locale: depois.conversation.account.locale)
   end
 
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o

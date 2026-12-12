@@ -447,7 +447,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         rodar
 
         expect(publicas.count).to eq(1)
-        expect(queries_da_lia.sole).to include('faça agora, por escrito', 'não repita', 'Não diga que houve falha')
+        expect(queries_da_lia.sole).to include('não repita', 'veja agora com as suas ferramentas', 'Se era fechar, emitir', 'sinal de silêncio')
         expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
       end
 
@@ -459,7 +459,8 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
         expect(publicas).to be_empty
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
-          .with(hash_including(nota: nota_da_ferramenta('consulta_da_ligacao', 'ferramenta_sem_retorno')))
+          .with(hash_including(nota: nota_da_ferramenta(I18n.t('autonomia.voz.depois_da_ligacao.pedido_da_ligacao',
+                                                               locale: account.locale), 'ferramenta_sem_retorno')))
       end
     end
 

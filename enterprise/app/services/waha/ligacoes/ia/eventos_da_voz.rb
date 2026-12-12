@@ -17,12 +17,14 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   SILENCIO = 10
   # A despedida pedida e nunca terminada (a OpenAI não respondeu): passado este prazo, a ligação encerra mesmo assim.
   PRAZO_DA_DESPEDIDA = 20
-  # #3759: sem o "não diga que está esperando", a agente que tinha prometido ver algo inventou andamento ("a seguradora
-  # ainda está respondendo").
-  PERGUNTA_DO_SILENCIO = 'O cliente ficou em silêncio. Pergunte, com gentileza e em uma frase, se ele ainda está na ligação. ' \
-                         'Não diga que está esperando resposta de ninguém nem invente andamento.'.freeze
+  # #3759: a agente que tinha prometido ver algo inventou andamento ("a seguradora ainda está respondendo"). Na cotação,
+  # o silêncio costuma ser o cliente procurando uma data ou um documento (DA, 12/12).
+  PERGUNTA_DO_SILENCIO = 'O cliente está calado há alguns segundos. Chame pelo nome, se souber, e pergunte numa frase curta ' \
+                         'e natural se ele está te ouvindo. Se você tinha acabado de perguntar algo, diga que ele pode ' \
+                         'responder com calma. Não fale de resposta pendente, de espera nem de nada que você não tem.'.freeze
   DESPEDIDA_DO_SILENCIO = 'O cliente continua em silêncio. Diga que vai encerrar a ligação, que ele pode chamar de novo ' \
-                          'quando quiser, e se despeça em uma frase.'.freeze
+                          'quando quiser, e se despeça em uma frase. Se você ficou de mandar algo por escrito, lembre que ' \
+                          'chega aqui no WhatsApp.'.freeze
   # A agente pediu para desligar sem ter falado nada: a despedida vem antes (a prova de 09/12 desligou calada).
   MENSAGEM_NO_LOG = 300
   DESPEDIDA = 'Agradeça ao cliente pelo nome e se despeça em uma frase. Não chame nenhuma ferramenta.'.freeze

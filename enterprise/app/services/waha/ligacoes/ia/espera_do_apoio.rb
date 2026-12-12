@@ -15,16 +15,23 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   PRAZO = 20
   # O que ficou sem fazer na ligação, no formato dos resultados tardios (EsperaDaFerramenta::TARDIOS).
   NAO_FEITA = { 'ferramenta' => 'consulta_da_ligacao', 'estado' => 'nao_feita' }.freeze
-  NAO_RESPONDEU = 'Não deu para ver isso agora. Não diga nenhum resultado e não diga que ainda está esperando alguém. ' \
-                  'Diga ao cliente, numa frase, que vai mandar isso por escrito aqui no WhatsApp logo depois da ligação, e ' \
-                  "pergunte se pode ajudar em mais alguma coisa. #{Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::SEM_JARGAO}".freeze
+  # O backend que não respondeu a tempo (DA, 12/12): pede desculpa pela espera, lembra a promessa em vez de anunciá-la de
+  # novo, tira do cliente o "pedir de novo" e não promete prazo.
+  NAO_RESPONDEU = 'Isso não vai sair a tempo nesta ligação. Não diga nenhum resultado, não diga que ainda está saindo e não ' \
+                  'diga que está esperando alguém. Em até duas frases curtas, com as suas palavras: se o cliente já estava ' \
+                  'esperando, peça desculpa pela espera; diga que manda isso por escrito aqui no WhatsApp depois da ligação ' \
+                  '(se você já tinha falado isso, lembre em vez de anunciar de novo) e que ele não precisa fazer nada nem ' \
+                  'pedir de novo; e pergunte se pode ajudar em mais alguma coisa. Se ele pedir isso de novo nesta ligação, ' \
+                  'não tente ver de novo: diga, com outras palavras, que vai junto na mensagem. ' \
+                  "#{Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas::SEM_JARGAO}".freeze
 
   # A espera do backend, com o que o vigia da espera usa de uma ferramenta pendente. `nas_ferramentas`: o backend pediu
   # ferramentas e espera as saídas; a espera é delas (EsperaDaFerramenta) até a Ponte devolver todas.
-  Espera = Struct.new(:desde, :janela, :janela_avisada, :lembretes, :nas_ferramentas, keyword_init: true) do
+  # `escritas`: as ferramentas que escrevem (Bound#escreve?, a emissão) que o backend rodou nesta espera.
+  Espera = Struct.new(:desde, :janela, :janela_avisada, :lembretes, :nas_ferramentas, :escritas, keyword_init: true) do
     def self.comecar(desde)
       new(desde: desde, janela: Waha::Ligacoes::Ia::EsperaDaFerramenta::JANELA, janela_avisada: false, lembretes: 0,
-          nas_ferramentas: false)
+          nas_ferramentas: false, escritas: [])
     end
 
     def falas = Waha::Ligacoes::Ia::EsperaDaFerramenta::Falas
@@ -49,6 +56,11 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     @espera_do_apoio&.nas_ferramentas = true
   end
 
+  # A ferramenta que escreve, pedida pelo backend, entra na espera: se ele não terminar, o pedido pode já ter entrado.
+  def comecar(chamada)
+    super.tap { |pendente| @espera_do_apoio.escritas << chamada[:nome] if @espera_do_apoio && pendente.escreve }
+  end
+
   # Devolvidas as saídas, o backend segue (EventosDaVoz#seguir_o_apoio). Se a resposta final dele já chegou nesse meio
   # tempo (apoio_voltou), não há mais o que esperar.
   def voltar_ao_apoio
@@ -60,6 +72,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # resposta dela, e o pedido abandonado continua para depois.
   def apoio_voltou
     @apoio_nao_feito = false if @espera_do_apoio.nil?
+    @apoio_incertas = [] if @espera_do_apoio.nil?
     @espera_do_apoio = nil
   end
 
@@ -72,8 +85,8 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   end
 
   def desistir_do_apoio
+    abandonar(@espera_do_apoio)
     @espera_do_apoio = nil
-    @apoio_nao_feito = true
     @ultima_atividade = relogio
     para_a_voz { |voz| voz.orientar(NAO_RESPONDEU) }
   end
@@ -92,11 +105,24 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     super
   end
 
+  # O pedido abandonado. Com uma ferramenta que escreve já rodada, ele pode ter entrado: fica "incerta" (a equipe confere,
+  # nada roda de novo). Sem ela, fica para o turno de depois fazer por escrito.
+  def abandonar(espera)
+    return @apoio_nao_feito = true if espera.nil? || espera.escritas.empty?
+
+    (@apoio_incertas ||= []).concat(espera.escritas)
+  end
+
   # No fim da ligação, o que a agente prometeu por escrito e não entregou: desistiu do backend, ou a espera passou da
   # janela (a fala da janela diz que chega por escrito). A espera curta que a ligação cortou (a despedida delegada, o
   # cliente que desligou logo) não vira pedido.
   def tardios_do_apoio
-    prometeu = @apoio_nao_feito || (esperando_o_apoio? && @espera_do_apoio.janela_avisada)
-    prometeu ? [NAO_FEITA] : []
+    incertas = Array(@apoio_incertas)
+    nao_feito = @apoio_nao_feito
+    if esperando_o_apoio? && @espera_do_apoio.janela_avisada
+      incertas += @espera_do_apoio.escritas
+      nao_feito ||= @espera_do_apoio.escritas.empty?
+    end
+    incertas.uniq.map { |nome| { 'ferramenta' => nome, 'estado' => 'incerta' } } + (nao_feito ? [NAO_FEITA] : [])
   end
 end

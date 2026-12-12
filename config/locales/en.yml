@@ -1192,6 +1192,7 @@ en:
         sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
         ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
         ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
+        pedido_da_ligacao: 'what the customer asked for on the call'
     # #3719 PR 2 — the window before confirming or stopping a hired agent's charge (decisions 5, 11 and 13). The text
     # shown is saved with the click, as the record of what the person read.
     planos_de_agente:

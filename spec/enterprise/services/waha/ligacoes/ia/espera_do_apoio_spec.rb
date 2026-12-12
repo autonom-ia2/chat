@@ -176,6 +176,22 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
     expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
   end
 
+  # DA, 12/12: o backend que falha depois de uma ferramenta que escreve (a emissão) pode ter deixado o pedido entrar. O
+  # turno de depois não refaz: a equipe confere.
+  it 'o backend que falha depois de rodar uma ferramenta que escreve deixa o pedido como incerto, não para refazer' do
+    allow(ligacao).to receive_messages(espera_da_ferramenta: { janela: 8, prazo: 40, escreve: true },
+                                       executar: ['{"ok":true}', nil])
+    do_live('session.delegation.created')
+    do_backend('response.output_item.done', 'item' => { 'type' => 'function_call', 'name' => 'emitir_apolice',
+                                                        'arguments' => '{}', 'call_id' => 'c1' })
+    Sync { do_backend('response.completed', 'response' => { 'usage' => {} }) }
+    do_backend('response.failed', 'response' => { 'error' => { 'code' => 'server_error' } })
+
+    fim_da_ligacao
+
+    expect(ligacao).to have_received(:guardar_tardios).with([{ 'ferramenta' => 'emitir_apolice', 'estado' => 'incerta' }])
+  end
+
   it 'a configuração recusada antes de qualquer delegação: nada é dito fora de hora, e a primeira delegação não espera' do
     do_live('error', 'error' => { 'code' => 'responses_validation_failed', 'message' => 'Invalid schema' })
 
