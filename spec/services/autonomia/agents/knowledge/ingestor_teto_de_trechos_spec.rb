@@ -1,9 +1,9 @@
 require 'rails_helper'
 
 # #3540 — o teto de trechos por material (Ingestor::MAX_TRECHOS) corta só o que passa da página de antes
-# (Ingestor::MAX_PAGINAS_DE_ANTES): a tabela de 300 páginas que hoje entra inteira continua inteira. PDF de tabela de
+# (Ingestor::MAX_PAGINAS_DE_ANTES): a tabela de 300 páginas que entrava inteira continua inteira. PDF de tabela de
 # verdade, montado em memória como no pdf_blocos_spec (cada célula na sua coluna, cabeçalho em negrito); os vetores e o
-# banco ficam de fora (o replace_knowledge recebe os trechos).
+# banco ficam de fora (o gravar_em_lotes recebe os trechos).
 RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
   let(:account) { create(:account) }
   let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Agente Teste', agent_type: 'support') }
@@ -56,7 +56,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
   def trechos_gravados(fonte)
     ingestor = described_class.new(source: fonte, token: fonte.begin_ingestion!)
     gravados = nil
-    allow(ingestor).to receive(:replace_knowledge) { |entries, _vetores| (gravados = entries).size }
+    allow(ingestor).to receive(:gravar_em_lotes) { |entries| (gravados = entries).size }
     ingestor.perform
     gravados
   end
@@ -71,12 +71,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
     allow(Autonomia::Agents::Knowledge::DocumentClassifier).to receive(:new).and_return(classificador)
   end
 
-  it 'keeps a 300-page table whole, above 6 thousand pieces, as before', :aggregate_failures do
-    fonte = material(300, 20)
+  # #3540 (PR 3) — gravada em lotes, a leitura não guarda mais os vetores todos: a tabela que passa de 6 mil trechos (e da
+  # página 300, onde o teto de antes cortava) entra inteira, sem cartão.
+  it 'keeps a table above 6 thousand pieces and past page 300 whole, with no card', :aggregate_failures do
+    fonte = material(320, 20)
     trechos = trechos_gravados(fonte)
 
-    expect(trechos.size).to be > described_class::MAX_TRECHOS
-    expect(trechos.last[:text]).to include('Plano 6000')
+    expect(trechos.size).to be > 6_000
+    expect(trechos.last[:text]).to include('Plano 6400')
     expect(fonte.paginas_de_fora).to be_nil
   end
 

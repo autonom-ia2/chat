@@ -88,9 +88,10 @@ jobs:
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+      # Same .deb cache as the RSpec nodes, without network (#3756).
       - name: Disposable runner converter dependencies
         timeout-minutes: 15
-        run: .github/scripts/apt-install.sh libvips42 poppler-utils ffmpeg
+        uses: ./.github/actions/conversores-nativos
       - run: pnpm install --frozen-lockfile
       - name: No new regex AST gate
         run: pnpm relationships:check
