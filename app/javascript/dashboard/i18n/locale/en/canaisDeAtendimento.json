@@ -267,6 +267,8 @@
         "ROTULO": "Couldn't connect the email",
         "ENTRAR_DE_NOVO": "Sign in again",
         "PEDIR_AJUDA": "Ask for help",
+        "VER_MEUS_CANAIS": "See my channels",
+        "VER_A_CAIXA": "See this email's mailbox",
         "CANCELADO": {
           "TITULO": "You left before finishing",
           "TEXTO": "The email sign-in didn't finish. Nothing was connected. Sign in again to finish."
@@ -274,6 +276,11 @@
         "RECUSADO": {
           "TITULO": "Google or Microsoft didn't allow the connection",
           "TEXTO": "Nothing was connected. Trying again won't fix it: our team fixes it for you."
+        },
+        "SO_O_ADMINISTRADOR": {
+          "TITULO": "This email already has a mailbox in the account",
+          "TEXTO": "Nothing was changed. If it stopped receiving emails, ask {quem} to sign in to it again. Trying again from here gives the same notice.",
+          "QUEM": "your account administrator"
         },
         "FALHOU": {
           "TITULO": "The email connection didn't finish",

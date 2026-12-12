@@ -41,11 +41,12 @@ class OauthCallbackController < ApplicationController
   # Erro visível: se o `state` resolve a conta, o admin volta pra tela de nova
   # inbox com o código do erro (o frontend mostra o alerta). Home ('/') fica
   # só para quando nem a conta é identificável.
-  def error_redirect_path(error_code)
+  def error_redirect_path(error_code, caixa: nil)
     acct = conta_ou_nada
     return '/' if acct.nil?
 
-    "/app/accounts/#{acct.id}/settings/inboxes/new?oauth_error=#{ERB::Util.url_encode(error_code.to_s.first(64))}"
+    caminho = "/app/accounts/#{acct.id}/settings/inboxes/new?oauth_error=#{ERB::Util.url_encode(error_code.to_s.first(64))}"
+    caixa ? "#{caminho}&caixa=#{caixa.to_i}" : caminho
   end
 
   def sanitize_for_log(value)
@@ -55,7 +56,7 @@ class OauthCallbackController < ApplicationController
   def handle_response
     # #3793: conferências antes de gravar qualquer coisa na caixa.
     motivo = motivo_para_nao_gravar
-    return redirect_to error_redirect_path(motivo) if motivo
+    return redirect_to error_redirect_path(motivo, caixa: caixa_do_motivo(motivo)) if motivo
 
     inbox, already_exists = find_or_create_inbox
 

@@ -85,6 +85,13 @@ module EmailOauthCallback
     (canal_reconectado || find_channel_by_email).present?
   end
 
+  # #3793: quem não pode trocar a entrada volta com a caixa do e-mail, para ver se ela está recebendo.
+  def caixa_do_motivo(motivo)
+    return unless motivo == 'sem_permissao_para_trocar'
+
+    (canal_reconectado || find_channel_by_email)&.inbox&.id
+  end
+
   # Só o Google deixa desmarcar a permissão do e-mail na tela de consentimento.
   def permissao_do_email_concedida?
     true

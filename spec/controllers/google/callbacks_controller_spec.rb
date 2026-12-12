@@ -162,7 +162,7 @@ RSpec.describe 'Google::CallbacksController', type: :request do
 
         get google_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account) }
 
-        expect(response).to redirect_to("#{erro}sem_permissao_para_trocar")
+        expect(response).to redirect_to("#{erro}sem_permissao_para_trocar&caixa=#{canal.inbox.id}")
         expect(canal.reload.provider).to be_nil
       end
 
