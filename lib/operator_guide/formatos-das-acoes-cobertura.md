@@ -8,15 +8,15 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | No catálogo | 791 |
 | Sem corpo | 218 |
 | Com corpo | 573 |
-| Com corpo e formato completo | 480 (83,8%) |
-| Com corpo e formato incompleto | 93 |
+| Com corpo e formato completo | 478 (83,4%) |
+| Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 259 |
-| Leituras cruas tipadas | 259 de 356 |
+| Leituras cruas tipadas | 261 de 360 |
 
 ## Incompletas por motivo
 
@@ -24,7 +24,7 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 79 |
+| leitura crua sem tipo | 81 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 9 |
 | lê o corpo cru | 2 |
@@ -102,6 +102,7 @@ Uma ação pode ter mais de um motivo.
 - `POST email_campaigns/reputation/override` — leitura crua sem tipo: duration_seconds (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...), message_budget (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...), reason (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...)
 - `POST email_campaigns/reputation/provider_release` — leitura crua sem tipo: reason (repassada a ::EmailCampaigns::Reputation::ProviderRelease.new.call)
 - `POST fidelidade/cupons/conferir` — leitura crua sem tipo: codigo (repassada a ::Fidelidade::ConferirCupom.new(Current.account, ve_conta...)
+- `POST google/authorization` — leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)
 - `POST inboxes/:id/set_agent_bot` — leitura crua sem tipo: agent_bot (repassada a AgentBot.accessible_to(Current.account).find)
 - `POST inboxes/:inbox_id/conference` — leitura crua sem tipo: call_sid
 - `POST inboxes/:inbox_id/whatsapp_conversation_assets/media` — leitura crua sem tipo: file
@@ -109,6 +110,7 @@ Uma ação pode ter mais de um motivo.
 - `POST instagram/authorization` — leitura crua sem tipo: purpose (repassada a REAUTH_PURPOSES.[])
 - `POST integrations/hooks/:id/process_event` — leitura crua sem tipo: event (repassada a @hook.process_event)
 - `POST integrations/slack` — leitura crua sem tipo: code (repassada a Integrations::Slack::HookBuilder.new)
+- `POST microsoft/authorization` — leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)
 - `POST portals` — leitura crua sem tipo: portal.config.analytics
 - `POST portals/:portal_id/articles/reorder` — leitura crua sem tipo: positions_hash (repassada a Article.update_positions)
 - `POST portals/:portal_id/categories/reorder` — leitura crua sem tipo: positions_hash (repassada a Category.update_positions)
@@ -208,12 +210,14 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/email_campaigns/videos#resolve` url — repassada a EmailCampaigns::VideoAsset.from_url
 - `api/v1/accounts/fidelidade/cupons#conferir` codigo — repassada a ::Fidelidade::ConferirCupom.new(Current.account
 - `api/v1/accounts/fidelidade/cupons#conferir` ve_conta...) — o código não converte nem compara o valor
+- `api/v1/accounts/google/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/inboxes#set_agent_bot` agent_bot — repassada a AgentBot.accessible_to(Current.account).find
 - `api/v1/accounts/inboxes/whatsapp_conversation_assets#media` file — o código não converte nem compara o valor
 - `api/v1/accounts/inboxes/whatsapp_templates#media` file — repassada a manager.upload
 - `api/v1/accounts/instagram/authorizations#create` purpose — repassada a REAUTH_PURPOSES.[]
 - `api/v1/accounts/integrations/hooks#process_event` event — repassada a @hook.process_event
 - `api/v1/accounts/integrations/slack#create` code — repassada a Integrations::Slack::HookBuilder.new
+- `api/v1/accounts/microsoft/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/portals#create` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/portals#update` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/relationships/configurations#update` configuration — o código não converte nem compara o valor

@@ -19595,16 +19595,30 @@
   },
   "POST google/authorization": {
     "campos": {
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/google/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:44",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
@@ -21176,16 +21190,30 @@
   },
   "POST microsoft/authorization": {
     "campos": {
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/microsoft/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:44",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
