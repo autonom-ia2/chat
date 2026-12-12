@@ -2091,6 +2091,70 @@ en:
       submit: 'Finish Setup'
 
   super_admin:
+    # Fork (#3719, PR 5a): agents' prices.
+    precos_dos_agentes:
+      title: "Agents' prices"
+      card_description: 'Monthly price, free days and whether each agent is on sale.'
+      description: 'A new price applies to whoever starts later. Accounts that already have a plan keep the recorded price.'
+      config_quebrada: 'The saved prices are damaged, so the standard prices apply today. Tap Save to store the values you see here.'
+      erros_titulo: 'Nothing was saved. Fix:'
+      preco_padrao: 'Standard price'
+      preco_proprio: 'Custom price'
+      sem_cobranca: 'No charge while at zero'
+      por_mes: '%{preco} per month'
+      hoje_depois: 'Now %{hoje} → %{depois} after saving'
+      dias_ao_sair_do_zero: '%{dias} once it leaves 0'
+      a_venda: 'On sale'
+      fora_da_venda: 'Not on sale'
+      ajustar: 'Adjust'
+      preco: 'Price per month'
+      dias: 'Free days'
+      dias_sufixo: 'days'
+      dias_n:
+        zero: 'no free days'
+        one: '1 free day'
+        other: '%{count} free days'
+      zero_ajuda: 'No charge only while it stays at 0. When it leaves 0, accounts that started at 0 move to the new price, with the free days counted from the day of the change.'
+      voltar_ao_padrao: 'Back to standard (%{valor})'
+      oferta_ligada: 'On sale for new accounts'
+      oferta_ajuda: 'Accounts that already started carry on as usual.'
+      salvar: 'Save'
+      salvo: 'Prices saved. They apply to whoever starts from now on.'
+      salvo_com_saida:
+        one: 'Prices saved. 1 account is no longer free: it moved to the new price, with free days from today, and sees the notice on the agent page.'
+        other: 'Prices saved. %{count} accounts are no longer free: they moved to the new price, with free days from today, and see the notice on the agent page.'
+      cache_fora: "Prices saved. Customers' dashboards may take up to 1 day to show the new price. To apply it now, tap Save again in a few minutes."
+      agentes:
+        agente_de_cotacao: 'Quote Agent'
+        seguro_viagem_universal: 'Universal Travel Insurance'
+        seguro_auto_justos: 'Justos Car Insurance'
+      erros:
+        formato: 'Type the price in reais, with a comma before the cents. Example: 297,00.'
+        negativo: 'The price cannot be negative. To charge nothing, use 0,00.'
+        teto: 'This price is too high. Check for an extra zero.'
+        dias_formato: 'Type the free days as a whole number, from 0 to 3650.'
+        dias_faixa: 'Free days go from 0 to 3650. Type a number in that range.'
+      previa:
+        titulo:
+          one: 'Before saving: 1 account stops being free'
+          other: 'Before saving: %{count} accounts stop being free'
+        titulo_sem_pagantes: 'Before saving: the price is no longer 0'
+        texto: 'Nothing has been saved yet.'
+        com_dias:
+          one: '1 account moves to %{preco} per month, with %{dias} from today.'
+          other: '%{count} accounts move to %{preco} per month, with %{dias} from today.'
+        sem_dias:
+          one: '1 account moves to %{preco} per month with no free days: it stays free only until midnight today.'
+          other: '%{count} accounts move to %{preco} per month with no free days: they stay free only until midnight today.'
+        nenhuma: 'no account is at 0 right now. Whoever starts later pays %{preco} per month.'
+        liberados:
+          one: '1 released account gets the new price and stays free.'
+          other: '%{count} released accounts get the new price and stay free.'
+        aceite: 'Each account sees a notice on the agent page and only pays after tapping OK. If it does not tap, the agent pauses when the free days end.'
+        aplicar:
+          one: 'Save and apply to 1 account'
+          other: 'Save and apply to %{count} accounts'
+        cancelar: 'Back without saving'
     instagram_automation:
       title: 'Instagram — automation'
       card_description: 'Configure the Meta app and check the health of Instagram tester automation.'

@@ -26,21 +26,44 @@ module Autonomia::PlanosDeAgente::SaidaDoZero
   # `antes` e `depois`: o valor da configuração antes e depois do save (Hash ou JSON em texto).
   # -> { agente => quantos planos mudaram } dos agentes que saíram do 0 neste save.
   def aplicar(antes:, depois:, agora: Time.current)
-    antes = ler(antes)
-    depois = ler(depois)
-    return {} if antes.nil? || depois.nil?
-
-    Autonomia::PlanoDeAgente.agentes.each_with_object({}) do |agente, mudou|
-      novo = Autonomia::PrecosDosAgentes.de(agente, depois)
-      next unless Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero? && novo.preco_mensal_centavos.positive?
-
-      mudou[agente] = Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0).update_all( # rubocop:disable Rails/SkipsModelValidations
+    saindo(antes: antes, depois: depois).to_h do |agente, novo|
+      [agente, Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0).update_all( # rubocop:disable Rails/SkipsModelValidations
         preco_mensal_centavos: novo.preco_mensal_centavos, dias_gratis: novo.dias_gratis, gratis_desde: agora, updated_at: agora
-      )
+      )]
     end
   end
 
-  # JSON quebrado de um dos lados: não há como saber o preço, e nada muda (o save segue; quem lê cai nos padrões).
+  # A prévia do que `aplicar` faria, sem gravar (a página "Preços dos agentes" a mostra antes de salvar).
+  # -> { agente => { preco: o Preco novo, planos: quantos planos com preço 0 passam a ter o preço novo, liberados:
+  # quantos deles estão liberados pelo super admin e seguem sem cobrança enquanto liberados } }.
+  def previa(antes:, depois:)
+    saindo(antes: antes, depois: depois).to_h do |agente, novo|
+      zerados = Autonomia::PlanoDeAgente.where(agente: agente, preco_mensal_centavos: 0)
+      [agente, { preco: novo, planos: zerados.count, liberados: zerados.where(liberado: true).count }]
+    end
+  end
+
+  # -> [[agente, Preco novo]] dos agentes cujo preço sai do 0 (antes 0, depois maior que 0). A mesma regra para
+  # `aplicar` e `previa`. Com o `antes` ilegível (JSON quebrado), não há como saber se o agente estava no 0: conta como
+  # saindo quem ainda tem plano com preço 0, senão esses planos ficariam sem cobrança para sempre.
+  def saindo(antes:, depois:)
+    antes = ler(antes)
+    depois = ler(depois)
+    return [] if depois.nil?
+
+    Autonomia::PlanoDeAgente.agentes.filter_map do |agente|
+      novo = Autonomia::PrecosDosAgentes.de(agente, depois)
+      [agente, novo] if novo.preco_mensal_centavos.positive? && estava_no_zero?(agente, antes)
+    end
+  end
+
+  def estava_no_zero?(agente, antes)
+    return Autonomia::PlanoDeAgente.exists?(agente: agente, preco_mensal_centavos: 0) if antes.nil?
+
+    Autonomia::PrecosDosAgentes.de(agente, antes).preco_mensal_centavos.zero?
+  end
+
+  # JSON quebrado: `nil`. No `depois`, nada muda (o save segue; quem lê cai nos padrões); no `antes`, ver `saindo`.
   def ler(bruto)
     Autonomia::PrecosDosAgentes.ler(bruto)
   rescue JSON::ParserError

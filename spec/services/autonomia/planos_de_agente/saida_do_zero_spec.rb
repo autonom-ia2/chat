@@ -151,12 +151,24 @@ RSpec.describe Autonomia::PlanosDeAgente::SaidaDoZero do
     expect(zerado.reload.preco_mensal_centavos).to eq(0)
   end
 
-  it 'JSON quebrado de um dos lados: nada muda e o save segue' do
+  it 'JSON quebrado no valor novo: nada muda e o save segue' do
     configurar(chave => { 'preco_mensal_centavos' => 0 })
     zerado = plano
 
     expect { configurar('{ quebrado') }.not_to raise_error
     expect(zerado.reload.preco_mensal_centavos).to eq(0)
+  end
+
+  # #3719 PR 5a: com o antes ilegível não há como saber se estava no 0; o plano com preço 0 não pode ficar preso grátis.
+  it 'JSON quebrado no valor antigo: salvar com preço sai do 0 quem ainda tem plano com preço 0' do
+    configurar(chave => { 'preco_mensal_centavos' => 0 })
+    zerado = plano
+    configurar('{ quebrado')
+
+    travel_to(saiu) { configurar(chave => { 'preco_mensal_centavos' => 29_700, 'dias_gratis' => 3 }) }
+
+    expect(zerado.reload).to have_attributes(preco_mensal_centavos: 29_700, dias_gratis: 3, gratis_desde: saiu)
+    expect(described_class.previa(antes: '{ quebrado', depois: { outro => { 'preco_mensal_centavos' => 100 } })).to eq({})
   end
 
   it 'outra configuração da instalação não passa pelo serviço' do

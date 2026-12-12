@@ -955,6 +955,70 @@ pt_BR:
       subscribe: 'Assine as notas de versão e newsletters e participe de pesquisas de opinião sobre o produto.'
       submit: 'Concluir Configuração'
   super_admin:
+    # Fork (#3719, PR 5a): Preços dos agentes.
+    precos_dos_agentes:
+      title: 'Preços dos agentes'
+      card_description: 'Preço por mês, dias grátis e se cada agente está à venda.'
+      description: 'O preço novo vale para quem começar depois. Quem já tem plano continua com o preço gravado.'
+      config_quebrada: 'Os preços gravados estão com defeito, então hoje valem os preços padrão. Toque em Salvar para gravar os valores que você vê aqui.'
+      erros_titulo: 'Nada foi salvo. Corrija:'
+      preco_padrao: 'Preço padrão'
+      preco_proprio: 'Preço próprio'
+      sem_cobranca: 'Sem cobrança enquanto zerado'
+      por_mes: '%{preco} por mês'
+      hoje_depois: 'Hoje %{hoje} → %{depois} depois de salvar'
+      dias_ao_sair_do_zero: '%{dias} quando sair do 0'
+      a_venda: 'À venda'
+      fora_da_venda: 'Fora da venda'
+      ajustar: 'Ajustar'
+      preco: 'Preço por mês'
+      dias: 'Dias grátis'
+      dias_sufixo: 'dias'
+      dias_n:
+        zero: 'sem dias grátis'
+        one: '1 dia grátis'
+        other: '%{count} dias grátis'
+      zero_ajuda: 'Sem cobrança só enquanto estiver em 0. Quando sair do 0, quem começou no 0 passa ao preço novo, com os dias grátis contados do dia da troca.'
+      voltar_ao_padrao: 'Voltar ao padrão (%{valor})'
+      oferta_ligada: 'À venda para contas novas'
+      oferta_ajuda: 'Quem já começou continua normal.'
+      salvar: 'Salvar'
+      salvo: 'Preços salvos. Valem para quem começar a partir de agora.'
+      salvo_com_saida:
+        one: 'Preços salvos. 1 conta saiu do grátis: passou ao preço novo, com os dias grátis a partir de hoje, e vê o aviso na página do agente.'
+        other: 'Preços salvos. %{count} contas saíram do grátis: passaram ao preço novo, com os dias grátis a partir de hoje, e veem o aviso na página do agente.'
+      cache_fora: 'Preços salvos. O painel dos clientes pode levar até 1 dia para mostrar o preço novo. Para valer na hora, toque em Salvar de novo daqui a alguns minutos.'
+      agentes:
+        agente_de_cotacao: 'Agente de Cotação'
+        seguro_viagem_universal: 'Seguro Viagem Universal'
+        seguro_auto_justos: 'Seguro Auto Justos'
+      erros:
+        formato: 'Digite o preço em reais, com vírgula nos centavos. Exemplo: 297,00.'
+        negativo: 'O preço não pode ser negativo. Para não cobrar, use 0,00.'
+        teto: 'Esse preço está alto demais. Confira se não sobrou um zero.'
+        dias_formato: 'Digite os dias grátis com um número inteiro, de 0 a 3650.'
+        dias_faixa: 'Os dias grátis vão de 0 a 3650. Digite um número nessa faixa.'
+      previa:
+        titulo:
+          one: 'Antes de salvar: 1 conta vai sair do grátis'
+          other: 'Antes de salvar: %{count} contas vão sair do grátis'
+        titulo_sem_pagantes: 'Antes de salvar: o preço sai do 0'
+        texto: 'Nada foi salvo ainda.'
+        com_dias:
+          one: '1 conta passa a %{preco} por mês, com %{dias} a partir de hoje.'
+          other: '%{count} contas passam a %{preco} por mês, com %{dias} a partir de hoje.'
+        sem_dias:
+          one: '1 conta passa a %{preco} por mês, sem dias grátis: fica sem pagar só até a meia-noite de hoje.'
+          other: '%{count} contas passam a %{preco} por mês, sem dias grátis: ficam sem pagar só até a meia-noite de hoje.'
+        nenhuma: 'nenhuma conta está no 0 agora. Quem começar depois paga %{preco} por mês.'
+        liberados:
+          one: '1 conta liberada fica com o preço novo e continua sem pagar.'
+          other: '%{count} contas liberadas ficam com o preço novo e continuam sem pagar.'
+        aceite: 'Cada conta vê um aviso na página do agente e só paga se tocar em OK. Se não tocar, o agente pausa quando os dias grátis acabarem.'
+        aplicar:
+          one: 'Salvar e aplicar a 1 conta'
+          other: 'Salvar e aplicar a %{count} contas'
+        cancelar: 'Voltar sem salvar'
     instagram_automation:
       title: 'Instagram — automação'
       card_description: 'Configure o aplicativo Meta e verifique a saúde da automação de testers do Instagram.'

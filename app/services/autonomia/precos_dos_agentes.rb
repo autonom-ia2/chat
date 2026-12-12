@@ -22,6 +22,10 @@ module Autonomia::PrecosDosAgentes
   CONFIG = 'AUTONOMIA_PRECOS_DOS_AGENTES'.freeze
   AGENTE_DE_COTACAO = Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
   PADRAO_DA_COTACAO = { preco_mensal_centavos: 49_700, dias_gratis: 7, moeda: 'BRL', oferta_ligada: false }.freeze
+  # Os limites: o teto da coluna inteira do plano (R$ 21.474.836,47) e dez anos de dias grátis. Acima deles vale o
+  # padrão, para nenhum valor lido estourar a gravação do plano.
+  TETO_CENTAVOS = 2_147_483_647
+  TETO_DIAS = 3650
   ERROS_DA_LEITURA = [Redis::BaseError, RedisClient::Error, ConnectionPool::TimeoutError, ActiveRecord::ActiveRecordError,
                       JSON::ParserError].freeze
 
@@ -42,8 +46,8 @@ module Autonomia::PrecosDosAgentes
     gravado = {} unless gravado.is_a?(Hash)
 
     Preco.new(agente: chave,
-              preco_mensal_centavos: inteiro(gravado['preco_mensal_centavos'], minimo: 0) || base.fetch(:preco_mensal_centavos),
-              dias_gratis: inteiro(gravado['dias_gratis'], minimo: 0) || base.fetch(:dias_gratis),
+              preco_mensal_centavos: inteiro(gravado['preco_mensal_centavos'], maximo: TETO_CENTAVOS) || base.fetch(:preco_mensal_centavos),
+              dias_gratis: inteiro(gravado['dias_gratis'], maximo: TETO_DIAS) || base.fetch(:dias_gratis),
               moeda: base.fetch(:moeda),
               oferta_ligada: booleano(gravado['oferta_ligada']).then { |valor| valor.nil? ? base.fetch(:oferta_ligada) : valor })
   end
@@ -83,13 +87,13 @@ module Autonomia::PrecosDosAgentes
     valor.is_a?(Hash) ? valor.deep_stringify_keys : {}
   end
 
-  # Inteiro de verdade (número sem casa decimal, ou texto só com dígitos) e no mínimo `minimo`; senão nil.
-  def inteiro(valor, minimo:)
+  # Inteiro de verdade (número sem casa decimal, ou texto só com dígitos) entre 0 e `maximo`; senão nil.
+  def inteiro(valor, maximo:)
     numero = case valor
              when Integer then valor
              when String then Integer(valor, 10, exception: false)
              end
-    numero if numero && numero >= minimo
+    numero if numero&.between?(0, maximo)
   end
 
   def booleano(valor)
