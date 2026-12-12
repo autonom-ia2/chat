@@ -1053,6 +1053,7 @@ en:
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
         whatsapp_oficial_sem_acesso: 'The inbox "%{caixa}" lost its connection to the WhatsApp account at Meta and needs to be reconnected. Until then, messages through this inbox may not arrive or be sent. Do you want me to show you how to reconnect?'
+        formato_da_data: '%m/%d/%Y'
         segredo_do_email_vencendo:
           zero: 'The Microsoft key that connects this account''s email expires today (%{data}). After that, the Microsoft email inboxes stop receiving and sending. To keep them running, create a new secret in the Azure portal and replace the key in the dashboard. Do you want me to show you how, step by step?'
           one: 'The Microsoft key that connects this account''s email expires tomorrow (%{data}). After that, the Microsoft email inboxes stop receiving and sending. To keep them running, create a new secret in the Azure portal and replace the key in the dashboard. Do you want me to show you how, step by step?'

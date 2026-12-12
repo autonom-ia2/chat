@@ -52,6 +52,11 @@ class AccountEmailOauthApp < ApplicationRecord
   # (mesmo padrão de Channel::Email#imap_password).
   encrypts :client_secret if Chatwoot.encryption_configured?
 
+  # Guarda sempre AAAA-MM-DD: o lembrete compara o texto no banco, e o ISO 8601 também aceita 20281212 ou 2028-W50-1.
+  def segredo_vence_em=(valor)
+    super(data_normalizada(valor))
+  end
+
   def segredo_vence_em_data
     Date.iso8601(segredo_vence_em) if segredo_vence_em.present?
   rescue Date::Error
@@ -59,6 +64,12 @@ class AccountEmailOauthApp < ApplicationRecord
   end
 
   private
+
+  def data_normalizada(valor)
+    Date.iso8601(valor.to_s).iso8601
+  rescue Date::Error
+    valor.presence
+  end
 
   def data_de_vencimento_valida
     return if segredo_vence_em.blank? || segredo_vence_em_data

@@ -2108,6 +2108,7 @@ pt_BR:
         whatsapp_api_perto_do_limite: 'O WhatsApp avisou que está perto de limitar conversas novas na caixa "%{caixa}" (o ciclo acaba em %{fim}). Já diminuí a velocidade de envio pelo WhatsApp API. Evite puxar conversa com contatos novos por lá por enquanto. Quer ver os números?'
         whatsapp_api_bloqueado: 'O WhatsApp bloqueou conversas novas pelo WhatsApp API na caixa "%{caixa}" até %{fim}. Respostas para quem já conversa com você continuam; para contatos novos, use um modelo aprovado. Quer que eu explique?'
         whatsapp_oficial_sem_acesso: 'A caixa "%{caixa}" perdeu a conexão com a conta do WhatsApp na Meta e precisa ser reconectada. Enquanto isso, as mensagens por essa caixa podem não chegar nem sair. Quer que eu mostre como reconectar?'
+        formato_da_data: '%d/%m/%Y'
         segredo_do_email_vencendo:
           zero: 'A chave da Microsoft que conecta os e-mails desta conta vence hoje (%{data}). Depois disso, as caixas de e-mail da Microsoft param de receber e de enviar. Para não parar, crie um segredo novo no portal do Azure e troque a chave no painel. Quer que eu mostre como, passo a passo?'
           one: 'A chave da Microsoft que conecta os e-mails desta conta vence amanhã (%{data}). Depois disso, as caixas de e-mail da Microsoft param de receber e de enviar. Para não parar, crie um segredo novo no portal do Azure e troque a chave no painel. Quer que eu mostre como, passo a passo?'

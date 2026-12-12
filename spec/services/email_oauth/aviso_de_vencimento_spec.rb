@@ -8,6 +8,8 @@ RSpec.describe EmailOauth::AvisoDeVencimento do
   let(:hoje) { Time.zone.parse('2026-12-12 11:30') }
   let(:avisos) { Autonomia::Guide::Aviso.where(account: conta) }
 
+  before { create(:channel_email, :microsoft_email, account: conta) }
+
   def chave(vence_em, provider: 'microsoft')
     conta.email_oauth_apps.create!(provider: provider, client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20),
                                    segredo_vence_em: vence_em&.iso8601)
@@ -47,6 +49,30 @@ RSpec.describe EmailOauth::AvisoDeVencimento do
     rodar
 
     expect(avisos.where(user: admin).count).to eq(2)
+  end
+
+  it 'o aviso de 30 dias adiado pelo orçamento do dia chega no resumo do dia seguinte, mesmo sem o pulso do Guia' do
+    3.times do |indice|
+      Autonomia::Guide::Entrega.new(conta, agora: hoje).send(:entregar, admin, chave: "outro:#{indice}", gravidade: 'agir', sinal: {}, texto: 'x')
+    end
+    chave(hoje.to_date + 30)
+    rodar
+    adiado = avisos.where(user: admin).where('chave LIKE ?', 'segredo_do_email:%').first
+    expect(adiado.estado).to eq(Autonomia::Guide::Aviso::ADIADO)
+
+    rodar(hoje + 1.day)
+
+    expect(adiado.reload.estado).to eq(Autonomia::Guide::Aviso::RESUMIDO)
+  end
+
+  it 'não avisa conta sem caixa de e-mail da Microsoft' do
+    outra = create(:account)
+    create(:user, account: outra, role: :administrator)
+    outra.email_oauth_apps.create!(provider: 'microsoft', client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20),
+                                   segredo_vence_em: (hoje.to_date + 3).iso8601)
+    rodar
+
+    expect(Autonomia::Guide::Aviso.where(account: outra)).to be_empty
   end
 
   it 'diz hoje e amanhã' do
