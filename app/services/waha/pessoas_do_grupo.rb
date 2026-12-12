@@ -4,8 +4,8 @@
 # da agenda do celular; o que a pessoa pôs no perfil; o que o conector gravou na última mensagem dela no grupo (#3743: no
 # grupo só com `@lid`, sem telefone, não há agenda, e era o único nome que a conversa mostrava). Waha::NomeAutomatico diz o
 # que não é nome. Sem nome, vai o telefone; sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do
-# WhatsApp. Quando o nome que a conversa mostra (o da mensagem) é outro, ele vai também, em `nome_no_grupo`: o painel pode
-# ter um nome velho ou errado, e quem digita o que vê na conversa acha a pessoa do mesmo jeito.
+# WhatsApp. Quando o nome guardado (painel ou agenda) não é o que a conversa mostra (o da mensagem), este vai também, em
+# `nome_no_grupo`: o guardado pode ser velho ou errado, e a tela mostra o da conversa com o guardado embaixo.
 #
 # `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
 # para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
@@ -87,12 +87,13 @@ class Waha::PessoasDoGrupo
     contato = contato_de(participante)
     telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
     ficha = contato || Contact.new(phone_number: telefone)
-    nome = nome_de(participante, contato, telefone, ficha)
+    guardado = nome_guardado(participante, contato, telefone, ficha)
+    nome = guardado || nome_do_perfil(participante, telefone, ficha)
     return unless nome || telefone
 
     pessoa = { id: participante['id'], name: nome, phone_number: telefone }
-    no_grupo = de_verdade(nome_nas_mensagens(participante), ficha)
-    pessoa[:nome_no_grupo] = no_grupo if no_grupo && !no_grupo.casecmp?(nome.to_s)
+    no_grupo = guardado && de_verdade(nome_nas_mensagens(participante), ficha)
+    pessoa[:nome_no_grupo] = no_grupo if no_grupo && !no_grupo.casecmp?(guardado)
     pessoa
   end
 
@@ -100,10 +101,18 @@ class Waha::PessoasDoGrupo
     { id: participante['id'], name: @conversation.inbox.name, phone_number: "+#{numero(participante)}", da_caixa: true }
   end
 
-  def nome_de(participante, contato, telefone, ficha)
-    na_agenda = da_agenda(participante, telefone)
-    [-> { contato&.name }, -> { na_agenda['name'] }, -> { na_agenda['pushname'] }, -> { nome_nas_mensagens(participante) }]
-      .lazy.filter_map { |nome| de_verdade(nome.call, ficha) }.first
+  # O nome que alguém guardou: no painel ou na agenda do celular da caixa.
+  def nome_guardado(participante, contato, telefone, ficha)
+    primeiro_de_verdade([-> { contato&.name }, -> { da_agenda(participante, telefone)['name'] }], ficha)
+  end
+
+  # Sem nome guardado: o que a pessoa pôs no perfil do WhatsApp, ou o da mensagem dela no grupo.
+  def nome_do_perfil(participante, telefone, ficha)
+    primeiro_de_verdade([-> { da_agenda(participante, telefone)['pushname'] }, -> { nome_nas_mensagens(participante) }], ficha)
+  end
+
+  def primeiro_de_verdade(nomes, ficha)
+    nomes.lazy.filter_map { |nome| de_verdade(nome.call, ficha) }.first
   end
 
   # O nome limpo, ou nil quando não é nome: vazio, só caracteres que não aparecem, o código ou o próprio telefone.

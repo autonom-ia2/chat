@@ -83,7 +83,9 @@ describe('o nome que a conversa mostra (#3743)', () => {
     pessoa(3, 'Cristina Dias'),
     comNoGrupo(4, 'Davi', null),
     comNoGrupo(5, 'Mariana Alves', 'Ana'),
-    pessoa(6, 'Bacris Rocha')
+    pessoa(6, 'Bacris Rocha'),
+    comNoGrupo(7, 'Maria de Souza', 'Maria Souza'),
+    comNoGrupo(8, 'Anabela Costa', 'Bela')
   );
   const achar = busca => filtrarPessoas(lista, busca).map(({ nome }) => nome);
 
@@ -91,12 +93,14 @@ describe('o nome que a conversa mostra (#3743)', () => {
     expect(lista.map(({ nome, salvoComo }) => [nome, salvoComo])).toEqual([
       ['Ana', 'Mariana Alves'],
       ['Bacris Rocha', ''],
+      ['Bela', 'Anabela Costa'],
       ['Bia Souza Loja', ''],
       ['Críscian Lima', 'Marcos Antigo AKAD'],
       ['Cristina Dias', ''],
       ['Davi', ''],
+      ['Maria de Souza', ''],
     ]);
-    expect(lista[3].rotulo).toBe('@Críscian Lima');
+    expect(lista[4].rotulo).toBe('@Críscian Lima');
   });
 
   it('acha a pessoa pelos dois nomes, sem acento, e primeiro quem começa com o que foi digitado', () => {
@@ -107,9 +111,11 @@ describe('o nome que a conversa mostra (#3743)', () => {
       'Bacris Rocha',
     ]);
     expect(achar('lima')).toEqual(['Críscian Lima']);
-    expect(achar('ana')).toEqual(['Ana']);
+    expect(achar('ana')).toEqual(['Ana', 'Bela']);
     expect(achar('mariana')).toEqual(['Ana']);
     expect(achar('marcos')).toEqual(['Críscian Lima']);
+    expect(achar('maria souza')).toEqual(['Maria de Souza']);
+    expect(achar('anabela')).toEqual(['Bela']);
   });
 });
 

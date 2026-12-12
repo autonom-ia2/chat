@@ -115,6 +115,21 @@ describe Waha::PessoasDoGrupo do
                           ])
     end
 
+    it 'sem nome guardado no painel nem na agenda, o perfil não vira "salvo como": o nome da conversa não vai à parte' do
+      falou('Juliana Prado (100000000000001@lid)')
+      no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Ju' }])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju', phone_number: nil }])
+    end
+
+    it 'o nome da agenda também é guardado: o da conversa vai à parte quando é outro' do
+      falou('Juliana Prado (5511900000001@c.us)')
+      no_motor([pelo_lid(1, '5511900000001')], [{ 'id' => '5511900000001@c.us', 'name' => 'Ju da loja' }])
+
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju da loja', phone_number: '+5511900000001',
+                             nome_no_grupo: 'Juliana Prado' }])
+    end
+
     it 'não vale a linha sem nome, a nota, a mensagem enviada nem a de outro grupo' do
       outro_grupo = create(:conversation, account: account, inbox: channel.inbox,
                                           contact: create(:contact, account: account, identifier: '120363000000000002@g.us'))

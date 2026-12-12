@@ -44,14 +44,11 @@ const semRotuloRepetido = pessoas => {
 
 const palavras = texto => semAcento(texto).split(' ').filter(Boolean);
 
-// O nome que a conversa mostra, quando o do painel é outro (#3743). Fica de fora quando cada palavra dele é o começo de
-// uma palavra do nome do painel ("Ana Souza" em "Ana Souza Loja"): quem digita o que vê já acha a pessoa. "Ana" em
-// "Mariana" é outro nome.
+// O nome que a conversa mostra, quando o guardado é outro (#3743). Fica de fora quando cada palavra dele é uma palavra
+// do nome guardado ("Bia Souza" em "Bia Souza Loja"). "Ana" não está em "Mariana" nem em "Anabela".
 const outroNome = (nome, noGrupo) => {
   const doPainel = palavras(nome);
-  const jaEsta = palavras(noGrupo).every(palavra =>
-    doPainel.some(outra => outra.startsWith(palavra))
-  );
+  const jaEsta = palavras(noGrupo).every(palavra => doPainel.includes(palavra));
   return noGrupo && !jaEsta ? noGrupo : '';
 };
 
@@ -74,6 +71,8 @@ export const prepararPessoas = (lista, repetido) => {
         id,
         nome,
         salvoComo: noGrupoOutro ? doPainel : '',
+        // Mesmo quando não aparece, o nome da conversa acha a pessoa: "Maria Souza" em "Maria de Souza".
+        noGrupo: noGrupo || '',
         telefone,
         digitos,
         limpo,
@@ -125,7 +124,7 @@ export const filtrarPessoas = (pessoas, busca) => {
   const digitos = telefoneProcurado(busca);
   return pessoas
     .map(pessoa => {
-      const nomes = [pessoa.nome, pessoa.salvoComo]
+      const nomes = [pessoa.nome, pessoa.salvoComo, pessoa.noGrupo]
         .filter(Boolean)
         .map(semAcento)
         .filter(nome => nome.includes(procurado));
