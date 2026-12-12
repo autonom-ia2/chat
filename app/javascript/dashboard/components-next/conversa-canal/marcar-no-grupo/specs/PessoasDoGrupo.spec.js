@@ -130,7 +130,9 @@ describe('PessoasDoGrupo', () => {
 
   it('grupo sem ninguém para mostrar: explica por quê e oferece continuar', () => {
     abrir({ pessoas: [] });
-    expect(lista().textContent).toContain('Ainda não há nomes neste grupo.');
+    expect(lista().textContent).toContain(
+      'Ainda não dá para marcar ninguém aqui.'
+    );
     expect(lista().textContent).not.toContain('Ninguém com esse nome');
     expect(lista().textContent).toContain('Continuar escrevendo');
   });
@@ -138,7 +140,7 @@ describe('PessoasDoGrupo', () => {
   it('ninguém com esse nome: oferece continuar, e um espaço já segue a frase', async () => {
     abrir();
     await buscar('zeca');
-    expect(lista().textContent).toContain('Ninguém com esse nome no grupo.');
+    expect(lista().textContent).toContain('Ninguém com esse nome na lista.');
     expect(lista().textContent).toContain('Continuar escrevendo');
     expect(tela.emitted('close')).toBeUndefined();
 

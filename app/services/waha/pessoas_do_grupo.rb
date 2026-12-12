@@ -9,7 +9,8 @@
 # O nome guardado (painel ou agenda) pode ser velho ou errado (#3743). Quando o que a conversa mostra (o da mensagem) é
 # outro, é ele que vale em `name`, na lista e na marcação que chega (Waha::MarcacaoRecebida), e o guardado vai em
 # `salvo_como`. Não é outro quando cada palavra dele, sem acento nem maiúscula, já está no guardado ("Bia Souza" em
-# "Bia Souza Loja"). O da mensagem que não virou `name` vai em `nome_no_grupo`, só para a busca da tela achar a pessoa.
+# "Bia Souza Loja"). Sem nome guardado, o da conversa também vence o do perfil. O nome que não virou `name` (o da
+# mensagem, ou o do perfil) vai em `nome_no_grupo`, só para a busca da tela achar a pessoa. O do perfil nunca é `salvo_como`.
 #
 # `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
 # para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
@@ -108,8 +109,9 @@ class Waha::PessoasDoGrupo
 
   # { name:, salvo_como:, nome_no_grupo: }, como diz o comentário do topo.
   def escolher(nome, guardado, na_conversa)
-    return { name: na_conversa, salvo_como: guardado } if guardado && na_conversa && !contido?(na_conversa, guardado)
     return { name: nome } if na_conversa.nil? || na_conversa.casecmp?(nome.to_s)
+    return { name: na_conversa, nome_no_grupo: nome } unless guardado
+    return { name: na_conversa, salvo_como: guardado } unless contido?(na_conversa, guardado)
 
     { name: nome, nome_no_grupo: na_conversa }
   end
@@ -118,9 +120,12 @@ class Waha::PessoasDoGrupo
     palavras(nome).all? { |palavra| palavras(guardado).include?(palavra) }
   end
 
-  # Como o semAcento da tela: sem os sinais que o NFD separa da letra, em minúsculas.
+  # Como o semAcento da tela (sem os sinais que o NFD separa da letra, em minúsculas), e só com letras e números:
+  # "Ana 🌸" e "Bia (loja)" têm as palavras de "Ana" e "Bia".
   def palavras(nome)
-    nome.unicode_normalize(:nfd).delete("\u0300-\u036f").downcase.split
+    nome.unicode_normalize(:nfd).delete("\u0300-\u036f").downcase.split.filter_map do |palavra|
+      palavra.each_char.select { |letra| Waha::MarcacaoNoGrupo.letra_ou_numero?(letra) }.join.presence
+    end
   end
 
   def a_caixa(participante)

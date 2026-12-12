@@ -86,14 +86,15 @@ describe Waha::PessoasDoGrupo do
       expect(nomes).to eq(['Fabi Nova', 'Gil'])
     end
 
-    it 'o painel e a agenda valem antes da mensagem' do
+    it 'o painel e a agenda guardam o nome, mas vale o que a conversa mostra, com o guardado em salvo_como' do
       create(:contact, account: account, name: 'Ana do painel', phone_number: '+5511900000001')
       falou('Ana da mensagem (100000000000001@lid)')
       falou('Bruno da mensagem (100000000000002@lid)')
       no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002')],
                [{ 'id' => '5511900000002@c.us', 'name' => 'Bruno da agenda' }])
 
-      expect(nomes).to eq(['Ana do painel', 'Bruno da agenda'])
+      expect(lista.map { |pessoa| pessoa.values_at(:name, :salvo_como) })
+        .to eq([['Ana da mensagem', 'Ana do painel'], ['Bruno da mensagem', 'Bruno da agenda']])
     end
 
     it 'quando o painel tem outro nome, vale o da conversa, e o do painel vai em salvo_como' do
@@ -115,11 +116,11 @@ describe Waha::PessoasDoGrupo do
                           ])
     end
 
-    it 'sem nome guardado, o perfil não vira salvo_como: o nome da conversa vai só para a busca' do
+    it 'sem nome guardado, vale o da conversa, e o do perfil não vira salvo_como: vai só para a busca' do
       falou('Juliana Prado (100000000000001@lid)')
       no_motor([pelo_lid(1)], [{ 'id' => '100000000000001@lid', 'pushname' => 'Ju' }])
 
-      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ju', phone_number: nil, nome_no_grupo: 'Juliana Prado' }])
+      expect(lista).to eq([{ id: '100000000000001@lid', name: 'Juliana Prado', phone_number: nil, nome_no_grupo: 'Ju' }])
     end
 
     it 'o nome da agenda também é guardado: vale o da conversa quando é outro' do
@@ -130,13 +131,13 @@ describe Waha::PessoasDoGrupo do
                              salvo_como: 'Ju da loja' }])
     end
 
-    it 'o da conversa que já está no guardado, palavra por palavra e sem acento, fica só para a busca' do
+    it 'o da conversa que já está no guardado, palavra por palavra, sem acento nem pontuação, fica só para a busca' do
       create(:contact, account: account, name: 'Maria de Souza', phone_number: '+5511900000001')
       create(:contact, account: account, name: 'Anabela Costa', phone_number: '+5511900000002')
       create(:contact, account: account, name: 'Críscian Lima', phone_number: '+5511900000003')
       falou('Maria Souza (100000000000001@lid)')
       falou('Ana (100000000000002@lid)')
-      falou('CRISCIAN (100000000000003@lid)')
+      falou('CRISCIAN! (100000000000003@lid)')
       no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003')])
 
       expect(lista).to eq([
@@ -144,7 +145,7 @@ describe Waha::PessoasDoGrupo do
                               nome_no_grupo: 'Maria Souza' },
                             { id: '100000000000002@lid', name: 'Ana', phone_number: '+5511900000002', salvo_como: 'Anabela Costa' },
                             { id: '100000000000003@lid', name: 'Críscian Lima', phone_number: '+5511900000003',
-                              nome_no_grupo: 'CRISCIAN' }
+                              nome_no_grupo: 'CRISCIAN!' }
                           ])
     end
 
