@@ -336,6 +336,11 @@ const modoMarcado = computed(() => {
 const livres = computed(() =>
   opcoes.value.filter(opcao => !opcao.textoDaRecusa)
 );
+const escolherAgente = valor => {
+  escolhendoAgente.value = false;
+  listaAberta.value = false;
+  escolher(valor);
+};
 const escolherModo = modo => {
   if (!podeTrocar.value) return;
   if (modo === EQUIPE) {
@@ -348,15 +353,16 @@ const escolherModo = modo => {
     livres.value.find(opcao => opcao.chave === ultimoAgente.value) ||
     (livres.value.length === 1 ? livres.value[0] : null);
   if (alvo) {
-    escolher(alvo.chave);
+    escolherAgente(alvo.chave);
     return;
   }
   escolhendoAgente.value = true;
 };
-const escolherAgente = valor => {
+// "Só a equipe" já marcado não dispara change: tocar nele de novo desiste de escolher o agente.
+const desistirDoAgente = modo => {
+  if (modo !== EQUIPE || modoMarcado.value !== EQUIPE) return;
   escolhendoAgente.value = false;
   listaAberta.value = false;
-  escolher(valor);
 };
 const agenteDaTela = computed(() => {
   const valor =
@@ -499,6 +505,7 @@ const soUmAgente = computed(
             :aria-labelledby="`${idBase}-${modo.chave}-titulo`"
             :aria-describedby="`${idBase}-${modo.chave}-texto`"
             @change="escolherModo(modo.chave)"
+            @click="desistirDoAgente(modo.chave)"
           />
           <span
             class="grid rounded-xl shrink-0 size-11 place-items-center"

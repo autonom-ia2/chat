@@ -318,6 +318,46 @@ describe('Quem atende (canal conectado)', () => {
       ).toBe(true);
     });
 
+    it('depois da recusa: tocar no agente de IA escolhe o livre e tira o "falta escolher"', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
+      QuemAtendeAPI.trocar
+        .mockRejectedValueOnce({
+          response: { status: 422, data: { code: 'agente_parado' } },
+        })
+        .mockResolvedValueOnce(leitura([BIA], [LEO]));
+      const wrapper = await montar();
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      await modo(wrapper, 'ia').trigger('change');
+      await esperarPausa();
+      expect(QuemAtendeAPI.trocar).toHaveBeenLastCalledWith(42, {
+        tipo: 'plataforma',
+        id: 9,
+      });
+      expect(modo(wrapper, 'ia').element.checked).toBe(true);
+      expect(wrapper.find('[data-modo="ia"]').text()).not.toContain(
+        'Falta escolher qual agente.'
+      );
+    });
+
+    it('falta escolher qual agente: tocar em "Só a equipe" de novo desiste', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
+      const wrapper = await montar();
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      expect(wrapper.find('[data-agente]').element.style.display).toBe('');
+      // Clique de verdade no rádio já marcado: não há change.
+      await modo(wrapper, 'equipe').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-agente]').element.style.display).toBe('none');
+      expect(wrapper.find('[data-modo="ia"]').text()).not.toContain(
+        'Falta escolher qual agente.'
+      );
+      expect(QuemAtendeAPI.trocar).not.toHaveBeenCalled();
+    });
+
     it('recusa guardada sai quando chega uma leitura nova do servidor', async () => {
       QuemAtendeAPI.trocar
         .mockRejectedValueOnce({
