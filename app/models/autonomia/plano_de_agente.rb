@@ -6,6 +6,11 @@
 # - `gratis_desde`: quando os dias grátis começaram (a criação do primeiro agente daquele tipo na conta). Nulo enquanto
 #   o agente não existe; gravado uma vez, não muda (recontratar não reinicia a contagem);
 # - a liberação sem cobrança (`liberado` e `liberado_em`): conta liberada nunca pausa;
+#
+# A ÚNICA EXCEÇÃO à regra de que o gravado não muda (decisão do Rodrigo de 12/12, "Só enquanto zerado"): o plano com
+# preço 0 segue a instalação. Quando a instalação sai do 0, `PlanosDeAgente::SaidaDoZero` grava nele, com `update_all`
+# (sem passar por `gravados_nao_mudam`), o preço e os dias da instalação daquele momento e `gratis_desde` = agora.
+# Só esse serviço pode, e só em plano com preço 0. Depois disso o plano volta a ser imutável.
 # - `origem`: de onde a linha veio.
 #
 # O aceite da cobrança e a parada (PR 2) ficam num registro à parte, só de inserção, que aponta para esta linha: aqui
@@ -39,6 +44,18 @@ class Autonomia::PlanoDeAgente < ApplicationRecord
 
   def self.de(account, agente)
     find_by(account_id: account.id, agente: agente.to_s)
+  end
+
+  # O plano saiu do preço 0 (#3719, "Só enquanto zerado")? INVARIANTE: `gratis_desde` só passa do dia do início (o
+  # primeiro contratado do modelo na conta, `Contratados::Gratis.inicio`) pela `PlanosDeAgente::SaidaDoZero`. Todo
+  # outro caminho (legado, contratação, liberação do super admin, o SQL das contas atuais) grava o próprio início. O
+  # spec de guarda (`plano_de_agente_spec.rb`) quebra se um caminho novo gravar `gratis_desde`; se ele precisar de outra
+  # data, troque esta conta por um campo explícito (`saiu_do_zero_em`). A comparação é pelo dia no fuso da conta, como
+  # a contagem, nunca pelo horário. Nenhum outro lugar refaz esta conta.
+  def saiu_do_zero?(inicio, fuso)
+    return false if gratis_desde.nil? || inicio.nil?
+
+    gratis_desde.in_time_zone(fuso).to_date > inicio.in_time_zone(fuso).to_date
   end
 
   private

@@ -15,6 +15,8 @@
 #  index_installation_configs_on_name_and_created_at  (name,created_at) UNIQUE
 #
 class InstallationConfig < ApplicationRecord
+  include Autonomia::PrecosDosAgentesNaConfig
+
   CAPTAIN_LLM_CONFIG_KEYS = %w[
     CAPTAIN_OPEN_AI_API_KEY
     CAPTAIN_OPEN_AI_ENDPOINT

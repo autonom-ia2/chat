@@ -112,7 +112,10 @@ const avisos = computed(() => {
       acao: irParaConexao,
     });
   }
-  if (estado.value !== 'sem_produto' && problemas.value.includes('sem_produto')) {
+  if (
+    estado.value !== 'sem_produto' &&
+    problemas.value.includes('sem_produto')
+  ) {
     lista.push({
       chave: 'sem-produto',
       tom: 'ambar',

@@ -119,6 +119,41 @@ describe('planoDoContratado (#3270)', () => {
     expect(linhaDoPreco(t, null, 'pt_BR')).toBe('');
   });
 
+  // #3719: "Zero = sem cobrança". O servidor manda a conta de preço 0 como liberada; a tela nunca mostra "R$ 0,00".
+  it('price line for an unlocked account: no price, no free days; price 0 says "for now"', () => {
+    const liberado = { situacao: 'liberado', dias_restantes: null };
+
+    expect(
+      linhaDoPreco(
+        t,
+        plano({ ...liberado, liberado_por: 'liberacao' }),
+        'pt_BR'
+      )
+    ).toBe('Sem cobrança para você');
+    expect(
+      linhaDoPreco(
+        t,
+        plano({
+          ...liberado,
+          preco_mensal_centavos: 0,
+          liberado_por: 'preco_zero',
+        }),
+        'pt_BR'
+      )
+    ).toBe('Sem cobrança por enquanto. Só cobra com o seu OK.');
+  });
+
+  it('an unlocked account at price 0 has no banner, so "R$ 0,00" never shows', () => {
+    const zero = plano({
+      situacao: 'liberado',
+      dias_restantes: null,
+      preco_mensal_centavos: 0,
+    });
+
+    expect(mostraFaixa(zero)).toBe(false);
+    expect(faixaDoPlano(t, zero, 'pt_BR', { admin: true })).toBeNull();
+  });
+
   it('banner during the free period: days left and the OK with the price after', () => {
     const faixa = faixaDoPlano(t, plano({ dias_restantes: 3 }), 'pt_BR', {
       nome: 'Bia',
@@ -132,6 +167,65 @@ describe('planoDoContratado (#3270)', () => {
       'Para Bia continuar depois, toque em OK: R$ 197,00 por mês na fatura da Hub2You.'
     );
     expect(faixa.acao).toBe('aceitar');
+  });
+
+  // #3719: o plano acabou de sair do preço 0. A faixa diz por que a cobrança começou.
+  it('banner after the price left 0: says the agent now has a price, with the OK', () => {
+    const saiu = plano({
+      dias_restantes: 3,
+      preco_mensal_centavos: 29700,
+      saiu_do_zero: true,
+    });
+    const faixa = faixaDoPlano(t, saiu, 'pt_BR', { nome: 'Bia', admin: true });
+
+    expect(faixa.situacao).toBe('saiu');
+    expect(faixa.papel).toBe('status');
+    expect(faixa.titulo).toBe('Bia agora tem preço: faltam 3 dias grátis');
+    expect(semNbsp(faixa.texto)).toBe(
+      'Para Bia continuar depois, toque em OK: R$ 297,00 por mês na fatura da Hub2You.'
+    );
+    expect(faixa.acao).toBe('aceitar');
+
+    const soVe = faixaDoPlano(t, saiu, 'pt_BR', {
+      nome: 'Bia',
+      quemResolve: ['Ana Souza'],
+    });
+    expect(soVe.acao).toBeNull();
+    expect(semNbsp(soVe.texto)).toBe(
+      'Para Bia continuar depois, quem administra a conta precisa tocar em OK: R$ 297,00 por mês na fatura da Hub2You.'
+    );
+    expect(soVe.recado).toBe(
+      'Oi! Bia agora tem preço e faltam 3 dias grátis. Para Bia continuar, é só tocar em "OK, quero continuar" na página de Bia, em Agentes.'
+    );
+  });
+
+  it('after the price left 0 with 0 free days: the last-day alert says why in the title', () => {
+    const saiu = plano({ dias_restantes: 0, saiu_do_zero: true });
+    const ultimo = faixaDoPlano(t, saiu, 'pt_BR', { nome: 'Bia', admin: true });
+    expect(ultimo.situacao).toBe('ultimo_dia');
+    expect(ultimo.papel).toBe('alert');
+    expect(ultimo.titulo).toBe(
+      'Bia agora tem preço: hoje é o último dia grátis'
+    );
+    expect(semNbsp(ultimo.texto)).toBe(
+      'À meia-noite Bia pausa, e quem chamar fica com a sua equipe. Para continuar: R$ 197,00 por mês na fatura da Hub2You.'
+    );
+
+    const soVe = faixaDoPlano(t, saiu, 'pt_BR', {
+      nome: 'Bia',
+      quemResolve: ['Ana Souza'],
+    });
+    expect(soVe.recado).toBe(
+      'Oi! Bia agora tem preço e hoje é o último dia grátis. Para Bia continuar, é só tocar em "OK, quero continuar" na página de Bia, em Agentes.'
+    );
+
+    const umDia = faixaDoPlano(
+      t,
+      plano({ dias_restantes: 1, saiu_do_zero: true }),
+      'pt_BR',
+      { nome: 'Bia' }
+    );
+    expect(umDia.titulo).toBe('Bia agora tem preço: falta 1 dia grátis');
   });
 
   it('banner with one free day left says one day', () => {

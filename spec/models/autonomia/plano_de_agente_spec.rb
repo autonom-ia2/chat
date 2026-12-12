@@ -45,4 +45,87 @@ RSpec.describe Autonomia::PlanoDeAgente do
     gravado.update!(liberado: false)
     expect(gravado.liberado_em).to be_nil
   end
+
+  # #3719, "Só enquanto zerado": a faixa explica a saída do 0 sem campo novo, porque `gratis_desde` só passa do dia do
+  # início pela SaidaDoZero. Estes exemplos guardam esse invariante.
+  describe '#saiu_do_zero?' do
+    let(:sao_paulo) { ActiveSupport::TimeZone['America/Sao_Paulo'] }
+    let(:inicio) { sao_paulo.local(2026, 11, 2, 7) }
+
+    it 'compara pelo dia no fuso da conta, nunca pelo horário' do
+      expect(plano(gratis_desde: inicio).saiu_do_zero?(inicio, sao_paulo)).to be(false)
+      expect(plano(agente: 'seguro_viagem_universal', gratis_desde: sao_paulo.local(2026, 11, 2, 23, 59)).saiu_do_zero?(inicio, sao_paulo))
+        .to be(false)
+    end
+
+    it 'no dia seguinte ao início, saiu do zero; 23:30 em São Paulo já é o dia seguinte em UTC, e não conta' do
+      depois = plano(gratis_desde: sao_paulo.local(2026, 11, 3, 0, 0))
+      expect(depois.saiu_do_zero?(inicio, sao_paulo)).to be(true)
+      expect(depois.saiu_do_zero?(inicio, ActiveSupport::TimeZone['UTC'])).to be(true)
+
+      tarde = plano(agente: 'seguro_viagem_universal', gratis_desde: sao_paulo.local(2026, 11, 2, 23, 30))
+      expect(tarde.saiu_do_zero?(inicio, sao_paulo)).to be(false)
+    end
+
+    it 'sem começo ou sem início: não saiu' do
+      expect(plano(gratis_desde: nil).saiu_do_zero?(inicio, sao_paulo)).to be(false)
+      expect(plano(agente: 'seguro_viagem_universal', gratis_desde: inicio).saiu_do_zero?(nil, sao_paulo)).to be(false)
+    end
+
+    # GUARDA DO INVARIANTE: só estes arquivos falam de `gratis_desde`. Um caminho novo que grave a data quebra aqui. Se
+    # ele precisar gravar outra data que não o início, troque `saiu_do_zero?` por um campo explícito (`saiu_do_zero_em`).
+    it 'guarda: nenhum caminho novo fala de gratis_desde sem passar por esta revisão' do
+      conhecidos = %w[
+        app/models/autonomia/plano_de_agente.rb
+        app/models/concerns/autonomia/contratados_liberados.rb
+        app/services/autonomia/agents/contratados/contratar.rb
+        app/services/autonomia/agents/contratados/gratis.rb
+        app/services/autonomia/planos_de_agente.rb
+        app/services/autonomia/planos_de_agente/cobranca.rb
+        app/services/autonomia/planos_de_agente/contas_atuais.rb
+        app/services/autonomia/planos_de_agente/saida_do_zero.rb
+      ]
+      falam = Dir.glob(Rails.root.join('{app,lib,enterprise}/**/*.{rb,rake}'))
+                 .select { |arquivo| File.read(arquivo).include?('gratis_desde') }
+                 .map { |arquivo| Pathname(arquivo).relative_path_from(Rails.root).to_s }
+
+      expect(falam).to match_array(conhecidos)
+    end
+
+    describe 'guarda: os caminhos de hoje gravam o próprio início' do
+      let(:conta) { create(:account) }
+      let(:chave) { 'seguro_viagem_universal' }
+      let(:gratis) { Autonomia::Agents::Contratados::Gratis }
+
+      def contratar(quando)
+        agente = Autonomia::Agents::Agent.create!(account: conta, name: 'Bia', agent_type: 'sdr', instruction: 'retrato',
+                                                  config: { 'contratado' => { 'modelo' => chave } })
+        agente.update_columns(created_at: quando) # rubocop:disable Rails/SkipsModelValidations
+      end
+
+      def saiu?
+        described_class.de(conta, chave).saiu_do_zero?(gratis.inicio(conta, chave), gratis.fuso_da_conta(conta))
+      end
+
+      it 'legado (a tarefa das contas atuais; o SQL das contas atuais grava o mesmo, conferido linha a linha)' do
+        contratar(20.days.ago)
+        Autonomia::PlanosDeAgente::ContasAtuais.new.aplicar!
+
+        expect(saiu?).to be(false)
+      end
+
+      it 'liberação do super admin, antes e depois de contratar' do
+        conta.update!(contratados_liberados: ['', chave])
+        expect(described_class.de(conta, chave).gratis_desde).to be_nil
+
+        contratar(3.days.ago)
+        Autonomia::PlanosDeAgente.comecar!(account: conta, agente: chave, origem: 'contratacao', gratis_desde: gratis.inicio(conta, chave))
+        expect(saiu?).to be(false)
+
+        conta.update!(contratados_liberados: [''])
+        conta.update!(contratados_liberados: ['', chave])
+        expect(saiu?).to be(false)
+      end
+    end
+  end
 end

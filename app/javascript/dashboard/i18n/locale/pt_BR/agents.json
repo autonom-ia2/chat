@@ -4614,6 +4614,8 @@
       "PLANO": {
         "PRECO_COM_GRATIS": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
         "PRECO_SEM_GRATIS": "{preco} por mês. Os dias grátis já foram usados.",
+        "PRECO_LIBERADO": "Sem cobrança para você",
+        "PRECO_POR_ENQUANTO": "Sem cobrança por enquanto. Só cobra com o seu OK.",
         "PRECO_FALHOU": "Não consegui mostrar o preço agora. Tente de novo em instantes.",
         "PRECO_CARREGANDO": "Carregando o preço",
         "FAIXA_GRATIS": "Falta 1 dia grátis. Depois, {preco} por mês na fatura da Hub2You. | Faltam {dias} dias grátis. Depois, {preco} por mês na fatura da Hub2You.",
@@ -4640,6 +4642,9 @@
           "SO_VE": "Quem administra a conta é {quem}. Mande este recado: | Quem administra a conta é {quem}. Mande este recado:",
           "SO_VE_SEM_NOME": "Mande este recado para quem administra a conta:",
           "RECADO_GRATIS": "Oi! Hoje é o último dia grátis de {nome}. Para {nome} continuar, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes. | Oi! Falta 1 dia grátis de {nome}. Para {nome} continuar depois, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes. | Oi! Faltam {dias} dias grátis de {nome}. Para {nome} continuar depois, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes.",
+          "SAIU_TITULO": "{nome} agora tem preço: falta 1 dia grátis | {nome} agora tem preço: faltam {dias} dias grátis",
+          "SAIU_ULTIMO_TITULO": "{nome} agora tem preço: hoje é o último dia grátis",
+          "RECADO_SAIU": "Oi! {nome} agora tem preço e hoje é o último dia grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes. | Oi! {nome} agora tem preço e falta 1 dia grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes. | Oi! {nome} agora tem preço e faltam {dias} dias grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes.",
           "RECADO_ULTIMO": "Oi! Hoje é o último dia grátis de {nome}. Para {nome} continuar, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes.",
           "RECADO_PAUSADO": "Oi! {nome} está em pausa. Para {nome} voltar a atender, é só tocar em \"OK, quero continuar\" na página de {nome}, em Agentes.",
           "RECADO_PAROU": "Oi! A cobrança de {nome} foi parada, e {nome} pausa depois de {ate}. Para {nome} continuar, é só tocar em \"Continuar com {nome}\" na página de {nome}, em Agentes.",

@@ -62,8 +62,8 @@ RSpec.describe Autonomia::PrecosDosAgentes do
     expect(described_class.de('agente_de_cotacao').moeda).to eq('BRL')
   end
 
-  it 'valor torto cai no padrão: preço zero, negativo ou com centavos quebrados, dias negativos, oferta em texto' do
-    configurar('agente_de_cotacao' => { 'preco_mensal_centavos' => 0, 'dias_gratis' => -1, 'oferta_ligada' => 'sim' },
+  it 'valor torto cai no padrão: preço negativo ou com centavos quebrados, dias negativos, oferta em texto' do
+    configurar('agente_de_cotacao' => { 'preco_mensal_centavos' => -1, 'dias_gratis' => -1, 'oferta_ligada' => 'sim' },
                'seguro_viagem_universal' => { 'preco_mensal_centavos' => 197.5 },
                'seguro_auto_justos' => 'R$ 100')
 
@@ -71,6 +71,21 @@ RSpec.describe Autonomia::PrecosDosAgentes do
                                                                        oferta_ligada?: false)
     expect(described_class.de('seguro_viagem_universal').preco_mensal_centavos).to eq(19_700)
     expect(described_class.de('seguro_auto_justos').preco_mensal_centavos).to eq(19_700)
+  end
+
+  it 'preço zero é válido: "Zero = sem cobrança" (no número e no texto)' do
+    configurar('agente_de_cotacao' => { 'preco_mensal_centavos' => 0 }, 'seguro_auto_justos' => { 'preco_mensal_centavos' => '0' })
+
+    expect(described_class.de('agente_de_cotacao').preco_mensal_centavos).to eq(0)
+    expect(described_class.de('seguro_auto_justos').preco_mensal_centavos).to eq(0)
+  end
+
+  it 'preço alto é lido inteiro, sem arredondar nem cair no padrão (R$ 1.000.000,00)' do
+    configurar('agente_de_cotacao' => { 'preco_mensal_centavos' => 100_000_000 },
+               'seguro_viagem_universal' => { 'preco_mensal_centavos' => '100000000' })
+
+    expect(described_class.de('agente_de_cotacao').preco_mensal_centavos).to eq(100_000_000)
+    expect(described_class.de('seguro_viagem_universal').preco_mensal_centavos).to eq(100_000_000)
   end
 
   it 'zero dias grátis é um valor válido' do
