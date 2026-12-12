@@ -14,6 +14,25 @@ Quando o envio tira o preço de algum agente do 0, a página não grava de prime
 
 Se o Redis estiver fora na hora de salvar, os preços ficam gravados, mas o cache não é limpo. A página avisa: quando o Redis voltar, salve de novo.
 
+## Quem paga no mês: a página "Cobrança do mês"
+
+No super admin, em Configurações, a página **Cobrança do mês** (`/super_admin/cobranca_do_mes?mes=2026-12`) mostra uma linha por conta e agente com aceite que vale no mês, lida do registro de aceites até o fim do mês (horário de Brasília):
+
+- **Pagando:** aceitou e cobra a partir de um dia até o fim do mês (mês cheio a partir desse dia).
+- **Parada, mês já pago:** parou pagando e atende até um dia deste mês ou depois.
+- **Nos dias grátis com aceite:** aceitou e só começa a pagar depois do fim do mês. É o que entra no mês seguinte.
+
+Ficam de fora a conta liberada, o preço 0, quem parou nos dias grátis e quem já estava em pausa o mês inteiro. Os totais vêm por agente. "Baixar CSV" traz as mesmas linhas, com `;` entre colunas, vírgula nos centavos e acentos que o Excel abre.
+
+## O plano de uma conta: a aba "Agentes cobrados"
+
+Na página da conta, a aba **Agentes cobrados** mostra o plano de cada agente: preço, dias grátis, grátis desde, liberação, origem, a situação de hoje e o histórico de aceites. O preço gravado não muda por ela. As ações:
+
+- **Começar plano a R$ X:** grava o plano com o preço que vale pela regra de hoje. A conta que nunca contratou pega o da instalação; a que já usava, o padrão.
+- **Liberar sem cobrança / Tirar a liberação:** o mesmo caminho do campo da conta (marca e plano juntos). Liberar uma conta pausada traz o agente de volta na hora. Tirar a liberação pode pausar na hora, se os dias grátis já acabaram sem aceite.
+- **Parar a cobrança:** a mesma janela que o administrador da conta vê. A linha do registro grava "Super admin: nome · e-mail", e o cliente vê esse nome no histórico dele.
+- O Agente de Cotação fica só para leitura até a cobrança dele chegar com a oferta.
+
 ## Quando usar o SQL abaixo
 
 Em dois casos:
