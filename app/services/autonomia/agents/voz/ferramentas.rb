@@ -61,6 +61,8 @@ class Autonomia::Agents::Voz::Ferramentas
     @call = call
     @escritos = {}
     @trava = Mutex.new # na ligação, as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo (#3642 A1)
+    # #3759: o que a ferramenta do dono marcou para sair por escrito (o PDF da cotação, o mapa) sai logo depois dela.
+    @cartoes = Autonomia::Agents::Voz::CartoesNaLigacao.new(call: call, agent: agent)
   end
 
   # A Realtime não aceita `strict`: só o nome, a descrição e os parâmetros de cada uma.
@@ -83,7 +85,7 @@ class Autonomia::Agents::Voz::Ferramentas
     when ESCREVER then [@trava.synchronize { mandar_por_escrito(argumentos, call_id) }, nil]
     when CHAMAR then [chamar_alguem(argumentos), nil]
     when BASE then [consultar_base(argumentos), nil]
-    else [do_dono_executar(nome, argumentos, call_id), nil]
+    else [@cartoes.depois_da_ferramenta(do_dono_executar(nome, argumentos, call_id), delivery, agent_inbox&.agent_bot_id), nil]
     end
   end
 
@@ -166,9 +168,7 @@ class Autonomia::Agents::Voz::Ferramentas
     Rails.logger.info("[voz] mandou por escrito conv=#{@conversation.id} chars=#{texto.length}")
   end
 
-  def ja_mandado?(texto, call_id)
-    @escritos.key?(call_id.to_s) || @escritos.key?(texto.squish.downcase)
-  end
+  def ja_mandado?(texto, call_id) = @escritos.key?(call_id.to_s) || @escritos.key?(texto.squish.downcase)
 
   def postar_escrito(texto)
     robo = agent_inbox&.agent_bot_id

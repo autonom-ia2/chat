@@ -1,0 +1,129 @@
+# O QUE A FERRAMENTA MARCOU PARA SAIR POR ESCRITO, NA LIGAÇÃO (#3759). No texto, a ferramenta não posta nada: marca o
+# cartão no turno (`Delivery#marcar_cartao` e `trocar_cartao`: o PDF da cotação, o voucher, o mapa, o contato), e quem o
+# posta é a resposta escrita, depois dela (`Operate::CartoesDoTurno`, `Operate::CartoesAntesDaFala`). Na ligação não há
+# resposta escrita: o cartão ficava no turno e nunca saía, e a agente dizia "te mandei o comparativo no seu WhatsApp"
+# (a ligação de teste de 12/12/2026). Aqui ele sai logo depois da ferramenta que o marcou, com a marca da ligação
+# (`Ferramentas::MARCA_DO_ENVIO`): a Ponte acompanha a entrega (`EntregaNaLigacao`: ✓✓, "não saiu") e o turno de depois
+# sabe que ele já foi (`DepoisDaLigacao#mandada_na_ligacao?`).
+#
+# A SAÍDA DA FERRAMENTA DIZ O QUE SAIU (`na_saida`): ganha `enviado_na_ligacao` ou `nao_enviado`, com o que a agente
+# pode dizer, e perde o `pdf_vai_junto`, que no texto quer dizer "sai junto com a sua resposta". A agente só diz que
+# mandou o que saiu. O PDF que virou nota privada (há responsável na conversa) não chegou ao cliente: conta como não
+# enviado.
+#
+# Uma vez só por cartão: o token do turno da ligação (o formato do texto, `CartoesDoTurno.token`), conferido em memória e
+# na conversa, sob o lock dela. As guardas de cada entrega são as do texto (a conta ligada, a cotação que ainda existe,
+# a flag do mapa e do contato), sem as da âncora, que a ligação não tem. Erro ao postar não derruba a ferramenta: vira
+# `nao_enviado`, com log de ids e a classe.
+class Autonomia::Agents::Voz::CartoesNaLigacao
+  CartoesDoTurno = Autonomia::Agents::Operate::CartoesDoTurno
+  NATIVO = CartoesDoTurno::NATIVO
+  VOUCHER = CartoesDoTurno::VOUCHER
+  COTACAO_AUTO = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
+  # As entregas de PDF que postam com `new(...).postar!` (o voucher baixa o PDF fora do lock, `voucher!`).
+  DE_PDF = [CartoesDoTurno::COMPARATIVO, COTACAO_AUTO].freeze
+  O_QUE = { CartoesDoTurno::COMPARATIVO::TIPO_DO_CARTAO => 'o comparativo dos planos em PDF',
+            VOUCHER::TIPO_DO_CARTAO => 'o voucher do seguro em PDF', COTACAO_AUTO::TIPO_DO_CARTAO => 'a cotação em PDF',
+            'location' => 'a localização', 'contact' => 'o contato' }.freeze
+
+  ENVIADO = 'Acabou de sair no WhatsApp do cliente, nesta conversa: %<o_que>s. Pode dizer, numa frase, que mandou ' \
+            'por lá, sem pedir para ele abrir agora.'.freeze
+  NAO_ENVIADO = 'Não saiu para o cliente: %<o_que>s. Não diga que mandou. Fale o principal na ligação; se ele precisar ' \
+                'ter isso na mão, diga que chega por aqui logo depois da ligação e, ao encerrar, ponha no combinado que ' \
+                'precisa ir por escrito, marcando que depende da equipe.'.freeze
+
+  # A saída da ferramenta com o que saiu e o que não saiu (`postar`). Sem cartão novo, a saída como veio.
+  def self.na_saida(saida, resultado)
+    extra = { 'enviado_na_ligacao' => resultado[:enviados], 'nao_enviado' => resultado[:nao_enviados] }
+            .select { |_chave, cartoes| cartoes.any? }
+            .to_h { |chave, cartoes| [chave, format(chave == 'nao_enviado' ? NAO_ENVIADO : ENVIADO, o_que: cartoes.join(', '))] }
+    return saida if extra.empty?
+
+    dados = JSON.parse(saida.to_s)
+    dados.is_a?(Hash) ? JSON.generate(dados.except('pdf_vai_junto').merge(extra)) : "#{saida}\n#{extra.values.join(' ')}"
+  rescue JSON::ParserError
+    "#{saida}\n#{extra.values.join(' ')}"
+  end
+
+  # `call`: nil fora de uma ligação (nada sai por aqui).
+  def initialize(call:, agent:)
+    @call = call
+    @agent = agent
+    @conversation = call&.conversation
+    @tratados = {}
+    @trava = Mutex.new # as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo
+  end
+
+  # A saída da ferramenta, depois de postar o que ela marcou no turno da ligação (`Voz::Ferramentas#executar`).
+  def depois_da_ferramenta(saida, delivery, sender_id)
+    return saida if @call.nil?
+
+    self.class.na_saida(saida, @trava.synchronize { postar(delivery, sender_id) })
+  end
+
+  # Posta os cartões do turno que ainda não saíram nesta ligação.
+  # -> { enviados: [o que saiu], nao_enviados: [o que não saiu] }
+  def postar(delivery, sender_id)
+    resultado = { enviados: [], nao_enviados: [] }
+    delivery.cartoes.each do |cartao|
+      cartao = cartao.merge('token' => CartoesDoTurno.token(delivery.turno, cartao))
+      next if @tratados.key?(cartao['token'])
+
+      @tratados[cartao['token']] = true
+      resultado[saiu?(cartao, sender_id) ? :enviados : :nao_enviados] << O_QUE.fetch(cartao['tipo'], 'o material')
+    end
+    resultado
+  end
+
+  private
+
+  def saiu?(cartao, sender_id)
+    return false if sender_id.nil?
+
+    atributos = { 'autonomia_agent_id' => @agent.id, CartoesDoTurno::TOKEN => cartao['token'],
+                  Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO => @call.id }
+    if VOUCHER.cartao?(cartao)
+      voucher!(cartao, sender_id, atributos)
+    else
+      @conversation.with_lock { criar!(cartao, sender_id, atributos) unless postada(cartao) }
+    end
+    postada(cartao).then { |mensagem| mensagem.present? && !mensagem.private? }
+  rescue StandardError => e
+    Rails.logger.warn("[voz] cartao_nao_enviado call=#{@call.id} conv=#{@conversation.id} tipo=#{cartao['tipo']} #{e.class.name}")
+    false
+  end
+
+  def criar!(cartao, sender_id, atributos)
+    entrega = DE_PDF.find { |classe| classe.cartao?(cartao) }
+    return pdf!(entrega, cartao, sender_id, atributos) if entrega
+    return if cartao['rich_message'].blank? || !NATIVO.ligado?(@conversation.account)
+
+    CartoesDoTurno.mensagem_com_formato!(@conversation, cartao, sender_id: sender_id, atributos: atributos)
+  end
+
+  def pdf!(entrega, cartao, sender_id, atributos)
+    return if impedido?(entrega, cartao)
+
+    entrega.new(conversation: @conversation, cotacao: entrega.cotacao_do(cartao, @conversation), sender_id: sender_id,
+                atributos: atributos).postar!
+  end
+
+  def impedido?(entrega, cartao)
+    return true unless Autonomia::Agents::Config.enabled?(@conversation.account)
+    return entrega.motivo_para_nao_postar(cartao, @conversation).present? if entrega.respond_to?(:motivo_para_nao_postar)
+
+    entrega.cotacao_do(cartao, @conversation).nil?
+  end
+
+  def voucher!(cartao, sender_id, atributos)
+    cotacao = VOUCHER.cotacao_do(cartao, @conversation)
+    return if cotacao.nil? || !Autonomia::Agents::Config.enabled?(@conversation.account)
+
+    VOUCHER.new(conversation: @conversation, cotacao: cotacao, sender_id: sender_id, atributos: atributos)
+           .postar_com_guarda { VOUCHER::POSTADO if postada(cartao) }
+  end
+
+  def postada(cartao)
+    Autonomia::Agents::Operate::CartoesAntesDaFala.mensagem(@conversation, cartao['token'])
+  end
+end
