@@ -180,7 +180,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   # Conta sem a flag ligacoes_no_painel: as rotas não existem para ela.
+  # #3759: o "Tentar de novo" do resumo vale também na conta que só tem a porta oficial (sem as ligações do painel WAHA).
   def exigir_a_flag
+    return if action_name == 'resumir' && Whatsapp::Ligacoes::PortaOficial.na_conta?(Current.account)
+
     head :not_found unless Current.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
   end
 

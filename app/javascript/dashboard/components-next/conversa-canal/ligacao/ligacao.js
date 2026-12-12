@@ -114,8 +114,14 @@ const daAgenteIaNaCloud = chamada => {
   };
 };
 
+// A agente conversou (duração > 0): atendida, mesmo que a Meta tenha encerrado com motivo de falha (`failed`).
+const conversouComAAgente = chamada =>
+  Boolean(chamada?.agenteIaNome) && chamada.durationSeconds > 0;
+
 export const resumoDaLigacaoDaCloud = (chamada, enviada) => {
-  const resultado = ENCERRADAS[chamada?.status];
+  const resultado = conversouComAAgente(chamada)
+    ? 'accepted'
+    : ENCERRADAS[chamada?.status];
   if (!resultado) return null;
   return {
     resultado,

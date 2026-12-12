@@ -89,6 +89,18 @@ describe('resumoDaLigacaoDaCloud com a agente de IA (#3759)', () => {
     });
   });
 
+  it('a agente conversou e a Meta encerrou com motivo de falha: continua atendida, com as falas', () => {
+    expect(
+      resumoDaLigacaoDaCloud({ ...DA_AGENTE, status: 'failed' }, false)
+    ).toMatchObject({ resultado: 'accepted', agenteIa: true });
+    expect(
+      resumoDaLigacaoDaCloud(
+        { ...DA_AGENTE, status: 'failed', durationSeconds: 0 },
+        false
+      )
+    ).toMatchObject({ resultado: 'missed' });
+  });
+
   it('sem a agente, nada muda', () => {
     expect(
       resumoDaLigacaoDaCloud({ status: 'completed' }, false)
