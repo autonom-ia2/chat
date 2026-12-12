@@ -5,41 +5,22 @@
 class EmailConexao::ServidorInformado
   class Recusado < StandardError; end
 
-  # Net::IMAP no IP conferido.
-  class Imap < Net::IMAP
-    def initialize(host, ip:, **)
-      @ip_conferido = ip
-      super(host, **)
-    end
-
-    private
-
-    def tcp_socket(_host, port) = super(@ip_conferido, port)
-  end
-
-  # Net::SMTP no IP conferido.
-  class Smtp < Net::SMTP
-    def initialize(address, port = nil, ip:, **)
-      @ip_conferido = ip
-      super(address, port, **)
-    end
-
-    private
-
-    def tcp_socket(_address, port) = super(@ip_conferido, port)
-  end
-
   def self.imap(host, **) = Imap.new(host.to_s.strip, ip: ip!(host), **)
 
   def self.smtp(host, port) = Smtp.new(host.to_s.strip, port, ip: ip!(host))
 
   # O nome que não resolve é servidor que não responde (SocketError, como antes); o que cai na rede interna é recusado.
   def self.ip!(host)
-    ips = Resolv.getaddresses(host.to_s.strip).map { |ip| IPAddr.new(ip) }
+    ips = resolver(host)
     raise SocketError, 'getaddrinfo: no address' if ips.empty?
     raise Recusado if ips.any? { |ip| interno?(ip) }
 
     (ips.find(&:ipv4?) || ips.first).to_s
+  end
+
+  # Todos os endereços do nome; o que não é IP válido é recusado.
+  def self.resolver(host)
+    Resolv.getaddresses(host.to_s.strip).map { |ip| IPAddr.new(ip) }
   rescue IPAddr::InvalidAddressError
     raise Recusado
   end

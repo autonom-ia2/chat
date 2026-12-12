@@ -1,4 +1,27 @@
+require 'net/imap'
+require 'net/smtp'
+
 module Api::V1::InboxesHelper
+  # #3793 (PR 5): o que deu errado no teste de conexão vira a mesma mensagem de antes e o motivo para a tela nova.
+  # Cada linha: [exceções, chave da mensagem (nil = a da própria exceção), código]. Vale a primeira que casa;
+  # o que não casa com nenhuma leva a mensagem da exceção e o código de falha geral.
+  FALHAS_DA_ENTRADA = [
+    [[SocketError], 'errors.inboxes.imap.socket_error', 'entrada_servidor'],
+    [[Net::IMAP::NoResponseError], 'errors.inboxes.imap.no_response_error', 'entrada_senha'],
+    [[Errno::EHOSTUNREACH], 'errors.inboxes.imap.host_unreachable_error', 'entrada_servidor'],
+    [[Net::OpenTimeout], 'errors.inboxes.imap.connection_timed_out_error', 'entrada_servidor'],
+    [[Net::IMAP::Error], 'errors.inboxes.imap.connection_closed_error', 'entrada_falhou'],
+    [[Errno::ECONNREFUSED, Errno::ENETUNREACH, OpenSSL::SSL::SSLError], nil, 'entrada_servidor']
+  ].freeze
+
+  FALHAS_DA_SAIDA = [
+    [[Net::SMTPAuthenticationError], 'errors.inboxes.smtp.authentication_error', 'saida_senha'],
+    [[SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Net::OpenTimeout],
+     'errors.inboxes.smtp.connection_error', 'saida_servidor'],
+    [[OpenSSL::SSL::SSLError], 'errors.inboxes.smtp.ssl_error', 'saida_servidor'],
+    [[Net::SMTPServerBusy, Net::SMTPSyntaxError, Net::SMTPFatalError], 'errors.inboxes.smtp.smtp_error', 'saida_recusou']
+  ].freeze
+
   def inbox_name(channel)
     return channel.try(:bot_name) if channel.is_a?(Channel::Telegram)
 
@@ -48,26 +71,21 @@ module Api::V1::InboxesHelper
 
   def check_imap_connection(channel_data, authentication)
     imap = open_imap_connection(channel_data, authentication)
-  rescue EmailConexao::ServidorInformado::Recusado => e
-    raise servidor_recusado
-  rescue SocketError => e
-    raise falha(I18n.t('errors.inboxes.imap.socket_error'), 'entrada_servidor')
-  rescue Net::IMAP::NoResponseError => e
-    raise falha(I18n.t('errors.inboxes.imap.no_response_error'), 'entrada_senha')
-  rescue Errno::EHOSTUNREACH => e
-    raise falha(I18n.t('errors.inboxes.imap.host_unreachable_error'), 'entrada_servidor')
-  rescue Net::OpenTimeout => e
-    raise falha(I18n.t('errors.inboxes.imap.connection_timed_out_error', address: channel_data[:imap_address], port: channel_data[:imap_port]),
-                'entrada_servidor')
-  rescue Net::IMAP::Error => e
-    raise falha(I18n.t('errors.inboxes.imap.connection_closed_error'), 'entrada_falhou')
-  rescue Errno::ECONNREFUSED, Errno::ENETUNREACH, OpenSSL::SSL::SSLError => e
-    raise falha(e.message, 'entrada_servidor')
   rescue StandardError => e
-    raise falha(e.message, 'entrada_falhou')
+    raise falha_do_teste(e, FALHAS_DA_ENTRADA, 'entrada_falhou', address: channel_data[:imap_address], port: channel_data[:imap_port])
   ensure
     imap.disconnect if imap.present? && !imap.disconnected?
     Rails.logger.error "[Api::V1::InboxesHelper] check_imap_connection failed with #{e.message}" if e.present?
+  end
+
+  # O servidor recusado pela régua vem antes da tabela: é um motivo só, venha de onde vier.
+  def falha_do_teste(erro, tabela, codigo_geral, **valores)
+    return servidor_recusado if erro.is_a?(EmailConexao::ServidorInformado::Recusado)
+
+    _classes, chave, codigo = tabela.find { |classes, _chave, _codigo| classes.any? { |classe| erro.is_a?(classe) } }
+    return falha(erro.message, codigo_geral) unless codigo
+
+    falha(chave ? I18n.t(chave, **valores) : erro.message, codigo)
   end
 
   # #3793 (PR 5): a mesma mensagem de antes, com o motivo para a tela nova.
@@ -97,18 +115,8 @@ module Api::V1::InboxesHelper
     smtp.start(channel_data[:smtp_domain], channel_data[:smtp_login], channel_data[:smtp_password],
                channel_data[:smtp_authentication]&.to_sym || :login)
     smtp.finish
-  rescue EmailConexao::ServidorInformado::Recusado
-    raise servidor_recusado
-  rescue Net::SMTPAuthenticationError
-    raise falha(I18n.t('errors.inboxes.smtp.authentication_error'), 'saida_senha')
-  rescue SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Net::OpenTimeout
-    raise falha(I18n.t('errors.inboxes.smtp.connection_error'), 'saida_servidor')
-  rescue OpenSSL::SSL::SSLError
-    raise falha(I18n.t('errors.inboxes.smtp.ssl_error'), 'saida_servidor')
-  rescue Net::SMTPServerBusy, Net::SMTPSyntaxError, Net::SMTPFatalError
-    raise falha(I18n.t('errors.inboxes.smtp.smtp_error'), 'saida_recusou')
   rescue StandardError => e
-    raise falha(e.message, 'saida_falhou')
+    raise falha_do_teste(e, FALHAS_DA_SAIDA, 'saida_falhou')
   end
 
   def set_smtp_encryption(channel_data, smtp)
