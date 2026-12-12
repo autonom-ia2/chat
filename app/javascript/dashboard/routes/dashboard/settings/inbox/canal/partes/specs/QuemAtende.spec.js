@@ -292,6 +292,32 @@ describe('Quem atende (canal conectado)', () => {
       expect(opcao(wrapper, 'plataforma:10').element.disabled).toBe(true);
     });
 
+    it('recusa vindo de "Só a equipe": o motivo e a lista continuam à vista', async () => {
+      QuemAtendeAPI.daCaixa.mockResolvedValue(leitura([], [BIA, LEO]));
+      QuemAtendeAPI.trocar.mockRejectedValueOnce({
+        response: { status: 422, data: { code: 'agente_parado' } },
+      });
+      const wrapper = await montar();
+      await modo(wrapper, 'ia').trigger('change');
+      await flushPromises();
+      await opcao(wrapper, 'plataforma:10').trigger('change');
+      await esperarPausa();
+      // Continua valendo só a equipe, e o bloco do agente segue aberto com o motivo e a saída.
+      expect(modo(wrapper, 'equipe').element.checked).toBe(true);
+      expect(wrapper.find('[data-agente]').element.style.display).toBe('');
+      expect(wrapper.find('[data-modo="ia"]').text()).toContain(
+        'Falta escolher qual agente.'
+      );
+      expect(wrapper.find('[data-opcao="plataforma:10"]').text()).toContain(
+        'Está desligado.'
+      );
+      expect(
+        wrapper
+          .find('[data-opcao="plataforma:10"] [data-saida-da-recusa]')
+          .exists()
+      ).toBe(true);
+    });
+
     it('recusa guardada sai quando chega uma leitura nova do servidor', async () => {
       QuemAtendeAPI.trocar
         .mockRejectedValueOnce({

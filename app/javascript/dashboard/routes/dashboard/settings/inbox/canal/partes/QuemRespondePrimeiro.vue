@@ -191,6 +191,8 @@ const escolhido = ref('');
 const recusaDaTroca = ref(null);
 // A lista de agentes fica recolhida; abre com Trocar, ou sozinha quando é preciso escolher ou ver uma recusa.
 const listaAberta = ref(false);
+// Tocou no agente de IA e falta dizer qual (vários livres, ou o escolhido foi recusado): a lista fica à vista.
+const escolhendoAgente = ref(false);
 
 const textoDaRecusa = (codigo, nome) =>
   RECUSAS.includes(codigo)
@@ -261,6 +263,8 @@ const salvar = useSalvarNaHora({
       recusadas.value = { ...recusadas.value, [valor]: codigo };
       // O motivo e o caminho ficam na opção recusada: a lista abre para a pessoa ver.
       listaAberta.value = true;
+      // Vinha de "Só a equipe": o bloco do agente só aparece escolhendo, então volta a "falta escolher qual agente".
+      if (chaveSalva() === NINGUEM) escolhendoAgente.value = true;
     }
     return false;
   },
@@ -320,7 +324,6 @@ watch(
   },
   { immediate: true }
 );
-const escolhendoAgente = ref(false);
 const listaVisivel = computed(
   () => listaAberta.value || escolhendoAgente.value
 );
