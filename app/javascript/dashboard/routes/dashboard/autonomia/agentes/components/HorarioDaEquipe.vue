@@ -17,7 +17,8 @@ import {
 // tela, e embaixo deles o aviso ficaria fora da vista. Quem usa decide quando mostrar.
 // Os dias vão de segunda a domingo, como a corretora lê a semana. Com `recolherNoCelular` (o formulário longo do
 // contratar), no celular eles começam recolhidos: o resumo ("Segunda a sexta, das 09:00 às 18:00") e "Mudar os dias";
-// com erro, abertos, para o dia em vermelho aparecer. Na gaveta só do horário, abertos.
+// com erro, abertos, para o dia em vermelho aparecer. Na gaveta só do horário, abertos. `recolherSempre` (#3704, a gaveta
+// enxuta de criar o Agente de Cotação) faz o mesmo também no computador: o resumo e "Mudar os dias".
 const props = defineProps({
   modelValue: { type: Array, required: true },
   desabilitado: { type: Boolean, default: false },
@@ -27,6 +28,7 @@ const props = defineProps({
   // Na gaveta só do horário, o título dela já diz "Horário da equipe": o rótulo fica só para o leitor de tela.
   rotuloOculto: { type: Boolean, default: false },
   recolherNoCelular: { type: Boolean, default: false },
+  recolherSempre: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -35,8 +37,9 @@ const { t } = useI18n();
 const base = `horario-equipe-${useId()}`;
 const grupo = ref(null);
 const aberto = ref(false);
+const recolhe = computed(() => props.recolherNoCelular || props.recolherSempre);
 const mostraDias = computed(
-  () => !props.recolherNoCelular || aberto.value || Boolean(props.erro)
+  () => !recolhe.value || aberto.value || Boolean(props.erro)
 );
 // Chegou um erro: os dias ficam abertos depois que ele some (no primeiro toque do conserto), para o que a pessoa está
 // arrumando não virar resumo no meio do caminho.
@@ -110,7 +113,8 @@ defineExpose({ focar });
     <div
       v-if="!mostraDias"
       data-horario-resumo
-      class="flex flex-col gap-2 p-4 md:hidden rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
+      class="flex flex-col gap-2 p-4 rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
+      :class="{ 'md:hidden': !recolherSempre }"
     >
       <p
         v-for="linha in resumo"
@@ -124,12 +128,13 @@ defineExpose({ focar });
       </p>
     </div>
     <button
-      v-if="recolherNoCelular && !erro"
+      v-if="recolhe && !erro"
       type="button"
       data-horario-mudar-dias
       :aria-expanded="mostraDias ? 'true' : 'false'"
       :aria-controls="`${base}-dias`"
-      class="inline-flex items-center gap-1 px-0 text-sm font-semibold underline bg-transparent border-0 md:hidden min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      class="inline-flex items-center gap-1 px-0 text-sm font-semibold underline bg-transparent border-0 min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      :class="{ 'md:hidden': !recolherSempre }"
       @click="aberto = !mostraDias"
     >
       {{
@@ -146,10 +151,11 @@ defineExpose({ focar });
     <div
       :id="`${base}-dias`"
       data-horario-dias
-      class="flex-col divide-y divide-n-weak rounded-xl outline outline-1 -outline-offset-1 md:flex"
+      class="flex-col divide-y divide-n-weak rounded-xl outline outline-1 -outline-offset-1"
       :class="[
         erro ? 'outline-n-ruby-9' : 'outline-n-weak',
         mostraDias ? 'flex' : 'hidden',
+        { 'md:flex': !recolherSempre },
       ]"
     >
       <div

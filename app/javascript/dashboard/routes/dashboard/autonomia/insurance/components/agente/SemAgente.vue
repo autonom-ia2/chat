@@ -56,7 +56,9 @@ const passos = computed(() =>
     {
       chave: 'criar',
       estado: 'agora',
-      titulo: t(`${NS}.PASSOS.CRIAR_TITULO`),
+      titulo: canManage.value
+        ? t(`${NS}.PASSOS.CRIAR_TITULO`)
+        : t(`${NS}.PASSOS.CRIAR_TITULO_SO_VE`),
       texto: t(`${NS}.PASSOS.CRIAR_TEXTO`),
     },
     {
@@ -92,7 +94,9 @@ const CARTAO =
         >
           {{ t(`${NS}.FAZ.TITULO`) }}
         </h2>
-        <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.FAZ.TEXTO`) }}</p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ canManage ? t(`${NS}.FAZ.TEXTO`) : t(`${NS}.FAZ.TEXTO_SO_VE`) }}
+        </p>
       </div>
       <ul class="flex flex-col gap-4 p-0 m-0 list-none">
         <li

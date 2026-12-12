@@ -21,25 +21,14 @@ const abrirCriar = () => {
   criando.value = true;
 };
 
-// "Copiado" só depois de a cópia dar certo; se falhar, o recado fica selecionado para copiar à mão. Selecionar não pode
-// rolar o cartão do topo (o fundo dele esconde o que passa da borda): a posição de cada caixa acima volta como estava.
-const recado = ref(null);
+// "Copiado" só depois de a cópia dar certo. Se falhar, o recado vira um campo só de leitura, já selecionado: no
+// computador, Ctrl+C ou Command+C; no celular, tocar e segurar abre o "Copiar" (uma seleção feita pelo código num
+// parágrafo não abre). Selecionar não pode rolar o cartão do topo (o fundo dele esconde o que passa da borda).
+const campoDoRecado = ref(null);
 const copiou = ref(null);
 const selecionarRecado = () => {
-  const selecao = window.getSelection?.();
-  if (!selecao || !recado.value) return;
-  const caixas = [];
-  for (let el = recado.value.parentElement; el; el = el.parentElement) {
-    caixas.push([el, el.scrollTop, el.scrollLeft]);
-  }
-  const trecho = document.createRange();
-  trecho.selectNodeContents(recado.value);
-  selecao.removeAllRanges();
-  selecao.addRange(trecho);
-  caixas.forEach(([el, topo, lado]) => {
-    el.scrollTop = topo;
-    el.scrollLeft = lado;
-  });
+  campoDoRecado.value?.focus({ preventScroll: true });
+  campoDoRecado.value?.select();
 };
 const copiarRecado = async () => {
   try {
@@ -74,23 +63,29 @@ const copiarRecado = async () => {
         >
           <span class="i-lucide-bot size-5" />
         </span>
-        <div v-if="canManage" class="flex flex-col flex-1 gap-2 min-w-0">
-          <p class="m-0 text-base font-semibold">
-            {{ t(`${NS}.DESTAQUE.TITULO`) }}
-          </p>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ t(`${NS}.DESTAQUE.TEXTO`) }}
-          </p>
-          <div class="w-full mt-1 sm:w-auto">
-            <AgenteBotao
-              data-criar-agente
-              tamanho="lg"
-              class="w-full sm:w-auto"
-              @click="abrirCriar"
-            >
-              {{ t(`${NS}.DESTAQUE.CRIAR`) }}
-            </AgenteBotao>
+        <div
+          v-if="canManage"
+          class="flex flex-col flex-1 gap-4 min-w-0 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="text-xs font-semibold text-n-blue-11">
+              {{ t(`${NS}.DESTAQUE.ROTULO`) }}
+            </span>
+            <p class="m-0 text-base font-semibold">
+              {{ t(`${NS}.DESTAQUE.TITULO`) }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.DESTAQUE.TEXTO`) }}
+            </p>
           </div>
+          <AgenteBotao
+            data-criar-agente
+            tamanho="lg"
+            class="w-full shrink-0 sm:w-auto"
+            @click="abrirCriar"
+          >
+            {{ t(`${NS}.DESTAQUE.CRIAR`) }}
+          </AgenteBotao>
         </div>
         <div v-else data-so-ve class="flex flex-col flex-1 gap-2 min-w-0">
           <p class="m-0 text-base font-semibold">
@@ -103,8 +98,19 @@ const copiarRecado = async () => {
                 : t(`${NS}.SO_VE.TEXTO_GERAL`)
             }}
           </p>
+          <textarea
+            v-if="copiou === 'nao'"
+            ref="campoDoRecado"
+            data-recado
+            data-recado-campo
+            readonly
+            rows="3"
+            :aria-label="t(`${NS}.SO_VE.TITULO`)"
+            class="w-full px-4 py-3 m-0 text-sm italic border-0 outline-none resize-none rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8 focus-visible:ring-2 focus-visible:ring-n-blue-9"
+            :value="t(`${NS}.SO_VE.RECADO`)"
+          />
           <p
-            ref="recado"
+            v-else
             data-recado
             class="px-4 py-3 m-0 text-sm italic rounded-xl bg-n-alpha-1 text-n-slate-12 border-s-4 border-n-blue-8"
           >

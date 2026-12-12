@@ -3,7 +3,7 @@ import { createSharedComposable } from '@vueuse/core';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
 // #3704 PR 2 — o estado da criação do Agente de Cotação, dividido entre o botão do topo (TopoSemAgente), a gaveta
-// (CriarOAgente, montada pelo SemAgente) e o aviso do 409 (AvisoJaExistia).
+// (CriarOAgente, montada pelo SemAgente) e o aviso no alto da aba depois dela (AvisoDaCriacao).
 function useCriar() {
   const { agente, trocar, lerCotacoes } = useAgenteDaCotacao();
   // A gaveta "Criar o Agente de Cotação" aberta.
@@ -14,12 +14,18 @@ function useCriar() {
   const jaExistia = computed(
     () => Boolean(existente.value) && existente.value === agente.value
   );
+  // O agente que esta tela acabou de criar (201): o aviso de "pronto" vale do mesmo jeito, enquanto é esse agente.
+  const criado = shallowRef(null);
+  const acabouDeCriar = computed(
+    () => Boolean(criado.value) && criado.value === agente.value
+  );
 
   // Criou (201) ou já existia (409, que traz o agente que existe): a tela passa a mostrar esse agente.
   const chegou = (payload, { existia = false } = {}) => {
     if (!payload) return;
     trocar(payload);
     existente.value = existia ? agente.value : null;
+    criado.value = existia ? null : agente.value;
     criando.value = false;
     lerCotacoes();
   };
@@ -29,7 +35,7 @@ function useCriar() {
     existente.value = agente.value;
   };
 
-  return { criando, jaExistia, chegou, marcarExistente };
+  return { criando, jaExistia, acabouDeCriar, chegou, marcarExistente };
 }
 
 export const useCriarOAgente = createSharedComposable(useCriar);

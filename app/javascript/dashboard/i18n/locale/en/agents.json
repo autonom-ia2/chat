@@ -4959,6 +4959,11 @@
         "GAVETA_MUDA_COM_OFERTAS": "Turn on what {nome} should do. Before quoting: {nome} asks, and the answer goes into the quote, which comes out more accurate. After the price: {nome} offers the upgrade and, if the customer wants it, shows the new price. Off: {nome} neither asks nor offers.",
         "GAVETA_VE_COM_OFERTAS": "{nome} asks the questions that are on, one at a time: before quoting, what the quote needs; after the price, the upgrades offered to the customer. To change this list, talk to whoever manages the agents in your account.",
         "TITULO_COM_OFERTAS": "What {nome} asks and offers"
+      },
+      "ENXUTO": {
+        "JEITO": "How it talks: {jeito}",
+        "MUDAR": "Change",
+        "ABRIR_SOBRE": "Tell it about the brokerage (you can leave it for later)"
       }
     },
     "COTACAO": {

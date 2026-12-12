@@ -56,6 +56,10 @@ const props = defineProps({
   // esconde) e `acao`, o nome do botão de enviar que o texto do horário recusado manda apertar.
   passo: { type: String, default: null },
   acao: { type: String, default: null },
+  // #3704 — a gaveta de criar o Agente de Cotação: só o nome do agente e o da corretora na frente. O jeito de atender
+  // e o horário viram resumo com "Mudar", e a apresentação da corretora (opcional) fica atrás de um botão. Os valores
+  // padrão vão do mesmo jeito; uma recusa do servidor abre o bloco recusado.
+  enxuto: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['enviar']);
@@ -183,6 +187,24 @@ const opcoesDoJeito = computed(() =>
 const campoJeito = ref(null);
 const erroNoTopo = ref(null);
 
+const jeitoAberto = ref(!props.enxuto);
+const sobreAberto = ref(!props.enxuto || Boolean(props.inicial.sobreCorretora));
+const tituloDoJeito = computed(
+  () =>
+    opcoesDoJeito.value.find(({ valor }) => valor === comportamento.value)
+      ?.titulo
+);
+const abrirJeito = async () => {
+  jeitoAberto.value = true;
+  await nextTick();
+  campoJeito.value?.querySelector('[role="radio"][tabindex="0"]')?.focus();
+};
+const abrirSobre = async () => {
+  sobreAberto.value = true;
+  await nextTick();
+  campoSobre.value?.focus();
+};
+
 const focar = campo => {
   if (campo === 'comportamento') {
     campoJeito.value?.querySelector('[role="radio"][tabindex="0"]')?.focus();
@@ -200,6 +222,8 @@ watch(
   async erro => {
     doServidor.value = erro;
     if (!erro) return;
+    if (erro.campo === 'comportamento') jeitoAberto.value = true;
+    if (erro.campo === 'sobre_corretora') sobreAberto.value = true;
     await nextTick();
     // O erro geral (a rede caiu, ou um campo que esta tela não mostra) fica no topo; no celular o botão está lá
     // embaixo, e sem rolar parece que nada aconteceu.
@@ -376,7 +400,17 @@ defineExpose({ enviar, temMudanca });
       />
     </div>
 
-    <div v-if="mostra('corretora')" class="flex flex-col gap-1">
+    <button
+      v-if="mostra('corretora') && !sobreAberto"
+      type="button"
+      data-abrir-sobre
+      class="inline-flex items-center gap-2 px-0 text-sm font-semibold bg-transparent border-0 min-h-11 w-fit text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="abrirSobre"
+    >
+      <span class="i-lucide-plus size-4" aria-hidden="true" />
+      {{ t('AGENTS.CONTRATADOS.ENXUTO.ABRIR_SOBRE') }}
+    </button>
+    <div v-else-if="mostra('corretora')" class="flex flex-col gap-1">
       <label :for="`${base}-sobre`" class="text-sm font-medium text-n-slate-12">
         {{ rotulos.sobre }}
       </label>
@@ -406,14 +440,16 @@ defineExpose({ enviar, temMudanca });
         :id="`${base}-sobre_corretora-erro`"
         :texto="erroDe('sobre_corretora')"
       />
-      <div class="flex items-start justify-between gap-3">
+      <div
+        class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+      >
         <p :id="`${base}-sobre-ajuda`" class="m-0 text-sm text-n-slate-11">
           {{ sobreAjuda }}
         </p>
         <p
           :id="`${base}-sobre-contador`"
           data-contador
-          class="m-0 text-sm text-n-slate-11 shrink-0 tabular-nums"
+          class="self-end m-0 text-sm text-n-slate-11 shrink-0 tabular-nums sm:self-auto"
         >
           {{
             t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.CONTADOR', {
@@ -426,7 +462,24 @@ defineExpose({ enviar, temMudanca });
     </div>
 
     <div
-      v-if="mostra('jeito')"
+      v-if="mostra('jeito') && !jeitoAberto"
+      data-jeito-resumo
+      class="flex items-center justify-between gap-3 px-4 py-2 rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
+    >
+      <p class="m-0 text-sm font-medium text-n-slate-12">
+        {{ t('AGENTS.CONTRATADOS.ENXUTO.JEITO', { jeito: tituloDoJeito }) }}
+      </p>
+      <button
+        type="button"
+        data-mudar-jeito
+        class="px-0 text-sm font-semibold underline bg-transparent border-0 min-h-11 shrink-0 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="abrirJeito"
+      >
+        {{ t('AGENTS.CONTRATADOS.ENXUTO.MUDAR') }}
+      </button>
+    </div>
+    <div
+      v-else-if="mostra('jeito')"
       ref="campoJeito"
       data-jeito-de-atender
       class="relative flex flex-col gap-2"
@@ -461,6 +514,7 @@ defineExpose({ enviar, temMudanca });
       :nome="nomeDaAjuda"
       :rotulo-oculto="!contratar"
       :recolher-no-celular="contratar"
+      :recolher-sempre="enxuto"
       :model-value="dias"
       :desabilitado="ocupado"
       :erro="erroDoHorario"

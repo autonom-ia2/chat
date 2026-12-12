@@ -2,9 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
-import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import AgenteGaveta from '../../../agentes/components/AgenteGaveta.vue';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
@@ -30,7 +28,6 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_CRIAR.GAVETA';
-const canManageAgents = useCanManage('autonomia_manage');
 const { agente, carregar } = useAgenteDaCotacao();
 const { criando, chegou, marcarExistente } = useCriarOAgente();
 
@@ -96,17 +93,9 @@ const continuar = async () => {
   conteudo.value?.querySelector('input, textarea')?.focus();
 };
 
-// Criado: a aba passa a mostrar o agente, e o próximo passo (escolher onde ele atende) aparece nela mesma. Não leva à
-// página do agente: ela depende do módulo Agentes ligado na conta, e sem ele a pessoa cairia no início do painel.
-const criado = payload => {
-  chegou(payload);
-  const nome = { name: payload.name };
-  useAlert(
-    canManageAgents.value
-      ? t('INSURANCE.AGENT.CREATE.FEITO', nome)
-      : t('INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL', nome)
-  );
-};
+// Criado: a aba passa a mostrar o agente, com o aviso de pronto no alto (AvisoDaCriacao, que leva o foco) e o próximo
+// passo (escolher onde ele atende) nela mesma. Não leva à página do agente: ela depende do módulo Agentes ligado na
+// conta, e sem ele a pessoa cairia no início do painel.
 
 const criar = async campos => {
   if (salvando.value) return;
@@ -116,7 +105,7 @@ const criar = async campos => {
   try {
     const { data } = await AutonomiaInsuranceAPI.createQuoteAgent(campos);
     falhasDeRede.value = 0;
-    if (data?.payload) criado(data.payload);
+    if (data?.payload) chegou(data.payload);
     else mostrarAviso('nosso');
   } catch (falha) {
     const tipo = tipoDaFalha(falha);
@@ -272,7 +261,8 @@ const criar = async campos => {
         ref="formulario"
         modo="contratar"
         :inicial="{ nomeAgente: t('INSURANCE.AGENT.CREATE.NOME_SUGERIDO') }"
-        :passo="t(`${NS}.SUB`)"
+        passo=""
+        enxuto
         :acao="t(`${NS}.ENVIAR`)"
         :ocupado="salvando"
         :erro="erro"
@@ -280,6 +270,9 @@ const criar = async campos => {
       />
     </div>
     <template #rodape>
+      <p data-depois class="m-0 mb-2 text-sm text-n-slate-11">
+        {{ t(`${NS}.SUB`) }}
+      </p>
       <AgenteBotao
         data-criar-enviar
         tamanho="xl"

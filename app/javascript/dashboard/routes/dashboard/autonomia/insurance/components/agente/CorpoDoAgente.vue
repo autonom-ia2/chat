@@ -8,7 +8,7 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import CotacaoNaPagina from '../../../agentes/components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../../../agentes/components/pagina/GavetaDaCotacao.vue';
 import InsuranceAgentTab from '../InsuranceAgentTab.vue';
-import AvisoJaExistia from './AvisoJaExistia.vue';
+import AvisoDaCriacao from './AvisoDaCriacao.vue';
 import SemAgente from './SemAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 
@@ -89,7 +89,7 @@ const QUADRO =
 </script>
 
 <template>
-  <AvisoJaExistia />
+  <AvisoDaCriacao />
   <div v-if="estado === 'carregando'" data-corpo-carregando :class="CARTAO">
     <p class="m-0 text-sm text-n-slate-11">{{ t(`${NS}.CARREGANDO`) }}</p>
     <span

@@ -173,7 +173,7 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.find('[data-ir-para-conexao]').exists()).toBe(false);
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(false);
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
-    expect(wrapper.get('[data-ja-existia]').isVisible()).toBe(false);
+    expect(wrapper.get('[data-aviso-da-criacao]').isVisible()).toBe(false);
     wrapper.unmount();
   });
 
@@ -208,7 +208,11 @@ describe('Agente de Cotação: sem agente', () => {
     expect(api.createQuoteAgent).toHaveBeenCalledWith(CAMPOS);
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
-    expect(useAlert).toHaveBeenCalledWith('INSURANCE.AGENT.CREATE.FEITO');
+    // O aviso de pronto, no alto da aba, leva o foco (o botão que abriu a gaveta sumiu com o topo de "sem agente").
+    const aviso = wrapper.get('[data-aviso-da-criacao="criado"]');
+    expect(aviso.isVisible()).toBe(true);
+    expect(aviso.text()).toContain('INSURANCE.AGENTE_CRIAR.CRIADO.TEXTO');
+    expect(document.activeElement).toBe(aviso.element);
     // A página do agente depende do módulo Agentes na conta; sem ele, o painel mandaria para o início.
     expect(push).not.toHaveBeenCalled();
     expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
@@ -221,8 +225,8 @@ describe('Agente de Cotação: sem agente', () => {
     const wrapper = await montar();
     await abrirECriar(wrapper);
 
-    expect(useAlert).toHaveBeenCalledWith(
-      'INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL'
+    expect(wrapper.get('[data-aviso-da-criacao="criado"]').text()).toContain(
+      'INSURANCE.AGENTE_CRIAR.CRIADO.TEXTO_SEM_CANAL'
     );
     expect(push).not.toHaveBeenCalled();
     wrapper.unmount();
@@ -421,7 +425,7 @@ describe('Agente de Cotação: sem agente', () => {
     wrapper.unmount();
   });
 
-  it('quem só vê e a cópia falha: não diz que copiou e deixa o recado selecionado', async () => {
+  it('quem só vê e a cópia falha: o recado vira um campo selecionado, que se copia também no celular', async () => {
     permissoes.insurance_manage = false;
     copiar.mockRejectedValue(new Error('negado'));
     const wrapper = await montar();
@@ -431,7 +435,10 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.get('[data-recado-copiado]').text()).toBe(
       'INSURANCE.AGENTE_CRIAR.SO_VE.NAO_COPIOU'
     );
-    expect(window.getSelection().toString()).toBe(
+    const campo = wrapper.get('[data-recado-campo]').element;
+    expect(campo.readOnly).toBe(true);
+    expect(document.activeElement).toBe(campo);
+    expect(campo.value.slice(campo.selectionStart, campo.selectionEnd)).toBe(
       'INSURANCE.AGENTE_CRIAR.SO_VE.RECADO'
     );
     wrapper.unmount();
