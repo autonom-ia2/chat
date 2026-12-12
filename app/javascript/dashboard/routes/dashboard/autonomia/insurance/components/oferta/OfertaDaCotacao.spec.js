@@ -123,6 +123,7 @@ describe('OfertaDaCotacao', () => {
       'Só quem administra a conta.'
     );
     expect(dispatch).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(false);
 
     // A segunda falha seguida aponta o "Fale com a gente", em vez da mesma frase.
     api.comecarOferta.mockRejectedValueOnce(new Error('rede'));
@@ -131,5 +132,7 @@ describe('OfertaDaCotacao', () => {
     expect(wrapper.get('[data-oferta-erro]').text()).toBe(
       'INSURANCE.OFERTA.ERRO_DE_NOVO'
     );
+    // e o botão fica ali, junto do aviso, não lá embaixo da página.
+    expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(true);
   });
 });

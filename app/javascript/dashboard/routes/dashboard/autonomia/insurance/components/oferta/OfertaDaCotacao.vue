@@ -160,6 +160,12 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
               >
                 {{ erro }}
               </p>
+              <FaleComAGente
+                v-if="falhasAoComecar > 1"
+                data-oferta-ajuda
+                motivo="oferta"
+                no-escuro
+              />
             </template>
           </div>
         </template>

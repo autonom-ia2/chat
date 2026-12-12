@@ -938,7 +938,7 @@
       "TENTAR": "Try again",
       "LINHA_PRECO": "1 free day, counted from when you create your agent. Then {preco} per month, only if you tap OK. | {dias} free days, counted from when you create your agent. Then {preco} per month, only if you tap OK.",
       "ERRO_COMECAR": "Quoting didn't open. Nothing changed on your account and nothing is billed. Tap \"Try it free\" again.",
-      "ERRO_DE_NOVO": "Quoting did not open again. Nothing changed and nothing is billed. Tap Talk to us, below, and we will sort it out with you.",
+      "ERRO_DE_NOVO": "Quoting did not open again. Nothing changed and nothing is billed. Tap Talk to us and we will sort it out with you.",
       "PRONTO": "Done, Quoting is yours. You just need to open it.",
       "ABRIR": "Open Quoting",
       "COMO": {

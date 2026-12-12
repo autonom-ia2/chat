@@ -193,7 +193,7 @@ const copiar = async () => {
       <AgenteBotao
         v-else-if="faixa.acao === 'parar'"
         data-acao-plano="parar"
-        variante="fantasma"
+        variante="contorno"
         class="shrink-0"
         @click="emit('acao', faixa.acao)"
       >
