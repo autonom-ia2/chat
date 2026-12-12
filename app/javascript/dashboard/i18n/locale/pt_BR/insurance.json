@@ -289,8 +289,8 @@
       },
       "CRIADO": {
         "TITULO": "Pronto, o agente {agente} foi criado",
-        "TEXTO": "Agora escolha onde {agente} atende, no botão logo acima.",
-        "TEXTO_SEM_CANAL": "Falta escolher onde {agente} atende: o recado logo acima vai para quem administra a conta."
+        "TEXTO": "{agente} já está cotando com os seus clientes.",
+        "NO_TOPO": "Pronto, o agente {agente} foi criado."
       }
     },
     "AGENTE_NOVO": {

@@ -208,11 +208,17 @@ describe('Agente de Cotação: sem agente', () => {
     expect(api.createQuoteAgent).toHaveBeenCalledWith(CAMPOS);
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
-    // O aviso de pronto, no alto da aba, leva o foco (o botão que abriu a gaveta sumiu com o topo de "sem agente").
-    const aviso = wrapper.get('[data-aviso-da-criacao="criado"]');
-    expect(aviso.isVisible()).toBe(true);
-    expect(aviso.text()).toContain('INSURANCE.AGENTE_CRIAR.CRIADO.TEXTO');
-    expect(document.activeElement).toBe(aviso.element);
+    // O "pronto" vai no cartão do topo, junto do passo que falta, e o foco vai para o botão desse passo, descrito pelo
+    // "pronto" e pelo título (o aviso verde à parte repetiria o que falta).
+    expect(wrapper.get('[data-aviso-da-criacao]').isVisible()).toBe(false);
+    expect(wrapper.get('[data-destaque-criado]').text()).toBe(
+      'INSURANCE.AGENTE_CRIAR.CRIADO.NO_TOPO'
+    );
+    const botao = wrapper.get('[data-destaque-botao]');
+    expect(document.activeElement).toBe(botao.element);
+    expect(botao.attributes('aria-describedby')).toBe(
+      'destaque-criado destaque-titulo'
+    );
     // A página do agente depende do módulo Agentes na conta; sem ele, o painel mandaria para o início.
     expect(push).not.toHaveBeenCalled();
     // O próximo passo é o do topo da aba (#3704 PR 3): escolher onde atende, sem a aba antiga.
@@ -227,8 +233,11 @@ describe('Agente de Cotação: sem agente', () => {
     const wrapper = await montar();
     await abrirECriar(wrapper);
 
-    expect(wrapper.get('[data-aviso-da-criacao="criado"]').text()).toContain(
-      'INSURANCE.AGENTE_CRIAR.CRIADO.TEXTO_SEM_CANAL'
+    // O topo traz o recado para quem administra; o foco vai para "Copiar o recado".
+    expect(wrapper.get('[data-aviso-da-criacao]').isVisible()).toBe(false);
+    expect(wrapper.find('[data-destaque-criado]').exists()).toBe(true);
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-copiar-recado]').element
     );
     expect(push).not.toHaveBeenCalled();
     wrapper.unmount();

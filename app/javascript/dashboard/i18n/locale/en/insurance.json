@@ -289,8 +289,8 @@
       },
       "CRIADO": {
         "TITULO": "Done, the agent {agente} was created",
-        "TEXTO": "Now choose where {agente} answers, with the button just above.",
-        "TEXTO_SEM_CANAL": "Where {agente} answers still needs to be chosen: the message just above goes to whoever manages the account."
+        "TEXTO": "{agente} is already quoting for your customers.",
+        "NO_TOPO": "Done, the agent {agente} was created."
       }
     },
     "AGENTE_NOVO": {

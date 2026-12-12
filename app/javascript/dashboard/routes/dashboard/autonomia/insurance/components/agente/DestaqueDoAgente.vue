@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -10,6 +10,7 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import RecadoParaQuemAdministra from './RecadoParaQuemAdministra.vue';
 import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { useCriarOAgente } from './useCriarOAgente';
 import { quando } from '../conexao/quando';
 
 // #3704 PR 3/4 — o problema no topo da aba Agente, com o passo que resolve (decisões 3 a 8). Um só: o primeiro na
@@ -41,6 +42,26 @@ const {
 } = useAgenteDaCotacao();
 
 const com = computed(() => ({ agente: nome.value }));
+
+// #3704 (junção PR 2 + PR 3/4) — acabou de criar o agente pela gaveta: o "pronto" fica aqui, numa linha acima do
+// título, e não num aviso à parte que repetiria o que falta. O foco vai para a ação do cartão (o botão, ou "Copiar o
+// recado" de quem não mexe nos agentes), descrita pelo "pronto" e pelo título: o leitor de tela ouve o que aconteceu,
+// o que falta e onde tocar, e Enter já resolve.
+const { acabouDeCriar } = useCriarOAgente();
+const raiz = ref(null);
+watch(
+  acabouDeCriar,
+  sim => {
+    if (!sim) return;
+    nextTick(() => {
+      const acao = raiz.value?.querySelector('button');
+      if (!acao) return;
+      acao.setAttribute('aria-describedby', 'destaque-criado destaque-titulo');
+      acao.focus();
+    });
+  },
+  { immediate: true }
+);
 
 // Senha recusada: `acao=senha` pede à aba Conexão que abra direto no campo da senha; enquanto ela não lê o pedido,
 // a aba mostra o formulário da senha nesse estado (#3773).
@@ -301,6 +322,7 @@ const agir = () => {
 <template>
   <div
     v-if="destaque"
+    ref="raiz"
     data-destaque-do-agente
     :data-destaque="destaque.chave"
     :role="destaque.tom === 'rubi' ? 'alert' : undefined"
@@ -314,7 +336,18 @@ const agir = () => {
       <span class="size-5" :class="destaque.icone" />
     </span>
     <div class="flex flex-col flex-1 min-w-0 gap-2">
-      <p class="m-0 text-base font-semibold">{{ destaque.titulo }}</p>
+      <p
+        v-if="acabouDeCriar"
+        id="destaque-criado"
+        data-destaque-criado
+        class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-teal-11"
+      >
+        <span class="i-lucide-circle-check size-4 shrink-0" aria-hidden="true" />
+        {{ t('INSURANCE.AGENTE_CRIAR.CRIADO.NO_TOPO', { agente: nome }) }}
+      </p>
+      <p id="destaque-titulo" class="m-0 text-base font-semibold">
+        {{ destaque.titulo }}
+      </p>
       <p v-if="destaque.texto" class="m-0 text-sm text-n-slate-11">
         {{ destaque.texto }}
       </p>

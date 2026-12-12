@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import { useCriarOAgente } from './useCriarOAgente';
 
@@ -12,11 +11,15 @@ import { useCriarOAgente } from './useCriarOAgente';
 // de tela saberem onde estão. Fica montado (v-show) para o estado da criação valer enquanto a aba está aberta.
 const { t } = useI18n();
 const NS = 'INSURANCE.AGENTE_CRIAR';
-const { nome } = useAgenteDaCotacao();
+const { nome, estado } = useAgenteDaCotacao();
 const { jaExistia, acabouDeCriar } = useCriarOAgente();
-const podeEscolherOCanal = useCanManage('autonomia_manage');
 
-const mostra = computed(() => jaExistia.value || acabouDeCriar.value);
+// Criado com um passo faltando: o "pronto" vai no cartão do topo, junto do passo (DestaqueDoAgente); aqui, só quando
+// não falta nada.
+const mostra = computed(
+  () =>
+    jaExistia.value || (acabouDeCriar.value && estado.value === 'cotando')
+);
 
 const aviso = ref(null);
 watch(mostra, sim => {
@@ -63,11 +66,7 @@ watch(mostra, sim => {
           {{ t(`${NS}.CRIADO.TITULO`, { agente: nome }) }}
         </p>
         <p class="m-0 text-sm text-n-slate-12">
-          {{
-            podeEscolherOCanal
-              ? t(`${NS}.CRIADO.TEXTO`, { agente: nome })
-              : t(`${NS}.CRIADO.TEXTO_SEM_CANAL`, { agente: nome })
-          }}
+          {{ t(`${NS}.CRIADO.TEXTO`, { agente: nome }) }}
         </p>
       </template>
     </div>
