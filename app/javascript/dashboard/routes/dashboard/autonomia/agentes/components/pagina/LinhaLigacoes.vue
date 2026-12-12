@@ -52,6 +52,12 @@ const abrirAjustes = () =>
 // O WhatsApp em que a porta não atende: quem libera é a equipe da plataforma (#3759).
 const router = useRouter();
 const pedirAjuda = () => router.push({ name: 'central_de_ajuda' });
+const pedeAjuda = computed(
+  () =>
+    estado.value === 'canal_sem_ligacao' &&
+    !!props.ligacoes.canal?.sem_porta &&
+    !(props.ligacoes.canal.whatsapp && props.podeConectarCanal)
+);
 const comRegra = computed(() =>
   [
     'ligado',
@@ -265,7 +271,17 @@ const BOTAO =
       </div>
     </div>
 
-    <template v-if="podeGerenciar">
+    <!-- Quem libera esse WhatsApp é a equipe da plataforma: qualquer pessoa da conta pode pedir ajuda. -->
+    <AgenteBotao
+      v-if="pedeAjuda"
+      data-pedir-ajuda
+      :class="BOTAO"
+      variante="contorno"
+      @click="pedirAjuda"
+    >
+      {{ t(`${NS}.CANAL.PEDIR_AJUDA`) }}
+    </AgenteBotao>
+    <template v-else-if="podeGerenciar">
       <AgenteBotao
         v-if="estado === 'sem_canal'"
         data-escolher-canal
@@ -284,15 +300,6 @@ const BOTAO =
           @click="abrirAjustes"
         >
           {{ t(`${NS}.CANAL.ABRIR_CAIXA`) }}
-        </AgenteBotao>
-        <AgenteBotao
-          v-else-if="ligacoes.canal.sem_porta"
-          data-pedir-ajuda
-          :class="BOTAO"
-          variante="contorno"
-          @click="pedirAjuda"
-        >
-          {{ t(`${NS}.CANAL.PEDIR_AJUDA`) }}
         </AgenteBotao>
         <AgenteBotao
           v-else-if="!ligacoes.canal.whatsapp"

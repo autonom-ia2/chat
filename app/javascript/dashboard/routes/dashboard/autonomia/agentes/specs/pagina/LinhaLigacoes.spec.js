@@ -30,11 +30,11 @@ const REGRA = {
   answer: { business_hours: 'now', outside: 'now', rings: 4 },
 };
 
-const montar = ({ canal, porta = true, regra = REGRA }) =>
+const montar = ({ canal, porta = true, regra = REGRA, podeGerenciar = true }) =>
   mount(LinhaLigacoes, {
     props: {
       nome: 'Bia',
-      podeGerenciar: true,
+      podeGerenciar,
       ligacoes: {
         regra,
         chave_propria: true,
@@ -119,6 +119,16 @@ describe('LinhaLigacoes com a porta oficial', () => {
 
     await linha.find('[data-pedir-ajuda]').trigger('click');
     expect(push).toHaveBeenCalledWith({ name: 'central_de_ajuda' });
+  });
+
+  // DA, 12/12: quem não gerencia o agente também chega na ajuda; senão, a linha diz o problema e não leva a lugar nenhum.
+  it('quem não gerencia o agente também tem o Pedir ajuda', () => {
+    const linha = montar({
+      canal: { recebe_ligacao: false, whatsapp: false, sem_porta: true },
+      podeGerenciar: false,
+    });
+
+    expect(linha.find('[data-pedir-ajuda]').exists()).toBe(true);
   });
 
   it('em coexistência, diz por que não recebe e oferece outro WhatsApp', () => {

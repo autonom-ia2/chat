@@ -154,14 +154,35 @@ describe('WhatsappCallingPage', () => {
       ja_atende: '1',
     };
     const wrapper = mountPage({ inbound_calls_enabled: false });
+    await wrapper.find('[data-receber-ligacoes] input').setValue(true);
     expect(push).not.toHaveBeenCalled();
 
-    await wrapper.setProps({
-      inbox: { ...inbox, inbound_calls_enabled: true },
-    });
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
 
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(52, true);
     expect(push).toHaveBeenCalledWith('/app/accounts/1/agentes/84');
     expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      'AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO_DE_NOVO'
+    );
+  });
+
+  // Codex, 12/12: "Receber ligações" salvou e gravar falhou; a releitura da caixa não pode levar embora o que a pessoa
+  // mudou nem dizer que deu certo.
+  it('stays on the page when another step of the same save fails', async () => {
+    rota.query = { voltar: '/app/accounts/1/agentes/84', nome: 'Bia' };
+    InboxesAPI.setCallRecording.mockRejectedValue(new Error('falhou'));
+    const wrapper = mountPage({ inbound_calls_enabled: false });
+    await wrapper.find('[data-receber-ligacoes] input').setValue(true);
+    await wrapper
+      .findComponent(CallAfterCall)
+      .vm.$emit('update:recordingEnabled', false);
+
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('ignores a way back outside this account', () => {

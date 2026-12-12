@@ -8,6 +8,8 @@ import en from 'dashboard/i18n/locale/en/ligacaoNoPainel.json';
 // #3530: quem veio da linha "Ligações" de um agente traz `voltar` e `nome` na query.
 const rota = { query: {}, params: { accountId: '1' } };
 const push = vi.fn();
+const { alerta } = vi.hoisted(() => ({ alerta: vi.fn() }));
+vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
   useRouter: () => ({ push }),
@@ -173,8 +175,8 @@ describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () =>
     wrapper.unmount();
   });
 
-  const ligarACaixa = async chegouLigada => {
-    rota.query = { voltar: '/app/accounts/1/agents/7', nome: 'Bia' };
+  const ligarACaixa = async (chegouLigada, query = {}) => {
+    rota.query = { voltar: '/app/accounts/1/agents/7', nome: 'Bia', ...query };
     LigacoesWahaAPI.chave.mockResolvedValue({
       data: { ...CHAVE, ligada: chegouLigada },
     });
@@ -199,6 +201,15 @@ describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () =>
   it('ligou a caixa que chegou desligada: volta sozinho para o agente', async () => {
     await ligarACaixa(false);
     expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+  });
+
+  // Codex, 12/12: o agente pode estar parado ou sem chave; quem já tinha a regra ligada só ouve que as ligações voltaram.
+  it('o agente já tinha a regra ligada: diz só que as ligações voltaram', async () => {
+    alerta.mockClear();
+    await ligarACaixa(false, { ja_atende: '1' });
+    expect(alerta).toHaveBeenCalledWith(
+      expect.stringContaining('PRONTO_DE_NOVO')
+    );
   });
 
   it('a caixa já chegou ligada: fica na tela', async () => {

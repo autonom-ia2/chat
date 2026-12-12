@@ -91,10 +91,11 @@ const voltarSeVeioDoAgente = () => {
   if (!caminhoDeVolta.value) return;
   if (nomeDoAgente.value) {
     useAlert(
-      t(
-        `AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.${route.query.ja_atende === '1' ? 'PRONTO_DE_NOVO' : 'PRONTO'}`,
-        { nome: nomeDoAgente.value }
-      )
+      route.query.ja_atende === '1'
+        ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO_DE_NOVO')
+        : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
+            nome: nomeDoAgente.value,
+          })
     );
   }
   router.push(caminhoDeVolta.value);
@@ -109,14 +110,19 @@ watch(
   }
 );
 
-// "Receber ligações" ligado de novo e salvo (a caixa relida): de volta ao agente, como ao ativar as ligações.
-watch(
-  () => props.inbox.inbound_calls_enabled,
-  (agora, antes) => {
-    if (antes === false && agora !== false && callingEnabled.value)
-      voltarSeVeioDoAgente();
-  }
-);
+// "Receber ligações" ligado de novo: de volta ao agente, como ao ativar as ligações, mas só com tudo salvo. Uma etapa que
+// falha (gravar, escrever) deixa a pessoa na tela, com o que ela mudou.
+const salvar = async () => {
+  const voltaAoAgente =
+    !!caminhoDeVolta.value &&
+    callingEnabled.value &&
+    props.inbox.inbound_calls_enabled === false &&
+    form.value.inboundCallsEnabled;
+  const salvou = await save({
+    semAviso: voltaAoAgente && !!nomeDoAgente.value,
+  });
+  if (salvou && voltaAoAgente) voltarSeVeioDoAgente();
+};
 
 const toggleCalling = async value => {
   if (isTogglingCalling.value) return;
@@ -235,7 +241,11 @@ const applyInboxHours = async () => {
       @click="router.push(caminhoDeVolta)"
     />
   </div>
-  <LigacoesDaMeta v-if="telaNova" :inbox="inbox" />
+  <LigacoesDaMeta
+    v-if="telaNova"
+    :inbox="inbox"
+    @ativou="voltarSeVeioDoAgente"
+  />
   <div
     v-else
     class="flex flex-col divide-y outline outline-1 -outline-offset-1 outline-n-weak rounded-xl divide-n-weak"
@@ -258,6 +268,7 @@ const applyInboxHours = async () => {
         <template v-else>
           <CallSettingsOption
             v-model="form.inboundCallsEnabled"
+            data-receber-ligacoes
             :label="label('CALLING.TAKE_INCOMING')"
             :help="label('CALLING.TAKE_INCOMING_HELP')"
           />
@@ -404,7 +415,7 @@ const applyInboxHours = async () => {
           :label="label('SAVE')"
           :is-loading="isSaving"
           :disabled="!isDirty"
-          @click="save"
+          @click="salvar"
         />
       </div>
     </template>

@@ -26,6 +26,9 @@ import {
 const props = defineProps({
   inbox: { type: Object, default: () => ({}) },
 });
+// As ligações passaram a atender (ligadas e recebendo), já salvo: quem veio da linha "Ligações" de um agente volta para
+// lá (WhatsappCallingPage, #3759).
+const emit = defineEmits(['ativou']);
 
 const store = useStore();
 const { t } = useI18n();
@@ -91,6 +94,7 @@ const pedir = async () => {
     await InboxesAPI.enableWhatsappCalling(props.inbox.id);
     ligadas.value = true;
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
+    if (props.inbox.inbound_calls_enabled !== false) emit('ativou');
   } catch (erro) {
     if (erro?.response?.status === 422) recusa.value = true;
     else {
@@ -162,6 +166,10 @@ const salvarChaves = async onde => {
     CHAVES.map(chave => [chave, form.value[chave]])
   );
   escolha = pedido;
+  const voltouAReceber =
+    ligadas.value &&
+    props.inbox.inbound_calls_enabled === false &&
+    pedido.inboundCallsEnabled;
   // O texto do pedido de permissão que a pessoa está escrevendo não vai junto, nem se perde: o save troca o objeto do
   // formulário, e o que foi digitado durante o pedido ficou no objeto de antes.
   const rascunho = form.value;
@@ -172,6 +180,7 @@ const salvarChaves = async onde => {
   });
   form.value.permissionRequestBody = rascunho.permissionRequestBody;
   situacaoDasChaves.value = ok ? 'salvo' : 'erro';
+  if (ok && voltouAReceber) emit('ativou');
   if (!ok) {
     const salvo = savedValues();
     CHAVES.forEach(chave => {

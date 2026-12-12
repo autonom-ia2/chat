@@ -143,10 +143,13 @@ const nomeDoAgente = computed(() =>
 const voltarSeVeioDeFora = () => {
   if (!caminhoDeVolta.value) return;
   if (nomeDoAgente.value) {
+    // Quem veio de um agente que já atendia (a regra ligada, `ja_atende`) só precisa saber que as ligações voltaram.
     useAlert(
-      t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
-        nome: nomeDoAgente.value,
-      })
+      route.query.ja_atende === '1'
+        ? t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO_DE_NOVO')
+        : t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
+            nome: nomeDoAgente.value,
+          })
     );
   }
   router.push(caminhoDeVolta.value);

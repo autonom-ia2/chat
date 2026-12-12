@@ -2402,7 +2402,7 @@
             "VEIO": "For {nome} to answer calls, turn it on below. Then you go back to where you were.",
             "VOLTAR": "Back to {nome}",
             "PRONTO": "Done. This WhatsApp now receives calls. Now choose how {nome} answers them.",
-            "PRONTO_DE_NOVO": "Done. WhatsApp calls are back, and {nome} answers the way you chose."
+            "PRONTO_DE_NOVO": "Done. WhatsApp calls are back on."
           }
         },
         "PARADA": {

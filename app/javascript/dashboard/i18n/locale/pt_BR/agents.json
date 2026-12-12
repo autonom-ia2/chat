@@ -2402,7 +2402,7 @@
             "VEIO": "Para {nome} atender ligações, ative abaixo. Depois, você volta para onde estava.",
             "VOLTAR": "Voltar para {nome}",
             "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende.",
-            "PRONTO_DE_NOVO": "Pronto. As ligações do WhatsApp voltaram, e {nome} já atende do jeito que você escolheu."
+            "PRONTO_DE_NOVO": "Pronto. As ligações do WhatsApp voltaram."
           }
         },
         "PARADA": {
