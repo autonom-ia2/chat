@@ -1800,6 +1800,7 @@ export default {
             v-if="canalConectadoNovo && parteAtual === 'no-seu-site'"
             :key="inbox.id"
             :inbox="inbox"
+            :quem-muda="quemMuda"
           />
           <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
                "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->

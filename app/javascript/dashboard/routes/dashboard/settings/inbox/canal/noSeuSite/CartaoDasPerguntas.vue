@@ -15,6 +15,7 @@ import { moverPergunta, perguntasDoCanal } from './perguntasDoChat';
 const props = defineProps({
   inbox: { type: Object, required: true },
   travada: { type: Boolean, default: false },
+  quemMuda: { type: String, default: '' },
 });
 
 // Para a prévia: { perguntar, mensagem, perguntas: [rótulos ligados] }.
@@ -60,6 +61,13 @@ const siteEmIngles = computed(() => {
   return lido.mensagemEmIngles ? 'mensagem' : '';
 });
 
+// O aviso diz a quem pedir pelo nome, como o aviso do cabeçalho; sem nome, "quem cuida da conta".
+const quemPede = computed(
+  () =>
+    props.quemMuda ||
+    t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.QUEM_CUIDA_DA_CONTA')
+);
+
 const perguntar = ref(Boolean(props.inbox.pre_chat_form_enabled));
 const inicial = doCanal();
 const mensagem = ref(inicial.mensagem);
@@ -102,13 +110,26 @@ watch(
   { deep: true }
 );
 
+// A prévia mostra o que o cliente vê no site. Enquanto o português é só proposta (nada mexido, nada salvo), ela mostra o
+// texto salvo, em inglês, como o aviso diz; depois de mexer, mostra o que a pessoa está montando.
+const mexeu = () =>
+  JSON.stringify([mensagem.value.trim(), perguntas.value]) !==
+  lidoPorUltimo.value;
 watch(
-  [perguntar, mensagem, perguntas],
+  [perguntar, mensagem, perguntas, traduziu, lidoPorUltimo],
   () => {
+    const doSite =
+      traduziu.value && !mexeu()
+        ? perguntasDoCanal({
+            inbox: props.inbox,
+            atributos: atributos.value || [],
+            traduzir: null,
+          })
+        : { mensagem: mensagem.value, perguntas: perguntas.value };
     previa.value = {
       perguntar: perguntar.value,
-      mensagem: mensagem.value,
-      perguntas: perguntas.value
+      mensagem: doSite.mensagem,
+      perguntas: doSite.perguntas
         .filter(pergunta => pergunta.enabled)
         .map(pergunta => pergunta.label),
     };
@@ -235,11 +256,7 @@ const apoioDa = pergunta => {
     <LinhaComChave
       :model-value="perguntar"
       :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TITULO')"
-      :apoio="
-        travada
-          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO_SO_VER')
-          : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO')
-      "
+      :apoio="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.APOIO')"
       :travada="travada"
       class="-my-2 [&_[data-linha-titulo]]:text-lg"
       data-perguntar
@@ -269,7 +286,8 @@ const apoioDa = pergunta => {
           {{
             soAMensagemEmIngles
               ? $t(
-                  'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS_MENSAGEM'
+                  'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS_MENSAGEM',
+                  { mensagem: mensagem.trim() }
                 )
               : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.TRADUZIMOS')
           }}
@@ -296,9 +314,15 @@ const apoioDa = pergunta => {
         />
         {{
           siteEmIngles === 'perguntas'
-            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER')
+            ? $t(
+                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.EM_INGLES_SO_VER',
+                {
+                  quem: quemPede,
+                }
+              )
             : $t(
-                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.MENSAGEM_EM_INGLES_SO_VER'
+                'CANAIS_DE_ATENDIMENTO.CANAL.SITE.PERGUNTAS.MENSAGEM_EM_INGLES_SO_VER',
+                { quem: quemPede }
               )
         }}
       </p>

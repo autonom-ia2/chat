@@ -1144,7 +1144,7 @@
         },
         "PERGUNTAS": {
           "TITULO": "Ask before chatting",
-          "APOIO": "Name, email or phone before the first message.",
+          "APOIO": "The customer answers before the first message.",
           "TRADUZIMOS": "On the site, the questions are still in English.",
           "MENSAGEM": "Message before the questions",
           "MENSAGEM_PADRAO": "Before we start, tell us a bit about you.",
@@ -1175,17 +1175,17 @@
               "EXEMPLO": "With area code"
             }
           },
-          "APOIO_SO_VER": "The customer answers before the first message.",
-          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask whoever takes care of the account to switch them to Portuguese: it takes one tap.",
+          "EM_INGLES_SO_VER": "On the site, these questions show in English. Ask {quem} to switch them to Portuguese: it takes one tap.",
           "PENDENTE": "You changed the questions. Tap Save questions for it to apply on the site.",
           "AJUSTAR": "Adjust the questions",
           "AJUSTAR_RESUMO": "Message, order and what's required",
           "RESPONDE": "The customer answers:",
           "NO_RESUMO_OPCIONAL": "{pergunta} (optional)",
           "EM_PORTUGUES": "Switch to Portuguese",
-          "SO_A_MENSAGEM": "only their message (name, email and phone are not asked)",
-          "TRADUZIMOS_MENSAGEM": "On the site, the message before chatting is still in English.",
-          "MENSAGEM_EM_INGLES_SO_VER": "On the site, the message before chatting shows in English. Ask whoever takes care of the account to switch it to Portuguese: it takes one tap."
+          "SO_A_MENSAGEM": "only their message. Name, email and phone are not asked.",
+          "TRADUZIMOS_MENSAGEM": "On the site, the message before chatting is still in English. With one tap, it becomes: “{mensagem}”",
+          "MENSAGEM_EM_INGLES_SO_VER": "On the site, the message before chatting shows in English. Ask {quem} to switch it to Portuguese: it takes one tap.",
+          "QUEM_CUIDA_DA_CONTA": "whoever takes care of the account"
         },
         "PREVIA": {
           "TITULO": "How the customer sees it",

@@ -28,7 +28,11 @@ const CANAL = {
   pre_chat_form_options: { pre_chat_message: '', pre_chat_fields: [] },
 };
 
-const montar = ({ permissoes = ['administrator'], inbox = CANAL } = {}) => {
+const montar = ({
+  permissoes = ['administrator'],
+  inbox = CANAL,
+  quemMuda = '',
+} = {}) => {
   const dispatch = vi.fn().mockResolvedValue();
   const store = createStore({
     getters: {
@@ -45,7 +49,7 @@ const montar = ({ permissoes = ['administrator'], inbox = CANAL } = {}) => {
   });
   store.dispatch = dispatch;
   const wrapper = mount(NoSeuSite, {
-    props: { inbox },
+    props: { inbox, quemMuda },
     attachTo: document.body,
     global: {
       plugins: [store],
@@ -296,8 +300,27 @@ describe('NoSeuSite', () => {
 
   it('for whoever can change, the English notice also talks only about the message', async () => {
     const { wrapper } = montar({ inbox: SO_A_MENSAGEM_EM_INGLES });
-    expect(wrapper.find('[data-traduzimos]').text()).toContain(
+    // A prévia recebe as perguntas pelo v-model do cartão: espera a tela assentar.
+    await flushPromises();
+    const aviso = wrapper.find('[data-traduzimos]').text();
+    expect(aviso).toContain(
       'a mensagem antes de conversar ainda está em inglês'
+    );
+    // O aviso já mostra como fica, e a prévia mostra o que o site mostra hoje (em inglês), sem contradizer o aviso.
+    expect(aviso).toContain('Antes de começar, conte um pouco sobre você.');
+    const previa = wrapper.find('[data-previa-do-chat]').text();
+    expect(previa).toContain('Share your queries or comments here.');
+    expect(previa).not.toContain('Antes de começar');
+  });
+
+  it('tells who can only view whom to ask, by name', async () => {
+    const { wrapper } = montar({
+      permissoes: [],
+      inbox: SO_A_MENSAGEM_EM_INGLES,
+      quemMuda: 'Bruno Lima',
+    });
+    expect(wrapper.find('[data-site-em-ingles]').text()).toContain(
+      'Peça a Bruno Lima para deixar em português'
     );
   });
 
