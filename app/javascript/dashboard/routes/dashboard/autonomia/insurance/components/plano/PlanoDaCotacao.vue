@@ -7,7 +7,7 @@ import { mostraFaixa } from '../../../agentes/utils/planoDoContratado';
 import { usePlanoDaCotacao } from './usePlanoDaCotacao';
 import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
 import { statusDaConexao } from '../conexao/statusDaConexao';
-import { isConnectedState } from '../../insuranceContract';
+import { CONNECTION_STATES } from '../../insuranceContract';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 
 // #3719 PR 3c — o plano do Agente de Cotação na página, em dois lugares:
@@ -52,7 +52,7 @@ const canManage = useCanManage('insurance_manage');
 // Sem saber se conectou (null), a faixa não manda conectar.
 const textoDosGuardados = computed(() => {
   if (!canManage.value) return t('INSURANCE.PLANO.GUARDADOS_SO_VE');
-  if (isConnectedState(statusDaConexao.value))
+  if (statusDaConexao.value === CONNECTION_STATES.READY)
     return t('INSURANCE.PLANO.GUARDADOS_CONECTADO');
   return props.aba === 'conexao' && statusDaConexao.value
     ? t('INSURANCE.PLANO.GUARDADOS_CONECTE')

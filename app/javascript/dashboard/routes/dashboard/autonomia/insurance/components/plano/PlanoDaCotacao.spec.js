@@ -88,6 +88,8 @@ describe('PlanoDaCotacao', () => {
     statusDaConexao.value = 'not_configured';
     expect(texto('conexao')).toContain(`${P}_CONECTE`);
     expect(texto('agente')).toContain(`${P}_TEXTO`);
+    statusDaConexao.value = 'degraded';
+    expect(texto('conexao')).toContain(`${P}_CONECTE`);
     statusDaConexao.value = 'ready';
     expect(texto('conexao')).toContain(`${P}_CONECTADO`);
     permissao.pode = false;
