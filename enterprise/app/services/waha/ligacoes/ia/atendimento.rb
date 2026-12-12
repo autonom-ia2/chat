@@ -141,8 +141,7 @@ class Waha::Ligacoes::Ia::Atendimento
   # A ligação da API oficial (#3759) tem a linha da conversa no registro do Voice, não a do conector WAHA.
   def marcar_conversa
     Voice::CallMessageBuilder.new(@call).update_status!(status: EM_CURSO) if @call.whatsapp?
-    conversa = @call.conversation
-    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => @call.display_status))
+    @call.conversation.mesclar_atributos!('call_status' => @call.display_status)
   end
 
   def linha_do_fim

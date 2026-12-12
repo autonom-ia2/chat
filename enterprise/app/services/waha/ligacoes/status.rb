@@ -228,10 +228,7 @@ class Waha::Ligacoes::Status
   end
 
   def marcar_conversa(call)
-    conversa = call.conversation
-    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge(
-      'call_status' => call.display_status, 'call_direction' => call.direction_label
-    ))
+    call.conversation.mesclar_atributos!('call_status' => call.display_status, 'call_direction' => call.direction_label)
   end
 
   def registro

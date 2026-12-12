@@ -1193,6 +1193,12 @@ en:
         ferramenta_pedido_incerto: 'On the call, %{agente} placed a request (%{ferramentas}) and no confirmation came back that it went through. Check whether the request went in before placing it again, so it is not doubled, and let the customer know here.'
         ferramenta_sem_retorno: 'On the call, %{agente} looked up some information (%{ferramentas}) and the answer did not reach the customer. The customer is waiting: check it and reply here.'
         pedido_sem_retorno: 'On the call, %{agente} promised to send what the customer asked for in writing and could not. The customer is waiting: check the end of the call in this conversation and reply here.'
+        # #3759 — the name of the call's own tools in the note, instead of the technical name the model calls.
+        ferramentas:
+          consultar_base: "Search the agent's materials"
+          chamar_alguem_da_equipe: 'Call someone from the team'
+          mandar_por_escrito: 'Send a message to the customer'
+          encerrar_ligacao: 'End the call'
     # #3719 PR 2 — the window before confirming or stopping a hired agent's charge (decisions 5, 11 and 13). The text
     # shown is saved with the click, as the record of what the person read.
     planos_de_agente:
