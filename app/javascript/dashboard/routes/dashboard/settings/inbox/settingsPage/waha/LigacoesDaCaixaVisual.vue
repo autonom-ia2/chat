@@ -260,16 +260,27 @@ const valor = computed({
           @click="emit('trocar')"
         />
       </div>
+      <!-- A região viva fica sempre montada: no Híbrido desligado a linha some da vista (o aviso abaixo diz onde toca),
+      mas o leitor de tela ainda ouve que desligou. -->
       <div
-        v-if="estado"
-        class="flex items-start gap-2 pt-4 border-t border-n-weak text-sm"
-        :class="estado.cor"
+        data-estado-da-chave
+        :class="
+          estado
+            ? [
+                'flex items-start gap-2 pt-4 border-t border-n-weak text-sm',
+                estado.cor,
+              ]
+            : 'sr-only'
+        "
         role="status"
         aria-live="polite"
       >
-        <Spinner v-if="estado.carregando" class="size-4 shrink-0 mt-0.5" />
-        <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
-        <span class="flex-1">{{ estado.texto }}</span>
+        <template v-if="estado">
+          <Spinner v-if="estado.carregando" class="size-4 shrink-0 mt-0.5" />
+          <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
+          <span class="flex-1">{{ estado.texto }}</span>
+        </template>
+        <span v-else>{{ tx('DESLIGADO') }}</span>
       </div>
       <!-- #3748: logo abaixo do estado, dentro do bloco da chave, como na tela nova. -->
       <LigacoesSoNoCelular

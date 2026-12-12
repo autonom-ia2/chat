@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import LigacoesSoNoCelular from '../LigacoesSoNoCelular.vue';
 import LigacoesDaCaixaVisual from '../LigacoesDaCaixaVisual.vue';
+import LigacoesDaCaixaCartao from '../LigacoesDaCaixaCartao.vue';
 
 // #3748: no WhatsApp oficial com o celular conectado, a ligação que o cliente faz do celular dele toca só no celular da
 // empresa. A tela não promete tocar aqui e mostra o caminho a quem pode decidir.
@@ -58,9 +59,58 @@ describe('LigacoesDaCaixaVisual no híbrido (#3748)', () => {
     expect(wrapper.text()).not.toContain('DICA_APARELHOS');
   });
 
+  it('desligada: a linha de estado sai da vista, mas o leitor de tela ainda ouve', () => {
+    const wrapper = montar({ hibrido: true, disponivel: true });
+    const estado = wrapper.get('[data-estado-da-chave]');
+    expect(estado.classes()).toContain('sr-only');
+    expect(estado.attributes('role')).toBe('status');
+    expect(estado.text()).toContain('DESLIGADO');
+  });
+
+  it('com erro: sem o aviso do celular', () => {
+    const wrapper = montar({ hibrido: true, situacao: 'erro' });
+    expect(aviso(wrapper).exists()).toBe(false);
+  });
+
   it('fora do híbrido: a tela de sempre, sem o aviso', () => {
     const wrapper = montar({ hibrido: false });
     expect(wrapper.text()).toContain('CHAVE_TEXTO_LIGA');
     expect(aviso(wrapper).exists()).toBe(false);
+  });
+});
+
+describe('LigacoesDaCaixaCartao no híbrido (#3748)', () => {
+  const montar = props =>
+    mount(LigacoesDaCaixaCartao, {
+      props: { situacao: 'desligado', hibrido: true, ...props },
+      global: {
+        stubs: {
+          LigacoesSoNoCelular: true,
+          PedirAjudaAEquipe: true,
+          ChaveDaParte: true,
+          BotaoAjustar: true,
+        },
+      },
+    });
+
+  it('pausado: diz que os clientes ainda ligam para o celular', () => {
+    const wrapper = montar({ disponivel: false, motivo: 'hibrido_pausado' });
+    expect(wrapper.text()).toContain('NOVA.PAUSADO_ESTADO');
+    expect(wrapper.text()).toContain('NOVA.ENQUANTO_ISSO');
+  });
+
+  it('desconectado: texto simples, sem um segundo quadro nem pedido à equipe', () => {
+    const wrapper = montar({
+      disponivel: false,
+      motivo: 'hibrido_desconectado',
+    });
+    expect(wrapper.text()).toContain('NOVA.DESCONECTADO_TITULO');
+    expect(wrapper.text()).toContain('NOVA.ENQUANTO_ISSO');
+    expect(wrapper.findComponent({ name: 'AvisoDaJornada' }).exists()).toBe(
+      false
+    );
+    expect(wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).exists()).toBe(
+      false
+    );
   });
 });
