@@ -167,6 +167,8 @@
     <%
       efeito_de_comecar = if estado.pausado?
                             t("#{i18n}.comecar.pausado")
+                          elsif cartao.nunca_comecou? && cotacao && Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, agente)
+                            t("#{i18n}.comecar.cotacao_com_agente", count: preco.dias_gratis.to_i)
                           elsif cartao.nunca_comecou?
                             t(cotacao ? "#{i18n}.comecar.nao_contratou_cotacao" : "#{i18n}.comecar.nao_contratou")
                           elsif estado.situacao == gratis::GRATIS

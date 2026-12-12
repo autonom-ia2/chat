@@ -2242,6 +2242,9 @@ en:
         pausado: 'The agent stays paused until the account administrator accepts.'
         nao_contratou: 'The free days start counting when the account hires the agent.'
         nao_contratou_cotacao: 'Quoting opens for the account now. The free days start counting when it creates the Quote Agent.'
+        cotacao_com_agente:
+          one: 'The account already has the Quote Agent: 1 free day starts today. Then the agent pauses until the administrator accepts.'
+          other: 'The account already has the Quote Agent: the %{count} free days start today. Then the agent pauses until the administrator accepts.'
         gratis:
           one: 'The free days keep counting: 1 day left.'
           other: 'The free days keep counting: %{count} days left.'

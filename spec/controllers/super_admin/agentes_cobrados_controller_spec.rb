@@ -74,6 +74,18 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       expect(Autonomia::Insurance::Config.plano(account.reload)).to be_present
     end
 
+    it 'a Cotação com um agente antigo: a janela diz que os dias começam hoje, e o plano não nasce pausado' do
+      i18n = 'super_admin.agentes_cobrados'
+      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote')
+      lia.update_columns(created_at: 60.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      expect(pagina.at_css('dialog#comecar-agente_de_cotacao').text).to include(I18n.t("#{i18n}.comecar.cotacao_com_agente", count: 7))
+
+      post "/super_admin/accounts/#{account.id}/agentes_cobrados/agente_de_cotacao/comecar"
+
+      expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao').gratis_desde).to be_within(1.minute).of(Time.current)
+      expect(Autonomia::Agents::Contratados::Gratis.estado(account, 'agente_de_cotacao').situacao).to eq('gratis')
+    end
+
     it 'bloquear pela janela do cartão para a Cotação, o selo diz desde quando, e desbloquear volta como estava' do
       i18n = 'super_admin.agentes_cobrados'
       Autonomia::Insurance::Liberacao.mudar!(account, true)

@@ -1103,6 +1103,9 @@ pt_BR:
         pausado: 'O agente continua pausado até o administrador da conta aceitar.'
         nao_contratou: 'Os dias grátis começam a contar quando a conta contratar o agente.'
         nao_contratou_cotacao: 'A Cotação abre para a conta agora. Os dias grátis começam a contar quando ela criar o Agente de Cotação.'
+        cotacao_com_agente:
+          one: 'A conta já tem o Agente de Cotação: 1 dia grátis começa hoje. Depois, o agente pausa até o administrador aceitar.'
+          other: 'A conta já tem o Agente de Cotação: os %{count} dias grátis começam hoje. Depois, o agente pausa até o administrador aceitar.'
         gratis:
           one: 'Os dias grátis continuam contando: falta 1 dia.'
           other: 'Os dias grátis continuam contando: faltam %{count} dias.'
