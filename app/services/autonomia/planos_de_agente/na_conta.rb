@@ -47,6 +47,10 @@ class Autonomia::PlanosDeAgente::NaConta
 
   # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil.
   def self.agente_do_modelo(account, chave)
+    if chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+      return Autonomia::Agents::Agent.kept.where(account_id: account.id, agent_type: 'insurance_quote').order(:created_at).last
+    end
+
     Autonomia::Agents::Agent.where(account_id: account.id)
                             .where("config->'#{Autonomia::Agents::Contratados::MARCA}'->>'modelo' = ?", chave)
                             .order(:created_at).last

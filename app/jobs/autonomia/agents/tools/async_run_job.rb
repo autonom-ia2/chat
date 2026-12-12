@@ -72,7 +72,8 @@ class Autonomia::Agents::Tools::AsyncRunJob < ApplicationJob
     # O operador puxou o freio (kill-switch da conta, agente desligado, conversa fora da allowlist
     # de piloto) DEPOIS do disparo. Sem esta guarda o job seguiria cotando por até 60 tentativas
     # contra a vontade de quem desligou.
-    elsif (vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)).blank?
+    # #3719 decisão 16: a pausa ou o bloqueio que veio DEPOIS do pedido não corta a cotação que já começou.
+    elsif (vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation, iniciado_em: run.created_at)).blank?
       block_run(run)
     # #1433: a conversa mudou de dono (passou para a área): quem pode falar agora é outro vínculo, e a publicação
     # recusaria no fim (AutorizacaoDaExecucao#mesmo_vinculo?). Para já, sem consultar o portal de novo.

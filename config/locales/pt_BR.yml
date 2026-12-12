@@ -955,6 +955,10 @@ pt_BR:
       subscribe: 'Assine as notas de versão e newsletters e participe de pesquisas de opinião sobre o produto.'
       submit: 'Concluir Configuração'
   super_admin:
+    # Fork (#3719, PR 3a): o freio da Cotação na conta.
+    cotacao_bloqueio:
+      bloqueada: 'Cotação bloqueada nesta conta. Ela parou de atender agora e nada é cobrado enquanto estiver bloqueada.'
+      desbloqueada: 'Cotação desbloqueada. A conta voltou como estava.'
     # Fork (#3719, PR 5b): Cobrança do mês.
     cobranca_do_mes:
       title: 'Cobrança do mês'
@@ -976,6 +980,7 @@ pt_BR:
         sem_cobranca: 'Sem cobrança neste mês'
         parada: 'Cobrança parada, mês já pago antes'
         gratis_com_aceite: 'Começam a pagar em %{mes}'
+        bloqueada: 'Cotação bloqueada pela plataforma'
       contas:
         one: '1 conta'
         other: '%{count} contas'
@@ -1001,6 +1006,7 @@ pt_BR:
         pagando: 'Pagando'
         parada: 'Cobrança parada'
         gratis_com_aceite: 'Nos dias grátis com aceite'
+        bloqueada: 'Cotação bloqueada'
       atende_ate: 'Atende até %{dia}, depois pausa'
       atendeu_ate: 'Atendeu até %{dia} e pausou'
       ajuda: 'A cobrar no mês: o preço cheio, no dia do mês em que a conta começou a pagar. Cobrança parada: o último mês pago vale até o dia mostrado e não há mês novo. Nos dias grátis com aceite: começa a pagar no mês seguinte. Datas no horário de Brasília.'
@@ -2615,6 +2621,8 @@ pt_BR:
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
         nota: "O agente pronto está em pausa e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para o agente voltar, quem administra a conta toca em \"OK, quero continuar\" na página dele, em Agentes."
+        nota_cotacao: 'O Agente de Cotação está em pausa e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para ele voltar, quem administra a conta toca em "OK, quero continuar" na página Cotação.'
+        nota_cotacao_bloqueada: 'O Agente de Cotação foi parado nesta conta pela plataforma e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para ele voltar, quem administra a conta fala com o suporte da plataforma.'
       # #3505: o que o agente contratado pergunta, na tela "O que {nome} pergunta" (Contratados::Perguntas).
       perguntas:
         blocos:

@@ -9,14 +9,14 @@
 #   GET  .../agents/:agent_id/plano/historico  -> { historico: [linhas do registro, da mais nova para a mais antiga] }
 #   Recusado: 403 somente_administrador (aceitar, parar e o histórico, que diz quem decidiu e por quanto), 409
 #   aviso_mudou (com o estado novo em `payload`, para a janela nova) e 422 liberado | nada_a_parar. Agente de outra
-#   conta, de sistema ou que não é contratado: 404.
+#   conta, de sistema ou sem plano de cobrança (nem contratado, nem o Agente de Cotação, #3719 PR 3a): 404.
 #
 # Ler pede `autonomia_view` (BaseController). Aceitar e parar a cobrança é só do administrador da conta (decisão 6:
 # plano, faturas e pagamentos não viram chave de função, regra do Financeiro no CLAUDE.md).
 class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts::Autonomia::BaseController
   include ::Autonomia::DadosDoContratado
 
-  before_action :buscar_contratado
+  before_action :buscar_agente_cobrado
   before_action :somente_administrador, only: %i[aceitar parar historico]
 
   def show
@@ -40,6 +40,16 @@ class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts:
   end
 
   private
+
+  # O contratado ou o Agente de Cotação com plano (#3719 PR 3a): quem tem cobrança. A Cotação de antes da oferta não tem
+  # plano nem dias contados, e não tem o que mostrar aqui. O resto é 404.
+  def buscar_agente_cobrado
+    @agent = agents_scope.find(params[:agent_id])
+    chave = ::Autonomia::Agents::Contratados::Gratis.chave_do(@agent)
+    raise ActiveRecord::RecordNotFound if chave.nil?
+    raise ActiveRecord::RecordNotFound if chave == ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO &&
+                                          ::Autonomia::PlanoDeAgente.de(Current.account, chave).nil?
+  end
 
   def cobranca
     ::Autonomia::PlanosDeAgente::Cobranca.new(agent: @agent, user: Current.user)

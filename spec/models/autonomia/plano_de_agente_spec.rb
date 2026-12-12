@@ -82,6 +82,7 @@ RSpec.describe Autonomia::PlanoDeAgente do
         app/models/concerns/autonomia/contratados_liberados.rb
         app/services/autonomia/agents/contratados/contratar.rb
         app/services/autonomia/agents/contratados/gratis.rb
+        app/services/autonomia/insurance/liberacao.rb
         app/services/autonomia/planos_de_agente.rb
         app/services/autonomia/planos_de_agente/cobranca.rb
         app/services/autonomia/planos_de_agente/contas_atuais.rb

@@ -108,7 +108,8 @@ class Autonomia::Agents::Operate::EventoDaViagemJob < ApplicationJob
 
   # O vínculo que pode falar AGORA (o contrato inteiro do atendimento) e que é do agente da cotação. nil senão.
   def vinculo(cotacao, conversation)
-    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
+    # A pausa de depois da proposta não cala o aviso dela (#3719, decisão 16).
+    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload, iniciado_em: cotacao.created_at)
     return nil if agent_inbox.nil? || agent_inbox.autonomia_agent_id != cotacao.autonomia_agent_id
 
     agent_inbox
