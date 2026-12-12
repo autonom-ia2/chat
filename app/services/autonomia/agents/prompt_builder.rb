@@ -192,7 +192,7 @@ module Autonomia
         instruction_blocks.compact_blank.join("\n\n")
       end
 
-      # Os blocos da instrução, na ordem. A voz do GPT-Live corta os maiores quando a instrução não cabe (Voz::CabeNoLive).
+      # Os blocos da instrução, na ordem. A voz do GPT-Live só os encurta em último caso (Voz::Orcamento).
       def instruction_blocks
         [
           @agent.scaffold,

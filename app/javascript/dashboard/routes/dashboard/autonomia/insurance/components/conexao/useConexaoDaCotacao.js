@@ -20,9 +20,8 @@ import { usuarioCurto } from './usuarioCurto';
 //   nao_abriu  — a leitura da conexão não voltou: a tela não sabe o estado e não oferece conectar por engano;
 //   primeira   — nunca conectou, e quem está aqui pode conectar (com o cofre de senhas ligado);
 //   conectando — conectando agora (preparando, entrando, lendo os produtos pela primeira vez);
-//   pronta     — pronta, sem falha e sem alerta nos produtos; inclui "lendo os produtos de novo" (`conferindo`);
-//   antiga     — os demais (senha, vagas, Aggilizador fora, seguradora recusou, produto sem seguradora, sem produto,
-//                quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
+//   pronta     — pronta e sem falha, com ou sem alerta nos produtos (PR 4); inclui "lendo os produtos de novo";
+//   antiga     — os demais (senha, vagas, Aggilizador fora, quem só vê sem conexão, sem cofre). A aba antiga os mostra dentro da moldura nova até o PR de cada um.
 //
 // `agente` diz em que pé está o Agente de Cotação, para o topo da conexão pronta:
 //   desconhecido — a leitura do agente não voltou (a tela fala só da conexão);
@@ -332,16 +331,6 @@ function useConexao() {
   // Os produtos que o agente cota, entre os que a corretora tem no Aggilizador.
   const produtosDoAgente = computed(() => produtos.value.filter(agenteCota));
 
-  // Pronta de verdade: sem falha registrada, sem seguradora recusando e com seguradora em todo produto. Qualquer
-  // alerta nos produtos é tela do PR 4 (seguradora recusou, produto sem seguradora, sem produto).
-  const semAlerta = computed(
-    () =>
-      !temFalha.value &&
-      !conexao.value.insurers_pending_auth?.codes?.length &&
-      produtos.value.length > 0 &&
-      produtos.value.every(p => p.cotam > 0 && p.recusaram === 0)
-  );
-
   // Lendo os produtos de novo ("Conferir agora"): a conexão já foi lida uma vez e continua valendo.
   const conferindo = computed(
     () =>
@@ -367,11 +356,10 @@ function useConexao() {
     if (status.value === CONNECTION_STATES.NOT_CONFIGURED) {
       return podeConectarAqui(podeGerenciar) ? 'primeira' : 'antiga';
     }
-    if (conferindo.value) return semAlerta.value ? 'pronta' : 'antiga';
+    // Pronta com alerta nos produtos também é a tela nova (#3703 PR 4, useAlertasDaConexao).
+    if (conferindo.value) return 'pronta';
     if (isTransientState(status.value)) return 'conectando';
-    if (status.value === CONNECTION_STATES.READY && semAlerta.value) {
-      return 'pronta';
-    }
+    if (status.value === CONNECTION_STATES.READY) return 'pronta';
     return 'antiga';
   };
 

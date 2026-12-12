@@ -265,6 +265,48 @@
         "DE_NOVO": "Não abriu de novo?",
         "AJUDA": "Pedir ajuda ao suporte"
       },
+      "ALERTA": {
+        "SEM_PRODUTO": {
+          "FRASE": "O Aggilizador conectou, mas ainda não tem o que cotar",
+          "SELO": "Sem produto",
+          "TITULO": "Libere os produtos no Aggilizador",
+          "TEXTO": "No Aggilizador, libere os produtos que a corretora vende, como Automóvel ou Residencial. Se outra pessoa cuida do Aggilizador, peça a ela. Depois, toque em Conferir agora.",
+          "TEXTO_SO_VE": "Peça para quem cuida do Aggilizador liberar os produtos que a corretora vende, como Automóvel ou Residencial. Depois, quem administra esta conta toca em Conferir agora, nesta tela.",
+          "VAZIO": "Conferido {quando}. Os produtos aparecem aqui assim que forem liberados.",
+          "NAO_LIDO_TEXTO_SO_VE": "Quem administra esta conta toca em Conferir agora, nesta tela, para ler. Leva cerca de um minuto.",
+          "NAO_LIDO_TEXTO": "Toque em Conferir agora para ler. Leva cerca de um minuto, e a tela muda sozinha.",
+          "NAO_LIDO_TITULO": "Ainda não lemos os produtos da corretora no Aggilizador"
+        },
+        "SELO": {
+          "COTANDO": "Cotando, com aviso",
+          "PRONTO": "Pronto, com aviso"
+        },
+        "RECUSA": {
+          "TITULO_UMA": "{seguradora} não aceitou o usuário e a senha da corretora",
+          "TITULO": "{n} seguradora não aceitou o usuário e a senha da corretora | {n} seguradoras não aceitaram o usuário e a senha da corretora",
+          "SEGUE_COTANDO": "{agente} continua cotando com as outras seguradoras. O cliente não percebe nada.",
+          "SEGUE": "As outras seguradoras continuam valendo. O cliente não percebe nada.",
+          "SEGUE_NENHUMA": "Enquanto isso, nenhuma seguradora consegue cotar esses produtos.",
+          "VISTA": "Visto na cotação de {quando}.",
+          "ARRUMAR_1": "No Aggilizador, abra o cadastro de cada seguradora acima.",
+          "ARRUMAR_2": "Confira o usuário e a senha da corretora. Se estiverem certos, confira no site da seguradora.",
+          "ARRUMAR_3": "Toque em Conferir agora. O aviso some na próxima cotação em que a seguradora aceitar.",
+          "ARRUMAR_SO_VE_1": "Peça para quem cuida do Aggilizador conferir o usuário e a senha da corretora em cada seguradora acima.",
+          "ARRUMAR_SO_VE_2": "Depois, quem administra esta conta toca em Conferir agora, nesta tela. O aviso some na próxima cotação em que a seguradora aceitar.",
+          "CONFERIDA": "Lista conferida {quando}. Agora é só esperar a próxima cotação: se a seguradora aceitar, o aviso some sozinho."
+        },
+        "PRODUTO": {
+          "SEM_SEGURADORA": "Sem seguradora",
+          "SEM_UMA": "{seguradora} recusou",
+          "SEM_VARIAS": "{n} recusaram",
+          "COTAM_DE": "{n} de {total} seguradoras cota | {n} de {total} seguradoras cotam",
+          "NENHUMA_COTA": "Nenhuma seguradora cota este produto agora.",
+          "RECUSOU": "Não aceitou a senha: {nomes} | Não aceitaram a senha: {nomes}",
+          "CONFERIR": "Libere pelo menos uma seguradora para {produto} no Aggilizador e toque em Conferir agora.",
+          "CONFERIR_SO_VE": "Peça para quem cuida do Aggilizador liberar pelo menos uma seguradora para {produto}.",
+          "NAO_COTA_LISTA": "{agente} não cota {lista}. Se o cliente pedir, {agente} passa a conversa para a sua equipe."
+        }
+      },
       "PASSO": {
         "SEM_AGENTE": {
           "TITULO": "Falta o Agente de Cotação",
@@ -345,9 +387,7 @@
           "TEXTO": "Leva cerca de um minuto e a tela muda sozinha. Pode sair desta tela.",
           "TEXTO_COTANDO": "Leva cerca de um minuto e a tela muda sozinha. {agente} continua cotando enquanto isso."
         },
-        "NAO_COTA": "{agente} não cota",
         "SEGURADORAS": "{n} seguradora | {n} seguradoras",
-        "SEGURADORAS_NO_AGGILIZADOR": "{n} seguradora no Aggilizador | {n} seguradoras no Aggilizador",
         "RODAPE": "Mudou algo no Aggilizador, como uma seguradora nova? Toque em Conferir agora para a lista ficar em dia.",
         "PARADO": "A lista fica parada até o Aggilizador aceitar a senha."
       },

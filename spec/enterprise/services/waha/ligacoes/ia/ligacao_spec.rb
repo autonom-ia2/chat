@@ -111,32 +111,47 @@ describe Waha::Ligacoes::Ia::Ligacao do
   end
 
   # #3673 — acima de 16.384 tokens o Live recusaria a sessão e a ligação tocaria para a equipe.
-  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend' do
+  it 'com a flag do GPT-Live, a instrução grande demais é cortada para a voz e vai inteira para o backend', :aggregate_failures do
     account.enable_features!('agente_voz_live')
-    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa. #{'Detalhe do produto. ' * 4_500}")
+    bia = criar_principal(account, nome: 'Bia', instruction: "Regra da empresa.\n#{"Detalhe do produto.\n" * 4_500}")
 
     sessao = described_class.new(call, bia, 'chave-de-teste').sessao
 
-    expect(Autonomia::Agents::Voz::CabeNoLive.tokens(sessao[:instrucoes])).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
-    expect(sessao[:instrucoes]).to include(Autonomia::Agents::Voz::CabeNoLive::AVISO, 'Você não executa ferramentas', 'Regra da empresa.')
+    orcamento = Autonomia::Agents::Voz::Orcamento
+    expect(orcamento.tokens(sessao[:instrucoes])).to be <= orcamento::TETO
+    expect(sessao[:instrucoes]).to include(orcamento::AVISO, 'Você não executa ferramentas', 'Regra da empresa.', orcamento::OMISSAO)
     expect(sessao[:apoio].scan('Detalhe do produto.').size).to eq(4_500)
-    # #3714 — o corte fica no registro da ligação, sem conteúdo, para medir em produção.
-    corte = call.reload.meta[described_class::CORTE_DO_LIVE]
-    expect(corte['tokens']).to be <= Autonomia::Agents::Voz::CabeNoLive::TETO_EM_TOKENS
-    expect(corte['bytes_que_sairam']['bloco']).to be > 0
-    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(corte['tokens'])
+    # #3727 — o registro fica na ligação, sem conteúdo, para medir em produção.
+    registro = call.reload.meta[described_class::INSTRUCAO_DA_VOZ]
+    expect(registro).to include('origem' => 'crua', 'cabe' => true)
+    expect(registro['tokens']['total']).to be <= orcamento::TETO
+    expect(registro['cortes']['instrucao']).to be > 0
+    expect(registro.to_json).not_to include('Detalhe', 'Regra')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]['tokens']).to eq(registro['tokens']['total'])
   end
 
-  it 'com a flag do GPT-Live, a instrução que cabe não deixa marca de corte, mas deixa a medida e a conferência' do
+  it 'com a flag do GPT-Live, a instrução que cabe fica inteira, e o registro diz isso' do
     account.enable_features!('agente_voz_live')
 
     sessao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').sessao
 
-    meta = call.reload.meta.to_h
-    expect(meta).not_to have_key(described_class::CORTE_DO_LIVE)
-    expect(meta[described_class::MEDIDA_DO_LIVE]).to eq(
+    registro = call.reload.meta[described_class::INSTRUCAO_DA_VOZ]
+    expect(registro).to include('origem' => 'crua', 'cabe' => true, 'cortes' => { 'instrucao' => 0, 'memoria' => 0, 'mensagens' => 0 })
+    expect(registro['tokens'].keys).to contain_exactly('instrucao', 'memoria', 'mensagens', 'fixo', 'reserva', 'total')
+    expect(call.meta[described_class::MEDIDA_DO_LIVE]).to eq(
       'tokens' => Autonomia::Agents::OrcamentoDeContexto.tokens(sessao[:instrucoes]), 'conferencia' => 10
     )
+  end
+
+  # #3729 — em sombra: o registro diz se havia versão de voz preparada da instrução de agora; sem ela, a ligação a
+  # enfileira e segue com a composição de hoje.
+  it 'com a flag do GPT-Live, o registro diz se a versão de voz da instrução estava preparada' do
+    account.enable_features!('agente_voz_live')
+    bia = criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false, 'calls' => { 'inbound' => true } })
+
+    described_class.new(call, bia, 'chave-de-teste').sessao
+
+    expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]['preparada']).to include('status' => 'pendente')
   end
 
   # #3642 — o contratado com voz.md: a voz fala pelo voz.md, e o backend decide pela instrução do WhatsApp com o adendo.
@@ -154,6 +169,7 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(sessao[:instrucoes]).not_to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
     expect(sessao[:apoio]).to include(Autonomia::Agents::Contratados::Instrucao.renderizar(bia))
     expect(sessao[:apoio]).to end_with(Autonomia::Agents::Voz::Instrucao::ADENDO)
+    expect(call.reload.meta[described_class::INSTRUCAO_DA_VOZ]).to include('origem' => 'curada', 'cabe' => true)
   end
 
   # #3642 — o contratado com voz.md atende só no GPT-Live: sem ele, a ligação segue tocando para a equipe, com o motivo.

@@ -265,6 +265,48 @@
         "DE_NOVO": "Still not opening?",
         "AJUDA": "Ask support for help"
       },
+      "ALERTA": {
+        "SEM_PRODUTO": {
+          "FRASE": "Aggilizador is connected, but there's nothing to quote yet",
+          "SELO": "No product",
+          "TITULO": "Enable the products in Aggilizador",
+          "TEXTO": "In Aggilizador, enable the products the brokerage sells, like Auto or Home. If someone else handles Aggilizador, ask them. Then tap Check now.",
+          "TEXTO_SO_VE": "Ask whoever handles Aggilizador to enable the products the brokerage sells, like Auto or Home. Then whoever manages this account taps Check now, on this screen.",
+          "VAZIO": "Checked {quando}. The products show up here as soon as they are enabled.",
+          "NAO_LIDO_TEXTO_SO_VE": "Whoever manages this account taps Check now, on this screen, to read them. It takes about a minute.",
+          "NAO_LIDO_TEXTO": "Tap Check now to read them. It takes about a minute, and the screen updates on its own.",
+          "NAO_LIDO_TITULO": "We haven't read the brokerage's products in Aggilizador yet"
+        },
+        "SELO": {
+          "COTANDO": "Quoting, with a notice",
+          "PRONTO": "Ready, with a notice"
+        },
+        "RECUSA": {
+          "TITULO_UMA": "{seguradora} didn't accept the brokerage's user and password",
+          "TITULO": "{n} insurer didn't accept the brokerage's user and password | {n} insurers didn't accept the brokerage's user and password",
+          "SEGUE_COTANDO": "{agente} keeps quoting with the other insurers. The customer notices nothing.",
+          "SEGUE": "The other insurers still count. The customer notices nothing.",
+          "SEGUE_NENHUMA": "Meanwhile, no insurer can quote these products.",
+          "VISTA": "Seen on the quote of {quando}.",
+          "ARRUMAR_1": "In Aggilizador, open the registration of each insurer above.",
+          "ARRUMAR_2": "Check the brokerage's user and password. If they're right, check on the insurer's website.",
+          "ARRUMAR_3": "Tap Check now. The notice goes away on the next quote the insurer accepts.",
+          "ARRUMAR_SO_VE_1": "Ask whoever handles Aggilizador to check the brokerage's user and password for each insurer above.",
+          "ARRUMAR_SO_VE_2": "Then whoever manages this account taps Check now, on this screen. The notice goes away on the next quote the insurer accepts.",
+          "CONFERIDA": "List checked {quando}. Now just wait for the next quote: if the insurer accepts, the notice goes away on its own."
+        },
+        "PRODUTO": {
+          "SEM_SEGURADORA": "No insurer",
+          "SEM_UMA": "{seguradora} refused",
+          "SEM_VARIAS": "{n} refused",
+          "COTAM_DE": "{n} of {total} insurers quotes | {n} of {total} insurers quote",
+          "NENHUMA_COTA": "No insurer quotes this product right now.",
+          "RECUSOU": "Didn't accept the password: {nomes} | Didn't accept the password: {nomes}",
+          "CONFERIR": "Enable at least one insurer for {produto} in Aggilizador and tap Check now.",
+          "CONFERIR_SO_VE": "Ask whoever handles Aggilizador to enable at least one insurer for {produto}.",
+          "NAO_COTA_LISTA": "{agente} doesn't quote {lista}. If the customer asks, {agente} hands the conversation to your team."
+        }
+      },
       "PASSO": {
         "SEM_AGENTE": {
           "TITULO": "The Quote Agent is missing",
@@ -345,9 +387,7 @@
           "TEXTO": "Takes about a minute and the screen changes on its own. You can leave this screen.",
           "TEXTO_COTANDO": "Takes about a minute and the screen changes on its own. {agente} keeps quoting meanwhile."
         },
-        "NAO_COTA": "{agente} doesn't quote",
         "SEGURADORAS": "{n} insurer | {n} insurers",
-        "SEGURADORAS_NO_AGGILIZADOR": "{n} insurer in Aggilizador | {n} insurers in Aggilizador",
         "RODAPE": "Changed something in Aggilizador, like a new insurer? Tap Check now to keep the list up to date.",
         "PARADO": "The list stays paused until Aggilizador accepts the password."
       },

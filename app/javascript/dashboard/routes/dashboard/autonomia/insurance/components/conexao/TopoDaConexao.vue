@@ -8,6 +8,9 @@ import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import SenhaNova from './SenhaNova.vue';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { usePedirAjuda } from './usePedirAjuda';
+import { useAlertasDaConexao } from './useAlertasDaConexao';
+import PassoSemProduto from './PassoSemProduto.vue';
+import AvisoDeRecusa from './AvisoDeRecusa.vue';
 
 // #3703 PR 1 — o topo da página Cotação quando a aba é a Conexão com o Aggilizador. A frase fala do objetivo: o
 // Agente de Cotação cotando para o cliente, não só a conexão (decisão 4). Quando falta um passo para isso (criar o
@@ -25,7 +28,6 @@ const {
   conexao,
   agente,
   falhas,
-  produtosDoAgente,
   situacaoDoAgente,
   senhaAceita,
   telaPara,
@@ -33,6 +35,10 @@ const {
 } = useConexaoDaCotacao();
 
 const tela = computed(() => telaPara(canManage.value));
+// #3703 PR 4: a pronta com alerta. Recusa ou produto sem seguradora mudam o selo (o corpo diz o que fazer); nenhum
+// produto muda a frase e troca o passo pelo PassoSemProduto. Todas recusando: o topo não diz que o agente cota.
+const { comAlerta, semProduto, produtosQueCotam, cotaDeFato, recusaNoTopo } =
+  useAlertasDaConexao();
 // O nome que a conta deu ao agente; sem nome, "o Agente de Cotação". Nenhum texto fixa um nome.
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
@@ -57,8 +63,9 @@ const frase = computed(() => {
     case 'conectando':
       return t(`${NS}.TOPO.CONECTANDO`);
     case 'pronta': {
-      const n = produtosDoAgente.value.length;
-      if (situacaoDoAgente.value === 'cotando') {
+      if (semProduto.value) return t(`${NS}.ALERTA.SEM_PRODUTO.FRASE`);
+      const n = produtosQueCotam.value;
+      if (cotaDeFato.value) {
         // A mesma frase da aba Agente: trocar de aba não muda uma palavra do título.
         return t(
           'INSURANCE.AGENTE_NOVO.TOPO.COTANDO',
@@ -106,7 +113,15 @@ const selo = computed(() => {
     return { texto: t(`${NS}.SELO.CONFERINDO`), tom: 'neutro' };
   }
   if (tela.value !== 'pronta') return null;
-  return situacaoDoAgente.value === 'cotando'
+  if (semProduto.value) {
+    return { texto: t(`${NS}.ALERTA.SEM_PRODUTO.SELO`), tom: 'esp' };
+  }
+  if (comAlerta.value) {
+    return cotaDeFato.value
+      ? { texto: t(`${NS}.ALERTA.SELO.COTANDO`), tom: 'esp' }
+      : { texto: t(`${NS}.ALERTA.SELO.PRONTO`), tom: 'esp' };
+  }
+  return cotaDeFato.value
     ? { texto: t(`${NS}.SELO.COTANDO`), tom: 'ok' }
     : { texto: t(`${NS}.SELO.PRONTO`), tom: 'ok' };
 });
@@ -127,7 +142,7 @@ const escolherCanal = () =>
   });
 
 const passo = computed(() => {
-  if (tela.value !== 'pronta') return null;
+  if (tela.value !== 'pronta' || semProduto.value) return null;
   const agenteNome = { agente: nome.value };
   switch (situacaoDoAgente.value) {
     case 'sem_agente':
@@ -164,7 +179,7 @@ const passo = computed(() => {
 });
 
 // A senha nova foi aceita nesta visita: o aviso verde fica até a pessoa sair da página. Se ainda falta um passo para
-// o agente cotar, o passo vem antes: é o que a pessoa precisa fazer agora.
+// o agente cotar, ou uma seguradora recusa o acesso (PR 4), o passo vem antes: é o que a pessoa precisa fazer agora.
 const senhaOk = computed(
   () => tela.value === 'pronta' && senhaAceita.value && !passo.value
 );
@@ -230,6 +245,9 @@ const senhaOk = computed(
     <template v-else-if="tela === 'senha_recusada'" #destaque>
       <SenhaNova :agente="cotando ? nome : ''" />
     </template>
+    <template v-else-if="tela === 'pronta' && semProduto" #destaque>
+      <PassoSemProduto />
+    </template>
     <template v-else-if="passo" #destaque>
       <div
         data-passo-do-agente
@@ -252,6 +270,9 @@ const senhaOk = computed(
           </div>
         </div>
       </div>
+    </template>
+    <template v-else-if="tela === 'pronta' && recusaNoTopo" #destaque>
+      <AvisoDeRecusa no-topo />
     </template>
     <template v-else-if="senhaOk" #destaque>
       <div

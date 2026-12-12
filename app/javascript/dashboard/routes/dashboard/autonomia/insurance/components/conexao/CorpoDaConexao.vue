@@ -12,6 +12,10 @@ import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
 import { usePedirAjuda } from './usePedirAjuda';
 import { usuarioCurto } from './usuarioCurto';
+import { useAlertasDaConexao } from './useAlertasDaConexao';
+import AvisoDeRecusa from './AvisoDeRecusa.vue';
+import ProdutoDaConexao from './ProdutoDaConexao.vue';
+import ProdutosVazios from './ProdutosVazios.vue';
 
 // #3703 PR 1 — o corpo da aba Conexão com o Aggilizador no desenho novo, no caminho feliz: a primeira vez (o acesso
 // e o que acontece depois), conectando (as etapas, que mudam sozinhas) e pronta (o que a corretora tem no Aggilizador
@@ -29,7 +33,6 @@ const {
   agente,
   status,
   produtos,
-  produtosDoAgente,
   agenteCota,
   conferindo,
   situacaoDoAgente,
@@ -52,6 +55,8 @@ const {
 } = useConexaoDaCotacao();
 
 onMounted(carregar);
+const { semProduto, cotaDeFato, listaQueCota, alertaDo, recusaNoTopo } =
+  useAlertasDaConexao();
 
 const tela = computed(() => telaPara(canManage.value));
 // Saiu da aba antiga (o problema se resolveu lá): a tela nova volta a acompanhar a conexão.
@@ -61,7 +66,8 @@ watch(tela, (agora, antes) => {
 const nome = computed(
   () => agente.value?.name?.trim() || t('INSURANCE.AGENTE_NOVO.SEM_NOME')
 );
-const cotando = computed(() => situacaoDoAgente.value === 'cotando');
+// Cotando de fato: com o agente pronto e alguma seguradora aceitando (#3703 PR 4).
+const cotando = computed(() => cotaDeFato.value);
 
 // ---- Primeira vez: o acesso do Aggilizador ----
 const usuario = ref('');
@@ -294,27 +300,36 @@ const rotulo = produto => {
       })
     : produto.product;
 };
-// O que o agente cota primeiro; depois, mais seguradoras primeiro.
-const produtosEmOrdem = computed(() =>
-  [...produtos.value].sort(
-    (a, b) =>
-      Number(agenteCota(b)) - Number(agenteCota(a)) ||
-      b.seguradoras - a.seguradoras
-  )
-);
 const comAgente = computed(() =>
   ['cotando', 'sem_canal', 'pausado', 'sem_produto'].includes(
     situacaoDoAgente.value
   )
 );
-const listaDoAgente = computed(() => {
-  const nomes = produtosDoAgente.value.map(rotulo);
+// Com agente, a grade tem só o que ele cota (os outros viram uma linha embaixo): com alerta primeiro, depois mais
+// seguradoras primeiro.
+const produtosEmOrdem = computed(() =>
+  produtos.value
+    .filter(p => !comAgente.value || agenteCota(p))
+    .sort(
+      (a, b) =>
+        Number(Boolean(alertaDo(b))) - Number(Boolean(alertaDo(a))) ||
+        b.seguradoras - a.seguradoras
+    )
+);
+const emLista = nomes => {
   if (nomes.length < 2) return nomes.join('');
   return t(`${NS}.PRODUTOS.LISTA`, {
     primeiros: nomes.slice(0, -1).join(', '),
     ultimo: nomes[nomes.length - 1],
   });
-});
+};
+// Só o que tem seguradora cotando: o mesmo número do topo.
+const listaDoAgente = computed(() => emLista(listaQueCota.value.map(rotulo)));
+const naoCota = computed(() =>
+  comAgente.value
+    ? emLista(produtos.value.filter(p => !agenteCota(p)).map(rotulo))
+    : ''
+);
 // ---- Conferindo a senha nova ----
 const etapasDaSenha = computed(() => {
   const entrou = status.value === CONNECTION_STATES.DISCOVERING;
@@ -819,13 +834,15 @@ const CAMPO = CLASSE_DO_CAMPO;
     </ol>
   </section>
 
-  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. Com a senha recusada, a mesma lista, parada. -->
+  <!-- Pronta: o que a corretora tem no Aggilizador e a conexão. Com a senha recusada, a mesma lista, parada: a senha
+       vence o alerta das seguradoras. -->
   <div
     v-else
     data-corpo-pronta
     :data-parado="parado ? 'sim' : undefined"
     class="flex flex-col gap-6"
   >
+    <AvisoDeRecusa v-if="!recusaNoTopo && !parado" />
     <section
       data-produtos
       :aria-labelledby="`${base}-produtos`"
@@ -839,7 +856,7 @@ const CAMPO = CLASSE_DO_CAMPO;
           >
             {{ t(`${NS}.PRODUTOS.TITULO`) }}
           </h2>
-          <p class="m-0 text-sm text-n-slate-11">
+          <p v-if="!semProduto" class="m-0 text-sm text-n-slate-11">
             {{
               t(
                 `${NS}.PRODUTOS.LIDOS`,
@@ -849,7 +866,7 @@ const CAMPO = CLASSE_DO_CAMPO;
             }}
           </p>
           <p
-            v-if="comAgente && produtosDoAgente.length && !parado"
+            v-if="comAgente && listaQueCota.length && !parado"
             data-agente-cota
             class="m-0 text-sm text-n-slate-11"
           >
@@ -858,16 +875,16 @@ const CAMPO = CLASSE_DO_CAMPO;
                 cotando ? `${NS}.PRODUTOS.COTA` : `${NS}.PRODUTOS.VAI_COTAR`,
                 {
                   agente: nome,
-                  n: produtosDoAgente.length,
+                  n: listaQueCota.length,
                   lista: listaDoAgente,
                 },
-                produtosDoAgente.length
+                listaQueCota.length
               )
             }}
           </p>
         </div>
         <AgenteBotao
-          v-if="canManage && !parado"
+          v-if="canManage && !semProduto && !recusaNoTopo && !parado"
           data-conferir-agora
           variante="contorno"
           :carregando="enviando"
@@ -933,51 +950,35 @@ const CAMPO = CLASSE_DO_CAMPO;
         {{ t(`${NS}.PRODUTOS.PARADO`) }}
       </p>
 
-      <ul class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3">
-        <li
+      <ul
+        v-if="produtosEmOrdem.length"
+        class="grid gap-3 p-0 m-0 list-none sm:grid-cols-2 xl:grid-cols-3"
+      >
+        <ProdutoDaConexao
           v-for="produto in produtosEmOrdem"
           :key="produto.product"
-          data-produto
-          :data-cota="comAgente && !agenteCota(produto) ? 'nao' : 'sim'"
-          class="flex flex-col gap-1 p-4 rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-          :class="
-            comAgente && !agenteCota(produto) ? 'bg-n-alpha-1' : 'bg-n-solid-1'
-          "
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ rotulo(produto) }}
-            </span>
-            <span
-              v-if="comAgente && !agenteCota(produto)"
-              data-nao-cota
-              class="px-2 py-0.5 text-xs font-medium rounded-full bg-n-alpha-2 text-n-slate-11"
-            >
-              {{ t(`${NS}.PRODUTOS.NAO_COTA`, { agente: nome }) }}
-            </span>
-          </div>
-          <span class="text-sm text-n-slate-11">
-            {{
-              t(
-                comAgente && !agenteCota(produto)
-                  ? `${NS}.PRODUTOS.SEGURADORAS_NO_AGGILIZADOR`
-                  : `${NS}.PRODUTOS.SEGURADORAS`,
-                { n: produto.seguradoras },
-                produto.seguradoras
-              )
-            }}
-          </span>
-        </li>
+          :produto="produto"
+          :rotulo="rotulo(produto)"
+        />
       </ul>
+      <ProdutosVazios />
       <!-- O "não cota" explicado, com o mesmo texto da aba Agente: a pessoa não acha que quebrou nem procura um botão. -->
       <p
-        v-if="comAgente && produtosDoAgente.length < produtos.length"
+        v-if="naoCota"
         data-outros-produtos
         class="m-0 text-sm text-n-slate-11"
       >
-        {{ t('INSURANCE.AGENTE_NOVO.COTA.OUTROS', { agente: nome }) }}
+        {{
+          t(`${NS}.ALERTA.PRODUTO.NAO_COTA_LISTA`, {
+            agente: nome,
+            lista: naoCota,
+          })
+        }}
       </p>
-      <p v-if="canManage && !parado" class="m-0 text-sm text-n-slate-11">
+      <p
+        v-if="canManage && !semProduto && !parado"
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{ t(`${NS}.PRODUTOS.RODAPE`) }}
       </p>
     </section>
