@@ -808,8 +808,11 @@ cmd_down() {
 
 cmd_maquinas() {
   local escolha alvos nenhuma="demos vivas: nenhuma"
-  medir
   listar_vivas
+  # Mesmo piso do up: com DEMO_LIMITE > 1 e 2 já vivas, a próxima só cabe com RAM_MIN_VARIAS_GB livres.
+  [ "$DEMO_LIMITE" -eq 1 ] || [ "$(printf %s "$VIVAS" | /usr/bin/awk 'NF { n++ } END { print n + 0 }')" -lt 2 ] ||
+    RAM_MIN_GB=$RAM_MIN_VARIAS_GB
+  medir
   listar_faltas
   echo "máquinas:"
   descrever_medida
