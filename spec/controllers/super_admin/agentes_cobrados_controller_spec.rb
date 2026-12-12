@@ -78,6 +78,7 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       i18n = 'super_admin.agentes_cobrados'
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote')
       lia.update_columns(created_at: 60.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      expect(cartao('agente_de_cotacao').at_css('[data-situacao]').text).to include(I18n.t("#{i18n}.situacoes.tem_sem_plano"))
       expect(pagina.at_css('dialog#comecar-agente_de_cotacao').text).to include(I18n.t("#{i18n}.comecar.cotacao_com_agente", count: 7))
 
       post "/super_admin/accounts/#{account.id}/agentes_cobrados/agente_de_cotacao/comecar"

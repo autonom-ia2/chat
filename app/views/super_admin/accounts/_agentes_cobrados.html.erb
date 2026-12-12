@@ -31,10 +31,16 @@
       preco = plano || cartao.preco_para_comecar
       cotacao = !cartao.contratado
       bloqueada_em = cartao.bloqueada_em
+      # A Cotação de antes do plano: a conta já tem o agente, e "Ainda não contratou" seria mentira.
+      tem_sem_plano = cotacao && cartao.nunca_comecou? && Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, agente).present?
     %>
     <%
       selo, tom = if bloqueada_em
                     [t("#{i18n}.situacoes.bloqueada", dia: dia.call(bloqueada_em.in_time_zone(fuso))), :danger]
+                  elsif cartao.liberado? && tem_sem_plano
+                    [t("#{i18n}.situacoes.liberado"), :accent]
+                  elsif tem_sem_plano
+                    [t("#{i18n}.situacoes.tem_sem_plano"), :neutral]
                   elsif cartao.nunca_comecou?
                     [t("#{i18n}.situacoes.nao_comecou"), :neutral]
                   elsif cartao.liberado?
@@ -70,6 +76,8 @@
               elsif estado.aceite
                 t("#{i18n}.notas.gratis_com_aceite", quem: estado.aceite.quem, preco: reais.call(estado.aceite.preco_mensal_centavos),
                                                      dia: dia.call(estado.aceite.cobra_desde))
+              elsif tem_sem_plano
+                t("#{i18n}.notas.tem_sem_plano")
               elsif estado.ultimo_dia_gratis
                 t("#{i18n}.notas.gratis", dia: dia.call(estado.ultimo_dia_gratis))
               end
@@ -167,7 +175,7 @@
     <%
       efeito_de_comecar = if estado.pausado?
                             t("#{i18n}.comecar.pausado")
-                          elsif cartao.nunca_comecou? && cotacao && Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, agente)
+                          elsif tem_sem_plano
                             t("#{i18n}.comecar.cotacao_com_agente", count: preco.dias_gratis.to_i)
                           elsif cartao.nunca_comecou?
                             t(cotacao ? "#{i18n}.comecar.nao_contratou_cotacao" : "#{i18n}.comecar.nao_contratou")

@@ -2185,6 +2185,7 @@ en:
       situacoes:
         bloqueada: 'Blocked since %{dia}'
         nao_comecou: 'Not hired yet'
+        tem_sem_plano: 'Has the agent, no plan'
         liberado: 'Released, no charge'
         preco_zero: 'Price 0, no charge'
         parada: 'Billing stopped, works until %{dia}'
@@ -2233,6 +2234,7 @@ en:
         liberado: 'Pays nothing since %{dia} and never pauses.'
         liberado_pela_marca: 'Pays nothing and never pauses: it is checked in the account edit.'
         preco_zero: "Pays nothing while this agent's price in the account is 0."
+        tem_sem_plano: 'The agent was created before plans existed: free days are not counted and nothing is billed.'
         parada: 'Billing stopped by %{quem}. The agent works until %{dia} and then pauses.'
         pausado_sem_aceite: 'The free days ended on %{dia} and nobody accepted billing. The agent comes back when the account administrator accepts, or if you release it with no charge.'
         pausado_parada: 'Billing stopped by %{quem}. The agent worked until %{dia} and paused. It comes back when the account administrator accepts again, or if you release it with no charge.'

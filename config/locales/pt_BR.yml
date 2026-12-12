@@ -1031,6 +1031,7 @@ pt_BR:
       situacoes:
         bloqueada: 'Bloqueada desde %{dia}'
         nao_comecou: 'Ainda não contratou'
+        tem_sem_plano: 'Tem o agente, sem plano'
         liberado: 'Liberada, sem cobrança'
         preco_zero: 'Preço 0, sem cobrança'
         parada: 'Cobrança parada, atende até %{dia}'
@@ -1079,6 +1080,7 @@ pt_BR:
         liberado: 'Não paga nada desde %{dia} e nunca pausa.'
         liberado_pela_marca: 'Não paga nada e nunca pausa: está marcada na edição da conta.'
         preco_zero: 'Não paga nada enquanto o preço deste agente na conta for 0.'
+        tem_sem_plano: 'O agente foi criado antes de existir plano: os dias grátis não contam e nada é cobrado.'
         parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
         pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. O agente volta quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
         pausado_parada: 'Cobrança parada por %{quem}. O agente atendeu até %{dia} e pausou. Volta quando o administrador da conta aceitar de novo, ou se você liberar sem cobrança.'
