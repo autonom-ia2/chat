@@ -24,8 +24,7 @@ const atualizar = () => window.location.reload();
       </p>
       <AgenteBotao
         data-atualizar-pagina
-        variante="contorno"
-        tamanho="lg"
+        variante="fantasma"
         icone="i-lucide-rotate-cw"
         @click="atualizar"
       >

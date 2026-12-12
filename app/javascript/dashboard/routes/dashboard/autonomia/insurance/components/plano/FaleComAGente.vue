@@ -27,6 +27,15 @@ const router = useRouter();
 const F = 'INSURANCE.FALE';
 const DICA = { whatsapp: 'WHATSAPP', email: 'EMAIL', central: 'CENTRAL' };
 
+// Na suspensão, falar com a gente é o único passo: o botão principal. Na oferta, o principal é testar grátis.
+const aparencia = computed(() => {
+  if (props.noEscuro)
+    return 'bg-white text-[#0D2344] hover:bg-n-slate-2 focus-visible:outline-white';
+  return props.motivo === 'suspensa'
+    ? 'bg-n-blue-11 text-white dark:text-n-slate-1 hover:brightness-110 focus-visible:outline-n-blue-11'
+    : 'bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline-n-blue-11';
+});
+
 const destino = computed(() => {
   const conta = currentAccount.value?.name || '';
   const M = props.motivo === 'suspensa' ? 'SUSPENSA' : 'OFERTA';
@@ -54,11 +63,7 @@ const destino = computed(() => {
       target="_blank"
       rel="noopener noreferrer"
       class="inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold no-underline transition rounded-xl min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-      :class="
-        noEscuro
-          ? 'bg-white text-[#0D2344] hover:bg-n-slate-2 focus-visible:outline-white'
-          : 'bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline-n-blue-11'
-      "
+      :class="aparencia"
     >
       <span class="i-lucide-message-circle size-4" aria-hidden="true" />
       {{ t(`${F}.BOTAO`) }}
