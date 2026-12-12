@@ -16,6 +16,11 @@ class Google::CallbacksController < OauthCallbackController
     'google'
   end
 
+  # #3793: sem `https://mail.google.com/` a caixa nasce sem ler nem enviar (a pessoa desmarcou a caixinha do Gmail).
+  def permissao_do_email_concedida?
+    parsed_body['scope'].to_s.split.include?('https://mail.google.com/')
+  end
+
   def imap_address
     'imap.gmail.com'
   end

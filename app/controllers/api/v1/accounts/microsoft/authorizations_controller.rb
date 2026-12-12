@@ -1,5 +1,6 @@
 class Api::V1::Accounts::Microsoft::AuthorizationsController < Api::V1::Accounts::OauthAuthorizationController
   include MicrosoftConcern
+  include EmailOauthAuthorization
 
   def create
     redirect_url = microsoft_client.auth_code.authorize_url(
@@ -9,13 +10,20 @@ class Api::V1::Accounts::Microsoft::AuthorizationsController < Api::V1::Accounts
         state: state,
         # Force the Microsoft account picker so an already-signed-in account does not
         # silently authorize and re-bind to an existing inbox in the new-inbox flow.
-        prompt: 'select_account'
-      }
+        prompt: 'select_account',
+        login_hint: login_hint
+      }.compact
     )
     if redirect_url
       render json: { success: true, url: redirect_url }
     else
       render json: { success: false }, status: :unprocessable_entity
     end
+  end
+
+  private
+
+  def email_oauth_provider
+    'microsoft'
   end
 end
