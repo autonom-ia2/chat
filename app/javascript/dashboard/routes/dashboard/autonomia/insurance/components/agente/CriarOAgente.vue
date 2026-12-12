@@ -16,7 +16,7 @@ import { useCriarOAgente } from './useCriarOAgente';
 
 // #3704 PR 2 (decisão 2) — criar o Agente de Cotação sem sair da aba, na gaveta com o formulário de sempre
 // (DadosDaCorretoraForm, modo contratar). Cada resposta do servidor tem um caminho:
-//   201 — criado: quem pode escolher o canal vai para lá (a gaveta "Onde e quando" chega a esta aba no PR 3);
+//   201 — criado: a aba mostra o agente e o passo seguinte, escolher onde ele atende (o #3781 traz a gaveta para cá);
 //   409 — já existia: a gaveta fecha, a aba mostra o agente que existe e avisa que o que foi escrito não foi usado;
 //   422 — o campo recusado ganha a marca e o foco (o formulário já faz isso com `erro`);
 //   sem resposta, 429 ou 5xx sem diagnóstico (um 504 do proxy pode ter criado) — não dá para saber se criou: tentar
@@ -96,18 +96,16 @@ const continuar = async () => {
   conteudo.value?.querySelector('input, textarea')?.focus();
 };
 
+// Criado: a aba passa a mostrar o agente, e o próximo passo (escolher onde ele atende) aparece nela mesma. Não leva à
+// página do agente: ela depende do módulo Agentes ligado na conta, e sem ele a pessoa cairia no início do painel.
 const criado = payload => {
   chegou(payload);
   const nome = { name: payload.name };
-  if (canManageAgents.value) {
-    useAlert(t('INSURANCE.AGENT.CREATE.FEITO', nome));
-    router.push({
-      name: 'autonomia_agent_panel',
-      params: { agentId: payload.id, tab: 'channels' },
-    });
-  } else {
-    useAlert(t('INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL', nome));
-  }
+  useAlert(
+    canManageAgents.value
+      ? t('INSURANCE.AGENT.CREATE.FEITO', nome)
+      : t('INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL', nome)
+  );
 };
 
 const criar = async campos => {

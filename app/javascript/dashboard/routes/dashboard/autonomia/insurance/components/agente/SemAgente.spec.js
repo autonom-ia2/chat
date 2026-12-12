@@ -200,7 +200,7 @@ describe('Agente de Cotação: sem agente', () => {
     wrapper.unmount();
   });
 
-  it('criou (201): a tela passa ao agente e quem pode escolher o canal vai para lá', async () => {
+  it('criou (201): a aba passa ao agente, sem sair da Cotação', async () => {
     api.createQuoteAgent.mockResolvedValue({ data: { payload: criada } });
     const wrapper = await montar();
     await abrirECriar(wrapper);
@@ -209,10 +209,9 @@ describe('Agente de Cotação: sem agente', () => {
     expect(wrapper.find('[data-gaveta]').exists()).toBe(false);
     expect(wrapper.find('[data-corpo-sem-agente]').exists()).toBe(false);
     expect(useAlert).toHaveBeenCalledWith('INSURANCE.AGENT.CREATE.FEITO');
-    expect(push).toHaveBeenCalledWith({
-      name: 'autonomia_agent_panel',
-      params: { agentId: 9, tab: 'channels' },
-    });
+    // A página do agente depende do módulo Agentes na conta; sem ele, o painel mandaria para o início.
+    expect(push).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-aba-antiga]').exists()).toBe(true);
     wrapper.unmount();
   });
 
