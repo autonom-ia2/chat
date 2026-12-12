@@ -488,4 +488,26 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
       })
     );
   });
+
+  // /code-review, 12/12: quem desce e sobe de novo até 3 escolheu 3, mesmo igual ao que a tela já mostrava.
+  it('na caixa da API oficial, mexer no contador grava o que a pessoa escolheu', async () => {
+    const wrapper = montar(
+      {
+        inbound: true,
+        answer: { business_hours: 'after_rings', outside: 'now', rings: 6 },
+      },
+      { teto_de_toques: 3 }
+    );
+
+    await wrapper.get('[data-menos]').trigger('click');
+    await wrapper.get('[data-mais]').trigger('click');
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        answer: expect.objectContaining({ rings: 3 }),
+      })
+    );
+  });
 });

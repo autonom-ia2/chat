@@ -183,6 +183,7 @@ describe('WhatsappCallingPage', () => {
     await flushPromises();
 
     expect(push).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith('INBOX_MGMT.EDIT.API.ERROR_MESSAGE');
   });
 
   it('ignores a way back outside this account', () => {

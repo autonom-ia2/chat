@@ -70,6 +70,19 @@ const { form, isSaving, changed, save } = useCallSettingsForm(
   buildSteps
 );
 
+// '' | 'salvando' | 'salvo' | 'erro': o pedido de permissão (salva ao sair do campo).
+const situacaoDaPermissao = ref('');
+// Só com tudo salvo: o pedido de permissão que não salvou (ou ainda não foi salvo) segura a pessoa na tela, senão a volta
+// ao agente levaria o texto embora (Codex, 12/12).
+const avisarQueAtende = () => {
+  if (
+    situacaoDaPermissao.value === 'erro' ||
+    changed(['permissionRequestBody'])
+  )
+    return;
+  emit('ativou');
+};
+
 const ligadas = ref(!!props.inbox.provider_config?.calling_enabled);
 watch(
   () => props.inbox.provider_config?.calling_enabled,
@@ -94,7 +107,7 @@ const pedir = async () => {
     await InboxesAPI.enableWhatsappCalling(props.inbox.id);
     ligadas.value = true;
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
-    if (props.inbox.inbound_calls_enabled !== false) emit('ativou');
+    if (props.inbox.inbound_calls_enabled !== false) avisarQueAtende();
   } catch (erro) {
     if (erro?.response?.status === 422) recusa.value = true;
     else {
@@ -180,7 +193,7 @@ const salvarChaves = async onde => {
   });
   form.value.permissionRequestBody = rascunho.permissionRequestBody;
   situacaoDasChaves.value = ok ? 'salvo' : 'erro';
-  if (ok && voltouAReceber) emit('ativou');
+  if (ok && voltouAReceber) avisarQueAtende();
   if (!ok) {
     const salvo = savedValues();
     CHAVES.forEach(chave => {
@@ -215,7 +228,6 @@ const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
 // O pedido de permissão salva ao sair do campo, como as chaves salvam ao tocar.
-const situacaoDaPermissao = ref('');
 const salvarPermissao = async () => {
   if (!changed(['permissionRequestBody'])) return;
   situacaoDaPermissao.value = 'salvando';

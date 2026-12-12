@@ -119,7 +119,7 @@ const salvar = async () => {
     props.inbox.inbound_calls_enabled === false &&
     form.value.inboundCallsEnabled;
   const salvou = await save({
-    semAviso: voltaAoAgente && !!nomeDoAgente.value,
+    semAvisoDeSucesso: voltaAoAgente && !!nomeDoAgente.value,
   });
   if (salvou && voltaAoAgente) voltarSeVeioDoAgente();
 };

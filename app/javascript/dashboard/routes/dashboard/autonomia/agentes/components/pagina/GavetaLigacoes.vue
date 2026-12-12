@@ -89,8 +89,14 @@ const atender = computed(
   () => noHorario.value !== 'never' || (comHorario && fora.value !== 'never')
 );
 // #3759: na caixa da API oficial, no máximo o teto da porta (a Meta derruba a ligação que toca demais).
-const maxToques = maxDeToques(props.ligacoes);
-const toques = ref(toquesValidos(inicial.answer.rings, maxToques));
+const maxToques = computed(() => maxDeToques(props.ligacoes));
+const toques = ref(toquesValidos(inicial.answer.rings, maxToques.value));
+// A pessoa mexeu no contador: vale o que ela escolheu, mesmo igual ao teto.
+const mexeuNosToques = ref(false);
+const mudarToques = valor => {
+  mexeuNosToques.value = true;
+  toques.value = toquesValidos(valor, maxToques.value);
+};
 // A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
 // Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
@@ -236,7 +242,7 @@ const regra = () => ({
     outside: fora.value,
     // Contador intocado na caixa oficial (teto de 3): grava os toques de antes, que valem nas outras caixas.
     rings:
-      toques.value === toquesValidos(inicial.answer.rings, maxToques)
+      !mexeuNosToques.value && maxToques.value < MAX_TOQUES
         ? (inicial.answer.rings ?? toques.value)
         : toques.value,
   },
@@ -388,7 +394,7 @@ const CONTADOR =
                   :class="CONTADOR"
                   :disabled="toques <= MIN_TOQUES"
                   :aria-label="t(`${NS}.MENOS_UM`)"
-                  @click="toques = toquesValidos(toques - 1, maxToques)"
+                  @click="mudarToques(toques - 1)"
                 >
                   <span class="i-lucide-minus size-4" aria-hidden="true" />
                 </button>
@@ -404,7 +410,7 @@ const CONTADOR =
                   :class="CONTADOR"
                   :disabled="toques >= maxToques"
                   :aria-label="t(`${NS}.MAIS_UM`)"
-                  @click="toques = toquesValidos(toques + 1, maxToques)"
+                  @click="mudarToques(toques + 1)"
                 >
                   <span class="i-lucide-plus size-4" aria-hidden="true" />
                 </button>
