@@ -92,14 +92,14 @@ const rotulo = computed(() =>
     : t('CONECTAR_EMAIL.GUIA.CHAVE_DO_GOOGLE')
 );
 
-// Instalar (x1): a IA que a pessoa já usa.
+// Instalar (x1): a IA que a pessoa já usa. Nada vem marcado: quem escolhe é ela.
 const IAS = ['CLAUDE', 'CHATGPT', 'GEMINI'];
-const ia = ref('CLAUDE');
+const ia = ref('');
 
 const LINK =
   'inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition min-h-12 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11';
 const SUBLINHADO =
-  'px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
+  'px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
 </script>
 
 <template>
@@ -342,7 +342,11 @@ const SUBLINHADO =
         </label>
       </div>
     </fieldset>
-    <ol class="flex flex-col gap-4 p-0 m-0 list-none" data-passos-da-ia>
+    <ol
+      v-if="ia"
+      class="flex flex-col gap-4 p-0 m-0 list-none"
+      data-passos-da-ia
+    >
       <li v-for="n in [1, 2, 3]" :key="n" class="flex gap-4">
         <span
           class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8 bg-n-alpha-2 text-n-slate-12"
@@ -360,7 +364,8 @@ const SUBLINHADO =
       :href="PAGINA_DO_CLAUDE"
       target="_blank"
       rel="noopener noreferrer"
-      class="self-start bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2"
+      data-abrir-claude
+      class="self-start text-white bg-n-brand hover:brightness-110"
       :class="[LINK]"
     >
       {{ $t('CONECTAR_EMAIL.IA.CLAUDE.ABRIR') }}
@@ -369,7 +374,7 @@ const SUBLINHADO =
     <div class="flex flex-col sm:flex-row">
       <BotaoDaJornada
         data-voltar-instrucao
-        secundario
+        :secundario="ia === 'CLAUDE' || !ia"
         icone="i-lucide-arrow-left"
         :rotulo="$t('CONECTAR_EMAIL.IA.VOLTAR')"
         @click="ctx.ir('x0')"

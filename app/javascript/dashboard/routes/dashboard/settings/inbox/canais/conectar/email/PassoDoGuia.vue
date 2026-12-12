@@ -33,6 +33,9 @@ const props = defineProps({
   marcadores: { type: Boolean, default: false },
   // A pergunta do rodapé de ajuda. Vazio: "Não é você quem cria, ou travou?".
   perguntaDaAjuda: { type: String, default: '' },
+  // O aviso "este passo é no computador" (só no celular). Desligado nas telas cuja ação funciona no celular: entrar,
+  // mandar o pedido pelo WhatsApp.
+  noComputador: { type: Boolean, default: true },
 });
 const emit = defineEmits(['feito', 'anterior']);
 
@@ -71,6 +74,7 @@ const contagem = computed(() =>
     class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
   >
     <div
+      v-if="noComputador"
       data-no-computador
       class="flex flex-col gap-2 p-4 rounded-2xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6 sm:hidden"
     >

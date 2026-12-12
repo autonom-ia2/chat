@@ -406,6 +406,8 @@ describe('com senha', () => {
     await perguntar(wrapper, 'contato@loja.com.br');
     await senha(wrapper);
     expect(wrapper.find('[data-conectar]').exists()).toBe(false);
+    expect(wrapper.find('[data-campo="senha"]').exists()).toBe(false);
+    expect(wrapper.find('[data-tecnico]').exists()).toBe(false);
     await wrapper.find('[data-outro-email]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-conectar-com-senha]').exists()).toBe(false);

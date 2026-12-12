@@ -99,7 +99,8 @@
       },
       "AVISO_KINGHOST": {
         "TITULO": "Antes de conectar: ligue o SMTP internacional",
-        "TEXTO": "No painel da KingHost, ligue o \"SMTP internacional\". É uma vez só, e sem ele o envio é recusado."
+        "TEXTO": "No painel da KingHost, ligue o \"SMTP internacional\". É uma vez só, e sem ele o envio é recusado.",
+        "ABRIR": "Abrir o painel da KingHost"
       }
     },
     "SENHA_DE_APP": {
@@ -136,9 +137,9 @@
       "TITULO": "Como você abre o {email}?",
       "APOIO": "Escolha o que parece com o seu dia a dia.",
       "GMAIL": "No Gmail",
-      "GMAIL_TEXTO": "O e-mail vermelho e branco do Google",
+      "GMAIL_TEXTO": "O e-mail do Google",
       "OUTLOOK": "No Outlook",
-      "OUTLOOK_TEXTO": "O e-mail azul da Microsoft",
+      "OUTLOOK_TEXTO": "O e-mail da Microsoft",
       "SITE": "Em outro site",
       "SITE_TEXTO": "Locaweb, Hostinger, UOL, Zoho…",
       "NAO_SEI": "Não sei",
@@ -146,10 +147,10 @@
       "VOLTAR": "Voltar ao e-mail"
     },
     "ERRO_SENHA": {
-      "RECUSOU": "{nome} não aceitou esta senha.",
-      "RECUSOU_SEM_NOME": "O servidor do e-mail não aceitou esta senha.",
+      "RECUSOU": "{nome} não aceitou esta senha",
+      "RECUSOU_SEM_NOME": "O servidor do e-mail não aceitou esta senha",
       "CONFIRA": "Confira",
-      "CONFIRA_SENHA": "É a senha que você usa para abrir este e-mail no navegador.",
+      "CONFIRA_SENHA": "É a mesma senha que você usa para abrir este e-mail no site do seu provedor.",
       "CONFIRA_TROCAR": "Esqueceu? Troque a senha no site do seu e-mail e digite a nova aqui.",
       "LIGAR_ACESSO": "A senha está certa? Então falta ligar o acesso por apps, uma vez só: {onde}",
       "ONDE_LIGAR": {
@@ -177,7 +178,8 @@
       "RECUSADO": {
         "TITULO": "Esse endereço de servidor não é aceito",
         "TEXTO": "Confira com o seu provedor o endereço certo e coloque em \"Para quem cuida da tecnologia\", logo abaixo. Se não souber, peça ajuda com este passo."
-      }
+      },
+      "CONFIRA_SENHA_PROVEDOR": "É a mesma senha que você usa para abrir este e-mail no site da {nome}."
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "Este e-mail já está ligado em outra conta",
@@ -212,8 +214,8 @@
         "TEXTO": "A entrada não terminou. Entre de novo; se acontecer outra vez, peça ajuda com este passo."
       },
       "SO_ADMIN": {
-        "TITULO": "Este e-mail já está conectado aqui",
-        "TEXTO": "Ele já é um canal desta conta, e só {quem} pode conectar de novo. Mande este pedido pronto para essa pessoa:",
+        "TITULO": "Só quem administra a conta pode conectar este e-mail de novo",
+        "TEXTO": "Ele já é um canal desta conta. Mande este pedido pronto para {quem}:",
         "QUEM": "quem administra a conta",
         "VER": "Abrir o canal",
         "PEDIDO": "Oi! O e-mail {email} precisa ser conectado de novo no {marca}. Você pode abrir Configurações › Canais, escolher esse canal e conectar de novo?"
@@ -266,8 +268,8 @@
       "TRAVOU": "Travou?"
     },
     "GUIA": {
-      "PASSO_ANTERIOR": "Passo anterior",
-      "FEITO": "Feito, próximo passo",
+      "PASSO_ANTERIOR": "Parte anterior",
+      "FEITO": "Feito, próxima parte",
       "CHAVE_DO_GOOGLE": "Chave do Google",
       "CHAVE_DA_MICROSOFT": "Chave da Microsoft",
       "N_DE_TOTAL": "parte {n} de {total}",
@@ -345,9 +347,9 @@
     "G2": {
       "TITULO": "Ligue o e-mail e a agenda no projeto",
       "A": "Abra a Gmail API. Confira se o projeto lá em cima é {app} e clique em Ativar.",
-      "ABRIR_GMAIL": "Abrir o Gmail no Google Cloud",
+      "ABRIR_GMAIL": "Abrir o Gmail",
       "B": "Abra a Google Calendar API e clique em Ativar. É ela que marca as reuniões com link do Meet.",
-      "ABRIR_AGENDA": "Abrir a Agenda no Google Cloud"
+      "ABRIR_AGENDA": "Abrir a Agenda"
     },
     "G3": {
       "TITULO": "Dê nome ao app",
@@ -387,7 +389,7 @@
     },
     "G6": {
       "TITULO": "A chave do Google está salva",
-      "TEXTO": "Falta um passo: entrar com o e-mail dos clientes. Se o Google recusar a chave, mostramos o que conferir.",
+      "TEXTO": "Falta um passo: entrar com o e-mail dos clientes.",
       "ENTRE_COM": "Entre com {email}:"
     },
     "GE1": {
@@ -453,9 +455,9 @@
     "M1": {
       "TITULO": "Registre o app {app}",
       "A": "Abra a Microsoft e entre com uma conta da sua empresa ({dominio}).",
-      "ABRIR": "Abrir a Microsoft",
+      "ABRIR": "Abrir o registro de apps na Microsoft",
       "B": "Escreva o nome {app}.",
-      "C": "Em \"Tipos de conta com suporte\", deixe só esta organização (single tenant) e clique em Registrar.",
+      "C": "Em \"Tipos de conta com suporte\", deixe marcada a primeira opção, só desta organização, e clique em Registrar.",
       "D": "No menu à esquerda, abra \"Autenticação\", clique em \"Adicionar uma plataforma\" e escolha \"Web\". Cole este endereço e salve:",
       "NAO_DEIXOU": "A Microsoft não deixou registrar?",
       "VER_O_QUE_FAZER": "Ver o que fazer"
@@ -476,7 +478,7 @@
       "ABRIR": "Abrir a parte de segredos",
       "B": "Escolha o prazo mais longo e adicione.",
       "C": "Copie o valor. Ele só aparece agora.",
-      "SEGREDO": "3. Valor do segredo",
+      "SEGREDO": "Valor do segredo",
       "SEGREDO_DICA": "Avisamos você 30 dias antes de ele vencer.",
       "PARECE_ID": "Isto parece a ID do segredo. Copie a coluna Valor, ao lado.",
       "PRAZO": "Prazo que você escolheu",
@@ -523,7 +525,7 @@
       "PEDIDO": "Oi! Para o atendimento por e-mail funcionar, preciso que você aprove o app {app} na Microsoft da empresa. É um clique neste link: {link}",
       "DEPOIS": "Quando a pessoa aprovar, volte aqui e entre com a Microsoft:",
       "PREPARANDO": "Preparando o link…",
-      "LINK_NA_PREVIA": "[link da aprovação]"
+      "LINK_NA_PREVIA": "(o link vai junto na mensagem)"
     },
     "APROVADO": {
       "TITULO": "A empresa aprovou o app {app}",
@@ -653,7 +655,9 @@
       "M4": "Falta a aprovação da empresa",
       "APROVADO": "Falta entrar com a Microsoft",
       "AJUSTE_GOOGLE": "Falta um ajuste no Google",
-      "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft"
+      "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft",
+      "SO_ADMIN": "Falta quem administra a conta",
+      "EM_OUTRA_CONTA": "Falta trazer o e-mail para esta conta"
     }
   }
 }

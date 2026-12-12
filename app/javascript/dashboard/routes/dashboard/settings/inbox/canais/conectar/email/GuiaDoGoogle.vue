@@ -213,20 +213,24 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :email="email"
     @feito="ir('g1')"
   >
-    <p
-      class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
-    >
-      <span class="i-lucide-sparkles size-4 shrink-0" aria-hidden="true" />
-      {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
-      <button
-        type="button"
-        data-com-ia
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="ir('x0')"
+    <template #rodape>
+      <p
+        class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
       >
-        {{ $t('CONECTAR_EMAIL.GUIA.COM_IA_LINK') }}
-      </button>
-    </p>
+        <span class="inline-flex items-center gap-2">
+          <span class="i-lucide-sparkles size-4 shrink-0" aria-hidden="true" />
+          {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
+        </span>
+        <button
+          type="button"
+          data-com-ia
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('x0')"
+        >
+          {{ $t('CONECTAR_EMAIL.GUIA.COM_IA_LINK') }}
+        </button>
+      </p>
+    </template>
   </PassoDoGuia>
 
   <PassoDoGuia
@@ -264,7 +268,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
       <button
         type="button"
         data-nao-deixou
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="ir('ge4')"
       >
         {{ tg('G1.VER_O_QUE_FAZER') }}
@@ -386,6 +390,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   <PassoDoGuia
     v-else-if="passo === 'g6'"
     :rotulo="rotulo"
+    :no-computador="false"
     :titulo="tg('G6.TITULO')"
     :texto="tg('G6.TEXTO')"
     :email="email"
@@ -493,10 +498,12 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   <PassoDoGuia
     v-else-if="passo === 'ge7'"
     :rotulo="rotulo"
+    :no-computador="false"
     :titulo="tg('GE7.TITULO')"
     :texto="tg('GE7.TEXTO')"
     :email="email"
     motivo-da-ajuda="LOGIN"
+    :pergunta-da-ajuda="$t('CONECTAR_EMAIL.GUIA.TRAVOU')"
   >
     <BotaoDeEntrar :rotulo="tg('GE7.ENTRAR')" />
     <button

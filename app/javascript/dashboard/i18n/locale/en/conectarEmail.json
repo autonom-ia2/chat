@@ -99,7 +99,8 @@
       },
       "AVISO_KINGHOST": {
         "TITULO": "Before connecting: turn on international SMTP",
-        "TEXTO": "In the KingHost panel, turn on \"international SMTP\". It is a one-time step, and without it sending is refused."
+        "TEXTO": "In the KingHost panel, turn on \"international SMTP\". It is a one-time step, and without it sending is refused.",
+        "ABRIR": "Open the KingHost panel"
       }
     },
     "SENHA_DE_APP": {
@@ -136,9 +137,9 @@
       "TITULO": "How do you open {email}?",
       "APOIO": "Pick what looks like your day to day.",
       "GMAIL": "In Gmail",
-      "GMAIL_TEXTO": "Google's red and white email",
+      "GMAIL_TEXTO": "Google's email",
       "OUTLOOK": "In Outlook",
-      "OUTLOOK_TEXTO": "Microsoft's blue email",
+      "OUTLOOK_TEXTO": "Microsoft's email",
       "SITE": "On another website",
       "SITE_TEXTO": "Locaweb, Hostinger, UOL, Zoho…",
       "NAO_SEI": "I don't know",
@@ -146,10 +147,10 @@
       "VOLTAR": "Back to the email"
     },
     "ERRO_SENHA": {
-      "RECUSOU": "{nome} didn't accept this password.",
-      "RECUSOU_SEM_NOME": "The email server didn't accept this password.",
+      "RECUSOU": "{nome} did not accept this password",
+      "RECUSOU_SEM_NOME": "The email server did not accept this password",
       "CONFIRA": "Check",
-      "CONFIRA_SENHA": "It's the password you use to open this email in the browser.",
+      "CONFIRA_SENHA": "It is the same password you use to open this email on your provider's website.",
       "CONFIRA_TROCAR": "Forgot it? Change the password on your email's website and type the new one here.",
       "LIGAR_ACESSO": "Is the password right? Then app access needs turning on, just once: {onde}",
       "ONDE_LIGAR": {
@@ -177,7 +178,8 @@
       "RECUSADO": {
         "TITULO": "This server address is not accepted",
         "TEXTO": "Check the right address with your email provider and enter it under \"For whoever handles the tech\", below. Not sure? Ask for help with this step."
-      }
+      },
+      "CONFIRA_SENHA_PROVEDOR": "It is the same password you use to open this email on the {nome} website."
     },
     "EM_OUTRA_CONTA": {
       "TITULO": "This email is already connected to another account",
@@ -212,8 +214,8 @@
         "TEXTO": "Sign-in didn't finish. Sign in again; if it happens again, ask for help with this step."
       },
       "SO_ADMIN": {
-        "TITULO": "This email is already connected here",
-        "TEXTO": "It is already a channel in this account, and only {quem} can connect it again. Send this ready-made request to them:",
+        "TITULO": "Only an account administrator can connect this email again",
+        "TEXTO": "It is already a channel in this account. Send this ready-made request to {quem}:",
         "QUEM": "whoever manages the account",
         "VER": "Open the channel",
         "PEDIDO": "Hi! The email {email} needs to be connected again in {marca}. Can you open Settings › Channels, pick that channel and connect it again?"
@@ -266,8 +268,8 @@
       "TRAVOU": "Stuck?"
     },
     "GUIA": {
-      "PASSO_ANTERIOR": "Previous step",
-      "FEITO": "Done, next step",
+      "PASSO_ANTERIOR": "Previous part",
+      "FEITO": "Done, next part",
       "CHAVE_DO_GOOGLE": "Google key",
       "CHAVE_DA_MICROSOFT": "Microsoft key",
       "N_DE_TOTAL": "part {n} of {total}",
@@ -345,9 +347,9 @@
     "G2": {
       "TITULO": "Turn on email and calendar in the project",
       "A": "Open the Gmail API. Check that the project at the top is {app} and click Enable.",
-      "ABRIR_GMAIL": "Open Gmail in Google Cloud",
+      "ABRIR_GMAIL": "Open Gmail",
       "B": "Open the Google Calendar API and click Enable. It's what books meetings with a Meet link.",
-      "ABRIR_AGENDA": "Open Calendar in Google Cloud"
+      "ABRIR_AGENDA": "Open Calendar"
     },
     "G3": {
       "TITULO": "Name the app",
@@ -387,7 +389,7 @@
     },
     "G6": {
       "TITULO": "The Google key is saved",
-      "TEXTO": "One step left: sign in with the customers' email. If Google rejects the key, we show what to check.",
+      "TEXTO": "One step left: sign in with the email your customers use.",
       "ENTRE_COM": "Sign in with {email}:"
     },
     "GE1": {
@@ -453,9 +455,9 @@
     "M1": {
       "TITULO": "Register the {app} app",
       "A": "Open Microsoft and sign in with an account from your company ({dominio}).",
-      "ABRIR": "Open Microsoft",
+      "ABRIR": "Open app registrations at Microsoft",
       "B": "Type the name {app}.",
-      "C": "In \"Supported account types\", keep only this organization (single tenant) and click Register.",
+      "C": "Under \"Supported account types\", keep the first option selected, this organization only, and click Register.",
       "D": "In the left menu, open \"Authentication\", click \"Add a platform\" and choose \"Web\". Paste this address and save:",
       "NAO_DEIXOU": "Microsoft didn't let you register?",
       "VER_O_QUE_FAZER": "See what to do"
@@ -476,7 +478,7 @@
       "ABRIR": "Open the secrets section",
       "B": "Pick the longest period and add it.",
       "C": "Copy the value. It only shows up now.",
-      "SEGREDO": "3. Secret value",
+      "SEGREDO": "Secret value",
       "SEGREDO_DICA": "We let you know 30 days before it expires.",
       "PARECE_ID": "This looks like the secret ID. Copy the Value column, next to it.",
       "PRAZO": "Period you picked",
@@ -523,7 +525,7 @@
       "PEDIDO": "Hi! For email support to work, I need you to approve the {app} app in the company's Microsoft. It's one click on this link: {link}",
       "DEPOIS": "When they approve it, come back here and sign in with Microsoft:",
       "PREPARANDO": "Preparing the link…",
-      "LINK_NA_PREVIA": "[approval link]"
+      "LINK_NA_PREVIA": "(the link goes along in the message)"
     },
     "APROVADO": {
       "TITULO": "The company approved the {app} app",
@@ -653,7 +655,9 @@
       "M4": "The company's approval is missing",
       "APROVADO": "Now sign in with Microsoft",
       "AJUSTE_GOOGLE": "One fix left in Google",
-      "AJUSTE_MICROSOFT": "One fix left in Microsoft"
+      "AJUSTE_MICROSOFT": "One fix left in Microsoft",
+      "SO_ADMIN": "An administrator is needed",
+      "EM_OUTRA_CONTA": "The email needs to move to this account"
     }
   }
 }

@@ -256,7 +256,12 @@ const DO_PASSO = {
   erro: 'ERRO',
   voltou: 'ERRO',
 };
+// Na volta com o e-mail que já é canal (desta conta ou de outra), "não conectou" contradiria o aviso.
+const DO_MOTIVO = { so_admin: 'SO_ADMIN', em_outra_conta: 'EM_OUTRA_CONTA' };
 const titulo = computed(() => {
+  const doMotivo = passo.value === 'erro' && DO_MOTIVO[route.query.motivo];
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (doMotivo) return t(`CONECTAR_EMAIL.TITULO_DO_PASSO.${doMotivo}`);
   const doPasso = DO_PASSO[passo.value];
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   if (doPasso) return t(`CONECTAR_EMAIL.TITULO_DO_PASSO.${doPasso}`);

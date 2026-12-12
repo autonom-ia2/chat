@@ -121,30 +121,35 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
 
       <template v-else-if="podeEntrar">
         <BotaoDeEntrar />
-        <p
-          class="flex items-start gap-2 m-0 text-base leading-relaxed text-n-slate-11"
-        >
-          <span class="i-lucide-lock size-4 shrink-0 mt-1" aria-hidden="true" />
-          {{
-            microsoft
-              ? $t('CONECTAR_EMAIL.MICROSOFT.CALMO')
-              : $t('CONECTAR_EMAIL.GOOGLE.CALMO')
-          }}
-        </p>
-        <ul class="flex flex-col gap-2 p-0 m-0 list-none" data-promessas>
-          <li
-            v-for="promessa in promessas"
-            :key="promessa"
-            class="flex items-start gap-2 text-base text-n-slate-12"
+        <template v-if="ctx.problema.value !== 'sem_chave'">
+          <p
+            class="flex items-start gap-2 m-0 text-base leading-relaxed text-n-slate-11"
           >
             <span
-              class="i-lucide-check size-5 shrink-0 text-n-teal-10"
+              class="i-lucide-lock size-4 shrink-0 mt-1"
               aria-hidden="true"
             />
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-            {{ $t(`CONECTAR_EMAIL.PROMESSA.${promessa}`) }}
-          </li>
-        </ul>
+            {{
+              microsoft
+                ? $t('CONECTAR_EMAIL.MICROSOFT.CALMO')
+                : $t('CONECTAR_EMAIL.GOOGLE.CALMO')
+            }}
+          </p>
+          <ul class="flex flex-col gap-2 p-0 m-0 list-none" data-promessas>
+            <li
+              v-for="promessa in promessas"
+              :key="promessa"
+              class="flex items-start gap-2 text-base text-n-slate-12"
+            >
+              <span
+                class="i-lucide-check size-5 shrink-0 text-n-teal-10"
+                aria-hidden="true"
+              />
+              <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+              {{ $t(`CONECTAR_EMAIL.PROMESSA.${promessa}`) }}
+            </li>
+          </ul>
+        </template>
       </template>
 
       <template v-else>
@@ -196,8 +201,13 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
         <p
           class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
         >
-          <span class="i-lucide-sparkles size-4 shrink-0" aria-hidden="true" />
-          {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
+          <span class="inline-flex items-center gap-2">
+            <span
+              class="i-lucide-sparkles size-4 shrink-0"
+              aria-hidden="true"
+            />
+            {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
+          </span>
           <button
             type="button"
             data-com-ia

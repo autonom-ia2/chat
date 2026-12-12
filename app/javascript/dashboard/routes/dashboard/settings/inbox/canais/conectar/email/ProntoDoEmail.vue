@@ -58,7 +58,18 @@ const configuracoes = computed(() => ({
         :texto="
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.SEM_EQUIPE.AVISO_TEXTO')
         "
-      />
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-escolher-quem-atende
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="
+              $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.SEM_EQUIPE.ESCOLHER')
+            "
+          />
+        </template>
+      </AvisoDaJornada>
 
       <dl
         data-resumo
@@ -90,15 +101,6 @@ const configuracoes = computed(() => ({
       </dl>
 
       <div class="flex flex-col gap-3 sm:flex-row">
-        <BotaoDaJornada
-          v-if="semEquipe"
-          data-escolher-quem-atende
-          icone="i-lucide-users"
-          :para="rotaDoPasso(route, ROTAS.QUEM)"
-          :rotulo="
-            $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.SEM_EQUIPE.ESCOLHER')
-          "
-        />
         <BotaoDaJornada
           data-ver-conversas
           :secundario="semEquipe"

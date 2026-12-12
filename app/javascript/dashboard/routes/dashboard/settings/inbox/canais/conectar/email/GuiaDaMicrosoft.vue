@@ -238,20 +238,24 @@ const previaDoPedido = computed(() =>
     :email="email"
     @feito="ir('m1')"
   >
-    <p
-      class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
-    >
-      <span class="i-lucide-sparkles size-4 shrink-0" aria-hidden="true" />
-      {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
-      <button
-        type="button"
-        data-com-ia
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="ir('x0')"
+    <template #rodape>
+      <p
+        class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
       >
-        {{ $t('CONECTAR_EMAIL.GUIA.COM_IA_LINK') }}
-      </button>
-    </p>
+        <span class="inline-flex items-center gap-2">
+          <span class="i-lucide-sparkles size-4 shrink-0" aria-hidden="true" />
+          {{ $t('CONECTAR_EMAIL.GUIA.COM_IA') }}
+        </span>
+        <button
+          type="button"
+          data-com-ia
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('x0')"
+        >
+          {{ $t('CONECTAR_EMAIL.GUIA.COM_IA_LINK') }}
+        </button>
+      </p>
+    </template>
   </PassoDoGuia>
 
   <PassoDoGuia
@@ -274,7 +278,7 @@ const previaDoPedido = computed(() =>
       <button
         type="button"
         data-nao-deixou
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="ir('me4')"
       >
         {{ tm('M1.VER_O_QUE_FAZER') }}
@@ -451,6 +455,7 @@ const previaDoPedido = computed(() =>
   <PassoDoGuia
     v-else-if="passo === 'm4'"
     :rotulo="rotulo"
+    :no-computador="false"
     :n="PASSOS_DA_MICROSOFT.length + 1"
     :total="PASSOS_DA_MICROSOFT.length + 1"
     :titulo="tm('M4.TITULO')"
@@ -525,6 +530,7 @@ const previaDoPedido = computed(() =>
   <PassoDoGuia
     v-else-if="passo === 'aprovado'"
     :rotulo="rotulo"
+    :no-computador="false"
     :titulo="tm('APROVADO.TITULO')"
     :texto="tm('APROVADO.TEXTO')"
     :email="email"

@@ -172,20 +172,39 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         >
           {{ tl('LOGIN.FALTOU_PERMISSAO.CALMO') }}
         </p>
+        <PedidoPronto
+          v-if="motivo === 'so_admin'"
+          :texto="tl('LOGIN.SO_ADMIN.PEDIDO')"
+        />
+        <template v-if="motivo === 'em_outra_conta'" #acoes>
+          <AjudaDoEmail
+            principal
+            motivo="EM_OUTRA_CONTA"
+            :rotulo="tl('EM_OUTRA_CONTA.BOTAO')"
+            :email="ctx.email.value"
+            :passo="titulo"
+            :erro="erro"
+          />
+          <button
+            type="button"
+            data-outro-email
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="ctx.outroEmail()"
+          >
+            {{ tl('EM_OUTRA_CONTA.OUTRO_EMAIL') }}
+          </button>
+        </template>
       </AvisoDaJornada>
 
       <BotaoDeEntrar v-if="entrarDeNovo" :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
-      <template v-else-if="motivo === 'so_admin'">
-        <PedidoPronto :texto="tl('LOGIN.SO_ADMIN.PEDIDO')" />
-        <div class="flex flex-col sm:flex-row">
-          <BotaoDaJornada
-            secundario
-            seta
-            :para="caminhoDaCaixa"
-            :rotulo="tl('LOGIN.SO_ADMIN.VER')"
-          />
-        </div>
-      </template>
+      <div v-else-if="motivo === 'so_admin'" class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          secundario
+          seta
+          :para="caminhoDaCaixa"
+          :rotulo="tl('LOGIN.SO_ADMIN.VER')"
+        />
+      </div>
       <div
         v-else-if="motivo === 'segredo_vencido'"
         class="flex flex-col sm:flex-row"
@@ -205,24 +224,13 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
       </div>
 
       <AjudaDoEmail
-        :principal="motivo === 'em_outra_conta'"
-        :discreto="motivo !== 'em_outra_conta'"
-        :motivo="motivo === 'em_outra_conta' ? 'EM_OUTRA_CONTA' : 'LOGIN'"
-        :rotulo="motivo === 'em_outra_conta' ? tl('EM_OUTRA_CONTA.BOTAO') : ''"
+        v-if="motivo !== 'em_outra_conta'"
+        discreto
+        motivo="LOGIN"
         :email="ctx.email.value"
         :passo="titulo"
         :erro="erro"
       />
-      <div v-if="motivo === 'em_outra_conta'">
-        <button
-          type="button"
-          data-outro-email
-          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          @click="ctx.outroEmail()"
-        >
-          {{ tl('EM_OUTRA_CONTA.OUTRO_EMAIL') }}
-        </button>
-      </div>
     </template>
   </section>
 </template>

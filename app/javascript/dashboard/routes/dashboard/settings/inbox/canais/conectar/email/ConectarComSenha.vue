@@ -150,7 +150,11 @@ const conectar = async () => {
       motivo.value
     )
   )
-    abertoOTecnico.value = true;
+    // Na KingHost, a saída recusada é o SMTP internacional: o conserto está no aviso, não na parte técnica.
+    abertoOTecnico.value = !(
+      motivo.value.startsWith('saida') &&
+      avisos.value.includes('smtp_internacional')
+    );
   conectando.value = false;
 };
 
@@ -175,6 +179,16 @@ const dicaDaSenha = computed(() => {
     ? t('CONECTAR_EMAIL.SENHA.DICA_PROVEDOR', { nome: nome.value })
     : t('CONECTAR_EMAIL.SENHA.DICA');
 });
+// O e-mail já é canal de outra conta: a senha não importa mais, então campo e parte técnica saem da tela.
+const emOutraConta = computed(() => motivo.value === 'email_ja_conectado');
+// Provedor conhecido que pede senha de app: os servidores já são conhecidos, a parte técnica só atrapalha.
+const comTecnico = computed(
+  () =>
+    !emOutraConta.value &&
+    (!senhaDeApp.value ||
+      ['entrada_servidor', 'saida_servidor'].includes(motivo.value))
+);
+const PAINEL_DA_KINGHOST = 'https://painel.kinghost.com.br';
 // A KingHost recusa o envio de fora do Brasil sem o SMTP internacional: o aviso vem antes da senha.
 const avisoKinghost = computed(() =>
   avisos.value.includes('smtp_internacional')
@@ -245,55 +259,70 @@ const avisoKinghost = computed(() =>
       icone="i-lucide-info"
       :titulo="$t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.TITULO')"
       :texto="$t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.TEXTO')"
-    />
+    >
+      <template #acoes>
+        <a
+          data-painel-kinghost
+          :href="PAINEL_DA_KINGHOST"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        >
+          {{ $t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.ABRIR') }}
+          <span class="i-lucide-external-link size-4" aria-hidden="true" />
+        </a>
+      </template>
+    </AvisoDaJornada>
 
     <form novalidate class="flex flex-col gap-4" @submit.prevent="conectar">
-      <div class="flex items-end gap-2">
-        <Input
-          v-model="senha"
-          data-campo="senha"
-          class="flex-1"
-          :type="mostrar ? 'text' : 'password'"
-          custom-input-class="!h-12 !text-base"
-          wrap-message
-          :label="
-            resultado === 'senha_de_app'
-              ? $t('CONECTAR_EMAIL.SENHA_DE_APP.CAMPO')
-              : $t('CONECTAR_EMAIL.SENHA.CAMPO')
-          "
-          :message="faltaSenha ? $t('CONECTAR_EMAIL.SENHA.FALTA_SENHA') : ''"
-          :message-type="faltaSenha || senhaRecusada ? 'error' : 'info'"
-          @update:model-value="faltaSenha = false"
-        />
-      </div>
-      <p
-        v-if="!faltaSenha"
-        data-dica-da-senha
-        class="m-0 -mt-2 text-sm text-n-slate-11"
-      >
-        {{ dicaDaSenha }}
-      </p>
-      <button
-        type="button"
-        data-mostrar-senha
-        :aria-pressed="mostrar"
-        class="inline-flex items-center self-start gap-1.5 px-1 -mt-2 text-sm font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="mostrar = !mostrar"
-      >
-        <span
-          class="size-4"
-          :class="mostrar ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-          aria-hidden="true"
-        />
-        {{
-          mostrar
-            ? $t('CONECTAR_EMAIL.SENHA.ESCONDER')
-            : $t('CONECTAR_EMAIL.SENHA.MOSTRAR')
-        }}
-      </button>
+      <template v-if="!emOutraConta">
+        <div class="flex items-end gap-2">
+          <Input
+            v-model="senha"
+            data-campo="senha"
+            class="flex-1"
+            :type="mostrar ? 'text' : 'password'"
+            custom-input-class="!h-12 !text-base"
+            wrap-message
+            :label="
+              resultado === 'senha_de_app'
+                ? $t('CONECTAR_EMAIL.SENHA_DE_APP.CAMPO')
+                : $t('CONECTAR_EMAIL.SENHA.CAMPO')
+            "
+            :message="faltaSenha ? $t('CONECTAR_EMAIL.SENHA.FALTA_SENHA') : ''"
+            :message-type="faltaSenha || senhaRecusada ? 'error' : 'info'"
+            @update:model-value="faltaSenha = false"
+          />
+        </div>
+        <p
+          v-if="!faltaSenha"
+          data-dica-da-senha
+          class="m-0 -mt-2 text-sm text-n-slate-11"
+        >
+          {{ dicaDaSenha }}
+        </p>
+        <button
+          type="button"
+          data-mostrar-senha
+          :aria-pressed="mostrar"
+          class="inline-flex items-center self-start gap-1.5 px-1 -mt-2 text-sm font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="mostrar = !mostrar"
+        >
+          <span
+            class="size-4"
+            :class="mostrar ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+            aria-hidden="true"
+          />
+          {{
+            mostrar
+              ? $t('CONECTAR_EMAIL.SENHA.ESCONDER')
+              : $t('CONECTAR_EMAIL.SENHA.MOSTRAR')
+          }}
+        </button>
+      </template>
 
       <AvisoDaJornada
-        v-if="motivo === 'email_ja_conectado'"
+        v-if="emOutraConta"
         data-motivo="email_ja_conectado"
         alerta
         tom="ambar"
@@ -325,6 +354,16 @@ const avisoKinghost = computed(() =>
         :texto="$t('CONECTAR_EMAIL.ERRO_SENHA.KINGHOST.TEXTO')"
       >
         <template #acoes>
+          <a
+            data-painel-kinghost
+            :href="PAINEL_DA_KINGHOST"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          >
+            {{ $t('CONECTAR_EMAIL.SENHA.AVISO_KINGHOST.ABRIR') }}
+            <span class="i-lucide-external-link size-4" aria-hidden="true" />
+          </a>
           <AjudaDoEmail
             motivo="SENHA"
             :email="ctx.email.value"
@@ -376,7 +415,13 @@ const avisoKinghost = computed(() =>
             <span
               class="mt-2.5 rounded-full shrink-0 size-1.5 bg-n-slate-11"
               aria-hidden="true"
-            /><span>{{ $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_SENHA') }}</span>
+            /><span>{{
+              nome
+                ? $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_SENHA_PROVEDOR', {
+                    nome,
+                  })
+                : $t('CONECTAR_EMAIL.ERRO_SENHA.CONFIRA_SENHA')
+            }}</span>
           </li>
           <li class="flex gap-2">
             <span
@@ -463,7 +508,7 @@ const avisoKinghost = computed(() =>
       </AvisoDaJornada>
 
       <div
-        v-if="motivo !== 'email_ja_conectado'"
+        v-if="!emOutraConta"
         class="flex flex-col gap-2 sm:flex-row sm:items-center"
       >
         <BotaoDaJornada
@@ -483,6 +528,7 @@ const avisoKinghost = computed(() =>
       </div>
 
       <details
+        v-if="comTecnico"
         data-tecnico
         :open="abertoOTecnico"
         class="rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak group"
