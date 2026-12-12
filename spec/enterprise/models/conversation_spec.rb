@@ -5,6 +5,35 @@ RSpec.describe Conversation, type: :model do
     it { is_expected.to belong_to(:sla_policy).optional }
   end
 
+  # #3759: o status da ligação gravado numa conversa lida antes não apaga o que outro processo gravou no meio (a trava
+  # da resposta da IA, a janela do toque).
+  describe '#mesclar_atributos!' do
+    let(:conversation) { create(:conversation, additional_attributes: { 'call_status' => 'ringing' }) }
+    let(:agent) { create(:user, account: conversation.account, role: :agent) }
+
+    before { create(:inbox_member, user: agent, inbox: conversation.inbox) }
+
+    it 'keeps the keys another process saved after the conversation was read' do
+      lida_antes = described_class.find(conversation.id)
+      conversation.update!(additional_attributes: conversation.additional_attributes.merge('autonomia_debounce' => 'x'))
+
+      lida_antes.mesclar_atributos!('call_status' => 'in-progress')
+
+      expect(conversation.reload.additional_attributes).to include('call_status' => 'in-progress', 'autonomia_debounce' => 'x')
+    end
+
+    it 'decides the other attributes of the save with the conversation read again' do
+      lida_antes = described_class.find(conversation.id)
+      conversation.update!(assignee: agent)
+
+      lida_antes.mesclar_atributos!('call_status' => 'in-progress') do |relida|
+        { assignee: (create(:user, account: conversation.account) if relida.assigned_entity.nil?) }.compact
+      end
+
+      expect(conversation.reload.assignee).to eq(agent)
+    end
+  end
+
   describe 'Captain assignment' do
     let(:account) { create(:account, limits: { 'captain_responses' => 10 }) }
     let(:inbox) { create(:inbox, account: account, enable_auto_assignment: false) }

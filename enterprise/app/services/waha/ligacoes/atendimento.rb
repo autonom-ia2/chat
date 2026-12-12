@@ -195,10 +195,9 @@ class Waha::Ligacoes::Atendimento
   public :encerrar_a_outra_do_atendente
 
   def assumir_conversa
-    conversa = @call.conversation
-    atributos = { additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => @call.display_status) }
-    atributos[:assignee] = @agent if conversa.assigned_entity.nil?
-    conversa.update!(atributos)
+    @call.conversation.mesclar_atributos!('call_status' => @call.display_status) do |conversa|
+      { assignee: (@agent if conversa.assigned_entity.nil?) }.compact
+    end
   end
 
   def duracao

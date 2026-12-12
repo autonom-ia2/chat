@@ -28,6 +28,17 @@ module Enterprise::Concerns::Conversation
     account.auto_translate_enabled? && !auto_translate_disabled
   end
 
+  # Grava chaves do `additional_attributes` sem apagar as que outro processo gravou desde a leitura (#3759): relê a conversa
+  # sob o lock dela e mescla ali, com os callbacks e o webhook de sempre. O bloco recebe a conversa relida e devolve os
+  # outros atributos do mesmo save (o `assignee` de quem atende), decididos já com o dado atual. Quem segura o lock da
+  # ligação (Call#with_lock) chega aqui na mesma ordem de sempre: ligação, depois conversa.
+  def mesclar_atributos!(atributos)
+    with_lock do
+      outros = block_given? ? yield(self).to_h : {}
+      update!(additional_attributes: additional_attributes.to_h.merge(atributos), **outros)
+    end
+  end
+
   private
 
   def validate_sla_policy
