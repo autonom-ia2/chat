@@ -59,9 +59,7 @@ class Waha::Ligacoes::Ia::Ligacao
   end
 
   # Decidido uma vez, ao preparar, para a ligação inteira (#3659).
-  def live?
-    @live
-  end
+  def live? = @live
 
   # O GPT-Live não deu (Ponte#saudar_pela_realtime): o resto da ligação, a sessão inclusive, sai pela Realtime. O agente
   # só do Live (SO_NO_LIVE) não cai: `live?` continua verdadeiro, e a Ponte deixa a ligação tocando para a equipe.
