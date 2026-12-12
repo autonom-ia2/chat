@@ -965,7 +965,7 @@ const CAMPO = CLASSE_DO_CAMPO;
       <ProdutosVazios />
       <!-- O "não cota" explicado, com o mesmo texto da aba Agente: a pessoa não acha que quebrou nem procura um botão. -->
       <p
-        v-if="naoCota"
+        v-if="naoCota && !parado"
         data-outros-produtos
         class="m-0 text-sm text-n-slate-11"
       >

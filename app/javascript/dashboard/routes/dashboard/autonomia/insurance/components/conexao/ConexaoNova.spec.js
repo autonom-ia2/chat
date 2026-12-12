@@ -967,6 +967,27 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     expect(auto).not.toContain('COTAM_DE');
   });
 
+  it('lista parada com agente: some também a linha do que ele não cota', async () => {
+    const conexao = recusada({
+      capabilities: {
+        products: [
+          ...produtosDaCorretora,
+          {
+            product: 'vida',
+            label: 'Vida',
+            enabled: true,
+            insurers: seguradoras(2),
+          },
+        ],
+      },
+    });
+    api.getConnection.mockResolvedValue({ data: { payload: conexao } });
+    await montar();
+
+    expect(wrapper.find('[data-agente-cota]').exists()).toBe(false);
+    expect(wrapper.find('[data-outros-produtos]').exists()).toBe(false);
+  });
+
   it('senha aceita com uma seguradora recusando: o aviso dela confirma a senha nova e diz o que falta', async () => {
     vi.useFakeTimers();
     const pendente = {
