@@ -2399,6 +2399,9 @@
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
+          "PORTA_FORA": "Agora as ligações do {canal} tocam para a sua equipe.",
+          "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho.",
+          "PORTA_FORA_REGRA": "Quando voltar: {regra}",
           "CAIXA": {
             "VEIO": "Para {nome} atender ligações, ative as ligações logo abaixo. Depois, você volta para {nome}.",
             "VOLTAR": "Voltar para {nome}",

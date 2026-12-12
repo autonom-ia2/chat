@@ -44,7 +44,7 @@ class Autonomia::Agents::Voz::EntregaNaLigacao
   NAO_SAIU = 'Agora, uma vez só: o que você mandou por escrito (%<o_que>s) não saiu. Diga numa frase simples, sem termo ' \
              'técnico e sem culpar o celular dele, algo como "não consegui te mandar a mensagem agora". Se o que importa ' \
              'dá para falar (preço, data, plano), fale o principal na ligação. Se é algo que ele precisa ter na mão (o ' \
-             'link para pagar, o PDF, o voucher), diga que isso chega por aqui logo depois da ligação e, ao encerrar, ' \
+             'link para pagar, o PDF, o voucher), diga que isso chega por aqui no WhatsApp depois da ligação e, ao encerrar, ' \
              'ponha no combinado que precisa ir por escrito, marcando que depende da equipe. Não tente mandar de novo ' \
              'agora.'.freeze
   CHEGOU_DEPOIS = 'Chegou agora no WhatsApp do cliente o que você mandou por escrito (%<o_que>s). Se você tinha dito que ' \

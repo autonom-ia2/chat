@@ -14,6 +14,8 @@
 #   conta ou de outro provedor; quem libera é a plataforma);
 # - `porta_oficial`: a conta atende ligações da API oficial (Whatsapp::Ligacoes::PortaOficial.na_conta?). A linha diz
 #   então que o WhatsApp da API oficial também recebe ligações;
+# - `porta_fora`: a porta oficial está fora do ar agora (Whatsapp::Ligacoes::SaudeDaPorta, #3759): as ligações da API
+#   oficial tocam para a equipe até ela voltar, e a linha diz isso;
 # - `chave_propria`: a conta tem a chave de IA dela (`crm_kanban_ai`). A voz nunca usa a chave da plataforma;
 # - `voz`: 'feminina' ou 'masculina' quando já escolhida (`config['voice']`); nil = escolhida na primeira ligação;
 # - `atende`: o agente está atendendo cliente agora (`atende_cliente?`). Desligado no topo da página, a ponte não o chama
@@ -37,7 +39,7 @@ module Autonomia::Agents::LigacoesNaTela
 
     { 'regra' => agent.ligacoes, 'canal' => canal(agent, porta: conta['porta_oficial']), 'chave_propria' => conta['chave_propria'],
       'voz' => voz(agent), 'atende' => agent.atende_cliente?, 'parada' => conta['parada'], 'sotaques' => conta['sotaques'],
-      'pronta' => agent.voz_pronta?, 'porta_oficial' => conta['porta_oficial'] }
+      'pronta' => agent.voz_pronta?, 'porta_oficial' => conta['porta_oficial'], 'porta_fora' => conta['porta_fora'] }
   end
 
   # nil sem as flags: nada é lido. Com elas, a chave e a parada da conta (Redis e hook) uma vez.
@@ -46,9 +48,10 @@ module Autonomia::Agents::LigacoesNaTela
     return unless ChatwootApp.enterprise?
     return unless account.feature_enabled?(FLAG) && account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
+    porta = Whatsapp::Ligacoes::PortaOficial.na_conta?(account)
     { 'chave_propria' => chave_propria?(account), 'parada' => Autonomia::Agents::Voz::Parada.motivo(account.id),
       'sotaques' => (Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS if account.feature_enabled?(FLAG_DO_LIVE)),
-      'porta_oficial' => Whatsapp::Ligacoes::PortaOficial.na_conta?(account) }
+      'porta_oficial' => porta, 'porta_fora' => porta && !Whatsapp::Ligacoes::SaudeDaPorta.no_ar? }
   end
 
   # Sobre os vínculos já carregados (a lista os traz com `agent_inboxes: { inbox: :channel }`): sem consulta por agente.

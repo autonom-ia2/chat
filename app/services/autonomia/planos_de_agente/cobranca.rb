@@ -46,7 +46,7 @@ class Autonomia::PlanosDeAgente::Cobranca
   def initialize(agent:, user: nil, quem: nil)
     @agent = agent
     @account = agent.account
-    @chave = agent.marca_do_contratado.fetch('modelo')
+    @chave = Gratis.chave_do(agent) || raise(ArgumentError, 'agente sem plano de cobrança')
     @user = user
     @quem = quem || user&.name
   end

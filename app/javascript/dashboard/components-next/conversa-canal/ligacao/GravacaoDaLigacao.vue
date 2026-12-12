@@ -95,7 +95,12 @@ const linkParaBaixar = computed(() =>
 
 const pontos = computed(() =>
   [
-    { rotulo: t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS'), texto: estado.value.quis },
+    {
+      rotulo: estado.value.motivo
+        ? t('LIGACAO_NO_PAINEL.GRAVACAO.MOTIVO')
+        : t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS'),
+      texto: estado.value.quis,
+    },
     {
       rotulo: t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO'),
       texto: estado.value.combinado,

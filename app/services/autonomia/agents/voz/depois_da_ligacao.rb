@@ -242,7 +242,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   end
 
   def publicas
-    escopo = conversation.messages.where(private: false, message_type: %i[incoming outgoing])
+    # #3759: o cartão da ligação da API oficial não é mensagem pendente do cliente nem resposta nossa.
+    escopo = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.where(private: false, message_type: %i[incoming outgoing]))
     meta[ATE].present? ? escopo.where('messages.id <= ?', meta[ATE].to_i) : escopo
   end
 

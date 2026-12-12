@@ -283,6 +283,38 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(flash[:notice]).to eq('Autonomia Insurance disabled')
         expect(Autonomia::Insurance::Config.account_enabled?(account.reload)).to be false
       end
+
+      # #3719 PR 3a: a marca é a liberação sem cobrança, espelhada no plano.
+      it 'liga a liberação no plano da Cotação junto com a marca' do
+        post "/super_admin/accounts/#{account.id}/toggle_insurance", params: { enabled: true }
+
+        expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(liberado: true, origem: 'super_admin')
+      end
+    end
+  end
+
+  # #3719 PR 3a: o freio da Cotação na conta.
+  describe 'POST /super_admin/accounts/{account_id}/bloquear_insurance e desbloquear_insurance' do
+    it 'sem login não bloqueia' do
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+
+      expect(response).to have_http_status(:redirect)
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+    end
+
+    it 'bloqueia com a hora e desbloqueia devolvendo a conta como estava' do
+      sign_in(super_admin, scope: :super_admin)
+      Autonomia::Insurance::Config.enable_for!(account)
+
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.bloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada_em(account.reload)).to be_within(1.minute).of(Time.current)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
+
+      post "/super_admin/accounts/#{account.id}/desbloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.desbloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
     end
   end
 

@@ -65,6 +65,7 @@ const comRegra = computed(() =>
     'chave_invalida',
     'agente_desligado',
     'preparando',
+    'porta_fora',
   ].includes(estado.value)
 );
 // O aviso de quando falta a chave. Chaves por extenso: a trava de i18n confere cada uma.
@@ -84,6 +85,7 @@ const aviso = computed(() => AVISOS[estado.value] || null);
 const PARADOS = {
   agente_desligado: `${NS}.AGENTE_DESLIGADO`,
   preparando: `${NS}.PREPARANDO`,
+  porta_fora: `${NS}.PORTA_FORA`,
   sem_credito: `${NS}.PARADO_SEM_CREDITO`,
   chave_invalida: `${NS}.PARADO_CHAVE_INVALIDA`,
 };
@@ -91,6 +93,7 @@ const { installationName } = useBranding();
 const textoParado = computed(() =>
   t(PARADOS[estado.value] || `${NS}.PARADO`, {
     nome: props.nome,
+    canal: canal.value,
     ...(estado.value === 'preparando' && {
       installationName: installationName.value,
     }),
@@ -99,8 +102,13 @@ const textoParado = computed(() =>
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
   const voz = props.ligacoes.voz;
-  if (!voz) return frase;
-  return `${frase} ${t(`${NS}.VOZ_${voz === 'masculina' ? 'MASCULINA' : 'FEMININA'}`)}`;
+  const completa = voz
+    ? `${frase} ${t(`${NS}.VOZ_${voz === 'masculina' ? 'MASCULINA' : 'FEMININA'}`)}`
+    : frase;
+  // #3759: com a porta fora, a regra é a de quando ela voltar.
+  return estado.value === 'porta_fora'
+    ? t(`${NS}.PORTA_FORA_REGRA`, { regra: completa })
+    : completa;
 });
 const BOTAO =
   'max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0';
@@ -230,7 +238,7 @@ const BOTAO =
             v-else
             class="flex items-start gap-1.5 m-0 text-sm font-medium"
             :class="
-              ['agente_desligado', 'preparando'].includes(estado)
+              ['agente_desligado', 'preparando', 'porta_fora'].includes(estado)
                 ? 'text-n-amber-11'
                 : 'text-n-ruby-11'
             "
@@ -238,13 +246,21 @@ const BOTAO =
             <span
               class="size-4 mt-0.5 shrink-0"
               :class="
-                estado === 'preparando'
-                  ? 'i-lucide-clock'
-                  : 'i-lucide-phone-off'
+                {
+                  preparando: 'i-lucide-clock',
+                  porta_fora: 'i-lucide-phone-forwarded',
+                }[estado] || 'i-lucide-phone-off'
               "
               aria-hidden="true"
             />
             {{ textoParado }}
+          </p>
+          <p
+            v-if="estado === 'porta_fora'"
+            data-porta-fora-texto
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ t(`${NS}.PORTA_FORA_TEXTO`, { nome }) }}
           </p>
           <p data-regra class="m-0 text-sm text-n-slate-11">{{ regra }}</p>
 

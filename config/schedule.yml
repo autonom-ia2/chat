@@ -488,6 +488,13 @@ waha_ligacoes_fim_do_toque_job:
   class: 'Waha::Ligacoes::FimDoToqueJob'
   queue: scheduled_jobs
 
+# O batimento da porta oficial (#3759): fora do ar, a ligação da API oficial toca para a equipe em vez de a agente
+# atender e a ligação cair. Sem a porta na instalação, o job não faz nada.
+whatsapp_ligacoes_saude_da_porta_job:
+  cron: '*/1 * * * *'
+  class: 'Whatsapp::Ligacoes::SaudeDaPortaJob'
+  queue: scheduled_jobs
+
 # A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8): a ponte morreu com ela em curso, ou o
 # motor a encerrou por falha. A equipe fica sabendo e chama o cliente por escrito.
 waha_ligacoes_ia_sem_ponte_job:

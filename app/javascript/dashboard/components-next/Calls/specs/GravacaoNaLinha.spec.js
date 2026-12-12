@@ -66,6 +66,28 @@ describe('GravacaoNaLinha', () => {
     });
   });
 
+  // #3748 (B2): o resumo da ligação feita pela empresa (com a marca `motivo`) diz o motivo de ter ligado. O resumo
+  // feito antes da marca continua "Pedido:", mesmo na ligação feita.
+  it('o resumo com a marca de motivo: "Motivo:" no lugar de "Pedido:"', () => {
+    const resumo = { estado: 'pronto', quis: 'Confirmar a visita.' };
+    const feita = montar({
+      direction: 'outbound',
+      gravacao: { estado: 'pronta' },
+      resumo: { ...resumo, motivo: true },
+    });
+    expect(feita.get('[data-resumo-na-linha]').text()).toContain(
+      `${TEXTO.MOTIVO} Confirmar a visita.`
+    );
+    const antiga = montar({
+      direction: 'outbound',
+      gravacao: { estado: 'pronta' },
+      resumo,
+    });
+    expect(antiga.get('[data-resumo-na-linha]').text()).toContain(
+      `${TEXTO.QUIS} Confirmar a visita.`
+    );
+  });
+
   it('a gravação a caminho e a não gravada, com a equipe avisada', () => {
     expect(
       montar({ recordingUrl: null, gravacao: { estado: 'a_caminho' } }).text()

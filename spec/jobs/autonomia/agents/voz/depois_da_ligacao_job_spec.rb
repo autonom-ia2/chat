@@ -286,6 +286,14 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
+  it 'o cartão da ligação da API oficial ("WhatsApp Call") não é pendente do cliente (#3759)' do
+    call
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming,
+                     content: 'WhatsApp Call', content_type: :voice_call)
+
+    expect(depois.new(call).pendentes).to be_empty
+  end
+
   describe 'a ligação caiu' do
     let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'ia_caiu' } }
 

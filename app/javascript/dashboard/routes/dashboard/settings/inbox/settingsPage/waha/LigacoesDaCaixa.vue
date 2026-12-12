@@ -283,6 +283,8 @@ onMounted(ler);
         :limite-nao-salvo="limiteNaoSalvo"
         :outra-caixa="outraCaixa"
         :pode-trocar="podeTrocar"
+        :hibrido="hibrido"
+        :inbox="inbox"
         @alternar="mudar(!ligado)"
         @trocar="trocar"
         @tentar-de-novo="tentarDeNovo"

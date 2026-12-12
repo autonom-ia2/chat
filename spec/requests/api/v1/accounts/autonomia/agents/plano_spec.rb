@@ -96,4 +96,29 @@ RSpec.describe 'Autonomia agente contratado: plano e cobrança', type: :request 
 
     expect(response).to have_http_status(:not_found)
   end
+
+  # #3719 PR 3a: o Agente de Cotação entra na mesma API, só com plano (a conta de antes da oferta não tem cobrança).
+  describe 'o Agente de Cotação' do
+    let(:lia) do
+      Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote').tap do |criado|
+        criado.update_columns(created_at: 3.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      end
+    end
+    let(:url_da_lia) { "/api/v1/accounts/#{account.id}/autonomia/agents/#{lia.id}/plano" }
+
+    it 'sem plano: 404' do
+      get url_da_lia, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'com o plano: o administrador lê os dias grátis com a janela de aceitar' do
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: 'agente_de_cotacao', origem: 'oferta', gratis_desde: lia.created_at)
+
+      get url_da_lia, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('payload', 'janelas', 'aceitar')).to include('titulo', 'versao')
+    end
+  end
 end
