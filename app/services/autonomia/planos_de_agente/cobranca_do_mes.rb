@@ -11,13 +11,17 @@ require 'csv'
 # A cobrar no mês: o dia do ciclo (o dia de `cobra_desde`, mês a mês, decisão 13) que cai dentro do mês. A parada só
 # conta quando esse dia vem antes do fim do que ela atende; os dias grátis com aceite nunca contam.
 #
+# A Cotação bloqueada (#3719 PR 3a) aparece como BLOQUEADA, sem valor: nada se cobra do dia do bloqueio em diante.
+# O ciclo que venceu antes do bloqueio continua a cobrar (não se estorna).
+#
 # Fica de fora quem não paga no mês: a conta liberada, o preço 0, quem parou nos dias grátis e quem já estava em
 # pausa o mês inteiro. Os dias e o mês são do calendário de São Paulo (o fuso padrão das contas).
 class Autonomia::PlanosDeAgente::CobrancaDoMes
   PAGANDO = 'pagando'.freeze
   PARADA = 'parada'.freeze
   GRATIS_COM_ACEITE = 'gratis_com_aceite'.freeze
-  SITUACOES = [PAGANDO, PARADA, GRATIS_COM_ACEITE].freeze
+  BLOQUEADA = 'bloqueada'.freeze
+  SITUACOES = [PAGANDO, PARADA, GRATIS_COM_ACEITE, BLOQUEADA].freeze
   FUSO = 'America/Sao_Paulo'.freeze
   I18N = 'super_admin.cobranca_do_mes'.freeze
 
@@ -117,9 +121,11 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     aceite = registros.reverse.find(&:aceitou?)
     return if aceite.nil? || sem_cobranca?(ultima)
 
-    dia = dia_da_cobranca(registros)
+    dia, bloqueada = com_o_bloqueio(ultima, dia_da_cobranca(registros))
     situacao = situacao_de(ultima, dia)
     return if situacao.nil?
+
+    situacao = BLOQUEADA if bloqueada
 
     Linha.new(account_id: ultima.account_id, account: ultima.account, agente: ultima.agente,
               preco_mensal_centavos: aceite.preco_mensal_centavos, moeda: aceite.moeda, situacao: situacao,
@@ -157,11 +163,29 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     end
   end
 
-  # A conta liberada (no plano ou pela marca do super admin) e o preço 0 não pagam.
+  # A conta liberada (no plano, ou pela marca do super admin: a dos contratados e a da Cotação) e o preço 0 não pagam.
   def sem_cobranca?(ultima)
     return true if ultima.preco_mensal_centavos.zero?
     return true if ultima.plano&.liberado?
 
-    ultima.account.present? && Autonomia::Agents::Contratados::Liberacao.liberado?(ultima.account, ultima.agente)
+    ultima.account.present? && Autonomia::Agents::Contratados::Gratis.liberado?(ultima.account, ultima.agente, nil)
+  end
+
+  # -> [o dia da cobrança no mês, se a linha aparece bloqueada]. O ciclo que venceu antes do bloqueio fica a cobrar; o
+  # resto do mês e os seguintes aparecem bloqueados, sem valor.
+  def com_o_bloqueio(ultima, dia)
+    bloqueio = bloqueio_da_cotacao(ultima)
+    return [dia, false] if bloqueio.nil? || (dia && dia < bloqueio)
+
+    [nil, true]
+  end
+
+  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra o ciclo que cai no dia do bloqueio ou depois. O ciclo
+  # devido antes fica como está (não se estorna). -> o dia do bloqueio (calendário de São Paulo), se ele vale no mês.
+  def bloqueio_da_cotacao(ultima)
+    return unless ultima.agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO && ultima.account
+
+    dia = Autonomia::Insurance::Config.bloqueada_em(ultima.account)&.in_time_zone(FUSO)&.to_date
+    dia if dia && dia <= fim
   end
 end

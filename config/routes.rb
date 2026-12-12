@@ -2053,6 +2053,8 @@ Rails.application.routes.draw do
         post :toggle_prospecting_research, on: :member
         post :toggle_prospecting_score_engine, on: :member
         post :toggle_insurance, on: :member
+        post :bloquear_insurance, on: :member
+        post :desbloquear_insurance, on: :member
         post :toggle_insurance_ramo, on: :member
         # #2899 e #2901 — as chaves da carteira de seguros: leitura de PDF e cotação da renovação.
         post :toggle_carteira, on: :member

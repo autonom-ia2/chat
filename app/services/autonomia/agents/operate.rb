@@ -39,11 +39,23 @@ module Autonomia
       # por nenhum caminho do turno: a mensagem, o evento da cotação, a passagem e a entrega em segundo plano passam todos
       # por aqui. Nada muda na Atribuição: quem a conversa tem continua igual (`QuemResponde` não olha a pausa), e ela fica
       # com a equipe como fica quando o agente não responde.
-      def self.authorized_agent_inbox(conversation)
+      #
+      # #3719 PR 3a: o Agente de Cotação também pausa (o mesmo `Gratis`), e para na hora com a Cotação bloqueada pelo
+      # super admin. Decisão 16: o que começou ANTES da pausa ou do bloqueio termina e é entregue. Quem entrega em
+      # segundo plano passa `iniciado_em` (quando a execução nasceu); o turno novo não passa, e o agente parado não fala.
+      def self.authorized_agent_inbox(conversation, iniciado_em: nil)
         agent_inbox = vinculo_que_atenderia(conversation)
-        return if agent_inbox && ::Autonomia::Agents::Contratados::Gratis.pausado?(agent_inbox.agent)
+        return if agent_inbox.nil?
 
-        agent_inbox
+        desde = parado_desde(agent_inbox.agent)
+        agent_inbox if desde.nil? || (iniciado_em.present? && iniciado_em < desde)
+      end
+
+      # -> desde quando o agente não atende cliente pela cobrança: a pausa do plano ou o bloqueio da Cotação (o que
+      # veio antes), ou nil.
+      def self.parado_desde(agent)
+        bloqueio = (::Autonomia::Insurance::Config.bloqueada_em(agent.account) if agent.agent_type == 'insurance_quote')
+        [::Autonomia::Agents::Contratados::Gratis.pausado_desde(agent), bloqueio].compact.min
       end
 
       # O contrato inteiro do `authorized_agent_inbox`, menos a pausa do contratado (#3270): o vínculo que falaria se o

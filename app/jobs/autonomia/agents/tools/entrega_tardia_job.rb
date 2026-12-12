@@ -83,9 +83,9 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
   end
 
   # O vínculo autorizado nesta conversa (`authorized_agent_inbox`, o contrato do assíncrono) é o mesmo que aceitou a
-  # execução.
+  # execução. A pausa ou o bloqueio de depois do pedido não corta a entrega (#3719, decisão 16).
   def vinculo_autorizado?(run)
-    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)
+    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation, iniciado_em: run.created_at)
     vinculo.present? && (run.agent_inbox_id.blank? || run.agent_inbox_id == vinculo.id)
   end
 

@@ -1252,6 +1252,8 @@ en:
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
         nota: 'The ready-made agent is paused and does not answer customers. The conversation came to the team: answer it here. For the agent to come back, whoever manages the account taps "OK, I want to continue" on its page, under Agents.'
+        nota_cotacao: 'The Quote Agent is paused and does not answer customers. The conversation came to the team: answer it here. For it to come back, whoever manages the account taps "OK, I want to continue" on the Quote page.'
+        nota_cotacao_bloqueada: 'The Quote Agent was stopped on this account by the platform and does not answer customers. The conversation came to the team: answer it here. For it to come back, whoever manages the account contacts the platform support.'
       # #3505: what the ready-made agent asks, on the "What {nome} asks" screen (Contratados::Perguntas).
       perguntas:
         blocos:
@@ -2092,6 +2094,10 @@ en:
       submit: 'Finish Setup'
 
   super_admin:
+    # Fork (#3719, PR 3a): the Quote Agent brake on the account.
+    cotacao_bloqueio:
+      bloqueada: 'Quote Agent blocked on this account. It stopped answering now and nothing is billed while it is blocked.'
+      desbloqueada: 'Quote Agent unblocked. The account is back as it was.'
     # Fork (#3719, PR 5b): monthly billing.
     cobranca_do_mes:
       title: 'Monthly billing'
@@ -2113,6 +2119,7 @@ en:
         sem_cobranca: 'No charge this month'
         parada: 'Billing stopped, last month already paid'
         gratis_com_aceite: 'Start paying in %{mes}'
+        bloqueada: 'Quote Agent blocked by the platform'
       contas:
         one: '1 account'
         other: '%{count} accounts'
@@ -2138,6 +2145,7 @@ en:
         pagando: 'Paying'
         parada: 'Billing stopped'
         gratis_com_aceite: 'In free days with acceptance'
+        bloqueada: 'Quote Agent blocked'
       atende_ate: 'Works until %{dia}, then pauses'
       atendeu_ate: 'Worked until %{dia} and paused'
       ajuda: 'To bill this month: the full price, on the day of the month the account started paying. Billing stopped: the last paid month lasts until the day shown and there is no new month. In free days with acceptance: starts paying next month. Dates in Brasília time.'

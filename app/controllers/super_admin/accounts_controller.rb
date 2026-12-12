@@ -117,19 +117,24 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     end
   end
 
+  # #3719 PR 3a ("Dois botões"): a marca da Cotação é a liberação sem cobrança, espelhada no plano
+  # (`Insurance::Liberacao`). Tirar a Cotação da conta na hora é o bloqueio, abaixo.
   def toggle_insurance
     enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
+    Autonomia::Insurance::Liberacao.mudar!(requested_resource, enabled)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: "Autonomia Insurance #{enabled ? 'enabled' : 'disabled'}")
+  end
 
-    if enabled
-      Autonomia::Insurance::Config.enable_for!(requested_resource)
-    else
-      Autonomia::Insurance::Config.disable_for!(requested_resource)
-    end
+  # O FREIO DA COTAÇÃO NA CONTA (#3719 PR 3a): para de atender agora e nada é cobrado enquanto estiver bloqueada.
+  # Desbloquear devolve a conta como estava (liberada, nos dias grátis, pagando ou em pausa).
+  def bloquear_insurance
+    Autonomia::Insurance::Config.bloquear!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: t('super_admin.cotacao_bloqueio.bloqueada'))
+  end
 
-    redirect_back(
-      fallback_location: [namespace, requested_resource],
-      notice: "Autonomia Insurance #{enabled ? 'enabled' : 'disabled'}"
-    )
+  def desbloquear_insurance
+    Autonomia::Insurance::Config.desbloquear!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: t('super_admin.cotacao_bloqueio.desbloqueada'))
   end
 
   # O RAMO ALÉM DE AUTO, LIGADO CONTA A CONTA (chat#323). Só os ramos dos especialistas mantidos: outro valor não

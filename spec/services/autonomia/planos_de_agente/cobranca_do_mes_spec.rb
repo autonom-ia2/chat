@@ -129,4 +129,47 @@ RSpec.describe Autonomia::PlanosDeAgente::CobrancaDoMes do
 
     expect(dezembro.csv).to include(%('=HYPERLINK))
   end
+
+  # #3719 PR 3a: a Cotação bloqueada pelo super admin não cobra do dia do bloqueio em diante; o ciclo já vencido fica.
+  describe 'o Agente de Cotação bloqueado' do
+    let(:chave) { Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO }
+    let(:conta) { create(:account, name: 'Corretora') }
+
+    def bloquear(dia)
+      Autonomia::Insurance::Config.bloquear!(conta, agora: sao_paulo.local(dia.year, dia.month, dia.day, 15))
+    end
+
+    it 'a conta pagante bloqueada não fica a cobrar no mês seguinte: aparece Bloqueada, sem valor' do
+      aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+      bloquear(Date.new(2026, 11, 20))
+
+      linha = dezembro.linhas.sole
+      expect(linha).to have_attributes(situacao: 'bloqueada', dia_da_cobranca: nil, a_cobrar_centavos: 0)
+      expect(dezembro.totais[chave]).to have_attributes(a_cobrar_centavos: 0, a_cobrar_contas: 0,
+                                                        sem_cobranca: { 'bloqueada' => 1 })
+    end
+
+    it 'o ciclo que venceu antes do bloqueio fica a cobrar; o mês seguinte aparece bloqueado' do
+      aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+      bloquear(Date.new(2026, 12, 10))
+
+      expect(dezembro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2026, 12, 5))
+      expect(described_class.new(Date.new(2027, 1, 1)).linhas.sole).to have_attributes(situacao: 'bloqueada', dia_da_cobranca: nil)
+    end
+
+    it 'desbloqueada, volta a cobrar' do
+      aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+      bloquear(Date.new(2026, 11, 20))
+      Autonomia::Insurance::Config.desbloquear!(conta)
+
+      expect(dezembro.linhas.sole).to have_attributes(situacao: 'pagando', dia_da_cobranca: Date.new(2026, 12, 5))
+    end
+
+    it 'a marca do super admin é a liberação: a conta liberada fica de fora' do
+      aceitou(conta, Date.new(2026, 11, 5), quando: sao_paulo.local(2026, 10, 30))
+      Autonomia::Insurance::Config.enable_for!(conta)
+
+      expect(dezembro.linhas).to be_empty
+    end
+  end
 end

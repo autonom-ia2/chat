@@ -61,11 +61,24 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       expect(cartao.text).not_to include(I18n.t('super_admin.agentes_cobrados.acoes.tirar_liberacao'))
     end
 
-    it 'o Agente de Cotação é só leitura, com o porquê' do
+    it 'o cartão do Agente de Cotação ainda é só leitura (os botões chegam no 3b)' do
       expect(cartao('agente_de_cotacao').text).to include(I18n.t('super_admin.agentes_cobrados.notas.cotacao'))
       expect(cartao('agente_de_cotacao').css('form')).to be_empty
+    end
 
+    # #3719 PR 3a: liberar e tirar a liberação da Cotação passam pela marca dela, espelhada no plano.
+    it 'liberar e tirar a liberação da Cotação mexem na marca e no plano juntos' do
       post "/super_admin/accounts/#{account.id}/agentes_cobrados/agente_de_cotacao/liberar"
+      expect(Autonomia::Insurance::Config.account_enabled?(account.reload)).to be(true)
+      expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(liberado: true, origem: 'super_admin')
+
+      post "/super_admin/accounts/#{account.id}/agentes_cobrados/agente_de_cotacao/tirar_liberacao"
+      expect(Autonomia::Insurance::Config.account_enabled?(account.reload)).to be(false)
+      expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao').liberado?).to be(false)
+    end
+
+    it 'agente fora do catálogo de planos: 404' do
+      post "/super_admin/accounts/#{account.id}/agentes_cobrados/outro_agente/liberar"
       expect(response).to have_http_status(:not_found)
     end
 
