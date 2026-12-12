@@ -8,7 +8,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
   let(:dados) { {} }
-  let(:file) { double('attachment', attached?: true, download: dados.to_json) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(dados.to_json) }
   let(:fonte) do
     Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'clinica.json', source_type: 'json', file: file, account: account, agent: agente)
@@ -71,7 +71,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
     end
 
     it 'returns the same text as before' do
-      fonte.file = double('attachment', attached?: true, download: { 'loja' => 'Vida' }.to_json) # rubocop:disable RSpec/VerifiedDoubles
+      fonte.file = anexo_de_teste({ 'loja' => 'Vida' }.to_json)
       expect(described_class.new(fonte).extract).to eq('loja Vida')
     end
 

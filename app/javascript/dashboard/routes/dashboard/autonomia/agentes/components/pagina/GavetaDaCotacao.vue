@@ -19,7 +19,7 @@ import {
 // editar), gravado pelo PATCH da Cotação (`updateQuoteAgent`): cada parte manda só o que mostra, e o servidor mantém o
 // resto como está guardado (`QuoteAgent::DadosDaCorretora`). A
 // recusa (422) volta para o campo que o servidor apontou. `atualizado` leva o agente novo (`payload`) para quem abriu
-// reler a tela.
+// reler a tela; o segundo argumento `{ relido: true }` diz que nada foi gravado (a gaveta só releu depois de uma recusa).
 // #3504 PR 4 — `perguntas`: o que a Lia pergunta, na PerguntasEmBlocos em modo catálogo (o mínimo com cadeado, as
 // demais para ligar). Cada toque grava na hora (sem botão de salvar, como nos agentes prontos): a lista nova sai como os
 // ids ligados, e a gaveta fica aberta. A recusa aparece no topo e a lista volta a ser a do servidor.
@@ -109,7 +109,7 @@ const relerPerguntas = async (deNovo = false) => {
       agente?.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS]
     );
     erro.value = { texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO'), aviso: true };
-    emit('atualizado', agente);
+    emit('atualizado', agente, { relido: true });
   } catch (falha) {
     erro.value = SEM_PERMISSAO.includes(falha?.response?.status)
       ? { texto: textoDaFalha(falha), travada: true }

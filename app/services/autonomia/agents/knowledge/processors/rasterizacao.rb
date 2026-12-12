@@ -26,13 +26,14 @@ module Autonomia::Agents::Knowledge::Processors::Rasterizacao
 
   module_function
 
-  # Rasteriza a página `indice` (a partir de 0) num PNG temporário e cede o caminho dele; o PNG some ao fim.
-  def pagina(pdf, indice, tempo: TEMPO_MAXIMO)
+  # Rasteriza a página `indice` (a partir de 0) num PNG temporário e cede o caminho dele; o PNG some ao fim. `dpi`: o
+  # OCR quer DPI; a visão lê bem com menos, e a imagem fica leve para mandar (Crm::Ai::LeitorDeDocumento, #3707).
+  def pagina(pdf, indice, tempo: TEMPO_MAXIMO, dpi: DPI)
     raise Falhou, 'nao_e_pdf' unless pdf?(pdf)
 
     Dir.mktmpdir('autonomia_pdf') do |pasta|
       png = File.join(pasta, 'pagina.png')
-      rodar([*LIMITES, '-density', DPI.to_s, "pdf:#{pdf}[#{indice}]", '-background', 'white', '-alpha', 'remove', png], tempo)
+      rodar([*LIMITES, '-density', dpi.to_s, "pdf:#{pdf}[#{indice}]", '-background', 'white', '-alpha', 'remove', png], tempo)
       raise Falhou, 'rasterizacao_sem_saida' unless File.exist?(png)
 
       yield png

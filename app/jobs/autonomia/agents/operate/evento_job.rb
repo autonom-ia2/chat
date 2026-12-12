@@ -19,6 +19,10 @@
 # O AVISO DO PDF TARDIO (`Evento::TARDIO`) É CORTESIA: a equipe já tem a nota de que o arquivo chegou. Quando ele não
 # pode sair (humano no comando, silêncio, IA que falhou duas vezes) fica só no log, sem nota e sem passar a conversa.
 #
+# NA LIGAÇÃO DE VOZ (#3642 A1): enquanto a agente de voz está na ligação desta conversa (Voz::NaLigacao), o evento espera,
+# como o agente de texto espera (Operate::Responder): duas falas ao mesmo tempo, uma por voz e outra por escrito,
+# confundem o cliente. Espera em passos de ESPERA_DA_LIGACAO, com o teto MAX_NA_LIGACAO; acabou a ligação, segue a ordem.
+#
 # Execução MORTA (supersedida por um pedido novo, descartada, barrada pelo gate da conta) não aciona turno: o
 # cliente já está noutro pedido.
 class Autonomia::Agents::Operate::EventoJob < ApplicationJob
@@ -36,8 +40,11 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   }.freeze
   # Os desfechos cujo fato afirma o comparativo na conversa (`sem_o_arquivo`).
   COM_O_ARQUIVO = %w[concluida encerrada_por_prazo].freeze
+  ESPERA_DA_LIGACAO = 10.seconds
+  # 15 minutos de ligação: a que dura mais que isso não segura o evento para sempre.
+  MAX_NA_LIGACAO = 90
 
-  def perform(run_id, tipo, adiamentos = 0, tentativa = 0, depois_de = [])
+  def perform(run_id, tipo, adiamentos = 0, tentativa = 0, depois_de = [], na_ligacao = 0) # rubocop:disable Metrics/ParameterLists
     run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
     return if run.blank?
 
@@ -46,8 +53,9 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
     return anotar(run, tipo, motivo) if motivo
 
     conversation = run.conversation
-    passo = { adiamentos: adiamentos.to_i, tentativa: tentativa.to_i, depois_de: Array(depois_de).map(&:to_s) }
-    return adiar(evento, passo) if esperar?(evento, conversation, passo)
+    passo = { adiamentos: adiamentos.to_i, tentativa: tentativa.to_i, depois_de: Array(depois_de).map(&:to_s),
+              na_ligacao: na_ligacao.to_i }
+    return if esperou?(evento, conversation, passo)
     return anotar(run, tipo, 'comeco_superado') if comeco_superado?(evento, conversation)
     return anotar(run, tipo, 'ja_publicado') if ja_falou?(run, tipo, conversation)
 
@@ -174,12 +182,34 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
     end
   end
 
+  # A ligação de voz em curso, ou o que o evento espera antes de falar (`esperar?`): reagenda. -> true quando reagendou.
+  def esperou?(evento, conversation, passo)
+    if na_ligacao?(conversation, passo)
+      esperar_a_ligacao(evento, passo)
+    elsif esperar?(evento, conversation, passo)
+      adiar(evento, passo)
+    else
+      return false
+    end
+    true
+  end
+
+  def na_ligacao?(conversation, passo)
+    passo[:na_ligacao] < MAX_NA_LIGACAO && ::Autonomia::Agents::Voz::NaLigacao.segura?(conversation)
+  end
+
+  def esperar_a_ligacao(evento, passo)
+    anotar(evento.run, evento.tipo, 'espera_a_ligacao') if passo[:na_ligacao].zero?
+    reagendar(evento, passo.merge(na_ligacao: passo[:na_ligacao] + 1), ESPERA_DA_LIGACAO)
+  end
+
   def adiar(evento, passo)
     reagendar(evento, passo.merge(adiamentos: passo[:adiamentos] + 1), AsyncConfig::PUBLISH_DEFER_SECONDS.seconds)
   end
 
   def reagendar(evento, passo, espera)
-    self.class.set(wait: espera).perform_later(evento.run.id, evento.tipo, passo[:adiamentos], passo[:tentativa], passo[:depois_de])
+    self.class.set(wait: espera).perform_later(evento.run.id, evento.tipo, passo[:adiamentos], passo[:tentativa], passo[:depois_de],
+                                               passo[:na_ligacao])
   end
 
   def aviso(evento)
