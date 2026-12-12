@@ -1,5 +1,6 @@
 <script setup>
 // #3669 — a chave de ligar e desligar das partes do canal: 44 px para o dedo, o nome vem de quem a usa (aria-labelledby).
+import { computed } from 'vue';
 const props = defineProps({
   ligada: { type: Boolean, default: false },
   rotuloId: { type: String, required: true },
@@ -7,6 +8,14 @@ const props = defineProps({
   travada: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:ligada']);
+
+// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede.
+const cor = computed(() => {
+  if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
+  return props.travada
+    ? 'bg-n-slate-10 ring-n-slate-10'
+    : 'bg-n-brand ring-n-brand';
+});
 
 const alternar = () => {
   if (!props.travada) emit('update:ligada', !props.ligada);
@@ -21,22 +30,32 @@ const alternar = () => {
     :aria-labelledby="rotuloId"
     :aria-describedby="textoId || undefined"
     :aria-disabled="travada || undefined"
-    class="grid shrink-0 rounded-full place-items-center min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+    class="inline-flex items-center gap-2 shrink-0 rounded-full min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
     :class="travada ? 'cursor-not-allowed' : 'cursor-pointer'"
     @click="alternar"
   >
     <span
       class="relative flex items-center h-7 transition-colors rounded-full w-12 ring-1 ring-inset"
-      :class="[
-        ligada ? 'bg-n-brand ring-n-brand' : 'bg-n-slate-5 ring-n-slate-7',
-        travada ? 'opacity-60' : '',
-      ]"
+      :class="cor"
       aria-hidden="true"
     >
       <span
         class="absolute bg-white rounded-full shadow size-5 transition-transform ltr:left-1 rtl:right-1"
         :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
       />
+    </span>
+    <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). -->
+    <span
+      v-if="travada"
+      data-estado-da-chave
+      class="hidden order-first text-sm font-medium text-n-slate-11 sm:inline"
+      aria-hidden="true"
+    >
+      {{
+        ligada
+          ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+      }}
     </span>
   </button>
 </template>

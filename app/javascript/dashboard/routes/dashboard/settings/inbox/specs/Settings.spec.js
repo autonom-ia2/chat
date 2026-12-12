@@ -94,6 +94,37 @@ describe('Inbox Settings', () => {
     expect(chaves.filter(chave => !noMapa.has(chave))).toEqual([]);
   });
 
+  // #3669: a parte refeita (Quem atende) tem componente próprio; as abas de antes só voltam sem a flag.
+  it('hides the old tabs of a redone part, and keeps them without the flag', () => {
+    const partesDoCanal = [
+      {
+        chave: 'quem-atende',
+        abas: ['collaborators', 'bot-configuration'],
+        refeita: true,
+      },
+      { chave: 'horario', abas: ['business-hours', 'csat'] },
+    ];
+    const mostra = (contexto, chave) =>
+      Settings.methods.mostraAba.call(
+        { partesDoCanal, parteAtual: 'quem-atende', ...contexto },
+        chave
+      );
+
+    expect(mostra({ canalConectadoNovo: true }, 'collaborators')).toBe(false);
+    expect(mostra({ canalConectadoNovo: true }, 'bot-configuration')).toBe(
+      false
+    );
+    expect(
+      mostra({ canalConectadoNovo: true, parteAtual: 'horario' }, 'csat')
+    ).toBe(true);
+    expect(
+      mostra(
+        { canalConectadoNovo: false, selectedTabKey: 'collaborators' },
+        'collaborators'
+      )
+    ).toBe(true);
+  });
+
   it('shows WhatsApp reauthorization for embedded signup inboxes without checking account feature flags', () => {
     const isFeatureEnabledonAccount = vi.fn(() => false);
 

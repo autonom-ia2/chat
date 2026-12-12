@@ -16,6 +16,7 @@ export const PARTES = [
     chave: 'quem-atende',
     icone: 'i-lucide-users',
     abas: ['collaborators', 'bot-configuration'],
+    refeita: true,
   },
   {
     chave: 'horario',
