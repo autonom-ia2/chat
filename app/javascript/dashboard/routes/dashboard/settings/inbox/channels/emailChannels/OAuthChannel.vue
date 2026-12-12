@@ -11,6 +11,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 
 const props = defineProps({
   provider: {
@@ -53,28 +54,83 @@ const tenantId = ref('');
 // D11 (#3793): quantos meses vale o segredo que a pessoa acabou de criar no Azure ('' = não escolheu; 'nao_sei').
 const validade = ref('');
 const venceEmAtual = ref('');
+const venceEmAtualEstimado = ref(false);
+const acabouDeSalvar = ref(false);
+// Quem tem acesso às caixas mas não às integrações não lê nem troca a chave (403): a tela diz a quem pedir.
+const semPermissao = ref(false);
 
 const isMicrosoft = computed(() => props.provider === 'microsoft');
-const MESES_DE_VALIDADE = [24, 18, 12, 6, 3];
+// 6 meses é o que o Azure sugere ao criar o segredo; vem primeiro. "Não sei" conta 6 meses, como estimativa.
+const MESES_DE_VALIDADE = [6, 12, 18, 24, 3];
+const MESES_SE_NAO_SABE = 6;
 const opcoesDeValidade = computed(() => [
   ...MESES_DE_VALIDADE.map(meses => ({
     value: String(meses),
-    label: t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_MONTHS', { meses }),
+    label:
+      meses === 6
+        ? tk('SECRET_EXPIRY_RECOMMENDED')
+        : t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_MONTHS', { meses }),
   })),
   { value: 'nao_sei', label: tk('SECRET_EXPIRY_UNKNOWN') },
 ]);
-// O segredo novo vale a partir de hoje: o dia em que ele vence, ou vazio se a pessoa não sabe.
+const naoSabe = computed(() => validade.value === 'nao_sei');
+// O segredo novo vale a partir de hoje: o dia em que ele vence (estimado em 6 meses quando a pessoa não sabe).
 const segredoVenceEm = computed(() => {
-  if (!validade.value || validade.value === 'nao_sei') return '';
-  return format(addMonths(new Date(), Number(validade.value)), 'yyyy-MM-dd');
+  if (!validade.value) return '';
+  const meses = naoSabe.value ? MESES_SE_NAO_SABE : Number(validade.value);
+  return format(addMonths(new Date(), meses), 'yyyy-MM-dd');
 });
-const venceEmAtualFormatado = computed(() =>
-  venceEmAtual.value
-    ? parseISO(venceEmAtual.value).toLocaleDateString(
-        String(locale.value).replace('_', '-')
-      )
-    : ''
+const dataLocal = valor =>
+  valor
+    ? parseISO(valor).toLocaleDateString(String(locale.value).replace('_', '-'))
+    : '';
+const venceEmAtualFormatado = computed(() => dataLocal(venceEmAtual.value));
+const segredoVenceEmFormatado = computed(() => dataLocal(segredoVenceEm.value));
+const ajudaDaValidade = computed(() => {
+  if (naoSabe.value) return tk('SECRET_EXPIRY_UNKNOWN_HINT');
+  if (validade.value)
+    return t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_CHOSEN', {
+      data: segredoVenceEmFormatado.value,
+    });
+  if (venceEmAtualFormatado.value)
+    return t(
+      venceEmAtualEstimado.value
+        ? 'INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_CURRENT_ESTIMATED'
+        : 'INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_CURRENT',
+      { data: venceEmAtualFormatado.value }
+    );
+  return tk('SECRET_EXPIRY_HINT');
+});
+// Com o ID e o segredo colados, o botão só espera o prazo: o campo diz o que falta, em vez de o botão ficar cinza mudo.
+const faltaAValidade = computed(
+  () =>
+    isMicrosoft.value &&
+    !validade.value &&
+    clientId.value.trim() !== '' &&
+    clientSecret.value.trim() !== ''
 );
+const mensagemDeSalvo = computed(() => {
+  if (!isMicrosoft.value || !venceEmAtualFormatado.value)
+    return tk('SAVED_GOOGLE');
+  return t(
+    venceEmAtualEstimado.value
+      ? 'INBOX_MGMT.OAUTH_CREDENTIALS.SAVED_MICROSOFT_ESTIMATED'
+      : 'INBOX_MGMT.OAUTH_CREDENTIALS.SAVED_MICROSOFT',
+    { data: venceEmAtualFormatado.value }
+  );
+});
+
+const store = useStore();
+const agentes = useMapGetter('agents/getAgents');
+// O nome de quem administra, quando é uma pessoa só; com mais de uma, ou sem a lista, "quem administra a conta".
+const quemAdministra = computed(() => {
+  const admins = (agentes.value || []).filter(
+    agente => agente.role === 'administrator'
+  );
+  const nome =
+    admins.length === 1 && (admins[0].available_name || admins[0].name);
+  return nome || tk('NO_PERMISSION_WHO');
+});
 const client = computed(() =>
   isMicrosoft.value ? microsoftClient : googleClient
 );
@@ -105,8 +161,13 @@ onMounted(async () => {
     clientId.value = data.client_id || '';
     tenantId.value = data.tenant_id || '';
     venceEmAtual.value = data.segredo_vence_em || '';
+    venceEmAtualEstimado.value = Boolean(data.segredo_vence_estimado);
   } catch (error) {
     configured.value = false;
+    if (error?.response?.status === 403) {
+      semPermissao.value = true;
+      if (!agentes.value?.length) store.dispatch('agents/get');
+    }
   } finally {
     isLoadingConfig.value = false;
   }
@@ -130,12 +191,15 @@ const saveCredentials = async () => {
       clientSecret: clientSecret.value.trim(),
       tenantId: isMicrosoft.value ? tenantId.value.trim() : undefined,
       segredoVenceEm: isMicrosoft.value ? segredoVenceEm.value : undefined,
+      segredoVenceEstimado: isMicrosoft.value ? naoSabe.value : undefined,
     });
     configured.value = true;
     source.value = 'account';
     clientSecret.value = '';
     venceEmAtual.value = segredoVenceEm.value;
+    venceEmAtualEstimado.value = naoSabe.value;
     validade.value = '';
+    acabouDeSalvar.value = true;
   } catch (error) {
     useAlert(tk('SAVE_ERROR'));
   } finally {
@@ -171,8 +235,22 @@ const requestAuthorization = async () => {
 
     <div v-else class="mt-6 flex flex-col lg:flex-row gap-8 items-start">
       <div class="w-full lg:w-[340px] lg:flex-none">
+        <div
+          v-if="semPermissao"
+          role="status"
+          class="flex flex-col gap-2 p-4 mb-4 rounded-lg bg-n-amber-2 border border-n-amber-6 text-sm text-n-slate-12"
+        >
+          <p class="m-0 font-medium">{{ tk('NO_PERMISSION_TITLE') }}</p>
+          <p class="m-0 text-n-slate-11">
+            {{
+              t('INBOX_MGMT.OAUTH_CREDENTIALS.NO_PERMISSION_TEXT', {
+                quem: quemAdministra,
+              })
+            }}
+          </p>
+        </div>
         <form
-          v-if="!configured"
+          v-if="!configured && !semPermissao"
           class="flex flex-col gap-4 max-w-xl"
           @submit.prevent="saveCredentials"
         >
@@ -248,17 +326,15 @@ const requestAuthorization = async () => {
               described-by="oauth-validade-do-segredo-ajuda"
               :options="opcoesDeValidade"
               :placeholder="tk('SECRET_EXPIRY_PH')"
+              :invalid="faltaAValidade"
             />
             <span
               id="oauth-validade-do-segredo-ajuda"
-              class="text-xs text-n-slate-11"
+              class="text-xs"
+              :class="faltaAValidade ? 'text-n-ruby-11' : 'text-n-slate-11'"
             >
               {{
-                venceEmAtualFormatado
-                  ? t('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_CURRENT', {
-                      data: venceEmAtualFormatado,
-                    })
-                  : tk('SECRET_EXPIRY_HINT')
+                faltaAValidade ? tk('SECRET_EXPIRY_MISSING') : ajudaDaValidade
               }}
             </span>
           </div>
@@ -288,6 +364,16 @@ const requestAuthorization = async () => {
         </form>
 
         <form v-else @submit.prevent="requestAuthorization">
+          <p
+            v-if="acabouDeSalvar"
+            role="status"
+            class="m-0 mb-3 p-3 rounded-lg bg-n-teal-2 border border-n-teal-6 text-sm text-n-slate-12"
+          >
+            {{ mensagemDeSalvo }}
+          </p>
+          <p v-if="semPermissao" class="text-xs text-n-slate-11 mb-3">
+            {{ tk('NO_PERMISSION_CONNECT') }}
+          </p>
           <p v-if="source === 'account'" class="text-xs text-n-slate-11 mb-3">
             {{ tk('USING_ACCOUNT_APP') }}
             <button

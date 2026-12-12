@@ -17,6 +17,7 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
       redirect_uri: app&.redirect_uri,
       tenant_id: app&.tenant_id,
       segredo_vence_em: app&.segredo_vence_em_data&.iso8601,
+      segredo_vence_estimado: app&.segredo_vence_estimado? || false,
       callback_url: "#{base_url}/#{provider}/callback"
     }
   end
@@ -57,7 +58,7 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
   end
 
   def permitted_params
-    params.permit(:client_id, :client_secret, :redirect_uri, :tenant_id, :segredo_vence_em)
+    params.permit(:client_id, :client_secret, :redirect_uri, :tenant_id, :segredo_vence_em, :segredo_vence_estimado)
   end
 
   def base_url

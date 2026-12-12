@@ -39,6 +39,8 @@ class AccountEmailOauthApp < ApplicationRecord
   # D11 (#3793): o dia em que o segredo da Microsoft vence (AAAA-MM-DD), escolhido por quem cola a chave. A Microsoft só
   # informa a validade com uma permissão de aplicativo que não pedimos. Vazio = não se sabe, e não há lembrete.
   store_accessor :settings, :segredo_vence_em
+  # true quando a pessoa disse "Não sei" e a data é a estimativa de 6 meses (o prazo que o Azure sugere).
+  store_accessor :settings, :segredo_vence_estimado
 
   validates :provider, presence: true, inclusion: { in: PROVIDERS }
   validates :provider, uniqueness: { scope: :account_id }
@@ -55,6 +57,14 @@ class AccountEmailOauthApp < ApplicationRecord
   # Guarda sempre AAAA-MM-DD: o lembrete compara o texto no banco, e o ISO 8601 também aceita 20281212 ou 2028-W50-1.
   def segredo_vence_em=(valor)
     super(data_normalizada(valor))
+  end
+
+  def segredo_vence_estimado=(valor)
+    super(ActiveModel::Type::Boolean.new.cast(valor) || false)
+  end
+
+  def segredo_vence_estimado?
+    segredo_vence_estimado == true
   end
 
   def segredo_vence_em_data

@@ -55,6 +55,14 @@ RSpec.describe AccountEmailOauthApp do
       expect(app.segredo_vence_em).to eq('2028-12-12')
     end
 
+    it 'marca a data estimada como booleano' do
+      app = build_app
+      app.segredo_vence_estimado = 'true'
+      expect(app.segredo_vence_estimado?).to be(true)
+      app.segredo_vence_estimado = nil
+      expect(app.segredo_vence_estimado?).to be(false)
+    end
+
     it 'é opcional e recusa o que não é data' do
       expect(build_app.tap { |app| app.segredo_vence_em = '' }).to be_valid
       expect(build_app.tap { |app| app.segredo_vence_em = '2028-02-30' }).not_to be_valid

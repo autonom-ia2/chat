@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import { describe, it, expect, vi } from 'vitest';
 
 // Stub the network/config layer so onMounted resolves to an unconfigured app and
@@ -163,7 +164,7 @@ describe('OAuthChannel onboarding redesign', () => {
 describe('OAuthChannel secret expiry', () => {
   const ChoiceSelectStub = {
     name: 'ChoiceSelect',
-    props: ['modelValue', 'options'],
+    props: ['modelValue', 'options', 'invalid'],
     emits: ['update:modelValue'],
     template: '<div class="choice-select-stub" />',
   };
@@ -177,7 +178,19 @@ describe('OAuthChannel secret expiry', () => {
         submitButtonText: 'Sign in',
         errorMessage: 'error',
       },
-      global: { stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub } },
+      global: {
+        stubs: { ...stubs, ChoiceSelect: ChoiceSelectStub },
+        plugins: [
+          createStore({
+            getters: {
+              'agents/getAgents': () => [
+                { role: 'administrator', name: 'Ana Admin' },
+              ],
+            },
+            actions: { 'agents/get': () => {} },
+          }),
+        ],
+      },
     });
 
   const preencher = async wrapper => {
@@ -198,13 +211,15 @@ describe('OAuthChannel secret expiry', () => {
 
     const escolha = wrapper.findComponent(ChoiceSelectStub);
     expect(escolha.props('options').map(o => o.value)).toEqual([
-      '24',
-      '18',
-      '12',
       '6',
+      '12',
+      '18',
+      '24',
       '3',
       'nao_sei',
     ]);
+    expect(escolha.props('invalid')).toBe(true);
+    expect(wrapper.text()).toContain('Choose when the secret expires.');
     await escolha.vm.$emit('update:modelValue', '24');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
@@ -212,13 +227,15 @@ describe('OAuthChannel secret expiry', () => {
     const esperado = new Date();
     esperado.setMonth(esperado.getMonth() + 24);
     const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
+    expect(dados.segredoVenceEstimado).toBe(false);
+    expect(wrapper.text()).toContain('Secret saved. It expires on');
     expect(dados.segredoVenceEm).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(dados.segredoVenceEm.slice(0, 7)).toBe(
       `${esperado.getFullYear()}-${String(esperado.getMonth() + 1).padStart(2, '0')}`
     );
   });
 
-  it('saves without a date when the person does not know', async () => {
+  it('saves an estimated 6-month date when the person does not know', async () => {
     EmailOauthAppAPI.update.mockClear();
     EmailOauthAppAPI.update.mockResolvedValueOnce({});
     const wrapper = montarComEscolha('microsoft');
@@ -231,7 +248,13 @@ describe('OAuthChannel secret expiry', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(EmailOauthAppAPI.update.mock.calls[0][1].segredoVenceEm).toBe('');
+    const esperado = new Date();
+    esperado.setMonth(esperado.getMonth() + 6);
+    const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
+    expect(dados.segredoVenceEstimado).toBe(true);
+    expect(dados.segredoVenceEm.slice(0, 7)).toBe(
+      `${esperado.getFullYear()}-${String(esperado.getMonth() + 1).padStart(2, '0')}`
+    );
   });
 
   it('does not ask for an expiry for Google', async () => {
@@ -248,5 +271,17 @@ describe('OAuthChannel secret expiry', () => {
     expect(EmailOauthAppAPI.update.mock.calls[0][1].segredoVenceEm).toBe(
       undefined
     );
+  });
+
+  it('tells who to ask when the person cannot manage integrations', async () => {
+    EmailOauthAppAPI.get.mockRejectedValueOnce({ response: { status: 403 } });
+    const wrapper = montarComEscolha('microsoft');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      'Only whoever manages the integrations can add or change this key'
+    );
+    expect(wrapper.text()).toContain('Ask Ana Admin to do it');
+    expect(wrapper.findComponent(ChoiceSelectStub).exists()).toBe(false);
   });
 });

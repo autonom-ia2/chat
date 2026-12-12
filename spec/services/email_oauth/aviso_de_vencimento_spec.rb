@@ -51,17 +51,26 @@ RSpec.describe EmailOauth::AvisoDeVencimento do
     expect(avisos.where(user: admin).count).to eq(2)
   end
 
-  it 'o aviso de 30 dias adiado pelo orçamento do dia chega no resumo do dia seguinte, mesmo sem o pulso do Guia' do
+  def gastar_o_orcamento(momento)
     3.times do |indice|
-      Autonomia::Guide::Entrega.new(conta, agora: hoje).send(:entregar, admin, chave: "outro:#{indice}", gravidade: 'agir', sinal: {}, texto: 'x')
+      Autonomia::Guide::Entrega.new(conta, agora: momento)
+                               .send(:entregar, admin, chave: "outro:#{momento.to_date}:#{indice}", gravidade: 'agir', sinal: {}, texto: 'x')
     end
+  end
+
+  it 'o aviso de 30 dias adiado pelo orçamento chega no resumo do dia seguinte, mesmo sem o pulso e com o orçamento gasto' do
+    gastar_o_orcamento(hoje)
     chave(hoje.to_date + 30)
     rodar
     adiado = avisos.where(user: admin).where('chave LIKE ?', 'segredo_do_email:%').first
     expect(adiado.estado).to eq(Autonomia::Guide::Aviso::ADIADO)
 
+    gastar_o_orcamento(hoje + 1.day)
     rodar(hoje + 1.day)
 
+    resumo = avisos.where(user: admin).where('chave LIKE ?', 'resumo:%').first
+    expect(resumo.estado).to eq(Autonomia::Guide::Aviso::NOVO)
+    expect(resumo.texto).to include('vence em 30 dias')
     expect(adiado.reload.estado).to eq(Autonomia::Guide::Aviso::RESUMIDO)
   end
 
@@ -73,6 +82,13 @@ RSpec.describe EmailOauth::AvisoDeVencimento do
     rodar
 
     expect(Autonomia::Guide::Aviso.where(account: outra)).to be_empty
+  end
+
+  it 'com a data estimada ("Não sei"), diz que pode vencer e pede para conferir' do
+    chave(hoje.to_date + 30).update!(segredo_vence_estimado: true)
+    rodar
+
+    expect(avisos.find_by(user: admin).texto).to include('pode vencer em 30 dias', 'conferir')
   end
 
   it 'diz hoje e amanhã' do

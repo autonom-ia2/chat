@@ -13,7 +13,14 @@ class EmailOauthAppAPI extends ApiClient {
 
   update(
     provider,
-    { clientId, clientSecret, redirectUri, tenantId, segredoVenceEm }
+    {
+      clientId,
+      clientSecret,
+      redirectUri,
+      tenantId,
+      segredoVenceEm,
+      segredoVenceEstimado,
+    }
   ) {
     return axios.put(`${this.url}/${provider}`, {
       client_id: clientId,
@@ -21,6 +28,7 @@ class EmailOauthAppAPI extends ApiClient {
       redirect_uri: redirectUri,
       tenant_id: tenantId,
       segredo_vence_em: segredoVenceEm,
+      segredo_vence_estimado: segredoVenceEstimado,
     });
   }
 }
