@@ -91,10 +91,12 @@ class Crm::Ai::EvidenciaDaEtapa
 
   # #3637: a ligação do cliente que terminou nesse intervalo também é fato novo (Crm::Ai::Ligacoes.nova_depois?). O
   # trecho da conversa (Crm::Ai::TrechoDaConversa) já traz a ligação pelo ContextBuilder.
+  # O cartão da API oficial (#3759) não é a ligação que terminou: ela conta pela Call.
   def mensagem_nova?(card, desde, ate)
     conversas = [card.conversation_id, *card.card_conversations.pluck(:conversation_id)].compact
-    Message.where(account_id: @account_id, conversation_id: conversas, private: false, created_at: desde..ate)
-           .where.not(message_type: :activity).exists? || Crm::Ai::Ligacoes.nova_depois?(@account_id, conversas, desde, ate)
+    escritas = Message.where(account_id: @account_id, conversation_id: conversas, private: false, created_at: desde..ate)
+                      .where.not(message_type: :activity)
+    Crm::Ai::Ligacoes.sem_cartoes(escritas).exists? || Crm::Ai::Ligacoes.nova_depois?(@account_id, conversas, desde, ate)
   end
 
   def sugestoes(sinal, status)

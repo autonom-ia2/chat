@@ -20,7 +20,8 @@
 # Ligação (#3637): contam as últimas MAX_LIGACOES ligações encerradas de cada conversa depois da última mensagem do
 # cliente, pela linha delas (Crm::Ai::Ligacoes), numa terceira leitura da mesma consulta. Atendida, é uma resposta nossa (o cliente já foi ouvido);
 # feita pelo cliente sem ninguém atender, é a vez dele, como uma mensagem; a nossa que ele não atendeu não muda nada.
-# Conversa sem ligação: igual.
+# A linha da ligação da API oficial é o cartão `voice_call` (#3759): conta como ligação, nunca como mensagem do cliente
+# ou nossa. Conversa sem ligação: igual.
 class Crm::Conversations::LastTurns
   Turn = Struct.new(:last_message_at, :customer_waiting, :waiting_since, keyword_init: true)
   Last = Struct.new(:at, :id)
@@ -51,7 +52,7 @@ class Crm::Conversations::LastTurns
   LIGACOES_SQL = <<~SQL.squish.freeze
     FROM calls cl JOIN messages m ON m.id = cl.message_id
     WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
-      AND m.message_type = :activity AND m.private = FALSE
+      AND (m.message_type = :activity OR m.content_type = :voice_call) AND m.private = FALSE
       AND (inc.id IS NULL OR (m.created_at, m.id) > (inc.created_at, inc.id))
   SQL
 
@@ -63,12 +64,13 @@ class Crm::Conversations::LastTurns
     LEFT JOIN LATERAL (
       SELECT m.created_at, m.id FROM messages m
       WHERE m.conversation_id = c.id AND m.account_id = c.account_id AND m.message_type = :incoming AND m.private = FALSE
+        AND m.content_type <> :voice_call
       ORDER BY m.created_at DESC, m.id DESC LIMIT 1
     ) inc ON TRUE
     LEFT JOIN LATERAL (
       SELECT m.created_at, m.id FROM messages m
       WHERE m.conversation_id = c.id AND m.account_id = c.account_id AND m.message_type = :outgoing AND m.private = FALSE
-        AND m.status IS DISTINCT FROM :failed
+        AND m.content_type <> :voice_call AND m.status IS DISTINCT FROM :failed
       ORDER BY m.created_at DESC, m.id DESC LIMIT 1
     ) ours ON TRUE
     LEFT JOIN LATERAL (
@@ -143,7 +145,8 @@ class Crm::Conversations::LastTurns
 
   def parametros
     { ids: @conversation_ids, incoming: Message.message_types[:incoming], outgoing: Message.message_types[:outgoing],
-      failed: Message.statuses[:failed], activity: Message.message_types[:activity], terminal: Crm::Ai::Ligacoes.terminais,
+      failed: Message.statuses[:failed], activity: Message.message_types[:activity],
+      voice_call: Message.content_types[:voice_call], terminal: Crm::Ai::Ligacoes.terminais,
       max_ligacoes: MAX_LIGACOES, saida: Crm::Ai::Ligacoes.ativa? ? ::Call.directions[:outgoing] : nil,
       no_celular: Autonomia::Agents::LinhaDoTempo::NO_CELULAR, agente_ia: Autonomia::Agents::LinhaDoTempo::AGENTE }
   end
@@ -210,7 +213,7 @@ class Crm::Conversations::LastTurns
                                              row[:id], row[:customer].at, row[:customer].id])
     end
     Message.unscoped.select(:id, :conversation_id, :sender_type, :content_attributes, :additional_attributes)
-           .where(message_type: :outgoing, private: false)
+           .where(message_type: :outgoing, private: false).where.not(content_type: :voice_call)
            .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
            .where(after.join(' OR '))
   end

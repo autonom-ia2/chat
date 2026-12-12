@@ -6,6 +6,10 @@
 # durou, o que o cliente quis e o que ficou combinado; sem resumo, as últimas falas. Nunca a transcrição inteira nem a
 # gravação. Linha sem a ligação guardada (perdida no celular, motor desligado) entra só com o texto da linha.
 #
+# A ligação da API oficial (e do Twilio) tem outra linha (#3759): o cartão `voice_call` (Voice::CallMessageBuilder), que o
+# Chatwoot grava como mensagem do cliente ("WhatsApp Call") e que `Message.chat` traz como fala. Aqui ele sai da lista
+# como fala e volta como linha, só com a ligação encerrada (o critério de Crm::Ai::Ligacoes).
+#
 # `content_attributes` é JSON gravado como texto (o `store ... coder: JSON` do Message): a linha é reconhecida em Ruby,
 # não com `->>` no banco. Conversa sem ligação: a lista de mensagens volta exatamente como veio.
 module Waha::Ligacoes::Leitura
@@ -20,6 +24,7 @@ module Waha::Ligacoes::Leitura
 
   # As mensagens que o leitor já recebia, com as linhas de ligação da conversa no meio, na ordem do tempo.
   def mensagens_com_ligacoes(conversation, mensagens)
+    mensagens = mensagens.reject(&:voice_call?) if mensagens.any?(&:voice_call?)
     linhas = linhas(conversation)
     return mensagens if linhas.empty?
 
@@ -30,10 +35,12 @@ module Waha::Ligacoes::Leitura
   def linhas(conversation)
     return [] unless Message.reflect_on_association(:call)
 
-    conversation.messages.where(message_type: :activity, private: false).includes(:call).select { |mensagem| linha?(mensagem) }
+    conversation.messages.where(message_type: :activity, private: false).or(conversation.messages.voice_calls.where(private: false))
+                .includes(:call).select { |mensagem| linha?(mensagem) }
   end
 
   def linha?(mensagem)
+    return Crm::Ai::Ligacoes.linha?(mensagem) if mensagem.voice_call?
     return false unless mensagem.activity?
 
     atributos = mensagem.content_attributes.to_h
@@ -45,7 +52,7 @@ module Waha::Ligacoes::Leitura
     call = mensagem.try(:call)
     resumo = resumo_pronto(call)
     {
-      titulo: mensagem.content.to_s.squish,
+      titulo: (mensagem.content.to_s.squish unless mensagem.voice_call?),
       duracao_segundos: duracao(mensagem, call),
       quis: resumo['quis'],
       combinado: resumo['combinado'],

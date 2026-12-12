@@ -295,6 +295,20 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       ].join("\n"))
     end
 
+    it 'o cartão da ligação da API oficial não vira "Cliente: WhatsApp Call"; a ligação entra pelo contexto (#3759)' do
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'Oi')
+      cartao = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming,
+                                content: 'WhatsApp Call', content_type: :voice_call)
+      ligacao('C1', ha_minutos: 0, provider: :whatsapp, message: cartao, accepted_by_agent: marina, duration_seconds: 120,
+                    meta: resumo('Tirar dúvida', 'Pagar em 10x'))
+
+      memoria = described_class.da_voz(conversation, agent: bia)
+
+      expect(memoria).to include('Cliente: Oi')
+      expect(memoria).not_to include('WhatsApp Call')
+      expect(memoria).to include('Tirar dúvida')
+    end
+
     it 'a instrução da ligação usa a memória única' do
       ligacao('C1', ha_minutos: 0, accepted_by_agent: marina, duration_seconds: 120, meta: resumo('Tirar dúvida', 'Pagar em 10x'))
 
