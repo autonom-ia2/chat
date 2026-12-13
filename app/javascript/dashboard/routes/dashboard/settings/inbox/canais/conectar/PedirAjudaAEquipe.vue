@@ -135,7 +135,7 @@ const texto = computed(
         v-if="discreto"
         type="button"
         data-pedir-ajuda
-        class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 underline-offset-4 focus-visible:outline focus-visible:outline-2"
+        class="inline-flex items-start gap-1.5 px-1 py-2.5 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 focus-visible:outline focus-visible:outline-2"
         :class="
           noEscuro
             ? 'text-white hover:text-white/80 focus-visible:outline-white'
@@ -143,7 +143,11 @@ const texto = computed(
         "
         @click="pedir"
       >
-        <span class="i-lucide-life-buoy size-4 shrink-0" aria-hidden="true" />
+        <!-- #3832: o rótulo pode quebrar em duas linhas no celular; o ícone fica na primeira e o texto à esquerda. -->
+        <span
+          class="i-lucide-life-buoy size-4 mt-1 shrink-0"
+          aria-hidden="true"
+        />
         {{ texto }}
       </button>
       <BotaoDaJornada

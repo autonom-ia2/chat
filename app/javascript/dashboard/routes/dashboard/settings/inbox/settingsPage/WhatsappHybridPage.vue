@@ -180,19 +180,18 @@ const mostraLigacoes = computed(
           <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('WAITING_IP.HELP') }}
           </p>
-          <p class="mb-0 text-sm text-n-slate-11">
-            {{ tk('WAITING_IP.TEAM') }}
-          </p>
-          <p class="mb-0 text-sm text-n-slate-11">
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
           </p>
           <p class="mb-0 text-sm text-n-slate-11">
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
+            {{ tk('WAITING_IP.TEAM') }}
           </p>
+          <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
           <PedirAjudaAEquipe
             discreto
             oficial
             motivo="PREPARANDO_NUMERO"
+            :rotulo="t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO')"
             :caixa="inbox"
           />
         </div>

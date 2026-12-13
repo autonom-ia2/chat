@@ -88,6 +88,31 @@ describe('DepoisDe24Horas (#3669)', () => {
     expect(ajustar.attributes('aria-expanded')).toBe('true');
   });
 
+  // #3831: ligado, mas sem nada marcado em Ajustar, a frente não diz que a resposta sai pelo celular.
+  it('ligado e nada marcado: a frente e o resumo dizem que nada sai pelo celular', async () => {
+    const wrapper = montar({
+      ...LIGADO,
+      disabled_origins: [
+        'human',
+        'bot',
+        'automation',
+        'crm_follow_up',
+        'campaign',
+      ],
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-celular-ligado]').text()).toContain(
+      'CANAL_24H.FRENTE.LIGADO_NADA_MARCADO'
+    );
+    expect(wrapper.find('[data-celular-ligado]').text()).not.toContain(
+      'CANAL_24H.FRENTE.LIGADO_TEXTO'
+    );
+    expect(wrapper.find('[data-frente-titulo]').text()).toContain(
+      'CANAL_24H.FRENTE.LIGADO_NADA_TITULO'
+    );
+    expect(wrapper.text()).toContain('CANAL_24H.FRENTE.AJUSTAR_RESUMO_NADA');
+  });
+
   it('quem só pode ver: o resumo do que está escolhido, sem botão de abrir nem ajustes travados', async () => {
     const wrapper = montar(LIGADO, {}, { canalSoPodeVer: true });
     await flushPromises();

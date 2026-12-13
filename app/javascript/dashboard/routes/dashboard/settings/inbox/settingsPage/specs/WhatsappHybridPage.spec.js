@@ -79,8 +79,9 @@ const mountPage = () =>
         Switch: true,
         Checkbox: true,
         PedirAjudaAEquipe: {
-          props: ['motivo'],
-          template: '<button data-pedir-ajuda :data-motivo="motivo" />',
+          props: ['motivo', 'rotulo'],
+          template:
+            '<button data-pedir-ajuda :data-motivo="motivo" :data-rotulo="rotulo" />',
         },
       },
     },
@@ -284,12 +285,11 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
 
     const panel = wrapper.find('[data-hybrid-preparing]');
     expect(panel.text()).toContain(`${KEY}.WAITING_IP.TITLE`);
-    expect(panel.text()).toContain(
-      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER'
-    );
-    // #3731: o caminho até a equipe está ali, com o pedido já escrito.
-    expect(panel.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
-      'PREPARANDO_NUMERO'
+    // #3731: o caminho até a equipe está ali, com o pedido já escrito. #3832: o link diz "Está demorando?".
+    const ajuda = panel.find('[data-pedir-ajuda]');
+    expect(ajuda.attributes('data-motivo')).toBe('PREPARANDO_NUMERO');
+    expect(ajuda.attributes('data-rotulo')).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO'
     );
     expect(panel.find('.animate-spin').exists()).toBe(false);
     expect(buttonWith(wrapper, `${KEY}.DISCONNECT`)).toBeUndefined();

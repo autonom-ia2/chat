@@ -84,7 +84,13 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
   ].freeze
 
-  TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO).freeze
+  # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de
+  # `permitidas_para`, e a API recusa o slug em `native_tool_slugs`. A memória sob demanda (#3824).
+  PELA_FLAG = [
+    Autonomia::Agents::Tools::Native::ConsultarHistorico
+  ].freeze
+
+  TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO + PELA_FLAG).freeze
 
   module_function
 
@@ -124,8 +130,15 @@ module Autonomia::Agents::Tools::Registry
     enabled = Array(agent.ferramentas_nativas).map(&:to_s)
     return [] if enabled.empty?
 
-    # As do contratado não entram em `permitidas_para` (a API grava `native_tool_slugs` por ela): vêm do modelo do catálogo.
-    permitidas = do_contratado?(agent) ? permitidas_para(agent) + DO_CONTRATADO : permitidas_para(agent)
+    permitidas = permitidas_no_turno(agent)
     enabled.filter_map { |slug| find(slug) }.uniq.select { |tool| permitidas.include?(tool) && tool.available_for?(agent) }
+  end
+
+  # As do contratado não entram em `permitidas_para` (a API grava `native_tool_slugs` por ela): vêm do modelo do catálogo.
+  # As da flag, também não: vêm de `Agent#ferramentas_nativas`, e nunca no Guia.
+  def permitidas_no_turno(agent)
+    permitidas = permitidas_para(agent)
+    permitidas += DO_CONTRATADO if do_contratado?(agent)
+    do_guia?(agent) ? permitidas : permitidas + PELA_FLAG
   end
 end

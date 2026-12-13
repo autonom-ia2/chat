@@ -308,10 +308,13 @@ const {
         <p class="mb-0 text-sm text-n-slate-11">
           {{ tk('WAITING_IP.TEAM') }}
         </p>
-        <p class="mb-0 text-sm text-n-slate-11">
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
-        </p>
-        <PedirAjudaAEquipe discreto motivo="PREPARANDO_NUMERO" :caixa="inbox" />
+        <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
+        <PedirAjudaAEquipe
+          discreto
+          motivo="PREPARANDO_NUMERO"
+          :rotulo="t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO')"
+          :caixa="inbox"
+        />
       </div>
 
       <!-- #3407 E14: quem gerencia já está conectando. O membro acompanha o mesmo pedido, sem botão. -->

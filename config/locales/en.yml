@@ -1274,7 +1274,7 @@ en:
           texto: 'Nothing was charged and nothing will be, even if the new password works today. There is no fee.'
         depois:
           titulo: 'Then it pauses'
-          texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'
+          texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? A "Continue with %{nome}" button will show on this page. Tap it and confirm the charge again.'
       errors:
         somente_administrador: 'Only the account administrator confirms or stops the charge. Ask that person.'
         aviso_mudou: 'The price, the dates or the situation changed while the window was open. Check it again before confirming.'

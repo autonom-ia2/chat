@@ -923,8 +923,8 @@
       "TIME_LEFT": "Time left to scan: about {time}",
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp ready",
-        "HELP": "Your inbox is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything.",
-        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own and we let you know in this inbox's conversations."
+        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything.",
+        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own. If it asks, just scan the QR code with this number's phone."
       },
       "PREPARING": "Preparing the code…",
       "EXPIRED_TITLE": "The QR code expired",
@@ -946,8 +946,8 @@
       "TITLE": "WhatsApp API on this number",
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp API ready",
-        "HELP": "We are getting this number's connection ready. When it is ready, this screen changes on its own. If a QR code shows up, just scan it with this number's WhatsApp Business.",
-        "TEAM": "Our team has already been notified and is taking care of it. You can leave this screen. When you come back, if you see \"The QR code expired\", tap Generate new QR code with the phone in your hand."
+        "HELP": "We are getting this number's connection ready. This screen changes on its own: you can leave and come back later.",
+        "TEAM": "Our team has already been notified."
       },
       "CONNECT": "Connect WhatsApp API",
       "SCAN_TITLE": "Scan the QR code with this inbox's WhatsApp Business",
@@ -1038,8 +1038,8 @@
               "EXAMPLE": "When an automation sends a message by itself."
             },
             "CRM_FOLLOW_UP": {
-              "TITLE": "CRM reminders",
-              "SHORT": "CRM reminders",
+              "TITLE": "Follow-ups",
+              "SHORT": "Follow-ups",
               "EXAMPLE": "The \"did everything go well?\" after Resolved."
             },
             "CAMPAIGN": {
@@ -1076,7 +1076,7 @@
         "HUMAN": "Agents",
         "BOT": "AI agents and external agents",
         "AUTOMATION": "Automations",
-        "CRM_FOLLOW_UP": "CRM reminders",
+        "CRM_FOLLOW_UP": "Follow-ups",
         "CAMPAIGN": "Campaigns"
       },
       "ERRORS": {

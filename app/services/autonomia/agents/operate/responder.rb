@@ -547,6 +547,13 @@ module Autonomia
           silencio_por_pessoa('na_entrega') if pessoa_respondeu? # a pessoa respondeu durante a IA; o job reconfere a cada pedaço
         end
 
+        # #3225: o leitor do meio do turno (nil sem a flag), que o Answerer passa ao laço. #3824: a janela do turno, que a
+        # memória sob demanda não devolve de novo.
+        def preparar_a_entrega
+          delivery.leitura = leitura
+          delivery.janela = recent_messages.map(&:id)
+        end
+
         # Motor de resposta em modo INSTRUÇÃO-DIRIGIDO: devolve a resposta do modelo como veio (sem
         # portão de confiança nem handoff de sistema). reply pode vir nil (falha de IA) -> silêncio.
         # MULTIMODAL (Onda 2 / Track B): passa as imagens/figurinhas do turno como input_image; a
@@ -554,7 +561,7 @@ module Autonomia
         def answer
           question = query
           turns = history
-          delivery.leitura = leitura # #3225: o leitor do meio do turno (nil sem a flag), que o Answerer passa ao laço
+          preparar_a_entrega
           ::Autonomia::Agents::Answerer.new(
             agent: @agent,
             query: question,

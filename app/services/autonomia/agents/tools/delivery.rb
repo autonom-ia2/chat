@@ -14,7 +14,7 @@
 # SEM contexto (Testar, Copiloto, playground) a ferramenta continua no catálogo e devolve erro
 # nomeado. Sumir do catálogo faria o Testar mentir sobre o agente de produção.
 class Autonomia::Agents::Tools::Delivery
-  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem
+  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem, :ligacao
 
   # `origin_message_id` é a mensagem do cliente que abriu o turno. Ela entra na execução no momento
   # da criação (e não na promoção) porque é a chave que distingue um PEDIDO NOVO de um RETRY do
@@ -57,8 +57,10 @@ class Autonomia::Agents::Tools::Delivery
 
   # #3642 A1: as ferramentas de uma ligação de voz (Voz::Ferramentas). A consulta HTTP roda na hora, sem ir para segundo
   # plano (`ConsultaNoTurno.aplica?`): quem espera por ela, fala enquanto espera e entrega o resultado tardio é a Ponte.
-  def na_ligacao!
+  # `ligacao`: o registro da ligação (Call), onde a memória sob demanda deixa o rastro (#3824). nil fora dela.
+  def na_ligacao!(ligacao = nil)
     @na_ligacao = true
+    @ligacao = ligacao
   end
 
   def na_ligacao?
@@ -188,6 +190,12 @@ class Autonomia::Agents::Tools::Delivery
   # O leitor do turno (`Operate::LeituraNoTurno`), que o Responder deixa aqui para o `Answerer` passar ao laço. nil sem a
   # leitura (a flag desligada, o turno sem âncora, o Testar, o Copiloto).
   attr_accessor :leitura
+
+  # Os ids das mensagens que o agente recebe neste turno (`Responder#answer`, também na passagem e no evento): a memória
+  # sob demanda (#3824) não os devolve de novo. Na ligação e no Testar, vazio.
+  attr_writer :janela
+
+  def janela = @janela || []
 
   def ler_no_turno(ids)
     @lidas_no_turno = (lidas_no_turno + Array(ids)).uniq

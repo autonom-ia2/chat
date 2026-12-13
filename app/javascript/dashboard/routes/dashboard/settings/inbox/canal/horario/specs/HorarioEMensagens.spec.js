@@ -8,6 +8,17 @@ import HorarioEMensagens from '../HorarioEMensagens.vue';
 withFullI18n('pt_BR');
 Element.prototype.scrollIntoView = () => {};
 
+// #3850: o fuso aparece no cartão fechado só quando é outro que o deste aparelho.
+const resolvedOptionsDeVerdade = Intl.DateTimeFormat.prototype.resolvedOptions;
+const aparelhoEm = fuso => {
+  const original = resolvedOptionsDeVerdade;
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(
+    function opcoes() {
+      return { ...original.call(this), timeZone: fuso };
+    }
+  );
+};
+
 const quemAtende = vi.hoisted(() => ({ daCaixa: vi.fn() }));
 vi.mock('dashboard/api/autonomia/quemAtende', () => ({ default: quemAtende }));
 
@@ -124,6 +135,7 @@ describe('HorarioEMensagens', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     quemAtende.daCaixa.mockReset();
+    vi.restoreAllMocks();
   });
 
   it('liga as boas-vindas na hora, com o texto padrão em português, e desfaz', async () => {
@@ -202,13 +214,11 @@ describe('HorarioEMensagens', () => {
       'true'
     );
     const fora = wrapper.find('[data-fora-do-horario]');
-    // Travada por regra: no lugar da chave (que pareceria só desligada), o porquê curto.
+    // Travada por regra: sem a chave (que não faria nada) e uma frase só com o porquê e o caminho (#3850).
     expect(fora.find('[data-chave]').exists()).toBe(false);
-    expect(fora.find('[data-chave-travada]').text()).toBe(
-      'Não vale com 24 horas'
-    );
+    expect(fora.find('[data-chave-travada]').exists()).toBe(false);
     expect(fora.find('[data-precisa-do-horario]').text()).toContain(
-      'Ninguém chega fora do horário'
+      'Seu canal atende a qualquer hora, então esta mensagem não é usada.'
     );
 
     await fora.find('[data-ligar-horario]').trigger('click');
@@ -217,6 +227,9 @@ describe('HorarioEMensagens', () => {
     const cartao = wrapper.find('[data-cartao-do-horario]');
     expect(document.activeElement).toBe(cartao.find('h3').element);
     expect(cartao.classes()).toContain('ring-n-blue-8');
+    // #3850: o caminho abre o editor, com os atalhos à vista.
+    expect(cartao.find('[data-editor-do-horario]').isVisible()).toBe(true);
+    expect(cartao.find('[data-atalhos]').isVisible()).toBe(true);
 
     // "Ajustar por dia" abre os dias; com 24 horas escolhido, o botão liga o horário com eles.
     expect(cartao.find('[data-bloco-dos-dias]').isVisible()).toBe(false);
@@ -246,6 +259,7 @@ describe('HorarioEMensagens', () => {
   });
 
   it('sem a flag do horário único, quem só vê lê o horário e a mensagem de fora do horário, sem formulário (#3790)', () => {
+    aparelhoEm('Europe/Lisbon');
     const { wrapper } = montar({ papel: 'agent', horarioUnico: false });
     // O formulário de sempre (editor rico, seletores que vão para o body) não aparece: nada para escrever nem abrir.
     expect(wrapper.find('[data-semana-de-sempre]').exists()).toBe(false);
@@ -320,7 +334,286 @@ describe('HorarioEMensagens', () => {
   });
 
   describe('horário da equipe', () => {
+    // #3850: a primeira tela tem a resposta e um botão; os atalhos, os dias e o fuso ficam atrás dele.
+    it('abre só com a resposta e "Mudar o horário"', async () => {
+      aparelhoEm('Europe/Lisbon');
+      const { wrapper } = montar();
+      const mudar = wrapper.find('[data-mudar-horario]');
+      expect(mudar.text()).toBe('Mudar o horário');
+      expect(mudar.attributes('aria-expanded')).toBe('false');
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+      expect(wrapper.find('[data-mudar-fuso]').exists()).toBe(false);
+
+      await mudar.trigger('click');
+      expect(mudar.attributes('aria-expanded')).toBe('true');
+      expect(mudar.text()).toBe('Pronto');
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(wrapper.find('[data-mudar-fuso]').exists()).toBe(true);
+      // Horário comercial gravado: os dias ficam recolhidos.
+      expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(false);
+    });
+
+    it('escolher um atalho grava, fecha o editor e devolve o foco ao botão', async () => {
+      const { wrapper, dispatch } = montar();
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(1);
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+      expect(document.activeElement).toBe(
+        wrapper.find('[data-mudar-horario]').element
+      );
+      expect(
+        wrapper.find('[data-cartao-do-horario] [data-salvo]').exists()
+      ).toBe(true);
+    });
+
+    it('não deu para gravar o atalho: o editor fica aberto, com o erro', async () => {
+      const { wrapper, dispatch } = montar();
+      dispatch.mockRejectedValueOnce(new Error('fora do ar'));
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      // O erro diz qual atalho não gravou e como o horário ficou.
+      expect(
+        wrapper.find('[data-cartao-do-horario] [data-erro-ao-salvar]').text()
+      ).toContain(
+        'Não mudou para Todos os dias. O horário de cima continua valendo.'
+      );
+      // Desistiu ("Pronto"): o erro sai junto, e o "Tentar de novo" dele não fica para trás.
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      expect(wrapper.find('[data-erro-ao-salvar]').exists()).toBe(false);
+    });
+
+    it('erro ao salvar os dias e "Descartar mudanças": nenhum "Tentar de novo" grava o que foi descartado', async () => {
+      const { wrapper, dispatch } = montar();
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      await wrapper.find('[data-dia] input[type="checkbox"]').setValue(false);
+      dispatch.mockRejectedValueOnce(new Error('fora do ar'));
+      await wrapper.find('[data-salvar-dias]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-erro-ao-salvar]').exists()).toBe(true);
+      expect(mudar.text()).toBe('Descartar mudanças');
+      await mudar.trigger('click');
+      expect(wrapper.find('[data-erro-ao-salvar]').exists()).toBe(false);
+      expect(wrapper.find('[data-descartou]').exists()).toBe(true);
+    });
+
+    describe('escolher um horário pelo "Fora do horário" volta para a mensagem depois de gravar', () => {
+      const escolherPeloFora = async texto => {
+        Element.prototype.scrollIntoView = vi.fn();
+        let tela = null;
+        const caixa = {
+          ...CAIXA,
+          working_hours_enabled: false,
+          out_of_office_message: texto,
+        };
+        const { wrapper } = montar({
+          inbox: caixa,
+          atualizar: async dados => {
+            await tela.setProps({ inbox: { ...caixa, ...dados } });
+          },
+        });
+        tela = wrapper;
+        await wrapper.find('[data-ligar-horario]').trigger('click');
+        expect(wrapper.find('[data-dica-do-editor]').text()).toBe(
+          'Escolha o horário. Depois voltamos para a mensagem de fora do horário.'
+        );
+        await wrapper.find('[data-atalho="comercial"]').trigger('click');
+        await flushPromises();
+        return wrapper;
+      };
+
+      it('com o texto guardado, ela já vale: o foco fica na linha, não na chave que a desligaria', async () => {
+        const wrapper = await escolherPeloFora('Voltamos às 9h.');
+        const deFora = wrapper.find('[data-linha-de-fora]');
+        expect(deFora.classes()).toContain('ring-n-blue-8');
+        expect(document.activeElement).toBe(deFora.element);
+        expect(wrapper.find('[data-volta-de-fora]').text()).toBe(
+          'Pronto. A mensagem de fora do horário já está valendo.'
+        );
+      });
+
+      it('sem texto, o foco vai à chave e a frase diz o toque que falta', async () => {
+        const wrapper = await escolherPeloFora('');
+        const deFora = wrapper.find('[data-linha-de-fora]');
+        expect(document.activeElement).toBe(
+          deFora.find('[data-chave]').element
+        );
+        expect(wrapper.find('[data-volta-de-fora]').text()).toBe(
+          'Agora é só tocar na chave para ligar a mensagem.'
+        );
+      });
+    });
+
+    it('gravou no "Tentar de novo": o editor fecha como no caminho de primeira', async () => {
+      let falhar = true;
+      let tela = null;
+      const { wrapper } = montar({
+        atualizar: async dados => {
+          if (falhar) throw new Error('fora');
+          await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+        },
+      });
+      tela = wrapper;
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      falhar = false;
+      await wrapper
+        .find('[data-cartao-do-horario] [data-tentar]')
+        .trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+    });
+
+    it('com o horário personalizado, o editor abre já com os dias', async () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CAIXA,
+          working_hours: [
+            { day_of_week: 0, closed_all_day: true },
+            linha(1, 480, 1020),
+            ...[2, 3, 4, 5].map(d => linha(d, 540, 1080)),
+            { day_of_week: 6, closed_all_day: true },
+          ],
+        },
+      });
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(true);
+    });
+
+    it('com dias mudados, o botão vira "Descartar mudanças" e nada fica pendente escondido', async () => {
+      const { wrapper, dispatch } = montar();
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      const marcado = () =>
+        wrapper.find('[data-dia] input[type="checkbox"]').element.checked;
+      const antes = marcado();
+      await wrapper.find('[data-dia] input[type="checkbox"]').setValue(!antes);
+      expect(mudar.text()).toBe('Descartar mudanças');
+      await mudar.trigger('click');
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+      expect(salvos(dispatch)).toHaveLength(0);
+      expect(wrapper.find('[data-descartou]').text()).toContain(
+        'Voltou ao horário salvo'
+      );
+      // "Desfazer" do descarte: o editor reabre com os dias que ela tinha montado.
+      await wrapper.find('[data-descartou] [data-desfazer]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(marcado()).toBe(!antes);
+      expect(mudar.text()).toBe('Descartar mudanças');
+      // Fechar sem descartar ("Pronto" de novo) e reabrir: os dias são os gravados.
+      await mudar.trigger('click');
+      await mudar.trigger('click');
+      expect(mudar.text()).toBe('Pronto');
+      expect(marcado()).toBe(antes);
+    });
+
+    // /code-review e Codex: fechar depois de gravar não apaga o que ela ainda não salvou.
+    it('"24 horas" com dias não salvos grava e deixa o editor aberto com os dias montados', async () => {
+      const { wrapper, dispatch } = montar();
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      const caixa = () => wrapper.find('[data-dia] input[type="checkbox"]');
+      const antes = caixa().element.checked;
+      await caixa().setValue(!antes);
+      await wrapper.find('[data-atalho="24h"]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(1);
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(caixa().element.checked).toBe(!antes);
+    });
+
+    it('com um pedido no caminho, não dá para fechar nem mexer nos dias', async () => {
+      let soltar;
+      let tela = null;
+      const { wrapper } = montar({
+        atualizar: dados =>
+          new Promise(resolve => {
+            soltar = async () => {
+              await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+              resolve();
+            };
+          }),
+      });
+      tela = wrapper;
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      await wrapper.find('[data-dia] input[type="checkbox"]').setValue(false);
+      await wrapper.find('[data-salvar-dias]').trigger('click');
+      await flushPromises();
+      expect(mudar.attributes('disabled')).toBeDefined();
+      expect(
+        wrapper.find('[data-fechar-editor]').attributes('disabled')
+      ).toBeDefined();
+      expect(
+        wrapper.find('[data-dia] input[type="checkbox"]').attributes('disabled')
+      ).toBeDefined();
+      await soltar();
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+    });
+
+    it('"Desfazer" com o editor aberto e dias não salvos não fecha nem apaga o que ela montou', async () => {
+      let tela = null;
+      const { wrapper } = montar({
+        atualizar: async dados => {
+          await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+        },
+      });
+      tela = wrapper;
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      const caixa = () => wrapper.find('[data-dia] input[type="checkbox"]');
+      const antes = caixa().element.checked;
+      await caixa().setValue(!antes);
+      await wrapper
+        .find('[data-cartao-do-horario] [data-desfazer]')
+        .trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(caixa().element.checked).toBe(!antes);
+    });
+
+    it('o fuso só aparece quando a hora do canal é outra que a do aparelho', async () => {
+      // Recife e São Paulo dão a mesma hora: o fuso não informa nada, nem no editor.
+      aparelhoEm('America/Recife');
+      const mesmo = montar().wrapper;
+      expect(mesmo.find('[data-fuso]').exists()).toBe(false);
+      await mesmo.find('[data-mudar-horario]').trigger('click');
+      expect(mesmo.find('[data-fuso]').exists()).toBe(false);
+      expect(mesmo.find('[data-mudar-fuso]').exists()).toBe(false);
+
+      aparelhoEm('Europe/Lisbon');
+      const { wrapper } = montar();
+      expect(wrapper.find('[data-fuso]').text()).toContain(
+        'Fuso da conta: America/Sao Paulo'
+      );
+      expect(wrapper.find('[data-mudar-fuso]').exists()).toBe(false);
+      await wrapper.find('[data-mudar-horario]').trigger('click');
+      expect(wrapper.find('[data-mudar-fuso]').exists()).toBe(true);
+    });
+
+    it('quem só vê não tem "Mudar o horário"', () => {
+      const { wrapper } = montar({ papel: 'agent' });
+      expect(wrapper.find('[data-mudar-horario]').exists()).toBe(false);
+    });
+
     it('abre com a resposta e o atalho do horário gravado; os dias ficam recolhidos', () => {
+      aparelhoEm('Europe/Lisbon');
       const { wrapper } = montar();
       expect(wrapper.find('[data-resumo-do-horario]').text()).toBe(
         'Seg a Sex, 9h às 18h · Sáb e Dom fechados'
@@ -413,6 +706,7 @@ describe('HorarioEMensagens', () => {
 
     it('"Personalizar" abre os dias sem salvar nada', async () => {
       const { wrapper, dispatch } = montar();
+      await wrapper.find('[data-mudar-horario]').trigger('click');
       await wrapper.find('[data-atalho="personalizar"]').trigger('click');
       await flushPromises();
       expect(wrapper.find('[data-bloco-dos-dias]').isVisible()).toBe(true);

@@ -53,6 +53,25 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
       expect(described_class.para(agent)['pronta']).to be(false)
     end
 
+    # #3845 — sem o nome da corretora, quem resolve é a pessoa; sem a instrução de voz ou sem o GPT-Live, a plataforma.
+    it 'diz o que falta para o contratado atender: a corretora ou o preparo', :aggregate_failures do
+      expect(described_class.para(agent)['falta']).to be_nil
+
+      marca = { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' }
+      agent.update!(config: agent.config.merge('contratado' => marca))
+      expect(described_class.para(agent)['falta']).to eq('preparo')
+
+      account.enable_features!(described_class::FLAG_DO_LIVE)
+      expect(described_class.para(agent)['falta']).to be_nil
+
+      agent.update!(config: agent.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
+      expect(described_class.para(agent)).to include('pronta' => false, 'falta' => 'corretora')
+
+      # O nome do agente também é exigido pela instrução (Contratados::Instrucao) e se escreve no mesmo lugar.
+      agent.update!(config: agent.config.merge('contratado' => marca.merge('nome_agente' => '')))
+      expect(described_class.para(agent)).to include('pronta' => false, 'falta' => 'corretora')
+    end
+
     # #3662 — a escolha do sotaque só existe no GPT-Live: sem a flag dele, a gaveta não a mostra.
     it 'só traz os sotaques para escolher quando a conta tem o GPT-Live' do
       expect(described_class.para(agent)['sotaques']).to be_nil

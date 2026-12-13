@@ -6,22 +6,22 @@
       "DENTRO_TITULO": "Escreveu nas últimas 24 horas",
       "DENTRO_TEXTO": "A resposta sai pelo WhatsApp oficial, como sempre.",
       "FORA_TITULO": "Escreveu há mais de 24 horas, ou nunca escreveu",
-      "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem aprovada.",
-      "FORA_DESLIGADO": "Desligado: só mensagem aprovada, pelo WhatsApp oficial.",
-      "MODELO_TITULO": "Mensagem aprovada (modelo)",
-      "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial."
+      "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem ao WhatsApp.",
+      "FORA_DESLIGADO": "Desligado agora: só sai mensagem pronta, que o WhatsApp cobra.",
+      "MODELO_TITULO": "Você manda uma mensagem pronta do WhatsApp",
+      "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial, e o WhatsApp cobra cada uma."
     },
     "ACEITE": "Este caminho não é oficial do WhatsApp, e o número pode ser bloqueado. Para proteger, começamos devagar e sem campanhas.",
     "ACEITE_TITULO": "Sei que tem risco",
     "CONECTAR": {
       "TITULO": "Conecte o celular deste número",
-      "TEXTO": "Assim você responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem aprovada.",
+      "TEXTO": "Assim você responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem ao WhatsApp.",
       "BOTAO": "Conectar o celular",
       "FALTA_ACEITE": "Para conectar, marque o aviso acima.",
       "PRECISA": "Você vai precisar do celular do {numero}, com o WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "Você vai precisar do celular deste número, com o WhatsApp Business.",
       "SEM_BUSINESS": "Esse número não está no WhatsApp Business de nenhum celular?",
-      "SEM_BUSINESS_TEXTO": "Então esta parte não funciona: ela usa o WhatsApp Business do celular do mesmo número. Sem ele, quem escreveu há mais de 24 horas continua recebendo mensagem aprovada, pelo WhatsApp oficial. Para colocar o número num celular e manter o WhatsApp oficial, fale com o suporte.",
+      "SEM_BUSINESS_TEXTO": "Então esta parte não funciona: ela precisa do WhatsApp Business no celular deste número. Sem ele, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. Quer pôr o número num celular e manter o WhatsApp oficial? O suporte ajuda.",
       "ACEITE_NAO_FICOU": "O celular conectou, mas o aviso não ficou confirmado. Confirme abaixo para começar a responder.",
       "VER_COMO_SAI": "Ver como a resposta sai"
     },
@@ -60,10 +60,10 @@
       "DESISTIR": "Desistir por agora"
     },
     "OUTRO_NUMERO": {
-      "TITULO": "O celular conectado é de outro número",
+      "TITULO": "Falta ler com o celular certo",
       "TEXTO": "Esse celular é de outro número, e este canal é do {numero}. Estamos tirando ele daqui e preparando um QR Code novo.",
       "BOTAO": "Ler com o celular certo",
-      "PRONTO": "Já tiramos ele daqui. Toque abaixo e leia o QR Code com o celular do {numero}.",
+      "PRONTO": "Toque abaixo e leia o QR Code com o celular do {numero}.",
       "NADA_SAIU": "Nada foi enviado pelo celular do {lido}"
     },
     "CAIU": {
@@ -95,7 +95,7 @@
     "QUEM": {
       "TITULO": "O que pode sair pelo celular",
       "APOIO": "Para quem escreveu há mais de 24 horas. Marcar ou desmarcar salva na hora.",
-      "NENHUM": "Nada marcado: depois de 24 horas, tudo sai como mensagem aprovada, pelo WhatsApp oficial.",
+      "NENHUM": "Sem nada marcado, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
       "MAIS_TIPOS": "Mais tipos ({marcados} de {n} marcados)"
     },
     "SALVO": {
@@ -147,14 +147,14 @@
       "NAO_ABRIU": "Não deu para abrir esta parte agora",
       "NAO_ABRIU_TEXTO": "Tentamos de novo sozinhos a cada poucos segundos. O WhatsApp oficial continua normal.",
       "TENTAR": "Tentar agora",
-      "ENQUANTO": "Enquanto isso, quem escreveu há mais de 24 horas só recebe mensagem aprovada. O WhatsApp oficial continua normal."
+      "ENQUANTO": "O WhatsApp oficial continua normal. Enquanto isso, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra."
     },
     "DESCONECTAR": {
       "TITULO": "Parar de usar este celular aqui",
       "APOIO": "Para parar só por um tempo, desligue lá em cima.",
       "BOTAO": "Desconectar o celular",
       "PERGUNTA": "Desconectar o celular deste número?",
-      "ITEM_1": "Nada mais sai pelo celular. Quem escreveu há mais de 24 horas só recebe mensagem aprovada.",
+      "ITEM_1": "Nada mais sai pelo celular. Quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
       "ITEM_2": "O celular sai de Aparelhos conectados, no WhatsApp Business.",
       "ITEM_3": "O WhatsApp oficial e as conversas continuam como estão.",
       "ITEM_4": "Para voltar, vai precisar ler o QR Code de novo.",
@@ -182,8 +182,8 @@
       "CAIU_TEXTO": "O WhatsApp oficial continua normal. Até o celular ser conectado de novo, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. Leva 1 minuto.",
       "CAIU_BOTAO": "Conectar de novo",
       "OUTRO_TITULO": "O celular conectado para depois de 24 horas é de outro número",
-      "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Quem escreveu há mais de 24 horas só recebe mensagem aprovada até o celular certo ler o QR Code.",
-      "OUTRO_BOTAO": "Ler com o celular certo"
+      "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Até o celular certo ler o QR Code, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
+      "OUTRO_BOTAO": "Ver o que fazer"
     },
     "FRENTE": {
       "LIGADO_TITULO": "Respondendo pelo celular",
@@ -197,7 +197,11 @@
       "PAUSADO_TEXTO": "Nada sai por ele. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
       "PAUSADO_TEXTO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, ative a chave ao lado: não precisa ler QR Code.",
       "COMO_ESTA": "Como está a resposta pelo celular",
-      "AJUSTAR_RESUMO_TODAS": "Todas as mensagens · até {ritmo} por minuto"
+      "AJUSTAR_RESUMO_TODAS": "Todas as mensagens · até {ritmo} por minuto",
+      "LIGADO_NADA_MARCADO": "Marque ao menos Atendentes em Ajustar, aqui embaixo.",
+      "LIGADO_NADA_MARCADO_SO_VER": "Nada está marcado em Ajustar. Para mudar, peça a {nomes}.",
+      "AJUSTAR_RESUMO_NADA": "Nada marcado · até {ritmo} por minuto",
+      "LIGADO_NADA_TITULO": "Ligado, mas nada sai pelo celular"
     },
     "SO_VER": {
       "QUEM_CUIDA": "quem cuida da conta na sua empresa",

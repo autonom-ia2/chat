@@ -41,7 +41,9 @@ const emit = defineEmits(['alternar']);
     </span>
     <span
       class="relative block h-6 transition-colors duration-200 rounded-full w-11"
-      :class="
+      :class="[
+        // #3850: no celular, quem só vê lê só a palavra; a chave travada ao lado espremia o título da linha.
+        { 'max-md:hidden': soVer },
         soVer
           ? ligada
             ? 'bg-n-slate-10'
@@ -52,8 +54,8 @@ const emit = defineEmits(['alternar']);
               : 'bg-n-slate-8'
             : ligada
               ? 'bg-n-blue-9'
-              : 'bg-n-slate-7'
-      "
+              : 'bg-n-slate-7',
+      ]"
       aria-hidden="true"
     >
       <span

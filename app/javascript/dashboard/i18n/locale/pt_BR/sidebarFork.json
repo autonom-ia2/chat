@@ -3,6 +3,7 @@
     "MENU": "Menu principal",
     "NOVAS": "1 nova | {count} novas",
     "ROTULO_COM_EXTRA": "{item}, {extra}",
+    "GAVETA": "Menu",
     "FECHAR_GAVETA": "Fechar o menu",
     "FALTAM_PASSOS": "Falta 1 passo | Faltam {count} passos",
     "GRUPOS": {

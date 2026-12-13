@@ -9,7 +9,7 @@ import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao
 //   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, oficial, teto_de_toques, pausado,
 //           coexistencia, sem_porta, com_horario },
 //           chave_propria, voz, parada, sotaques, pronta, porta_oficial, porta_fora } (`pronta`: false enquanto a instrução do
-//           contratado não cabe na ligação, #3642; `porta_oficial`: a conta atende ligações da API oficial, e `oficial`,
+//           contratado não cabe na ligação, #3642, e `falta` diz por quê: 'corretora' ou 'preparo', #3845; `porta_oficial`: a conta atende ligações da API oficial, e `oficial`,
 //           a caixa é dessas, #3759;
 //           `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação;
 //           `sotaques`: os sotaques para escolher, só com o GPT-Live, #3662)

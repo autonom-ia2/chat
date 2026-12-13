@@ -165,8 +165,11 @@ ligação em curso.
 - Banco fora do ar: erro curto e o turno segue, como nas outras nativas.
 
 **Preço de outro dia (pergunta 4).** Sem limite de 30 dias e sem o campo `antigo` da v1. Cada trecho traz o dia; a frase
-do aviso é a mesma do #3822 (`Voz::Instrucao`), num lugar só, lida pela ferramenta. Na Lia, a `ConferenciaDePrecos` já
-barra qualquer valor em R$ que não veio da cotação deste turno: o preço velho nunca sai como atual.
+do aviso é a mesma do #3822 (`Voz::Instrucao`), num lugar só, lida pela ferramenta. Na Lia, a `ConferenciaDePrecos`
+soma uma trava, mas não em todo caso (conferido no PR 2b, 13/12): com a cotação lida no turno, barra qualquer valor em
+R$ que não veio dela; sem leitura no turno e com cotação guardada na conversa, só barra o valor posto numa seguradora;
+numa conversa nova, sem cotação nenhuma, não confere nada. Ali vale o aviso da saída, como nos outros agentes, e a cena
+10 do eval mede.
 
 **Cuidados.** JSON (o texto não abre campo novo), texto do cliente por `MolduraDaEquipe.neutralizar`, aviso de que é
 dado. LGPD: nenhuma cópia; apagar o contato ou a mensagem já vale; o log guarda ids, contagens, o tempo e se caiu para a
@@ -184,7 +187,7 @@ fala com o cliente**. Ele vale para os três tipos de lista que existem hoje: a 
 |---|---|---|---|---|
 | **Principal criado pela tela** | o embrulho, sobre `native_tool_slugs` | 1 rodada hoje → 2 com a ferramenta (uma escrita por turno), em `RodadasDoTurno` | GPT-Live: vai ao backend por `schemas_do_apoio`; Realtime: direto ao modelo | o slug não aparece para escolher na tela nem é aceito pela API em `native_tool_slugs`: entra só pela flag, como a agenda entra pela página |
 | **Contratados** (Bia, Justos) | o embrulho, sobre a lista fixa do modelo; `Registry.for_agent` já aceita `DE_ATENDIMENTO` no contratado | Justos já tem 3 rodadas; Universal tem 1 (3 com prontas) → a mesma regra de 2 | só no GPT-Live, com `voz.md`; `DoModelo.na_ligacao` não a tira (ela não está em `ferramentas_da_base`) | soma à `CotacaoNoTurno`: esta é a cotação de agora; o histórico é a de outro dia, com data. A instrução do modelo não muda |
-| **Lia** (`insurance_quote`) | o embrulho, sobre a lista do deploy (mesmo caminho da agenda no #3504) | já tem 6 rodadas | **sem voz hoje** (#3642, `ligacao_permitida?` falso); entra junto quando a Lia ganhar ligação | não mexe na instrução do deploy nem no `MemoriaDoTurno` (continua fora). Preço velho barrado pela `ConferenciaDePrecos`. O histórico traz CPF, placa e nascimento que o próprio cliente deu a esta empresa: pergunta 6 |
+| **Lia** (`insurance_quote`) | o embrulho, sobre a lista do deploy (mesmo caminho da agenda no #3504) | já tem 6 rodadas | **sem voz hoje** (#3642, `ligacao_permitida?` falso); entra junto quando a Lia ganhar ligação | não mexe na instrução do deploy nem no `MemoriaDoTurno` (continua fora). Preço velho: o aviso da saída, e a `ConferenciaDePrecos` quando há cotação na conversa (ver "Preço de outro dia"). O histórico traz CPF, placa e nascimento que o próprio cliente deu a esta empresa: pergunta 6 |
 | **Especialistas** (da Lia e dos principais) | **não recebem.** Os da Lia usam a lista do deploy por ramo; os dos outros, `tool_slugs`, e o slug não é aceito ali | o principal consulta e passa o que importa na chamada, como já faz com o resto da conversa | — | coerente com a decisão de 17/10: especialista recebe o que o principal manda |
 | **Ajudantes** (tema 14) | **não recebem.** Hoje o ajudante herda todas as nativas do agente apontado (`Specialist#tools` → `Bound.for_agent(delegate)`): o embrulho precisa recusar agente interno, senão a ferramenta entraria por aí | idem | — | o mesmo filtro tira o Copiloto (interno) |
 | **Guia da Plataforma** | fora: `Registry.permitidas_para` dá ao Guia só `DO_GUIA` | — | — | nenhum |

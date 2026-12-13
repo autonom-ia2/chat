@@ -182,8 +182,19 @@ class Waha::Ligacoes::Ia::Ligacao
 
   # A ligação terminou bem (a agente se despediu ou o cliente desligou): o turno de depois manda por escrito o combinado e
   # responde o que o cliente escreveu durante ela. O fim ruim pede o turno pelo FimRuim.
+  # O comparativo que ficou segurado (#3848) sai antes: o turno de depois sabe que ele já foi.
   def depois
+    soltar_comparativo
     Autonomia::Agents::Voz::DepoisDaLigacao.pedir(@call)
+  end
+
+  # Quantos pedidos da agente estão com o backend (EsperaDoApoio, #3848).
+  def pedidos_na_fila=(quantos)
+    @ferramentas.pedidos_na_fila = quantos
+  end
+
+  def soltar_comparativo
+    @ferramentas.soltar_comparativo
   end
 
   def custo(modelo, usage)
@@ -247,6 +258,7 @@ class Waha::Ligacoes::Ia::Ligacao
   # A ligação terminou mal (#3606): a equipe recebe a nota com o motivo e o próximo passo (chamar o cliente por escrito)
   # e é avisada pelo mesmo caminho do texto (Voz::AvisoAEquipe). Ver Ia::FimRuim.
   def fim_ruim(motivo)
+    soltar_comparativo
     Waha::Ligacoes::Ia::FimRuim.avisar!(call: @call, agent: @agent, motivo: motivo)
   end
 

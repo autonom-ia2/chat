@@ -224,17 +224,7 @@ const pedirApagar = (caixa, conserto) =>
       data-erro-de-carga
       :frase="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TITULO')"
     >
-      <template v-if="podeMexer" #acao>
-        <button
-          type="button"
-          data-adicionar
-          class="inline-flex items-center gap-2 px-5 text-base font-semibold transition min-h-12 rounded-xl bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          @click="adicionar"
-        >
-          <span class="i-lucide-plus size-5" aria-hidden="true" />
-          {{ $t('CANAIS_DE_ATENDIMENTO.ADICIONAR') }}
-        </button>
-      </template>
+      <!-- #3832: sem "Adicionar canal" aqui. Com a lista sem carregar, o único caminho é carregar de novo. -->
       <template #apoio>
         <p role="alert">
           {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TEXTO') }}
@@ -248,7 +238,7 @@ const pedirApagar = (caixa, conserto) =>
           <button
             type="button"
             data-carregar-de-novo
-            class="inline-flex items-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            class="inline-flex items-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             @click="carregar"
           >
             <span class="i-lucide-rotate-ccw size-5" aria-hidden="true" />
@@ -294,7 +284,7 @@ const pedirApagar = (caixa, conserto) =>
           <button
             type="button"
             data-ligar-whatsapp
-            class="inline-flex items-center justify-center w-full gap-2 px-5 text-base font-semibold transition bg-white sm:w-auto whitespace-nowrap min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            class="inline-flex items-center justify-center w-full gap-2 px-5 text-base font-semibold transition bg-white sm:w-auto whitespace-nowrap min-h-12 rounded-xl text-n-heroi hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             @click="conectarWhatsapp"
           >
             <LogoDoCanal
@@ -373,7 +363,7 @@ const pedirApagar = (caixa, conserto) =>
             :class="
               urgente
                 ? 'bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20'
-                : 'bg-white text-n-heroi hover:bg-n-slate-2'
+                : 'bg-white text-n-heroi hover:bg-white/90'
             "
             @click="adicionar"
           >
