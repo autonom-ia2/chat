@@ -1611,21 +1611,21 @@
         },
         "TECNICO": {
           "TITULO": "For whoever looks after the technology",
-          "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
+          "FRASE": "Codes, addresses and connected accounts. No need to touch day to day.",
           "SALVAR_ENDERECO": "Save address",
           "SO_ADMINISTRADOR": "The Meta account codes are only shown to the account administrator.",
           "ENDERECO_DA_API": "Address that receives the messages",
           "CODIGO_SECRETO": "Secret code",
           "INSTAGRAM": {
             "ROTULO": "Connected account",
-            "POR": "{conta} · connected by {pessoa} on {data}",
-            "POR_QUEM_SAIU": "{conta} · connected on {data} by someone who is no longer on the team"
+            "POR": "Connected by {pessoa} on {data}",
+            "POR_QUEM_SAIU": "Connected on {data} by someone who left the team"
           },
           "TELEGRAM": {
             "ROTULO": "Telegram bot",
-            "POR": "{conta} · connected by {pessoa} on {data}",
-            "POR_QUEM_SAIU": "{conta} · connected on {data} by someone who is no longer on the team",
-            "CODIGO_GUARDADO": "The bot's code (token) is stored safely and isn't shown here."
+            "POR": "Connected by {pessoa} on {data}",
+            "POR_QUEM_SAIU": "Connected on {data} by someone who left the team",
+            "CODIGO_GUARDADO": "The bot's code is stored safely and isn't shown here."
           }
         },
         "APAGAR": {

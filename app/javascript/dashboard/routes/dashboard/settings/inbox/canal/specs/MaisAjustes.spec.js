@@ -588,7 +588,8 @@ describe('MaisAjustes', () => {
       channel_type: 'Channel::Instagram',
       provider_name: 'lojaexemplo',
     };
-    const linha = wrapper => wrapper.get('[data-linha-da-conta]').text();
+    const conta = wrapper => wrapper.get('[data-conta]').text();
+    const quem = wrapper => wrapper.find('[data-quem-ligou]');
 
     beforeEach(() => mostrarCaixa.mockReset());
 
@@ -607,8 +608,9 @@ describe('MaisAjustes', () => {
 
       expect(mostrarCaixa).toHaveBeenCalledWith(9);
       expect(wrapper.find('[data-cartao="tecnico"]').exists()).toBe(true);
-      expect(linha(wrapper)).toContain('TECNICO.INSTAGRAM.POR');
-      expect(linha(wrapper)).toContain('Bruno Lima');
+      expect(conta(wrapper)).toBe('@lojaexemplo');
+      expect(quem(wrapper).text()).toContain('TECNICO.INSTAGRAM.POR');
+      expect(quem(wrapper).text()).toContain('Bruno Lima');
     });
 
     it('quem saiu da conta não ganha nome', async () => {
@@ -624,19 +626,22 @@ describe('MaisAjustes', () => {
       const { wrapper } = montar({ caixa: INSTAGRAM });
       await flushPromises();
 
-      expect(linha(wrapper)).toContain('TECNICO.INSTAGRAM.POR_QUEM_SAIU');
+      expect(quem(wrapper).text()).toContain('TECNICO.INSTAGRAM.POR_QUEM_SAIU');
+      expect(quem(wrapper).text()).not.toContain('pessoa');
     });
 
     it('canal antigo, sem o dado, ou leitura que falhou: só a conta', async () => {
       mostrarCaixa.mockResolvedValueOnce({ data: { quem_conectou: null } });
       const antigo = montar({ caixa: INSTAGRAM }).wrapper;
       await flushPromises();
-      expect(linha(antigo)).toBe('@lojaexemplo');
+      expect(conta(antigo)).toBe('@lojaexemplo');
+      expect(quem(antigo).exists()).toBe(false);
 
       mostrarCaixa.mockRejectedValueOnce(new Error('rede'));
       const falhou = montar({ caixa: INSTAGRAM }).wrapper;
       await flushPromises();
-      expect(linha(falhou)).toBe('@lojaexemplo');
+      expect(conta(falhou)).toBe('@lojaexemplo');
+      expect(quem(falhou).exists()).toBe(false);
     });
 
     it('Telegram: o robô, no masculino, e o código guardado', async () => {
@@ -659,9 +664,39 @@ describe('MaisAjustes', () => {
       });
       await flushPromises();
 
-      expect(linha(wrapper)).toContain('TECNICO.TELEGRAM.POR');
-      expect(linha(wrapper)).toContain('@loja_bot');
+      expect(quem(wrapper).text()).toContain('TECNICO.TELEGRAM.POR');
+      expect(conta(wrapper)).toBe('@loja_bot');
       expect(wrapper.text()).toContain('TECNICO.TELEGRAM.CODIGO_GUARDADO');
+    });
+
+    it('trocou de caixa antes da resposta: a da caixa anterior não vale', async () => {
+      let responderAntiga;
+      mostrarCaixa
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            responderAntiga = resolve;
+          })
+        )
+        .mockResolvedValueOnce({ data: { quem_conectou: null } });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await wrapper.setProps({
+        inbox: { ...INSTAGRAM, id: 10, provider_name: 'outraloja' },
+      });
+      await flushPromises();
+      responderAntiga({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      await flushPromises();
+
+      expect(mostrarCaixa).toHaveBeenLastCalledWith(10);
+      expect(conta(wrapper)).toBe('@outraloja');
+      expect(quem(wrapper).exists()).toBe(false);
     });
 
     it('outros canais não perguntam quem conectou', async () => {

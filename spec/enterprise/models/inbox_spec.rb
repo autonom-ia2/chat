@@ -198,7 +198,7 @@ RSpec.describe Inbox do
 
   describe '#quem_conectou (#3717)' do
     let(:account) { create(:account) }
-    let(:pessoa) { create(:user, account: account, name: 'Bruno Lima') }
+    let(:pessoa) { create(:user, account: account, name: 'Bruno Lima', display_name: 'Bruno Lima') }
     let(:criada) { Audited::Audit.as_user(pessoa) { create(:inbox, account: account) } }
 
     it 'diz quem criou a caixa e quando, pelo histórico' do

@@ -20,42 +20,55 @@ describe('quemConectou', () => {
   });
 
   it('data no idioma, com o ano só quando é de outro ano', () => {
-    expect(dataDaConexao('2026-10-02T12:00:00Z', 'pt_BR', hoje)).toBe(
-      '2 de outubro'
-    );
-    expect(dataDaConexao('2025-10-02T12:00:00Z', 'pt_BR', hoje)).toBe(
-      '2 de outubro de 2025'
-    );
-    expect(dataDaConexao('nada', 'pt_BR', hoje)).toBe('');
+    expect(
+      dataDaConexao('2026-10-02T12:00:00Z', { idioma: 'pt_BR', hoje })
+    ).toBe('2 de outubro');
+    expect(
+      dataDaConexao('2025-10-02T12:00:00Z', { idioma: 'pt_BR', hoje })
+    ).toBe('2 de outubro de 2025');
+    expect(dataDaConexao('nada', { idioma: 'pt_BR', hoje })).toBe('');
+  });
+
+  it('o dia é o do fuso da caixa, não o do navegador', () => {
+    // 02:30Z do dia 2 ainda é dia 1 em São Paulo.
+    expect(
+      dataDaConexao('2026-10-02T02:30:00Z', {
+        idioma: 'pt_BR',
+        hoje,
+        fuso: 'America/Sao_Paulo',
+      })
+    ).toBe('1 de outubro');
+    expect(
+      dataDaConexao('2026-10-02T02:30:00Z', {
+        idioma: 'pt_BR',
+        hoje,
+        fuso: 'Fuso/Inventado',
+      })
+    ).not.toBe('');
   });
 
   it('com a pessoa, quem saiu e sem o dado', () => {
     const em = '2026-10-02T12:00:00Z';
     expect(
       fraseDaConexao({
-        conta: '@loja',
         quem: { em, nome: 'Bruno Lima', na_equipe: true },
         idioma: 'pt_BR',
         hoje,
       })
     ).toEqual({
       chave: 'POR',
-      valores: { conta: '@loja', pessoa: 'Bruno Lima', data: '2 de outubro' },
+      valores: { pessoa: 'Bruno Lima', data: '2 de outubro' },
     });
     expect(
       fraseDaConexao({
-        conta: '@loja',
         quem: { em, nome: null, na_equipe: false },
         idioma: 'pt_BR',
         hoje,
       })
     ).toEqual({
       chave: 'POR_QUEM_SAIU',
-      valores: { conta: '@loja', data: '2 de outubro' },
+      valores: { data: '2 de outubro' },
     });
-    expect(fraseDaConexao({ conta: '@loja', quem: null })).toEqual({
-      chave: null,
-      valores: { conta: '@loja' },
-    });
+    expect(fraseDaConexao({ quem: null })).toBeNull();
   });
 });

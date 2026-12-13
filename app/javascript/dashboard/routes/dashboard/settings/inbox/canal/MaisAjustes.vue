@@ -573,11 +573,15 @@ watch(
 // (GET da caixa, para quem pode ver o canal); enquanto não chega, ou se não vier, a linha mostra só a conta.
 const conta = computed(() => contaLigada(props.inbox));
 const quemConectou = ref(null);
+// A tela troca de caixa sem remontar: a resposta de uma caixa que já saiu da tela não vale.
 const lerQuemConectou = () => {
   if (!conta.value) return;
-  InboxesAPI.show(props.inbox.id)
+  const pedida = props.inbox.id;
+  InboxesAPI.show(pedida)
     .then(({ data }) => {
-      quemConectou.value = data?.quem_conectou || null;
+      if (pedida === props.inbox.id) {
+        quemConectou.value = data?.quem_conectou || null;
+      }
     })
     .catch(() => {});
 };
@@ -589,16 +593,17 @@ watch(
     lerQuemConectou();
   }
 );
-const linhaDaConta = computed(() => {
+// A conta fica parada na primeira linha; quem conectou entra embaixo quando chega, sem reescrever o que já estava lá.
+const quemELigou = computed(() => {
   if (!conta.value) return '';
-  const { chave, valores } = fraseDaConexao({
-    conta: conta.value.conta,
+  const frase = fraseDaConexao({
     quem: quemConectou.value,
     idioma: locale?.value,
+    fuso: props.inbox.timezone,
   });
-  return chave
-    ? t(`${P}.TECNICO.${conta.value.tipo}.${chave}`, valores)
-    : valores.conta;
+  return frase
+    ? t(`${P}.TECNICO.${conta.value.tipo}.${frase.chave}`, frase.valores)
+    : '';
 });
 const mostraTecnico = computed(
   () => props.temTecnico || ajustes.value.apiDeSempre || Boolean(conta.value)
@@ -1445,23 +1450,35 @@ const BOTAO_CONTORNO =
               />
             </div>
           </template>
-          <div v-if="conta" class="flex flex-col gap-1.5" data-conta-ligada>
-            <p class="m-0 text-sm font-medium text-n-slate-12">
+          <dl v-if="conta" class="flex flex-col gap-2 m-0" data-conta-ligada>
+            <dt class="text-sm font-medium text-n-slate-12">
               {{ $t(`${P}.TECNICO.${conta.tipo}.ROTULO`) }}
-            </p>
-            <p
-              class="flex items-center px-3 py-2.5 m-0 text-base break-words min-h-11 rounded-xl bg-n-alpha-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
-              data-linha-da-conta
-            >
-              {{ linhaDaConta }}
-            </p>
-            <p
+            </dt>
+            <dd class="flex items-center min-w-0 gap-3 m-0">
+              <LogoDoCanal :caixa="inbox" pequeno />
+              <span class="flex flex-col min-w-0 gap-0.5">
+                <span
+                  class="text-base font-medium break-words text-n-slate-12"
+                  data-conta
+                >
+                  {{ conta.conta }}
+                </span>
+                <span
+                  v-if="quemELigou"
+                  class="text-sm break-words text-n-slate-11"
+                  data-quem-ligou
+                >
+                  {{ quemELigou }}
+                </span>
+              </span>
+            </dd>
+            <dd
               v-if="conta.tipo === 'TELEGRAM'"
               class="m-0 text-sm text-n-slate-11"
             >
               {{ $t(`${P}.TECNICO.TELEGRAM.CODIGO_GUARDADO`) }}
-            </p>
-          </div>
+            </dd>
+          </dl>
           <p
             v-if="codigosSoDoAdministrador"
             class="flex items-start gap-2 m-0 text-sm text-n-slate-11"

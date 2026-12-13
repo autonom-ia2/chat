@@ -162,6 +162,8 @@ RSpec.describe Instagram::CallbacksController do
       end
 
       it 'grava no histórico quem conectou, que a volta da Meta não traz (#3717)' do
+        skip 'o histórico é do Enterprise' unless ChatwootApp.enterprise?
+
         get :show, params: valid_params
 
         criacao = Audited::Audit.find_by(auditable: Inbox.last, action: 'create')
