@@ -5,7 +5,15 @@
 // Regra de salvar: escolha salva na hora, com "Salvo · Desfazer"; texto salva no botão do próprio cartão. Cada cartão
 // manda só os campos dele (#3669, A25): nada de mandar a tela inteira e desfazer o que outra parte acabou de salvar.
 // A saudação mora em "Horário e mensagens"; a aparência do chat do site, em "No seu site".
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
@@ -607,6 +615,24 @@ const trocarSegredo = async () => {
 // --- Apagar ---------------------------------------------------------------------------------------------------------
 const janelaDeApagar = ref(null);
 const pedirParaApagar = () => janelaDeApagar.value?.abrir(props.inbox);
+// #3762: o aviso do mesmo número (Depois de 24 horas do oficial) traz quem muda até aqui com ?apagar=1: o Apagar já
+// aparece na tela, em foco e em destaque por alguns segundos, sem precisar rolar nem procurar.
+const cartaoDeApagar = ref(null);
+const destacarApagar = ref(false);
+let fimDoDestaque = null;
+onMounted(async () => {
+  if (router.currentRoute.value.query?.apagar !== '1' || !props.podeMudar)
+    return;
+  await nextTick();
+  const cartao = cartaoDeApagar.value;
+  cartao?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  cartao?.querySelector('[data-apagar-canal]')?.focus({ preventScroll: true });
+  destacarApagar.value = true;
+  fimDoDestaque = setTimeout(() => {
+    destacarApagar.value = false;
+  }, 4000);
+});
+onBeforeUnmount(() => clearTimeout(fimDoDestaque));
 // Apagou: volta para a lista, onde o aviso "apagado" aparece.
 const apagou = () =>
   router.push({
@@ -1423,7 +1449,9 @@ const BOTAO_CONTORNO =
     <!-- Apagar o canal: no fim, discreto -->
     <div
       v-if="podeMudar"
-      class="flex flex-col gap-1 px-2 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+      ref="cartaoDeApagar"
+      class="flex flex-col gap-1 px-2 pt-2 transition-shadow rounded-xl sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+      :class="destacarApagar ? 'ring-2 ring-n-ruby-7 pb-2' : ''"
       data-cartao="apagar"
     >
       <button

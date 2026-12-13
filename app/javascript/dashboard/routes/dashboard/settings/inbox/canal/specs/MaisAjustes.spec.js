@@ -11,11 +11,10 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 const push = vi.fn();
+// #3762: a query muda por teste (?apagar=1 vem do aviso do mesmo número).
+const rota = { params: { accountId: '1', inboxId: '9' }, query: {} };
 vi.mock('vue-router', () => ({
-  useRouter: () => ({
-    push,
-    currentRoute: { value: { params: { accountId: '1', inboxId: '9' } } },
-  }),
+  useRouter: () => ({ push, currentRoute: { value: rota } }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
@@ -529,6 +528,33 @@ describe('MaisAjustes', () => {
     });
     expect(campo.element.value).toBe('');
     expect(wrapper.get('[data-nome-do-canal]').element.value).toBe('Site');
+  });
+
+  describe('vindo do aviso do mesmo número (?apagar=1, #3762)', () => {
+    afterEach(() => {
+      rota.query = {};
+      vi.useRealTimers();
+    });
+
+    it('o Apagar já aparece em foco e em destaque, que some depois', async () => {
+      vi.useFakeTimers();
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar();
+      await flushPromises();
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).toContain('ring-2');
+      vi.advanceTimersByTime(4000);
+      await flushPromises();
+      expect(cartao.classes()).not.toContain('ring-2');
+    });
+
+    it('sem o pedido no endereço, nada muda no Apagar', async () => {
+      const { wrapper } = montar();
+      await flushPromises();
+      expect(wrapper.find('[data-cartao="apagar"]').classes()).not.toContain(
+        'ring-2'
+      );
+    });
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {

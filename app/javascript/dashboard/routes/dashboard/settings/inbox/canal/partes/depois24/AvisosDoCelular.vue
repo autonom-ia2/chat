@@ -7,26 +7,29 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import AvisoDaJornada from '../../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../../../canais/conectar/PedirAjudaAEquipe.vue';
 import {
   timelockEndFor,
   limitDate,
   limitDateTime,
 } from '../../../settingsPage/whatsappHybridState';
-import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
+import { useSoPodeVerOCanal, usePedidoAoAdmin } from './soPodeVerOCanal';
 
 const props = defineProps({
   estado: { type: Object, required: true },
   agora: { type: Number, required: true },
   contaId: { type: [Number, String], required: true },
+  // Este canal, para o pedido pronto de quem só vê (#3762).
+  caixa: { type: Object, default: null },
   // 'topo': o aviso que pede ação (o mesmo número em outro canal), em cima. 'frente': o que o WhatsApp avisou sobre o
   // número vira uma linha de estado dentro da frente, porque não pede nada (diretor de arte, rodada 7).
   onde: { type: String, default: 'topo' },
 });
 
 const { t, locale } = useI18n();
-// Quem só vê (#3791) não apaga canal: o aviso diz a quem pedir, sem o botão que leva à lista.
+// Quem só vê (#3791) não apaga canal: o aviso traz o pedido pronto, e o outro canal só para abrir e ler.
 const soPodeVer = useSoPodeVerOCanal();
-const quemMuda = useQuemMudaOCanal();
+const pedido = usePedidoAoAdmin();
 const { currentAccount } = useAccount();
 const opcoesDeData = computed(() => ({
   locale: locale.value,
@@ -53,35 +56,53 @@ const limite = computed(() => {
   };
 });
 
-// #3762: o servidor manda { id, nome } só dos canais que a pessoa abre; cada um vira um "Abrir <nome>" que leva direto a ele.
+// #3762: o servidor manda { id, nome } só dos canais que a pessoa abre. Quem muda cai direto no Apagar daquele canal (fim
+// de Mais ajustes, já rolado e em destaque); quem só vê abre o canal para ler e pede para apagar pelo e-mail pronto.
 const outrosCanais = computed(() => props.estado.same_number_inboxes || []);
-const nomesDosOutros = computed(() =>
-  outrosCanais.value.map(({ nome }) => nome).join(', ')
-);
 const variosOutros = computed(() => outrosCanais.value.length > 1);
 const tituloDoMesmoNumero = computed(() =>
   variosOutros.value
     ? t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO_VARIOS', {
-        nomes: nomesDosOutros.value,
+        n: outrosCanais.value.length,
       })
-    : t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO', { nomes: nomesDosOutros.value })
+    : t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO')
 );
 const textoDoMesmoNumero = computed(() => {
   if (soPodeVer.value)
-    return t('CANAL_24H.SO_VER.MESMO_NUMERO', { nomes: quemMuda.value });
+    return variosOutros.value
+      ? t('CANAL_24H.SO_VER.MESMO_NUMERO_VARIOS')
+      : t('CANAL_24H.SO_VER.MESMO_NUMERO');
   return variosOutros.value
     ? t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO_VARIOS')
     : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO');
 });
-const paraOCanal = id => ({
-  name: 'settings_inbox_show',
-  params: { accountId: props.contaId, inboxId: id },
+const paraOCanal = id =>
+  soPodeVer.value
+    ? {
+        name: 'settings_inbox_show',
+        params: { accountId: props.contaId, inboxId: id },
+      }
+    : {
+        name: 'settings_inbox_show',
+        params: { accountId: props.contaId, inboxId: id, tab: 'mais-ajustes' },
+        query: { apagar: '1' },
+      };
+// O e-mail ao administrador já diz qual canal apagar e por quê.
+const pedidoParaApagar = computed(() => {
+  if (!pedido.value?.email) return '';
+  const outros = outrosCanais.value.map(({ nome }) => `“${nome}”`).join(', ');
+  const assunto = t('CANAL_24H.SO_VER.APAGAR_ASSUNTO');
+  const corpo = t('CANAL_24H.SO_VER.APAGAR_CORPO', {
+    nome: pedido.value.nome,
+    canal: props.caixa?.name || '',
+    outros,
+  });
+  return `mailto:${pedido.value.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
 });
 </script>
 
 <template>
   <!-- O que pede ação vem primeiro; os avisos azuis só informam. -->
-  <!-- Quem só vê (#3791) não apaga canal: o texto diz a quem pedir. Abrir o outro canal só lê, então vale para ela também. -->
   <AvisoDaJornada
     v-if="onde === 'topo' && outrosCanais.length"
     data-aviso-mesmo-numero
@@ -90,7 +111,7 @@ const paraOCanal = id => ({
     :titulo="tituloDoMesmoNumero"
     :texto="textoDoMesmoNumero"
   >
-    <template #acoes>
+    <template v-if="!soPodeVer" #acoes>
       <BotaoDaJornada
         v-for="canal in outrosCanais"
         :key="canal.id"
@@ -100,6 +121,32 @@ const paraOCanal = id => ({
         :rotulo="t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome })"
         :para="paraOCanal(canal.id)"
       />
+    </template>
+    <template v-else #acoes>
+      <BotaoDaJornada
+        v-if="pedidoParaApagar"
+        data-pedir-para-apagar
+        secundario
+        icone="i-lucide-mail"
+        :rotulo="t('CANAL_24H.SO_VER.PEDIR_PARA_APAGAR', { nome: pedido.nome })"
+        :href="pedidoParaApagar"
+      />
+      <PedirAjudaAEquipe
+        v-else
+        motivo="MESMO_NUMERO_SO_VER"
+        prefixo="CANAL_24H.AJUDA"
+        :caixa="caixa"
+        oficial
+      />
+      <router-link
+        v-for="canal in outrosCanais"
+        :key="canal.id"
+        data-abrir-outro-canal
+        :to="paraOCanal(canal.id)"
+        class="inline-flex items-center gap-1 px-2 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
+      >
+        {{ t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome }) }}
+      </router-link>
     </template>
   </AvisoDaJornada>
   <template v-if="onde === 'frente'">

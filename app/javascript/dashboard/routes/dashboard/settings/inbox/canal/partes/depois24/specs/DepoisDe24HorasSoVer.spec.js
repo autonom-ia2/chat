@@ -252,16 +252,17 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     semNadaQueMude(pausado);
   });
 
-  // #3762: abrir o outro canal só lê, então fica; apagar ela pede a quem muda.
-  it('o mesmo número em outro canal: a quem pedir, e o link que só abre o outro canal', async () => {
+  // #3762: abrir o outro canal só lê, então fica; apagar ela pede, com o e-mail pronto quando há administrador.
+  it('o mesmo número em outro canal: pede para apagar, e o link que só abre o outro canal', async () => {
     const wrapper = montar({
       ...LIGADO,
       same_number_inboxes: [{ id: 12, nome: 'WhatsApp Loja Sul' }],
     });
     await flushPromises();
     const aviso = wrapper.find('[data-aviso-mesmo-numero]');
-    expect(aviso.text()).toContain('peça a Bruno Lima para apagá-lo');
+    expect(aviso.text()).toContain('peça para apagar');
     expect(aviso.find('button').exists()).toBe(false);
+    expect(aviso.find('[data-pedir-ajuda]').exists()).toBe(true);
     const abrir = aviso.findComponent(RouterLinkStub);
     expect(abrir.text()).toBe('Abrir WhatsApp Loja Sul');
     expect(abrir.props('to')).toEqual({
