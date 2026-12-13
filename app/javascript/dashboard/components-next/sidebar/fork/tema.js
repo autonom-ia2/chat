@@ -19,13 +19,16 @@ const PADRAO = {
   contadorAtivo: 'bg-n-blue-9 text-white',
   pendencia: 'bg-n-amber-3 text-n-amber-11 ring-1 ring-inset ring-n-amber-6',
   // #3719 PR 4: a pílula do item Cotação (verde nos dias grátis, âmbar quando pede ação).
-  pilulaVerde: 'bg-n-teal-3 text-n-teal-11 ring-1 ring-inset ring-n-teal-6',
-  pilulaAmbar: 'bg-n-amber-3 text-n-amber-11 ring-1 ring-inset ring-n-amber-6',
+  // Contraste AA no texto de 12 px. A âmbar é cheia: pede ação e não pode pesar o mesmo que `pendencia`.
+  pilulaVerde: 'bg-n-teal-3 text-n-teal-12 ring-1 ring-inset ring-n-teal-6',
+  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
   // #3719 PR 4: o cartão "Destaque no menu".
-  cartao: 'bg-n-solid-2 border-n-weak shadow-sm',
+  cartao:
+    'bg-n-solid-2 dark:bg-n-solid-3 border-n-weak dark:border-n-strong shadow-sm',
   cartaoTitulo: 'text-n-slate-12',
   cartaoTexto: 'text-n-slate-11',
-  cartaoBotao: 'bg-n-brand text-white hover:brightness-110',
+  // Não compete com o botão principal da página: azul claro, não o cheio.
+  cartaoBotao: 'bg-n-blue-3 text-n-blue-11 hover:bg-n-blue-4',
   cartaoFechar: 'text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12',
   trilho: 'bg-n-slate-4',
   progresso: 'bg-n-brand',

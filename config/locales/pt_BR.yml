@@ -377,8 +377,8 @@ pt_BR:
       cotacao_plano: 'Agente de Cotação'
     cotacao_plano:
       sem_nome: 'seu Agente de Cotação'
-      ultimo_dia: 'Hoje é o último dia grátis de %{agente}. Toque para abrir a Cotação e tocar em "OK, quero continuar".'
-      pausa: '%{agente} está em pausa: os dias grátis acabaram. Toque para abrir a Cotação e voltar a atender.'
+      ultimo_dia: 'Hoje é o último dia grátis de %{agente}. Para continuar atendendo seus clientes amanhã, abra a Cotação e toque em "OK, quero continuar".'
+      pausa: '%{agente} parou de responder seus clientes: os dias grátis acabaram. Abra a Cotação e toque em "OK, quero continuar" para voltar.'
     ia_da_conta:
       chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
       sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'

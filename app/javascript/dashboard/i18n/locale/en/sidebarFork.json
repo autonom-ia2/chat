@@ -52,7 +52,8 @@
       "DIAS_GRATIS": "1 free day | {count} free days",
       "NOVO": "New",
       "ULTIMO_DIA": "Last free day",
-      "EM_PAUSA": "Paused"
+      "EM_PAUSA": "Paused",
+      "NO_BOTAO_DO_MENU": "{menu}. Quotes: {aviso}"
     },
     "DESTAQUE": {
       "NOVO": "New",

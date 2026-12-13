@@ -52,7 +52,8 @@
       "DIAS_GRATIS": "1 dia grátis | {count} dias grátis",
       "NOVO": "Novo",
       "ULTIMO_DIA": "Último dia grátis",
-      "EM_PAUSA": "Em pausa"
+      "EM_PAUSA": "Em pausa",
+      "NO_BOTAO_DO_MENU": "{menu}. Cotação: {aviso}"
     },
     "DESTAQUE": {
       "NOVO": "Novo",

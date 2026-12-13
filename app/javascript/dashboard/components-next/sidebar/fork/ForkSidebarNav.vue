@@ -241,6 +241,21 @@ useFocoDasSetas({
   abaixo: setas.abaixo,
 });
 
+// #3719 PR 4: ao abrir a gaveta do celular com a Cotação pedindo ação (último dia grátis, em pausa), o item fica à
+// vista. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
+watch(
+  () => props.gavetaAberta,
+  aberta => {
+    if (!aberta) return;
+    nextTick(() => {
+      const item = lista.value
+        ?.querySelector('[data-pilula][data-tom="ambar"]')
+        ?.closest('li');
+      item?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
+);
+
 // #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
 const temTopo = ref(false);
 onMounted(() => {
@@ -360,14 +375,6 @@ const navegou = () => {
               </template>
             </ul>
           </section>
-          <DestaqueNoMenu
-            v-if="destaque && !isCollapsed"
-            :destaque="destaque"
-            :destino="accountScopedRoute('autonomia_insurance')"
-            :tema="tema"
-            @fechar="fecharDestaque"
-            @navegou="navegou"
-          />
         </div>
       </nav>
       <div
@@ -403,6 +410,15 @@ const navegou = () => {
         @rolar="setas.rolarParaBaixo"
       />
     </div>
+    <!-- Fixo acima do rodapé, fora da lista que rola: no fim da lista ele só aparecia para quem rolasse o menu. -->
+    <DestaqueNoMenu
+      v-if="destaque && !isCollapsed"
+      :destaque="destaque"
+      :destino="accountScopedRoute('autonomia_insurance')"
+      :tema="tema"
+      @fechar="fecharDestaque"
+      @navegou="navegou"
+    />
     <ul
       v-if="rodape.length"
       data-menu-rodape
