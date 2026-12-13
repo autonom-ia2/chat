@@ -253,8 +253,8 @@
         "AADSTS50020": "The key belongs to another company",
         "AADSTS700016": "The app wasn't found"
       },
-      "AVISO_TEXTO_CHAVE_GOOGLE": "Nothing was connected yet. If Google showed an error page, tap below what you saw: each one has its own fix.",
-      "AVISO_TEXTO_CHAVE_MICROSOFT": "Nothing was connected yet. If Microsoft showed an error page, tap below what you saw: each one has its own fix."
+      "AVISO_TEXTO_CHAVE_GOOGLE": "Nothing was connected yet. Each Google error page has its own fix.",
+      "AVISO_TEXTO_CHAVE_MICROSOFT": "Nothing was connected yet. Each Microsoft error page has its own fix."
     },
     "AJUDA": {
       "ASSUNTO": "Help connecting the email in account {conta}",
@@ -668,14 +668,12 @@
       "AJUSTE_MICROSOFT": "One fix left in Microsoft",
       "SO_ADMIN": "An administrator is needed",
       "EM_OUTRA_CONTA": "The email needs to move to this account",
-      "CONFERIR": "The key needs a check"
+      "CONFERIR": "Other options for the key"
     },
     "PRAZO_DA_EQUIPE": "Our team replies within 1 business day.",
     "CONFERIR": {
-      "TITULO_GOOGLE": "This account already has a Google key. It needs a quick check.",
-      "TITULO_MICROSOFT": "This account already has a Microsoft key. It needs a quick check.",
-      "TEXTO": "It was saved, but no email has signed in with it yet. A quick look first avoids a block halfway through.",
-      "BOTAO": "Check the key",
+      "TITULO_GOOGLE": "This account already has a Google key, not used yet.",
+      "TITULO_MICROSOFT": "This account already has a Microsoft key, not used yet.",
       "CRIAR": "Create the company's key",
       "TROCAR_PERGUNTA": "Need another key?",
       "TROCAR": "Use another company key",
@@ -694,14 +692,15 @@
       "DO_ZERO_TEXTO": "It takes about 10 minutes on a computer, and we guide every click.",
       "CRIAR_PESSOAL": "Create your key",
       "NO_CONSOLE_GOOGLE": "Check in Google Cloud (for whoever manages the key)",
-      "NO_CONSOLE_MICROSOFT": "Check in Entra (for whoever manages the key)",
-      "PEDIR_TITULO_GOOGLE": "This account already has a Google key, but it has never been used",
-      "PEDIR_TITULO_MICROSOFT": "This account already has a Microsoft key, but it has never been used",
-      "PEDIR_TEXTO": "To avoid getting stuck halfway, ask {quem} to check the key first. Send this ready-made request:",
+      "NO_CONSOLE_MICROSOFT": "Check in the Microsoft portal (for whoever manages the key)",
       "PEDIDO": "Hi! I'm connecting the email {email} to {marca}, and the account's {doProvedor} key has never been used. Could you check it first? Just open Settings › Channels › Add channel › Email and type {email}: the screen shows what to check.",
-      "TENTAR_ASSIM": "Try to sign in anyway",
       "TROCAR_SALVAR": "Change the key",
-      "MAIS": "{n} more"
+      "MAIS": "{n} more",
+      "OUTRAS": "Other options",
+      "SE_BARRAR_PEDIDO_GOOGLE": "If Google blocks it, we prepare the request for {quem}.",
+      "PEDIR_ANTES": "Rather ask {quem} to check it first?",
+      "CRIAR_NOVA": "Create a new key",
+      "MANTER": "Keep the current key"
     },
     "GC": {
       "A": "Open the keys with a {dominio} account and find the one with this client ID.",
@@ -724,15 +723,20 @@
       "TEXTO": "Google blocked the sign-in because this key is still in the testing phase. Nothing was connected.",
       "CAMINHO": "The simplest way: create the company's key",
       "CAMINHO_TEXTO": "About 10 minutes on a computer, with every click guided. The new key is born open to your company's emails.",
-      "CAMINHO_TEXTO_PESSOAL": "About 10 minutes on a computer, with every click guided. The new key is born open to your Gmail.",
-      "OU": "Or, if you manage this key's project in Google Cloud:",
+      "CAMINHO_TEXTO_PESSOAL": "It takes 1 minute on a computer, signing in to Google Cloud with {email}, the Gmail that created the key.",
       "A": "Open Audience with the account that created the project.",
       "B": "Change the user type to Internal and save.",
       "B_PESSOAL": "Click Publish app and confirm.",
       "DEPOIS": "Changed it? Sign in again:",
       "PEDIR": "The account's administrator can fix it",
       "PEDIR_TEXTO": "{quem} creates the company's key in about 10 minutes. Send this ready-made request:",
-      "PEDIDO": "Hi! Google blocked the sign-in of the email {email} to {marca}: the account's Google key is in the testing phase. Could you create the company's key? Just open Settings › Channels › Add channel › Email and type {email}. It takes about 10 minutes."
+      "PEDIDO": "Hi! Google blocked the sign-in of the email {email} to {marca}: the account's Google key is in the testing phase. Could you create the company's key? Just open Settings › Channels › Add channel › Email and type {email}. It takes about 10 minutes.",
+      "CAMINHO_PESSOAL": "The fix: publish your key",
+      "A_PESSOAL": "Open Audience signing in with {email}.",
+      "NO_CONSOLE": "Fix the current key in Google Cloud (for whoever manages it)",
+      "NOVA_PESSOAL": "Rather create a new key?",
+      "PEDIR_TEXTO_PESSOAL": "{quem} publishes the key in 1 minute. Send this ready-made request:",
+      "PEDIDO_PESSOAL": "Hi! Google blocked the sign-in of the email {email} to {marca}: the account's Google key is in the testing phase. Could you publish the key? In Google Cloud, open Audience, click Publish app and confirm. It takes 1 minute."
     }
   }
 }

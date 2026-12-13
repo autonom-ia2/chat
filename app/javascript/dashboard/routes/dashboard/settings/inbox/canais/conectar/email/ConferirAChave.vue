@@ -1,7 +1,7 @@
 <script setup>
 // #3793 — a chave do Google ou da Microsoft salva na conta e nunca usada (gc, mc). Primeiro o resumo (salva em tal dia,
 // nenhum e-mail entrou com ela) e a tentativa: se o provedor barrar, a volta do login mostra o conserto. Depois, quem
-// prefere começar do zero cria a chave pelo guia. O que conferir no console fica recolhido, para quem cuida da chave.
+// prefere começar do zero cria a chave pelo guia (no computador, como o cartão diz; tentar funciona no celular). O que conferir no console fica recolhido, para quem cuida da chave.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
@@ -41,11 +41,6 @@ const texto = computed(() =>
     ? t('CONECTAR_EMAIL.CONFERIR.SALVA_EM', { data: data.value })
     : t('CONECTAR_EMAIL.CONFERIR.SALVA')
 );
-const criar = computed(() =>
-  !microsoft.value && ctx.gmailPessoal.value
-    ? t('CONECTAR_EMAIL.CONFERIR.CRIAR_PESSOAL')
-    : t('CONECTAR_EMAIL.CONFERIR.CRIAR')
-);
 </script>
 
 <template>
@@ -54,6 +49,7 @@ const criar = computed(() =>
     :titulo="titulo"
     :texto="texto"
     :email="ctx.email.value"
+    :no-computador="false"
     motivo-da-ajuda="CHAVE"
   >
     <div data-conferir class="flex flex-col gap-3">
@@ -83,7 +79,7 @@ const criar = computed(() =>
           secundario
           seta
           icone="i-lucide-key-round"
-          :rotulo="criar"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR_NOVA')"
           @click="ctx.ir(microsoft ? 'm0' : 'g0')"
         />
       </div>

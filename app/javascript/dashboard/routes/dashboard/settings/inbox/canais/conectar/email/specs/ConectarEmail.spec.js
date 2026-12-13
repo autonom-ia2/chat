@@ -456,13 +456,18 @@ describe('com senha', () => {
 });
 
 describe('a chave que nunca conectou um e-mail (#3793)', () => {
-  it('pede a conferida antes de entrar: mostra o ID salvo e oferece usar ou criar a chave da empresa', async () => {
+  it('tenta direto com a chave nunca usada, com a data dela, e as outras opções mostram o ID salvo e criar a chave nova', async () => {
     EmailDescobertaAPI.descobrir.mockResolvedValue({ data: GOOGLE_EMPRESA });
     EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
     const wrapper = await montar();
     await perguntar(wrapper, 'contato@loja.com.br');
     expect(wrapper.find('[data-chave-a-conferir]').exists()).toBe(true);
-    expect(wrapper.find('[data-entrar]').exists()).toBe(false);
+    expect(wrapper.find('[data-chave-a-conferir]').text()).toContain(
+      '2 de novembro de 2026'
+    );
+    expect(wrapper.find('[data-entrar]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TENTAR')
+    );
     await wrapper.find('[data-conferir-chave]').trigger('click');
     expect(atual.query).toEqual({ passo: 'gc' });
     await flushPromises();
@@ -552,7 +557,7 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     expect(wrapper.find('[data-nao-apareceu-erro]').exists()).toBe(true);
   });
 
-  it('quem não lê a chave e a conta tem uma nunca usada: o pedido para conferir, e tentar fica de contorno', async () => {
+  it('quem não lê a chave e a conta tem uma nunca usada: tenta primeiro, e o pedido para conferir antes fica recolhido', async () => {
     EmailDescobertaAPI.descobrir.mockResolvedValue({
       data: { ...GOOGLE_EMPRESA, chave_nunca_usada: true },
     });
@@ -560,10 +565,31 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     const wrapper = await montar();
     await perguntar(wrapper, 'contato@loja.com.br');
     expect(wrapper.find('[data-pedir-conferida]').exists()).toBe(true);
+    expect(wrapper.find('[data-entrar]').classes()).not.toContain(
+      'bg-n-solid-1'
+    );
+    expect(wrapper.find('[data-pedir-antes]').attributes('open')).toBe(
+      undefined
+    );
     expect(wrapper.find('[data-texto-do-pedido]').text()).toContain(
       'contato@loja.com.br'
     );
-    expect(wrapper.find('[data-entrar]').classes()).toContain('bg-n-solid-1');
+  });
+
+  it('a chave em teste no Gmail pessoal: o conserto é publicar a chave, e criar outra fica de alternativa', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-publicar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.GE8.B_PESSOAL')
+    );
+    expect(wrapper.find('[data-entrar]').classes()).not.toContain(
+      'bg-n-solid-1'
+    );
+    expect(wrapper.find('[data-arrumar-no-console]').exists()).toBe(false);
+    await wrapper.find('[data-criar-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'g0' });
   });
 
   it('a chave em teste, para quem não lê a chave: o pedido pronto no lugar de criar', async () => {
@@ -644,6 +670,9 @@ describe('trocar a chave (#3793)', () => {
     expect(wrapper.find('[data-salvar-chave]').text()).toContain(
       traduzir('CONECTAR_EMAIL.CONFERIR.TROCAR_SALVAR')
     );
+    await wrapper.find('[data-manter-chave]').trigger('click');
+    expect(atual.query).toEqual({});
+    expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
   });
 
   it('quem não mexe nas integrações não vê o caminho de trocar', async () => {

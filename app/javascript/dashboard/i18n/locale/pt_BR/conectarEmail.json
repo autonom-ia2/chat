@@ -253,8 +253,8 @@
         "AADSTS50020": "A chave é de outra empresa",
         "AADSTS700016": "O app não foi achado"
       },
-      "AVISO_TEXTO_CHAVE_GOOGLE": "Nada foi conectado ainda. Se o Google mostrou uma página de erro, toque abaixo no que apareceu: cada um tem o seu conserto.",
-      "AVISO_TEXTO_CHAVE_MICROSOFT": "Nada foi conectado ainda. Se a Microsoft mostrou uma página de erro, toque abaixo no que apareceu: cada um tem o seu conserto."
+      "AVISO_TEXTO_CHAVE_GOOGLE": "Nada foi conectado ainda. Cada página de erro do Google tem o seu conserto.",
+      "AVISO_TEXTO_CHAVE_MICROSOFT": "Nada foi conectado ainda. Cada página de erro da Microsoft tem o seu conserto."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda para conectar o e-mail na conta {conta}",
@@ -668,14 +668,12 @@
       "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft",
       "SO_ADMIN": "Falta quem administra a conta",
       "EM_OUTRA_CONTA": "Falta trazer o e‑mail para esta conta",
-      "CONFERIR": "Falta conferir a chave"
+      "CONFERIR": "Outras opções para a chave"
     },
     "PRAZO_DA_EQUIPE": "Nossa equipe responde em até 1 dia útil.",
     "CONFERIR": {
-      "TITULO_GOOGLE": "A conta já tem uma chave do Google. Falta conferir.",
-      "TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft. Falta conferir.",
-      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Uma olhada antes evita um bloqueio no meio da entrada.",
-      "BOTAO": "Conferir a chave",
+      "TITULO_GOOGLE": "A conta já tem uma chave do Google, ainda sem uso.",
+      "TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft, ainda sem uso.",
       "CRIAR": "Criar a chave da empresa",
       "TROCAR_PERGUNTA": "Precisa de outra chave?",
       "TROCAR": "Usar outra chave da empresa",
@@ -694,14 +692,15 @@
       "DO_ZERO_TEXTO": "São uns 10 minutos no computador, e a gente guia cada clique.",
       "CRIAR_PESSOAL": "Criar a sua chave",
       "NO_CONSOLE_GOOGLE": "Conferir no Google Cloud (para quem cuida da chave)",
-      "NO_CONSOLE_MICROSOFT": "Conferir no Entra (para quem cuida da chave)",
-      "PEDIR_TITULO_GOOGLE": "A conta já tem uma chave do Google, mas ela nunca foi usada",
-      "PEDIR_TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft, mas ela nunca foi usada",
-      "PEDIR_TEXTO": "Para não travar no meio da entrada, peça para {quem} conferir a chave antes. Mande este pedido pronto:",
+      "NO_CONSOLE_MICROSOFT": "Conferir no portal da Microsoft (para quem cuida da chave)",
       "PEDIDO": "Oi! Vou conectar o e-mail {email} no {marca}, e a chave {doProvedor} da conta nunca foi usada. Você pode conferir antes? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}: a tela mostra o que conferir.",
-      "TENTAR_ASSIM": "Tentar entrar mesmo assim",
       "TROCAR_SALVAR": "Trocar a chave",
-      "MAIS": "mais {n}"
+      "MAIS": "mais {n}",
+      "OUTRAS": "Outras opções",
+      "SE_BARRAR_PEDIDO_GOOGLE": "Se o Google barrar, a gente prepara o pedido para {quem}.",
+      "PEDIR_ANTES": "Prefere pedir para {quem} conferir antes?",
+      "CRIAR_NOVA": "Criar chave nova",
+      "MANTER": "Manter a chave atual"
     },
     "GC": {
       "A": "Abra as chaves com uma conta {dominio} e ache a que tem este ID do cliente.",
@@ -724,15 +723,20 @@
       "TEXTO": "O Google barrou a entrada porque essa chave ainda está em fase de teste. Nada foi conectado.",
       "CAMINHO": "O caminho mais simples: criar a chave da empresa",
       "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para os e-mails da sua empresa.",
-      "CAMINHO_TEXTO_PESSOAL": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para o seu Gmail.",
-      "OU": "Ou, se você cuida do projeto desta chave no Google Cloud:",
+      "CAMINHO_TEXTO_PESSOAL": "Leva 1 minuto no computador, entrando no Google Cloud com {email}, o Gmail que criou a chave.",
       "A": "Abra o Público-alvo com a conta que criou o projeto.",
       "B": "Troque o tipo de usuário para Interno e salve.",
       "B_PESSOAL": "Clique em Publicar app e confirme.",
       "DEPOIS": "Mudou? Entre de novo:",
       "PEDIR": "Quem administra a conta resolve",
       "PEDIR_TEXTO": "{quem} cria a chave da empresa em uns 10 minutos. Mande este pedido pronto:",
-      "PEDIDO": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode criar a chave da empresa? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}. Leva uns 10 minutos."
+      "PEDIDO": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode criar a chave da empresa? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}. Leva uns 10 minutos.",
+      "CAMINHO_PESSOAL": "O conserto: publicar a sua chave",
+      "A_PESSOAL": "Abra o Público-alvo entrando com {email}.",
+      "NO_CONSOLE": "Arrumar a chave atual no Google Cloud (para quem cuida dela)",
+      "NOVA_PESSOAL": "Prefere criar uma chave nova?",
+      "PEDIR_TEXTO_PESSOAL": "{quem} publica a chave em 1 minuto. Mande este pedido pronto:",
+      "PEDIDO_PESSOAL": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode publicar a chave? No Google Cloud, abra Público-alvo, clique em Publicar app e confirme. Leva 1 minuto."
     }
   }
 }

@@ -17,6 +17,7 @@ import ConferirAChave from './ConferirAChave.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
 import PedidoPronto from './PedidoPronto.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
+import ListaDoPasso from './ListaDoPasso.vue';
 import { useContextoDoEmail } from './contexto';
 import {
   ADMIN_DO_GOOGLE,
@@ -133,7 +134,7 @@ const itensDoPasso = computed(() => {
     case 'ge8':
       return [
         {
-          texto: tg('GE8.A'),
+          texto: tg(p ? 'GE8.A_PESSOAL' : 'GE8.A'),
           link: { href: link('publico'), rotulo: tg('GC.ABRIR_PUBLICO') },
         },
         { texto: tg(p ? 'GE8.B_PESSOAL' : 'GE8.B') },
@@ -415,6 +416,16 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
           :rotulo="trocando ? tg('CONFERIR.TROCAR_SALVAR') : tg('G5.SALVAR')"
         />
       </div>
+      <div v-if="trocando">
+        <button
+          type="button"
+          data-manter-chave
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('')"
+        >
+          {{ tg('CONFERIR.MANTER') }}
+        </button>
+      </div>
     </form>
     <div class="flex flex-col gap-2 p-4 rounded-2xl bg-n-alpha-1">
       <p class="m-0 text-base font-semibold text-n-slate-12">
@@ -467,72 +478,131 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :rotulo="rotulo"
     :titulo="tg('GE8.TITULO')"
     :texto="tg('GE8.TEXTO')"
-    :itens="itensDoPasso"
     :email="email"
     motivo-da-ajuda="CHAVE"
   >
-    <template #antes>
-      <div
-        v-if="semPermissao"
-        data-caminho-principal
-        data-pedir-a-chave
-        class="flex flex-col gap-3"
-      >
-        <div class="flex flex-col gap-1">
-          <p class="m-0 text-base font-semibold text-n-slate-12">
-            {{ tg('GE8.PEDIR') }}
-          </p>
-          <p class="m-0 text-base text-n-slate-11">
-            {{ tg('GE8.PEDIR_TEXTO', { quem: ctx.quemAdministra.value }) }}
-          </p>
-        </div>
-        <PedidoPronto :texto="tg('GE8.PEDIDO')" />
+    <!-- Sem acesso às integrações: o pedido pronto para quem administra. -->
+    <div
+      v-if="semPermissao"
+      data-caminho-principal
+      data-pedir-a-chave
+      class="flex flex-col gap-3"
+    >
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.PEDIR') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{
+            tg(pessoal ? 'GE8.PEDIR_TEXTO_PESSOAL' : 'GE8.PEDIR_TEXTO', {
+              quem: ctx.quemAdministra.value,
+            })
+          }}
+        </p>
       </div>
-      <div v-else data-caminho-principal class="flex flex-col gap-3">
-        <div class="flex flex-col gap-1">
-          <p class="m-0 text-base font-semibold text-n-slate-12">
-            {{ tg('GE8.CAMINHO') }}
-          </p>
-          <p class="m-0 text-base text-n-slate-11">
-            {{
-              tg(pessoal ? 'GE8.CAMINHO_TEXTO_PESSOAL' : 'GE8.CAMINHO_TEXTO')
-            }}
-          </p>
-        </div>
-        <div class="flex flex-col sm:flex-row">
-          <BotaoDaJornada
-            data-criar-chave
-            seta
-            icone="i-lucide-key-round"
-            :rotulo="
-              pessoal
-                ? $t('CONECTAR_EMAIL.CONFERIR.CRIAR_PESSOAL')
-                : $t('CONECTAR_EMAIL.CONFERIR.CRIAR')
-            "
-            @click="ir('g0')"
-          />
-        </div>
+      <PedidoPronto
+        :texto="tg(pessoal ? 'GE8.PEDIDO_PESSOAL' : 'GE8.PEDIDO')"
+      />
+    </div>
+    <!-- Gmail pessoal: a chave é de quem tem o Gmail, e o conserto é publicá-la (Pessoal em teste só deixa a lista). -->
+    <div
+      v-else-if="pessoal"
+      data-caminho-principal
+      data-publicar-chave
+      class="flex flex-col gap-4"
+    >
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.CAMINHO_PESSOAL') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tg('GE8.CAMINHO_TEXTO_PESSOAL') }}
+        </p>
       </div>
-      <p
-        class="pt-4 m-0 text-base font-semibold border-t text-n-slate-12 border-n-weak"
-      >
-        {{ tg('GE8.OU') }}
+      <ListaDoPasso :itens="itensDoPasso" />
+      <AvisoDaJornada
+        tom="azul"
+        icone="i-lucide-shield-question"
+        :titulo="tg('GE3.TITULO')"
+        :texto="tg('GE3.TEXTO')"
+      />
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ tg('GE8.DEPOIS') }}
       </p>
-    </template>
-    <AvisoDaJornada
-      v-if="pessoal"
-      tom="azul"
-      icone="i-lucide-shield-question"
-      :titulo="tg('GE3.TITULO')"
-      :texto="tg('GE3.TEXTO')"
-    />
-    <p class="m-0 text-base font-semibold text-n-slate-12">
-      {{ tg('GE8.DEPOIS') }}
-    </p>
-    <BotaoDeEntrar
-      secundario
-      :rotulo="$t('CONECTAR_EMAIL.LOGIN.ENTRAR_DE_NOVO')"
-    />
+      <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.LOGIN.ENTRAR_DE_NOVO')" />
+    </div>
+    <!-- Google Workspace: a chave da empresa nasce Interno. -->
+    <div v-else data-caminho-principal class="flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.CAMINHO') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tg('GE8.CAMINHO_TEXTO') }}
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          data-criar-chave
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
+          @click="ir('g0')"
+        />
+      </div>
+    </div>
+
+    <div
+      v-if="pessoal && !semPermissao"
+      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1"
+    >
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ tg('GE8.NOVA_PESSOAL') }}
+      </p>
+      <div class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          data-criar-chave
+          secundario
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR_PESSOAL')"
+          @click="ir('g0')"
+        />
+      </div>
+    </div>
+    <!-- O conserto pelo console, recolhido: é para quem cuida da chave. -->
+    <details
+      v-else
+      data-arrumar-no-console
+      class="group rounded-2xl ring-1 ring-inset ring-n-weak"
+    >
+      <summary
+        class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+      >
+        {{ tg('GE8.NO_CONSOLE') }}
+        <span
+          class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div class="flex flex-col gap-4 px-4 pt-2 pb-4">
+        <ListaDoPasso :itens="itensDoPasso" />
+        <AvisoDaJornada
+          v-if="pessoal"
+          tom="azul"
+          icone="i-lucide-shield-question"
+          :titulo="tg('GE3.TITULO')"
+          :texto="tg('GE3.TEXTO')"
+        />
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.DEPOIS') }}
+        </p>
+        <BotaoDeEntrar
+          secundario
+          :rotulo="$t('CONECTAR_EMAIL.LOGIN.ENTRAR_DE_NOVO')"
+        />
+      </div>
+    </details>
   </PassoDoGuia>
 
   <PassoDoGuia

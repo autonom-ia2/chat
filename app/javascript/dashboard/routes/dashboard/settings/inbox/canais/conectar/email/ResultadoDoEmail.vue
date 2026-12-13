@@ -18,13 +18,14 @@ import { useContextoDoEmail } from './contexto';
 import {
   chaveAConferir,
   chaveSemUso,
+  dataDaChave,
   pareceEmail,
   resultadoDaDescoberta,
   sugestaoComBr,
 } from './emailDaJornada';
 
 const emit = defineEmits(['descobrir']);
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const ctx = useContextoDoEmail();
 
 const resultado = computed(() => resultadoDaDescoberta(ctx.descoberta.value));
@@ -61,6 +62,21 @@ const pedidoDaConferida = computed(() =>
       : t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DO_GOOGLE'),
   })
 );
+const quandoFoiSalva = computed(() => {
+  const data = dataDaChave(chave.value.salvaEm, locale.value);
+  return data
+    ? t('CONECTAR_EMAIL.CONFERIR.SALVA_EM', { data })
+    : t('CONECTAR_EMAIL.CONFERIR.SALVA');
+});
+// Se o provedor barrar, a volta do login mostra o conserto; no Google, para quem não lê a chave, o pedido pronto.
+const seBarrar = computed(() => {
+  if (microsoft.value) return t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_MICROSOFT');
+  return pedirConferida.value
+    ? t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_PEDIDO_GOOGLE', {
+        quem: ctx.quemAdministra.value,
+      })
+    : t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_GOOGLE');
+});
 // Trocar a chave: só quem leu a chave (integration_manage) vê o caminho.
 const podeTrocar = computed(
   () => chave.value.estado === 'pronta' && chave.value.configurada
@@ -146,8 +162,12 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
         :titulo="$t('CONECTAR_EMAIL.CARREGANDO')"
       />
 
-      <template v-else-if="aConferir">
-        <div data-chave-a-conferir class="flex flex-col gap-1">
+      <template v-else-if="aConferir || pedirConferida">
+        <div
+          :data-chave-a-conferir="aConferir || null"
+          :data-pedir-conferida="pedirConferida || null"
+          class="flex flex-col gap-1"
+        >
           <p class="m-0 text-base font-semibold text-n-slate-12">
             {{
               microsoft
@@ -155,54 +175,52 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
                 : $t('CONECTAR_EMAIL.CONFERIR.TITULO_GOOGLE')
             }}
           </p>
-          <p class="m-0 text-base text-n-slate-11">
-            {{ $t('CONECTAR_EMAIL.CONFERIR.TEXTO') }}
+          <p v-if="aConferir" class="m-0 text-base text-n-slate-11">
+            {{ quandoFoiSalva }}
           </p>
         </div>
-        <div class="flex flex-col sm:flex-row">
-          <BotaoDaJornada
+        <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.CONFERIR.TENTAR')" />
+        <p
+          class="flex items-start gap-2 m-0 text-base leading-relaxed text-n-slate-11"
+        >
+          <span
+            class="i-lucide-shield-check size-4 shrink-0 mt-1"
+            aria-hidden="true"
+          />
+          {{ seBarrar }}
+        </p>
+        <div v-if="aConferir">
+          <button
+            type="button"
             data-conferir-chave
-            seta
-            icone="i-lucide-key-round"
-            :rotulo="$t('CONECTAR_EMAIL.CONFERIR.BOTAO')"
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="ctx.ir(microsoft ? 'mc' : 'gc')"
-          />
+          >
+            {{ $t('CONECTAR_EMAIL.CONFERIR.OUTRAS') }}
+          </button>
         </div>
-      </template>
-
-      <template v-else-if="pedirConferida">
-        <div data-pedir-conferida class="flex flex-col gap-3">
-          <div class="flex flex-col gap-1">
-            <p class="m-0 text-base font-semibold text-n-slate-12">
-              {{
-                microsoft
-                  ? $t('CONECTAR_EMAIL.CONFERIR.PEDIR_TITULO_MICROSOFT')
-                  : $t('CONECTAR_EMAIL.CONFERIR.PEDIR_TITULO_GOOGLE')
-              }}
-            </p>
-            <p class="m-0 text-base text-n-slate-11">
-              {{
-                $t('CONECTAR_EMAIL.CONFERIR.PEDIR_TEXTO', {
-                  quem: ctx.quemAdministra.value,
-                })
-              }}
-            </p>
-          </div>
-          <PedidoPronto :texto="pedidoDaConferida" />
-        </div>
-        <div class="flex flex-col gap-2 pt-4 border-t border-n-weak">
-          <BotaoDeEntrar
-            secundario
-            :rotulo="$t('CONECTAR_EMAIL.CONFERIR.TENTAR_ASSIM')"
-          />
-          <p class="m-0 text-base text-n-slate-11">
+        <details
+          v-else
+          data-pedir-antes
+          class="group rounded-2xl ring-1 ring-inset ring-n-weak"
+        >
+          <summary
+            class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+          >
             {{
-              microsoft
-                ? $t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_MICROSOFT')
-                : $t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_GOOGLE')
+              $t('CONECTAR_EMAIL.CONFERIR.PEDIR_ANTES', {
+                quem: ctx.quemAdministra.value,
+              })
             }}
-          </p>
-        </div>
+            <span
+              class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div class="px-4 pt-2 pb-4">
+            <PedidoPronto :texto="pedidoDaConferida" />
+          </div>
+        </details>
       </template>
 
       <template v-else-if="podeEntrar">

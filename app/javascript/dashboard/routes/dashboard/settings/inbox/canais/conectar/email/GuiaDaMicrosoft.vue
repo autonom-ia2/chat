@@ -511,6 +511,16 @@ const previaDoPedido = computed(() =>
           :rotulo="trocando ? tm('CONFERIR.TROCAR_SALVAR') : tm('M3.SALVAR')"
         />
       </div>
+      <div v-if="trocando">
+        <button
+          type="button"
+          data-manter-chave
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('')"
+        >
+          {{ tm('CONFERIR.MANTER') }}
+        </button>
+      </div>
     </form>
   </PassoDoGuia>
 
