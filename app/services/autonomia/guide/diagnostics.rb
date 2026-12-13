@@ -89,8 +89,8 @@ module Autonomia
             if ch.try(:google?) || ch.try(:microsoft?) || ch.try(:legacy_google?)
               findings << "E-mail \"#{label}\": a conta Google/Microsoft perdeu a autorização (OAuth) — reconecte refazendo o login." if (ch.provider_config || {}).to_h.empty? || reauth?(ch)
             else
-              # #3836: o servidor informado caiu na rede interna, na leitura ou no envio; a caixa parou até o endereço mudar.
-              findings << "E-mail \"#{label}\": o endereço do servidor de e-mail não é aceito — a caixa parou de receber e de enviar. Confira com o provedor o endereço do servidor de entrada (IMAP) e de saída (SMTP) e salve o certo nas Configurações da caixa." if ch.motivo_da_queda == 'servidor_recusado'
+              # #3836: o servidor informado caiu na rede interna, na leitura ou no envio; a caixa fica parada até o endereço mudar.
+              findings << "E-mail \"#{label}\": o endereço do servidor de e-mail não é aceito — a caixa pode ter parado de receber ou de enviar e-mails. Confira com o provedor o endereço do servidor de entrada (IMAP) e de saída (SMTP) e salve o certo nas Configurações da caixa." if ch.motivo_da_queda == 'servidor_recusado'
               findings << "E-mail \"#{label}\": recebimento por IMAP desligado — novos e-mails não entram. Ative o IMAP nas Configurações da caixa." if ch.try(:imap_enabled) != true
               findings << "E-mail \"#{label}\": envio não configurado (SMTP desligado e não verificado) — dá pra receber mas não responder. Ative o SMTP." if ch.try(:smtp_enabled) != true && ch.try(:verified_for_sending) != true
             end
