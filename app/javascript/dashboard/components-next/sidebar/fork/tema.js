@@ -57,7 +57,7 @@ const MARCA = {
   contadorAtivo: 'bg-[var(--sidebar-background-color)] text-white',
   pendencia: 'bg-n-amber-9 text-n-amber-12 ring-0',
   pilulaVerde: 'bg-[#c6f1dd] text-[#0b4a31] ring-0',
-  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 ring-0',
+  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
   cartao: 'bg-white/10 border-white/15',
   cartaoTitulo: 'text-white',
   cartaoIcone: 'text-[#c6f1dd]',
