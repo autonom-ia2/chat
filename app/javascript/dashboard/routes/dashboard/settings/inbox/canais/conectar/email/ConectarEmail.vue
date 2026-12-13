@@ -40,7 +40,7 @@ const router = useRouter();
 const store = useStore();
 const { installationName } = useBranding();
 
-const guardado = emailGuardado();
+const guardado = emailGuardado(route.params.accountId);
 const email = ref(guardado?.email || '');
 const descoberta = ref(guardado?.descoberta || null);
 // O provedor do login que voltou, quando a descoberta não está nesta aba (outro computador, aba nova).
@@ -63,7 +63,11 @@ const ir = (proximo, extra = {}) =>
   });
 
 const guardar = () =>
-  guardarEmail({ email: email.value, descoberta: descoberta.value });
+  guardarEmail({
+    email: email.value,
+    descoberta: descoberta.value,
+    conta: route.params.accountId,
+  });
 
 // A pergunta: onde fica o e-mail. Só vale a resposta da última pergunta (a pessoa pode trocar o e-mail no meio).
 const buscando = ref(false);

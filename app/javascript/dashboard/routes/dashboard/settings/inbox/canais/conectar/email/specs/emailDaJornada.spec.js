@@ -24,6 +24,8 @@ import {
   sugestaoDeDigitacao,
   telaDoErro,
   tentaOProximo,
+  emailGuardado,
+  guardarEmail,
 } from '../emailDaJornada';
 
 // #3793 PR 5 — a lógica da jornada do e-mail, sem tela.
@@ -252,6 +254,12 @@ describe('a volta do login', () => {
     expect(nomesNaFrase(['A', 'B', 'C', 'D', 'E'], 7, 'pt_BR', mais)).toBe(
       'A, B, C, D, E e mais 2'
     );
+  });
+
+  it('o e-mail guardado de outra conta da mesma aba não vale', () => {
+    guardarEmail({ email: 'a@b.com', descoberta: {}, conta: '16' });
+    expect(emailGuardado('16')).toMatchObject({ email: 'a@b.com' });
+    expect(emailGuardado('18')).toBe(null);
   });
 
   it('guarda o login na aba por 30 minutos', () => {

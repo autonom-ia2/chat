@@ -317,7 +317,8 @@ export const esquecerLogin = () => {
   }
 };
 
-// O e-mail e a descoberta dele ficam na aba enquanto a pessoa anda pelo guia (F5, voltar do navegador).
+// O e-mail e a descoberta dele ficam na aba enquanto a pessoa anda pelo guia (F5, voltar do navegador). A descoberta
+// traz o estado da chave da conta (chave_nunca_usada): o guardado de outra conta da mesma aba não vale.
 const CHAVE_DO_EMAIL = 'conectarEmail:email';
 export const guardarEmail = dados => {
   try {
@@ -326,9 +327,14 @@ export const guardarEmail = dados => {
     // sem armazenamento: o guia pede o e-mail de novo
   }
 };
-export const emailGuardado = () => {
+export const emailGuardado = conta => {
   try {
-    return JSON.parse(window.sessionStorage.getItem(CHAVE_DO_EMAIL) || 'null');
+    const dados = JSON.parse(
+      window.sessionStorage.getItem(CHAVE_DO_EMAIL) || 'null'
+    );
+    if (dados?.conta && conta && String(dados.conta) !== String(conta))
+      return null;
+    return dados;
   } catch {
     return null;
   }
