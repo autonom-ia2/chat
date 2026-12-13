@@ -68,7 +68,7 @@
     "START_HERE": "Comece por aqui",
     "OPENAI_KEY_GUIDE": {
       "TITLE": "Como criar sua chave da OpenAI",
-      "SUBTITLE": "A chave é sua e fica na sua conta da OpenAI. Leva uns 5 minutos e você paga o uso direto para eles.",
+      "SUBTITLE": "A chave é um código que a OpenAI cria para você. É ela que conecta a IA desta conta. Leva uns 5 minutos, e você paga o uso direto à OpenAI.",
       "STEPS": {
         "ACCOUNT": "Crie uma conta em platform.openai.com. É um site diferente do ChatGPT.",
         "BILLING": "Na área Billing (é onde se paga), adicione entre US$ 5 e US$ 10 com um cartão internacional. Sem crédito, a chave existe mas não responde.",
