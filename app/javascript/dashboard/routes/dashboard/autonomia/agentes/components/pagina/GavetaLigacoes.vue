@@ -47,9 +47,12 @@ import {
 // - #3642: o contratado sem a instrução de voz dele ainda não atende (`pronta: false`): o quadro do topo diz que a
 //   plataforma prepara e que a pessoa não precisa fazer nada; as frases que mandariam testar ou diriam que já atende
 //   ganham a variante _PREPARANDO. Faltando também a chave, um quadro só, o da chave, com o texto que soma os dois.
-// - #3642 PR 0: o contratado atende, mas ainda não cota na ligação. O quadro do topo diz o que acontece (tira
-//   as dúvidas, anota o pedido, manda o resumo no WhatsApp, e alguém da equipe manda a cotação). "Depois da ligação",
-//   para eles, só chama o cliente quando a ligação cai: o resumo já foi durante ela (Voz::DepoisDaLigacao).
+// - #3759: o contratado só atende com a instrução de voz dele, que cota na ligação com as ferramentas do modelo
+//   (Voz::Ferramentas::DoModelo); sem ela, não atende (`pronta: false`, acima). Por isso a gaveta não diz que ele não cota.
+//   "Depois da ligação", para ele, só chama o cliente quando a ligação cai: o combinado não vai por escrito
+//   (Voz::DepoisDaLigacao#combinado_por_escrito), porque a cotação e o resumo já foram por escrito durante ela.
+//   Sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos) e ele não atende: o quadro
+//   do topo diz que falta o nome; atendendo, o Salvar grava e leva ao campo (como o "Salvar e colocar a chave").
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -73,12 +76,18 @@ const primeiraVez = !props.ligacoes.regra;
 const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
-const naoCotaNaLigacao = ehContratado(props.agente);
 // #3642: o contratado sem a instrução de voz dele ainda não atende; a regra fica salva e vale quando ela ficar pronta.
 const preparando = props.ligacoes.pronta === false;
+// #3759: sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos): quem resolve é a
+// pessoa, em "Nome e jeito de falar". Os textos dizem isso no lugar de "a plataforma está preparando".
+const ondeFicaACorretora = computed(() =>
+  t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO')
+);
 const { installationName } = useBranding();
-// O que muda no texto quando o agente ainda não cota na ligação (o contratado).
-const daCotacao = chave => (naoCotaNaLigacao ? `${chave}_COTACAO` : chave);
+// O que muda no contratado: na ligação ele cota (a frase do topo diz isso) e "Depois da ligação" só chama o cliente
+// quando a ligação cai.
+const doContratado = chave =>
+  ehContratado(props.agente) ? `${chave}_CONTRATADO` : chave;
 
 const noHorario = ref(
   inicial.inbound ? inicial.answer.business_hours : 'never'
@@ -151,8 +160,8 @@ const marcadosDepois = computed({
 const opcoesDepois = computed(() => [
   {
     valor: ESCREVE,
-    titulo: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TITULO')}`),
-    texto: t(`${NS}.${daCotacao('ESCREVE_DEPOIS_TEXTO')}`, {
+    titulo: t(`${NS}.${doContratado('ESCREVE_DEPOIS_TITULO')}`),
+    texto: t(`${NS}.${doContratado('ESCREVE_DEPOIS_TEXTO')}`, {
       nome: props.nome,
     }),
   },
@@ -224,12 +233,28 @@ const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
 
+// O quadro da chave, quando também falta algo do atendimento por telefone: o nome da corretora, que é da pessoa, ou o
+// preparo da plataforma.
+let sufixoDaChave = '';
+if (semCorretora) sufixoDaChave = '_SEM_CORRETORA';
+else if (preparando) sufixoDaChave = '_PREPARANDO';
+
 // "Não atende" no horário e fora dele: não há o que ativar nem chave para ir buscar, só Salvar.
 const vaiParaAChave = computed(
   () => semChave && podeColocarChave.value && atender.value
 );
+// Sem o nome da corretora, o Salvar grava e leva ao campo do nome: trocar de gaveta antes de salvar jogaria fora a
+// ativação (#3759). A chave, quando falta e a pessoa pode colocá-la, vem antes.
+const vaiParaACorretora = computed(
+  () => semCorretora && atender.value && !vaiParaAChave.value
+);
+const iconeSalvar = computed(() => {
+  if (vaiParaAChave.value) return 'i-lucide-key-round';
+  return vaiParaACorretora.value ? 'i-lucide-pencil' : '';
+});
 const rotuloSalvar = computed(() => {
   if (vaiParaAChave.value) return t(`${NS}.SALVAR_E_CHAVE`);
+  if (vaiParaACorretora.value) return t(`${NS}.SALVAR_E_CORRETORA`);
   return t(`${NS}.${primeiraVez && atender.value ? 'ATIVAR' : 'SALVAR'}`);
 });
 const avisoDeSalvo = () => {
@@ -312,6 +337,10 @@ const salvar = async () => {
       colocarChave(props.nome);
       return;
     }
+    if (vaiParaACorretora.value) {
+      emit('corretora');
+      return;
+    }
     useAlert(avisoDeSalvo());
     emit('fechar');
   } catch (falha) {
@@ -346,11 +375,55 @@ const CONTADOR =
         <p class="m-0 text-n-slate-11">
           {{
             t(
-              `${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}${preparando ? '_PREPARANDO' : ''}`,
-              { nome, installationName }
+              `${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}${sufixoDaChave}`,
+              { nome, installationName, onde: ondeFicaACorretora }
             )
           }}
         </p>
+      </div>
+      <div
+        v-else-if="semCorretora"
+        data-preparando
+        data-sem-corretora
+        class="flex items-start gap-3 p-4 text-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6"
+      >
+        <span
+          class="i-lucide-building-2 size-4 mt-0.5 shrink-0 text-n-amber-11"
+          aria-hidden="true"
+        />
+        <div class="flex flex-col items-start gap-2">
+          <p class="m-0 font-semibold text-n-slate-12">
+            {{ t(`${NS}.PREPARANDO_TITULO`, { nome }) }}
+          </p>
+          <p class="m-0 text-n-slate-11">
+            {{ t(`${NS}.PREPARANDO_TEXTO_SEM_CORRETORA`, { nome }) }}
+          </p>
+          <!-- Atendendo, o Salvar do rodapé grava e leva ao nome. Sem atender, o toque daqui; com algo mudado, só o
+               caminho: trocar de gaveta jogaria fora o que mudou. -->
+          <p
+            v-if="vaiParaACorretora"
+            data-sem-corretora-rodape
+            class="m-0 text-n-slate-11"
+          >
+            {{ t(`${NS}.SEM_CORRETORA_NO_RODAPE`) }}
+          </p>
+          <p
+            v-else-if="mudou"
+            data-sem-corretora-depois
+            class="m-0 text-n-slate-11"
+          >
+            {{ t(`${NS}.SEM_CORRETORA_DEPOIS`, { onde: ondeFicaACorretora }) }}
+          </p>
+          <AgenteBotao
+            v-else
+            data-ir-corretora
+            variante="contorno"
+            icone="i-lucide-pencil"
+            @click="emit('corretora')"
+          >
+            {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
+          </AgenteBotao>
+        </div>
       </div>
       <div
         v-else-if="preparando"
@@ -375,7 +448,7 @@ const CONTADOR =
         <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
           {{
             t(
-              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : 'ATENDER_TEXTO'}`,
+              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : doContratado('ATENDER_TEXTO')}`,
               {
                 nome,
                 canal,
@@ -383,25 +456,6 @@ const CONTADOR =
             )
           }}
         </p>
-        <div
-          v-if="naoCotaNaLigacao"
-          data-nao-cota
-          class="flex items-start gap-3 p-3 text-sm rounded-xl bg-n-blue-2"
-        >
-          <span
-            class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-blue-11"
-            aria-hidden="true"
-          />
-          <div class="flex flex-col gap-1">
-            <p class="m-0 font-semibold text-n-slate-12">
-              {{ t(`${NS}.COTACAO_TITULO`, { nome }) }}
-            </p>
-            <p class="m-0 text-n-slate-11">
-              {{ t(`${NS}.COTACAO_TEXTO`, { nome }) }}
-            </p>
-          </div>
-        </div>
-
         <div class="flex flex-col gap-2">
           <h4 class="m-0 text-sm font-semibold text-n-slate-12">
             {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
@@ -494,39 +548,6 @@ const CONTADOR =
         <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
           {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
-        <p
-          v-if="semCorretora && mudou"
-          data-sem-corretora
-          class="m-0 text-sm text-n-slate-11"
-        >
-          {{
-            t(`${NS}.SEM_CORRETORA_DEPOIS`, {
-              nome,
-              onde: t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO'),
-            })
-          }}
-        </p>
-        <I18nT
-          v-else-if="semCorretora"
-          :keypath="`${NS}.SEM_CORRETORA`"
-          tag="p"
-          scope="global"
-          data-sem-corretora
-          class="m-0 text-sm text-n-slate-11"
-        >
-          <template #nome>{{ nome }}</template>
-          <template #acao>
-            <!-- Mesmo link em linha do da voz: a área de toque de 44 px vem do ::after. -->
-            <button
-              data-ir-corretora
-              type="button"
-              class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
-              @click="emit('corretora')"
-            >
-              {{ t(`${NS}.SEM_CORRETORA_ACAO`) }}
-            </button>
-          </template>
-        </I18nT>
       </section>
 
       <section
@@ -611,7 +632,7 @@ const CONTADOR =
           :opcoes="opcoesDepois"
         />
         <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.${daCotacao('DEPOIS_DICA')}`, { nome }) }}
+          {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
         </p>
       </section>
 
@@ -646,7 +667,7 @@ const CONTADOR =
           data-salvar
           tamanho="lg"
           class="max-sm:w-full"
-          :icone="vaiParaAChave ? 'i-lucide-key-round' : ''"
+          :icone="iconeSalvar"
           :carregando="salvando"
           :rotulo-carregando="t(`${NS}.SALVANDO`)"
           @click="salvar"

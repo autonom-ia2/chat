@@ -7,6 +7,8 @@ defineProps({
   quemMuda: { type: String, default: '' },
   // O pedido pronto por e-mail ao primeiro administrador: { nome, endereco }. Sem e-mail na lista, fica só o nome.
   pedido: { type: Object, default: null },
+  // #3776: o cartão do problema, no topo, já diz a quem pedir: aqui fica só a frase e o "Escrever para".
+  semQuem: { type: Boolean, default: false },
 });
 </script>
 
@@ -24,11 +26,15 @@ defineProps({
         <strong class="font-semibold text-n-slate-12">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO') }}
         </strong>
-        {{
-          quemMuda
-            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', { nomes: quemMuda })
-            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
-        }}
+        <template v-if="!semQuem">
+          {{
+            quemMuda
+              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', {
+                  nomes: quemMuda,
+                })
+              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+          }}
+        </template>
       </p>
       <a
         v-if="pedido"

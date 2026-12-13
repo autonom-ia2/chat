@@ -191,9 +191,11 @@ describe('GavetaLigacoes (#3530)', () => {
               PAGINA: {
                 LIGACOES: {
                   GAVETA: {
-                    SEM_CORRETORA: 'Sem corretora: {acao}',
+                    PREPARANDO_TEXTO_SEM_CORRETORA: 'Falta a corretora',
                     SEM_CORRETORA_ACAO: 'escrever',
                     SEM_CORRETORA_DEPOIS: 'Depois de salvar, em {onde}',
+                    SEM_CORRETORA_NO_RODAPE: 'Toque abaixo',
+                    SALVAR_E_CORRETORA: 'Salvar e escrever',
                   },
                 },
                 BLOCO_JEITO: { TITULO: 'Jeito' },
@@ -203,28 +205,39 @@ describe('GavetaLigacoes (#3530)', () => {
         },
       },
     });
-    const gaveta = agente =>
+    const gaveta = (agente, regra = { inbound: false }) =>
       mount(GavetaLigacoes, {
-        props: { agente, nome: 'Bia', ligacoes: { ...LIGACOES, regra: null } },
+        props: {
+          agente,
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra, pronta: false },
+        },
         global: {
           plugins: [i18n],
           stubs: {
-            AgenteGaveta: { template: '<div><slot /></div>' },
-            AgenteBotao: true,
+            AgenteGaveta: {
+              template: '<div><slot /><slot name="rodape" /></div>',
+            },
+            AgenteBotao: {
+              emits: ['click'],
+              template:
+                '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+            },
           },
         },
       });
 
+    // Sem atender ("Não atende" gravado): o quadro do topo diz o que falta e traz o toque.
     const semNome = gaveta({ id: 9, contratado: { nome_corretora: ' ' } });
-    expect(semNome.find('[data-sem-corretora]').text()).toBe(
-      'Sem corretora: escrever'
+    expect(semNome.find('[data-sem-corretora]').text()).toContain(
+      'Falta a corretora'
     );
     await semNome.find('[data-ir-corretora]').trigger('click');
     expect(semNome.emitted('corretora')).toHaveLength(1);
     // Com algo mudado aqui, o caminho sem o toque: trocar de gaveta jogaria fora o que mudou.
     await semNome.find('[data-saudacao]').setValue('Oi, Bia aqui.');
     expect(semNome.find('[data-ir-corretora]').exists()).toBe(false);
-    expect(semNome.find('[data-sem-corretora]').text()).toBe(
+    expect(semNome.find('[data-sem-corretora-depois]').text()).toBe(
       'Depois de salvar, em Jeito'
     );
     expect(
@@ -236,6 +249,41 @@ describe('GavetaLigacoes (#3530)', () => {
         .exists()
     ).toBe(false);
     expect(gaveta({ id: 7 }).find('[data-sem-corretora]').exists()).toBe(false);
+  });
+
+  // #3759: atendendo, trocar de gaveta antes de salvar jogaria fora a ativação: o Salvar grava e leva ao nome.
+  it('sem o nome da corretora, o Salvar grava e depois leva ao campo do nome', async () => {
+    gravar.mockClear();
+    const wrapper = mount(GavetaLigacoes, {
+      props: {
+        agente: { id: 9, contratado: { nome_corretora: '' } },
+        nome: 'Bia',
+        ligacoes: { ...LIGACOES, regra: null, pronta: false },
+      },
+      global: {
+        stubs: {
+          AgenteGaveta: {
+            template: '<div><slot /><slot name="rodape" /></div>',
+          },
+          AgenteBotao: {
+            emits: ['click'],
+            template:
+              '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+      },
+    });
+    const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+    expect(wrapper.find('[data-ir-corretora]').exists()).toBe(false);
+    expect(wrapper.get('[data-sem-corretora-rodape]').text()).toBe(
+      `${G}.SEM_CORRETORA_NO_RODAPE`
+    );
+    expect(wrapper.get('[data-salvar]').text()).toBe(`${G}.SALVAR_E_CORRETORA`);
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('corretora')).toHaveLength(1);
+    expect(wrapper.emitted('fechar')).toBeUndefined();
   });
 
   it('"Não atende" no horário e fora dele grava inbound: false', async () => {
@@ -571,7 +619,7 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     vi.unstubAllGlobals();
   });
 
-  // #3642 PR 0: o contratado atende, mas ainda não cota na ligação: o quadro do topo diz o que acontece com o pedido, e
+  // #3759: o contratado só atende com a instrução de voz dele, que cota na ligação: a gaveta não diz que ele não cota.
   // "Depois da ligação" só chama o cliente quando a ligação cai. A Lia não tem a gaveta (o servidor não manda).
   describe('contratado (#3642)', () => {
     const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
@@ -590,26 +638,40 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
         },
       });
 
-    it('o agente comum: sem o quadro, com o "depois" de sempre', () => {
+    it('o agente comum: o "depois" de sempre', () => {
       const wrapper = abrir({ id: 7 });
-      expect(wrapper.find('[data-nao-cota]').exists()).toBe(false);
-      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
-      expect(wrapper.text()).not.toContain('_COTACAO');
+      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO`);
+      expect(wrapper.text()).not.toContain('_CONTRATADO');
     });
 
     const contratado = {
       id: 7,
-      contratado: { modelo: 'seguro_viagem_universal' },
+      contratado: {
+        modelo: 'seguro_viagem_universal',
+        nome_corretora: 'Corretora Exemplo',
+      },
     };
 
-    it('o quadro de que ainda não cota e o "depois" próprio', () => {
+    it('pronto: nada de "não cota", e o "depois" próprio', () => {
       const wrapper = abrir(contratado, { pronta: true });
-      expect(wrapper.get('[data-nao-cota]').text()).toContain(
-        `${G}.COTACAO_TEXTO`
-      );
+      expect(wrapper.text()).not.toContain(`${G}.COTACAO_TITULO`);
+      expect(wrapper.text()).not.toContain(`${G}.COTACAO_TEXTO`);
       expect(wrapper.find('[data-preparando]').exists()).toBe(false);
-      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA_COTACAO`);
-      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_COTACAO`);
+      expect(wrapper.text()).toContain(`${G}.DEPOIS_DICA`);
+      expect(wrapper.text()).toContain(`${G}.ESCREVE_DEPOIS_TEXTO_CONTRATADO`);
+      expect(wrapper.text()).toContain(`${G}.ATENDER_TEXTO_CONTRATADO`);
+    });
+
+    // Sem o nome da corretora a instrução de voz não se monta e ele não atende: o quadro não diz "não precisa fazer nada".
+    it('sem o nome da corretora: o quadro diz que falta o nome', () => {
+      const wrapper = abrir(
+        { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
+        { pronta: false }
+      );
+      expect(wrapper.get('[data-preparando]').text()).toContain(
+        `${G}.PREPARANDO_TEXTO_SEM_CORRETORA`
+      );
+      expect(wrapper.find('[data-sem-corretora-rodape]').exists()).toBe(true);
     });
 
     it('em preparo: o quadro do topo, sem mandar ligar para ouvir nem dizer que já atende', () => {
