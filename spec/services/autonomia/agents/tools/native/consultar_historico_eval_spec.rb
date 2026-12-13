@@ -109,8 +109,10 @@ RSpec.describe 'Avaliação paga da memória sob demanda no texto (#3824)', :eva
   let(:resultados) { [] }
   let(:buscas) { [] }
 
+  # Paga e fora da CI: só a OpenAI sai para a rede; o resto (o webhook da caixa API, por exemplo) recebe 503.
   around do |example|
-    WebMock.allow_net_connect!
+    WebMock.disable_net_connect!(allow: 'api.openai.com', allow_localhost: true)
+    stub_request(:any, ->(uri) { uri.host != 'api.openai.com' }).to_return(status: 503)
     with_modified_env AUTONOMIA_AGENTS_ENABLED: 'true', AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'false' do
       example.run
     end
