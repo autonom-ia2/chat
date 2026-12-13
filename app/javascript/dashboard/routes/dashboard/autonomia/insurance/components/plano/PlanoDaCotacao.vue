@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import PlanoNaPagina from '../../../agentes/components/pagina/PlanoNaPagina.vue';
 import FaixaDaSuspensao from './FaixaDaSuspensao.vue';
 import { mostraFaixa } from '../../../agentes/utils/planoDoContratado';
@@ -24,9 +25,20 @@ const props = defineProps({
   },
   // A aba aberta: na Conexão, a faixa dos dias guardados aponta o formulário logo abaixo.
   aba: { type: String, default: 'agente' },
+  // #3807: no topo da aba Conexão, o campo da senha nova está logo abaixo do cartão da pausa (TopoDaConexao diz).
+  senhaAbaixo: { type: Boolean, default: false },
+  // #3807: o cartão está na aba Conexão: o passo 2 não leva a lugar nenhum, a pessoa já está aqui.
+  naConexao: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
+const router = useRouter();
+// O passo 2 do cartão da pausa (#3807): a Conexão com o Aggilizador, já no campo da senha.
+const irParaSenha = () =>
+  router.push({
+    name: 'autonomia_insurance_connections',
+    query: { aba: 'conexao', acao: 'senha' },
+  });
 const {
   plano,
   carregar,
@@ -35,6 +47,7 @@ const {
   pausadoPeloPlano,
   paradoPeloPlano,
   diasGuardados,
+  voltou,
   fonte,
 } = usePlanoDaCotacao();
 const { agente, nome, estado } = useAgenteDaCotacao();
@@ -80,8 +93,12 @@ watch(
     :plano="plano"
     :nome="nome"
     :fonte="fonte"
+    :com-passos="lugar === 'topo'"
+    :senha-abaixo="senhaAbaixo"
+    :na-conexao="naConexao"
     na-cotacao
     @atualizado="atualizar"
+    @senha="irParaSenha"
   />
   <template v-if="naFaixa && !paradoPeloPlano">
     <div
@@ -106,6 +123,7 @@ watch(
       :plano="plano"
       :nome="nome"
       :fonte="fonte"
+      :voltou-no-topo="voltou"
       na-cotacao
       @atualizado="atualizar"
     />

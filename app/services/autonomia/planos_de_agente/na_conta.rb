@@ -30,9 +30,17 @@ class Autonomia::PlanosDeAgente::NaConta
       estado&.parada unless estado&.situacao == Gratis::PAUSADO
     end
 
-    # O primeiro dia cobrado do ciclo que vale (desfazer uma parada não muda o "pagando desde").
+    # O primeiro dia cobrado do ciclo que vale (desfazer uma parada não muda o "pagando desde"). Na Cotação, o dia em
+    # que o agente voltou a cotar, se a senha do Aggilizador estava recusada (#3807).
     def pagando_desde
-      Autonomia::AceiteDeAgente.origem_do_ciclo(historico.reverse)&.cobra_desde
+      origem = Autonomia::AceiteDeAgente.origem_do_ciclo(historico.reverse)
+      origem && Gratis.cobra_desde_do(origem.account, agente, origem)
+    end
+
+    # #3807: o OK foi dado e a cobrança espera a senha do Aggilizador voltar (ainda sem data).
+    def espera_conexao?
+      aceite = estado&.aceite
+      aceite.present? && aceite.account.present? && Gratis.cobra_desde_do(aceite.account, agente, aceite).nil?
     end
   end
 

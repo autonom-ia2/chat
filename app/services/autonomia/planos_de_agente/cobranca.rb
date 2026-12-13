@@ -88,8 +88,7 @@ class Autonomia::PlanosDeAgente::Cobranca
       janela = janela_de_parar(atual) || raise(Invalida, atual.situacao == Gratis::LIBERADO ? 'liberado' : 'nada_a_parar')
       raise Invalida, 'aviso_mudou' unless versao.to_s == janela['versao']
 
-      de_onde = atual.situacao == Gratis::GRATIS ? 'dias_gratis' : 'pagando'
-      gravar(Autonomia::AceiteDeAgente::PAROU, janela, de_onde, atende_ate: atende_ate(atual))
+      gravar(Autonomia::AceiteDeAgente::PAROU, janela, atual.situacao == Gratis::GRATIS ? 'dias_gratis' : 'pagando', atende_ate: atende_ate(atual))
     end
     estado(administrador: true)
   end
@@ -140,15 +139,23 @@ class Autonomia::PlanosDeAgente::Cobranca
 
   # Até quando atende depois de parar. Nos dias grátis: o último dia grátis. Pagando: o fim do mês pago, contado em
   # meses cheios a partir do primeiro dia cobrado pelo aceite vigente (que pode ainda não ter chegado, quando ele
-  # voltou atrás de uma parada: aí o mês pago é o que já corria).
+  # voltou atrás de uma parada: aí o mês pago é o que já corria). Na Cotação, o primeiro dia cobrado de fato (#3807):
+  # esperando o agente voltar a cotar, nada novo foi cobrado e ele atende até hoje; o mês já pago de um aceite que
+  # desfez a parada (o começo gravado é o próximo ciclo) continua até o fim.
   def atende_ate(atual)
     return atual.ultimo_dia_gratis if atual.situacao == Gratis::GRATIS
 
-    ancora = atual.aceite.cobra_desde
+    ancora = Gratis.cobra_desde_do(@account, @chave, atual.aceite)
+    return [atual.hoje, atual.aceite.cobra_desde - 1].max if ancora.nil?
     return ancora - 1 if ancora > atual.hoje
 
-    meses = ((atual.hoje.year * 12) + atual.hoje.month) - ((ancora.year * 12) + ancora.month)
-    meses -= 1 while (ancora >> meses) > atual.hoje
+    fim_do_ciclo(ancora, atual.hoje)
+  end
+
+  # O último dia do mês de cobrança, contado a partir de `ancora`, que contém `hoje`.
+  def fim_do_ciclo(ancora, hoje)
+    meses = ((hoje.year * 12) + hoje.month) - ((ancora.year * 12) + ancora.month)
+    meses -= 1 while (ancora >> meses) > hoje
     (ancora >> (meses + 1)) - 1
   end
 
@@ -181,30 +188,51 @@ class Autonomia::PlanosDeAgente::Cobranca
 
     cobra = cobra_desde(atual)
     quando = chave_do_quando(atual)
+    espera = { 'sem_conexao_gratis' => '_espera_gratis' }.fetch(quando, quando.start_with?('sem_conexao') ? '_espera' : '')
     valores = { nome: @agent.name, preco: preco_formatado, cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
                 fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
-                        'itens' => [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores),
-                                    item('aceitar.parar', **valores)],
-                        'botao' => t('aceitar.botao') },
-           ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) }, atual)
+                        'itens' => itens_de_aceitar(quando, espera, valores), 'botao' => t('aceitar.botao') },
+           ->(agora) { t("aceitar.registro#{espera}", **valores, **registro_de(agora)) }, atual)
   end
 
+  # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente
+  # voltar a cotar, nunca antes do dia que ela valeria. O texto gravado no aceite é este.
   def chave_do_quando(atual)
-    return 'dias_gratis' if atual.situacao == Gratis::GRATIS
+    gratis = atual.situacao == Gratis::GRATIS
+    return (atual.pausado? ? 'sem_conexao_pausa' : "sem_conexao#{'_gratis' if gratis}") if espera_conexao?(cobra_desde(atual))
+    return 'dias_gratis' if gratis
 
     atual.pausado? ? 'pausa' : 'desfazer'
+  end
+
+  # Esperando o agente voltar a cotar: a condição vem primeiro, e parar antes da volta não fala em mês pago.
+  def itens_de_aceitar(quando, espera, valores)
+    itens = [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores)]
+    (espera.empty? ? itens : itens.reverse) << item("aceitar.parar#{'_espera' unless espera.empty?}", **valores)
+  end
+
+  def espera_conexao?(cobra)
+    @chave == Gratis::COTACAO && Autonomia::Insurance::SenhaRecusada.cobra_desde(@account, cobra, fuso: Gratis.fuso_da_conta(@account)).nil?
   end
 
   def janela_de_parar(atual)
     return unless pode_parar?(atual)
 
     gratis = atual.situacao == Gratis::GRATIS
-    valores = { nome: @agent.name, atende_ate: data(atende_ate(atual)) }
+    ate = atende_ate(atual)
+    valores = { nome: @agent.name, atende_ate: data(ate) }
     janela('parar', { 'titulo' => t(gratis ? 'parar.titulo_gratis' : 'parar.titulo', **valores), 'subtitulo' => nil,
-                      'itens' => [item(gratis ? 'parar.ate_gratis' : 'parar.ate_pago', **valores), item('parar.depois', **valores)],
+                      'itens' => [item(chave_do_ate(atual, gratis, ate), **valores), item('parar.depois', **valores)],
                       'botao' => t(gratis ? 'parar.botao_gratis' : 'parar.botao', **valores) },
            ->(agora) { t('parar.registro', **registro_de(agora)) }, atual)
+  end
+
+  # #3807: parar enquanto espera o agente voltar a cotar não fala em mês pago: nada foi cobrado desde a espera.
+  def chave_do_ate(atual, gratis, ate)
+    return 'parar.ate_gratis' if gratis
+
+    ate <= atual.hoje && Gratis.cobra_desde_do(@account, @chave, atual.aceite).nil? ? 'parar.ate_espera' : 'parar.ate_pago'
   end
 
   # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir e a última linha do
@@ -247,7 +275,7 @@ class Autonomia::PlanosDeAgente::Cobranca
     ActiveSupport::NumberHelper.number_to_currency(
       BigDecimal(centavos) / 100, unit: preco.moeda == 'BRL' ? 'R$' : preco.moeda, precision: 2,
                                   separator: portugues ? ',' : '.', delimiter: portugues ? '.' : ',',
-                                  format: portugues ? '%u %n' : '%u%n'
+                                  format: portugues ? "%u\u00A0%n" : '%u%n'
     )
   end
 

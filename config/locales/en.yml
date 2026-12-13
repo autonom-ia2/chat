@@ -1222,6 +1222,8 @@ en:
         subtitulo: 'By tapping OK, you authorize the charge below.'
         botao: 'OK, I want to continue'
         registro: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month, on the %{conta} account.'
+        registro_espera: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month from the day %{nome} quotes again, on the %{conta} account.'
+        registro_espera_gratis: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month after %{fim_gratis}, from the day %{nome} quotes again, on the %{conta} account.'
         preco:
           titulo: '%{preco} per month'
           texto: 'It comes on the same invoice you already pay to Hub2You.'
@@ -1235,9 +1237,21 @@ en:
           desfazer:
             titulo: 'You pay from %{cobra}'
             texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
+          sem_conexao_gratis:
+            titulo: 'You only pay when %{nome} quotes again'
+            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. The free days continue until %{fim_gratis}."
+          sem_conexao:
+            titulo: 'You only pay when %{nome} quotes again'
+            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. Until %{nome} quotes again, nothing is charged, and never before %{cobra}."
+          sem_conexao_pausa:
+            titulo: 'You only pay when %{nome} quotes again'
+            texto: '%{nome} is back now. Quoting only after the Aggilizador accepts the new password. Until then, nothing is charged.'
         parar:
           titulo: 'Stop whenever you want'
           texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
+        parar_espera:
+          titulo: 'Stop whenever you want'
+          texto: 'On this same page, in "Stop the charge". There is no fee.'
       parar:
         titulo: 'Stop the charge for %{nome}?'
         titulo_gratis: 'Stop %{nome} at the end of the free days?'
@@ -1250,6 +1264,9 @@ en:
         ate_pago:
           titulo: '%{nome} answers until %{atende_ate}'
           texto: "It's the end of the month you already paid. There is no fee."
+        ate_espera:
+          titulo: '%{nome} answers until the end of today'
+          texto: 'Nothing was charged and nothing will be, even if the new password works today. There is no fee.'
         depois:
           titulo: 'Then it pauses'
           texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'
@@ -2138,6 +2155,7 @@ en:
         sem_cobranca: 'No charge this month'
         parada: 'Billing stopped, last month already paid'
         gratis_com_aceite: 'Start paying in %{mes}'
+        aguardando_conexao: 'Waiting for the agent to quote again'
         bloqueada: 'Quote Agent blocked by the platform'
       contas:
         one: '1 account'
@@ -2153,6 +2171,7 @@ en:
         situacao: 'Status'
       desde: 'billed since %{dia}'
       comeca_em: 'starts billing on %{dia}'
+      comeca_na_volta: 'starts billing when the agent quotes again'
       no_dia: 'on %{dia}'
       nada: 'Nothing'
       por_mes: '%{preco} per month'
@@ -2164,10 +2183,11 @@ en:
         pagando: 'Paying'
         parada: 'Billing stopped'
         gratis_com_aceite: 'In free days with acceptance'
+        aguardando_conexao: 'Waiting for the agent to quote again'
         bloqueada: 'Quote Agent blocked'
       atende_ate: 'Works until %{dia}, then pauses'
       atendeu_ate: 'Worked until %{dia} and paused'
-      ajuda: 'To bill this month: the full price, on the day of the month the account started paying. Billing stopped: the last paid month lasts until the day shown and there is no new month. In free days with acceptance: starts paying next month. Dates in Brasília time.'
+      ajuda: 'To bill this month: the full price, on the day of the month the account started paying. Billing stopped: the last paid month lasts until the day shown and there is no new month. In free days with acceptance: starts paying next month. Waiting for the agent to quote again: the Aggilizador password was rejected, and billing starts on the day the agent quotes again. Dates in Brasília time.'
       csv:
         conta: 'Account'
         id_da_conta: 'Account ID'
@@ -2198,6 +2218,7 @@ en:
         guardados: 'Free days saved'
         pagando_desde: 'Paying since %{dia}'
         gratis_com_aceite: 'In free days, bills from %{dia}'
+        espera_conexao: 'Waiting for the agent to quote again'
         gratis:
           one: 'In free days, 1 day left'
           other: 'In free days, %{count} days left'
@@ -2235,6 +2256,7 @@ en:
         pagando: 'Pays %{preco} per month, always on day %{dia_do_mes}. Accepted by %{quem} on %{data}.'
         pagando_fim_do_mes: 'Pays %{preco} per month, on day %{dia_do_mes} or the last day of shorter months. Accepted by %{quem} on %{data}.'
         gratis_com_aceite: '%{quem} accepted billing: pays %{preco} per month from %{dia}.'
+        espera_conexao: '%{quem} said OK on %{data} with the Aggilizador password rejected: billing of %{preco} per month starts on the day the agent quotes again.'
         gratis: 'In free days until %{dia}. After that, it only continues if the account administrator accepts billing.'
         liberado: 'Pays nothing since %{dia} and never pauses.'
         liberado_pela_marca: 'Pays nothing and never pauses: it is checked in the account edit.'
@@ -2290,6 +2312,7 @@ en:
         pausa_parada: 'The agent pauses now: billing was stopped and it worked until %{dia}. It comes back when the account administrator accepts again.'
         parada: 'Billing stays stopped: the agent works until %{dia} and then pauses. It only comes back if the account administrator accepts again.'
         pagando: 'The account pays %{preco} per month again, under the acceptance it already had.'
+        espera_conexao: 'The account pays nothing until the agent quotes again: the Aggilizador password is rejected. From that day on, it pays under the acceptance it already had.'
         gratis_com_aceite: 'The account goes back to free days and has already accepted billing: it starts paying on %{dia}.'
         gratis:
           one: 'The account goes back to free days: 1 day left (until %{dia}). After that, it only continues if the account administrator accepts.'

@@ -60,6 +60,8 @@ class Autonomia::Insurance::Connections::Sync
   def sincronizar
     return mark!(status: 'not_configured') unless @connection.credentials_present?
 
+    # #3807: a senha recusada de antes do histórico da cobrança vira período antes que esta sincronização a apague.
+    ::Autonomia::Insurance::SenhaRecusada.registrar_antiga!(@connection)
     marcar_inicio!
     # `with_fresh_session` e não `resolve!`: `session_live?` só conhece o PRAZO QUE NÓS GRAVAMOS, e
     # prazo gravado não é prova — a sessão pode ter acabado antes dele, e só descobrimos isso quando
@@ -151,6 +153,8 @@ class Autonomia::Insurance::Connections::Sync
         last_error: ok ? nil : sanitize(payload['reason'].presence || "status #{status}"),
         metadata: metadata_do_status(payload, status, ok)
       )
+      # Com a varredura a seguir, o `ready` ainda não é a volta a cotar: quem fecha a espera da cobrança é o `scan!`.
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection) unless ok && @scan_capabilities
     end
   end
 
@@ -214,6 +218,7 @@ class Autonomia::Insurance::Connections::Sync
         last_capability_scan_at: Time.current,
         metadata: com_acompanhamento(com_schemas(@connection.metadata.to_h, schemas), 'ready', nil)
       )
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
     end
   end
 
@@ -269,6 +274,7 @@ class Autonomia::Insurance::Connections::Sync
       metadata = metadata.merge('last_failure' => failure_gravavel(failure)) unless failure == :manter
       contada = failure == :manter || !recusa_nova ? nil : failure
       @connection.update!(atributos.merge(metadata: com_acompanhamento(metadata, status, contada)))
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
     end
     @connection
   end

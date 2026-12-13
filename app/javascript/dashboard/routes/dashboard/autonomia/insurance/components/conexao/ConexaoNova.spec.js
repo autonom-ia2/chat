@@ -1033,6 +1033,49 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     vi.useRealTimers();
   });
 
+  it('#3807: em pausa pelo plano, o cartão toma o topo e o campo da senha nova fica logo abaixo dele', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: recusada({ fora_desde: '2026-12-11T12:00:00Z' }) },
+    });
+    const ComPausa = defineComponent({
+      setup: () => () =>
+        h('div', [
+          h(TopoDaConexao, null, {
+            plano: ({ senhaAbaixo, naConexao }) =>
+              h('div', {
+                'data-cartao-da-pausa': '',
+                'data-senha-abaixo': String(senhaAbaixo),
+                'data-na-conexao': String(naConexao),
+              }),
+          }),
+          h(CorpoDaConexao),
+        ]),
+    });
+    wrapper = mount(ComPausa, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-cartao-da-pausa]').exists()).toBe(true);
+    // O cartão sabe que o campo está logo abaixo: o passo 2 aponta para ele, sem o botão que traria até aqui.
+    expect(
+      wrapper.get('[data-cartao-da-pausa]').attributes('data-senha-abaixo')
+    ).toBe('true');
+    expect(
+      wrapper.get('[data-cartao-da-pausa]').attributes('data-na-conexao')
+    ).toBe('true');
+    expect(
+      wrapper
+        .get('[data-senha-na-pausa]')
+        .find('[data-form-senha-nova]')
+        .exists()
+    ).toBe(true);
+  });
+
   it('parou de aceitar: o topo diz que o agente parou, desde quando, e leva à senha nova; a lista fica parada', async () => {
     api.getConnection.mockResolvedValue({
       data: { payload: recusada({ fora_desde: '2026-12-11T12:00:00Z' }) },

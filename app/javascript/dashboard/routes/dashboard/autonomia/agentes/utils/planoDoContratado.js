@@ -109,11 +109,16 @@ export const nomesEmLista = (nomes, locale) =>
 // Qual faixa: o que a pessoa lê e o que pode fazer. `acao`: 'aceitar' (o "OK, quero continuar", ou o "Continuar com
 // {nome}" depois de parar), 'parar' ou null.
 // `voltou`: a pessoa acabou de tocar em OK na pausa, e a página mostra uma vez que o agente voltou a atender.
+// `espera` (#3807, só na Cotação): o OK foi dado, os dias grátis acabaram e o Aggilizador não aceita a senha da
+// corretora. Nada é cobrado até o agente voltar a cotar: uma linha discreta, como a de quem paga, com "Parar a
+// cobrança". O passo da senha é o do topo da página, que já mostra o problema da conexão.
 const tipoDaFaixa = (plano, voltou) => {
   if (plano.situacao === SITUACAO.PAUSADO) return 'pausado';
   if (voltou && plano.aceite) return 'voltou';
   if (plano.parada) return 'parou';
-  if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
+  if (plano.situacao === SITUACAO.PAGANDO) {
+    return plano.aceite?.espera_conexao ? 'espera' : 'pagando';
+  }
   if (plano.aceite) return 'aceito';
   if (plano.dias_restantes === 0) return 'ultimo_dia';
   // #3719: o plano acabou de sair do preço 0. A faixa diz por que a cobrança começou ("Bia agora tem preço").
@@ -129,6 +134,7 @@ const COR = {
   parou: 'amber',
   pausado: 'amber',
   pagando: 'slate',
+  espera: 'slate',
 };
 
 const ICONE = {
@@ -140,6 +146,7 @@ const ICONE = {
   parou: 'i-lucide-circle-pause',
   pausado: 'i-lucide-circle-pause',
   pagando: ICONE_PRECO,
+  espera: ICONE_PRECO,
 };
 
 const ACAO = {
@@ -151,6 +158,7 @@ const ACAO = {
   parou: 'aceitar',
   pausado: 'aceitar',
   pagando: 'parar',
+  espera: 'parar',
 };
 
 const titulos = (t, tipo, valores, plano) =>
@@ -173,14 +181,25 @@ const titulos = (t, tipo, valores, plano) =>
       valores
     ),
     pagando: '',
+    espera: '',
   })[tipo];
 
 // Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
 // #3719: a faixa `saiu` diz o motivo só no título; o texto é o mesmo dos dias grátis.
 const textos = (t, situacao, valores, plano, admin) => {
   const tipo = situacao === 'saiu' ? 'gratis' : situacao;
+  // #3807: com a senha do Aggilizador recusada, o preço dos dias grátis vem com a condição (só cobra quando voltar a cotar).
+  const espera =
+    plano.senha_recusada && ['gratis', 'ultimo_dia'].includes(tipo)
+      ? '_ESPERA'
+      : '';
   if (!admin && ACAO[tipo] === 'aceitar') {
-    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE${espera}`, valores);
+  }
+  if (espera) return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_ESPERA`, valores);
+  // #3807: com o OK e a senha do Aggilizador recusada, não há data de cobrança para mostrar.
+  if (plano.aceite?.espera_conexao && ['aceito', 'voltou'].includes(tipo)) {
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_ESPERA`, valores);
   }
   if (tipo === 'parou') {
     const gratis = plano.situacao === SITUACAO.GRATIS;
@@ -200,26 +219,59 @@ const recadoDe = (t, tipo, valores, plano) => {
     saiu: 'RECADO_SAIU',
     ultimo_dia: plano.saiu_do_zero ? 'RECADO_SAIU' : 'RECADO_ULTIMO',
     parou: 'RECADO_PAROU',
-    pausado: 'RECADO_PAUSADO',
+    pausado: plano.senha_recusada ? 'RECADO_PAUSADO_ESPERA' : 'RECADO_PAUSADO',
   }[tipo];
   return t(`${FAIXA}.${chave}`, valores, plano.dias_restantes ?? 0);
 };
 
-// O cartão da pausa no topo da Cotação (#3719 PR 3c).
-const cartaoDaPausa = (t, valores, plano, admin) => ({
-  titulo: t(
-    plano.parada
-      ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
-      : `${FAIXA}.COTACAO_PAUSADO_GRATIS`
-  ),
-  texto: t(
-    admin
-      ? `${FAIXA}.COTACAO_PAUSADO_TEXTO`
-      : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE`,
-    valores
-  ),
-  preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO`, valores),
-});
+// O cartão da pausa no topo da Cotação (#3719 PR 3c). `senha_recusada` (#3807): o OK não cobra até o agente voltar a
+// cotar, e o cartão diz isso antes do toque, junto do preço. Para quem administra, os dois passos ficam juntos no
+// cartão, numerados: o OK (volta a atender) e a senha nova (volta a cotar), cada um com o seu botão.
+// Na aba Conexão (`naConexao`), o passo 2 fica sem o botão que traria a pessoa para onde ela já está; com o campo da
+// senha logo abaixo do cartão (`senhaAbaixo`), o texto aponta para ele.
+const cartaoDaPausa = (
+  t,
+  valores,
+  plano,
+  admin,
+  { comPassos, senhaAbaixo, naConexao }
+) => {
+  const espera = plano.senha_recusada ? '_ESPERA' : '';
+  const passos = comPassos && admin && plano.senha_recusada;
+  const semBotao = naConexao || senhaAbaixo;
+  return {
+    passos: passos
+      ? {
+          ok: t(`${FAIXA}.COTACAO_PASSO_OK`, valores),
+          senha: t(
+            `${FAIXA}.COTACAO_PASSO_SENHA${senhaAbaixo ? '_ABAIXO' : ''}`,
+            valores
+          ),
+          botaoSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_BOTAO_SENHA`),
+          notaSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_NOTA_SENHA`),
+        }
+      : null,
+    titulo: t(
+      plano.parada
+        ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
+        : `${FAIXA}.COTACAO_PAUSADO_GRATIS`
+    ),
+    texto: t(
+      admin
+        ? `${FAIXA}.COTACAO_PAUSADO_TEXTO${passos ? '_PASSOS' : espera}`
+        : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE${espera}`,
+      valores
+    ),
+    preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO${espera}`, valores),
+  };
+};
+
+// #3807: o último dia grátis com a senha do Aggilizador recusada. Sem o OK, o agente pausa à meia-noite mesmo com a
+// senha nova: o OK é o único botão cheio da página, e o passo da senha (o destaque do topo) fica em contorno.
+export const okAntesDaSenha = plano =>
+  Boolean(plano?.senha_recusada) &&
+  mostraFaixa(plano) &&
+  tipoDaFaixa(plano, false) === 'ultimo_dia';
 
 // A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
@@ -235,6 +287,12 @@ export const faixaDoPlano = (
     quemResolve = [],
     voltou = false,
     naCotacao = false,
+    // #3807: o cartão da pausa com os dois passos numerados (a tela nova da Cotação, que tem o campo da senha).
+    comPassos = false,
+    // #3807: o cartão da pausa está na aba Conexão, com o campo da senha nova logo abaixo.
+    senhaAbaixo = false,
+    // #3807: o cartão da pausa está na aba Conexão (o passo 2 sem botão).
+    naConexao = false,
   } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
@@ -281,10 +339,21 @@ export const faixaDoPlano = (
             valores
           )
         : textos(t, tipo, valores, plano, admin),
-    ...(cartao && cartaoDaPausa(t, valores, plano, admin)),
+    ...(cartao &&
+      cartaoDaPausa(t, valores, plano, admin, {
+        comPassos,
+        senhaAbaixo,
+        naConexao,
+      })),
     acao: admin ? acao : null,
     rotuloAcao: admin ? rotuloAcao : '',
-    discreta: tipo === 'pagando',
+    // #3807: com a senha recusada, o OK cede o destaque ao passo da senha, menos no último dia grátis: sem o OK, o
+    // agente pausa à meia-noite mesmo com a senha nova.
+    okEmContorno: Boolean(plano.senha_recusada) && tipo !== 'ultimo_dia',
+    // #3807: esperando voltar a cotar, nada é cobrado: "Parar a cobrança" é um link discreto, não um botão do mesmo
+    // peso do OK (a linha discreta da espera já faz assim).
+    pararDiscreto: acao === 'parar' && Boolean(plano.aceite?.espera_conexao),
+    discreta: ['pagando', 'espera'].includes(tipo),
     pedido:
       !admin && acao === 'aceitar'
         ? t(

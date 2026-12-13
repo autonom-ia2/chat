@@ -18,10 +18,19 @@ const props = defineProps({
   fonte: { type: Object, default: null },
   // A página é a Cotação: o recado para quem administra manda para ela.
   naCotacao: { type: Boolean, default: false },
+  // O OK foi tocado no cartão da pausa do topo (a Cotação), que já sumiu: esta faixa diz que o agente voltou.
+  voltouNoTopo: { type: Boolean, default: false },
+  // Os dois passos no cartão da pausa (#3807): a Cotação da tela nova.
+  comPassos: { type: Boolean, default: false },
+  // O campo da senha está logo abaixo do cartão (#3807): a aba Conexão.
+  senhaAbaixo: { type: Boolean, default: false },
+  // O cartão está na aba Conexão (#3807): o passo 2 fica sem o botão que leva até ela.
+  naConexao: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
-const emit = defineEmits(['atualizado']);
+// `senha` (#3807): o passo "Digitar a senha nova" do cartão da pausa da Cotação; quem usa a página leva à Conexão.
+const emit = defineEmits(['atualizado', 'senha']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
@@ -66,9 +75,13 @@ onMounted(async () => {
     :nome="nome"
     :admin="isAdmin"
     :quem-resolve="quemResolve"
-    :voltou="voltou"
+    :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"
+    :com-passos="comPassos"
+    :senha-abaixo="senhaAbaixo"
+    :na-conexao="naConexao"
     @acao="tipo => janela?.abrir(tipo)"
+    @senha="emit('senha')"
   />
   <JanelaDaCobranca
     v-if="isAdmin && mostraFaixa(atual)"
