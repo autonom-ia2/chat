@@ -243,16 +243,17 @@ useFocoDasSetas({
 });
 
 // #3719 PR 4: ao abrir a gaveta do celular, o item Cotação fica à vista. Âmbar (último dia grátis, em pausa) pede
-// ação: sempre. Verde (dias grátis) só avisa: uma vez por texto neste aparelho, para não tirar Conversas e Contatos
+// ação: sempre. Verde (dias grátis) só avisa: uma vez por situação neste aparelho (a oferta, cada dia da contagem), para não tirar Conversas e Contatos
 // da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
 const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
 // Rola depois que a gaveta para de deslizar (`transitionend` do `transform` dela) e procura o item na hora: no meio
 // do deslize, ou com um item guardado antes de o menu se redesenhar, não rolava nada no celular.
 const RESERVA_DO_DESLIZE = 600;
-const situacaoDaCotacao = computed(
-  () =>
-    pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)?.texto
-);
+// A situação, não o texto da pílula: no primeiro instante o painel ainda está no idioma padrão ("4 free days").
+const situacaoDaCotacao = computed(() => {
+  const menu = currentAccount.value?.autonomia_insurance_menu;
+  return menu?.pilula ? `${menu.pilula}:${menu.dias ?? ''}` : null;
+});
 let rolouNestaAbertura = false;
 let gavetaParada = false;
 let pararDeEsperar = () => {};
@@ -262,11 +263,11 @@ const rolarAteACotacao = () => {
   const item = pilula?.closest('li');
   if (!item || rolouNestaAbertura) return;
   rolouNestaAbertura = true;
-  // Guarda o texto, não "já vi": a oferta ("7 dias grátis") e cada dia da contagem rolam uma vez cada.
+  // Guarda a situação, não "já vi": a oferta e cada dia da contagem rolam uma vez cada.
   const verde = pilula.dataset.tom !== 'ambar';
-  const texto = pilula.textContent.trim();
-  if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
-  if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
+  const situacao = situacaoDaCotacao.value;
+  if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === situacao) return;
+  if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, situacao);
   // Rola só a lista: `scrollIntoView` podia mexer na página de trás.
   const c = caixa.getBoundingClientRect();
   const r = item.getBoundingClientRect();

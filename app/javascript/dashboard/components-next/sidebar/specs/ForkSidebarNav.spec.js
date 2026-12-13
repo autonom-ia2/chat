@@ -533,10 +533,9 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       expect(await abrir(menu)).toBe(420);
     });
 
-    it('verde: uma vez por texto neste aparelho (a oferta não esconde os dias grátis)', async () => {
-      // O `t` do teste devolve a chave: a oferta sem dias ("Novo") e os dias grátis têm textos diferentes.
+    it('verde: uma vez por situação neste aparelho (a oferta não esconde os dias grátis)', async () => {
       cotacao.conta = {
-        autonomia_insurance_menu: { pilula: 'oferta', dias: 0 },
+        autonomia_insurance_menu: { pilula: 'oferta', dias: 7 },
       };
       const oferta = montar({ itens: [COTACAO] });
       expect(await abrir(oferta)).toBe(420);
