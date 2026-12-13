@@ -63,7 +63,13 @@ Heartbeat tem validade limitada; um registro ainda presente não garante que o h
 
 ## Ativação por conta e rollback
 
-No SuperAdmin → Accounts → editar, controle `instagram_assisted_onboarding`: EE usa lista de features existente; OSS usa checkbox específico. OFF segue OAuth direto sem tester; ON exige preparação assistida pronta. Gate global desligado ou allowlist restritiva tornam ON indisponível, sem fallback.
+> **Aposentada em 13/12/2026 (#3860).** As permissões do Instagram têm acesso avançado, e qualquer perfil profissional
+> conecta pelo login direto. A chave saiu do Super Admin (EE e OSS), está `deprecated: true` e `enabled: false` no
+> `features.yml`, e o desligamento nas contas e no padrão de conta nova é feito por SQL, com o OK do Rodrigo. O resto da
+> conexão assistida (tela, `Instagram::Testers::*`, `Instagram::Automation::*`, rollout, runtime da VPS) sai num PR
+> seguinte. O que está abaixo é histórico até lá; não religar a chave nem rodar o rollout.
+
+Até o #3860, no SuperAdmin → Accounts → editar havia o controle `instagram_assisted_onboarding` (EE na lista de features, OSS com checkbox próprio). OFF segue OAuth direto sem tester; ON exige preparação assistida pronta. Gate global desligado ou allowlist restritiva tornam ON indisponível, sem fallback.
 
 Novas contas recebem default ON após sync normal de `ConfigLoader`; valor OFF já cadastrado é preservado. Existentes exigem dry-run da tarefa `instagram:rollout_assisted_onboarding`, revisão das contagens e aprovação antes de aplicar. `DRY_RUN` padrão é `true`; aplicação exige `false` e confirmação exata `INSTAGRAM_ROLLOUT_CONFIRM=instagram_assisted_onboarding`. Esses parâmetros documentam o contrato, não são autorização nem comandos para executar em produção.
 

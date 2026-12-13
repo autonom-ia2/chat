@@ -42,7 +42,7 @@ De onde vem o estado de uma conta nova (`before_create`):
 | Flag | Origem |
 |---|---|
 | `relationships_attributes`, `relationships_company_media`, `relationships_navigation` | #760 (Relacionamentos) |
-| `instagram_assisted_onboarding` | Instagram assistido (#995) |
+| `instagram_assisted_onboarding` | Instagram assistido (#995). Aposentada em 13/12/2026 (#3860): fora do Super Admin, desligada para conta nova; o desligamento nas contas é por SQL |
 | `meta_ads_hub` | Anúncios da Meta (#1100) |
 | `email_template_import` | Importar modelo de e-mail (#1099) |
 | `crm_booking_v2` | Agendamento WhatsApp-first (#1187): página de agendamento sem Google/Microsoft, link por cliente, avisos no WhatsApp, Resultados, IA marcando horário e "+ Novo › Reunião" pela agenda (#1265). Também exige `CRM_CALENDAR_MEETINGS_ENABLED=true` na stack (ligado nas duas). Desligada = página e gaveta antigas, sem deploy |
@@ -125,7 +125,7 @@ Cada linha precisa de uma decisão do Rodrigo: liberar para todas, manter em pil
 
 | Flag | Stack | Contas | Decisão | Até |
 |---|---|---|---|---|
-| `instagram_assisted_onboarding` | as duas | hub2you 16, 18; autonomia 1, 23 | pendente | |
+| `instagram_assisted_onboarding` | as duas | hub2you 16, 18; autonomia 1, 23 | aposentada (#3860): desligar em todas | |
 | `email_template_import` | autonomia | nenhuma | pendente | |
 | `crm_booking_v2` (dona: sessão Agendamento CRM, #1187) | as duas | hub2you 1 (desde 11/10/2026) e 16 (desde 10/10/2026); autonomia 1 (desde 11/10/2026) | piloto: Hub2You 1 e 16 + Autonom.ia 1. **Condição para ligar em contas novas: #1303 no ar** (teto global no desenho da prévia do link, conferência do tipo real das logos, inclusive a de fundo escuro, e da foto; identidade salva validada). Consentimento decidido pelo Rodrigo em 11/10 (#1271): marcação pela equipe = o cliente combinou o horário com a atendente; "Avisar o cliente" vem ligado com a frase de orientação, o aviso diz quem marcou e o motivo fica registrado na reunião (`metadata.notice_basis`). Aviso por WAHA só em conta com o app da WAHA instalado (definições `waha_whatsapp_*` presentes); o teste real do #1275 é na conta 16 (HUBBER COMUNIDADE); o fallback por telefone na resposta não tem prova com envio real. Falta o teste do Rodrigo pelo playbook para decidir a liberação nas demais contas | |
 | `autonomia_agente_ia_por_caixa` (dona: sessão Agentes IA, #1648) | hub2you | 1, 16 e 18 (nasce ligada no piloto; ligar pela Orquestração, por psql, com OK do Rodrigo) | piloto | |

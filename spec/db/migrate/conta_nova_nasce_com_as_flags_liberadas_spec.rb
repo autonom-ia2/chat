@@ -135,6 +135,7 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
 
   it 'down volta as 14 para desligado, preserva os outros e não desliga conta nenhuma', :aggregate_failures do
     antes = outros(padroes)
+    instagram_antes = padrao_de('instagram_assisted_onboarding')
     described_class.new.up
     conta = create(:account)
 
@@ -142,7 +143,7 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
 
     expect(features.map { |feature| padrao_de(feature) }).to all(be(false))
     expect(outros(padroes)).to eq(antes)
-    expect(padrao_de('instagram_assisted_onboarding')).to be(true)
+    expect(padrao_de('instagram_assisted_onboarding')).to eq(instagram_antes)
     expect(features.map { |feature| conta.reload.feature_enabled?(feature) }).to all(be(true))
   end
 end
