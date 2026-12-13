@@ -22,6 +22,8 @@ const props = defineProps({
   oficial: { type: Boolean, default: false },
   // #3793 PR 5: o e-mail, com o logo e o nome dele.
   email: { type: Boolean, default: false },
+  // #3793 PR 7: a caixa que já existe leva o logo dela (Gmail, Outlook), igual ao da tela do canal.
+  caixaDoLogo: { type: Object, default: null },
   // Um "voltar" próprio ({ para, rotulo }): nos outros jeitos do oficial, volta para a tela do Facebook.
   voltar: { type: Object, default: null },
 });
@@ -34,6 +36,7 @@ const LOGO_DO_CELULAR = { channel_type: 'Channel::Api', waha_provider: true };
 const LOGO_DO_OFICIAL = { channel_type: 'Channel::Whatsapp' };
 const LOGO_DO_EMAIL = { channel_type: 'Channel::Email' };
 const canalDoLogo = computed(() => {
+  if (props.caixaDoLogo) return props.caixaDoLogo;
   if (props.email) return LOGO_DO_EMAIL;
   return props.oficial ? LOGO_DO_OFICIAL : LOGO_DO_CELULAR;
 });

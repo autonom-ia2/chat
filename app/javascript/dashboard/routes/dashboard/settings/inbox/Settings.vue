@@ -1049,6 +1049,12 @@ export default {
         this.isAMicrosoftInbox
       );
     },
+    // #3793 PR 7: o e-mail com o cartão no topo não tem nada embaixo na Visão geral (quem só vê com permissão
+    // de pedir ganha o aviso dela ali).
+    visaoSoOTopo() {
+      if (!this.isAnEmailChannel || !this.avisoNoTopo) return false;
+      return !this.soPodeVer || Boolean(this.avisoNoTopo.semPermissao);
+    },
     // #3669 (A9): o e-mail comum não diz à tela se ainda recebe. Sem afirmar nada, a Visão geral dá o jeito de conferir (um
     // e-mail de teste) e o passo se ele não chegar. A falha de verdade vem do servidor (#3715).
     fraseNeutra() {
@@ -1905,6 +1911,7 @@ export default {
                   conexaoComProblema,
                   semFraseDeFuncionando,
                   fraseNeutra,
+                  soOTopo: visaoSoOTopo,
                 }
               : {}
           "

@@ -27,9 +27,10 @@ vi.mock('vue-i18n', () => ({
 }));
 
 const push = vi.fn();
+const rota = { params: { accountId: '1' }, query: {} };
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push }),
-  useRoute: () => ({ params: { accountId: '1' } }),
+  useRoute: () => rota,
 }));
 
 const alerta = vi.fn();
@@ -185,6 +186,18 @@ describe('CanaisDeAtendimentoPage', () => {
     );
     expect(conserto.find('[data-frase]').text()).toBe(
       'Estamos consertando a conexão. Você não precisa fazer nada.'
+    );
+  });
+
+  it('quem chega por um link de canal apagado lê que ele não existe mais', async () => {
+    estado.caixas = [OK];
+    const semAviso = await montar();
+    expect(semAviso.find('[data-canal-sumiu]').exists()).toBe(false);
+    rota.query = { aviso: 'canal-sumiu' };
+    const wrapper = await montar();
+    rota.query = {};
+    expect(wrapper.find('[data-canal-sumiu]').text()).toContain(
+      traduzir('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TITULO')
     );
   });
 

@@ -144,6 +144,9 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
       dia: new Intl.DateTimeFormat(idioma, {
         day: '2-digit',
         month: '2-digit',
+        ...(instavelDesde.getFullYear() === hoje.getFullYear()
+          ? {}
+          : { year: 'numeric' }),
       }).format(instavelDesde),
     };
     let desde = tx('INSTAVEL.DESDE_DIA', valoresDoDesde);
@@ -168,8 +171,9 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
       chaveDoLongo = pode
         ? 'INSTAVEL.LONGO_SERVIDOR'
         : 'INSTAVEL.LONGO_SERVIDOR_SEM_PERMISSAO';
+    // O selo deixa de dizer "Reconectando sozinho": o cartão agora pede algo.
     return {
-      estado: ESTADOS.EMAIL_INSTAVEL,
+      estado: ESTADOS.EMAIL_DEMORANDO,
       tom: 'ambar',
       icone: 'i-lucide-refresh-cw',
       titulo,
@@ -179,7 +183,7 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
       suporte: 'EMAIL_INSTAVEL',
       ...(daSenha
         ? {
-            rotulo: tx('SERVIDOR.BOTAO'),
+            rotulo: tx('INSTAVEL.BOTAO_SERVIDOR'),
             aba: 'configuration',
             campo: 'servidor',
           }

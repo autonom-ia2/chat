@@ -40,6 +40,8 @@ export const ESTADOS = {
   EMAIL_PARADO: 'email_parado',
   // Só no topo: a leitura do e-mail falha há 15 minutos de um jeito que volta sozinho (q1).
   EMAIL_INSTAVEL: 'email_instavel',
+  // Só no topo: a leitura falha há mais de 2 horas; esperar já não é o caminho, e o cartão traz o que fazer (q1).
+  EMAIL_DEMORANDO: 'email_demorando',
   // Só no topo: a chave da Microsoft da conta vence nos próximos 30 dias (q8).
   CHAVE_VENCE: 'chave_vence',
 };
@@ -93,6 +95,7 @@ export const SELOS = {
   [ESTADOS.PEDE_LOGIN]: { chave: 'PEDE_ENTRAR', ...VERMELHO },
   [ESTADOS.EMAIL_PARADO]: { chave: 'EMAIL_PARADO', ...VERMELHO },
   [ESTADOS.EMAIL_INSTAVEL]: { chave: 'RECONECTANDO', ...AMBAR },
+  [ESTADOS.EMAIL_DEMORANDO]: { chave: 'VER_SAUDE', ...AMBAR },
   [ESTADOS.CHAVE_VENCE]: { chave: 'CHAVE_VENCE', ...AMBAR },
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },

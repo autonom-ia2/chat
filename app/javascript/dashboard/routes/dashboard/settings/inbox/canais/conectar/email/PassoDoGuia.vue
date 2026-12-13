@@ -15,7 +15,8 @@ import AjudaDoEmail from './AjudaDoEmail.vue';
 
 const props = defineProps({
   // "Chave do Google", "Chave da Microsoft".
-  rotulo: { type: String, required: true },
+  // Onde a pessoa está ("Chave do Google"); sem ele, a linha não aparece (o topo da página já diz).
+  rotulo: { type: String, default: '' },
   n: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
   titulo: { type: String, required: true },
@@ -101,6 +102,7 @@ const contagem = computed(() =>
 
     <header class="flex flex-col gap-2">
       <p
+        v-if="rotulo"
         data-onde-estou
         class="flex items-center gap-2 m-0 text-sm font-semibold text-n-slate-11"
       >

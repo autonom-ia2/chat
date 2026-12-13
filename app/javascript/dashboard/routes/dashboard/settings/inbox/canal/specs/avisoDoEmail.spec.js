@@ -81,7 +81,11 @@ describe('avisoDoEmail', () => {
     });
     expect(
       aviso(senha({ email_motivo_da_queda: 'servidor_recusado' }))
-    ).toMatchObject({ campo: 'servidor', rotulo: 'Conferir o endereço' });
+    ).toMatchObject({
+      campo: 'servidor',
+      rotulo: 'Corrigir o servidor',
+      titulo: 'Os e-mails pararam',
+    });
   });
 
   it('diz o mesmo fato a quem só vê, sem botão, e marca para o cartão dizer a quem pedir', () => {
@@ -122,11 +126,15 @@ describe('avisoDoEmail', () => {
     const ha = minutos =>
       new Date(HOJE.getTime() - minutos * 60 * 1000).toISOString();
     const doGoogle = aviso(google({ email_instavel_desde: ha(130) }));
-    expect(doGoogle).toMatchObject({ suporte: 'EMAIL_INSTAVEL' });
+    // Passadas 2 horas, o selo deixa de dizer que reconecta sozinho: o cartão pede algo.
+    expect(doGoogle).toMatchObject({
+      estado: ESTADOS.EMAIL_DEMORANDO,
+      suporte: 'EMAIL_INSTAVEL',
+    });
     expect(doGoogle.rotulo).toBeUndefined();
     expect(aviso(senha({ email_instavel_desde: ha(130) }))).toMatchObject({
       suporte: 'EMAIL_INSTAVEL',
-      rotulo: 'Conferir o endereço',
+      rotulo: 'Conferir o servidor',
       aba: 'configuration',
       campo: 'servidor',
     });
@@ -135,6 +143,19 @@ describe('avisoDoEmail', () => {
     expect(
       aviso(google({ email_instavel_desde: ontem.toISOString() })).texto
     ).toMatch(/^Desde ontem, às /);
+    expect(
+      aviso(google({ email_instavel_desde: ha(3 * 24 * 60) })).texto
+    ).toMatch(/^Desde 10\/12, às /);
+    expect(
+      aviso(google({ email_instavel_desde: ha(20 * 24 * 60) })).texto
+    ).toMatch(/^Desde 23\/11, às /);
+    expect(
+      aviso(
+        google({
+          email_instavel_desde: new Date(2025, 11, 20, 9, 0).toISOString(),
+        })
+      ).texto
+    ).toMatch(/^Desde 20\/12\/2025, às /);
   });
 
   it('avisa a chave da Microsoft que vence nos próximos 30 dias (q8, q8v)', () => {

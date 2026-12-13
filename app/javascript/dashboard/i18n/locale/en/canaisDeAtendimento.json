@@ -1532,10 +1532,10 @@
             "BOTAO": "Enter the new password"
           },
           "SERVIDOR": {
-            "TITULO": "The server address does not work",
-            "TEXTO": "Emails for {email} stopped. Ask whoever handles your email, or our support, for the right address and enter it here: emails come back right away.",
-            "TEXTO_SEM_PERMISSAO": "Emails for {email} stopped: the server address needs to be fixed.",
-            "BOTAO": "Check the address"
+            "TITULO": "Emails stopped",
+            "TEXTO": "Emails for {email} stopped: the incoming or outgoing server saved here is not accepted. Ask whoever handles your email, or our support, for the right ones and enter them here. Emails come back right away.",
+            "TEXTO_SEM_PERMISSAO": "Emails for {email} stopped: the incoming or outgoing server saved here needs to be fixed.",
+            "BOTAO": "Fix the server"
           },
           "INSTAVEL": {
             "TITULO": "{OProvedor} is slow to respond",
@@ -1544,9 +1544,10 @@
             "DESDE_HOJE": "Since {hora}",
             "DESDE_ONTEM": "Since yesterday at {hora}",
             "DESDE_DIA": "Since {dia} at {hora}",
-            "LONGO": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: if the email opens normally {noSite}, ask support for help.",
-            "LONGO_SERVIDOR": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: it may be the server address. Check it or ask support for help.",
-            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: it may be the server address, which only whoever handles integrations can change."
+            "LONGO": "{desde}, we have kept trying on our own. Emails stay saved {noProvedor}, but new ones only arrive here once {oProvedor} is back. Meanwhile, check urgent ones directly {noSite}. If it opens normally there, ask support for help.",
+            "LONGO_SERVIDOR": "{desde}, we have kept trying on our own. Emails stay saved on the server, but new ones only arrive here once it is back. Since it is taking long, it may be the incoming server: check it or ask support for help.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, we have kept trying on our own. Emails stay saved on the server, but new ones only arrive here once it is back. Since it is taking long, it may be the incoming server, and it needs to be checked.",
+            "BOTAO_SERVIDOR": "Check the server"
           },
           "VENCE": {
             "TITULO": "The Microsoft key expires on {data}",
@@ -1701,6 +1702,10 @@
         "LISTA_NAO_CARREGA": "the channel list doesn't open, not even after tapping Load again",
         "TRAZER_CONVERSAS": "I couldn't bring the old WhatsApp conversations into the dashboard"
       }
+    },
+    "CANAL_SUMIU": {
+      "TITULO": "This channel no longer exists",
+      "TEXTO": "It may have been deleted. Here are your channels."
     }
   }
 }

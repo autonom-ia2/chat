@@ -749,55 +749,52 @@
       "PASSO_GOOGLE": "Crie uma chave nova e cole aqui",
       "TEXTO": "Ninguém precisa entrar de novo no e-mail: só a chave muda.",
       "GOOGLE": {
-        "A": "Abra o app no Google Cloud.",
-        "ABRIR": "Abrir o app no Google Cloud",
+        "A": "Abra o cadastro deste e-mail no Google Cloud.",
+        "ABRIR": "Abrir o cadastro no Google",
         "B": "Clique em Adicionar chave secreta (é assim que o Google chama a chave).",
         "C": "Copie a chave nova. Ela só aparece agora.",
         "CAMPO": "Chave nova",
-        "PARECE_ID": "Isso é o ID do app, não a chave. A chave nova começa com GOCSPX-.",
+        "PARECE_ID": "Você colou o código que termina em .apps.googleusercontent.com. A chave é outra: começa com GOCSPX-.",
         "FORMATO": "A chave do Google começa com GOCSPX-. Copie de novo a chave nova."
       },
       "FALTA": "Cole a chave nova para continuar.",
       "SALVAR": "Salvar a chave nova",
       "PRONTO": {
         "TITULO": "Chave nova salva",
-        "VOLTAM": "Na próxima leitura, em até 15 minutos, {oProvedor} confere a chave. Se ela não servir, avisamos aqui e no sino. Quando der certo, trazemos tudo o que chegou enquanto estava parado.",
-        "CONTINUA": "{email} continua funcionando. Na próxima leitura, em até 15 minutos, {oProvedor} confere a chave nova. Se ela não servir, avisamos aqui e no sino.",
+        "VOLTAM": "Em até 15 minutos, {oProvedor} confere a chave. Se ela não servir, avisamos aqui e no sino. Quando der certo, os e-mails que chegaram enquanto estava parado aparecem nas conversas.",
+        "CONTINUA": "{email} continua funcionando. Em até 15 minutos, {oProvedor} confere a chave nova. Se ela não servir, avisamos aqui e no sino.",
         "VOLTAR": "Voltar ao canal"
       },
       "DO_ZERO": {
-        "PERGUNTA": "Não achou o app?",
+        "PERGUNTA": "Não achou o cadastro?",
         "LINK": "Criar a chave do zero"
       },
       "SEM_CHAVE": {
         "TITULO_MICROSOFT": "A chave da Microsoft não está mais salva aqui",
         "TITULO_GOOGLE": "A chave do Google não está mais salva aqui",
-        "TEXTO": "Vamos criar uma nova. O guia mostra cada passo, e o e-mail {email} já vem preenchido. No fim, você entra de novo com a conta desse e-mail."
+        "TEXTO": "Vamos criar uma nova. O guia mostra cada passo, e o e-mail {email} já vem preenchido. No fim, você entra de novo com a conta desse e-mail. É no computador."
       },
       "NAO_ABRIU": {
         "TITULO": "Não conseguimos abrir esta página",
         "TEXTO": "Confira a internet e toque em Tentar de novo.",
-        "BOTAO": "Tentar de novo"
-      },
-      "SEM_CAIXA": {
-        "TITULO": "Esta caixa de e-mail não existe mais",
-        "TEXTO": "Ela pode ter sido apagada. Na lista de canais estão as caixas da conta.",
-        "BOTAO": "Ver os canais"
+        "BOTAO": "Tentar de novo",
+        "AJUDA": "Pedir ajuda"
       },
       "DA_PLATAFORMA": {
         "TITULO": "Esta chave é cuidada pela nossa equipe",
-        "TEXTO": "{email} usa a chave da nossa equipe, e quem renova somos nós. Toque abaixo para nos avisar. Quando renovarmos, trazemos tudo o que chegou.",
-        "BOTAO": "Avisar a equipe"
+        "TEXTO": "{email} usa a chave da nossa equipe, e quem renova somos nós. Toque abaixo: abrimos um e-mail já escrito, é só enviar. Quando renovarmos, trazemos tudo o que chegou.",
+        "BOTAO": "Escrever para a equipe"
       },
       "MICROSOFT": {
-        "A": "Abra o app na Microsoft e crie um segredo novo (é assim que ela chama a chave).",
-        "ABRIR": "Abrir o app na Microsoft",
+        "A": "Abra o cadastro deste e-mail na Microsoft e crie um segredo novo (é assim que ela chama a chave).",
+        "ABRIR": "Abrir o cadastro na Microsoft",
         "B": "Escolha o prazo mais longo e adicione.",
         "C": "Copie a coluna Valor. Ela só aparece agora.",
         "CAMPO": "Chave nova (a coluna Valor)",
         "PRAZO_ESCOLHIDO": "Prazo que você escolheu na Microsoft: {prazo}",
         "DICA": "Avisamos você 30 dias antes de ela vencer."
-      }
+      },
+      "TITULO_NEUTRO": "Renovar a chave do e-mail"
     }
   }
 }

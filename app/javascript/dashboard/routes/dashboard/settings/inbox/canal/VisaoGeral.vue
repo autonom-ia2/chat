@@ -18,6 +18,9 @@ const props = defineProps({
   semFraseDeFuncionando: { type: Boolean, default: false },
   // Sem sinal para afirmar: { texto, rotulo, para }, a frase que diz como conferir e o passo se não der (e-mail, A9).
   fraseNeutra: { type: Object, default: null },
+  // #3793 PR 7: o problema está todo no cartão do topo e não há nada embaixo (o e-mail parado): no computador, o
+  // título "Visão geral" sozinho parece uma tela vazia, então fica só para leitor de tela.
+  soOTopo: { type: Boolean, default: false },
 });
 
 // O botão do topo ("Conectar de novo", "Ver o que fazer") leva até a conexão, logo abaixo.
@@ -45,11 +48,12 @@ const outrasPartes = computed(() =>
       <!-- #3776: no celular o nome e a linha da parte já estão no TrocarDeParte, logo acima: o nome fica só para leitor
            de tela, e a frase só no computador. -->
       <h2
-        class="m-0 text-2xl font-semibold sr-only text-n-slate-12 lg:not-sr-only"
+        class="m-0 text-2xl font-semibold sr-only text-n-slate-12"
+        :class="{ 'lg:not-sr-only': !soOTopo }"
       >
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.TITULO') }}
       </h2>
-      <p class="hidden m-0 text-base text-n-slate-11 lg:block">
+      <p v-if="!soOTopo" class="hidden m-0 text-base text-n-slate-11 lg:block">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FRASE') }}
       </p>
     </header>

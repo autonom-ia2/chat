@@ -8,8 +8,20 @@ import { criarLoja, global, traduzir } from './apoioDoEmail';
 // as saídas quando a chave não abre ou o app sumiu.
 
 vi.mock('vue-i18n', async () => {
+  const { h } = await import('vue');
   const { traduzir: t } = await import('./apoioDoEmail');
-  return { useI18n: () => ({ t, locale: { value: 'pt_BR' } }) };
+  // O texto com o valor num slot: a frase vem antes do marcador, o slot no lugar dele.
+  const I18nT = {
+    props: ['keypath', 'tag'],
+    setup:
+      (props, { slots }) =>
+      () =>
+        h(props.tag || 'span', [
+          t(props.keypath).split('{')[0],
+          ...Object.values(slots).map(slot => slot()),
+        ]),
+  };
+  return { I18nT, useI18n: () => ({ t, locale: { value: 'pt_BR' } }) };
 });
 const { push, replace } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -50,6 +62,13 @@ const montar = async caixaDaTela => {
   return wrapper;
 };
 
+// A lista de caixas vazia: a busca acha (true) ou falha (false).
+const semCaixas = buscou => {
+  const loja = criarLoja({ caixas: [] });
+  loja.hotUpdate({ actions: { 'inboxes/get': () => buscou } });
+  return mount(RenovarAChave, { global: global(loja, rota) });
+};
+
 beforeEach(() => {
   push.mockReset();
   replace.mockReset();
@@ -67,6 +86,11 @@ it('Microsoft: o passo leva direto aos segredos do app, e salvar grava a chave c
     traduzir('CONECTAR_EMAIL.RENOVAR.TITULO_MICROSOFT')
   );
   expect(wrapper.html()).toContain(CLIENT_ID);
+  expect(wrapper.find('[data-prazo-escolhido] .whitespace-nowrap').text()).toBe(
+    traduzir('INBOX_MGMT.OAUTH_CREDENTIALS.SECRET_EXPIRY_MONTHS', {
+      meses: 24,
+    })
+  );
 
   await wrapper.find('[data-campo="segredo"] input').setValue('  novo  ');
   await wrapper.find('[data-colar-segredo]').trigger('submit');
@@ -80,6 +104,7 @@ it('Microsoft: o passo leva direto aos segredos do app, e salvar grava a chave c
   expect(wrapper.find('[data-chave-salva]').text()).toContain(
     traduzir('CONECTAR_EMAIL.RENOVAR.PRONTO.VOLTAM', {
       email: 'contato@loja.com.br',
+      oProvedor: 'a Microsoft',
     })
   );
 });
@@ -91,16 +116,17 @@ it('Google: salva só o segredo, e a caixa que não estava parada continua receb
   expect(EmailOauthAppAPI.get).toHaveBeenCalledWith('google');
   expect(wrapper.find('[data-prazo-escolhido]').exists()).toBe(false);
 
-  await wrapper.find('[data-campo="segredo"] input').setValue('novo');
+  await wrapper.find('[data-campo="segredo"] input').setValue(' GOCSPX-novo ');
   await wrapper.find('[data-colar-segredo]').trigger('submit');
   await flushPromises();
 
   expect(EmailOauthAppAPI.update).toHaveBeenCalledWith('google', {
-    clientSecret: 'novo',
+    clientSecret: 'GOCSPX-novo',
   });
   expect(wrapper.find('[data-chave-salva]').text()).toContain(
     traduzir('CONECTAR_EMAIL.RENOVAR.PRONTO.CONTINUA', {
       email: 'contato@loja.com.br',
+      oProvedor: 'o Google',
     })
   );
 });
@@ -138,12 +164,12 @@ it('a chave não abriu duas vezes: traz o pedido de ajuda', async () => {
   EmailOauthAppAPI.get.mockRejectedValue(new Error('500'));
   const wrapper = await montar(caixa());
   expect(wrapper.find('[data-chave-nao-abriu]').text()).not.toContain(
-    traduzir('CONECTAR_EMAIL.AJUDA.BOTAO')
+    traduzir('CONECTAR_EMAIL.RENOVAR.NAO_ABRIU.AJUDA')
   );
   await wrapper.find('[data-tentar-de-novo]').trigger('click');
   await flushPromises();
   expect(wrapper.find('[data-chave-nao-abriu]').text()).toContain(
-    traduzir('CONECTAR_EMAIL.AJUDA.BOTAO')
+    traduzir('CONECTAR_EMAIL.RENOVAR.NAO_ABRIU.AJUDA')
   );
 });
 
@@ -166,6 +192,14 @@ it('sem chave na conta: leva a criar do zero, já com o e-mail da caixa', async 
     params: { accountId: '7', sub_page: 'email' },
     query: { passo: 'm0' },
   });
+});
+
+it('a lista que não carregou não chuta o provedor no título', async () => {
+  const wrapper = semCaixas(false);
+  await flushPromises();
+  expect(wrapper.find('h1').text()).toBe(
+    traduzir('CONECTAR_EMAIL.RENOVAR.TITULO_NEUTRO')
+  );
 });
 
 it('caixa de senha: não há chave a renovar, e a página volta ao canal', async () => {
@@ -193,6 +227,18 @@ it('Google: o ID do app colado no lugar da chave avisa e não salva', async () =
   expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
 });
 
+it('Google: a chave que não começa com GOCSPX- avisa e não salva', async () => {
+  const wrapper = await montar(caixa({ provider: 'google' }));
+  await wrapper.find('[data-campo="segredo"] input').setValue('abc123');
+  expect(wrapper.find('[data-mensagem]').text()).toBe('');
+  await wrapper.find('[data-colar-segredo]').trigger('submit');
+  await flushPromises();
+  expect(wrapper.find('[data-mensagem]').text()).toBe(
+    traduzir('CONECTAR_EMAIL.RENOVAR.GOOGLE.FORMATO')
+  );
+  expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
+});
+
 it('chave da plataforma: não abre o formulário, pede a renovação à equipe', async () => {
   EmailOauthAppAPI.get.mockResolvedValue({
     data: { configured: true, source: 'global', client_id: null },
@@ -203,10 +249,26 @@ it('chave da plataforma: não abre o formulário, pede a renovação à equipe',
 });
 
 it('caixa que não existe mais: leva à lista de canais', async () => {
-  const wrapper = mount(RenovarAChave, {
-    global: global(criarLoja({ caixas: [] }), rota),
-  });
+  const wrapper = semCaixas(true);
   await flushPromises();
-  expect(wrapper.find('[data-sem-caixa]').exists()).toBe(true);
+  expect(replace).toHaveBeenCalledWith({
+    name: 'settings_inbox_list',
+    params: { accountId: '7' },
+    query: { aviso: 'canal-sumiu' },
+  });
   expect(EmailOauthAppAPI.get).not.toHaveBeenCalled();
+  expect(wrapper.find('[data-colar-segredo]').exists()).toBe(false);
+});
+
+it('a lista de caixas não carregou: avisa que não abriu, sem mandar à lista', async () => {
+  const wrapper = semCaixas(false);
+  await flushPromises();
+  expect(replace).not.toHaveBeenCalled();
+  expect(wrapper.find('[data-chave-nao-abriu]').exists()).toBe(true);
+  await wrapper.find('[data-tentar-de-novo]').trigger('click');
+  await flushPromises();
+  expect(replace).not.toHaveBeenCalled();
+  expect(wrapper.find('[data-chave-nao-abriu]').text()).toContain(
+    traduzir('CONECTAR_EMAIL.RENOVAR.NAO_ABRIU.AJUDA')
+  );
 });

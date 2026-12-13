@@ -1532,10 +1532,10 @@
             "BOTAO": "Colocar a senha nova"
           },
           "SERVIDOR": {
-            "TITULO": "O endereço do servidor não funciona",
-            "TEXTO": "Os e-mails de {email} pararam. Peça o endereço certo a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui: os e-mails voltam na hora.",
-            "TEXTO_SEM_PERMISSAO": "Os e-mails de {email} pararam: o endereço do servidor precisa ser corrigido.",
-            "BOTAO": "Conferir o endereço"
+            "TITULO": "Os e-mails pararam",
+            "TEXTO": "Os e-mails de {email} pararam: o servidor de entrada ou de saída salvo aqui não é aceito. Peça os certos a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui. Os e-mails voltam na hora.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails de {email} pararam: o servidor de entrada ou de saída salvo aqui precisa ser corrigido.",
+            "BOTAO": "Corrigir o servidor"
           },
           "INSTAVEL": {
             "TITULO": "{OProvedor} está demorando para responder",
@@ -1544,9 +1544,10 @@
             "DESDE_HOJE": "Desde as {hora}",
             "DESDE_ONTEM": "Desde ontem, às {hora}",
             "DESDE_DIA": "Desde {dia}, às {hora}",
-            "LONGO": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: se o e-mail abre normal {noSite}, peça ajuda ao suporte.",
-            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: pode ser o endereço do servidor. Confira ou peça ajuda ao suporte.",
-            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: pode ser o endereço do servidor, que só quem cuida das integrações muda."
+            "LONGO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados {noProvedor}, mas os novos só chegam aqui quando {oProvedor} voltar. Enquanto isso, veja os urgentes direto {noSite}. Se lá abre normal, peça ajuda ao suporte.",
+            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada: confira ou peça ajuda ao suporte.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada, e é preciso conferir.",
+            "BOTAO_SERVIDOR": "Conferir o servidor"
           },
           "VENCE": {
             "TITULO": "A chave da Microsoft vence em {data}",
@@ -1701,6 +1702,10 @@
         "LISTA_NAO_CARREGA": "a lista de canais não abre, nem tocando em Carregar de novo",
         "TRAZER_CONVERSAS": "não consegui trazer as conversas antigas do WhatsApp para o painel"
       }
+    },
+    "CANAL_SUMIU": {
+      "TITULO": "Esse canal não existe mais",
+      "TEXTO": "Ele pode ter sido apagado. Aqui estão os seus canais."
     }
   }
 }

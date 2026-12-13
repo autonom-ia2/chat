@@ -3,7 +3,7 @@
 // cada canal uma vez, com o que tem problema primeiro e ocupando a linha toda. Tudo com o que a lista de caixas já traz; ao
 // abrir, a lista é pedida de novo para o estado ser o de agora.
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import {
@@ -18,6 +18,7 @@ import LogoDoCanal from './LogoDoCanal.vue';
 import CanaisHeroi from './CanaisHeroi.vue';
 import PedirAjudaAEquipe from './conectar/PedirAjudaAEquipe.vue';
 import ComecePorAqui from './ComecePorAqui.vue';
+import AvisoDaJornada from './conectar/AvisoDaJornada.vue';
 import CartaoDoCanal from './CartaoDoCanal.vue';
 import ApagarCanalDialog from './ApagarCanalDialog.vue';
 import {
@@ -34,6 +35,9 @@ const CARTOES_DO_ESQUELETO = 3;
 const { t } = useI18n();
 const store = useStore();
 const router = useRouter();
+const route = useRoute();
+// #3793 PR 7: um link antigo (renovar a chave de uma caixa apagada) traz a pessoa para cá; a lista diz por quê.
+const canalSumiu = computed(() => route.query.aviso === 'canal-sumiu');
 const agora = useAgora();
 
 const caixas = useMapGetter('inboxes/getInboxes');
@@ -403,6 +407,15 @@ const pedirApagar = (caixa, conserto) =>
           @click="carregar"
         />
       </div>
+
+      <AvisoDaJornada
+        v-if="canalSumiu"
+        data-canal-sumiu
+        tom="azul"
+        icone="i-lucide-info"
+        :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TITULO')"
+        :texto="$t('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TEXTO')"
+      />
 
       <section
         data-seus-canais
