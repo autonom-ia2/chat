@@ -2478,9 +2478,9 @@
           "SEM_CREDITO_TITULO": "The AI credit ran out",
           "SEM_CREDITO_TEXTO_ADMIN": "{nome} won't answer messages or calls until the credit is back. Once you add credit to your OpenAI account, {nome} starts answering again with nothing else for you to do. This notice goes away on its own once the credit is back.",
           "SEM_CREDITO_TEXTO_EQUIPE": "{nome} won't answer messages or calls until the credit is back. Ask {admin} to add OpenAI credit.",
-          "CHAVE_INVALIDA_TITULO": "The account's AI got disconnected",
-          "CHAVE_INVALIDA_TEXTO_ADMIN": "OpenAI stopped accepting this account's connection. {nome} won't answer messages or calls until you connect it again: it takes about 5 minutes with the step-by-step guide. After that, {nome} goes back to answering on their own.",
-          "CHAVE_INVALIDA_TEXTO_EQUIPE": "OpenAI stopped accepting the account's connection. {nome} won't answer messages or calls until {admin} connects it again.",
+          "CHAVE_INVALIDA_TITULO": "OpenAI disconnected the account's AI",
+          "CHAVE_INVALIDA_TEXTO_ADMIN": "{nome} won't answer messages or calls until you connect it again: it takes about 5 minutes with the step-by-step guide. After that, {nome} goes back to answering on their own.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "{nome} won't answer messages or calls until {admin} connects it again.",
           "POR_CREDITO_NA_OPENAI": "Add credit on OpenAI",
           "TROCAR_A_CHAVE": "Connect the account's AI again",
           "QUEM_RESOLVE": "Who fixes it: {nome}"

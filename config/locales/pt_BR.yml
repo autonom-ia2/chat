@@ -376,7 +376,7 @@ pt_BR:
       ia_da_conta_ligacao: '%{agente} parou de atender ligações'
     ia_da_conta:
       chave_invalida: 'A OpenAI desconectou a IA da conta, e o resumo das ligações parou. Toque para conectar de novo.'
-      sem_credito: 'Acabou o crédito da IA, e o resumo das ligações parou. Toque para colocar crédito na OpenAI. Depois, ele volta sozinho.'
+      sem_credito: 'Acabou o crédito da IA, e o resumo das ligações parou. Toque para colocar crédito na OpenAI.'
       ligacao:
         sem_chave: 'Falta conectar a IA da conta. Toque para abrir a página de %{agente} e conectar.'
         sem_credito: 'Acabou o crédito da IA. Toque para abrir a página de %{agente} e colocar crédito.'

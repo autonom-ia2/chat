@@ -444,7 +444,7 @@ en:
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
     ia_da_conta:
       chave_invalida: "OpenAI disconnected the account's AI, and call summaries stopped. Tap to connect it again."
-      sem_credito: 'The AI credit ran out, and call summaries stopped. Tap to add credit at OpenAI. Then they come back on their own.'
+      sem_credito: 'The AI credit ran out, and call summaries stopped. Tap to add credit at OpenAI.'
       ligacao:
         sem_chave: "The account's AI isn't connected. Tap to open %{agente}'s page and connect it."
         sem_credito: "The AI credit ran out. Tap to open %{agente}'s page and add credit."

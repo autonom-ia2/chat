@@ -2478,9 +2478,9 @@
           "SEM_CREDITO_TITULO": "Acabou o crédito da IA",
           "SEM_CREDITO_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até o crédito voltar. Depois de colocar crédito na sua conta da OpenAI, {nome} volta a atender sem você fazer mais nada. Este aviso some sozinho quando o crédito voltar.",
           "SEM_CREDITO_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até o crédito voltar. Peça para {admin} colocar crédito na OpenAI.",
-          "CHAVE_INVALIDA_TITULO": "A IA da conta se desconectou",
-          "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI parou de aceitar a conexão desta conta. {nome} não responde mensagens nem ligações até você conectar de novo: leva uns 5 minutos, com o passo a passo. Depois, {nome} volta a atender sozinho.",
-          "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI parou de aceitar a conexão da conta. {nome} não responde mensagens nem ligações até {admin} conectar de novo.",
+          "CHAVE_INVALIDA_TITULO": "A OpenAI desconectou a IA da conta",
+          "CHAVE_INVALIDA_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até você conectar de novo: leva uns 5 minutos, com o passo a passo. Depois, {nome} volta a atender sozinho.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até {admin} conectar de novo.",
           "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
           "TROCAR_A_CHAVE": "Conectar a IA da conta de novo",
           "QUEM_RESOLVE": "Quem resolve: {nome}"
