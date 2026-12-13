@@ -16,6 +16,8 @@ const props = defineProps({
   // Pausado (o "Só pausar" do desconectar) não é o mesmo que a chave desligada: nada sai e as ligações param.
   pausado: { type: Boolean, default: false },
   comLigacoes: { type: Boolean, default: false },
+  // #3831: ligado, mas sem nenhum tipo de mensagem marcado em Ajustar: nada sai pelo celular.
+  nadaMarcado: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:ligado']);
 
@@ -38,6 +40,10 @@ const texto = computed(() => {
   if (!props.ligado && soPodeVer.value)
     return t('CANAL_24H.SO_VER.DESLIGADO', { nomes: nomes.value });
   if (!props.ligado) return t('CANAL_24H.LIGADO.DESLIGADO_TEXTO');
+  if (props.nadaMarcado)
+    return soPodeVer.value
+      ? t('CANAL_24H.FRENTE.LIGADO_NADA_MARCADO_SO_VER')
+      : t('CANAL_24H.FRENTE.LIGADO_NADA_MARCADO');
   return props.numero
     ? t(
         'CANAL_24H.FRENTE.LIGADO_TEXTO',
@@ -59,11 +65,13 @@ const texto = computed(() => {
     marca="chave-24h"
     icone="i-lucide-smartphone"
     :titulo="
-      ligado
-        ? t('CANAL_24H.FRENTE.LIGADO_TITULO')
-        : pausado
-          ? t('CANAL_24H.FRENTE.PAUSADO_TITULO')
-          : t('CANAL_24H.FRENTE.DESLIGADO_TITULO')
+      ligado && nadaMarcado
+        ? t('CANAL_24H.FRENTE.LIGADO_NADA_TITULO')
+        : ligado
+          ? t('CANAL_24H.FRENTE.LIGADO_TITULO')
+          : pausado
+            ? t('CANAL_24H.FRENTE.PAUSADO_TITULO')
+            : t('CANAL_24H.FRENTE.DESLIGADO_TITULO')
     "
     :texto="texto"
     :rotulo="t('CANAL_24H.LIGADO.TITULO')"

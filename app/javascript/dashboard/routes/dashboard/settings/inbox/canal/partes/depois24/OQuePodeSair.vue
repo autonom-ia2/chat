@@ -69,6 +69,19 @@ const texto = (chave, campo) =>
     :titulo="t('CANAL_24H.QUEM.TITULO')"
     :apoio="t('CANAL_24H.QUEM.APOIO')"
   >
+    <!-- #3831: com nada marcado, a consequência fica no alto, e não num rodapé cinza. -->
+    <p
+      v-if="!marcadas.length"
+      data-nenhuma
+      role="status"
+      class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-amber-2 text-n-amber-11 ring-1 ring-inset ring-n-amber-6"
+    >
+      <span
+        class="i-lucide-circle-alert size-4 mt-0.5 shrink-0"
+        aria-hidden="true"
+      />
+      {{ t('CANAL_24H.QUEM.NENHUM') }}
+    </p>
     <div class="flex flex-col gap-2">
       <CheckCard
         v-for="origem in recomendadas"
@@ -147,9 +160,6 @@ const texto = (chave, campo) =>
         </template>
       </CheckCard>
     </div>
-    <p v-if="!marcadas.length" data-nenhuma class="m-0 text-sm text-n-slate-11">
-      {{ t('CANAL_24H.QUEM.NENHUM') }}
-    </p>
     <!-- Sem nada a dizer, a linha não ocupa o espaço entre as linhas da seção. -->
     <SituacaoDoSalvar
       :class="situacao ? '' : '-mt-4'"

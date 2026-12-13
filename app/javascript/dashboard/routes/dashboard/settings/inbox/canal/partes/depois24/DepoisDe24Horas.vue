@@ -119,6 +119,7 @@ const faltaAceite = computed(
 const resumoDosAjustes = computed(() => {
   const tipos = enabledOriginsFor(state.value.disabled_origins || []).length;
   const ritmo = state.value.rate_limit_per_minute || 0;
+  if (!tipos) return t('CANAL_24H.FRENTE.AJUSTAR_RESUMO_NADA', { ritmo });
   return tipos === ROUTING_ORIGINS.length
     ? t('CANAL_24H.FRENTE.AJUSTAR_RESUMO_TODAS', { ritmo })
     : t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
@@ -553,6 +554,9 @@ const soPausar = () => mudarChave(false);
           :ligado="ligado"
           :pausado="phase === 'paused'"
           :com-ligacoes="mostraLigacoes && !semLigacoes"
+          :nada-marcado="
+            !enabledOriginsFor(state.disabled_origins || []).length
+          "
           :numero="numero"
           :enviadas="enviadas"
           :mudando="mudando"
