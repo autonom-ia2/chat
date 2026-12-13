@@ -4690,7 +4690,7 @@
           "GRATIS_TEXTO_SO_VE": "Para {nome} continuar depois, quem administra a conta precisa tocar em OK: {preco} por mês na fatura da Hub2You.",
           "GRATIS_TEXTO_SO_VE_ESPERA": "Para {nome} continuar depois, quem administra a conta precisa tocar em OK: {preco} por mês, só quando {nome} voltar a cotar.",
           "ULTIMO_DIA_TEXTO_SO_VE": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Para {nome} continuar, quem administra a conta precisa tocar em OK: {preco} por mês.",
-          "ULTIMO_DIA_TEXTO_SO_VE_ESPERA": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Para {nome} continuar, quem administra a conta precisa tocar em OK. Só cobra quando {nome} voltar a cotar.",
+          "ULTIMO_DIA_TEXTO_SO_VE_ESPERA": "À meia-noite {nome} pausa, mesmo com a senha nova, e quem chamar fica com a sua equipe. Para {nome} continuar, quem administra a conta precisa tocar em OK: {preco} por mês, só quando {nome} voltar a cotar.",
           "PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. {nome} volta na hora quando quem administra a conta tocar em OK.",
           "PAROU_TEXTO_SO_VE": "{por} parou a cobrança em {em}. Para {nome} continuar depois de {ate}, quem administra a conta precisa tocar em continuar.",
           "VOLTOU_TITULO": "Pronto: {nome} voltou a atender",

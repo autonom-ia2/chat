@@ -214,7 +214,9 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
     def tela = gratis.para_tela(account.reload, chave)
 
     # A frase que distingue a variante do texto, sem depender do formato do preço e da data no idioma do teste.
-    def primeira_frase(chave) = I18n.t("autonomia.planos_de_agente.#{chave}", nome: 'Duda', preco: '', cobra: '').split('.').first
+    def primeira_frase(chave)
+      I18n.t("autonomia.planos_de_agente.#{chave}", nome: 'Duda', preco: '', cobra: '', fim_gratis: '').split('.').first
+    end
 
     def aceite = Autonomia::AceiteDeAgente.where(account_id: account.id, acao: Autonomia::AceiteDeAgente::ACEITOU).sole
 

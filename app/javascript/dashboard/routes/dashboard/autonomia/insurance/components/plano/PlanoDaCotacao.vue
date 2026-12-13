@@ -27,6 +27,8 @@ const props = defineProps({
   aba: { type: String, default: 'agente' },
   // #3807: no topo da aba Conexão, o campo da senha nova está logo abaixo do cartão da pausa (TopoDaConexao diz).
   senhaAbaixo: { type: Boolean, default: false },
+  // #3807: o cartão está na aba Conexão: o passo 2 não leva a lugar nenhum, a pessoa já está aqui.
+  naConexao: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -93,6 +95,7 @@ watch(
     :fonte="fonte"
     :com-passos="lugar === 'topo'"
     :senha-abaixo="senhaAbaixo"
+    :na-conexao="naConexao"
     na-cotacao
     @atualizado="atualizar"
     @senha="irParaSenha"

@@ -24,6 +24,8 @@ const props = defineProps({
   comPassos: { type: Boolean, default: false },
   // O campo da senha está logo abaixo do cartão (#3807): a aba Conexão.
   senhaAbaixo: { type: Boolean, default: false },
+  // O cartão está na aba Conexão (#3807): o passo 2 fica sem o botão que leva até ela.
+  naConexao: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
@@ -77,6 +79,7 @@ onMounted(async () => {
     :na-cotacao="naCotacao"
     :com-passos="comPassos"
     :senha-abaixo="senhaAbaixo"
+    :na-conexao="naConexao"
     @acao="tipo => janela?.abrir(tipo)"
     @senha="emit('senha')"
   />

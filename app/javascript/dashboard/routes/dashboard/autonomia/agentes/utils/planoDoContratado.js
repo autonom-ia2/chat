@@ -227,11 +227,18 @@ const recadoDe = (t, tipo, valores, plano) => {
 // O cartão da pausa no topo da Cotação (#3719 PR 3c). `senha_recusada` (#3807): o OK não cobra até o agente voltar a
 // cotar, e o cartão diz isso antes do toque, junto do preço. Para quem administra, os dois passos ficam juntos no
 // cartão, numerados: o OK (volta a atender) e a senha nova (volta a cotar), cada um com o seu botão.
-// `senhaAbaixo`: o cartão está na aba Conexão, com o campo da senha logo abaixo dele; o passo 2 aponta para o campo,
-// sem o botão que traria a pessoa para onde ela já está.
-const cartaoDaPausa = (t, valores, plano, admin, comPassos, senhaAbaixo) => {
+// Na aba Conexão (`naConexao`), o passo 2 fica sem o botão que traria a pessoa para onde ela já está; com o campo da
+// senha logo abaixo do cartão (`senhaAbaixo`), o texto aponta para ele.
+const cartaoDaPausa = (
+  t,
+  valores,
+  plano,
+  admin,
+  { comPassos, senhaAbaixo, naConexao }
+) => {
   const espera = plano.senha_recusada ? '_ESPERA' : '';
   const passos = comPassos && admin && plano.senha_recusada;
+  const semBotao = naConexao || senhaAbaixo;
   return {
     passos: passos
       ? {
@@ -240,8 +247,9 @@ const cartaoDaPausa = (t, valores, plano, admin, comPassos, senhaAbaixo) => {
             `${FAIXA}.COTACAO_PASSO_SENHA${senhaAbaixo ? '_ABAIXO' : ''}`,
             valores
           ),
-          botaoSenha: senhaAbaixo ? '' : t(`${FAIXA}.COTACAO_BOTAO_SENHA`),
-          notaSenha: senhaAbaixo ? '' : t(`${FAIXA}.COTACAO_NOTA_SENHA`),
+          abaixo: Boolean(senhaAbaixo),
+          botaoSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_BOTAO_SENHA`),
+          notaSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_NOTA_SENHA`),
         }
       : null,
     titulo: t(
@@ -277,6 +285,8 @@ export const faixaDoPlano = (
     comPassos = false,
     // #3807: o cartão da pausa está na aba Conexão, com o campo da senha nova logo abaixo.
     senhaAbaixo = false,
+    // #3807: o cartão da pausa está na aba Conexão (o passo 2 sem botão).
+    naConexao = false,
   } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
@@ -324,7 +334,11 @@ export const faixaDoPlano = (
           )
         : textos(t, tipo, valores, plano, admin),
     ...(cartao &&
-      cartaoDaPausa(t, valores, plano, admin, comPassos, senhaAbaixo)),
+      cartaoDaPausa(t, valores, plano, admin, {
+        comPassos,
+        senhaAbaixo,
+        naConexao,
+      })),
     acao: admin ? acao : null,
     rotuloAcao: admin ? rotuloAcao : '',
     // #3807: com a senha recusada, o OK cede o destaque ao passo da senha, menos no último dia grátis: sem o OK, o

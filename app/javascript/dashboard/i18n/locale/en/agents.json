@@ -4690,7 +4690,7 @@
           "GRATIS_TEXTO_SO_VE": "For {nome} to keep going, someone who manages the account needs to tap OK: {preco} per month on the Hub2You invoice.",
           "GRATIS_TEXTO_SO_VE_ESPERA": "For {nome} to continue later, whoever manages the account needs to tap OK: {preco} per month, only once {nome} quotes again.",
           "ULTIMO_DIA_TEXTO_SO_VE": "At midnight {nome} pauses, and new chats go to your team. For {nome} to keep going, someone who manages the account needs to tap OK: {preco} per month.",
-          "ULTIMO_DIA_TEXTO_SO_VE_ESPERA": "At midnight {nome} pauses, and whoever writes stays with your team. For {nome} to continue, whoever manages the account needs to tap OK. It only charges when {nome} quotes again.",
+          "ULTIMO_DIA_TEXTO_SO_VE_ESPERA": "At midnight {nome} pauses, even with the new password, and whoever writes stays with your team. For {nome} to continue, whoever manages the account needs to tap OK: {preco} per month, only once {nome} quotes again.",
           "PAUSADO_TEXTO_SO_VE": "Whoever messages on WhatsApp is now answered by your team. {nome} is back right away once someone who manages the account taps OK.",
           "PAROU_TEXTO_SO_VE": "{por} stopped the charge on {em}. For {nome} to keep going after {ate}, someone who manages the account needs to tap continue.",
           "VOLTOU_TITULO": "Done: {nome} is answering again",

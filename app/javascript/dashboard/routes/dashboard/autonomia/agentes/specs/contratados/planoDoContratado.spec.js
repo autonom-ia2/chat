@@ -528,6 +528,7 @@ describe('planoDoContratado (#3270)', () => {
       ok: 'Toque em OK, e Duda volta a atender na hora.',
       senha:
         'O Aggilizador não aceita mais a senha da corretora. Digite a nova, e Duda volta a cotar.',
+      abaixo: false,
       botaoSenha: 'Digitar a senha nova',
       notaSenha:
         'Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.',
@@ -562,9 +563,22 @@ describe('planoDoContratado (#3270)', () => {
       ok: 'Toque em OK, e Duda volta a atender na hora.',
       senha:
         'O Aggilizador não aceita mais a senha da corretora. Digite a nova logo abaixo, e Duda volta a cotar.',
+      abaixo: true,
       botaoSenha: '',
       notaSenha: '',
     });
+    // Na aba Conexão sem o campo (conferindo a senha que acabou de salvar), o passo 2 fica sem o botão, que não
+    // levaria a lugar nenhum, e sem apontar para baixo.
+    const conferindo = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+      comPassos: true,
+      naConexao: true,
+    });
+    expect(conferindo.passos.botaoSenha).toBe('');
+    expect(conferindo.passos.abaixo).toBe(false);
+    expect(conferindo.passos.senha).not.toContain('logo abaixo');
   });
 
   it('#3807: free days with the password rejected: the price comes with the condition, for who manages and who only sees', () => {
@@ -595,6 +609,9 @@ describe('planoDoContratado (#3270)', () => {
     expect(noUltimo.texto).toContain('mesmo com a senha nova');
     expect(noUltimo.texto).toContain('só quando Duda voltar a cotar');
     expect(noUltimo.okEmContorno).toBe(false);
+    expect(faixaDoPlano(t, ultimo, 'pt_BR', { nome: 'Duda' }).texto).toContain(
+      'mesmo com a senha nova'
+    );
     expect(
       faixaDoPlano(t, plano(), 'pt_BR', { nome: 'Duda', admin: true })
         .okEmContorno

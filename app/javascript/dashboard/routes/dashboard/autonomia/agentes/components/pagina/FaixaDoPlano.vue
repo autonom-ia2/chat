@@ -25,6 +25,8 @@ const props = defineProps({
   comPassos: { type: Boolean, default: false },
   // #3807: o cartão está na aba Conexão, com o campo da senha logo abaixo: o passo 2 aponta para ele, sem botão.
   senhaAbaixo: { type: Boolean, default: false },
+  // #3807: o cartão está na aba Conexão: o passo 2 fica sem o botão que traria a pessoa para onde ela já está.
+  naConexao: { type: Boolean, default: false },
 });
 
 // `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
@@ -41,6 +43,7 @@ const faixa = computed(() =>
     naCotacao: props.naCotacao,
     comPassos: props.comPassos,
     senhaAbaixo: props.senhaAbaixo,
+    naConexao: props.naConexao,
   })
 );
 
@@ -218,7 +221,7 @@ const copiar = async () => {
                   class="flex items-start gap-2 font-medium"
                 >
                   <span
-                    v-if="!faixa.passos.botaoSenha"
+                    v-if="faixa.passos.abaixo"
                     data-senha-abaixo
                     class="mt-1 i-lucide-arrow-down size-4 shrink-0 text-n-slate-11"
                     aria-hidden="true"
