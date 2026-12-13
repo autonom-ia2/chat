@@ -1112,13 +1112,9 @@ module Autonomia
         end
 
         # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao
-        # turno pela memória (LinhaDoTempo.contexto).
+        # turno pela memória (LinhaDoTempo.contexto). A janela é a mesma da voz (#3822).
         def janela_do_historico
-          chat = ::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.chat)
-          desde = chat.incoming.reorder(created_at: :desc, id: :desc)
-                      .offset(::Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1)
-                      .pick(:created_at)
-          desde ? chat.where(created_at: desde..) : chat
+          ::Autonomia::Agents::LinhaDoTempo::Escritas.janela(::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.chat))
         end
 
         # Caminho CANÔNICO channel-agnóstico (= Crm::FollowUps::MessageSender): a entrega
