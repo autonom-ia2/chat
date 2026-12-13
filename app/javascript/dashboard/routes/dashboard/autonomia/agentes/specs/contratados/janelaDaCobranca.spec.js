@@ -282,10 +282,39 @@ describe('JanelaDaCobranca (#3719)', () => {
     api.parar.mockResolvedValue({ data: { payload: payload() } });
     await montar('parar');
 
-    expect(achar('[data-janela-fechar]').textContent).toContain('Voltar');
     achar('[data-janela-confirmar]').click();
     await flushPromises();
     expect(api.parar).toHaveBeenCalledWith(7, 'v1:parar:xyz');
+  });
+
+  // #3849: "Voltar" ao lado de "confirmar a cobrança de novo" lia como "voltar a cobrança". Na janela de parar, o
+  // botão de fechar diz o que faz; nas outras, continua como era.
+  it('stop window: the close button says "Não parar" and closes without stopping', async () => {
+    const parar = janela({ versao: 'v1:parar:xyz', botao: 'Parar a cobrança' });
+    api.plano.mockResolvedValue({
+      data: { payload: payload({ janelas: { parar } }) },
+    });
+    await montar('parar');
+
+    const fechar = achar('[data-janela-fechar]').textContent.trim();
+    expect(fechar).toBe('Não parar');
+    achar('[data-janela-fechar]').click();
+    await flushPromises();
+    expect(api.parar).not.toHaveBeenCalled();
+    expect(achar('dialog[open]')).toBeNull();
+  });
+
+  it('the other windows keep their close button: "Agora não" to accept, "Fechar" after a refusal', async () => {
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Só quem administra.' } },
+    });
+    await montar();
+
+    expect(achar('[data-janela-fechar]').textContent.trim()).toBe('Agora não');
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    expect(achar('[data-janela-fechar]').textContent.trim()).toBe('Fechar');
   });
 
   it('window no longer valid (another tab already confirmed): updates the page and closes', async () => {

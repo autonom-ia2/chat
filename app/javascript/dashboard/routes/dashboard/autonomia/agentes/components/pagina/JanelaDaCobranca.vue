@@ -323,7 +323,7 @@ defineExpose({ abrir, fechar });
             ['recusada', 'nao_abriu', 'falhou'].includes(estado)
               ? t(`${J}.FECHAR`)
               : parar
-                ? t(`${J}.VOLTAR`)
+                ? t(`${J}.NAO_PARAR`)
                 : t(`${J}.AGORA_NAO`)
           }}
         </AgenteBotao>

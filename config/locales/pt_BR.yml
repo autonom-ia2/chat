@@ -2675,7 +2675,7 @@ pt_BR:
           texto: 'Nada foi cobrado e nada vai ser cobrado, mesmo que a senha nova funcione hoje. Não tem multa.'
         depois:
           titulo: 'Depois, entra em pausa'
-          texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'
+          texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Toque em continuar, nesta mesma tela, e confirme a cobrança de novo.'
       errors:
         somente_administrador: 'Só quem administra a conta confirma ou para a cobrança. Peça para essa pessoa.'
         aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
