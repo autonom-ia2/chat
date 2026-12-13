@@ -64,7 +64,8 @@ module EmailCampaigns
       end
 
       def deliver_via_smtp(mail)
-        mail.delivery_method(:smtp, smtp_settings)
+        # #3836: o servidor informado pela pessoa passa pela régua do cadastro; o do Google é fixo.
+        mail.delivery_method(@channel.google? ? :smtp : EmailConexao::ServidorInformado::Entrega, smtp_settings)
         mail.deliver
       end
 

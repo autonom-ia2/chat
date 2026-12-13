@@ -1,4 +1,7 @@
 class ConversationReplyMailer < ApplicationMailer
+  rescue_from EmailConexao::ServidorInformado::Recusado, with: :servidor_recusado
+  # #3836: no deliver_later o MailDeliveryJob trata o erro de novo, no nível da classe; a instância já marcou a caixa.
+  def self.servidor_recusado(erro) = raise(erro)
   # We needs to expose large attachments to the view as links
   # Small attachments are linked as mail attachments directly
   attr_reader :large_attachments

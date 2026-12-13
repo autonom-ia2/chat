@@ -11,6 +11,8 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     fetch_mails_with_lock(channel, interval)
   rescue Imap::LoginRecusado => e
     login_recusado(channel, e)
+  rescue EmailConexao::ServidorInformado::Recusado
+    servidor_recusado(channel)
   rescue *ExceptionList::IMAP_EXCEPTIONS => e
     Rails.logger.error "Authorization error for email channel - #{channel.inbox.id} : #{e.message}"
   rescue IOError, OpenSSL::SSL::SSLError, Net::IMAP::NoResponseError, Net::IMAP::BadResponseError, Net::IMAP::InvalidResponseError,
@@ -38,6 +40,13 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
 
     motivo = Imap::QuedaDaConexao.do_login(error)
     channel.queda!(motivo) if motivo
+  end
+
+  # #3836 — o servidor informado caiu na rede interna (a régua do cadastro, agora em cada conexão): ler de novo não
+  # resolve. A caixa cai na hora, com o motivo; volta quando o dono salva o endereço certo (InboxesController#update).
+  def servidor_recusado(channel)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Server address refused for inbox #{channel.inbox.id}"
+    channel.queda!('servidor_recusado')
   end
 
   # #3794 — passageira não conta; a que não volta sozinha marca na hora (invalid_grant, na segunda seguida).
