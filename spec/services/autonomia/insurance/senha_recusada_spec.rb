@@ -321,6 +321,13 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
         expect(novembro.linhas.sole).to have_attributes(dia_da_cobranca: nil, a_cobrar_centavos: 0)
       end
 
+      it 'o OK, a parada e a volta no mesmo dia, a volta por último: nada a cobrar' do
+        travel_to(em(2026, 11, 12, 13)) { parar! }
+        voltar(em(2026, 11, 12, 18))
+
+        expect(novembro.linhas.sole).to have_attributes(dia_da_cobranca: nil, a_cobrar_centavos: 0)
+      end
+
       it 'voltou a cotar em 05/12: novembro segue aguardando, dezembro cobra no dia 5, janeiro também' do
         voltar(em(2026, 12, 5, 16))
 

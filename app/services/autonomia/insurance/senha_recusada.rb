@@ -94,7 +94,8 @@ module Autonomia::Insurance::SenhaRecusada
       return nil if fim.nil?
 
       volta = fim.in_time_zone(fuso).to_date
-      next unless volta > dia
+      next if volta < dia
+      # Parado antes de a senha voltar (no mesmo dia, inclusive): nada foi cobrado.
       return nil if ate && fim > ate
 
       dia = volta
