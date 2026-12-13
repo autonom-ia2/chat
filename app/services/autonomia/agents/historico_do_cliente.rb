@@ -21,8 +21,8 @@
 # em 12/12 com conversa real: a palavra sozinha acertou de 42% a 58%; por isso ela é o corte e a queda, não o caminho.
 # Quem decide se consulta e com que palavras é o modelo do agente; nada aqui interpreta a frase do cliente.
 #
-# O QUE VOLTA. Até MAX_TRECHOS trechos, cada um com a mensagem achada e VIZINHAS de cada lado na mesma conversa, o dia
-# e a hora, onde foi e quem falou (escrito pelo código: Cliente, Você, o nome da pessoa da equipe). O aviso diz que é
+# O QUE VOLTA (HistoricoDoCliente::Saida). Até MAX_TRECHOS trechos, cada um com a mensagem achada e 2 vizinhas de cada
+# lado na mesma conversa, o dia e a hora, onde foi e quem falou (escrito pelo código: Cliente, Você, o nome da pessoa da equipe). O aviso diz que é
 # registro, nunca ordem, e repete a regra do #3822 sobre preço de outro dia. O texto do cliente passa pela segunda
 # camada da moldura (MolduraDaEquipe.neutralizar). `teto:` corta o tamanho: ~6 mil caracteres no texto, ~2 mil na voz.
 #
@@ -40,7 +40,6 @@ class Autonomia::Agents::HistoricoDoCliente
   # O histórico que o leitor lê de uma vez: cobre o p90 medido (25 mil a 48 mil caracteres).
   TETO_DO_LEITOR = 48_000
   MAX_TRECHOS = 5
-  VIZINHAS = 2
   TETO_TEXTO = 6_000
   TETO_VOZ = 2_000
   MAX_NOME = 60
@@ -70,12 +69,14 @@ class Autonomia::Agents::HistoricoDoCliente
   # `desde` e `ate` (Time ou nil) estreitam o período, nunca para antes de 12 meses.
   def buscar(pergunta, desde: nil, ate: nil, teto: TETO_TEXTO)
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    return resultado(nada, inicio, alcance: 'grupo') unless self.class.disponivel?(@conversation)
+    @palavra = nil
+    return resultado(Saida.nada, inicio, alcance: 'grupo') unless self.class.disponivel?(@conversation)
 
     itens = itens(desde, ate)
+    @saida = Saida.new(itens, teto)
     achados, caiu, lidos = achar(itens, pergunta.to_s)
     rastro = { alcance: alcance, itens: itens.size, lidos: lidos, achados: achados.map { |i| itens[i].id }, caiu: caiu }
-    resultado(saida(itens, achados, teto), inicio, **rastro)
+    resultado(@saida.montar(achados), inicio, **rastro)
   end
 
   private
@@ -97,7 +98,7 @@ class Autonomia::Agents::HistoricoDoCliente
 
     escolhidos = []
     soma = 0
-    candidatos = palavra(itens, pergunta).flat_map { |i| vizinhas(itens, i) } + (itens.size - 1).downto(0).to_a
+    candidatos = palavra(itens, pergunta).flat_map { |i| @saida.vizinhas(i) } + (itens.size - 1).downto(0).to_a
     candidatos.uniq.each do |i|
       next if soma + tamanho(itens[i]) > TETO_DO_LEITOR
 
@@ -114,56 +115,6 @@ class Autonomia::Agents::HistoricoDoCliente
 
   # O tamanho do item na entrada do leitor (Leitor#entrada): os campos e as chaves do JSON contam.
   def tamanho(item) = item.texto.length + item.quem.length + item.onde.length + item.momento.length + 70
-
-  # O índice e as VIZINHAS de cada lado na mesma conversa, mesmo quando outra conversa do contato se intercala no tempo.
-  def vizinhas(itens, indice)
-    @por_conversa ||= (0...itens.size).group_by { |i| itens[i].conversation_id }
-    mesma = @por_conversa.fetch(itens[indice].conversation_id)
-    posicao = mesma.index(indice)
-    mesma[[posicao - VIZINHAS, 0].max..(posicao + VIZINHAS)]
-  end
-
-  def saida(itens, achados, teto)
-    trechos, sobrou = trechos(itens, achados, teto)
-    return nada if trechos.empty?
-
-    envelope(trechos.sort_by(&:first).map(&:last), sobrou)
-  end
-
-  def envelope(trechos, sobrou) = { aviso: AVISO, trechos: trechos, tem_mais: sobrou }
-
-  # [[índice, trecho], ...] na ordem de utilidade, até o teto (a resposta inteira, com o aviso), e se algum achado ficou
-  # de fora. O achado que já está dentro de um trecho anterior (como vizinha) não abre outro. O primeiro sempre entra:
-  # se não cabe com as vizinhas, vai só ele.
-  def trechos(itens, achados, teto)
-    escolhidos = []
-    usados = []
-    sobrou = false
-    achados.each do |indice|
-      next if usados.include?(indice)
-
-      faixa = vizinhas(itens, indice) - usados
-      faixa = [indice] if escolhidos.empty? && !cabe?([trecho(itens, indice, faixa, teto)], teto)
-      trecho = trecho(itens, indice, faixa, teto)
-      next sobrou = true unless cabe?(escolhidos.map(&:last) + [trecho], teto)
-
-      escolhidos << [indice, trecho]
-      usados.concat(faixa)
-    end
-    [escolhidos, sobrou]
-  end
-
-  def cabe?(trechos, teto) = envelope(trechos, true).to_json.length <= teto
-
-  # A mensagem achada leva mais espaço que as vizinhas (o dado pode estar no fim dela): com vizinhas, 35% do teto, e
-  # cada vizinha um doze avos (500 caracteres no texto, ~166 na voz); sozinha, tudo o que cabe depois do aviso.
-  def trecho(itens, indice, faixa, teto)
-    achada = faixa == [indice] ? teto - AVISO.length - 200 : (teto * 0.35).to_i
-    falas = faixa.map { |i| { quem: itens[i].quem, texto: itens[i].texto.truncate(i == indice ? achada : teto / 12) } }
-    { quando: itens[indice].momento, onde: itens[indice].onde, falas: falas }
-  end
-
-  def nada = { aviso: NADA, trechos: [], tem_mais: false }
 
   def resultado(saida, inicio, **rastro)
     rastro[:ms] = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio) * 1000).round
