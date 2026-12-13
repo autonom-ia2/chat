@@ -205,6 +205,19 @@ describe Waha::Ligacoes::Ia::SemPonte do
       expect(depois).to have_received(:pedir).once.with(passou)
     end
 
+    # #3759: a ponte marcou o fim e morreu esperando a emissão (antes de guardar os tardios).
+    it 'a ponte morreu na espera do fim com uma escrita no meio: ela fica incerta antes do pedido' do
+      meta = base.merge(Waha::Ligacoes::Ia::Ligacao::TARDIOS_ATE => Time.zone.now.to_i - 1,
+                        Waha::Ligacoes::Ia::Ligacao::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' })
+      encerrada('C16', encerrou_ha: 1.minute, meta: meta)
+      tardios_no_pedido = nil
+      allow(depois).to receive(:pedir) { |pedida| tardios_no_pedido = pedida.reload.meta[Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS] }
+
+      described_class.varrer
+
+      expect(tardios_no_pedido).to eq([{ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' }])
+    end
+
     it 'pedido agora há pouco, ou já com desfecho: não mexe' do
       encerrada('C9', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'pedido', 'em' => 10.seconds.ago.to_i }))
       encerrada('C10', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'falou', 'em' => 1.minute.ago.to_i }))

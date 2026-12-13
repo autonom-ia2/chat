@@ -15,7 +15,7 @@
 #
 # Quando a ponte morreu (`ponte_parou`), a escrita que ela tinha no meio (a emissão, a proposta) vira resultado tardio
 # incerto antes do fim ruim (Ligacao#o_que_ficou_no_meio, #3759): pode ter entrado, nunca roda de novo, e a equipe
-# confere.
+# confere. O mesmo no caso 3, para a ponte morta na espera das ferramentas do fim (já com `ponte_fim`, sem os tardios).
 #
 # Nos casos 2 e 3, a ligação em que a Ponte ainda espera as ferramentas no fim (Ligacao::TARDIOS_ATE, #3642 A1) fica
 # para a próxima varredura: o turno de depois sairia sem os resultados.
@@ -52,6 +52,8 @@ module Waha::Ligacoes::Ia::SemPonte
 
   def pedir_depois(call)
     Rails.logger.warn("[voz] sem ponte: turno de depois esquecido call=#{call.id}")
+    # A ponte morta na espera do fim (já marcou ponte_fim, não guardou os tardios): a escrita no meio fica incerta (#3759).
+    tratar(call, &:o_que_ficou_no_meio)
     Autonomia::Agents::Voz::DepoisDaLigacao.pedir(call)
   end
 
