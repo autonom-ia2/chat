@@ -23,7 +23,9 @@ module Autonomia::RespostasDoPlano
     quem = ::Autonomia::PlanosDeAgente::Cobranca.quem_resolve(Current.account)
     return mensagem_do_plano('somente_administrador_sem_nome') if quem.empty?
 
-    I18n.t('autonomia.planos_de_agente.errors.somente_administrador', quem: quem.to_sentence)
+    e = I18n.t('autonomia.planos_de_agente.errors.lista_e')
+    I18n.t('autonomia.planos_de_agente.errors.somente_administrador',
+           quem: quem.to_sentence(words_connector: ', ', two_words_connector: e, last_word_connector: e))
   end
 
   def aceitar_ou_parar

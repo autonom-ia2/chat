@@ -2677,8 +2677,9 @@ pt_BR:
           titulo: 'Depois, entra em pausa'
           texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Nesta página vai aparecer o botão "Continuar com %{nome}". Toque nele e confirme a cobrança de novo.'
       errors:
-        somente_administrador: 'Nada mudou na cobrança. Quem decide a cobrança deste agente é quem administra a conta: %{quem}.'
-        somente_administrador_sem_nome: 'Nada mudou na cobrança. Quem decide a cobrança deste agente é quem administra a conta.'
+        somente_administrador: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta: %{quem}.'
+        lista_e: ' e '
+        somente_administrador_sem_nome: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta.'
         aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
         liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
         nada_a_parar: 'Não há cobrança confirmada para parar.'

@@ -173,7 +173,9 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const recusa = achar('[data-janela-recusada]').textContent;
-    expect(recusa).toContain('Você não administra mais esta conta');
+    expect(recusa).toContain('Você não pode mais mudar a cobrança');
+    // O subtítulo da tentativa (o preço, o que vai acontecer) sai: o topo não contradiz a recusa.
+    expect(corpo().textContent).not.toContain('Confira antes de confirmar.');
     expect(recusa).toContain(
       'Nada mudou na cobrança. Quem decide é Ana Souza.'
     );

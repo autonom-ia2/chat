@@ -239,7 +239,7 @@ defineExpose({ abrir, fechar });
     width="md"
     mobile-margin
     :title="tituloDaJanela"
-    :description="janela?.subtitulo || ''"
+    :description="estado === 'recusada' ? '' : janela?.subtitulo || ''"
     :close-on-outside-click="!guardando"
     :disable-close="guardando"
     @close="aoFechar"
