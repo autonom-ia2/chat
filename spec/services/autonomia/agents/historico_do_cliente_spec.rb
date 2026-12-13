@@ -183,6 +183,20 @@ RSpec.describe Autonomia::Agents::HistoricoDoCliente do
 
     expect(saida[:trechos].size).to be_between(1, 3)
     expect(saida[:tem_mais]).to be(true)
-    expect(saida[:trechos].to_json.length).to be <= described_class::TETO_VOZ
+    expect(saida.to_json.length).to be <= described_class::TETO_VOZ
+  end
+
+  it 'a mensagem achada vai inteira, mesmo com o dado no fim; as vizinhas são da mesma conversa, mesmo intercaladas' do
+    outra = create(:conversation, account: account, inbox: create(:channel_api, account: account).inbox, contact: contact)
+    mensagem('Quanto fica o anual?', dias_atras: 10)
+    mensagem('Na outra caixa: bom dia', dias_atras: 9.9, conversa: outra)
+    mensagem('Na outra caixa: tudo certo', dias_atras: 9.8, conversa: outra)
+    do_agente("#{'Detalhes da cobertura. ' * 35}Total do anual: R$ 4.321", dias_atras: 9.7)
+    acha('R$ 4.321')
+
+    falas = buscar('valor do anual').saida[:trechos].first[:falas]
+
+    expect(falas.first).to eq(quem: 'Cliente', texto: 'Quanto fica o anual?')
+    expect(falas.last[:texto]).to end_with('Total do anual: R$ 4.321')
   end
 end

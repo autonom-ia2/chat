@@ -107,35 +107,45 @@ class Autonomia::Agents::HistoricoDoCliente
     escolhidos.sort
   end
 
-  def palavra(itens, pergunta) = Palavra.ranquear(itens.map(&:texto), pergunta)
+  # Uma consulta só por busca: o corte e a queda usam a mesma ordem.
+  def palavra(itens, pergunta)
+    @palavra ||= Palavra.ranquear(itens.map(&:texto), pergunta)
+  end
 
-  def tamanho(item) = item.texto.length + item.quem.length + 30
+  # O tamanho do item na entrada do leitor (Leitor#entrada): os campos e as chaves do JSON contam.
+  def tamanho(item) = item.texto.length + item.quem.length + item.onde.length + item.momento.length + 70
 
-  # O índice e as VIZINHAS de cada lado, na mesma conversa.
+  # O índice e as VIZINHAS de cada lado na mesma conversa, mesmo quando outra conversa do contato se intercala no tempo.
   def vizinhas(itens, indice)
-    conversa = itens[indice].conversation_id
-    ([indice - VIZINHAS, 0].max..[indice + VIZINHAS, itens.size - 1].min).select { |i| itens[i].conversation_id == conversa }
+    @por_conversa ||= (0...itens.size).group_by { |i| itens[i].conversation_id }
+    mesma = @por_conversa.fetch(itens[indice].conversation_id)
+    posicao = mesma.index(indice)
+    mesma[[posicao - VIZINHAS, 0].max..(posicao + VIZINHAS)]
   end
 
   def saida(itens, achados, teto)
     trechos, sobrou = trechos(itens, achados, teto)
     return nada if trechos.empty?
 
-    { aviso: AVISO, trechos: trechos.sort_by(&:first).map(&:last), tem_mais: sobrou }
+    envelope(trechos.sort_by(&:first).map(&:last), sobrou)
   end
 
-  # [[índice, trecho], ...] na ordem de utilidade, até o teto, e se algum achado ficou de fora. O achado que já está
-  # dentro de um trecho anterior (vizinha dele) não abre outro.
+  def envelope(trechos, sobrou) = { aviso: AVISO, trechos: trechos, tem_mais: sobrou }
+
+  # [[índice, trecho], ...] na ordem de utilidade, até o teto (a resposta inteira, com o aviso), e se algum achado ficou
+  # de fora. O achado que já está dentro de um trecho anterior (como vizinha) não abre outro. O primeiro sempre entra:
+  # se não cabe com as vizinhas, vai só ele.
   def trechos(itens, achados, teto)
     escolhidos = []
     usados = []
     sobrou = false
     achados.each do |indice|
-      faixa = vizinhas(itens, indice) - usados
-      next if faixa.empty?
+      next if usados.include?(indice)
 
+      faixa = vizinhas(itens, indice) - usados
+      faixa = [indice] if escolhidos.empty? && !cabe?([trecho(itens, indice, faixa, teto)], teto)
       trecho = trecho(itens, indice, faixa, teto)
-      next sobrou = true if trecho.to_json.length + escolhidos.to_json.length > teto
+      next sobrou = true unless cabe?(escolhidos.map(&:last) + [trecho], teto)
 
       escolhidos << [indice, trecho]
       usados.concat(faixa)
@@ -143,10 +153,14 @@ class Autonomia::Agents::HistoricoDoCliente
     [escolhidos, sobrou]
   end
 
-  # Cada fala cabe em um décimo do teto: 600 caracteres no texto, 200 na voz.
+  def cabe?(trechos, teto) = envelope(trechos, true).to_json.length <= teto
+
+  # A mensagem achada leva mais espaço que as vizinhas (o dado pode estar no fim dela): com vizinhas, 35% do teto, e
+  # cada vizinha um doze avos (500 caracteres no texto, ~166 na voz); sozinha, tudo o que cabe depois do aviso.
   def trecho(itens, indice, faixa, teto)
-    { quando: itens[indice].momento, onde: itens[indice].onde,
-      falas: faixa.map { |i| { quem: itens[i].quem, texto: itens[i].texto.truncate(teto / 10) } } }
+    achada = faixa == [indice] ? teto - AVISO.length - 200 : (teto * 0.35).to_i
+    falas = faixa.map { |i| { quem: itens[i].quem, texto: itens[i].texto.truncate(i == indice ? achada : teto / 12) } }
+    { quando: itens[indice].momento, onde: itens[indice].onde, falas: falas }
   end
 
   def nada = { aviso: NADA, trechos: [], tem_mais: false }

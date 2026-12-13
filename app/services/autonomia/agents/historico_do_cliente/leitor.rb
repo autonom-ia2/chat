@@ -49,11 +49,12 @@ class Autonomia::Agents::HistoricoDoCliente::Leitor
   end
 
   def numeros(texto, total)
-    lista = JSON.parse(texto.to_s)['numeros']
+    resposta = JSON.parse(texto.to_s)
+    lista = resposta['numeros'] if resposta.is_a?(Hash)
     raise Falhou, 'fora_do_formato' unless lista.is_a?(Array)
 
     lista.grep(Integer).select { |n| n.between?(1, total) }.uniq.first(MAX_ACHADOS).map { |n| n - 1 }
-  rescue JSON::ParserError, TypeError
+  rescue JSON::ParserError
     raise Falhou, 'fora_do_formato'
   end
 
