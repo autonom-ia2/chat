@@ -86,12 +86,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
 
   # A ferramenta que escreve, pedida pelo backend, entra na espera: se ele não terminar, o pedido pode já ter entrado.
   def comecar(chamada)
-    super.tap do |pendente|
-      next unless @espera_do_apoio && pendente.escreve
-
-      @espera_do_apoio.escritas << chamada[:nome]
-      gravar_o_devido
-    end
+    super.tap { |pendente| @espera_do_apoio.escritas << chamada[:nome] if @espera_do_apoio && pendente.escreve }
   end
 
   # Devolvidas as saídas, o backend segue (EventosDaVoz#seguir_o_apoio). Se a resposta final dele já chegou nesse meio
@@ -110,8 +105,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     @agente_agiu_em = relogio
     tirar_o_atrasado if @espera_do_apoio.nil?
     tirar_da_fila(delegacao)
-    @espera_do_apoio = (Espera.comecar(relogio) if @espera_do_apoio && delegacoes.present?)
-    gravar_o_devido
+    @espera_do_apoio = (Espera.comecar(relogio) if @espera_do_apoio && delegacoes.any?)
   end
 
   # A resposta atrasada é do último pedido abandonado por prazo (o backend responde um de cada vez); o que falhou não
@@ -186,7 +180,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
 
   # A resposta de uma delegação que não está na fila (a atrasada, depois da desistência) não tira outra.
   def tirar_da_fila(delegacao)
-    indice = delegacao ? delegacoes.index(delegacao) : (0 if delegacoes.present?)
+    indice = delegacao ? delegacoes.index(delegacao) : (0 if delegacoes.any?)
     delegacoes.delete_at(indice) if indice
     avisar_a_fila
   end
@@ -195,7 +189,6 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # comparativo que ficou segurado sai.
   def avisar_a_fila
     @ligacao&.pedidos_na_fila = delegacoes.size
-    gravar_o_devido
     @fila_cheia = true if delegacoes.size > 1
     return unless @fila_cheia && delegacoes.empty?
 
@@ -203,27 +196,6 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     fora_do_laco { @ligacao.soltar_comparativo }
   rescue StandardError => e
     Rails.logger.warn("[voz] comparativo segurado não saiu call=#{@call_id} #{e.class}")
-  end
-
-  # O que a agente deve ao cliente por causa do backend vai ao registro da ligação, a cada mudança (#3759, deploy sem
-  # perda): o pedido aberto (ou, com uma escrita já rodada, a escrita incerta) e os abandonados que ela prometeu por
-  # escrito. Se o processo morrer, a varredura (SemPonte) sabe o que ficou devendo (Ligacao#o_que_ficou_no_meio).
-  def gravar_o_devido
-    devido = devido_ao_cliente
-    return if @ligacao.nil? || @devido_gravado == devido
-
-    @devido_gravado = devido
-    fora_do_laco { @ligacao.devido_do_apoio!(devido) }
-  rescue StandardError => e
-    Rails.logger.warn("[voz] o devido do backend não foi gravado call=#{@call_id} #{e.class}")
-  end
-
-  # Como no fim da ligação (tardios_do_apoio), mas com o pedido aberto mesmo antes da janela: o processo que morre não
-  # chega ao fim, e a ligação cai com o pedido no meio. A espera existe enquanto há delegação aberta (a delegação sem id
-  # entra na fila como nil).
-  def devido_ao_cliente
-    aberto = @espera_do_apoio ? tardios_de(@espera_do_apoio) : []
-    (abandonados.flat_map(&:tardios) + aberto).uniq
   end
 
   # O pedido abandonado. Com uma ferramenta que escreve já rodada, ele pode ter entrado: fica "incerta" (a equipe confere,

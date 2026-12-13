@@ -13,9 +13,9 @@
 #    rodou, ou o processo morreu entre o fim e o job): pede de novo. É o que garante que a mensagem que o texto segurou
 #    durante a ligação não fica sem resposta. Só a ligação que guardou o ponto de partida (Ligacao::DESDE).
 #
-# Quando a ponte morreu (`ponte_parou`), o que ela tinha em andamento (a ferramenta rodando, a delegação ao backend aberta)
-# vira resultado tardio antes do fim ruim (Ligacao#o_que_ficou_no_meio, #3759): o turno de depois faz por escrito o que
-# não foi feito, e a escrita que pode ter entrado fica incerta (não repete, a equipe confere).
+# Quando a ponte morreu (`ponte_parou`), a escrita que ela tinha no meio (a emissão, a proposta) vira resultado tardio
+# incerto antes do fim ruim (Ligacao#o_que_ficou_no_meio, #3759): pode ter entrado, nunca roda de novo, e a equipe
+# confere.
 #
 # Nos casos 2 e 3, a ligação em que a Ponte ainda espera as ferramentas no fim (Ligacao::TARDIOS_ATE, #3642 A1) fica
 # para a próxima varredura: o turno de depois sairia sem os resultados.

@@ -53,12 +53,11 @@ quando há ligação em andamento.
   `Waha::Ligacoes::Ia::SemPonteJob` (a cada minuto) encerra no motor a ligação sem sinal e a leva ao fim ruim. Se o
   cliente desligar antes, o `StatusJob` fecha o registro, e o mesmo job manda o fim ruim pela falta da marca
   `ponte_fim` no registro. Entre a morte da ponte e o fim, o cliente fica em silêncio por até ~80 s.
-  O que a agente tinha no meio não se perde (#3759): cada ferramenta que roda fica no registro da ligação
-  (`meta.ferramentas_em_andamento`) e, no GPT-Live, também o que ela deve ao cliente por causa do backend
-  (`meta.devido_do_apoio`). Antes do fim ruim, o `SemPonteJob` transforma isso em `resultados_tardios`. A escrita
-  (emissão, proposta, chamar a equipe) fica `incerta`: nunca é refeita, e a equipe é chamada para conferir. A consulta (a
-  cotação) fica `nao_feita`, e o turno de depois a faz por escrito no WhatsApp. Para conferir:
-  `SELECT id, meta->'resultados_tardios' FROM calls WHERE meta->>'fim_ruim' = 'ponte_parou' ORDER BY id DESC LIMIT 5;`
+  A escrita que estava no meio (emissão, proposta, chamar a equipe) não se perde (#3759): enquanto roda, ela fica no
+  registro da ligação (`meta.escritas_em_andamento`), e antes do fim ruim o `SemPonteJob` a passa para
+  `resultados_tardios` como `incerta`. Ela nunca é refeita, e a equipe é chamada para conferir se o pedido entrou. A
+  consulta (a cotação) não é gravada: o resumo (`ficou_por_fazer`) e o turno de depois já a fazem por escrito. Para
+  conferir: `SELECT id, meta->'resultados_tardios' FROM calls WHERE meta->>'fim_ruim' = 'ponte_parou' ORDER BY id DESC LIMIT 5;`
 - **Se a AWS falhar ao acompanhar a ponte** (limite de chamadas, falha passageira), a espera tenta de novo a cada 10 s até
   o prazo, e a blue não para antes. O log mostra só o código do erro (por exemplo `ThrottlingException`), nunca a
   mensagem crua, que traz o ARN de quem chamou (#2032). Se o erro não passar, a blue para no fim do prazo (2.000 s de

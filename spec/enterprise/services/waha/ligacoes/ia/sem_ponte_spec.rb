@@ -88,14 +88,11 @@ describe Waha::Ligacoes::Ia::SemPonte do
       expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar!)
     end
 
-    # #3759: o deploy (ou a máquina) matou a ponte com a cotação e a emissão rodando.
-    it 'o que a ponte tinha em andamento vira tardio antes do fim ruim: a emissão incerta, a cotação não feita' do
+    # #3759: o deploy (ou a máquina) matou a ponte no meio da emissão.
+    it 'a escrita que a ponte tinha no meio fica incerta antes do fim ruim: a equipe confere, nada se repete' do
       no_meio = em_curso('C11', comecou_ha: 2.minutes, meta: {
                            'agente_ia' => bia.id,
-                           Waha::Ligacoes::Ia::Ligacao::EM_ANDAMENTO => {
-                             'g1' => { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'escreve' => true },
-                             'c1' => { 'ferramenta' => 'cotar_seguro_viagem', 'escreve' => false }
-                           }
+                           Waha::Ligacoes::Ia::Ligacao::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' }
                          })
       tardios_no_fim_ruim = nil
       allow(Waha::Ligacoes::Ia::FimRuim).to receive(:avisar!) do |call:, **|
@@ -104,8 +101,7 @@ describe Waha::Ligacoes::Ia::SemPonte do
 
       described_class.varrer
 
-      expect(tardios_no_fim_ruim).to contain_exactly({ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' },
-                                                     { 'ferramenta' => 'cotar_seguro_viagem', 'estado' => 'nao_feita' })
+      expect(tardios_no_fim_ruim).to eq([{ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' }])
       expect(Autonomia::Agents::Voz::DepoisDaLigacao.new(no_meio.reload).pedidos_incertos).to eq(['gerar_proposta_seguro_viagem'])
     end
 
@@ -127,18 +123,19 @@ describe Waha::Ligacoes::Ia::SemPonte do
       expect(Waha::Ligacoes::Ia::FimRuim).to have_received(:avisar!).with(call: call, agent: bia, motivo: :ponte_parou)
     end
 
-    it 'a ponte morreu com uma delegação ao backend aberta: o pedido fica como não feito, para o turno de depois' do
-      devido = { Waha::Ligacoes::Ia::Ligacao::DEVIDO_DO_APOIO => [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA] }
-      call = encerrada('C12', encerrou_ha: 2.minutes, meta: devido)
+    it 'a ponte morreu no meio da escrita e o cliente desligou antes da varredura: a escrita fica incerta' do
+      call = encerrada('C12', encerrou_ha: 2.minutes,
+                              meta: { Waha::Ligacoes::Ia::Ligacao::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' } })
 
       described_class.varrer
 
-      expect(call.reload.meta[Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS]).to eq([Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA])
+      expect(call.reload.meta[Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS])
+        .to eq([{ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' }])
     end
 
-    it 'com a ponte de pé, o que estava em andamento é dela: a varredura não guarda tardio' do
+    it 'com a ponte de pé, a escrita é dela: a varredura não guarda tardio' do
       call = encerrada('C13', encerrou_ha: 2.minutes, end_reason: 'media_failed', meta: {
-                         'ponte_fim' => true, Waha::Ligacoes::Ia::Ligacao::DEVIDO_DO_APOIO => [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA]
+                         'ponte_fim' => true, Waha::Ligacoes::Ia::Ligacao::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' }
                        })
 
       described_class.varrer
