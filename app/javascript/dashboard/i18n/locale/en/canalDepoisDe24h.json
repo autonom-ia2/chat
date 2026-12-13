@@ -132,8 +132,10 @@
     },
     "AVISO": {
       "MESMO_NUMERO_TITULO": "This number is also connected in another channel: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, delete it in Service channels.",
-      "MESMO_NUMERO_BOTAO": "Open Service channels",
+      "MESMO_NUMERO_TITULO_VARIOS": "This number is also connected in other channels: {nomes}",
+      "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, open it and delete it at the end of More settings.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "More than one connection on the same number raises the risk of a block. Open each channel and delete, at the end of More settings, the one no longer used.",
+      "MESMO_NUMERO_ABRIR": "Open {nome}",
       "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
       "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
       "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."

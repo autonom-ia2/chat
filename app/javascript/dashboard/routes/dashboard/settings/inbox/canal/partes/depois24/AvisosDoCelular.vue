@@ -53,30 +53,52 @@ const limite = computed(() => {
   };
 });
 
-const outrosCanais = computed(() =>
-  (props.estado.same_number_inboxes || []).join(', ')
+// #3762: o servidor manda { id, nome } só dos canais que a pessoa abre; cada um vira um "Abrir <nome>" que leva direto a ele.
+const outrosCanais = computed(() => props.estado.same_number_inboxes || []);
+const nomesDosOutros = computed(() =>
+  outrosCanais.value.map(({ nome }) => nome).join(', ')
 );
+const variosOutros = computed(() => outrosCanais.value.length > 1);
+const tituloDoMesmoNumero = computed(() =>
+  variosOutros.value
+    ? t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO_VARIOS', {
+        nomes: nomesDosOutros.value,
+      })
+    : t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO', { nomes: nomesDosOutros.value })
+);
+const textoDoMesmoNumero = computed(() => {
+  if (soPodeVer.value)
+    return t('CANAL_24H.SO_VER.MESMO_NUMERO', { nomes: quemMuda.value });
+  return variosOutros.value
+    ? t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO_VARIOS')
+    : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO');
+});
+const paraOCanal = id => ({
+  name: 'settings_inbox_show',
+  params: { accountId: props.contaId, inboxId: id },
+});
 </script>
 
 <template>
   <!-- O que pede ação vem primeiro; os avisos azuis só informam. -->
+  <!-- Quem só vê (#3791) não apaga canal: o texto diz a quem pedir. Abrir o outro canal só lê, então vale para ela também. -->
   <AvisoDaJornada
-    v-if="onde === 'topo' && outrosCanais"
+    v-if="onde === 'topo' && outrosCanais.length"
     data-aviso-mesmo-numero
     tom="ambar"
     icone="i-lucide-copy"
-    :titulo="t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO', { nomes: outrosCanais })"
-    :texto="
-      soPodeVer
-        ? t('CANAL_24H.SO_VER.MESMO_NUMERO', { nomes: quemMuda })
-        : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO')
-    "
+    :titulo="tituloDoMesmoNumero"
+    :texto="textoDoMesmoNumero"
   >
-    <template v-if="!soPodeVer" #acoes>
+    <template #acoes>
       <BotaoDaJornada
+        v-for="canal in outrosCanais"
+        :key="canal.id"
+        data-abrir-outro-canal
         secundario
-        :rotulo="t('CANAL_24H.AVISO.MESMO_NUMERO_BOTAO')"
-        :para="{ name: 'settings_inbox_list', params: { accountId: contaId } }"
+        seta
+        :rotulo="t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome })"
+        :para="paraOCanal(canal.id)"
       />
     </template>
   </AvisoDaJornada>

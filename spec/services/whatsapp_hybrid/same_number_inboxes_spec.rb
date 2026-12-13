@@ -19,24 +19,24 @@ describe WhatsappHybrid::SameNumberInboxes do
   end
 
   it 'lists the WhatsApp API inbox whose live session is on the same number' do
-    waha_inbox('5511999993846', name: 'Vendas WhatsApp')
+    vendas = waha_inbox('5511999993846', name: 'Vendas WhatsApp')
     engine << live('5511999993846', phone: '5511999993846')
 
-    expect(service.names).to eq(['Vendas WhatsApp'])
+    expect(service.inboxes).to eq([{ id: vendas.id, nome: 'Vendas WhatsApp' }])
   end
 
   it 'treats the old format without the 9 as the same number' do
-    waha_inbox('551199993846', name: 'Sem o nove')
+    sem_o_nove = waha_inbox('551199993846', name: 'Sem o nove')
     engine << live('551199993846', status: 'SCAN_QR_CODE')
 
-    expect(service.names).to eq(['Sem o nove'])
+    expect(service.inboxes).to eq([{ id: sem_o_nove.id, nome: 'Sem o nove' }])
   end
 
   it 'compares by the phone the engine reports, for migrated sessions with another name' do
-    waha_inbox('comercial-antigo', name: 'Migrada')
+    migrada = waha_inbox('comercial-antigo', name: 'Migrada')
     engine << live('comercial-antigo', status: 'STARTING', phone: '551199993846')
 
-    expect(service.names).to eq(['Migrada'])
+    expect(service.inboxes).to eq([{ id: migrada.id, nome: 'Migrada' }])
   end
 
   it 'does not warn about an old inbox whose session is stopped, failed or gone from the engine' do
@@ -44,7 +44,7 @@ describe WhatsappHybrid::SameNumberInboxes do
     waha_inbox('551199993846', name: 'Apagada no motor')
     engine << live('5511999993846', status: 'STOPPED')
 
-    expect(service.names).to be_empty
+    expect(service.inboxes).to be_empty
   end
 
   it 'ignores other numbers, other providers and other accounts' do
@@ -53,14 +53,14 @@ describe WhatsappHybrid::SameNumberInboxes do
     waha_inbox('5511999993846', name: 'Outra conta', target: create(:account))
     engine.push(live('5511988887777'), live('5511999993846'))
 
-    expect(service.names).to be_empty
+    expect(service.inboxes).to be_empty
   end
 
   it 'shows no warning when the engine does not answer' do
     waha_inbox('5511999993846', name: 'Vendas WhatsApp')
     allow(client).to receive(:list_sessions).and_raise(Waha::Client::Timeout, 'timeout')
 
-    expect(service.names).to be_empty
+    expect(service.inboxes).to be_empty
   end
 
   it 'waits little for the engine, and does not ask again right after it did not answer (#3388)' do
@@ -68,12 +68,12 @@ describe WhatsappHybrid::SameNumberInboxes do
     waha_inbox('5511999993846', name: 'Vendas WhatsApp')
     allow(client).to receive(:list_sessions).and_raise(Waha::Client::Timeout, 'timeout')
 
-    2.times { expect(service.names).to be_empty }
+    2.times { expect(service.inboxes).to be_empty }
     expect(client).to have_received(:list_sessions).with(timeout: 5, max_retries: 0).once
   end
 
   it 'does not ask the engine when the account has no WhatsApp API inbox' do
-    expect(service.names).to be_empty
+    expect(service.inboxes).to be_empty
     expect(client).not_to have_received(:list_sessions)
   end
 

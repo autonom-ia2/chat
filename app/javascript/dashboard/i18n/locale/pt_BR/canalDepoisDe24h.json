@@ -132,8 +132,10 @@
     },
     "AVISO": {
       "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, apague-o em Canais de atendimento.",
-      "MESMO_NUMERO_BOTAO": "Abrir Canais de atendimento",
+      "MESMO_NUMERO_TITULO_VARIOS": "Este número também está conectado em outros canais: {nomes}",
+      "MESMO_NUMERO_TEXTO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, abra-o e apague-o no fim de Mais ajustes.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "Mais de uma conexão no mesmo número aumenta o risco de bloqueio. Abra cada canal e apague, no fim de Mais ajustes, o que não é mais usado.",
+      "MESMO_NUMERO_ABRIR": "Abrir {nome}",
       "LIMITE_LINHA": "Contatos novos limitados pelo WhatsApp até {data}. Quem já conversa com você continua recebendo.",
       "LIMITE_LINHA_SEM_DATA": "Contatos novos limitados pelo WhatsApp por um tempo. Quem já conversa com você continua recebendo.",
       "PERTO_LINHA": "O WhatsApp pediu calma com gente nova: diminuímos o ritmo sozinhos."
