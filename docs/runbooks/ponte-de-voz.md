@@ -23,21 +23,22 @@ deploy da stack. Ligar a variável é decisão do Rodrigo, que passa pela Orques
 | Momento | O que acontece |
 |---|---|
 | A green sobe | A unit `chatwoot-voz` é criada a partir da unit do worker: o mesmo `docker run`, com outro comando e até 30 min para parar. |
-| Troca dos workers (`Switch Sidekiq workers to green`) | A blue recebe `systemctl stop --no-block chatwoot-voz`, e a green recebe `enable` e `start --no-block`. **O passo não espera a ponte**: o deploy segue no mesmo ritmo de antes. |
+| Troca dos workers (`Switch Sidekiq workers to green`) | Primeiro a green recebe `enable` e `start --no-block` e o passo espera o log "ponte de voz no ar" dela (até ~3 min, `ligar_a_ponte_de_voz_da_green`, #3759). Só então a blue recebe `systemctl stop --no-block chatwoot-voz`. Assim a fila nunca fica sem ponte (antes eram ~48 s por deploy). Sem o sinal, ou com erro da AWS, o passo avisa e segue como antes; nunca para o deploy. |
 | A blue recebe o SIGTERM | Ela para de pegar ligação nova na hora. Se já tinha tirado um pedido da fila, devolve o pedido para a green pegar. Depois, espera as ligações em curso terminarem. |
-| Job `Desligar a blue` | Antes do `stop-instances`, espera a ponte da blue terminar (`esperar_a_ponte_de_voz`). |
+| Job `Desligar a blue` | Antes do `stop-instances`, espera a ponte da blue terminar (`esperar_a_ponte_de_voz`). Antes de terminar a mais antiga ainda ligada (o desligamento do deploy dela foi cancelado), espera a ponte dela também (#3759). |
 
 **Sem ligação em curso, a ponte sai em menos de 1 s** depois do SIGTERM (medido: 0,5 s). A espera longa só acontece
 quando há ligação em andamento.
 
 ### Quanto o deploy espera, no pior caso
 
-- **O job `Deploy Green` (a trava do deploy) não espera nada.** O SIGTERM vai sem bloquear, e o próximo deploy não fica
-  na fila por causa de ligação.
+- **O job `Deploy Green` (a trava do deploy) espera só a ponte da green subir** (~50 s, no máximo ~4 min). O SIGTERM da
+  blue vai sem bloquear, e o próximo deploy não fica na fila por causa de ligação.
 - **O job `Desligar a blue` espera até 30 min, contados da troca dos workers.** Ele já espera 5 min de janela de
   rollback antes de parar a blue, então o que sobra é no máximo **~25 min a mais**, quando há ligação longa em curso.
-  O teto do job é 45 min: os 5 min fixos, mais a espera de um rollback (até 25 min) e a da ponte correm juntos, porque
-  os 30 min contam desde a troca. Enquanto isso, a blue continua ligada e paga.
+  O teto do job é 80 min (#3759): os 5 min fixos, mais a espera de um rollback (até 25 min) e a da ponte correm juntos,
+  porque os 30 min contam desde a troca; a espera da mais antiga ainda ligada vem depois. Enquanto isso, a blue continua
+  ligada e paga.
 - **O docker dá 1.860 s (31 min) para a ponte sair, e o systemd dá 1.890 s.** A ponte encerra sozinha aos 30 min, antes
   desses dois limites.
 

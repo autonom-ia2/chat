@@ -280,6 +280,10 @@ def fake_aws():
                 save()
                 print(state['invocation_raw'])
                 sys.exit(0)
+        elif any('ponte de voz no ar' in item for item in command['payload']):
+            # #3759: a green liga a ponte de voz e espera o sinal dela antes de a blue parar a sua.
+            envelope['Status'] = state.get('voice_green_status', 'Success')
+            envelope['StandardOutputContent'] = state.get('voice_green_output', 'PONTE_NO_AR\n')
         elif command['kind'] == 'retirement':
             envelope['Status'] = state.get('retirement_status', 'Success')
             envelope['StandardOutputContent'] = ''
@@ -561,6 +565,20 @@ publisher_setup() {
                             self.assertEqual(failed['calls'][number][1], 'get-command-invocation')
                             self.assertEqual(failed.get('suspensions', []), [])
                             self.assertEqual(failed['calls'], success['calls'])
+                            continue
+                        # #3759: ligar a ponte de voz da green antes da blue é um adianto, não condição. O erro da AWS
+                        # aqui avisa e a troca dos workers segue igual (a ponte liga junto com o worker, como antes).
+                        command = (success['commands'][args[args.index('--command-id')+1]]
+                                   if args[1] == 'get-command-invocation' else None)
+                        green_bridge = name == 'Switch Sidekiq workers to green' and (
+                            (args[1] == 'send-command' and 'ponte de voz no ar' in args[args.index('--parameters')+1]) or
+                            (command is not None and any('ponte de voz no ar' in item for item in command['payload'])))
+                        if green_bridge:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertIn('de voz da green', result.stdout)
+                            self.assertEqual([call[:3] for call in failed['calls'] if call[1] in ('send-command', 'wait')][-4:],
+                                             [call[:3] for call in success['calls'] if call[1] in ('send-command', 'wait')][-4:])
+                            self.assertEqual(failed['workers'], success['workers'])
                             continue
                         tolerant_probe = (name == 'Cleanup failed green resources before traffic shift' and
                             (args[1] == 'get-command-invocation' or
@@ -1259,6 +1277,41 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
         self.env['BLUE_WORKER_STOPPED'] = 'true'
         self.env['GREEN_WORKER_START_ATTEMPTED'] = 'true'
 
+    def test_green_voice_bridge_starts_and_signals_before_the_blue_one_stops(self):
+        # #3759: a blue parava a ponte de voz antes de a green ligar a dela (~48 s sem ponte lendo a fila). Agora a green
+        # liga e dá sinal primeiro; sem sinal, ou com erro da AWS, avisa e a troca segue como antes.
+        for workflow in WORKFLOWS:
+            switch = run_block(workflow.read_text(), 'Switch Sidekiq workers to green')
+            for case, changes, message in (
+                    ('no-ar', {}, 'Ponte de voz da green no ar: a da blue para agora.'),
+                    ('sem-sinal', {'voice_green_output': 'PONTE_SEM_SINAL\n'}, 'A ponte de voz da green não deu sinal'),
+                    ('desligada', {'voice_green_output': 'PONTE_DESLIGADA\n'}, 'Ponte de voz desligada'),
+                    ('falhou', {'voice_green_status': 'Failed', 'voice_green_output': ''}, 'status=Failed')):
+                with self.subTest(stack=workflow.name, case=case):
+                    self.env.pop('GREEN_WORKER_START_ATTEMPTED', None)
+                    result, state = self.execute(switch, running_workers=['i-blue'], **changes)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(message, result.stdout)
+                    sends = [(number, call[call.index('--instance-ids')+1], call[call.index('--parameters')+1])
+                             for number, call in enumerate(state['calls'], 1) if call[1] == 'send-command']
+                    green_bridge = next(number for number, instance, parameters in sends
+                                        if instance == 'i-green' and 'ponte de voz no ar' in parameters)
+                    blue_stop = next(number for number, instance, parameters in sends
+                                     if instance == 'i-blue' and 'stop --no-block chatwoot-voz.service' in parameters)
+                    self.assertLess(green_bridge, blue_stop)
+                    self.assertEqual(state['running_workers'], ['i-green'])
+                    markers = dict(line.split('=', 1) for line in (self.directory / 'github-env').read_text().splitlines())
+                    self.assertEqual(markers['GREEN_WORKER_START_ATTEMPTED'], 'true')
+            with self.subTest(stack=workflow.name, case='aws-error'):
+                _, ok = self.execute(switch, running_workers=['i-blue'])
+                green_bridge = next(number for number, call in enumerate(ok['calls'], 1) if call[1] == 'send-command'
+                                    and 'ponte de voz no ar' in call[call.index('--parameters')+1])
+                result, state = self.execute(switch, running_workers=['i-blue'], fail_at=green_bridge)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('Não deu para ligar a ponte de voz da green antes de parar a da blue', result.stdout)
+                self.assertEqual(state['running_workers'], ['i-green'])
+        self.env['GREEN_WORKER_START_ATTEMPTED'] = 'true'
+
     def test_cancelled_cleanup_uses_durable_intent_after_interrupted_worker_switch(self):
         for workflow in WORKFLOWS:
             source = workflow.read_text()
@@ -1779,6 +1832,40 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                     else:
                         self.assertIn('Ponte de voz desligada', result.stdout)
                         self.assertEqual(na_blue, [])
+
+    def test_shutdown_waits_for_the_older_rollback_bridge_before_terminating(self):
+        # #3759: a mais antiga ainda ligada (o desligar-blue do deploy dela foi cancelado) pode ter a ponte de voz
+        # terminando ligações. Ligada e com a chave, espera a ponte dela antes de terminar; parada, termina direto.
+        for workflow in WORKFLOWS:
+            for older, waits in (('running', True), ('stopped', False)):
+                with self.subTest(stack=workflow.name, older=older):
+                    result, state = self.shutdown(workflow, instance_states={'i-blue': 'running', 'i-older': older}, parameters={
+                        'current-tg': 'tg-green', 'current-instance': 'i-green',
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue', 'stack-env': PONTE_LIGADA})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(state['terminated'], ['i-older'])
+                    drains = [number for number, call in enumerate(state['calls'], 1) if call[1] == 'send-command'
+                              and call[call.index('--instance-ids')+1] == 'i-older']
+                    terminate = next(number for number, call in enumerate(state['calls'], 1) if call[1] == 'terminate-instances')
+                    if waits:
+                        self.assertEqual(len(drains), 1)
+                        self.assertLess(drains[0], terminate)
+                        self.assertIn('Ponte de voz da mais-antiga: Success', result.stdout)
+                    else:
+                        self.assertEqual(drains, [])
+
+    def test_shutdown_keeps_the_older_rollback_frozen_during_its_bridge_wait(self):
+        # #3759: um rollback que congela a produção durante a espera da ponte da mais antiga a deixa como está.
+        for workflow in WORKFLOWS:
+            with self.subTest(stack=workflow.name):
+                result, state = self.shutdown(workflow, instance_states={'i-blue': 'stopped', 'i-older': 'running'},
+                                              rollback_during_voice_drain='freeze', parameters={
+                                                  'current-tg': 'tg-green', 'current-instance': 'i-green',
+                                                  'previous-tg': 'tg-blue', 'previous-instance': 'i-blue',
+                                                  'stack-env': PONTE_LIGADA})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('durante a espera da ponte de voz (#1979): a mais antiga fica', result.stdout)
+                self.assertNotIn('terminated', state)
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',

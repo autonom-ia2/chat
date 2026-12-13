@@ -1158,6 +1158,11 @@ jobs:
           # #1540: a failing Instagram preflight suspends Instagram assisted on the green, it does not stop the deploy.
           check_green_instagram_or_suspend "$GREEN_INSTANCE_ID"
 
+          # #3759: a ponte de voz da green liga e dá sinal antes de a da blue parar (sem a fila ficar ~48 s sem ponte). A
+          # marca vem antes: um cancelamento daqui em diante desliga a ponte da green na limpeza.
+          echo "GREEN_WORKER_START_ATTEMPTED=true" >> "$GITHUB_ENV"
+          ligar_a_ponte_de_voz_da_green "$GREEN_INSTANCE_ID"
+
           blue_command_id=$(aws ssm send-command \
             --instance-ids "$BLUE_INSTANCE_ID" \
             --document-name AWS-RunShellScript \
@@ -1175,7 +1180,6 @@ jobs:
             --query '{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}' \
             --output json
 
-          echo "GREEN_WORKER_START_ATTEMPTED=true" >> "$GITHUB_ENV"
           green_command_id=$(aws ssm send-command \
             --instance-ids "$GREEN_INSTANCE_ID" \
             --document-name AWS-RunShellScript \
@@ -1537,7 +1541,7 @@ jobs:
       group: desligar-blue-autonomia
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 80  # #3759: a espera da ponte da blue e a da mais antiga (até ~33 min cada)
     environment: production
     permissions:
       contents: read
@@ -1618,6 +1622,7 @@ jobs:
 
           # #3530: a ponte de voz da blue recebeu o SIGTERM na troca dos workers e termina as ligações em curso (até 30 min
           # depois da troca). Parar a instância antes cortaria essas ligações. Sem ligação, ela já saiu e isto volta na hora.
+          # O mesmo vale para a mais antiga ainda ligada, antes de terminá-la (#3759).
           # O erro cru da AWS pode trazer o ARN de quem chamou, e o log deste repositório é público (#2032): só o código vai.
           codigo_do_erro_aws() {
             local texto
@@ -1647,7 +1652,7 @@ jobs:
           }
 
           esperar_a_ponte_de_voz() {
-            local command_id='' status='' codigo erro_da_espera ultimo_erro='' fim
+            local command_id='' status='' codigo erro_da_espera ultimo_erro='' fim papel_da_ponte="${2:-blue}"
             erro_da_espera=$(mktemp)
             # Erro da AWS (falha passageira, limite de chamadas) não libera a parada: tenta de novo até o prazo. Passado o
             # prazo, a ponte já encerrou as ligações sozinha (30 min desde a troca dos workers). O prazo é de relógio, não
@@ -1670,7 +1675,7 @@ jobs:
                 codigo=$(codigo_do_erro_aws "$erro_da_espera")
                 # "Ainda não existe" é só o SSM atrasado: espera normal.
                 if [ "$codigo" != InvocationDoesNotExist ] && [ "$codigo" != "$ultimo_erro" ]; then
-                  echo "Erro da AWS ao acompanhar a ponte de voz da blue ($codigo): tentando de novo até o prazo."
+                  echo "Erro da AWS ao acompanhar a ponte de voz da $papel_da_ponte ($codigo): tentando de novo até o prazo."
                   ultimo_erro=$codigo
                 fi
                 status=Pending
@@ -1684,12 +1689,12 @@ jobs:
             case "$status" in
               Pending|InProgress|Delayed|Cancelling|'')
                 if [ -n "$ultimo_erro" ]; then
-                  echo "::warning::Não deu para acompanhar a ponte de voz da blue (erro da AWS: $ultimo_erro). O prazo de 30 min passou e ela já encerrou as ligações; a blue para agora."
+                  echo "::warning::Não deu para acompanhar a ponte de voz da $papel_da_ponte (erro da AWS: $ultimo_erro). O prazo de 30 min passou e ela já encerrou as ligações; a $papel_da_ponte para agora."
                 else
-                  echo "::warning::A ponte de voz da blue não terminou a tempo; parar a instância corta as ligações que sobraram."
+                  echo "::warning::A ponte de voz da $papel_da_ponte não terminou a tempo; parar a instância corta as ligações que sobraram."
                 fi
                 ;;
-              *) echo "Ponte de voz da blue: $status" ;;
+              *) echo "Ponte de voz da $papel_da_ponte: $status" ;;
             esac
           }
 
@@ -1783,6 +1788,20 @@ jobs:
                     echo "A mais antiga já foi terminada."
                     ;;
                   *)
+                    # #3759: ligada, a mais antiga pode ter a ponte de voz terminando ligações (o desligar-blue do deploy
+                    # dela foi cancelado ou descartado na fila desta trava). Terminar antes cortaria essas ligações.
+                    case "$INSTANCE_STATE" in
+                      pending|running)
+                        if ponte_de_voz_ligada; then
+                          esperar_a_ponte_de_voz "$OLD_PREVIOUS_INSTANCE_ID" mais-antiga
+                          read_deploy_freeze
+                          if [ "$DEPLOY_FREEZE" = on ]; then
+                            echo "::warning::Produção congelada por um rollback durante a espera da ponte de voz (#1979): a mais antiga fica."
+                            exit 0
+                          fi
+                        fi
+                        ;;
+                    esac
                     echo "Terminating older rollback instance (state=$INSTANCE_STATE)."
                     aws ec2 terminate-instances --instance-ids "$OLD_PREVIOUS_INSTANCE_ID" >/dev/null
                     ;;
