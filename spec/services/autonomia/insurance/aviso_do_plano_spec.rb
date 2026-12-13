@@ -89,7 +89,9 @@ RSpec.describe Autonomia::Insurance::AvisoDoPlano do
 
   it 'quem parou a cobrança escolheu a pausa: nem o último dia nem a pausa avisam' do
     travel_to(comeco + 2.days) do
+      # Só para quem aceitou: aceita e depois para (a última linha do registro é a parada, sem aceite vigente).
       cobranca = Autonomia::PlanosDeAgente::Cobranca.new(agent: Autonomia::Agents::Agent.last, user: admin)
+      cobranca.aceitar(versao: cobranca.estado(administrador: true).dig('janelas', 'aceitar', 'versao'))
       cobranca.parar(versao: cobranca.estado(administrador: true).dig('janelas', 'parar', 'versao'))
     end
 
