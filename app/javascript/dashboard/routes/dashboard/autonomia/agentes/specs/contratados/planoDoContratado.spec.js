@@ -427,7 +427,7 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.situacao).toBe('parou');
     expect(faixa.titulo).toBe('Bia atende até 18/01 e depois pausa');
     expect(faixa.texto).toBe(
-      'Ana parou a cobrança em 05/01: depois de 18/01, nada mais é cobrado. Mudou de ideia? Toque em continuar, e Bia segue sem pausa, com a cobrança a partir de 19/01.'
+      'Ana parou a cobrança em 05/01: depois de 18/01, nada mais é cobrado. Mudou de ideia? Toque em "Continuar com Bia", e Bia segue sem pausa, com a cobrança a partir de 19/01.'
     );
     expect(faixa.acao).toBe('aceitar');
     expect(faixa.rotuloAcao).toBe('Continuar com Bia');

@@ -155,13 +155,12 @@ const confirmarAgora = async () => {
     if (status === 403 || status === 422) {
       aviso.value = data?.message || '';
       estado.value = 'recusada';
-      // A situação mudou por fora (a conta foi liberada, a cobrança já não existe): a faixa atrás se atualiza.
-      if (status === 422) {
-        api.value
-          .plano()
-          .then(({ data: atual }) => emit('atualizado', atual.payload))
-          .catch(() => {});
-      }
+      // A situação mudou por fora: a conta foi liberada, a cobrança já não existe (422) ou a pessoa deixou de
+      // administrar a conta com a janela aberta (403, #3849). A faixa atrás se atualiza.
+      api.value
+        .plano()
+        .then(({ data: atual }) => emit('atualizado', atual.payload))
+        .catch(() => {});
       return;
     }
     const resultado = await conferir(enviada);

@@ -155,6 +155,25 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(achar('[data-janela-itens]')).toBeNull();
   });
 
+  // #3849: quem deixou de administrar a conta com a janela aberta recebe 403; a faixa atrás se atualiza também.
+  it('refused (403): reads the plan again so the page behind is up to date', async () => {
+    const atual = payload({ janelas: {} });
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({ data: { payload: atual } });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Só quem administra.' } },
+    });
+    const wrapper = await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    expect(api.plano).toHaveBeenCalledTimes(2);
+    expect(wrapper.emitted('atualizado')).toEqual([[atual]]);
+    expect(achar('[data-janela-recusada]')).not.toBeNull();
+  });
+
   it('network failure: says nothing was charged and tries again by itself', async () => {
     vi.useFakeTimers();
     api.plano.mockResolvedValue({ data: { payload: payload() } });
