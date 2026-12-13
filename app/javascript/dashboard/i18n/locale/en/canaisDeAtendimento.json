@@ -598,7 +598,6 @@
         "TITULO_IA": "Who on the team follows the conversations?",
         "APOIO_IA": "The AI agent replies. The people you check here see this number's conversations and can step in.",
         "TITULO_SO_EU": "For now, you answer on this number",
-        "APOIO_SO_EU": "You are the only person on the team.",
         "CONECTOU": {
           "TITULO": "WhatsApp connected",
           "TEXTO": "New messages already show up here. You can bring the old ones later, if you want."
@@ -615,10 +614,11 @@
         "TODAS": "Everyone on the team",
         "VOCE": "You ({nome})",
         "PAPEL": {
-          "ADMIN": "Manages the account and already sees every conversation",
+          "ADMIN": "Sees everything. When checked, can get conversations",
           "ATENDENTE": "Answers"
         },
         "FALTA_ALGUEM": "Someone missing? After inviting the person to the team, check them in this channel's settings.",
+        "SO_VOCE": "The only person on the team, for now",
         "SO_EU_DEPOIS": "When there are more people on the team, check who answers in this channel's settings.",
         "CONTINUAR": "Continue",
         "NINGUEM": "Check at least one person to continue.",

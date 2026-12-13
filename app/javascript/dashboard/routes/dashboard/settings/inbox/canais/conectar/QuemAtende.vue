@@ -143,7 +143,8 @@ const titulo = computed(() => {
   return email.value ? te('TITULO') : tk('TITULO');
 });
 const apoio = computed(() => {
-  if (soEu.value) return tk('APOIO_SO_EU');
+  // #3837: sozinha, o título e a linha da pessoa já dizem tudo; o apoio repetia.
+  if (soEu.value) return '';
   if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
@@ -191,14 +192,20 @@ const salvar = async () => {
     :pendentes="email || conexao === 'conectado' ? [] : [1]"
   >
     <template #apoio>
-      <p>{{ apoio }}</p>
+      <p v-if="apoio">{{ apoio }}</p>
       <p data-canal-da-jornada>
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
+        <!-- #3837: no celular o endereço desce inteiro para a linha de baixo, sem o "·" sobrando no começo dela. -->
         <template v-if="canal.endereco">
-          <span aria-hidden="true" class="mx-1 before:content-['·']" />
-          <NumeroComBandeira :texto="canal.endereco" />
+          <span
+            aria-hidden="true"
+            class="hidden me-1 sm:inline before:content-['·']"
+          />
+          <span class="block sm:inline">
+            <NumeroComBandeira :texto="canal.endereco" />
+          </span>
         </template>
       </p>
     </template>
@@ -299,36 +306,65 @@ const salvar = async () => {
               </span>
             </label>
           </li>
-          <li v-for="pessoa in pessoas" :key="pessoa.id">
-            <label
-              :data-pessoa="pessoa.id"
-              class="flex items-center gap-4 px-4 py-2 min-h-16 rounded-2xl ring-1 ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
-              :class="[
-                marcados.includes(pessoa.id)
-                  ? 'bg-n-blue-2 ring-n-blue-7'
-                  : 'bg-n-solid-1 ring-n-weak',
-                soEu ? '' : 'cursor-pointer hover:ring-n-slate-7',
-              ]"
+          <!-- #3837: sozinha na equipe, a pessoa aparece sem caixinha. Uma caixa marcada que não desmarca parece escolha e
+               não é: a pessoa tentava desmarcar. -->
+          <li v-if="soEu">
+            <div
+              :data-pessoa="pessoas[0].id"
+              data-so-eu
+              class="flex items-center gap-4 py-2"
             >
-              <Checkbox
-                :model-value="marcados.includes(pessoa.id)"
-                :disabled="soEu"
-                @update:model-value="alternar(pessoa.id)"
-              />
               <Avatar
-                :name="pessoa.nomeDaFoto"
-                :src="pessoa.foto"
+                :name="pessoas[0].nomeDaFoto"
+                :src="pessoas[0].foto"
                 :size="40"
                 rounded-full
               />
               <span class="flex flex-col min-w-0">
                 <span class="text-base font-semibold truncate text-n-slate-12">
-                  {{ pessoa.nome }}
+                  {{ pessoas[0].nome }}
                 </span>
-                <span class="text-sm text-n-slate-11">{{ pessoa.papel }}</span>
+                <span class="text-sm text-n-slate-11">
+                  {{ tk('SO_VOCE') }}
+                </span>
               </span>
-            </label>
+            </div>
           </li>
+          <template v-else>
+            <li v-for="pessoa in pessoas" :key="pessoa.id">
+              <label
+                :data-pessoa="pessoa.id"
+                class="flex items-center gap-4 px-4 py-2 cursor-pointer min-h-16 rounded-2xl ring-1 ring-inset hover:ring-n-slate-7 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+                :class="
+                  marcados.includes(pessoa.id)
+                    ? 'bg-n-blue-2 ring-n-blue-7'
+                    : 'bg-n-solid-1 ring-n-weak'
+                "
+              >
+                <Checkbox
+                  class="shrink-0"
+                  :model-value="marcados.includes(pessoa.id)"
+                  @update:model-value="alternar(pessoa.id)"
+                />
+                <Avatar
+                  :name="pessoa.nomeDaFoto"
+                  :src="pessoa.foto"
+                  :size="40"
+                  rounded-full
+                />
+                <span class="flex flex-col min-w-0">
+                  <span
+                    class="text-base font-semibold truncate text-n-slate-12"
+                  >
+                    {{ pessoa.nome }}
+                  </span>
+                  <span class="text-sm text-n-slate-11">{{
+                    pessoa.papel
+                  }}</span>
+                </span>
+              </label>
+            </li>
+          </template>
         </ul>
 
         <p class="m-0 text-base leading-relaxed text-n-slate-11">

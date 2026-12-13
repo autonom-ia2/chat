@@ -72,7 +72,7 @@ describe('QuemAtende', () => {
     expect(wrapper.find('[data-conexao="conectou"]').exists()).toBe(true);
     const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
     expect(nomes[0]).toContain('Você (Ana Souza)');
-    expect(nomes[0]).toContain('Administra a conta');
+    expect(nomes[0]).toContain('Com a marca, pode receber conversas');
     expect(caixa(wrapper, EU.id).element.checked).toBe(true);
     expect(caixa(wrapper, BRUNO.id).element.checked).toBe(false);
   });
@@ -177,7 +177,12 @@ describe('QuemAtende', () => {
       'Por enquanto, você atende por este número'
     );
     expect(wrapper.find('[data-todas]').exists()).toBe(false);
-    expect(caixa(wrapper, EU.id).element.disabled).toBe(true);
+    // #3837: sem caixinha travada; a pessoa aparece com o que ela já vê.
+    expect(caixa(wrapper, EU.id).exists()).toBe(false);
+    expect(wrapper.find('[data-so-eu]').text()).toContain('Você (Ana Souza)');
+    expect(wrapper.find('[data-so-eu]').text()).toContain(
+      'A única pessoa da equipe, por enquanto'
+    );
     await salvar(wrapper);
     expect(InboxMembersAPI.update).toHaveBeenCalledWith({
       inboxId: 42,
