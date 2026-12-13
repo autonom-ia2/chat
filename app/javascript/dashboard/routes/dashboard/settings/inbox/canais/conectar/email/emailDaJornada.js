@@ -211,15 +211,45 @@ export const errosDaPaginaDoProvedor = (provedor, gmailPessoal) => {
   ];
 };
 
+// A chave da conta que nenhum e-mail usou ainda. Quem não lê as integrações (403) sabe disso pela descoberta, sem o ID.
+export const chaveSemUso = (chave, descoberta) => {
+  if (chave?.estado === 'sem_permissao') return !!descoberta?.chave_nunca_usada;
+  return (
+    chave?.estado === 'pronta' &&
+    !!chave.configurada &&
+    !!chave.daConta &&
+    !chave.caixas
+  );
+};
+
 // A chave da conta só conta como pronta depois que um e-mail entrou com ela: salva e nunca usada (de um teste antigo,
 // de outro projeto, em teste no Google), a tela pede uma conferida antes do login. A que a pessoa acabou de salvar pelo
-// guia já foi conferida por quem a criou.
+// guia não pede: quem a criou acabou de fazer cada passo. Se a volta do login falhar, ela ainda conta como sem uso.
 export const chaveAConferir = chave =>
-  chave?.estado === 'pronta' &&
-  !!chave.configurada &&
-  !!chave.daConta &&
-  !chave.caixas &&
-  !chave.conferida;
+  chave?.estado === 'pronta' && chaveSemUso(chave) && !chave.nova;
+
+// O dia em que a chave foi salva (AAAA-MM-DD do servidor), por extenso no idioma da tela. Sem data, vazio.
+export const dataDaChave = (iso, idioma) => {
+  const [ano, mes, dia] = String(iso || '')
+    .split('-')
+    .map(Number);
+  if (!ano || !mes || !dia) return '';
+  return new Intl.DateTimeFormat(String(idioma || 'pt-BR').replace('_', '-'), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(ano, mes - 1, dia));
+};
+
+// Os nomes das caixas numa frase ("Vendas, Suporte e mais 2"): o servidor manda até 5, e o resto vira "mais N".
+export const nomesNaFrase = (nomes, total, idioma, mais) => {
+  const lista = [...(nomes || [])];
+  if (total > lista.length && lista.length)
+    lista.push(mais(total - lista.length));
+  return new Intl.ListFormat(String(idioma || 'pt-BR').replace('_', '-'), {
+    type: 'conjunction',
+  }).format(lista);
+};
 
 // O nome do app e do projeto no Google e na Microsoft: a marca da instalação, sem ponto (o projeto do Google não aceita).
 export const nomeDoApp = marca =>

@@ -1,6 +1,9 @@
 import {
   caixaComSenha,
   chaveAConferir,
+  chaveSemUso,
+  dataDaChave,
+  nomesNaFrase,
   caixaDoEmail,
   descobertaPelaEscolha,
   errosDaPaginaDoProvedor,
@@ -217,10 +220,38 @@ describe('a volta do login', () => {
     };
     expect(chaveAConferir(salva)).toBe(true);
     expect(chaveAConferir({ ...salva, caixas: 2 })).toBe(false);
-    expect(chaveAConferir({ ...salva, conferida: true })).toBe(false);
+    expect(chaveAConferir({ ...salva, nova: true })).toBe(false);
     expect(chaveAConferir({ ...salva, daConta: false })).toBe(false);
     expect(chaveAConferir({ ...salva, configurada: false })).toBe(false);
     expect(chaveAConferir({ ...salva, estado: 'sem_permissao' })).toBe(false);
+  });
+
+  it('a chave sem uso: a recém-salva continua sem uso, e quem não lê a chave sabe pela descoberta', () => {
+    const salva = {
+      estado: 'pronta',
+      configurada: true,
+      daConta: true,
+      caixas: 0,
+    };
+    expect(chaveSemUso({ ...salva, nova: true })).toBe(true);
+    expect(chaveSemUso({ ...salva, caixas: 1 })).toBe(false);
+    const semPermissao = { estado: 'sem_permissao' };
+    expect(chaveSemUso(semPermissao, { chave_nunca_usada: true })).toBe(true);
+    expect(chaveSemUso(semPermissao, { chave_nunca_usada: false })).toBe(false);
+    expect(chaveSemUso(semPermissao, null)).toBe(false);
+  });
+
+  it('a data da chave por extenso e os nomes das caixas numa frase', () => {
+    expect(dataDaChave('2026-11-02', 'pt_BR')).toBe('2 de novembro de 2026');
+    expect(dataDaChave('', 'pt_BR')).toBe('');
+    const mais = n => `mais ${n}`;
+    expect(nomesNaFrase(['Vendas'], 1, 'pt_BR', mais)).toBe('Vendas');
+    expect(nomesNaFrase(['Vendas', 'Suporte'], 2, 'pt_BR', mais)).toBe(
+      'Vendas e Suporte'
+    );
+    expect(nomesNaFrase(['A', 'B', 'C', 'D', 'E'], 7, 'pt_BR', mais)).toBe(
+      'A, B, C, D, E e mais 2'
+    );
   });
 
   it('guarda o login na aba por 30 minutos', () => {

@@ -153,9 +153,15 @@ const CHAVE_PRONTA = {
   client_id: 'x.apps.googleusercontent.com',
   callback_url: 'https://app.test/google/callback',
   caixas_com_a_chave: 2,
+  nomes_das_caixas: ['Suporte', 'Vendas'],
+  chave_salva_em: '2026-11-02',
 };
 // #3793: a chave salva na conta que nunca conectou um e-mail (o teste antigo, em teste no Google).
-const CHAVE_NUNCA_USADA = { ...CHAVE_PRONTA, caixas_com_a_chave: 0 };
+const CHAVE_NUNCA_USADA = {
+  ...CHAVE_PRONTA,
+  caixas_com_a_chave: 0,
+  nomes_das_caixas: [],
+};
 const SEM_CHAVE = {
   configured: false,
   callback_url: 'https://app.test/google/callback',
@@ -469,8 +475,13 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
         .findAll('[data-abrir-console]')
         .map(link => link.attributes('href'))
     ).toContain('https://console.cloud.google.com/auth/audience');
+    expect(wrapper.text()).toContain('2 de novembro de 2026');
     expect(wrapper.find('[data-entrar]').text()).toContain(
-      traduzir('CONECTAR_EMAIL.CONFERIR.USAR')
+      traduzir('CONECTAR_EMAIL.CONFERIR.TENTAR')
+    );
+    // O que conferir no console fica recolhido, para quem cuida da chave.
+    expect(wrapper.find('[data-conferir-no-console]').attributes('open')).toBe(
+      undefined
     );
     await wrapper.find('[data-criar-chave]').trigger('click');
     expect(atual.query).toEqual({ passo: 'g0' });
@@ -479,7 +490,7 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(false);
   });
 
-  it('Usar esta chave entra com o Google', async () => {
+  it('Tentar com esta chave entra com o Google', async () => {
     guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
     EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
     atual.query = { passo: 'gc' };
@@ -534,6 +545,37 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     await flushPromises();
     expect(wrapper.find('[data-chave-a-conferir]').exists()).toBe(false);
     expect(wrapper.find('[data-entrar]').exists()).toBe(true);
+    // Se a volta do login falhar, a chave recém-salva ainda é a suspeita: a lista de erros vem primeiro.
+    lembrarLogin({ provedor: 'google', email: 'contato@loja.com.br' });
+    await push({ query: { passo: 'voltou' } });
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu-erro]').exists()).toBe(true);
+  });
+
+  it('quem não lê a chave e a conta tem uma nunca usada: o pedido para conferir, e tentar fica de contorno', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({
+      data: { ...GOOGLE_EMPRESA, chave_nunca_usada: true },
+    });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    expect(wrapper.find('[data-pedir-conferida]').exists()).toBe(true);
+    expect(wrapper.find('[data-texto-do-pedido]').text()).toContain(
+      'contato@loja.com.br'
+    );
+    expect(wrapper.find('[data-entrar]').classes()).toContain('bg-n-solid-1');
+  });
+
+  it('a chave em teste, para quem não lê a chave: o pedido pronto no lugar de criar', async () => {
+    guardarEmail({
+      email: 'contato@loja.com.br',
+      descoberta: { ...GOOGLE_EMPRESA, chave_nunca_usada: true },
+    });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-pedir-a-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
   });
 
   it('voltou do Google sem terminar: o 403 da chave em teste leva a criar a chave da empresa', async () => {
@@ -581,6 +623,26 @@ describe('trocar a chave (#3793)', () => {
     await flushPromises();
     expect(wrapper.find('[data-aviso-da-troca]').text()).toContain(
       traduzir('CONECTAR_EMAIL.CONFERIR.TROCA_VARIAS_TITULO', { n: 2 })
+    );
+    expect(wrapper.find('[data-aviso-da-troca]').text()).toContain(
+      'Suporte e Vendas'
+    );
+  });
+
+  it('no passo de colar, o aviso e o botão Trocar a chave só aparecem com outro ID', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    atual.query = { passo: 'g5' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(false);
+    expect(wrapper.find('[data-salvar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.G5.SALVAR')
+    );
+    await wrapper
+      .find('[data-campo="client-id"] input')
+      .setValue('2-b.apps.googleusercontent.com');
+    expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(true);
+    expect(wrapper.find('[data-salvar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TROCAR_SALVAR')
     );
   });
 

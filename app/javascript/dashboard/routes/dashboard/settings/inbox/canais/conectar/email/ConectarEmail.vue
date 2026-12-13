@@ -118,6 +118,8 @@ const buscarChave = async qual => {
       configurada: !!data.configured,
       daConta: data.source === 'account',
       caixas: Number(data.caixas_com_a_chave) || 0,
+      nomes: data.nomes_das_caixas || [],
+      salvaEm: data.chave_salva_em || '',
       callback: data.callback_url || callbackPadrao(qual),
       clientId: data.client_id || '',
       tenantId: data.tenant_id || '',
@@ -148,7 +150,7 @@ const { entrando, problema, entrar, linkDaAprovacao } = useEntrarComProvedor({
 });
 
 // Com a chave salva, o "sem chave" de uma tentativa anterior de entrar deixa de valer. A chave que a pessoa acabou de
-// criar pelo guia não pede conferida; se ela trocou a chave, nenhuma caixa entrou com a nova ainda.
+// criar pelo guia não pede conferida (nova); se ela trocou a chave, nenhuma caixa entrou com a nova ainda.
 const salvouAChave = dados => {
   const mesma = dados.clientId === chave.value.clientId;
   chave.value = {
@@ -156,8 +158,9 @@ const salvouAChave = dados => {
     ...dados,
     configurada: true,
     daConta: true,
-    conferida: true,
+    nova: true,
     caixas: mesma ? chave.value.caixas : 0,
+    nomes: mesma ? chave.value.nomes : [],
   };
   problema.value = '';
 };

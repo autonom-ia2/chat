@@ -14,6 +14,7 @@ import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
 import AvisoDaTroca from './AvisoDaTroca.vue';
+import ConferirAChave from './ConferirAChave.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
@@ -114,6 +115,14 @@ const pareceId = computed(
 );
 const salvando = ref(false);
 const naoSalvou = ref('');
+// Salvar outro ID quando a chave atual já conectou e-mails é trocar a chave: o botão diz isso.
+const trocando = computed(
+  () =>
+    !!ctx.chave.value.configurada &&
+    ctx.chave.value.caixas > 0 &&
+    !!clientId.value.trim() &&
+    clientId.value.trim() !== ctx.chave.value.clientId
+);
 const salvar = async () => {
   tentouOSegredo.value = true;
   if (salvando.value || faltaSegredo.value || pareceId.value) return;
@@ -423,6 +432,7 @@ const previaDoPedido = computed(() =>
         </li>
       </ul>
     </AvisoDaJornada>
+    <AvisoDaTroca :client-id="clientId" />
     <form
       novalidate
       class="flex flex-col gap-4"
@@ -498,7 +508,7 @@ const previaDoPedido = computed(() =>
           tipo="submit"
           seta
           :carregando="salvando"
-          :rotulo="tm('M3.SALVAR')"
+          :rotulo="trocando ? tm('CONFERIR.TROCAR_SALVAR') : tm('M3.SALVAR')"
         />
       </div>
     </form>
@@ -604,42 +614,11 @@ const previaDoPedido = computed(() =>
     </div>
   </PassoDoGuia>
 
-  <PassoDoGuia
+  <ConferirAChave
     v-else-if="passo === 'mc' && ctx.chave.value.configurada"
     :rotulo="rotulo"
-    :titulo="tm('MC.TITULO')"
-    :texto="tm('MC.TEXTO')"
     :itens="itensDoPasso"
-    :email="email"
-    motivo-da-ajuda="CHAVE"
-  >
-    <div data-conferir class="flex flex-col gap-3 pt-2">
-      <p class="m-0 text-base font-semibold text-n-slate-12">
-        {{ $t('CONECTAR_EMAIL.CONFERIR.TUDO_CERTO') }}
-      </p>
-      <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.CONFERIR.USAR')" />
-    </div>
-    <div class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1">
-      <div class="flex flex-col gap-1">
-        <p class="m-0 text-base font-semibold text-n-slate-12">
-          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU') }}
-        </p>
-        <p class="m-0 text-base text-n-slate-11">
-          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU_TEXTO') }}
-        </p>
-      </div>
-      <div class="flex flex-col sm:flex-row">
-        <BotaoDaJornada
-          data-criar-chave
-          secundario
-          seta
-          icone="i-lucide-key-round"
-          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
-          @click="ir('m0')"
-        />
-      </div>
-    </div>
-  </PassoDoGuia>
+  />
 
   <PassoDoGuia
     v-else-if="passo === 'me3'"

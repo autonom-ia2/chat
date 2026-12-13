@@ -191,7 +191,7 @@
     "LOGIN": {
       "ENTRAR_DE_NOVO": "Entrar de novo",
       "CANCELADO": {
-        "TITULO": "Você saiu antes de terminar",
+        "TITULO": "Faltou permitir no final",
         "TEXTO_GOOGLE": "Nada foi conectado. Entre de novo e toque em Permitir no final.",
         "TEXTO_MICROSOFT": "Nada foi conectado. Entre de novo e clique em Aceitar no final."
       },
@@ -236,7 +236,6 @@
       "TITULO": "O e-mail ainda não foi conectado",
       "AVISO": "Você voltou sem terminar",
       "AVISO_TEXTO": "Nada foi conectado ainda. Entre de novo e vá até o fim.",
-      "AVISO_TEXTO_CHAVE": "Nada foi conectado ainda. Se o Google ou a Microsoft mostrou uma página de erro, toque nela abaixo: cada uma tem o seu conserto.",
       "ERRO_NA_PAGINA_GOOGLE": "O Google mostrou uma página de erro?",
       "ERRO_NA_PAGINA_MICROSOFT": "A Microsoft mostrou uma página de erro?",
       "DICA_GOOGLE": "O código vem depois de \"Erro 400:\" ou \"Erro 403:\". Toque no que apareceu:",
@@ -244,7 +243,7 @@
       "OUTRA_COISA": "Apareceu outra coisa?",
       "SEM_ERRO": "Não apareceu nenhum desses? Entre de novo e vá até o fim.",
       "ERROS": {
-        "access_denied": "A chave está em teste no Google",
+        "access_denied": "Acesso bloqueado: o app não concluiu a verificação do Google",
         "client_user_mismatch": "Só quem criou a chave pode entrar",
         "redirect_uri_mismatch": "Falta o endereço de retorno",
         "org_internal": "A chave é de outra empresa",
@@ -253,7 +252,9 @@
         "AADSTS50011": "Falta o endereço de retorno",
         "AADSTS50020": "A chave é de outra empresa",
         "AADSTS700016": "O app não foi achado"
-      }
+      },
+      "AVISO_TEXTO_CHAVE_GOOGLE": "Nada foi conectado ainda. Se o Google mostrou uma página de erro, toque abaixo no que apareceu: cada um tem o seu conserto.",
+      "AVISO_TEXTO_CHAVE_MICROSOFT": "Nada foi conectado ainda. Se a Microsoft mostrou uma página de erro, toque abaixo no que apareceu: cada um tem o seu conserto."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda para conectar o e-mail na conta {conta}",
@@ -673,23 +674,36 @@
     "CONFERIR": {
       "TITULO_GOOGLE": "A conta já tem uma chave do Google. Falta conferir.",
       "TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft. Falta conferir.",
-      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Conferir leva 1 minuto e evita um bloqueio no meio da entrada.",
+      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Uma olhada antes evita um bloqueio no meio da entrada.",
       "BOTAO": "Conferir a chave",
-      "TUDO_CERTO": "Está tudo assim?",
-      "USAR": "Usar esta chave",
-      "NAO_ACHOU": "Não achou a chave, ou algo está diferente?",
-      "NAO_ACHOU_TEXTO": "Crie a chave da empresa. São uns 10 minutos no computador, e a gente guia cada clique.",
       "CRIAR": "Criar a chave da empresa",
       "TROCAR_PERGUNTA": "Precisa de outra chave?",
       "TROCAR": "Usar outra chave da empresa",
       "TROCA_UMA_TITULO": "Trocar a chave afeta 1 e-mail desta conta",
-      "TROCA_UMA_TEXTO": "Ele entra com a chave atual. Com a chave nova, ele precisa entrar de novo, uma vez.",
+      "TROCA_UMA_TEXTO": "{nomes} entra com a chave atual. Com a chave nova, ele para de receber até alguém entrar de novo com esse e-mail, uma vez.",
       "TROCA_VARIAS_TITULO": "Trocar a chave afeta {n} e-mails desta conta",
-      "TROCA_VARIAS_TEXTO": "Eles entram com a chave atual. Com a chave nova, cada um precisa entrar de novo, uma vez."
+      "TROCA_VARIAS_TEXTO": "{nomes} entram com a chave atual. Com a chave nova, eles param de receber até alguém entrar de novo com cada um, uma vez.",
+      "TITULO_PASSO_GOOGLE": "A chave do Google desta conta nunca foi usada",
+      "TITULO_PASSO_MICROSOFT": "A chave da Microsoft desta conta nunca foi usada",
+      "SALVA_EM": "Ela foi salva em {data}, e nenhum e-mail entrou com ela até agora.",
+      "SALVA": "Ela foi salva, e nenhum e-mail entrou com ela até agora.",
+      "TENTAR": "Tentar com esta chave",
+      "SE_BARRAR_GOOGLE": "Se o Google barrar, a gente mostra o conserto na hora.",
+      "SE_BARRAR_MICROSOFT": "Se a Microsoft barrar, a gente mostra o conserto na hora.",
+      "DO_ZERO": "Prefere começar com uma chave nova?",
+      "DO_ZERO_TEXTO": "São uns 10 minutos no computador, e a gente guia cada clique.",
+      "CRIAR_PESSOAL": "Criar a sua chave",
+      "NO_CONSOLE_GOOGLE": "Conferir no Google Cloud (para quem cuida da chave)",
+      "NO_CONSOLE_MICROSOFT": "Conferir no Entra (para quem cuida da chave)",
+      "PEDIR_TITULO_GOOGLE": "A conta já tem uma chave do Google, mas ela nunca foi usada",
+      "PEDIR_TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft, mas ela nunca foi usada",
+      "PEDIR_TEXTO": "Para não travar no meio da entrada, peça para {quem} conferir a chave antes. Mande este pedido pronto:",
+      "PEDIDO": "Oi! Vou conectar o e-mail {email} no {marca}, e a chave {doProvedor} da conta nunca foi usada. Você pode conferir antes? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}: a tela mostra o que conferir.",
+      "TENTAR_ASSIM": "Tentar entrar mesmo assim",
+      "TROCAR_SALVAR": "Trocar a chave",
+      "MAIS": "mais {n}"
     },
     "GC": {
-      "TITULO": "Confira a chave do Google salva nesta conta",
-      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Confira três coisas no Google Cloud:",
       "A": "Abra as chaves com uma conta {dominio} e ache a que tem este ID do cliente.",
       "A_PESSOAL": "Abra as chaves entrando com {email} e ache a que tem este ID do cliente.",
       "ABRIR": "Abrir as chaves no Google",
@@ -700,8 +714,6 @@
       "C_PESSOAL": "A chave precisa ter sido criada com {email}. Ela só aceita o Gmail que a criou."
     },
     "MC": {
-      "TITULO": "Confira a chave da Microsoft salva nesta conta",
-      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Confira duas coisas no Entra:",
       "A": "Abra o app no Entra com uma conta {dominio}. O ID do aplicativo precisa ser este.",
       "ABRIR": "Abrir o app na Microsoft",
       "B": "O ID do diretório precisa ser este, o da {dominio}. A Microsoft só deixa usar a chave na empresa onde ela nasceu.",
@@ -709,15 +721,18 @@
     },
     "GE8": {
       "TITULO": "A chave do Google está em teste",
-      "TEXTO": "Em teste, o Google só deixa entrar os e-mails da lista de teste da chave, e {email} não está nela. Nada foi conectado.",
+      "TEXTO": "O Google barrou a entrada porque essa chave ainda está em fase de teste. Nada foi conectado.",
       "CAMINHO": "O caminho mais simples: criar a chave da empresa",
-      "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. Ela nasce como Interno, e o Google não pede lista.",
-      "CAMINHO_TEXTO_PESSOAL": "Uns 10 minutos no computador, com cada clique guiado. Ela nasce como Pessoal, e o Google não pede lista.",
+      "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para os e-mails da sua empresa.",
+      "CAMINHO_TEXTO_PESSOAL": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para o seu Gmail.",
       "OU": "Ou, se você cuida do projeto desta chave no Google Cloud:",
       "A": "Abra o Público-alvo com a conta que criou o projeto.",
-      "B": "Troque o tipo de usuário para Interno. Ou adicione {email} em Usuários de teste.",
-      "B_PESSOAL": "Toque em Publicar app. Ou adicione {email} em Usuários de teste.",
-      "DEPOIS": "Mudou? Entre de novo:"
+      "B": "Troque o tipo de usuário para Interno e salve.",
+      "B_PESSOAL": "Clique em Publicar app e confirme.",
+      "DEPOIS": "Mudou? Entre de novo:",
+      "PEDIR": "Quem administra a conta resolve",
+      "PEDIR_TEXTO": "{quem} cria a chave da empresa em uns 10 minutos. Mande este pedido pronto:",
+      "PEDIDO": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode criar a chave da empresa? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}. Leva uns 10 minutos."
     }
   }
 }

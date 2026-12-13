@@ -4,7 +4,7 @@
 // Pessoal. Os erros que o Google devolve no login (?passo=ge…) caem aqui, cada um com o conserto. Os nomes dos botões
 // dos consoles seguem o esboço e ainda serão conferidos na conta de teste (#3793). A chave salva e nunca usada passa
 // pela conferida (gc) antes do login; a chave em teste no Google (403, ge8) leva a criar a chave da empresa.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import EmailOauthAppAPI from 'dashboard/api/channel/emailOauthApp';
 import Input from 'dashboard/components-next/input/Input.vue';
@@ -13,6 +13,7 @@ import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
 import AvisoDaTroca from './AvisoDaTroca.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
+import ConferirAChave from './ConferirAChave.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
 import PedidoPronto from './PedidoPronto.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
@@ -168,6 +169,13 @@ const resumo = computed(() =>
 
 // Colar a chave (passo 5). O Google não diz na hora se ela está certa: se estiver errada, a volta do login diz.
 const clientId = ref(ctx.chave.value.clientId || '');
+// No F5, a chave chega depois: o ID salvo entra no campo vazio (e o aviso da troca só aparece com outro ID).
+watch(
+  () => ctx.chave.value.clientId,
+  salvo => {
+    if (!clientId.value) clientId.value = salvo || '';
+  }
+);
 const clientSecret = ref('');
 const tentou = ref(false);
 const salvando = ref(false);
@@ -181,6 +189,14 @@ const idErrado = computed(
 );
 const falta = computed(
   () => tentou.value && (!clientId.value.trim() || !clientSecret.value.trim())
+);
+// Colar outro ID quando a chave atual já conectou e-mails é trocar a chave: o botão diz isso.
+const trocando = computed(
+  () =>
+    !!ctx.chave.value.configurada &&
+    ctx.chave.value.caixas > 0 &&
+    !!clientId.value.trim() &&
+    clientId.value.trim() !== ctx.chave.value.clientId
 );
 const salvar = async () => {
   tentou.value = true;
@@ -339,6 +355,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         </li>
       </ul>
     </AvisoDaJornada>
+    <AvisoDaTroca :client-id="clientId" />
     <form
       novalidate
       class="flex flex-col gap-4"
@@ -395,7 +412,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
           tipo="submit"
           seta
           :carregando="salvando"
-          :rotulo="tg('G5.SALVAR')"
+          :rotulo="trocando ? tg('CONFERIR.TROCAR_SALVAR') : tg('G5.SALVAR')"
         />
       </div>
     </form>
@@ -439,42 +456,11 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     <BotaoDeEntrar />
   </PassoDoGuia>
 
-  <PassoDoGuia
+  <ConferirAChave
     v-else-if="passo === 'gc' && ctx.chave.value.configurada"
     :rotulo="rotulo"
-    :titulo="tg('GC.TITULO')"
-    :texto="tg('GC.TEXTO')"
     :itens="itensDoPasso"
-    :email="email"
-    motivo-da-ajuda="CHAVE"
-  >
-    <div data-conferir class="flex flex-col gap-3 pt-2">
-      <p class="m-0 text-base font-semibold text-n-slate-12">
-        {{ $t('CONECTAR_EMAIL.CONFERIR.TUDO_CERTO') }}
-      </p>
-      <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.CONFERIR.USAR')" />
-    </div>
-    <div class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1">
-      <div class="flex flex-col gap-1">
-        <p class="m-0 text-base font-semibold text-n-slate-12">
-          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU') }}
-        </p>
-        <p class="m-0 text-base text-n-slate-11">
-          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU_TEXTO') }}
-        </p>
-      </div>
-      <div class="flex flex-col sm:flex-row">
-        <BotaoDaJornada
-          data-criar-chave
-          secundario
-          seta
-          icone="i-lucide-key-round"
-          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
-          @click="ir('g0')"
-        />
-      </div>
-    </div>
-  </PassoDoGuia>
+  />
 
   <PassoDoGuia
     v-else-if="passo === 'ge8'"
@@ -486,7 +472,23 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     motivo-da-ajuda="CHAVE"
   >
     <template #antes>
-      <div data-caminho-principal class="flex flex-col gap-3">
+      <div
+        v-if="semPermissao"
+        data-caminho-principal
+        data-pedir-a-chave
+        class="flex flex-col gap-3"
+      >
+        <div class="flex flex-col gap-1">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{ tg('GE8.PEDIR') }}
+          </p>
+          <p class="m-0 text-base text-n-slate-11">
+            {{ tg('GE8.PEDIR_TEXTO', { quem: ctx.quemAdministra.value }) }}
+          </p>
+        </div>
+        <PedidoPronto :texto="tg('GE8.PEDIDO')" />
+      </div>
+      <div v-else data-caminho-principal class="flex flex-col gap-3">
         <div class="flex flex-col gap-1">
           <p class="m-0 text-base font-semibold text-n-slate-12">
             {{ tg('GE8.CAMINHO') }}
@@ -502,7 +504,11 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
             data-criar-chave
             seta
             icone="i-lucide-key-round"
-            :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
+            :rotulo="
+              pessoal
+                ? $t('CONECTAR_EMAIL.CONFERIR.CRIAR_PESSOAL')
+                : $t('CONECTAR_EMAIL.CONFERIR.CRIAR')
+            "
             @click="ir('g0')"
           />
         </div>
@@ -513,6 +519,13 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         {{ tg('GE8.OU') }}
       </p>
     </template>
+    <AvisoDaJornada
+      v-if="pessoal"
+      tom="azul"
+      icone="i-lucide-shield-question"
+      :titulo="tg('GE3.TITULO')"
+      :texto="tg('GE3.TEXTO')"
+    />
     <p class="m-0 text-base font-semibold text-n-slate-12">
       {{ tg('GE8.DEPOIS') }}
     </p>

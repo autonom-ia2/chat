@@ -52,6 +52,8 @@ RSpec.describe 'Email OAuth apps API', type: :request do
       caixa(provider: 'google', config: { access_token: 'x', oauth_client_id: 'outra.apps.googleusercontent.com' })
 
       expect(caixas_com_a_chave).to eq 2
+      expect(response.parsed_body['nomes_das_caixas'].size).to eq 2
+      expect(response.parsed_body['chave_salva_em']).to eq Time.zone.today.iso8601
     end
 
     it 'does not count the inboxes of the old key after the key is changed' do

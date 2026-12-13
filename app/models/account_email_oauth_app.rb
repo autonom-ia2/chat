@@ -70,10 +70,15 @@ class AccountEmailOauthApp < ApplicationRecord
 
   # #3793: as caixas OAuth do provedor que entraram com a chave. As de antes de a caixa guardar a chave
   # (sem oauth_client_id) contam como da chave atual: o app global está vazio, então só a chave da conta as conectou.
-  def self.caixas_com_a_chave(account, provider, client_id)
-    return 0 if client_id.blank?
+  def self.caixas_da_chave(account, provider, client_id)
+    return Channel::Email.none if client_id.blank?
 
-    caixas_oauth(account, provider).where("COALESCE(provider_config ->> 'oauth_client_id', :id) = :id", id: client_id).count
+    caixas_oauth(account, provider).where("COALESCE(provider_config ->> 'oauth_client_id', :id) = :id", id: client_id)
+  end
+
+  # Os nomes das caixas da chave (até 5), para o aviso da troca dizer quais param de receber.
+  def self.nomes_das_caixas(caixas)
+    Inbox.where(channel_type: 'Channel::Email', channel_id: caixas.select(:id)).order(:name).limit(5).pluck(:name)
   end
 
   def self.caixas_oauth(account, provider)

@@ -14,7 +14,7 @@ import AjudaDoEmail from './AjudaDoEmail.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import PedidoPronto from './PedidoPronto.vue';
 import { useContextoDoEmail } from './contexto';
-import { chaveAConferir, errosDaPaginaDoProvedor } from './emailDaJornada';
+import { chaveSemUso, errosDaPaginaDoProvedor } from './emailDaJornada';
 
 const props = defineProps({
   voltou: { type: Boolean, default: false },
@@ -85,7 +85,9 @@ const caminhoDaCaixa = computed(() =>
 const errosDaPagina = computed(() =>
   errosDaPaginaDoProvedor(ctx.provedor.value, ctx.gmailPessoal.value)
 );
-const daChave = computed(() => chaveAConferir(ctx.chave.value));
+const daChave = computed(() =>
+  chaveSemUso(ctx.chave.value, ctx.descoberta.value)
+);
 // Enquanto a chave não chegou, não se sabe qual botão é o principal: nenhum aparece, para um toque rápido não repetir
 // o bloqueio.
 const lendoAChave = computed(
@@ -109,7 +111,11 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         tom="azul"
         icone="i-lucide-undo-2"
         :titulo="tl('VOLTOU.AVISO')"
-        :texto="tl(daChave ? 'VOLTOU.AVISO_TEXTO_CHAVE' : 'VOLTOU.AVISO_TEXTO')"
+        :texto="
+          tl(
+            daChave ? `VOLTOU.AVISO_TEXTO_CHAVE_${lado}` : 'VOLTOU.AVISO_TEXTO'
+          )
+        "
       />
       <BotaoDeEntrar
         v-if="!daChave && !lendoAChave"
