@@ -1701,7 +1701,7 @@
   enabled: false
   column: feature_flags_ext_3
 # #3824 PR 2 Memória sob demanda: com a flag (e a Fase 2), o agente que fala com o cliente por texto (principal e
-# contratado; a Lia desde o PR 2b; a voz no PR 3) ganha a ferramenta `consultar_historico`, que busca o que o cliente já disse
+# contratado, a Lia desde o PR 2b; na ligação desde o PR 3, menos a Lia) ganha a ferramenta `consultar_historico`, que busca o que o cliente já disse
 # em outras conversas e ligações dos últimos 12 meses, e passa de 1 para 2 rodadas no turno. Desligada: o pedido ao
 # modelo fica como antes. Sem migration. Nasce desligada; liga primeiro na conta interna, depois nas de teste e por
 # último nas demais, cada passo com o OK do Rodrigo, pela Orquestração. Posição 16 da feature_flags_ext_3
