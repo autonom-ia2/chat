@@ -35,7 +35,7 @@ class Channel::WebWidget < ApplicationRecord
 
   self.table_name = 'channel_web_widgets'
   EDITABLE_ATTRS = [:website_url, :widget_color, :welcome_title, :welcome_tagline, :reply_time, :pre_chat_form_enabled,
-                    :continuity_via_email, :hmac_mandatory, :allowed_domains,
+                    :continuity_via_email, :hmac_mandatory, :allowed_domains, :bubble_position, :bubble_type, :launcher_title,
                     { pre_chat_form_options: [:pre_chat_message, :require_email,
                                               { pre_chat_fields:
                                                 [:field_type, :label, :placeholder, :name, :enabled, :type, :enabled, :required,
@@ -45,6 +45,14 @@ class Channel::WebWidget < ApplicationRecord
   before_validation :validate_pre_chat_options
   validates :website_url, presence: true
   validates :widget_color, presence: true
+  # #3753 — o botão do chat no site: os mesmos valores que o SDK entende (`window.chatwootSettings`).
+  BUBBLE_POSITIONS = %w[left right].freeze
+  BUBBLE_TYPES = %w[standard expanded_bubble].freeze
+  LAUNCHER_TITLE_MAX_LENGTH = 40
+  normalizes :launcher_title, with: ->(titulo) { titulo.to_s.strip }, apply_to_nil: true
+  validates :bubble_position, inclusion: { in: BUBBLE_POSITIONS }
+  validates :bubble_type, inclusion: { in: BUBBLE_TYPES }
+  validates :launcher_title, length: { maximum: LAUNCHER_TITLE_MAX_LENGTH }
   has_many :portals, foreign_key: 'channel_web_widget_id', dependent: :nullify, inverse_of: :channel_web_widget
 
   has_secure_token :website_token

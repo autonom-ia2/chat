@@ -3,8 +3,7 @@
 // própria pessoa (ela escolhe o contato lá, sem digitar número); e-mail e copiar ficam ao lado. Nada sai em nome da
 // plataforma. A plataforma ainda não sabe se o chat já carregou no site (#3687): o cartão não afirma nem que está, nem que
 // não está, e leva a pessoa a abrir o site e conferir.
-// O botão do chat (canto, jeito e texto) vai escrito no próprio código e fica só neste navegador (#3753). Por isso mora
-// aqui, recolhido: mudou, o cartão oferece mandar o código de novo na hora.
+// O botão do chat (canto, jeito e texto) fica no canal e mora em "Como o chat aparece" (#3753): o código vai sem ele.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { email as emailValido } from '@vuelidate/validators';
@@ -13,10 +12,9 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import { abrirEmail } from '../../canais/adicionar/abrirEmail';
 import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
-import EscolhaEmCartoes from './EscolhaEmCartoes.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
-import { codigoComBotao, linkDoEmail, linkDoWhatsapp } from './codigoDoSite';
+import { linkDoEmail, linkDoWhatsapp } from './codigoDoSite';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -25,28 +23,14 @@ const props = defineProps({
   haErroDeSalvar: { type: Boolean, default: false },
 });
 
-// { position, type, launcherTitle }: fica neste navegador e vai escrito no código (#3753).
-const botao = defineModel('botao', { type: Object, required: true });
-// Mudou o botão nesta visita: o site só mostra assim depois do código novo. A prévia ao lado avisa.
-const mudouOBotao = defineModel('mudouOBotao', {
-  type: Boolean,
-  default: false,
-});
-
 const { t } = useI18n();
 const id = useId();
 const getAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
 const endereco = useSalvarNoCanal(() => props.inbox.id);
 
-const codigo = computed(() =>
-  codigoComBotao(
-    props.inbox.web_widget_script,
-    t('INBOX_MGMT.WIDGET_BUILDER.SCRIPT_SETTINGS', {
-      options: JSON.stringify(botao.value),
-    })
-  )
-);
+// O código do canal, sem o botão escrito nele: o chat do site lê o botão do servidor (#3753).
+const codigo = computed(() => props.inbox.web_widget_script || '');
 const site = computed(() => props.inbox.website_url || '');
 // O site como link: quem escreveu sem "https://" também abre.
 const linkDoSite = computed(() => {
@@ -122,30 +106,7 @@ const cancelarTrocaDoSite = () => {
   if (endereco.estado.value === 'erro') endereco.estado.value = '';
 };
 
-// O botão do chat no site.
-const opcoesDoCanto = computed(() => [
-  {
-    valor: 'left',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.ESQUERDA'),
-  },
-  {
-    valor: 'right',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.DIREITA'),
-  },
-]);
-const opcoesDoJeito = computed(() => [
-  {
-    valor: 'standard',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.REDONDO'),
-    apoio: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.REDONDO_APOIO'),
-  },
-  {
-    valor: 'expanded_bubble',
-    rotulo: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COM_TEXTO'),
-    apoio: t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COM_TEXTO_APOIO'),
-  },
-]);
-// "Ajustes do código": o endereço do site e o botão do chat, recolhidos num lugar só.
+// "Ajustes do código": o endereço do site, recolhido.
 const abrirAjustes = ref(false);
 // Com o endereço sem salvar, os ajustes não se recolhem: o erro e o "Tentar de novo" não somem com eles.
 const ajustesAbertos = computed({
@@ -154,22 +115,6 @@ const ajustesAbertos = computed({
     abrirAjustes.value = aberto;
   },
 });
-const resumoDosAjustes = computed(() =>
-  [
-    dominio.value,
-    opcoesDoCanto.value.find(opcao => opcao.valor === botao.value.position)
-      ?.rotulo,
-    opcoesDoJeito.value.find(opcao => opcao.valor === botao.value.type)?.rotulo,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-);
-const mudarBotao = (campo, valor) => {
-  if (props.travada) return;
-  botao.value = { ...botao.value, [campo]: valor };
-  mudouOBotao.value = true;
-};
-
 const empresa = computed(
   () => getAccount.value(accountId.value)?.name || props.inbox.name || ''
 );
@@ -202,7 +147,6 @@ watch(emailDeQuem, () => {
 const mandarPeloWhatsapp = () => {
   window.open(linkDoWhatsapp(mensagem.value), '_blank', 'noopener,noreferrer');
   abriu.value = 'whatsapp';
-  mudouOBotao.value = false;
 };
 
 const abrirEmailDeQuem = async () => {
@@ -234,8 +178,9 @@ const mandarPorEmail = () => {
   );
   abriu.value = 'email';
   porEmail.value = false;
-  mudouOBotao.value = false;
 };
+// "Não mudou no site?" (no botão do chat) manda o código de novo daqui.
+defineExpose({ mandarPeloWhatsapp });
 </script>
 
 <template>
@@ -272,9 +217,7 @@ const mandarPorEmail = () => {
       <!-- Um primário por vez: com o e-mail aberto ou o aviso do botão à vista, o WhatsApp cede o destaque. -->
       <BotaoDaJornada
         ref="botaoWhatsapp"
-        :secundario="
-          porEmail || (ajustesAbertos && mudouOBotao) || haErroDeSalvar
-        "
+        :secundario="porEmail || haErroDeSalvar"
         icone="i-ri-whatsapp-line"
         data-mandar-whatsapp
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.PELO_WHATSAPP')"
@@ -471,14 +414,14 @@ const mandarPorEmail = () => {
       </span>
     </p>
 
-    <!-- Ajustes do código: raros, recolhidos. O endereço do site e o botão do chat, que vai escrito no código. -->
+    <!-- Ajustes do código: raros, recolhidos. O endereço do site. -->
     <div class="-mt-3">
       <BotaoMaisOpcoes
         v-model="ajustesAbertos"
         :fixo="endereco.estado.value === 'erro'"
         :controla="`${id}-ajustes`"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.AJUSTES')"
-        :resumo="resumoDosAjustes"
+        :resumo="dominio"
       />
       <div
         v-if="ajustesAbertos"
@@ -585,84 +528,6 @@ const mandarPorEmail = () => {
             @desfazer="endereco.desfazer"
             @tentar-de-novo="tentarSiteDeNovo"
           />
-        </div>
-
-        <div
-          class="flex flex-col gap-4 pt-5 border-t border-n-weak"
-          data-botao-do-chat
-        >
-          <h4 class="m-0 text-base font-semibold text-n-slate-12">
-            {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TITULO') }}
-          </h4>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{
-              travada
-                ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO_SO_VER')
-                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.APOIO')
-            }}
-          </p>
-          <EscolhaEmCartoes
-            :model-value="botao.position"
-            :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.ONDE')"
-            :opcoes="opcoesDoCanto"
-            :travada="travada"
-            data-onde
-            @update:model-value="mudarBotao('position', $event)"
-          />
-          <EscolhaEmCartoes
-            :model-value="botao.type"
-            :legenda="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.JEITO')"
-            :opcoes="opcoesDoJeito"
-            :travada="travada"
-            data-jeito
-            @update:model-value="mudarBotao('type', $event)"
-          />
-          <div
-            v-if="botao.type === 'expanded_bubble'"
-            class="flex flex-col gap-2"
-          >
-            <label
-              :for="`${id}-texto-do-botao`"
-              class="text-sm font-semibold text-n-slate-12"
-            >
-              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO') }}
-            </label>
-            <input
-              :id="`${id}-texto-do-botao`"
-              :value="botao.launcherTitle"
-              type="text"
-              maxlength="40"
-              :readonly="travada"
-              :placeholder="
-                $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.TEXTO_EXEMPLO')
-              "
-              class="reset-base w-full px-4 mb-0 text-base rounded-xl min-h-12 bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 border-0 focus:ring-2 focus:ring-n-blue-9 read-only:bg-n-alpha-1"
-              data-texto-do-botao
-              @input="mudarBotao('launcherTitle', $event.target.value)"
-            />
-          </div>
-          <div
-            v-if="mudouOBotao"
-            role="status"
-            class="flex flex-col items-start gap-3 p-4 rounded-xl bg-n-amber-2"
-            data-cole-de-novo
-          >
-            <p class="flex items-start gap-2 m-0 text-sm text-n-slate-12">
-              <span
-                class="i-lucide-refresh-cw size-4 shrink-0 mt-0.5 text-n-amber-11"
-                aria-hidden="true"
-              />
-              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.COLE_DE_NOVO') }}
-            </p>
-            <BotaoDaJornada
-              icone="i-ri-whatsapp-line"
-              data-mandar-de-novo
-              :rotulo="
-                $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.MANDAR_DE_NOVO')
-              "
-              @click="mandarPeloWhatsapp"
-            />
-          </div>
         </div>
       </div>
     </div>

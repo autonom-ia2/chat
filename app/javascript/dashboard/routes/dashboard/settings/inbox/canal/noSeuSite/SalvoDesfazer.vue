@@ -67,7 +67,7 @@ onBeforeUnmount(() => avisar?.(eu, false));
         v-if="estado === 'salvo' && podeDesfazer"
         type="button"
         data-desfazer
-        class="px-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="px-1 -mx-1 font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="$emit('desfazer')"
       >
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.DESFAZER') }}

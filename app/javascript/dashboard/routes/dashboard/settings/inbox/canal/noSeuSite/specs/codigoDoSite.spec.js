@@ -1,41 +1,64 @@
 // #3669 — "No seu site": o código que vai no site e os links que levam o código a quem cuida dele.
+// #3753 — o botão do chat fica no canal; o que a tela de antes guardou neste navegador só é lido para oferecer uma vez.
 import {
   BOTAO_PADRAO,
-  codigoComBotao,
-  guardarBotao,
-  lerBotao,
+  botaoDoCanal,
+  esquecerBotaoDoNavegador,
+  lerBotaoDoNavegador,
   linkDoEmail,
   linkDoWhatsapp,
+  mesmoBotao,
 } from '../codigoDoSite';
-
-// O mesmo recuo do Channel::WebWidget#web_widget_script.
-const SCRIPT =
-  '\n    <script>\n      (function(d,t) {\n        var g=d.createElement(t);\n      })(document,"script");\n    </script>\n  ';
 
 describe('codigoDoSite', () => {
   beforeEach(() => localStorage.clear());
 
-  it('reads the default button when nothing is stored, and what was stored for that channel', () => {
-    expect(lerBotao(7)).toEqual(BOTAO_PADRAO);
-    guardarBotao(7, {
+  it('reads the button the channel keeps, with the old defaults for anything unknown', () => {
+    expect(botaoDoCanal({})).toEqual(BOTAO_PADRAO);
+    expect(
+      botaoDoCanal({
+        bubble_position: 'left',
+        bubble_type: 'expanded_bubble',
+        launcher_title: 'Fale conosco',
+      })
+    ).toEqual({
       position: 'left',
       type: 'expanded_bubble',
-      launcherTitle: 'Fale com a gente',
+      launcherTitle: 'Fale conosco',
     });
-    expect(lerBotao(7)).toEqual({
-      position: 'left',
-      type: 'expanded_bubble',
-      launcherTitle: 'Fale com a gente',
-    });
-    expect(lerBotao(8)).toEqual(BOTAO_PADRAO);
+    expect(botaoDoCanal({ bubble_position: 'top' }).position).toBe('right');
   });
 
-  it('puts the button options right after <script>, like the old screen', () => {
-    const codigo = codigoComBotao(SCRIPT, '\n  window.chatwootSettings = {};');
-    expect(codigo).toContain(
-      '<script>\n  window.chatwootSettings = {};\n      (function(d,t)'
+  it('reads what this browser kept for that channel, and forgets it', () => {
+    expect(lerBotaoDoNavegador(7)).toBeNull();
+    localStorage.setItem(
+      'widgetBubble_7',
+      JSON.stringify({ position: 'left', type: 'standard' })
     );
-    expect(codigoComBotao('', 'x')).toBe('');
+    expect(lerBotaoDoNavegador(7)).toEqual({
+      position: 'left',
+      type: 'standard',
+      launcherTitle: '',
+    });
+    expect(lerBotaoDoNavegador(8)).toBeNull();
+    esquecerBotaoDoNavegador(7);
+    expect(lerBotaoDoNavegador(7)).toBeNull();
+  });
+
+  it('compares the text only on the button with text', () => {
+    const redondo = { position: 'right', type: 'standard', launcherTitle: '' };
+    expect(mesmoBotao(redondo, { ...redondo, launcherTitle: 'Oi' })).toBe(true);
+    expect(mesmoBotao(redondo, { ...redondo, position: 'left' })).toBe(false);
+    const comTexto = { ...redondo, type: 'expanded_bubble' };
+    expect(
+      mesmoBotao(
+        { ...comTexto, launcherTitle: 'Oi ' },
+        { ...comTexto, launcherTitle: 'Oi' }
+      )
+    ).toBe(true);
+    expect(mesmoBotao(comTexto, { ...comTexto, launcherTitle: 'Oi' })).toBe(
+      false
+    );
   });
 
   it('builds the e-mail and WhatsApp links with the message already written', () => {

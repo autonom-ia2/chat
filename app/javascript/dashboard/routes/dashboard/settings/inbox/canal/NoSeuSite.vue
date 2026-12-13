@@ -3,7 +3,7 @@
 // dele), como ele aparece, o que o cliente pode fazer e o que perguntar antes de conversar. Junta a aba "Formulário Chat
 // Pré" e o que era do chat do site na aba "Configurações". Ao lado, a prévia de como o cliente vê; no celular, ela fica
 // em cima, perto da cor. Quem só pode ver lê tudo, com os controles travados, e ainda copia e manda o código.
-import { computed, nextTick, provide, reactive, ref, watch } from 'vue';
+import { computed, nextTick, provide, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -16,7 +16,7 @@ import CartaoDaAparencia from './noSeuSite/CartaoDaAparencia.vue';
 import CartaoDosRecursos from './noSeuSite/CartaoDosRecursos.vue';
 import CartaoDasPerguntas from './noSeuSite/CartaoDasPerguntas.vue';
 import PreviaDoChat from './noSeuSite/PreviaDoChat.vue';
-import { guardarBotao, lerBotao } from './noSeuSite/codigoDoSite';
+import BotaoDoChat from './noSeuSite/BotaoDoChat.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -44,39 +44,51 @@ const continuidade = computed(() => {
   return isOnChatwootCloud.value ? 'travada' : 'escondida';
 });
 
-const botao = ref(lerBotao(props.inbox.id));
-// O botão mudou nesta visita e o código novo ainda não foi mandado: a prévia avisa que no site ainda está o de antes.
-const mudouOBotao = ref(false);
+// O botão do chat no site (#3753): o que a prévia desenha.
+const botao = ref({});
 // Algum cartão mostra "Não deu para salvar": o botão azul da tela passa a ser o "Tentar de novo" dele.
 const errosDeSalvar = reactive(new Set());
 provide('avisarErroDeSalvar', (quem, comErro) =>
   comErro ? errosDeSalvar.add(quem) : errosDeSalvar.delete(quem)
 );
-watch(botao, novo => guardarBotao(props.inbox.id, novo), { deep: true });
+// "Não mudou no site?": o código vai de novo pelo WhatsApp, e o cartão do código, com o "abriu", vem para a vista.
+const cartaoDoCodigo = ref(null);
+const mandarCodigoDeNovo = async () => {
+  cartaoDoCodigo.value?.mandarPeloWhatsapp();
+  await nextTick();
+  document
+    .querySelector('[data-no-seu-site] [data-abriu]')
+    ?.scrollIntoView({ block: 'center' });
+};
 
 // Sair da parte (outra parte, outra tela) com título, frase ou perguntas sem salvar: pergunta antes, para nada se perder.
 const { t } = useI18n();
 const cartaoDaAparencia = ref(null);
+const botaoDoChat = ref(null);
 const cartaoDasPerguntas = ref(null);
 const avisoDeSair = ref(null);
 const salvandoAoSair = ref(false);
 let decidir = null;
 const pendentes = () =>
-  [cartaoDaAparencia.value, cartaoDasPerguntas.value].filter(
+  [cartaoDaAparencia.value, botaoDoChat.value, cartaoDasPerguntas.value].filter(
     cartao => cartao?.pendente
   );
 const oQueMudou = computed(() => {
   const textos = cartaoDaAparencia.value?.pendente;
+  const doBotao = botaoDoChat.value?.pendente;
   const lista = cartaoDasPerguntas.value?.pendente;
-  if (textos && lista)
+  if ((textos || doBotao) && lista)
     return t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.OS_DOIS');
-  return textos
-    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TEXTOS')
+  if (textos) return t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TEXTOS');
+  return doBotao
+    ? t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.TEXTO_DO_BOTAO')
     : t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.SAIR.PERGUNTAS');
 });
 const soTraducao = computed(
   () =>
-    !cartaoDaAparencia.value?.pendente && cartaoDasPerguntas.value?.soTraducao
+    !cartaoDaAparencia.value?.pendente &&
+    !botaoDoChat.value?.pendente &&
+    cartaoDasPerguntas.value?.soTraducao
 );
 const tituloDoAviso = computed(() =>
   soTraducao.value
@@ -96,7 +108,10 @@ const antesDeSair = async (para, de) => {
   // O texto que acabou de sair do campo ainda está a caminho: espera um pouco. Salvou, sai; não salvou ou a rede está
   // lenta, o aviso abre, com "Salvar e sair" e "Sair sem salvar": ninguém fica preso esperando.
   await Promise.race([
-    cartaoDaAparencia.value?.esperarSalvar(),
+    Promise.all([
+      cartaoDaAparencia.value?.esperarSalvar(),
+      botaoDoChat.value?.esperarSalvar(),
+    ]),
     new Promise(resolve => {
       setTimeout(resolve, ESPERA_AO_SAIR);
     }),
@@ -151,10 +166,7 @@ const previa = computed(() => ({
   perguntar: perguntas.value.perguntar,
   mensagem: perguntas.value.mensagem,
   perguntas: perguntas.value.perguntas || [],
-  posicao: botao.value.position,
-  jeito: botao.value.type,
-  textoDoBotao: botao.value.launcherTitle,
-  botaoSoComCodigoNovo: mudouOBotao.value,
+  ...botao.value,
   logo: props.inbox.avatar_url,
   nome: props.inbox.name,
 }));
@@ -167,8 +179,7 @@ const previa = computed(() => ({
   >
     <div class="flex flex-col min-w-0 gap-6">
       <CartaoDoCodigo
-        v-model:botao="botao"
-        v-model:mudou-o-botao="mudouOBotao"
+        ref="cartaoDoCodigo"
         :ha-erro-de-salvar="errosDeSalvar.size > 0"
         :inbox="inbox"
         :travada="!podeMudar"
@@ -181,6 +192,15 @@ const previa = computed(() => ({
       >
         <template #previa>
           <PreviaDoChat v-bind="previa" class="lg:hidden" />
+        </template>
+        <template #botao>
+          <BotaoDoChat
+            ref="botaoDoChat"
+            v-model:previa="botao"
+            :inbox="inbox"
+            :travada="!podeMudar"
+            @mandar-codigo="mandarCodigoDeNovo"
+          />
         </template>
       </CartaoDaAparencia>
       <CartaoDosRecursos

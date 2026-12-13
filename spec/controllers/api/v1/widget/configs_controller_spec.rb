@@ -31,6 +31,17 @@ RSpec.describe '/api/v1/widget/config', type: :request do
         response_data = response.parsed_body
         expect(response_data.keys).to include(*response_keys)
       end
+
+      # #3753: o botão do chat no site vem do canal.
+      it 'returns the chat button saved on the channel' do
+        web_widget.update!(bubble_position: 'left', bubble_type: 'expanded_bubble', launcher_title: 'Fale conosco')
+
+        post '/api/v1/widget/config', params: params, as: :json
+
+        expect(response.parsed_body['website_channel_config']).to include(
+          'bubble_position' => 'left', 'bubble_type' => 'expanded_bubble', 'launcher_title' => 'Fale conosco'
+        )
+      end
     end
 
     context 'with correct website token and valid X-Auth-Token' do

@@ -1,7 +1,7 @@
 import Cookies from 'js-cookie';
 import { IFrameHelper } from '../sdk/IFrameHelper';
 import {
-  getBubbleView,
+  getBubbleSettings,
   getDarkMode,
   getWidgetStyle,
 } from '../sdk/settingsHelper';
@@ -61,12 +61,11 @@ const runSDK = ({ baseUrl, websiteToken }) => {
     hasLoaded: false,
     hideMessageBubble: chatwootSettings.hideMessageBubble || false,
     isOpen: false,
-    position: chatwootSettings.position === 'left' ? 'left' : 'right',
+    // Até o chat carregar, vale o que o site escreveu; depois, o canal completa o resto (#3753).
+    ...getBubbleSettings(chatwootSettings),
     websiteToken,
     locale,
     useBrowserLanguage: chatwootSettings.useBrowserLanguage || false,
-    type: getBubbleView(chatwootSettings.type),
-    launcherTitle: chatwootSettings.launcherTitle || '',
     showPopoutButton: chatwootSettings.showPopoutButton || false,
     showUnreadMessagesDialog: chatwootSettings.showUnreadMessagesDialog ?? true,
     widgetStyle: getWidgetStyle(chatwootSettings.widgetStyle) || 'standard',

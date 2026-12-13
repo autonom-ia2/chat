@@ -1,5 +1,6 @@
 // #3669 — a parte "No seu site" do chat do site: os quatro cartões, a escolha que salva na hora só com os próprios
 // campos (sem desfazer o que outra parte salvou) e quem só pode ver, com tudo travado mas o código à mão.
+import { reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { withFullI18n } from 'test-i18n';
@@ -88,7 +89,11 @@ describe('NoSeuSite', () => {
     ).toBe(true);
     // Três chaves na frente; o resto em "Mais opções".
     expect(wrapper.findAll('[data-recurso]')).toHaveLength(3);
-    expect(wrapper.find('[data-botao-do-chat]').exists()).toBe(false);
+    // O botão do chat (#3753) mora na aparência, recolhido, com o resumo do que está no canal.
+    expect(wrapper.find('[data-onde]').exists()).toBe(false);
+    expect(wrapper.find('[data-botao-do-chat]').text()).toContain(
+      'Redondo, no canto direito'
+    );
     await wrapper
       .find('[data-cartao="recursos"] [data-mais-opcoes]')
       .trigger('click');
@@ -96,7 +101,6 @@ describe('NoSeuSite', () => {
     await wrapper
       .find('[data-cartao="codigo"] [data-mais-opcoes]')
       .trigger('click');
-    expect(wrapper.find('[data-botao-do-chat]').exists()).toBe(true);
     expect(wrapper.find('[data-site]').text()).toContain('lojaexemplo.com.br');
   });
 
@@ -349,5 +353,234 @@ describe('NoSeuSite', () => {
       },
     });
     expect(wrapper.find('[data-traduzimos]').exists()).toBe(false);
+  });
+
+  describe('the chat button on the site (#3753)', () => {
+    const abrirBotao = wrapper =>
+      wrapper.find('[data-botao-do-chat] [data-mais-opcoes]').trigger('click');
+    // O canal acompanha o que salvou, como a loja faz depois do updateInbox.
+    const montarVivo = () => {
+      const inbox = reactive({ ...CANAL });
+      const montado = montar({ inbox });
+      montado.dispatch.mockImplementation(async (_acao, { channel }) => {
+        Object.assign(inbox, channel || {});
+      });
+      return montado;
+    };
+    const pedido = channel => ({ id: 9, formData: false, channel });
+
+    it('saves the corner and the style right away, with Undo, and the code goes without the button', async () => {
+      const { wrapper, dispatch } = montarVivo();
+      await abrirBotao(wrapper);
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'left',
+          bubble_type: 'standard',
+          launcher_title: '',
+        })
+      );
+      const botao = wrapper.find('[data-botao-do-chat]');
+      expect(botao.text()).toContain(
+        'Quem abrir seu site agora já vê o botão assim'
+      );
+      expect(wrapper.find('[data-botao-da-previa]').classes()).toContain(
+        'justify-start'
+      );
+
+      await botao.find('[data-desfazer]').trigger('click');
+      await flushPromises();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'right',
+          bubble_type: 'standard',
+          launcher_title: '',
+        })
+      );
+      expect(wrapper.find('[data-botao-da-previa]').classes()).toContain(
+        'justify-end'
+      );
+
+      await wrapper
+        .find('[data-jeito] [data-opcao="expanded_bubble"] input')
+        .setValue();
+      await wrapper.find('[data-texto-do-botao]').setValue('  Fale conosco ');
+      await wrapper.find('[data-texto-do-botao]').trigger('blur');
+      await flushPromises();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'right',
+          bubble_type: 'expanded_bubble',
+          launcher_title: 'Fale conosco',
+        })
+      );
+      expect(wrapper.find('[data-previa-do-chat]').text()).toContain(
+        'Fale conosco'
+      );
+      // O código a colar não leva mais o botão escrito nele.
+      await wrapper.find('[data-copiar-codigo]').trigger('click');
+      expect(wrapper.find('[data-cartao="codigo"]').html()).not.toContain(
+        'chatwootSettings'
+      );
+    });
+
+    it('keeps the choice that did not save on screen, warns in the preview and tries again', async () => {
+      const { wrapper, dispatch } = montar();
+      dispatch.mockRejectedValueOnce(new Error('rede'));
+      await abrirBotao(wrapper);
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+
+      const botao = wrapper.find('[data-botao-do-chat]');
+      expect(botao.find('[data-erro-de-salvar]').text()).toContain(
+        'Botão do chat no site'
+      );
+      expect(wrapper.find('[data-botao-nao-salvo]').exists()).toBe(true);
+      // Com o erro à vista, o bloco não se recolhe.
+      expect(botao.find('[data-mais-opcoes]').attributes('aria-disabled')).toBe(
+        'true'
+      );
+
+      await botao.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'left',
+          bubble_type: 'standard',
+          launcher_title: '',
+        })
+      );
+      expect(wrapper.find('[data-botao-nao-salvo]').exists()).toBe(false);
+    });
+
+    it('does not lose a choice that failed when the next one saves, and undoes to what the server confirmed', async () => {
+      const { wrapper, dispatch } = montarVivo();
+      dispatch.mockRejectedValueOnce(new Error('rede'));
+      await abrirBotao(wrapper);
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+      await wrapper
+        .find('[data-jeito] [data-opcao="expanded_bubble"] input')
+        .setValue();
+      await flushPromises();
+      // O segundo pedido leva o canto que falhou: o site fica igual à tela.
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'left',
+          bubble_type: 'expanded_bubble',
+          launcher_title: '',
+        })
+      );
+
+      await wrapper
+        .find('[data-botao-do-chat] [data-desfazer]')
+        .trigger('click');
+      await flushPromises();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'inboxes/updateInbox',
+        pedido({
+          bubble_position: 'right',
+          bubble_type: 'standard',
+          launcher_title: '',
+        })
+      );
+    });
+
+    it('offers once the choice this browser kept, and forgets it after the answer', async () => {
+      localStorage.setItem(
+        'widgetBubble_9',
+        JSON.stringify({
+          position: 'left',
+          type: 'expanded_bubble',
+          launcherTitle: 'Fale conosco',
+        })
+      );
+      const { wrapper, dispatch } = montar();
+      dispatch
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockRejectedValueOnce(new Error('rede'));
+      const aviso = wrapper.find('[data-botao-do-navegador]');
+      expect(aviso.text()).toContain(
+        'com o texto “Fale conosco”, no canto esquerdo'
+      );
+      const osTres = {
+        id: 9,
+        formData: false,
+        channel: {
+          bubble_position: 'left',
+          bubble_type: 'expanded_bubble',
+          launcher_title: 'Fale conosco',
+        },
+      };
+
+      // Não salvou: o "Tentar de novo" repete os três, não só o texto.
+      await aviso.find('[data-usar-do-navegador]').trigger('click');
+      await flushPromises();
+      expect(localStorage.getItem('widgetBubble_9')).not.toBeNull();
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(localStorage.getItem('widgetBubble_9')).not.toBeNull();
+      await wrapper.find('[data-tentar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(dispatch).toHaveBeenLastCalledWith('inboxes/updateInbox', osTres);
+      expect(localStorage.getItem('widgetBubble_9')).toBeNull();
+      expect(wrapper.find('[data-botao-do-navegador]').exists()).toBe(false);
+      // O bloco aberto pelo aviso continua aberto: o "Salvo · Desfazer" não some junto.
+      expect(
+        wrapper.find('[data-botao-do-chat] [data-desfazer]').exists()
+      ).toBe(true);
+    });
+
+    it('forgets in silence a browser choice equal to the channel, and asks nothing of who only sees', async () => {
+      localStorage.setItem(
+        'widgetBubble_9',
+        JSON.stringify({
+          position: 'right',
+          type: 'standard',
+          launcherTitle: 'x',
+        })
+      );
+      const { wrapper } = montar();
+      expect(wrapper.find('[data-botao-do-navegador]').exists()).toBe(false);
+      expect(localStorage.getItem('widgetBubble_9')).toBeNull();
+      wrapper.unmount();
+
+      localStorage.setItem(
+        'widgetBubble_9',
+        JSON.stringify({ position: 'left', type: 'standard' })
+      );
+      const soVer = montar({ permissoes: ['agent'] }).wrapper;
+      expect(soVer.find('[data-botao-do-navegador]').exists()).toBe(false);
+    });
+
+    it('explains a site whose code has the button written in it, and sends the code again', async () => {
+      const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const { wrapper } = montar();
+      await abrirBotao(wrapper);
+      // Antes de salvar, a tela não planta a dúvida.
+      expect(wrapper.find('[data-nao-mudou]').exists()).toBe(false);
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+      await wrapper.find('[data-nao-mudou-no-site]').trigger('click');
+      expect(wrapper.find('[data-nao-mudou]').text()).toContain(
+        'Mande o código novo uma vez'
+      );
+      await wrapper.find('[data-mandar-de-novo]').trigger('click');
+      await flushPromises();
+      expect(abrir).toHaveBeenCalledWith(
+        expect.stringContaining('https://wa.me/?text='),
+        '_blank',
+        'noopener,noreferrer'
+      );
+      expect(wrapper.find('[data-abriu]').exists()).toBe(true);
+      abrir.mockRestore();
+    });
   });
 });
