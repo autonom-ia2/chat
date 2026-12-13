@@ -5,8 +5,8 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Voz::Ferramentas::DoModelo do
   def ferramenta(slug, native: true) = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, native?: native)
 
-  def agente(mantida:, voz: false, da_base: %w[cotar_seguro_viagem coberturas_dos_planos consultar_condicoes_gerais])
-    instance_double(Autonomia::Agents::Agent, instrucao_mantida?: mantida, ferramentas_da_base: da_base).tap do |double|
+  def agente(mantida:, voz: false, tipo: 'sdr', da_base: %w[cotar_seguro_viagem coberturas_dos_planos consultar_condicoes_gerais])
+    instance_double(Autonomia::Agents::Agent, instrucao_mantida?: mantida, ferramentas_da_base: da_base, agent_type: tipo).tap do |double|
       allow(Autonomia::Agents::Voz::Instrucao).to receive(:voz?).with(double).and_return(voz)
     end
   end
@@ -36,5 +36,19 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas::DoModelo do
 
   it 'as consultas do modelo nunca saem' do
     expect(described_class.fora_da_ligacao(agente(mantida: true))).to eq(['cotar_seguro_viagem'])
+  end
+
+  # #3824 PR 3: a memória sob demanda vai à ligação; a Lia a tem só no texto (decisão do Rodrigo em 13/12/2026).
+  describe 'consultar_historico' do
+    let(:historico) { ferramenta(Autonomia::Agents::Tools::Native::ConsultarHistorico::SLUG) }
+
+    it 'vai à ligação do principal e do contratado', :aggregate_failures do
+      expect(described_class.na_ligacao(agente(mantida: false, tipo: 'custom'), [historico])).to eq([historico])
+      expect(described_class.na_ligacao(agente(mantida: true, voz: true), [historico])).to eq([historico])
+    end
+
+    it 'fica fora da ligação da Lia' do
+      expect(described_class.na_ligacao(agente(mantida: true, tipo: 'insurance_quote'), [historico])).to be_empty
+    end
   end
 end

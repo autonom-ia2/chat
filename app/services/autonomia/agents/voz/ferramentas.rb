@@ -20,9 +20,6 @@ class Autonomia::Agents::Voz::Ferramentas
   CONSULTAS = 'consultas_da_base'.freeze
   CONSULTAS_MAX = 20
   PERGUNTA_MAX = 200
-  # Quanto a gravação do rastro espera o lock da ligação (o fim, a espera e a passagem gravam sob `with_lock`): passou
-  # disso, o rastro fica só no log e a fala segue.
-  ESPERA_DO_LOCK = '300ms'.freeze
 
   DA_VOZ = [
     { type: 'function', name: BASE,
@@ -109,7 +106,7 @@ class Autonomia::Agents::Voz::Ferramentas
   # A chave do turno (`turno`) já sai fixada, antes de outra thread usar o turno.
   def novo_turno
     Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: agent_inbox).tap do |turno|
-      turno.na_ligacao! if @call
+      turno.na_ligacao!(@call) if @call
     end.tap(&:turno)
   end
 
@@ -227,18 +224,9 @@ class Autonomia::Agents::Voz::Ferramentas
     trechos.map { |trecho| trecho.try(:neighbor_distance)&.to_f&.round(4) }
   end
 
-  # Acrescenta no banco, sem ler o meta: só a chave das consultas muda, e o que outro processo grava na ligação ao mesmo
-  # tempo (o combinado, a espera, a passagem) fica. Passando de CONSULTAS_MAX, as novas ficam só no log.
+  # Passando de CONSULTAS_MAX, as novas ficam só no log (Voz::RastroNaLigacao).
   def anotar_na_ligacao(consulta)
-    return if @call.nil?
-
-    lista = "COALESCE(meta -> '#{CONSULTAS}', '[]'::jsonb)"
-    novo = "jsonb_set(COALESCE(meta, '{}'::jsonb), '{#{CONSULTAS}}', #{lista} || jsonb_build_array(?::jsonb))"
-    escopo = @call.class.where(id: @call.id).where("jsonb_array_length(#{lista}) < ?", CONSULTAS_MAX)
-    @call.class.transaction do
-      @call.class.connection.execute("SET LOCAL lock_timeout = '#{ESPERA_DO_LOCK}'")
-      escopo.update_all(["meta = #{novo}", consulta.to_json]) # rubocop:disable Rails/SkipsModelValidations
-    end
+    Autonomia::Agents::Voz::RastroNaLigacao.anotar(@call, CONSULTAS, consulta, maximo: CONSULTAS_MAX)
   end
 
   def ler(argumentos)
