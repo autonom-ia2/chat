@@ -44,11 +44,12 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
     @a_devolver.zero?
   end
 
-  # `evento`: o de dentro de um `response.event`.
-  def chegou(evento)
+  # `evento`: o de dentro de um `response.event`. `delegacao`: o id da delegação que ele responde (#3848), que vai com a
+  # resposta final: a Ponte sabe qual pedido da agente terminou e se outro ainda está na fila.
+  def chegou(evento, delegacao = nil)
     case evento['type']
     when 'response.output_item.done' then pediu_ferramenta(evento['item'].to_h)
-    when 'response.completed' then respondeu(evento['response'].to_h)
+    when 'response.completed' then respondeu(evento['response'].to_h, delegacao)
     when 'response.failed' then falhou(evento['response'].to_h)
     else []
     end
@@ -61,10 +62,10 @@ class Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
     []
   end
 
-  def respondeu(resposta)
+  def respondeu(resposta, delegacao)
     custo = [:custo, MODELO, resposta['usage']]
     @ocupado = @chamadas.any?
-    return [custo, [:apoio_voltou]] if @chamadas.empty?
+    return [custo, [:apoio_voltou, delegacao]] if @chamadas.empty?
 
     chamadas = @chamadas
     @chamadas = []

@@ -15,6 +15,15 @@
 # na conversa, sob o lock dela. As guardas de cada entrega são as do texto (a conta ligada, a cotação que ainda existe,
 # a flag do mapa e do contato), sem as da âncora, que a ligação não tem. Erro ao postar não derruba a ferramenta: vira
 # `nao_enviado`, com log de ids e a classe.
+#
+# O COMPARATIVO DE UMA COTAÇÃO JÁ CORRIGIDA NÃO SAI (#3848). No GPT-Live, o cliente que corrige um dado enquanto o
+# backend cota faz a agente delegar de novo, e o backend responde uma delegação de cada vez: o comparativo da primeira
+# cotação, com o dado errado, saía antes de a segunda começar. Com outra delegação na fila (`pedidos_na_fila`, da
+# EsperaDoApoio), o comparativo pronto fica SEGURADO, e a saída diz à agente que ele sai em instantes, sem anunciar o
+# envio: assim a fala não mente se ele sair. O próximo comparativo da ligação descarta o segurado só se a cotação dele
+# corrige a anterior (`corrige_a_anterior`, quem diz é o modelo); outra viagem pedida junto não apaga a primeira, que sai
+# antes dela. Sem outro comparativo, o segurado sai quando a fila esvazia, quando a agente desiste do backend ou no fim
+# da ligação (`soltar_comparativo`). Com uma delegação só, nada muda: sai na hora.
 class Autonomia::Agents::Voz::CartoesNaLigacao
   CartoesDoTurno = Autonomia::Agents::Operate::CartoesDoTurno
   NATIVO = CartoesDoTurno::NATIVO
@@ -33,6 +42,8 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
                 'como "não consegui te mandar agora". Fale o principal na ligação (o plano, o preço, a data). Se ele ' \
                 'precisar ter isso na mão, diga que chega por aqui no WhatsApp depois da ligação e, ao encerrar, ponha no ' \
                 'combinado que %<o_que>s precisa ir por escrito, marcando que depende da equipe.'.freeze
+  SEGURADO = 'Sai em instantes no WhatsApp do cliente, junto com a próxima resposta: %<o_que>s. Não precisa anunciar o ' \
+             'envio.'.freeze
 
   # A saída da ferramenta com o que saiu e o que não saiu (`postar`). O `pdf_vai_junto` sai sempre: na ligação não há
   # resposta escrita para o PDF ir junto (a ferramenta que marca de novo o mesmo cartão não ganha aviso novo). Sem
@@ -46,7 +57,8 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   end
 
   def self.avisos(resultado)
-    { 'enviado_na_ligacao' => [ENVIADO, resultado[:enviados]], 'nao_enviado' => [NAO_ENVIADO, resultado[:nao_enviados]] }
+    { 'enviado_na_ligacao' => [ENVIADO, resultado[:enviados]], 'nao_enviado' => [NAO_ENVIADO, resultado[:nao_enviados]],
+      'segurado' => [SEGURADO, resultado[:segurados].to_a] }
       .select { |_chave, (_texto, cartoes)| cartoes.any? }
       .transform_values { |(texto, cartoes)| format(texto, o_que: cartoes.join(', ')) }
   end
@@ -63,6 +75,27 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
     @agent = agent
     @tratados = {}
     @trava = Mutex.new # as ferramentas rodam em threads da Ponte, às vezes duas ao mesmo tempo
+    @pedidos_na_fila = 0
+  end
+
+  # Quantos pedidos da agente estão com o backend do GPT-Live (EsperaDoApoio). A Realtime não delega: fica 0. Sem a
+  # trava: a Ponte não espera uma ferramenta que está postando.
+  attr_writer :pedidos_na_fila
+
+  # O comparativo segurado sai agora (a fila esvaziou sem outra cotação, a agente desistiu do backend, a ligação acabou).
+  # Nunca levanta: quem chama é a Ponte ou o fim da ligação.
+  def soltar_comparativo
+    @trava.synchronize do
+      next if @segurado.nil?
+
+      cartao, sender_id = @segurado
+      @segurado = nil
+      @conversation = Conversation.find_by(id: @call.conversation_id)
+      @tratados[cartao['token']] = saiu?(cartao, sender_id)
+      Rails.logger.info("[voz] comparativo segurado saiu call=#{@call.id} saiu=#{@tratados[cartao['token']]}")
+    end
+  rescue StandardError => e
+    Rails.logger.warn("[voz] comparativo segurado não saiu call=#{@call&.id} #{e.class.name}")
   end
 
   # Roda a ferramenta (o bloco) e posta o que ela marcou no turno da ligação (`Voz::Ferramentas#executar`). -> a saída
@@ -81,14 +114,45 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
   # -> { enviados: [o que saiu], nao_enviados: [o que não saiu] }
   def postar(marcados, turno, sender_id)
     @conversation = Conversation.find_by(id: @call.conversation_id)
-    marcados.each_with_object({ enviados: [], nao_enviados: [] }) do |cartao, resultado|
+    marcados.each_with_object({ enviados: [], nao_enviados: [], segurados: [] }) do |cartao, resultado|
       cartao = cartao.merge('token' => CartoesDoTurno.token(turno, cartao))
+      o_que = O_QUE.fetch(cartao['tipo'], 'o material')
+      next resultado[:segurados] << o_que if segurar?(cartao, sender_id)
+
       @tratados[cartao['token']] = saiu?(cartao, sender_id) unless @tratados.key?(cartao['token'])
-      resultado[@tratados[cartao['token']] ? :enviados : :nao_enviados] << O_QUE.fetch(cartao['tipo'], 'o material')
+      resultado[@tratados[cartao['token']] ? :enviados : :nao_enviados] << o_que
     end
   end
 
   private
+
+  # Com outro pedido da agente na fila do backend, o comparativo fica segurado. O comparativo seguinte decide o que
+  # acontece com o segurado: se a cotação dele corrige a anterior (`corrige_a_anterior`, quem diz é o modelo), o
+  # segurado, com o dado errado, nunca sai; se é outra viagem, o segurado sai antes dele, e o cliente recebe os dois.
+  def segurar?(cartao, sender_id)
+    return false unless CartoesDoTurno::COMPARATIVO.cartao?(cartao)
+
+    resolver_o_segurado(cartao) if @segurado
+    return false unless @pedidos_na_fila.to_i > 1
+
+    Rails.logger.info("[voz] comparativo segurado call=#{@call.id} na_fila=#{@pedidos_na_fila}")
+    @segurado = [cartao, sender_id]
+    true
+  end
+
+  def resolver_o_segurado(cartao)
+    anterior, sender_id = @segurado
+    @segurado = nil
+    if corrige_a_anterior?(cartao)
+      Rails.logger.info("[voz] comparativo segurado descartado call=#{@call.id}")
+    else
+      @tratados[anterior['token']] = saiu?(anterior, sender_id)
+    end
+  end
+
+  def corrige_a_anterior?(cartao)
+    CartoesDoTurno::COMPARATIVO.cotacao_do(cartao, @conversation)&.pedido.to_h['corrige_a_anterior'] == true
+  end
 
   def saiu?(cartao, sender_id)
     return false if sender_id.nil? || @conversation.nil?
