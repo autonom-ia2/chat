@@ -22,6 +22,12 @@ module Autonomia::Agents::HistoricoDoCliente::Palavra
     return [] if textos.empty? || termos.empty?
 
     sql = ActiveRecord::Base.sanitize_sql_array([CONSULTA, textos, termos.join(' or ')])
-    ActiveRecord::Base.connection.select_values(sql).map(&:to_i)
+    sem_log { ActiveRecord::Base.connection.select_values(sql).map(&:to_i) }
+  end
+
+  # O SQL leva a pergunta e o texto do cliente: com o log em debug, não vai ao log (LGPD, como o rastro).
+  def sem_log(&)
+    logger = ActiveRecord::Base.logger
+    logger.respond_to?(:silence) ? logger.silence(&) : yield
   end
 end

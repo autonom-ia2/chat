@@ -69,11 +69,12 @@ class Autonomia::Agents::HistoricoDoCliente::Saida
     [faixa, trecho(indice, faixa)]
   end
 
-  def cabe?(trechos) = envelope(trechos, true).to_json.length <= @teto
+  # Medido com `tem_mais: false`, o mais longo dos dois: a resposta cabe no teto com qualquer um.
+  def cabe?(trechos) = envelope(trechos, false).to_json.length <= @teto
 
   # Aspas e quebras dobram no JSON: a achada perde o que ainda sobra. Cada caractere tirado tira ao menos um do JSON.
   def encolher(trecho)
-    sobra = envelope([trecho], true).to_json.length - @teto
+    sobra = envelope([trecho], false).to_json.length - @teto
     return trecho if sobra <= 0
 
     fala = trecho[:falas].first
