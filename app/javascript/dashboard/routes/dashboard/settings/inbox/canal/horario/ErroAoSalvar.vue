@@ -10,6 +10,8 @@ defineProps({
   // chave: nada mudou (a chave voltou); texto: o que a pessoa escreveu ficou na tela; meta: a Meta não aceitou;
   // ligar: a pesquisa não ligou, e o botão do próprio editor é o jeito de tentar de novo (sem um segundo botão azul).
   tipo: { type: String, default: 'texto' },
+  // #3850: o que falhou, dito pelo cartão (o atalho que não gravou e como o horário ficou); sem ele, o texto do tipo.
+  texto: { type: String, default: '' },
 });
 
 const emit = defineEmits(['tentar']);
@@ -37,8 +39,11 @@ const emit = defineEmits(['tentar']);
           }}
         </p>
         <p class="m-0 text-sm text-n-slate-11">
+          <template v-if="texto">{{ texto }}</template>
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{ $t(`HORARIO_DO_CANAL.PARTE.ERRO.${tipo.toUpperCase()}`) }}
+          <template v-else>
+            {{ $t(`HORARIO_DO_CANAL.PARTE.ERRO.${tipo.toUpperCase()}`) }}
+          </template>
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">

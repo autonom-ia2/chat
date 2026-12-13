@@ -118,10 +118,18 @@
         "TITULO": "Team hours",
         "FUSO": "Account time zone: {fuso}",
         "FUSO_SEM_NOME": "Account time zone",
+        "MUDAR": "Change the hours",
+        "PRONTO": "Done",
+        "DESCARTAR": "Discard changes",
         "MUDAR_FUSO": "Change for the account",
+        "PERGUNTA": "When does your team answer?",
+        "TOCAR_SALVA": "Tap an option. It is saved right away, and you can undo it.",
+        "VOLTA_PARA_FORA": "Choose the hours. Then we'll take you back to the after-hours message.",
+        "ERRO_ATALHO": "Didn't change to {atalho}. The hours above still apply. It may be the internet.",
+        "DESCARTOU": "Back to the saved hours",
         "SALVAR": "Save hours",
         "COPIAR": "Use the {dia} hours on the other open days",
-        "FALTA_SALVAR": "Your changes are not saved yet.",
+        "VAI_FICAR": "It will be: {resumo}. Not saved yet.",
         "NENHUM_DIA": "Check at least one day. To answer at any time, choose 24 hours above.",
         "VALE_PARA": "These hours apply to the team and to the out-of-hours message.",
         "DIA_MODELO": {
@@ -219,9 +227,10 @@
         "TITULO": "Out of hours",
         "QUANDO_VAI": "When a message arrives outside the hours above.",
         "PADRAO": "Hi! We are out of office right now. We will reply during our next business hours.",
-        "PRECISA_DO_HORARIO": "Nobody arrives after hours. To use it, choose a schedule.",
+        "PRECISA_DO_HORARIO": "Your channel answers at any time, so this message isn't used.",
         "LIGAR_HORARIO": "Choose a schedule",
-        "TRAVADA": "Not with 24 hours"
+        "JA_VALE": "Done. The after-hours message is already on.",
+        "TOQUE_PARA_LIGAR": "Now just tap the switch to turn the message on."
       },
       "PESQUISA": {
         "TITULO": "Satisfaction survey",
