@@ -190,16 +190,24 @@ const destacado = ref(false);
 let apagarDestaque = null;
 // "Escolher um horário" da mensagem de fora do horário: depois de gravar, volta para ela (e o editor avisa isso).
 const depoisDeGravar = ref(null);
-const fecharEditor = async () => {
+const fecharEditor = async ({ descartar = false } = {}) => {
   editando.value = false;
   aberto.value = false;
-  dias.value = diasDaCaixa(props.caixa);
+  if (descartar) dias.value = diasDaCaixa(props.caixa);
   atalhoQueFalhou.value = null;
   emit('largarErro');
   await nextTick();
   botaoMudar.value?.focus();
 };
-const fecharDepoisDeGravar = async () => {
+// Depois de gravar, o editor só fecha quando a tela é o que foi gravado. Ela mexeu nos dias com o pedido no caminho, ou
+// tinha dias não salvos num pedido que não os leva ("24 horas"), ou chegou um "Desfazer": o editor fica aberto, com o
+// que ela montou e o "Vai ficar".
+const mesmosDias = (a, b) =>
+  JSON.stringify(paraWorkingHours(a)) === JSON.stringify(paraWorkingHours(b));
+const fecharDepoisDeGravar = async enviados => {
+  await nextTick();
+  const sobrou = enviados ? !mesmosDias(dias.value, enviados) : naoSalvo.value;
+  if (sobrou) return;
   await fecharEditor();
   const depois = depoisDeGravar.value;
   depoisDeGravar.value = null;
@@ -231,9 +239,11 @@ const alternarEditor = () => {
     abrirEditor();
     return;
   }
+  // Com um pedido no caminho, fechar espera: o erro dele (e o "Tentar de novo") não pode ficar órfão.
+  if (ocupado.value) return;
   depoisDeGravar.value = null;
   if (naoSalvo.value) descartados.value = dias.value;
-  fecharEditor();
+  fecharEditor({ descartar: true });
 };
 // O botão de abrir e fechar o editor: "Mudar o horário", "Pronto" ou, com dias não salvos, "Descartar mudanças".
 const rotuloDoBotao = computed(() => {
@@ -287,6 +297,7 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
   salvandoAtalho.value = atalho;
   atalhoQueFalhou.value = null;
   let gravou;
+  let enviados = null;
   if (atalho === ATALHO.H24) {
     gravou = await props.salvar(
       { working_hours_enabled: false },
@@ -298,6 +309,7 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
     );
   } else {
     const novos = diasDoAtalho(gravadosDias.value, atalho);
+    enviados = novos;
     gravou = await props.salvar(
       {
         working_hours_enabled: true,
@@ -319,7 +331,7 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
     );
   }
   salvandoAtalho.value = null;
-  if (gravou) fecharDepoisDeGravar();
+  if (gravou) fecharDepoisDeGravar(enviados);
   else atalhoQueFalhou.value = atalho;
 };
 
@@ -349,10 +361,11 @@ const mudarDia = (indice, dia) => {
 const salvarDias = async () => {
   if (temErro.value || nenhumDia.value || ocupado.value) return;
   salvandoDias.value = true;
+  const enviados = dias.value;
   const gravou = await props.salvar(
     {
       working_hours_enabled: true,
-      working_hours: paraWorkingHours(dias.value),
+      working_hours: paraWorkingHours(enviados),
     },
     {
       onde: 'dias',
@@ -365,7 +378,7 @@ const salvarDias = async () => {
     }
   );
   salvandoDias.value = false;
-  if (gravou) fecharDepoisDeGravar();
+  if (gravou) fecharDepoisDeGravar(enviados);
 };
 
 const fraseDoAgente = computed(() =>
@@ -577,8 +590,9 @@ const mostrarFuso = computed(() => {
           data-mudar-horario
           :aria-expanded="editando"
           :aria-controls="idDoEditor"
-          class="inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold transition min-h-11 rounded-xl ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          class="inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold transition min-h-11 rounded-xl ring-1 ring-inset disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
           :class="[classeDoBotao, { 'max-md:hidden': editando }]"
+          :disabled="editando && ocupado"
           :data-descartar="(editando && naoSalvo) || undefined"
           @click="alternarEditor"
         >
@@ -745,7 +759,7 @@ const mostrarFuso = computed(() => {
               :key="dia.dia"
               :model-value="dia"
               :mostrar-total="false"
-              :desabilitado="!podeMudar || Boolean(salvandoAtalho)"
+              :desabilitado="!podeMudar || ocupado"
               @update:model-value="mudarDia(indice, $event)"
             />
           </div>
@@ -808,7 +822,10 @@ const mostrarFuso = computed(() => {
         v-if="podeMudar"
         type="button"
         data-fechar-editor
-        class="inline-flex items-center justify-center w-full gap-2 px-5 text-sm font-semibold transition md:hidden min-h-11 rounded-xl ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        :aria-expanded="editando"
+        :aria-controls="idDoEditor"
+        :disabled="ocupado"
+        class="inline-flex items-center justify-center w-full gap-2 px-5 text-sm font-semibold transition md:hidden min-h-11 rounded-xl ring-1 ring-inset disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
         :class="classeDoBotao"
         @click="alternarEditor"
       >

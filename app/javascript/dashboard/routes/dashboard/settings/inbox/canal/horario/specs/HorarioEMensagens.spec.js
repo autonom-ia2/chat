@@ -516,6 +516,78 @@ describe('HorarioEMensagens', () => {
       expect(marcado()).toBe(antes);
     });
 
+    // /code-review e Codex: fechar depois de gravar não apaga o que ela ainda não salvou.
+    it('"24 horas" com dias não salvos grava e deixa o editor aberto com os dias montados', async () => {
+      const { wrapper, dispatch } = montar();
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      const caixa = () => wrapper.find('[data-dia] input[type="checkbox"]');
+      const antes = caixa().element.checked;
+      await caixa().setValue(!antes);
+      await wrapper.find('[data-atalho="24h"]').trigger('click');
+      await flushPromises();
+      expect(salvos(dispatch)).toHaveLength(1);
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(caixa().element.checked).toBe(!antes);
+    });
+
+    it('com um pedido no caminho, não dá para fechar nem mexer nos dias', async () => {
+      let soltar;
+      let tela = null;
+      const { wrapper } = montar({
+        atualizar: dados =>
+          new Promise(resolve => {
+            soltar = async () => {
+              await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+              resolve();
+            };
+          }),
+      });
+      tela = wrapper;
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      await wrapper.find('[data-dia] input[type="checkbox"]').setValue(false);
+      await wrapper.find('[data-salvar-dias]').trigger('click');
+      await flushPromises();
+      expect(mudar.attributes('disabled')).toBeDefined();
+      expect(
+        wrapper.find('[data-fechar-editor]').attributes('disabled')
+      ).toBeDefined();
+      expect(
+        wrapper.find('[data-dia] input[type="checkbox"]').attributes('disabled')
+      ).toBeDefined();
+      await soltar();
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(false);
+    });
+
+    it('"Desfazer" com o editor aberto e dias não salvos não fecha nem apaga o que ela montou', async () => {
+      let tela = null;
+      const { wrapper } = montar({
+        atualizar: async dados => {
+          await tela.setProps({ inbox: { ...CAIXA, ...dados } });
+        },
+      });
+      tela = wrapper;
+      const mudar = wrapper.find('[data-mudar-horario]');
+      await mudar.trigger('click');
+      await wrapper.find('[data-atalho="todos"]').trigger('click');
+      await flushPromises();
+      await mudar.trigger('click');
+      await wrapper.find('[data-ajustar-por-dia]').trigger('click');
+      const caixa = () => wrapper.find('[data-dia] input[type="checkbox"]');
+      const antes = caixa().element.checked;
+      await caixa().setValue(!antes);
+      await wrapper
+        .find('[data-cartao-do-horario] [data-desfazer]')
+        .trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-editor-do-horario]').isVisible()).toBe(true);
+      expect(caixa().element.checked).toBe(!antes);
+    });
+
     it('o fuso só aparece quando a hora do canal é outra que a do aparelho', async () => {
       // Recife e São Paulo dão a mesma hora: o fuso não informa nada, nem no editor.
       aparelhoEm('America/Recife');

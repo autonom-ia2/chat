@@ -51,7 +51,7 @@ const emit = defineEmits(['alternar']);
           : travada
             ? ligada
               ? 'bg-n-blue-8'
-              : 'bg-n-slate-5'
+              : 'bg-n-slate-8'
             : ligada
               ? 'bg-n-blue-9'
               : 'bg-n-slate-7',
