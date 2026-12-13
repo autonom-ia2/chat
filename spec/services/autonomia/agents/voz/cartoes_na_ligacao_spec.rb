@@ -139,7 +139,14 @@ RSpec.describe Autonomia::Agents::Voz::CartoesNaLigacao do
     let(:corrigida) do
       cotacao.dup.tap do |nova|
         nova.id_cotacao = 'c-2'
-        nova.pedido = cotacao.pedido.merge('idades' => [46])
+        nova.pedido = cotacao.pedido.merge('idades' => [46], 'corrige_a_anterior' => true)
+        nova.save!
+      end
+    end
+    let(:outra_viagem) do
+      cotacao.dup.tap do |nova|
+        nova.id_cotacao = 'c-3'
+        nova.pedido = cotacao.pedido.merge('destinos' => ['PT'], 'corrige_a_anterior' => false)
         nova.save!
       end
     end
@@ -174,6 +181,14 @@ RSpec.describe Autonomia::Agents::Voz::CartoesNaLigacao do
       ferramentas.soltar_comparativo
 
       expect(comparativos_enviados).to eq([corrigida.id])
+    end
+
+    it 'outra viagem pedida junto (sem corrige_a_anterior) não apaga a primeira: as duas saem, a primeira antes' do
+      cotadas << outra_viagem
+      cotou(fila: 2)
+      cotou(fila: 1)
+
+      expect(comparativos_enviados).to eq([cotacao.id, outra_viagem.id])
     end
 
     it 'a fila esvaziou sem outra cotação (o pedido era outra coisa): a segurada sai na hora de soltar' do

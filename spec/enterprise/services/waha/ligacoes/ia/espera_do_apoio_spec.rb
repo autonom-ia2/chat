@@ -119,6 +119,21 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
       expect(ligacao).not_to have_received(:soltar_comparativo)
     end
 
+    it 'a espera da segunda não herda a escrita da primeira: se ela passa do prazo, fica "não feita", não "incerta"' do
+      delegou('d1')
+      delegou('d2')
+      ponte.instance_variable_get(:@espera_do_apoio).escritas << 'cotar_seguro_viagem'
+      ponte.agora = 5
+      respondeu('d1')
+      ponte.instance_variable_set(:@ultima_atividade, 5 + described_class::PRAZO)
+      ponte.agora = 5 + described_class::PRAZO + 1
+
+      uma_volta_do_vigia_da_espera
+      fim_da_ligacao
+
+      expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+    end
+
     it 'a agente desiste do backend com dois pedidos na fila: a fila esvazia e o segurado sai' do
       delegou('d1')
       delegou('d2')

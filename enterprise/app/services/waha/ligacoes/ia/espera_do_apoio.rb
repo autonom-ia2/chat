@@ -18,9 +18,9 @@
 #    (ela inventou que "a seguradora está respondendo"); com o que fazer em cada caso, ela delegou.
 # 4. O cliente corrige um dado enquanto o backend cota (#3848): a agente delega de novo com a primeira delegação ainda
 #    aberta. O backend responde uma de cada vez, e cada resposta traz o id da sua. A Ponte guarda as abertas, na ordem:
-#    a resposta da primeira não fecha a espera enquanto a segunda está na fila, e a fila vai à Ligacao. Com outra
-#    delegação na fila, o comparativo em PDF que fica pronto não sai (Voz::CartoesNaLigacao): se a próxima cota de
-#    novo, vai só o novo; se a fila esvazia sem outra cotação, ou a agente desiste do backend, ele sai na hora.
+#    a resposta da primeira abre a espera da segunda em vez de fechar, e a fila vai à Ligacao. Com outra delegação na
+#    fila, o comparativo em PDF que fica pronto é segurado (Voz::CartoesNaLigacao): se a próxima cotação corrige a
+#    anterior, vai só a nova; se a fila esvazia sem outra cotação, ou a agente desiste do backend, ele sai na hora.
 module Waha::Ligacoes::Ia::EsperaDoApoio
   # Em provas (12/12/2026, a delegação inteira da agente contratada), o backend respondeu em 1 a 2,5 s.
   PRAZO = 20
@@ -97,16 +97,15 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
 
   # A resposta final do backend: a agente tem o que dizer. Sem outra delegação aberta, é a resposta atrasada do pedido de
   # que a agente desistiu (o backend lento): foi atendido na ligação, e o turno de depois não refaz. Com outra aberta, é a
-  # resposta dela, e o pedido abandonado continua para depois. Com outra delegação ainda na fila (#3848), a espera segue,
-  # agora pela próxima.
+  # resposta dela, e o pedido abandonado continua para depois. Com outra delegação ainda na fila (#3848), começa a espera
+  # da próxima, sem herdar as escritas nem os avisos da que terminou: a escrita feita não vira "incerta" se a próxima
+  # passar do prazo.
   def apoio_voltou(delegacao = nil)
     Rails.logger.info("[voz] backend respondeu call=#{@call_id}")
     @agente_agiu_em = relogio
     tirar_o_atrasado if @espera_do_apoio.nil?
     tirar_da_fila(delegacao)
-    return @espera_do_apoio.retomar(relogio) if @espera_do_apoio && delegacoes.any?
-
-    @espera_do_apoio = nil
+    @espera_do_apoio = (Espera.comecar(relogio) if @espera_do_apoio && delegacoes.any?)
   end
 
   # A resposta atrasada é do último pedido abandonado por prazo (o backend responde um de cada vez); o que falhou não

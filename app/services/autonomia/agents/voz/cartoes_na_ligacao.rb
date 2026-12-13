@@ -19,10 +19,11 @@
 # O COMPARATIVO DE UMA COTAÇÃO JÁ CORRIGIDA NÃO SAI (#3848). No GPT-Live, o cliente que corrige um dado enquanto o
 # backend cota faz a agente delegar de novo, e o backend responde uma delegação de cada vez: o comparativo da primeira
 # cotação, com o dado errado, saía antes de a segunda começar. Com outra delegação na fila (`pedidos_na_fila`, da
-# EsperaDoApoio), o comparativo pronto fica SEGURADO (um só: o mais novo), e a saída diz à agente que ele sai em
-# instantes, sem anunciar o envio: assim a fala não mente se ele sair (a fila esvaziou sem outra cotação). O
-# próximo comparativo que sai descarta o segurado; sem outro, ele sai quando a fila esvazia, quando a agente desiste do
-# backend ou no fim da ligação (`soltar_comparativo`). Com uma delegação só, nada muda: sai na hora.
+# EsperaDoApoio), o comparativo pronto fica SEGURADO, e a saída diz à agente que ele sai em instantes, sem anunciar o
+# envio: assim a fala não mente se ele sair. O próximo comparativo da ligação descarta o segurado só se a cotação dele
+# corrige a anterior (`corrige_a_anterior`, quem diz é o modelo); outra viagem pedida junto não apaga a primeira, que sai
+# antes dela. Sem outro comparativo, o segurado sai quando a fila esvazia, quando a agente desiste do backend ou no fim
+# da ligação (`soltar_comparativo`). Com uma delegação só, nada muda: sai na hora.
 class Autonomia::Agents::Voz::CartoesNaLigacao
   CartoesDoTurno = Autonomia::Agents::Operate::CartoesDoTurno
   NATIVO = CartoesDoTurno::NATIVO
@@ -125,19 +126,32 @@ class Autonomia::Agents::Voz::CartoesNaLigacao
 
   private
 
-  # Com outro pedido da agente na fila do backend, o comparativo fica segurado (o mais novo). O que sai descarta o
-  # segurado: é de uma cotação mais nova.
+  # Com outro pedido da agente na fila do backend, o comparativo fica segurado. O comparativo seguinte decide o que
+  # acontece com o segurado: se a cotação dele corrige a anterior (`corrige_a_anterior`, quem diz é o modelo), o
+  # segurado, com o dado errado, nunca sai; se é outra viagem, o segurado sai antes dele, e o cliente recebe os dois.
   def segurar?(cartao, sender_id)
     return false unless CartoesDoTurno::COMPARATIVO.cartao?(cartao)
 
-    if @pedidos_na_fila.to_i > 1
-      Rails.logger.info("[voz] comparativo segurado call=#{@call.id} na_fila=#{@pedidos_na_fila}")
-      @segurado = [cartao, sender_id]
-      return true
-    end
-    Rails.logger.info("[voz] comparativo segurado descartado call=#{@call.id}") if @segurado
+    resolver_o_segurado(cartao) if @segurado
+    return false unless @pedidos_na_fila.to_i > 1
+
+    Rails.logger.info("[voz] comparativo segurado call=#{@call.id} na_fila=#{@pedidos_na_fila}")
+    @segurado = [cartao, sender_id]
+    true
+  end
+
+  def resolver_o_segurado(cartao)
+    anterior, sender_id = @segurado
     @segurado = nil
-    false
+    if corrige_a_anterior?(cartao)
+      Rails.logger.info("[voz] comparativo segurado descartado call=#{@call.id}")
+    else
+      @tratados[anterior['token']] = saiu?(anterior, sender_id)
+    end
+  end
+
+  def corrige_a_anterior?(cartao)
+    CartoesDoTurno::COMPARATIVO.cotacao_do(cartao, @conversation)&.pedido.to_h['corrige_a_anterior'] == true
   end
 
   def saiu?(cartao, sender_id)
