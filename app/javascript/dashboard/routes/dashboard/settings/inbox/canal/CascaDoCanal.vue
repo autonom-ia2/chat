@@ -32,21 +32,30 @@ const listaDeCanais = computed(() => ({
     class="w-full px-4 mx-auto max-w-7xl md:px-8 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8 lg:items-start"
     data-casca-do-canal
   >
+    <!-- #3850: nas partes, o voltar fica numa linha da altura da faixa do topo (lg:min-h-20) e o menu desce o mesmo
+         espaço que a parte (gap-6): o cartão do menu começa na mesma linha do que vem logo abaixo da faixa. -->
     <aside
-      class="hidden lg:flex lg:flex-col lg:gap-3 lg:sticky lg:top-0"
+      class="hidden lg:flex lg:flex-col lg:sticky lg:top-0"
+      :class="atual === VISAO_GERAL ? 'lg:gap-3' : 'lg:gap-6'"
       data-coluna-das-partes
     >
-      <router-link
-        :to="listaDeCanais"
-        data-voltar-da-coluna
-        class="inline-flex items-center self-start gap-2 px-1 -mx-1 text-sm font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      <!-- A altura fica no invólucro: o link (área de toque e contorno do foco) continua do tamanho da linha. -->
+      <div
+        class="flex items-center"
+        :class="{ 'lg:min-h-20': atual !== VISAO_GERAL }"
       >
-        <span
-          class="i-lucide-arrow-left size-4 rtl:rotate-180"
-          aria-hidden="true"
-        />
-        {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
-      </router-link>
+        <router-link
+          :to="listaDeCanais"
+          data-voltar-da-coluna
+          class="inline-flex items-center gap-2 px-1 -mx-1 text-sm font-semibold rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        >
+          <span
+            class="i-lucide-arrow-left size-4 rtl:rotate-180"
+            aria-hidden="true"
+          />
+          {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
+        </router-link>
+      </div>
       <MenuDasPartes
         :partes="partes"
         :atual="atual"

@@ -9,6 +9,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useConsertoDoCanal } from '../canais/useConsertoDoCanal';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
+import EscreverParaQuemMuda from './EscreverParaQuemMuda.vue';
 import { ESTADOS, tipoDoCanal } from '../canais/estadoDoCanal';
 
 const props = defineProps({
@@ -25,6 +26,9 @@ const props = defineProps({
   falhasDoLogin: { type: Number, default: 0 },
   // "Ana Souza ou Bruno Lima": a quem pedir, para quem não pode resolver.
   quemResolve: { type: String, default: '' },
+  // #3850: o pedido pronto por e-mail a quem muda ({ nome, endereco }). Vem logo abaixo de "fale com X": o nome aparece
+  // uma vez só, e o passo de quem não pode resolver fica no próprio cartão.
+  pedido: { type: Object, default: null },
   // { tom: 'ambar' | 'azul' | 'vermelho', icone, titulo, texto, rotulo?, acao?, semPermissao?, esperando?, secundario? }
   aviso: { type: Object, default: null },
   // A saúde da conta não abriu duas vezes seguidas: o cartão diz onde pedir ajuda.
@@ -149,6 +153,11 @@ const semPermissao = computed(() =>
         >
           {{ semPermissao }}
         </p>
+        <EscreverParaQuemMuda
+          v-if="aviso.semPermissao && pedido"
+          class="text-sm"
+          :pedido="pedido"
+        />
       </div>
       <p
         v-if="aviso.erro"
@@ -231,6 +240,11 @@ const semPermissao = computed(() =>
         >
           {{ semPermissao }}
         </p>
+        <EscreverParaQuemMuda
+          v-if="acao && !temPermissao && pedido"
+          class="text-sm"
+          :pedido="pedido"
+        />
       </div>
       <p
         v-if="pedeLogin && erroDoLogin"

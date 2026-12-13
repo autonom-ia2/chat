@@ -1818,6 +1818,7 @@ export default {
             :erro-do-login="erroDoLogin"
             :falhas-do-login="falhasDoLogin"
             :quem-resolve="quemMuda"
+            :pedido="pedidoAoAdmin"
             :aviso="avisoNoTopo"
             :ajuda="saudeSemResposta && falhasDaSaude > 1"
             :enxuto="!ehVisaoGeral"
