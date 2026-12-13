@@ -56,6 +56,50 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparat
     expect(mensagem.content_attributes).to include(atributos.merge(described_class::CHAVE => cotacao.id))
   end
 
+  # #3848: o cliente corrigiu um dado depois que o primeiro comparativo saiu. Quem diz que é correção é o modelo
+  # (`corrige_a_anterior`, guardado no pedido); o novo diz qual vale e de que viagem é.
+  describe 'o comparativo que substitui outro' do
+    let(:corrige) { true }
+    let(:corrigida) do
+      Autonomia::Agents::CotacaoDeViagem.create!(
+        account: account, conversation: conversa, agent: contratado, id_cotacao: 'c-2', planos: planos,
+        pedido: { 'destinos' => ['IT'], 'destinos_nomes' => ['Itália'], 'data_saida' => '2027-03-10',
+                  'data_retorno' => '2027-03-20', 'idades' => [35, 33], 'motivo' => nil, 'universal' => {},
+                  'corrige_a_anterior' => corrige }
+      )
+    end
+
+    def postar_a_corrigida
+      described_class.new(conversation: conversa, cotacao: corrigida, sender_id: agent_bot.id, atributos: atributos).postar!
+    end
+
+    it 'a correção, com outro comparativo já recebido, sai com a legenda de qual vale e da viagem dele' do
+      postar
+
+      expect(postar_a_corrigida.content).to match(
+        %r{\AComparativo atualizado: Itália, 10/03 a 20/03/2027, \d+ dias, 2 viajantes\. Este substitui o que mandei antes\.\z}
+      )
+    end
+
+    describe 'sem a marca de correção (a primeira cotação, ou outra viagem cotada de propósito)' do
+      let(:corrige) { false }
+
+      it 'sai sem legenda, como antes' do
+        postar
+
+        expect(postar_a_corrigida.content).to be_nil
+      end
+    end
+
+    it 'a correção sem outro comparativo que o cliente tenha recebido (só a nota da equipe) sai sem legenda' do
+      conversa.update!(assignee: atendente)
+      postar
+      conversa.update!(assignee: nil)
+
+      expect(postar_a_corrigida.content).to be_nil
+    end
+  end
+
   it 'com responsável na conversa vira nota privada' do
     conversa.update!(assignee: atendente)
     expect(postar.private).to be(true)

@@ -175,7 +175,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   it 'a delegação ao backend também encerra a fala do cliente, e a Ponte passa a esperar o backend (#3759)' do
     cliente_diz(' Vocês atendem sábado?')
 
-    expect(chega('session.delegation.created')).to eq([[:parou_de_falar], [:delegou]])
+    expect(chega('session.delegation.created', 'delegation' => { 'id' => 'item_d1' })).to eq([[:parou_de_falar], [:delegou, 'item_d1']])
   end
 
   it 'com a agente na vez, a transcrição do cliente sai como começo e fim juntos e não deixa a fala dele em aberto' do
@@ -237,6 +237,14 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
     expect(nomes(do_apoio('response.completed', 'response' => { 'usage' => { 'input_tokens' => 10 } })))
       .to eq(%i[custo apoio_voltou])
+  end
+
+  # #3848: a Ponte sabe qual pedido da agente terminou, e se outro ainda está na fila do backend.
+  it 'a resposta final leva o id da delegação que ela responde' do
+    eventos = chega('response.event', 'delegation_id' => 'item_d2',
+                                      'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } })
+
+    expect(eventos.last).to eq([:apoio_voltou, 'item_d2'])
   end
 
   # A rodada se conclui sempre, também quando a ponte não manda `seguir` (a ferramenta de encerrar): seguir com uma

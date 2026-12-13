@@ -240,14 +240,15 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     [[:fala, lado, dita]]
   end
 
+  # O id da delegação (#3848): cada uma tem a sua, e as respostas do backend vêm com ele (`delegation_id`).
   def delegou(evento)
     @tempo.agente_delegou(evento['offset_ms'])
     @apoio.delegou
-    cliente_calou + [[:delegou]]
+    cliente_calou + [[:delegou, evento.dig('delegation', 'id')]]
   end
 
   def do_apoio(evento)
-    @apoio.chegou(evento['event'].to_h)
+    @apoio.chegou(evento['event'].to_h, evento['delegation_id'])
   end
 
   def errou(evento)

@@ -50,7 +50,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
     expect(cotacao.id_cotacao).to eq('COT-TESTE-1')
     expect(cotacao.pedido.except('universal')).to eq('destinos' => ['PT'], 'destinos_nomes' => ['Portugal'],
                                                      'data_saida' => '2027-02-02', 'data_retorno' => '2027-02-06',
-                                                     'idades' => [45], 'motivo' => nil)
+                                                     'idades' => [45], 'motivo' => nil, 'corrige_a_anterior' => false)
     expect(cotacao.pedido['universal']['passageiros']).to eq([{ 'nome' => 'Viajante 1', 'dataNascimento' => '1981-08-02' }])
     expect(cotacao.idades).to eq([45])
     expect(a_request(:post, "#{base}/v1/Cotacao").with(body: hash_including('tipoTarifa' => 2, 'classificacoes' => [1]))).to have_been_made
@@ -170,6 +170,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
       saida = cotar_com(resposta['produtos'] + [anual], params.merge('incluir_anuais' => true))
       expect(saida['planos'].pluck('codigo', 'anual', 'destaque'))
         .to eq([['P1', false, 'mais_recomendada'], ['P2', false, 'mais_economica'], ['P3', true, nil]])
+    end
+
+    # #3848: quem diz que a cotação corrige a anterior é o modelo; o comparativo novo diz que substitui o outro.
+    it 'corrige_a_anterior (true ou "true") fica no pedido; sem ele, false' do
+      cotar_com(resposta['produtos'], params.merge('corrige_a_anterior' => 'true'))
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(true)
+
+      cotar_com(resposta['produtos'], params.merge('corrige_a_anterior' => true))
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(true)
+
+      cotar_com(resposta['produtos'])
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(false)
     end
 
     it 'incluir_anuais em texto ("true"), como a ferramenta nativa recebe sem conversão: inclui; "false" não' do

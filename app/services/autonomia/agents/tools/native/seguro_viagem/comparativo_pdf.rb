@@ -48,6 +48,13 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::ComparativoPdf
     @doc.render
   end
 
+  # A viagem (destinos, período e viajantes), para a legenda do comparativo atualizado (#3848): só vírgulas, que o "·"
+  # se perde no celular (DA), e sem o período quando falta a data.
+  def viagem_texto
+    periodo = "#{saida.strftime('%d/%m')} a #{retorno.strftime('%d/%m/%Y')}, #{dias_texto}" if saida && retorno
+    [destinos_texto, periodo, viajantes_texto].compact.join(', ')
+  end
+
   private
 
   # Do mais barato ao mais caro, todos os planos da cotação.
@@ -107,8 +114,12 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::ComparativoPdf
   def periodo_texto
     return SEM_VALOR if saida.nil? || retorno.nil?
 
+    "#{saida.strftime('%d/%m')} a #{retorno.strftime('%d/%m/%Y')} · #{dias_texto}"
+  end
+
+  def dias_texto
     dias = SeguroViagem::PorDia.dias(saida, retorno)
-    "#{saida.strftime('%d/%m')} a #{retorno.strftime('%d/%m/%Y')} · #{dias} #{dias == 1 ? 'dia' : 'dias'}"
+    "#{dias} #{dias == 1 ? 'dia' : 'dias'}"
   end
 
   def parcelas_texto(parcelas)

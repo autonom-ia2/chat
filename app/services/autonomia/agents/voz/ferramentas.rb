@@ -79,6 +79,9 @@ class Autonomia::Agents::Voz::Ferramentas
   # Como a Ponte espera a ferramenta na ligação (#3642 A1, EsperaDaFerramenta.da); a de chamar a equipe não roda duas vezes.
   def espera(nome) = Waha::Ligacoes::Ia::EsperaDaFerramenta.da(do_dono[nome]).tap { |es| es[:escreve] ||= nome == CHAMAR }
 
+  # #3848: a fila do backend do GPT-Live (EsperaDoApoio) e o comparativo segurado enquanto havia outro pedido nela.
+  delegate :pedidos_na_fila=, :soltar_comparativo, to: :@cartoes
+
   def executar(nome, argumentos, call_id:)
     case nome
     when ENCERRAR then [encerrar(argumentos), :encerrar]

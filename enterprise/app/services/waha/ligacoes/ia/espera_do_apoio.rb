@@ -16,6 +16,11 @@
 #    o cliente terminou de falar há VEZ_DA_AGENTE s, a agente não falou nem delegou desde então e nada está com o
 #    backend. Aí a agente recebe A_VEZ_E_SUA, uma vez por fala do cliente. Na prova, só o estado como dado não bastou
 #    (ela inventou que "a seguradora está respondendo"); com o que fazer em cada caso, ela delegou.
+# 4. O cliente corrige um dado enquanto o backend cota (#3848): a agente delega de novo com a primeira delegação ainda
+#    aberta. O backend responde uma de cada vez, e cada resposta traz o id da sua. A Ponte guarda as abertas, na ordem:
+#    a resposta da primeira não fecha a espera enquanto a segunda está na fila, e a fila vai à Ligacao. Com outra
+#    delegação na fila, o comparativo em PDF que fica pronto não sai (Voz::CartoesNaLigacao): se a próxima cota de
+#    novo, vai só o novo; se a fila esvazia sem outra cotação, ou a agente desiste do backend, ele sai na hora.
 module Waha::Ligacoes::Ia::EsperaDoApoio
   # Em provas (12/12/2026, a delegação inteira da agente contratada), o backend respondeu em 1 a 2,5 s.
   PRAZO = 20
@@ -64,11 +69,13 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   private
 
   # A agente delegou. Só o GPT-Live delega: no motor que chama a ferramenta direto, nada aqui acontece. Com a
-  # configuração do backend já recusada, ele não vai responder: a agente diz a verdade na hora.
-  def delegou
-    Rails.logger.info("[voz] delegou ao backend call=#{@call_id}")
+  # configuração do backend já recusada, ele não vai responder: a agente diz a verdade na hora. `delegacao`: o id dela.
+  def delegou(delegacao = nil)
+    delegacoes << delegacao
+    Rails.logger.info("[voz] delegou ao backend call=#{@call_id} na_fila=#{delegacoes.size}")
     @agente_agiu_em = relogio
     @espera_do_apoio ||= Espera.comecar(relogio)
+    avisar_a_fila
     desistir_do_apoio(pode_voltar: false) if @apoio_recusado
   end
 
@@ -90,11 +97,15 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
 
   # A resposta final do backend: a agente tem o que dizer. Sem outra delegação aberta, é a resposta atrasada do pedido de
   # que a agente desistiu (o backend lento): foi atendido na ligação, e o turno de depois não refaz. Com outra aberta, é a
-  # resposta dela, e o pedido abandonado continua para depois.
-  def apoio_voltou
+  # resposta dela, e o pedido abandonado continua para depois. Com outra delegação ainda na fila (#3848), a espera segue,
+  # agora pela próxima.
+  def apoio_voltou(delegacao = nil)
     Rails.logger.info("[voz] backend respondeu call=#{@call_id}")
     @agente_agiu_em = relogio
     tirar_o_atrasado if @espera_do_apoio.nil?
+    tirar_da_fila(delegacao)
+    return @espera_do_apoio.retomar(relogio) if @espera_do_apoio && delegacoes.any?
+
     @espera_do_apoio = nil
   end
 
@@ -110,13 +121,19 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   def apoio_falhou(motivo = nil)
     Rails.logger.warn("[voz] backend das ferramentas falhou call=#{@call_id} motivo=#{motivo || 'resposta'}")
     @apoio_recusado = true if motivo == :recusada
-    desistir_do_apoio(pode_voltar: false) if @espera_do_apoio
+    return desistir_do_apoio(pode_voltar: false) if @espera_do_apoio
+
+    delegacoes.clear
+    avisar_a_fila
   end
 
-  # `pode_voltar`: abandonado por prazo, o backend ainda pode responder (tirar_o_atrasado).
+  # `pode_voltar`: abandonado por prazo, o backend ainda pode responder (tirar_o_atrasado). A fila esvazia: nada mais é
+  # esperado nesta ligação, e o comparativo segurado sai.
   def desistir_do_apoio(pode_voltar:)
     abandonados << Abandonado.new(tardios: tardios_de(@espera_do_apoio), pode_voltar: pode_voltar)
     @espera_do_apoio = nil
+    delegacoes.clear
+    avisar_a_fila
     @ultima_atividade = relogio
     para_a_voz { |voz| voz.orientar(NAO_RESPONDEU) }
   end
@@ -155,6 +172,31 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
 
   def abandonados
     @abandonados ||= []
+  end
+
+  # As delegações abertas, na ordem em que a agente delegou (o id de cada uma; nil sem id).
+  def delegacoes
+    @delegacoes ||= []
+  end
+
+  # A resposta de uma delegação que não está na fila (a atrasada, depois da desistência) não tira outra.
+  def tirar_da_fila(delegacao)
+    indice = delegacao ? delegacoes.index(delegacao) : (0 if delegacoes.any?)
+    delegacoes.delete_at(indice) if indice
+    avisar_a_fila
+  end
+
+  # A Ligacao sabe quantos pedidos da agente estão com o backend (#3848). Quando a fila teve mais de um e esvaziou, o
+  # comparativo que ficou segurado sai.
+  def avisar_a_fila
+    @ligacao&.pedidos_na_fila = delegacoes.size
+    @fila_cheia = true if delegacoes.size > 1
+    return unless @fila_cheia && delegacoes.empty?
+
+    @fila_cheia = false
+    fora_do_laco { @ligacao.soltar_comparativo }
+  rescue StandardError => e
+    Rails.logger.warn("[voz] comparativo segurado não saiu call=#{@call_id} #{e.class}")
   end
 
   # O pedido abandonado. Com uma ferramenta que escreve já rodada, ele pode ter entrado: fica "incerta" (a equipe confere,

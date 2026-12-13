@@ -5,8 +5,14 @@
 #
 # NÃO DEPENDE DA FLAG DOS CARTÕES (`agentes_enviar_local_e_contato`): o cartão não tem formato (`rich_message` nil); o
 # PDF nasce na hora de postar, da cotação guardada (`cotacao_do`), e sai como anexo sem legenda (quem fala junto é a
-# resposta do turno). Com responsável na conversa vira nota privada, como sempre. O marcador `CHAVE` (o id da cotação)
-# continua na mensagem.
+# resposta do turno), salvo o que substitui outro (abaixo). Com responsável na conversa vira nota privada, como sempre.
+# O marcador `CHAVE` (o id da cotação) continua na mensagem.
+#
+# O COMPARATIVO QUE SUBSTITUI OUTRO (#3848): o cliente corrigiu um dado depois que o primeiro já tinha saído. Quem sabe
+# que é correção é o modelo (`corrige_a_anterior` da `cotar_seguro_viagem`, guardado no pedido): o código não adivinha
+# pela hora nem pelos dados (duas viagens cotadas de propósito não são correção). Com ele, e com outro comparativo que o
+# cliente já recebeu nesta conversa, o novo sai com a legenda que diz qual vale e de que viagem ele é. Sem ele, como
+# antes. Vale no texto e na ligação, que postam por aqui.
 #
 # Erro ao gerar ou postar SOBE para o `EnviarCartoesJob`, que registra `cartao_nao_enviado` motivo=erro_ao_postar (log
 # com ids e a classe, tracker) e não relança: a resposta já saiu. O blob da falha ao criar a mensagem é apagado.
@@ -15,6 +21,7 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo
   TIPO_DO_CARTAO = 'comparativo_viagem'.freeze
   CHAVE = 'autonomia_comparativo_viagem'.freeze
   NOME_DO_ARQUIVO = 'comparativo-seguro-viagem.pdf'.freeze
+  LEGENDA_DO_ATUALIZADO = 'Comparativo atualizado: %<viagem>s. Este substitui o que mandei antes.'.freeze
 
   # O cartão que a ferramenta marca no turno (`Delivery#marcar_cartao`): o tipo e o id da cotação, sem formato.
   def self.cartao(cotacao)
@@ -53,7 +60,7 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo
     Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
-        content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot',
+        content: legenda, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @sender_id, private: @conversation.assignee_id.present?,
         content_attributes: @atributos.merge(CHAVE => @cotacao.id)
       )
@@ -62,9 +69,28 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo
 
   private
 
-  def gravar_blob
+  def legenda
+    return unless @cotacao.pedido.to_h['corrige_a_anterior'] && outro_comparativo_enviado?
+
+    format(LEGENDA_DO_ATUALIZADO, viagem: comparativo_pdf.viagem_texto)
+  end
+
+  # "Substitui o que mandei antes" só é verdade se o cliente recebeu outro comparativo nesta conversa (a nota da equipe
+  # não conta: ele não a viu; o segurado na ligação, que nunca saiu, também não). O `LIKE` é a peneira; quem decide é o
+  # atributo.
+  def outro_comparativo_enviado?
+    @conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false)
+                 .where('content_attributes::text LIKE ?', "%#{CHAVE}%")
+                 .any? { |message| message.content_attributes.to_h[CHAVE].to_s != @cotacao.id.to_s }
+  end
+
+  def comparativo_pdf
     nome = @cotacao.agent.marca_do_contratado.to_h['nome_corretora']
-    pdf = SeguroViagem::ComparativoPdf.new(cotacao: @cotacao, nome_corretora: nome).render
+    @comparativo_pdf ||= SeguroViagem::ComparativoPdf.new(cotacao: @cotacao, nome_corretora: nome)
+  end
+
+  def gravar_blob
+    pdf = comparativo_pdf.render
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new(pdf), filename: NOME_DO_ARQUIVO, content_type: 'application/pdf')
   end
 end
