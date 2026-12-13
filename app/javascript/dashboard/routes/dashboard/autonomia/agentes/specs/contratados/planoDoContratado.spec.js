@@ -735,6 +735,21 @@ describe('FaixaDoPlano (#3270)', () => {
     expect(naConexao.emitted('acao')).toEqual([['aceitar']]);
   });
 
+  it('#3807: last free day with the password rejected: the OK is a filled button; on the other free days it is outlined', () => {
+    const faixa = dias =>
+      mount(FaixaDoPlano, {
+        props: {
+          plano: plano({ dias_restantes: dias, senha_recusada: true }),
+          nome: 'Duda',
+          admin: true,
+        },
+      }).get('[data-acao-plano="aceitar"]');
+
+    expect(faixa(0).classes()).toContain('bg-n-blue-11');
+    expect(faixa(3).classes()).not.toContain('bg-n-blue-11');
+    expect(faixa(3).classes()).toContain('ring-n-blue-9');
+  });
+
   it('#3807: right after the OK with the password rejected, "Stop charging" is a quiet link that still opens the stop', async () => {
     const wrapper = mount(FaixaDoPlano, {
       props: {

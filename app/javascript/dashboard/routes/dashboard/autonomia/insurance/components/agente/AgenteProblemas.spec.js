@@ -390,7 +390,8 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     });
   });
 
-  it('#3807: no último dia grátis com a senha recusada, o OK da faixa é o único botão cheio; a senha fica em contorno', async () => {
+  // O OK cheio da faixa no último dia fica provado em planoDoContratado.spec.js (FaixaDoPlano).
+  it('#3807: no último dia grátis com a senha recusada, o botão da senha no topo fica em contorno para quem pode dar o OK', async () => {
     const { plano } = usePlanoDaCotacao();
     const senhaRecusada = {
       conexao: {
