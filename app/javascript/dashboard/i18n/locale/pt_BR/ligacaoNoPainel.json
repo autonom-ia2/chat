@@ -414,7 +414,7 @@
       "CHAVE_INVALIDA_TITULO": "O resumo parou: a OpenAI desconectou a IA da conta",
       "CHAVE_INVALIDA_TEXTO": "Conecte de novo: os resumos que ficaram para trás saem sozinhos depois disso.",
       "SEM_CREDITO_TITULO": "O resumo parou: acabou o crédito da IA",
-      "SEM_CREDITO_TEXTO": "Ponha crédito na conta da OpenAI. O sistema tenta de novo sozinho a cada hora.",
+      "SEM_CREDITO_TEXTO": "Coloque crédito na conta da OpenAI. O sistema tenta de novo sozinho a cada hora.",
       "ATIVAR": "Ativar o resumo",
       "TROCAR_CHAVE": "Conectar a IA da conta de novo",
       "POR_CREDITO": "Colocar crédito na OpenAI",
