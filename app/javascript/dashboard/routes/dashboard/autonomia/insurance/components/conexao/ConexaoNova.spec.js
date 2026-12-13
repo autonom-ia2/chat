@@ -1033,6 +1033,37 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     vi.useRealTimers();
   });
 
+  it('#3807: em pausa pelo plano, o cartão toma o topo e o campo da senha nova fica logo abaixo dele', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: recusada({ fora_desde: '2026-12-11T12:00:00Z' }) },
+    });
+    const ComPausa = defineComponent({
+      setup: () => () =>
+        h('div', [
+          h(TopoDaConexao, null, {
+            plano: () => h('div', { 'data-cartao-da-pausa': '' }),
+          }),
+          h(CorpoDaConexao),
+        ]),
+    });
+    wrapper = mount(ComPausa, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a data-link><slot /></a>' },
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-cartao-da-pausa]').exists()).toBe(true);
+    expect(
+      wrapper
+        .get('[data-senha-na-pausa]')
+        .find('[data-form-senha-nova]')
+        .exists()
+    ).toBe(true);
+  });
+
   it('parou de aceitar: o topo diz que o agente parou, desde quando, e leva à senha nova; a lista fica parada', async () => {
     api.getConnection.mockResolvedValue({
       data: { payload: recusada({ fora_desde: '2026-12-11T12:00:00Z' }) },

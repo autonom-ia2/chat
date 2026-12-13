@@ -18,14 +18,15 @@ const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
 // Logo depois do OK na pausa com a senha recusada, a faixa "Pronto" já diz que o agente conversa e ainda não cota
 // (#3807). Com outro problema na conexão, ela não diz, e o aviso fica.
-const { voltou, plano, pausadoPeloPlano } = usePlanoDaCotacao();
+const { voltou, plano, pausadoPeloPlano, bloqueada } = usePlanoDaCotacao();
 const prontoJaDiz = computed(
   () => voltou.value && Boolean(plano.value?.senha_recusada)
 );
 // Na pausa pelo plano com a senha recusada, quem administra (`pode_mudar`, do servidor) tem os dois passos no cartão do
-// topo, o da senha incluído.
+// topo, o da senha incluído. Suspensa, o topo é o aviso da suspensão, sem cartão: o aviso amarelo fica.
 const senhaNoCartao = computed(
   () =>
+    !bloqueada.value &&
     pausadoPeloPlano.value &&
     Boolean(plano.value?.senha_recusada) &&
     plano.value?.pode_mudar === true

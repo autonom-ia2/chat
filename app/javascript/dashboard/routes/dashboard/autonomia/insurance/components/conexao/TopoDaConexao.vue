@@ -241,8 +241,17 @@ const senhaOk = computed(
     :selo="selo"
     :carregando="tela === 'carregando' ? t(`${NS}.CARREGANDO`) : ''"
   >
+    <!-- #3807: na pausa pelo plano com a senha recusada, o passo 2 do cartão ("Digitar a senha nova") traz a pessoa
+    aqui; o campo fica logo abaixo do cartão, que toma o lugar do destaque. -->
     <template v-if="$slots.plano" #plano>
-      <slot name="plano" />
+      <div class="flex flex-col gap-4">
+        <slot name="plano" />
+        <SenhaNova
+          v-if="tela === 'senha_recusada'"
+          data-senha-na-pausa
+          :agente="cotando ? nome : ''"
+        />
+      </div>
     </template>
     <template v-if="tela === 'nao_abriu'" #destaque>
       <div

@@ -89,6 +89,7 @@ watch(
     :plano="plano"
     :nome="nome"
     :fonte="fonte"
+    :com-passos="lugar === 'topo'"
     na-cotacao
     @atualizado="atualizar"
     @senha="irParaSenha"

@@ -20,6 +20,8 @@ const props = defineProps({
   naCotacao: { type: Boolean, default: false },
   // O OK foi tocado no cartão da pausa do topo (a Cotação), que já sumiu: esta faixa diz que o agente voltou.
   voltouNoTopo: { type: Boolean, default: false },
+  // Os dois passos no cartão da pausa (#3807): a Cotação da tela nova.
+  comPassos: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
@@ -71,6 +73,7 @@ onMounted(async () => {
     :quem-resolve="quemResolve"
     :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"
+    :com-passos="comPassos"
     @acao="tipo => janela?.abrir(tipo)"
     @senha="emit('senha')"
   />

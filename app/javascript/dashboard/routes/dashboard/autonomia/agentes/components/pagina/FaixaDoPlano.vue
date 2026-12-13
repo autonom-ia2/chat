@@ -21,6 +21,8 @@ const props = defineProps({
   voltou: { type: Boolean, default: false },
   // O recado manda para a página Cotação, onde fica o botão do Agente de Cotação (#3719 PR 3c).
   naCotacao: { type: Boolean, default: false },
+  // #3807: na pausa com a senha recusada, os dois passos juntos no cartão (só onde o passo da senha leva ao campo).
+  comPassos: { type: Boolean, default: false },
 });
 
 // `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
@@ -35,6 +37,7 @@ const faixa = computed(() =>
     quemResolve: props.quemResolve,
     voltou: props.voltou,
     naCotacao: props.naCotacao,
+    comPassos: props.comPassos,
   })
 );
 
@@ -175,6 +178,7 @@ const copiar = async () => {
           <ol
             v-if="faixa.cartao && faixa.passos && faixa.acao === 'aceitar'"
             data-passos-plano
+            role="list"
             class="flex flex-col gap-5 p-0 m-0 mt-3 list-none"
           >
             <li class="flex items-start gap-3">

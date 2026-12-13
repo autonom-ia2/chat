@@ -508,6 +508,7 @@ describe('planoDoContratado (#3270)', () => {
       nome: 'Duda',
       admin: true,
       naCotacao: true,
+      comPassos: true,
     });
     const soVe = faixaDoPlano(t, pausado, 'pt_BR', {
       nome: 'Duda',
@@ -527,6 +528,16 @@ describe('planoDoContratado (#3270)', () => {
         'Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.',
     });
     expect(soVe.passos).toBeNull();
+    // A tela antiga não tem o campo da senha: o cartão fica sem os passos, com o texto que diz o que falta.
+    const antiga = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+    });
+    expect(antiga.passos).toBeNull();
+    expect(antiga.texto).toContain(
+      'Para cotar, falta a senha nova do Aggilizador.'
+    );
     expect(soVe.texto).toContain(
       'Para cotar, falta a senha nova do Aggilizador.'
     );
