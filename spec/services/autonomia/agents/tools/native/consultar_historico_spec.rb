@@ -138,8 +138,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       saida = JSON.parse(chamar({ 'pergunta' => 'valor do plano anual', 'desde' => '2026-11-01', 'ate' => 'ontem' }))
 
       expect(saida).to eq('aviso' => 'a', 'trechos' => [antiga.id], 'tem_mais' => false)
+      fuso = Crm::Timezone::Resolver.new(account: account).name_or_default
       expect(historico).to have_received(:buscar)
-        .with('valor do plano anual', desde: Date.new(2026, 11, 1).in_time_zone(inbox.timezone.presence || 'UTC'), ate: nil)
+        .with('valor do plano anual', desde: Date.new(2026, 11, 1).in_time_zone(fuso), ate: nil)
     end
 
     it 'no Testar, sem conversa, diz que não há cliente' do

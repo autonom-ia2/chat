@@ -76,14 +76,14 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     return SEM_CLIENTE if conversa.nil?
 
     historico = ::Autonomia::Agents::HistoricoDoCliente.new(conversation: conversa, agent: agent, janela: delivery.janela)
-    fuso = conversa.inbox&.timezone.presence || 'UTC'
+    fuso = Crm::Timezone::Resolver.new(account: conversa.account).name_or_default
     historico.buscar(params['pergunta'].to_s, desde: dia('desde', fuso)&.beginning_of_day, ate: dia('ate', fuso)&.end_of_day)
              .saida.to_json
   end
 
   private
 
-  # O dia no fuso da caixa, o mesmo dos trechos. Data que não é AAAA-MM-DD vale como não dada: o período só estreita a
+  # O dia no fuso da conta, o mesmo dos trechos (`HistoricoDoCliente#fuso`). Data que não é AAAA-MM-DD vale como não dada: o período só estreita a
   # busca, e os 12 meses continuam o limite.
   def dia(nome, fuso)
     Date.iso8601(params[nome].to_s).in_time_zone(fuso)
