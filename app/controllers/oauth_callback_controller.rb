@@ -105,8 +105,10 @@ class OauthCallbackController < ApplicationController
       provider_config: {
         access_token: parsed_body['access_token'],
         refresh_token: refresh_token,
-        expires_on: token_expires_on
-      }
+        expires_on: token_expires_on,
+        # #3793: qual chave conectou a caixa. A tela só trata a chave da conta como pronta depois que ela funcionou.
+        oauth_client_id: oauth_client.id.presence
+      }.compact
     }
     if calendar_scope_granted?
       attributes[:calendar_enabled] = true

@@ -22,4 +22,42 @@ RSpec.describe 'Email OAuth apps API', type: :request do
 
     expect(response).to have_http_status(:unprocessable_entity)
   end
+
+  # #3793: a chave só conta como pronta depois que uma caixa entrou com ela.
+  describe 'caixas_com_a_chave' do
+    let(:caminho_google) { "/api/v1/accounts/#{account.id}/email_oauth_apps/google" }
+    let(:id_da_chave) { 'chave.apps.googleusercontent.com' }
+
+    before { account.email_oauth_apps.create!(provider: 'google', client_id: id_da_chave, client_secret: SecureRandom.hex(20)) }
+
+    def caixa(provider:, config:)
+      create(:channel_email, account: account, provider: provider, provider_config: config)
+    end
+
+    def caixas_com_a_chave
+      get caminho_google, headers: administrator.create_new_auth_token
+      response.parsed_body['caixas_com_a_chave']
+    end
+
+    it 'is zero for a key saved and never used' do
+      caixa(provider: 'microsoft', config: { access_token: 'x' })
+      caixa(provider: 'google', config: {})
+
+      expect(caixas_com_a_chave).to eq 0
+    end
+
+    it 'counts the inboxes connected with this key, and the ones from before the inbox kept the key' do
+      caixa(provider: 'google', config: { access_token: 'x', oauth_client_id: id_da_chave })
+      caixa(provider: 'google', config: { access_token: 'x' })
+      caixa(provider: 'google', config: { access_token: 'x', oauth_client_id: 'outra.apps.googleusercontent.com' })
+
+      expect(caixas_com_a_chave).to eq 2
+    end
+
+    it 'does not count inboxes of another account' do
+      create(:channel_email, provider: 'google', provider_config: { access_token: 'x', oauth_client_id: id_da_chave })
+
+      expect(caixas_com_a_chave).to eq 0
+    end
+  end
 end

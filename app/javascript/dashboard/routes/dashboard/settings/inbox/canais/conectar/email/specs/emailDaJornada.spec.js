@@ -1,5 +1,6 @@
 import {
   caixaComSenha,
+  chaveAConferir,
   caixaDoEmail,
   descobertaPelaEscolha,
   errosDaPaginaDoProvedor,
@@ -192,6 +193,34 @@ describe('a volta do login', () => {
     expect(errosDaPaginaDoProvedor('microsoft').map(e => e.tela)).toContain(
       'aprovar'
     );
+  });
+
+  // #3793: o 403 do Google (chave em teste) aparece nos dois caminhos e leva ao conserto da chave.
+  it('o 403 da chave em teste está na lista do Google, nunca na da Microsoft', () => {
+    [true, false].forEach(pessoal =>
+      expect(errosDaPaginaDoProvedor('google', pessoal)[0]).toEqual({
+        codigo: 'access_denied',
+        tela: 'ge8',
+      })
+    );
+    expect(
+      errosDaPaginaDoProvedor('microsoft').map(e => e.codigo)
+    ).not.toContain('access_denied');
+  });
+
+  it('só a chave da conta salva e nunca usada pede a conferida', () => {
+    const salva = {
+      estado: 'pronta',
+      configurada: true,
+      daConta: true,
+      caixas: 0,
+    };
+    expect(chaveAConferir(salva)).toBe(true);
+    expect(chaveAConferir({ ...salva, caixas: 2 })).toBe(false);
+    expect(chaveAConferir({ ...salva, conferida: true })).toBe(false);
+    expect(chaveAConferir({ ...salva, daConta: false })).toBe(false);
+    expect(chaveAConferir({ ...salva, configurada: false })).toBe(false);
+    expect(chaveAConferir({ ...salva, estado: 'sem_permissao' })).toBe(false);
   });
 
   it('guarda o login na aba por 30 minutos', () => {

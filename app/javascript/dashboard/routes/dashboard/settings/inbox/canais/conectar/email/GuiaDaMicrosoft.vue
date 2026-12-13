@@ -2,7 +2,8 @@
 // #3793 PR 5 — o guia da chave da Microsoft: registrar o app, copiar os dois códigos, criar o segredo e, uma vez só, a
 // aprovação do administrador para a empresa (a própria pessoa abre agora, ou manda o link pronto a quem administra). Os
 // erros que a Microsoft devolve no login (?passo=me…) caem aqui, cada um com o conserto. Os nomes dos botões do Entra
-// seguem o esboço e ainda serão conferidos na conta de teste (#3793).
+// seguem o esboço e ainda serão conferidos na conta de teste (#3793). A chave salva e nunca usada passa pela conferida
+// (mc) antes do login.
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { addMonths, format } from 'date-fns';
@@ -12,6 +13,7 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
+import AvisoDaTroca from './AvisoDaTroca.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
@@ -171,6 +173,20 @@ const itensDoPasso = computed(() => {
         { texto: tm('M3.B') },
         { texto: tm('M3.C') },
       ];
+    case 'mc':
+      return [
+        {
+          texto: tm('MC.A'),
+          link: {
+            href: linkDaMicrosoft('autenticacao', ctx.chave.value.clientId),
+            rotulo: tm('MC.ABRIR'),
+          },
+          copiar: ctx.chave.value.clientId,
+        },
+        ctx.chave.value.tenantId
+          ? { texto: tm('MC.B'), copiar: ctx.chave.value.tenantId }
+          : { texto: tm('MC.B_SEM') },
+      ];
     case 'me3':
       return [
         {
@@ -245,6 +261,9 @@ const previaDoPedido = computed(() =>
     :email="email"
     @feito="ir('m1')"
   >
+    <template #antes>
+      <AvisoDaTroca />
+    </template>
     <template #rodape>
       <p
         class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
@@ -575,6 +594,43 @@ const previaDoPedido = computed(() =>
         :rotulo="$t('CONECTAR_EMAIL.PERGUNTA.CONTINUAR')"
         @click="ir('')"
       />
+    </div>
+  </PassoDoGuia>
+
+  <PassoDoGuia
+    v-else-if="passo === 'mc'"
+    :rotulo="rotulo"
+    :titulo="tm('MC.TITULO')"
+    :texto="tm('MC.TEXTO')"
+    :itens="itensDoPasso"
+    :email="email"
+    motivo-da-ajuda="CHAVE"
+  >
+    <div data-conferir class="flex flex-col gap-3 pt-2">
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ $t('CONECTAR_EMAIL.CONFERIR.TUDO_CERTO') }}
+      </p>
+      <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.CONFERIR.USAR')" />
+    </div>
+    <div class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1">
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ $t('CONECTAR_EMAIL.CONFERIR.NAO_ACHOU_TEXTO') }}
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          data-criar-chave
+          secundario
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
+          @click="ir('m0')"
+        />
+      </div>
     </div>
   </PassoDoGuia>
 

@@ -236,12 +236,15 @@
       "TITULO": "The email isn't connected yet",
       "AVISO": "You came back without finishing",
       "AVISO_TEXTO": "Nothing was connected yet. Sign in again and go all the way.",
+      "AVISO_TEXTO_CHAVE": "Nothing was connected yet. If Google or Microsoft showed an error page, tap it below: each one has its own fix.",
       "ERRO_NA_PAGINA_GOOGLE": "Did Google show an error page?",
       "ERRO_NA_PAGINA_MICROSOFT": "Did Microsoft show an error page?",
-      "DICA_GOOGLE": "The code comes after \"Error 400:\". Tap the one that showed up:",
+      "DICA_GOOGLE": "The code comes after \"Error 400:\" or \"Error 403:\". Tap the one you saw:",
       "DICA_MICROSOFT": "The code starts with AADSTS. Tap the one that showed up:",
       "OUTRA_COISA": "Something else showed up?",
+      "SEM_ERRO": "Didn't see any of these? Sign in again and go all the way.",
       "ERROS": {
+        "access_denied": "The Google key is in testing",
         "client_user_mismatch": "Only whoever created the key can sign in",
         "redirect_uri_mismatch": "The return address is missing",
         "org_internal": "The key belongs to another company",
@@ -663,8 +666,58 @@
       "AJUSTE_GOOGLE": "One fix left in Google",
       "AJUSTE_MICROSOFT": "One fix left in Microsoft",
       "SO_ADMIN": "An administrator is needed",
-      "EM_OUTRA_CONTA": "The email needs to move to this account"
+      "EM_OUTRA_CONTA": "The email needs to move to this account",
+      "CONFERIR": "The key needs a check"
     },
-    "PRAZO_DA_EQUIPE": "Our team replies within 1 business day."
+    "PRAZO_DA_EQUIPE": "Our team replies within 1 business day.",
+    "CONFERIR": {
+      "TITULO_GOOGLE": "This account already has a Google key. It needs a quick check.",
+      "TITULO_MICROSOFT": "This account already has a Microsoft key. It needs a quick check.",
+      "TEXTO": "It was saved, but no email has signed in with it yet. Checking takes 1 minute and avoids a block halfway through.",
+      "BOTAO": "Check the key",
+      "TUDO_CERTO": "Is everything like this?",
+      "USAR": "Use this key",
+      "NAO_ACHOU": "Couldn't find the key, or something is different?",
+      "NAO_ACHOU_TEXTO": "Create your company's key. It takes about 10 minutes on a computer, and we guide every click.",
+      "CRIAR": "Create the company's key",
+      "TROCAR_PERGUNTA": "Need another key?",
+      "TROCAR": "Use another company key",
+      "TROCA_UMA_TITULO": "Changing the key affects 1 email in this account",
+      "TROCA_UMA_TEXTO": "It signs in with the current key. With the new key, it needs to sign in again, once.",
+      "TROCA_VARIAS_TITULO": "Changing the key affects {n} emails in this account",
+      "TROCA_VARIAS_TEXTO": "They sign in with the current key. With the new key, each one needs to sign in again, once."
+    },
+    "GC": {
+      "TITULO": "Check the Google key saved in this account",
+      "TEXTO": "It was saved, but no email has signed in with it yet. Check three things in Google Cloud:",
+      "A": "Open the keys with a {dominio} account and find the one with this client ID.",
+      "A_PESSOAL": "Open the keys signed in as {email} and find the one with this client ID.",
+      "ABRIR": "Open the keys in Google",
+      "B": "Under Audience, the user type must be Internal.",
+      "B_PESSOAL": "Under Audience, the audience must be Personal, or the app must be In production.",
+      "ABRIR_PUBLICO": "Open Audience",
+      "C": "The key must belong to {dominio}, this email's company. Google only lets a key be used in the company where it was created.",
+      "C_PESSOAL": "The key must have been created with {email}. It only accepts the Gmail that created it."
+    },
+    "MC": {
+      "TITULO": "Check the Microsoft key saved in this account",
+      "TEXTO": "It was saved, but no email has signed in with it yet. Check two things in Entra:",
+      "A": "Open the app in Entra with a {dominio} account. The application ID must be this one.",
+      "ABRIR": "Open the app in Microsoft",
+      "B": "The directory ID must be this one, the one for {dominio}. Microsoft only lets a key be used in the company where it was created.",
+      "B_SEM": "The app must be in the {dominio} directory, this email's company. Microsoft only lets a key be used in the company where it was created."
+    },
+    "GE8": {
+      "TITULO": "The Google key is in testing",
+      "TEXTO": "In testing, Google only lets the emails on the key's test list sign in, and {email} is not on it. Nothing was connected.",
+      "CAMINHO": "The simplest way: create the company's key",
+      "CAMINHO_TEXTO": "About 10 minutes on a computer, with every click guided. It is created as Internal, and Google asks for no list.",
+      "CAMINHO_TEXTO_PESSOAL": "About 10 minutes on a computer, with every click guided. It is created as Personal, and Google asks for no list.",
+      "OU": "Or, if you manage this key's project in Google Cloud:",
+      "A": "Open Audience with the account that created the project.",
+      "B": "Change the user type to Internal. Or add {email} under Test users.",
+      "B_PESSOAL": "Click Publish app. Or add {email} under Test users.",
+      "DEPOIS": "Changed it? Sign in again:"
+    }
   }
 }

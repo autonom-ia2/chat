@@ -188,7 +188,7 @@ export const telaDoErro = (codigo, provedor) => {
 };
 
 // Os erros que o Google e a Microsoft mostram na página deles, sem voltar ao painel: a pessoa volta à aba e diz qual
-// viu. Só os possíveis em cada caminho.
+// viu. Só os possíveis em cada caminho. O 403 access_denied do Google é a chave em teste: o e-mail não está na lista.
 export const errosDaPaginaDoProvedor = (provedor, gmailPessoal) => {
   if (provedor === 'microsoft')
     return [
@@ -199,15 +199,27 @@ export const errosDaPaginaDoProvedor = (provedor, gmailPessoal) => {
     ];
   if (gmailPessoal)
     return [
+      { codigo: 'access_denied', tela: 'ge8' },
       { codigo: 'client_user_mismatch', tela: 'ge7' },
       { codigo: 'redirect_uri_mismatch', tela: 'ge2' },
     ];
   return [
+    { codigo: 'access_denied', tela: 'ge8' },
     { codigo: 'org_internal', tela: 'ge5' },
     { codigo: 'admin_policy_enforced', tela: 'ge6' },
     { codigo: 'redirect_uri_mismatch', tela: 'ge2' },
   ];
 };
+
+// A chave da conta só conta como pronta depois que um e-mail entrou com ela: salva e nunca usada (de um teste antigo,
+// de outro projeto, em teste no Google), a tela pede uma conferida antes do login. A que a pessoa acabou de salvar pelo
+// guia já foi conferida por quem a criou.
+export const chaveAConferir = chave =>
+  chave?.estado === 'pronta' &&
+  !!chave.configurada &&
+  !!chave.daConta &&
+  !chave.caixas &&
+  !chave.conferida;
 
 // O nome do app e do projeto no Google e na Microsoft: a marca da instalação, sem ponto (o projeto do Google não aceita).
 export const nomeDoApp = marca =>
@@ -300,6 +312,7 @@ export const LINKS_DO_GOOGLE = {
   gmail: '/apis/library/gmail.googleapis.com',
   agenda: '/apis/library/calendar-json.googleapis.com',
   app: '/auth/overview',
+  publico: '/auth/audience',
   criarChave: '/auth/clients/create',
   chaves: '/auth/clients',
 };

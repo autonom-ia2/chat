@@ -236,12 +236,15 @@
       "TITULO": "O e-mail ainda não foi conectado",
       "AVISO": "Você voltou sem terminar",
       "AVISO_TEXTO": "Nada foi conectado ainda. Entre de novo e vá até o fim.",
+      "AVISO_TEXTO_CHAVE": "Nada foi conectado ainda. Se o Google ou a Microsoft mostrou uma página de erro, toque nela abaixo: cada uma tem o seu conserto.",
       "ERRO_NA_PAGINA_GOOGLE": "O Google mostrou uma página de erro?",
       "ERRO_NA_PAGINA_MICROSOFT": "A Microsoft mostrou uma página de erro?",
-      "DICA_GOOGLE": "O código vem depois de \"Erro 400:\". Toque no que apareceu:",
+      "DICA_GOOGLE": "O código vem depois de \"Erro 400:\" ou \"Erro 403:\". Toque no que apareceu:",
       "DICA_MICROSOFT": "O código começa com AADSTS. Toque no que apareceu:",
       "OUTRA_COISA": "Apareceu outra coisa?",
+      "SEM_ERRO": "Não apareceu nenhum desses? Entre de novo e vá até o fim.",
       "ERROS": {
+        "access_denied": "A chave está em teste no Google",
         "client_user_mismatch": "Só quem criou a chave pode entrar",
         "redirect_uri_mismatch": "Falta o endereço de retorno",
         "org_internal": "A chave é de outra empresa",
@@ -663,8 +666,58 @@
       "AJUSTE_GOOGLE": "Falta um ajuste no Google",
       "AJUSTE_MICROSOFT": "Falta um ajuste na Microsoft",
       "SO_ADMIN": "Falta quem administra a conta",
-      "EM_OUTRA_CONTA": "Falta trazer o e‑mail para esta conta"
+      "EM_OUTRA_CONTA": "Falta trazer o e‑mail para esta conta",
+      "CONFERIR": "Falta conferir a chave"
     },
-    "PRAZO_DA_EQUIPE": "Nossa equipe responde em até 1 dia útil."
+    "PRAZO_DA_EQUIPE": "Nossa equipe responde em até 1 dia útil.",
+    "CONFERIR": {
+      "TITULO_GOOGLE": "A conta já tem uma chave do Google. Falta conferir.",
+      "TITULO_MICROSOFT": "A conta já tem uma chave da Microsoft. Falta conferir.",
+      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Conferir leva 1 minuto e evita um bloqueio no meio da entrada.",
+      "BOTAO": "Conferir a chave",
+      "TUDO_CERTO": "Está tudo assim?",
+      "USAR": "Usar esta chave",
+      "NAO_ACHOU": "Não achou a chave, ou algo está diferente?",
+      "NAO_ACHOU_TEXTO": "Crie a chave da empresa. São uns 10 minutos no computador, e a gente guia cada clique.",
+      "CRIAR": "Criar a chave da empresa",
+      "TROCAR_PERGUNTA": "Precisa de outra chave?",
+      "TROCAR": "Usar outra chave da empresa",
+      "TROCA_UMA_TITULO": "Trocar a chave afeta 1 e-mail desta conta",
+      "TROCA_UMA_TEXTO": "Ele entra com a chave atual. Com a chave nova, ele precisa entrar de novo, uma vez.",
+      "TROCA_VARIAS_TITULO": "Trocar a chave afeta {n} e-mails desta conta",
+      "TROCA_VARIAS_TEXTO": "Eles entram com a chave atual. Com a chave nova, cada um precisa entrar de novo, uma vez."
+    },
+    "GC": {
+      "TITULO": "Confira a chave do Google salva nesta conta",
+      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Confira três coisas no Google Cloud:",
+      "A": "Abra as chaves com uma conta {dominio} e ache a que tem este ID do cliente.",
+      "A_PESSOAL": "Abra as chaves entrando com {email} e ache a que tem este ID do cliente.",
+      "ABRIR": "Abrir as chaves no Google",
+      "B": "Em Público-alvo, o tipo de usuário precisa ser Interno.",
+      "B_PESSOAL": "Em Público-alvo, o público precisa ser Pessoal, ou o app precisa estar Em produção.",
+      "ABRIR_PUBLICO": "Abrir o Público-alvo",
+      "C": "A chave precisa ser da {dominio}, a empresa deste e-mail. O Google só deixa usar a chave na empresa onde ela nasceu.",
+      "C_PESSOAL": "A chave precisa ter sido criada com {email}. Ela só aceita o Gmail que a criou."
+    },
+    "MC": {
+      "TITULO": "Confira a chave da Microsoft salva nesta conta",
+      "TEXTO": "Ela foi salva, mas nenhum e-mail entrou com ela ainda. Confira duas coisas no Entra:",
+      "A": "Abra o app no Entra com uma conta {dominio}. O ID do aplicativo precisa ser este.",
+      "ABRIR": "Abrir o app na Microsoft",
+      "B": "O ID do diretório precisa ser este, o da {dominio}. A Microsoft só deixa usar a chave na empresa onde ela nasceu.",
+      "B_SEM": "O app precisa estar no diretório da {dominio}, a empresa deste e-mail. A Microsoft só deixa usar a chave na empresa onde ela nasceu."
+    },
+    "GE8": {
+      "TITULO": "A chave do Google está em teste",
+      "TEXTO": "Em teste, o Google só deixa entrar os e-mails da lista de teste da chave, e {email} não está nela. Nada foi conectado.",
+      "CAMINHO": "O caminho mais simples: criar a chave da empresa",
+      "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. Ela nasce como Interno, e o Google não pede lista.",
+      "CAMINHO_TEXTO_PESSOAL": "Uns 10 minutos no computador, com cada clique guiado. Ela nasce como Pessoal, e o Google não pede lista.",
+      "OU": "Ou, se você cuida do projeto desta chave no Google Cloud:",
+      "A": "Abra o Público-alvo com a conta que criou o projeto.",
+      "B": "Troque o tipo de usuário para Interno. Ou adicione {email} em Usuários de teste.",
+      "B_PESSOAL": "Toque em Publicar app. Ou adicione {email} em Usuários de teste.",
+      "DEPOIS": "Mudou? Entre de novo:"
+    }
   }
 }

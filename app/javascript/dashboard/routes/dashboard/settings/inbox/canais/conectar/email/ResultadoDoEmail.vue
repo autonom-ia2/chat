@@ -2,7 +2,8 @@
 // #3793 PR 5 — o que a descoberta respondeu, embaixo do e-mail, com o único passo que falta: no Google e na Microsoft,
 // entrar (ou, na primeira vez, criar a chave da empresa); nos outros provedores, a senha. O que não dá para conectar
 // por aqui (Outlook pessoal, endereço que só repassa, domínio sem e-mail) diz o caminho. Toda resposta deixa a pessoa
-// corrigir onde o e-mail fica, se a descoberta errou.
+// corrigir onde o e-mail fica, se a descoberta errou. A chave salva e nunca usada pede uma conferida antes de entrar, e
+// quem mexe nas integrações pode trocar a chave por aqui.
 import { computed, ref, watch } from 'vue';
 import EmailDescobertaAPI from 'dashboard/api/channel/emailDescoberta';
 import Input from 'dashboard/components-next/input/Input.vue';
@@ -13,6 +14,7 @@ import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import ConectarComSenha from './ConectarComSenha.vue';
 import { useContextoDoEmail } from './contexto';
 import {
+  chaveAConferir,
   pareceEmail,
   resultadoDaDescoberta,
   sugestaoComBr,
@@ -37,6 +39,12 @@ const podeEntrar = computed(
   () =>
     chave.value.configurada ||
     ['sem_permissao', 'falhou'].includes(chave.value.estado)
+);
+// Salva e nunca usada: antes de entrar, a conferida (#3793).
+const aConferir = computed(() => chaveAConferir(chave.value));
+// Trocar a chave: só quem leu a chave (integration_manage) vê o caminho.
+const podeTrocar = computed(
+  () => chave.value.estado === 'pronta' && chave.value.configurada
 );
 const promessas = ['RECEBE', 'RESPONDE'];
 
@@ -119,6 +127,30 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
         :titulo="$t('CONECTAR_EMAIL.CARREGANDO')"
       />
 
+      <template v-else-if="aConferir">
+        <div data-chave-a-conferir class="flex flex-col gap-1">
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{
+              microsoft
+                ? $t('CONECTAR_EMAIL.CONFERIR.TITULO_MICROSOFT')
+                : $t('CONECTAR_EMAIL.CONFERIR.TITULO_GOOGLE')
+            }}
+          </p>
+          <p class="m-0 text-base text-n-slate-11">
+            {{ $t('CONECTAR_EMAIL.CONFERIR.TEXTO') }}
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row">
+          <BotaoDaJornada
+            data-conferir-chave
+            seta
+            icone="i-lucide-key-round"
+            :rotulo="$t('CONECTAR_EMAIL.CONFERIR.BOTAO')"
+            @click="ctx.ir(microsoft ? 'mc' : 'gc')"
+          />
+        </div>
+      </template>
+
       <template v-else-if="podeEntrar">
         <BotaoDeEntrar />
         <template v-if="ctx.problema.value !== 'sem_chave'">
@@ -150,6 +182,20 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
             </li>
           </ul>
         </template>
+        <p
+          v-if="podeTrocar"
+          data-trocar-chave
+          class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
+        >
+          {{ $t('CONECTAR_EMAIL.CONFERIR.TROCAR_PERGUNTA') }}
+          <button
+            type="button"
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="ctx.ir(microsoft ? 'm0' : 'g0')"
+          >
+            {{ $t('CONECTAR_EMAIL.CONFERIR.TROCAR') }}
+          </button>
+        </p>
       </template>
 
       <template v-else>

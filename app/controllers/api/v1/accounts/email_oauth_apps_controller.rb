@@ -13,6 +13,9 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
       provider: provider,
       configured: resolver.configured?,
       source: creds[:source],
+      # #3793: quantas caixas da conta já entraram com esta chave. Chave salva e nunca usada pede uma conferida antes do
+      # login, e trocar a chave só avisa das outras caixas quando há alguma.
+      caixas_com_a_chave: caixas_com_a_chave(creds[:client_id]),
       client_id: app&.client_id,
       redirect_uri: app&.redirect_uri,
       tenant_id: app&.tenant_id,
@@ -45,6 +48,17 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
 
   def account_app
     @account_app ||= Current.account.email_oauth_apps.find_by(provider: provider)
+  end
+
+  # As caixas OAuth deste provedor que entraram com a chave. As conectadas antes de a caixa guardar a chave
+  # (sem oauth_client_id) contam como da chave atual: o app global está vazio, então só a chave da conta as conectou.
+  def caixas_com_a_chave(client_id)
+    return 0 if client_id.blank?
+
+    Channel::Email.where(account_id: Current.account.id, provider: provider)
+                  .where("provider_config ->> 'access_token' IS NOT NULL")
+                  .where("COALESCE(provider_config ->> 'oauth_client_id', :id) = :id", id: client_id)
+                  .count
   end
 
   def validate_provider
