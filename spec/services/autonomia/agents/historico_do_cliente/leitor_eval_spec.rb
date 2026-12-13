@@ -90,6 +90,14 @@ end
 RSpec.describe Autonomia::Agents::HistoricoDoCliente::Leitor do
   let(:conta) { create(:account) }
 
+  # Paga e fora da CI: só aqui o leitor fala com a OpenAI de verdade (como nos outros evals pagos).
+  around do |example|
+    WebMock.allow_net_connect!
+    example.run
+  ensure
+    WebMock.disable_net_connect!(allow_localhost: true)
+  end
+
   def custo_ate_agora = Crm::AiUsageEvent.where(account_id: conta.id).sum(:cost_estimate).to_f
 
   def teto = ENV.fetch('HISTORICO_EVAL_TETO_USD', AvaliacaoDoLeitor::TETO_USD).to_f

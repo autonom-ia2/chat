@@ -6,7 +6,7 @@
 # leitura, segue o caminho de sempre (Voz::ChegouNaLigacao). As falas exatas são do roteiro de voz; aqui vai a regra
 # mínima, junto do dado.
 module Autonomia::Agents::Voz::DocumentoNaLigacao
-  LEITURA = Autonomia::Agents::LinhaDoTempo::LEITURA
+  LEITURA = Autonomia::Agents::LinhaDoTempo::Escritas::LEITURA
   # Quantos anexos de uma mensagem passam pelo leitor de documento (frente e verso, mais um), e o prazo de todos juntos:
   # passado dele, o resto segue pelo caminho de sempre.
   MAX_DOCUMENTOS = 3
