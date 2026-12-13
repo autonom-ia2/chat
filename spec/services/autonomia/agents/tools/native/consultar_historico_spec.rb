@@ -186,14 +186,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       end
     end
 
-    it 'na ligação, erro de código no rastro não fica escondido' do
+    it 'na ligação, erro de código no rastro vai ao rastreador e a resposta segue', :aggregate_failures do
       delivery.na_ligacao!(create(:call, conversation: conversation, status: 'in_progress'))
       historico = instance_double(Autonomia::Agents::HistoricoDoCliente)
       allow(Autonomia::Agents::HistoricoDoCliente).to receive(:new).and_return(historico)
-      allow(historico).to receive(:buscar).and_return(Autonomia::Agents::HistoricoDoCliente::Resultado.new({ trechos: [] }, {}))
-      allow(Autonomia::Agents::Voz::RastroNaLigacao).to receive(:anotar).and_raise(NoMethodError)
+      allow(historico).to receive(:buscar).and_return(Autonomia::Agents::HistoricoDoCliente::Resultado.new({ trechos: [42] }, {}))
+      erro = NoMethodError.new('bug no rastro')
+      allow(Autonomia::Agents::Voz::RastroNaLigacao).to receive(:anotar).and_raise(erro)
+      rastreador = instance_double(ChatwootExceptionTracker, capture_exception: nil)
+      allow(ChatwootExceptionTracker).to receive(:new).with(erro, account: account).and_return(rastreador)
 
-      expect { chamar({ 'pergunta' => 'o valor' }) }.to raise_error(NoMethodError)
+      expect(JSON.parse(chamar({ 'pergunta' => 'o valor' }))).to eq('trechos' => [42])
+      expect(rastreador).to have_received(:capture_exception)
     end
 
     it 'no texto, com o teto do texto' do

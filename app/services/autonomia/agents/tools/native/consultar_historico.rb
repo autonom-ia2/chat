@@ -97,14 +97,17 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     delivery.na_ligacao? ? ::Autonomia::Agents::HistoricoDoCliente::TETO_VOZ : ::Autonomia::Agents::HistoricoDoCliente::TETO_TEXTO
   end
 
-  # A gravação do rastro que falha no banco (o lock da ligação passou de ESPERA_DO_LOCK, outra falha do SQL, ou a conexão,
-  # que inclui o pool esgotado) não atrapalha a fala: vai ao log (só a classe) e a resposta segue com o que a busca achou.
-  # Erro de código sobe, para não ficar escondido.
+  # O rastro é escrita lateral: a resposta da busca já está pronta e segue sempre, para a ligação não quebrar. Falha do
+  # banco (StatementInvalid, que inclui o lock da ligação passar de ESPERA_DO_LOCK; ou a conexão, com o pool esgotado)
+  # é esperada e vai só ao log (só a classe). Qualquer outro erro é de código: vai ao rastreador, para não ficar
+  # escondido, e a resposta segue do mesmo jeito.
   def anotar_na_ligacao(rastro)
     ::Autonomia::Agents::Voz::RastroNaLigacao.anotar(delivery.ligacao, CONSULTAS_NA_LIGACAO,
                                                      rastro.merge(em: Time.zone.now.to_i), maximo: CONSULTAS_MAX)
-  rescue ActiveRecord::LockWaitTimeout, ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished => e
+  rescue ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished => e
     Rails.logger.error("[voz] rastro do historico falhou conv=#{delivery.conversation&.id} erro=#{e.class} causa=#{e.cause&.class}")
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: delivery.conversation&.account).capture_exception
   end
 
   # O dia no fuso da conta, o mesmo dos trechos (`HistoricoDoCliente#fuso`). Data que não é AAAA-MM-DD vale como não dada: o período só estreita a
