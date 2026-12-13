@@ -67,6 +67,23 @@ RSpec.describe 'Google::CallbacksController', type: :request do
       expect(inbox.channel.imap_address).to eq 'imap.gmail.com'
     end
 
+    # #3793: quem toca em Cancelar na tela do Google volta com o código, e a tela diz o que fazer.
+    it 'takes the person back to the screen with access_denied when the consent is refused' do
+      get google_callback_url, params: { error: 'access_denied', state: state }
+
+      expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=access_denied")
+      expect(account.inboxes.count).to eq 0
+    end
+
+    it 'keeps in the inbox which key of the account connected it' do
+      account.email_oauth_apps.create!(provider: 'google', client_id: 'chave.apps.googleusercontent.com', client_secret: SecureRandom.hex(20))
+      stub_token(response_body_success)
+
+      get google_callback_url, params: { code: code, state: state }
+
+      expect(account.inboxes.last.channel.provider_config['oauth_client_id']).to eq 'chave.apps.googleusercontent.com'
+    end
+
     it 'creates inboxes with fallback_name when account name is not present in id_token' do
       stub_request(:post, 'https://accounts.google.com/o/oauth2/token')
         .with(body: { 'code' => code, 'grant_type' => 'authorization_code',

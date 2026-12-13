@@ -1,19 +1,23 @@
 <script setup>
 // #3793 PR 5 — o guia da chave do Google, um passo por tela: criar o projeto, ligar o Gmail e a agenda, dar nome ao app,
 // criar a chave e colar aqui. No Gmail pessoal (@gmail.com) o caminho muda: tudo com a conta do próprio Gmail, público
-// Pessoal. Os erros que o Google devolve no login (?passo=ge…) caem aqui, cada um com o conserto. Os nomes dos botões
-// dos consoles seguem o esboço e ainda serão conferidos na conta de teste (#3793).
-import { computed, ref } from 'vue';
+// Externo e publicado (Em teste, o Google só deixa entrar a lista de teste, e o acesso dela vence em 7 dias). Os erros que o Google devolve no login (?passo=ge…) caem aqui, cada um com o conserto. Os nomes dos botões
+// dos consoles seguem o esboço e ainda serão conferidos na conta de teste (#3793). A chave salva e nunca usada passa
+// pela conferida (gc) antes do login; a chave em teste no Google (403, ge8) leva a criar a chave da empresa.
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import EmailOauthAppAPI from 'dashboard/api/channel/emailOauthApp';
 import Input from 'dashboard/components-next/input/Input.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
+import AvisoDaTroca from './AvisoDaTroca.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
+import ConferirAChave from './ConferirAChave.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
 import PedidoPronto from './PedidoPronto.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
+import ListaDoPasso from './ListaDoPasso.vue';
 import { useContextoDoEmail } from './contexto';
 import {
   ADMIN_DO_GOOGLE,
@@ -96,6 +100,16 @@ const itensDoPasso = computed(() => {
         { texto: tg(p ? 'G3.C_PESSOAL' : 'G3.C') },
         { texto: tg(p ? 'G3.D_PESSOAL' : 'G3.D') },
         { texto: tg('G3.E') },
+        // Gmail pessoal: o público Externo nasce Em teste e só deixa entrar a lista de teste (o acesso dela vence em
+        // 7 dias). Publicar é o que deixa a chave valer de vez (#3793).
+        ...(p
+          ? [
+              {
+                texto: tg('G3.F_PESSOAL'),
+                link: { href: link('publico'), rotulo: tg('GC.ABRIR_PUBLICO') },
+              },
+            ]
+          : []),
       ];
     case 'g4':
       return [
@@ -113,6 +127,27 @@ const itensDoPasso = computed(() => {
           link: { href: link('chaves'), rotulo: tg('G5.ABRIR_CHAVE') },
         },
         { texto: tg('GE2.B'), copiar: callback },
+      ];
+    case 'gc':
+      return [
+        {
+          texto: tg(p ? 'GC.A_PESSOAL' : 'GC.A'),
+          link: { href: link('chaves'), rotulo: tg('GC.ABRIR') },
+          copiar: ctx.chave.value.clientId,
+        },
+        {
+          texto: tg(p ? 'GC.B_PESSOAL' : 'GC.B'),
+          link: { href: link('publico'), rotulo: tg('GC.ABRIR_PUBLICO') },
+        },
+        { texto: tg(p ? 'GC.C_PESSOAL' : 'GC.C') },
+      ];
+    case 'ge8':
+      return [
+        {
+          texto: tg(p ? 'GE8.A_PESSOAL' : 'GE8.A'),
+          link: { href: link('publico'), rotulo: tg('GC.ABRIR_PUBLICO') },
+        },
+        { texto: tg(p ? 'GE8.B_PESSOAL' : 'GE8.B') },
       ];
     case 'ge6':
       return [
@@ -145,6 +180,13 @@ const resumo = computed(() =>
 
 // Colar a chave (passo 5). O Google não diz na hora se ela está certa: se estiver errada, a volta do login diz.
 const clientId = ref(ctx.chave.value.clientId || '');
+// No F5, a chave chega depois: o ID salvo entra no campo vazio (e o aviso da troca só aparece com outro ID).
+watch(
+  () => ctx.chave.value.clientId,
+  salvo => {
+    if (!clientId.value) clientId.value = salvo || '';
+  }
+);
 const clientSecret = ref('');
 const tentou = ref(false);
 const salvando = ref(false);
@@ -158,6 +200,14 @@ const idErrado = computed(
 );
 const falta = computed(
   () => tentou.value && (!clientId.value.trim() || !clientSecret.value.trim())
+);
+// Colar outro ID quando a chave atual já conectou e-mails é trocar a chave: o botão diz isso.
+const trocando = computed(
+  () =>
+    !!ctx.chave.value.configurada &&
+    ctx.chave.value.caixas > 0 &&
+    !!clientId.value.trim() &&
+    clientId.value.trim() !== ctx.chave.value.clientId
 );
 const salvar = async () => {
   tentou.value = true;
@@ -187,7 +237,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
 <template>
   <!-- Sem acesso às integrações, ninguém cria a chave daqui: a tela diz a quem pedir. -->
   <AvisoDaJornada
-    v-if="semPermissao && ['g0', 'g5', 'ge1'].includes(passo)"
+    v-if="semPermissao && ['g0', 'g5', 'ge1', 'gc'].includes(passo)"
     data-sem-permissao
     alerta
     :titulo="$t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TITULO')"
@@ -214,6 +264,9 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :email="email"
     @feito="ir('g1')"
   >
+    <template #antes>
+      <AvisoDaTroca />
+    </template>
     <template #rodape>
       <p
         class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
@@ -313,6 +366,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         </li>
       </ul>
     </AvisoDaJornada>
+    <AvisoDaTroca :client-id="clientId" />
     <form
       novalidate
       class="flex flex-col gap-4"
@@ -369,8 +423,18 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
           tipo="submit"
           seta
           :carregando="salvando"
-          :rotulo="tg('G5.SALVAR')"
+          :rotulo="trocando ? tg('CONFERIR.TROCAR_SALVAR') : tg('G5.SALVAR')"
         />
+      </div>
+      <div v-if="trocando">
+        <button
+          type="button"
+          data-manter-chave
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('')"
+        >
+          {{ tg('CONFERIR.MANTER') }}
+        </button>
       </div>
     </form>
     <div class="flex flex-col gap-2 p-4 rounded-2xl bg-n-alpha-1">
@@ -402,6 +466,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   >
     <AvisoDaJornada
       v-if="pessoal"
+      data-aviso-nao-verificado
       tom="azul"
       icone="i-lucide-shield-question"
       :titulo="tg('GE3.TITULO')"
@@ -411,6 +476,157 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
       {{ tg('G6.ENTRE_COM') }}
     </p>
     <BotaoDeEntrar />
+  </PassoDoGuia>
+
+  <ConferirAChave
+    v-else-if="passo === 'gc' && ctx.chave.value.configurada"
+    :rotulo="rotulo"
+    :itens="itensDoPasso"
+  />
+
+  <PassoDoGuia
+    v-else-if="passo === 'ge8'"
+    :rotulo="rotulo"
+    :titulo="tg('GE8.TITULO')"
+    :texto="tg('GE8.TEXTO')"
+    :email="email"
+    :no-computador="!semPermissao || pessoal"
+    motivo-da-ajuda="CHAVE"
+  >
+    <!-- Sem acesso às integrações: o pedido pronto para quem administra. -->
+    <div
+      v-if="semPermissao && !pessoal"
+      data-caminho-principal
+      data-pedir-a-chave
+      class="flex flex-col gap-3"
+    >
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.PEDIR') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tg('GE8.PEDIR_TEXTO', { quem: ctx.quemAdministra.value }) }}
+        </p>
+      </div>
+      <PedidoPronto :texto="tg('GE8.PEDIDO')" />
+    </div>
+    <!-- Gmail pessoal: a chave é de quem tem o Gmail, e o conserto é publicá-la (Em teste só deixa entrar a lista). Publicar
+         não depende de permissão no painel: quem não lê a chave também vê os passos. -->
+    <div
+      v-else-if="pessoal"
+      data-caminho-principal
+      data-publicar-chave
+      class="flex flex-col gap-4"
+    >
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.CAMINHO_PESSOAL') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tg('GE8.CAMINHO_TEXTO_PESSOAL') }}
+        </p>
+      </div>
+      <ListaDoPasso :itens="itensDoPasso" />
+      <AvisoDaJornada
+        tom="azul"
+        icone="i-lucide-shield-question"
+        :titulo="tg('GE3.TITULO')"
+        :texto="tg('GE8.AVISO_TEXTO_PESSOAL')"
+      />
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ tg('GE8.DEPOIS') }}
+      </p>
+      <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.LOGIN.ENTRAR_DE_NOVO')" />
+    </div>
+    <!-- Google Workspace: a chave da empresa nasce Interno. -->
+    <div v-else data-caminho-principal class="flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.CAMINHO') }}
+        </p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tg('GE8.CAMINHO_TEXTO') }}
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          data-criar-chave
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR')"
+          @click="ir('g0')"
+        />
+      </div>
+    </div>
+
+    <div
+      v-if="pessoal && !semPermissao"
+      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1"
+    >
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ tg('GE8.NOVA_PESSOAL') }}
+      </p>
+      <div class="flex flex-col sm:flex-row">
+        <BotaoDaJornada
+          data-criar-chave
+          secundario
+          seta
+          icone="i-lucide-key-round"
+          :rotulo="$t('CONECTAR_EMAIL.CONFERIR.CRIAR_PESSOAL')"
+          @click="ir('g0')"
+        />
+      </div>
+    </div>
+    <!-- Gmail pessoal sem acesso às integrações: a chave nova nasce com o Gmail da pessoa, mas salvar pede quem administra. -->
+    <details
+      v-else-if="pessoal && semPermissao"
+      data-pedir-a-chave
+      class="group rounded-2xl ring-1 ring-inset ring-n-weak"
+    >
+      <summary
+        class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+      >
+        {{ tg('GE8.NOVA_PESSOAL') }}
+        <span
+          class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div class="flex flex-col gap-3 px-4 pt-2 pb-4">
+        <p class="m-0 text-base text-n-slate-11">
+          {{
+            tg('GE8.PEDIR_TEXTO_PESSOAL', { quem: ctx.quemAdministra.value })
+          }}
+        </p>
+        <PedidoPronto :texto="tg('GE8.PEDIDO_PESSOAL')" />
+      </div>
+    </details>
+    <!-- O conserto pelo console, recolhido: é para quem cuida da chave. -->
+    <details
+      v-else
+      data-arrumar-no-console
+      class="group rounded-2xl ring-1 ring-inset ring-n-weak"
+    >
+      <summary
+        class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+      >
+        {{ tg('GE8.NO_CONSOLE') }}
+        <span
+          class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div class="flex flex-col gap-4 px-4 pt-2 pb-4">
+        <ListaDoPasso :itens="itensDoPasso" />
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ tg('GE8.DEPOIS') }}
+        </p>
+        <BotaoDeEntrar
+          secundario
+          :rotulo="$t('CONECTAR_EMAIL.LOGIN.ENTRAR_DE_NOVO')"
+        />
+      </div>
+    </details>
   </PassoDoGuia>
 
   <PassoDoGuia

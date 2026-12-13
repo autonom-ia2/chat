@@ -19,6 +19,14 @@ const ACOES = {
   [ESTADOS.SAUDE_SEM_RESPOSTA]: { chave: 'CONFERIR_DE_NOVO', livre: true },
 };
 
+// #3776: o cartão diz a quem pedir quando há o que fazer e quem olha não pode fazer. A tela do canal usa isso para o
+// aviso de quem só vê não repetir o mesmo nome logo abaixo.
+export const pedeQuemResolve = ({ estado, podeConectar, podeEntrar }) => {
+  const acao = ACOES[estado];
+  if (!acao || acao.livre) return false;
+  return !(estado === ESTADOS.PEDE_LOGIN ? podeEntrar : podeConectar);
+};
+
 // `alvo` é uma função que devolve { caixa, estado, podeConectar, podeEntrar, agora }.
 export const useConsertoDoCanal = alvo => {
   const { t, locale } = useI18n();

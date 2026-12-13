@@ -3,7 +3,8 @@
 // plataforma descobre onde ele fica e mostra só o que falta: no Google e na Microsoft, entrar (e, na primeira vez, o
 // guia da chave da empresa, passo a passo ou com a IA do navegador); nos outros, a senha. Cada passo fica no endereço
 // (?passo=), para o "voltar" do navegador funcionar; o e-mail fica na aba, nunca no endereço. A volta do login com erro
-// chega aqui pelo Adicionar canal, com o código, e cada código tem a tela que explica e leva ao conserto.
+// chega aqui pelo Adicionar canal, com o código, e cada código tem a tela que explica e leva ao conserto. A chave da
+// conta só conta como pronta depois que um e-mail entrou com ela; antes disso, a tela pede uma conferida (gc, mc).
 import { computed, onMounted, provide, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -39,7 +40,7 @@ const router = useRouter();
 const store = useStore();
 const { installationName } = useBranding();
 
-const guardado = emailGuardado();
+const guardado = emailGuardado(route.params.accountId);
 const email = ref(guardado?.email || '');
 const descoberta = ref(guardado?.descoberta || null);
 // O provedor do login que voltou, quando a descoberta não está nesta aba (outro computador, aba nova).
@@ -62,7 +63,11 @@ const ir = (proximo, extra = {}) =>
   });
 
 const guardar = () =>
-  guardarEmail({ email: email.value, descoberta: descoberta.value });
+  guardarEmail({
+    email: email.value,
+    descoberta: descoberta.value,
+    conta: route.params.accountId,
+  });
 
 // A pergunta: onde fica o e-mail. Só vale a resposta da última pergunta (a pessoa pode trocar o e-mail no meio).
 const buscando = ref(false);
@@ -115,6 +120,10 @@ const buscarChave = async qual => {
       estado: 'pronta',
       provedor: qual,
       configurada: !!data.configured,
+      daConta: data.source === 'account',
+      caixas: Number(data.caixas_com_a_chave) || 0,
+      nomes: data.nomes_das_caixas || [],
+      salvaEm: data.chave_salva_em || '',
       callback: data.callback_url || callbackPadrao(qual),
       clientId: data.client_id || '',
       tenantId: data.tenant_id || '',
@@ -144,9 +153,19 @@ const { entrando, problema, entrar, linkDaAprovacao } = useEntrarComProvedor({
   aoVoltar: () => ir('voltou'),
 });
 
-// Com a chave salva, o "sem chave" de uma tentativa anterior de entrar deixa de valer.
+// Com a chave salva, o "sem chave" de uma tentativa anterior de entrar deixa de valer. A chave que a pessoa acabou de
+// criar pelo guia não pede conferida (nova); se ela trocou a chave, nenhuma caixa entrou com a nova ainda.
 const salvouAChave = dados => {
-  chave.value = { ...chave.value, ...dados, configurada: true };
+  const mesma = dados.clientId === chave.value.clientId;
+  chave.value = {
+    ...chave.value,
+    ...dados,
+    configurada: true,
+    daConta: true,
+    nova: true,
+    caixas: mesma ? chave.value.caixas : 0,
+    nomes: mesma ? chave.value.nomes : [],
+  };
   problema.value = '';
 };
 
@@ -249,6 +268,9 @@ const TITULOS = {
 const DO_PASSO = {
   g6: 'G6',
   m4: 'M4',
+  gc: 'CONFERIR',
+  mc: 'CONFERIR',
+  ge8: 'AJUSTE_GOOGLE',
   aprovado: 'APROVADO',
   ge2: 'AJUSTE_GOOGLE',
   ge7: 'AJUSTE_GOOGLE',
