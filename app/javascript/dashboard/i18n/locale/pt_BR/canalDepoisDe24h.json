@@ -1,6 +1,6 @@
 {
   "CANAL_24H": {
-    "CARREGANDO": "Abrindo o celular deste número…",
+    "CARREGANDO": "Abrindo esta parte…",
     "COMO_SAI": {
       "ROTULO": "Por onde sai a resposta",
       "DENTRO_TITULO": "Escreveu nas últimas 24 horas",
@@ -54,9 +54,13 @@
     },
     "PREPARANDO": {
       "TITULO": "Preparando a conexão deste número",
-      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto. Costuma levar até 10 minutos.",
+      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto. Costuma levar até 10 minutos.",
       "OFICIAL": "Enquanto isso, o WhatsApp oficial continua normal.",
-      "DESISTIR": "Desistir por agora"
+      "DESISTIR": "Desistir de conectar o celular",
+      "DESISTIR_PERGUNTA": "Desistir de conectar o celular?",
+      "DESISTIR_TEXTO": "Vamos parar de preparar a conexão deste número. O WhatsApp oficial continua normal. Se mudar de ideia, é só tocar em Conectar o celular.",
+      "DESISTIR_CONFIRMAR": "Desistir",
+      "DESISTIR_CANCELAR": "Esperar mais"
     },
     "OUTRO_NUMERO": {
       "TITULO": "Falta ler com o celular certo",

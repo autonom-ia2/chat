@@ -924,7 +924,7 @@
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp",
-        "HELP": "Seu canal já foi criado. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada. Costuma levar até 10 minutos.",
+        "HELP": "Seu canal já foi criado. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada. Costuma levar até 10 minutos.",
         "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha. Se ela pedir, é só ler o QR Code com o celular deste número."
       },
       "PREPARING": "Preparando o código…",
@@ -944,11 +944,10 @@
       }
     },
     "WHATSAPP_HYBRID": {
-      "TITLE": "Resposta pelo celular",
+      "TITLE": "Depois de 24 horas",
       "WAITING_IP": {
         "TITLE": "Estamos preparando a conexão do celular",
-        "HELP": "Estamos deixando a conexão deste número pronta. Costuma levar até 10 minutos. Esta tela muda sozinha: pode sair e voltar depois.",
-        "TEAM": "Nossa equipe já foi avisada."
+        "HELP": "Costuma levar até 10 minutos. Esta tela muda sozinha: pode sair e voltar depois."
       },
       "CONNECT": "Conectar o celular",
       "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business deste número",
@@ -959,21 +958,21 @@
       "USE_CODE": "Prefiro usar um código",
       "CODE_HELP": "No celular, toque em Conectar com número de telefone e digite este código.",
       "NEW_QR": "Novo QR Code",
-      "EXPIRED_HELP": "O WhatsApp encerra o pareamento quando nenhum código é lido em cerca de dois minutos e meio. Gere um novo com o celular na mão. O WhatsApp oficial continua normal.",
-      "DISCONNECTED_HELP": "O celular deste número foi desconectado. Até conectar de novo, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
-      "REMOVED_TITLE": "O WhatsApp desconectou este aparelho",
-      "REMOVED_HELP": "O WhatsApp desconectou o celular deste número. Gere um novo QR Code e leia com o celular desse número. Até conectar de novo, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
+      "EXPIRED_HELP": "O QR Code vale cerca de 2 minutos e meio. Gere um novo com o celular na mão. O WhatsApp oficial continua normal.",
+      "DISCONNECTED_HELP": "Leia um QR Code novo com o celular deste número. Até lá, quem escreveu há mais de 24 horas só recebe as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
+      "REMOVED_TITLE": "O WhatsApp desconectou o celular",
+      "REMOVED_HELP": "Leia um QR Code novo com o celular deste número. Até lá, quem escreveu há mais de 24 horas só recebe as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
       "CONNECTED_HELP": "Conectado ao {phone}. É o mesmo número do WhatsApp oficial.",
       "WRONG_NUMBER": "O celular conectado ({phone}) não é o número deste canal. Pegue o celular do número deste canal e toque no botão abaixo.",
       "CONNECT_RIGHT_PHONE": "Conectar o celular certo",
       "DISCONNECT": "Desconectar o celular",
       "CAPPING": {
-        "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). O envio pelo celular já ficou mais lento sozinho. O ciclo acaba em {end}.",
+        "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). Já diminuímos o ritmo do celular sozinhos. O limite zera em {end}.",
         "BLOCKED": "O WhatsApp bloqueou conversas novas pelo celular até {end}. Respostas para quem já conversa com você continuam; para contatos novos, use uma mensagem pronta, que o WhatsApp cobra."
       },
       "TIMELOCK": {
-        "UNTIL": "O WhatsApp limitou as conversas novas pelo celular neste número até {end}. Responder quem já conversa com você continua funcionando; para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não reconecte nem gere novo QR Code enquanto isso: o limite sai sozinho.",
-        "NO_END": "O WhatsApp limitou as conversas novas pelo celular neste número por enquanto. Responder quem já conversa com você continua funcionando; para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não reconecte nem gere novo QR Code enquanto isso: o limite sai sozinho."
+        "UNTIL": "O WhatsApp limitou conversas novas pelo celular até {end}. Quem já conversa com você continua recebendo. Para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não gere QR Code novo: o limite sai sozinho.",
+        "NO_END": "O WhatsApp limitou conversas novas pelo celular por enquanto. Quem já conversa com você continua recebendo. Para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não gere QR Code novo: o limite sai sozinho."
       },
       "STATS": {
         "TITLE": "Últimos {days} dias pelo celular",
@@ -982,7 +981,8 @@
         "SENT": "Enviadas",
         "FAILED": "Falharam",
         "WAITED": "Esperaram a vez",
-        "FALLBACK": "Plano B"
+        "FALLBACK": "WhatsApp recusou",
+        "FALLBACK_HELP": "WhatsApp recusou: saíram pelo celular quando o WhatsApp oficial recusou o envio."
       },
       "STATUS": {
         "NOT_CONNECTED": "Não conectado",
@@ -996,7 +996,8 @@
       },
       "RISK": {
         "TITLE": "Antes de ligar",
-        "TEXT": "Entendo que responder pelo celular não é um caminho oficial do WhatsApp e que o número pode ser bloqueado."
+        "TEXT": "Entendo que responder pelo celular não é um caminho oficial do WhatsApp e que o número pode ser bloqueado.",
+        "ACCEPTED": "Você aceitou o risco de bloqueio do número."
       },
       "ROUTING": {
         "TITLE": "Envio automático",
@@ -1015,7 +1016,7 @@
           "TEMPLATES": "Mensagem pronta do WhatsApp → sai sempre pelo WhatsApp oficial."
         },
         "WHO": {
-          "TITLE": "Quem pode responder pelo celular depois de 24 h",
+          "TITLE": "Quem responde pelo celular",
           "DRAWER_TITLE": "Quem pode usar depois de 24 h",
           "DRAWER_TEXT": "Marque quem pode mandar mensagem pelo celular quando passar de 24 horas.",
           "SUMMARY": "{list} responde pelo celular depois de 24 h. | {list} respondem pelo celular depois de 24 h.",
@@ -1090,14 +1091,14 @@
         "WAKING": "A conexão do celular está religando. Tente de novo em alguns segundos."
       },
       "PAUSE": {
-        "BUTTON": "Pausar o celular",
+        "BUTTON": "Pausar a resposta pelo celular",
         "CONFIRM_TITLE": "Pausar a resposta pelo celular?",
         "CONFIRM_TEXT": "Enquanto pausado, tudo sai pelo WhatsApp oficial: depois de 24 horas, só as mensagens prontas que o WhatsApp cobra. O celular continua conectado e você pode retomar quando quiser.",
         "CONFIRM": "Pausar",
         "CANCEL": "Cancelar",
         "PAUSED_TITLE": "Resposta pelo celular pausada",
         "PAUSED_HELP": "Tudo está saindo pelo WhatsApp oficial. Depois de 24 horas, só as mensagens prontas que o WhatsApp cobra. O celular continua conectado.",
-        "RESUME": "Retomar",
+        "RESUME": "Voltar a responder pelo celular",
         "PAUSED_PREPARING": "Quando você retomar, ainda vamos terminar de preparar a conexão deste número. Pode levar um tempo, e esta tela avisa quando ficar pronto."
       },
       "CONNECT_ORDER": {
@@ -1119,14 +1120,12 @@
         "CONNECTED_TITLE": "Celular conectado",
         "WRONG_NUMBER_TITLE": "Este é outro celular"
       },
-      "LOADING": "Abrindo o celular deste número",
+      "LOADING": "Abrindo esta parte…",
       "LOAD_ERROR": "Não deu para abrir esta parte agora.",
       "LOAD_RETRYING": "Você não precisa fazer nada: a tela tenta de novo sozinha.",
-      "ENGINE_DOWN": "A conexão do celular parou por um problema nosso.",
+      "ENGINE_DOWN": "A conexão do celular parou por um problema nosso",
       "ENGINE_DOWN_QR": "Não é o seu celular. Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando a conexão voltar.",
       "ENGINE_DOWN_RESUME": "Não é o seu celular. Deixe esta tela aberta: a conexão volta sozinha, sem QR Code.",
-      "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
-      "HELP_AFTER_WAIT": "Se quiser, fale com a nossa equipe:",
       "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pelo WhatsApp oficial.",
       "RETRY": "Tentar agora",
       "MORE": {
@@ -1134,7 +1133,7 @@
       },
       "DISCONNECT_CONFIRM": {
         "TITLE": "Desconectar o celular deste número?",
-        "TEXT": "O celular sai deste canal. Para ligar de novo, vai precisar ler um novo QR Code. Para parar só por um tempo, use Pausar.",
+        "TEXT": "O celular sai deste canal. Para ligar de novo, vai precisar ler um novo QR Code. Para parar só por um tempo, use Pausar a resposta pelo celular.",
         "CONFIRM": "Desconectar"
       },
       "GIVE_UP": {
@@ -1145,7 +1144,9 @@
           "CONFIRM": "Desistir"
         },
         "DONE": "Pronto. Paramos de preparar a conexão do celular. Suas conversas continuam pelo WhatsApp oficial."
-      }
+      },
+      "DISCONNECTED_TITLE": "O celular desconectou",
+      "REMOVE_PHONE": "Tirar o celular deste canal"
     },
     "TABS": {
       "SETTINGS": "Configurações",

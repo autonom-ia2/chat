@@ -923,7 +923,7 @@
       "TIME_LEFT": "Time left to scan: about {time}",
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp ready",
-        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything. It usually takes up to 10 minutes.",
+        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything. It usually takes up to 10 minutes.",
         "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own. If it asks, just scan the QR code with this number's phone."
       },
       "PREPARING": "Preparing the code…",
@@ -943,11 +943,10 @@
       }
     },
     "WHATSAPP_HYBRID": {
-      "TITLE": "Replies through the phone",
+      "TITLE": "After 24 hours",
       "WAITING_IP": {
         "TITLE": "We are getting the phone's connection ready",
-        "HELP": "We are getting this number's connection ready. It usually takes up to 10 minutes. This screen changes on its own: you can leave and come back later.",
-        "TEAM": "Our team has already been notified."
+        "HELP": "It usually takes up to 10 minutes. This screen changes on its own: you can leave and come back later."
       },
       "CONNECT": "Connect the phone",
       "SCAN_TITLE": "Scan the QR code with this number's WhatsApp Business",
@@ -958,21 +957,21 @@
       "USE_CODE": "Use a code instead",
       "CODE_HELP": "On the phone, tap Link with phone number instead and type this code.",
       "NEW_QR": "New QR code",
-      "EXPIRED_HELP": "WhatsApp ends pairing when no code is read for about two and a half minutes. Create a new one with the phone in hand. Official WhatsApp keeps working.",
-      "DISCONNECTED_HELP": "This number's phone was disconnected. Until it is connected again, people who wrote more than 24 hours ago can only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
-      "REMOVED_TITLE": "WhatsApp disconnected this device",
-      "REMOVED_HELP": "WhatsApp disconnected this number's phone. Generate a new QR code and scan it with the phone of this number. Until it is connected again, people who wrote more than 24 hours ago can only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
+      "EXPIRED_HELP": "The QR code lasts about 2 and a half minutes. Create a new one with the phone in hand. Official WhatsApp keeps working.",
+      "DISCONNECTED_HELP": "Scan a new QR code with this number's phone. Until then, people who wrote more than 24 hours ago only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
+      "REMOVED_TITLE": "WhatsApp disconnected the phone",
+      "REMOVED_HELP": "Scan a new QR code with this number's phone. Until then, people who wrote more than 24 hours ago only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
       "CONNECTED_HELP": "Connected to {phone}. Same number as the official WhatsApp.",
       "WRONG_NUMBER": "The connected phone ({phone}) is not this channel's number. Take the phone of this channel's number and tap the button below.",
       "CONNECT_RIGHT_PHONE": "Connect the right phone",
       "DISCONNECT": "Disconnect the phone",
       "CAPPING": {
-        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through the phone slowed down by itself. The cycle ends on {end}.",
+        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). We already slowed the phone down on our own. The limit resets on {end}.",
         "BLOCKED": "WhatsApp blocked new conversations through the phone until {end}. Replies to people you already talk to keep going; for new contacts, use a ready-made message, which WhatsApp charges for."
       },
       "TIMELOCK": {
-        "UNTIL": "WhatsApp limited new conversations through the phone on this number until {end}. Replying to people who already talk to you keeps working; for new contacts, use a ready-made message, which WhatsApp charges for. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own.",
-        "NO_END": "WhatsApp limited new conversations through the phone on this number for now. Replying to people who already talk to you keeps working; for new contacts, use a ready-made message, which WhatsApp charges for. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own."
+        "UNTIL": "WhatsApp limited new conversations through the phone until {end}. People who already talk to you keep getting replies. For new contacts, use a ready-made message, which WhatsApp charges for. Do not generate a new QR code: the limit lifts on its own.",
+        "NO_END": "WhatsApp limited new conversations through the phone for now. People who already talk to you keep getting replies. For new contacts, use a ready-made message, which WhatsApp charges for. Do not generate a new QR code: the limit lifts on its own."
       },
       "STATS": {
         "TITLE": "Last {days} days through the phone",
@@ -981,7 +980,8 @@
         "SENT": "Sent",
         "FAILED": "Failed",
         "WAITED": "Waited their turn",
-        "FALLBACK": "Plan B"
+        "FALLBACK": "WhatsApp refused",
+        "FALLBACK_HELP": "WhatsApp refused: went out through the phone when the official WhatsApp refused to send."
       },
       "STATUS": {
         "NOT_CONNECTED": "Not connected",
@@ -995,7 +995,8 @@
       },
       "RISK": {
         "TITLE": "Before turning it on",
-        "TEXT": "I understand that replying through the phone is not an official WhatsApp path and that the number may be blocked."
+        "TEXT": "I understand that replying through the phone is not an official WhatsApp path and that the number may be blocked.",
+        "ACCEPTED": "You accepted the risk of the number being blocked."
       },
       "ROUTING": {
         "TITLE": "Automatic sending",
@@ -1014,7 +1015,7 @@
           "TEMPLATES": "WhatsApp ready-made message → always goes out through the official WhatsApp."
         },
         "WHO": {
-          "TITLE": "Who can reply through the phone after 24 h",
+          "TITLE": "Who replies through the phone",
           "DRAWER_TITLE": "Who can use it after 24 h",
           "DRAWER_TEXT": "Check who can send through the phone when more than 24 hours have passed.",
           "SUMMARY": "{list} replies through the phone after 24 h. | {list} reply through the phone after 24 h.",
@@ -1089,14 +1090,14 @@
         "WAKING": "The phone's connection is starting again. Try again in a few seconds."
       },
       "PAUSE": {
-        "BUTTON": "Pause the phone",
+        "BUTTON": "Pause replies through the phone",
         "CONFIRM_TITLE": "Pause replies through the phone?",
         "CONFIRM_TEXT": "While paused, everything goes out through the official WhatsApp: after 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected and you can resume at any time.",
         "CONFIRM": "Pause",
         "CANCEL": "Cancel",
         "PAUSED_TITLE": "Replies through the phone paused",
         "PAUSED_HELP": "Everything is going out through the official WhatsApp. After 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected.",
-        "RESUME": "Resume",
+        "RESUME": "Reply through the phone again",
         "PAUSED_PREPARING": "When you resume, we still need to finish getting this number's connection ready. It may take a while, and this screen lets you know when it is ready."
       },
       "CONNECT_ORDER": {
@@ -1118,14 +1119,12 @@
         "CONNECTED_TITLE": "Phone connected",
         "WRONG_NUMBER_TITLE": "This is another phone"
       },
-      "LOADING": "Opening this number's phone",
+      "LOADING": "Opening this part…",
       "LOAD_ERROR": "Could not open this part right now.",
       "LOAD_RETRYING": "You do not need to do anything: the page tries again on its own.",
-      "ENGINE_DOWN": "The phone's connection stopped because of a problem on our side.",
+      "ENGINE_DOWN": "The phone's connection stopped because of a problem on our side",
       "ENGINE_DOWN_QR": "It is not your phone. Keep this page open and the phone nearby: the QR code shows up here on its own when the connection is back.",
       "ENGINE_DOWN_RESUME": "It is not your phone. Keep this page open: the connection comes back on its own, without a QR code.",
-      "RETRYING_NOTE": "Trying again every few seconds.",
-      "HELP_AFTER_WAIT": "If you want, talk to our team:",
       "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official WhatsApp.",
       "RETRY": "Try now",
       "MORE": {
@@ -1133,7 +1132,7 @@
       },
       "DISCONNECT_CONFIRM": {
         "TITLE": "Disconnect this number's phone?",
-        "TEXT": "The phone is unlinked from this channel. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause.",
+        "TEXT": "The phone is unlinked from this channel. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause replies through the phone.",
         "CONFIRM": "Disconnect"
       },
       "GIVE_UP": {
@@ -1144,7 +1143,9 @@
           "CONFIRM": "Give up"
         },
         "DONE": "Done. We stopped getting the phone's connection ready. Your conversations keep going through the official WhatsApp."
-      }
+      },
+      "DISCONNECTED_TITLE": "The phone disconnected",
+      "REMOVE_PHONE": "Remove the phone from this channel"
     },
     "TABS": {
       "SETTINGS": "Settings",
