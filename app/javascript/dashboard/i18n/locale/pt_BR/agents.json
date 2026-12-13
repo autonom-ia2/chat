@@ -4702,7 +4702,11 @@
           "COTACAO_PAUSADO_TEXTO": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. Toque em OK e {nome} volta na hora para as próximas conversas.",
           "COTACAO_PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta na hora quando quem administra a conta tocar em OK.",
           "COTACAO_PAUSADO_PRECO": "{preco} por mês na fatura da Hub2You.",
-          "COTACAO_PAUSADO_TEXTO_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Toque em OK e {nome} volta a atender na hora. Para cotar, falta a senha nova do Aggilizador.",
+          "COTACAO_PAUSADO_TEXTO_PASSOS": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Para {nome} voltar, são dois passos:",
+          "COTACAO_PASSO_OK": "Toque em OK, e {nome} volta a atender na hora.",
+          "COTACAO_PASSO_SENHA": "Digite a senha nova do Aggilizador, e {nome} volta a cotar.",
+          "COTACAO_BOTAO_SENHA": "Digitar a senha nova",
+          "COTACAO_NOTA_SENHA": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.",
           "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta a atender na hora quando quem administra a conta tocar em OK. Para cotar, falta a senha nova do Aggilizador.",
           "COTACAO_PAUSADO_PRECO_ESPERA": "Você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You."
         },

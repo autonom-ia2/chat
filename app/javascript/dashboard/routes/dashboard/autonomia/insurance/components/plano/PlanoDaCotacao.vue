@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import PlanoNaPagina from '../../../agentes/components/pagina/PlanoNaPagina.vue';
 import FaixaDaSuspensao from './FaixaDaSuspensao.vue';
 import { mostraFaixa } from '../../../agentes/utils/planoDoContratado';
@@ -27,6 +28,13 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const router = useRouter();
+// O passo 2 do cartão da pausa (#3807): a Conexão com o Aggilizador, já no campo da senha.
+const irParaSenha = () =>
+  router.push({
+    name: 'autonomia_insurance_connections',
+    query: { aba: 'conexao', acao: 'senha' },
+  });
 const {
   plano,
   carregar,
@@ -83,6 +91,7 @@ watch(
     :fonte="fonte"
     na-cotacao
     @atualizado="atualizar"
+    @senha="irParaSenha"
   />
   <template v-if="naFaixa && !paradoPeloPlano">
     <div

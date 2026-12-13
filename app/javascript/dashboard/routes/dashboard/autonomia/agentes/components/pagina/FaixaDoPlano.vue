@@ -23,7 +23,8 @@ const props = defineProps({
   naCotacao: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['acao']);
+// `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
+const emit = defineEmits(['acao', 'senha']);
 
 const { t, locale } = useI18n();
 
@@ -171,8 +172,58 @@ const copiar = async () => {
               }}
             </span>
           </span>
+          <ol
+            v-if="faixa.cartao && faixa.passos && faixa.acao === 'aceitar'"
+            data-passos-plano
+            class="flex flex-col gap-5 p-0 m-0 mt-3 list-none"
+          >
+            <li class="flex items-start gap-3">
+              <span
+                class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
+                aria-hidden="true"
+              >
+                {{ 1 }}
+              </span>
+              <span class="flex flex-col items-start min-w-0 gap-2">
+                <span class="font-medium">{{ faixa.passos.ok }}</span>
+                <AgenteBotao
+                  data-acao-plano="aceitar"
+                  tamanho="lg"
+                  @click="emit('acao', faixa.acao)"
+                >
+                  {{ faixa.rotuloAcao }}
+                </AgenteBotao>
+                <span data-preco-plano class="text-sm text-n-slate-11">
+                  {{ faixa.preco }}
+                </span>
+              </span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span
+                class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
+                aria-hidden="true"
+              >
+                {{ 2 }}
+              </span>
+              <span class="flex flex-col items-start min-w-0 gap-2">
+                <span class="font-medium">{{ faixa.passos.senha }}</span>
+                <AgenteBotao
+                  data-passo-senha
+                  variante="contorno"
+                  tamanho="lg"
+                  icone="i-lucide-key-round"
+                  @click="emit('senha')"
+                >
+                  {{ faixa.passos.botaoSenha }}
+                </AgenteBotao>
+                <span class="text-sm text-n-slate-11">
+                  {{ faixa.passos.notaSenha }}
+                </span>
+              </span>
+            </li>
+          </ol>
           <span
-            v-if="faixa.cartao && faixa.acao === 'aceitar'"
+            v-else-if="faixa.cartao && faixa.acao === 'aceitar'"
             class="flex flex-col items-start gap-2 mt-3"
           >
             <AgenteBotao

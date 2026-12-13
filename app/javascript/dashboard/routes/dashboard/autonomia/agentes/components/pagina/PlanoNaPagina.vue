@@ -23,7 +23,8 @@ const props = defineProps({
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
-const emit = defineEmits(['atualizado']);
+// `senha` (#3807): o passo "Digitar a senha nova" do cartão da pausa da Cotação; quem usa a página leva à Conexão.
+const emit = defineEmits(['atualizado', 'senha']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
@@ -71,6 +72,7 @@ onMounted(async () => {
     :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"
     @acao="tipo => janela?.abrir(tipo)"
+    @senha="emit('senha')"
   />
   <JanelaDaCobranca
     v-if="isAdmin && mostraFaixa(atual)"

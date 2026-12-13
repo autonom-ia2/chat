@@ -517,9 +517,16 @@ describe('planoDoContratado (#3270)', () => {
     expect(semNbsp(admin.preco)).toBe(
       'Você só paga quando Duda voltar a cotar: R$ 197,00 por mês na fatura da Hub2You.'
     );
-    expect(admin.texto).toContain(
-      'Para cotar, falta a senha nova do Aggilizador.'
-    );
+    // Quem administra vê os dois passos juntos no cartão: o OK e a senha nova.
+    expect(admin.texto).toContain('são dois passos');
+    expect(admin.passos).toEqual({
+      ok: 'Toque em OK, e Duda volta a atender na hora.',
+      senha: 'Digite a senha nova do Aggilizador, e Duda volta a cotar.',
+      botaoSenha: 'Digitar a senha nova',
+      notaSenha:
+        'Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.',
+    });
+    expect(soVe.passos).toBeNull();
     expect(soVe.texto).toContain(
       'Para cotar, falta a senha nova do Aggilizador.'
     );

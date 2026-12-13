@@ -4702,7 +4702,11 @@
           "COTACAO_PAUSADO_TEXTO": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. Tap OK and {nome} comes back right away for the next conversations.",
           "COTACAO_PAUSADO_TEXTO_SO_VE": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. {nome} comes back right away when whoever manages the account taps OK.",
           "COTACAO_PAUSADO_PRECO": "{preco} per month on the Hub2You invoice.",
-          "COTACAO_PAUSADO_TEXTO_ESPERA": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. Tap OK and {nome} answers again right away. To quote, the new Aggilizador password is needed.",
+          "COTACAO_PAUSADO_TEXTO_PASSOS": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. For {nome} to come back, there are two steps:",
+          "COTACAO_PASSO_OK": "Tap OK, and {nome} answers again right away.",
+          "COTACAO_PASSO_SENHA": "Type the new Aggilizador password, and {nome} quotes again.",
+          "COTACAO_BOTAO_SENHA": "Type the new password",
+          "COTACAO_NOTA_SENHA": "Don't know the new password? Whoever handles the Aggilizador at your brokerage does.",
           "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. {nome} answers again right away when whoever manages the account taps OK. To quote, the new Aggilizador password is needed.",
           "COTACAO_PAUSADO_PRECO_ESPERA": "You only pay when {nome} quotes again: {preco} per month on the Hub2You invoice."
         },

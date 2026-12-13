@@ -225,10 +225,20 @@ const recadoDe = (t, tipo, valores, plano) => {
 };
 
 // O cartão da pausa no topo da Cotação (#3719 PR 3c). `senha_recusada` (#3807): o OK não cobra até o agente voltar a
-// cotar, e o cartão diz isso antes do toque, junto do preço.
+// cotar, e o cartão diz isso antes do toque, junto do preço. Para quem administra, os dois passos ficam juntos no
+// cartão, numerados: o OK (volta a atender) e a senha nova (volta a cotar), cada um com o seu botão.
 const cartaoDaPausa = (t, valores, plano, admin) => {
   const espera = plano.senha_recusada ? '_ESPERA' : '';
+  const passos = admin && plano.senha_recusada;
   return {
+    passos: passos
+      ? {
+          ok: t(`${FAIXA}.COTACAO_PASSO_OK`, valores),
+          senha: t(`${FAIXA}.COTACAO_PASSO_SENHA`, valores),
+          botaoSenha: t(`${FAIXA}.COTACAO_BOTAO_SENHA`),
+          notaSenha: t(`${FAIXA}.COTACAO_NOTA_SENHA`),
+        }
+      : null,
     titulo: t(
       plano.parada
         ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
@@ -236,7 +246,7 @@ const cartaoDaPausa = (t, valores, plano, admin) => {
     ),
     texto: t(
       admin
-        ? `${FAIXA}.COTACAO_PAUSADO_TEXTO${espera}`
+        ? `${FAIXA}.COTACAO_PAUSADO_TEXTO${passos ? '_PASSOS' : espera}`
         : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE${espera}`,
       valores
     ),
