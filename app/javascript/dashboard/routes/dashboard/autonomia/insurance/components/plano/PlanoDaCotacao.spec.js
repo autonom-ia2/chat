@@ -38,9 +38,9 @@ const montar = (lugar, aba = 'agente') =>
           template: '<div data-suspensa :data-com-agente="comAgente" />',
         },
         PlanoNaPagina: {
-          props: ['plano', 'nome', 'fonte'],
+          props: ['plano', 'nome', 'fonte', 'voltouNoTopo'],
           template:
-            '<div data-plano-na-pagina :data-situacao="plano.situacao" :data-nome="nome" />',
+            '<div data-plano-na-pagina :data-situacao="plano.situacao" :data-nome="nome" :data-voltou="voltouNoTopo" />',
         },
       },
     },
@@ -124,6 +124,21 @@ describe('PlanoDaCotacao', () => {
       montar('faixa').get('[data-plano-na-pagina]').attributes('data-nome')
     ).toBe('Duda');
     expect(montar('topo').find('[data-plano-na-pagina]').exists()).toBe(false);
+  });
+
+  it('#3807: o OK no cartão do topo: a faixa de baixo nasce dizendo que o agente voltou; parar depois tira o aviso', async () => {
+    estado.plano.value = { situacao: 'pausado', agente_criado: true };
+    estado.atualizar({ situacao: 'pagando', aceite: { espera_conexao: true } });
+    const faixa = montar('faixa');
+    expect(faixa.get('[data-plano-na-pagina]').attributes('data-voltou')).toBe(
+      'true'
+    );
+
+    estado.atualizar({ situacao: 'pagando', aceite: null, parada: {} });
+    await faixa.vm.$nextTick();
+    expect(faixa.get('[data-plano-na-pagina]').attributes('data-voltou')).toBe(
+      'false'
+    );
   });
 
   it('em pausa, o aviso vai para o topo e sai da faixa', () => {

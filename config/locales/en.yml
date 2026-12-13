@@ -1221,6 +1221,7 @@ en:
         subtitulo: 'By tapping OK, you authorize the charge below.'
         botao: 'OK, I want to continue'
         registro: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month, on the %{conta} account.'
+        registro_espera: 'This will be recorded: %{quem}, %{data} at %{hora}, %{preco} per month from the day %{nome} quotes again, on the %{conta} account.'
         preco:
           titulo: '%{preco} per month'
           texto: 'It comes on the same invoice you already pay to Hub2You.'
@@ -1236,10 +1237,10 @@ en:
             texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
           sem_conexao:
             titulo: 'You only pay when %{nome} quotes again'
-            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. Nothing is charged until %{nome} quotes again, and never before %{cobra}. From that day on, %{preco} per month. To get there, type the new password in the Connection tab."
+            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. Until %{nome} quotes again, nothing is charged, and never before %{cobra}."
           sem_conexao_pausa:
             titulo: 'You only pay when %{nome} quotes again'
-            texto: '%{nome} is back right away, but only quotes when the Aggilizador accepts the new password. Nothing is charged until %{nome} quotes again. From that day on, %{preco} per month. To get there, type the new password in the Connection tab.'
+            texto: '%{nome} is back now. Quoting only after the Aggilizador accepts the new password. Until then, nothing is charged.'
         parar:
           titulo: 'Stop whenever you want'
           texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
@@ -1259,8 +1260,8 @@ en:
           titulo: '%{nome} answers until %{atende_ate}'
           texto: "It's the end of the month you already paid. There is no fee."
         ate_espera:
-          titulo: '%{nome} answers until %{atende_ate}'
-          texto: 'Nothing is charged: %{nome} has not quoted again yet. If the Aggilizador accepts the new password later, billing does not start. There is no fee.'
+          titulo: '%{nome} answers until the end of today'
+          texto: 'Nothing was charged: %{nome} has not quoted again yet. Even if the new password works later, nothing is charged. There is no fee.'
         depois:
           titulo: 'Then it pauses'
           texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'

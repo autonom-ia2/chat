@@ -18,6 +18,8 @@ const props = defineProps({
   fonte: { type: Object, default: null },
   // A página é a Cotação: o recado para quem administra manda para ela.
   naCotacao: { type: Boolean, default: false },
+  // O OK foi tocado no cartão da pausa do topo (a Cotação), que já sumiu: esta faixa diz que o agente voltou.
+  voltouNoTopo: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
@@ -66,7 +68,7 @@ onMounted(async () => {
     :nome="nome"
     :admin="isAdmin"
     :quem-resolve="quemResolve"
-    :voltou="voltou"
+    :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"
     @acao="tipo => janela?.abrir(tipo)"
   />

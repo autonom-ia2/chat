@@ -222,12 +222,13 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       recusar(em(2026, 11, 11))
 
       travel_to(em(2026, 11, 12)) do
-        _preco, quando, parar = janela('aceitar')['itens']
+        # A condição vem primeiro: a pessoa lê que só paga quando voltar a cotar antes do preço.
+        quando, _preco, parar = janela('aceitar')['itens']
         expect(quando['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao_pausa.texto'))
         expect(parar['texto']).to eq(I18n.t('autonomia.planos_de_agente.aceitar.parar_espera.texto', nome: 'Duda'))
         aceitar!
 
-        expect(tela).to include('situacao' => 'pagando')
+        expect(tela).to include('situacao' => 'pagando', 'senha_recusada' => true)
         expect(tela['aceite']).to include('cobra_desde' => nil, 'espera_conexao' => true)
         expect(gratis.pausado?(agente.reload)).to be(false)
       end
@@ -241,6 +242,7 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       voltar(em(2026, 11, 20, 9))
       travel_to(em(2026, 11, 25)) do
         expect(tela['aceite']).to include('cobra_desde' => '2026-11-20', 'espera_conexao' => false)
+        expect(tela).not_to have_key('senha_recusada')
         # Mês cheio a partir do dia da volta: parar no dia 25 atende até 19/12.
         expect(parar!.dig('parada', 'atende_ate')).to eq('2026-12-19')
       end
@@ -251,7 +253,7 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       recusar(em(2026, 11, 4))
 
       travel_to(em(2026, 11, 5)) do
-        expect(janela('aceitar')['itens'].second['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao.texto'))
+        expect(janela('aceitar')['itens'].first['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao.texto'))
       end
     end
 

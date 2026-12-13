@@ -11,6 +11,9 @@ import { SITUACAO } from '../../../agentes/utils/planoDoContratado';
 // página a informa (`marcarBloqueada`). O estado mora no módulo: a página tem um plano só.
 const plano = ref(null);
 const bloqueada = ref(false);
+// O OK tocado na pausa (#3807): o cartão do topo some e a faixa de baixo nasce de novo. É ela que diz, uma vez, que o
+// agente voltou a atender, em vez de cair direto na linha discreta.
+const voltou = ref(false);
 
 const pausadoPeloPlano = computed(
   () => plano.value?.situacao === SITUACAO.PAUSADO
@@ -28,6 +31,7 @@ const diasGuardados = computed(
 // sobrar na tela. Reler com a página aberta (o agente acabou de nascer) mantém a faixa até a resposta.
 const carregar = async ({ doZero = false } = {}) => {
   if (doZero) plano.value = null;
+  voltou.value = false;
   try {
     const { data } = await AutonomiaInsuranceAPI.plano();
     plano.value = data.payload || null;
@@ -38,6 +42,9 @@ const carregar = async ({ doZero = false } = {}) => {
 
 // O aceite e a parada devolvem o estado da cobrança, sem `agente_criado` nem `bloqueada`: o que já se sabia fica.
 const atualizar = payload => {
+  voltou.value =
+    plano.value?.situacao === SITUACAO.PAUSADO &&
+    payload.situacao !== SITUACAO.PAUSADO;
   plano.value = { ...(plano.value || {}), ...payload };
 };
 
@@ -60,5 +67,6 @@ export const usePlanoDaCotacao = () => ({
   pausadoPeloPlano,
   paradoPeloPlano,
   diasGuardados,
+  voltou,
   fonte,
 });

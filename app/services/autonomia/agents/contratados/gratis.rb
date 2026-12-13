@@ -206,6 +206,16 @@ module Autonomia::Agents::Contratados::Gratis
       'aceite' => aceite_para_tela(account, chave, atual.aceite), 'parada' => registro_para_tela(atual.parada, 'atende_ate'),
       'liberado_por' => liberado_por(account, chave, plano, atual),
       'saiu_do_zero' => plano.present? && plano.saiu_do_zero?(inicio_do_zero(account, chave, plano), fuso_da_conta(account)) }
+      .merge(senha_recusada_para_tela(account, chave))
+  end
+
+  # #3807: a Cotação com a senha do Aggilizador recusada agora. Antes do OK, o cartão da pausa já diz que só cobra quando
+  # o agente voltar a cotar. Só aparece quando vale.
+  def senha_recusada_para_tela(account, chave)
+    return {} unless chave == COTACAO
+
+    hoje = Time.current.in_time_zone(fuso_da_conta(account)).to_date
+    Autonomia::Insurance::SenhaRecusada.cobra_desde(account, hoje, fuso: fuso_da_conta(account)).nil? ? { 'senha_recusada' => true } : {}
   end
 
   def liberado_por(account, chave, plano, atual)

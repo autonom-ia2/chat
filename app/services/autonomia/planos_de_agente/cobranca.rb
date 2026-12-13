@@ -189,12 +189,12 @@ class Autonomia::PlanosDeAgente::Cobranca
 
     cobra = cobra_desde(atual)
     quando = chave_do_quando(atual)
+    espera = quando.start_with?('sem_conexao') ? '_espera' : ''
     valores = { nome: @agent.name, preco: preco_formatado, cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
                 fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
-                        'itens' => itens_de_aceitar(quando, valores),
-                        'botao' => t('aceitar.botao') },
-           ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) }, atual)
+                        'itens' => itens_de_aceitar(quando, espera, valores), 'botao' => t('aceitar.botao') },
+           ->(agora) { t("aceitar.registro#{espera}", **valores, **registro_de(agora)) }, atual)
   end
 
   # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente
@@ -206,10 +206,10 @@ class Autonomia::PlanosDeAgente::Cobranca
     atual.pausado? ? 'pausa' : 'desfazer'
   end
 
-  # Esperando o agente voltar a cotar, parar antes da volta não cobra nada: o item de parar não fala em mês pago.
-  def itens_de_aceitar(quando, valores)
-    parar = quando.start_with?('sem_conexao') ? 'aceitar.parar_espera' : 'aceitar.parar'
-    [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores), item(parar, **valores)]
+  # Esperando o agente voltar a cotar: a condição vem primeiro, e parar antes da volta não fala em mês pago.
+  def itens_de_aceitar(quando, espera, valores)
+    itens = [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores)]
+    (espera.empty? ? itens : itens.reverse) + [item("aceitar.parar#{espera}", **valores)]
   end
 
   def espera_conexao?(cobra)

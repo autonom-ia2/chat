@@ -75,19 +75,25 @@ const copiar = async () => {
     v-if="faixa.discreta"
     :data-faixa-plano="faixa.situacao"
     role="status"
-    class="flex flex-wrap items-center gap-2 m-0 text-sm text-n-slate-11"
+    class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
   >
-    <span class="size-4 shrink-0" :class="faixa.icone" aria-hidden="true" />
-    {{ faixa.texto }}
-    <button
-      v-if="faixa.acao"
-      type="button"
-      data-acao-plano="parar"
-      class="min-h-11 px-1 text-sm font-medium underline rounded-md text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-      @click="emit('acao', faixa.acao)"
-    >
-      {{ faixa.rotuloAcao }}
-    </button>
+    <span
+      class="mt-0.5 size-4 shrink-0"
+      :class="faixa.icone"
+      aria-hidden="true"
+    />
+    <span>
+      {{ faixa.texto }}
+      <button
+        v-if="faixa.acao"
+        type="button"
+        data-acao-plano="parar"
+        class="inline-flex items-center min-h-11 px-1 text-sm font-medium underline rounded-md text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+        @click="emit('acao', faixa.acao)"
+      >
+        {{ faixa.rotuloAcao }}
+      </button>
+    </span>
   </p>
   <div
     v-else

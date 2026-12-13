@@ -35,6 +35,7 @@ const {
   pausadoPeloPlano,
   paradoPeloPlano,
   diasGuardados,
+  voltou,
   fonte,
 } = usePlanoDaCotacao();
 const { agente, nome, estado } = useAgenteDaCotacao();
@@ -106,6 +107,7 @@ watch(
       :plano="plano"
       :nome="nome"
       :fonte="fonte"
+      :voltou-no-topo="voltou"
       na-cotacao
       @atualizado="atualizar"
     />

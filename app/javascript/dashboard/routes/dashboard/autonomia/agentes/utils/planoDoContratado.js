@@ -213,26 +213,30 @@ const recadoDe = (t, tipo, valores, plano) => {
     saiu: 'RECADO_SAIU',
     ultimo_dia: plano.saiu_do_zero ? 'RECADO_SAIU' : 'RECADO_ULTIMO',
     parou: 'RECADO_PAROU',
-    pausado: 'RECADO_PAUSADO',
+    pausado: plano.senha_recusada ? 'RECADO_PAUSADO_ESPERA' : 'RECADO_PAUSADO',
   }[tipo];
   return t(`${FAIXA}.${chave}`, valores, plano.dias_restantes ?? 0);
 };
 
-// O cartão da pausa no topo da Cotação (#3719 PR 3c).
-const cartaoDaPausa = (t, valores, plano, admin) => ({
-  titulo: t(
-    plano.parada
-      ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
-      : `${FAIXA}.COTACAO_PAUSADO_GRATIS`
-  ),
-  texto: t(
-    admin
-      ? `${FAIXA}.COTACAO_PAUSADO_TEXTO`
-      : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE`,
-    valores
-  ),
-  preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO`, valores),
-});
+// O cartão da pausa no topo da Cotação (#3719 PR 3c). `senha_recusada` (#3807): o OK não cobra até o agente voltar a
+// cotar, e o cartão diz isso antes do toque, junto do preço.
+const cartaoDaPausa = (t, valores, plano, admin) => {
+  const espera = plano.senha_recusada ? '_ESPERA' : '';
+  return {
+    titulo: t(
+      plano.parada
+        ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
+        : `${FAIXA}.COTACAO_PAUSADO_GRATIS`
+    ),
+    texto: t(
+      admin
+        ? `${FAIXA}.COTACAO_PAUSADO_TEXTO${espera}`
+        : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE${espera}`,
+      valores
+    ),
+    preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO${espera}`, valores),
+  };
+};
 
 // A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).

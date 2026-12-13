@@ -344,7 +344,7 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.situacao).toBe('espera');
     expect(faixa.discreta).toBe(true);
     expect(semNbsp(faixa.texto)).toBe(
-      'Duda: nada é cobrado até voltar a cotar. Depois, R$ 197,00 por mês na fatura da Hub2You.'
+      'Nada é cobrado até Duda voltar a cotar. Depois, R$ 197,00 por mês na fatura da Hub2You.'
     );
     expect(faixa.acao).toBe('parar');
     expect(faixa.rotuloAcao).toBe('Parar a cobrança');
@@ -381,7 +381,7 @@ describe('planoDoContratado (#3270)', () => {
 
     expect(faixa.situacao).toBe('voltou');
     expect(semNbsp(faixa.texto)).toBe(
-      'Atende as próximas conversas, mas só cota quando o Aggilizador aceitar a senha nova da corretora. Nada é cobrado até lá. Depois, R$ 197,00 por mês.'
+      'Falta só a senha nova do Aggilizador para Duda voltar a cotar. Até lá, nada é cobrado.'
     );
   });
 
@@ -496,6 +496,34 @@ describe('planoDoContratado (#3270)', () => {
     expect(noContratado.titulo).toBe(
       'Bia está em pausa: os dias grátis acabaram'
     );
+  });
+
+  it('#3807: the pause card with the password rejected says, before the OK, that it only charges once it quotes again', () => {
+    const pausado = plano({
+      situacao: 'pausado',
+      dias_restantes: null,
+      senha_recusada: true,
+    });
+    const admin = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+    });
+    const soVe = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      naCotacao: true,
+    });
+
+    expect(semNbsp(admin.preco)).toBe(
+      'Você só paga quando Duda voltar a cotar: R$ 197,00 por mês na fatura da Hub2You.'
+    );
+    expect(admin.texto).toContain(
+      'Para cotar, falta a senha nova do Aggilizador.'
+    );
+    expect(soVe.texto).toContain(
+      'Para cotar, falta a senha nova do Aggilizador.'
+    );
+    expect(soVe.recado).toContain('falta também a senha nova do Aggilizador');
   });
 
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {

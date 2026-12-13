@@ -2627,6 +2627,7 @@ pt_BR:
         subtitulo: 'Ao tocar em OK, você autoriza a cobrança abaixo.'
         botao: 'OK, quero continuar'
         registro: 'Vai ficar registrado: %{quem}, %{data} às %{hora}, %{preco} por mês, na conta %{conta}.'
+        registro_espera: 'Vai ficar registrado: %{quem}, %{data} às %{hora}, %{preco} por mês a partir do dia em que %{nome} voltar a cotar, na conta %{conta}.'
         preco:
           titulo: '%{preco} por mês'
           texto: 'Vem na mesma fatura que você já paga à Hub2You.'
@@ -2642,10 +2643,10 @@ pt_BR:
             texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
           sem_conexao:
             titulo: 'Você só paga quando %{nome} voltar a cotar'
-            texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Nada é cobrado até %{nome} voltar a cotar, e nunca antes de %{cobra}. Desse dia em diante, %{preco} por mês. Para isso, digite a senha nova na aba Conexão.'
+            texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Até %{nome} voltar a cotar, nada é cobrado, e nunca antes de %{cobra}.'
           sem_conexao_pausa:
             titulo: 'Você só paga quando %{nome} voltar a cotar'
-            texto: '%{nome} volta a atender na hora, mas só cota quando o Aggilizador aceitar a senha nova. Nada é cobrado até %{nome} voltar a cotar. Desse dia em diante, %{preco} por mês. Para isso, digite a senha nova na aba Conexão.'
+            texto: '%{nome} volta a atender agora. Cotar, só depois que o Aggilizador aceitar a senha nova. Até lá, nada é cobrado.'
         parar:
           titulo: 'Parar quando quiser'
           texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
@@ -2665,8 +2666,8 @@ pt_BR:
           titulo: '%{nome} atende até %{atende_ate}'
           texto: 'É o fim do mês que você já pagou. Não tem multa.'
         ate_espera:
-          titulo: '%{nome} atende até %{atende_ate}'
-          texto: 'Nada é cobrado: %{nome} ainda não voltou a cotar. Se o Aggilizador aceitar a senha nova depois, a cobrança não começa. Não tem multa.'
+          titulo: '%{nome} atende até o fim de hoje'
+          texto: 'Nada foi cobrado: %{nome} ainda não voltou a cotar. Mesmo que a senha nova funcione depois, nada é cobrado. Não tem multa.'
         depois:
           titulo: 'Depois, entra em pausa'
           texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'
