@@ -390,6 +390,42 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     });
   });
 
+  it('#3807: no último dia grátis com a senha recusada, o OK da faixa é o único botão cheio; a senha fica em contorno', async () => {
+    const { plano } = usePlanoDaCotacao();
+    const senhaRecusada = {
+      conexao: {
+        status: 'auth_required',
+        failure: { cause: 'credential_rejected' },
+      },
+    };
+    plano.value = {
+      situacao: 'gratis',
+      dias_restantes: 0,
+      senha_recusada: true,
+      pode_mudar: true,
+    };
+    const ultimo = await montar(senhaRecusada);
+    const botao = ultimo.get('[data-destaque-botao]');
+    expect(botao.text()).toBe(`${P}.CONEXAO.SENHA.BOTAO`);
+    expect(botao.classes()).toContain('ring-n-blue-9');
+    expect(botao.classes()).not.toContain('bg-n-blue-11');
+
+    // Nos outros dias grátis, a senha continua sendo o botão cheio.
+    plano.value = { ...plano.value, dias_restantes: 3 };
+    await flushPromises();
+    expect(ultimo.get('[data-destaque-botao]').classes()).toContain(
+      'bg-n-blue-11'
+    );
+
+    // Quem não pode dar o OK não perde o botão cheio da senha.
+    plano.value = { ...plano.value, dias_restantes: 0, pode_mudar: false };
+    await flushPromises();
+    expect(ultimo.get('[data-destaque-botao]').classes()).toContain(
+      'bg-n-blue-11'
+    );
+    plano.value = null;
+  });
+
   it('#3807: pausada pelo plano com a senha recusada, quem administra tem a senha no cartão do topo: o aviso amarelo sai', async () => {
     const { plano } = usePlanoDaCotacao();
     plano.value = {

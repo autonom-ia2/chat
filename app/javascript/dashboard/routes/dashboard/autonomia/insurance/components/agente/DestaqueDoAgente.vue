@@ -12,6 +12,8 @@ import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import { useCriarOAgente } from './useCriarOAgente';
 import { quando } from '../conexao/quando';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
+import { okAntesDaSenha } from '../../../agentes/utils/planoDoContratado';
 
 // #3704 PR 3/4 — o problema no topo da aba Agente, com o passo que resolve (decisões 3 a 8). Um só: o primeiro na
 // ordem da decisão 5. Cada um diz o que fazer e onde tocar, ou que o sistema está resolvendo, ou quem resolve:
@@ -42,6 +44,11 @@ const {
 } = useAgenteDaCotacao();
 
 const com = computed(() => ({ agente: nome.value }));
+// #3807: no último dia grátis, quem pode dar o OK tem nele o único botão cheio; a senha nova fica em contorno.
+const { plano } = usePlanoDaCotacao();
+const senhaDepoisDoOk = computed(
+  () => Boolean(plano.value?.pode_mudar) && okAntesDaSenha(plano.value)
+);
 
 // #3704 (junção PR 2 + PR 3/4) — acabou de criar o agente pela gaveta: o "pronto" fica aqui, numa linha acima do
 // título, e não num aviso à parte que repetiria o que falta. O foco vai para a ação do cartão (o botão, ou "Copiar o
@@ -170,7 +177,10 @@ const conexaoDoTopo = situacao => {
       return {
         tom: 'rubi',
         icone: 'i-lucide-key-round',
-        ...naConexao('SENHA', { nota: t(`${c}.SENHA.NOTA`) }),
+        ...naConexao('SENHA', {
+          nota: t(`${c}.SENHA.NOTA`),
+          secundario: senhaDepoisDoOk.value,
+        }),
       };
     case 'vagas':
       return { tom: 'rubi', icone: 'i-lucide-users', ...naConexao('VAGAS') };

@@ -216,16 +216,7 @@ const copiar = async () => {
                 {{ 2 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
-                <span
-                  data-passo-senha-texto
-                  class="flex items-start gap-2 font-medium"
-                >
-                  <span
-                    v-if="faixa.passos.abaixo"
-                    data-senha-abaixo
-                    class="mt-1 i-lucide-arrow-down size-4 shrink-0 text-n-slate-11"
-                    aria-hidden="true"
-                  />
+                <span data-passo-senha-texto class="font-medium">
                   {{ faixa.passos.senha }}
                 </span>
                 <AgenteBotao

@@ -10,6 +10,7 @@ import {
   linhaDoPreco,
   mostraFaixa,
   precoDoPlano,
+  okAntesDaSenha,
 } from '../../utils/planoDoContratado';
 
 // #3719: a página do admin monta a confirmação da cobrança (o Dialog lê a direção do texto na store).
@@ -528,7 +529,6 @@ describe('planoDoContratado (#3270)', () => {
       ok: 'Toque em OK, e Duda volta a atender na hora.',
       senha:
         'O Aggilizador não aceita mais a senha da corretora. Digite a nova, e Duda volta a cotar.',
-      abaixo: false,
       botaoSenha: 'Digitar a senha nova',
       notaSenha:
         'Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.',
@@ -562,8 +562,7 @@ describe('planoDoContratado (#3270)', () => {
     expect(naConexao.passos).toEqual({
       ok: 'Toque em OK, e Duda volta a atender na hora.',
       senha:
-        'O Aggilizador não aceita mais a senha da corretora. Digite a nova logo abaixo, e Duda volta a cotar.',
-      abaixo: true,
+        'Digite a senha nova do Aggilizador logo abaixo, e Duda volta a cotar.',
       botaoSenha: '',
       notaSenha: '',
     });
@@ -577,7 +576,6 @@ describe('planoDoContratado (#3270)', () => {
       naConexao: true,
     });
     expect(conferindo.passos.botaoSenha).toBe('');
-    expect(conferindo.passos.abaixo).toBe(false);
     expect(conferindo.passos.senha).not.toContain('logo abaixo');
   });
 
@@ -609,6 +607,10 @@ describe('planoDoContratado (#3270)', () => {
     expect(noUltimo.texto).toContain('mesmo com a senha nova');
     expect(noUltimo.texto).toContain('só quando Duda voltar a cotar');
     expect(noUltimo.okEmContorno).toBe(false);
+    // O destaque da senha, no topo, cede o botão cheio ao OK só no último dia.
+    expect(okAntesDaSenha(ultimo)).toBe(true);
+    expect(okAntesDaSenha(gratis)).toBe(false);
+    expect(okAntesDaSenha(plano({ dias_restantes: 0 }))).toBe(false);
     expect(faixaDoPlano(t, ultimo, 'pt_BR', { nome: 'Duda' }).texto).toContain(
       'mesmo com a senha nova'
     );
@@ -721,16 +723,14 @@ describe('FaixaDoPlano (#3270)', () => {
     };
     const naAgente = mount(FaixaDoPlano, { props });
     expect(naAgente.find('[data-passo-senha]').exists()).toBe(true);
-    expect(naAgente.find('[data-senha-abaixo]').exists()).toBe(false);
 
     const naConexao = mount(FaixaDoPlano, {
       props: { ...props, senhaAbaixo: true },
     });
     expect(naConexao.find('[data-passo-senha]').exists()).toBe(false);
     expect(naConexao.get('[data-passo-senha-texto]').text()).toContain(
-      'Digite a nova logo abaixo'
+      'Digite a senha nova do Aggilizador logo abaixo'
     );
-    expect(naConexao.find('[data-senha-abaixo]').exists()).toBe(true);
     await naConexao.get('[data-acao-plano="aceitar"]').trigger('click');
     expect(naConexao.emitted('acao')).toEqual([['aceitar']]);
   });

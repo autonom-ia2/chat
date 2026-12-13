@@ -247,7 +247,6 @@ const cartaoDaPausa = (
             `${FAIXA}.COTACAO_PASSO_SENHA${senhaAbaixo ? '_ABAIXO' : ''}`,
             valores
           ),
-          abaixo: Boolean(senhaAbaixo),
           botaoSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_BOTAO_SENHA`),
           notaSenha: semBotao ? '' : t(`${FAIXA}.COTACAO_NOTA_SENHA`),
         }
@@ -266,6 +265,13 @@ const cartaoDaPausa = (
     preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO${espera}`, valores),
   };
 };
+
+// #3807: o último dia grátis com a senha do Aggilizador recusada. Sem o OK, o agente pausa à meia-noite mesmo com a
+// senha nova: o OK é o único botão cheio da página, e o passo da senha (o destaque do topo) fica em contorno.
+export const okAntesDaSenha = plano =>
+  Boolean(plano?.senha_recusada) &&
+  mostraFaixa(plano) &&
+  tipoDaFaixa(plano, false) === 'ultimo_dia';
 
 // A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
