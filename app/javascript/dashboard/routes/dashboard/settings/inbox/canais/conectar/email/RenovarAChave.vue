@@ -65,17 +65,22 @@ const voltar = computed(() => ({
   para: destinoDoCanal.value,
   rotulo: caixa.value?.name || t('CANAIS_DE_ATENDIMENTO.TITULO'),
 }));
+// A chave da conta: o ID do app leva o botão direto à parte certa do console. A chave da plataforma (a da instalação,
+// sem chave da conta) não se renova por aqui: quem renova é a nossa equipe.
+const chave = ref({ estado: 'buscando' });
 // Sem a caixa (a lista não carregou), o título não chuta o provedor.
+// Sem a chave na conta, o caminho é criar uma do zero: o título diz isso.
 const titulo = computed(() => {
   if (!provedor.value) return t('CONECTAR_EMAIL.RENOVAR.TITULO_NEUTRO');
+  if (chave.value.estado === 'sem_chave')
+    return microsoft.value
+      ? t('CONECTAR_EMAIL.RENOVAR.SEM_CHAVE.TITULO_CRIAR_MICROSOFT')
+      : t('CONECTAR_EMAIL.RENOVAR.SEM_CHAVE.TITULO_CRIAR_GOOGLE');
   return microsoft.value
     ? t('CONECTAR_EMAIL.RENOVAR.TITULO_MICROSOFT')
     : t('CONECTAR_EMAIL.RENOVAR.TITULO_GOOGLE');
 });
 
-// A chave da conta: o ID do app leva o botão direto à parte certa do console. A chave da plataforma (a da instalação,
-// sem chave da conta) não se renova por aqui: quem renova é a nossa equipe.
-const chave = ref({ estado: 'buscando' });
 // Da segunda falha em diante, a página traz o pedido de ajuda.
 const falhasDaChave = ref(0);
 const estadoDaChave = data => {

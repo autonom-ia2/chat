@@ -1533,8 +1533,8 @@
           },
           "SERVIDOR": {
             "TITULO": "Emails stopped",
-            "TEXTO": "Emails for {email} stopped: the incoming or outgoing server saved here is not accepted. Ask whoever handles your email, or our support, for the right ones and enter them here. Emails come back right away.",
-            "TEXTO_SEM_PERMISSAO": "Emails for {email} stopped: the incoming or outgoing server saved here needs to be fixed.",
+            "TEXTO": "The incoming or outgoing server saved here is not accepted. Ask whoever handles your email, or our support, for the right ones and enter them here. Emails for {email} come back right away.",
+            "TEXTO_SEM_PERMISSAO": "The incoming or outgoing server saved here is not accepted and needs to be fixed.",
             "BOTAO": "Fix the server"
           },
           "INSTAVEL": {

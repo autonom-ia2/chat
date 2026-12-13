@@ -2166,7 +2166,7 @@ pt_BR:
           provedor:
             google: 'o Google'
             microsoft: 'a Microsoft'
-          servidor_recusado: 'Os e-mails da caixa "%{caixa}" pararam: o endereço do servidor de e-mail não funciona. Na tela do canal, toque em "Conferir o endereço" e coloque o endereço certo, que quem cuida do seu e-mail informa. Quer que eu mostre como?'
+          servidor_recusado: 'Os e-mails da caixa "%{caixa}" pararam: o servidor de entrada ou de saída salvo nela não é aceito. Na tela do canal, toque em "Corrigir o servidor" e coloque os servidores certos, que quem cuida do seu e-mail informa. Quer que eu mostre como?'
         formato_da_data: '%d/%m/%Y'
         segredo_do_email_vencendo:
           zero: 'O segredo da Microsoft que liga os e-mails desta conta vence hoje (%{data}). Depois disso, os e-mails da Microsoft param de chegar e de sair. Para não parar, quem cuida da conta Microsoft da empresa cria um segredo novo, e você cola ele no painel. Quer o passo a passo?'

@@ -27,9 +27,10 @@ vi.mock('vue-i18n', () => ({
 }));
 
 const push = vi.fn();
+const replace = vi.fn();
 const rota = { params: { accountId: '1' }, query: {} };
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   useRoute: () => rota,
 }));
 
@@ -160,6 +161,7 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.permissoes = ['administrator'];
     estado.funcao = null;
     push.mockClear();
+    replace.mockClear();
     alerta.mockClear();
   });
 
@@ -193,12 +195,15 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.caixas = [OK];
     const semAviso = await montar();
     expect(semAviso.find('[data-canal-sumiu]').exists()).toBe(false);
-    rota.query = { aviso: 'canal-sumiu' };
+    expect(replace).not.toHaveBeenCalled();
+    rota.query = { aviso: 'canal-sumiu', outra: '1' };
     const wrapper = await montar();
     rota.query = {};
     expect(wrapper.find('[data-canal-sumiu]').text()).toContain(
       traduzir('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TITULO')
     );
+    // Recarregar não mostra de novo: só o aviso sai do endereço.
+    expect(replace).toHaveBeenCalledWith({ query: { outra: '1' } });
   });
 
   it('tudo funcionando: o topo diz só isso e o Adicionar canal é a ação principal', async () => {

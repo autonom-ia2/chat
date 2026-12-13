@@ -749,7 +749,7 @@
       "PASSO_GOOGLE": "Crie uma chave nova e cole aqui",
       "TEXTO": "Ninguém precisa entrar de novo no e-mail: só a chave muda.",
       "GOOGLE": {
-        "A": "Abra o cadastro deste e-mail no Google Cloud.",
+        "A": "Abra o cadastro deste e-mail no Google.",
         "ABRIR": "Abrir o cadastro no Google",
         "B": "Clique em Adicionar chave secreta (é assim que o Google chama a chave).",
         "C": "Copie a chave nova. Ela só aparece agora.",
@@ -772,7 +772,9 @@
       "SEM_CHAVE": {
         "TITULO_MICROSOFT": "A chave da Microsoft não está mais salva aqui",
         "TITULO_GOOGLE": "A chave do Google não está mais salva aqui",
-        "TEXTO": "Vamos criar uma nova. O guia mostra cada passo, e o e-mail {email} já vem preenchido. No fim, você entra de novo com a conta desse e-mail. É no computador."
+        "TEXTO": "Vamos criar uma nova. O guia mostra cada passo, e o e-mail {email} já vem preenchido. No fim, você entra de novo com a conta desse e-mail. É no computador.",
+        "TITULO_CRIAR_MICROSOFT": "Criar a chave da Microsoft",
+        "TITULO_CRIAR_GOOGLE": "Criar a chave do Google"
       },
       "NAO_ABRIU": {
         "TITULO": "Não conseguimos abrir esta página",

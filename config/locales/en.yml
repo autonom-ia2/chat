@@ -1062,7 +1062,7 @@ en:
           provedor:
             google: 'Google'
             microsoft: 'Microsoft'
-          servidor_recusado: 'Emails for the inbox "%{caixa}" stopped: the email server address does not work. On the channel screen, tap "Check the address" and enter the right address, which whoever handles your email can give you. Do you want me to show you how?'
+          servidor_recusado: 'Emails for the inbox "%{caixa}" stopped: the incoming or outgoing server saved for it is not accepted. On the channel screen, tap "Fix the server" and enter the right servers, which whoever handles your email can give you. Do you want me to show you how?'
         formato_da_data: '%m/%d/%Y'
         segredo_do_email_vencendo:
           zero: 'The Microsoft secret that connects this account''s email expires today (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'

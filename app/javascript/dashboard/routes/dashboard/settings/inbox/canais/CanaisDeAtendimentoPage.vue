@@ -37,7 +37,13 @@ const store = useStore();
 const router = useRouter();
 const route = useRoute();
 // #3793 PR 7: um link antigo (renovar a chave de uma caixa apagada) traz a pessoa para cá; a lista diz por quê.
-const canalSumiu = computed(() => route.query.aviso === 'canal-sumiu');
+// O aviso fica na tela, e o endereço perde o pedido: recarregar não mostra de novo.
+const canalSumiu = ref(route.query.aviso === 'canal-sumiu');
+onMounted(() => {
+  if (!canalSumiu.value) return;
+  const { aviso, ...resto } = route.query;
+  router.replace({ query: resto });
+});
 const agora = useAgora();
 
 const caixas = useMapGetter('inboxes/getInboxes');

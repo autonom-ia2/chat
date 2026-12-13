@@ -45,6 +45,8 @@ export default {
           meta: {
             featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
             permissions: ['administrator', ...INBOX_PERMISSIONS],
+            // Tirar o ?aviso=canal-sumiu da barra não pode remontar a lista: o aviso sumiria antes de ser lido.
+            reuseOnQueryChange: true,
           },
         },
       ],

@@ -749,7 +749,7 @@
       "PASSO_GOOGLE": "Create a new key and paste it here",
       "TEXTO": "Nobody needs to sign in to the email again: only the key changes.",
       "GOOGLE": {
-        "A": "Open this email's registration in Google Cloud.",
+        "A": "Open this email's registration in Google.",
         "ABRIR": "Open the registration in Google",
         "B": "Click Add secret (that is what Google calls the key).",
         "C": "Copy the new key. It only shows now.",
@@ -772,7 +772,9 @@
       "SEM_CHAVE": {
         "TITULO_MICROSOFT": "The Microsoft key is no longer saved here",
         "TITULO_GOOGLE": "The Google key is no longer saved here",
-        "TEXTO": "Let's create a new one. The guide shows each step, with {email} already filled in. At the end, you sign in again with that email account. It is done on a computer."
+        "TEXTO": "Let's create a new one. The guide shows each step, with {email} already filled in. At the end, you sign in again with that email account. It is done on a computer.",
+        "TITULO_CRIAR_MICROSOFT": "Create the Microsoft key",
+        "TITULO_CRIAR_GOOGLE": "Create the Google key"
       },
       "NAO_ABRIU": {
         "TITULO": "We could not open this page",
