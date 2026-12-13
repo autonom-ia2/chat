@@ -1,6 +1,9 @@
 import { FEATURE_FLAGS } from '../../../../featureFlags';
 import { frontendURL } from '../../../../helper/URLHelper';
-import { INBOX_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import {
+  INBOX_PERMISSIONS,
+  INTEGRATION_MANAGE_PERMISSION,
+} from 'dashboard/constants/permissions.js';
 import store from 'dashboard/store';
 import { ROTAS, jornadaLigadaNaRota } from './canais/conectar/jornada';
 
@@ -19,6 +22,9 @@ const FinishSetup = () => import('./FinishSetup.vue');
 const ConectarPeloQr = () => import('./canais/conectar/ConectarPeloQr.vue');
 const QuemAtende = () => import('./canais/conectar/QuemAtende.vue');
 const CanalPronto = () => import('./canais/conectar/CanalPronto.vue');
+// #3793 PR 7 (r1): renovar a chave do e-mail, pelo cartão da tela do canal.
+const RenovarAChave = () => import('./canais/conectar/email/RenovarAChave.vue');
+export const ROTA_DE_RENOVAR_A_CHAVE = 'settings_inbox_renovar_chave';
 
 export default {
   routes: [
@@ -58,7 +64,8 @@ export default {
         if (
           (params.name === 'settings_inbox_new' &&
             ligada(FEATURE_FLAGS.ADICIONAR_CANAL_NOVO)) ||
-          jornadaLigadaNaRota(params, ligada)
+          jornadaLigadaNaRota(params, ligada) ||
+          params.name === ROTA_DE_RENOVAR_A_CHAVE
         ) {
           return { headerTitle: '', icon: '', showBackButton: false };
         }
@@ -155,6 +162,15 @@ export default {
               component: AddAgents,
             },
           ],
+        },
+        {
+          path: ':inboxId/renovar-chave',
+          name: ROTA_DE_RENOVAR_A_CHAVE,
+          component: RenovarAChave,
+          meta: {
+            featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
+            permissions: ['administrator', INTEGRATION_MANAGE_PERMISSION],
+          },
         },
         {
           path: ':inboxId/:tab?',

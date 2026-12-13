@@ -36,6 +36,8 @@ const props = defineProps({
   // O aviso "este passo é no computador" (só no celular). Desligado nas telas cuja ação funciona no celular: entrar,
   // mandar o pedido pelo WhatsApp.
   noComputador: { type: Boolean, default: true },
+  // #3793 PR 7: a tela que o link do celular abre no computador. Vazio: a jornada de conectar o e-mail.
+  link: { type: Object, default: null },
 });
 const emit = defineEmits(['feito', 'anterior']);
 
@@ -47,10 +49,12 @@ const { installationName } = useBranding();
 
 // O link da jornada no computador: sem o e-mail no endereço (ele fica na aba); lá, a pessoa digita de novo.
 const mandarLink = () => {
-  const { href } = router.resolve({
-    name: 'settings_inboxes_page_channel',
-    params: { accountId: route.params.accountId, sub_page: 'email' },
-  });
+  const { href } = router.resolve(
+    props.link || {
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: route.params.accountId, sub_page: 'email' },
+    }
+  );
   const link = `${window.location.origin}${href}`;
   const assunto = t('CONECTAR_EMAIL.GUIA.LINK_ASSUNTO', {
     marca: installationName.value || '',

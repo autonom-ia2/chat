@@ -142,6 +142,13 @@ if resource.email?
   end
   # #3794 — por que caiu: `chave_recusada` leva à troca da chave, não a entrar de novo.
   json.email_motivo_da_queda resource.channel.motivo_da_queda
+  # #3793 PR 7 (q1): desde quando a leitura falha de um jeito que volta sozinho. A tela só avisa depois de 15 minutos.
+  json.email_instavel_desde resource.channel.instavel_desde&.iso8601
+  # #3793 PR 7 (q8, q9): o dia em que vence o segredo da chave da Microsoft da conta (só a data, nunca a chave).
+  if (chave_da_conta = resource.channel.chave_da_conta)
+    json.email_chave_vence_em chave_da_conta.segredo_vence_em_data&.iso8601
+    json.email_chave_vence_estimado chave_da_conta.segredo_vence_estimado?
+  end
 
   ## SMTP
   if Current.account_user&.permission_granted?('integration_manage')

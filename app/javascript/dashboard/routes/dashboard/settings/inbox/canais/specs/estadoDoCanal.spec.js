@@ -53,6 +53,32 @@ describe('estadoDoCanal', () => {
     ).toBe(ESTADOS.PEDE_LOGIN);
   });
 
+  // #3793 PR 7: o e-mail diz por que parou; só o login vencido pede entrar de novo.
+  it('mostra o e-mail parado pelo motivo, inclusive a caixa de senha', () => {
+    const email = extra => ({ channel_type: 'Channel::Email', ...extra });
+    expect(
+      estadoDoCanal(email({ email_motivo_da_queda: 'login_recusado' }))
+    ).toBe(ESTADOS.EMAIL_PARADO);
+    expect(
+      estadoDoCanal(
+        email({
+          provider: 'microsoft',
+          reauthorization_required: true,
+          email_motivo_da_queda: 'chave_recusada',
+        })
+      )
+    ).toBe(ESTADOS.EMAIL_PARADO);
+    expect(
+      estadoDoCanal(
+        email({
+          provider: 'google',
+          reauthorization_required: true,
+          email_motivo_da_queda: 'acesso_revogado',
+        })
+      )
+    ).toBe(ESTADOS.PEDE_LOGIN);
+  });
+
   it('põe primeiro o que a pessoa resolve e por último o que é nosso', () => {
     const lista = [
       { id: 1, waha_desconectada: true, waha_motivo: 'engine_issue' },

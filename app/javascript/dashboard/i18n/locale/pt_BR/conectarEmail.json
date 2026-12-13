@@ -269,7 +269,8 @@
         "OUTLOOK_PESSOAL": "quero conectar um Outlook pessoal",
         "SENHA": "não consegui conectar o e-mail com a senha",
         "LOGIN": "não consegui entrar com o Google ou a Microsoft",
-        "CHAVE": "não consegui criar ou salvar a chave"
+        "CHAVE": "não consegui criar ou salvar a chave",
+        "CHAVE_DA_PLATAFORMA": "a chave da plataforma que liga o e-mail foi recusada e precisa ser renovada"
       },
       "BOTAO": "Pedir ajuda com este passo",
       "TRAVOU": "Travou?"
@@ -740,6 +741,60 @@
       "AVISO_TEXTO_PESSOAL": "O Google vai dizer que o app não foi verificado. Com uma chave sua, isso é normal. Clique em Avançado e depois no link que começa com Acessar.",
       "PEDIR_TEXTO_PESSOAL": "A chave nova é criada com o seu Gmail, mas salvar fica com {quem}. Mande este pedido pronto:",
       "PEDIDO_PESSOAL": "Oi! Vou criar uma chave do Google nova para conectar o meu Gmail {email} no {marca}. Salvar a chave fica nas integrações da conta: você pode salvar comigo? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}."
+    },
+    "RENOVAR": {
+      "TITULO_MICROSOFT": "Renovar a chave da Microsoft",
+      "TITULO_GOOGLE": "Renovar a chave do Google",
+      "PASSO_MICROSOFT": "Crie uma chave nova e cole aqui",
+      "PASSO_GOOGLE": "Crie uma chave nova e cole aqui",
+      "TEXTO": "Ninguém precisa entrar de novo no e-mail: só a chave muda.",
+      "GOOGLE": {
+        "A": "Abra o app no Google Cloud.",
+        "ABRIR": "Abrir o app no Google Cloud",
+        "B": "Clique em Adicionar chave secreta (é assim que o Google chama a chave).",
+        "C": "Copie a chave nova. Ela só aparece agora.",
+        "CAMPO": "Chave nova",
+        "PARECE_ID": "Isso é o ID do app, não a chave. A chave nova começa com GOCSPX-."
+      },
+      "FALTA": "Cole a chave nova para continuar.",
+      "SALVAR": "Salvar a chave nova",
+      "PRONTO": {
+        "TITULO": "Chave nova salva",
+        "VOLTAM": "Os e-mails de {email} voltam a chegar em alguns minutos, e trazemos tudo o que chegou enquanto estava parado. Se algo ainda faltar, a tela do canal mostra o passo.",
+        "CONTINUA": "{email} continua funcionando, agora com a chave nova.",
+        "VOLTAR": "Voltar ao canal"
+      },
+      "DO_ZERO": {
+        "PERGUNTA": "Não achou o app?",
+        "LINK": "Criar a chave do zero"
+      },
+      "SEM_CHAVE": {
+        "TITULO_MICROSOFT": "A chave da Microsoft não está mais salva aqui",
+        "TITULO_GOOGLE": "A chave do Google não está mais salva aqui",
+        "TEXTO": "Vamos criar uma nova. O guia mostra cada passo, e o e-mail {email} já vem preenchido. No fim, você entra de novo com a conta desse e-mail."
+      },
+      "NAO_ABRIU": {
+        "TITULO": "Não conseguimos abrir esta página",
+        "TEXTO": "Confira a internet e toque em Tentar de novo.",
+        "BOTAO": "Tentar de novo"
+      },
+      "SEM_CAIXA": {
+        "TITULO": "Esta caixa de e-mail não existe mais",
+        "TEXTO": "Ela pode ter sido apagada. Na lista de canais estão as caixas da conta.",
+        "BOTAO": "Ver os canais"
+      },
+      "DA_PLATAFORMA": {
+        "TITULO": "Esta chave é da plataforma",
+        "TEXTO": "{email} entra com a chave da plataforma, não com uma chave da sua empresa. Quem renova é a nossa equipe: peça a renovação, e trazemos tudo o que chegou."
+      },
+      "MICROSOFT": {
+        "A": "Abra o app na Microsoft e crie um segredo novo (é assim que ela chama a chave).",
+        "ABRIR": "Abrir o app na Microsoft",
+        "B": "Escolha o prazo mais longo e adicione.",
+        "C": "Copie a coluna Valor. Ela só aparece agora.",
+        "CAMPO": "Chave nova (a coluna Valor)",
+        "PRAZO_ESCOLHIDO": "Prazo que você escolheu na Microsoft: {prazo}"
+      }
     }
   }
 }

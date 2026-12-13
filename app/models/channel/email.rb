@@ -116,6 +116,26 @@ class Channel::Email < ApplicationRecord
     prompt_reauthorization!
   end
 
+  # #3793 PR 7 (D4) — a caixa acabou de parar (pelo motivo ou pelo contador): quem pode resolver recebe o aviso urgente
+  # do Guia (conversa, sino e push), uma vez por queda. Falha no aviso não impede a marca.
+  def prompt_reauthorization!
+    caiu = !reauthorization_required?
+    super
+    avisar_a_queda if caiu
+  end
+
+  # #3793 PR 7 (q1) — a leitura falhou de um jeito que volta sozinho (provedor fora, rede, limite de conexões). Guarda só
+  # a primeira vez; a leitura boa (conexao_ok!) apaga. A tela mostra o aviso âmbar quando dura 15 minutos. A lista de
+  # caixas fica no cache do navegador: a marca nova e a apagada renovam a chave do cache, para a tela saber.
+  def instavel!
+    invalidate_inbox_cache if ::Redis::Alfred.set(instavel_key, Time.current.to_i, nx: true, ex: 7.days.to_i)
+  end
+
+  def instavel_desde
+    marca = ::Redis::Alfred.get(instavel_key)
+    Time.zone.at(marca.to_i) if marca.present?
+  end
+
   def motivo_da_queda
     ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
   end
@@ -140,6 +160,7 @@ class Channel::Email < ApplicationRecord
   def conexao_ok!(leu_tudo: true)
     ::Redis::Alfred.delete(authorization_error_count_key) if authorization_error_count.positive?
     ::Redis::Alfred.delete(primeira_recusa_key)
+    invalidate_inbox_cache if ::Redis::Alfred.delete(instavel_key).to_i.positive?
     ::Redis::Alfred.set(ultima_leitura_key, Time.current.to_i, ex: 1.year.to_i) if leu_tudo
   end
 
@@ -154,7 +175,16 @@ class Channel::Email < ApplicationRecord
 
   def reauthorized!
     ::Redis::Alfred.delete(motivo_da_queda_key)
+    ::Redis::Alfred.delete(instavel_key)
     super
+  end
+
+  # #3793 PR 7 (q8, q9) — o dia em que vence o segredo da chave da Microsoft da conta, para a tela avisar antes e dizer
+  # "venceu em" depois. O Google não tem vencimento no app interno.
+  def chave_da_conta
+    return unless microsoft?
+
+    AccountEmailOauthApp.find_by(account_id: account_id, provider: 'microsoft')
   end
 
   def calendar_provider_label
@@ -165,6 +195,18 @@ class Channel::Email < ApplicationRecord
   end
 
   private
+
+  def avisar_a_queda
+    return if inbox.blank?
+
+    ::Autonomia::Guide::Entrega.new(account).email_parado!(inbox, motivo_da_queda)
+  rescue StandardError => e
+    Rails.logger.error("[EMAIL] aviso da queda falhou channel_id=#{id}: #{e.class}: #{e.message.to_s[0, 200]}")
+  end
+
+  def instavel_key
+    format(::Redis::Alfred::EMAIL_INSTAVEL_DESDE, channel_id: id)
+  end
 
   def ultima_leitura_key
     format(::Redis::Alfred::EMAIL_ULTIMA_LEITURA, channel_id: id)
