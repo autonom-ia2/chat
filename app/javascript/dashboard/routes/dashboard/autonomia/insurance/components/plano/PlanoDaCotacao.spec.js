@@ -127,8 +127,15 @@ describe('PlanoDaCotacao', () => {
   });
 
   it('#3807: o OK no cartão do topo: a faixa de baixo nasce dizendo que o agente voltou; parar depois tira o aviso', async () => {
-    estado.plano.value = { situacao: 'pausado', agente_criado: true };
+    estado.plano.value = {
+      situacao: 'pausado',
+      agente_criado: true,
+      senha_recusada: true,
+    };
     estado.atualizar({ situacao: 'pagando', aceite: { espera_conexao: true } });
+    // A resposta sem `senha_recusada`: a senha voltou, e o que se sabia antes não fica.
+    expect(estado.plano.value.senha_recusada).toBe(false);
+    expect(estado.plano.value.agente_criado).toBe(true);
     const faixa = montar('faixa');
     expect(faixa.get('[data-plano-na-pagina]').attributes('data-voltou')).toBe(
       'true'

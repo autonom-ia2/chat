@@ -41,11 +41,12 @@ const carregar = async ({ doZero = false } = {}) => {
 };
 
 // O aceite e a parada devolvem o estado da cobrança, sem `agente_criado` nem `bloqueada`: o que já se sabia fica.
+// `senha_recusada` só vem quando vale: sem ela na resposta, a senha voltou, e o cartão para de pedir a senha nova.
 const atualizar = payload => {
   voltou.value =
     plano.value?.situacao === SITUACAO.PAUSADO &&
     payload.situacao !== SITUACAO.PAUSADO;
-  plano.value = { ...(plano.value || {}), ...payload };
+  plano.value = { ...(plano.value || {}), senha_recusada: false, ...payload };
 };
 
 const marcarBloqueada = valor => {
