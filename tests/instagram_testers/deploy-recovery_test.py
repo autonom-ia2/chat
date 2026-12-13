@@ -1301,6 +1301,7 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                     self.assertLess(green_bridge, blue_stop)
                     self.assertEqual(state['running_workers'], ['i-green'])
                     markers = dict(line.split('=', 1) for line in (self.directory / 'github-env').read_text().splitlines())
+                    self.assertEqual(markers['GREEN_VOICE_START_ATTEMPTED'], 'true')
                     self.assertEqual(markers['GREEN_WORKER_START_ATTEMPTED'], 'true')
             with self.subTest(stack=workflow.name, case='aws-error'):
                 _, ok = self.execute(switch, running_workers=['i-blue'])
@@ -1310,6 +1311,33 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('Não deu para ligar a ponte de voz da green antes de parar a da blue', result.stdout)
                 self.assertEqual(state['running_workers'], ['i-green'])
+        self.env['GREEN_WORKER_START_ATTEMPTED'] = 'true'
+
+    def test_cleanup_restores_blue_before_stopping_the_green_voice_bridge(self):
+        # #3759: a ponte da green ligou, a troca dos workers falhou antes da green. A limpeza religa a blue primeiro e só
+        # depois desliga a ponte da green; o erro da AWS nesse desligamento não muda a recuperação da blue.
+        cleanup_name = 'Cleanup failed green resources before traffic shift'
+        for workflow in WORKFLOWS:
+            cleanup = run_block(workflow.read_text(), cleanup_name)
+            self.env.pop('GREEN_WORKER_START_ATTEMPTED', None)
+            self.env['GREEN_VOICE_START_ATTEMPTED'] = 'true'
+            _, ok = self.execute(cleanup, running_workers=[])
+            bridge_stop = next(number for number, call in enumerate(ok['calls'], 1) if call[1] == 'send-command'
+                               and call[call.index('--instance-ids')+1] == 'i-green')
+            blue_restore = next(number for number, call in enumerate(ok['calls'], 1) if call[1] == 'send-command'
+                                and 'start chatwoot-worker.service' in call[call.index('--parameters')+1])
+            for fail_at in (None, bridge_stop):
+                with self.subTest(stack=workflow.name, fail_at=fail_at):
+                    result, state = self.execute(cleanup, running_workers=[], **({'fail_at': fail_at} if fail_at else {}))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertLess(blue_restore, bridge_stop)
+                    self.assertEqual(state['running_workers'], ['i-blue'])
+                    self.assertNotIn(['stop', 'i-green'], state['workers'])
+                    payload = state['calls'][bridge_stop - 1][state['calls'][bridge_stop - 1].index('--parameters')+1]
+                    self.assertIn('stop --no-block chatwoot-voz.service', payload)
+                    if fail_at:
+                        self.assertIn('Não deu para desligar a ponte de voz da green', result.stdout)
+            self.env.pop('GREEN_VOICE_START_ATTEMPTED', None)
         self.env['GREEN_WORKER_START_ATTEMPTED'] = 'true'
 
     def test_cancelled_cleanup_uses_durable_intent_after_interrupted_worker_switch(self):

@@ -1168,8 +1168,9 @@ jobs:
           check_green_instagram_or_suspend "$GREEN_INSTANCE_ID"
 
           # #3759: a ponte de voz da green liga e dá sinal antes de a da blue parar (sem a fila ficar ~48 s sem ponte). A
-          # marca vem antes: um cancelamento daqui em diante desliga a ponte da green na limpeza.
-          echo "GREEN_WORKER_START_ATTEMPTED=true" >> "$GITHUB_ENV"
+          # marca própria vem antes: um cancelamento daqui em diante desliga a ponte da green na limpeza, depois de religar
+          # a blue (a recuperação da blue não depende do SSM da green).
+          echo "GREEN_VOICE_START_ATTEMPTED=true" >> "$GITHUB_ENV"
           ligar_a_ponte_de_voz_da_green "$GREEN_INSTANCE_ID"
 
           blue_command_id=$(aws ssm send-command \
@@ -1189,6 +1190,7 @@ jobs:
             --query '{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}' \
             --output json
 
+          echo "GREEN_WORKER_START_ATTEMPTED=true" >> "$GITHUB_ENV"
           green_command_id=$(aws ssm send-command \
             --instance-ids "$GREEN_INSTANCE_ID" \
             --document-name AWS-RunShellScript \
@@ -1429,6 +1431,20 @@ jobs:
             aws ssm wait command-executed \
               --command-id "$blue_restore_command_id" \
               --instance-id "$BLUE_INSTANCE_ID"
+          fi
+
+          # #3759: a ponte de voz da green ligou antes da troca dos workers, que não chegou à green. Desligada depois de a
+          # blue voltar, sem esperar: o erro da AWS aqui só avisa (a green é terminada ou fica para inspeção, como antes).
+          if [ "${GREEN_VOICE_START_ATTEMPTED:-false}" = "true" ] && [ "${GREEN_WORKER_START_ATTEMPTED:-false}" != "true" ] \
+            && [ -n "${GREEN_INSTANCE_ID:-}" ]; then
+            if ! aws ssm send-command \
+              --instance-ids "$GREEN_INSTANCE_ID" \
+              --document-name AWS-RunShellScript \
+              --parameters 'commands=["set -eu","sudo systemctl stop --no-block chatwoot-voz.service || true"]' \
+              --query 'Command.CommandId' \
+              --output text >/dev/null; then
+              echo "::warning::Não deu para desligar a ponte de voz da green; ela para quando a green for terminada."
+            fi
           fi
 
           # Complete worker recovery even after a confirmed switch response error;
