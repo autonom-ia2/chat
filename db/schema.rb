@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_13_113907) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_13_121847) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -5257,6 +5257,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_113907) do
     t.datetime "updated_at", null: false
     t.string "title"
     t.string "video_url"
+    t.string "agente"
+    t.string "botao"
   end
 
   create_table "portals", force: :cascade do |t|

@@ -48,7 +48,18 @@
       "TITULO_NUMEROS": "Numbers",
       "VISTAS": "How to view the CRM"
     },
-    "ACAO_COM_ATALHO": "{acao} ({tecla})"
+    "ACAO_COM_ATALHO": "{acao} ({tecla})",
+    "COTACAO": {
+      "DIAS_GRATIS": "1 free day | {count} free days",
+      "NOVO": "New",
+      "ULTIMO_DIA": "Last free day",
+      "EM_PAUSA": "Paused",
+      "NO_BOTAO_DO_MENU": "{menu}. Quotes: {aviso}"
+    },
+    "DESTAQUE": {
+      "NOVO": "New",
+      "FECHAR": "Hide this highlight"
+    }
   },
   "SETTINGS_INICIO": {
     "ROTULO": "Settings",

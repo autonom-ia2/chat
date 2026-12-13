@@ -47,6 +47,7 @@ const {
   OAUTH_PROVIDER_ENABLED: oauthProviderEnabled,
   ACTIVE_PLATFORM_BANNERS: activePlatformBanners,
   ACTIVE_FEATURE_ANNOUNCEMENTS: activeFeatureAnnouncements,
+  MENU_HIGHLIGHTS: menuHighlights,
 } = window.globalConfig || {};
 
 const state = {
@@ -97,6 +98,8 @@ const state = {
   isCompanyEnrichmentEnabled: parseBoolean(isCompanyEnrichmentEnabled),
   activePlatformBanners: activePlatformBanners || [],
   activeFeatureAnnouncements: activeFeatureAnnouncements || [],
+  // #3719 PR 4: os avisos "Destaque no menu" (DashboardController#destaques_no_menu).
+  menuHighlights: menuHighlights || [],
 };
 
 export const getters = {

@@ -25,6 +25,10 @@ import {
   AVISO_DA_IA_DA_CONTA,
   abrirAvisoDaIaDaConta,
 } from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
+import {
+  AVISO_DO_PLANO,
+  abrirAvisoDoPlano,
+} from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -252,6 +256,11 @@ const openConversation = async notificationItem => {
   // #3508 — o aviso da chave da OpenAI abre a página da chave, pelo módulo dele.
   if (notificationItem.notificationType === AVISO_DA_IA_DA_CONTA) {
     await abrirAvisoDaIaDaConta(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3719 PR 4 — o último dia grátis e a pausa do Agente de Cotação abrem a Cotação.
+  if (notificationItem.notificationType === AVISO_DO_PLANO) {
+    await abrirAvisoDoPlano(notificationItem, { store, router, meta });
     return;
   }
   if (notificationItem.notificationType === 'automacao_aprovacao') {

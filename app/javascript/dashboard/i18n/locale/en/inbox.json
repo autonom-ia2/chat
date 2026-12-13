@@ -43,6 +43,7 @@
       "CARTEIRA_RENOVACAO": "Insurance renewals",
       "WHATSAPP_CONEXAO": "WhatsApp connection",
       "IA_DA_CONTA": "Account AI",
+      "COTACAO_PLANO": "Quote Agent",
       "SNOOZED_UNTIL": "Snoozed for {time}",
       "SNOOZED_ENDS": "Snooze ended",
       "VOICE_CALL_MISSED": "Missed call"
