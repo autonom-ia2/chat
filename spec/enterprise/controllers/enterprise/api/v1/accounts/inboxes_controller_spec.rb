@@ -358,4 +358,39 @@ RSpec.describe 'Enterprise Inboxes API', type: :request do
       expect(a_request(:any, settings_url)).not_to have_been_made
     end
   end
+
+  describe 'POST /api/v1/accounts/:account_id/inboxes/:id/enable_whatsapp_calling keeps the answer (#3761)' do
+    let(:channel) do
+      create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', validate_provider_config: false, sync_templates: false)
+    end
+    let(:url) { "/api/v1/accounts/#{account.id}/inboxes/#{channel.inbox.id}" }
+    let(:settings_url) { 'https://graph.facebook.com/v22.0/123456789/settings' }
+
+    before do
+      account.enable_features!('channel_voice')
+      channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => false))
+      allow(Whatsapp::WebhookSetupService).to receive(:new)
+        .and_return(instance_double(Whatsapp::WebhookSetupService, register_callback: true))
+    end
+
+    it 'keeps the refusal and its reason, and shows them on the next visit' do
+      stub_request(:post, settings_url).to_return(status: 400, headers: { 'Content-Type' => 'application/json' },
+                                                  body: { error: { code: 100, error_user_msg: 'Número sem ligações' } }.to_json)
+
+      post "#{url}/enable_whatsapp_calling", headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+
+      get url, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['calling_request']).to include('status' => 'refused', 'reason' => 'Número sem ligações', 'code' => 100)
+    end
+
+    it 'forgets a pending retry when calls are turned off' do
+      channel.update!(calling_request: { 'status' => 'no_answer', 'retry_at' => 5.minutes.from_now.iso8601 })
+
+      post "#{url}/disable_whatsapp_calling", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(channel.reload.calling_request).to eq({})
+    end
+  end
 end

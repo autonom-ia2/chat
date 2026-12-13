@@ -1,6 +1,19 @@
 module Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings
   SETTINGS_REQUEST_TIMEOUT_SECONDS = 15
 
+  # A Meta respondeu com erro às configurações de ligação. A mensagem é a de sempre; o status HTTP, o código e a frase
+  # que a Meta escreve para a pessoa (error_user_msg) deixam quem chamou separar recusa de falha passageira (#3761).
+  class MetaError < StandardError
+    attr_reader :http_code, :code, :user_message
+
+    def initialize(message, http_code:, error:)
+      @http_code = http_code
+      @code = error['code']
+      @user_message = error['error_user_msg'].presence || error['error_user_title'].presence
+      super(message)
+    end
+  end
+
   # Sets WABA calling status ('ENABLED'/'DISABLED')
   def update_calling_status(status)
     update_calling_settings(status: status)
@@ -17,7 +30,7 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings
     return response.parsed_response if response.success?
 
     Rails.logger.error "[WHATSAPP CALL] calling_settings failed: status=#{response.code} body=#{response.body}"
-    raise meta_error_message(response_error(response), 'Failed to read calling settings')
+    raise meta_error(response, 'Failed to read calling settings')
   end
 
   private
@@ -34,7 +47,12 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings
     return true if response.success?
 
     Rails.logger.error "[WHATSAPP CALL] update_calling_settings failed: keys=#{settings.keys.join(',')} status=#{response.code} body=#{response.body}"
-    raise meta_error_message(response_error(response), 'Failed to update calling settings')
+    raise meta_error(response, 'Failed to update calling settings')
+  end
+
+  def meta_error(response, default)
+    error = response_error(response)
+    MetaError.new(meta_error_message(error, default), http_code: response.code, error: error)
   end
 
   def response_error(response)
