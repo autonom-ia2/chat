@@ -60,7 +60,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import SpinnerLoader from 'dashboard/components-next/spinner/Spinner.vue';
 import ChannelName from './components/ChannelName.vue';
 import TopoDoCanal from './canal/TopoDoCanal.vue';
-import MenuDasPartes from './canal/MenuDasPartes.vue';
+import CascaDoCanal from './canal/CascaDoCanal.vue';
 import VisaoGeral from './canal/VisaoGeral.vue';
 import DepoisDe24Horas from './canal/partes/depois24/DepoisDe24Horas.vue';
 import { phaseFor, stoppedKeyFor } from './settingsPage/whatsappHybridState';
@@ -144,7 +144,7 @@ export default {
     PreChatFormSettings,
     SettingIntroBanner,
     TopoDoCanal,
-    MenuDasPartes,
+    CascaDoCanal,
     VisaoGeral,
     DepoisDe24Horas,
     QuemAtende,
@@ -1772,58 +1772,49 @@ export default {
       </woot-tabs>
     </SettingIntroBanner>
     <section class="w-full overflow-auto py-8">
-      <!-- #3669: no desenho novo, o topo do canal e o menu das partes; as abas de antes aparecem dentro da parte delas. -->
-      <div
-        v-if="canalConectadoNovo"
-        class="flex flex-col w-full gap-6 px-4 mx-auto max-w-7xl md:px-8"
-      >
-        <TopoDoCanal
-          :caixa="inbox"
-          :estado="estadoNoTopo"
-          :pode-conectar="podeConectar"
-          :pode-entrar="podeEntrarNoCanal"
-          :agora="agora"
-          :abrindo="
-            abrindoLogin ||
-            isRegisteringWebhook ||
-            (isLoadingHealth && saudeSemResposta)
-          "
-          :erro-do-login="erroDoLogin"
-          :falhas-do-login="falhasDoLogin"
-          :quem-resolve="quemMuda"
-          :aviso="avisoNoTopo"
-          :ajuda="saudeSemResposta && falhasDaSaude > 1"
-          @resolver="resolverProblema"
-          @aviso="seguirAviso"
-        />
-        <CodigoDoChat
-          v-if="isAWebWidgetInbox"
-          ref="codigoDoChat"
-          :codigo="inbox.web_widget_script"
-        />
-        <MenuDasPartes
-          class="lg:hidden"
-          :partes="partesDoCanal"
-          :atual="parteAtual"
-          :pontos="pontosDasPartes"
-          :destino="destinoDaParte"
-        />
-      </div>
-      <div
-        :class="
+      <!-- #3669: no desenho novo, o topo do canal e o menu das partes; as abas de antes aparecem dentro da parte delas.
+           #3776: a moldura (CascaDoCanal) põe o menu preso na coluna da esquerda no computador e num controle só no
+           celular; nas partes, o topo é a faixa enxuta. -->
+      <component
+        :is="canalConectadoNovo ? 'CascaDoCanal' : 'div'"
+        v-bind="
           canalConectadoNovo
-            ? 'grid w-full gap-6 px-4 pt-6 mx-auto max-w-7xl md:px-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start'
-            : 'max-w-7xl mx-auto w-full'
+            ? {
+                partes: partesDoCanal,
+                atual: parteAtual,
+                pontos: pontosDasPartes,
+                destino: destinoDaParte,
+              }
+            : { class: 'max-w-7xl mx-auto w-full' }
         "
       >
-        <MenuDasPartes
-          v-if="canalConectadoNovo"
-          class="hidden lg:block lg:sticky lg:top-0"
-          :partes="partesDoCanal"
-          :atual="parteAtual"
-          :pontos="pontosDasPartes"
-          :destino="destinoDaParte"
-        />
+        <template v-if="canalConectadoNovo" #topo>
+          <TopoDoCanal
+            :caixa="inbox"
+            :estado="estadoNoTopo"
+            :pode-conectar="podeConectar"
+            :pode-entrar="podeEntrarNoCanal"
+            :agora="agora"
+            :abrindo="
+              abrindoLogin ||
+              isRegisteringWebhook ||
+              (isLoadingHealth && saudeSemResposta)
+            "
+            :erro-do-login="erroDoLogin"
+            :falhas-do-login="falhasDoLogin"
+            :quem-resolve="quemMuda"
+            :aviso="avisoNoTopo"
+            :ajuda="saudeSemResposta && falhasDaSaude > 1"
+            :enxuto="!ehVisaoGeral"
+            @resolver="resolverProblema"
+            @aviso="seguirAviso"
+          />
+          <CodigoDoChat
+            v-if="isAWebWidgetInbox"
+            ref="codigoDoChat"
+            :codigo="inbox.web_widget_script"
+          />
+        </template>
         <!-- #3669: quem só pode ver lê a faixa e não consegue mudar nada nas partes de hoje: o contêiner vira um fieldset
              travado (campos e botões). A Visão geral fica livre, porque ali só se lê; os detalhes da Meta têm a trava deles.
              Quem atende também fica livre: as partes dela travam o que salva e deixam abrir e ler (Detalhes, Pessoas).
@@ -1882,13 +1873,18 @@ export default {
           <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
           <header
             v-if="canalConectadoNovo && !ehVisaoGeral"
-            class="flex flex-col gap-1 mx-6 mb-6"
+            class="flex flex-col gap-1 mx-6 lg:mb-6"
+            :class="{ 'mb-6': soPodeVer }"
             data-cabecalho-da-parte
           >
-            <h2 class="m-0 text-2xl font-semibold text-n-slate-12">
+            <!-- #3776: no celular o nome e a linha da parte já estão no TrocarDeParte, logo acima: o nome fica só para
+                 leitor de tela, e a linha só no computador. -->
+            <h2
+              class="m-0 text-2xl font-semibold sr-only text-n-slate-12 lg:not-sr-only"
+            >
               {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.NOME`) }}
             </h2>
-            <p class="m-0 text-base text-n-slate-11">
+            <p class="hidden m-0 text-base text-n-slate-11 lg:block">
               {{
                 $t(
                   `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parteAtual}.${descricaoDaParte}`
@@ -1897,7 +1893,7 @@ export default {
             </p>
             <AvisoSoVer
               v-if="soPodeVer"
-              class="mt-4"
+              class="lg:mt-4"
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
             />
@@ -2806,7 +2802,7 @@ export default {
             @reconnect="transferWhatsAppToManualSetup"
           />
         </component>
-      </div>
+      </component>
     </section>
   </div>
 </template>

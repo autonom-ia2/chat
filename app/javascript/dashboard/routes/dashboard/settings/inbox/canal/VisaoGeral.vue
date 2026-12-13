@@ -40,11 +40,15 @@ const outrasPartes = computed(() =>
 
 <template>
   <div class="flex flex-col gap-6" data-visao-geral>
-    <header class="flex flex-col gap-1">
-      <h2 class="m-0 text-2xl font-semibold text-n-slate-12">
+    <header class="contents lg:flex lg:flex-col lg:gap-1">
+      <!-- #3776: no celular o nome e a linha da parte já estão no TrocarDeParte, logo acima: o nome fica só para leitor
+           de tela, e a frase só no computador. -->
+      <h2
+        class="m-0 text-2xl font-semibold sr-only text-n-slate-12 lg:not-sr-only"
+      >
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.TITULO') }}
       </h2>
-      <p class="m-0 text-base text-n-slate-11">
+      <p class="hidden m-0 text-base text-n-slate-11 lg:block">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FRASE') }}
       </p>
     </header>

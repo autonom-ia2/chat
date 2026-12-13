@@ -1006,7 +1006,10 @@
       "MENU": {
         "ROTULO": "Channel sections",
         "PONTO_VERMELHO": "needs you",
-        "PONTO_AMBAR": "our team is fixing it"
+        "PONTO_AMBAR": "our team is fixing it",
+        "TROCAR": "Change",
+        "OUTRA_VERMELHO": "another section needs you",
+        "OUTRA_AMBAR": "our team is fixing another section"
       },
       "QUEM_ATENDE": {
         "SALVANDO": "Saving…",
@@ -1617,7 +1620,8 @@
           "TROCAR": "Change phone or number",
           "BOTAO": "Delete channel"
         }
-      }
+      },
+      "VOLTAR": "Back to Service channels"
     },
     "AJUDA_DO_CANAL": {
       "ASSUNTO": "Help with the channels of account {conta}",
