@@ -26,7 +26,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
                 'internacional vale a partir da fronteira. Se o roteiro tem trecho no Brasil, diga isso ao cliente em uma ' \
                 'frase.'.freeze
 
-  # Os parâmetros da ferramenta; `corrige_a_anterior` desde o #3848.
+  # Os parâmetros da ferramenta; `corrige_a_anterior` desde o #3848 (na ligação, o comparativo segurado com o dado
+  # errado não sai; o PDF novo sai sem legenda, R19, e quem diz que ele substitui o anterior é o modelo).
   PARAMS = [
     { 'name' => 'destinos', 'type' => 'array', 'items' => 'string', 'required' => true,
       'description' => 'Siglas ISO 3166 alfa-2 de cada país do roteiro com permanência. Cliente que deu só a ' \
@@ -47,8 +48,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
                        'multiviagem. Sem isso, false: os planos anuais ficam fora da cotação e do PDF.' },
     { 'name' => 'corrige_a_anterior', 'type' => 'boolean', 'required' => false,
       'description' => 'true quando esta cotação corrige um dado da cotação anterior desta conversa (o cliente ' \
-                       'trocou uma idade, uma data ou o destino); o comparativo novo diz que substitui o anterior. ' \
-                       'Uma viagem diferente, ou a primeira cotação, false.' }
+                       'trocou uma idade, uma data ou o destino). O PDF sai sem texto: diga você, na sua fala, que ' \
+                       'este comparativo substitui o anterior. Uma viagem diferente, ou a primeira cotação, false.' }
   ].freeze
 
   class << self

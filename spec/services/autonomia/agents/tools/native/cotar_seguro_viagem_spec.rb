@@ -172,7 +172,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
         .to eq([['P1', false, 'mais_recomendada'], ['P2', false, 'mais_economica'], ['P3', true, nil]])
     end
 
-    # #3848: quem diz que a cotação corrige a anterior é o modelo; o comparativo novo diz que substitui o outro.
+    # #3848: quem diz que a cotação corrige a anterior é o modelo; na ligação, o segurado com o dado errado não sai.
     it 'corrige_a_anterior (true ou "true") fica no pedido; sem ele, false' do
       cotar_com(resposta['produtos'], params.merge('corrige_a_anterior' => 'true'))
       expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(true)
