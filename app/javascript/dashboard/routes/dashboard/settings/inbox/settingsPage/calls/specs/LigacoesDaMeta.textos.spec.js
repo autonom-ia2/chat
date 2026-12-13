@@ -1,0 +1,68 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import { withFullI18n } from 'test-i18n';
+import InboxesAPI from 'dashboard/api/inboxes';
+import LigacoesDaMeta from '../LigacoesDaMeta.vue';
+
+// #3774: quem usa o painel conhece "WhatsApp", não "Meta". Nos quatro estados (precisa liberar, pedindo, recusou e
+// confirmar desligar) nenhuma frase fala da Meta; o nome do lugar aparece uma vez, no rótulo à parte da recusa.
+withFullI18n('pt_BR');
+
+vi.mock('vuex', () => ({
+  useStore: () => ({ dispatch: vi.fn(() => Promise.resolve()) }),
+}));
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/api/inboxes', () => ({
+  default: {
+    enableWhatsappCalling: vi.fn(),
+    disableWhatsappCalling: vi.fn(),
+    show: vi.fn(() => new Promise(() => {})),
+  },
+}));
+
+const montar = (providerConfig = {}) =>
+  mount(LigacoesDaMeta, {
+    props: { inbox: { id: 5, provider_config: providerConfig } },
+    global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
+  });
+const vezesMeta = texto => texto.split('Meta').length - 1;
+
+describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('precisa liberar', () => {
+    const aviso = montar().find('[data-meta-info]');
+    expect(aviso.text()).toContain('WhatsApp');
+    expect(vezesMeta(aviso.text())).toBe(0);
+  });
+
+  it('pedindo', async () => {
+    InboxesAPI.enableWhatsappCalling.mockReturnValue(new Promise(() => {}));
+    const wrapper = montar();
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    const aviso = wrapper.find('[data-meta-pedindo]');
+    expect(aviso.text()).toContain('WhatsApp');
+    expect(vezesMeta(aviso.text())).toBe(0);
+  });
+
+  it('recusou: a frase fala do WhatsApp; a Meta só no rótulo à parte, uma vez', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 422 },
+    });
+    const wrapper = montar();
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    const aviso = wrapper.find('[data-meta-recusou]');
+    expect(vezesMeta(aviso.find('[role="alert"]').text())).toBe(0);
+    expect(vezesMeta(aviso.text())).toBe(1);
+    expect(aviso.find('[data-meta-recusou-onde]').text()).toContain('Meta');
+  });
+
+  it('confirmar desligar', async () => {
+    const wrapper = montar({ calling_enabled: true });
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    const aviso = wrapper.find('[data-meta-confirmar-desligar]');
+    expect(aviso.text()).toContain('WhatsApp');
+    expect(vezesMeta(aviso.text())).toBe(0);
+  });
+});

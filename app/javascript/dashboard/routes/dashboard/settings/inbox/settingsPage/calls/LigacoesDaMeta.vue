@@ -358,6 +358,14 @@ const resumoDosAjustes = computed(() => {
         :titulo="tl('RECUSOU_TITULO')"
         :texto="tl('RECUSOU_SEM_MOTIVO')"
       >
+        <!-- #3774: a frase fala "WhatsApp"; o nome do lugar na Meta aparece só aqui, num rótulo à parte. -->
+        <p
+          data-meta-recusou-onde
+          class="flex items-center gap-2 m-0 text-sm text-n-slate-11"
+        >
+          <span class="i-lucide-map-pin size-4 shrink-0" aria-hidden="true" />
+          {{ tl('RECUSOU_ONDE') }}
+        </p>
         <template #acoes>
           <BotaoDaJornada
             data-pedir-de-novo
