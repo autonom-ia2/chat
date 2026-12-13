@@ -151,6 +151,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     );
     expect(achar('[data-janela-confirmar]')).toBeNull();
     expect(achar('[data-janela-fechar]').textContent).toContain('Fechar');
+    // #3849: os itens ensinam a confirmar de novo, o que essa pessoa não pode fazer.
+    expect(achar('[data-janela-itens]')).toBeNull();
   });
 
   it('network failure: says nothing was charged and tries again by itself', async () => {
@@ -302,6 +304,21 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
     expect(api.parar).not.toHaveBeenCalled();
     expect(achar('dialog[open]')).toBeNull();
+  });
+
+  it('stop window: while saving, the button says "Parando…", never "Guardando…"', async () => {
+    const parar = janela({ versao: 'v1:parar:xyz', botao: 'Parar a cobrança' });
+    api.plano.mockResolvedValue({
+      data: { payload: payload({ janelas: { parar } }) },
+    });
+    api.parar.mockReturnValue(new Promise(() => {}));
+    await montar('parar');
+
+    achar('[data-janela-confirmar]').click();
+    await nextTick();
+    const botao = achar('[data-janela-confirmar]').textContent;
+    expect(botao).toContain('Parando');
+    expect(botao).not.toContain('Guardando');
   });
 
   it('the other windows keep their close button: "Agora não" to accept, "Fechar" after a refusal', async () => {

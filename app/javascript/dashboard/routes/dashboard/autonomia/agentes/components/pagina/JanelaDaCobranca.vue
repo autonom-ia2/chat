@@ -275,7 +275,7 @@ defineExpose({ abrir, fechar });
         {{ aviso }}
       </p>
       <ul
-        v-if="janela"
+        v-if="janela && estado !== 'recusada'"
         data-janela-itens
         class="flex flex-col gap-4 p-0 m-0 list-none"
       >
@@ -332,7 +332,7 @@ defineExpose({ abrir, fechar });
           data-janela-confirmar
           :variante="parar ? 'perigo' : 'primario'"
           :carregando="guardando"
-          :rotulo-carregando="t(`${J}.GUARDANDO`)"
+          :rotulo-carregando="t(parar ? `${J}.PARANDO` : `${J}.GUARDANDO`)"
           @click="confirmarAgora"
         >
           {{ janela.botao }}

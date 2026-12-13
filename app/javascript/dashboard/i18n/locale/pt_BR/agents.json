@@ -4768,6 +4768,7 @@
         "JANELA": {
           "CARREGANDO": "Abrindo a confirmação",
           "GUARDANDO": "Guardando…",
+          "PARANDO": "Parando…",
           "AGORA_NAO": "Agora não",
           "NAO_PARAR": "Não parar",
           "FECHAR": "Fechar",
