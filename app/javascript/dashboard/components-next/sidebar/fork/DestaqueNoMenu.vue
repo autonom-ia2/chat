@@ -85,14 +85,15 @@ const texto = computed(() => textoDoDestaque(props.destaque));
             emit('navegou');
           "
         >
+          <!-- O título inteiro em até duas linhas: cortado em "Cote segu…" não diz o que é oferecido. -->
           <span
-            class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold leading-4"
-            :class="tema.pilulaVerde"
-          >
-            {{ t('FORK_SIDEBAR.DESTAQUE.NOVO') }}
-          </span>
+            class="i-lucide-sparkles size-4 shrink-0"
+            :class="tema.cartaoIcone"
+            aria-hidden="true"
+          />
+          <span class="sr-only">{{ t('FORK_SIDEBAR.DESTAQUE.NOVO') }}</span>
           <span
-            class="flex-1 min-w-0 truncate text-sm font-semibold"
+            class="flex-1 min-w-0 py-1.5 line-clamp-2 text-sm font-semibold leading-5"
             :class="tema.cartaoTitulo"
           >
             {{ destaque.title }}

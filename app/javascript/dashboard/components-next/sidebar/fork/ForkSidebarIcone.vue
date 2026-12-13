@@ -161,8 +161,8 @@ const aoOrdenar = aberto => {
       <span
         v-if="corDoPonto"
         aria-hidden="true"
-        class="absolute rounded-full top-2 end-2 size-2.5 ring-2 ring-n-background"
-        :class="corDoPonto"
+        class="absolute rounded-full top-2 end-2 ring-2 ring-n-background"
+        :class="[corDoPonto, pilula ? 'size-3' : 'size-2.5']"
       />
     </RouterLink>
     <ForkDica

@@ -26,6 +26,7 @@ const PADRAO = {
   cartao:
     'bg-n-solid-2 dark:bg-n-solid-3 border-n-weak dark:border-n-strong shadow-sm',
   cartaoTitulo: 'text-n-slate-12',
+  cartaoIcone: 'text-n-teal-11',
   cartaoTexto: 'text-n-slate-11',
   // Não compete com o botão principal da página: azul claro, não o cheio.
   cartaoBotao: 'bg-n-blue-3 text-n-blue-11 hover:bg-n-blue-4',
@@ -59,6 +60,7 @@ const MARCA = {
   pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 ring-0',
   cartao: 'bg-white/10 border-white/15',
   cartaoTitulo: 'text-white',
+  cartaoIcone: 'text-[#c6f1dd]',
   cartaoTexto: 'text-white/80',
   cartaoBotao:
     'bg-white text-[var(--sidebar-background-color)] hover:bg-white/90',

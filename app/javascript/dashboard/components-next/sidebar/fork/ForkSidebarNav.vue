@@ -251,7 +251,7 @@ watch(
       const item = lista.value
         ?.querySelector('[data-pilula][data-tom="ambar"]')
         ?.closest('li');
-      item?.scrollIntoView?.({ block: 'nearest' });
+      item?.scrollIntoView?.({ block: 'center' });
     });
   }
 );
