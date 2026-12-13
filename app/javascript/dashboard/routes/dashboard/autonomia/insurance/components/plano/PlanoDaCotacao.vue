@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue';
+import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import PlanoNaPagina from '../../../agentes/components/pagina/PlanoNaPagina.vue';
 import FaixaDaSuspensao from './FaixaDaSuspensao.vue';
@@ -27,6 +28,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const store = useStore();
 const {
   plano,
   carregar,
@@ -43,6 +45,13 @@ const { agente, nome, estado } = useAgenteDaCotacao();
 const semAgente = computed(
   () => plano.value?.agente_criado === false || estado.value === 'sem_agente'
 );
+
+// #3719 PR 4: o aceite e a parada mudam a pílula do item Cotação no menu (`autonomia_insurance_menu` da conta): relê a
+// conta, sem o "carregando" da tela, para o menu acompanhar na hora. A leitura que falha só adia a pílula.
+const aoAtualizar = payload => {
+  atualizar(payload);
+  store.dispatch('accounts/get', { silent: true });
+};
 
 const noTopo = computed(() => props.lugar !== 'faixa');
 const naFaixa = computed(() => props.lugar !== 'topo');
@@ -81,7 +90,7 @@ watch(
     :nome="nome"
     :fonte="fonte"
     na-cotacao
-    @atualizado="atualizar"
+    @atualizado="aoAtualizar"
   />
   <template v-if="naFaixa && !paradoPeloPlano">
     <div
@@ -107,7 +116,7 @@ watch(
       :nome="nome"
       :fonte="fonte"
       na-cotacao
-      @atualizado="atualizar"
+      @atualizado="aoAtualizar"
     />
   </template>
 </template>

@@ -10,6 +10,8 @@ const LIDOS_PELO_ID = [
   'Integrations::Hook',
   // #3530: a agente de IA parou de atender ligações (o ator é a agente).
   'Autonomia::Agents::Agent',
+  // #3719 PR 4: o último dia grátis e a pausa do Agente de Cotação (o ator é o plano da conta).
+  'Autonomia::PlanoDeAgente',
 ];
 
 export const actions = {

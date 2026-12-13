@@ -18,6 +18,15 @@ const PADRAO = {
   contador: 'bg-n-slate-4 text-n-slate-12 dark:bg-n-slate-5',
   contadorAtivo: 'bg-n-blue-9 text-white',
   pendencia: 'bg-n-amber-3 text-n-amber-11 ring-1 ring-inset ring-n-amber-6',
+  // #3719 PR 4: a pílula do item Cotação (verde nos dias grátis, âmbar quando pede ação).
+  pilulaVerde: 'bg-n-teal-3 text-n-teal-11 ring-1 ring-inset ring-n-teal-6',
+  pilulaAmbar: 'bg-n-amber-3 text-n-amber-11 ring-1 ring-inset ring-n-amber-6',
+  // #3719 PR 4: o cartão "Destaque no menu".
+  cartao: 'bg-n-solid-2 border-n-weak shadow-sm',
+  cartaoTitulo: 'text-n-slate-12',
+  cartaoTexto: 'text-n-slate-11',
+  cartaoBotao: 'bg-n-brand text-white hover:brightness-110',
+  cartaoFechar: 'text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12',
   trilho: 'bg-n-slate-4',
   progresso: 'bg-n-brand',
   esmaecidoCima: 'bg-gradient-to-b from-n-background via-n-background/80',
@@ -43,6 +52,14 @@ const MARCA = {
   contador: 'bg-white/15 text-white',
   contadorAtivo: 'bg-[var(--sidebar-background-color)] text-white',
   pendencia: 'bg-n-amber-9 text-n-amber-12 ring-0',
+  pilulaVerde: 'bg-[#c6f1dd] text-[#0b4a31] ring-0',
+  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 ring-0',
+  cartao: 'bg-white/10 border-white/15',
+  cartaoTitulo: 'text-white',
+  cartaoTexto: 'text-white/80',
+  cartaoBotao:
+    'bg-white text-[var(--sidebar-background-color)] hover:bg-white/90',
+  cartaoFechar: 'text-white/75 hover:bg-white/10 hover:text-white',
   trilho: 'bg-white/20',
   progresso: 'bg-white/80',
   esmaecidoCima:

@@ -374,6 +374,11 @@ pt_BR:
       voice_call_missed: 'Chamada perdida · %{inbox_name}'
       ia_da_conta: 'IA da conta'
       ia_da_conta_ligacao: '%{agente} parou de atender ligações'
+      cotacao_plano: 'Agente de Cotação'
+    cotacao_plano:
+      sem_nome: 'seu Agente de Cotação'
+      ultimo_dia: 'Hoje é o último dia grátis de %{agente}. Toque para abrir a Cotação e tocar em "OK, quero continuar".'
+      pausa: '%{agente} está em pausa: os dias grátis acabaram. Toque para abrir a Cotação e voltar a atender.'
     ia_da_conta:
       chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
       sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'

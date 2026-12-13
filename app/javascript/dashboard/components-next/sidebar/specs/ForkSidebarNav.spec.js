@@ -15,6 +15,14 @@ const rota = reactive({
   params: {},
 });
 const estado = { chaves: ['administrator'] };
+// #3719 PR 4: a conta, quem administra e o aviso da plataforma do cartão "Destaque no menu".
+const cotacao = vi.hoisted(() => ({
+  conta: {},
+  admin: true,
+  config: {},
+  fechados: [],
+  salvar: null,
+}));
 const larguras = vi.hoisted(() => ({
   salva: 240,
   atual: null,
@@ -30,6 +38,7 @@ const META = {
   central_de_ajuda: ['administrator', 'agent', 'crm_manage_ai'],
   crm_handoff_settings_index: ['administrator', 'crm_manage_ai'],
   crm_calendar_index: ['administrator', 'agent'],
+  autonomia_insurance_connections: ['administrator'],
   settings_booking: ['administrator', 'agent'],
   agent_reports_index: ['administrator', 'agent'],
   conversation_reports: ['administrator', 'agent'],
@@ -40,22 +49,46 @@ vi.mock('vue-router', () => ({
   useRoute: () => rota,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('vuex', () => ({ useStore: () => ({ getters: {} }) }));
+vi.mock('vuex', () => ({
+  useStore: () => ({
+    getters: {
+      get 'globalConfig/get'() {
+        return cotacao.config;
+      },
+    },
+  }),
+}));
 vi.mock('dashboard/composables/store', async () => {
   const { ref: valor } = await import('vue');
   return { useMapGetter: () => valor(false) };
 });
-vi.mock('dashboard/composables/useAccount', () => ({
-  useAccount: () => ({ accountScopedRoute: name => ({ name, params: {} }) }),
-}));
+vi.mock('dashboard/composables/useAccount', async () => {
+  const { computed: calculado } = await import('vue');
+  return {
+    useAccount: () => ({
+      accountScopedRoute: name => ({ name, params: {} }),
+      currentAccount: calculado(() => cotacao.conta),
+    }),
+  };
+});
+vi.mock('dashboard/composables/useAdmin', async () => {
+  const { computed: calculado } = await import('vue');
+  return { useAdmin: () => ({ isAdmin: calculado(() => cotacao.admin) }) };
+});
 vi.mock('dashboard/composables/useBrandedSidebar', () => ({
   useBrandedSidebar: () => ({ brandedColor: ref('') }),
 }));
 vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({
-    uiSettings: ref({ sidebar_width: larguras.salva }),
-    updateUISettings: vi.fn(),
-  }),
+  useUISettings: () => {
+    cotacao.salvar = vi.fn();
+    return {
+      uiSettings: ref({
+        sidebar_width: larguras.salva,
+        destaques_no_menu_fechados: cotacao.fechados,
+      }),
+      updateUISettings: cotacao.salvar,
+    };
+  },
 }));
 vi.mock('dashboard/composables/useOnboardingTrail', () => ({
   useOnboardingTrail: () => {
@@ -149,7 +182,22 @@ const ITENS = [
   },
 ];
 
-const montar = ({ transicao = false } = {}) => {
+const COTACAO = {
+  name: 'Insurance',
+  label: 'Cotação',
+  icon: 'i-lucide-shield-check',
+  children: [folha('Insurance Connections', 'autonomia_insurance_connections')],
+};
+const DESTAQUE = {
+  id: 9,
+  agente: 'agente_de_cotacao',
+  title: 'Cote seguro auto pelo WhatsApp',
+  banner_message: 'Cota no Aggilizador. {dias} dias grátis.',
+  botao: 'Conhecer',
+  dias: 7,
+};
+
+const montar = ({ transicao = false, itens = ITENS } = {}) => {
   const fechar = vi.fn();
   const gaveta = ref(false);
   const wrapper = mount(
@@ -157,7 +205,7 @@ const montar = ({ transicao = false } = {}) => {
       setup: () => () =>
         h('aside', [
           h(ForkSidebarNav, {
-            itens: ITENS,
+            itens,
             onFechar: fechar,
             gavetaAberta: gaveta.value,
           }),
@@ -179,6 +227,85 @@ describe('ForkSidebarNav', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     estado.chaves = ['administrator'];
+    Object.assign(cotacao, {
+      conta: {},
+      admin: true,
+      config: {},
+      fechados: [],
+    });
+  });
+
+  describe('Cotação (#3719 PR 4)', () => {
+    const comOferta = () => {
+      cotacao.conta = {
+        autonomia_insurance_oferta: true,
+        autonomia_insurance_menu: { pilula: 'oferta', dias: 7 },
+      };
+      cotacao.config = {
+        insuranceQuotingEnabled: true,
+        menuHighlights: [DESTAQUE],
+      };
+    };
+
+    it('a pílula acompanha a situação: verde nos dias grátis, âmbar no último dia', () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      const { wrapper } = montar({ itens: [COTACAO] });
+      const pilula = wrapper.find('[data-menu-item="Insurance"] [data-pilula]');
+      expect(pilula.text()).toBe('FORK_SIDEBAR.COTACAO.ULTIMO_DIA');
+      expect(pilula.attributes('data-tom')).toBe('ambar');
+    });
+
+    it('sem situação (deu o OK, pagando), sem pílula', () => {
+      cotacao.conta = { autonomia_insurance_menu: null };
+      const { wrapper } = montar({ itens: [COTACAO] });
+      expect(wrapper.find('[data-pilula]').exists()).toBe(false);
+    });
+
+    it('o cartão aparece para quem administra a conta com a oferta, com os dias no texto', () => {
+      comOferta();
+      const { wrapper } = montar({ itens: [COTACAO] });
+      const cartao = wrapper.find('[data-destaque-no-menu]');
+      expect(cartao.text()).toContain('Cote seguro auto pelo WhatsApp');
+      expect(cartao.text()).toContain('Cota no Aggilizador. 7 dias grátis.');
+      expect(cartao.find('[data-destaque-botao]').attributes('href')).toBe(
+        '/autonomia_insurance'
+      );
+    });
+
+    it('fechar o cartão guarda o aviso só para esta pessoa', async () => {
+      comOferta();
+      const { wrapper } = montar({ itens: [COTACAO] });
+      await wrapper.find('[data-fechar-destaque]').trigger('click');
+      expect(cotacao.salvar).toHaveBeenCalledWith({
+        destaques_no_menu_fechados: [9],
+      });
+    });
+
+    it('quem não administra, a conta sem a oferta ou o cartão já fechado: sem cartão', () => {
+      comOferta();
+      cotacao.admin = false;
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+
+      cotacao.admin = true;
+      cotacao.fechados = [9];
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+
+      cotacao.fechados = [];
+      cotacao.conta = { autonomia_insurance_oferta: false };
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+    });
   });
 
   it('marca só a tela aberta com aria-current e mostra os grupos do layout', () => {

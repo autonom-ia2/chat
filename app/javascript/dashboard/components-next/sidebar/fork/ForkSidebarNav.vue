@@ -25,6 +25,10 @@ import ForkSidebarItem from './ForkSidebarItem.vue';
 import ForkSidebarIcone from './ForkSidebarIcone.vue';
 import ForkSidebarRecolher from './ForkSidebarRecolher.vue';
 import ForkSidebarSeta from './ForkSidebarSeta.vue';
+import DestaqueNoMenu from './DestaqueNoMenu.vue';
+import { pilulaDaCotacao } from './pilulaDaCotacao';
+import { CHAVE_DOS_FECHADOS, destaqueParaMostrar } from './destaqueNoMenu';
+import { useAdmin } from 'dashboard/composables/useAdmin';
 import { TELA_MEDIA_DE, useLarguraDoMenu } from './useLarguraDoMenu';
 import { ehTelaDeTrabalho, useRecolherSozinho } from './useRecolherSozinho';
 import { usePainelDoContatoRecolhido } from './usePainelDoContatoRecolhido';
@@ -46,7 +50,8 @@ const ID_DA_LISTA = 'fork-menu-lista';
 const { t } = useI18n();
 const route = useRoute();
 const store = useStore();
-const { accountScopedRoute } = useAccount();
+const { accountScopedRoute, currentAccount } = useAccount();
+const { isAdmin } = useAdmin();
 const { uiSettings, updateUISettings } = useUISettings();
 const { isAllowed, resolvePath, isCollapsed, sidebarWidth } =
   useSidebarContext();
@@ -128,6 +133,27 @@ const pendenciaDe = item =>
         pendentes.value
       )
     : '';
+
+// #3719 PR 4 (decisão 8): a pílula do item Cotação e o cartão "Destaque no menu" (pilulaDaCotacao.js,
+// destaqueNoMenu.js). A situação vem da conta; o cartão, do aviso da plataforma.
+const pilulaDe = item =>
+  item.name === 'Insurance'
+    ? pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)
+    : null;
+const destaque = computed(() => {
+  const config = store.getters['globalConfig/get'] || {};
+  return destaqueParaMostrar({
+    destaques: config.menuHighlights,
+    conta: currentAccount.value,
+    administrador: isAdmin.value,
+    cotacaoNoAr: config.insuranceQuotingEnabled === true,
+    fechados: uiSettings.value?.[CHAVE_DOS_FECHADOS],
+  });
+});
+const fecharDestaque = id => {
+  const fechados = uiSettings.value?.[CHAVE_DOS_FECHADOS] || [];
+  updateUISettings({ [CHAVE_DOS_FECHADOS]: [...fechados, id] });
+};
 
 // Largura: 256px aberto, botão e atalho para recolher, recolhido sozinho em tela média sem escolha.
 // Nas telas de trabalho (#1781) o menu recolhe sozinho em 30 s; no celular vale a gaveta de sempre.
@@ -318,6 +344,7 @@ const navegou = () => {
                   :ativa="ativa"
                   :tema="tema"
                   :contagem="contagemDe(item)"
+                  :pilula="pilulaDe(item)"
                 />
                 <ForkSidebarItem
                   v-else
@@ -326,12 +353,21 @@ const navegou = () => {
                   :tema="tema"
                   :aberto="abertoNome === item.name"
                   :contagem="contagemDe(item)"
+                  :pilula="pilulaDe(item)"
                   @alternar="alternar"
                   @navegou="navegou"
                 />
               </template>
             </ul>
           </section>
+          <DestaqueNoMenu
+            v-if="destaque && !isCollapsed"
+            :destaque="destaque"
+            :destino="accountScopedRoute('autonomia_insurance')"
+            :tema="tema"
+            @fechar="fecharDestaque"
+            @navegou="navegou"
+          />
         </div>
       </nav>
       <div
