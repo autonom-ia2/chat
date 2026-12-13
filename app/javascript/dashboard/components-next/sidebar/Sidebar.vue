@@ -399,9 +399,34 @@ const fetchSidebarSortPreferences = ([currentAccountId, userId]) => {
   store.dispatch('sidebarSortPreferences/initialize');
 };
 
+// #3856: no celular, a gaveta aberta do menu novo é uma janela para o leitor de tela: papel de diálogo, nome e o
+// fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair. Fechada,
+// fora da tela, a gaveta é que fica `inert` (no template): o leitor de tela e o Tab não passam pelo menu escondido.
+const gavetaRef = ref(null);
+const gavetaModal = computed(
+  () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
+);
+useFundoInerte(gavetaRef, gavetaModal);
+
+const closeMobileSidebar = () => {
+  if (!props.isMobileSidebarOpen) return;
+  emit('closeMobileSidebar');
+};
+
+// #3856: o que a gaveta abre fora dela (criar conta, atalhos, aparência, suporte) fecha a gaveta antes. Aberta, o
+// aria-modal dela esconderia a janela nova do leitor de tela.
+const abrirCriarConta = () => {
+  closeMobileSidebar();
+  emit('showCreateAccountModal');
+};
+const abrirAtalhos = () => {
+  closeMobileSidebar();
+  emit('openKeyShortcutModal');
+};
+
 const toggleShortcutModalFn = show => {
   if (show) {
-    emit('openKeyShortcutModal');
+    abrirAtalhos();
   } else {
     emit('closeKeyShortcutModal');
   }
@@ -633,19 +658,6 @@ const sortedLabels = computed(() =>
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
   })
 );
-
-// #3856: no celular, a gaveta aberta do menu novo é uma janela para o leitor de tela: papel de diálogo, nome e o
-// fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair.
-const gavetaRef = ref(null);
-const gavetaModal = computed(
-  () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
-);
-useFundoInerte(gavetaRef, gavetaModal);
-
-const closeMobileSidebar = () => {
-  if (!props.isMobileSidebarOpen) return;
-  emit('closeMobileSidebar');
-};
 
 const newReportRoutes = () => [
   {
@@ -1601,6 +1613,7 @@ const menuItems = computed(() => {
       },
     ]"
     :style="sidebarStyle"
+    :inert="(isMobile && !isMobileSidebarOpen) || undefined"
     :role="gavetaModal ? 'dialog' : undefined"
     :aria-modal="gavetaModal ? 'true' : undefined"
     :aria-label="gavetaModal ? t('FORK_SIDEBAR.GAVETA') : undefined"
@@ -1621,7 +1634,7 @@ const menuItems = computed(() => {
           v-if="!isEffectivelyCollapsed"
           em-linha
           class="flex-grow min-w-0"
-          @show-create-account-modal="emit('showCreateAccountModal')"
+          @show-create-account-modal="abrirCriarConta"
         />
         <div id="fork-menu-topo" class="contents" />
       </div>
@@ -1636,13 +1649,13 @@ const menuItems = computed(() => {
         <template v-if="isEffectivelyCollapsed">
           <SidebarAccountSwitcher
             is-collapsed
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
         <template v-else>
           <SidebarAccountSwitcher
             class="flex-grow min-w-0"
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
       </div>
@@ -1768,7 +1781,8 @@ const menuItems = computed(() => {
       >
         <SidebarProfileMenu
           :is-collapsed="isEffectivelyCollapsed"
-          @open-key-shortcut-modal="emit('openKeyShortcutModal')"
+          @open-key-shortcut-modal="abrirAtalhos"
+          @abriu-fora="closeMobileSidebar"
         />
       </div>
     </section>

@@ -1,6 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
 import { h, nextTick, ref, watch } from 'vue';
 import Sidebar from '../Sidebar.vue';
+import SidebarAccountSwitcher from '../SidebarAccountSwitcher.vue';
+import SidebarProfileMenu from '../SidebarProfileMenu.vue';
+import { useSidebarKeyboardShortcuts } from '../useSidebarKeyboardShortcuts';
 
 // Onde o Agendamento aparece no menu (#1212, #1264, #1288): subgrupo do CRM,
 // entre Kanban e Dashboard, recolhível e fechado por padrão, com Calendário,
@@ -506,8 +509,14 @@ describe('Sidebar: gaveta do celular como janela (#3856)', () => {
     wrapper.unmount();
   });
 
-  it('carregamento frio com a gaveta já aberta também vira janela', async () => {
-    const wrapper = await montarGaveta({ aberta: true });
+  // O menu novo só monta quando as funções da conta chegam (`forkMenuOn`); no primeiro carregamento a gaveta já pode
+  // estar aberta com o menu antigo, e ele nasce com ela aberta.
+  it('carregamento frio: o menu novo chega com a gaveta já aberta e ela vira janela', async () => {
+    const wrapper = await montarGaveta({ aberta: true, menuNovo: false });
+    expect(janelaDe(wrapper)).toEqual(FECHADA);
+    getters['accounts/isFeatureEnabledonAccount'].value = () => true;
+    await nextTick();
+    await nextTick();
     expect(janelaDe(wrapper)).toEqual(ABERTA);
     wrapper.unmount();
     expect(fundo.hasAttribute('inert')).toBe(false);
@@ -534,13 +543,44 @@ describe('Sidebar: gaveta do celular como janela (#3856)', () => {
     wrapper.unmount();
   });
 
-  it('não solta um fundo que já estava inert por outro motivo', async () => {
-    const wrapper = await montarGaveta();
-    fundo.setAttribute('inert', '');
-    await wrapper.setProps({ isMobileSidebarOpen: true });
-    await nextTick();
-    await wrapper.setProps({ isMobileSidebarOpen: false });
-    expect(fundo.hasAttribute('inert')).toBe(true);
+  // Aberta, o aria-modal da gaveta esconderia do leitor de tela a janela que ela mesma abre fora dela.
+  it('o que a gaveta abre fora dela fecha a gaveta antes', async () => {
+    const wrapper = await montarGaveta({ aberta: true });
+    wrapper
+      .findComponent(SidebarAccountSwitcher)
+      .vm.$emit('showCreateAccountModal');
+    const perfil = wrapper.findComponent(SidebarProfileMenu);
+    perfil.vm.$emit('openKeyShortcutModal');
+    perfil.vm.$emit('abriuFora');
+
+    expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(3);
+    expect(wrapper.emitted('showCreateAccountModal')).toHaveLength(1);
+    expect(wrapper.emitted('openKeyShortcutModal')).toHaveLength(1);
     wrapper.unmount();
+  });
+
+  it('o atalho de teclado dos Atalhos também fecha a gaveta antes', async () => {
+    const wrapper = await montarGaveta({ aberta: true });
+    const alternarAtalhos = useSidebarKeyboardShortcuts.mock.calls.at(-1)[0];
+    alternarAtalhos(true);
+
+    expect(wrapper.emitted('closeMobileSidebar')).toHaveLength(1);
+    expect(wrapper.emitted('openKeyShortcutModal')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  // Fechada, a gaveta fica fora da tela: sem `inert`, o leitor de tela e o Tab passavam pelo menu escondido.
+  it('fechada no celular, a própria gaveta fica inert; aberta ou no computador, não', async () => {
+    const gavetaInerte = w => w.find('aside').attributes('inert') !== undefined;
+    const celular = await montarGaveta();
+    expect(gavetaInerte(celular)).toBe(true);
+    await celular.setProps({ isMobileSidebarOpen: true });
+    expect(gavetaInerte(celular)).toBe(false);
+    celular.unmount();
+    layout.remove();
+
+    const computador = await montarGaveta({ janela: 1440 });
+    expect(gavetaInerte(computador)).toBe(false);
+    computador.unmount();
   });
 });

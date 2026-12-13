@@ -2,6 +2,8 @@ import { computed, h, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { flushPromises, mount } from '@vue/test-utils';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
+import { useCallsStore } from 'dashboard/stores/calls';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import Dashboard from '../Dashboard.vue';
 
 const uiSettingsState = vi.hoisted(() => ({ current: {} }));
@@ -37,9 +39,19 @@ vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
   useRingingCallsOnLoad: vi.fn(),
 }));
 
-vi.mock('dashboard/stores/calls', () => ({
-  useCallsStore: () => ({ hasActiveCall: false, hasIncomingCall: false }),
-}));
+vi.mock('dashboard/stores/calls', async () => {
+  const { reactive } = await import('vue');
+  const calls = reactive({ hasActiveCall: false, hasIncomingCall: false });
+  return { useCallsStore: () => calls };
+});
+const calls = useCallsStore();
+
+vi.mock('dashboard/stores/ligacoesWaha', async () => {
+  const { reactive } = await import('vue');
+  const ligacoesWaha = reactive({ ligacoes: [] });
+  return { useLigacoesWahaStore: () => ligacoesWaha };
+});
+const ligacoesWaha = useLigacoesWahaStore();
 
 const RoutedContent = { template: '<div class="routed-content" />' };
 
@@ -148,6 +160,9 @@ describe('Dashboard', () => {
   afterEach(() => {
     wrapper?.unmount();
     telaDeConversa.value = false;
+    calls.hasIncomingCall = false;
+    ligacoesWaha.ligacoes = [];
+    window.innerWidth = 1024;
   });
 
   // #2477: abaixo de md, o layout reserva embaixo a faixa do botão flutuante
@@ -194,6 +209,51 @@ describe('Dashboard', () => {
         expect(wrapper.find(seletor).exists()).toBe(true);
         expect(fundo.find(seletor).exists()).toBe(false);
       });
+    });
+  });
+
+  // #3856: a gaveta do menu fecha sozinha quando a tela alarga e quando chega ligação: o cartão da ligação fica fora
+  // da gaveta e precisa atender ao toque e ao leitor de tela, que o aria-modal da gaveta esconderia.
+  describe('gaveta do menu fecha sozinha', () => {
+    const gavetaAberta = () => wrapper.vm.isMobileSidebarOpen;
+
+    it('alargar a tela fecha a gaveta: voltar ao celular não a reabre sozinha', async () => {
+      window.innerWidth = 390;
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      window.innerWidth = 1024;
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do canal fecha a gaveta', async () => {
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      calls.hasIncomingCall = true;
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do WhatsApp fecha a gaveta; uma que termina, não', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [];
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
     });
   });
 

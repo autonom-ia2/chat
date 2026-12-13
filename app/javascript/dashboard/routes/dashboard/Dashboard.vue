@@ -50,6 +50,7 @@ import { versaoDaConta } from 'dashboard/components/autonomia/guide/contaMudou';
 import MobileSidebarLauncher from 'dashboard/components-next/sidebar/MobileSidebarLauncher.vue';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
 import { useCallsStore } from 'dashboard/stores/calls';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 
 export default {
   components: {
@@ -76,6 +77,7 @@ export default {
     const { accountId } = useAccount();
     const { width: windowWidth } = useWindowSize();
     const callsStore = useCallsStore();
+    const ligacoesWaha = useLigacoesWahaStore();
     useFusoAutomatico();
     // #2477: fora da conversa, abaixo de md, o botão flutuante do menu
     // (MobileSidebarLauncher, fixo em bottom-4 start-4, 56 px de altura) fica
@@ -94,6 +96,7 @@ export default {
       windowWidth,
       hasActiveCall: computed(() => callsStore.hasActiveCall),
       hasIncomingCall: computed(() => callsStore.hasIncomingCall),
+      quantasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.length),
       telaDeConversa,
       // Remonta a página quando o Guia muda a conta (#894).
       versaoDaConta,
@@ -133,8 +136,18 @@ export default {
     },
   },
   watch: {
+    // #3856: chegou ligação, a gaveta do menu fecha. Com ela aberta, o aria-modal dela esconderia o cartão da ligação
+    // do leitor de tela, e o cartão que vai para dentro da conversa aberta ficaria na camada inert.
+    hasIncomingCall(chegou) {
+      if (chegou) this.closeMobileSidebar();
+    },
+    quantasLigacoesWaha(agora, antes) {
+      if (agora > antes) this.closeMobileSidebar();
+    },
     isSmallScreen: {
       handler() {
+        // #3856: girar o celular ou alargar a janela fecha a gaveta; ao voltar, o menu não reaparece aberto sozinho.
+        if (!this.isSmallScreen) this.closeMobileSidebar();
         const { LAYOUT_TYPES } = wootConstants;
         if (window.innerWidth <= wootConstants.SMALL_SCREEN_BREAKPOINT) {
           this.updateUISettings({
@@ -193,7 +206,8 @@ export default {
     >
       <!-- #3856: a página. Com a gaveta do menu aberta no celular, o Sidebar.vue deixa esta camada `inert`
         (useFundoInerte.js); `contents` não muda o layout. Ligação, lembrete e as janelas que a própria gaveta abre
-        (criar conta, atalhos, aparência) ficam de fora, para atender ao toque com o menu aberto. -->
+        (criar conta, atalhos, aparência) ficam de fora, e a gaveta fecha quando elas abrem ou quando chega ligação:
+        o aria-modal dela as esconderia do leitor de tela. -->
       <div data-fundo-da-gaveta class="contents">
         <UpgradePage
           v-show="showUpgradePage"

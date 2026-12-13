@@ -4,7 +4,7 @@
     "NOVAS": "1 new | {count} new",
     "ROTULO_COM_EXTRA": "{item}, {extra}",
     "GAVETA": "Menu",
-    "FECHAR_GAVETA": "Hide the menu",
+    "FECHAR_GAVETA": "Close the menu",
     "FALTAM_PASSOS": "1 step left | {count} steps left",
     "GRUPOS": {
       "ATENDER": "Serve",

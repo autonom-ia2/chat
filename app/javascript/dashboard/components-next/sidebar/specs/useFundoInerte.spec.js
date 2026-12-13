@@ -6,10 +6,12 @@ import { useFundoInerte } from '../useFundoInerte';
 // o foco a ele ao fechar. Se o fundo ficasse `inert` antes de guardar, ou continuasse `inert` na hora de devolver,
 // o foco se perdia.
 describe('useFundoInerte', () => {
+  let wrapper;
   let fundo;
   let botao;
-  let wrapper;
+  let ligacao;
 
+  // O layout do Dashboard.vue: a gaveta e, ao lado, o <main> com a camada da página e, fora dela, a ligação.
   const montar = ({ aberta = false } = {}) => {
     const modal = ref(aberta);
     const gaveta = ref(null);
@@ -17,23 +19,25 @@ describe('useFundoInerte', () => {
       defineComponent({
         setup() {
           useFundoInerte(gaveta, modal);
-          return () => h('aside', { ref: gaveta });
+          return () =>
+            h('div', [
+              h('aside', { ref: gaveta }),
+              h('main', [
+                h('div', { 'data-fundo-da-gaveta': '' }, [h('button')]),
+                h('button', { id: 'atender' }),
+              ]),
+            ]);
         },
       }),
       { attachTo: document.body }
     );
-    fundo = document.createElement('div');
-    fundo.setAttribute('data-fundo-da-gaveta', '');
-    botao = document.createElement('button');
-    fundo.append(botao);
-    wrapper.element.parentElement.append(fundo);
+    fundo = wrapper.find('[data-fundo-da-gaveta]').element;
+    botao = fundo.querySelector('button');
+    ligacao = wrapper.find('#atender').element;
     return modal;
   };
 
-  afterEach(() => {
-    wrapper?.unmount();
-    fundo?.remove();
-  });
+  afterEach(() => wrapper?.unmount());
 
   it('abrir: o foco ainda está no botão quando o fundo fica inert, depois da renderização', async () => {
     const modal = montar();
@@ -43,14 +47,21 @@ describe('useFundoInerte', () => {
     expect(document.activeElement).toBe(botao);
     await nextTick();
     expect(fundo.hasAttribute('inert')).toBe(true);
+    expect(ligacao.closest('[inert]')).toBe(null);
   });
 
   it('fechar: solta o fundo na mesma hora, antes de o foco voltar ao botão', async () => {
-    const modal = montar({ aberta: true });
+    const modal = montar();
+    modal.value = true;
     await nextTick();
     expect(fundo.hasAttribute('inert')).toBe(true);
     modal.value = false;
     expect(fundo.hasAttribute('inert')).toBe(false);
+  });
+
+  it('montar com a gaveta já aberta prende o fundo', () => {
+    montar({ aberta: true });
+    expect(fundo.hasAttribute('inert')).toBe(true);
   });
 
   it('abrir e fechar no mesmo instante não deixa o fundo preso', async () => {
@@ -61,11 +72,19 @@ describe('useFundoInerte', () => {
     expect(fundo.hasAttribute('inert')).toBe(false);
   });
 
-  it('desmontar com a gaveta aberta solta o fundo', async () => {
-    montar({ aberta: true });
+  it('fechar e reabrir no mesmo instante deixa o fundo inert', async () => {
+    const modal = montar({ aberta: true });
+    modal.value = false;
+    modal.value = true;
     await nextTick();
+    expect(fundo.hasAttribute('inert')).toBe(true);
+  });
+
+  it('desmontar com a gaveta aberta solta o fundo', () => {
+    montar({ aberta: true });
+    const camada = fundo;
     wrapper.unmount();
     wrapper = null;
-    expect(fundo.hasAttribute('inert')).toBe(false);
+    expect(camada.hasAttribute('inert')).toBe(false);
   });
 });
