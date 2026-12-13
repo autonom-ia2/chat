@@ -924,8 +924,8 @@
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp",
-        "HELP": "Sua caixa já foi criada. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
-        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e avisamos nas conversas desta caixa."
+        "HELP": "Seu canal já foi criado. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
+        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha. Se ela pedir, é só ler o QR Code com o celular deste número."
       },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",
@@ -947,8 +947,8 @@
       "TITLE": "WhatsApp API neste número",
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp API",
-        "HELP": "Estamos deixando a conexão deste número pronta. Quando ficar pronta, esta tela muda sozinha. Se aparecer um QR Code, é só ler com o WhatsApp Business deste número.",
-        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela. Quando voltar, se aparecer \"O QR Code expirou\", toque em Gerar novo QR Code com o celular na mão."
+        "HELP": "Estamos deixando a conexão deste número pronta. Esta tela muda sozinha: pode sair e voltar depois.",
+        "TEAM": "Nossa equipe já foi avisada."
       },
       "CONNECT": "Conectar WhatsApp API",
       "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business desta caixa",

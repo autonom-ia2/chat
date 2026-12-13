@@ -50,7 +50,7 @@ const { frase, conserto } = useConsertoDoCanal(() => props);
       v-if="conserto"
       type="button"
       data-comece-resolver
-      class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       @click="router.push(conserto.destino)"
     >
       {{ conserto.rotulo }}
