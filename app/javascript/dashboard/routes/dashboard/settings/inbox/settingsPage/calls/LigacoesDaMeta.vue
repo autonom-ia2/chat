@@ -370,23 +370,25 @@ const resumoDosAjustes = computed(() => {
         :texto="tl('RECUSOU_SEM_MOTIVO')"
       >
         <!-- #3774: a frase fala "WhatsApp"; o nome do lugar na Meta aparece só aqui, num rótulo à parte. Depois, o que
-             fazer. -->
-        <p
-          data-meta-recusou-onde
-          class="flex items-start gap-2 m-0 text-sm text-n-slate-11 text-pretty"
-        >
-          <span
-            class="i-lucide-map-pin size-4 shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          {{ tl('RECUSOU_ONDE') }}
-        </p>
-        <p
-          data-meta-recusou-o-que-fazer
-          class="m-0 text-base leading-relaxed text-n-slate-12"
-        >
-          {{ tl('RECUSOU_O_QUE_FAZER') }}
-        </p>
+             fazer. Dentro do alerta, para o leitor de tela anunciar o caminho junto (Codex). -->
+        <template #anunciado>
+          <p
+            data-meta-recusou-onde
+            class="flex items-start gap-2 m-0 text-sm text-n-slate-11 text-pretty"
+          >
+            <span
+              class="i-lucide-map-pin size-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            {{ tl('RECUSOU_ONDE') }}
+          </p>
+          <p
+            data-meta-recusou-o-que-fazer
+            class="m-0 text-base leading-relaxed text-n-slate-12"
+          >
+            {{ tl('RECUSOU_O_QUE_FAZER') }}
+          </p>
+        </template>
         <template #acoes>
           <BotaoDaJornada
             data-pedir-de-novo

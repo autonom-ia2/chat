@@ -69,7 +69,11 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     await wrapper.find('[data-chave-meta]').trigger('click');
     await flushPromises();
     const aviso = wrapper.find('[data-meta-recusou]');
-    expect(vezesMeta(aviso.find('[role="alert"]').text())).toBe(0);
+    // a frase não fala da Meta; o lugar e o que fazer são anunciados junto com ela
+    const alerta = aviso.find('[role="alert"]');
+    expect(vezesMeta(alerta.find('p:nth-of-type(2)').text())).toBe(0);
+    expect(alerta.find('[data-meta-recusou-onde]').exists()).toBe(true);
+    expect(alerta.find('[data-meta-recusou-o-que-fazer]').exists()).toBe(true);
     expect(vezesMeta(aviso.text())).toBe(1);
     expect(aviso.find('[data-meta-recusou-onde]').text()).toContain('Meta');
     // a ordem: a frase, o lugar e o que fazer
