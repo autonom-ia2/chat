@@ -70,8 +70,8 @@ describe('WhatsappHybridRouting (chat#1487)', () => {
     expect(wrapper.find('table').exists()).toBe(false);
     expect(wrapper.find('input[type="number"]').exists()).toBe(false);
     expect(wrapper.find('[data-summary-card="who"]').text()).toContain(
-      `${R}.WHO.SUMMARY|Atendentes e Lembretes do CRM#2`.replace(
-        'Atendentes e Lembretes do CRM',
+      `${R}.WHO.SUMMARY|Atendentes e Retornos#2`.replace(
+        'Atendentes e Retornos',
         `${R}.WHO.ORIGINS.HUMAN.SHORT e ${R}.WHO.ORIGINS.CRM_FOLLOW_UP.SHORT`
       )
     );

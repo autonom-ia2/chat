@@ -1038,8 +1038,8 @@
               "EXAMPLE": "When an automation sends a message by itself."
             },
             "CRM_FOLLOW_UP": {
-              "TITLE": "CRM reminders",
-              "SHORT": "CRM reminders",
+              "TITLE": "Follow-ups",
+              "SHORT": "Follow-ups",
               "EXAMPLE": "The \"did everything go well?\" after Resolved."
             },
             "CAMPAIGN": {
@@ -1076,7 +1076,7 @@
         "HUMAN": "Agents",
         "BOT": "AI agents and external agents",
         "AUTOMATION": "Automations",
-        "CRM_FOLLOW_UP": "CRM reminders",
+        "CRM_FOLLOW_UP": "Follow-ups",
         "CAMPAIGN": "Campaigns"
       },
       "ERRORS": {
