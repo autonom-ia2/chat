@@ -30,6 +30,9 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :smtp unless Rails.env.test?
   config.action_mailer.smtp_settings = smtp_settings
 
+  # #3836: o envio pelo servidor que a pessoa informou na caixa de e-mail, no IP conferido (EmailConexao::ServidorInformado).
+  config.to_prepare { ActionMailer::Base.add_delivery_method :smtp_da_caixa, EmailConexao::ServidorInformado::Entrega }
+
   # Use sendmail if using postfix for email
   config.action_mailer.delivery_method = :sendmail if ENV['SMTP_ADDRESS'].blank?
 

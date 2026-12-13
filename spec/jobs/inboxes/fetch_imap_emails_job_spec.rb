@@ -151,6 +151,15 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(microsoft_channel.motivo_da_queda).to eq('chave_recusada')
       end
 
+      it 'marks the mailbox at once when the informed server falls in the internal network (#3836)' do
+        allow(Imap::FetchEmailService).to receive(:new).and_raise(EmailConexao::ServidorInformado::Recusado)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.reauthorization_required?).to be true
+        expect(imap_email_channel.motivo_da_queda).to eq('servidor_recusado')
+      end
+
       it 'does not count a provider outage' do
         falhar_com(erro_do_oauth(status: 503))
 

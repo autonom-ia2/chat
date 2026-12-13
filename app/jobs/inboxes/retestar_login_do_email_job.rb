@@ -7,7 +7,7 @@ class Inboxes::RetestarLoginDoEmailJob < ApplicationJob
   def perform(channel)
     return unless channel.motivo_da_queda == 'login_recusado'
 
-    imap = Net::IMAP.new(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
+    imap = EmailConexao::ServidorInformado.imap(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
     Imap::Authentication.authenticate!(imap, channel.imap_authentication, channel.imap_login, channel.imap_password)
     channel.reauthorized!
   rescue StandardError => e

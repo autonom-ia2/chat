@@ -1,4 +1,5 @@
 class ConversationReplyMailer < ApplicationMailer
+  rescue_from EmailConexao::ServidorInformado::Recusado, with: :servidor_recusado
   # We needs to expose large attachments to the view as links
   # Small attachments are linked as mail attachments directly
   attr_reader :large_attachments
