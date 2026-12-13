@@ -2226,7 +2226,9 @@
             "TITULO_EQUIPE": "Falta a chave da IA, que só quem administra a conta coloca",
             "TEXTO_ADMIN": "Sem ela, {nome} não fala ao telefone. Até você colocar, as ligações tocam só para a equipe.",
             "TEXTO_EQUIPE": "Peça para quem administra a conta colocar a chave da OpenAI. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
-            "COLOCAR": "Colocar a chave"
+            "COLOCAR": "Colocar a chave",
+            "TEXTO_ADMIN_SEM_CORRETORA": "Sem ela, {nome} não fala ao telefone. Também falta o nome da corretora: depois de colocar a chave, escreva o nome em “{onde}”. Até lá, as ligações tocam só para a equipe.",
+            "TEXTO_EQUIPE_SEM_CORRETORA": "Peça para quem administra a conta colocar a chave da OpenAI. Também falta o nome da corretora, em “{onde}”. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens."
           },
           "CANAL": {
             "SEM_LIGACAO": "O {canal} não recebe ligações.",
@@ -2300,7 +2302,7 @@
             "VOZ_A_ESCOLHER_TEXTO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz depois, toque em {acao}.",
             "PASSAR": "Se o cliente pedir uma pessoa, {nome} avisa a equipe e diz que alguém vai falar com ele pelo WhatsApp. O pedido fica anotado na conversa.",
             "ESCOLHER_QUEM": "Escolher quem recebe",
-            "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. A gravação e o resumo nunca vão para o cliente. Cada minuto de ligação gasta mais crédito da OpenAI do que uma mensagem, e o gasto de cada ligação aparece em Gestão de IA.",
+            "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. A gravação e o resumo nunca vão para o cliente. O minuto de ligação custa mais que uma mensagem, e o gasto de cada ligação aparece em Gestão de IA.",
             "SEM_CHAVE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que a chave for colocada. Até lá, as ligações tocam só para a equipe.",
             "SEM_CHAVE_EQUIPE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que quem administra a conta fizer esse ajuste. Até lá, as ligações tocam só para a equipe.",
             "SALVAR": "Salvar",
@@ -2401,7 +2403,26 @@
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
             "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
-            "TETO_DE_TOQUES": "Neste WhatsApp, a ligação toca no máximo {toques} vezes antes de {nome} atender. É um limite do próprio WhatsApp."
+            "TETO_DE_TOQUES": "Neste WhatsApp, a ligação toca no máximo {toques} vezes antes de {nome} atender. É um limite do próprio WhatsApp.",
+            "RESUMO": {
+              "TITULO": "Quando um cliente ligar para o {canal}",
+              "QUANDO": "Quando atende",
+              "SAUDACAO": "O que fala ao atender",
+              "SAUDACAO_TEXTO": "“{saudacao}”",
+              "VOZ": "Voz",
+              "VOZ_FEMININA": "Feminina",
+              "VOZ_MASCULINA": "Masculina",
+              "VOZ_A_ESCOLHER": "Combina com o nome {nome}",
+              "SOTAQUE_PADRAO": "sotaque padrão, da capital paulista",
+              "SOTAQUE_DDD": "sotaque pelo DDD de quem liga",
+              "SOTAQUE_ESCOLHIDO": "sotaque escolhido: {sotaque}",
+              "NAO_ATENDE": "Não atende. As ligações tocam só para a equipe.",
+              "DEPOIS_SO_O_PEDIDO": "Manda na hora o que o cliente pedir por escrito."
+            },
+            "AJUSTAR": "Ajustar",
+            "RECOLHER": "Recolher os ajustes",
+            "SALVO_NAO_ATENDE": "Pronto. {nome} não atende ligações: elas tocam só para a equipe.",
+            "SALVO_E_CORRETORA": "Pronto, ficou guardado. Agora escreva o nome da corretora: é com ele que {nome} se apresenta."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "PREPARANDO": "{nome} ainda não atende por telefone. A {installationName} está preparando, e você não precisa fazer nada: quando ficar pronto, o atendimento começa sozinho, do jeito abaixo. Até lá, as ligações tocam só para a equipe.",
@@ -2419,6 +2440,13 @@
             "ERRO_AO_SALVAR": "Não deu para salvar. O que você marcou continua aqui: toque em Salvar de novo.",
             "VEIO_RECUSOU": "O WhatsApp ainda não liberou as ligações deste número. Toque em Pedir ajuda ao suporte, logo abaixo: a nossa equipe resolve com você.",
             "VEIO_PENDENTE": "As ligações desta caixa ainda dependem da equipe da plataforma: veja o aviso logo abaixo. Enquanto isso, você pode voltar para {nome}."
+          },
+          "PREPARANDO_SEM_CORRETORA": "{nome} ainda não atende por telefone.",
+          "SEM_CORRETORA": {
+            "TITULO": "Falta o nome da corretora",
+            "TEXTO": "É com ele que {nome} se apresenta ao atender. Até você escrever, as ligações tocam só para a equipe.",
+            "TEXTO_SEM_ACAO": "É com ele que {nome} se apresenta ao atender. Peça para quem cuida dos agentes escrever o nome em “{onde}”. Até lá, as ligações tocam só para a equipe.",
+            "ESCREVER": "Escrever o nome da corretora"
           }
         },
         "PARADA": {

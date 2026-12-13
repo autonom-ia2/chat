@@ -1,11 +1,14 @@
 import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
 import GavetaLigacoes from '../../components/pagina/GavetaLigacoes.vue';
 
 // #3530 — a gaveta das ligações sem a chave "atende: Sim/Não": as escolhas de horário dizem tudo. "Não atende" no
 // horário e fora dele grava `inbound: false`; a regra gravada com `inbound: false` abre com "Não atende" marcado.
 const gravar = vi.fn(async () => ({}));
+// #3845: quem não pode colocar a chave (a equipe) também abre a gaveta.
+const permissoes = vi.hoisted(() => ({ chave: true }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({ resolve: () => ({ href: '/app/quem-recebe' }) }),
 }));
@@ -18,7 +21,7 @@ vi.mock('dashboard/composables/useAccount', () => ({
 }));
 vi.mock('../../composables/usePermissoesDaJornada', () => ({
   usePermissoesDaJornada: () => ({
-    podeColocarChave: ref(true),
+    podeColocarChave: ref(permissoes.chave),
     podeEscolherQuemRecebe: ref(true),
   }),
 }));
@@ -210,7 +213,15 @@ describe('GavetaLigacoes (#3530)', () => {
         props: {
           agente,
           nome: 'Bia',
-          ligacoes: { ...LIGACOES, regra, pronta: false },
+          ligacoes: {
+            ...LIGACOES,
+            regra,
+            pronta: false,
+            falta:
+              agente.contratado && !agente.contratado.nome_corretora?.trim()
+                ? 'corretora'
+                : 'preparo',
+          },
         },
         global: {
           plugins: [i18n],
@@ -258,7 +269,12 @@ describe('GavetaLigacoes (#3530)', () => {
       props: {
         agente: { id: 9, contratado: { nome_corretora: '' } },
         nome: 'Bia',
-        ligacoes: { ...LIGACOES, regra: null, pronta: false },
+        ligacoes: {
+          ...LIGACOES,
+          regra: null,
+          pronta: false,
+          falta: 'corretora',
+        },
       },
       global: {
         stubs: {
@@ -666,7 +682,7 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
     it('sem o nome da corretora: o quadro diz que falta o nome', () => {
       const wrapper = abrir(
         { id: 7, contratado: { modelo: 'seguro_viagem_universal' } },
-        { pronta: false }
+        { pronta: false, falta: 'corretora' }
       );
       expect(wrapper.get('[data-preparando]').text()).toContain(
         `${G}.PREPARANDO_TEXTO_SEM_CORRETORA`
@@ -740,5 +756,157 @@ describe('GavetaLigacoes e o sotaque (#3662)', () => {
         answer: expect.objectContaining({ rings: 3 }),
       })
     );
+  });
+});
+
+// #3845 — o resumo vem primeiro e as escolhas ficam recolhidas atrás do "Ajustar"; os caminhos tristes do Salvar.
+describe('GavetaLigacoes: resumo e caminhos tristes (#3845)', () => {
+  const G = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+  const REGRA = {
+    inbound: true,
+    answer: { business_hours: 'now', outside: 'never', rings: 4 },
+  };
+  const abrir = ({ agente = { id: 7 }, ...ligacoes } = {}) =>
+    mount(GavetaLigacoes, {
+      props: {
+        agente,
+        nome: 'Bia',
+        ligacoes: { ...LIGACOES, regra: REGRA, ...ligacoes },
+      },
+      global: {
+        stubs: {
+          AgenteGaveta: {
+            template: '<div><slot /><slot name="rodape" /></div>',
+          },
+          AgenteBotao: {
+            emits: ['click'],
+            template:
+              '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+          },
+          AgenteErro: {
+            props: ['titulo'],
+            emits: ['acao'],
+            template:
+              '<div><p data-erro-titulo>{{ titulo }}</p><button data-tentar @click="$emit(\'acao\')" /></div>',
+          },
+        },
+      },
+    });
+  // v-show: recolhido é display: none.
+  const recolhido = wrapper =>
+    (wrapper.get('[data-ajustes]').attributes('style') || '').includes(
+      'display: none'
+    );
+  const salvar = async wrapper => {
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+  };
+
+  beforeEach(() => {
+    gravar.mockReset();
+    gravar.mockImplementation(async () => ({}));
+    permissoes.chave = true;
+  });
+
+  it('o resumo diz o que acontece; as escolhas abrem no Ajustar e o resumo acompanha', async () => {
+    const wrapper = abrir();
+    const ajustes = wrapper.get('[data-ajustes]');
+    expect(recolhido(wrapper)).toBe(true);
+    expect(wrapper.get('[data-resumo-quando]').text()).toContain(
+      'AGENTS.JORNADA.PAGINA.LIGACOES.REGRA.NOW'
+    );
+    const ajustar = wrapper.get('[data-ajustar]');
+    expect(ajustar.attributes('aria-expanded')).toBe('false');
+    expect(ajustar.attributes('aria-controls')).toBe(ajustes.attributes('id'));
+
+    await ajustar.trigger('click');
+    expect(recolhido(wrapper)).toBe(false);
+    expect(wrapper.get('[data-ajustar]').attributes('aria-expanded')).toBe(
+      'true'
+    );
+    expect(wrapper.get('[data-ajustar]').text()).toBe(`${G}.RECOLHER`);
+
+    await wrapper.findAll('[role="radio"]')[0].trigger('click');
+    expect(wrapper.get('[data-resumo-quando] dd').text()).toBe(
+      `${G}.RESUMO.NAO_ATENDE`
+    );
+    expect(wrapper.find('[data-resumo-depois]').exists()).toBe(false);
+  });
+
+  it('em preparo, as escolhas também começam recolhidas atrás do resumo', () => {
+    const wrapper = abrir({ pronta: false, falta: 'preparo' });
+    expect(wrapper.find('[data-preparando]').exists()).toBe(true);
+    expect(recolhido(wrapper)).toBe(true);
+    expect(wrapper.get('[data-resumo]').text()).toContain(
+      `${G}.ATENDER_TEXTO_PREPARANDO`
+    );
+  });
+
+  it('salvar falhando: o aviso do rodapé, nada fecha e "Tentar de novo" grava de novo', async () => {
+    gravar.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = abrir();
+    await salvar(wrapper);
+    expect(wrapper.get('[data-erro-titulo]').text()).toBe(`${G}.ERRO`);
+    expect(wrapper.find('[data-salvar]').exists()).toBe(false);
+    expect(wrapper.emitted('fechar')).toBeUndefined();
+    expect(useAlert).not.toHaveBeenCalled();
+
+    await wrapper.get('[data-tentar]').trigger('click');
+    await flushPromises();
+    expect(gravar).toHaveBeenCalledTimes(2);
+    expect(wrapper.emitted('fechar')).toHaveLength(1);
+  });
+
+  it('sem permissão de colocar a chave: o quadro manda pedir, e o Salvar só salva', async () => {
+    permissoes.chave = false;
+    const wrapper = abrir({ chave_propria: false });
+    expect(wrapper.get('[data-aviso-chave]').text()).toContain(
+      `${G}.SEM_CHAVE_EQUIPE`
+    );
+    expect(wrapper.get('[data-salvar]').text()).toBe(`${G}.SALVAR`);
+    await salvar(wrapper);
+    expect(wrapper.emitted('fechar')).toHaveLength(1);
+  });
+
+  it('sem permissão de colocar a chave e sem a corretora: o Salvar ainda leva ao nome', async () => {
+    permissoes.chave = false;
+    const wrapper = abrir({
+      agente: { id: 9, contratado: { nome_corretora: '' } },
+      chave_propria: false,
+      pronta: false,
+      falta: 'corretora',
+    });
+    expect(wrapper.get('[data-aviso-chave]').text()).toContain(
+      `${G}.SEM_CHAVE_EQUIPE_SEM_CORRETORA`
+    );
+    expect(wrapper.get('[data-salvar]').text()).toBe(`${G}.SALVAR_E_CORRETORA`);
+    await salvar(wrapper);
+    // Antes de abrir a outra gaveta, a pessoa sabe que ficou guardado.
+    expect(useAlert).toHaveBeenCalledWith(`${G}.SALVO_E_CORRETORA`);
+    expect(wrapper.emitted('corretora')).toHaveLength(1);
+  });
+
+  it('"Não atende" em tudo: o aviso de salvo não fala em jeito novo de atender', async () => {
+    const wrapper = abrir({
+      regra: {
+        inbound: false,
+        answer: { business_hours: 'never', outside: 'never', rings: 4 },
+      },
+    });
+    await salvar(wrapper);
+    expect(useAlert).toHaveBeenCalledWith(`${G}.SALVO_NAO_ATENDE`);
+    expect(wrapper.emitted('fechar')).toHaveLength(1);
+  });
+
+  it('sotaque sem escolha com as escolhas recolhidas: abre os ajustes e pede qual', async () => {
+    const wrapper = abrir({
+      voz: 'feminina',
+      sotaques: ['recife'],
+      regra: { ...REGRA, sotaque: { modo: 'escolher', escolhido: 'fora' } },
+    });
+    expect(recolhido(wrapper)).toBe(true);
+    await salvar(wrapper);
+    expect(gravar).not.toHaveBeenCalled();
+    expect(recolhido(wrapper)).toBe(false);
   });
 });

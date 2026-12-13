@@ -18,13 +18,16 @@ import {
 // colocá-la (só o administrador; a equipe lê quem resolve). Sem crédito ou chave recusada pela OpenAI, a linha só diz que
 // ela não atende: o caminho fica na faixa do topo da página (FaixaDaParada), que vale também para as mensagens.
 // "Fazer ligações" só aparece com a etapa 5 (#3524).
+// #3845: o contratado sem o nome da corretora não atende (`falta: 'corretora'`, do servidor). A linha não diz que a
+// plataforma está preparando: mostra o quadro "Falta o nome da corretora" e o botão que abre o campo, como a gaveta.
+// Faltando também a chave, o quadro da chave cita os dois; quem não pode colocar a chave ainda escreve o nome.
 const props = defineProps({
   ligacoes: { type: Object, required: true },
   nome: { type: String, required: true },
   podeGerenciar: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['alterar', 'abrir', 'escolherCanal']);
+const emit = defineEmits(['alterar', 'abrir', 'escolherCanal', 'corretora']);
 
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.PAGINA.LIGACOES';
@@ -68,19 +71,56 @@ const comRegra = computed(() =>
     'porta_fora',
   ].includes(estado.value)
 );
-// O aviso de quando falta a chave. Chaves por extenso: a trava de i18n confere cada uma.
-const AVISOS = {
-  sem_chave: {
-    icone: 'i-lucide-key-round',
-    tituloAdmin: `${NS}.SEM_CHAVE.TITULO_ADMIN`,
-    tituloEquipe: `${NS}.SEM_CHAVE.TITULO_EQUIPE`,
-    textoAdmin: `${NS}.SEM_CHAVE.TEXTO_ADMIN`,
-    textoEquipe: `${NS}.SEM_CHAVE.TEXTO_EQUIPE`,
-    botao: `${NS}.SEM_CHAVE.COLOCAR`,
-    iconeBotao: 'i-lucide-key-round',
-  },
-};
-const aviso = computed(() => AVISOS[estado.value] || null);
+const semCorretora = computed(() => props.ligacoes.falta === 'corretora');
+const ondeFicaACorretora = computed(() =>
+  t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO')
+);
+// O quadro de quando falta algo que a conta resolve: a chave (com o nome da corretora, se também faltar) ou só o nome
+// da corretora. Chaves por extenso: a trava de i18n confere cada uma.
+const aviso = computed(() => {
+  if (estado.value === 'sem_chave') {
+    const fim = semCorretora.value ? '_SEM_CORRETORA' : '';
+    return {
+      icone: 'i-lucide-key-round',
+      titulo: podeColocarChave.value
+        ? `${NS}.SEM_CHAVE.TITULO_ADMIN`
+        : `${NS}.SEM_CHAVE.TITULO_EQUIPE`,
+      texto: podeColocarChave.value
+        ? `${NS}.SEM_CHAVE.TEXTO_ADMIN${fim}`
+        : `${NS}.SEM_CHAVE.TEXTO_EQUIPE${fim}`,
+    };
+  }
+  if (estado.value === 'preparando' && semCorretora.value) {
+    return {
+      icone: 'i-lucide-building-2',
+      titulo: `${NS}.SEM_CORRETORA.TITULO`,
+      texto: props.podeGerenciar
+        ? `${NS}.SEM_CORRETORA.TEXTO`
+        : `${NS}.SEM_CORRETORA.TEXTO_SEM_ACAO`,
+    };
+  }
+  return null;
+});
+// O botão principal ao lado do quadro: colocar a chave (só o administrador) ou, sem ela à mão, escrever o nome da
+// corretora (abre "Nome e jeito de falar" no campo).
+const acaoDoAviso = computed(() => {
+  if (!aviso.value) return null;
+  if (estado.value === 'sem_chave' && podeColocarChave.value) {
+    return {
+      rotulo: `${NS}.SEM_CHAVE.COLOCAR`,
+      icone: 'i-lucide-key-round',
+      dado: 'colocar-chave',
+      fazer: () => colocarChave(props.nome),
+    };
+  }
+  if (!semCorretora.value) return null;
+  return {
+    rotulo: `${NS}.SEM_CORRETORA.ESCREVER`,
+    icone: 'i-lucide-pencil',
+    dado: 'escrever-corretora',
+    fazer: () => emit('corretora'),
+  };
+});
 // Por que não está atendendo, na própria linha (quem chega rolando não liga à faixa do topo).
 const PARADOS = {
   agente_desligado: `${NS}.AGENTE_DESLIGADO`,
@@ -91,13 +131,18 @@ const PARADOS = {
 };
 const { installationName } = useBranding();
 const textoParado = computed(() =>
-  t(PARADOS[estado.value] || `${NS}.PARADO`, {
-    nome: props.nome,
-    canal: canal.value,
-    ...(estado.value === 'preparando' && {
-      installationName: installationName.value,
-    }),
-  })
+  t(
+    estado.value === 'preparando' && semCorretora.value
+      ? `${NS}.PREPARANDO_SEM_CORRETORA`
+      : PARADOS[estado.value] || `${NS}.PARADO`,
+    {
+      nome: props.nome,
+      canal: canal.value,
+      ...(estado.value === 'preparando' && {
+        installationName: installationName.value,
+      }),
+    }
+  )
 );
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
@@ -247,7 +292,9 @@ const BOTAO =
               class="size-4 mt-0.5 shrink-0"
               :class="
                 {
-                  preparando: 'i-lucide-clock',
+                  preparando: semCorretora
+                    ? 'i-lucide-phone-off'
+                    : 'i-lucide-clock',
                   porta_fora: 'i-lucide-phone-forwarded',
                 }[estado] || 'i-lucide-phone-off'
               "
@@ -275,14 +322,10 @@ const BOTAO =
                 :class="aviso.icone"
                 aria-hidden="true"
               />
-              {{ t(podeColocarChave ? aviso.tituloAdmin : aviso.tituloEquipe) }}
+              {{ t(aviso.titulo) }}
             </p>
             <p class="m-0 text-n-slate-11 ps-[22px]">
-              {{
-                t(podeColocarChave ? aviso.textoAdmin : aviso.textoEquipe, {
-                  nome,
-                })
-              }}
+              {{ t(aviso.texto, { nome, onde: ondeFicaACorretora }) }}
             </p>
           </div>
         </template>
@@ -351,16 +394,16 @@ const BOTAO =
         {{ t(`${NS}.ATIVAR`) }}
       </AgenteBotao>
       <div
-        v-else-if="aviso && podeColocarChave"
+        v-else-if="acaoDoAviso"
         class="flex flex-col items-end gap-2 shrink-0 max-sm:w-full max-sm:items-stretch"
       >
         <AgenteBotao
-          data-colocar-chave
+          :data-acao-do-aviso="acaoDoAviso.dado"
           class="max-sm:w-full"
-          :icone="aviso.iconeBotao"
-          @click="colocarChave(nome)"
+          :icone="acaoDoAviso.icone"
+          @click="acaoDoAviso.fazer"
         >
-          {{ t(aviso.botao) }}
+          {{ t(acaoDoAviso.rotulo) }}
         </AgenteBotao>
         <AgenteBotao
           data-alterar="ligacoes"

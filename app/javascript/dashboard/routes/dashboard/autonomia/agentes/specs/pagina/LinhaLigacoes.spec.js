@@ -9,6 +9,9 @@ import LinhaLigacoes from '../../components/pagina/LinhaLigacoes.vue';
 withFullI18n('pt_BR');
 
 const abrirCaixa = vi.fn();
+const colocarChave = vi.fn();
+// #3845: a equipe (sem a chave) também vê a linha.
+const permissoes = vi.hoisted(() => ({ chave: true }));
 const push = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 vi.mock('shared/composables/useBranding', () => ({
@@ -16,13 +19,13 @@ vi.mock('shared/composables/useBranding', () => ({
 }));
 vi.mock('../../composables/usePermissoesDaJornada', () => ({
   usePermissoesDaJornada: () => ({
-    podeColocarChave: ref(true),
+    podeColocarChave: ref(permissoes.chave),
     podeConectarCanal: ref(true),
   }),
 }));
 vi.mock('../../composables/useLigacoesDoAgente', async importOriginal => ({
   ...(await importOriginal()),
-  useCaminhosDasLigacoes: () => ({ colocarChave: vi.fn(), abrirCaixa }),
+  useCaminhosDasLigacoes: () => ({ colocarChave, abrirCaixa }),
 }));
 
 const REGRA = {
@@ -179,5 +182,98 @@ describe('LinhaLigacoes com a porta oficial', () => {
     expect(waha.text()).toContain('Atender ligações pelo painel');
     await waha.find('[data-abrir-caixa]').trigger('click');
     expect(abrirCaixa).toHaveBeenCalledWith(43, 'Bia', 'ligacoes', true);
+  });
+});
+
+// #3845 — sem o nome da corretora o contratado não atende: a linha não diz que a plataforma está preparando nem que a
+// pessoa não precisa fazer nada; mostra o que falta e leva ao campo, como a gaveta.
+describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
+  const abrir = ({ podeGerenciar = true, ...ligacoes } = {}) =>
+    mount(LinhaLigacoes, {
+      props: {
+        nome: 'Bia',
+        podeGerenciar,
+        ligacoes: {
+          regra: REGRA,
+          chave_propria: true,
+          atende: true,
+          pronta: false,
+          falta: 'corretora',
+          canal: {
+            id: 43,
+            nome: 'WhatsApp Vendas',
+            recebe_ligacao: true,
+            whatsapp: true,
+            com_horario: false,
+          },
+          ...ligacoes,
+        },
+      },
+      global: {
+        stubs: {
+          PedirAjudaAEquipe: true,
+          AgenteBotao: {
+            emits: ['click'],
+            template:
+              '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+      },
+    });
+
+  beforeEach(() => {
+    permissoes.chave = true;
+    colocarChave.mockClear();
+  });
+
+  it('diz que falta o nome e o botão leva ao campo', async () => {
+    const linha = abrir();
+    expect(linha.attributes('data-estado')).toBe('preparando');
+    expect(linha.text()).not.toContain('não precisa fazer nada');
+    expect(linha.get('[data-aviso-chave]').text()).toContain(
+      'Falta o nome da corretora'
+    );
+    const botao = linha.get('[data-acao-do-aviso="escrever-corretora"]');
+    expect(botao.text()).toBe('Escrever o nome da corretora');
+    await botao.trigger('click');
+    expect(linha.emitted('corretora')).toHaveLength(1);
+    expect(linha.find('[data-alterar="ligacoes"]').exists()).toBe(true);
+  });
+
+  it('em preparo de verdade (com o nome), segue dizendo que a plataforma prepara', () => {
+    const linha = abrir({ falta: 'preparo' });
+    expect(linha.text()).toContain('você não precisa fazer nada');
+    expect(linha.find('[data-aviso-chave]').exists()).toBe(false);
+    expect(linha.find('[data-acao-do-aviso]').exists()).toBe(false);
+  });
+
+  it('faltando também a chave, o quadro da chave cita os dois e o botão é o da chave', async () => {
+    const linha = abrir({ chave_propria: false });
+    expect(linha.attributes('data-estado')).toBe('sem_chave');
+    expect(linha.get('[data-aviso-chave]').text()).toContain(
+      'Também falta o nome da corretora'
+    );
+    await linha.get('[data-acao-do-aviso="colocar-chave"]').trigger('click');
+    expect(colocarChave).toHaveBeenCalledWith('Bia');
+  });
+
+  it('quem não pode colocar a chave ainda escreve o nome da corretora', async () => {
+    permissoes.chave = false;
+    const linha = abrir({ chave_propria: false });
+    expect(linha.get('[data-aviso-chave]').text()).toContain(
+      'Também falta o nome da corretora'
+    );
+    await linha
+      .get('[data-acao-do-aviso="escrever-corretora"]')
+      .trigger('click');
+    expect(linha.emitted('corretora')).toHaveLength(1);
+  });
+
+  it('quem não gerencia o agente lê quem resolve, sem botão', () => {
+    const linha = abrir({ podeGerenciar: false });
+    expect(linha.get('[data-aviso-chave]').text()).toContain(
+      'Peça para quem cuida dos agentes'
+    );
+    expect(linha.find('button').exists()).toBe(false);
   });
 });

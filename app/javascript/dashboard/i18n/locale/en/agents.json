@@ -2226,7 +2226,9 @@
             "TITULO_EQUIPE": "The AI key is missing, and only the account admin can add it",
             "TEXTO_ADMIN": "Without it, {nome} cannot talk on the phone. Until you add it, calls ring only for the team.",
             "TEXTO_EQUIPE": "Ask the account admin to add the OpenAI key. Until then, calls ring only for the team, and {nome} keeps answering messages.",
-            "COLOCAR": "Add the key"
+            "COLOCAR": "Add the key",
+            "TEXTO_ADMIN_SEM_CORRETORA": "Without it, {nome} cannot talk on the phone. The brokerage name is also missing: after adding the key, write the name in “{onde}”. Until then, calls ring only for the team.",
+            "TEXTO_EQUIPE_SEM_CORRETORA": "Ask whoever manages the account to add the OpenAI key. The brokerage name is also missing, in “{onde}”. Until then, calls ring only for the team, and {nome} keeps answering messages."
           },
           "CANAL": {
             "SEM_LIGACAO": "{canal} doesn't take calls.",
@@ -2300,7 +2302,7 @@
             "VOZ_A_ESCOLHER_TEXTO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone. To change the voice later, tap {acao}.",
             "PASSAR": "If the customer asks for a person, {nome} lets the team know and says someone will talk to them on WhatsApp. The request is noted in the conversation.",
             "ESCOLHER_QUEM": "Choose who receives",
-            "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The recording and the summary never go to the customer. Each minute of a call uses more OpenAI credit than a message, and the cost of each call shows in AI Management.",
+            "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The recording and the summary never go to the customer. A minute of a call costs more than a message, and the cost of each call shows in AI Management.",
             "SEM_CHAVE": "You can set everything up now. {nome} starts answering as soon as the key is added. Until then, calls ring only for the team.",
             "SEM_CHAVE_EQUIPE": "You can set everything up now. {nome} starts answering as soon as the account administrator makes this setting. Until then, calls ring only for the team.",
             "SALVAR": "Save",
@@ -2401,7 +2403,26 @@
             "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "The voice matches the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
             "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "You chose this voice for {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
             "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "The voice will match the name {nome}. You will be able to hear it by calling {canal} once phone answering is ready.",
-            "TETO_DE_TOQUES": "On this WhatsApp, a call rings at most {toques} times before {nome} answers. This is a WhatsApp limit."
+            "TETO_DE_TOQUES": "On this WhatsApp, a call rings at most {toques} times before {nome} answers. This is a WhatsApp limit.",
+            "RESUMO": {
+              "TITULO": "When a customer calls {canal}",
+              "QUANDO": "When it answers",
+              "SAUDACAO": "What it says when answering",
+              "SAUDACAO_TEXTO": "“{saudacao}”",
+              "VOZ": "Voice",
+              "VOZ_FEMININA": "Female",
+              "VOZ_MASCULINA": "Male",
+              "VOZ_A_ESCOLHER": "Matches the name {nome}",
+              "SOTAQUE_PADRAO": "standard accent, from the city of São Paulo",
+              "SOTAQUE_DDD": "accent by the caller’s area code",
+              "SOTAQUE_ESCOLHIDO": "chosen accent: {sotaque}",
+              "NAO_ATENDE": "Does not answer. Calls ring only for the team.",
+              "DEPOIS_SO_O_PEDIDO": "Sends right away whatever the customer asks for in writing."
+            },
+            "AJUSTAR": "Adjust",
+            "RECOLHER": "Hide the adjustments",
+            "SALVO_NAO_ATENDE": "Done. {nome} does not answer calls: they ring only for the team.",
+            "SALVO_E_CORRETORA": "Done, it is saved. Now write the brokerage name: {nome} introduces themselves with it."
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "PREPARANDO": "{nome} does not answer by phone yet. {installationName} is preparing it, and you do not need to do anything: once it is ready, answering starts on its own, with the rule below. Until then, calls ring only for the team.",
@@ -2419,6 +2440,13 @@
             "ERRO_AO_SALVAR": "Couldn't save. What you checked is still here: tap Save again.",
             "VEIO_RECUSOU": "WhatsApp hasn't allowed calls on this number yet. Tap Ask support for help, right below: our team sorts it out with you.",
             "VEIO_PENDENTE": "Calls on this inbox still depend on the platform team: see the notice right below. Meanwhile, you can go back to {nome}."
+          },
+          "PREPARANDO_SEM_CORRETORA": "{nome} does not answer by phone yet.",
+          "SEM_CORRETORA": {
+            "TITULO": "The brokerage name is missing",
+            "TEXTO": "{nome} introduces themselves with it when answering. Until you write it, calls ring only for the team.",
+            "TEXTO_SEM_ACAO": "{nome} introduces themselves with it when answering. Ask whoever manages the agents to write the name in “{onde}”. Until then, calls ring only for the team.",
+            "ESCREVER": "Write the brokerage name"
           }
         },
         "PARADA": {

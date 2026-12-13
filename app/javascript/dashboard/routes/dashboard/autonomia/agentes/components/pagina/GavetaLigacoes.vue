@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -19,6 +19,7 @@ import {
   MAX_TOQUES,
   MIN_TOQUES,
   SEGUNDOS_POR_TOQUE,
+  fraseDaRegra,
   maxDeToques,
   regraParaEditar,
   toquesValidos,
@@ -53,6 +54,11 @@ import {
 //   (Voz::DepoisDaLigacao#combinado_por_escrito), porque a cotação e o resumo já foram por escrito durante ela.
 //   Sem o nome da corretora, a instrução de voz nem se monta (Contratados::DadosIncompletos) e ele não atende: o quadro
 //   do topo diz que falta o nome; atendendo, o Salvar grava e leva ao campo (como o "Salvar e colocar a chave").
+// - #3845: o resumo vem primeiro. "Quando um cliente ligar" diz, em frases, quando atende, o que fala ao atender, a voz
+//   e o que faz depois; as escolhas ficam recolhidas atrás do "Ajustar" (abrem embaixo do resumo, que acompanha cada
+//   mudança). O motivo de o contratado ainda não atender vem do servidor (`falta`: 'corretora' ou 'preparo').
+//   Sem a corretora, o Salvar avisa que ficou guardado antes de abrir o campo do nome; "Não atende" em tudo tem o
+//   aviso dele, sem dizer que segue "o jeito novo de atender".
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -111,8 +117,7 @@ const mudarToques = valor => {
 const { currentAccount } = useAccount();
 // Sem o nome da corretora, o contratado não fala empresa nenhuma: nunca a conta (Waha::Ligacoes::Ia::TextoDaSaudacao).
 // A gaveta diz como pôr o nome, com o toque que abre o campo; com algo mudado aqui, só o caminho, sem o toque.
-const semCorretora =
-  !!props.agente.contratado && !props.agente.contratado.nome_corretora?.trim();
+const semCorretora = props.ligacoes.falta === 'corretora';
 // Todo agente atende como se atende telefone ("Corretora Exemplo, Bia falando."): o contratado com a corretora, o comum
 // com a conta (#3759).
 const sugestao = () => {
@@ -277,6 +282,8 @@ const avisoDeSalvo = () => {
       });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
+  // "Não atende" em tudo: nada de "jeito novo de atender".
+  if (!atender.value) return t(`${NS}.SALVO_NAO_ATENDE`, { nome: props.nome });
   return t(`${NS}.${preparando ? 'SALVO_PREPARANDO' : 'SALVO'}`, {
     nome: props.nome,
   });
@@ -316,6 +323,42 @@ const regra = () => ({
 const naAbertura = JSON.stringify(regra());
 const mudou = computed(() => JSON.stringify(regra()) !== naAbertura);
 
+// #3845: as escolhas ficam recolhidas atrás do resumo; "Ajustar" as abre logo abaixo dele.
+const ajustando = ref(false);
+const NS_LINHA = 'AGENTS.JORNADA.PAGINA.LIGACOES';
+const resumoQuando = computed(() =>
+  atender.value
+    ? fraseDaRegra(t, NS_LINHA, { canal: props.ligacoes.canal, regra: regra() })
+    : t(`${NS}.RESUMO.NAO_ATENDE`)
+);
+// Saudação apagada: a ligação fala a sugerida (Waha::Ligacoes::Ia::TextoDaSaudacao).
+const resumoSaudacao = computed(() => saudacao.value.trim() || sugestao());
+const resumoVoz = computed(() => {
+  const qual = t(`${NS}.RESUMO.${voz.value || 'VOZ_A_ESCOLHER'}`, {
+    nome: props.nome,
+  });
+  if (!sotaques) return qual;
+  let sotaque = t(`${NS}.RESUMO.SOTAQUE_PADRAO`);
+  if (props.ligacoes.voz !== 'masculina' && modoDoSotaque.value === 'ddd')
+    sotaque = t(`${NS}.RESUMO.SOTAQUE_DDD`);
+  else if (
+    props.ligacoes.voz !== 'masculina' &&
+    modoDoSotaque.value === 'escolher' &&
+    sotaqueEscolhido.value
+  )
+    sotaque = t(`${NS}.RESUMO.SOTAQUE_ESCOLHIDO`, {
+      sotaque: t(
+        `${NS}.SOTAQUE.LISTA.${sotaqueEscolhido.value.toUpperCase()}.NOME`
+      ),
+    });
+  return `${qual}, ${sotaque}`;
+});
+const resumoDepois = computed(() =>
+  escreveDepois.value
+    ? t(`${NS}.${doContratado('ESCREVE_DEPOIS_TITULO')}`)
+    : t(`${NS}.RESUMO.DEPOIS_SO_O_PEDIDO`)
+);
+
 // "Escolher o sotaque" sem sotaque marcado (voz feminina): pergunta qual, em vez de salvar.
 const semSotaqueEscolhido = () =>
   !!sotaques &&
@@ -328,6 +371,9 @@ const salvar = async () => {
   falhou.value = false;
   if (semSotaqueEscolhido()) {
     faltaSotaque.value = true;
+    // A escolha pode estar recolhida atrás do resumo: abre antes de levar o foco.
+    ajustando.value = true;
+    await nextTick();
     campoDoSotaque.value?.focarLista();
     return;
   }
@@ -338,6 +384,8 @@ const salvar = async () => {
       return;
     }
     if (vaiParaACorretora.value) {
+      // Antes de abrir outra gaveta, a pessoa sabe que o que escolheu aqui não se perdeu.
+      useAlert(t(`${NS}.SALVO_E_CORRETORA`, { nome: props.nome }));
       emit('corretora');
       return;
     }
@@ -444,159 +492,271 @@ const CONTADOR =
         </div>
       </div>
 
-      <section class="flex flex-col gap-4" :aria-labelledby="`${base}-atender`">
-        <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
-          {{
-            t(
-              `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : doContratado('ATENDER_TEXTO')}`,
-              {
-                nome,
-                canal,
-              }
-            )
-          }}
-        </p>
-        <div class="flex flex-col gap-2">
-          <h4 class="m-0 text-sm font-semibold text-n-slate-12">
-            {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
-          </h4>
-          <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
-            {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
-          </p>
-          <EscolhaRadio
-            v-model="noHorario"
-            :rotulo="t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`)"
-            :opcoes="opcoesNoHorario"
-          >
-            <template #depois-after_rings>
-              <div
-                v-if="noHorario === 'after_rings'"
-                data-toques
-                class="flex items-center gap-3 ps-4"
-              >
-                <span class="text-sm text-n-slate-12">
-                  {{ t(`${NS}.QUANTOS_TOQUES`) }}
-                </span>
-                <button
-                  type="button"
-                  data-menos
-                  :class="CONTADOR"
-                  :disabled="toques <= MIN_TOQUES"
-                  :aria-label="t(`${NS}.MENOS_UM`)"
-                  @click="mudarToques(toques - 1)"
-                >
-                  <span class="i-lucide-minus size-4" aria-hidden="true" />
-                </button>
-                <output
-                  class="w-6 text-base font-semibold text-center tabular-nums text-n-slate-12"
-                  aria-live="polite"
-                >
-                  {{ toques }}
-                </output>
-                <button
-                  type="button"
-                  data-mais
-                  :class="CONTADOR"
-                  :disabled="toques >= maxToques"
-                  :aria-label="t(`${NS}.MAIS_UM`)"
-                  @click="mudarToques(toques + 1)"
-                >
-                  <span class="i-lucide-plus size-4" aria-hidden="true" />
-                </button>
-              </div>
-              <p
-                v-if="noHorario === 'after_rings' && maxToques < MAX_TOQUES"
-                data-teto-de-toques
-                class="m-0 ps-4 text-sm text-n-slate-11"
-              >
-                {{ t(`${NS}.TETO_DE_TOQUES`, { nome, toques: maxToques }) }}
-              </p>
-            </template>
-          </EscolhaRadio>
-        </div>
-        <div v-if="comHorario" class="flex flex-col gap-2">
-          <h4 class="m-0 text-sm font-semibold text-n-slate-12">
-            {{ t(`${NS}.FORA`) }}
-          </h4>
-          <EscolhaRadio
-            v-model="fora"
-            :rotulo="t(`${NS}.FORA`)"
-            :opcoes="opcoesFora"
-          />
-        </div>
-      </section>
-
-      <hr class="m-0 border-n-weak" />
-
-      <section class="flex flex-col gap-2">
-        <label
-          :for="`${base}-saudacao`"
-          class="text-base font-semibold text-n-slate-12"
-        >
-          {{ t(`${NS}.SAUDACAO`, { nome }) }}
-        </label>
-        <textarea
-          :id="`${base}-saudacao`"
-          v-model="saudacao"
-          data-saudacao
-          rows="2"
-          :maxlength="MAX_SAUDACAO"
-          :placeholder="sugestao()"
-          :aria-describedby="`${base}-saudacao-dica`"
-          class="w-full px-3 py-2.5 text-base rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12 resize-none"
-        />
-        <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
-        </p>
-      </section>
-
       <section
-        data-voz
-        class="flex items-center gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+        data-resumo
+        class="flex flex-col gap-4 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+        :aria-labelledby="`${base}-resumo`"
       >
-        <span
-          class="grid rounded-full place-items-center size-10 shrink-0 bg-n-teal-3"
-          aria-hidden="true"
-        >
-          <span class="i-lucide-audio-lines size-5 text-n-teal-11" />
-        </span>
-        <div class="flex flex-col flex-1 min-w-0 gap-0.5">
-          <p class="m-0 text-sm font-semibold text-n-slate-12">
-            {{ t(`${NS}.${voz || 'VOZ_A_ESCOLHER'}`) }}
-          </p>
-          <I18nT
-            :keypath="`${NS}.${textoDaVoz}`"
-            tag="p"
-            scope="global"
-            class="m-0 text-sm text-n-slate-11"
+        <div class="flex flex-col gap-1">
+          <h3
+            :id="`${base}-resumo`"
+            class="m-0 text-base font-semibold text-n-slate-12"
           >
-            <template #nome>{{ nome }}</template>
-            <template #canal>{{ canal }}</template>
-            <template v-if="podeMudar" #acao>
-              <!-- Mesmo link em linha da nota da gaveta Foto e nome: a área de toque de 44 px vem do ::after. -->
-              <button
-                data-ir-mudar
-                type="button"
-                class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
-                @click="emit('mudar')"
-              >
-                {{ t(`${NS}.VOZ_ACAO`) }}
-              </button>
-            </template>
-          </I18nT>
+            {{ t(`${NS}.RESUMO.TITULO`, { canal }) }}
+          </h3>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{
+              t(
+                `${NS}.${preparando ? 'ATENDER_TEXTO_PREPARANDO' : doContratado('ATENDER_TEXTO')}`,
+                { nome, canal }
+              )
+            }}
+          </p>
         </div>
+        <dl class="flex flex-col gap-3 m-0">
+          <div data-resumo-quando class="flex items-start gap-3">
+            <span
+              class="i-lucide-phone-incoming size-4 mt-0.5 shrink-0 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <dt class="text-sm font-semibold text-n-slate-12">
+                {{ t(`${NS}.RESUMO.QUANDO`) }}
+              </dt>
+              <dd class="m-0 text-sm text-n-slate-11">{{ resumoQuando }}</dd>
+            </div>
+          </div>
+          <div data-resumo-saudacao class="flex items-start gap-3">
+            <span
+              class="i-lucide-message-circle size-4 mt-0.5 shrink-0 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <dt class="text-sm font-semibold text-n-slate-12">
+                {{ t(`${NS}.RESUMO.SAUDACAO`) }}
+              </dt>
+              <dd class="m-0 text-sm break-words text-n-slate-11">
+                {{
+                  t(`${NS}.RESUMO.SAUDACAO_TEXTO`, { saudacao: resumoSaudacao })
+                }}
+              </dd>
+            </div>
+          </div>
+          <div data-resumo-voz class="flex items-start gap-3">
+            <span
+              class="i-lucide-audio-lines size-4 mt-0.5 shrink-0 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <dt class="text-sm font-semibold text-n-slate-12">
+                {{ t(`${NS}.RESUMO.VOZ`) }}
+              </dt>
+              <dd class="m-0 text-sm text-n-slate-11">{{ resumoVoz }}</dd>
+            </div>
+          </div>
+          <div v-if="atender" data-resumo-depois class="flex items-start gap-3">
+            <span
+              class="i-lucide-message-square-text size-4 mt-0.5 shrink-0 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <dt class="text-sm font-semibold text-n-slate-12">
+                {{ t(`${NS}.DEPOIS_TITULO`) }}
+              </dt>
+              <dd class="m-0 text-sm text-n-slate-11">{{ resumoDepois }}</dd>
+            </div>
+          </div>
+        </dl>
+        <AgenteBotao
+          data-ajustar
+          variante="contorno"
+          class="self-start max-sm:self-stretch"
+          :icone="
+            ajustando ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'
+          "
+          :aria-expanded="ajustando ? 'true' : 'false'"
+          :aria-controls="`${base}-ajustes`"
+          @click="ajustando = !ajustando"
+        >
+          {{ t(`${NS}.${ajustando ? 'RECOLHER' : 'AJUSTAR'}`) }}
+        </AgenteBotao>
       </section>
 
-      <SotaqueDaVoz
-        v-if="sotaques"
-        ref="campoDoSotaque"
-        v-model:modo="modoDoSotaque"
-        v-model:escolhido="sotaqueEscolhido"
-        :nome="nome"
-        :sotaques="sotaques"
-        :masculina="ligacoes.voz === 'masculina'"
-        :falta="faltaSotaque"
-      />
+      <div
+        v-show="ajustando"
+        :id="`${base}-ajustes`"
+        data-ajustes
+        class="flex flex-col gap-6"
+      >
+        <section
+          class="flex flex-col gap-4"
+          :aria-label="t(`${NS}.RESUMO.QUANDO`)"
+        >
+          <div class="flex flex-col gap-2">
+            <h4 class="m-0 text-sm font-semibold text-n-slate-12">
+              {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
+            </h4>
+            <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
+            </p>
+            <EscolhaRadio
+              v-model="noHorario"
+              :rotulo="t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`)"
+              :opcoes="opcoesNoHorario"
+            >
+              <template #depois-after_rings>
+                <div
+                  v-if="noHorario === 'after_rings'"
+                  data-toques
+                  class="flex items-center gap-3 ps-4"
+                >
+                  <span class="text-sm text-n-slate-12">
+                    {{ t(`${NS}.QUANTOS_TOQUES`) }}
+                  </span>
+                  <button
+                    type="button"
+                    data-menos
+                    :class="CONTADOR"
+                    :disabled="toques <= MIN_TOQUES"
+                    :aria-label="t(`${NS}.MENOS_UM`)"
+                    @click="mudarToques(toques - 1)"
+                  >
+                    <span class="i-lucide-minus size-4" aria-hidden="true" />
+                  </button>
+                  <output
+                    class="w-6 text-base font-semibold text-center tabular-nums text-n-slate-12"
+                    aria-live="polite"
+                  >
+                    {{ toques }}
+                  </output>
+                  <button
+                    type="button"
+                    data-mais
+                    :class="CONTADOR"
+                    :disabled="toques >= maxToques"
+                    :aria-label="t(`${NS}.MAIS_UM`)"
+                    @click="mudarToques(toques + 1)"
+                  >
+                    <span class="i-lucide-plus size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <p
+                  v-if="noHorario === 'after_rings' && maxToques < MAX_TOQUES"
+                  data-teto-de-toques
+                  class="m-0 ps-4 text-sm text-n-slate-11"
+                >
+                  {{ t(`${NS}.TETO_DE_TOQUES`, { nome, toques: maxToques }) }}
+                </p>
+              </template>
+            </EscolhaRadio>
+          </div>
+          <div v-if="comHorario" class="flex flex-col gap-2">
+            <h4 class="m-0 text-sm font-semibold text-n-slate-12">
+              {{ t(`${NS}.FORA`) }}
+            </h4>
+            <EscolhaRadio
+              v-model="fora"
+              :rotulo="t(`${NS}.FORA`)"
+              :opcoes="opcoesFora"
+            />
+          </div>
+        </section>
+
+        <hr class="m-0 border-n-weak" />
+
+        <section class="flex flex-col gap-2">
+          <label
+            :for="`${base}-saudacao`"
+            class="text-base font-semibold text-n-slate-12"
+          >
+            {{ t(`${NS}.SAUDACAO`, { nome }) }}
+          </label>
+          <textarea
+            :id="`${base}-saudacao`"
+            v-model="saudacao"
+            data-saudacao
+            rows="2"
+            :maxlength="MAX_SAUDACAO"
+            :placeholder="sugestao()"
+            :aria-describedby="`${base}-saudacao-dica`"
+            class="w-full px-3 py-2.5 text-base rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12 resize-none"
+          />
+          <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
+            {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
+          </p>
+        </section>
+
+        <section
+          data-voz
+          class="flex items-center gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+        >
+          <span
+            class="grid rounded-full place-items-center size-10 shrink-0 bg-n-teal-3"
+            aria-hidden="true"
+          >
+            <span class="i-lucide-audio-lines size-5 text-n-teal-11" />
+          </span>
+          <div class="flex flex-col flex-1 min-w-0 gap-0.5">
+            <p class="m-0 text-sm font-semibold text-n-slate-12">
+              {{ t(`${NS}.${voz || 'VOZ_A_ESCOLHER'}`) }}
+            </p>
+            <I18nT
+              :keypath="`${NS}.${textoDaVoz}`"
+              tag="p"
+              scope="global"
+              class="m-0 text-sm text-n-slate-11"
+            >
+              <template #nome>{{ nome }}</template>
+              <template #canal>{{ canal }}</template>
+              <template v-if="podeMudar" #acao>
+                <!-- Mesmo link em linha da nota da gaveta Foto e nome: a área de toque de 44 px vem do ::after. -->
+                <button
+                  data-ir-mudar
+                  type="button"
+                  class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
+                  @click="emit('mudar')"
+                >
+                  {{ t(`${NS}.VOZ_ACAO`) }}
+                </button>
+              </template>
+            </I18nT>
+          </div>
+        </section>
+
+        <SotaqueDaVoz
+          v-if="sotaques"
+          ref="campoDoSotaque"
+          v-model:modo="modoDoSotaque"
+          v-model:escolhido="sotaqueEscolhido"
+          :nome="nome"
+          :sotaques="sotaques"
+          :masculina="ligacoes.voz === 'masculina'"
+          :falta="faltaSotaque"
+        />
+
+        <section
+          v-if="atender"
+          data-escreve-depois
+          class="flex flex-col gap-2"
+          :aria-labelledby="`${base}-depois`"
+        >
+          <h4
+            :id="`${base}-depois`"
+            class="m-0 text-base font-semibold text-n-slate-12"
+          >
+            {{ t(`${NS}.DEPOIS_TITULO`) }}
+          </h4>
+          <EscolhaMarcar
+            v-model="marcadosDepois"
+            :rotulo="t(`${NS}.DEPOIS_ROTULO`, { nome })"
+            :descricao="`${base}-depois-dica`"
+            :opcoes="opcoesDepois"
+          />
+          <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
+            {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
+          </p>
+        </section>
+      </div>
 
       <div class="flex flex-col gap-1 p-3 text-sm rounded-xl bg-n-blue-2">
         <p class="m-0 text-n-slate-12">{{ t(`${NS}.PASSAR`, { nome }) }}</p>
@@ -612,29 +772,6 @@ const CONTADOR =
           <span class="i-lucide-external-link size-4" aria-hidden="true" />
         </a>
       </div>
-
-      <section
-        v-if="atender"
-        data-escreve-depois
-        class="flex flex-col gap-2"
-        :aria-labelledby="`${base}-depois`"
-      >
-        <h4
-          :id="`${base}-depois`"
-          class="m-0 text-base font-semibold text-n-slate-12"
-        >
-          {{ t(`${NS}.DEPOIS_TITULO`) }}
-        </h4>
-        <EscolhaMarcar
-          v-model="marcadosDepois"
-          :rotulo="t(`${NS}.DEPOIS_ROTULO`, { nome })"
-          :descricao="`${base}-depois-dica`"
-          :opcoes="opcoesDepois"
-        />
-        <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
-        </p>
-      </section>
 
       <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
         <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
