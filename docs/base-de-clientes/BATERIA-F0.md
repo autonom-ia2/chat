@@ -49,7 +49,7 @@ os e-mails das planilhas mexicana e americana tinham domínio `.com.br`, e o dom
 ## Liberação: flag `customer_base`, piloto na conta 16
 
 > **Atualização 13/12/2026 (#3861):** o piloto acabou. A leitura nova virou o padrão: a migration
-> `20261213120000` liga a flag em todas as contas e nas novas, e a chave saiu do Super Admin. O texto
+> `20261213113907` liga a flag em todas as contas e nas novas, e a chave saiu do Super Admin. O texto
 > abaixo é o registro de como ela foi liberada.
 
 Tudo o que muda fica atrás da flag de conta `customer_base`, que vem **desligada** para todas as

@@ -23,7 +23,7 @@ RSpec.describe ContaNovaNasceComAsFlagsDeNovembro do
   end
 
   # Como está em produção antes da migration: a lista do features.yml gravada com as 27 desligadas. A customer_base
-  # era piloto (desligada no padrão) até a migration 20261213120000 (#3861), que este spec não roda.
+  # era piloto (desligada no padrão) até a migration 20261213113907 (#3861), que este spec não roda.
   before do
     config.value = Featurable::FEATURE_LIST.map do |feature|
       feature.merge('enabled' => features.exclude?(feature['name']) && feature['name'] != 'customer_base' && feature['enabled'])

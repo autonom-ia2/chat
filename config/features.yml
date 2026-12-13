@@ -333,7 +333,7 @@
 
 # Base de clientes (#1240). Liga a leitura nova da planilha na importação de contatos, em Públicos e em "Trazer minha
 # lista" (#1246): celular antigo sem o 9, célula com dois valores, planilha sem cabeçalho e a proporção de valores
-# válidos para o Jev. Virou o padrão no #3861 (decisão do Rodrigo, 13/12/2026): a migration 20261213120000 a liga em
+# válidos para o Jev. Virou o padrão no #3861 (decisão do Rodrigo, 13/12/2026): a migration 20261213113907 a liga em
 # todas as contas e nas novas, e ela sai do Super Admin. É `hidden`, não `deprecated`: o código ainda lê a flag, e só a
 # `hidden` é preservada quando alguém salva a conta no Super Admin (SuperAdmin::AccountFeaturesHelper.with_hidden_features);
 # a `deprecated` seria desligada nesse salvar. Vira `deprecated` no PR que apaga a leitura antiga

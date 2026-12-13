@@ -1,5 +1,5 @@
 require 'rails_helper'
-require Rails.root.join('db/migrate/20261213120000_ligar_customer_base_em_todas.rb')
+require Rails.root.join('db/migrate/20261213113907_ligar_customer_base_em_todas.rb')
 
 # #3861 — a leitura nova da planilha (customer_base) vira o padrão: contas novas nascem com ela e toda conta existente
 # sem ela ganha. O backup de cada conta ligada vai ao log (id e valor de feature_flags_ext_1 antes), e o down desliga
