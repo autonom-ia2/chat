@@ -9,7 +9,7 @@
 // de fora do horário dentro dele). Quem só vê lê o mesmo horário no cartão da tela nova, e a mensagem de fora do
 // horário no balão (#3790): a tela de sempre é um formulário (editor rico, seletores que vão para o body) e, travada,
 // ficava ilegível no celular.
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
@@ -64,6 +64,8 @@ onMounted(async () => {
 const salvo = ref(null);
 const erro = ref(null);
 const desfazendo = ref(false);
+// #3850: a frase de quando a pessoa volta do horário para a mensagem de fora do horário (ver voltarAFora).
+const voltaDeFora = ref(null);
 
 const gravar = campos =>
   store.dispatch('inboxes/updateInbox', {
@@ -79,6 +81,7 @@ const salvar = async (
   { onde, desfazer = null, texto, antes, tipo = 'chave', aoSalvar }
 ) => {
   salvo.value = null;
+  voltaDeFora.value = null;
   if (erro.value?.onde === onde) erro.value = { ...erro.value, tentando: true };
   let noModelo = Boolean(antes);
   try {
@@ -111,6 +114,10 @@ const desfazer = async () => {
   desfazendo.value = false;
 };
 const tentar = () => erro.value?.tentar();
+// O cartão do horário fechou (gravou, "Pronto" ou descartou): o erro de um pedido dele não vale mais.
+const largarErroDoHorario = () => {
+  if (['horario', 'dias'].includes(erro.value?.onde)) erro.value = null;
+};
 
 const daqui = onde => (salvo.value?.onde === onde ? salvo.value : null);
 const erroDaqui = onde => erro.value?.onde === onde;
@@ -183,8 +190,35 @@ const salvarFora = texto =>
   );
 // A mensagem de fora do horário só vale com o horário ligado: o caminho leva ao cartão do horário, com os dias e o
 // botão "Ligar com este horário" à vista, em vez de ligar um horário que a pessoa não viu.
+// #3850: depois de gravar o horário, volta à mensagem de fora do horário (era por ela que a pessoa veio) e acende a
+// linha por 2 s. Com o texto guardado, ela já volta valendo: o foco fica na linha, com "já está valendo" (um toque na
+// chave a desligaria). Sem texto, o foco vai à chave: ligar continua sendo um toque dela.
 const cartaoDoHorario = ref(null);
-const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
+const linhaDeFora = ref(null);
+const foraDestacada = ref(false);
+let apagarFora = null;
+const voltarAFora = async () => {
+  await nextTick();
+  const linha = linhaDeFora.value;
+  linha?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  voltaDeFora.value = foraLigada.value ? 'JA_VALE' : 'TOQUE_PARA_LIGAR';
+  const alvo = foraLigada.value ? linha : linha?.querySelector('[data-chave]');
+  alvo?.focus({ preventScroll: true });
+  foraDestacada.value = true;
+  clearTimeout(apagarFora);
+  apagarFora = setTimeout(() => {
+    foraDestacada.value = false;
+  }, 2000);
+};
+onUnmounted(() => clearTimeout(apagarFora));
+const fraseDaVolta = computed(() =>
+  voltaDeFora.value && horarioLigado.value && !erroDaqui('fora')
+    ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      t(`${NS}.FORA.${voltaDeFora.value}`)
+    : ''
+);
+const irAoHorario = () =>
+  cartaoDoHorario.value?.irAoCartao({ depois: voltarAFora });
 </script>
 
 <template>
@@ -204,6 +238,7 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
       :desfazendo="desfazendo"
       @desfazer="desfazer"
       @tentar="tentar"
+      @largar-erro="largarErroDoHorario"
     />
     <section
       v-else
@@ -266,53 +301,69 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
         </div>
 
         <div v-if="comoNovo" class="py-6" data-fora-do-horario>
-          <MensagemAutomatica
-            :titulo="t(`${NS}.FORA.TITULO`)"
-            icone="i-lucide-moon"
-            :descricao="t(`${NS}.FORA.QUANDO_VAI`)"
-            :ligada="foraLigada"
-            :texto="foraTexto || foraGuardado"
-            :padrao="foraPadrao"
-            :pode-mudar="podeMudar"
-            :chave-travada="!horarioLigado"
-            :rotulo-travada="t(`${NS}.FORA.TRAVADA`)"
-            :maximo="10000"
-            :salvar-texto="salvarFora"
-            @alternar="alternarFora"
+          <div
+            ref="linhaDeFora"
+            tabindex="-1"
+            class="p-3 -m-3 transition-shadow rounded-xl focus:outline-none"
+            :class="{ 'ring-2 ring-inset ring-n-blue-8': foraDestacada }"
+            data-linha-de-fora
           >
-            <template #aviso>
-              <ErroAoSalvar
-                v-if="erroDaqui('fora')"
-                :caixa="inbox"
-                :tipo="erro.tipo"
-                :tentando="erro.tentando"
-                @tentar="tentar"
-              />
-              <SalvoDesfazer
-                v-else-if="daqui('fora')"
-                :texto="t(`${NS}.SALVO.${salvo.texto}`)"
-                :desfazendo="desfazendo"
-                :pode-desfazer="Boolean(salvo.desfazer)"
-                @desfazer="desfazer"
-              />
-              <p
-                v-if="!horarioLigado && !erroDaqui('fora')"
-                class="flex flex-wrap items-center m-0 text-sm gap-x-2 text-n-slate-11"
-                data-precisa-do-horario
-              >
-                <span>{{ t(`${NS}.FORA.PRECISA_DO_HORARIO`) }}</span>
-                <button
-                  v-if="podeMudar"
-                  type="button"
-                  data-ligar-horario
-                  class="inline-flex items-center -mx-1 px-1 font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-                  @click="irAoHorario"
+            <MensagemAutomatica
+              :titulo="t(`${NS}.FORA.TITULO`)"
+              icone="i-lucide-moon"
+              :descricao="t(`${NS}.FORA.QUANDO_VAI`)"
+              :ligada="foraLigada"
+              :texto="foraTexto || foraGuardado"
+              :padrao="foraPadrao"
+              :pode-mudar="podeMudar"
+              :chave-travada="!horarioLigado"
+              :maximo="10000"
+              :salvar-texto="salvarFora"
+              @alternar="alternarFora"
+            >
+              <template #aviso>
+                <ErroAoSalvar
+                  v-if="erroDaqui('fora')"
+                  :caixa="inbox"
+                  :tipo="erro.tipo"
+                  :tentando="erro.tentando"
+                  @tentar="tentar"
+                />
+                <SalvoDesfazer
+                  v-else-if="daqui('fora')"
+                  :texto="t(`${NS}.SALVO.${salvo.texto}`)"
+                  :desfazendo="desfazendo"
+                  :pode-desfazer="Boolean(salvo.desfazer)"
+                  @desfazer="desfazer"
+                />
+                <p
+                  v-if="!horarioLigado && !erroDaqui('fora')"
+                  class="flex flex-wrap items-center m-0 text-sm gap-x-2 text-n-slate-11"
+                  data-precisa-do-horario
                 >
-                  {{ t(`${NS}.FORA.LIGAR_HORARIO`) }}
-                </button>
-              </p>
-            </template>
-          </MensagemAutomatica>
+                  <span>{{ t(`${NS}.FORA.PRECISA_DO_HORARIO`) }}</span>
+                  <button
+                    v-if="podeMudar"
+                    type="button"
+                    data-ligar-horario
+                    class="inline-flex items-center -mx-1 px-1 font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+                    @click="irAoHorario"
+                  >
+                    {{ t(`${NS}.FORA.LIGAR_HORARIO`) }}
+                  </button>
+                </p>
+                <p
+                  v-if="fraseDaVolta"
+                  class="m-0 text-sm font-medium text-n-blue-11"
+                  data-volta-de-fora
+                >
+                  {{ fraseDaVolta }}
+                </p>
+              </template>
+            </MensagemAutomatica>
+            <!-- Sempre na página: o leitor de tela anuncia quando o texto muda (fora do grid, sem abrir espaço). -->
+            <p class="sr-only" role="status">{{ fraseDaVolta }}</p>
+          </div>
         </div>
 
         <div class="pt-6" data-pesquisa-de-satisfacao>

@@ -123,8 +123,9 @@ const salvar = async () => {
       >
         {{ rotuloTravada }}
       </span>
+      <!-- #3850: travada e desligada, a chave não faria nada; a frase do aviso diz por quê e dá o caminho. -->
       <ChaveLigaDesliga
-        v-else
+        v-else-if="!(chaveTravada && !ligada)"
         :ligada="ligada"
         :rotulo="titulo"
         :descrita-por="idDaDescricao"

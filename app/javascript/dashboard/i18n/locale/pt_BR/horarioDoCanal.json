@@ -118,10 +118,18 @@
         "TITULO": "Horário da equipe",
         "FUSO": "Fuso da conta: {fuso}",
         "FUSO_SEM_NOME": "Fuso da conta",
+        "MUDAR": "Mudar o horário",
+        "PRONTO": "Pronto",
+        "DESCARTAR": "Descartar mudanças",
         "MUDAR_FUSO": "Mudar na conta",
+        "PERGUNTA": "Quando sua equipe atende?",
+        "TOCAR_SALVA": "Toque numa opção. Ela já fica salva, e dá para desfazer.",
+        "VOLTA_PARA_FORA": "Escolha o horário. Depois voltamos para a mensagem de fora do horário.",
+        "ERRO_ATALHO": "Não mudou para {atalho}. O horário de cima continua valendo. Pode ser a internet.",
+        "DESCARTOU": "Voltou ao horário salvo",
         "SALVAR": "Salvar horário",
         "COPIAR": "Usar o horário de {dia} nos outros dias abertos",
-        "FALTA_SALVAR": "Falta salvar o que você mudou.",
+        "VAI_FICAR": "Vai ficar: {resumo}. Falta salvar.",
         "NENHUM_DIA": "Marque ao menos um dia. Para atender a qualquer hora, escolha 24 horas acima.",
         "VALE_PARA": "Este horário vale para as pessoas da equipe e para a mensagem de fora do horário.",
         "DIA_MODELO": {
@@ -219,9 +227,10 @@
         "TITULO": "Fora do horário",
         "QUANDO_VAI": "Quando chega mensagem fora do horário acima.",
         "PADRAO": "Oi! Estamos fora do horário agora. Respondemos no próximo horário de atendimento.",
-        "PRECISA_DO_HORARIO": "Ninguém chega fora do horário. Para usar, escolha um horário.",
+        "PRECISA_DO_HORARIO": "Seu canal atende a qualquer hora, então esta mensagem não é usada.",
         "LIGAR_HORARIO": "Escolher um horário",
-        "TRAVADA": "Não vale com 24 horas"
+        "JA_VALE": "Pronto. A mensagem de fora do horário já está valendo.",
+        "TOQUE_PARA_LIGAR": "Agora é só tocar na chave para ligar a mensagem."
       },
       "PESQUISA": {
         "TITULO": "Pesquisa de satisfação",

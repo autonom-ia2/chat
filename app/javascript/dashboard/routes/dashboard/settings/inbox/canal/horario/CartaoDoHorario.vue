@@ -3,6 +3,11 @@
 // atalhos (Comercial, Todos os dias, 24 horas), que salvam na hora com "Salvo · Desfazer". O quarto, Personalizar, é
 // a porta de "Ajustar por dia": abre ali embaixo, recolhido até então, cada dia (DiaDoHorario, horas no ChoiceSelect)
 // e o botão de salvar. "24 horas" é o canal sem horário (working_hours_enabled desligado): os dias ficam guardados.
+// #3850: o cartão abre só com a resposta e um botão, "Mudar o horário". Os atalhos, os dias e o "Mudar na conta" do
+// fuso ficam atrás dele: a primeira tela da parte tem um controle aqui, não cinco. Escolher um atalho que grava fecha
+// o editor (a resposta nova aparece em cima, com "Salvo · Desfazer"); o horário personalizado abre já com os dias.
+// Fechar o editor é "Pronto" e, com dias mudados e não salvos, "Descartar mudanças" (com "Desfazer"): nada fica
+// pendente escondido, nem o erro de um pedido de que a pessoa desistiu.
 import {
   computed,
   nextTick,
@@ -51,12 +56,13 @@ const props = defineProps({
   desfazendo: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['desfazer', 'tentar']);
+const emit = defineEmits(['desfazer', 'tentar', 'largarErro']);
 
 const { t } = useI18n();
 const NS = 'HORARIO_DO_CANAL.PARTE.HORARIO';
 const idDoTitulo = useId();
 const idDosDias = useId();
+const idDoEditor = useId();
 
 const gravadosDias = computed(() => diasDaCaixa(props.caixa));
 const gravados = computed(() =>
@@ -99,9 +105,9 @@ const horasDoGrupo = ({ jeito, modelo }) =>
       });
 // Uma lista de grupos: no computador, numa linha com "·"; no celular, um grupo por linha (o "·" some da vista, não do
 // leitor de tela).
-const resumo = computed(() => {
-  if (!ligado.value) return [t(`${NS}.RESUMO.QUALQUER_HORA`)];
-  const grupos = gruposDoHorario(gravadosDias.value);
+const resumoDe = (lista, comHorario) => {
+  if (!comHorario) return [t(`${NS}.RESUMO.QUALQUER_HORA`)];
+  const grupos = gruposDoHorario(lista);
   if (grupos.length === 1) {
     const [unico] = grupos;
     if (unico.jeito === 'fechado') return [t(`${NS}.RESUMO.NENHUM`)];
@@ -120,7 +126,12 @@ const resumo = computed(() => {
       ? t(`${NS}.RESUMO.FECHADO`, { dias: nome })
       : t(`${NS}.RESUMO.FECHADOS`, { dias: nome });
   });
-});
+};
+const resumo = computed(() => resumoDe(gravadosDias.value, ligado.value));
+// O que os dias da tela, ainda não salvos, vão gravar: "Vai ficar: … Falta salvar."
+const vaiFicar = computed(() =>
+  resumoDe(dias.value, true).join(t(`${NS}.SEPARADOR`))
+);
 
 // Os atalhos: o marcado é o que descreve o horário gravado. A dica diz o que o toque grava, com as horas
 // ("Seg a Sex, 9h às 18h"): as do primeiro dia aberto, como em diasDoAtalho.
@@ -161,6 +172,44 @@ const naoSalvo = computed(() => props.podeMudar && mudou.value);
 
 // "Ajustar por dia": recolhido; abre e fecha pelo Personalizar.
 const aberto = ref(false);
+// #3850: o editor (atalhos, dias e o link do fuso), atrás de "Mudar o horário".
+const editando = ref(false);
+const botaoMudar = ref(null);
+const abrirEditor = () => {
+  editando.value = true;
+  // O horário de agora é personalizado: os dias dele já vêm abertos, que é onde ele se muda.
+  if (atual.value === ATALHO.PERSONALIZAR) aberto.value = true;
+};
+// Gravou, "Pronto" ou "Descartar mudanças": o editor fecha, os dias voltam ao que está gravado (o que não foi salvo
+// não fica escondido atrás do botão) e o foco volta ao botão (o atalho tocado some com o editor). O erro de um pedido
+// de que a pessoa desistiu sai junto: o "Tentar de novo" dele gravaria o que ela acabou de largar.
+const atalhoQueFalhou = ref(null);
+const descartados = ref(null);
+// O cartão aceso por 2 s quando a mensagem de fora do horário leva até ele (irAoCartao).
+const destacado = ref(false);
+let apagarDestaque = null;
+// "Escolher um horário" da mensagem de fora do horário: depois de gravar, volta para ela (e o editor avisa isso).
+const depoisDeGravar = ref(null);
+const fecharEditor = async () => {
+  editando.value = false;
+  aberto.value = false;
+  dias.value = diasDaCaixa(props.caixa);
+  atalhoQueFalhou.value = null;
+  emit('largarErro');
+  await nextTick();
+  botaoMudar.value?.focus();
+};
+const fecharDepoisDeGravar = async () => {
+  await fecharEditor();
+  const depois = depoisDeGravar.value;
+  depoisDeGravar.value = null;
+  // Volta para a mensagem: o destaque do cartão apaga, para um anel só chamar o olhar.
+  if (depois) {
+    clearTimeout(apagarDestaque);
+    destacado.value = false;
+  }
+  depois?.();
+};
 const blocoDosDias = ref(null);
 const abrirDias = async () => {
   aberto.value = true;
@@ -176,9 +225,51 @@ const alternarDias = () => {
   else abrirDias();
 };
 
+const alternarEditor = () => {
+  if (!editando.value) {
+    descartados.value = null;
+    abrirEditor();
+    return;
+  }
+  depoisDeGravar.value = null;
+  if (naoSalvo.value) descartados.value = dias.value;
+  fecharEditor();
+};
+// O botão de abrir e fechar o editor: "Mudar o horário", "Pronto" ou, com dias não salvos, "Descartar mudanças".
+const rotuloDoBotao = computed(() => {
+  if (!editando.value) return t(`${NS}.MUDAR`);
+  return naoSalvo.value ? t(`${NS}.DESCARTAR`) : t(`${NS}.PRONTO`);
+});
+const iconeDoBotao = computed(() => {
+  if (!editando.value) return 'i-lucide-pencil';
+  return naoSalvo.value ? 'i-lucide-undo-2' : 'i-lucide-check';
+});
+const classeDoBotao = computed(() =>
+  editando.value && naoSalvo.value
+    ? 'bg-n-solid-1 text-n-slate-12 ring-n-slate-7 hover:bg-n-alpha-2'
+    : 'bg-n-solid-1 text-n-blue-11 ring-n-blue-7 hover:bg-n-blue-2'
+);
+// "Desfazer" do descarte: o editor reabre com os dias que a pessoa tinha montado.
+const voltarDescartados = async () => {
+  const lista = descartados.value;
+  descartados.value = null;
+  editando.value = true;
+  await nextTick();
+  dias.value = lista;
+  abrirDias();
+};
+
 // Comercial e Todos os dias trocam os dias da grade: com dias mudados e não salvos, pergunta antes ("24 horas" não
 // mexe nos dias, então não pergunta).
 const confirmarAtalho = ref(null);
+// Três grupos ou mais não cabem numa linha boa: um por linha também no computador.
+const umPorLinha = computed(() => resumo.value.length > 2);
+const classeDoPonto = computed(() =>
+  umPorLinha.value ? 'sr-only' : 'max-md:sr-only'
+);
+const classeDoGrupo = computed(() =>
+  umPorLinha.value ? 'block' : 'block md:inline'
+);
 const atalhoPendente = ref(null);
 const nomeDoPendente = computed(
   () => atalhos.value.find(a => a.valor === atalhoPendente.value)?.rotulo || ''
@@ -194,8 +285,10 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
     return;
   }
   salvandoAtalho.value = atalho;
+  atalhoQueFalhou.value = null;
+  let gravou;
   if (atalho === ATALHO.H24) {
-    await props.salvar(
+    gravou = await props.salvar(
       { working_hours_enabled: false },
       {
         onde: 'horario',
@@ -205,7 +298,7 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
     );
   } else {
     const novos = diasDoAtalho(gravadosDias.value, atalho);
-    await props.salvar(
+    gravou = await props.salvar(
       {
         working_hours_enabled: true,
         working_hours: paraWorkingHours(novos),
@@ -226,6 +319,8 @@ const escolher = async (atalho, { confirmado = false } = {}) => {
     );
   }
   salvandoAtalho.value = null;
+  if (gravou) fecharDepoisDeGravar();
+  else atalhoQueFalhou.value = atalho;
 };
 
 // Na tela, a semana começa na segunda, como a pessoa pensa o horário (esboço 03); o servidor guarda do domingo.
@@ -254,7 +349,7 @@ const mudarDia = (indice, dia) => {
 const salvarDias = async () => {
   if (temErro.value || nenhumDia.value || ocupado.value) return;
   salvandoDias.value = true;
-  await props.salvar(
+  const gravou = await props.salvar(
     {
       working_hours_enabled: true,
       working_hours: paraWorkingHours(dias.value),
@@ -270,6 +365,7 @@ const salvarDias = async () => {
     }
   );
   salvandoDias.value = false;
+  if (gravou) fecharDepoisDeGravar();
 };
 
 const fraseDoAgente = computed(() =>
@@ -301,9 +397,10 @@ const barraPresa = computed(
 // "Escolher um horário" (da mensagem de fora do horário): leva a pessoa ao cartão, com os atalhos à vista, e acende o
 // cartão por 2 s para ela saber onde olhar.
 const secao = ref(null);
-const destacado = ref(false);
-let apagarDestaque = null;
-const irAoCartao = () => {
+const irAoCartao = ({ depois } = {}) => {
+  depoisDeGravar.value = depois || null;
+  descartados.value = null;
+  abrirEditor();
   secao.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   secao.value?.querySelector('h3')?.focus({ preventScroll: true });
   destacado.value = true;
@@ -333,6 +430,7 @@ const responder = sair => {
 // "Ficar e salvar" cumpre o que diz: fica na tela, abre os dias e salva.
 const ficarESalvar = () => {
   responder(false);
+  editando.value = true;
   aberto.value = true;
   salvarDias();
 };
@@ -359,6 +457,39 @@ const meuSalvo = computed(() =>
 const meuErro = computed(() =>
   ['horario', 'dias'].includes(props.erro?.onde) ? props.erro : null
 );
+// Gravou no "Tentar de novo" do erro: fecha o editor como no caminho de primeira. Qualquer salvo novo tira o
+// "Desfazer" do descarte.
+watch(meuSalvo, salvo => {
+  if (salvo) descartados.value = null;
+  if (salvo && editando.value && !ocupado.value) fecharDepoisDeGravar();
+});
+const textoDoErro = computed(() => {
+  const atalho = atalhos.value.find(a => a.valor === atalhoQueFalhou.value);
+  return atalho ? t(`${NS}.ERRO_ATALHO`, { atalho: atalho.rotulo }) : '';
+});
+
+// O fuso só aparece quando ele muda a leitura das horas: a hora do canal é outra que a deste aparelho (pelo
+// deslocamento, não pelo nome: Recife e São Paulo dão a mesma hora). O rótulo é o de Configurações da conta (#954,
+// #1456), e o "Mudar na conta" vem com ele.
+const deslocamento = fuso => {
+  try {
+    return new Intl.DateTimeFormat('en', {
+      timeZone: fuso,
+      timeZoneName: 'shortOffset',
+    })
+      .formatToParts(new Date())
+      .find(parte => parte.type === 'timeZoneName')?.value;
+  } catch {
+    return null;
+  }
+};
+const mostrarFuso = computed(() => {
+  const doCanal = deslocamento(props.caixa?.timezone);
+  return (
+    Boolean(doCanal) &&
+    doCanal !== deslocamento(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  );
+});
 </script>
 
 <template>
@@ -373,67 +504,101 @@ const meuErro = computed(() =>
     :aria-labelledby="idDoTitulo"
     data-cartao-do-horario
   >
-    <header class="flex items-start gap-4">
-      <span
-        class="items-center justify-center hidden rounded-xl size-12 shrink-0 bg-n-blue-3 text-n-blue-11 md:flex"
-        aria-hidden="true"
+    <header class="flex flex-col gap-4 md:flex-row md:items-start">
+      <div class="flex items-start flex-1 min-w-0 gap-4">
+        <span
+          class="items-center justify-center hidden rounded-xl size-12 shrink-0 bg-n-blue-3 text-n-blue-11 md:flex"
+          aria-hidden="true"
+        >
+          <span class="i-lucide-clock size-6" />
+        </span>
+        <div class="flex flex-col min-w-0 gap-1">
+          <h3
+            :id="idDoTitulo"
+            tabindex="-1"
+            class="m-0 text-sm font-semibold text-n-slate-11 focus:outline-none"
+          >
+            {{ $t(`${NS}.TITULO`) }}
+          </h3>
+          <p
+            class="m-0 text-xl font-semibold leading-snug md:text-2xl text-n-slate-12 md:text-balance"
+            aria-live="polite"
+            data-resumo-do-horario
+          >
+            <template v-for="(grupo, i) in resumo" :key="i">
+              <span v-if="i" :class="classeDoPonto">{{
+                $t(`${NS}.SEPARADOR`)
+              }}</span>
+              <span :class="classeDoGrupo">{{ grupo }}</span>
+            </template>
+          </p>
+          <p
+            v-if="mostrarFuso"
+            class="flex flex-wrap items-center m-0 text-sm gap-x-1.5 text-n-slate-11"
+            data-fuso
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <span
+                class="i-lucide-globe size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              {{
+                fusoDoCanal
+                  ? $t(`${NS}.FUSO_DO_CANAL`, { fuso })
+                  : fuso
+                    ? $t(`${NS}.FUSO`, { fuso })
+                    : $t(`${NS}.FUSO_SEM_NOME`)
+              }}
+            </span>
+            <template v-if="podeMudarFuso && editando">
+              <span class="max-md:hidden" aria-hidden="true">{{
+                $t(`${NS}.SEPARADOR`)
+              }}</span>
+              <router-link
+                data-mudar-fuso
+                :to="{ name: 'general_settings_index' }"
+                class="inline-flex items-center py-3 -my-3 font-semibold underline rounded-md underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              >
+                {{ $t(`${NS}.MUDAR_FUSO`) }}
+              </router-link>
+            </template>
+          </p>
+        </div>
+      </div>
+      <!-- #3850: um botão só na primeira tela; o resto do horário está atrás dele. -->
+      <div
+        v-if="podeMudar"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 md:shrink-0"
       >
-        <span class="i-lucide-clock size-6" />
-      </span>
-      <div class="flex flex-col min-w-0 gap-1">
-        <h3
-          :id="idDoTitulo"
-          tabindex="-1"
-          class="m-0 text-sm font-semibold text-n-slate-11 focus:outline-none"
+        <!-- No celular, com o editor aberto, fechar fica no fim dele (depois de escolher), não antes da pergunta. -->
+        <button
+          ref="botaoMudar"
+          type="button"
+          data-mudar-horario
+          :aria-expanded="editando"
+          :aria-controls="idDoEditor"
+          class="inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold transition min-h-11 rounded-xl ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          :class="[classeDoBotao, { 'max-md:hidden': editando }]"
+          :data-descartar="(editando && naoSalvo) || undefined"
+          @click="alternarEditor"
         >
-          {{ $t(`${NS}.TITULO`) }}
-        </h3>
-        <p
-          class="m-0 text-xl font-semibold leading-snug md:text-2xl text-n-slate-12"
-          aria-live="polite"
-          data-resumo-do-horario
-        >
-          <template v-for="(grupo, i) in resumo" :key="i">
-            <span v-if="i" class="max-md:sr-only">{{
-              $t(`${NS}.SEPARADOR`)
-            }}</span>
-            <span class="block md:inline">{{ grupo }}</span>
-          </template>
-        </p>
-        <p
-          class="flex flex-wrap items-center m-0 text-sm gap-x-1.5 text-n-slate-11"
-          data-fuso
-        >
-          <span class="inline-flex items-center gap-1.5">
-            <span class="i-lucide-globe size-3.5 shrink-0" aria-hidden="true" />
-            {{
-              fusoDoCanal
-                ? $t(`${NS}.FUSO_DO_CANAL`, { fuso })
-                : fuso
-                  ? $t(`${NS}.FUSO`, { fuso })
-                  : $t(`${NS}.FUSO_SEM_NOME`)
-            }}
-          </span>
-          <template v-if="podeMudarFuso">
-            <span class="max-md:hidden" aria-hidden="true">{{
-              $t(`${NS}.SEPARADOR`)
-            }}</span>
-            <router-link
-              data-mudar-fuso
-              :to="{ name: 'general_settings_index' }"
-              class="inline-flex items-center py-3 -my-3 font-semibold underline rounded-md underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            >
-              {{ $t(`${NS}.MUDAR_FUSO`) }}
-            </router-link>
-          </template>
-        </p>
+          <span class="size-4" :class="iconeDoBotao" aria-hidden="true" />
+          {{ rotuloDoBotao }}
+        </button>
       </div>
     </header>
 
+    <SalvoDesfazer
+      v-if="descartados"
+      :texto="$t(`${NS}.DESCARTOU`)"
+      data-descartou
+      @desfazer="voltarDescartados"
+    />
     <ErroAoSalvar
-      v-if="meuErro?.onde === 'horario'"
+      v-else-if="meuErro?.onde === 'horario'"
       :caixa="caixa"
       tipo="chave"
+      :texto="textoDoErro"
       :tentando="meuErro.tentando"
       @tentar="emit('tentar')"
     />
@@ -445,172 +610,211 @@ const meuErro = computed(() =>
       @desfazer="emit('desfazer')"
     />
 
-    <!-- Quem só vê lê o resumo acima: os atalhos são escolhas, e travados só ocupariam a vez da resposta (#3790). -->
+    <!-- #3850: o editor, atrás de "Mudar o horário". v-show, para o que a pessoa mexeu nos dias continuar ali. -->
     <div
-      v-if="podeMudar"
-      role="group"
-      :aria-label="$t(`${NS}.ATALHO.ROTULO`)"
-      class="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      data-atalhos
+      v-show="editando"
+      :id="idDoEditor"
+      class="flex flex-col gap-6"
+      data-editor-do-horario
     >
-      <button
-        v-for="atalho in atalhos"
-        :key="atalho.valor"
-        type="button"
-        :data-atalho="atalho.valor"
-        :aria-pressed="atual === atalho.valor"
-        :aria-busy="salvandoAtalho === atalho.valor"
-        :disabled="!podeMudar || ocupado"
-        class="relative flex flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors rounded-xl min-h-16 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-default"
-        :class="
-          atual === atalho.valor
-            ? 'ring-2 ring-n-blue-8 bg-n-blue-2 dark:bg-n-blue-3'
-            : 'ring-1 ring-n-weak dark:ring-n-slate-6 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
-        "
-        @click="escolher(atalho.valor)"
-      >
-        <span
-          class="flex items-center gap-1.5 text-sm font-semibold"
-          :class="atual === atalho.valor ? 'text-n-blue-11' : 'text-n-slate-12'"
-        >
-          {{ atalho.rotulo }}
-          <span
-            v-if="salvandoAtalho === atalho.valor"
-            class="i-lucide-loader-circle size-4 animate-spin"
-            aria-hidden="true"
-          />
-          <span
-            v-else-if="atual === atalho.valor"
-            class="i-lucide-check size-4"
-            aria-hidden="true"
-          />
-        </span>
-        <span class="text-xs text-n-slate-11">
-          {{ atalho.dica }}
-          <span v-if="atalho.horas" class="block">{{ atalho.horas }}</span>
-        </span>
-      </button>
-      <!-- Personalizar: não grava nada, abre os dias ("Ajustar por dia"). Marcado quando o horário gravado é outro. -->
-      <button
-        type="button"
-        :data-atalho="ATALHO.PERSONALIZAR"
-        data-ajustar-por-dia
-        :aria-expanded="aberto"
-        :aria-controls="idDosDias"
-        :disabled="!podeMudar && !aberto && atual !== ATALHO.PERSONALIZAR"
-        class="relative flex flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors rounded-xl min-h-16 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-default"
-        :class="
-          atual === ATALHO.PERSONALIZAR
-            ? 'ring-2 ring-n-blue-8 bg-n-blue-2 dark:bg-n-blue-3'
-            : aberto
-              ? 'ring-1 ring-n-slate-8 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
-              : 'ring-1 ring-n-weak dark:ring-n-slate-6 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
-        "
-        @click="alternarDias"
-      >
-        <span
-          class="flex items-center w-full gap-1.5 text-sm font-semibold"
-          :class="
-            atual === ATALHO.PERSONALIZAR ? 'text-n-blue-11' : 'text-n-slate-12'
-          "
-        >
-          {{ $t(`${NS}.ATALHO.PERSONALIZAR`) }}
-          <template v-if="atual === ATALHO.PERSONALIZAR">
-            <span class="i-lucide-check size-4" aria-hidden="true" />
-            <span class="sr-only">{{ $t(`${NS}.ATALHO.ATUAL`) }}</span>
-          </template>
-          <span
-            class="ms-auto transition-transform i-lucide-chevron-down size-4"
-            :class="aberto ? 'rotate-180' : ''"
-            aria-hidden="true"
-          />
-        </span>
-        <span class="text-xs text-n-slate-11">
-          {{ $t(`${NS}.AJUSTAR`) }}
-          <span
-            v-if="!aberto && naoSalvo"
-            class="text-n-amber-11"
-            data-falta-salvar-fechado
-          >
-            {{ $t(`${NS}.FALTA_SALVAR_CURTO`) }}
-          </span>
-        </span>
-      </button>
-    </div>
-
-    <div v-show="aberto" class="flex flex-col gap-4">
+      <div v-if="podeMudar" class="flex flex-col gap-0.5 -mb-2">
+        <p class="m-0 text-base font-semibold text-n-slate-12">
+          {{ $t(`${NS}.PERGUNTA`) }}
+        </p>
+        <p class="m-0 text-sm text-n-slate-11" data-dica-do-editor>
+          {{
+            depoisDeGravar
+              ? $t(`${NS}.VOLTA_PARA_FORA`)
+              : $t(`${NS}.TOCAR_SALVA`)
+          }}
+        </p>
+      </div>
+      <!-- Quem só vê lê o resumo acima: os atalhos são escolhas, e travados só ocupariam a vez da resposta (#3790). -->
       <div
-        :id="idDosDias"
-        ref="blocoDosDias"
-        class="flex flex-col gap-4"
-        data-bloco-dos-dias
+        v-if="podeMudar"
+        role="group"
+        :aria-label="$t(`${NS}.ATALHO.ROTULO`)"
+        class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        data-atalhos
       >
-        <p v-if="!ligado" class="m-0 text-sm text-n-slate-11" data-se-ligar>
-          {{ $t(`${NS}.SE_LIGAR`) }}
-        </p>
-        <div
-          class="flex flex-col divide-y divide-n-weak rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-          data-dias
-        >
-          <DiaDoHorario
-            v-for="{ dia, indice } in diasNaTela"
-            :key="dia.dia"
-            :model-value="dia"
-            :mostrar-total="false"
-            :desabilitado="!podeMudar || Boolean(salvandoAtalho)"
-            @update:model-value="mudarDia(indice, $event)"
-          />
-        </div>
-        <p
-          v-if="nenhumDia"
-          class="m-0 text-sm text-n-amber-11"
-          role="status"
-          data-nenhum-dia
-        >
-          {{ $t(`${NS}.NENHUM_DIA`) }}
-        </p>
-        <div
-          v-if="podeMudar"
-          class="flex flex-wrap items-center gap-x-4 gap-y-2"
+        <button
+          v-for="atalho in atalhos"
+          :key="atalho.valor"
+          type="button"
+          :data-atalho="atalho.valor"
+          :aria-pressed="atual === atalho.valor"
+          :aria-busy="salvandoAtalho === atalho.valor"
+          :disabled="!podeMudar || ocupado"
+          class="relative flex flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors rounded-xl min-h-16 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-default"
           :class="
-            barraPresa
-              ? 'max-md:sticky max-md:-bottom-8 max-md:z-30 max-md:-mx-6 max-md:px-6 max-md:py-3 max-md:border-t max-md:border-n-weak max-md:bg-n-solid-1'
-              : ''
+            atual === atalho.valor
+              ? 'ring-2 ring-n-blue-8 bg-n-blue-2 dark:bg-n-blue-3'
+              : 'ring-1 ring-n-weak dark:ring-n-slate-6 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
           "
-          data-barra-de-salvar
+          @click="escolher(atalho.valor)"
         >
-          <NextButton
-            data-salvar-dias
-            :label="ligado ? $t(`${NS}.SALVAR`) : $t(`${NS}.LIGAR_COM_ESTE`)"
-            :is-loading="salvandoDias"
-            :disabled="
-              temErro ||
-              nenhumDia ||
-              (ligado && !mudou) ||
-              Boolean(salvandoAtalho)
-            "
-            class="min-h-11"
-            @click="salvarDias"
-          />
-          <button
-            v-if="podeCopiar"
-            type="button"
-            data-copiar
-            :class="barraPresa ? 'max-md:hidden' : ''"
-            class="inline-flex items-center px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="dias = copiarHorario(dias)"
-          >
-            {{ $t(`${NS}.COPIAR`, { dia: nomeDoModelo }) }}
-          </button>
           <span
-            v-if="barraPresa && !temErro && !nenhumDia"
-            class="text-sm text-n-slate-11"
-            data-falta-salvar
+            class="flex items-center gap-1.5 text-sm font-semibold"
+            :class="
+              atual === atalho.valor ? 'text-n-blue-11' : 'text-n-slate-12'
+            "
           >
-            {{ ligado ? $t(`${NS}.FALTA_SALVAR`) : $t(`${NS}.FALTA_LIGAR`) }}
+            {{ atalho.rotulo }}
+            <span
+              v-if="salvandoAtalho === atalho.valor"
+              class="i-lucide-loader-circle size-4 animate-spin"
+              aria-hidden="true"
+            />
+            <span
+              v-else-if="atual === atalho.valor"
+              class="i-lucide-check size-4"
+              aria-hidden="true"
+            />
           </span>
+          <span class="text-sm text-n-slate-11">
+            {{ atalho.dica }}
+            <span v-if="atalho.horas" class="block">{{ atalho.horas }}</span>
+          </span>
+        </button>
+        <!-- Personalizar: não grava nada, abre os dias ("Ajustar por dia"). Marcado quando o horário gravado é outro. -->
+        <button
+          type="button"
+          :data-atalho="ATALHO.PERSONALIZAR"
+          data-ajustar-por-dia
+          :aria-expanded="aberto"
+          :aria-controls="idDosDias"
+          :disabled="!podeMudar && !aberto && atual !== ATALHO.PERSONALIZAR"
+          class="relative flex flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors rounded-xl min-h-16 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-default"
+          :class="
+            atual === ATALHO.PERSONALIZAR
+              ? 'ring-2 ring-n-blue-8 bg-n-blue-2 dark:bg-n-blue-3'
+              : aberto
+                ? 'ring-1 ring-n-slate-8 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
+                : 'ring-1 ring-n-weak dark:ring-n-slate-6 enabled:hover:bg-n-slate-2 dark:enabled:hover:bg-n-alpha-2'
+          "
+          @click="alternarDias"
+        >
+          <span
+            class="flex items-center w-full gap-1.5 text-sm font-semibold"
+            :class="
+              atual === ATALHO.PERSONALIZAR
+                ? 'text-n-blue-11'
+                : 'text-n-slate-12'
+            "
+          >
+            {{ $t(`${NS}.ATALHO.PERSONALIZAR`) }}
+            <template v-if="atual === ATALHO.PERSONALIZAR">
+              <span class="i-lucide-check size-4" aria-hidden="true" />
+              <span class="sr-only">{{ $t(`${NS}.ATALHO.ATUAL`) }}</span>
+            </template>
+            <span
+              class="ms-auto transition-transform i-lucide-chevron-down size-4"
+              :class="aberto ? 'rotate-180' : ''"
+              aria-hidden="true"
+            />
+          </span>
+          <span class="text-sm text-n-slate-11">
+            {{ $t(`${NS}.AJUSTAR`) }}
+            <span
+              v-if="!aberto && naoSalvo"
+              class="text-n-amber-11"
+              data-falta-salvar-fechado
+            >
+              {{ $t(`${NS}.FALTA_SALVAR_CURTO`) }}
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <div v-show="aberto" class="flex flex-col gap-4">
+        <div
+          :id="idDosDias"
+          ref="blocoDosDias"
+          class="flex flex-col gap-4"
+          data-bloco-dos-dias
+        >
+          <p v-if="!ligado" class="m-0 text-sm text-n-slate-11" data-se-ligar>
+            {{ $t(`${NS}.SE_LIGAR`) }}
+          </p>
+          <div
+            class="flex flex-col divide-y divide-n-weak rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 md:max-w-2xl"
+            data-dias
+          >
+            <DiaDoHorario
+              v-for="{ dia, indice } in diasNaTela"
+              :key="dia.dia"
+              :model-value="dia"
+              :mostrar-total="false"
+              :desabilitado="!podeMudar || Boolean(salvandoAtalho)"
+              @update:model-value="mudarDia(indice, $event)"
+            />
+          </div>
+          <p
+            v-if="nenhumDia"
+            class="m-0 text-sm text-n-amber-11"
+            role="status"
+            data-nenhum-dia
+          >
+            {{ $t(`${NS}.NENHUM_DIA`) }}
+          </p>
+          <div
+            v-if="podeMudar"
+            class="flex flex-wrap items-center gap-x-4 gap-y-2"
+            :class="
+              barraPresa
+                ? 'max-md:sticky max-md:-bottom-8 max-md:z-30 max-md:-mx-6 max-md:px-6 max-md:py-3 max-md:border-t max-md:border-n-weak max-md:bg-n-solid-1'
+                : ''
+            "
+            data-barra-de-salvar
+          >
+            <NextButton
+              data-salvar-dias
+              :label="ligado ? $t(`${NS}.SALVAR`) : $t(`${NS}.LIGAR_COM_ESTE`)"
+              :is-loading="salvandoDias"
+              :disabled="
+                temErro ||
+                nenhumDia ||
+                (ligado && !mudou) ||
+                Boolean(salvandoAtalho)
+              "
+              class="min-h-11"
+              @click="salvarDias"
+            />
+            <button
+              v-if="podeCopiar"
+              type="button"
+              data-copiar
+              :class="barraPresa ? 'max-md:hidden' : ''"
+              class="inline-flex items-center px-1 text-sm font-semibold underline rounded-md min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              @click="dias = copiarHorario(dias)"
+            >
+              {{ $t(`${NS}.COPIAR`, { dia: nomeDoModelo }) }}
+            </button>
+            <span
+              v-if="barraPresa && !temErro && !nenhumDia"
+              class="text-sm text-n-slate-11"
+              data-falta-salvar
+            >
+              {{
+                ligado
+                  ? $t(`${NS}.VAI_FICAR`, { resumo: vaiFicar })
+                  : $t(`${NS}.FALTA_LIGAR`)
+              }}
+            </span>
+          </div>
         </div>
       </div>
+      <button
+        v-if="podeMudar"
+        type="button"
+        data-fechar-editor
+        class="inline-flex items-center justify-center w-full gap-2 px-5 text-sm font-semibold transition md:hidden min-h-11 rounded-xl ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        :class="classeDoBotao"
+        @click="alternarEditor"
+      >
+        <span class="size-4" :class="iconeDoBotao" aria-hidden="true" />
+        {{ rotuloDoBotao }}
+      </button>
     </div>
 
     <!-- Fora do bloco que recolhe: fechar os dias não esconde o erro (nem o "Tentar de novo") do salvar. -->
