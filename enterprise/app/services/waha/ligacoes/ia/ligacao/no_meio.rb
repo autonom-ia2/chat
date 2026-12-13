@@ -54,7 +54,10 @@ module Waha::Ligacoes::Ia::Ligacao::NoMeio
     [chave, escreve]
   end
 
+  # A falha aqui não muda o resultado da ferramenta, que já voltou: a entrada que sobra só vale se a ponte morrer depois.
   def terminou(chave)
     Call.where(id: @call.id).update_all(["meta = meta #- ARRAY['#{EM_ANDAMENTO}', ?]", chave]) # rubocop:disable Rails/SkipsModelValidations
+  rescue StandardError => e
+    Rails.logger.warn("[voz] ferramenta não saiu do registro do andamento call=#{@call.id} #{e.class}")
   end
 end

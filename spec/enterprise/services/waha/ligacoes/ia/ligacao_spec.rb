@@ -90,6 +90,18 @@ describe Waha::Ligacoes::Ia::Ligacao do
       expect(em_andamento.call).to eq('g1' => { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'escreve' => true })
     end
 
+    it 'o banco que falha ao tirar a ferramenta do registro não muda o resultado dela (a emissão que entrou não vira falha)' do
+      allow(ferramentas).to receive(:executar).and_return(['emitida', nil])
+      ligacao
+      relacao = instance_double(ActiveRecord::Relation)
+      updates = 0
+      allow(Call).to receive(:where).and_return(relacao)
+      allow(relacao).to receive(:update_all) { (updates += 1) == 2 ? raise(ActiveRecord::LockWaitTimeout) : 1 }
+
+      expect(ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1')).to eq(['emitida', nil])
+      expect(updates).to eq(2)
+    end
+
     it 'a de encerrar não entra no registro' do
       allow(ferramentas).to receive(:executar).and_return(['ok', :encerrar])
 
