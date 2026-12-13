@@ -1,8 +1,8 @@
 module Concerns::WhatsappCallingActions
-  # O resultado fica guardado no canal (#3761, Whatsapp::Ligacoes::PedidoDaMeta), e a resposta continua a de antes.
   def enable_whatsapp_calling
     return unless ensure_whatsapp_calling_supported
 
+    # O resultado fica guardado no canal (#3761, Whatsapp::Ligacoes::PedidoDaMeta), e a resposta continua a de antes.
     erro = Whatsapp::Ligacoes::PedidoDaMeta.new(@inbox.channel).pedir
     return head :ok unless erro
     raise erro if erro.is_a?(ActiveRecord::RecordInvalid)
