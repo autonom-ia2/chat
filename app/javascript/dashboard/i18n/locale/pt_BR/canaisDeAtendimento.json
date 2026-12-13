@@ -1005,8 +1005,12 @@
     "CANAL": {
       "MENU": {
         "ROTULO": "Partes do canal",
-        "PONTO_VERMELHO": "precisa de você",
-        "PONTO_AMBAR": "nossa equipe está consertando"
+        "TROCAR": "Menu",
+        "OUTRA_VERMELHO": "outra parte precisa de você",
+        "OUTRA_AMBAR": "outra parte tem um aviso para ver",
+        "MOTIVO_VERMELHO": "Precisa de você",
+        "MOTIVO_VERMELHO_SO_VER": "Tem um problema",
+        "MOTIVO_AMBAR": "Tem um aviso para ver"
       },
       "QUEM_ATENDE": {
         "SALVANDO": "Salvando…",
@@ -1617,7 +1621,8 @@
           "TROCAR": "Trocar de celular ou de número",
           "BOTAO": "Apagar canal"
         }
-      }
+      },
+      "VOLTAR": "Voltar para Canais de atendimento"
     },
     "AJUDA_DO_CANAL": {
       "ASSUNTO": "Ajuda com os canais da conta {conta}",
