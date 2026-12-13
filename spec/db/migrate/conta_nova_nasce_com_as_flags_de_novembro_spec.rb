@@ -22,10 +22,11 @@ RSpec.describe ContaNovaNasceComAsFlagsDeNovembro do
     ActiveRecord::Migration.verbose = verbose
   end
 
-  # Como está em produção antes da migration: a lista do features.yml gravada com as 27 desligadas.
+  # Como está em produção antes da migration: a lista do features.yml gravada com as 27 desligadas. A customer_base
+  # era piloto (desligada no padrão) até a migration 20261213120000 (#3861), que este spec não roda.
   before do
     config.value = Featurable::FEATURE_LIST.map do |feature|
-      feature.merge('enabled' => features.exclude?(feature['name']) && feature['enabled'])
+      feature.merge('enabled' => features.exclude?(feature['name']) && feature['name'] != 'customer_base' && feature['enabled'])
     end
     config.save!
     GlobalConfig.clear_cache
@@ -58,7 +59,6 @@ RSpec.describe ContaNovaNasceComAsFlagsDeNovembro do
     expect(yml.pluck('enabled')).to all(be(true))
     expect(yml.pluck('column')).to all(be_in(%w[feature_flags_ext_1 feature_flags_ext_2]))
     expect(features & fora).to be_empty
-    expect(Featurable::FEATURE_LIST.find { |f| f['name'] == 'customer_base' }['enabled']).to be(false)
   end
 
   it 'liga as 27 e preserva os outros padrões e campos', :aggregate_failures do
