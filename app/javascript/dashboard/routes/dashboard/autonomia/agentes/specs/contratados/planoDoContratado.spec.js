@@ -319,6 +319,68 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.acao).toBe('parar');
   });
 
+  // #3807: o OK com a senha do Aggilizador recusada. A cobrança espera a conexão voltar: sem data, com o passo.
+  const esperando = () =>
+    plano({
+      situacao: 'pagando',
+      dias_restantes: null,
+      aceite: {
+        por: 'Ana',
+        em: '2026-12-11T10:00:00Z',
+        cobra_desde: null,
+        espera_conexao: true,
+      },
+    });
+
+  it('#3807: OK with the Aggilizador password rejected: the charge waits for the connection, with the step to fix it', () => {
+    const faixa = faixaDoPlano(t, esperando(), 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+    });
+
+    expect(faixa.situacao).toBe('espera');
+    expect(faixa.discreta).toBe(false);
+    expect(faixa.cor).toBe('amber');
+    expect(faixa.titulo).toBe('Duda só começa a cobrar quando voltar a cotar');
+    expect(faixa.texto).toBe(
+      'A senha do Aggilizador foi recusada, e Duda não consegue cotar. Você só paga a partir do dia em que a conexão voltar, com mês cheio a partir dele. Atualize a senha na aba Conexão.'
+    );
+    expect(faixa.acao).toBe('conexao');
+    expect(faixa.rotuloAcao).toBe('Atualizar a senha');
+  });
+
+  it('#3807: who does not manage the account also gets the way to the password, and no message to copy', () => {
+    const faixa = faixaDoPlano(t, esperando(), 'pt_BR', {
+      nome: 'Duda',
+      naCotacao: true,
+    });
+
+    expect(faixa.acao).toBe('conexao');
+    expect(faixa.recado).toBe('');
+  });
+
+  it('#3807: back to quoting, the server sends the day: the quiet paying line again', () => {
+    const faixa = faixaDoPlano(
+      t,
+      plano({
+        situacao: 'pagando',
+        dias_restantes: null,
+        aceite: {
+          por: 'Ana',
+          em: '2026-12-11T10:00:00Z',
+          cobra_desde: '2026-12-20',
+          espera_conexao: false,
+        },
+      }),
+      'pt_BR',
+      { nome: 'Duda', admin: true, naCotacao: true }
+    );
+
+    expect(faixa.situacao).toBe('pagando');
+    expect(faixa.acao).toBe('parar');
+  });
+
   it('#3719: stopped while paying, until when it answers and the continue', () => {
     const faixa = faixaDoPlano(
       t,
@@ -500,6 +562,26 @@ describe('FaixaDoPlano (#3270)', () => {
     expect(faixa.text()).toContain('Bia está em pausa');
     await wrapper.get('[data-acao-plano="aceitar"]').trigger('click');
     expect(wrapper.emitted('acao')).toEqual([['aceitar']]);
+  });
+
+  it('#3807: waiting for the password, the button asks to go to the Connection tab', async () => {
+    const wrapper = mount(FaixaDoPlano, {
+      props: {
+        plano: plano({
+          situacao: 'pagando',
+          dias_restantes: null,
+          aceite: { por: 'Ana', cobra_desde: null, espera_conexao: true },
+        }),
+        nome: 'Duda',
+        admin: true,
+        naCotacao: true,
+      },
+    });
+
+    const faixa = wrapper.get('[data-faixa-plano="espera"]');
+    expect(faixa.attributes('role')).toBe('status');
+    await wrapper.get('[data-acao-plano="conexao"]').trigger('click');
+    expect(wrapper.emitted('acao')).toEqual([['conexao']]);
   });
 
   it('who does not manage the account gets no button, only the message to copy', () => {

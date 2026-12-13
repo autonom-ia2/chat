@@ -140,11 +140,13 @@ class Autonomia::PlanosDeAgente::Cobranca
 
   # Até quando atende depois de parar. Nos dias grátis: o último dia grátis. Pagando: o fim do mês pago, contado em
   # meses cheios a partir do primeiro dia cobrado pelo aceite vigente (que pode ainda não ter chegado, quando ele
-  # voltou atrás de uma parada: aí o mês pago é o que já corria).
+  # voltou atrás de uma parada: aí o mês pago é o que já corria). Na Cotação, o primeiro dia cobrado de fato (#3807):
+  # esperando a senha do Aggilizador voltar, nada foi pago, e ele atende até hoje.
   def atende_ate(atual)
     return atual.ultimo_dia_gratis if atual.situacao == Gratis::GRATIS
 
-    ancora = atual.aceite.cobra_desde
+    ancora = Gratis.cobra_desde_do(@account, @chave, atual.aceite)
+    return atual.hoje if ancora.nil?
     return ancora - 1 if ancora > atual.hoje
 
     meses = ((atual.hoje.year * 12) + atual.hoje.month) - ((ancora.year * 12) + ancora.month)
@@ -190,10 +192,17 @@ class Autonomia::PlanosDeAgente::Cobranca
            ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) }, atual)
   end
 
+  # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente
+  # voltar a cotar, nunca antes do dia que ela valeria. O texto gravado no aceite é este.
   def chave_do_quando(atual)
+    return 'sem_conexao' if espera_conexao?(cobra_desde(atual))
     return 'dias_gratis' if atual.situacao == Gratis::GRATIS
 
     atual.pausado? ? 'pausa' : 'desfazer'
+  end
+
+  def espera_conexao?(cobra)
+    @chave == Gratis::COTACAO && Autonomia::Insurance::SenhaRecusada.cobra_desde(@account, cobra, fuso: Gratis.fuso_da_conta(@account)).nil?
   end
 
   def janela_de_parar(atual)

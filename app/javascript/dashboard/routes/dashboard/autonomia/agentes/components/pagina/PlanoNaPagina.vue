@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import FaixaDoPlano from './FaixaDoPlano.vue';
@@ -24,11 +25,23 @@ const props = defineProps({
 const emit = defineEmits(['atualizado']);
 
 const { isAdmin } = useAdmin();
+const router = useRouter();
 const atual = ref(props.plano);
 const quemResolve = ref([]);
 const janela = ref(null);
 // O OK tocado na pausa: a faixa diz uma vez que o agente voltou, em vez de sumir na linha discreta.
 const voltou = ref(false);
+// #3807: a faixa da Cotação esperando a senha do Aggilizador leva ao formulário da senha, na aba Conexão.
+const agir = tipo => {
+  if (tipo === 'conexao') {
+    router.push({
+      name: 'autonomia_insurance_connections',
+      query: { aba: 'conexao', acao: 'senha' },
+    });
+    return;
+  }
+  janela.value?.abrir(tipo);
+};
 
 watch(
   () => props.plano,
@@ -68,7 +81,7 @@ onMounted(async () => {
     :quem-resolve="quemResolve"
     :voltou="voltou"
     :na-cotacao="naCotacao"
-    @acao="tipo => janela?.abrir(tipo)"
+    @acao="agir"
   />
   <JanelaDaCobranca
     v-if="isAdmin && mostraFaixa(atual)"

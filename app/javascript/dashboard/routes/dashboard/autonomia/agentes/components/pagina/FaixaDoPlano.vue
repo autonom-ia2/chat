@@ -11,6 +11,8 @@ import { faixaDoPlano } from '../../utils/planoDoContratado';
 // - nos dias grátis e na pausa: "OK, quero continuar" (abre a confirmação da cobrança);
 // - com o OK: "Tudo certo", com "Parar a cobrança"; pagando, uma linha discreta com o preço e "Parar a cobrança";
 // - depois de parar: até quando atende, com "Continuar com {nome}".
+// - #3807 (Cotação): com o OK e a senha do Aggilizador recusada, a cobrança espera a conexão voltar; o botão leva à aba
+//   Conexão, para consertar a senha (quem não administra também vai: lá a tela diz o que cabe a cada um).
 // Quem não administra a conta não toca em nada: lê quem resolve (os nomes de quem administra) e um recado pronto
 // para copiar, como na Conexão. A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 const props = defineProps({
@@ -186,6 +188,15 @@ const copiar = async () => {
         v-if="!faixa.cartao && faixa.acao === 'aceitar'"
         data-acao-plano="aceitar"
         class="shrink-0"
+        @click="emit('acao', faixa.acao)"
+      >
+        {{ faixa.rotuloAcao }}
+      </AgenteBotao>
+      <AgenteBotao
+        v-else-if="faixa.acao === 'conexao'"
+        data-acao-plano="conexao"
+        class="shrink-0"
+        icone="i-lucide-key-round"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}

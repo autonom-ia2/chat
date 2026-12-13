@@ -1234,6 +1234,9 @@ en:
           desfazer:
             titulo: 'You pay from %{cobra}'
             texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
+          sem_conexao:
+            titulo: 'You only pay when %{nome} quotes again'
+            texto: 'The Aggilizador password was rejected. Billing starts on the day the connection is back, never before %{cobra}, with a full month from that day: %{preco}. To fix it, update the password in the Connection tab.'
         parar:
           titulo: 'Stop whenever you want'
           texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
@@ -2137,6 +2140,7 @@ en:
         sem_cobranca: 'No charge this month'
         parada: 'Billing stopped, last month already paid'
         gratis_com_aceite: 'Start paying in %{mes}'
+        aguardando_conexao: 'Waiting for the agent to quote again'
         bloqueada: 'Quote Agent blocked by the platform'
       contas:
         one: '1 account'
@@ -2152,6 +2156,7 @@ en:
         situacao: 'Status'
       desde: 'billed since %{dia}'
       comeca_em: 'starts billing on %{dia}'
+      comeca_na_volta: 'starts billing when the Aggilizador password works again'
       no_dia: 'on %{dia}'
       nada: 'Nothing'
       por_mes: '%{preco} per month'
@@ -2163,10 +2168,11 @@ en:
         pagando: 'Paying'
         parada: 'Billing stopped'
         gratis_com_aceite: 'In free days with acceptance'
+        aguardando_conexao: 'Waiting for the agent to quote again'
         bloqueada: 'Quote Agent blocked'
       atende_ate: 'Works until %{dia}, then pauses'
       atendeu_ate: 'Worked until %{dia} and paused'
-      ajuda: 'To bill this month: the full price, on the day of the month the account started paying. Billing stopped: the last paid month lasts until the day shown and there is no new month. In free days with acceptance: starts paying next month. Dates in Brasília time.'
+      ajuda: 'To bill this month: the full price, on the day of the month the account started paying. Billing stopped: the last paid month lasts until the day shown and there is no new month. In free days with acceptance: starts paying next month. Waiting for the agent to quote again: the Aggilizador password was rejected, and billing starts on the day the agent quotes again. Dates in Brasília time.'
       csv:
         conta: 'Account'
         id_da_conta: 'Account ID'
@@ -2197,6 +2203,7 @@ en:
         guardados: 'Free days saved'
         pagando_desde: 'Paying since %{dia}'
         gratis_com_aceite: 'In free days, bills from %{dia}'
+        espera_conexao: 'Waiting for the agent to quote again'
         gratis:
           one: 'In free days, 1 day left'
           other: 'In free days, %{count} days left'
@@ -2234,6 +2241,7 @@ en:
         pagando: 'Pays %{preco} per month, always on day %{dia_do_mes}. Accepted by %{quem} on %{data}.'
         pagando_fim_do_mes: 'Pays %{preco} per month, on day %{dia_do_mes} or the last day of shorter months. Accepted by %{quem} on %{data}.'
         gratis_com_aceite: '%{quem} accepted billing: pays %{preco} per month from %{dia}.'
+        espera_conexao: '%{quem} said OK on %{data} with the Aggilizador password rejected: billing of %{preco} per month starts on the day the agent quotes again.'
         gratis: 'In free days until %{dia}. After that, it only continues if the account administrator accepts billing.'
         liberado: 'Pays nothing since %{dia} and never pauses.'
         liberado_pela_marca: 'Pays nothing and never pauses: it is checked in the account edit.'

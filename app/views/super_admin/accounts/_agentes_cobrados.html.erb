@@ -53,6 +53,8 @@
                     [t("#{i18n}.situacoes.parada", dia: dia.call(parada.atende_ate)), :warning]
                   elsif estado.pausado?
                     [t("#{i18n}.situacoes.pausado"), :danger]
+                  elsif cartao.espera_conexao?
+                    [t("#{i18n}.situacoes.espera_conexao"), :warning]
                   elsif estado.situacao == gratis::PAGANDO
                     [estado.aceite ? t("#{i18n}.situacoes.pagando_desde", dia: dia.call(cartao.pagando_desde)) : t("#{i18n}.situacoes.pagando"), :success]
                   elsif estado.aceite
@@ -74,6 +76,9 @@
                 plano&.liberado_em ? t("#{i18n}.notas.liberado", dia: dia.call(plano.liberado_em.in_time_zone(fuso))) : t("#{i18n}.notas.liberado_pela_marca")
               elsif cartao.preco_zero?
                 t("#{i18n}.notas.preco_zero")
+              elsif cartao.espera_conexao?
+                t("#{i18n}.notas.espera_conexao", quem: estado.aceite.quem, preco: reais.call(estado.aceite.preco_mensal_centavos),
+                                                  data: dia.call(estado.aceite.created_at.in_time_zone(fuso)))
               elsif estado.aceite && estado.situacao == gratis::PAGANDO
                 t(cartao.pagando_desde.day > 28 ? "#{i18n}.notas.pagando_fim_do_mes" : "#{i18n}.notas.pagando", preco: reais.call(estado.aceite.preco_mensal_centavos), dia_do_mes: cartao.pagando_desde.day,
                                            quem: estado.aceite.quem, data: dia.call(estado.aceite.created_at.in_time_zone(fuso)))

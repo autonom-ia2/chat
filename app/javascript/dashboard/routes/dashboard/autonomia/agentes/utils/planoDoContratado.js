@@ -109,8 +109,11 @@ export const nomesEmLista = (nomes, locale) =>
 // Qual faixa: o que a pessoa lê e o que pode fazer. `acao`: 'aceitar' (o "OK, quero continuar", ou o "Continuar com
 // {nome}" depois de parar), 'parar' ou null.
 // `voltou`: a pessoa acabou de tocar em OK na pausa, e a página mostra uma vez que o agente voltou a atender.
+// `espera` (#3807, só na Cotação): o OK foi dado e a senha do Aggilizador segue recusada. A cobrança começa no dia em
+// que a conexão voltar, sem data; o passo é consertar a senha na aba Conexão.
 const tipoDaFaixa = (plano, voltou) => {
   if (plano.situacao === SITUACAO.PAUSADO) return 'pausado';
+  if (plano.aceite?.espera_conexao) return 'espera';
   if (voltou && plano.aceite) return 'voltou';
   if (plano.parada) return 'parou';
   if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
@@ -129,6 +132,7 @@ const COR = {
   parou: 'amber',
   pausado: 'amber',
   pagando: 'slate',
+  espera: 'amber',
 };
 
 const ICONE = {
@@ -140,6 +144,7 @@ const ICONE = {
   parou: 'i-lucide-circle-pause',
   pausado: 'i-lucide-circle-pause',
   pagando: ICONE_PRECO,
+  espera: 'i-lucide-key-round',
 };
 
 const ACAO = {
@@ -151,6 +156,7 @@ const ACAO = {
   parou: 'aceitar',
   pausado: 'aceitar',
   pagando: 'parar',
+  espera: 'conexao',
 };
 
 const titulos = (t, tipo, valores, plano) =>
@@ -173,6 +179,7 @@ const titulos = (t, tipo, valores, plano) =>
       valores
     ),
     pagando: '',
+    espera: t(`${FAIXA}.ESPERA_TITULO`, valores),
   })[tipo];
 
 // Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
@@ -262,6 +269,7 @@ export const faixaDoPlano = (
         ? t(`${FAIXA}.CONTINUAR`, valores)
         : t(`${FAIXA}.OK`, valores),
     parar: t(`${FAIXA}.PARAR`),
+    conexao: t(`${FAIXA}.ESPERA_CONSERTAR`),
   }[acao];
   // Na Cotação, a pausa é o cartão do topo: o título diz o motivo, e o preço vai embaixo do botão.
   const cartao = naCotacao && tipo === 'pausado';
@@ -282,8 +290,8 @@ export const faixaDoPlano = (
           )
         : textos(t, tipo, valores, plano, admin),
     ...(cartao && cartaoDaPausa(t, valores, plano, admin)),
-    acao: admin ? acao : null,
-    rotuloAcao: admin ? rotuloAcao : '',
+    acao: admin || acao === 'conexao' ? acao : null,
+    rotuloAcao: admin || acao === 'conexao' ? rotuloAcao : '',
     discreta: tipo === 'pagando',
     pedido:
       !admin && acao === 'aceitar'

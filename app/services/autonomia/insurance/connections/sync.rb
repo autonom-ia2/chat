@@ -151,6 +151,7 @@ class Autonomia::Insurance::Connections::Sync
         last_error: ok ? nil : sanitize(payload['reason'].presence || "status #{status}"),
         metadata: metadata_do_status(payload, status, ok)
       )
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
     end
   end
 
@@ -214,6 +215,7 @@ class Autonomia::Insurance::Connections::Sync
         last_capability_scan_at: Time.current,
         metadata: com_acompanhamento(com_schemas(@connection.metadata.to_h, schemas), 'ready', nil)
       )
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
     end
   end
 
@@ -269,6 +271,7 @@ class Autonomia::Insurance::Connections::Sync
       metadata = metadata.merge('last_failure' => failure_gravavel(failure)) unless failure == :manter
       contada = failure == :manter || !recusa_nova ? nil : failure
       @connection.update!(atributos.merge(metadata: com_acompanhamento(metadata, status, contada)))
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
     end
     @connection
   end

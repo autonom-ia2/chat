@@ -981,6 +981,7 @@ pt_BR:
         sem_cobranca: 'Sem cobrança neste mês'
         parada: 'Cobrança parada, mês já pago antes'
         gratis_com_aceite: 'Começam a pagar em %{mes}'
+        aguardando_conexao: 'Esperando o agente voltar a cotar'
         bloqueada: 'Cotação bloqueada pela plataforma'
       contas:
         one: '1 conta'
@@ -996,6 +997,7 @@ pt_BR:
         situacao: 'Situação'
       desde: 'cobra desde %{dia}'
       comeca_em: 'começa a cobrar em %{dia}'
+      comeca_na_volta: 'começa a cobrar quando a senha do Aggilizador voltar'
       no_dia: 'no dia %{dia}'
       nada: 'Nada'
       por_mes: '%{preco} por mês'
@@ -1007,10 +1009,11 @@ pt_BR:
         pagando: 'Pagando'
         parada: 'Cobrança parada'
         gratis_com_aceite: 'Nos dias grátis com aceite'
+        aguardando_conexao: 'Aguardando o agente voltar a cotar'
         bloqueada: 'Cotação bloqueada'
       atende_ate: 'Atende até %{dia}, depois pausa'
       atendeu_ate: 'Atendeu até %{dia} e pausou'
-      ajuda: 'A cobrar no mês: o preço cheio, no dia do mês em que a conta começou a pagar. Cobrança parada: o último mês pago vale até o dia mostrado e não há mês novo. Nos dias grátis com aceite: começa a pagar no mês seguinte. Datas no horário de Brasília.'
+      ajuda: 'A cobrar no mês: o preço cheio, no dia do mês em que a conta começou a pagar. Cobrança parada: o último mês pago vale até o dia mostrado e não há mês novo. Nos dias grátis com aceite: começa a pagar no mês seguinte. Aguardando o agente voltar a cotar: a senha do Aggilizador foi recusada, e a cobrança começa no dia em que o agente voltar a cotar. Datas no horário de Brasília.'
       csv:
         conta: 'Conta'
         id_da_conta: 'ID da conta'
@@ -1041,6 +1044,7 @@ pt_BR:
         pagando: 'Pagando'
         pagando_desde: 'Pagando desde %{dia}'
         gratis_com_aceite: 'Nos dias grátis, cobra a partir de %{dia}'
+        espera_conexao: 'Esperando o agente voltar a cotar'
         gratis:
           one: 'Nos dias grátis, falta 1 dia'
           other: 'Nos dias grátis, faltam %{count} dias'
@@ -1078,6 +1082,7 @@ pt_BR:
         pagando: 'Paga %{preco} por mês, sempre no dia %{dia_do_mes}. Aceito por %{quem} em %{data}.'
         pagando_fim_do_mes: 'Paga %{preco} por mês, no dia %{dia_do_mes} ou no último dia dos meses mais curtos. Aceito por %{quem} em %{data}.'
         gratis_com_aceite: '%{quem} aceitou a cobrança: paga %{preco} por mês a partir de %{dia}.'
+        espera_conexao: '%{quem} deu o OK em %{data}, com a senha do Aggilizador recusada: a cobrança de %{preco} por mês começa no dia em que o agente voltar a cotar.'
         gratis: 'Nos dias grátis até %{dia}. Depois, só continua se o administrador da conta aceitar a cobrança.'
         liberado: 'Não paga nada desde %{dia} e nunca pausa.'
         liberado_pela_marca: 'Não paga nada e nunca pausa: está marcada na edição da conta.'
@@ -2634,6 +2639,9 @@ pt_BR:
           desfazer:
             titulo: 'Você paga a partir de %{cobra}'
             texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          sem_conexao:
+            titulo: 'Você só paga quando %{nome} voltar a cotar'
+            texto: 'A senha do Aggilizador foi recusada. A cobrança começa no dia em que a conexão voltar, nunca antes de %{cobra}, com mês cheio a partir dele: %{preco}. Para consertar, atualize a senha na aba Conexão.'
         parar:
           titulo: 'Parar quando quiser'
           texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
