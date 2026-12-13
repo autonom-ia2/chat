@@ -1189,6 +1189,7 @@ const tirarPergunta = id => {
               @alterar="alterarLigacoes"
               @abrir="abrir"
               @escolher-canal="escolherCanal"
+              @corretora="abrirDoContratado('falar')"
             />
           </template>
           <template #base>

@@ -25,7 +25,11 @@
 #   GPT-Live (`agente_voz_live`), e a gaveta não mostra a escolha do sotaque (#3662);
 # - `pronta`: a instrução cabe inteira na ligação (LigacoesDoAgente#voz_pronta?). false só no contratado que ainda não
 #   tem a instrução de voz dele, ou na conta sem o GPT-Live, o único motor em que ela atende: a gaveta deixa configurar,
-#   e a linha diz que ele começa a atender quando ela ficar pronta (#3642).
+#   e a linha diz que ele começa a atender quando ela ficar pronta (#3642);
+# - `falta`: por que ele ainda não atende, com `pronta: false` (nil com ela). 'corretora' sem o nome da corretora: a
+#   instrução de voz nem se monta (Contratados::DadosIncompletos), e quem resolve é a pessoa, em "Nome e jeito de falar".
+#   'preparo' no resto (a instrução de voz ou o GPT-Live, que só a plataforma resolve). A linha e a gaveta mostram o
+#   caminho certo para cada um (#3845).
 module Autonomia::Agents::LigacoesNaTela
   FLAG = 'agente_de_voz'.freeze
   FLAG_DO_LIVE = 'agente_voz_live'.freeze
@@ -37,9 +41,19 @@ module Autonomia::Agents::LigacoesNaTela
   def para(agent, conta: da_conta(agent.account))
     return if conta.nil? || !agent.ligacao_permitida?
 
+    pronta = agent.voz_pronta?
     { 'regra' => agent.ligacoes, 'canal' => canal(agent, porta: conta['porta_oficial']), 'chave_propria' => conta['chave_propria'],
       'voz' => voz(agent), 'atende' => agent.atende_cliente?, 'parada' => conta['parada'], 'sotaques' => conta['sotaques'],
-      'pronta' => agent.voz_pronta?, 'porta_oficial' => conta['porta_oficial'], 'porta_fora' => conta['porta_fora'] }
+      'pronta' => pronta, 'falta' => (falta(agent) unless pronta), 'porta_oficial' => conta['porta_oficial'],
+      'porta_fora' => conta['porta_fora'] }
+  end
+
+  # Só o contratado fica sem a voz pronta (LigacoesDoAgente#voz_pronta?). O nome da corretora vem antes: com ele, a
+  # pessoa ainda pode esperar o preparo; sem ele, nada anda.
+  def falta(agent)
+    marca = Autonomia::Agents::Contratados.marca(agent).to_h
+    # Os dois campos que Contratados::Instrucao exige; os dois se escrevem em "Nome e jeito de falar".
+    %w[nome_agente nome_corretora].any? { |campo| marca[campo].to_s.strip.empty? } ? 'corretora' : 'preparo'
   end
 
   # nil sem as flags: nada é lido. Com elas, a chave e a parada da conta (Redis e hook) uma vez.
