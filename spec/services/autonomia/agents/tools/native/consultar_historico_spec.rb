@@ -174,6 +174,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       expect(consulta.to_json).not_to include('plano anual')
     end
 
+    [ActiveRecord::LockWaitTimeout, ActiveRecord::ConnectionTimeoutError].each do |falha|
+      it "na ligação, o rastro que falha no banco (#{falha.name.demodulize}) vai ao log e a resposta segue" do
+        delivery.na_ligacao!(create(:call, conversation: conversation, status: 'in_progress'))
+        historico = instance_double(Autonomia::Agents::HistoricoDoCliente)
+        allow(Autonomia::Agents::HistoricoDoCliente).to receive(:new).and_return(historico)
+        allow(historico).to receive(:buscar).and_return(Autonomia::Agents::HistoricoDoCliente::Resultado.new({ trechos: [42] }, {}))
+        allow(Autonomia::Agents::Voz::RastroNaLigacao).to receive(:anotar).and_raise(falha)
+
+        expect(JSON.parse(chamar({ 'pergunta' => 'o valor' }))).to eq('trechos' => [42])
+      end
+    end
+
+    it 'na ligação, erro de código no rastro não fica escondido' do
+      delivery.na_ligacao!(create(:call, conversation: conversation, status: 'in_progress'))
+      historico = instance_double(Autonomia::Agents::HistoricoDoCliente)
+      allow(Autonomia::Agents::HistoricoDoCliente).to receive(:new).and_return(historico)
+      allow(historico).to receive(:buscar).and_return(Autonomia::Agents::HistoricoDoCliente::Resultado.new({ trechos: [] }, {}))
+      allow(Autonomia::Agents::Voz::RastroNaLigacao).to receive(:anotar).and_raise(NoMethodError)
+
+      expect { chamar({ 'pergunta' => 'o valor' }) }.to raise_error(NoMethodError)
+    end
+
     it 'no texto, com o teto do texto' do
       historico = instance_double(Autonomia::Agents::HistoricoDoCliente)
       allow(Autonomia::Agents::HistoricoDoCliente).to receive(:new).and_return(historico)

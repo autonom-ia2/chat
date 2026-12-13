@@ -97,11 +97,13 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     delivery.na_ligacao? ? ::Autonomia::Agents::HistoricoDoCliente::TETO_VOZ : ::Autonomia::Agents::HistoricoDoCliente::TETO_TEXTO
   end
 
-  # Falhar aqui não atrapalha a fala: o erro vai ao log (só a classe) e a resposta segue.
+  # A gravação do rastro que falha no banco (o lock da ligação passou de ESPERA_DO_LOCK, outra falha do SQL, ou a conexão,
+  # que inclui o pool esgotado) não atrapalha a fala: vai ao log (só a classe) e a resposta segue com o que a busca achou.
+  # Erro de código sobe, para não ficar escondido.
   def anotar_na_ligacao(rastro)
     ::Autonomia::Agents::Voz::RastroNaLigacao.anotar(delivery.ligacao, CONSULTAS_NA_LIGACAO,
                                                      rastro.merge(em: Time.zone.now.to_i), maximo: CONSULTAS_MAX)
-  rescue StandardError => e
+  rescue ActiveRecord::LockWaitTimeout, ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished => e
     Rails.logger.error("[voz] rastro do historico falhou conv=#{delivery.conversation&.id} erro=#{e.class} causa=#{e.cause&.class}")
   end
 
