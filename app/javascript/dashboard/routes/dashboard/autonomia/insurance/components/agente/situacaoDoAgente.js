@@ -47,11 +47,19 @@ export const situacaoDaConexao = dados => {
 };
 
 // Os problemas do agente que existe, em ordem. `agente` é o payload do GET /quote_agent (nunca null aqui).
-export const problemasDoAgente = ({ agente, produtos, conexao }) => {
+// `paradoPeloPlano` (#3719 PR 3c): a pausa do plano ou a Cotação suspensa também param o agente.
+export const problemasDoAgente = ({
+  agente,
+  produtos,
+  conexao,
+  paradoPeloPlano = false,
+}) => {
   const semCanal = !agente.tem_onde_trabalhar;
   const encontrados = {
     sem_canal: semCanal,
-    pausado: !semCanal && (!agente.enabled || agente.status !== 'active'),
+    pausado:
+      !semCanal &&
+      (paradoPeloPlano || !agente.enabled || agente.status !== 'active'),
     conexao: conexao !== 'pronta',
     sem_produto: !produtos.length,
   };

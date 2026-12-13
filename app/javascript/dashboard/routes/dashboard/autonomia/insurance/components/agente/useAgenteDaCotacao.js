@@ -3,6 +3,8 @@ import { createSharedComposable } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import { problemasDoAgente, situacaoDaConexao } from './situacaoDoAgente';
+import { paradoPeloPlano } from '../plano/usePlanoDaCotacao';
+import { statusDaConexao } from '../conexao/statusDaConexao';
 
 // #3704 — o Agente de Cotação da conta, lido uma vez e dividido entre o topo da página (TopoDoAgente) e o corpo da aba
 // (CorpoDoAgente), que ficam em lugares diferentes: o topo vem antes das abas.
@@ -51,6 +53,7 @@ function useAgente() {
       dadosDaConexao.value = null;
       conexao.value = null;
     }
+    statusDaConexao.value = conexao.value;
   };
 
   // A medida não segura a tela: o quadro das cotações mostra o número quando ele chegar.
@@ -77,9 +80,10 @@ function useAgente() {
   };
 
   // Relê o agente e a conexão sem o esqueleto (voltando à aba Agente): o "Conferir agora" da Conexão pode mudar o
-  // status e os ramos habilitados, e o que o agente cota depende deles. Se a releitura falhar, fica o que já estava.
+  // status e os ramos habilitados, e o que o agente cota depende deles. Sem agente também: a conexão que acabou de ficar
+  // pronta muda os passos. Se a releitura falhar, fica o que já estava.
   const atualizar = async () => {
-    if (carregando.value || !agente.value) return;
+    if (carregando.value || falhou.value) return;
     try {
       const [{ data }] = await Promise.all([
         AutonomiaInsuranceAPI.getQuoteAgent(),
@@ -120,6 +124,7 @@ function useAgente() {
           agente: agente.value,
           produtos: produtos.value,
           conexao: situacaoConexao.value,
+          paradoPeloPlano: paradoPeloPlano.value,
         })
       : []
   );

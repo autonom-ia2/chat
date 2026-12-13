@@ -406,7 +406,7 @@ RSpec.describe Account do
         feature_rag_site_todo: 16, feature_adicionar_canal_novo: 32, feature_conectar_whatsapp_novo: 64,
         feature_agente_voz_live: 128, feature_conectar_whatsapp_oficial_novo: 256, feature_canal_conectado_novo: 512,
         feature_cotacao_tela_nova: 1024, feature_voz_porta_oficial: 2048, feature_ligar_pelo_hibrido: 4096,
-        feature_cotacao_oferta: 8192
+        feature_cotacao_oferta: 8192, feature_conectar_email_novo: 16_384
       )
     end
 

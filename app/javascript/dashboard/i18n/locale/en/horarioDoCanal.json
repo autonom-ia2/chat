@@ -100,6 +100,7 @@
         "DESLIGOU_PESQUISA": "Saved: the satisfaction survey is off",
         "SALVOU_TEXTO": "Message saved",
         "SALVOU_PESQUISA": "Survey saved",
+        "ENVIOU_PERGUNTA_PRONTA": "Question sent. Meta checks again.",
         "DESFEITO": "Done, it is back as it was",
         "ATALHO_COMERCIAL": "Saved: business hours, Monday to Friday",
         "ATALHO_TODOS": "Saved: open every day"
@@ -195,16 +196,19 @@
           "TEXTO": "If you use {atalho}, it replaces what you changed in the days.",
           "FICAR": "Keep my changes",
           "USAR": "Use {atalho}"
-        }
+        },
+        "FUSO_DO_CANAL": "Channel time zone: {fuso}"
       },
       "MENSAGENS": {
         "TITULO": "Automatic messages",
         "FRASE": "The channel sends them by itself, on your behalf. Turning them on or off saves right away.",
+        "FRASE_SO_VER": "The channel sends them by itself, on your behalf.",
         "COMO_VE": "What the customer sees",
         "EDITAR": "Edit the message",
         "TEXTO": "Message text",
         "SALVAR": "Save message",
-        "CANCELAR": "Cancel"
+        "CANCELAR": "Cancel",
+        "NOME_DE_EXEMPLO": "Maria"
       },
       "BOAS_VINDAS": {
         "TITULO": "Welcome",
@@ -251,6 +255,19 @@
           "EM_ANALISE": "Meta gives no deadline. Until it approves, the survey is not sent. This screen checks on its own.",
           "APROVADO": "Meta approved the question. It is sent at the end of conversations.",
           "RECUSADO": "Write it another way and save. Meta checks again.",
+          "MOTIVO_DIVULGACAO": "Meta thought the question looks like an ad. Keep only the request for a rating, with no offer, discount or invitation to buy.",
+          "MOTIVO_CONTEUDO": "Meta thought the question could confuse the customer. Start with your company's name and ask only for a rating of the service.",
+          "MOTIVO_FORMATO": "Meta did not accept the way the text was written. Keep it to one or two short, simple sentences.",
+          "MOTIVO_PALAVRAS": "Meta only explained it in English. Write a short question that only asks for a rating of the service, with no offer or invitation to buy.",
+          "MOTIVO_DIVULGACAO_SO_VER": "Meta thought the question looks like an ad.",
+          "MOTIVO_CONTEUDO_SO_VER": "Meta thought the question could confuse the customer.",
+          "MOTIVO_FORMATO_SO_VER": "Meta did not accept the way the text was written.",
+          "MOTIVO_PALAVRAS_SO_VER": "Meta only explained the reason in English.",
+          "VER_ORIGINAL": "See what Meta wrote (in English)",
+          "RECUSADO_COM_MOTIVO": "After you save, Meta checks again.",
+          "PERGUNTA_PRONTA": "Ready-made question",
+          "USAR_PRONTA": "Use the ready-made question",
+          "ESCREVER_OUTRA": "Write another one",
           "LENDO": "Checking with Meta whether the question is approved…",
           "SEM_LEITURA": "We do not know whether it has approved the question yet. If it already had, the survey keeps going.",
           "LER_DE_NOVO": "Check again",
@@ -259,7 +276,8 @@
           "TITULO_APROVADO": "Meta approved the question",
           "TITULO_SEM_LEITURA": "Could not reach Meta right now",
           "TROCAR": "Change the question",
-          "RECUSADO_SO_VER": "The survey is not being sent. Whoever manages the channel needs to change the question text."
+          "RECUSADO_SO_VER": "The survey is not being sent. Show this notice to whoever manages the channel.",
+          "RECUSADO_COM_PRONTA": "Use the ready-made question below. Meta checks again."
         },
         "RESUMO_DESLIGADA": {
           "COM": "When on, asks only in conversations with the label: {etiquetas}.",

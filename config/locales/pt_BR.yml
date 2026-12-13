@@ -205,6 +205,7 @@ pt_BR:
     inboxes:
       connector_link: A conexão da caixa com o WhatsApp API é feita pela plataforma e não pode ser alterada aqui.
       password_needed: Digite de novo a senha do servidor de e-mail para apontar a caixa para outro servidor.
+      servidor_recusado: Esse endereço de servidor não é aceito. Confira com o seu provedor.
       imap:
         socket_error: Por favor, verifique a conexão de rede, endereço IMAP e tente novamente.
         no_response_error: Por favor, verifique as credenciais de IMAP e tente novamente.
@@ -1029,13 +1030,14 @@ pt_BR:
       contexto: 'Conta %{conta} · %{agente}'
       voltar: 'Voltar'
       situacoes:
-        so_leitura: 'Só leitura'
-        sem_plano: 'Sem plano'
+        bloqueada: 'Bloqueada desde %{dia}'
         nao_comecou: 'Ainda não contratou'
+        tem_sem_plano: 'Tem o agente, sem plano'
         liberado: 'Liberada, sem cobrança'
         preco_zero: 'Preço 0, sem cobrança'
         parada: 'Cobrança parada, atende até %{dia}'
         pausado: 'Agente pausado'
+        guardados: 'Dias grátis guardados'
         pagando: 'Pagando'
         pagando_desde: 'Pagando desde %{dia}'
         gratis_com_aceite: 'Nos dias grátis, cobra a partir de %{dia}'
@@ -1047,6 +1049,8 @@ pt_BR:
         liberar: 'Liberar sem cobrança'
         tirar_liberacao: 'Tirar a liberação'
         parar: 'Parar a cobrança'
+        bloquear: 'Bloquear'
+        desbloquear: 'Desbloquear'
       dias:
         one: '1 dia grátis'
         other: '%{count} dias grátis'
@@ -1070,7 +1074,7 @@ pt_BR:
         legado: 'Conta que já usava'
         super_admin: 'Super admin'
       notas:
-        cotacao: 'A cobrança do Agente de Cotação chega com a oferta.'
+        bloqueada: 'Bloqueada por um super admin em %{dia}: o agente não atende e nada é cobrado enquanto estiver bloqueada. O ciclo que venceu antes do bloqueio fica como estava.'
         pagando: 'Paga %{preco} por mês, sempre no dia %{dia_do_mes}. Aceito por %{quem} em %{data}.'
         pagando_fim_do_mes: 'Paga %{preco} por mês, no dia %{dia_do_mes} ou no último dia dos meses mais curtos. Aceito por %{quem} em %{data}.'
         gratis_com_aceite: '%{quem} aceitou a cobrança: paga %{preco} por mês a partir de %{dia}.'
@@ -1078,6 +1082,13 @@ pt_BR:
         liberado: 'Não paga nada desde %{dia} e nunca pausa.'
         liberado_pela_marca: 'Não paga nada e nunca pausa: está marcada na edição da conta.'
         preco_zero: 'Não paga nada enquanto o preço deste agente na conta for 0.'
+        guardados_cotacao:
+          one: 'A conta ainda não criou o Agente de Cotação: 1 dia grátis começa quando criar.'
+          other: 'A conta ainda não criou o Agente de Cotação: os %{count} dias grátis começam quando criar.'
+        guardados:
+          one: 'A conta ainda não contratou: 1 dia grátis começa quando contratar.'
+          other: 'A conta ainda não contratou: os %{count} dias grátis começam quando contratar.'
+        tem_sem_plano: 'O agente foi criado antes de existir plano: os dias grátis não contam e nada é cobrado.'
         parada: 'Cobrança parada por %{quem}. O agente atende até %{dia} e depois pausa.'
         pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. O agente volta quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
         pausado_parada: 'Cobrança parada por %{quem}. O agente atendeu até %{dia} e pausou. Volta quando o administrador da conta aceitar de novo, ou se você liberar sem cobrança.'
@@ -1101,6 +1112,10 @@ pt_BR:
         texto: 'A conta passa a ter plano de %{preco} por mês, com %{dias}. O preço fica gravado: mudar Preços dos agentes depois não muda esta conta. Ninguém é cobrado até o administrador da conta aceitar.'
         pausado: 'O agente continua pausado até o administrador da conta aceitar.'
         nao_contratou: 'Os dias grátis começam a contar quando a conta contratar o agente.'
+        nao_contratou_cotacao: 'A Cotação abre para a conta agora. Os dias grátis começam a contar quando ela criar o Agente de Cotação.'
+        cotacao_com_agente:
+          one: 'A conta já tem o Agente de Cotação: 1 dia grátis começa hoje. Depois, o agente pausa até o administrador aceitar.'
+          other: 'A conta já tem o Agente de Cotação: os %{count} dias grátis começam hoje. Depois, o agente pausa até o administrador aceitar.'
         gratis:
           one: 'Os dias grátis continuam contando: falta 1 dia.'
           other: 'Os dias grátis continuam contando: faltam %{count} dias.'
@@ -1109,6 +1124,8 @@ pt_BR:
         titulo: 'Liberar sem cobrança?'
         texto: 'A conta para de pagar este agente e ele nunca pausa. O preço gravado fica no plano para quando a liberação sair.'
         volta: 'O agente, hoje pausado, volta a atender na hora.'
+        cotacao_abre: 'A Cotação abre para a conta agora.'
+        continua_bloqueada: 'A Cotação continua bloqueada: o agente só volta a atender quando você desbloquear.'
         botao: 'Liberar sem cobrança'
       tirar_liberacao:
         titulo: 'Tirar a liberação?'
@@ -1124,7 +1141,28 @@ pt_BR:
           one: 'A conta ainda não contratou: 1 dia grátis começa quando contratar.'
           other: 'A conta ainda não contratou: os %{count} dias grátis começam quando contratar.'
         preco_zero: 'Nada muda na cobrança: o preço deste agente na conta é 0.'
+        cotacao_sai: 'A Cotação sai da conta: a página some e o agente para de atender. Para voltar, libere de novo ou comece um plano.'
+        nao_contratou_cotacao:
+          one: 'A conta ainda não criou o Agente de Cotação: 1 dia grátis começa quando criar.'
+          other: 'A conta ainda não criou o Agente de Cotação: os %{count} dias grátis começam quando criar.'
         botao: 'Tirar a liberação'
+      bloquear:
+        titulo: 'Bloquear a Cotação nesta conta?'
+        agente: 'O Agente de Cotação para de atender agora, e quem chamar fica com a equipe da conta. A cotação que já tinha começado ainda é entregue.'
+        pagina: 'A página Cotação fica só para ver, com o aviso de que está suspensa.'
+        oferta: 'A oferta da Cotação não aparece para esta conta enquanto estiver bloqueada.'
+        cobranca: 'Nada é cobrado enquanto estiver bloqueada. O ciclo que já venceu fica como estava, sem estorno.'
+        dias: 'Os dias grátis continuam contando durante o bloqueio.'
+        volta: 'Você pode desbloquear quando quiser.'
+        botao: 'Bloquear a Cotação'
+      desbloquear:
+        titulo: 'Desbloquear a Cotação?'
+        liberada: 'A conta volta liberada, sem cobrança.'
+        sem_plano: 'A conta não tem plano: a Cotação só abre se você começar um plano ou liberar, ou se ela aceitar a oferta.'
+        pausa: 'O agente volta em pausa: os dias grátis acabaram em %{dia} e ninguém aceitou. Ele só atende quando o administrador da conta aceitar.'
+        pausa_parada: 'O agente volta em pausa: a cobrança foi parada e ele atendeu até %{dia}. Ele só atende quando o administrador da conta aceitar de novo.'
+        cobranca: 'A cobrança volta no próximo dia de cobrança. O ciclo que venceu durante o bloqueio não é cobrado.'
+        botao: 'Desbloquear'
       avisos:
         ja_tem_plano: 'Esta conta já tem plano para este agente.'
         comecado: 'Plano começado com o preço mostrado.'
@@ -2075,6 +2113,7 @@ pt_BR:
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'
+        plano_da_cotacao: 'Testar grátis, continuar ou parar a cobrança do Agente de Cotação só se faz na tela, por quem administra a conta: Cotação › a faixa no topo.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
         comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'

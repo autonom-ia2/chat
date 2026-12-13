@@ -19,6 +19,7 @@ module Waha::Ligacoes::Fim
                                              accepted_by_agent_id: call.accepted_by_agent_id,
                                              accepted_by_agent_name: call.accepted_by_agent&.available_name)
     pedir_o_resumo_das_falas(call)
+    Whatsapp::Ligacoes::GravacoesDaPortaJob.depois_da_ligacao(call)
     Waha::Ligacoes::LinhaDoHibrido.sem_conversa!(call)
   end
 

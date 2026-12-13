@@ -339,4 +339,56 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       end
     end
   end
+
+  # #3719 PR 3c — a Cotação pode começar com um agente antigo na conta: a oferta e o "Começar" do super admin gravam
+  # agora, e o plano das contas atuais grava o agente antigo. Nenhum dos dois é a saída do 0; a saída do 0 depois é.
+  describe 'saiu_do_zero da Cotação com um agente antigo na conta' do
+    let(:cotacao) { Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO }
+    let(:zero) { { cotacao => { 'preco_mensal_centavos' => 0 } } }
+    let(:com_preco) { { cotacao => { 'preco_mensal_centavos' => 29_700 } } }
+
+    before do
+      antigo = Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'insurance_quote')
+      antigo.update_columns(created_at: 60.days.ago) # rubocop:disable Rails/SkipsModelValidations
+    end
+
+    def comecar(origem:, gratis_desde:)
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: cotacao, origem: origem, gratis_desde: gratis_desde,
+                                         preco: Autonomia::PrecosDosAgentes.de(cotacao, zero))
+    end
+
+    def saiu? = described_class.para_tela(account, cotacao)['saiu_do_zero']
+
+    it 'a oferta (ou o "Começar" do super admin) grava agora: não saiu do zero; a instalação saindo do 0 depois, saiu' do
+      comecar(origem: 'oferta', gratis_desde: Time.current)
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
+      end
+    end
+
+    it 'o plano das contas atuais grava o agente antigo: não saiu do zero; a instalação saindo do 0 depois, saiu' do
+      comecar(origem: 'legado', gratis_desde: described_class.inicio(account, cotacao))
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
+      end
+    end
+
+    it 'sem o agente na conta, os dias contam do agente criado depois do plano, e a saída do 0 compara com ele' do
+      Autonomia::Agents::Agent.where(account_id: account.id).update_all(deleted_at: 59.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      comecar(origem: 'oferta', gratis_desde: nil)
+      Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'insurance_quote')
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
+      end
+    end
+  end
 end

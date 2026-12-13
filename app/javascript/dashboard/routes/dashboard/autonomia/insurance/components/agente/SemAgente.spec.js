@@ -5,6 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import TopoDoAgente from './TopoDoAgente.vue';
 import CorpoDoAgente from './CorpoDoAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 2 — a conta sem o Agente de Cotação: o topo convida a criar, o corpo mostra o que ele faz e os três
 // passos, e a gaveta cria com um caminho para cada resposta do servidor (decisão 2).
@@ -143,6 +144,7 @@ const abrirECriar = async wrapper => {
 describe('Agente de Cotação: sem agente', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    usePlanoDaCotacao().plano.value = null;
     permissoes.insurance_manage = true;
     permissoes.autonomia_manage = true;
     getters['globalConfig/get'] = {
@@ -197,6 +199,43 @@ describe('Agente de Cotação: sem agente', () => {
       name: 'autonomia_insurance_connections',
       query: { aba: 'conexao' },
     });
+    wrapper.unmount();
+  });
+
+  it('#3719: com os dias grátis guardados e sem conectar, o passo é conectar; criar continua possível', async () => {
+    api.getConnection.mockResolvedValue({
+      data: { payload: { status: 'not_configured' } },
+    });
+    usePlanoDaCotacao().plano.value = { agente_criado: false };
+    const wrapper = await montar();
+
+    expect(
+      wrapper
+        .findAll('[data-passo]')
+        .map(p => [p.attributes('data-passo'), p.attributes('data-estado')])
+    ).toEqual([
+      ['conexao', 'agora'],
+      ['criar', 'falta'],
+      ['canal', 'falta'],
+    ]);
+    const topo = wrapper.get('[data-conectar-primeiro]');
+    expect(topo.findAll('button').map(b => b.text())).toEqual([
+      'INSURANCE.AGENTE_CRIAR.DESTAQUE.CONECTAR',
+      'INSURANCE.AGENTE_CRIAR.DESTAQUE.CRIAR_AGORA',
+    ]);
+    await topo.get('button').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_insurance_connections',
+      query: { aba: 'conexao' },
+    });
+    wrapper.unmount();
+  });
+
+  it('#3719: com os dias guardados e já conectado, o passo é criar', async () => {
+    usePlanoDaCotacao().plano.value = { agente_criado: false };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-conectar-primeiro]').exists()).toBe(false);
+    expect(wrapper.find('[data-criar-agente]').exists()).toBe(true);
     wrapper.unmount();
   });
 

@@ -245,16 +245,55 @@ describe('HorarioEMensagens', () => {
     expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
   });
 
-  it('sem a flag do horário único, quem só vê não mexe no horário de sempre', () => {
+  it('sem a flag do horário único, quem só vê lê o horário e a mensagem de fora do horário, sem formulário (#3790)', () => {
     const { wrapper } = montar({ papel: 'agent', horarioUnico: false });
+    // O formulário de sempre (editor rico, seletores que vão para o body) não aparece: nada para escrever nem abrir.
+    expect(wrapper.find('[data-semana-de-sempre]').exists()).toBe(false);
+    expect(wrapper.find('[contenteditable]').exists()).toBe(false);
+    // Só as caixas dos dias, recolhidas em "Ajustar por dia" e travadas: nenhum campo de escrever.
     expect(
-      wrapper.find('[data-horario-travado]').attributes('disabled')
-    ).toBeDefined();
-    expect(
-      montar({ horarioUnico: false })
-        .wrapper.find('[data-horario-travado]')
-        .attributes('disabled')
-    ).toBeUndefined();
+      wrapper.findAll('textarea, select, input:not([type="checkbox"])').length
+    ).toBe(0);
+    wrapper.findAll('input').forEach(caixa => {
+      expect(caixa.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-resumo-do-horario]').text()).toContain(
+      '9h às 18h'
+    );
+    expect(wrapper.find('[data-fora-do-horario]').text()).toContain(
+      'Voltamos às 9h.'
+    );
+    // Os atalhos são escolhas: quem só vê fica com a resposta (o resumo).
+    expect(wrapper.find('[data-atalhos]').exists()).toBe(false);
+    // Sem o horário único, o fuso é o do canal, e mudá-lo não é na conta.
+    expect(wrapper.find('[data-fuso]').text()).toBe(
+      'Fuso do canal: America/Sao Paulo'
+    );
+    expect(wrapper.find('[data-mensagens-automaticas]').text()).not.toContain(
+      'salva na hora'
+    );
+    wrapper.findAll('[data-chave]').forEach(chave => {
+      expect(chave.attributes('disabled')).toBeDefined();
+    });
+    expect(wrapper.find('[data-editar]').exists()).toBe(false);
+    expect(wrapper.find('[data-salvar-dias]').exists()).toBe(false);
+
+    // Quem muda continua no horário de sempre.
+    const dono = montar({ horarioUnico: false }).wrapper;
+    expect(dono.find('[data-semana-de-sempre]').exists()).toBe(true);
+    expect(dono.find('[data-resumo-do-horario]').exists()).toBe(false);
+    expect(dono.find('[data-fora-do-horario]').exists()).toBe(false);
+  });
+
+  it('o balão mostra o nome do contato como o cliente lê, nunca a variável', () => {
+    const { wrapper } = montar({
+      inbox: {
+        ...CAIXA,
+        out_of_office_message: 'Oi, {{contact.name}}! Voltamos às 9h.',
+      },
+    });
+    const fora = wrapper.find('[data-fora-do-horario] [data-texto-do-balao]');
+    expect(fora.text()).toBe('Oi, Maria! Voltamos às 9h.');
   });
 
   it('a frase do agente de IA sai do "Quando atende" dele', async () => {
@@ -682,6 +721,144 @@ describe('HorarioEMensagens', () => {
           ([acao]) => acao === 'inboxes/createCSATTemplate'
         )
       ).toBe(true);
+    });
+
+    // #3770: o motivo da Meta aparece logo abaixo do título, antes dos botões.
+    const recusada = (motivo, extra = {}) =>
+      montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: {
+            message: 'Avalie nossa loja e ganhe 10% de desconto!',
+            template: { name: 'pesquisa_7' },
+          },
+        },
+        modelo: {
+          template_exists: true,
+          status: 'REJECTED',
+          rejected_reason: motivo,
+        },
+        ...extra,
+      });
+    const avisoDe = wrapper =>
+      wrapper.find('[data-pesquisa-de-satisfacao] [data-aviso-do-modelo]');
+
+    it('recusada como propaganda, com a pergunta pronta: diz o que houve e aponta para ela, sem mandar escrever', async () => {
+      const { wrapper } = recusada('PROMOTIONAL');
+      await flushPromises();
+      const aviso = avisoDe(wrapper);
+      expect(aviso.find('[data-motivo-da-recusa]').text()).toBe(
+        'A Meta achou que a pergunta parece propaganda.'
+      );
+      expect(aviso.find('[data-o-que-fazer]').text()).toBe(
+        'Use a pergunta pronta abaixo. A Meta olha de novo.'
+      );
+      expect(aviso.text()).not.toContain('Deixe só o pedido de nota');
+      const html = aviso.html();
+      const ordem = [
+        'data-motivo-da-recusa',
+        'data-o-que-fazer',
+        'data-pergunta-pronta',
+        'data-usar-pergunta-pronta',
+      ].map(marca => html.indexOf(marca));
+      expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    });
+
+    it('recusada já com a pergunta pronta: o motivo diz o que trocar e "Trocar a pergunta" é o caminho', async () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: {
+            message: 'Como foi o seu atendimento? Toque para responder.',
+            template: { name: 'pesquisa_7' },
+          },
+        },
+        modelo: {
+          template_exists: true,
+          status: 'REJECTED',
+          rejected_reason: 'PROMOTIONAL',
+        },
+      });
+      await flushPromises();
+      const aviso = avisoDe(wrapper);
+      expect(aviso.find('[data-motivo-da-recusa]').text()).toContain(
+        'Deixe só o pedido de nota'
+      );
+      expect(aviso.find('[data-pergunta-pronta]').exists()).toBe(false);
+      expect(aviso.find('[data-trocar-a-pergunta]').attributes('label')).toBe(
+        'Trocar a pergunta'
+      );
+    });
+
+    it('a frase da Twilio em inglês fica atrás de "Ver o que a Meta escreveu"', async () => {
+      const frase = 'The template contains promotional content';
+      const { wrapper } = recusada(frase);
+      await flushPromises();
+      const aviso = avisoDe(wrapper);
+      expect(aviso.find('[data-motivo-da-recusa]').text()).toContain(
+        'A Meta só explicou o motivo em inglês'
+      );
+      expect(aviso.text()).not.toContain(frase);
+      await aviso.find('[data-ver-original]').trigger('click');
+      expect(aviso.find('[data-original-da-meta]').text()).toContain(frase);
+    });
+
+    it('quem só vê lê o motivo como descrição e o que fazer, sem botões', async () => {
+      const { wrapper } = recusada('PROMOTIONAL', { papel: 'agent' });
+      await flushPromises();
+      const aviso = avisoDe(wrapper);
+      expect(aviso.find('[data-motivo-da-recusa]').text()).toBe(
+        'A Meta achou que a pergunta parece propaganda.'
+      );
+      expect(aviso.text()).toContain('Mostre este aviso a quem cuida do canal');
+      expect(aviso.find('[data-trocar-a-pergunta]').exists()).toBe(false);
+      expect(aviso.find('[data-usar-pergunta-pronta]').exists()).toBe(false);
+    });
+
+    it('"Usar a pergunta pronta" manda a pergunta padrão à Meta num toque, com o resto como estava', async () => {
+      const { wrapper, dispatch } = recusada('PROMOTIONAL');
+      await flushPromises();
+      const aviso = avisoDe(wrapper);
+      expect(aviso.find('[data-pergunta-pronta]').text()).toContain(
+        'Como foi o seu atendimento? Toque para responder.'
+      );
+      await aviso.find('[data-usar-pergunta-pronta]').trigger('click');
+      await flushPromises();
+      const [, criado] = dispatch.mock.calls.find(
+        ([acao]) => acao === 'inboxes/createCSATTemplate'
+      );
+      expect(criado.template.message).toBe(
+        'Como foi o seu atendimento? Toque para responder.'
+      );
+      const [, gravado] = dispatch.mock.calls.find(
+        ([acao]) => acao === 'inboxes/updateInbox'
+      );
+      expect(gravado.csat_config.message).toBe(
+        'Como foi o seu atendimento? Toque para responder.'
+      );
+      expect(gravado.csat_config.template.name).toBe('pesquisa_7');
+    });
+
+    it('recusada sem motivo: fica o texto de sempre, sem linha de motivo', async () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CAIXA,
+          channel_type: 'Channel::Whatsapp',
+          csat_survey_enabled: true,
+          csat_config: { template: { name: 'pesquisa_7' } },
+        },
+        modelo: { template_exists: true, status: 'REJECTED' },
+      });
+      await flushPromises();
+      const aviso = wrapper.find(
+        '[data-pesquisa-de-satisfacao] [data-aviso-do-modelo]'
+      );
+      expect(aviso.find('[data-motivo-da-recusa]').exists()).toBe(false);
+      expect(aviso.text()).toContain('Escreva de outro jeito e salve');
     });
 
     it('só a recusa da Meta (422) diz que ela não aceitou; falha de rede ao ligar manda tocar em "Ligar a pesquisa" de novo', async () => {

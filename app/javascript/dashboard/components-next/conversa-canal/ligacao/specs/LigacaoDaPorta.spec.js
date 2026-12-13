@@ -7,7 +7,8 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/ligacaoNoPainel.json';
 import canal from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
 import LigacaoDoWhatsapp from '../LigacaoDoWhatsapp.vue';
 import FalasAoVivo from '../FalasAoVivo.vue';
-import { resumoDaLigacaoDaCloud } from '../ligacao';
+import GravacaoDaLigacao from '../GravacaoDaLigacao.vue';
+import { ligacaoDaCloudNoCartao, resumoDaLigacaoDaCloud } from '../ligacao';
 
 const chamada = ref(null);
 vi.mock('../../../message/provider.js', () => ({
@@ -74,6 +75,36 @@ describe('LigacaoDoWhatsapp: a ligação da porta oficial (#3759)', () => {
     );
     expect(cartao.find('[data-selo-agente-ia]').exists()).toBe(false);
     expect(cartao.findComponent(FalasAoVivo).exists()).toBe(false);
+  });
+});
+
+describe('a gravação da ligação da porta oficial (#3759)', () => {
+  const GRAVADA = {
+    ...DA_AGENTE,
+    recordingUrl: 'https://s3.test/ligacao.mp3',
+    gravacao: { estado: 'pronta' },
+    falas: [{ lado: 'cliente', texto: 'Quero um seguro viagem', t: 3 }],
+  };
+  const anexos = [{ fileType: 'audio' }];
+
+  it('fica no cartão, com o player, o resumo e as falas com o tempo, como na WAHA', () => {
+    expect(
+      ligacaoDaCloudNoCartao({ chamada: GRAVADA, enviada: false, anexos })
+    ).toBe(true);
+
+    const gravacao = montar(GRAVADA).findComponent(GravacaoDaLigacao);
+    expect(gravacao.props('call')).toEqual(GRAVADA);
+    expect(gravacao.props('quemAtendeu')).toBe('Bia');
+  });
+
+  it('a que uma pessoa atendeu e o navegador gravou continua no balão do Chatwoot', () => {
+    expect(
+      ligacaoDaCloudNoCartao({
+        chamada: { status: 'completed', direction: 'incoming' },
+        enviada: false,
+        anexos,
+      })
+    ).toBe(false);
   });
 });
 

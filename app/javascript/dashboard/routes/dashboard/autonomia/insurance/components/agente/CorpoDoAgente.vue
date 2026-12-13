@@ -13,6 +13,7 @@ import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import AvisosDoAgente from './AvisosDoAgente.vue';
 import OndeAtendeNaCotacao from './OndeAtendeNaCotacao.vue';
 import { useQuemAdministraAConta } from './useQuemAdministraAConta';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 1 — o corpo da aba Agente de Cotação no desenho novo, para o agente que está cotando: como ele está indo
 // (onde atende e as cotações dos últimos 30 dias), o que ele cota e como ele atende, com "Alterar" em cada parte.
@@ -24,6 +25,8 @@ const NS = 'INSURANCE.AGENTE_NOVO';
 const canManage = useCanManage('insurance_manage');
 // Escolher o canal, pausar e ver as conversas são da página do agente, que pede a permissão de agentes.
 const canManageAgents = useCanManage('autonomia_manage');
+// #3719 PR 3c — com a Cotação suspensa, a trava desliga os botões: o rodapé, que manda tocar num deles, sai.
+const { bloqueada } = usePlanoDaCotacao();
 
 const {
   agente,
@@ -300,7 +303,7 @@ const QUADRO =
     />
 
     <div
-      v-if="canManageAgents && estado !== 'sem_canal'"
+      v-if="canManageAgents && estado !== 'sem_canal' && !bloqueada"
       data-rodape-do-agente
       class="flex flex-wrap items-center gap-3"
     >

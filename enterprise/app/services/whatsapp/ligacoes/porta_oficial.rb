@@ -9,6 +9,8 @@
 #
 # Erros sobem como Waha::Client::Error (Erro), o que o Ia::Atendimento já trata como "o motor falhou".
 class Whatsapp::Ligacoes::PortaOficial
+  include Gravacoes
+
   Erro = Class.new(Waha::Client::Error)
   # A Meta respondeu que não (4xx): ao contrário da falta de resposta ou do 5xx, aqui não há dúvida.
   MetaRecusou = Class.new(Erro)
@@ -76,6 +78,7 @@ class Whatsapp::Ligacoes::PortaOficial
 
     new(call.inbox).largar(call.provider_call_id) if configurada?
     Waha::Ligacoes::Fim.pedir_o_resumo_das_falas(call)
+    Whatsapp::Ligacoes::GravacoesDaPortaJob.depois_da_ligacao(call)
   end
 
   # O segredo vale com 32+ caracteres, como a porta exige: com um curto ela nem sobe.
@@ -139,7 +142,7 @@ class Whatsapp::Ligacoes::PortaOficial
   # O batimento (SaudeDaPortaJob): o que a porta diz de si. A falha dele conta como uma (SaudeDaPorta#bateu!), e não
   # derruba a porta na hora como a de uma ligação.
   def saude
-    @batimento = true
+    @fora_da_ligacao = true
     pedir(Net::HTTP::Get, '/saude', prazo: Whatsapp::Ligacoes::SaudeDaPorta::PRAZO)
   end
 
@@ -166,10 +169,13 @@ class Whatsapp::Ligacoes::PortaOficial
   end
 
   def criar_perna(call_id, limite)
-    oferta = Call.whatsapp.find_by(inbox_id: @inbox.id, provider_call_id: call_id)&.meta.to_h['sdp_offer']
+    call = Call.whatsapp.find_by(inbox_id: @inbox.id, provider_call_id: call_id)
+    oferta = call&.meta.to_h['sdp_offer']
     raise Erro.new('ligação sem oferta da Meta', motivo: 'sem_oferta') if oferta.blank?
 
-    resposta = pedir(Net::HTTP::Post, '/pernas', corpo: { id: call_id, oferta: oferta }, prazo: resta(limite)).to_h['resposta']
+    # A chave "Gravar as ligações" da caixa vale também para a ligação da agente.
+    corpo = { id: call_id, oferta: oferta, gravar: call.recording_enabled? }
+    resposta = pedir(Net::HTTP::Post, '/pernas', corpo: corpo, prazo: resta(limite)).to_h['resposta']
     raise Erro.new('porta sem resposta SDP', motivo: 'sem_resposta') if resposta.blank?
 
     resposta
@@ -204,10 +210,13 @@ class Whatsapp::Ligacoes::PortaOficial
 
   # nil quando a porta respondeu um dos códigos de `aceita` (404: ela não conhece a perna).
   def pedir(classe, caminho, corpo: nil, aceita: [], prazo: TIMEOUT)
+    ler(conversar(caminho, prazo) { |http, uri| http.request(montar(classe, uri, corpo)) }, aceita)
+  end
+
+  def conversar(caminho, prazo = TIMEOUT)
     uri = URI.parse("#{ENV.fetch(URL).chomp('/')}#{caminho}")
-    resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: prazo, read_timeout: prazo,
-                                                   max_retries: 0) { |http| http.request(montar(classe, uri, corpo)) }
-    ler(resposta, aceita)
+    Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: prazo, read_timeout: prazo,
+                                        max_retries: 0) { |http| yield(http, uri) }
   rescue Net::OpenTimeout, Net::ReadTimeout => e
     # Só o prazo cheio prova a porta parada: perto do fim do PRAZO_PARA_ATENDER, o que resta pode ser meio segundo.
     porta_falhou!('timeout') if prazo >= TIMEOUT
@@ -230,7 +239,7 @@ class Whatsapp::Ligacoes::PortaOficial
   # A porta não respondeu, ou respondeu com erro dela (5xx), numa ligação: fora na hora (SaudeDaPorta#caiu!). A Meta que
   # recusa (`na_meta!`) e a perna que a porta não conhece (404) não contam.
   def porta_falhou!(motivo)
-    Whatsapp::Ligacoes::SaudeDaPorta.caiu!(motivo) unless @batimento
+    Whatsapp::Ligacoes::SaudeDaPorta.caiu!(motivo) unless @fora_da_ligacao
   end
 
   def ler(resposta, aceita)

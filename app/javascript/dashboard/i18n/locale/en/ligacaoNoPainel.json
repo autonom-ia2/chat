@@ -282,7 +282,7 @@
       "DESLIGANDO": "Turning off. This inbox's WhatsApp comes back by itself in a few seconds. No message is lost.",
       "LIGADO": "Done. The next call already rings in the dashboard.",
       "DESLIGADO": "Calls ring only on the business phone, as before.",
-      "ERRO": "We couldn't change this now. The inbox's WhatsApp keeps working as before. Tap Try again. If it keeps happening, talk to us in Help.",
+      "ERRO": "We couldn't change this now. The inbox's WhatsApp keeps working as before. Try again. If it keeps happening, ask our team for help.",
       "DICAS_TITULO": "To answer well",
       "DICA_PAINEL": "Keep the dashboard open on the computer: the call rings in the open tab.",
       "DICA_FONE": "Use a headset with a microphone. On the first call, the browser asks to use the microphone: tap Allow.",
@@ -291,8 +291,8 @@
       "SO_LEITURA": "Only people who manage inboxes can change this switch: the administrator, or a role with Inboxes set to Edit.",
       "LEITURA_ERRO": "We couldn't check right now whether calls are on for this inbox. Tap Try again.",
       "PENDENTE_TITULO": "Calls aren't ready in this inbox yet",
-      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "The platform still needs to turn on full WhatsApp for this account. The platform team handles this: talk to us in Help.",
-      "MOTIVO_MOTOR_SEM_LIGACOES": "This inbox's WhatsApp server doesn't answer calls yet. The platform team handles this: talk to us in Help. If the team just turned it on, wait 5 minutes and open this tab again.",
+      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Full WhatsApp still needs to be turned on for this account. Our team turns it on: ask below.",
+      "MOTIVO_MOTOR_SEM_LIGACOES": "Our team turns them on: ask below. If they were just turned on, wait 5 minutes and open this screen again.",
       "ENQUANTO_ISSO": "Meanwhile, calls ring on the business phone, as before.",
       "MUSICA_TITULO": "Hold music",
       "MUSICA_TEXTO": "This is what the customer hears when an agent taps Hold or passes the call to a teammate. A ready-made one is included: changing it is optional.",
@@ -373,7 +373,8 @@
         "INTRO": "Hi! I need help to answer calls in the dashboard.",
         "MOTIVO": {
           "PENDENTE": "calls are not ready in this channel yet",
-          "TODAS_NO_PAINEL": "I want all customer calls to ring in the dashboard"
+          "TODAS_NO_PAINEL": "I want all customer calls to ring in the dashboard",
+          "NAO_MUDOU": "I couldn't turn dashboard calls on or off, not even with Try again"
         }
       }
     },

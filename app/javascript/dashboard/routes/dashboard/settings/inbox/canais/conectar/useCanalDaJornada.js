@@ -6,8 +6,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import {
   FLAG_DO_CELULAR,
+  FLAG_DO_EMAIL,
   FLAG_DO_OFICIAL,
   ehDoOficial,
+  ehEmail,
   useConectarWhatsappNovo,
 } from './jornada';
 
@@ -41,10 +43,12 @@ export const useCanalDaJornada = () => {
   const getAccount = useMapGetter('accounts/getAccount');
   const doCelular = useConectarWhatsappNovo(FLAG_DO_CELULAR);
   const doOficial = useConectarWhatsappNovo(FLAG_DO_OFICIAL);
+  const doEmail = useConectarWhatsappNovo(FLAG_DO_EMAIL);
   // A flag do tipo do canal. Enquanto o canal não chega, não decide: a outra flag tiraria a pessoa da tela à toa.
-  const nova = computed(() =>
-    ehDoOficial(caixa.value) ? doOficial.value : doCelular.value
-  );
+  const nova = computed(() => {
+    if (ehEmail(caixa.value)) return doEmail.value;
+    return ehDoOficial(caixa.value) ? doOficial.value : doCelular.value;
+  });
   watchEffect(() => {
     const decide = caixa.value || !buscando.value;
     if (getAccount.value(accountId.value)?.features && decide && !nova.value) {
@@ -62,6 +66,8 @@ export const useCanalDaJornada = () => {
 
   // O WhatsApp oficial (Meta ou Twilio): a moldura e os textos mudam um pouco.
   const oficial = computed(() => ehDoOficial(caixa.value));
+  // #3793 PR 5: o e-mail, com o logo e os textos dele.
+  const email = computed(() => ehEmail(caixa.value));
 
   return {
     accountId,
@@ -69,6 +75,7 @@ export const useCanalDaJornada = () => {
     comIa,
     caixa,
     oficial,
+    email,
     buscando,
     falhou,
     buscarCanais,

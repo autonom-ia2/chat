@@ -9,11 +9,13 @@ const props = defineProps({
   // Travada, a palavra "Ligado/Desligado" aparece também no celular. Falso quando a tela já a põe numa linha própria
   // no celular (Quem atende), para ela não aparecer duas vezes.
   palavraNoCelular: { type: Boolean, default: true },
+  // Travada, a palavra no lugar de "Ligado/Desligado", quando o estado é outro (as ligações pausadas, #3791).
+  palavra: { type: String, default: '' },
 });
 const emit = defineEmits(['update:ligada']);
 
-// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro do fieldset travado de
-// quem só vê (Depois de 24 horas e Ligações), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
+// Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro de um fieldset travado
+// (telas de sempre), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
 const cor = computed(() => {
   if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
   return props.travada
@@ -58,9 +60,10 @@ const alternar = () => {
       aria-hidden="true"
     >
       {{
-        ligada
+        palavra ||
+        (ligada
           ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.LIGADA')
-          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA')
+          : $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.DESLIGADA'))
       }}
     </span>
   </button>

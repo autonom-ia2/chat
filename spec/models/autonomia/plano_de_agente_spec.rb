@@ -75,8 +75,11 @@ RSpec.describe Autonomia::PlanoDeAgente do
     # GUARDA DO INVARIANTE: só estes arquivos falam de `gratis_desde`. Um caminho novo que grave a data quebra aqui. Se
     # ele precisar gravar outra data que não o início, troque `saiu_do_zero?` por um campo explícito (`saiu_do_zero_em`).
     it 'guarda: nenhum caminho novo fala de gratis_desde sem passar por esta revisão' do
-      # comecar do super admin grava Gratis.inicio (revisado #3804)
+      # comecar do super admin grava o começo dos dias: Gratis.inicio, ou agora na Cotação que já tem o agente (revisado
+      # #3804 e #3719 PR 3c). A oferta da Cotação grava agora só quando a conta já tem o agente; o saiu_do_zero? da
+      # Cotação compara com o próprio plano (Gratis.inicio_do_zero), então começar não parece saída do 0 (#3719 PR 3c).
       conhecidos = %w[
+        app/controllers/api/v1/accounts/autonomia/insurance/oferta_controller.rb
         app/controllers/super_admin/agentes_cobrados_controller.rb
         app/models/autonomia/plano_de_agente.rb
         app/models/concerns/autonomia/contratados_liberados.rb

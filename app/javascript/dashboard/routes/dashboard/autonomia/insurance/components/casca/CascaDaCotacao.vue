@@ -1,17 +1,23 @@
 <script setup>
-import { onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import TopoDoAgente from '../agente/TopoDoAgente.vue';
 import CorpoDoAgente from '../agente/CorpoDoAgente.vue';
 import TopoDaConexao from '../conexao/TopoDaConexao.vue';
 import CorpoDaConexao from '../conexao/CorpoDaConexao.vue';
 import { useAgenteDaCotacao } from '../agente/useAgenteDaCotacao';
+import TravaDaSuspensao from '../plano/TravaDaSuspensao.vue';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
+import TopoDaCotacao from './TopoDaCotacao.vue';
+import { statusDaConexao } from '../conexao/statusDaConexao';
+import { CONNECTION_STATES } from '../../insuranceContract';
 
 // #3703/#3704 — a casca da página Cotação no desenho novo (flag `cotacao_tela_nova`): o topo da aba escolhida, o
 // encaixe da faixa do plano, as abas e o corpo da aba. Cada aba monta o próprio topo e o próprio corpo
 // (TopoDoAgente/CorpoDoAgente; TopoDaConexao/CorpoDaConexao).
 // Slots:
-// - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano);
+// - `plano`: o aviso do plano no topo, no lugar do destaque (agente pausado pelo plano). Com a Cotação suspensa, o topo é
+//   um só nas duas abas e diz isso: "Crie o seu agente" ou "cotando" ali seria mentira;
 // - `faixa`: a FaixaDoPlano, entre o topo e as abas.
 const props = defineProps({
   aba: {
@@ -23,12 +29,25 @@ const props = defineProps({
 const emit = defineEmits(['trocar']);
 
 const { t } = useI18n();
+const { bloqueada } = usePlanoDaCotacao();
 
 // A casca é dona da leitura do agente: ela fica montada enquanto a página existe, então trocar de aba não lê de novo
 // nem pisca o esqueleto. Salvar algo devolve o agente inteiro (`trocar`), sem reler. Voltando à aba Agente, relê o
 // agente e a conexão em silêncio: o que mudou na aba Conexão (desconectou, um ramo a mais) aparece sem piscar.
-const { carregar, atualizar } = useAgenteDaCotacao();
+const { carregar, atualizar, estado } = useAgenteDaCotacao();
 onMounted(carregar);
+
+// #3719 PR 3c — suspensa e sem nada para ler na aba (sem o agente, ou sem a conexão): a trava diz numa linha o que vem
+// quando a Cotação voltar, em vez de mostrar a configuração inteira desligada.
+const vazia = computed(() => {
+  const semAgente = estado.value === 'sem_agente';
+  const semConexao = statusDaConexao.value === CONNECTION_STATES.NOT_CONFIGURED;
+  if (props.aba === 'agente') {
+    if (!semAgente) return null;
+    return semConexao ? 'AMBOS' : 'AGENTE';
+  }
+  return semConexao ? 'CONEXAO' : null;
+});
 watch(
   () => props.aba,
   aba => {
@@ -59,7 +78,17 @@ const ABAS = [
     class="w-full h-full overflow-y-auto bg-n-background"
   >
     <div class="flex flex-col w-full max-w-6xl gap-6 px-4 py-6 mx-auto md:px-6">
-      <TopoDoAgente v-if="aba === 'agente'">
+      <TopoDaCotacao
+        v-if="bloqueada"
+        data-topo-da-suspensao
+        :contexto="t('INSURANCE.CASCA.CONTEXTO')"
+        :frase="t('INSURANCE.PLANO.SUSPENSA.TITULO')"
+      >
+        <template v-if="$slots.plano" #plano>
+          <slot name="plano" />
+        </template>
+      </TopoDaCotacao>
+      <TopoDoAgente v-else-if="aba === 'agente'">
         <template v-if="$slots.plano" #plano>
           <slot name="plano" />
         </template>
@@ -96,8 +125,10 @@ const ABAS = [
           </span>
         </button>
       </nav>
-      <CorpoDoAgente v-if="aba === 'agente'" />
-      <CorpoDaConexao v-else />
+      <TravaDaSuspensao :vazia="vazia">
+        <CorpoDoAgente v-if="aba === 'agente'" />
+        <CorpoDaConexao v-else />
+      </TravaDaSuspensao>
     </div>
   </div>
 </template>

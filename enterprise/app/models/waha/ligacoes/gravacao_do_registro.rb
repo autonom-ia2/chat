@@ -16,7 +16,7 @@ module Waha::Ligacoes::GravacaoDoRegistro
   end
 
   # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA, e da ligação da API oficial
-  # que a agente de IA atendeu pela porta (#3759): o mesmo resumo e as mesmas falas, sem gravação (a porta não grava).
+  # que a agente de IA atendeu pela porta (#3759): a mesma gravação, o mesmo resumo e as mesmas falas.
   def gravacao_e_resumo
     return {} unless waha? || whatsapp?
 
@@ -34,16 +34,20 @@ module Waha::Ligacoes::GravacaoDoRegistro
   # o nome já vai na linha da ligação; na API oficial, a linha é a mensagem da ligação. Fora do `gravacao_e_resumo`: a
   # página Ligações já traz os nomes de uma vez (`agentes_ia` do controller), sem uma consulta por ligação.
   def agente_ia_da_porta
-    return unless whatsapp? && meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA].present?
+    return unless atendida_pela_porta?
 
     Waha::Ligacoes::Ia::Atendimento.nome_na_linha(self)
   end
 
   private
 
+  def atendida_pela_porta?
+    whatsapp? && meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA].present?
+  end
+
   # O áudio da linha da ligação na conversa, com o arquivo já guardado.
   def gravacao_na_linha
-    return unless waha? && message
+    return unless message && (waha? || atendida_pela_porta?)
 
     message.attachments.find { |anexo| anexo.audio? && anexo.file.attached? }
   end

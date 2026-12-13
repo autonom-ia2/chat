@@ -5,12 +5,18 @@ import { ref } from 'vue';
 import CheckCard from 'dashboard/components-next/check-card/CheckCard.vue';
 import AvisoDaJornada from '../../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
+import PecaAQuemMuda from './PecaAQuemMuda.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 defineProps({
+  caixa: { type: Object, default: null },
   ocupado: { type: Boolean, default: false },
   naoSalvou: { type: Boolean, default: false },
 });
 const emit = defineEmits(['confirmar']);
+// Quem só vê (#3791) não confirma o aceite: lê a quem pedir, com o caminho para pedir, sem a caixa de marcar e sem o
+// botão.
+const soPodeVer = useSoPodeVerOCanal();
 
 const aceito = ref(false);
 const semMarcar = ref(false);
@@ -31,9 +37,15 @@ const confirmar = () => {
     tom="ambar"
     icone="i-lucide-list-checks"
     :titulo="$t('CANAL_24H.FALTA_ACEITE.TITULO')"
-    :texto="$t('CANAL_24H.FALTA_ACEITE.TEXTO')"
+    :texto="
+      soPodeVer
+        ? $t('CANAL_24H.SO_VER.FALTA_ACEITE_TEXTO')
+        : $t('CANAL_24H.FALTA_ACEITE.TEXTO')
+    "
   >
+    <PecaAQuemMuda v-if="soPodeVer" chave="FALTA_ACEITE" :caixa="caixa" />
     <CheckCard
+      v-else
       v-model="aceito"
       data-aceite
       :title="$t('CANAL_24H.ACEITE_TITULO')"
@@ -41,7 +53,7 @@ const confirmar = () => {
       @update:model-value="valor => valor && (semMarcar = false)"
     />
     <p
-      v-if="semMarcar || naoSalvou"
+      v-if="!soPodeVer && (semMarcar || naoSalvou)"
       role="alert"
       class="m-0 text-sm font-semibold text-n-amber-11"
     >
@@ -51,7 +63,7 @@ const confirmar = () => {
           : $t('CANAL_24H.FALTA_ACEITE.NAO_SALVOU')
       }}
     </p>
-    <template #acoes>
+    <template v-if="!soPodeVer" #acoes>
       <BotaoDaJornada
         data-comecar
         icone="i-lucide-play"

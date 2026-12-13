@@ -5,8 +5,10 @@
 // cartão. Não deu para salvar: o aviso fica no cartão, o que a pessoa mudou continua na tela, com "Tentar de novo" e o
 // pedido de ajuda à equipe. Quem só pode ver enxerga tudo, com as chaves travadas (o aviso com o nome de quem muda vem
 // do cabeçalho da parte, AvisoSoVer).
-// Sem a flag `horario_unico_caixa`, o horário segue no WeeklyAvailability de sempre (com o fuso da caixa e a mensagem
-// de fora do horário dentro dele).
+// Sem a flag `horario_unico_caixa`, quem muda segue no WeeklyAvailability de sempre (com o fuso da caixa e a mensagem
+// de fora do horário dentro dele). Quem só vê lê o mesmo horário no cartão da tela nova, e a mensagem de fora do
+// horário no balão (#3790): a tela de sempre é um formulário (editor rico, seletores que vão para o body) e, travada,
+// ficava ilegível no celular.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
@@ -140,6 +142,9 @@ const salvarBoasVindas = texto =>
     }
   );
 
+// Quem só vê lê o horário e as mensagens, com ou sem a flag (#3790).
+const comoNovo = computed(() => horarioUnico.value || !podeMudar.value);
+
 // Fora do horário: vai quando o horário está ligado e há texto (out_of_office_message). Desligar apaga o texto no
 // servidor; ele fica guardado aqui para voltar igual se a pessoa ligar de novo.
 const foraPadrao = computed(() => t(`${NS}.FORA.PADRAO`));
@@ -185,12 +190,13 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
 <template>
   <div class="flex flex-col gap-6" data-horario-e-mensagens>
     <CartaoDoHorario
-      v-if="horarioUnico"
+      v-if="comoNovo"
       ref="cartaoDoHorario"
       :caixa="inbox"
       :pode-mudar="podeMudar"
       :fuso="fuso"
-      :pode-mudar-fuso="podeMudarFuso"
+      :pode-mudar-fuso="podeMudarFuso && horarioUnico"
+      :fuso-do-canal="!horarioUnico"
       :agente="agente"
       :salvar="salvar"
       :salvo="salvo"
@@ -207,11 +213,7 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
       <h3 class="m-0 mx-6 mb-4 text-lg font-semibold text-n-slate-12">
         {{ t(`${NS}.HORARIO.TITULO`) }}
       </h3>
-      <!-- A tela de sempre não conhece o modo leitura: quem só vê enxerga, mas não mexe (a parte fica fora do fieldset
-      travado da página). -->
-      <fieldset :disabled="!podeMudar" class="contents" data-horario-travado>
-        <WeeklyAvailability :inbox="inbox" />
-      </fieldset>
+      <WeeklyAvailability :inbox="inbox" />
     </section>
 
     <section
@@ -223,7 +225,11 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
           {{ t(`${NS}.MENSAGENS.TITULO`) }}
         </h3>
         <p class="m-0 text-sm text-n-slate-11">
-          {{ t(`${NS}.MENSAGENS.FRASE`) }}
+          {{
+            podeMudar
+              ? t(`${NS}.MENSAGENS.FRASE`)
+              : t(`${NS}.MENSAGENS.FRASE_SO_VER`)
+          }}
         </p>
       </header>
 
@@ -259,7 +265,7 @@ const irAoHorario = () => cartaoDoHorario.value?.irAoCartao();
           </MensagemAutomatica>
         </div>
 
-        <div v-if="horarioUnico" class="py-6" data-fora-do-horario>
+        <div v-if="comoNovo" class="py-6" data-fora-do-horario>
           <MensagemAutomatica
             :titulo="t(`${NS}.FORA.TITULO`)"
             icone="i-lucide-moon"

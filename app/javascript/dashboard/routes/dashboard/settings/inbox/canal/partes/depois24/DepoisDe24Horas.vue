@@ -31,7 +31,8 @@ import RitmoDoCelular from './RitmoDoCelular.vue';
 import UltimosSeteDias from './UltimosSeteDias.vue';
 import DesconectarCelular from './DesconectarCelular.vue';
 import BotaoAjustar from './BotaoAjustar.vue';
-import { useSoPodeVerOCanal } from './soPodeVerOCanal';
+import PecaAQuemMuda from './PecaAQuemMuda.vue';
+import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -45,8 +46,11 @@ const { t } = useI18n();
 const route = useRoute();
 // Régua de 11/12: na frente, o estado e a chave; o que sai, o ritmo e os números ficam recolhidos em "Ajustar".
 const ajustesAbertos = ref(false);
-// Quem só pode ver lê o resumo em "Ajustar" (que não abre para ela) e não vê o cartão de desconectar.
+// Quem só pode ver (#3791) lê a parte inteira sem nada que mude: o resumo em "Ajustar" (que não abre para ela), nenhum
+// botão de conectar, desistir ou confirmar, nem o QR Code, e lê a quem pedir no lugar deles. Pedir ajuda, Tentar agora e
+// Ver os últimos 7 dias continuam para ela.
 const soPodeVer = useSoPodeVerOCanal();
+const quemMuda = useQuemMudaOCanal();
 const seteDiasAbertos = ref(false);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
@@ -111,13 +115,18 @@ const ligado = computed(
 const faltaAceite = computed(
   () => temCelular.value && !state.value.risk_accepted
 );
-const resumoDosAjustes = computed(() =>
-  t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
-    tipos: enabledOriginsFor(state.value.disabled_origins || []).length,
-    total: ROUTING_ORIGINS.length,
-    ritmo: state.value.rate_limit_per_minute || 0,
-  })
-);
+// Com todos os tipos escolhidos, "Todas as mensagens", em vez de "5 de 5 tipos".
+const resumoDosAjustes = computed(() => {
+  const tipos = enabledOriginsFor(state.value.disabled_origins || []).length;
+  const ritmo = state.value.rate_limit_per_minute || 0;
+  return tipos === ROUTING_ORIGINS.length
+    ? t('CANAL_24H.FRENTE.AJUSTAR_RESUMO_TODAS', { ritmo })
+    : t('CANAL_24H.FRENTE.AJUSTAR_RESUMO', {
+        tipos,
+        total: ROUTING_ORIGINS.length,
+        ritmo,
+      });
+});
 const enviadas = computed(() =>
   Object.values(state.value.stats?.by_origin || {}).reduce(
     (total, conta) => total + (conta?.sent || 0),
@@ -175,6 +184,8 @@ const parou = computed(
       renovacoes.value >= RENOVACOES)
 );
 watch(phase, (atual, antes) => {
+  // Quem só vê não lê o QR Code: a tela não pede código nem QR novo por ela.
+  if (soPodeVer.value) return;
   if (atual === 'pairing') {
     pareouNestaVisita.value = true;
     if (modo.value === 'codigo' && !pairingCode.value && !isBusy.value) {
@@ -206,7 +217,8 @@ const tirarOErrado = async () => {
 watch(
   phase,
   atual => {
-    if (atual === 'wrong_number' && !tirouOErrado.value) tirarOErrado();
+    if (atual === 'wrong_number' && !tirouOErrado.value && !soPodeVer.value)
+      tirarOErrado();
   },
   { immediate: true }
 );
@@ -354,10 +366,14 @@ const soPausar = () => mudarChave(false);
       <AvisoDaJornada
         tom="azul"
         girando
-        :titulo="t('CANAL_24H.PREPARANDO.TEXTO')"
+        :titulo="
+          soPodeVer
+            ? t('CANAL_24H.SO_VER.PREPARANDO')
+            : t('CANAL_24H.PREPARANDO.TEXTO')
+        "
         :texto="t('CANAL_24H.PREPARANDO.OFICIAL')"
       >
-        <template #acoes>
+        <template v-if="!soPodeVer" #acoes>
           <BotaoDaJornada
             data-desistir
             secundario
@@ -391,15 +407,22 @@ const soPausar = () => mudarChave(false);
           t('CANAL_24H.OUTRO_NUMERO.NADA_SAIU', { lido: lido || lidoErrado })
         "
         :texto="
-          t(
-            isBusy
-              ? 'CANAL_24H.OUTRO_NUMERO.TEXTO'
-              : 'CANAL_24H.OUTRO_NUMERO.PRONTO',
-            { numero }
-          )
+          soPodeVer
+            ? t(
+                numero
+                  ? 'CANAL_24H.SO_VER.OUTRO_NUMERO'
+                  : 'CANAL_24H.SO_VER.OUTRO_NUMERO_SEM_NUMERO',
+                { numero, nomes: quemMuda }
+              )
+            : t(
+                isBusy
+                  ? 'CANAL_24H.OUTRO_NUMERO.TEXTO'
+                  : 'CANAL_24H.OUTRO_NUMERO.PRONTO',
+                { numero }
+              )
         "
       >
-        <template v-if="!isBusy" #acoes>
+        <template v-if="!isBusy && !soPodeVer" #acoes>
           <BotaoDaJornada
             data-celular-certo
             icone="i-lucide-qr-code"
@@ -421,10 +444,15 @@ const soPausar = () => mudarChave(false);
         :titulo="t('CANAL_24H.CAIU.TITULO')"
         :texto="t('CANAL_24H.CAIU.TEXTO')"
       >
-        <p class="m-0 text-sm text-n-slate-11">
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="CONECTAR_DE_NOVO"
+          :caixa="inbox"
+        />
+        <p v-else class="m-0 text-sm text-n-slate-11">
           {{ t('CANAL_24H.CAIU.LEVA') }}
         </p>
-        <template #acoes>
+        <template v-if="!soPodeVer" #acoes>
           <BotaoDaJornada
             data-conectar-de-novo
             icone="i-lucide-qr-code"
@@ -462,6 +490,29 @@ const soPausar = () => mudarChave(false);
       </p>
     </CartaoDaParte>
 
+    <!-- Quem só vê não lê o QR Code: lendo (pairing), alguém está conectando e a tela muda sozinha; vencido sem ser lido,
+    ninguém está, e a tela diz a quem pedir (não "está sendo conectado" para sempre). -->
+    <CartaoDaParte
+      v-else-if="phase === 'pairing' && soPodeVer"
+      data-conectando-so-ver
+      :titulo="t('CANAL_24H.SO_VER.QR_TITULO')"
+    >
+      <AvisoDaJornada
+        tom="azul"
+        icone="i-lucide-qr-code"
+        :titulo="t('CANAL_24H.SO_VER.QR_TEXTO')"
+        :texto="t('CANAL_24H.SO_VER.QR_DEPOIS')"
+      />
+    </CartaoDaParte>
+
+    <CartaoDaParte
+      v-else-if="venceuSemLer && soPodeVer"
+      data-qr-venceu-so-ver
+      :titulo="t('CANAL_24H.SO_VER.QR_VENCEU_TITULO')"
+    >
+      <PecaAQuemMuda chave="QR_VENCEU" :caixa="inbox" />
+    </CartaoDaParte>
+
     <QrDoCelular
       v-else-if="phase === 'pairing' || venceuSemLer"
       v-model:modo="modo"
@@ -487,6 +538,7 @@ const soPausar = () => mudarChave(false);
       <!-- Falta o aceite (tela 38): só ele e o desconectar, para nada verde dizer que já está respondendo. -->
       <FaltaAceite
         v-if="faltaAceite"
+        :caixa="inbox"
         :ocupado="isBusy"
         :nao-salvou="aceiteNaoSalvou"
         @confirmar="confirmarAceite"
@@ -522,26 +574,32 @@ const soPausar = () => mudarChave(false);
             :titulo-so-ver="t('CANAL_24H.FRENTE.COMO_ESTA')"
             :resumo="resumoDosAjustes"
           />
+          <!-- Quem só vê lê o resumo acima, sem as escolhas, e abre os últimos 7 dias daqui mesmo. -->
           <div
-            v-show="ajustesAbertos"
+            v-show="ajustesAbertos || soPodeVer"
             id="d24-ajustes"
             data-d24-ajustes
             class="flex flex-col divide-y divide-n-weak"
           >
-            <OQuePodeSair
-              :disabled-origins="state.disabled_origins || []"
-              :salvar="salvar"
-            />
-            <RitmoDoCelular
-              :ritmo="state.rate_limit_per_minute"
-              :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
-              :salvar="salvar"
-            />
+            <template v-if="!soPodeVer">
+              <OQuePodeSair
+                :disabled-origins="state.disabled_origins || []"
+                :salvar="salvar"
+              />
+              <RitmoDoCelular
+                :ritmo="state.rate_limit_per_minute"
+                :ritmo-campanha="state.campaign_rate_limit_per_minute || 0"
+                :salvar="salvar"
+              />
+            </template>
             <UltimosSeteDias
               v-if="seteDiasAbertos"
               :por-origem="state.stats?.by_origin || {}"
             />
-            <div class="flex flex-col gap-2 pt-4">
+            <div
+              class="flex flex-col gap-2"
+              :class="soPodeVer && !seteDiasAbertos ? '' : 'pt-4'"
+            >
               <button
                 v-if="!seteDiasAbertos"
                 type="button"

@@ -17,6 +17,7 @@ import WhatsappHybridStats from './components/WhatsappHybridStats.vue';
 import WhatsappHybridPause from './components/WhatsappHybridPause.vue';
 import WhatsappHybridDisconnect from './components/WhatsappHybridDisconnect.vue';
 import LigacoesDaCaixa from './waha/LigacoesDaCaixa.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 
 // Aba "WhatsApp API" da caixa WhatsApp Oficial (chat#1067): a mesma caixa ganha um segundo
 // caminho de envio, usado depois de 24 horas da última mensagem do cliente.
@@ -114,12 +115,15 @@ const mostraLigacoes = computed(
         data-hybrid-help
         class="mb-0 text-base leading-relaxed text-n-slate-12"
       >
-        {{
-          t('INBOX_MGMT.WHATSAPP_HYBRID.HELP_AFTER_WAIT', {
-            caixa: inbox.name,
-          })
-        }}
+        {{ t('INBOX_MGMT.WHATSAPP_HYBRID.HELP_AFTER_WAIT') }}
       </p>
+      <PedirAjudaAEquipe
+        v-if="helpToo"
+        discreto
+        oficial
+        motivo="CONEXAO_SEM_RESPOSTA"
+        :caixa="inbox"
+      />
       <p class="flex items-center gap-2 mb-0 text-sm text-n-slate-11">
         <span
           class="size-4 i-lucide-loader-circle animate-spin"
@@ -183,12 +187,14 @@ const mostraLigacoes = computed(
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
           </p>
           <p class="mb-0 text-sm text-n-slate-11">
-            {{
-              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
-                caixa: inbox.name,
-              })
-            }}
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
           </p>
+          <PedirAjudaAEquipe
+            discreto
+            oficial
+            motivo="PREPARANDO_NUMERO"
+            :caixa="inbox"
+          />
         </div>
         <WhatsappHybridStopped
           v-else-if="phase === 'stopped'"

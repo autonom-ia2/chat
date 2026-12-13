@@ -192,7 +192,11 @@
         "TITULO": "Just your brokerage name left",
         "TEXTO": "Everything else comes ready. You can change it later.",
         "CRIAR": "Create the agent",
-        "ROTULO": "Start here"
+        "ROTULO": "Start here",
+        "CONECTAR_TITULO": "Connect Aggilizador first",
+        "CONECTAR_TEXTO": "With the username and password you already use in Aggilizador.",
+        "CONECTAR": "Connect Aggilizador",
+        "CRIAR_AGORA": "Create the agent now"
       },
       "SO_VE": {
         "TITULO": "Ask the account administrator",
@@ -921,6 +925,85 @@
           "COPIADO": "Details copied. Paste them in your conversation with support.",
           "NAO_COPIOU": "Couldn't copy. Take a picture of the screen and send it to support."
         }
+      }
+    },
+    "OFERTA": {
+      "CONTEXTO": "Quoting · Quote Agent",
+      "TITULO": "Quote car insurance over WhatsApp, without typing into Aggilizador",
+      "TEXTO": "The Quote Agent talks to the customer, asks what's missing, quotes with your brokerage's insurers on Aggilizador and sends the result on WhatsApp, with the comparison as a PDF.",
+      "BOTAO": "Try it free",
+      "COMECANDO": "Opening Quoting…",
+      "LENDO": "Reading the price…",
+      "NAO_LEU": "I couldn't show the price right now. Tap Try again.",
+      "TENTAR": "Try again",
+      "LINHA_PRECO": "1 free day, counted from when you create your agent. Then {preco} per month, only if you tap OK. | {dias} free days, counted from when you create your agent. Then {preco} per month, only if you tap OK.",
+      "ERRO_COMECAR": "Quoting didn't open. Nothing changed on your account and nothing is billed. Tap \"Try it free\" again.",
+      "ERRO_DE_NOVO": "Quoting did not open again. Nothing changed and nothing is billed. Tap Talk to us and we will sort it out with you.",
+      "PRONTO": "Done, Quoting is yours. You just need to open it.",
+      "ABRIR": "Open Quoting",
+      "COMO": {
+        "TITULO": "How it works",
+        "SUBTITULO": "It takes about 10 minutes to set up.",
+        "UM_TITULO": "Connect Aggilizador",
+        "UM_TEXTO": "With the username and password you already use on Aggilizador.",
+        "DOIS_TITULO": "Create your agent",
+        "DOIS_TEXTO": "Give it a name and pick the WhatsApp where it answers.",
+        "TRES_TITULO": "It quotes on its own",
+        "TRES_TEXTO": "Cars, motorcycles and trucks. The customer asks on WhatsApp and gets the quote right there."
+      },
+      "PRECO": {
+        "TITULO": "Price, no surprises",
+        "GRATIS_TITULO": "1 free day | {dias} free days",
+        "GRATIS_SEM_NUMERO": "Free days",
+        "GRATIS_TEXTO": "They only start counting when you create your Quote Agent.",
+        "DECIDE_TITULO": "You decide whether to continue",
+        "DECIDE_TEXTO": "During the free days you'll see the \"OK, I want to continue\" button. Without your OK, the agent pauses at the end and nothing is billed.",
+        "DEPOIS_TITULO": "Then: {preco} per month",
+        "DEPOIS_SEM_NUMERO": "The price shows here before you start",
+        "DEPOIS_TEXTO": "On the Hub2You invoice. To stop, it's one tap on this screen."
+      },
+      "AGGILIZADOR": {
+        "TITULO": "Requires Aggilizador",
+        "TEXTO": "The Quote Agent quotes with the insurers your brokerage has on Aggilizador.",
+        "PERGUNTA": "Your brokerage doesn't use Aggilizador?",
+        "RESPOSTA": "Talk to us: we'll tell you what we can do with your system."
+      }
+    },
+    "FALE": {
+      "BOTAO": "Talk to us",
+      "NOVA_ABA": "(opens in a new tab)",
+      "DICA_WHATSAPP": "Opens the Hub2You sales WhatsApp with the message ready.",
+      "DICA_EMAIL": "Opens your email with the message ready. Didn't open? Write to:",
+      "DICA_CENTRAL": "Opens the Hub2You Help Center, with the team chat.",
+      "MENSAGEM_OFERTA": "Hi! I'm from the {conta} account on Hub2You and I'd like to know more about the Quote Agent.",
+      "ASSUNTO_OFERTA": "Quote Agent: account {conta}",
+      "MENSAGEM_SUSPENSA": "Hi! I'm from the {conta} account on Hub2You. Our account's Quoting is suspended and we want to use it again.",
+      "ASSUNTO_SUSPENSA": "Quoting suspended: account {conta}",
+      "COPIAR": "Copy",
+      "COPIADO": "Copied",
+      "NAO_COPIOU": "Couldn't copy. Select the address and copy it by hand."
+    },
+    "PLANO": {
+      "GUARDADOS_TITULO": "Your free day is saved | Your {dias} free days are saved",
+      "GUARDADOS_TEXTO": "They only start counting when you create the agent.",
+      "GUARDADOS_CONECTE": "They only start counting when you create the agent. First, connect Aggilizador below.",
+      "GUARDADOS_CONECTADO": "They start counting when you create the agent.",
+      "GUARDADOS_SO_VE": "They only start counting when the agent is created.",
+      "SUSPENSA": {
+        "TITULO": "Quoting is suspended on this account",
+        "TEXTO": "Hub2You suspended Quoting. Meanwhile, your team answers whoever writes on WhatsApp, and nothing is billed.",
+        "ANDAMENTO": "Quotes that had already started finish and reach the customer as usual.",
+        "PASSO": "To quote again, talk to us.",
+        "TRAVA": "For now, this is view-only. You can change things again when Quoting is back.",
+        "DEPOIS": {
+          "AMBOS": "When Quoting is back, you connect Aggilizador and create the agent here.",
+          "AGENTE": "When Quoting is back, you create the agent here.",
+          "CONEXAO": "When Quoting is back, you connect Aggilizador here."
+        },
+        "ATUALIZAR": "Refresh the page",
+        "TEXTO_SEM_AGENTE": "Hub2You suspended Quoting. Meanwhile, you can't connect or create the agent, and nothing is billed.",
+        "QUEM_ADMINISTRA": "The account is managed by {nomes}. Let them know too.",
+        "QUEM_ADMINISTRA_GERAL": "Let whoever manages the account know too."
       }
     }
   }

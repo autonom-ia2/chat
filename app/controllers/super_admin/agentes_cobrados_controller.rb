@@ -14,9 +14,9 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   def comecar
     return voltar(notice: t("#{I18N}.ja_tem_plano")) if Autonomia::PlanoDeAgente.de(@account, @chave)
 
-    inicio = Gratis.inicio(@account, @chave)
-    Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'super_admin', gratis_desde: inicio,
-                                       preco: Gratis.preco_sem_plano(@chave, inicio))
+    Autonomia::PlanosDeAgente.comecar!(account: @account, agente: @chave, origem: 'super_admin',
+                                       gratis_desde: comeco_dos_dias(Gratis.inicio(@account, @chave)),
+                                       preco: Autonomia::PlanosDeAgente::NaConta.preco_para_comecar(@account, @chave))
     voltar(notice: t("#{I18N}.comecado"))
   end
 
@@ -65,5 +65,14 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
 
   def voltar(**flash)
     redirect_to super_admin_account_path(@account, aba: 'agentes_cobrados'), **flash
+  end
+
+  # A Cotação de antes do plano nunca contou dias (decisão 4): o plano que começa aqui não pode nascer pausado por um
+  # agente antigo. Com o agente na conta, os dias contam de hoje; sem ele, de quando ela criar (#3719 PR 3b). O
+  # contratado conta, como sempre, do primeiro agente do modelo.
+  def comeco_dos_dias(inicio)
+    return inicio unless @chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+
+    Time.current if Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(@account, @chave)
   end
 end

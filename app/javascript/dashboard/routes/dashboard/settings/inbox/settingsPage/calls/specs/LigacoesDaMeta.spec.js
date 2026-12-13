@@ -320,4 +320,89 @@ describe('LigacoesDaMeta (#3669)', () => {
     );
     dispatch.mockImplementation(() => Promise.resolve());
   });
+
+  // #3791: a parte Ligações fica fora do fieldset da página; quem só vê o canal não muda nada, nem pelo teclado.
+  it.each([
+    ['ligadas', { calling_enabled: true }, {}],
+    ['pausadas', { calling_enabled: true }, { inbound_calls_enabled: false }],
+    ['desligadas', {}, {}],
+  ])(
+    'quem só vê (%s): nenhuma chave, botão ou campo muda',
+    async (_, config, inbox) => {
+      const wrapper = mount(LigacoesDaMeta, {
+        props: { inbox: { id: 5, ...inbox, provider_config: config } },
+        global: {
+          provide: { canalSoPodeVer: true },
+          stubs: { PedirAjudaAEquipe: true },
+        },
+      });
+      await flushPromises();
+      expect(wrapper.find('[data-voltar-a-tocar]').exists()).toBe(false);
+      expect(wrapper.find('[data-botao-ajustar]').exists()).toBe(false);
+      wrapper.findAll('[role="switch"]').forEach(chave => {
+        expect(chave.attributes('aria-disabled')).toBe('true');
+      });
+      wrapper.findAll('textarea').forEach(campo => {
+        expect(campo.attributes('disabled')).toBeDefined();
+      });
+      await Promise.all(
+        wrapper.findAll('[role="switch"]').map(chave => chave.trigger('click'))
+      );
+      await flushPromises();
+      expect(InboxesAPI.enableWhatsappCalling).not.toHaveBeenCalled();
+      expect(InboxesAPI.setInboundCalls).not.toHaveBeenCalled();
+      expect(InboxesAPI.setCallRecording).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-meta-confirmar-desligar]').exists()).toBe(
+        false
+      );
+    }
+  );
+
+  it('quem só vê as ligações pausadas: a chave diz "Pausado" e a frase diz a quem pedir', async () => {
+    const wrapper = mount(LigacoesDaMeta, {
+      props: {
+        inbox: {
+          id: 5,
+          inbound_calls_enabled: false,
+          provider_config: { calling_enabled: true },
+        },
+      },
+      global: {
+        provide: {
+          canalSoPodeVer: true,
+          canalQuemMuda: 'Bruno Lima',
+          canalPedidoAoAdmin: {
+            nome: 'Bruno',
+            endereco: 'mailto:b@exemplo.com',
+          },
+        },
+        stubs: { PedirAjudaAEquipe: true },
+      },
+    });
+    await flushPromises();
+    expect(
+      wrapper.find('[data-chave-meta] [data-estado-da-chave]').text()
+    ).toBe('CANAL_LIGACOES.PAUSADO');
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'CANAL_24H.SO_VER.VOLTAR_A_TOCAR'
+    );
+    expect(wrapper.find('[data-peca-escrever]').exists()).toBe(true);
+  });
+
+  it('quem só vê as ligações desligadas: sem "Ao ligar a chave", com a quem pedir', async () => {
+    const wrapper = mount(LigacoesDaMeta, {
+      props: { inbox: { id: 5, provider_config: {} } },
+      global: {
+        provide: { canalSoPodeVer: true, canalQuemMuda: 'Bruno Lima' },
+        stubs: { PedirAjudaAEquipe: true },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-meta-info]').text()).not.toContain(
+      'META_INFO_TEXTO'
+    );
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'CANAL_24H.SO_VER.LIBERAR_LIGACOES'
+    );
+  });
 });

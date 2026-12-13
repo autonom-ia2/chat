@@ -205,14 +205,37 @@ const recadoDe = (t, tipo, valores, plano) => {
   return t(`${FAIXA}.${chave}`, valores, plano.dias_restantes ?? 0);
 };
 
+// O cartão da pausa no topo da Cotação (#3719 PR 3c).
+const cartaoDaPausa = (t, valores, plano, admin) => ({
+  titulo: t(
+    plano.parada
+      ? `${FAIXA}.COTACAO_PAUSADO_PAROU`
+      : `${FAIXA}.COTACAO_PAUSADO_GRATIS`
+  ),
+  texto: t(
+    admin
+      ? `${FAIXA}.COTACAO_PAUSADO_TEXTO`
+      : `${FAIXA}.COTACAO_PAUSADO_TEXTO_SO_VE`,
+    valores
+  ),
+  preco: t(`${FAIXA}.COTACAO_PAUSADO_PRECO`, valores),
+});
+
 // A faixa do plano, pronta para a tela, ou null (`mostraFaixa` falso). O estado, as datas e o preço vêm do servidor
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 // `admin`: quem administra a conta toca no botão; quem não administra lê quem resolve e o recado (decisão 6).
+// `naCotacao` (#3719 PR 3c): o botão do Agente de Cotação fica na página Cotação, e o recado manda para lá.
 export const faixaDoPlano = (
   t,
   plano,
   locale,
-  { nome = '', admin = false, quemResolve = [], voltou = false } = {}
+  {
+    nome = '',
+    admin = false,
+    quemResolve = [],
+    voltou = false,
+    naCotacao = false,
+  } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
   const tipo = tipoDaFaixa(plano, voltou);
@@ -230,6 +253,7 @@ export const faixaDoPlano = (
     em: diaDoPlano(plano.parada?.em, locale),
     por: plano.parada?.por || t(`${FAIXA}.POR_SEM_NOME`),
     quem: nomesEmLista(quemResolve, locale),
+    onde: t(`${FAIXA}.${naCotacao ? 'ONDE_COTACAO' : 'ONDE_AGENTE'}`, { nome }),
   };
   const acao = ACAO[tipo];
   const rotuloAcao = {
@@ -239,8 +263,11 @@ export const faixaDoPlano = (
         : t(`${FAIXA}.OK`, valores),
     parar: t(`${FAIXA}.PARAR`),
   }[acao];
+  // Na Cotação, a pausa é o cartão do topo: o título diz o motivo, e o preço vai embaixo do botão.
+  const cartao = naCotacao && tipo === 'pausado';
   return {
     situacao: tipo,
+    cartao,
     cor: COR[tipo],
     papel: ['pausado', 'ultimo_dia'].includes(tipo) ? 'alert' : 'status',
     icone: ICONE[tipo],
@@ -254,6 +281,7 @@ export const faixaDoPlano = (
             valores
           )
         : textos(t, tipo, valores, plano, admin),
+    ...(cartao && cartaoDaPausa(t, valores, plano, admin)),
     acao: admin ? acao : null,
     rotuloAcao: admin ? rotuloAcao : '',
     discreta: tipo === 'pagando',

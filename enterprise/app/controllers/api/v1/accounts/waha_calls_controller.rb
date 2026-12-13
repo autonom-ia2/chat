@@ -148,7 +148,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def apagar_musica
     musica_da_caixa.voltar_para_padrao!
-    render json: musica_da_caixa.dados.merge(propria: false, nome: nil, duracao_segundos: nil, ouvir_url: nil, pode_mudar: true)
+    padrao = { propria: false, nome: nil, duracao_segundos: nil, ouvir_url: Waha::Ligacoes::Musica::OUVIR_PADRAO }
+    render json: musica_da_caixa.dados.merge(padrao, pode_mudar: true)
   rescue Waha::Ligacoes::Musica::Recusada
     render json: { error: 'envio' }, status: :unprocessable_entity
   end

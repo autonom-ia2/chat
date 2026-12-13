@@ -192,7 +192,11 @@
         "TITULO": "Só falta o nome da sua corretora",
         "TEXTO": "O resto já vem pronto. Dá para mudar depois.",
         "CRIAR": "Criar o agente",
-        "ROTULO": "Comece por aqui"
+        "ROTULO": "Comece por aqui",
+        "CONECTAR_TITULO": "Conecte o Aggilizador primeiro",
+        "CONECTAR_TEXTO": "Com o usuário e a senha que vocês já usam no Aggilizador.",
+        "CONECTAR": "Conectar o Aggilizador",
+        "CRIAR_AGORA": "Criar o agente agora"
       },
       "SO_VE": {
         "TITULO": "Peça para quem administra a conta",
@@ -921,6 +925,85 @@
           "COPIADO": "Detalhes copiados. Cole na conversa com o suporte.",
           "NAO_COPIOU": "Não deu para copiar. Tire uma foto da tela e mande ao suporte."
         }
+      }
+    },
+    "OFERTA": {
+      "CONTEXTO": "Cotação · Agente de Cotação",
+      "TITULO": "Cote seguro auto pelo WhatsApp, sem digitar no Aggilizador",
+      "TEXTO": "O Agente de Cotação conversa com o cliente, pergunta o que falta, cota nas seguradoras da sua corretora no Aggilizador e manda o resultado no WhatsApp, com o comparativo em PDF.",
+      "BOTAO": "Quero testar grátis",
+      "COMECANDO": "Abrindo a Cotação…",
+      "LENDO": "Lendo o preço…",
+      "NAO_LEU": "Não consegui mostrar o preço agora. Toque em Tentar de novo.",
+      "TENTAR": "Tentar de novo",
+      "LINHA_PRECO": "1 dia grátis, contado de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, contados de quando você criar o seu agente. Depois, {preco} por mês, só se você tocar em OK.",
+      "ERRO_COMECAR": "A Cotação não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
+      "ERRO_DE_NOVO": "A Cotação não abriu de novo. Nada mudou e nada é cobrado. Toque em Fale com a gente e a gente resolve com você.",
+      "PRONTO": "Pronto, a Cotação é sua. Falta só abrir.",
+      "ABRIR": "Abrir a Cotação",
+      "COMO": {
+        "TITULO": "Como funciona",
+        "SUBTITULO": "Leva uns 10 minutos para deixar pronto.",
+        "UM_TITULO": "Conecte o Aggilizador",
+        "UM_TEXTO": "Com o usuário e a senha que vocês já usam no Aggilizador.",
+        "DOIS_TITULO": "Crie o seu agente",
+        "DOIS_TEXTO": "Dê um nome e escolha o WhatsApp onde ele atende.",
+        "TRES_TITULO": "Ele cota sozinho",
+        "TRES_TEXTO": "Carro, moto e caminhão. O cliente pede pelo WhatsApp e recebe a cotação lá mesmo."
+      },
+      "PRECO": {
+        "TITULO": "Preço, sem surpresa",
+        "GRATIS_TITULO": "1 dia grátis | {dias} dias grátis",
+        "GRATIS_SEM_NUMERO": "Dias grátis",
+        "GRATIS_TEXTO": "Só começam a contar quando você criar o seu Agente de Cotação.",
+        "DECIDE_TITULO": "Você decide se continua",
+        "DECIDE_TEXTO": "Durante os dias grátis aparece o botão \"OK, quero continuar\". Sem o seu OK, o agente pausa no fim e nada é cobrado.",
+        "DEPOIS_TITULO": "Depois: {preco} por mês",
+        "DEPOIS_SEM_NUMERO": "O preço aparece aqui antes de você começar",
+        "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na própria tela."
+      },
+      "AGGILIZADOR": {
+        "TITULO": "Precisa do Aggilizador",
+        "TEXTO": "O Agente de Cotação cota pelas seguradoras que a corretora tem no Aggilizador.",
+        "PERGUNTA": "A corretora não usa o Aggilizador?",
+        "RESPOSTA": "Fale com a gente: contamos o que dá para fazer com o sistema de vocês."
+      }
+    },
+    "FALE": {
+      "BOTAO": "Fale com a gente",
+      "NOVA_ABA": "(abre em outra aba)",
+      "DICA_WHATSAPP": "Abre o WhatsApp de vendas da Hub2You com a mensagem pronta.",
+      "DICA_EMAIL": "Abre o seu e-mail com a mensagem pronta. Não abriu? Escreva para:",
+      "DICA_CENTRAL": "Abre a Central de Ajuda da Hub2You, com o chat da equipe.",
+      "MENSAGEM_OFERTA": "Olá! Sou da conta {conta} na Hub2You e quero saber mais sobre o Agente de Cotação.",
+      "ASSUNTO_OFERTA": "Agente de Cotação: conta {conta}",
+      "MENSAGEM_SUSPENSA": "Olá! Sou da conta {conta} na Hub2You. A Cotação da nossa conta está suspensa e queremos voltar a usar.",
+      "ASSUNTO_SUSPENSA": "Cotação suspensa: conta {conta}",
+      "COPIAR": "Copiar",
+      "COPIADO": "Copiado",
+      "NAO_COPIOU": "Não consegui copiar. Selecione o endereço e copie à mão."
+    },
+    "PLANO": {
+      "GUARDADOS_TITULO": "Seu dia grátis está guardado | Seus {dias} dias grátis estão guardados",
+      "GUARDADOS_TEXTO": "Só começam a contar quando você criar o agente.",
+      "GUARDADOS_CONECTE": "Só começam a contar quando você criar o agente. Primeiro, conecte o Aggilizador aqui embaixo.",
+      "GUARDADOS_CONECTADO": "Começam a contar quando você criar o agente.",
+      "GUARDADOS_SO_VE": "Só começam a contar quando o agente for criado.",
+      "SUSPENSA": {
+        "TITULO": "A Cotação desta conta está suspensa",
+        "TEXTO": "A Hub2You suspendeu a Cotação. Enquanto isso, quem chama no WhatsApp é atendido pela sua equipe, e nada é cobrado.",
+        "ANDAMENTO": "As cotações que já tinham começado terminam e chegam ao cliente normalmente.",
+        "PASSO": "Para voltar a cotar, fale com a gente.",
+        "TRAVA": "Por enquanto, aqui é só para ver. Dá para mudar de novo quando a Cotação voltar.",
+        "DEPOIS": {
+          "AMBOS": "Quando a Cotação voltar, você conecta o Aggilizador e cria o agente por aqui.",
+          "AGENTE": "Quando a Cotação voltar, você cria o agente por aqui.",
+          "CONEXAO": "Quando a Cotação voltar, você conecta o Aggilizador por aqui."
+        },
+        "ATUALIZAR": "Atualizar a página",
+        "TEXTO_SEM_AGENTE": "A Hub2You suspendeu a Cotação. Enquanto isso, não dá para conectar nem criar o agente, e nada é cobrado.",
+        "QUEM_ADMINISTRA": "Quem administra a conta é {nomes}. Avise essa pessoa também.",
+        "QUEM_ADMINISTRA_GERAL": "Avise também quem administra a conta."
       }
     }
   }

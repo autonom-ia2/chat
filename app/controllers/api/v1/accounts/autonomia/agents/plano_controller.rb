@@ -15,6 +15,7 @@
 # plano, faturas e pagamentos não viram chave de função, regra do Financeiro no CLAUDE.md).
 class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts::Autonomia::BaseController
   include ::Autonomia::DadosDoContratado
+  include ::Autonomia::RespostasDoPlano
 
   before_action :buscar_agente_cobrado
   before_action :somente_administrador, only: %i[aceitar parar historico]
@@ -24,15 +25,11 @@ class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts:
   end
 
   def aceitar
-    render json: { payload: cobranca.aceitar(versao: params[:versao].to_s) }
-  rescue ::Autonomia::PlanosDeAgente::Cobranca::Invalida => e
-    recusar(e.codigo)
+    aceitar_ou_parar { cobranca.aceitar(versao: params[:versao].to_s) }
   end
 
   def parar
-    render json: { payload: cobranca.parar(versao: params[:versao].to_s) }
-  rescue ::Autonomia::PlanosDeAgente::Cobranca::Invalida => e
-    recusar(e.codigo)
+    aceitar_ou_parar { cobranca.parar(versao: params[:versao].to_s) }
   end
 
   def historico
@@ -53,27 +50,5 @@ class Api::V1::Accounts::Autonomia::Agents::PlanoController < Api::V1::Accounts:
 
   def cobranca
     ::Autonomia::PlanosDeAgente::Cobranca.new(agent: @agent, user: Current.user)
-  end
-
-  def administrador?
-    Current.account_user&.administrator? || false
-  end
-
-  def somente_administrador
-    return if administrador?
-
-    render json: { error: 'somente_administrador', message: mensagem('somente_administrador') }, status: :forbidden
-  end
-
-  # A janela mudou: a resposta leva o estado de agora, e a tela mostra a janela nova sem outro pedido.
-  def recusar(codigo)
-    corpo = { error: codigo, message: mensagem(codigo) }
-    return render(json: corpo.merge(payload: cobranca.estado(administrador: true)), status: :conflict) if codigo == 'aviso_mudou'
-
-    render json: corpo, status: :unprocessable_entity
-  end
-
-  def mensagem(codigo)
-    I18n.t("autonomia.planos_de_agente.errors.#{codigo}")
   end
 end

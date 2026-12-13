@@ -27,6 +27,7 @@ import BotaoDaJornada from './BotaoDaJornada.vue';
 import { useJanelaEscondida } from './useJanelaEscondida';
 import SemCanal from './SemCanal.vue';
 import ProntoDaTwilio from './ProntoDaTwilio.vue';
+import ProntoDoEmail from './email/ProntoDoEmail.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
 
@@ -37,6 +38,7 @@ const {
   inboxId,
   caixa,
   oficial,
+  email,
   buscando,
   falhou,
   buscarCanais,
@@ -45,6 +47,7 @@ const {
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`, valores);
 
 const eu = useMapGetter('getCurrentUser');
@@ -425,6 +428,13 @@ const pendentes = computed(() => [
     v-else-if="twilio"
     :caixa="caixa"
     :numero="numero"
+    :quem-atende="quemAtende"
+    :sem-equipe="semEquipe"
+  />
+  <!-- #3793 PR 5: o e-mail tem o Pronto dele (sem QR Code, número nem cadastro da Meta). -->
+  <ProntoDoEmail
+    v-else-if="email"
+    :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
   />

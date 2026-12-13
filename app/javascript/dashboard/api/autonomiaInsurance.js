@@ -50,6 +50,28 @@ class AutonomiaInsuranceAPI extends ApiClient {
     return axios.delete(`${this.url}/connection`, { params: { provider } });
   }
 
+  // #3719 PR 3c — a cobrança do Agente de Cotação: o plano para a faixa (`payload` nulo = sem plano), aceitar e parar
+  // com a `versao` da janela lida, e a oferta (o preço) com o "Quero testar grátis". Só quem administra grava.
+  plano() {
+    return axios.get(`${this.url}/plano`);
+  }
+
+  aceitarPlano(versao) {
+    return axios.post(`${this.url}/plano/aceitar`, { versao });
+  }
+
+  pararPlano(versao) {
+    return axios.post(`${this.url}/plano/parar`, { versao });
+  }
+
+  oferta() {
+    return axios.get(`${this.url}/oferta`);
+  }
+
+  comecarOferta() {
+    return axios.post(`${this.url}/oferta/comecar`);
+  }
+
   // O Agente de Cotação da conta. `payload` nulo = ainda não existe.
   getQuoteAgent() {
     return axios.get(`${this.url}/quote_agent`);

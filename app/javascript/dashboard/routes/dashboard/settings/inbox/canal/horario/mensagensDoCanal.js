@@ -45,6 +45,25 @@ export const situacaoDoModelo = leitura => {
   return SITUACAO_DO_MODELO.EM_ANALISE;
 };
 
+// #3770 — o motivo que a Meta deu para recusar a pergunta, como a tela o mostra: o que trocar no texto. O WhatsApp
+// oficial manda um código (PROMOTIONAL…); a Twilio repassa uma frase da Meta, que aparece como veio. Código que a tela
+// não conhece fica sem motivo (o texto geral da recusa continua), para nunca mostrar código técnico.
+const MOTIVOS_DA_RECUSA = {
+  PROMOTIONAL: 'DIVULGACAO',
+  INCORRECT_CATEGORY: 'DIVULGACAO',
+  TAG_CONTENT_MISMATCH: 'DIVULGACAO',
+  ABUSIVE_CONTENT: 'CONTEUDO',
+  SCAM: 'CONTEUDO',
+  INVALID_FORMAT: 'FORMATO',
+};
+
+export const motivoDaRecusa = leitura => {
+  const motivo = String(leitura?.rejected_reason || '').trim();
+  const chave = MOTIVOS_DA_RECUSA[motivo.toUpperCase()];
+  if (chave) return { chave };
+  return motivo.includes(' ') ? { palavras: motivo } : null;
+};
+
 // O dia que vale de modelo para "usar este horário nos outros dias": o primeiro dia aberto da semana, de segunda a
 // domingo (o horário comercial começa na segunda).
 const ORDEM = [1, 2, 3, 4, 5, 6, 0];

@@ -7,6 +7,8 @@ import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
 import CartaoDaParte from '../CartaoDaParte.vue';
 import ComoSaiAResposta from './ComoSaiAResposta.vue';
 import SemWhatsappBusiness from './SemWhatsappBusiness.vue';
+import PecaAQuemMuda from './PecaAQuemMuda.vue';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 defineProps({
   inbox: { type: Object, required: true },
@@ -14,6 +16,8 @@ defineProps({
   ocupado: { type: Boolean, default: false },
 });
 const emit = defineEmits(['conectar']);
+// Quem só vê (#3791) não marca o aceite nem conecta: lê a quem pedir. "Ver como a resposta sai" segue para ela.
+const soPodeVer = useSoPodeVerOCanal();
 
 const aceito = ref(false);
 const comoSaiAberto = ref(false);
@@ -40,10 +44,19 @@ const aoMarcar = valor => {
 <template>
   <CartaoDaParte
     data-conectar
-    :titulo="$t('CANAL_24H.CONECTAR.TITULO')"
-    :apoio="$t('CANAL_24H.CONECTAR.TEXTO')"
+    :titulo="
+      soPodeVer
+        ? $t('CANAL_24H.SO_VER.CONECTAR_TITULO')
+        : $t('CANAL_24H.CONECTAR.TITULO')
+    "
+    :apoio="
+      soPodeVer
+        ? $t('CANAL_24H.SO_VER.CONECTAR_TEXTO')
+        : $t('CANAL_24H.CONECTAR.TEXTO')
+    "
   >
-    <div ref="aceite">
+    <PecaAQuemMuda v-if="soPodeVer" chave="CONECTAR" :caixa="inbox" />
+    <div v-else ref="aceite">
       <CheckCard
         data-aceite
         :model-value="aceito"
@@ -53,7 +66,7 @@ const aoMarcar = valor => {
       />
     </div>
     <p
-      v-if="faltaAceite"
+      v-if="faltaAceite && !soPodeVer"
       data-falta-aceite
       role="alert"
       class="flex items-center gap-2 m-0 text-sm font-semibold text-n-amber-11"
@@ -61,7 +74,7 @@ const aoMarcar = valor => {
       <span class="i-lucide-arrow-up size-4 shrink-0" aria-hidden="true" />
       {{ $t('CANAL_24H.CONECTAR.FALTA_ACEITE') }}
     </p>
-    <div class="flex flex-col gap-2">
+    <div v-if="!soPodeVer" class="flex flex-col gap-2">
       <BotaoDaJornada
         data-botao-conectar
         class="self-start"

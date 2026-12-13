@@ -17,6 +17,8 @@ import SituacaoDoSalvar from '../../canal/partes/depois24/SituacaoDoSalvar.vue';
 import BotaoAjustar from '../../canal/partes/depois24/BotaoAjustar.vue';
 import FrenteDaParte from '../../canal/partes/depois24/FrenteDaParte.vue';
 import SecaoDoAjuste from '../../canal/partes/depois24/SecaoDoAjuste.vue';
+import { useSoPodeVerOCanal } from '../../canal/partes/depois24/soPodeVerOCanal';
+import PecaAQuemMuda from '../../canal/partes/depois24/PecaAQuemMuda.vue';
 import {
   useCallSettingsForm,
   sharedSavedValues,
@@ -32,6 +34,9 @@ const emit = defineEmits(['ativou']);
 
 const store = useStore();
 const { t } = useI18n();
+// Quem só pode ver o canal (#3791): a chave de cima trava na FrenteDaParte, os ajustes ficam no resumo e nada aqui salva.
+// A parte está fora do fieldset da página, então cada controle trava sozinho.
+const soPodeVer = useSoPodeVerOCanal();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tl = chave => t(`CANAL_LIGACOES.${chave}`);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -306,6 +311,7 @@ const resumoDosAjustes = computed(() => {
       :ligada="chaveLigada"
       :ativa="chaveLigada && (!ligadas || chegamNoServidor)"
       :travada="Boolean(mudando)"
+      :palavra="ligadas && !chegamNoServidor ? tl('PAUSADO') : ''"
       @update:ligada="mudarChave"
     >
       <AvisoDaJornada
@@ -398,11 +404,24 @@ const resumoDosAjustes = computed(() => {
         tom="azul"
         icone="i-lucide-info"
         :titulo="tl('META_INFO_TITULO')"
-        :texto="tl('META_INFO_TEXTO')"
-      />
+        :texto="soPodeVer ? '' : tl('META_INFO_TEXTO')"
+      >
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="LIBERAR_LIGACOES"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
+      </AvisoDaJornada>
       <template v-else>
+        <PecaAQuemMuda
+          v-if="!chegamNoServidor && soPodeVer"
+          chave="VOLTAR_A_TOCAR"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
         <BotaoDaJornada
-          v-if="!chegamNoServidor"
+          v-else-if="!chegamNoServidor"
           class="self-start"
           data-meta-pausadas
           data-voltar-a-tocar
@@ -462,7 +481,7 @@ const resumoDosAjustes = computed(() => {
                   :ligada="form.recordingEnabled"
                   rotulo-id="meta-gravar-titulo"
                   texto-id="meta-gravar-texto"
-                  :travada="chavesSalvando"
+                  :travada="chavesSalvando || soPodeVer"
                   @update:ligada="mudarGravar"
                 />
               </div>
@@ -493,7 +512,9 @@ const resumoDosAjustes = computed(() => {
                   :ligada="form.transcriptionEnabled"
                   rotulo-id="meta-escrever-titulo"
                   texto-id="meta-escrever-texto"
-                  :travada="!form.recordingEnabled || chavesSalvando"
+                  :travada="
+                    !form.recordingEnabled || chavesSalvando || soPodeVer
+                  "
                   @update:ligada="mudarEscrever"
                 />
               </div>
@@ -522,6 +543,7 @@ const resumoDosAjustes = computed(() => {
                 :id="`meta-permissao-${inbox.id}`"
                 v-model="form.permissionRequestBody"
                 auto-height
+                :disabled="soPodeVer"
                 @blur="salvarPermissao"
               />
               <p class="m-0 text-sm text-n-slate-11">

@@ -5,6 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import TopoDoAgente from './TopoDoAgente.vue';
 import CorpoDoAgente from './CorpoDoAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 1 — o topo e o corpo da aba Agente de Cotação no desenho novo. Os dois leem o mesmo agente
 // (useAgenteDaCotacao): aqui sobem juntos, como na página.
@@ -180,6 +181,16 @@ describe('Agente de Cotação no desenho novo', () => {
       name: 'autonomia_agent_panel',
       params: { agentId: 9 },
     });
+  });
+
+  it('com a Cotação suspensa, o rodapé que manda abrir a página sai: o botão estaria desligado', async () => {
+    const { marcarBloqueada } = usePlanoDaCotacao();
+    const wrapper = await montar();
+    expect(wrapper.find('[data-rodape-do-agente]').exists()).toBe(true);
+    marcarBloqueada(true);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-rodape-do-agente]').exists()).toBe(false);
+    marcarBloqueada(false);
   });
 
   it('sem a permissão de agentes, não oferece mudar o canal nem abrir a página; sem a de cotação, não altera', async () => {

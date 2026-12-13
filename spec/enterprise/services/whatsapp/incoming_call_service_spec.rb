@@ -409,6 +409,7 @@ describe Whatsapp::IncomingCallService do
       params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
       expect { described_class.new(inbox: inbox, params: params).perform }
         .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+        .and have_enqueued_job(Whatsapp::Ligacoes::GravacoesDaPortaJob)
 
       expect(porta).to have_received(:largar).with(provider_call_id)
       expect(call.reload.status).to eq('completed')

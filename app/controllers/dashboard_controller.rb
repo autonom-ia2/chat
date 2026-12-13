@@ -113,6 +113,8 @@ class DashboardController < ActionController::Base
       EMAIL_CAMPAIGN_ENABLED: ActiveModel::Type::Boolean.new.cast(ENV.fetch('EMAIL_CAMPAIGN_ENABLED', false)).to_s,
       # #3407: o endereço da nossa equipe no "Pedir ajuda" do WhatsApp por QR Code. Cada instalação põe o seu; vazio abre a Central.
       WHATSAPP_CONNECTION_HELP_EMAIL: ENV.fetch('WHATSAPP_CONNECTION_HELP_EMAIL', ''),
+      # #3719 PR 3c: o WhatsApp de vendas da Hub2You no "Fale com a gente" da Cotação. Vazio: o e-mail acima.
+      HUB2YOU_WHATSAPP_VENDAS: ENV.fetch('HUB2YOU_WHATSAPP_VENDAS', ''),
       SIDEBAR_BACKGROUND_COLOR: ENV['SIDEBAR_BACKGROUND_COLOR'].presence ||
         GlobalConfigService.load('SIDEBAR_BACKGROUND_COLOR', ''),
       IS_ENTERPRISE: ChatwootApp.enterprise?,
