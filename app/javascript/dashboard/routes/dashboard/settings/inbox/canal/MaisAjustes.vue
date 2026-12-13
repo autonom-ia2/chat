@@ -1454,7 +1454,14 @@ const BOTAO_CONTORNO =
             <dt class="text-sm font-medium text-n-slate-12">
               {{ $t(`${P}.TECNICO.${conta.tipo}.ROTULO`) }}
             </dt>
-            <dd class="flex items-start min-w-0 gap-3 m-0">
+            <dd
+              class="flex min-w-0 gap-3 m-0"
+              :class="
+                quemELigou || conta.tipo === 'TELEGRAM'
+                  ? 'items-start'
+                  : 'items-center'
+              "
+            >
               <LogoDoCanal :caixa="inbox" pequeno />
               <span class="flex flex-col min-w-0 gap-0.5">
                 <span
