@@ -14,7 +14,9 @@
 # - #3759, sempre: na ligação a agente disse que mandou algo por escrito que não saiu (o resumo confere a fala com o
 #   que saiu, Waha::Ligacoes::Resumo, `falta_enviar`). O cliente ouviu que já estava no WhatsApp: o turno de depois
 #   manda, ou diz com honestidade quando chega. O resumo fica pronto depois do fim: se este turno já tinha terminado sem
-#   nada a dizer, o resumo pede de novo (`falta_enviar!`).
+#   nada a dizer, o resumo pede de novo (`resumo_pronto!`).
+# - #3759, sempre: na ligação a agente ficou de fazer algo pelo cliente (cotar, consultar) e a ligação acabou antes (o
+#   resumo, `ficou_por_fazer`). O turno de depois faz por escrito ou diz que a equipe manda; a equipe é avisada.
 # Sem nada disso, nada sai. A frase é do modelo (R19): esta classe só conta a ele o que aconteceu (nota_do_sistema).
 #
 # Quem pede: a Ponte no fim bom (Ia::Ligacao#depois) e o FimRuim no fim ruim. Quem garante que o pedido não se perde: o
@@ -52,11 +54,20 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     Rails.logger.error("[voz] turno de depois não foi pedido call=#{call.id} #{e.class}")
   end
 
-  # O resumo achou o que a agente disse que mandou e não saiu: o turno que já tinha terminado sem nada a dizer é pedido de
-  # novo. O que ainda vai rodar lê o mesmo resumo; o que já falou não fala de novo.
-  def self.falta_enviar!(call)
+  # O resumo achou o que a agente disse que mandou e não saiu, ou o que ela ficou de fazer e não fez: o turno que já tinha
+  # terminado sem nada a dizer é pedido de novo. O que ainda vai rodar lê o mesmo resumo. O que já falou (respondeu o que
+  # o cliente escreveu na ligação, antes de o resumo ficar pronto) não fala de novo, mas é pedido para a equipe ficar
+  # sabendo: no job, a fala publicada vira 'ja_falou' e a nota leva o que o resumo achou.
+  def self.resumo_pronto!(call)
     depois = new(call)
-    pedir(call) if depois.falta_enviar && depois.agent && depois.estado == 'nada_a_dizer' && depois.tem_o_que_dizer?
+    pedir(call) if depois.agent && depois.resumo_pede_o_turno?
+  end
+
+  def resumo_pede_o_turno?
+    return false unless falta_enviar || ficou_por_fazer
+    return tem_o_que_dizer? if estado == 'nada_a_dizer'
+
+    Autonomia::Agents::Voz::DepoisDaLigacaoJob::FALOU.include?(estado) && !equipe_chamada?
   end
 
   def initialize(call)
@@ -104,6 +115,12 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   end
 
   # Os pedidos sem confirmação: a equipe confere se entrou antes de fazer de novo (DepoisDaLigacaoJob).
+  # O pedido que a voz não fez (NAO_FEITA) é o mesmo que o resumo descreve em `ficou_por_fazer`, com os dados: ao modelo
+  # vai uma ordem só (DA, 13/12).
+  def tardios_ao_modelo
+    ficou_por_fazer ? tardios.reject { |tardio| tardio['estado'] == 'nao_feita' } : tardios
+  end
+
   def pedidos_incertos = ferramentas_em('incerta')
 
   # O que o cliente foi ver e não teve retorno: a equipe responde. Com o turno sem falar (`calou`), também o resultado
@@ -119,6 +136,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   # O que a agente disse na ligação que mandou por escrito e não saiu (o resumo, #3759).
   def falta_enviar
     meta.dig(Waha::Ligacoes::Resumo::CHAVE, 'falta_enviar').to_s.squish.presence
+  end
+
+  # O que a agente ficou de fazer na ligação e não fez (o resumo, #3759).
+  def ficou_por_fazer
+    meta.dig(Waha::Ligacoes::Resumo::CHAVE, 'ficou_por_fazer').to_s.squish.presence
   end
 
   def depende_da_equipe?
@@ -196,7 +218,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
 
   # O que vai por escrito mesmo sem mensagem do cliente: o combinado e a queda (com a opção), o resultado tardio.
   def escreve_por_si?
-    combinado_por_escrito.present? || caiu_e_escreve? || tardios.any? || falta_enviar.present?
+    combinado_por_escrito.present? || caiu_e_escreve? || tardios.any? || falta_enviar.present? || ficou_por_fazer.present?
   end
 
   def mensagem(conversa = conversation)
@@ -215,8 +237,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
       'aconteceu, para você falar com ela agora, por escrito, na sua voz. O que foi dito na ligação está no contexto.',
       como_terminou,
       (do_combinado if combinado_por_escrito),
-      *tardios.map { |tardio| Autonomia::Agents::Voz::TardioDaLigacao.texto(tardio) },
+      *tardios_ao_modelo.map { |tardio| Autonomia::Agents::Voz::TardioDaLigacao.texto(tardio) },
       ("#{FALTA_ENVIAR} \"#{falta_enviar}\"" if falta_enviar),
+      ("#{Autonomia::Agents::Voz::TardioDaLigacao::FICOU_POR_FAZER} \"#{ficou_por_fazer}\"" if ficou_por_fazer),
       (DAS_PENDENTES if pendentes.any?),
       FECHO
     ].compact.join("\n")

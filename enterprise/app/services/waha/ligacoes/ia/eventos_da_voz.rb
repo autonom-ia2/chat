@@ -63,6 +63,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
 
   def falou(pcm, fala)
     @falou_na_resposta = true
+    @agente_agiu_em = relogio
     @saida.acrescentar(pcm, fala)
   end
 
@@ -77,6 +78,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
 
   def parou_de_falar
     @cliente_falando = false
+    @cliente_parou_em = relogio
     cliente_falou(interrompe: false)
   end
 
@@ -111,6 +113,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @encerrar = true if @despedir && resposta[:despedida]
     return if resposta[:chamadas].empty?
 
+    Rails.logger.info("[voz] ferramentas pedidas call=#{@call_id} nomes=#{resposta[:chamadas].pluck(:nome).join(',')}")
     apoio_pediu_ferramentas
     responder(resposta[:chamadas], falou)
   end
