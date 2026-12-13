@@ -246,17 +246,17 @@ useFocoDasSetas({
 // ação: sempre. Verde (dias grátis) só avisa: uma vez por texto neste aparelho, para não tirar Conversas e Contatos
 // da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
 const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
-// Espera a gaveta terminar de deslizar (200 ms no Sidebar.vue) e procura o item de novo na hora de rolar: o menu
-// ainda se redesenha logo depois de abrir, e um item guardado antes saía da página sem rolar nada.
-const ESPERA_DA_GAVETA = 250;
+// Rola depois que a gaveta para de deslizar (`transitionend` do `transform` dela) e procura o item na hora: no meio
+// do deslize, ou com um item guardado antes de o menu se redesenhar, não rolava nada no celular.
+const RESERVA_DO_DESLIZE = 600;
 const situacaoDaCotacao = computed(
   () =>
     pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)?.texto
 );
 let rolouNestaAbertura = false;
-let esperaDaRolagem = null;
+let gavetaParada = false;
+let pararDeEsperar = () => {};
 const rolarAteACotacao = () => {
-  esperaDaRolagem = null;
   const caixa = lista.value;
   const pilula = caixa?.querySelector('[data-pilula]');
   const item = pilula?.closest('li');
@@ -267,26 +267,57 @@ const rolarAteACotacao = () => {
   const texto = pilula.textContent.trim();
   if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
   if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
-  // Rola só a lista: `scrollIntoView` no meio do deslize não rolava nada no celular e podia mexer na página de trás.
+  // Rola só a lista: `scrollIntoView` podia mexer na página de trás.
   const c = caixa.getBoundingClientRect();
   const r = item.getBoundingClientRect();
   caixa.scrollTop += r.top - c.top - (c.height - r.height) / 2;
 };
-// Também quando a situação chega com a gaveta já aberta (a conta ainda carregando no primeiro toque).
-watch(
-  () => [props.gavetaAberta, situacaoDaCotacao.value],
-  ([aberta]) => {
-    if (!aberta) {
-      rolouNestaAbertura = false;
-      clearTimeout(esperaDaRolagem);
-      esperaDaRolagem = null;
+const quandoAGavetaParar = feito => {
+  const aside = gaveta();
+  const semAnimacao = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)'
+  )?.matches;
+  if (!aside || semAnimacao) {
+    nextTick(feito);
+    return () => {};
+  }
+  let reserva = null;
+  const terminou = evento => {
+    if (
+      evento &&
+      (evento.target !== aside || evento.propertyName !== 'transform')
+    )
       return;
-    }
-    if (rolouNestaAbertura || esperaDaRolagem) return;
-    esperaDaRolagem = setTimeout(rolarAteACotacao, ESPERA_DA_GAVETA);
+    aside.removeEventListener('transitionend', terminou);
+    clearTimeout(reserva);
+    feito();
+  };
+  aside.addEventListener('transitionend', terminou);
+  // Reserva: se o `transitionend` não vier (transição cortada no meio), não fica sem rolar.
+  reserva = setTimeout(() => terminou(), RESERVA_DO_DESLIZE);
+  return () => {
+    aside.removeEventListener('transitionend', terminou);
+    clearTimeout(reserva);
+  };
+};
+watch(
+  () => props.gavetaAberta,
+  aberta => {
+    pararDeEsperar();
+    rolouNestaAbertura = false;
+    gavetaParada = false;
+    if (!aberta) return;
+    pararDeEsperar = quandoAGavetaParar(() => {
+      gavetaParada = true;
+      rolarAteACotacao();
+    });
   }
 );
-onBeforeUnmount(() => clearTimeout(esperaDaRolagem));
+// A situação que chega com a gaveta já aberta (a conta ainda carregando no primeiro toque) também rola.
+watch(situacaoDaCotacao, () => {
+  if (gavetaParada) nextTick(rolarAteACotacao);
+});
+onBeforeUnmount(() => pararDeEsperar());
 
 // #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
 const temTopo = ref(false);

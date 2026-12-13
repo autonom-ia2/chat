@@ -484,6 +484,7 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
 
   describe('abrir a gaveta com a pílula da Cotação (#3719 PR 4)', () => {
     const rectOriginal = Element.prototype.getBoundingClientRect;
+    const matchMediaOriginal = window.matchMedia;
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -496,11 +497,20 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
     });
 
     afterEach(() => {
+      window.matchMedia = matchMediaOriginal;
       vi.useRealTimers();
       Element.prototype.getBoundingClientRect = rectOriginal;
       window.localStorage.clear();
       cotacao.conta = {};
     });
+
+    // A gaveta terminou de deslizar: o `transitionend` do `transform` do <aside>.
+    const deslizou = wrapper => {
+      const aside = wrapper.find('aside').element;
+      const evento = new Event('transitionend');
+      evento.propertyName = 'transform';
+      aside.dispatchEvent(evento);
+    };
 
     // Abre a gaveta com a lista no topo e devolve onde ela parou.
     const abrir = async ({ gaveta, wrapper }) => {
@@ -508,7 +518,7 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       nav.scrollTop = 0;
       gaveta.value = true;
       await nextTick();
-      vi.advanceTimersByTime(250);
+      deslizou(wrapper);
       const topo = nav.scrollTop;
       gaveta.value = false;
       await nextTick();
@@ -547,14 +557,41 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       const nav = wrapper.find('nav').element;
       gaveta.value = true;
       await nextTick();
-      vi.advanceTimersByTime(250);
+      deslizou(wrapper);
       expect(nav.scrollTop).toBe(0);
       cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
       cotacao.versao.value += 1;
       await nextTick();
       await nextTick();
-      vi.advanceTimersByTime(250);
       expect(nav.scrollTop).toBe(420);
+    });
+
+    it('não rola antes de a gaveta parar de deslizar; sem o transitionend, a reserva rola', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      const nav = wrapper.find('nav').element;
+      gaveta.value = true;
+      await nextTick();
+      vi.advanceTimersByTime(300);
+      expect(nav.scrollTop).toBe(0);
+      vi.advanceTimersByTime(300);
+      expect(nav.scrollTop).toBe(420);
+    });
+
+    it('com a animação reduzida, rola sem esperar o deslize', async () => {
+      window.matchMedia = consulta => ({
+        matches: consulta.includes('prefers-reduced-motion'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+      });
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      gaveta.value = true;
+      await nextTick();
+      await nextTick();
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
     });
   });
 
