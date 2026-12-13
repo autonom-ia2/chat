@@ -51,7 +51,9 @@ module Autonomia::Agents::LigacoesNaTela
   # Só o contratado fica sem a voz pronta (LigacoesDoAgente#voz_pronta?). O nome da corretora vem antes: com ele, a
   # pessoa ainda pode esperar o preparo; sem ele, nada anda.
   def falta(agent)
-    Autonomia::Agents::Contratados.marca(agent).to_h['nome_corretora'].to_s.strip.empty? ? 'corretora' : 'preparo'
+    marca = Autonomia::Agents::Contratados.marca(agent).to_h
+    # Os dois campos que Contratados::Instrucao exige; os dois se escrevem em "Nome e jeito de falar".
+    %w[nome_agente nome_corretora].any? { |campo| marca[campo].to_s.strip.empty? } ? 'corretora' : 'preparo'
   end
 
   # nil sem as flags: nada é lido. Com elas, a chave e a parada da conta (Redis e hook) uma vez.

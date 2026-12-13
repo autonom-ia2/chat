@@ -130,13 +130,13 @@ const { currentAccount } = useAccount();
 const semCorretora = props.ligacoes.falta === 'corretora';
 // Todo agente atende como se atende telefone ("Corretora Exemplo, Bia falando."): o contratado com a corretora, o comum
 // com a conta (#3759).
-const sugestao = () => {
+const sugestao = (opcoes = {}) => {
   const empresa = props.agente.contratado
     ? props.agente.contratado.nome_corretora?.trim()
     : currentAccount.value?.name;
   return empresa
-    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
-    : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
+    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa }, opcoes)
+    : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome }, opcoes);
 };
 // As sugestões de antes, gravadas por quem salvou sem mexer, não são saudação própria: a antiga com a conta
 // (SAUDACAO_ANTIGA, "Oi! Aqui é Ana, de <conta>") e a sem empresa (SAUDACAO_SEM_EMPRESA). A ligação fala o padrão no lugar
@@ -165,10 +165,14 @@ const saudacao = ref(
     ? sugestao()
     : inicial.greeting
 );
-// Igual à sugestão de agora: grava vazio, e a ligação acompanha a sugestão (com a corretora, quando ela chegar).
+// Igual à sugestão de agora em português (o padrão que o servidor fala, TextoDaSaudacao::PADRAO): grava vazio, e a
+// ligação acompanha a sugestão (com a corretora, quando ela chegar). A sugestão em inglês grava o texto: vazio, a
+// ligação falaria o padrão em português.
 const saudacaoParaGravar = () => {
   const texto = saudacao.value.trim();
-  return espacosUnicos(texto) === espacosUnicos(sugestao()) ? '' : texto;
+  return espacosUnicos(texto) === espacosUnicos(sugestao({ locale: 'pt_BR' }))
+    ? ''
+    : texto;
 };
 const escreveDepois = ref(inicial.escreve_depois === true);
 const ESCREVE = 'escreve';
@@ -380,7 +384,7 @@ const estadoDoResumo = computed(() => {
   if (
     props.ligacoes.atende === false ||
     props.ligacoes.parada ||
-    props.ligacoes.porta_fora
+    (props.ligacoes.porta_fora && props.ligacoes.canal?.oficial)
   )
     return 'PARADO';
   return 'ATENDE';
@@ -416,7 +420,9 @@ const resumoQuando = computed(() =>
     : t(`${NS}.RESUMO.NAO_ATENDE`)
 );
 // Saudação apagada ou igual à sugestão: a ligação fala a sugestão. Sem a corretora, uma nota diz que o nome entra nela.
-const saudacaoSugerida = computed(() => !saudacaoParaGravar());
+const saudacaoSugerida = computed(
+  () => espacosUnicos(saudacao.value) === espacosUnicos(sugestao())
+);
 const resumoSaudacao = computed(() => saudacao.value.trim() || sugestao());
 const resumoVoz = computed(() => {
   const qual = t(`${NS}.RESUMO.${voz.value || 'VOZ_A_ESCOLHER'}`, {
