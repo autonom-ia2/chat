@@ -50,12 +50,20 @@ const CELULAR_CAIDO = {
   selected_feature_flags: [],
 };
 
+const ADMIN = {
+  id: 2,
+  role: 'administrator',
+  name: 'Ana Souza',
+  email: 'ana@exemplo.test',
+};
+
 const montar = async ({
   caixa,
   tab,
   soVer,
   hibrido = false,
   telaNova = true,
+  agentes = [],
 }) => {
   rota = { params: { accountId: '1', inboxId: '7', tab }, query: {} };
   WhatsappHybridAPI.show.mockResolvedValue({ data: { available: hibrido } });
@@ -84,7 +92,7 @@ const montar = async ({
       'inboxes/getInbox': () => () => caixa,
       'inboxes/getInboxes': () => [caixa],
       'inboxes/getInstagramInboxByInstagramId': () => () => null,
-      'agents/getAgents': () => [],
+      'agents/getAgents': () => agentes,
     },
     actions: {},
   });
@@ -201,6 +209,7 @@ describe('CascaDoCanal com quem só vê', () => {
       caixa: CELULAR_CAIDO,
       tab: 'horario',
       soVer: true,
+      agentes: [ADMIN],
     });
     expect(parte.findComponent({ name: 'AvisoSoVer' }).props('semQuem')).toBe(
       true
@@ -208,6 +217,10 @@ describe('CascaDoCanal com quem só vê', () => {
     expect(parte.findComponent({ name: 'CascaDoCanal' }).props('soVer')).toBe(
       true
     );
+    // #3850: o "Escrever para" vai junto, para o cartão do topo.
+    expect(
+      parte.findComponent({ name: 'TopoDoCanal' }).props('pedido')
+    ).toMatchObject({ nome: 'Ana' });
 
     const funcionando = await montar({
       caixa: { ...CELULAR_CAIDO, waha_desconectada: false },

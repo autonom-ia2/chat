@@ -1003,6 +1003,7 @@
       }
     },
     "CANAL": {
+      "CONVERSAS_CURTO": "Conversations",
       "MENU": {
         "ROTULO": "Channel sections",
         "TROCAR": "Menu",

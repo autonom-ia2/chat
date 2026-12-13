@@ -26,4 +26,21 @@ describe('AvisoSoVer (#3669)', () => {
     expect(link.attributes('href')).toBe('mailto:ana@exemplo.test');
     expect(link.element.matches(':disabled')).toBe(false);
   });
+
+  // #3850: com o cartão do topo dizendo a quem pedir, o "Escrever para…" vai para o cartão; aqui fica só a frase.
+  it('sem quem, não repete o "Escrever para…"', () => {
+    const wrapper = mount(AvisoSoVer, {
+      props: {
+        quemMuda: 'Ana Souza',
+        pedido: { nome: 'Ana', endereco: 'mailto:ana@exemplo.test' },
+        semQuem: true,
+      },
+      global: { mocks: { $t: chave => chave } },
+    });
+    expect(wrapper.find('[data-pedir-ao-admin]').exists()).toBe(false);
+    expect(wrapper.text()).toContain(
+      'CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO'
+    );
+    expect(wrapper.text()).not.toContain('SO_VER.QUEM');
+  });
 });

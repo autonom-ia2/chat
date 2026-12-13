@@ -103,6 +103,44 @@ describe('TopoDoCanal enxuto', () => {
     expect(topo.find('[data-resolver]').exists()).toBe(false);
   });
 
+  // #3850: o "Escrever para X" vem no próprio cartão, logo abaixo de "fale com X".
+  it('puts the ready email to the admin inside the problem card', async () => {
+    const topo = await montarTopo({
+      estado: 'caiu',
+      enxuto: true,
+      podeConectar: false,
+      quemResolve: 'Ana Souza',
+      pedido: { nome: 'Ana', endereco: 'mailto:ana@exemplo.test' },
+    });
+
+    const link = topo.get('[data-problema] [data-pedir-ao-admin]');
+    expect(link.attributes('href')).toBe('mailto:ana@exemplo.test');
+  });
+
+  it('does not offer the email to who can fix it', async () => {
+    const topo = await montarTopo({
+      estado: 'caiu',
+      enxuto: true,
+      podeConectar: true,
+      pedido: { nome: 'Ana', endereco: 'mailto:ana@exemplo.test' },
+    });
+
+    expect(topo.find('[data-pedir-ao-admin]').exists()).toBe(false);
+  });
+
+  // #3850: no celular, o atalho do canto diz "Conversas" escrito, e o nome acessível contém o que se lê.
+  it('labels the conversations shortcut on the overview with a problem', async () => {
+    const topo = await montarTopo({ estado: 'caiu', podeConectar: true });
+
+    const atalho = topo.get('[data-ver-conversas]');
+    expect(atalho.text()).toContain(
+      'CANAIS_DE_ATENDIMENTO.CANAL.CONVERSAS_CURTO'
+    );
+    expect(atalho.attributes('aria-label')).toBe(
+      'CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS'
+    );
+  });
+
   it('keeps the full hero on the overview', async () => {
     const topo = await montarTopo({ estado: 'caiu', podeConectar: true });
 
