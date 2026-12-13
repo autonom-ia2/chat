@@ -925,7 +925,7 @@
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp",
         "HELP": "Seu canal já foi criado. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
-        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e as mensagens começam a chegar no painel."
+        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha. Se ela pedir, é só ler o QR Code com o celular deste número."
       },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",

@@ -924,7 +924,7 @@
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp ready",
         "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything.",
-        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own and messages start arriving in the dashboard."
+        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own. If it asks, just scan the QR code with this number's phone."
       },
       "PREPARING": "Preparing the code…",
       "EXPIRED_TITLE": "The QR code expired",
