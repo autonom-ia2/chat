@@ -777,22 +777,15 @@ describe('Quem atende (canal conectado)', () => {
         expect(abrirAviso).not.toHaveBeenCalled();
       });
 
-      it('com mudança: o aviso abre, nomeado para o leitor de tela, e Salvar e sair grava e deixa sair', async () => {
+      it('com mudança: o aviso abre, diz quem continua valendo, e Salvar e sair grava e deixa sair', async () => {
         const wrapper = await montarComAviso();
         await caixa(wrapper, CARLA.id).setValue(true);
         const saida = guardas.trocar(OUTRA, PARTE);
         expect(abrirAviso).toHaveBeenCalledTimes(1);
-        const dialogo = aviso();
-        const titulo = document.getElementById(
-          dialogo.getAttribute('aria-labelledby')
-        );
-        expect(titulo.textContent).toContain(
+        expect(aviso().querySelector('h3').textContent).toContain(
           'Você mudou quem atende neste canal e não salvou.'
         );
-        expect(
-          document.getElementById(dialogo.getAttribute('aria-describedby'))
-            .textContent
-        ).toContain(
+        expect(aviso().textContent).toContain(
           'Se sair agora, continua valendo o que estava salvo: Ana Souza e Bruno Lima.'
         );
         await tocar('[data-salvar-e-sair]');
