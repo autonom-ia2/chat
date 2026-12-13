@@ -30,7 +30,22 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('precisa liberar', () => {
-    const aviso = montar().find('[data-meta-info]');
+    const wrapper = montar();
+    expect(wrapper.find('[data-frente-apoio]').text()).toBe(
+      'Ao ligar, pedimos a liberação ao WhatsApp. Leva alguns segundos.'
+    );
+    expect(vezesMeta(wrapper.text())).toBe(0);
+  });
+
+  it('precisa liberar, para quem só vê: o aviso sem "Meta"', () => {
+    const wrapper = mount(LigacoesDaMeta, {
+      props: { inbox: { id: 5, provider_config: {} } },
+      global: {
+        provide: { canalSoPodeVer: true, canalQuemMuda: 'Bruno Lima' },
+        stubs: { PedirAjudaAEquipe: true },
+      },
+    });
+    const aviso = wrapper.find('[data-meta-info]');
     expect(aviso.text()).toContain('WhatsApp');
     expect(vezesMeta(aviso.text())).toBe(0);
   });
@@ -43,6 +58,9 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     const aviso = wrapper.find('[data-meta-pedindo]');
     expect(aviso.text()).toContain('WhatsApp');
     expect(vezesMeta(aviso.text())).toBe(0);
+    expect(
+      wrapper.find('[data-chave-meta] [data-estado-da-chave]').text()
+    ).toBe('Pedindo…');
   });
 
   it('recusou: a frase fala do WhatsApp; a Meta só no rótulo à parte, uma vez', async () => {
@@ -56,6 +74,15 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     expect(vezesMeta(aviso.find('[role="alert"]').text())).toBe(0);
     expect(vezesMeta(aviso.text())).toBe(1);
     expect(aviso.find('[data-meta-recusou-onde]').text()).toContain('Meta');
+    // a ordem: a frase, o lugar e o que fazer
+    const partes = aviso.findAll('p').map(p => p.attributes());
+    const onde = partes.findIndex(a => 'data-meta-recusou-onde' in a);
+    const fazer = partes.findIndex(a => 'data-meta-recusou-o-que-fazer' in a);
+    expect(onde).toBeGreaterThan(0);
+    expect(fazer).toBe(onde + 1);
+    expect(aviso.find('[data-meta-recusou-o-que-fazer]').text()).toBe(
+      'Já liberou lá? Toque em Pedir de novo. Não sabe como? A nossa equipe faz com você.'
+    );
   });
 
   it('confirmar desligar', async () => {
@@ -64,5 +91,8 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     const aviso = wrapper.find('[data-meta-confirmar-desligar]');
     expect(aviso.text()).toContain('WhatsApp');
     expect(vezesMeta(aviso.text())).toBe(0);
+    expect(wrapper.find('[data-so-pausar-meta]').text()).toBe(
+      'Pausar por enquanto'
+    );
   });
 });

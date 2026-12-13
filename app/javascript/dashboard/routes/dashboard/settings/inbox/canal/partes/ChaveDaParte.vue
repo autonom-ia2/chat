@@ -11,12 +11,15 @@ const props = defineProps({
   palavraNoCelular: { type: Boolean, default: true },
   // Travada, a palavra no lugar de "Ligado/Desligado", quando o estado é outro (as ligações pausadas, #3791).
   palavra: { type: String, default: '' },
+  // #3774: a chave pediu e espera a resposta (as ligações do WhatsApp oficial): cor da marca apagada e o pino girando.
+  esperando: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:ligada']);
 
 // Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro de um fieldset travado
 // (telas de sempre), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
 const cor = computed(() => {
+  if (props.esperando) return 'bg-n-brand ring-n-brand opacity-60';
   if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
   return props.travada
     ? 'bg-n-slate-10 ring-n-slate-10'
@@ -46,9 +49,15 @@ const alternar = () => {
       aria-hidden="true"
     >
       <span
-        class="absolute bg-white rounded-full shadow size-5 transition-transform ltr:left-1 rtl:right-1"
+        class="absolute grid bg-white rounded-full shadow size-5 place-items-center transition-transform ltr:left-1 rtl:right-1"
         :class="ligada ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''"
-      />
+      >
+        <span
+          v-if="esperando"
+          data-chave-esperando
+          class="i-lucide-loader-circle animate-spin size-3.5 text-n-brand"
+        />
+      </span>
     </span>
     <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). Também no
          celular: chave cinza sem a palavra parece desligada (diretor de arte, #3771). -->

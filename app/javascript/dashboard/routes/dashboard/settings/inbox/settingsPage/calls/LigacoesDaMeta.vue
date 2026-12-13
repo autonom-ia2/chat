@@ -232,6 +232,16 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
+// Desligadas e nada em curso (pedindo, recusa, sem resposta): no lugar do aviso azul de antes, quem muda lê o que
+// acontece ao ligar numa linha da frente; quem só vê, o aviso com a quem pedir (#3774).
+const precisaLiberar = computed(
+  () => !ligadas.value && !mudando.value && !recusa.value && !naoPediu.value
+);
+// A palavra ao lado da chave travada: pedindo, diz que espera o WhatsApp; pausadas, que estão pausadas.
+const palavraDaChave = computed(() => {
+  if (mudando.value === 'pedindo') return tl('PEDINDO_PALAVRA');
+  return ligadas.value && !chegamNoServidor.value ? tl('PAUSADO') : '';
+});
 // #3759: a porta oficial fora do ar (o nome da agente que atende a caixa, ou nada). Relido ao abrir a aba e a cada
 // minuto enquanto ela está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5. Só este dado:
 // trocar a caixa da loja refaria o formulário e levaria o texto que a pessoa está escrevendo.
@@ -308,10 +318,12 @@ const resumoDosAjustes = computed(() => {
             ? tl('PRONTO_TITULO')
             : tl('PAUSADAS_ESTADO')
       "
+      :apoio="precisaLiberar && !soPodeVer ? tl('RECEBER_AO_LIGAR') : ''"
       :ligada="chaveLigada"
       :ativa="chaveLigada && (!ligadas || chegamNoServidor)"
       :travada="Boolean(mudando)"
-      :palavra="ligadas && !chegamNoServidor ? tl('PAUSADO') : ''"
+      :esperando="mudando === 'pedindo'"
+      :palavra="palavraDaChave"
       @update:ligada="mudarChave"
     >
       <AvisoDaJornada
@@ -358,13 +370,23 @@ const resumoDosAjustes = computed(() => {
         :titulo="tl('RECUSOU_TITULO')"
         :texto="tl('RECUSOU_SEM_MOTIVO')"
       >
-        <!-- #3774: a frase fala "WhatsApp"; o nome do lugar na Meta aparece só aqui, num rótulo à parte. -->
+        <!-- #3774: a frase fala "WhatsApp"; o nome do lugar na Meta aparece só aqui, num rótulo à parte. Depois, o que
+             fazer. -->
         <p
           data-meta-recusou-onde
-          class="flex items-center gap-2 m-0 text-sm text-n-slate-11"
+          class="flex items-start gap-2 m-0 text-sm text-n-slate-11 text-pretty"
         >
-          <span class="i-lucide-map-pin size-4 shrink-0" aria-hidden="true" />
+          <span
+            class="i-lucide-map-pin size-4 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
           {{ tl('RECUSOU_ONDE') }}
+        </p>
+        <p
+          data-meta-recusou-o-que-fazer
+          class="m-0 text-base leading-relaxed text-n-slate-12"
+        >
+          {{ tl('RECUSOU_O_QUE_FAZER') }}
         </p>
         <template #acoes>
           <BotaoDaJornada
@@ -378,7 +400,6 @@ const resumoDosAjustes = computed(() => {
             prefixo="CANAL_LIGACOES.AJUDA"
             :caixa="inbox"
             oficial
-            discreto
           />
         </template>
       </AvisoDaJornada>
@@ -402,26 +423,25 @@ const resumoDosAjustes = computed(() => {
             prefixo="CANAL_LIGACOES.AJUDA"
             :caixa="inbox"
             oficial
-            discreto
           />
         </template>
       </AvisoDaJornada>
+      <!-- #3774: quem muda lê o que acontece ao ligar na própria frente (apoio); o aviso fica para quem só vê, com a
+           quem pedir. -->
       <AvisoDaJornada
-        v-else-if="!ligadas"
+        v-else-if="precisaLiberar && soPodeVer"
         data-meta-info
         tom="azul"
         icone="i-lucide-info"
         :titulo="tl('META_INFO_TITULO')"
-        :texto="soPodeVer ? '' : tl('META_INFO_TEXTO')"
       >
         <PecaAQuemMuda
-          v-if="soPodeVer"
           chave="LIBERAR_LIGACOES"
           ajuda="CANAL_LIGACOES.AJUDA"
           :caixa="inbox"
         />
       </AvisoDaJornada>
-      <template v-else>
+      <template v-else-if="ligadas">
         <PecaAQuemMuda
           v-if="!chegamNoServidor && soPodeVer"
           chave="VOLTAR_A_TOCAR"
