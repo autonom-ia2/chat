@@ -451,6 +451,10 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.carrega = false;
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').exists()).toBe(false);
+    // #3832: com a lista sem carregar, "Adicionar canal" não disputa com "Carregar de novo".
+    expect(wrapper.find('[data-erro-de-carga] [data-adicionar]').exists()).toBe(
+      false
+    );
     expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
       'Nada foi mexido nos seus canais'
     );

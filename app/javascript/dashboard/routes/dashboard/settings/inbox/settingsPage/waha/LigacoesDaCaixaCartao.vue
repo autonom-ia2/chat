@@ -272,6 +272,7 @@ const aoSair = () => {
         tom="rubi"
         alerta
         :titulo="tx('ERRO')"
+        :texto="tx('ERRO_TEXTO')"
       >
         <template #acoes>
           <BotaoDaJornada

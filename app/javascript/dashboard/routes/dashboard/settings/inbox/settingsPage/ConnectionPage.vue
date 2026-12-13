@@ -305,10 +305,9 @@ const {
         <p class="mb-0 text-base leading-relaxed text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
         </p>
+        <!-- #3832: a equipe já avisada e o "fale com a gente" numa frase só, logo acima do link. -->
         <p class="mb-0 text-sm text-n-slate-11">
           {{ tk('WAITING_IP.TEAM') }}
-        </p>
-        <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
         </p>
         <PedirAjudaAEquipe discreto motivo="PREPARANDO_NUMERO" :caixa="inbox" />

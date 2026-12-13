@@ -180,13 +180,12 @@ const mostraLigacoes = computed(
           <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('WAITING_IP.HELP') }}
           </p>
-          <p class="mb-0 text-sm text-n-slate-11">
-            {{ tk('WAITING_IP.TEAM') }}
-          </p>
-          <p class="mb-0 text-sm text-n-slate-11">
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
           </p>
+          <!-- #3832: a equipe já avisada e o "fale com a gente" numa frase só, logo acima do link. -->
           <p class="mb-0 text-sm text-n-slate-11">
+            {{ tk('WAITING_IP.TEAM') }}
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
           </p>
           <PedirAjudaAEquipe

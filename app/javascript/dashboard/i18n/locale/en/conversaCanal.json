@@ -767,7 +767,7 @@
         "QR_DEMORANDO": "The QR code is taking a while",
         "QR_DEMORANDO_CODIGO": "Connect with a code, no QR code needed.",
         "QR_DEMORANDO_AJUDA": "We already asked for another QR code by ourselves and it did not arrive. This screen keeps trying. If it does not work, ask our team for help.",
-        "AJUDA_SE_QUISER": "Taking longer than you expected? Talk to our team:",
+        "AJUDA_SE_QUISER": "Taking longer than you expected? Talk to us:",
         "NAO_DEU_TITULO": "We could not prepare the QR code",
         "NAO_DEU_AJUDA": "This screen keeps trying by itself every minute.",
         "TENTAR_AGORA": "Try now",
