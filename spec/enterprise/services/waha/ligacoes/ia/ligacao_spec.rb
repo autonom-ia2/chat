@@ -52,6 +52,86 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(call.reload.meta).to include('custo_ia' => 0.1, Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
   end
 
+  # #3759, deploy sem perda: a ferramenta e a delegação vivem na memória da ponte; o registro diz o que estava no meio.
+  describe 'o que está em andamento na ligação' do
+    let(:ferramentas) { instance_double(Autonomia::Agents::Voz::Ferramentas) }
+    let(:ligacao) { described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste') }
+    let(:em_andamento) { -> { call.reload.meta[described_class::EM_ANDAMENTO] } }
+    let(:tardios) { -> { call.reload.meta[Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS] } }
+
+    before do
+      allow(Autonomia::Agents::Voz::Ferramentas).to receive(:new).and_return(ferramentas)
+      allow(ferramentas).to receive(:espera) { |nome| { escreve: nome.start_with?('gerar_') } }
+    end
+
+    it 'a ferramenta fica no registro enquanto roda, ao lado das outras, e sai quando termina' do
+      call.merge_meta!('custo_ia' => 0.1)
+      durante = nil
+      allow(ferramentas).to receive(:executar) do |nome, _argumentos, call_id:|
+        ligacao.executar('cotar_seguro_viagem', '{}', 'c1') if nome == 'gerar_proposta_seguro_viagem'
+        durante ||= em_andamento.call if call_id == 'c1'
+        ['ok', nil]
+      end
+
+      ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1')
+
+      expect(durante).to eq('g1' => { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'escreve' => true },
+                            'c1' => { 'ferramenta' => 'cotar_seguro_viagem', 'escreve' => false })
+      expect(em_andamento.call).to eq({})
+      expect(call.meta['custo_ia']).to eq(0.1)
+    end
+
+    it 'a que escreve e levanta no meio fica no registro (pode ter feito o pedido); a consulta que levanta sai' do
+      allow(ferramentas).to receive(:executar).and_raise('falhou')
+
+      expect { ligacao.executar('cotar_seguro_viagem', '{}', 'c1') }.to raise_error('falhou')
+      expect { ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1') }.to raise_error('falhou')
+
+      expect(em_andamento.call).to eq('g1' => { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'escreve' => true })
+    end
+
+    it 'a de encerrar não entra no registro' do
+      allow(ferramentas).to receive(:executar).and_return(['ok', :encerrar])
+
+      ligacao.executar(Autonomia::Agents::Voz::Ferramentas::ENCERRAR, '{}', 'e1')
+
+      expect(call.reload.meta).not_to have_key(described_class::EM_ANDAMENTO)
+    end
+
+    it 'a ponte morreu no meio: a escrita fica incerta (não repete) e a consulta fica para o turno de depois fazer' do
+      call.merge_meta!(described_class::EM_ANDAMENTO => {
+                         'g1' => { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'escreve' => true },
+                         'c1' => { 'ferramenta' => 'cotar_seguro_viagem', 'escreve' => false }
+                       }, described_class::DEVIDO_DO_APOIO => [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA])
+
+      ligacao.o_que_ficou_no_meio
+
+      expect(tardios.call).to contain_exactly({ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' },
+                                              { 'ferramenta' => 'cotar_seguro_viagem', 'estado' => 'nao_feita' })
+    end
+
+    it 'só o que o backend ficou devendo, sem ferramenta rodando: vai como está' do
+      devido = [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA, { 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' }]
+      ligacao.devido_do_apoio!(devido)
+
+      ligacao.o_que_ficou_no_meio
+
+      expect(tardios.call).to eq(devido)
+    end
+
+    it 'nada no meio, ou a ponte já guardou os tardios dela: não mexe' do
+      ligacao.devido_do_apoio!([])
+      ligacao.o_que_ficou_no_meio
+      expect(call.reload.meta).not_to have_key(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS)
+
+      guardados = [{ 'ferramenta' => 'cotar_seguro_viagem', 'estado' => 'saiu', 'saida' => 'R$ 100' }]
+      call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => guardados,
+                       described_class::EM_ANDAMENTO => { 'c1' => { 'ferramenta' => 'cotar_seguro_viagem', 'escreve' => false } })
+      ligacao.o_que_ficou_no_meio
+      expect(tardios.call).to eq(guardados)
+    end
+  end
+
   it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')

@@ -25,7 +25,7 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
   end
   let(:ligacao) do
     instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil, live?: true, 'pedidos_na_fila=': nil,
-                                                 soltar_comparativo: nil)
+                                                 soltar_comparativo: nil, devido_do_apoio!: nil)
   end
   let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
   let(:ponte) do
@@ -108,6 +108,28 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
       expect(ligacao).to have_received(:pedidos_na_fila=).with(2).once
       expect(ligacao).to have_received(:pedidos_na_fila=).with(0).once
       expect(ligacao).to have_received(:soltar_comparativo).once
+    end
+
+    # #3759, deploy sem perda: o registro sabe o que a agente deve ao cliente, gravado só quando muda.
+    it 'grava no registro o pedido aberto, e o apaga quando o backend responde o último' do
+      gravados = []
+      allow(ligacao).to receive(:devido_do_apoio!) { |devido| gravados << devido }
+      delegou('d1')
+      delegou('d2')
+      respondeu('d1')
+      respondeu('d2')
+
+      expect(gravados).to eq([[described_class::NAO_FEITA], []])
+    end
+
+    it 'a delegação sem id também sai da fila quando o backend responde: a próxima não conta como correção' do
+      2.times do
+        do_live('session.delegation.created')
+        do_live('response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } })
+      end
+
+      expect(ligacao).not_to have_received(:pedidos_na_fila=).with(2)
+      expect(ligacao).to have_received(:pedidos_na_fila=).with(0).twice
     end
 
     it 'com uma delegação de cada vez, nada fica segurado e nada precisa sair depois' do
@@ -195,6 +217,21 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
 
     expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
     expect(esperando?).to be(false)
+  end
+
+  # #3759, deploy sem perda: o pedido abandonado continua devido, até a resposta atrasada chegar.
+  it 'o pedido abandonado no prazo segue gravado como devido; a resposta atrasada o tira' do
+    gravados = []
+    allow(ligacao).to receive(:devido_do_apoio!) { |devido| gravados << devido }
+    do_live('session.delegation.created')
+    ponte.instance_variable_set(:@ultima_atividade, described_class::PRAZO)
+    ponte.agora = described_class::PRAZO + 1
+    uma_volta_do_vigia_da_espera
+    expect(gravados).to eq([[described_class::NAO_FEITA]])
+
+    do_live('response.event', 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } })
+
+    expect(gravados).to eq([[described_class::NAO_FEITA], []])
   end
 
   it 'a ligação que acaba com a espera já na fala da janela ("chega por escrito") deixa o pedido para o turno de depois' do
