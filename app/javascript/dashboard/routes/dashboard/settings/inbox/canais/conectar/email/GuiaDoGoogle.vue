@@ -210,7 +210,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
 <template>
   <!-- Sem acesso às integrações, ninguém cria a chave daqui: a tela diz a quem pedir. -->
   <AvisoDaJornada
-    v-if="semPermissao && ['g0', 'g5', 'ge1'].includes(passo)"
+    v-if="semPermissao && ['g0', 'g5', 'ge1', 'gc'].includes(passo)"
     data-sem-permissao
     alerta
     :titulo="$t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TITULO')"
@@ -440,7 +440,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   </PassoDoGuia>
 
   <PassoDoGuia
-    v-else-if="passo === 'gc'"
+    v-else-if="passo === 'gc' && ctx.chave.value.configurada"
     :rotulo="rotulo"
     :titulo="tg('GC.TITULO')"
     :texto="tg('GC.TEXTO')"

@@ -86,6 +86,13 @@ const errosDaPagina = computed(() =>
   errosDaPaginaDoProvedor(ctx.provedor.value, ctx.gmailPessoal.value)
 );
 const daChave = computed(() => chaveAConferir(ctx.chave.value));
+// Enquanto a chave não chegou, não se sabe qual botão é o principal: nenhum aparece, para um toque rápido não repetir
+// o bloqueio.
+const lendoAChave = computed(
+  () =>
+    !!ctx.provedor.value &&
+    ['buscando', 'parada'].includes(ctx.chave.value.estado)
+);
 const irParaOErro = tela => ctx.ir(tela === 'aprovar' ? 'm4' : tela);
 const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
 </script>
@@ -104,7 +111,10 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         :titulo="tl('VOLTOU.AVISO')"
         :texto="tl(daChave ? 'VOLTOU.AVISO_TEXTO_CHAVE' : 'VOLTOU.AVISO_TEXTO')"
       />
-      <BotaoDeEntrar v-if="!daChave" :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
+      <BotaoDeEntrar
+        v-if="!daChave && !lendoAChave"
+        :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')"
+      />
       <div
         class="flex flex-col gap-3"
         :class="daChave ? '' : 'pt-4 border-t border-n-weak'"

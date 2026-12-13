@@ -7180,7 +7180,7 @@
     "modelo": "AccountEmailOauthApp",
     "origem": [
       "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:28",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:75",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:64",
       "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:46"
     ],
     "sem_corpo": false
@@ -28595,7 +28595,7 @@
     "modelo": "AccountEmailOauthApp",
     "origem": [
       "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:28",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:75",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:64",
       "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:46"
     ],
     "sem_corpo": false

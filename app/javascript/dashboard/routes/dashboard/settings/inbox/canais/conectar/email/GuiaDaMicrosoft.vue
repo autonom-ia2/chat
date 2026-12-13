@@ -178,7 +178,12 @@ const itensDoPasso = computed(() => {
         {
           texto: tm('MC.A'),
           link: {
-            href: linkDaMicrosoft('autenticacao', ctx.chave.value.clientId),
+            href: linkDaMicrosoft(
+              'autenticacao',
+              pareceGuid(ctx.chave.value.clientId)
+                ? ctx.chave.value.clientId
+                : ''
+            ),
             rotulo: tm('MC.ABRIR'),
           },
           copiar: ctx.chave.value.clientId,
@@ -234,7 +239,9 @@ const previaDoPedido = computed(() =>
 
 <template>
   <AvisoDaJornada
-    v-if="semPermissao && ['m0', 'm2', 'm3', 'me1', 'me2'].includes(passo)"
+    v-if="
+      semPermissao && ['m0', 'm2', 'm3', 'me1', 'me2', 'mc'].includes(passo)
+    "
     data-sem-permissao
     alerta
     :titulo="$t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TITULO')"
@@ -598,7 +605,7 @@ const previaDoPedido = computed(() =>
   </PassoDoGuia>
 
   <PassoDoGuia
-    v-else-if="passo === 'mc'"
+    v-else-if="passo === 'mc' && ctx.chave.value.configurada"
     :rotulo="rotulo"
     :titulo="tm('MC.TITULO')"
     :texto="tm('MC.TEXTO')"

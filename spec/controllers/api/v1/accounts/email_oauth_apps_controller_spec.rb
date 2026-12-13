@@ -54,6 +54,16 @@ RSpec.describe 'Email OAuth apps API', type: :request do
       expect(caixas_com_a_chave).to eq 2
     end
 
+    it 'does not count the inboxes of the old key after the key is changed' do
+      legada = caixa(provider: 'google', config: { access_token: 'x' })
+
+      put caminho_google, headers: administrator.create_new_auth_token,
+                          params: { client_id: 'nova.apps.googleusercontent.com', client_secret: SecureRandom.hex(20) }, as: :json
+
+      expect(caixas_com_a_chave).to eq 0
+      expect(legada.reload.provider_config).to include('access_token' => 'x', 'oauth_client_id' => id_da_chave)
+    end
+
     it 'does not count inboxes of another account' do
       create(:channel_email, provider: 'google', provider_config: { access_token: 'x', oauth_client_id: id_da_chave })
 
