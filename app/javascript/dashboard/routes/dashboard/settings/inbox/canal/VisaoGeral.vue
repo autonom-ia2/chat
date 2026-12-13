@@ -1,6 +1,7 @@
 <script setup>
 // #3669 — a Visão geral do canal conectado. Diz primeiro se o canal funciona; o que deu errado já está no topo, com o passo
-// para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte.
+// para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte
+// (#3776: só no celular e no tablet; no computador o menu preso à esquerda já leva às partes).
 // Neste PR o cartão diz o que a parte tem; o resumo com os dados de cada parte entra no PR que refaz aquela parte.
 import { computed, ref } from 'vue';
 import { ESTADOS } from '../canais/estadoDoCanal';
@@ -40,11 +41,15 @@ const outrasPartes = computed(() =>
 
 <template>
   <div class="flex flex-col gap-6" data-visao-geral>
-    <header class="flex flex-col gap-1">
-      <h2 class="m-0 text-2xl font-semibold text-n-slate-12">
+    <header class="contents lg:flex lg:flex-col lg:gap-1">
+      <!-- #3776: no celular o nome e a linha da parte já estão no TrocarDeParte, logo acima: o nome fica só para leitor
+           de tela, e a frase só no computador. -->
+      <h2
+        class="m-0 text-2xl font-semibold sr-only text-n-slate-12 lg:not-sr-only"
+      >
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.TITULO') }}
       </h2>
-      <p class="m-0 text-base text-n-slate-11">
+      <p class="hidden m-0 text-base text-n-slate-11 lg:block">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.VISAO.FRASE') }}
       </p>
     </header>
@@ -112,7 +117,7 @@ const outrasPartes = computed(() =>
 
     <section
       v-if="outrasPartes.length"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-3 lg:hidden"
       data-resumo-das-partes
     >
       <h3 class="m-0 text-sm font-semibold text-n-slate-11">
