@@ -213,9 +213,10 @@ describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
         stubs: {
           PedirAjudaAEquipe: true,
           AgenteBotao: {
+            props: ['variante'],
             emits: ['click'],
             template:
-              '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+              '<button v-bind="$attrs" :data-variante="variante" @click="$emit(\'click\')"><slot /></button>',
           },
         },
       },
@@ -226,13 +227,18 @@ describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
     colocarChave.mockClear();
   });
 
-  it('diz que falta o nome e o botão leva ao campo', async () => {
+  it('diz que falta o nome, que até lá toca para a equipe, e o botão leva ao campo', async () => {
     const linha = abrir();
     expect(linha.attributes('data-estado')).toBe('preparando');
     expect(linha.text()).not.toContain('não precisa fazer nada');
-    expect(linha.get('[data-aviso-chave]').text()).toContain(
-      'Falta o nome da corretora'
+    expect(linha.find('[data-aviso-chave]').exists()).toBe(false);
+    expect(linha.text()).toContain(
+      'Falta o nome da corretora para Bia atender ligações.'
     );
+    expect(linha.get('[data-ate-la]').text()).toBe(
+      'Até lá, as ligações tocam só para a equipe.'
+    );
+    expect(linha.get('[data-regra]').text()).toContain('Quando começar: ');
     const botao = linha.get('[data-acao-do-aviso="escrever-corretora"]');
     expect(botao.text()).toBe('Escrever o nome da corretora');
     await botao.trigger('click');
@@ -242,38 +248,61 @@ describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
 
   it('em preparo de verdade (com o nome), segue dizendo que a plataforma prepara', () => {
     const linha = abrir({ falta: 'preparo' });
-    expect(linha.text()).toContain('você não precisa fazer nada');
+    expect(linha.get('[data-preparando-texto]').text()).toContain(
+      'Você não precisa fazer nada'
+    );
+    expect(linha.get('[data-regra]').text()).toContain('Quando começar: ');
     expect(linha.find('[data-aviso-chave]').exists()).toBe(false);
     expect(linha.find('[data-acao-do-aviso]').exists()).toBe(false);
   });
 
-  it('faltando também a chave, o quadro da chave cita os dois e o botão é o da chave', async () => {
+  it('faltando também a chave, a lista dos dois, cada um com o seu botão', async () => {
     const linha = abrir({ chave_propria: false });
     expect(linha.attributes('data-estado')).toBe('sem_chave');
-    expect(linha.get('[data-aviso-chave]').text()).toContain(
-      'Também falta o nome da corretora'
+    expect(linha.find('[data-aviso-chave]').exists()).toBe(false);
+    expect(linha.get('[data-falta]').text()).toContain(
+      'Falta para Bia atender:'
     );
-    await linha.get('[data-acao-do-aviso="colocar-chave"]').trigger('click');
+    expect(linha.find('[data-acao-do-aviso]').exists()).toBe(false);
+    // Primeiro o que falta, depois a regra "Quando começar"; o nome é o botão principal.
+    const html = linha.html();
+    expect(html.indexOf('data-falta=')).toBeLessThan(
+      html.indexOf('data-regra')
+    );
+    expect(linha.get('[data-regra]').text()).toMatch(/^Quando começar/);
+    expect(linha.get('[data-falta-escrever]').attributes('data-variante')).toBe(
+      'primario'
+    );
+    await linha.get('[data-falta-escrever]').trigger('click');
+    expect(linha.emitted('corretora')).toHaveLength(1);
+    await linha.get('[data-falta-colocar]').trigger('click');
     expect(colocarChave).toHaveBeenCalledWith('Bia');
   });
 
-  it('quem não pode colocar a chave ainda escreve o nome da corretora', async () => {
+  it('quem não pode colocar a chave lê quem coloca e ainda escreve o nome da corretora', async () => {
     permissoes.chave = false;
     const linha = abrir({ chave_propria: false });
-    expect(linha.get('[data-aviso-chave]').text()).toContain(
-      'Também falta o nome da corretora'
+    expect(linha.find('[data-falta-colocar]').exists()).toBe(false);
+    expect(linha.get('[data-falta-chave]').text()).toContain(
+      'Quem administra a conta coloca.'
     );
-    await linha
-      .get('[data-acao-do-aviso="escrever-corretora"]')
-      .trigger('click');
+    await linha.get('[data-falta-escrever]').trigger('click');
     expect(linha.emitted('corretora')).toHaveLength(1);
   });
 
   it('quem não gerencia o agente lê quem resolve, sem botão', () => {
     const linha = abrir({ podeGerenciar: false });
-    expect(linha.get('[data-aviso-chave]').text()).toContain(
-      'Peça para quem cuida dos agentes'
+    expect(linha.get('[data-corretora-equipe]').text()).toContain(
+      'Quem cuida dos agentes escreve o nome'
     );
     expect(linha.find('button').exists()).toBe(false);
+  });
+
+  it('só a chave faltando: o quadro da chave, sem falar da corretora', () => {
+    const linha = abrir({ chave_propria: false, falta: 'preparo' });
+    expect(linha.get('[data-aviso-chave]').text()).not.toContain('corretora');
+    expect(linha.find('[data-acao-do-aviso="colocar-chave"]').exists()).toBe(
+      true
+    );
   });
 });

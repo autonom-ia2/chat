@@ -3,6 +3,7 @@ import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
+import FaltaParaAtender from './FaltaParaAtender.vue';
 import PedirAjudaAEquipe from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import {
@@ -19,8 +20,9 @@ import {
 // ela não atende: o caminho fica na faixa do topo da página (FaixaDaParada), que vale também para as mensagens.
 // "Fazer ligações" só aparece com a etapa 5 (#3524).
 // #3845: o contratado sem o nome da corretora não atende (`falta: 'corretora'`, do servidor). A linha não diz que a
-// plataforma está preparando: mostra o quadro "Falta o nome da corretora" e o botão que abre o campo, como a gaveta.
-// Faltando também a chave, o quadro da chave cita os dois; quem não pode colocar a chave ainda escreve o nome.
+// plataforma está preparando: diz que falta o nome, que até lá as ligações tocam para a equipe, e mostra o botão que
+// abre o campo. Faltando também a chave, a lista "Falta para {nome} atender" (FaltaParaAtender), um item por linha, com
+// quem faz cada um. Em preparo, a regra é a de quando começar.
 const props = defineProps({
   ligacoes: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -75,37 +77,19 @@ const semCorretora = computed(() => props.ligacoes.falta === 'corretora');
 const ondeFicaACorretora = computed(() =>
   t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO')
 );
-// O quadro de quando falta algo que a conta resolve: a chave (com o nome da corretora, se também faltar) ou só o nome
-// da corretora. Chaves por extenso: a trava de i18n confere cada uma.
-const aviso = computed(() => {
-  if (estado.value === 'sem_chave') {
-    const fim = semCorretora.value ? '_SEM_CORRETORA' : '';
-    return {
-      icone: 'i-lucide-key-round',
-      titulo: podeColocarChave.value
-        ? `${NS}.SEM_CHAVE.TITULO_ADMIN`
-        : `${NS}.SEM_CHAVE.TITULO_EQUIPE`,
-      texto: podeColocarChave.value
-        ? `${NS}.SEM_CHAVE.TEXTO_ADMIN${fim}`
-        : `${NS}.SEM_CHAVE.TEXTO_EQUIPE${fim}`,
-    };
-  }
-  if (estado.value === 'preparando' && semCorretora.value) {
-    return {
-      icone: 'i-lucide-building-2',
-      titulo: `${NS}.SEM_CORRETORA.TITULO`,
-      texto: props.podeGerenciar
-        ? `${NS}.SEM_CORRETORA.TEXTO`
-        : `${NS}.SEM_CORRETORA.TEXTO_SEM_ACAO`,
-    };
-  }
-  return null;
-});
-// O botão principal ao lado do quadro: colocar a chave (só o administrador) ou, sem ela à mão, escrever o nome da
-// corretora (abre "Nome e jeito de falar" no campo).
+// Faltam o nome da corretora e a chave: a lista dos dois, com o botão de cada um dentro dela.
+const faltaTudo = computed(
+  () => estado.value === 'sem_chave' && semCorretora.value
+);
+// Falta só o nome da corretora: a linha diz isso no lugar do "preparando".
+const soACorretora = computed(
+  () => estado.value === 'preparando' && semCorretora.value
+);
+// O botão principal da linha quando falta algo que a conta resolve: colocar a chave (só o administrador) ou escrever o
+// nome da corretora (abre "Nome e jeito de falar" no campo).
 const acaoDoAviso = computed(() => {
-  if (!aviso.value) return null;
-  if (estado.value === 'sem_chave' && podeColocarChave.value) {
+  if (estado.value === 'sem_chave' && !semCorretora.value) {
+    if (!podeColocarChave.value) return null;
     return {
       rotulo: `${NS}.SEM_CHAVE.COLOCAR`,
       icone: 'i-lucide-key-round',
@@ -113,7 +97,7 @@ const acaoDoAviso = computed(() => {
       fazer: () => colocarChave(props.nome),
     };
   }
-  if (!semCorretora.value) return null;
+  if (!soACorretora.value) return null;
   return {
     rotulo: `${NS}.SEM_CORRETORA.ESCREVER`,
     icone: 'i-lucide-pencil',
@@ -132,8 +116,8 @@ const PARADOS = {
 const { installationName } = useBranding();
 const textoParado = computed(() =>
   t(
-    estado.value === 'preparando' && semCorretora.value
-      ? `${NS}.PREPARANDO_SEM_CORRETORA`
+    soACorretora.value
+      ? `${NS}.SEM_CORRETORA.PARADO`
       : PARADOS[estado.value] || `${NS}.PARADO`,
     {
       nome: props.nome,
@@ -150,10 +134,21 @@ const regra = computed(() => {
   const completa = voz
     ? `${frase} ${t(`${NS}.VOZ_${voz === 'masculina' ? 'MASCULINA' : 'FEMININA'}`)}`
     : frase;
-  // #3759: com a porta fora, a regra é a de quando ela voltar.
-  return estado.value === 'porta_fora'
-    ? t(`${NS}.PORTA_FORA_REGRA`, { regra: completa })
+  // #3759: com a porta fora, a regra é a de quando ela voltar; em preparo (#3845), a de quando começar.
+  if (estado.value === 'porta_fora')
+    return t(`${NS}.PORTA_FORA_REGRA`, { regra: completa });
+  return estado.value === 'preparando' || faltaTudo.value
+    ? t(`${NS}.REGRA_QUANDO_COMECAR`, { regra: completa })
     : completa;
+});
+// O preparo é da plataforma, não um problema da pessoa: cor neutra. O que ela resolve (ou o agente parado) é âmbar; o
+// que parou de vez (crédito, chave recusada), vermelho.
+const corDoParado = computed(() => {
+  if (estado.value === 'preparando' && !semCorretora.value)
+    return 'text-n-slate-12';
+  return ['agente_desligado', 'preparando', 'porta_fora'].includes(estado.value)
+    ? 'text-n-amber-11'
+    : 'text-n-ruby-11';
 });
 const BOTAO =
   'max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0';
@@ -279,14 +274,11 @@ const BOTAO =
           <p v-if="estado === 'ligado'" class="m-0 text-sm text-n-slate-12">
             {{ t(`${NS}.LIGADO`, { nome, canal }) }}
           </p>
+          <!-- Faltando a corretora e a chave, a lista "Falta para {nome} atender" já é o estado. -->
           <p
-            v-else
+            v-else-if="!faltaTudo"
             class="flex items-start gap-1.5 m-0 text-sm font-medium"
-            :class="
-              ['agente_desligado', 'preparando', 'porta_fora'].includes(estado)
-                ? 'text-n-amber-11'
-                : 'text-n-ruby-11'
-            "
+            :class="corDoParado"
           >
             <span
               class="size-4 mt-0.5 shrink-0"
@@ -294,7 +286,7 @@ const BOTAO =
                 {
                   preparando: semCorretora
                     ? 'i-lucide-phone-off'
-                    : 'i-lucide-clock',
+                    : 'i-lucide-clock text-n-slate-11',
                   porta_fora: 'i-lucide-phone-forwarded',
                 }[estado] || 'i-lucide-phone-off'
               "
@@ -303,29 +295,75 @@ const BOTAO =
             {{ textoParado }}
           </p>
           <p
+            v-if="estado === 'preparando' && !semCorretora"
+            data-preparando-texto
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ t(`${NS}.PREPARANDO_TEXTO`, { installationName }) }}
+          </p>
+          <p
             v-if="estado === 'porta_fora'"
             data-porta-fora-texto
             class="m-0 text-sm text-n-slate-11"
           >
             {{ t(`${NS}.PORTA_FORA_TEXTO`, { nome }) }}
           </p>
-          <p data-regra class="m-0 text-sm text-n-slate-11">{{ regra }}</p>
+          <template v-if="soACorretora">
+            <p data-ate-la class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.ATE_LA`) }}
+            </p>
+            <p
+              v-if="!podeGerenciar"
+              data-corretora-equipe
+              class="m-0 text-sm text-n-slate-11"
+            >
+              {{
+                t(`${NS}.SEM_CORRETORA.EQUIPE`, { onde: ondeFicaACorretora })
+              }}
+            </p>
+          </template>
+          <!-- Faltando os dois, primeiro o que falta; a regra ("Quando começar: …") vem depois. -->
+          <FaltaParaAtender
+            v-if="faltaTudo"
+            class="mt-1 mb-1 max-sm:mt-4 max-sm:-ms-12"
+            :nome="nome"
+            :corretora="podeGerenciar ? 'escrever' : 'equipe'"
+            :chave="podeColocarChave ? 'colocar' : 'equipe'"
+            destaque
+            @escrever="emit('corretora')"
+            @colocar="colocarChave(nome)"
+          />
+          <p
+            data-regra
+            class="m-0 text-sm text-n-slate-11"
+            :class="{ 'max-sm:-ms-12': faltaTudo }"
+          >
+            {{ regra }}
+          </p>
 
           <div
-            v-if="aviso"
+            v-if="!faltaTudo && estado === 'sem_chave'"
             data-aviso-chave
             class="flex flex-col gap-1 p-3 mt-2 max-sm:-ms-12 text-sm rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
           >
             <p class="flex items-start gap-1.5 m-0 font-medium">
               <span
-                class="size-4 mt-0.5 shrink-0 text-n-amber-11"
-                :class="aviso.icone"
+                class="i-lucide-key-round size-4 mt-0.5 shrink-0 text-n-amber-11"
                 aria-hidden="true"
               />
-              {{ t(aviso.titulo) }}
+              {{
+                t(
+                  `${NS}.SEM_CHAVE.${podeColocarChave ? 'TITULO_ADMIN' : 'TITULO_EQUIPE'}`
+                )
+              }}
             </p>
             <p class="m-0 text-n-slate-11 ps-[22px]">
-              {{ t(aviso.texto, { nome, onde: ondeFicaACorretora }) }}
+              {{
+                t(
+                  `${NS}.SEM_CHAVE.${podeColocarChave ? 'TEXTO_ADMIN' : 'TEXTO_EQUIPE'}`,
+                  { nome }
+                )
+              }}
             </p>
           </div>
         </template>

@@ -221,6 +221,13 @@ describe Waha::Ligacoes::Ia::Ligacao do
     bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
     expect(saudacao.call(bia.reload, '')).to eq('Oi, Bia falando. Em que posso ajudar?')
     expect(saudacao.call(bia, "Oi! Aqui é Bia, de #{account.name}. Em que posso ajudar?")).to eq('Oi, Bia falando. Em que posso ajudar?')
+    # #3845: quem ativou antes de escrever o nome gravou a sugestão sem empresa. Com o nome escrito, vale o padrão com ele.
+    expect(saudacao.call(bia, 'Oi, Bia falando. Em que posso ajudar?')).to eq('Oi, Bia falando. Em que posso ajudar?')
+    bia.update!(config: bia.config.merge('contratado' => marca))
+    expect(saudacao.call(bia.reload, 'Oi, Bia falando. Em que posso ajudar?')).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, 'Hi, Bia speaking. How can I help?')).to eq('Corretora Exemplo, Bia falando. Em que posso ajudar?')
+    expect(saudacao.call(bia, 'Oi, Bia falando. Tudo bem?')).to eq('Oi, Bia falando. Tudo bem?')
+    bia.update!(config: bia.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
     # A sugestão antiga do agente comum também não é saudação própria: vale o padrão (#3759). O texto dele, não.
     ana = criar_principal(account, nome: 'Ana')
     expect(saudacao.call(ana, "Oi! Aqui é Ana, de #{account.name}. Em que posso ajudar?"))
