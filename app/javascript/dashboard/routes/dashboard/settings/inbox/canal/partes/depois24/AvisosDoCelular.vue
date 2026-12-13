@@ -148,7 +148,7 @@ const pedidoParaApagar = computed(() => {
           :key="canal.id"
           data-abrir-outro-canal
           :to="paraOCanal(canal.id)"
-          class="inline-flex items-center self-start gap-1 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
+          class="inline-flex items-center self-start gap-1 px-2 -mx-2 sm:mx-0 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
         >
           {{ t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome }) }}
         </router-link>

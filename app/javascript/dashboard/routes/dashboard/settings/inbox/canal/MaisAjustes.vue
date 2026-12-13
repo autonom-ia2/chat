@@ -639,6 +639,8 @@ const apagou = () =>
 watch(
   () => props.inbox.id,
   () => {
+    // O destaque do Apagar (#3762) é do canal que o aviso abriu, não do próximo.
+    destacarApagar.value = false;
     nome.value = props.inbox.name || '';
     tocouNoNome.value = false;
     trocarPrevia('');
@@ -1462,8 +1464,7 @@ const BOTAO_CONTORNO =
       </p>
       <button
         type="button"
-        class="inline-flex items-center self-start gap-2 px-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
-        :class="destacarApagar ? '' : '-mx-2'"
+        class="inline-flex items-center self-start gap-2 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
         data-apagar-canal
         @click="pedirParaApagar"
       >

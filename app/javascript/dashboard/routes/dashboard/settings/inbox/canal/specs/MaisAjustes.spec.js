@@ -552,6 +552,16 @@ describe('MaisAjustes', () => {
       wrapper.unmount();
     });
 
+    it('outro canal na mesma tela: o destaque não vai junto', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar();
+      await flushPromises();
+      await wrapper.setProps({ inbox: { ...CAIXA, id: 10, name: 'Outro' } });
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
+    });
+
     it('quem só vê não tem o Apagar, nem com o pedido no endereço', async () => {
       rota.query = { apagar: '1' };
       const { wrapper } = montar({ props: { podeMudar: false } });
