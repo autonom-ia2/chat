@@ -67,10 +67,10 @@
     },
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Nada foi mexido nos seus canais. Toque em Carregar de novo para ver como eles estão.",
+      "TEXTO": "Nada foi mexido nos seus canais.",
       "BOTAO": "Carregar de novo",
       "LISTA_VELHA": "Não conseguimos atualizar agora. O que está nesta tela pode estar desatualizado.",
-      "AJUDA": "Se não abrir de novo, a nossa equipe ajuda.",
+      "AJUDA": "Tentamos de novo e não abriu. A nossa equipe resolve para você.",
       "TITULO": "Não conseguimos mostrar seus canais agora"
     },
     "APAGAR": {
@@ -725,30 +725,30 @@
             "APOIO_SUPORTE": "O canal está criado. Essa parte não depende de você: o suporte resolve com a Meta.",
             "APOIO_SUPORTE_DOIS": "O canal está criado. A liberação do número não depende de você: o suporte resolve com a Meta. Falta você escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
-            "AVISO_TEXTO": "Toque em Concluir o cadastro e entre com o Facebook da empresa de novo. Leva um minuto.",
+            "AVISO_TEXTO": "Falta entrar com o Facebook da empresa de novo. Leva um minuto.",
             "VER": "Concluir o cadastro",
             "JANELA_TITULO": "Termine na janela do Facebook",
             "JANELA_TEXTO": "Quando você terminar lá, esta tela segue sozinha.",
             "CONCLUINDO_TITULO": "Concluindo o cadastro do número",
             "CONCLUINDO_TEXTO": "O Facebook liberou. Não feche esta tela.",
             "FECHOU_TITULO": "A janela do Facebook fechou antes do fim",
-            "FECHOU_TEXTO": "Nada mudou no canal. Toque em Concluir o cadastro para abrir a janela de novo.",
+            "FECHOU_TEXTO": "Nada mudou no canal. Dá para abrir a janela de novo.",
             "FALHOU_TITULO": "O cadastro do número não foi concluído",
-            "FALHOU_TEXTO": "O mais comum: o Facebook que entrou não é o de quem cuida da empresa. Tente de novo com o Facebook certo ou peça ajuda ao suporte.",
+            "FALHOU_TEXTO": "O mais comum: o Facebook que entrou não é o de quem cuida da empresa. Tente de novo com o Facebook certo.",
             "VER_RESPOSTA": "Ver o que o Facebook respondeu",
-            "SUPORTE_TEXTO": "Toque em Pedir ajuda ao suporte. Abre um e-mail já escrito com os dados do canal. É só enviar.",
+            "SUPORTE_TEXTO": "O e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
             "SEM_FACEBOOK_TITULO": "A janela do Facebook não carregou",
-            "SEM_FACEBOOK_TEXTO": "Confira a internet e toque em Concluir o cadastro de novo. Se não abrir, tente em outro navegador, como o Google Chrome, ou peça ajuda ao suporte.",
+            "SEM_FACEBOOK_TEXTO": "Confira a internet e tente de novo. Se não abrir, use outro navegador, como o Google Chrome.",
             "LISTA_TITULO": "Esta tela não se atualizou sozinha",
-            "LISTA_TEXTO": "Seu cadastro já está salvo. Toque em Atualizar a tela.",
+            "LISTA_TEXTO": "Seu cadastro já está salvo.",
             "ATUALIZAR": "Atualizar a tela",
             "AINDA_PEDE_TITULO": "O Facebook aceitou, mas a Meta ainda não liberou o número",
-            "AINDA_PEDE_TEXTO": "Entrar de novo não resolve. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal. É só enviar.",
+            "AINDA_PEDE_TEXTO": "Entrar de novo não resolve. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
             "LISTA_TITULO_TELA": "Quase lá. Só falta atualizar a tela",
             "LISTA_APOIO": "O cadastro do número foi concluído.",
             "LISTA_ATUALIZANDO_TITULO": "Atualizando a tela",
             "LISTA_ATUALIZANDO_TEXTO": "Leva poucos segundos. Seu cadastro continua salvo.",
-            "LISTA_TEXTO_DE_NOVO": "Tentamos de novo e a tela ainda não atualizou. Seu cadastro continua salvo. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
+            "LISTA_TEXTO_DE_NOVO": "Tentamos de novo e a tela não atualizou. Seu cadastro continua salvo. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar."
           },
           "DO_APLICATIVO": {
             "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
@@ -788,12 +788,12 @@
             "APOIO": "O canal está criado e já envia mensagens.",
             "APOIO_DOIS": "O canal está criado e já envia mensagens. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
             "AVISO_TITULO": "Enquanto isso, as mensagens dos clientes não chegam aqui",
-            "AVISO_TEXTO": "Toque em Conferir de novo. Se continuar assim, toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal.",
+            "AVISO_TEXTO": "Se continuar assim, o e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
             "CONFERINDO_TITULO": "Conferindo com a Meta",
             "CONFERINDO_TEXTO": "Leva poucos segundos. Não feche esta tela.",
             "CONFERIR": "Conferir de novo",
             "VER_RESPOSTA": "Ver o que a Meta respondeu",
-            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. Toque em Pedir ajuda ao suporte: abre um e-mail já escrito com os dados do canal."
+            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar."
           }
         }
       },

@@ -25,7 +25,8 @@ defineProps({
   isCollapsed: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['close', 'openKeyShortcutModal']);
+// `abriuFora`: o item abre algo fora do menu (suporte, aparência); no celular a gaveta fecha antes (#3856).
+const emit = defineEmits(['close', 'openKeyShortcutModal', 'abriuFora']);
 
 defineOptions({
   inheritAttrs: false,
@@ -105,7 +106,10 @@ const menuItems = computed(() => {
       showOnCustomBrandedInstance: false,
       label: t('SIDEBAR_ITEMS.CONTACT_SUPPORT'),
       icon: 'i-lucide-life-buoy',
-      click: toggleChatSupport,
+      click: () => {
+        emit('abriuFora');
+        toggleChatSupport();
+      },
     },
     {
       show: true,
@@ -138,7 +142,10 @@ const menuItems = computed(() => {
       showOnCustomBrandedInstance: true,
       label: t('SIDEBAR_ITEMS.APPEARANCE'),
       icon: 'i-lucide-palette',
-      click: () => openCommandBar({ page: 'appearance_settings' }),
+      click: () => {
+        emit('abriuFora');
+        openCommandBar({ page: 'appearance_settings' });
+      },
     },
     {
       show: true,

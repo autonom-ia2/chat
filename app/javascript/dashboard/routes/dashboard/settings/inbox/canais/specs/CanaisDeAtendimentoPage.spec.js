@@ -451,6 +451,10 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.carrega = false;
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').exists()).toBe(false);
+    // #3832: com a lista sem carregar, "Adicionar canal" não disputa com "Carregar de novo".
+    expect(wrapper.find('[data-erro-de-carga] [data-adicionar]').exists()).toBe(
+      false
+    );
     expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
       'Nada foi mexido nos seus canais'
     );
@@ -460,7 +464,7 @@ describe('CanaisDeAtendimentoPage', () => {
     await flushPromises();
     // #3731: na segunda falha, o caminho até a equipe fica ali mesmo, sem mandar procurar no menu.
     const erro = wrapper.find('[data-erro-de-carga]');
-    expect(erro.text()).toContain('a nossa equipe ajuda');
+    expect(erro.text()).toContain('A nossa equipe resolve para você');
     expect(erro.find('[data-pedir-ajuda]').text()).toContain(
       'Pedir ajuda ao suporte'
     );

@@ -155,4 +155,28 @@ RSpec.describe Autonomia::Agents::ConferenciaDePrecos do
       expect(soma.seguradoras).to eq(['Porto Seguro', 'Allianz'])
     end
   end
+
+  # #3824 PR 2b: a Lia pode trazer da memória sob demanda um preço de outro dia. O que a conferência faz com ele.
+  describe 'o preço vindo do histórico (#3824)' do
+    let(:do_historico) { 'Em outubro te passei a Porto Seguro por R$ 1.890,00 no total.' }
+
+    it 'com a cotação lida no turno, não sai, nem com a data: a reescrita é pedida' do
+      pedidos = []
+      saida = conferencia.publicavel(do_historico) do |pedido|
+        pedidos << pedido
+        { 'reply' => 'Hoje a Porto Seguro ficou em R$ 2.119,18 no total.', 'reply_sem_valores' => 'Está no comparativo.' }
+      end
+
+      expect(pedidos.size).to eq(1)
+      expect(saida).to eq('Hoje a Porto Seguro ficou em R$ 2.119,18 no total.')
+    end
+
+    it 'sem leitura no turno, só o valor posto numa seguradora da conversa é barrado; o solto passa', :aggregate_failures do
+      guardada = described_class.new(dados, conversa: 7, so_atribuidos: true)
+      solto = 'Em outubro o seguro do carro ficou em R$ 1.890,00; vou cotar de novo para ver o de hoje.'
+
+      expect(guardada.publicavel(do_historico) { { 'reply_sem_valores' => 'Vou cotar de novo.' } }).to eq('Vou cotar de novo.')
+      expect(guardada.publicavel(solto) { raise 'não devia reescrever' }).to eq(solto)
+    end
+  end
 end

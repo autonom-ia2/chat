@@ -3,22 +3,30 @@
 # dito nas ligações. Quem acha e monta a resposta é `HistoricoDoCliente` (PR 1); aqui só a porta.
 #
 # QUEM RECEBE (`com_historico`, lido por `Agent#ferramentas_nativas`): com a Fase 2 e a flag `memoria_sob_demanda` da
-# conta, só o agente que fala com o cliente, o principal e o contratado. Ficam de fora:
+# conta, só o agente que fala com o cliente: o principal, o contratado e a Lia (PR 2b; decisão do Rodrigo em 13/12/2026:
+# só no texto, sem mexer na instrução dela; o preço velho que ela citar passa pela `ConferenciaDePrecos` quando há
+# cotação na conversa, e pelo aviso da saída sempre). Ficam de fora:
 # - o agente interno, e com ele o ajudante (tema 14: o ajudante é sempre interno, `Specialist#motivo_do_ajudante`);
 # - o Guia da Plataforma (`system_key`; o Registry também só dá a ele as do Guia);
-# - a Lia, até o PR 2b (decisão do Rodrigo em 13/12/2026: entra só no texto, sem mexer na instrução dela);
 # - o especialista, que só usa os slugs do próprio `tool_slugs`, e o slug não é aceito ali nem em `native_tool_slugs`
 #   (`Registry::PELA_FLAG`): a ferramenta entra só pela flag, como a agenda entra pela página;
 # - o Copiloto, que roda o mesmo agente sem a instrução do atendimento (`Answerer#ferramentas_do_atendimento`);
-# - a ligação, até o PR 3 (`Voz::Ferramentas::DoModelo`);
+# - a ligação da Lia (`Voz::Ferramentas::DoModelo`): ela tem a ferramenta só no texto;
 # - a conversa em grupo (`Answerer#fora_do_atendimento?`);
 # - o agente que já tem uma ferramenta própria com o slug `consultar_historico` (a dele ganha).
+#
+# NA LIGAÇÃO (PR 3): a mesma ferramenta, pelo backend do GPT-Live e pela Realtime (Voz::Ferramentas), com o teto da voz
+# (~2 mil caracteres, o que a agente consegue dizer) e o rastro no meta da ligação (CONSULTAS_NA_LIGACAO: ids, contagens,
+# o tempo e a queda, nunca a pergunta nem o texto), ao lado das consultas à base. A janela fica vazia: a ligação não
+# passa ao modelo os ids do que ele já leu, e repetir um trecho que ele já tem é melhor que perder um que não tem.
 #
 # No Testar (o Playground, sem conversa) ela aparece como no atendimento (régua do #2918), e a resposta diz que ali
 # não há cliente. Só lê: nada escreve, e a pergunta do modelo nunca vai ao log (`args_registraveis` vazio).
 class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::Tools::Native::Base
   SLUG = 'consultar_historico'.freeze
   FLAG = 'memoria_sob_demanda'.freeze
+  CONSULTAS_NA_LIGACAO = 'consultas_do_historico'.freeze
+  CONSULTAS_MAX = 20
   SEM_CLIENTE = 'Este é um teste, sem cliente de verdade: não há histórico para consultar. No atendimento, esta ' \
                 'consulta traz o que o cliente já disse em outras conversas e ligações. Siga sem ela e não invente.'.freeze
 
@@ -67,7 +75,7 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     end
 
     def fala_com_o_cliente?(agent)
-      !agent.actuation_internal? && agent.config.to_h['system_key'].blank? && agent.agent_type != 'insurance_quote'
+      !agent.actuation_internal? && agent.config.to_h['system_key'].blank?
     end
   end
 
@@ -77,11 +85,25 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
 
     historico = ::Autonomia::Agents::HistoricoDoCliente.new(conversation: conversa, agent: agent, janela: delivery.janela)
     fuso = Crm::Timezone::Resolver.new(account: conversa.account).name_or_default
-    historico.buscar(params['pergunta'].to_s, desde: dia('desde', fuso)&.beginning_of_day, ate: dia('ate', fuso)&.end_of_day)
-             .saida.to_json
+    resultado = historico.buscar(params['pergunta'].to_s, desde: dia('desde', fuso)&.beginning_of_day,
+                                                          ate: dia('ate', fuso)&.end_of_day, teto: teto)
+    anotar_na_ligacao(resultado.rastro) if delivery.na_ligacao?
+    resultado.saida.to_json
   end
 
   private
+
+  def teto
+    delivery.na_ligacao? ? ::Autonomia::Agents::HistoricoDoCliente::TETO_VOZ : ::Autonomia::Agents::HistoricoDoCliente::TETO_TEXTO
+  end
+
+  # Falhar aqui não atrapalha a fala: o erro vai ao log (só a classe) e a resposta segue.
+  def anotar_na_ligacao(rastro)
+    ::Autonomia::Agents::Voz::RastroNaLigacao.anotar(delivery.ligacao, CONSULTAS_NA_LIGACAO,
+                                                     rastro.merge(em: Time.zone.now.to_i), maximo: CONSULTAS_MAX)
+  rescue StandardError => e
+    Rails.logger.error("[voz] rastro do historico falhou conv=#{delivery.conversation&.id} erro=#{e.class} causa=#{e.cause&.class}")
+  end
 
   # O dia no fuso da conta, o mesmo dos trechos (`HistoricoDoCliente#fuso`). Data que não é AAAA-MM-DD vale como não dada: o período só estreita a
   # busca, e os 12 meses continuam o limite.

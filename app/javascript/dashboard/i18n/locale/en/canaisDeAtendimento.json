@@ -67,10 +67,10 @@
     },
     "CARREGANDO": "Loading your channels",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Nothing was changed in your channels. Tap Load again to see how they are.",
+      "TEXTO": "Nothing changed in your channels.",
       "BOTAO": "Load again",
       "LISTA_VELHA": "We couldn't refresh right now. What's on this screen may be out of date.",
-      "AJUDA": "If it doesn't open again, our team can help.",
+      "AJUDA": "We tried again and it didn't open. Our team sorts it out for you.",
       "TITULO": "We couldn't show your channels right now"
     },
     "APAGAR": {
@@ -725,30 +725,30 @@
             "APOIO_SUPORTE": "The channel is created. This part doesn't depend on you: support sorts it out with Meta.",
             "APOIO_SUPORTE_DOIS": "The channel is created. Releasing the number doesn't depend on you: support sorts it out with Meta. You still need to pick who answers.",
             "AVISO_TITULO": "Until then, messages don't arrive here",
-            "AVISO_TEXTO": "Tap Finish the registration and sign in with the business Facebook again. It takes a minute.",
+            "AVISO_TEXTO": "You still need to sign in with the business Facebook again. It takes a minute.",
             "VER": "Finish registration",
             "JANELA_TITULO": "Finish in the Facebook window",
             "JANELA_TEXTO": "When you finish there, this screen moves on by itself.",
             "CONCLUINDO_TITULO": "Finishing the number registration",
             "CONCLUINDO_TEXTO": "Facebook allowed it. Don't close this screen.",
             "FECHOU_TITULO": "The Facebook window closed before the end",
-            "FECHOU_TEXTO": "Nothing changed in the channel. Tap Finish the registration to open the window again.",
+            "FECHOU_TEXTO": "Nothing changed in the channel. You can open the window again.",
             "FALHOU_TITULO": "The number registration was not finished",
-            "FALHOU_TEXTO": "Most often, the Facebook account that signed in is not the business manager's. Try again with the right Facebook or ask support for help.",
+            "FALHOU_TEXTO": "Most often, the Facebook account that signed in is not the business manager's. Try again with the right Facebook.",
             "VER_RESPOSTA": "See what Facebook answered",
-            "SUPORTE_TEXTO": "Tap Ask support for help. It opens an email already written with the channel details. Just send it.",
+            "SUPORTE_TEXTO": "The email to support opens ready, with the channel details. Just send it.",
             "SEM_FACEBOOK_TITULO": "The Facebook window didn't load",
-            "SEM_FACEBOOK_TEXTO": "Check your internet and tap Finish the registration again. If it doesn't open, try another browser, like Google Chrome, or ask support for help.",
+            "SEM_FACEBOOK_TEXTO": "Check your internet and try again. If it doesn't open, use another browser, like Google Chrome.",
             "LISTA_TITULO": "This screen didn't refresh by itself",
-            "LISTA_TEXTO": "Your registration is already saved. Tap Refresh the screen.",
+            "LISTA_TEXTO": "Your registration is already saved.",
             "ATUALIZAR": "Refresh the screen",
             "AINDA_PEDE_TITULO": "Facebook accepted, but Meta hasn't released the number yet",
-            "AINDA_PEDE_TEXTO": "Signing in again won't fix it. Tap Ask support for help: it opens an email already written with the channel details. Just send it.",
+            "AINDA_PEDE_TEXTO": "Signing in again won't fix it. The email to support opens ready, with the channel details. Just send it.",
             "LISTA_TITULO_TELA": "Almost there. Just refresh the screen",
             "LISTA_APOIO": "The number registration is done.",
             "LISTA_ATUALIZANDO_TITULO": "Refreshing the screen",
             "LISTA_ATUALIZANDO_TEXTO": "It takes a few seconds. Your registration is still saved.",
-            "LISTA_TEXTO_DE_NOVO": "We tried again and the screen still didn't refresh. Your registration is still saved. Tap Ask support for help: it opens an email already written with the channel details."
+            "LISTA_TEXTO_DE_NOVO": "We tried again and the screen didn't refresh. Your registration is still saved. The email to support opens ready, with the channel details. Just send it."
           },
           "DO_APLICATIVO": {
             "TITULO": "Chats from the WhatsApp Business app are arriving",
@@ -788,12 +788,12 @@
             "APOIO": "The channel is created and can already send messages.",
             "APOIO_DOIS": "The channel is created and can already send messages. Two steps left: Meta confirming the message address and you picking who answers.",
             "AVISO_TITULO": "Until then, customer messages don't arrive here",
-            "AVISO_TEXTO": "Tap Check again. If it stays like this, tap Ask support for help: it opens an email already written with the channel details.",
+            "AVISO_TEXTO": "If it stays like this, the email to support opens ready, with the channel details. Just send it.",
             "CONFERINDO_TITULO": "Checking with Meta",
             "CONFERINDO_TEXTO": "It takes a few seconds. Don't close this screen.",
             "CONFERIR": "Check again",
             "VER_RESPOSTA": "See what Meta answered",
-            "AVISO_TEXTO_DE_NOVO": "We just checked and Meta hasn't confirmed yet. Tap Ask support for help: it opens an email already written with the channel details."
+            "AVISO_TEXTO_DE_NOVO": "We just checked and Meta hasn't confirmed yet. The email to support opens ready, with the channel details. Just send it."
           }
         }
       },

@@ -13,7 +13,8 @@
 #
 # A MEMÓRIA SOB DEMANDA (#3824): com `consultar_historico` no catálogo, a regra de sempre passa de 1 para 2 rodadas,
 # com uma escrita por turno: a primeira consulta o histórico, a segunda ainda pode usar o que ele trouxe (a agenda, a
-# cotação). Quem já tem mais rodadas (ajudante, pronta, contratado, Lia) fica como está.
+# cotação). Quem já tem mais rodadas (ajudante, pronta, contratado, Lia) fica como está: a Lia (PR 2b) segue com as 6
+# dela, sem a regra de uma escrita, que ela nunca teve.
 module Autonomia::Agents::RodadasDoTurno
   COM_HISTORICO = { max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true }.freeze
 
@@ -32,7 +33,7 @@ module Autonomia::Agents::RodadasDoTurno
   # A flag da conta primeiro: sem ela (a maioria), o catálogo nem é montado.
   def com_historico(agent)
     historico = ::Autonomia::Agents::Tools::Native::ConsultarHistorico
-    return unless agent && historico.ligada?(agent.account)
+    return unless agent && agent.agent_type != 'insurance_quote' && historico.ligada?(agent.account)
 
     COM_HISTORICO.dup if Array(agent.ferramentas_nativas).include?(historico::SLUG)
   end

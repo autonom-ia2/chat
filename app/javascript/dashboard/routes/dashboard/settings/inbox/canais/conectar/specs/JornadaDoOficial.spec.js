@@ -239,9 +239,12 @@ describe('Pronto no WhatsApp oficial', () => {
       },
     });
     expect(wrapper.find('[data-concluir-cadastro]').exists()).toBe(false);
-    // O aviso diz o que o botão faz, sem repetir o título.
+    // O aviso diz o que o botão faz, sem repetir o título nem o nome do botão (#3832).
     expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
-      'Abre um e-mail já escrito com os dados do canal'
+      'O e-mail para o suporte abre pronto'
+    );
+    expect(wrapper.find('[data-falta-o-cadastro]').text()).not.toContain(
+      'Toque em Pedir ajuda'
     );
     // O título e o subtítulo não mandam concluir um cadastro que a tela não oferece.
     expect(wrapper.find('h1').text()).toBe(
@@ -349,7 +352,7 @@ describe('Pronto no WhatsApp oficial', () => {
     await flushPromises();
     expect(buscar).toHaveBeenCalledTimes(4);
     expect(wrapper.find('[data-falta-o-cadastro]').text()).toContain(
-      'Tentamos de novo e a tela ainda não atualizou'
+      'Tentamos de novo e a tela não atualizou'
     );
     expect(wrapper.find('h1').text()).toBe(
       'Quase lá. Só falta atualizar a tela'

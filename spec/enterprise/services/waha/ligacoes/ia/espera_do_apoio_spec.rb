@@ -23,7 +23,10 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
       def fechar; end
     end.new
   end
-  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil, live?: true) }
+  let(:ligacao) do
+    instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil, live?: true, 'pedidos_na_fila=': nil,
+                                                 soltar_comparativo: nil)
+  end
   let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
   let(:ponte) do
     Class.new do
@@ -73,6 +76,76 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
   def uma_volta_do_vigia_da_espera = ponte.send(:lembrar_a_espera)
 
   def fim_da_ligacao = ponte.send(:depois_das_ferramentas) { nil }
+
+  # #3848: o cliente corrigiu um dado com a cotação rodando, e a agente delegou de novo.
+  describe 'duas delegações na fila do backend' do
+    def delegou(id) = do_live('session.delegation.created', 'delegation' => { 'id' => id })
+
+    def respondeu(id)
+      do_live('response.event', 'delegation_id' => id, 'event' => { 'type' => 'response.completed', 'response' => { 'usage' => {} } })
+    end
+
+    it 'a resposta da primeira não fecha a espera: a agente segue esperando a da correção' do
+      delegou('d1')
+      delegou('d2')
+
+      respondeu('d1')
+      expect(esperando?).to be(true)
+
+      respondeu('d2')
+      expect(esperando?).to be(false)
+    end
+
+    it 'a Ligacao sabe quantos pedidos estão na fila, e o comparativo segurado sai quando ela esvazia' do
+      delegou('d1')
+      delegou('d2')
+      respondeu('d1')
+      expect(ligacao).not_to have_received(:soltar_comparativo)
+
+      respondeu('d2')
+
+      expect(ligacao).to have_received(:pedidos_na_fila=).with(1).twice
+      expect(ligacao).to have_received(:pedidos_na_fila=).with(2).once
+      expect(ligacao).to have_received(:pedidos_na_fila=).with(0).once
+      expect(ligacao).to have_received(:soltar_comparativo).once
+    end
+
+    it 'com uma delegação de cada vez, nada fica segurado e nada precisa sair depois' do
+      delegou('d1')
+      respondeu('d1')
+      delegou('d2')
+      respondeu('d2')
+
+      expect(ligacao).not_to have_received(:soltar_comparativo)
+    end
+
+    it 'a espera da segunda não herda a escrita da primeira: se ela passa do prazo, fica "não feita", não "incerta"' do
+      delegou('d1')
+      delegou('d2')
+      ponte.instance_variable_get(:@espera_do_apoio).escritas << 'cotar_seguro_viagem'
+      ponte.agora = 5
+      respondeu('d1')
+      ponte.instance_variable_set(:@ultima_atividade, 5 + described_class::PRAZO)
+      ponte.agora = 5 + described_class::PRAZO + 1
+
+      uma_volta_do_vigia_da_espera
+      fim_da_ligacao
+
+      expect(ligacao).to have_received(:guardar_tardios).with([described_class::NAO_FEITA])
+    end
+
+    it 'a agente desiste do backend com dois pedidos na fila: a fila esvazia e o segurado sai' do
+      delegou('d1')
+      delegou('d2')
+      ponte.instance_variable_set(:@ultima_atividade, described_class::PRAZO)
+      ponte.agora = described_class::PRAZO + 1
+
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to eq([described_class::NAO_RESPONDEU])
+      expect(ligacao).to have_received(:soltar_comparativo).once
+    end
+  end
 
   it 'da delegação até o backend responder, a agente está esperando: não é silêncio do cliente' do
     do_live('session.delegation.created')

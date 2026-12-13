@@ -271,7 +271,9 @@ const aoSair = () => {
         v-else-if="situacao === 'erro'"
         tom="rubi"
         alerta
+        icone="i-lucide-circle-alert"
         :titulo="tx('ERRO')"
+        :texto="tx('ERRO_TEXTO')"
       >
         <template #acoes>
           <BotaoDaJornada

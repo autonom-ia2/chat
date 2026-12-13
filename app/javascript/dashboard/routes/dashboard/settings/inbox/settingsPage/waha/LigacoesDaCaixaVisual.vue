@@ -132,6 +132,7 @@ const estado = computed(() => {
     case 'erro':
       return {
         texto: tx('ERRO'),
+        apoio: tx('ERRO_TEXTO'),
         cor: 'text-n-ruby-11',
         icone: 'i-ph-warning-circle-fill',
       };
@@ -294,7 +295,13 @@ const valor = computed({
         <template v-if="estado">
           <Spinner v-if="estado.carregando" class="size-4 shrink-0 mt-0.5" />
           <Icon v-else :icon="estado.icone" class="size-4 shrink-0 mt-0.5" />
-          <span class="flex-1">{{ estado.texto }}</span>
+          <span class="flex-1">
+            {{ estado.texto }}
+            <!-- #3832: o resto do erro em cinza; o vermelho fica no ícone e na primeira frase. -->
+            <span v-if="estado.apoio" class="text-n-slate-11">
+              {{ estado.apoio }}
+            </span>
+          </span>
         </template>
         <span v-else>{{ tx('DESLIGADO') }}</span>
       </div>

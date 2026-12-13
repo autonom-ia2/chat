@@ -6,22 +6,22 @@
       "DENTRO_TITULO": "Wrote in the last 24 hours",
       "DENTRO_TEXTO": "The reply goes out through the official WhatsApp, as always.",
       "FORA_TITULO": "Wrote more than 24 hours ago, or never wrote",
-      "FORA_TEXTO": "The reply goes out through the connected phone, without paying for an approved message.",
-      "FORA_DESLIGADO": "Off: approved messages only, through the official WhatsApp.",
-      "MODELO_TITULO": "Approved message (template)",
-      "MODELO_TEXTO": "Always goes out through the official WhatsApp."
+      "FORA_TEXTO": "The reply goes out through the connected phone, without paying WhatsApp for the message.",
+      "FORA_DESLIGADO": "Off right now: only ready-made messages go out, and WhatsApp charges for them.",
+      "MODELO_TITULO": "You send a WhatsApp ready-made message",
+      "MODELO_TEXTO": "It always goes out through the official WhatsApp, and WhatsApp charges for each one."
     },
     "ACEITE": "This path is not official WhatsApp, and the number may be blocked. To protect it, we start slowly and without campaigns.",
     "ACEITE_TITULO": "I know there is a risk",
     "CONECTAR": {
       "TITULO": "Connect this number's phone",
-      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying for approved messages.",
+      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying WhatsApp for the message.",
       "BOTAO": "Connect the phone",
       "FALTA_ACEITE": "To connect, check the notice above.",
       "PRECISA": "You will need the phone of {numero}, with WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "You will need this number's phone, with WhatsApp Business.",
       "SEM_BUSINESS": "This number is not on WhatsApp Business on any phone?",
-      "SEM_BUSINESS_TEXTO": "Then this part does not work: it uses WhatsApp Business on the phone with the same number. Without it, whoever wrote more than 24 hours ago keeps receiving approved messages, through the official WhatsApp. To put the number on a phone and keep the official WhatsApp, talk to support.",
+      "SEM_BUSINESS_TEXTO": "Then this part does not work: it needs WhatsApp Business on this number's phone. Without it, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. Want to put the number on a phone and keep the official WhatsApp? Support can help.",
       "ACEITE_NAO_FICOU": "The phone connected, but the notice was not confirmed. Confirm below to start replying.",
       "VER_COMO_SAI": "See how the reply goes out"
     },
@@ -60,10 +60,10 @@
       "DESISTIR": "Give up for now"
     },
     "OUTRO_NUMERO": {
-      "TITULO": "The connected phone belongs to another number",
+      "TITULO": "Scan with the right phone",
       "TEXTO": "That phone belongs to another number, and this channel is {numero}. We are removing it here and preparing a new QR code.",
       "BOTAO": "Scan with the right phone",
-      "PRONTO": "We already removed it here. Tap below and scan the QR code with the phone of {numero}.",
+      "PRONTO": "Tap below and scan the QR code with the {numero} phone.",
       "NADA_SAIU": "Nothing was sent through the phone of {lido}"
     },
     "CAIU": {
@@ -95,7 +95,7 @@
     "QUEM": {
       "TITULO": "What can go out through the phone",
       "APOIO": "For people who wrote more than 24 hours ago. Checking or unchecking saves right away.",
-      "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp.",
+      "NENHUM": "With nothing checked, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
       "MAIS_TIPOS": "More types ({marcados} of {n} checked)"
     },
     "SALVO": {
@@ -147,14 +147,14 @@
       "NAO_ABRIU": "Could not open this part right now",
       "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
       "TENTAR": "Try now",
-      "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago only receives approved messages. The official WhatsApp keeps working."
+      "ENQUANTO": "The official WhatsApp keeps working. Meanwhile, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for."
     },
     "DESCONECTAR": {
       "TITULO": "Stop using this phone here",
       "APOIO": "To stop only for a while, turn it off above.",
       "BOTAO": "Disconnect the phone",
       "PERGUNTA": "Disconnect this number's phone?",
-      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago only receives approved messages.",
+      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
       "ITEM_2": "The phone leaves Linked devices, in WhatsApp Business.",
       "ITEM_3": "The official WhatsApp and the conversations stay as they are.",
       "ITEM_4": "To come back, you will need to scan the QR code again.",
@@ -182,8 +182,8 @@
       "CAIU_TEXTO": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. It takes 1 minute.",
       "CAIU_BOTAO": "Connect again",
       "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
-      "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
-      "OUTRO_BOTAO": "Scan with the right phone"
+      "OUTRO_TEXTO": "The official WhatsApp keeps working. Until the right phone scans the QR code, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
+      "OUTRO_BOTAO": "See what to do"
     },
     "FRENTE": {
       "LIGADO_TITULO": "Replying through the phone",
@@ -197,7 +197,11 @@
       "PAUSADO_TEXTO": "Nothing goes out through it. To resume, turn on the switch beside it: no QR code needed.",
       "PAUSADO_TEXTO_COM_LIGACOES": "Nothing goes out through it, and calls in the dashboard stop. To resume, turn on the switch beside it: no QR code needed.",
       "COMO_ESTA": "How replies through the phone are set",
-      "AJUSTAR_RESUMO_TODAS": "All messages · up to {ritmo} per minute"
+      "AJUSTAR_RESUMO_TODAS": "All messages · up to {ritmo} per minute",
+      "LIGADO_NADA_MARCADO": "Check at least Agents in Adjust, right below.",
+      "LIGADO_NADA_MARCADO_SO_VER": "Nothing is checked in Adjust. To change it, ask {nomes}.",
+      "AJUSTAR_RESUMO_NADA": "Nothing checked · up to {ritmo} per minute",
+      "LIGADO_NADA_TITULO": "On, but nothing goes out through the phone"
     },
     "SO_VER": {
       "QUEM_CUIDA": "whoever manages the account at your company",

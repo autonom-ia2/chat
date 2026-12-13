@@ -133,6 +133,79 @@ RSpec.describe Autonomia::Agents::Voz::CartoesNaLigacao do
     expect(publicas).to be_empty
   end
 
+  # #3848 — o cliente corrigiu um dado enquanto o backend do GPT-Live cotava: a agente delegou de novo e a primeira
+  # cotação, com o dado errado, termina com a segunda na fila.
+  describe 'com outro pedido da agente na fila do backend' do
+    let(:corrigida) do
+      cotacao.dup.tap do |nova|
+        nova.id_cotacao = 'c-2'
+        nova.pedido = cotacao.pedido.merge('idades' => [46], 'corrige_a_anterior' => true)
+        nova.save!
+      end
+    end
+    let(:outra_viagem) do
+      cotacao.dup.tap do |nova|
+        nova.id_cotacao = 'c-3'
+        nova.pedido = cotacao.pedido.merge('destinos' => ['PT'], 'corrige_a_anterior' => false)
+        nova.save!
+      end
+    end
+    let(:cotadas) { [cotacao] }
+
+    before do
+      allow(cotar).to receive(:execute) do |_argumentos, delivery:|
+        delivery.trocar_cartao(comparativo.cartao(cotadas.shift))
+        JSON.generate(planos: [{ codigo: 'P1' }], pdf_vai_junto: true)
+      end
+    end
+
+    def cotou(fila:)
+      ferramentas.pedidos_na_fila = fila
+      cotar_na_ligacao
+    end
+
+    def comparativos_enviados = publicas.map { |mensagem| mensagem.content_attributes[comparativo::CHAVE] }
+
+    it 'o comparativo pronto fica segurado, e a saída diz que ele sai em instantes, sem anunciar', :aggregate_failures do
+      saida = cotou(fila: 2)
+
+      expect(publicas).to be_empty
+      expect(saida).not_to have_key('enviado_na_ligacao')
+      expect(saida['segurado']).to include('Sai em instantes', 'o comparativo dos planos em PDF', 'Não precisa anunciar')
+    end
+
+    it 'a cotação corrigida sai e a segurada, com o dado errado, nunca sai' do
+      cotadas << corrigida
+      cotou(fila: 2)
+      cotou(fila: 1)
+      ferramentas.soltar_comparativo
+
+      expect(comparativos_enviados).to eq([corrigida.id])
+    end
+
+    it 'outra viagem pedida junto (sem corrige_a_anterior) não apaga a primeira: as duas saem, a primeira antes' do
+      cotadas << outra_viagem
+      cotou(fila: 2)
+      cotou(fila: 1)
+
+      expect(comparativos_enviados).to eq([cotacao.id, outra_viagem.id])
+    end
+
+    it 'a fila esvaziou sem outra cotação (o pedido era outra coisa): a segurada sai na hora de soltar' do
+      cotou(fila: 2)
+      ferramentas.soltar_comparativo
+      ferramentas.soltar_comparativo
+
+      expect(comparativos_enviados).to eq([cotacao.id])
+    end
+
+    it 'com um pedido só, sai na hora, como antes' do
+      cotou(fila: 1)
+
+      expect(comparativos_enviados).to eq([cotacao.id])
+    end
+  end
+
   it 'a saída que não é JSON ganha o aviso no fim' do
     saida = described_class.na_saida('Cotação feita.', enviados: [], nao_enviados: ['a cotação em PDF'])
 
