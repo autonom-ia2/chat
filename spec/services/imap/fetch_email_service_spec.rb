@@ -12,7 +12,7 @@ RSpec.describe Imap::FetchEmailService do
   describe '#perform' do
     before do
       allow(Rails).to receive(:logger).and_return(logger)
-      allow(Net::IMAP).to receive(:new).with(
+      allow(EmailConexao::ServidorInformado).to receive(:imap).with(
         imap_email_channel.imap_address, port: imap_email_channel.imap_port, ssl: imap_email_channel.imap_enable_ssl
       ).and_return(imap)
       allow(imap).to receive(:authenticate).with(
@@ -25,7 +25,7 @@ RSpec.describe Imap::FetchEmailService do
       let(:cram_md5_channel) { create(:channel_email, :imap_email, account: account, imap_authentication: 'cram-md5') }
 
       before do
-        allow(Net::IMAP).to receive(:new).with(
+        allow(EmailConexao::ServidorInformado).to receive(:imap).with(
           cram_md5_channel.imap_address, port: cram_md5_channel.imap_port, ssl: cram_md5_channel.imap_enable_ssl
         ).and_return(imap)
         allow(imap).to receive(:authenticate).with(
@@ -52,7 +52,7 @@ RSpec.describe Imap::FetchEmailService do
       let(:login_channel) { create(:channel_email, :imap_email, account: account, imap_authentication: 'login') }
 
       before do
-        allow(Net::IMAP).to receive(:new).with(
+        allow(EmailConexao::ServidorInformado).to receive(:imap).with(
           login_channel.imap_address, port: login_channel.imap_port, ssl: login_channel.imap_enable_ssl
         ).and_return(imap)
         allow(imap).to receive(:login).with(

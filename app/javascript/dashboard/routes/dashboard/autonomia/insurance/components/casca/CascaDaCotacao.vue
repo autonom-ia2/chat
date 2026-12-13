@@ -94,8 +94,8 @@ const ABAS = [
         </template>
       </TopoDoAgente>
       <TopoDaConexao v-else>
-        <template v-if="$slots.plano" #plano>
-          <slot name="plano" />
+        <template v-if="$slots.plano" #plano="escopo">
+          <slot name="plano" v-bind="escopo" />
         </template>
       </TopoDaConexao>
       <slot name="faixa" />

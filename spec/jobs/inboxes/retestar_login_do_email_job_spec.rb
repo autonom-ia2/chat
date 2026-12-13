@@ -5,7 +5,7 @@ RSpec.describe Inboxes::RetestarLoginDoEmailJob do
   let(:imap) { instance_double(Net::IMAP, disconnect: nil, disconnected?: false) }
 
   before do
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     channel.queda!('login_recusado')
   end
 
@@ -33,6 +33,6 @@ RSpec.describe Inboxes::RetestarLoginDoEmailJob do
 
     described_class.perform_now(channel)
 
-    expect(Net::IMAP).not_to have_received(:new)
+    expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
   end
 end

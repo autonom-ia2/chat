@@ -48,7 +48,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   private
 
   def seguir(depois, adiamentos, tentativa)
-    # O resumo (e o `falta_enviar` dele, #3759) pode ter ficado pronto depois que o job carregou a ligação.
+    # O resumo (e o `falta_enviar` e o `ficou_por_fazer` dele, #3759) pode ter ficado pronto depois que o job carregou a ligação.
     depois.call.reload
     return if depois.encerrado?
     return terminar(depois, 'ja_falou') if depois.publicado?
@@ -78,12 +78,15 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   # varredura o retoma: a fala já publicada vira 'ja_falou', e a equipe é chamada uma vez (EQUIPE, e a nota que já está
   # na conversa não sai de novo). A nota que não entrou deixa o pedido em aberto, e a varredura tenta de novo.
   # Sem a fala publicada (`calou`), o resultado tardio que chegou também não foi mandado: a equipe responde.
+  # O resumo que ficou pronto enquanto o turno falava (Codex, #3759) não achou o turno parado: conferido aqui, depois do
+  # desfecho, o que ele achou vai para a equipe (DepoisDaLigacao.resumo_pronto!).
   def terminar(depois, desfecho, sem_resposta: false)
     calou = FALOU.exclude?(desfecho)
     chamada = chamar_a_equipe_se_precisa(depois, sem_resposta, calou)
     return Rails.logger.warn("[voz] turno de depois: nota da equipe não entrou call=#{depois.call.id}") if chamada == false
 
     depois.marcar!(desfecho)
+    DepoisDaLigacao.resumo_pronto!(depois.call.reload) unless calou
   end
 
   # true/false (a nota entrou ou não), nil quando não precisa chamar.
@@ -110,7 +113,8 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
   # O pedido que a voz prometeu por escrito e não conseguiu (#3759) tem frase própria: não é uma ferramenta. O que ela
   # disse que mandou e não saiu (o resumo, `falta_enviar`) vai para a equipe sempre: o turno de depois manda quando a
-  # ferramenta roda nele, e a equipe confere quando não roda (a agente diz à pessoa que a equipe manda).
+  # ferramenta roda nele, e a equipe confere quando não roda (a agente diz à pessoa que a equipe manda). O mesmo com o que
+  # ela ficou de fazer e não fez (`ficou_por_fazer`).
   def motivos_das_ferramentas(depois, calou)
     pedidos = depois.pedidos_incertos
     sem_retorno = depois.consultas_sem_retorno(calou: calou)
@@ -118,8 +122,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     agente = depois.agent.name
     [(['ferramenta_pedido_incerto', { agente: agente, ferramentas: nomes(depois, pedidos) }] if pedidos.any?),
      (['ferramenta_sem_retorno', { agente: agente, ferramentas: nomes(depois, consultas) }] if consultas.any?),
-     (['pedido_sem_retorno', { agente: agente }] if sem_retorno.include?(NAO_FEITA)),
-     (['falta_enviar', { agente: agente, o_que: depois.falta_enviar }] if depois.falta_enviar)].compact
+     (['pedido_sem_retorno', { agente: agente }] if sem_retorno.include?(NAO_FEITA) && !depois.ficou_por_fazer),
+     (['falta_enviar', { agente: agente, o_que: depois.falta_enviar }] if depois.falta_enviar),
+     (['ficou_por_fazer', { agente: agente, o_que: depois.ficou_por_fazer }] if depois.ficou_por_fazer)].compact
   end
 
   # A nota é para a equipe: o nome que ela reconhece, não o que o modelo chama (#3759). As quatro da voz têm nome no i18n;
@@ -183,11 +188,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     true
   end
 
-  # O resumo que ficou pronto entre a leitura e o desfecho (#3759) não se perde: com o `falta_enviar` dele, o turno é pedido
+  # O resumo que ficou pronto entre a leitura e o desfecho (#3759) não se perde: com o que ele achou, o turno é pedido
   # de novo (o resumo que fica pronto depois pede ele mesmo, Waha::Ligacoes::Resumo).
   def sem_nada_a_dizer(depois)
     terminar(depois, 'nada_a_dizer')
-    DepoisDaLigacao.falta_enviar!(depois.call.reload)
+    DepoisDaLigacao.resumo_pronto!(depois.call.reload)
   end
 
   # O vínculo que pode falar AGORA e que é do agente da ligação. nil senão.

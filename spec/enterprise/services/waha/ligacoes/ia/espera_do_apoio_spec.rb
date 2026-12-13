@@ -23,7 +23,7 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
       def fechar; end
     end.new
   end
-  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil) }
+  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, guardar_tardios: nil, esperar_tardios: nil, live?: true) }
   let(:voz) { Waha::Ligacoes::Ia::MotorDeVoz::Live.new(conexao) }
   let(:ponte) do
     Class.new do
@@ -269,5 +269,78 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
     expect(esperando?).to be(false)
     fim_da_ligacao
     expect(ligacao).not_to have_received(:guardar_tardios)
+  end
+
+  # #3759, a ligação 9: o "pode sim" caiu no meio da fala, a agente terminou com "vou cotar, fica comigo" sem delegar e,
+  # com o "tá bom" do cliente, ficou calada.
+  describe 'a vez é da agente' do
+    def cliente_terminou(momento)
+      ponte.agora = momento
+      ponte.send(:tratar, :comecou_a_falar, Waha::Ligacoes::Ia::EventosDaVoz::SEM_CORTAR)
+      ponte.send(:tratar, :parou_de_falar)
+    end
+
+    # A fala da agente tocou inteira: a Saida esvazia.
+    def agente_falou(momento)
+      ponte.agora = momento
+      ponte.send(:tratar, :falou, "\x01\x02".b, 'live-1')
+      ponte.instance_variable_get(:@saida).interromper
+    end
+
+    it 'o cliente terminou de falar e a agente não falou nem delegou: ela é avisada, uma vez só' do
+      cliente_terminou(10)
+      ponte.agora = 10 + described_class::VEZ_DA_AGENTE - 0.5
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to be_empty
+
+      ponte.agora = 10 + described_class::VEZ_DA_AGENTE
+      uma_volta_do_vigia_da_espera
+      ponte.agora += 1
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to eq([described_class::A_VEZ_E_SUA])
+    end
+
+    it 'a agente que respondeu ou delegou depois da fala do cliente não é avisada' do
+      cliente_terminou(10)
+      agente_falou(11)
+      cliente_terminou(20)
+      do_live('session.delegation.created')
+      do_backend('response.completed', 'response' => { 'usage' => {} })
+      ponte.agora = 30
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to be_empty
+    end
+
+    it 'o cliente que volta a falar depois do aviso conta de novo' do
+      cliente_terminou(10)
+      ponte.agora = 13
+      uma_volta_do_vigia_da_espera
+      cliente_terminou(20)
+      ponte.agora = 23
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to eq([described_class::A_VEZ_E_SUA] * 2)
+    end
+
+    it 'com o cliente ainda falando, nada' do
+      cliente_terminou(10)
+      ponte.send(:tratar, :comecou_a_falar, Waha::Ligacoes::Ia::EventosDaVoz::SEM_CORTAR)
+      ponte.agora = 20
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to be_empty
+    end
+
+    it 'no motor em que o modelo chama a ferramenta direto (Realtime), nada' do
+      allow(ligacao).to receive(:live?).and_return(false)
+      cliente_terminou(10)
+      ponte.agora = 20
+      uma_volta_do_vigia_da_espera
+
+      expect(orientacoes).to be_empty
+    end
   end
 end

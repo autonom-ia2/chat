@@ -87,9 +87,15 @@ watch(
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
+        <!-- #3837: no celular o endereço desce inteiro para a linha de baixo, sem o "·" sobrando no começo dela. -->
         <template v-if="canal.endereco">
-          <span aria-hidden="true" class="mx-1 before:content-['·']" />
-          <NumeroComBandeira :texto="canal.endereco" />
+          <span
+            aria-hidden="true"
+            class="hidden me-1 sm:inline before:content-['·']"
+          />
+          <span class="block sm:inline">
+            <NumeroComBandeira :texto="canal.endereco" />
+          </span>
         </template>
       </p>
     </template>

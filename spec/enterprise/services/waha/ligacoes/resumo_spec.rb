@@ -101,7 +101,7 @@ describe Waha::Ligacoes::Resumo do
       chave_da_conta
       allow(ia).to receive(:create).and_return(text: { quis: 'Cotar o seguro.', combinado: 'Falta enviar o comparativo.',
                                                        falta_enviar: 'o comparativo da cotação' }.to_json)
-      allow(Autonomia::Agents::Voz::DepoisDaLigacao).to receive(:falta_enviar!)
+      allow(Autonomia::Agents::Voz::DepoisDaLigacao).to receive(:resumo_pronto!)
 
       described_class.new(call).perform
 
@@ -110,7 +110,7 @@ describe Waha::Ligacoes::Resumo do
       expect(ia).to have_received(:create).with(hash_including(input: include(lista)))
       expect(ia).not_to have_received(:create).with(hash_including(input: include('Oi! Como posso ajudar?')))
       expect(call.reload.meta['resumo']).to include('falta_enviar' => 'o comparativo da cotação')
-      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:falta_enviar!).with(call)
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:resumo_pronto!).with(call)
     end
 
     it 'fora da ligação da agente (sem DESDE), o resumo não recebe a lista do que saiu' do
@@ -122,6 +122,23 @@ describe Waha::Ligacoes::Resumo do
 
       expect(ia).to have_received(:create).with(hash_including(input: 'Atendente: Oi.'))
       expect(call.reload.meta['resumo']).not_to have_key('falta_enviar')
+    end
+
+    # #3759, a ligação 9: "vou cotar aqui com a seguradora, fica comigo", e a cotação nunca foi pedida.
+    it 'guarda o que o atendente ficou de fazer e não fez, e pede o turno de depois' do
+      call.merge_meta!('falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Vou cotar aqui, fica comigo.', 't' => 1 }])
+      chave_da_conta
+      allow(ia).to receive(:create).and_return(text: { quis: 'Cotar outra viagem.', combinado: '', falta_enviar: '',
+                                                       ficou_por_fazer: 'cotar a viagem aos Estados Unidos' }.to_json)
+      allow(Autonomia::Agents::Voz::DepoisDaLigacao).to receive(:resumo_pronto!)
+
+      described_class.new(call).perform
+
+      expect(ia).to have_received(:create).with(hash_including(schema: hash_including(schema: hash_including(
+        required: include('ficou_por_fazer')
+      ))))
+      expect(call.reload.meta['resumo']).to include('ficou_por_fazer' => 'cotar a viagem aos Estados Unidos')
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:resumo_pronto!).with(call)
     end
 
     # #3567, a prova de 09/12 (uma pessoa contando): o modelo repetiu o "33" e o "180" dezenas de vezes no silêncio.

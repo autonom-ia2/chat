@@ -10,9 +10,25 @@
 # 2. O backend falhou (`response.failed`, ou a configuração recusada) ou não respondeu até o PRAZO: a agente recebe
 #    NAO_RESPONDEU, diz a verdade ao cliente e promete por escrito. O que ficou sem fazer vai ao registro da ligação
 #    (NAO_FEITA), e o turno de depois (Voz::DepoisDaLigacao) faz por escrito, com as ferramentas do texto.
+# 3. A vez é da agente e ela não age (#3759, a ligação 9): ela pediu a confirmação, o "pode sim" do cliente caiu no meio
+#    da fala, ela terminou com "vou cotar, fica comigo" sem delegar e, com o "tá bom" dele, ficou calada; a linha esperou
+#    o vigia do silêncio, que perguntou se o CLIENTE ouvia. No Live, quem delega é o modelo, e a Ponte só vê o estado:
+#    o cliente terminou de falar há VEZ_DA_AGENTE s, a agente não falou nem delegou desde então e nada está com o
+#    backend. Aí a agente recebe A_VEZ_E_SUA, uma vez por fala do cliente. Na prova, só o estado como dado não bastou
+#    (ela inventou que "a seguradora está respondendo"); com o que fazer em cada caso, ela delegou.
 module Waha::Ligacoes::Ia::EsperaDoApoio
   # Em provas (12/12/2026, a delegação inteira da agente contratada), o backend respondeu em 1 a 2,5 s.
   PRAZO = 20
+  # Contados do fim da fala do cliente, que já sai PAUSA_DO_CLIENTE (1,5 s) depois da última palavra dele: a linha fica
+  # ~4 s calada antes do aviso, e a agente responde dentro dos ~6 s.
+  VEZ_DA_AGENTE = 2.5
+  # DA, 13/12: sem pedir confirmação ao cliente e sem inventar andamento.
+  A_VEZ_E_SUA = 'Aviso do sistema, não é fala do cliente: o cliente terminou de falar e está esperando você. Nenhum ' \
+                'pedido seu está com o backend agora: nada está sendo cotado, consultado nem enviado. Se você disse ' \
+                'que ia fazer algo, ou que já estava fazendo, delegue agora ao backend, sem pedir confirmação ao ' \
+                'cliente, e diga só uma frase curta de espera. Se ele corrigiu um dado do que você pediu, delegue de ' \
+                'novo com o dado certo. Se não, responda ao que ele disse. Não diga nenhum resultado nem que alguém ' \
+                'está vendo, e não fale em sistema.'.freeze
   # O que ficou sem fazer na ligação, no formato dos resultados tardios (EsperaDaFerramenta::TARDIOS).
   NAO_FEITA = { 'ferramenta' => 'consulta_da_ligacao', 'estado' => 'nao_feita' }.freeze
   # O backend que não respondeu a tempo (DA, 12/12): pede desculpa pela espera, lembra a promessa em vez de anunciá-la de
@@ -50,6 +66,8 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # A agente delegou. Só o GPT-Live delega: no motor que chama a ferramenta direto, nada aqui acontece. Com a
   # configuração do backend já recusada, ele não vai responder: a agente diz a verdade na hora.
   def delegou
+    Rails.logger.info("[voz] delegou ao backend call=#{@call_id}")
+    @agente_agiu_em = relogio
     @espera_do_apoio ||= Espera.comecar(relogio)
     desistir_do_apoio(pode_voltar: false) if @apoio_recusado
   end
@@ -74,6 +92,8 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # que a agente desistiu (o backend lento): foi atendido na ligação, e o turno de depois não refaz. Com outra aberta, é a
   # resposta dela, e o pedido abandonado continua para depois.
   def apoio_voltou
+    Rails.logger.info("[voz] backend respondeu call=#{@call_id}")
+    @agente_agiu_em = relogio
     tirar_o_atrasado if @espera_do_apoio.nil?
     @espera_do_apoio = nil
   end
@@ -108,11 +128,29 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # Passado o PRAZO, a agente para de esperar, mas não fala por cima de ninguém: com a linha ocupada, fica para a
   # próxima volta do vigia.
   def lembrar_a_espera
+    lembrar_a_vez
     if esperando_o_apoio? && relogio - @espera_do_apoio.desde > PRAZO && !linha_ocupada?
       Rails.logger.warn("[voz] backend das ferramentas sem resposta call=#{@call_id} prazo=#{PRAZO}")
       desistir_do_apoio(pode_voltar: true)
     end
     super
+  end
+
+  # A vez da agente (3, no alto). Só no GPT-Live, em que a agente delega; a linha ocupada (o cliente voltou a falar, a
+  # agente fala) ou um pedido no sistema já é ação.
+  def lembrar_a_vez
+    return unless vez_da_agente_parada? && @ligacao.live?
+
+    Rails.logger.info("[voz] a vez é da agente call=#{@call_id}")
+    @avisou_a_vez_em = relogio
+    para_a_voz { |voz| voz.orientar(A_VEZ_E_SUA) }
+  end
+
+  def vez_da_agente_parada?
+    return false if @cliente_parou_em.nil? || linha_ocupada? || esperando_o_sistema? || @espera_do_apoio
+    return false if [@agente_agiu_em, @avisou_a_vez_em].compact.any? { |momento| momento >= @cliente_parou_em }
+
+    relogio - @cliente_parou_em >= VEZ_DA_AGENTE
   end
 
   def abandonados

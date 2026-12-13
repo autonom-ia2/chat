@@ -2,11 +2,16 @@
 // #3669 — quem só pode ver o canal (inbox_view sem inbox_manage) lê isso no alto de cada parte, com o nome de quem muda.
 // Até o servidor deixar quem só vê conectar de novo o mesmo número (#3686) e avisar quem resolve (#3688), o nome é o
 // caminho: a pessoa sabe a quem pedir.
+import EscreverParaQuemMuda from './EscreverParaQuemMuda.vue';
+
 defineProps({
   // "Ana Souza ou Bruno Lima"; vazio quando a lista da equipe não chegou.
   quemMuda: { type: String, default: '' },
   // O pedido pronto por e-mail ao primeiro administrador: { nome, endereco }. Sem e-mail na lista, fica só o nome.
   pedido: { type: Object, default: null },
+  // #3776: o cartão do problema, no topo, já diz a quem pedir. #3850: e traz o "Escrever para" logo abaixo; aqui fica
+  // só a frase, e o nome aparece uma vez só.
+  semQuem: { type: Boolean, default: false },
 });
 </script>
 
@@ -24,25 +29,20 @@ defineProps({
         <strong class="font-semibold text-n-slate-12">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO') }}
         </strong>
-        {{
-          quemMuda
-            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', { nomes: quemMuda })
-            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
-        }}
+        <!-- O espaço depois do ponto: a quebra de linha entre </strong> e o texto some ao compilar (#3850). -->
+        <template v-if="!semQuem">
+          {{
+            ` ${
+              quemMuda
+                ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', {
+                    nomes: quemMuda,
+                  })
+                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+            }`
+          }}
+        </template>
       </p>
-      <a
-        v-if="pedido"
-        :href="pedido.endereco"
-        class="inline-flex items-center self-start gap-1 -my-2 font-medium underline min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        data-pedir-ao-admin
-      >
-        <span class="i-lucide-mail size-4" aria-hidden="true" />
-        {{
-          $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.ESCREVER', {
-            nome: pedido.nome,
-          })
-        }}
-      </a>
+      <EscreverParaQuemMuda v-if="pedido && !semQuem" :pedido="pedido" />
     </div>
   </div>
 </template>

@@ -5,6 +5,7 @@
 #   exemplo o segredo da Microsoft venceu (AADSTS7000222) ou o app foi apagado; entrar de novo não resolve, é preciso
 #   trocar a chave. `acesso_revogado`: o login da caixa perdeu a validade (senha trocada, acesso removido); entrar de novo
 #   resolve. `login_recusado`: o servidor de e-mail recusou o login com um código de resposta de autenticação (RFC 5530).
+#   `servidor_recusado` (#3836): o endereço informado caiu na rede interna, na leitura ou no envio; trocar o endereço resolve.
 # - nil: falha que não se sabe classificar; conta no contador, como antes (Reauthorizable).
 module Imap::QuedaDaConexao
   MOTIVO_DO_OAUTH = {

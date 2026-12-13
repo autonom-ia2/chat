@@ -106,13 +106,18 @@ class OauthCallbackController < ApplicationController
         access_token: parsed_body['access_token'],
         refresh_token: refresh_token,
         expires_on: token_expires_on
-      }
+      }.merge(chave_da_caixa)
     }
     if calendar_scope_granted?
       attributes[:calendar_enabled] = true
       attributes[:calendar_scope_granted] = true
     end
     channel_email.update!(attributes)
+  end
+
+  # #3793: qual chave conectou a caixa. A tela só trata a chave da conta como pronta depois que ela funcionou.
+  def chave_da_caixa
+    oauth_client.id.present? ? { oauth_client_id: oauth_client.id } : {}
   end
 
   # The provider returns the granted scopes in the token response; if calendar

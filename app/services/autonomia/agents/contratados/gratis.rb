@@ -203,15 +203,43 @@ module Autonomia::Agents::Contratados::Gratis
     { 'dias_gratis' => preco.dias_gratis, 'preco_mensal_centavos' => preco.preco_mensal_centavos,
       'moeda' => preco.moeda, 'situacao' => atual.situacao, 'dias_restantes' => atual.dias_restantes,
       'ultimo_dia_gratis' => atual.ultimo_dia_gratis&.iso8601,
-      'aceite' => registro_para_tela(atual.aceite, 'cobra_desde'), 'parada' => registro_para_tela(atual.parada, 'atende_ate'),
+      'aceite' => aceite_para_tela(account, chave, atual.aceite), 'parada' => registro_para_tela(atual.parada, 'atende_ate'),
       'liberado_por' => liberado_por(account, chave, plano, atual),
       'saiu_do_zero' => plano.present? && plano.saiu_do_zero?(inicio_do_zero(account, chave, plano), fuso_da_conta(account)) }
+      .merge(senha_recusada_para_tela(account, chave))
+  end
+
+  # #3807: a Cotação com a senha do Aggilizador recusada agora. Antes do OK, o cartão da pausa já diz que só cobra quando
+  # o agente voltar a cotar. Só aparece quando vale.
+  def senha_recusada_para_tela(account, chave)
+    return {} unless chave == COTACAO
+
+    hoje = Time.current.in_time_zone(fuso_da_conta(account)).to_date
+    Autonomia::Insurance::SenhaRecusada.cobra_desde(account, hoje, fuso: fuso_da_conta(account)).nil? ? { 'senha_recusada' => true } : {}
   end
 
   def liberado_por(account, chave, plano, atual)
     return unless atual.situacao == LIBERADO
 
     liberado?(account, chave, plano) ? 'liberacao' : 'preco_zero'
+  end
+
+  # #3807: o aceite com o primeiro dia cobrado de fato (`cobra_desde_do`). `espera_conexao`: o OK foi dado e a senha do
+  # Aggilizador segue recusada; a faixa diz que a cobrança começa quando a conexão voltar, sem data.
+  def aceite_para_tela(account, chave, aceite)
+    return if aceite.nil?
+
+    cobra = cobra_desde_do(account, chave, aceite)
+    { 'por' => aceite.quem, 'em' => aceite.created_at.iso8601, 'cobra_desde' => cobra&.iso8601, 'espera_conexao' => cobra.nil? }
+  end
+
+  # -> o primeiro dia cobrado de fato pelo aceite. Na Cotação, a senha do Aggilizador recusada no dia em que a cobrança
+  # começaria a leva ao dia em que o agente voltou a cotar, ou nil enquanto ela segue recusada (#3807, decisão 13). O
+  # aceite gravado não muda.
+  def cobra_desde_do(account, chave, aceite)
+    return aceite.cobra_desde unless chave == COTACAO
+
+    Autonomia::Insurance::SenhaRecusada.cobra_desde(account, aceite.cobra_desde, fuso: fuso_da_conta(account))
   end
 
   def registro_para_tela(linha, data)

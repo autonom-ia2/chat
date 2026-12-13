@@ -16,7 +16,7 @@
 <% anterior = @mes.prev_month %>
 <% proximo = @mes.next_month %>
 <% tem_proximo = proximo <= este_mes.next_month %>
-<% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info, servico::BLOQUEADA => :danger } %>
+<% tons = { servico::PAGANDO => :success, servico::PARADA => :warning, servico::GRATIS_COM_ACEITE => :info, servico::AGUARDANDO => :warning, servico::BLOQUEADA => :danger } %>
 <% conta_link = ->(linha) { linha.account ? link_to(linha.account.name, super_admin_account_path(linha.account, aba: "agentes_cobrados")) : t("#{i18n}.conta_apagada") } %>
 <%
   ate_quando = ->(linha) { t(linha.atende_ate < hoje ? "#{i18n}.atendeu_ate" : "#{i18n}.atende_ate", dia: dia.call(linha.atende_ate)) }
@@ -147,7 +147,7 @@
                   <% end %>
                   <td class="whitespace-nowrap text-end tabular-nums">
                     <%= reais.call(linha.preco_mensal_centavos) %>
-                    <span class="block text-label-small text-n-slate-10"><%= t(linha.cobra_desde > hoje ? "#{i18n}.comeca_em" : "#{i18n}.desde", dia: dia.call(linha.cobra_desde)) %></span>
+                    <span class="block text-label-small text-n-slate-10"><%= linha.cobra_desde ? t(linha.cobra_desde > hoje ? "#{i18n}.comeca_em" : "#{i18n}.desde", dia: dia.call(linha.cobra_desde)) : t("#{i18n}.comeca_na_volta") %></span>
                   </td>
                   <td class="whitespace-nowrap text-end tabular-nums">
                     <% if linha.cobrar_no_mes? %>

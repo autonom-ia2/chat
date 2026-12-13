@@ -199,6 +199,17 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(apoio).not_to include(mantida)
           end
 
+          # #3759, a ligação 9: a voz confirmava os dados ("É isso?") e só cotava com o sim; com o sim por cima, a
+          # cotação dependia de uma segunda delegação, que não vinha. Como no texto (7.5 e 7.3), a voz delega a cotação
+          # com os dados completos, e o backend cota sem devolver a pergunta.
+          it 'a cotação sai numa delegação só: a voz não confirma os dados e o backend cota direto', :aggregate_failures do
+            apoio = described_class.do_apoio(partes)
+
+            expect(voz_md).not_to include('É isso?')
+            expect(apoio).to include('cote na hora, sem pedir confirmação ao cliente')
+            expect(apoio).to include('Não peça confirmação dos dados antes de cotar').or include('não confirme os dados antes')
+          end
+
           it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
             expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
                                       'Cartão por telefone: por segurança, não passa por aqui')

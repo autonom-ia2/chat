@@ -6,6 +6,7 @@ import TopoDoAgente from './TopoDoAgente.vue';
 import CorpoDoAgente from './CorpoDoAgente.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
 import { problemasDoAgente, situacaoDaConexao } from './situacaoDoAgente';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 3/4 — com a flag ligada, nenhum estado do agente que existe cai na aba antiga: sem canal, em pausa,
 // conexão parada (cada causa) e sem produto, cada um com o passo que resolve, ou o recado para quem só vê.
@@ -387,6 +388,66 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
       name: 'autonomia_insurance_connections',
       query: { aba: 'conexao', acao: 'senha' },
     });
+  });
+
+  // O OK cheio da faixa no último dia fica provado em planoDoContratado.spec.js (FaixaDoPlano).
+  it('#3807: no último dia grátis com a senha recusada, o botão da senha no topo fica em contorno para quem pode dar o OK', async () => {
+    const { plano } = usePlanoDaCotacao();
+    const senhaRecusada = {
+      conexao: {
+        status: 'auth_required',
+        failure: { cause: 'credential_rejected' },
+      },
+    };
+    plano.value = {
+      situacao: 'gratis',
+      dias_restantes: 0,
+      senha_recusada: true,
+      pode_mudar: true,
+    };
+    const ultimo = await montar(senhaRecusada);
+    const botao = ultimo.get('[data-destaque-botao]');
+    expect(botao.text()).toBe(`${P}.CONEXAO.SENHA.BOTAO`);
+    expect(botao.classes()).toContain('ring-n-blue-9');
+    expect(botao.classes()).not.toContain('bg-n-blue-11');
+
+    // Nos outros dias grátis, a senha continua sendo o botão cheio.
+    plano.value = { ...plano.value, dias_restantes: 3 };
+    await flushPromises();
+    expect(ultimo.get('[data-destaque-botao]').classes()).toContain(
+      'bg-n-blue-11'
+    );
+
+    // Quem não pode dar o OK não perde o botão cheio da senha.
+    plano.value = { ...plano.value, dias_restantes: 0, pode_mudar: false };
+    await flushPromises();
+    expect(ultimo.get('[data-destaque-botao]').classes()).toContain(
+      'bg-n-blue-11'
+    );
+    plano.value = null;
+  });
+
+  it('#3807: pausada pelo plano com a senha recusada, quem administra tem a senha no cartão do topo: o aviso amarelo sai', async () => {
+    const { plano } = usePlanoDaCotacao();
+    plano.value = {
+      situacao: 'pausado',
+      senha_recusada: true,
+      pode_mudar: true,
+    };
+    const wrapper = await montar({
+      agente: pausada,
+      conexao: {
+        status: 'auth_required',
+        failure: { cause: 'credential_rejected' },
+      },
+    });
+    expect(wrapper.find('[data-aviso="conexao-senha"]').exists()).toBe(false);
+
+    // Quem não administra não tem o passo no cartão: o aviso continua, com o caminho até a Conexão.
+    plano.value = { ...plano.value, pode_mudar: false };
+    await flushPromises();
+    expect(wrapper.find('[data-aviso="conexao-senha"]').exists()).toBe(true);
+    plano.value = null;
   });
 
   it('em pausa, sem a permissão de agentes: não oferece voltar; o recado pede, se não foi de propósito', async () => {

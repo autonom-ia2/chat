@@ -74,7 +74,7 @@ module ConversaCanal::LidoNaImportacaoDoEmail
   def build_imap_client
     return super unless lido_sincronizado?
 
-    imap = Net::IMAP.new(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
+    imap = EmailConexao::ServidorInformado.imap(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
     begin
       @fase_da_conexao = :autenticacao
       conferir_mecanismo!

@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 4 (decisão 5) — o topo mostra um problema só; os outros aparecem aqui, no começo do corpo, cada um com o
 // caminho dele. E, com a conexão parada e o agente atendendo, o que ele faz com o cliente enquanto isso (a mesma
@@ -15,6 +16,21 @@ const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
+// Logo depois do OK na pausa com a senha recusada, a faixa "Pronto" já diz que o agente conversa e ainda não cota
+// (#3807). Com outro problema na conexão, ela não diz, e o aviso fica.
+const { voltou, plano, pausadoPeloPlano, bloqueada } = usePlanoDaCotacao();
+const prontoJaDiz = computed(
+  () => voltou.value && Boolean(plano.value?.senha_recusada)
+);
+// Na pausa pelo plano com a senha recusada, quem administra (`pode_mudar`, do servidor) tem os dois passos no cartão do
+// topo, o da senha incluído. Suspensa, o topo é o aviso da suspensão, sem cartão: o aviso amarelo fica.
+const senhaNoCartao = computed(
+  () =>
+    !bloqueada.value &&
+    pausadoPeloPlano.value &&
+    Boolean(plano.value?.senha_recusada) &&
+    plano.value?.pode_mudar === true
+);
 const canManage = useCanManage('insurance_manage');
 const canManageAgents = useCanManage('autonomia_manage');
 
@@ -64,7 +80,11 @@ const avisos = computed(() => {
   const lista = [];
   const conexao = situacaoConexao.value;
   // Atendendo e sem cotar (conexão parada ou sem produto): o que ele faz com o cliente que pede cotação.
-  if (estado.value === 'conexao' && conexao !== 'nao_lida') {
+  if (
+    estado.value === 'conexao' &&
+    conexao !== 'nao_lida' &&
+    !prontoJaDiz.value
+  ) {
     lista.push({
       chave: 'enquanto',
       tom: 'azul',
@@ -91,7 +111,8 @@ const avisos = computed(() => {
     antesDaConexao &&
     problemas.value.includes('conexao') &&
     TITULO_DA_CONEXAO[conexao] &&
-    !jaNoTopo
+    !jaNoTopo &&
+    !(SENHA.includes(conexao) && senhaNoCartao.value)
   ) {
     lista.push({
       chave: `conexao-${conexao}`,

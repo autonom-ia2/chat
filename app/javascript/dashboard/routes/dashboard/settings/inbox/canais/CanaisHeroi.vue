@@ -9,6 +9,9 @@ defineProps({
   rotulo: { type: String, default: '' },
   // #3651: nas telas de conectar, o topo ocupa menos altura no celular: o que a pessoa tem de fazer fica mais perto.
   compacto: { type: Boolean, default: false },
+  // #3850: no celular, a ação fica no canto de cima (o atalho "Conversas" do canal com problema): o rótulo de cima
+  // quebra a linha antes de chegar nela.
+  cantoReservado: { type: Boolean, default: false },
 });
 </script>
 
@@ -38,7 +41,10 @@ defineProps({
           <!-- #3651: nas telas de conectar, o logo do canal vem no lugar do símbolo, junto do nome dele. -->
           <span
             class="inline-flex items-center text-sm font-semibold text-n-blue-6 dark:text-n-blue-11"
-            :class="$slots.logo ? 'gap-3' : 'gap-2'"
+            :class="[
+              $slots.logo ? 'gap-3' : 'gap-2',
+              { 'pe-40 sm:pe-0': cantoReservado },
+            ]"
           >
             <slot name="logo">
               <span

@@ -660,6 +660,27 @@ RSpec.describe ConversationReplyMailer do
         expect(mail.delivery_method.settings[:read_timeout]).to eq 30
       end
 
+      it 'sends through the checked server and marks the mailbox when it is refused (#3836)' do
+        allow(Resolv).to receive(:getaddresses).and_call_original
+        allow(Resolv).to receive(:getaddresses).with('smtp.gmail.com').and_return(['10.0.0.7'])
+
+        mail = described_class.email_reply(message)
+        expect(mail.delivery_method).to be_a(EmailConexao::ServidorInformado::Entrega)
+
+        expect { described_class.email_reply(message).deliver_now }
+          .to raise_error(EmailConexao::ServidorInformado::Recusado, I18n.t('errors.inboxes.servidor_recusado'))
+        expect(smtp_channel.motivo_da_queda).to eq('servidor_recusado')
+      end
+
+      it 'keeps the refused error in a queued delivery (#3836)' do
+        allow(Resolv).to receive(:getaddresses).and_call_original
+        allow(Resolv).to receive(:getaddresses).with('smtp.gmail.com').and_return(['10.0.0.7'])
+
+        expect { ActionMailer::MailDeliveryJob.perform_now(described_class.name, 'email_reply', 'deliver_now', args: [message]) }
+          .to raise_error(EmailConexao::ServidorInformado::Recusado, I18n.t('errors.inboxes.servidor_recusado'))
+        expect(smtp_channel.motivo_da_queda).to eq('servidor_recusado')
+      end
+
       it 'uses configured smtp timeout values' do
         with_modified_env SMTP_OPEN_TIMEOUT: '10', SMTP_READ_TIMEOUT: '30' do
           mail = described_class.email_reply(message)
