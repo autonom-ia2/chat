@@ -141,13 +141,12 @@ class Autonomia::PlanosDeAgente::Cobranca
   # Até quando atende depois de parar. Nos dias grátis: o último dia grátis. Pagando: o fim do mês pago, contado em
   # meses cheios a partir do primeiro dia cobrado pelo aceite vigente (que pode ainda não ter chegado, quando ele
   # voltou atrás de uma parada: aí o mês pago é o que já corria). Na Cotação, o primeiro dia cobrado de fato (#3807):
-  # esperando a senha do Aggilizador voltar, nada foi pago, e ele atende até hoje.
+  # esperando o agente voltar a cotar, nada novo foi cobrado e ele atende até hoje; o mês já pago de um aceite que
+  # desfez a parada (o começo gravado é o próximo ciclo) continua até o fim.
   def atende_ate(atual)
     return atual.ultimo_dia_gratis if atual.situacao == Gratis::GRATIS
 
     ancora = Gratis.cobra_desde_do(@account, @chave, atual.aceite)
-    # #3807: esperando o agente voltar a cotar, nada novo foi cobrado: atende até hoje. O mês já pago de um aceite que
-    # desfez a parada (o começo gravado é o próximo ciclo) continua até o fim.
     return [atual.hoje, atual.aceite.cobra_desde - 1].max if ancora.nil?
     return ancora - 1 if ancora > atual.hoje
 

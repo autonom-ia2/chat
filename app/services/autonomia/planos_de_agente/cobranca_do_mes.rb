@@ -145,8 +145,8 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
     registros.each_with_index.filter_map do |registro, indice|
       next unless registro.aceitou?
 
-      seguinte = registros[indice + 1]
-      dia_do_ciclo(cobra_desde_efetivo(registro), (seguinte.atende_ate if seguinte&.parou?))
+      parada = registros[indice + 1]&.then { |seguinte| seguinte if seguinte.parou? }
+      dia_do_ciclo(cobra_desde_efetivo(registro, parada&.created_at), parada&.atende_ate)
     end.min
   end
 
@@ -183,13 +183,14 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
   end
 
   # O primeiro dia cobrado de fato por um aceite: na Cotação, depois que a senha recusada voltou (#3807).
-  def cobra_desde_efetivo(aceite)
+  # `parado_em`: a hora da parada que seguiu o aceite. Parado enquanto esperava, a volta depois dela não cobra.
+  def cobra_desde_efetivo(aceite, parado_em = nil)
     return aceite.cobra_desde unless aceite.agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO && aceite.account
 
     @efetivos ||= {}
-    @efetivos.fetch(aceite.id) do
-      @efetivos[aceite.id] = Autonomia::Insurance::SenhaRecusada.cobra_desde(
-        aceite.account, aceite.cobra_desde, conexao: conexoes_da_cotacao[aceite.account_id]
+    @efetivos.fetch([aceite.id, parado_em]) do
+      @efetivos[[aceite.id, parado_em]] = Autonomia::Insurance::SenhaRecusada.cobra_desde(
+        aceite.account, aceite.cobra_desde, conexao: conexoes_da_cotacao[aceite.account_id], ate: parado_em
       )
     end
   end

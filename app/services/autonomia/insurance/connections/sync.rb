@@ -48,8 +48,6 @@ class Autonomia::Insurance::Connections::Sync
   # que se economiza é login, não sobrevivência de cotação. Ver `connections/session.rb`.)
   def call
     anterior = @connection.status
-    # #3807: a senha recusada de antes do histórico da cobrança vira período antes que esta sincronização a apague.
-    ::Autonomia::Insurance::SenhaRecusada.registrar_antiga!(@connection)
     sincronizar
   ensure
     registrar_mudanca(anterior)
@@ -62,6 +60,8 @@ class Autonomia::Insurance::Connections::Sync
   def sincronizar
     return mark!(status: 'not_configured') unless @connection.credentials_present?
 
+    # #3807: a senha recusada de antes do histórico da cobrança vira período antes que esta sincronização a apague.
+    ::Autonomia::Insurance::SenhaRecusada.registrar_antiga!(@connection)
     marcar_inicio!
     # `with_fresh_session` e não `resolve!`: `session_live?` só conhece o PRAZO QUE NÓS GRAVAMOS, e
     # prazo gravado não é prova — a sessão pode ter acabado antes dele, e só descobrimos isso quando

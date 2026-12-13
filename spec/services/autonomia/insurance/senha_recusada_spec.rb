@@ -24,7 +24,7 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
 
   def voltar(quando)
     travel_to(quando) do
-      conexao.update!(status: 'ready', metadata: {})
+      conexao.update!(status: 'ready', metadata: {}, last_capability_scan_at: quando)
       described_class.acompanhar!(conexao)
     end
   end
@@ -130,6 +130,18 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       travel_to(em(2026, 11, 9)) { Autonomia::Insurance::Connections::Sync.new(conexao.reload, connector: varredura_falha.new).call }
 
       expect(conexao.reload.ready?).to be(false)
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), nil]])
+    end
+
+    it 'a senha salva pela tela numa conexão nunca varrida: o ready sem varredura não fecha a espera' do
+      recusar(em(2026, 11, 8))
+
+      travel_to(em(2026, 11, 9)) do
+        Autonomia::Insurance::Connections::Sync.new(conexao.reload, connector: Autonomia::Insurance::Connector::Mock.new,
+                                                                    scan_capabilities: false).call
+      end
+
+      expect(conexao.reload.ready?).to be(true)
       expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), nil]])
     end
 
@@ -272,6 +284,13 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
         expect(novembro.totais[chave]).to have_attributes(a_cobrar_centavos: 0, a_cobrar_contas: 0,
                                                           sem_cobranca: { aguardando => 1 })
         expect(novembro.csv).to include(I18n.t('super_admin.cobranca_do_mes.situacoes.aguardando_conexao'))
+      end
+
+      it 'parou esperando e o agente voltou a cotar no mesmo dia, depois: nada a cobrar' do
+        travel_to(em(2026, 11, 14, 10)) { parar! }
+        voltar(em(2026, 11, 14, 18))
+
+        expect(novembro.linhas.sole).to have_attributes(dia_da_cobranca: nil, a_cobrar_centavos: 0)
       end
 
       it 'voltou a cotar em 05/12: novembro segue aguardando, dezembro cobra no dia 5, janeiro também' do

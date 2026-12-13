@@ -23,7 +23,7 @@ module Autonomia::Insurance::SenhaRecusada
   # conexão não divergem. Sem mudança de período, nem trava a conta.
   def acompanhar!(connection)
     account = connection.account
-    if connection.ready?
+    if cota?(connection)
       gravar!(account) { |periodos| fechado(periodos) } if aberto?(account)
     elsif recusada?(connection) && !aberto?(account)
       gravar!(account) { |periodos| aberto?(account) ? periodos : periodos + [{ 'de' => Time.current.iso8601, 'ate' => nil }] }
@@ -38,6 +38,12 @@ module Autonomia::Insurance::SenhaRecusada
 
     desde = Time.zone.parse(connection.fora_desde.to_s) || Time.current
     gravar!(connection.account) { |periodos| periodos.empty? ? [{ 'de' => desde.iso8601, 'ate' => nil }] : periodos }
+  end
+
+  # O agente cota de novo: a conexão está pronta e já foi varrida. A senha salva pela tela sincroniza sem varredura e
+  # deixa a varredura para depois (`ScanJob`); numa conexão nunca varrida, quem fecha a espera é o fim dela.
+  def cota?(connection)
+    connection.ready? && connection.last_capability_scan_at.present?
   end
 
   # A conexão está fora porque o portal recusou a senha da corretora?
@@ -71,10 +77,11 @@ module Autonomia::Insurance::SenhaRecusada
   # ou nil enquanto a senha segue recusada ("aguardando o agente voltar a cotar"). Um período que começou no dia ou
   # antes e não terminou antes dele leva a cobrança ao dia em que a senha voltou; uma recusa depois que a cobrança
   # começou não muda nada. Os períodos estão em ordem, então a volta que cai noutro período anda de novo.
-  def cobra_desde(account, dia, fuso: ::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account), conexao: :buscar)
+  # `ate:` a hora em que o aceite foi parado: a volta depois dela não cobra (parou esperando, nada foi cobrado).
+  def cobra_desde(account, dia, fuso: ::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account), conexao: :buscar, ate: nil)
     periodos(account, conexao: conexao).each do |comeco, fim|
       next if comeco.in_time_zone(fuso).to_date > dia
-      return nil if fim.nil?
+      return nil if fim.nil? || (ate && fim > ate)
 
       volta = fim.in_time_zone(fuso).to_date
       dia = volta if volta > dia

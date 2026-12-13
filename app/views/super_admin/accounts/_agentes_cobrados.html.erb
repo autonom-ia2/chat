@@ -204,7 +204,7 @@
           t("#{i18n}.#{janela}.pausa", dia: dia.call(depois.ultimo_dia_gratis))
         elsif depois.parada
           t("#{i18n}.tirar_liberacao.parada", dia: dia.call(depois.parada.atende_ate))
-        elsif depois.aceite && gratis.cobra_desde_do(account, agente, depois.aceite).nil?
+        elsif depois.situacao == gratis::PAGANDO && gratis.cobra_desde_do(account, agente, depois.aceite).nil?
           t("#{i18n}.tirar_liberacao.espera_conexao")
         elsif depois.situacao == gratis::PAGANDO
           t("#{i18n}.tirar_liberacao.pagando", preco: reais.call(preco.preco_mensal_centavos))
