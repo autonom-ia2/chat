@@ -340,13 +340,13 @@ const soPausar = () => mudarChave(false);
             @click="retry"
           />
         </template>
+        <!-- #3868: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
         <template v-if="helpToo" #rodape>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ t('CANAL_24H.FORA_DO_AR.DEMORANDO') }}
-          </p>
           <PedirAjudaAEquipe
+            discreto
             motivo="FORA_DO_AR"
             prefixo="CANAL_24H.AJUDA"
+            :rotulo="t('CANAL_24H.FORA_DO_AR.DEMORANDO')"
             :caixa="inbox"
             oficial
           />

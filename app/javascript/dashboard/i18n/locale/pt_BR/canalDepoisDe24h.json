@@ -7,7 +7,6 @@
       "DENTRO_TEXTO": "A resposta sai pelo WhatsApp oficial, como sempre.",
       "FORA_TITULO": "Escreveu há mais de 24 horas, ou nunca escreveu",
       "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem ao WhatsApp.",
-      "FORA_DESLIGADO": "Desligado agora: só sai mensagem pronta, que o WhatsApp cobra.",
       "MODELO_TITULO": "Você manda uma mensagem pronta do WhatsApp",
       "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial, e o WhatsApp cobra cada uma."
     },
@@ -55,7 +54,7 @@
     },
     "PREPARANDO": {
       "TITULO": "Preparando a conexão deste número",
-      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto.",
+      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto. Costuma levar até 10 minutos.",
       "OFICIAL": "Enquanto isso, o WhatsApp oficial continua normal.",
       "DESISTIR": "Desistir por agora"
     },
@@ -143,7 +142,7 @@
       "TEXTO": "Não é o seu celular. Já estamos tentando de novo, sozinhos.",
       "RETOMANDO_QR": "Quando voltar, mostramos o QR Code aqui sozinhos.",
       "RETOMANDO_RESUME": "Quando voltar, religamos o celular sozinhos, sem QR Code.",
-      "DEMORANDO": "Está demorando? Peça ajuda ao suporte.",
+      "DEMORANDO": "Está demorando? Pedir ajuda ao suporte",
       "NAO_ABRIU": "Não deu para abrir esta parte agora",
       "NAO_ABRIU_TEXTO": "Tentamos de novo sozinhos a cada poucos segundos. O WhatsApp oficial continua normal.",
       "TENTAR": "Tentar agora",

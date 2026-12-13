@@ -726,7 +726,7 @@
             "DESCRIPTION": "Support your customers on Official WhatsApp"
           },
           "WHATSAPP_API": {
-            "TITLE": "WhatsApp API",
+            "TITLE": "WhatsApp on the phone",
             "DESCRIPTION": "Connect a number and scan a QR code"
           },
           "WHATSAPP_CALL": {
@@ -923,7 +923,7 @@
       "TIME_LEFT": "Time left to scan: about {time}",
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp ready",
-        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything.",
+        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything. It usually takes up to 10 minutes.",
         "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own. If it asks, just scan the QR code with this number's phone."
       },
       "PREPARING": "Preparing the code…",
@@ -943,40 +943,40 @@
       }
     },
     "WHATSAPP_HYBRID": {
-      "TITLE": "WhatsApp API on this number",
+      "TITLE": "Replies through the phone",
       "WAITING_IP": {
-        "TITLE": "We are getting your WhatsApp API ready",
-        "HELP": "We are getting this number's connection ready. This screen changes on its own: you can leave and come back later.",
+        "TITLE": "We are getting the phone's connection ready",
+        "HELP": "We are getting this number's connection ready. It usually takes up to 10 minutes. This screen changes on its own: you can leave and come back later.",
         "TEAM": "Our team has already been notified."
       },
-      "CONNECT": "Connect WhatsApp API",
-      "SCAN_TITLE": "Scan the QR code with this inbox's WhatsApp Business",
-      "QR_ALT": "QR code to connect WhatsApp API",
+      "CONNECT": "Connect the phone",
+      "SCAN_TITLE": "Scan the QR code with this number's WhatsApp Business",
+      "QR_ALT": "QR code to connect the phone",
       "STEP_1": "Open WhatsApp Business on the phone of this number",
       "STEP_2": "Go to Settings and then Linked devices",
       "STEP_3": "Tap Link a device and point the phone at this code",
       "USE_CODE": "Use a code instead",
       "CODE_HELP": "On the phone, tap Link with phone number instead and type this code.",
       "NEW_QR": "New QR code",
-      "EXPIRED_HELP": "WhatsApp ends pairing when no code is read for about two and a half minutes. Create a new one with the phone in hand. The official inbox keeps working normally.",
-      "DISCONNECTED_HELP": "The WhatsApp API connection of this number was closed. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
+      "EXPIRED_HELP": "WhatsApp ends pairing when no code is read for about two and a half minutes. Create a new one with the phone in hand. Official WhatsApp keeps working.",
+      "DISCONNECTED_HELP": "This number's phone was disconnected. Until it is connected again, people who wrote more than 24 hours ago can only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
       "REMOVED_TITLE": "WhatsApp disconnected this device",
-      "REMOVED_HELP": "WhatsApp closed the WhatsApp API connection of this number. Generate a new QR code and scan it with the phone of this number. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
-      "CONNECTED_HELP": "Connected to {phone}. Same number as the official inbox.",
-      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Take the phone of this inbox's number and tap the button below.",
+      "REMOVED_HELP": "WhatsApp disconnected this number's phone. Generate a new QR code and scan it with the phone of this number. Until it is connected again, people who wrote more than 24 hours ago can only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
+      "CONNECTED_HELP": "Connected to {phone}. Same number as the official WhatsApp.",
+      "WRONG_NUMBER": "The connected phone ({phone}) is not this channel's number. Take the phone of this channel's number and tap the button below.",
       "CONNECT_RIGHT_PHONE": "Connect the right phone",
-      "DISCONNECT": "Disconnect WhatsApp API",
+      "DISCONNECT": "Disconnect the phone",
       "CAPPING": {
-        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through WhatsApp API slowed down by itself. The cycle ends on {end}.",
-        "BLOCKED": "WhatsApp blocked new conversations through WhatsApp API until {end}. Replies to people you already talk to keep going; for new contacts use an approved message."
+        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through the phone slowed down by itself. The cycle ends on {end}.",
+        "BLOCKED": "WhatsApp blocked new conversations through the phone until {end}. Replies to people you already talk to keep going; for new contacts, use a ready-made message, which WhatsApp charges for."
       },
       "TIMELOCK": {
-        "UNTIL": "WhatsApp limited new conversations through WhatsApp API on this number until {end}. Replying to people who already talk to you keeps working; for new contacts, use an approved message. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own.",
-        "NO_END": "WhatsApp limited new conversations through WhatsApp API on this number for now. Replying to people who already talk to you keeps working; for new contacts, use an approved message. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own."
+        "UNTIL": "WhatsApp limited new conversations through the phone on this number until {end}. Replying to people who already talk to you keeps working; for new contacts, use a ready-made message, which WhatsApp charges for. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own.",
+        "NO_END": "WhatsApp limited new conversations through the phone on this number for now. Replying to people who already talk to you keeps working; for new contacts, use a ready-made message, which WhatsApp charges for. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own."
       },
       "STATS": {
-        "TITLE": "Last {days} days through WhatsApp API",
-        "EMPTY": "No message went through WhatsApp API yet.",
+        "TITLE": "Last {days} days through the phone",
+        "EMPTY": "No message went out through the phone yet.",
         "WHO": "Who sent",
         "SENT": "Sent",
         "FAILED": "Failed",
@@ -995,7 +995,7 @@
       },
       "RISK": {
         "TITLE": "Before turning it on",
-        "TEXT": "I understand that WhatsApp API is not an official Meta channel and that the official number may be restricted or banned by Meta."
+        "TEXT": "I understand that replying through the phone is not an official WhatsApp path and that the number may be blocked."
       },
       "ROUTING": {
         "TITLE": "Automatic sending",
@@ -1006,19 +1006,19 @@
         "OFF_HINT": "Turn it on above to choose.",
         "WAY": {
           "TITLE": "How messages go out",
-          "SWITCH": "Use WhatsApp API after 24 hours",
-          "SWITCH_HINT": "Through the phone connected to this inbox.",
-          "INSIDE": "Customer wrote in the last 24 h → goes out through the official number.",
-          "OUTSIDE_ON": "More than 24 h → goes out through WhatsApp API.",
-          "OUTSIDE_OFF": "More than 24 h → only approved messages.",
-          "TEMPLATES": "Approved message → always goes out through the official number."
+          "SWITCH": "Reply through the phone after 24 hours",
+          "SWITCH_HINT": "Through the phone connected to this channel.",
+          "INSIDE": "Customer wrote in the last 24 h → goes out through the official WhatsApp.",
+          "OUTSIDE_ON": "More than 24 h → goes out through the phone.",
+          "OUTSIDE_OFF": "More than 24 h → only a ready-made message, which WhatsApp charges for.",
+          "TEMPLATES": "WhatsApp ready-made message → always goes out through the official WhatsApp."
         },
         "WHO": {
-          "TITLE": "Who can use WhatsApp API after 24 h",
+          "TITLE": "Who can reply through the phone after 24 h",
           "DRAWER_TITLE": "Who can use it after 24 h",
-          "DRAWER_TEXT": "Check who can send through WhatsApp API when more than 24 hours have passed.",
-          "SUMMARY": "{list} uses WhatsApp API after 24 h. | {list} use WhatsApp API after 24 h.",
-          "NONE": "Nobody uses WhatsApp API after 24 h: everything goes out as an approved message.",
+          "DRAWER_TEXT": "Check who can send through the phone when more than 24 hours have passed.",
+          "SUMMARY": "{list} replies through the phone after 24 h. | {list} reply through the phone after 24 h.",
+          "NONE": "Nobody replies through the phone after 24 h: only ready-made messages go out, and WhatsApp charges for them.",
           "RECOMMENDED": "Recommended",
           "RISK": "Higher risk of the number being blocked",
           "ORIGINS": {
@@ -1051,10 +1051,10 @@
         },
         "PACE": {
           "TITLE": "Pace",
-          "SUMMARY": "Up to {n} messages per minute through WhatsApp API.",
+          "SUMMARY": "Up to {n} messages per minute through the phone.",
           "DRAWER_TEXT": "Anything above the pace waits its turn instead of going out all at once.",
           "BEFORE": "Send at most",
-          "AFTER": "messages per minute through WhatsApp API.",
+          "AFTER": "messages per minute through the phone.",
           "CHOICE_LABEL": "Messages per minute",
           "OTHER": "Other…",
           "OTHER_LABEL": "How many per minute ({min} to {max})",
@@ -1065,10 +1065,10 @@
         "PREVIEW": {
           "BADGE": "Preview",
           "TITLE": "How it works",
-          "FOLLOW_UP_WEB": "Carlos has not replied for 2 days. The CRM reminder goes out through WhatsApp API at 10:00.",
-          "FOLLOW_UP_TEMPLATE": "Carlos has not replied for 2 days. The CRM reminder goes out as an approved message through the official number.",
-          "AGENT_WEB": "Ana, from the team, replies to Maria 3 days later. The reply goes out through WhatsApp API.",
-          "AGENT_TEMPLATE": "Ana, from the team, replies to Maria 3 days later. She can only send an approved message.",
+          "FOLLOW_UP_WEB": "Carlos has not replied for 2 days. The follow-up goes out through the phone at 10:00.",
+          "FOLLOW_UP_TEMPLATE": "Carlos has not replied for 2 days. The follow-up can only go out as a ready-made message, which WhatsApp charges for.",
+          "AGENT_WEB": "Ana, from the team, replies to Maria 3 days later. The reply goes out through the phone.",
+          "AGENT_TEMPLATE": "Ana, from the team, replies to Maria 3 days later. She can only send a ready-made message, which WhatsApp charges for.",
           "PACE": "Up to {n} per minute: anything above waits its turn."
         }
       },
@@ -1080,70 +1080,70 @@
         "CAMPAIGN": "Campaigns"
       },
       "ERRORS": {
-        "CONNECT": "Could not connect WhatsApp API. Try again.",
+        "CONNECT": "Could not connect the phone. Try again.",
         "CODE": "Could not create the code. Try again.",
         "SAVE": "Could not save. Try again.",
         "DISCONNECT": "Could not disconnect. Try again.",
         "PAUSE": "Could not pause. Try again.",
         "RESUME": "Could not resume. Try again.",
-        "WAKING": "WhatsApp API is starting again. Try again in a few seconds."
+        "WAKING": "The phone's connection is starting again. Try again in a few seconds."
       },
       "PAUSE": {
-        "BUTTON": "Pause WhatsApp API",
-        "CONFIRM_TITLE": "Pause WhatsApp API?",
-        "CONFIRM_TEXT": "While paused, everything goes through the official API; after 24 hours, only approved messages. The phone stays linked and you can resume at any time.",
+        "BUTTON": "Pause the phone",
+        "CONFIRM_TITLE": "Pause replies through the phone?",
+        "CONFIRM_TEXT": "While paused, everything goes out through the official WhatsApp: after 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected and you can resume at any time.",
         "CONFIRM": "Pause",
         "CANCEL": "Cancel",
-        "PAUSED_TITLE": "WhatsApp API paused",
-        "PAUSED_HELP": "Everything is going through the official API. After 24 hours, only approved messages. The phone stays linked.",
+        "PAUSED_TITLE": "Replies through the phone paused",
+        "PAUSED_HELP": "Everything is going out through the official WhatsApp. After 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected.",
         "RESUME": "Resume",
         "PAUSED_PREPARING": "When you resume, we still need to finish getting this number's connection ready. It may take a while, and this screen lets you know when it is ready."
       },
       "CONNECT_ORDER": {
         "TITLE": "Follow this order",
-        "STEP_1": "The official inbox is already connected",
+        "STEP_1": "The official WhatsApp is already connected",
         "STEP_2": "Open WhatsApp Business on the phone",
         "STEP_3": "Scan the QR code"
       },
       "NOTICES": {
-        "SAME_NUMBER": "This number is also linked in the inbox {inbox} as WhatsApp API (unofficial). Two connections on the same number raise the risk of a ban.",
+        "SAME_NUMBER": "This number is also connected through the phone in the channel {inbox}. Two connections on the same number raise the risk of a ban.",
         "APP_EVERY_14_DAYS": "WhatsApp asks that the WhatsApp Business app be opened on this phone at least every 14 days."
       },
       "HERO": {
-        "TITLE": "Reply after 24 hours without a template",
-        "TEXT": "When 24 hours have passed since the last message from the customer, your reply goes out through WhatsApp API, on this same number."
+        "TITLE": "Reply after 24 hours without paying for the message",
+        "TEXT": "When 24 hours have passed since the last message from the customer, your reply goes out through the phone of this same number, without paying WhatsApp for the message."
       },
       "STATE": {
-        "NOT_CONNECTED_TITLE": "Turn on WhatsApp API",
-        "CONNECTED_TITLE": "WhatsApp API is on",
+        "NOT_CONNECTED_TITLE": "Connect this number's phone",
+        "CONNECTED_TITLE": "Phone connected",
         "WRONG_NUMBER_TITLE": "This is another phone"
       },
-      "LOADING": "Loading WhatsApp API",
-      "LOAD_ERROR": "Could not open WhatsApp API right now.",
+      "LOADING": "Opening this number's phone",
+      "LOAD_ERROR": "Could not open this part right now.",
       "LOAD_RETRYING": "You do not need to do anything: the page tries again on its own.",
-      "ENGINE_DOWN": "WhatsApp API is not answering right now.",
-      "ENGINE_DOWN_QR": "Keep this page open and the phone nearby: the QR code shows up here on its own when it is back.",
-      "ENGINE_DOWN_RESUME": "Keep this page open: the connection comes back on its own when it answers.",
+      "ENGINE_DOWN": "The phone's connection stopped because of a problem on our side.",
+      "ENGINE_DOWN_QR": "It is not your phone. Keep this page open and the phone nearby: the QR code shows up here on its own when the connection is back.",
+      "ENGINE_DOWN_RESUME": "It is not your phone. Keep this page open: the connection comes back on its own, without a QR code.",
       "RETRYING_NOTE": "Trying again every few seconds.",
       "HELP_AFTER_WAIT": "If you want, talk to our team:",
-      "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official inbox.",
+      "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official WhatsApp.",
       "RETRY": "Try now",
       "MORE": {
         "TITLE": "Other actions"
       },
       "DISCONNECT_CONFIRM": {
-        "TITLE": "Disconnect WhatsApp API?",
-        "TEXT": "The phone is unlinked from this inbox. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause.",
+        "TITLE": "Disconnect this number's phone?",
+        "TEXT": "The phone is unlinked from this channel. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause.",
         "CONFIRM": "Disconnect"
       },
       "GIVE_UP": {
-        "LABEL": "Give up on WhatsApp API",
+        "LABEL": "Give up connecting the phone",
         "CONFIRM": {
-          "TITLE": "Give up on WhatsApp API?",
-          "TEXT": "We will stop getting this number's connection ready. Your conversations keep arriving through the official inbox. If you change your mind, just tap Connect WhatsApp API.",
+          "TITLE": "Give up connecting the phone?",
+          "TEXT": "We will stop getting this number's connection ready. Your conversations keep arriving through the official WhatsApp. If you change your mind, just tap Connect the phone.",
           "CONFIRM": "Give up"
         },
-        "DONE": "Done. We stopped getting WhatsApp API ready. Your conversations keep going through the official inbox."
+        "DONE": "Done. We stopped getting the phone's connection ready. Your conversations keep going through the official WhatsApp."
       }
     },
     "TABS": {
@@ -1160,7 +1160,7 @@
       "CSAT": "CSAT",
       "VOICE": "Voice",
       "CALLS": "Calls",
-      "WHATSAPP_API": "WhatsApp API"
+      "WHATSAPP_API": "After 24 hours"
     },
     "VOICE_CONFIGURATION": {
       "ENABLE_VOICE": {
