@@ -47,10 +47,6 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
   def update
     requested_resource.with_lock do
       apply_suspension_metadata
-      if params.dig(:enabled_features, :feature_instagram_assisted_onboarding).present? ||
-         params.dig(:account, :feature_instagram_assisted_onboarding).present?
-        requested_resource.internal_attributes[Instagram::Automation::AccountRollout::MARKER] = true
-      end
       super
     end
   end

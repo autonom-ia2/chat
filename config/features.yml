@@ -300,10 +300,14 @@
   enabled: true
   column: feature_flags_ext_1
 
+# Conexão assistida do Instagram (#995): a pessoa virava testadora do app da Meta antes de conectar. Aposentada em
+# 13/12/2026 (#3860): as permissões do Instagram têm acesso avançado e qualquer perfil profissional conecta pelo login
+# direto. Fora do Super Admin e desligada para conta nova. A entrada fica aqui porque a posição do bit é gravada no banco.
 - name: instagram_assisted_onboarding
   display_name: Instagram Assisted Onboarding
-  enabled: true
+  enabled: false
   column: feature_flags_ext_1
+  deprecated: true
 
 - name: meta_ads_hub
   display_name: Meta Ads hub (Anúncios da Meta)
