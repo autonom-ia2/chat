@@ -52,6 +52,18 @@ RSpec.describe Autonomia::Agents::HistoricoDoCliente do
     mensagem.created_at.in_time_zone(Crm::Timezone::Resolver.new(account: account).name_or_default).strftime('%d/%m/%Y %H:%M')
   end
 
+  # #3822: a caixa sem fuso dava UTC, e o trecho saía 3 horas adiante do "Agora" e da linha do tempo.
+  it 'o dia e a hora do trecho no fuso da conta, nunca em UTC' do
+    noite = (agora - 2.days).utc.change(hour: 2, min: 0)
+    preco = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming,
+                             content: 'Fechou em R$ 1.290?', created_at: noite)
+
+    trecho = with_modified_env(CRM_DEFAULT_TIMEZONE: 'America/Sao_Paulo') { buscar.saida[:trechos].first }
+
+    expect(preco.reload.created_at.utc.hour).to eq(2)
+    expect(trecho[:quando]).to eq((noite - 3.hours).strftime('%d/%m/%Y %H:%M'))
+  end
+
   it 'devolve o trecho que o leitor apontou, com o dia, onde, quem falou e as vizinhas, tudo lido do banco' do
     pergunta = mensagem('Quanto fica o trimestral?', dias_atras: 20)
     preco = do_agente('O trimestral sai por R$ 1.290 à vista', dias_atras: 19.99)
