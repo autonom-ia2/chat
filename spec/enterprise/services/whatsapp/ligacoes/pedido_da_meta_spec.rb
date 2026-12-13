@@ -102,6 +102,52 @@ RSpec.describe Whatsapp::Ligacoes::PedidoDaMeta do
     expect(channel.reload.provider_config).to eq(antes)
   end
 
+  it 'conta a Meta fora do ar ao aplicar o horário como sem resposta, e pede de novo' do
+    channel.update!(provider_config: channel.provider_config.merge('business_hours_calls_enabled' => true))
+    channel.inbox.update!(working_hours_enabled: true)
+    stub_request(:get, settings_url).to_return(status: 503, headers: headers, body: '{}')
+
+    expect { expect(pedido.pedir).to be_a(ActiveRecord::RecordInvalid) }.to have_enqueued_job(Whatsapp::Ligacoes::PedidoDaMetaJob)
+    expect(channel.reload.calling_request['status']).to eq('no_answer')
+  end
+
+  it 'guarda o horário fechado todos os dias como falha do nosso lado, sem pedir de novo' do
+    channel.update!(provider_config: channel.provider_config.merge('business_hours_calls_enabled' => true))
+    channel.inbox.update!(working_hours_enabled: true)
+    channel.inbox.working_hours.update_all(closed_all_day: true) # rubocop:disable Rails/SkipsModelValidations
+
+    expect { pedido.pedir }.not_to have_enqueued_job(Whatsapp::Ligacoes::PedidoDaMetaJob)
+    expect(channel.reload.calling_request['status']).to eq('failed')
+  end
+
+  it 'não pede quando a tentativa marcada perdeu a vez' do
+    channel.update!(calling_request: { 'status' => 'no_answer', 'retry_at' => 1.hour.from_now.iso8601 })
+
+    expect(pedido.pedir(tentativa: 2, retry_at: 5.minutes.ago.iso8601)).to be_nil
+    expect(a_request(:post, settings_url)).not_to have_been_made
+    expect(channel.reload.calling_request['status']).to eq('no_answer')
+  end
+
+  it 'renova a lista de caixas do painel depois de guardar' do
+    meta_responde(400, code: 100)
+    allow(Rails.configuration.dispatcher).to receive(:dispatch).and_call_original
+
+    pedido.pedir
+
+    expect(Rails.configuration.dispatcher).to have_received(:dispatch)
+      .with(Events::Types::ACCOUNT_CACHE_INVALIDATED, anything, hash_including(account: account))
+  end
+
+  it 'desliga as ligações e esquece o pedido' do
+    channel.update!(provider_config: channel.provider_config.merge('calling_enabled' => true),
+                    calling_request: { 'status' => 'no_answer', 'retry_at' => 1.hour.from_now.iso8601 })
+
+    pedido.desligar
+
+    expect(channel.reload.calling_request).to eq({})
+    expect(channel.voice_enabled?).to be(false)
+  end
+
   it 'esquece o pedido' do
     channel.update!(calling_request: { 'status' => 'refused', 'retry_at' => 1.hour.from_now.iso8601 })
 

@@ -22,8 +22,39 @@ class Whatsapp::Ligacoes::PedidoDaMeta
     @channel = channel
   end
 
-  # Pede agora (a pessoa, tentativa 1; o job, as seguintes). Sem erro, nil; senão o erro, já guardado no canal.
-  def pedir(tentativa: 1)
+  # Pede agora (a pessoa, tentativa 1; o job, as seguintes, com o `retry_at` que o marcou). Sem erro, nil; senão o
+  # erro, já guardado no canal. Pedir, guardar e desligar passam pela mesma trava da caixa (with_call_settings_lock): a
+  # tentativa do job que perdeu a vez (alguém pediu de novo ou desligou) não liga as ligações nem regrava o pedido.
+  def pedir(tentativa: 1, retry_at: nil)
+    erro = nil
+    @channel.with_call_settings_lock do
+      next if retry_at && @channel.calling_request['retry_at'] != retry_at
+
+      erro = tentar(tentativa)
+    end
+    avisar_a_lista
+    erro
+  end
+
+  # Desliga as ligações e desiste do pedido: a próxima tentativa marcada não acontece.
+  def desligar
+    @channel.with_call_settings_lock do
+      @channel.disable_voice_calling!
+      gravar({})
+    end
+    avisar_a_lista
+  end
+
+  # A caixa deixou de poder ter ligações: o pedido guardado não vale mais.
+  def esquecer
+    gravar({})
+    avisar_a_lista
+  end
+
+  private
+
+  # Dentro da trava: o erro é guardado na mesma transação e não desfaz a gravação.
+  def tentar(tentativa)
     @channel.enable_voice_calling!
     gravar('status' => 'enabled', 'at' => agora)
     nil
@@ -31,13 +62,6 @@ class Whatsapp::Ligacoes::PedidoDaMeta
     falhou(e, tentativa)
     e
   end
-
-  # Quem desliga as ligações desiste do pedido: a próxima tentativa marcada não acontece.
-  def esquecer
-    gravar({})
-  end
-
-  private
 
   def falhou(erro, tentativa)
     registro, passageiro = resultado(erro)
@@ -51,6 +75,9 @@ class Whatsapp::Ligacoes::PedidoDaMeta
 
   # -> [o que guardar, se é passageiro]
   def resultado(erro)
+    # O horário da caixa vai à Meta antes da liberação (Concerns::WhatsappCallHours), e a falha dela chega embrulhada
+    # num RecordInvalid: vale a causa (a Meta fora do ar ali também é passageira).
+    erro = erro.cause if erro.is_a?(ActiveRecord::RecordInvalid) && erro.cause
     return [{ 'status' => 'no_answer' }, true] if sem_resposta?(erro)
     return [{ 'status' => 'failed' }, false] unless erro.is_a?(meta_error)
 
@@ -72,6 +99,12 @@ class Whatsapp::Ligacoes::PedidoDaMeta
   # Só a coluna do pedido: o provider_config (credenciais) e as validações do canal, que chamam a Meta, ficam de fora.
   def gravar(registro)
     @channel.update_column(:calling_request, registro) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  # A lista de caixas do painel vem do cache do navegador, renovado quando a chave da conta muda; update_column não a
+  # muda. Fora da trava, depois do commit, para ninguém guardar no cache o estado de antes.
+  def avisar_a_lista
+    @channel.inbox&.update_account_cache
   end
 
   def agora

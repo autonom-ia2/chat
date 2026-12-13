@@ -13,8 +13,7 @@ module Concerns::WhatsappCallingActions
   def disable_whatsapp_calling
     return unless ensure_whatsapp_calling_supported
 
-    @inbox.channel.disable_voice_calling!
-    Whatsapp::Ligacoes::PedidoDaMeta.new(@inbox.channel).esquecer
+    Whatsapp::Ligacoes::PedidoDaMeta.new(@inbox.channel).desligar
     head :ok
   rescue StandardError => e
     render_could_not_create_error(e.message)
