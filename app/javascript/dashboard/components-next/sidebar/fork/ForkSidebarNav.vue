@@ -309,6 +309,8 @@ watch(
     gavetaParada = false;
     if (!aberta) return;
     pararDeEsperar = quandoAGavetaParar(() => {
+      // A espera da animação reduzida (um nextTick) não se cancela: confere se ela ainda está aberta.
+      if (!props.gavetaAberta) return;
       gavetaParada = true;
       rolarAteACotacao();
     });
