@@ -581,6 +581,31 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       expect(wrapper.find('nav').element.scrollTop).toBe(420);
     });
 
+    it('montado sem gaveta aberta (computador, ou celular com ela fechada) não rola nem grava a marca', async () => {
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
+      };
+      const verde = montar({ itens: [COTACAO] });
+      await nextTick();
+      deslizou(verde.wrapper);
+      vi.advanceTimersByTime(1000);
+      expect(verde.wrapper.find('nav').element.scrollTop).toBe(0);
+      expect(
+        window.localStorage.getItem('autonomia:menu:cotacao-verde-vista')
+      ).toBeNull();
+      verde.wrapper.unmount();
+
+      // A situação que muda com o menu aberto no computador também não rola.
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const ambar = montar({ itens: [COTACAO] });
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      cotacao.versao.value += 1;
+      await nextTick();
+      await nextTick();
+      vi.advanceTimersByTime(1000);
+      expect(ambar.wrapper.find('nav').element.scrollTop).toBe(0);
+    });
+
     it('não rola antes de a gaveta parar de deslizar; sem o transitionend, a reserva rola', async () => {
       cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
       const { gaveta, wrapper } = montar({ itens: [COTACAO] });
