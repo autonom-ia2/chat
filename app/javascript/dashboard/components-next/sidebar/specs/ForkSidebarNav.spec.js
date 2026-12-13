@@ -581,6 +581,30 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       expect(wrapper.find('nav').element.scrollTop).toBe(420);
     });
 
+    it('montado com a gaveta já aberta: foco no primeiro, Tab dá a volta, Esc fecha e a lista rola até a Cotação', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { fechar, wrapper } = montar({
+        itens: [COTACAO],
+        gavetaAberta: true,
+      });
+      await nextTick();
+      await nextTick();
+      deslizou(wrapper);
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
+
+      const focaveis = [
+        ...document.querySelectorAll('aside a[href], aside button'),
+      ];
+      expect(document.activeElement).toBe(focaveis[0]);
+      focaveis.at(-1).focus();
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+      );
+      expect(document.activeElement).toBe(focaveis[0]);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(fechar).toHaveBeenCalledTimes(1);
+    });
+
     it('montado sem gaveta aberta (computador, ou celular com ela fechada) não rola nem grava a marca', async () => {
       cotacao.conta = {
         autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },

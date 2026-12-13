@@ -221,13 +221,19 @@ watch(
       quemAbriu = document.activeElement;
       document.addEventListener('keydown', aoTeclar);
       await nextTick();
-      raiz.value?.querySelector('a[href], button')?.focus();
+      // `preventScroll`: quem decide a rolagem da lista é a gaveta (a Cotação à vista), não o foco.
+      raiz.value
+        ?.querySelector('a[href], button')
+        ?.focus({ preventScroll: true });
       return;
     }
     document.removeEventListener('keydown', aoTeclar);
     if (quemAbriu?.isConnected) quemAbriu.focus();
     quemAbriu = null;
-  }
+  },
+  // `immediate`: o menu novo pode montar com a gaveta já aberta (`v-if="forkMenuOn"` no Sidebar.vue, no primeiro
+  // carregamento). Sem isso ela ficava sem Esc e sem o foco preso.
+  { immediate: true }
 );
 onBeforeUnmount(() => document.removeEventListener('keydown', aoTeclar));
 
