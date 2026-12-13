@@ -503,16 +503,26 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       expect(rolar).toHaveBeenCalledWith({ block: 'center' });
     });
 
-    it('verde: só na primeira vez neste aparelho', async () => {
+    it('verde: uma vez por texto neste aparelho (a oferta não esconde os dias grátis)', async () => {
       const rolar = vi.fn();
       Element.prototype.scrollIntoView = rolar;
+      // O `t` do teste devolve a chave: a oferta sem dias ("Novo") e os dias grátis têm textos diferentes.
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'oferta', dias: 0 },
+      };
+      const oferta = montar({ itens: [COTACAO] });
+      await abrirEFechar(oferta.gaveta);
+      await abrirEFechar(oferta.gaveta);
+      expect(rolar).toHaveBeenCalledTimes(1);
+      oferta.wrapper.unmount();
+
       cotacao.conta = {
         autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
       };
-      const { gaveta } = montar({ itens: [COTACAO] });
-      await abrirEFechar(gaveta);
-      await abrirEFechar(gaveta);
-      expect(rolar).toHaveBeenCalledTimes(1);
+      const gratis = montar({ itens: [COTACAO] });
+      await abrirEFechar(gratis.gaveta);
+      await abrirEFechar(gratis.gaveta);
+      expect(rolar).toHaveBeenCalledTimes(2);
     });
   });
 

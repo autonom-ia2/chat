@@ -243,7 +243,7 @@ useFocoDasSetas({
 });
 
 // #3719 PR 4: ao abrir a gaveta do celular, o item Cotação fica à vista. Âmbar (último dia grátis, em pausa) pede
-// ação: sempre. Verde (dias grátis) só avisa: só na primeira vez neste aparelho, para não tirar Conversas e Contatos
+// ação: sempre. Verde (dias grátis) só avisa: uma vez por texto neste aparelho, para não tirar Conversas e Contatos
 // da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
 const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
 watch(
@@ -253,10 +253,12 @@ watch(
     nextTick(() => {
       const pilula = lista.value?.querySelector('[data-pilula]');
       if (!pilula) return;
+      // Guarda o texto, não "já vi": a oferta ("7 dias grátis") e cada dia da contagem rolam uma vez cada.
       const verde = pilula.dataset.tom !== 'ambar';
-      if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA)) return;
+      const texto = pilula.textContent.trim();
+      if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
       pilula.closest('li')?.scrollIntoView?.({ block: 'center' });
-      if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, true);
+      if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
     });
   }
 );
