@@ -383,6 +383,9 @@ describe('planoDoContratado (#3270)', () => {
     expect(semNbsp(faixa.texto)).toBe(
       'Falta só a senha nova do Aggilizador para Duda voltar a cotar. Até lá, nada é cobrado.'
     );
+    // Nada é cobrado: "Parar a cobrança" é um link discreto, não um botão do peso do OK.
+    expect(faixa.acao).toBe('parar');
+    expect(faixa.pararDiscreto).toBe(true);
   });
 
   it('#3807: back to quoting, the server sends the day: the paying line again', () => {
@@ -401,6 +404,7 @@ describe('planoDoContratado (#3270)', () => {
 
     expect(faixa.situacao).toBe('pagando');
     expect(faixa.acao).toBe('parar');
+    expect(faixa.pararDiscreto).toBe(false);
   });
 
   it('#3719: stopped while paying, until when it answers and the continue', () => {
@@ -522,7 +526,8 @@ describe('planoDoContratado (#3270)', () => {
     expect(admin.texto).toContain('são dois passos');
     expect(admin.passos).toEqual({
       ok: 'Toque em OK, e Duda volta a atender na hora.',
-      senha: 'Digite a senha nova do Aggilizador, e Duda volta a cotar.',
+      senha:
+        'O Aggilizador não aceita mais a senha da corretora. Digite a nova, e Duda volta a cotar.',
       botaoSenha: 'Digitar a senha nova',
       notaSenha:
         'Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.',
@@ -538,10 +543,28 @@ describe('planoDoContratado (#3270)', () => {
     expect(antiga.texto).toContain(
       'Para cotar, falta a senha nova do Aggilizador.'
     );
+    // Quem não administra lê quem faz os dois passos, e o recado pede os dois toques, sem parênteses.
     expect(soVe.texto).toContain(
-      'Para cotar, falta a senha nova do Aggilizador.'
+      'Para Duda voltar, quem administra a conta toca em OK e digita a senha nova do Aggilizador.'
     );
-    expect(soVe.recado).toContain('só cobra quando Duda voltar a cotar');
+    expect(soVe.recado).toBe(
+      'Oi! Duda está em pausa: o Aggilizador não aceita mais a senha da corretora. Toque em "OK, quero continuar" na página Cotação e depois em "Digitar a senha nova". Só cobra quando Duda voltar a cotar.'
+    );
+    // Na aba Conexão, o campo está logo abaixo do cartão: o passo 2 aponta para ele, sem botão e sem a nota.
+    const naConexao = faixaDoPlano(t, pausado, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+      comPassos: true,
+      senhaAbaixo: true,
+    });
+    expect(naConexao.passos).toEqual({
+      ok: 'Toque em OK, e Duda volta a atender na hora.',
+      senha:
+        'O Aggilizador não aceita mais a senha da corretora. Digite a nova logo abaixo, e Duda volta a cotar.',
+      botaoSenha: '',
+      notaSenha: '',
+    });
   });
 
   it('#3807: free days with the password rejected: the price comes with the condition, for who manages and who only sees', () => {
@@ -551,15 +574,31 @@ describe('planoDoContratado (#3270)', () => {
         faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda', admin: true }).texto
       )
     ).toBe(
-      'Depois dos dias grátis, você só paga quando Duda voltar a cotar: R$ 197,00 por mês na fatura da Hub2You.'
+      'Para Duda continuar depois, toque em OK: R$ 197,00 por mês, só quando Duda voltar a cotar.'
     );
-    expect(faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda' }).texto).toContain(
-      'Só cobra quando Duda voltar a cotar.'
-    );
-    const ultimo = plano({ dias_restantes: 0, senha_recusada: true });
     expect(
-      faixaDoPlano(t, ultimo, 'pt_BR', { nome: 'Duda', admin: true }).texto
-    ).toContain('só quando Duda voltar a cotar');
+      semNbsp(faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda' }).texto)
+    ).toBe(
+      'Para Duda continuar depois, quem administra a conta precisa tocar em OK: R$ 197,00 por mês, só quando Duda voltar a cotar.'
+    );
+    // Nos dias grátis, a senha tem o destaque e o OK fica em contorno.
+    expect(
+      faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda', admin: true })
+        .okEmContorno
+    ).toBe(true);
+    const ultimo = plano({ dias_restantes: 0, senha_recusada: true });
+    const noUltimo = faixaDoPlano(t, ultimo, 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+    });
+    // No último dia, a senha nova não basta: sem o OK, o agente pausa à meia-noite. O OK volta a ser o botão cheio.
+    expect(noUltimo.texto).toContain('mesmo com a senha nova');
+    expect(noUltimo.texto).toContain('só quando Duda voltar a cotar');
+    expect(noUltimo.okEmContorno).toBe(false);
+    expect(
+      faixaDoPlano(t, plano(), 'pt_BR', { nome: 'Duda', admin: true })
+        .okEmContorno
+    ).toBe(false);
   });
 
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {
@@ -648,6 +687,55 @@ describe('FaixaDoPlano (#3270)', () => {
     expect(faixa.text()).toContain('Bia está em pausa');
     await wrapper.get('[data-acao-plano="aceitar"]').trigger('click');
     expect(wrapper.emitted('acao')).toEqual([['aceitar']]);
+  });
+
+  it('#3807: on the Connection tab, step 2 points to the field below, with no button; the two steps keep the OK', async () => {
+    const pausado = plano({
+      situacao: 'pausado',
+      dias_restantes: null,
+      senha_recusada: true,
+    });
+    const props = {
+      plano: pausado,
+      nome: 'Duda',
+      admin: true,
+      naCotacao: true,
+      comPassos: true,
+    };
+    const naAgente = mount(FaixaDoPlano, { props });
+    expect(naAgente.find('[data-passo-senha]').exists()).toBe(true);
+    expect(naAgente.find('[data-senha-abaixo]').exists()).toBe(false);
+
+    const naConexao = mount(FaixaDoPlano, {
+      props: { ...props, senhaAbaixo: true },
+    });
+    expect(naConexao.find('[data-passo-senha]').exists()).toBe(false);
+    expect(naConexao.get('[data-passo-senha-texto]').text()).toContain(
+      'Digite a nova logo abaixo'
+    );
+    expect(naConexao.find('[data-senha-abaixo]').exists()).toBe(true);
+    await naConexao.get('[data-acao-plano="aceitar"]').trigger('click');
+    expect(naConexao.emitted('acao')).toEqual([['aceitar']]);
+  });
+
+  it('#3807: right after the OK with the password rejected, "Stop charging" is a quiet link that still opens the stop', async () => {
+    const wrapper = mount(FaixaDoPlano, {
+      props: {
+        plano: plano({
+          situacao: 'pagando',
+          dias_restantes: null,
+          aceite: { por: 'Ana', cobra_desde: null, espera_conexao: true },
+        }),
+        nome: 'Duda',
+        admin: true,
+        voltou: true,
+      },
+    });
+
+    const parar = wrapper.get('[data-acao-plano="parar"]');
+    expect(parar.attributes('data-parar-discreto')).toBeDefined();
+    await parar.trigger('click');
+    expect(wrapper.emitted('acao')).toEqual([['parar']]);
   });
 
   it('who does not manage the account gets no button, only the message to copy', () => {

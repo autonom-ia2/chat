@@ -25,6 +25,8 @@ const props = defineProps({
   },
   // A aba aberta: na Conexão, a faixa dos dias guardados aponta o formulário logo abaixo.
   aba: { type: String, default: 'agente' },
+  // #3807: no topo da aba Conexão, o campo da senha nova está logo abaixo do cartão da pausa (TopoDaConexao diz).
+  senhaAbaixo: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -90,6 +92,7 @@ watch(
     :nome="nome"
     :fonte="fonte"
     :com-passos="lugar === 'topo'"
+    :senha-abaixo="senhaAbaixo"
     na-cotacao
     @atualizado="atualizar"
     @senha="irParaSenha"

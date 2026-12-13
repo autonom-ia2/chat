@@ -22,6 +22,8 @@ const props = defineProps({
   voltouNoTopo: { type: Boolean, default: false },
   // Os dois passos no cartão da pausa (#3807): a Cotação da tela nova.
   comPassos: { type: Boolean, default: false },
+  // O campo da senha está logo abaixo do cartão (#3807): a aba Conexão.
+  senhaAbaixo: { type: Boolean, default: false },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
@@ -74,6 +76,7 @@ onMounted(async () => {
     :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"
     :com-passos="comPassos"
+    :senha-abaixo="senhaAbaixo"
     @acao="tipo => janela?.abrir(tipo)"
     @senha="emit('senha')"
   />

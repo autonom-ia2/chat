@@ -1041,7 +1041,11 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
       setup: () => () =>
         h('div', [
           h(TopoDaConexao, null, {
-            plano: () => h('div', { 'data-cartao-da-pausa': '' }),
+            plano: ({ senhaAbaixo }) =>
+              h('div', {
+                'data-cartao-da-pausa': '',
+                'data-senha-abaixo': String(senhaAbaixo),
+              }),
           }),
           h(CorpoDaConexao),
         ]),
@@ -1056,6 +1060,10 @@ describe('Conexão: o Aggilizador recusou a senha', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-cartao-da-pausa]').exists()).toBe(true);
+    // O cartão sabe que o campo está logo abaixo: o passo 2 aponta para ele, sem o botão que traria até aqui.
+    expect(
+      wrapper.get('[data-cartao-da-pausa]').attributes('data-senha-abaixo')
+    ).toBe('true');
     expect(
       wrapper
         .get('[data-senha-na-pausa]')

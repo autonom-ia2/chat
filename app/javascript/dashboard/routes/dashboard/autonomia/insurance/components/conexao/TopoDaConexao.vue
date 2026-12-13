@@ -245,7 +245,7 @@ const senhaOk = computed(
     aqui; o campo fica logo abaixo do cartão, que toma o lugar do destaque. -->
     <template v-if="$slots.plano" #plano>
       <div class="flex flex-col gap-4">
-        <slot name="plano" />
+        <slot name="plano" :senha-abaixo="tela === 'senha_recusada'" />
         <SenhaNova
           v-if="tela === 'senha_recusada'"
           data-senha-na-pausa

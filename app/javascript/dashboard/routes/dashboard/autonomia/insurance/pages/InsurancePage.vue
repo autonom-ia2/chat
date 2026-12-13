@@ -110,8 +110,8 @@ const onTabChanged = item => {
 <template>
   <OfertaDaCotacao v-if="oferta" />
   <CascaDaCotacao v-else-if="telaNova" :aba="aba" @trocar="trocarAba">
-    <template v-if="paradoPeloPlano" #plano>
-      <PlanoDaCotacao lugar="topo" />
+    <template v-if="paradoPeloPlano" #plano="{ senhaAbaixo }">
+      <PlanoDaCotacao lugar="topo" :senha-abaixo="senhaAbaixo" />
     </template>
     <template v-if="temPlano" #faixa>
       <PlanoDaCotacao lugar="faixa" :aba="aba" />

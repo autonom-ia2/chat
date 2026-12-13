@@ -23,6 +23,8 @@ const props = defineProps({
   naCotacao: { type: Boolean, default: false },
   // #3807: na pausa com a senha recusada, os dois passos juntos no cartão (só onde o passo da senha leva ao campo).
   comPassos: { type: Boolean, default: false },
+  // #3807: o cartão está na aba Conexão, com o campo da senha logo abaixo: o passo 2 aponta para ele, sem botão.
+  senhaAbaixo: { type: Boolean, default: false },
 });
 
 // `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
@@ -38,6 +40,7 @@ const faixa = computed(() =>
     voltou: props.voltou,
     naCotacao: props.naCotacao,
     comPassos: props.comPassos,
+    senhaAbaixo: props.senhaAbaixo,
   })
 );
 
@@ -210,8 +213,20 @@ const copiar = async () => {
                 {{ 2 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
-                <span class="font-medium">{{ faixa.passos.senha }}</span>
+                <span
+                  data-passo-senha-texto
+                  class="flex items-start gap-2 font-medium"
+                >
+                  <span
+                    v-if="!faixa.passos.botaoSenha"
+                    data-senha-abaixo
+                    class="mt-1 i-lucide-arrow-down size-4 shrink-0 text-n-slate-11"
+                    aria-hidden="true"
+                  />
+                  {{ faixa.passos.senha }}
+                </span>
                 <AgenteBotao
+                  v-if="faixa.passos.botaoSenha"
                   data-passo-senha
                   variante="contorno"
                   tamanho="lg"
@@ -220,7 +235,10 @@ const copiar = async () => {
                 >
                   {{ faixa.passos.botaoSenha }}
                 </AgenteBotao>
-                <span class="text-sm text-n-slate-11">
+                <span
+                  v-if="faixa.passos.notaSenha"
+                  class="text-sm text-n-slate-11"
+                >
                   {{ faixa.passos.notaSenha }}
                 </span>
               </span>
@@ -246,12 +264,22 @@ const copiar = async () => {
       <AgenteBotao
         v-if="!faixa.cartao && faixa.acao === 'aceitar'"
         data-acao-plano="aceitar"
-        :variante="plano.senha_recusada ? 'contorno' : 'primario'"
+        :variante="faixa.okEmContorno ? 'contorno' : 'primario'"
         class="shrink-0"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}
       </AgenteBotao>
+      <button
+        v-else-if="faixa.acao === 'parar' && faixa.pararDiscreto"
+        type="button"
+        data-acao-plano="parar"
+        data-parar-discreto
+        class="inline-flex items-center self-start sm:self-center min-h-11 px-1 text-sm font-medium underline rounded-md shrink-0 text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+        @click="emit('acao', faixa.acao)"
+      >
+        {{ faixa.rotuloAcao }}
+      </button>
       <AgenteBotao
         v-else-if="faixa.acao === 'parar'"
         data-acao-plano="parar"
