@@ -58,9 +58,7 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     const aviso = wrapper.find('[data-meta-pedindo]');
     expect(aviso.text()).toContain('WhatsApp');
     expect(vezesMeta(aviso.text())).toBe(0);
-    expect(
-      wrapper.find('[data-chave-meta] [data-estado-da-chave]').text()
-    ).toBe('Pedindo…');
+    expect(wrapper.find('[data-chave-esperando]').exists()).toBe(true);
   });
 
   it('recusou: a frase fala do WhatsApp; a Meta só no rótulo à parte, uma vez', async () => {

@@ -19,7 +19,7 @@ const emit = defineEmits(['update:ligada']);
 // Travada (só ver) sem transparência: a cor sólida mantém o contraste AA que o esboço pede. Dentro de um fieldset travado
 // (telas de sempre), o botão fica disabled: o disabled:opacity-100 anula o opacity-50 global.
 const cor = computed(() => {
-  if (props.esperando) return 'bg-n-brand ring-n-brand opacity-60';
+  if (props.esperando) return 'bg-n-brand/60 ring-n-brand/60';
   if (!props.ligada) return 'bg-n-slate-5 ring-n-slate-7';
   return props.travada
     ? 'bg-n-slate-10 ring-n-slate-10'
@@ -60,9 +60,10 @@ const alternar = () => {
       </span>
     </span>
     <!-- Travada, a cor não muda com o estado: a palavra diz se está ligada (quem lê a tela ouve o aria-checked). Também no
-         celular: chave cinza sem a palavra parece desligada (diretor de arte, #3771). -->
+         celular: chave cinza sem a palavra parece desligada (diretor de arte, #3771). Esperando, a chave azul girando já diz que
+         está em andamento, e a palavra só espremia o título no celular (#3774). -->
     <span
-      v-if="travada"
+      v-if="travada && !esperando"
       data-estado-da-chave
       class="order-first text-sm font-medium text-n-slate-11"
       :class="palavraNoCelular ? '' : 'hidden sm:inline'"

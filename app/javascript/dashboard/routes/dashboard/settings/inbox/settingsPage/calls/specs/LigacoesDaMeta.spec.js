@@ -51,9 +51,10 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-chave-meta]').attributes('aria-disabled')).toBe(
       'true'
     );
+    // a chave em espera dispensa a palavra (#3774)
     expect(
-      wrapper.find('[data-chave-meta] [data-estado-da-chave]').text()
-    ).toBe('CANAL_LIGACOES.PEDINDO_PALAVRA');
+      wrapper.find('[data-chave-meta] [data-estado-da-chave]').exists()
+    ).toBe(false);
     expect(wrapper.find('[data-chave-esperando]').exists()).toBe(true);
     // o aviso de pedindo já diz o que acontece: a linha de apoio sai
     expect(wrapper.find('[data-frente-apoio]').exists()).toBe(false);

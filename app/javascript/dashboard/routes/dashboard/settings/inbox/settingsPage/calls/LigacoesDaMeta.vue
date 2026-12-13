@@ -237,9 +237,8 @@ const chegamNoServidor = computed(
 const precisaLiberar = computed(
   () => !ligadas.value && !mudando.value && !recusa.value && !naoPediu.value
 );
-// A palavra ao lado da chave travada: pedindo, diz que espera o WhatsApp; pausadas, que estão pausadas.
+// A palavra ao lado da chave travada: pausadas, diz que estão pausadas. Pedindo, a chave em espera já diz (#3774).
 const palavraDaChave = computed(() => {
-  if (mudando.value === 'pedindo') return tl('PEDINDO_PALAVRA');
   return ligadas.value && !chegamNoServidor.value ? tl('PAUSADO') : '';
 });
 // #3759: a porta oficial fora do ar (o nome da agente que atende a caixa, ou nada). Relido ao abrir a aba e a cada
@@ -473,7 +472,7 @@ const resumoDosAjustes = computed(() => {
         {{ tl('DESLIGAR_NAO_DEU') }}
       </p>
 
-      <template v-if="ligadas" #rodape>
+      <template v-if="ligadas && !confirmandoDesligar" #rodape>
         <BotaoAjustar
           v-model:aberto="ajustesAbertos"
           :controla="`meta-ajustes-${inbox.id}`"
