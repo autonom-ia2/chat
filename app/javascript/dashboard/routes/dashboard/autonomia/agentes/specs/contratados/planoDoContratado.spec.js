@@ -541,7 +541,7 @@ describe('planoDoContratado (#3270)', () => {
     const ultimo = plano({ dias_restantes: 0, senha_recusada: true });
     expect(
       faixaDoPlano(t, ultimo, 'pt_BR', { nome: 'Duda', admin: true }).texto
-    ).toContain('você só paga quando Duda voltar a cotar');
+    ).toContain('só quando Duda voltar a cotar');
   });
 
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {

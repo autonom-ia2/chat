@@ -2644,7 +2644,7 @@ pt_BR:
             texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
           sem_conexao_gratis:
             titulo: 'Você só paga quando %{nome} voltar a cotar'
-            texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Os dias grátis vão até %{fim_gratis}. Depois, você só paga quando %{nome} voltar a cotar.'
+            texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Os dias grátis continuam até %{fim_gratis}.'
           sem_conexao:
             titulo: 'Você só paga quando %{nome} voltar a cotar'
             texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Até %{nome} voltar a cotar, nada é cobrado, e nunca antes de %{cobra}.'

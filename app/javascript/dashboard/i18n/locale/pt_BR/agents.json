@@ -4655,7 +4655,7 @@
           "GRATIS_TEXTO_ESPERA": "Depois dos dias grátis, você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You.",
           "ULTIMO_TITULO": "Hoje é o último dia grátis",
           "ULTIMO_DIA_TEXTO": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Para continuar: {preco} por mês na fatura da Hub2You.",
-          "ULTIMO_DIA_TEXTO_ESPERA": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Toque em OK para continuar: você só paga quando {nome} voltar a cotar.",
+          "ULTIMO_DIA_TEXTO_ESPERA": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Toque em OK para continuar: {preco} por mês, só quando {nome} voltar a cotar.",
           "ACEITO_TITULO": "Tudo certo: {nome} continua depois dos dias grátis",
           "ACEITO_TEXTO": "Grátis até {fim}. A partir de {cobra}, {preco} por mês na fatura da Hub2You.",
           "ACEITO_TEXTO_ESPERA": "Grátis até {fim}. Depois, você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You.",
@@ -4702,7 +4702,7 @@
           "COTACAO_PAUSADO_TEXTO": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. Toque em OK e {nome} volta na hora para as próximas conversas.",
           "COTACAO_PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta na hora quando quem administra a conta tocar em OK.",
           "COTACAO_PAUSADO_PRECO": "{preco} por mês na fatura da Hub2You.",
-          "COTACAO_PAUSADO_TEXTO_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Toque em OK e {nome} volta a conversar na hora. Para cotar, falta a senha nova do Aggilizador.",
+          "COTACAO_PAUSADO_TEXTO_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Toque em OK e {nome} volta a atender na hora. Para cotar, falta a senha nova do Aggilizador.",
           "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta a atender na hora quando quem administra a conta tocar em OK. Para cotar, falta a senha nova do Aggilizador.",
           "COTACAO_PAUSADO_PRECO_ESPERA": "Você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You."
         },

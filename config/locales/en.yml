@@ -1238,7 +1238,7 @@ en:
             texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
           sem_conexao_gratis:
             titulo: 'You only pay when %{nome} quotes again'
-            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. The free days run until %{fim_gratis}. After that, you only pay when %{nome} quotes again."
+            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. The free days continue until %{fim_gratis}."
           sem_conexao:
             titulo: 'You only pay when %{nome} quotes again'
             texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. Until %{nome} quotes again, nothing is charged, and never before %{cobra}."
