@@ -120,6 +120,29 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       end
       expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), em(2026, 11, 9)]])
     end
+
+    it 'o portal aceita a senha, mas a varredura falha: o agente segue sem cotar e a espera continua' do
+      varredura_falha = Class.new(Autonomia::Insurance::Connector::Mock) do
+        def capabilities(**) = raise(Autonomia::Insurance::Connector::Error.new(:protocol, 'mapa ilegível'))
+      end
+      recusar(em(2026, 11, 8))
+
+      travel_to(em(2026, 11, 9)) { Autonomia::Insurance::Connections::Sync.new(conexao.reload, connector: varredura_falha.new).call }
+
+      expect(conexao.reload.ready?).to be(false)
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), nil]])
+    end
+
+    it 'a senha já recusada antes do histórico e que volta direto: o período começa na queda, não some' do
+      conexao.update!(status: 'auth_required', metadata: { 'last_failure' => recusa, 'fora_desde' => em(2026, 11, 1).iso8601 })
+
+      travel_to(em(2026, 11, 20)) do
+        Autonomia::Insurance::Connections::Sync.new(conexao.reload, connector: Autonomia::Insurance::Connector::Mock.new).call
+      end
+
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 1), em(2026, 11, 20)]])
+      expect(cobra_desde(Date.new(2026, 11, 10))).to eq(Date.new(2026, 11, 20))
+    end
   end
 
   describe 'a cobrança da Cotação' do
@@ -150,14 +173,18 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
 
     def tela = gratis.para_tela(account.reload, chave)
 
+    # A frase que distingue a variante do texto, sem depender do formato do preço e da data no idioma do teste.
+    def primeira_frase(chave) = I18n.t("autonomia.planos_de_agente.#{chave}", nome: 'Duda', preco: '', cobra: '').split('.').first
+
     def aceite = Autonomia::AceiteDeAgente.where(account_id: account.id, acao: Autonomia::AceiteDeAgente::ACEITOU).sole
 
     it 'recusada ANTES do OK, na pausa: o aceite grava hoje, a janela e a faixa dizem que espera a conexão voltar' do
       recusar(em(2026, 11, 11))
 
       travel_to(em(2026, 11, 12)) do
-        quando = janela('aceitar')['itens'].second
-        expect(quando['titulo']).to eq(I18n.t('autonomia.planos_de_agente.aceitar.quando.sem_conexao.titulo', nome: 'Duda'))
+        _preco, quando, parar = janela('aceitar')['itens']
+        expect(quando['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao_pausa.texto'))
+        expect(parar['texto']).to eq(I18n.t('autonomia.planos_de_agente.aceitar.parar_espera.texto', nome: 'Duda'))
         aceitar!
 
         expect(tela).to include('situacao' => 'pagando')
@@ -180,6 +207,14 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       expect(aceite.reload.cobra_desde).to eq(Date.new(2026, 11, 12))
     end
 
+    it 'a senha recusada nos dias grátis: a janela do OK diz que só cobra quando voltar a cotar, nunca antes do dia 10' do
+      recusar(em(2026, 11, 4))
+
+      travel_to(em(2026, 11, 5)) do
+        expect(janela('aceitar')['itens'].second['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao.texto'))
+      end
+    end
+
     it 'recusada DEPOIS do OK nos dias grátis e ainda recusada no primeiro dia cobrado: espera; volta no dia X, paga de X' do
       travel_to(em(2026, 11, 5)) { aceitar! }
       recusar(em(2026, 11, 9))
@@ -198,11 +233,27 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       travel_to(em(2026, 11, 13)) { expect(tela['aceite']).to include('cobra_desde' => '2026-11-10', 'espera_conexao' => false) }
     end
 
-    it 'parar enquanto espera: nada foi pago, atende até hoje' do
+    it 'parar enquanto espera: nada foi pago, atende até hoje, e a janela não fala em mês pago' do
       recusar(em(2026, 11, 11))
       travel_to(em(2026, 11, 12)) { aceitar! }
 
-      travel_to(em(2026, 11, 14)) { expect(parar!.dig('parada', 'atende_ate')).to eq('2026-11-14') }
+      travel_to(em(2026, 11, 14)) do
+        texto = I18n.t('autonomia.planos_de_agente.parar.ate_espera.texto', nome: 'Duda')
+        expect(janela('parar')['itens'].first['texto']).to eq(texto)
+        expect(parar!.dig('parada', 'atende_ate')).to eq('2026-11-14')
+      end
+    end
+
+    it 'desfez a parada com a senha recusada e parou de novo: o mês já pago continua até o fim' do
+      travel_to(em(2026, 11, 5)) { aceitar! }
+      travel_to(em(2026, 11, 15)) { expect(parar!.dig('parada', 'atende_ate')).to eq('2026-12-09') }
+      recusar(em(2026, 11, 20))
+      travel_to(em(2026, 11, 22)) { aceitar! }
+
+      travel_to(em(2026, 11, 25)) do
+        expect(janela('parar')['itens'].first['texto']).to eq(I18n.t('autonomia.planos_de_agente.parar.ate_pago.texto'))
+        expect(parar!.dig('parada', 'atende_ate')).to eq('2026-12-09')
+      end
     end
 
     describe 'a Cobrança do mês' do
@@ -242,7 +293,10 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
     relativo = ->(arquivo) { Pathname(arquivo).relative_path_from(Rails.root).to_s }
 
     chave_escrita = arquivos.select { |arquivo| File.read(arquivo).include?(described_class::KEY) }.map(&relativo)
-    acompanham = arquivos.select { |arquivo| File.read(arquivo).include?('SenhaRecusada.acompanhar!') }.map(&relativo)
+    acompanham = arquivos.select do |arquivo|
+      conteudo = File.read(arquivo)
+      conteudo.include?('SenhaRecusada.acompanhar!') || conteudo.include?('SenhaRecusada.registrar_antiga!')
+    end.map(&relativo)
 
     expect(chave_escrita).to eq(['app/services/autonomia/insurance/senha_recusada.rb'])
     expect(acompanham).to eq(['app/services/autonomia/insurance/connections/sync.rb'])

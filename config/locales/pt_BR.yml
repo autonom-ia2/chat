@@ -997,7 +997,7 @@ pt_BR:
         situacao: 'Situação'
       desde: 'cobra desde %{dia}'
       comeca_em: 'começa a cobrar em %{dia}'
-      comeca_na_volta: 'começa a cobrar quando a senha do Aggilizador voltar'
+      comeca_na_volta: 'começa a cobrar quando o agente voltar a cotar'
       no_dia: 'no dia %{dia}'
       nada: 'Nada'
       por_mes: '%{preco} por mês'
@@ -1009,7 +1009,7 @@ pt_BR:
         pagando: 'Pagando'
         parada: 'Cobrança parada'
         gratis_com_aceite: 'Nos dias grátis com aceite'
-        aguardando_conexao: 'Aguardando o agente voltar a cotar'
+        aguardando_conexao: 'Esperando o agente voltar a cotar'
         bloqueada: 'Cotação bloqueada'
       atende_ate: 'Atende até %{dia}, depois pausa'
       atendeu_ate: 'Atendeu até %{dia} e pausou'
@@ -1138,6 +1138,7 @@ pt_BR:
         pausa_parada: 'O agente pausa agora: a cobrança foi parada e ele atendeu até %{dia}. Volta quando o administrador da conta aceitar de novo.'
         parada: 'A cobrança continua parada: o agente atende até %{dia} e depois pausa. Volta só se o administrador da conta aceitar de novo.'
         pagando: 'A conta volta a pagar %{preco} por mês, pelo aceite que já tinha.'
+        espera_conexao: 'A conta não paga nada até o agente voltar a cotar: a senha do Aggilizador está recusada. Desse dia em diante, paga pelo aceite que já tinha.'
         gratis_com_aceite: 'A conta volta aos dias grátis e já aceitou a cobrança: começa a pagar em %{dia}.'
         gratis:
           one: 'A conta volta aos dias grátis: falta 1 dia (até %{dia}). Depois disso, só continua se o administrador da conta aceitar.'
@@ -2641,10 +2642,16 @@ pt_BR:
             texto: 'Nada muda até %{atende_ate}. Próxima cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
           sem_conexao:
             titulo: 'Você só paga quando %{nome} voltar a cotar'
-            texto: 'A senha do Aggilizador foi recusada. A cobrança começa no dia em que a conexão voltar, nunca antes de %{cobra}, com mês cheio a partir dele: %{preco}. Para consertar, atualize a senha na aba Conexão.'
+            texto: 'O Aggilizador não aceita mais a senha da corretora, e %{nome} está sem cotar. Nada é cobrado até %{nome} voltar a cotar, e nunca antes de %{cobra}. Desse dia em diante, %{preco} por mês. Para isso, digite a senha nova na aba Conexão.'
+          sem_conexao_pausa:
+            titulo: 'Você só paga quando %{nome} voltar a cotar'
+            texto: '%{nome} volta a atender na hora, mas só cota quando o Aggilizador aceitar a senha nova. Nada é cobrado até %{nome} voltar a cotar. Desse dia em diante, %{preco} por mês. Para isso, digite a senha nova na aba Conexão.'
         parar:
           titulo: 'Parar quando quiser'
           texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
+        parar_espera:
+          titulo: 'Parar quando quiser'
+          texto: 'Na própria tela, em "Parar a cobrança". Se parar antes de %{nome} voltar a cotar, nada é cobrado.'
       parar:
         titulo: 'Parar a cobrança de %{nome}?'
         titulo_gratis: 'Parar %{nome} no fim dos dias grátis?'
@@ -2657,6 +2664,9 @@ pt_BR:
         ate_pago:
           titulo: '%{nome} atende até %{atende_ate}'
           texto: 'É o fim do mês que você já pagou. Não tem multa.'
+        ate_espera:
+          titulo: '%{nome} atende até %{atende_ate}'
+          texto: 'Nada é cobrado: %{nome} ainda não voltou a cotar. Se o Aggilizador aceitar a senha nova depois, a cobrança não começa. Não tem multa.'
         depois:
           titulo: 'Depois, entra em pausa'
           texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Dá para voltar atrás, confirmando a cobrança de novo.'

@@ -319,20 +319,22 @@ describe('planoDoContratado (#3270)', () => {
     expect(faixa.acao).toBe('parar');
   });
 
-  // #3807: o OK com a senha do Aggilizador recusada. A cobrança espera a conexão voltar: sem data, com o passo.
-  const esperando = () =>
+  // #3807: o OK com a senha do Aggilizador recusada. Nada é cobrado até o agente voltar a cotar: sem data.
+  const esperando = (extra = {}) =>
     plano({
       situacao: 'pagando',
       dias_restantes: null,
+      ultimo_dia_gratis: '2026-12-09',
       aceite: {
         por: 'Ana',
         em: '2026-12-11T10:00:00Z',
         cobra_desde: null,
         espera_conexao: true,
       },
+      ...extra,
     });
 
-  it('#3807: OK with the Aggilizador password rejected: the charge waits for the connection, with the step to fix it', () => {
+  it('#3807: OK with the Aggilizador password rejected: a quiet line, nothing charged until it quotes again, with the stop', () => {
     const faixa = faixaDoPlano(t, esperando(), 'pt_BR', {
       nome: 'Duda',
       admin: true,
@@ -340,35 +342,55 @@ describe('planoDoContratado (#3270)', () => {
     });
 
     expect(faixa.situacao).toBe('espera');
-    expect(faixa.discreta).toBe(false);
-    expect(faixa.cor).toBe('amber');
-    expect(faixa.titulo).toBe('Duda só começa a cobrar quando voltar a cotar');
-    expect(faixa.texto).toBe(
-      'A senha do Aggilizador foi recusada, e Duda não consegue cotar. Você só paga a partir do dia em que a conexão voltar, com mês cheio a partir dele. Atualize a senha na aba Conexão.'
+    expect(faixa.discreta).toBe(true);
+    expect(semNbsp(faixa.texto)).toBe(
+      'Duda: nada é cobrado até voltar a cotar. Depois, R$ 197,00 por mês na fatura da Hub2You.'
     );
-    expect(faixa.acao).toBe('conexao');
-    expect(faixa.rotuloAcao).toBe('Atualizar a senha');
+    expect(faixa.acao).toBe('parar');
+    expect(faixa.rotuloAcao).toBe('Parar a cobrança');
   });
 
-  it('#3807: who does not manage the account also gets the way to the password, and no message to copy', () => {
-    const faixa = faixaDoPlano(t, esperando(), 'pt_BR', {
-      nome: 'Duda',
-      naCotacao: true,
-    });
+  it('#3807: who does not manage the account reads the same line, with no button', () => {
+    const faixa = faixaDoPlano(t, esperando(), 'pt_BR', { nome: 'Duda' });
 
-    expect(faixa.acao).toBe('conexao');
+    expect(faixa.discreta).toBe(true);
+    expect(faixa.acao).toBeNull();
     expect(faixa.recado).toBe('');
   });
 
-  it('#3807: back to quoting, the server sends the day: the quiet paying line again', () => {
+  it('#3807: OK during the free days with the password rejected: free until the end, then only when it quotes again', () => {
     const faixa = faixaDoPlano(
       t,
-      plano({
-        situacao: 'pagando',
-        dias_restantes: null,
+      esperando({ situacao: 'gratis', dias_restantes: 3 }),
+      'pt_BR',
+      { nome: 'Duda', admin: true, naCotacao: true }
+    );
+
+    expect(faixa.situacao).toBe('aceito');
+    expect(semNbsp(faixa.texto)).toBe(
+      'Grátis até 09/12. Depois, você só paga quando Duda voltar a cotar: R$ 197,00 por mês na fatura da Hub2You.'
+    );
+  });
+
+  it('#3807: right after the OK in the pause, says it is back, and that it only quotes with the new password', () => {
+    const faixa = faixaDoPlano(t, esperando(), 'pt_BR', {
+      nome: 'Duda',
+      admin: true,
+      voltou: true,
+    });
+
+    expect(faixa.situacao).toBe('voltou');
+    expect(semNbsp(faixa.texto)).toBe(
+      'Atende as próximas conversas, mas só cota quando o Aggilizador aceitar a senha nova da corretora. Nada é cobrado até lá. Depois, R$ 197,00 por mês.'
+    );
+  });
+
+  it('#3807: back to quoting, the server sends the day: the paying line again', () => {
+    const faixa = faixaDoPlano(
+      t,
+      esperando({
         aceite: {
           por: 'Ana',
-          em: '2026-12-11T10:00:00Z',
           cobra_desde: '2026-12-20',
           espera_conexao: false,
         },
@@ -562,26 +584,6 @@ describe('FaixaDoPlano (#3270)', () => {
     expect(faixa.text()).toContain('Bia está em pausa');
     await wrapper.get('[data-acao-plano="aceitar"]').trigger('click');
     expect(wrapper.emitted('acao')).toEqual([['aceitar']]);
-  });
-
-  it('#3807: waiting for the password, the button asks to go to the Connection tab', async () => {
-    const wrapper = mount(FaixaDoPlano, {
-      props: {
-        plano: plano({
-          situacao: 'pagando',
-          dias_restantes: null,
-          aceite: { por: 'Ana', cobra_desde: null, espera_conexao: true },
-        }),
-        nome: 'Duda',
-        admin: true,
-        naCotacao: true,
-      },
-    });
-
-    const faixa = wrapper.get('[data-faixa-plano="espera"]');
-    expect(faixa.attributes('role')).toBe('status');
-    await wrapper.get('[data-acao-plano="conexao"]').trigger('click');
-    expect(wrapper.emitted('acao')).toEqual([['conexao']]);
   });
 
   it('who does not manage the account gets no button, only the message to copy', () => {

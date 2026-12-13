@@ -10,7 +10,9 @@
 # novo, no desenho dos bloqueios da Cotação. Só a sincronização da conexão escreve (`acompanhar!`, spec de guarda):
 # - abre um período quando o portal recusa a senha da corretora (`failure.cause = credential_rejected`, a mesma que
 #   soma `recusas_seguidas`);
-# - fecha quando a conexão volta a `ready`: o portal aceitou o login e o agente cota de novo.
+# - fecha quando a conexão volta a `ready`: o portal aceitou o login e o agente cota de novo. Com a varredura a seguir,
+#   quem fecha é o fim dela (`scan!`): se ela falhar, o agente continua sem cotar e a espera continua.
+# A recusa de antes deste histórico é gravada no começo da sincronização (`registrar_antiga!`).
 # Outras quedas (portal fora, sessão perdida, causa nossa) não abrem período: a decisão fala só da senha recusada.
 module Autonomia::Insurance::SenhaRecusada
   KEY = 'autonomia_insurance_senha_recusada'.freeze
@@ -28,6 +30,16 @@ module Autonomia::Insurance::SenhaRecusada
     end
   end
 
+  # A conta que já estava com a senha recusada antes deste histórico existir: no começo da sincronização, com o estado
+  # de antes dela, o período ganha o começo da queda (`fora_desde`). Sem isso, a primeira recusa nova gravaria "agora",
+  # e a senha que volta direto não deixaria período nenhum: a cobrança valeria desde o dia do aceite.
+  def registrar_antiga!(connection)
+    return unless recusada?(connection) && gravados(connection.account).empty?
+
+    desde = Time.zone.parse(connection.fora_desde.to_s) || Time.current
+    gravar!(connection.account) { |periodos| periodos.empty? ? [{ 'de' => desde.iso8601, 'ate' => nil }] : periodos }
+  end
+
   # A conexão está fora porque o portal recusou a senha da corretora?
   def recusada?(connection)
     return false unless connection && ::Autonomia::Insurance::Connections::Sync::FORA.include?(connection.status)
@@ -38,19 +50,20 @@ module Autonomia::Insurance::SenhaRecusada
 
   # -> [[começo, fim], ...] (fim nil no que ainda dura). A conta que já estava com a senha recusada antes deste
   # histórico existir não tem período gravado: vale a conexão de agora, desde o começo da queda (`fora_desde`).
-  def periodos(account)
+  # `conexao:` a conexão da conta, quando quem chama já a tem (a Cobrança do mês carrega todas de uma vez).
+  def periodos(account, conexao: :buscar)
     periodos = gravados(account).filter_map do |periodo|
       comeco = Time.zone.parse(periodo['de'].to_s)
       [comeco, Time.zone.parse(periodo['ate'].to_s)] if comeco
     end
     return periodos if periodos.any? && periodos.last.last.nil?
 
-    periodos + Array(aberto_pela_conexao(account))
+    conexao = ::Autonomia::Insurance::Connection.find_by(account_id: account.id) if conexao == :buscar
+    periodos + Array(aberto_pela_conexao(conexao))
   end
 
   # -> [[desde, nil]] quando a conexão de agora está com a senha recusada, ou nil.
-  def aberto_pela_conexao(account)
-    conexao = ::Autonomia::Insurance::Connection.find_by(account_id: account.id)
+  def aberto_pela_conexao(conexao)
     [[Time.zone.parse(conexao.fora_desde.to_s) || Time.current, nil]] if recusada?(conexao)
   end
 
@@ -58,8 +71,8 @@ module Autonomia::Insurance::SenhaRecusada
   # ou nil enquanto a senha segue recusada ("aguardando o agente voltar a cotar"). Um período que começou no dia ou
   # antes e não terminou antes dele leva a cobrança ao dia em que a senha voltou; uma recusa depois que a cobrança
   # começou não muda nada. Os períodos estão em ordem, então a volta que cai noutro período anda de novo.
-  def cobra_desde(account, dia, fuso: ::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account))
-    periodos(account).each do |comeco, fim|
+  def cobra_desde(account, dia, fuso: ::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account), conexao: :buscar)
+    periodos(account, conexao: conexao).each do |comeco, fim|
       next if comeco.in_time_zone(fuso).to_date > dia
       return nil if fim.nil?
 
@@ -83,12 +96,13 @@ module Autonomia::Insurance::SenhaRecusada
     ultimo && ultimo['ate'].nil? ? periodos[0...-1] + [ultimo.merge('ate' => Time.current.iso8601)] : periodos
   end
 
-  # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta.
+  # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta. Só a coluna, sem validar
+  # a conta nem rodar callbacks: roda dentro da transação da sincronização, e uma conta antiga com outro dado fora do
+  # lugar não pode desfazer o status da conexão.
   def gravar!(account)
     account.with_lock do
       salvo = account.internal_attributes.to_h
-      account.internal_attributes = salvo.merge(KEY => yield(Array(salvo[KEY]).map(&:to_h)))
-      account.save!
+      account.update_columns(internal_attributes: salvo.merge(KEY => yield(Array(salvo[KEY]).map(&:to_h)))) # rubocop:disable Rails/SkipsModelValidations
     end
   end
 end

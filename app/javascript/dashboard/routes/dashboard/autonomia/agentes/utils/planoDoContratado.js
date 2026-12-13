@@ -109,14 +109,16 @@ export const nomesEmLista = (nomes, locale) =>
 // Qual faixa: o que a pessoa lê e o que pode fazer. `acao`: 'aceitar' (o "OK, quero continuar", ou o "Continuar com
 // {nome}" depois de parar), 'parar' ou null.
 // `voltou`: a pessoa acabou de tocar em OK na pausa, e a página mostra uma vez que o agente voltou a atender.
-// `espera` (#3807, só na Cotação): o OK foi dado e a senha do Aggilizador segue recusada. A cobrança começa no dia em
-// que a conexão voltar, sem data; o passo é consertar a senha na aba Conexão.
+// `espera` (#3807, só na Cotação): o OK foi dado, os dias grátis acabaram e o Aggilizador não aceita a senha da
+// corretora. Nada é cobrado até o agente voltar a cotar: uma linha discreta, como a de quem paga, com "Parar a
+// cobrança". O passo da senha é o do topo da página, que já mostra o problema da conexão.
 const tipoDaFaixa = (plano, voltou) => {
   if (plano.situacao === SITUACAO.PAUSADO) return 'pausado';
-  if (plano.aceite?.espera_conexao) return 'espera';
   if (voltou && plano.aceite) return 'voltou';
   if (plano.parada) return 'parou';
-  if (plano.situacao === SITUACAO.PAGANDO) return 'pagando';
+  if (plano.situacao === SITUACAO.PAGANDO) {
+    return plano.aceite?.espera_conexao ? 'espera' : 'pagando';
+  }
   if (plano.aceite) return 'aceito';
   if (plano.dias_restantes === 0) return 'ultimo_dia';
   // #3719: o plano acabou de sair do preço 0. A faixa diz por que a cobrança começou ("Bia agora tem preço").
@@ -132,7 +134,7 @@ const COR = {
   parou: 'amber',
   pausado: 'amber',
   pagando: 'slate',
-  espera: 'amber',
+  espera: 'slate',
 };
 
 const ICONE = {
@@ -144,7 +146,7 @@ const ICONE = {
   parou: 'i-lucide-circle-pause',
   pausado: 'i-lucide-circle-pause',
   pagando: ICONE_PRECO,
-  espera: 'i-lucide-key-round',
+  espera: ICONE_PRECO,
 };
 
 const ACAO = {
@@ -156,7 +158,7 @@ const ACAO = {
   parou: 'aceitar',
   pausado: 'aceitar',
   pagando: 'parar',
-  espera: 'conexao',
+  espera: 'parar',
 };
 
 const titulos = (t, tipo, valores, plano) =>
@@ -179,7 +181,7 @@ const titulos = (t, tipo, valores, plano) =>
       valores
     ),
     pagando: '',
-    espera: t(`${FAIXA}.ESPERA_TITULO`, valores),
+    espera: '',
   })[tipo];
 
 // Quem não administra não tem o botão: o texto diz quem toca, em vez de mandar tocar.
@@ -188,6 +190,10 @@ const textos = (t, situacao, valores, plano, admin) => {
   const tipo = situacao === 'saiu' ? 'gratis' : situacao;
   if (!admin && ACAO[tipo] === 'aceitar') {
     return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
+  }
+  // #3807: com o OK e a senha do Aggilizador recusada, não há data de cobrança para mostrar.
+  if (plano.aceite?.espera_conexao && ['aceito', 'voltou'].includes(tipo)) {
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_ESPERA`, valores);
   }
   if (tipo === 'parou') {
     const gratis = plano.situacao === SITUACAO.GRATIS;
@@ -269,7 +275,6 @@ export const faixaDoPlano = (
         ? t(`${FAIXA}.CONTINUAR`, valores)
         : t(`${FAIXA}.OK`, valores),
     parar: t(`${FAIXA}.PARAR`),
-    conexao: t(`${FAIXA}.ESPERA_CONSERTAR`),
   }[acao];
   // Na Cotação, a pausa é o cartão do topo: o título diz o motivo, e o preço vai embaixo do botão.
   const cartao = naCotacao && tipo === 'pausado';
@@ -290,9 +295,9 @@ export const faixaDoPlano = (
           )
         : textos(t, tipo, valores, plano, admin),
     ...(cartao && cartaoDaPausa(t, valores, plano, admin)),
-    acao: admin || acao === 'conexao' ? acao : null,
-    rotuloAcao: admin || acao === 'conexao' ? rotuloAcao : '',
-    discreta: tipo === 'pagando',
+    acao: admin ? acao : null,
+    rotuloAcao: admin ? rotuloAcao : '',
+    discreta: ['pagando', 'espera'].includes(tipo),
     pedido:
       !admin && acao === 'aceitar'
         ? t(

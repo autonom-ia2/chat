@@ -1236,10 +1236,16 @@ en:
             texto: 'Nothing changes until %{atende_ate}. Next charge: %{preco}, from %{cobra} to %{fim_mes}.'
           sem_conexao:
             titulo: 'You only pay when %{nome} quotes again'
-            texto: 'The Aggilizador password was rejected. Billing starts on the day the connection is back, never before %{cobra}, with a full month from that day: %{preco}. To fix it, update the password in the Connection tab.'
+            texto: "The Aggilizador no longer accepts the brokerage's password, and %{nome} is not quoting. Nothing is charged until %{nome} quotes again, and never before %{cobra}. From that day on, %{preco} per month. To get there, type the new password in the Connection tab."
+          sem_conexao_pausa:
+            titulo: 'You only pay when %{nome} quotes again'
+            texto: '%{nome} is back right away, but only quotes when the Aggilizador accepts the new password. Nothing is charged until %{nome} quotes again. From that day on, %{preco} per month. To get there, type the new password in the Connection tab.'
         parar:
           titulo: 'Stop whenever you want'
           texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
+        parar_espera:
+          titulo: 'Stop whenever you want'
+          texto: 'On this same page, in "Stop the charge". If you stop before %{nome} quotes again, nothing is charged.'
       parar:
         titulo: 'Stop the charge for %{nome}?'
         titulo_gratis: 'Stop %{nome} at the end of the free days?'
@@ -1252,6 +1258,9 @@ en:
         ate_pago:
           titulo: '%{nome} answers until %{atende_ate}'
           texto: "It's the end of the month you already paid. There is no fee."
+        ate_espera:
+          titulo: '%{nome} answers until %{atende_ate}'
+          texto: 'Nothing is charged: %{nome} has not quoted again yet. If the Aggilizador accepts the new password later, billing does not start. There is no fee.'
         depois:
           titulo: 'Then it pauses'
           texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? You can go back by confirming the charge again.'
@@ -2156,7 +2165,7 @@ en:
         situacao: 'Status'
       desde: 'billed since %{dia}'
       comeca_em: 'starts billing on %{dia}'
-      comeca_na_volta: 'starts billing when the Aggilizador password works again'
+      comeca_na_volta: 'starts billing when the agent quotes again'
       no_dia: 'on %{dia}'
       nada: 'Nothing'
       por_mes: '%{preco} per month'
@@ -2297,6 +2306,7 @@ en:
         pausa_parada: 'The agent pauses now: billing was stopped and it worked until %{dia}. It comes back when the account administrator accepts again.'
         parada: 'Billing stays stopped: the agent works until %{dia} and then pauses. It only comes back if the account administrator accepts again.'
         pagando: 'The account pays %{preco} per month again, under the acceptance it already had.'
+        espera_conexao: 'The account pays nothing until the agent quotes again: the Aggilizador password is rejected. From that day on, it pays under the acceptance it already had.'
         gratis_com_aceite: 'The account goes back to free days and has already accepted billing: it starts paying on %{dia}.'
         gratis:
           one: 'The account goes back to free days: 1 day left (until %{dia}). After that, it only continues if the account administrator accepts.'

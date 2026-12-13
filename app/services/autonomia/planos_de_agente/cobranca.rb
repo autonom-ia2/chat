@@ -146,11 +146,18 @@ class Autonomia::PlanosDeAgente::Cobranca
     return atual.ultimo_dia_gratis if atual.situacao == Gratis::GRATIS
 
     ancora = Gratis.cobra_desde_do(@account, @chave, atual.aceite)
-    return atual.hoje if ancora.nil?
+    # #3807: esperando o agente voltar a cotar, nada novo foi cobrado: atende até hoje. O mês já pago de um aceite que
+    # desfez a parada (o começo gravado é o próximo ciclo) continua até o fim.
+    return [atual.hoje, atual.aceite.cobra_desde - 1].max if ancora.nil?
     return ancora - 1 if ancora > atual.hoje
 
-    meses = ((atual.hoje.year * 12) + atual.hoje.month) - ((ancora.year * 12) + ancora.month)
-    meses -= 1 while (ancora >> meses) > atual.hoje
+    fim_do_ciclo(ancora, atual.hoje)
+  end
+
+  # O último dia do mês de cobrança, contado a partir de `ancora`, que contém `hoje`.
+  def fim_do_ciclo(ancora, hoje)
+    meses = ((hoje.year * 12) + hoje.month) - ((ancora.year * 12) + ancora.month)
+    meses -= 1 while (ancora >> meses) > hoje
     (ancora >> (meses + 1)) - 1
   end
 
@@ -186,8 +193,7 @@ class Autonomia::PlanosDeAgente::Cobranca
     valores = { nome: @agent.name, preco: preco_formatado, cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
                 fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
-                        'itens' => [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores),
-                                    item('aceitar.parar', **valores)],
+                        'itens' => itens_de_aceitar(quando, valores),
                         'botao' => t('aceitar.botao') },
            ->(agora) { t('aceitar.registro', **valores, **registro_de(agora)) }, atual)
   end
@@ -195,10 +201,16 @@ class Autonomia::PlanosDeAgente::Cobranca
   # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente
   # voltar a cotar, nunca antes do dia que ela valeria. O texto gravado no aceite é este.
   def chave_do_quando(atual)
-    return 'sem_conexao' if espera_conexao?(cobra_desde(atual))
+    return (atual.pausado? ? 'sem_conexao_pausa' : 'sem_conexao') if espera_conexao?(cobra_desde(atual))
     return 'dias_gratis' if atual.situacao == Gratis::GRATIS
 
     atual.pausado? ? 'pausa' : 'desfazer'
+  end
+
+  # Esperando o agente voltar a cotar, parar antes da volta não cobra nada: o item de parar não fala em mês pago.
+  def itens_de_aceitar(quando, valores)
+    parar = quando.start_with?('sem_conexao') ? 'aceitar.parar_espera' : 'aceitar.parar'
+    [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores), item(parar, **valores)]
   end
 
   def espera_conexao?(cobra)
@@ -209,11 +221,19 @@ class Autonomia::PlanosDeAgente::Cobranca
     return unless pode_parar?(atual)
 
     gratis = atual.situacao == Gratis::GRATIS
-    valores = { nome: @agent.name, atende_ate: data(atende_ate(atual)) }
+    ate = atende_ate(atual)
+    valores = { nome: @agent.name, atende_ate: data(ate) }
     janela('parar', { 'titulo' => t(gratis ? 'parar.titulo_gratis' : 'parar.titulo', **valores), 'subtitulo' => nil,
-                      'itens' => [item(gratis ? 'parar.ate_gratis' : 'parar.ate_pago', **valores), item('parar.depois', **valores)],
+                      'itens' => [item(chave_do_ate(atual, gratis, ate), **valores), item('parar.depois', **valores)],
                       'botao' => t(gratis ? 'parar.botao_gratis' : 'parar.botao', **valores) },
            ->(agora) { t('parar.registro', **registro_de(agora)) }, atual)
+  end
+
+  # #3807: parar enquanto espera o agente voltar a cotar não fala em mês pago: nada foi cobrado desde a espera.
+  def chave_do_ate(atual, gratis, ate)
+    return 'parar.ate_gratis' if gratis
+
+    ate <= atual.hoje && Gratis.cobra_desde_do(@account, @chave, atual.aceite).nil? ? 'parar.ate_espera' : 'parar.ate_pago'
   end
 
   # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir e a última linha do

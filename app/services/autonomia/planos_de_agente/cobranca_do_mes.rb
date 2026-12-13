@@ -188,7 +188,17 @@ class Autonomia::PlanosDeAgente::CobrancaDoMes
 
     @efetivos ||= {}
     @efetivos.fetch(aceite.id) do
-      @efetivos[aceite.id] = Autonomia::Insurance::SenhaRecusada.cobra_desde(aceite.account, aceite.cobra_desde)
+      @efetivos[aceite.id] = Autonomia::Insurance::SenhaRecusada.cobra_desde(
+        aceite.account, aceite.cobra_desde, conexao: conexoes_da_cotacao[aceite.account_id]
+      )
+    end
+  end
+
+  # As conexões do Aggilizador das contas da Cotação numa consulta só, não uma por aceite.
+  def conexoes_da_cotacao
+    @conexoes_da_cotacao ||= begin
+      contas = Autonomia::AceiteDeAgente.where(agente: Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO).select(:account_id)
+      Autonomia::Insurance::Connection.where(account_id: contas).index_by(&:account_id)
     end
   end
 

@@ -48,6 +48,8 @@ class Autonomia::Insurance::Connections::Sync
   # que se economiza é login, não sobrevivência de cotação. Ver `connections/session.rb`.)
   def call
     anterior = @connection.status
+    # #3807: a senha recusada de antes do histórico da cobrança vira período antes que esta sincronização a apague.
+    ::Autonomia::Insurance::SenhaRecusada.registrar_antiga!(@connection)
     sincronizar
   ensure
     registrar_mudanca(anterior)
@@ -151,7 +153,8 @@ class Autonomia::Insurance::Connections::Sync
         last_error: ok ? nil : sanitize(payload['reason'].presence || "status #{status}"),
         metadata: metadata_do_status(payload, status, ok)
       )
-      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
+      # Com a varredura a seguir, o `ready` ainda não é a volta a cotar: quem fecha a espera da cobrança é o `scan!`.
+      ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection) unless ok && @scan_capabilities
     end
   end
 
