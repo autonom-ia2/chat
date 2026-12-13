@@ -2225,7 +2225,7 @@
             "TITULO_ADMIN": "The account's AI key is missing",
             "TITULO_EQUIPE": "The AI key is missing, and only the account admin can add it",
             "TEXTO_ADMIN": "Without it, {nome} cannot talk on the phone. Until you add it, calls ring only for the team.",
-            "TEXTO_EQUIPE": "Ask the account admin to add the OpenAI key. Until then, calls ring only for the team, and {nome} keeps answering messages.",
+            "TEXTO_EQUIPE": "Ask the account admin to add the AI key. Until then, calls ring only for the team, and {nome} keeps answering messages.",
             "COLOCAR": "Add the key"
           },
           "CANAL": {
@@ -2464,9 +2464,9 @@
             "CORRETORA_TEXTO": "{nome} introduces themselves with it.",
             "CORRETORA_DEPOIS": "You write it after saving.",
             "CHAVE": "The account's AI key",
-            "CHAVE_ADMIN": "Without it, {nome} cannot talk on the phone.",
-            "CHAVE_DEPOIS": "You add it after saving.",
-            "CHAVE_EQUIPE": "Whoever manages the account adds it.",
+            "CHAVE_ADMIN": "It is what lets {nome} talk on the phone. You create it on the OpenAI website, following the step-by-step guide, and pay them directly for usage.",
+            "CHAVE_DEPOIS": "Tap Save and add the key, and the step-by-step guide opens right after.",
+            "CHAVE_EQUIPE": "It is what lets {nome} talk on the phone. Ask the account admin to add it.",
             "ESCREVER": "Write",
             "COLOCAR": "Add"
           },

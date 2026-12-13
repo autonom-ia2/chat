@@ -2225,7 +2225,7 @@
             "TITULO_ADMIN": "Falta a chave da IA da conta",
             "TITULO_EQUIPE": "Falta a chave da IA, que só quem administra a conta coloca",
             "TEXTO_ADMIN": "Sem ela, {nome} não fala ao telefone. Até você colocar, as ligações tocam só para a equipe.",
-            "TEXTO_EQUIPE": "Peça para quem administra a conta colocar a chave da OpenAI. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
+            "TEXTO_EQUIPE": "Peça a quem administra a conta para colocar a chave da IA. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
             "COLOCAR": "Colocar a chave"
           },
           "CANAL": {
@@ -2464,9 +2464,9 @@
             "CORRETORA_TEXTO": "É com ele que {nome} se apresenta.",
             "CORRETORA_DEPOIS": "Você escreve depois de salvar.",
             "CHAVE": "A chave da IA da conta",
-            "CHAVE_ADMIN": "Sem ela, {nome} não fala ao telefone.",
-            "CHAVE_DEPOIS": "Você coloca depois de salvar.",
-            "CHAVE_EQUIPE": "Quem administra a conta coloca.",
+            "CHAVE_ADMIN": "É ela que deixa {nome} falar ao telefone. Você cria no site da OpenAI, seguindo o passo a passo, e paga o uso direto a eles.",
+            "CHAVE_DEPOIS": "Toque em Salvar e colocar a chave, e o passo a passo abre em seguida.",
+            "CHAVE_EQUIPE": "É ela que deixa {nome} falar ao telefone. Peça a quem administra a conta para colocar.",
             "ESCREVER": "Escrever",
             "COLOCAR": "Colocar"
           },

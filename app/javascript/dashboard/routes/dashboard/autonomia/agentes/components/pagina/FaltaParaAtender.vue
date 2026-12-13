@@ -85,7 +85,7 @@ const NS = 'AGENTS.JORNADA.PAGINA.LIGACOES';
             <p class="m-0 font-medium">{{ t(`${NS}.FALTA.CHAVE`) }}</p>
             <p class="m-0 text-n-slate-11">
               <template v-if="chave === 'equipe'">
-                {{ t(`${NS}.FALTA.CHAVE_EQUIPE`) }}
+                {{ t(`${NS}.FALTA.CHAVE_EQUIPE`, { nome }) }}
               </template>
               <template v-else>
                 {{ t(`${NS}.FALTA.CHAVE_ADMIN`, { nome }) }}

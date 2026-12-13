@@ -513,6 +513,7 @@ const CONTADOR =
         :nome="nome"
         :corretora="corretoraNaLista"
         :chave="chaveDaLista"
+        :destaque="!pendente"
         @escrever="emit('corretora')"
         @colocar="colocarChave(nome)"
       />
