@@ -257,8 +257,19 @@ watch(
       const verde = pilula.dataset.tom !== 'ambar';
       const texto = pilula.textContent.trim();
       if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
-      pilula.closest('li')?.scrollIntoView?.({ block: 'center' });
       if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
+      // Rola só a lista, com a gaveta já desenhada (dois quadros): `scrollIntoView` no meio do deslize não rolava
+      // nada no celular e ainda podia mexer na página de trás.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const caixa = lista.value;
+          const item = pilula.closest('li');
+          if (!caixa || !item) return;
+          const c = caixa.getBoundingClientRect();
+          const r = item.getBoundingClientRect();
+          caixa.scrollTop += r.top - c.top - (c.height - r.height) / 2;
+        })
+      );
     });
   }
 );

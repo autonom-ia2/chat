@@ -479,50 +479,66 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
   });
 
   describe('abrir a gaveta com a pílula da Cotação (#3719 PR 4)', () => {
+    const rafOriginal = window.requestAnimationFrame;
+    const rectOriginal = Element.prototype.getBoundingClientRect;
+
+    beforeEach(() => {
+      window.requestAnimationFrame = cb => {
+        cb();
+        return 0;
+      };
+      // A lista mostra 400 px a partir do topo; o item da Cotação está 600 px abaixo do topo dela.
+      Element.prototype.getBoundingClientRect = function rect() {
+        if (this.tagName === 'NAV') return { top: 0, height: 400 };
+        if (this.tagName === 'LI') return { top: 600, height: 40 };
+        return { top: 0, height: 0 };
+      };
+    });
+
     afterEach(() => {
+      window.requestAnimationFrame = rafOriginal;
+      Element.prototype.getBoundingClientRect = rectOriginal;
       window.localStorage.clear();
       cotacao.conta = {};
     });
 
-    const abrirEFechar = async gaveta => {
+    // Abre a gaveta com a lista no topo e devolve onde ela parou.
+    const abrir = async ({ gaveta, wrapper }) => {
+      const nav = wrapper.find('nav').element;
+      nav.scrollTop = 0;
       gaveta.value = true;
       await nextTick();
       await nextTick();
+      const topo = nav.scrollTop;
       gaveta.value = false;
       await nextTick();
+      return topo;
     };
 
-    it('âmbar: o item fica à vista toda vez que a gaveta abre', async () => {
-      const rolar = vi.fn();
-      Element.prototype.scrollIntoView = rolar;
+    it('âmbar: o item fica no centro da lista toda vez que a gaveta abre', async () => {
       cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
-      const { gaveta } = montar({ itens: [COTACAO] });
-      await abrirEFechar(gaveta);
-      await abrirEFechar(gaveta);
-      expect(rolar).toHaveBeenCalledTimes(2);
-      expect(rolar).toHaveBeenCalledWith({ block: 'center' });
+      const menu = montar({ itens: [COTACAO] });
+      // 600 - 0 - (400 - 40) / 2
+      expect(await abrir(menu)).toBe(420);
+      expect(await abrir(menu)).toBe(420);
     });
 
     it('verde: uma vez por texto neste aparelho (a oferta não esconde os dias grátis)', async () => {
-      const rolar = vi.fn();
-      Element.prototype.scrollIntoView = rolar;
       // O `t` do teste devolve a chave: a oferta sem dias ("Novo") e os dias grátis têm textos diferentes.
       cotacao.conta = {
         autonomia_insurance_menu: { pilula: 'oferta', dias: 0 },
       };
       const oferta = montar({ itens: [COTACAO] });
-      await abrirEFechar(oferta.gaveta);
-      await abrirEFechar(oferta.gaveta);
-      expect(rolar).toHaveBeenCalledTimes(1);
+      expect(await abrir(oferta)).toBe(420);
+      expect(await abrir(oferta)).toBe(0);
       oferta.wrapper.unmount();
 
       cotacao.conta = {
         autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
       };
       const gratis = montar({ itens: [COTACAO] });
-      await abrirEFechar(gratis.gaveta);
-      await abrirEFechar(gratis.gaveta);
-      expect(rolar).toHaveBeenCalledTimes(2);
+      expect(await abrir(gratis)).toBe(420);
+      expect(await abrir(gratis)).toBe(0);
     });
   });
 
