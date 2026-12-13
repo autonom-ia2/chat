@@ -69,6 +69,37 @@ RSpec.describe 'WhatsApp Authorization API', type: :request do
           expect(response).to have_http_status(:success)
         end
 
+        it 'accepts the Embedded Signup v5 FINISH, with messaging_account_ids in place of waba_id (#3829)' do
+          whatsapp_channel = create(:channel_whatsapp, account: account, validate_provider_config: false, sync_templates: false)
+          inbox = create(:inbox, account: account, channel: whatsapp_channel)
+          embedded_signup_service = instance_double(Whatsapp::EmbeddedSignupService)
+
+          allow(Whatsapp::EmbeddedSignupService).to receive(:new).and_return(embedded_signup_service)
+          allow(embedded_signup_service).to receive(:perform).and_return(whatsapp_channel)
+          allow(whatsapp_channel).to receive(:inbox).and_return(inbox)
+
+          post "/api/v1/accounts/#{account.id}/whatsapp/authorization",
+               params: { code: 'test_code', messaging_account_ids: ['test_waba_id'], signup_event: 'FINISH', signup_version: '5' },
+               headers: administrator.create_new_auth_token,
+               as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(Whatsapp::EmbeddedSignupService).to have_received(:new)
+            .with(hash_including(params: hash_including(messaging_account_ids: ['test_waba_id'])))
+        end
+
+        it 'returns unprocessable entity when v5 lists several messaging accounts (#3829)' do
+          expect(Whatsapp::EmbeddedSignupService).not_to receive(:new)
+
+          post "/api/v1/accounts/#{account.id}/whatsapp/authorization",
+               params: { code: 'test_code', messaging_account_ids: %w[waba_a waba_b] },
+               headers: administrator.create_new_auth_token,
+               as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['error']).to include('waba_id')
+        end
+
         it 'returns unprocessable entity when waba_id is missing' do
           post "/api/v1/accounts/#{account.id}/whatsapp/authorization",
                params: {

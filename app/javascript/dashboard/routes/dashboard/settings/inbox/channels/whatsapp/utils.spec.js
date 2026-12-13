@@ -4,6 +4,7 @@ import {
   classifySignupEvent,
   initWhatsAppEmbeddedSignup,
   isValidBusinessData,
+  wabaIdFrom,
 } from './utils';
 
 // #3684: Embedded Signup v2/v3 were retired on 15/10/2026. The popup asks for v4 explicitly
@@ -102,5 +103,69 @@ describe('v4 session logging payloads', () => {
         },
       })
     ).toEqual({ type: SIGNUP_RESULT.ERROR, errorMessage: 'Número já usado' });
+  });
+});
+
+// #3829: v5 renames waba_id to messaging_account_ids (an array). Both are read, so moving
+// EMBEDDED_SIGNUP_VERSION to v5 changes nothing else. Payloads as in Meta's v5 page.
+describe('v5 session logging payloads', () => {
+  it('FINISH with messaging_account_ids is a valid completion', () => {
+    const data = {
+      type: 'WA_EMBEDDED_SIGNUP',
+      event: 'FINISH',
+      data: {
+        phone_number_id: '1',
+        is_on_biz_app: false,
+        messaging_account_ids: ['2'],
+        primary_waac_ids: [],
+        business_id: '3',
+      },
+    };
+
+    expect(classifySignupEvent(data)).toEqual({
+      type: SIGNUP_RESULT.FINISH,
+      isCoexistence: false,
+    });
+    expect(isValidBusinessData(data.data)).toBe(true);
+    expect(wabaIdFrom(data.data)).toBe('2');
+  });
+
+  it('coexistence FINISH without waba_id is still valid', () => {
+    const data = {
+      type: 'WA_EMBEDDED_SIGNUP',
+      event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+      data: { is_on_biz_app: true, messaging_account_ids: ['2'] },
+    };
+
+    expect(classifySignupEvent(data)).toEqual({
+      type: SIGNUP_RESULT.FINISH,
+      isCoexistence: true,
+    });
+    expect(wabaIdFrom(data.data)).toBe('2');
+  });
+});
+
+describe('wabaIdFrom', () => {
+  it('reads the v4 waba_id', () => {
+    expect(wabaIdFrom({ waba_id: '2' })).toBe('2');
+  });
+
+  it('prefers waba_id when both formats come', () => {
+    expect(wabaIdFrom({ waba_id: '2', messaging_account_ids: ['9'] })).toBe(
+      '2'
+    );
+  });
+
+  it.each([
+    ['no data', undefined],
+    ['neither field', { business_id: '3' }],
+    ['an empty list', { messaging_account_ids: [] }],
+    ['an empty ID', { messaging_account_ids: [''] }],
+    ['a list that is not an array', { messaging_account_ids: '2' }],
+    // Meta does not say when v5 lists several; picking one could connect the wrong account.
+    ['several messaging accounts', { messaging_account_ids: ['2', '9'] }],
+  ])('finds no WABA with %s', (_, businessData) => {
+    expect(wabaIdFrom(businessData)).toBe('');
+    expect(isValidBusinessData(businessData)).toBe(false);
   });
 });

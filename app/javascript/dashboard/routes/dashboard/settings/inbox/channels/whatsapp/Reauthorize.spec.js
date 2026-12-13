@@ -252,6 +252,38 @@ describe('WhatsApp Reauthorize', () => {
       });
     });
 
+    // #3829: Embedded Signup v5 names the WABA messaging_account_ids.
+    it('reauthorizes a v5 FINISH with its only messaging account as the WABA', async () => {
+      const wrapper = mountWith({});
+      await flushPromises();
+
+      await wrapper.vm.requestAuthorization();
+      emitMetaEvent({
+        event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+        data: { is_on_biz_app: true, messaging_account_ids: ['waba-9'] },
+      });
+      await flushPromises();
+
+      expect(whatsappChannel.reauthorizeWhatsApp).toHaveBeenCalledWith(
+        expect.objectContaining({ waba_id: 'waba-9', is_coexistence: true })
+      );
+    });
+
+    it('a FINISH with no WABA in either format gives the account warning, with the way to sign in again', async () => {
+      const wrapper = mountWith({});
+      await flushPromises();
+
+      await wrapper.vm.requestAuthorization();
+      emitMetaEvent({ event: 'FINISH', data: { business_id: 'biz-1' } });
+      await flushPromises();
+
+      expect(whatsappChannel.reauthorizeWhatsApp).not.toHaveBeenCalled();
+      expect(useAlert).toHaveBeenCalledWith(
+        'INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA'
+      );
+      expect(wrapper.emitted('falhou')).toEqual([['conta']]);
+    });
+
     it('shows Meta reason nested in data on an ERROR event', async () => {
       const wrapper = mountWith({});
       await flushPromises();

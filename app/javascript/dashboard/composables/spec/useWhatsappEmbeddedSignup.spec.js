@@ -249,6 +249,54 @@ describe('useWhatsappEmbeddedSignup', () => {
     });
   });
 
+  // #3829: Embedded Signup v5 sends messaging_account_ids in place of waba_id. The backend
+  // still gets waba_id, so nothing changes past the panel.
+  it('resolves a v5 FINISH, sending its only messaging account as waba_id', async () => {
+    initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
+
+    const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
+    const result = runEmbeddedSignup();
+
+    await flushPromises();
+    emit({
+      event: 'FINISH',
+      data: {
+        business_id: 'biz-1',
+        phone_number_id: 'phone-1',
+        is_on_biz_app: false,
+        messaging_account_ids: ['waba-1'],
+      },
+    });
+
+    await expect(result).resolves.toEqual({
+      code: 'auth-code',
+      business_id: 'biz-1',
+      waba_id: 'waba-1',
+      phone_number_id: 'phone-1',
+      is_coexistence: false,
+      signup_event: 'FINISH',
+      signup_version: '',
+    });
+  });
+
+  it('resolves a v5 coexistence completion as coexistence', async () => {
+    initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
+
+    const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
+    const result = runEmbeddedSignup();
+
+    await flushPromises();
+    emit({
+      event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+      data: { is_on_biz_app: true, messaging_account_ids: ['waba-1'] },
+    });
+
+    await expect(result).resolves.toMatchObject({
+      waba_id: 'waba-1',
+      is_coexistence: true,
+    });
+  });
+
   it('defaults phone_number_id to an empty string when absent', async () => {
     initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
 
@@ -535,6 +583,28 @@ describe('useWhatsappEmbeddedSignup', () => {
       'INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA'
     );
   });
+
+  it.each([
+    ['an empty messaging_account_ids', []],
+    ['several messaging accounts', ['waba-1', 'waba-2']],
+  ])(
+    'rejects a v5 FINISH with %s, like a FINISH without waba_id',
+    async (_, ids) => {
+      initWhatsAppEmbeddedSignup.mockReturnValue(createDeferred().promise);
+
+      const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
+      const result = runEmbeddedSignup();
+
+      emit({
+        event: 'FINISH',
+        data: { business_id: 'biz-1', messaging_account_ids: ids },
+      });
+
+      await expect(result).rejects.toThrow(
+        'INBOX_MGMT.ADD.WHATSAPP.EMBEDDED_SIGNUP.INVALID_BUSINESS_DATA'
+      );
+    }
+  );
 
   it('rejects when the SDK or login fails for a non-cancel reason', async () => {
     initWhatsAppEmbeddedSignup.mockRejectedValue(new Error('popup blocked'));

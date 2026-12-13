@@ -2,10 +2,21 @@ class Whatsapp::EmbeddedSignupService
   # Meta's longest event name (FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING) has 39 characters.
   TRACE_VALUE_LIMIT = 64
 
+  # #3829: the WABA ("messaging account") the signup shared. Embedded Signup v4 sends `waba_id`; v5 renames it to
+  # `messaging_account_ids`, an array. Meta does not say when v5 lists more than one, and picking one could connect
+  # the wrong account, so several IDs count as none and the signup fails as a missing waba_id. Same rule as the
+  # panel's wabaIdFrom.
+  def self.waba_id_from(params)
+    return params[:waba_id] if params[:waba_id].present?
+
+    account_ids = params[:messaging_account_ids]
+    account_ids.first.presence if account_ids.is_a?(Array) && account_ids.one?
+  end
+
   def initialize(account:, params:, inbox_id: nil)
     @account = account
     @code = params[:code]
-    @waba_id = params[:waba_id]
+    @waba_id = self.class.waba_id_from(params)
     @phone_number_id = params[:phone_number_id]
     @inbox_id = inbox_id
     @is_coexistence = ActiveModel::Type::Boolean.new.cast(params[:is_coexistence])

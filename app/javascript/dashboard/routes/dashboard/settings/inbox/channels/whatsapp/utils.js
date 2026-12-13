@@ -29,13 +29,27 @@ export const initializeFacebook = (appId, apiVersion) => {
   });
 };
 
-// Only waba_id is guaranteed: Meta's coexistence FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING
+// #3829: the WABA (Meta's "messaging account") the signup shared with us. v4 sends it as
+// `waba_id`; v5 renames it to `messaging_account_ids`, an array. Both are read so the switch
+// to v5 is only EMBEDDED_SIGNUP_VERSION. Meta does not say when v5 lists more than one, and
+// picking one could connect the wrong account, so several IDs count as none (the backend's
+// Whatsapp::EmbeddedSignupService.waba_id_from applies the same rule).
+export const wabaIdFrom = businessData => {
+  if (!businessData) return '';
+  const { waba_id: wabaId, messaging_account_ids: accountIds } = businessData;
+  if (wabaId) return wabaId;
+  if (Array.isArray(accountIds) && accountIds.length === 1) {
+    return accountIds[0] || '';
+  }
+  return '';
+};
+
+// Only the WABA ID is guaranteed: Meta's coexistence FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING
 // event documents data: { waba_id } alone — no business_id or phone_number_id.
 // FINISH_ONLY_WABA also arrives without a phone number, and `business_id` is absent
 // in some Coexistence payloads — requiring either of them rejected valid signups.
-export const isValidBusinessData = businessData => {
-  return Boolean(businessData && businessData.waba_id);
-};
+export const isValidBusinessData = businessData =>
+  Boolean(wabaIdFrom(businessData));
 
 const COEXISTENCE_FINISH_EVENT = 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
 
@@ -172,9 +186,9 @@ export const initWhatsAppEmbeddedSignup = configId => {
           featureType: 'whatsapp_business_app_onboarding',
           // #3684: the flow version is pinned here. Meta retired Embedded Signup v2/v3 on 15/10/2026
           // and ignores `sessionInfoVersion` since v4 (it was '3', now dropped). Left unset, the
-          // version is whatever Meta serves by default; v5 renames waba_id to
-          // messaging_account_ids in the FINISH payload, which isValidBusinessData and
-          // Whatsapp::EmbeddedSignupService do not read yet. Move to v5 with that change.
+          // version is whatever Meta serves by default. v5's FINISH (messaging_account_ids in
+          // place of waba_id) is already read by wabaIdFrom and Whatsapp::EmbeddedSignupService
+          // (#3829); moving to v5 waits on a real signup test with a Meta test account.
           version: EMBEDDED_SIGNUP_VERSION,
         },
       }

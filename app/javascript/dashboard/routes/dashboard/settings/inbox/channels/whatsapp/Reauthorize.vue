@@ -9,6 +9,7 @@ import {
   initWhatsAppEmbeddedSignup,
   createMessageHandler,
   isValidBusinessData,
+  wabaIdFrom,
   classifySignupEvent,
   coexistenceSignal,
   signupTrace,
@@ -125,7 +126,7 @@ const handleEmbeddedSignupEvents = async (data, authCode) => {
       await reauthorizeWhatsApp({
         code: authCode,
         business_id: businessData.business_id || '',
-        waba_id: businessData.waba_id,
+        waba_id: wabaIdFrom(businessData),
         phone_number_id: businessData.phone_number_id || '',
         is_coexistence: coexistenceSignal(result),
         ...signupTrace(data),
