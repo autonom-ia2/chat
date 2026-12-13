@@ -2,8 +2,20 @@
 // #3669 — "Pessoas da equipe neste canal": a aba "Agentes" (Usuários) virou uma lista com caixas de marcar, igual ao
 // passo Quem atende da jornada Conectar (#3651). Lista salva no botão do cartão (decisão 3A). Ninguém marcado: o botão
 // trava e diz por quê (tela 79). Não salvou: o aviso fica no cartão e as marcações continuam (tela 80).
-import { computed, ref, useId, watch } from 'vue';
+// #3766: sair da parte com a lista mudada e não salva pergunta antes (o mesmo aviso do "No seu site"); fechar a aba
+// também, pelo aviso do próprio navegador.
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  useId,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -129,8 +141,7 @@ const alternarTodas = () => {
   marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
 };
 
-const salvar = async () => {
-  if (salvando.value || ninguem.value) return;
+const enviar = async () => {
   salvando.value = true;
   naoSalvou.value = false;
   try {
@@ -138,38 +149,46 @@ const salvar = async () => {
     await InboxMembersAPI.update({ inboxId: props.inbox.id, agentList: lista });
     salvos.value = lista;
     salvou.value = true;
+    return true;
   } catch {
     naoSalvou.value = true;
+    return false;
   } finally {
     salvando.value = false;
   }
 };
+// Responde se salvou. Um salvamento já a caminho (o botão tocado antes de sair) é o mesmo: quem pede espera por ele.
+let salvamento = Promise.resolve(false);
+const salvar = () => {
+  if (salvando.value) return salvamento;
+  if (ninguem.value) return Promise.resolve(false);
+  salvamento = enviar();
+  return salvamento;
+};
 
+// Quem está numa lista, em poucas palavras ("Ana Souza e Bruno Lima"); vazio quando não há ninguém.
+const descrever = ids => {
+  const nomes = pessoas.value
+    .filter(pessoa => ids.includes(pessoa.id))
+    .map(pessoa => pessoa.nome);
+  if (!nomes.length) return '';
+  if (nomes.length === 1) return nomes[0];
+  if (nomes.length === 2)
+    return tp('RESUMO.DOIS', { a: nomes[0], b: nomes[1] });
+  if (nomes.length === pessoas.value.length)
+    return tp('RESUMO.TODAS', { n: nomes.length });
+  return tp('RESUMO.MAIS', {
+    nomes: nomes.slice(0, 2).join(', '),
+    n: nomes.length - 2,
+  });
+};
 // O resumo da linha fechada: quem está marcado, em poucas palavras.
 const resumo = computed(() => {
   if (carga.value === 'falhou') {
     return props.falhaNoTopo ? '' : tp('NAO_CARREGOU');
   }
   if (carga.value !== 'pronta') return tp('CARREGANDO');
-  const nomes = pessoas.value
-    .filter(pessoa => marcados.value.includes(pessoa.id))
-    .map(pessoa => pessoa.nome);
-  if (!nomes.length) {
-    return mudou.value
-      ? tp('RESUMO.NAO_SALVO', { quem: tp('RESUMO.NINGUEM') })
-      : tp('RESUMO.NINGUEM');
-  }
-  let quem = tp('RESUMO.MAIS', {
-    nomes: nomes.slice(0, 2).join(', '),
-    n: nomes.length - 2,
-  });
-  if (todas.value && nomes.length > 2) {
-    quem = tp('RESUMO.TODAS', { n: nomes.length });
-  } else if (nomes.length === 1) {
-    [quem] = nomes;
-  } else if (nomes.length === 2) {
-    quem = tp('RESUMO.DOIS', { a: nomes[0], b: nomes[1] });
-  }
+  const quem = descrever(marcados.value) || tp('RESUMO.NINGUEM');
   // Marcado na tela e ainda não salvo: o resumo não pode parecer valendo.
   return mudou.value ? tp('RESUMO.NAO_SALVO', { quem }) : quem;
 });
@@ -186,6 +205,75 @@ const presa = computed(
     ninguem.value ||
     (carga.value === 'pronta' && mudou.value)
 );
+
+// Sair (outra parte, outra tela, voltar) com a lista mudada e não salva: o aviso pergunta, para nada se perder calado.
+// Fechar o aviso (Esc, tocar fora, "Continuar aqui") é ficar.
+const pendente = computed(() => props.podeMudar && mudou.value);
+const avisoDeSair = ref(null);
+const salvandoAoSair = ref(false);
+let decidir = null;
+const perguntarAntesDeSair = () => {
+  if (!pendente.value) return true;
+  // Um aviso que ficou pendurado (o voltar do navegador com ele aberto) não segura nem autoriza este: ele fica.
+  decidir?.(false);
+  avisoDeSair.value?.open();
+  return new Promise(resolve => {
+    decidir = resolve;
+  });
+};
+onBeforeRouteLeave(perguntarAntesDeSair);
+// Mesma parte do mesmo canal (só a consulta mudou) não pergunta; outra parte ou outro canal, sim.
+onBeforeRouteUpdate((para, de) =>
+  para.path === de.path ? true : perguntarAntesDeSair()
+);
+const responder = sair => {
+  const resolve = decidir;
+  decidir = null;
+  avisoDeSair.value?.close();
+  resolve?.(sair);
+};
+const aoFecharOAviso = () => {
+  if (decidir) responder(false);
+};
+const salvarESair = async () => {
+  // O salvamento responde só ao aviso que o pediu: fechado e aberto de novo, não decide pelo aviso novo.
+  const aviso = decidir;
+  salvandoAoSair.value = true;
+  const salvouTudo = (await salvar()) && !mudou.value;
+  salvandoAoSair.value = false;
+  if (decidir !== aviso) return;
+  responder(salvouTudo);
+  if (salvouTudo) return;
+  // Não salvou: fica na parte, e o aviso com o "Tentar de novo" vem para a vista.
+  await nextTick();
+  const erro = raiz.value?.$el?.querySelector('[data-nao-salvou]');
+  erro?.scrollIntoView({ block: 'center' });
+  erro?.querySelector('[data-tentar-de-novo]')?.focus();
+};
+// Ninguém marcado não salva: em vez de "Salvar e sair", o aviso leva de volta à lista para marcar alguém.
+const marcarAlguem = async () => {
+  responder(false);
+  await nextTick();
+  mostrar();
+};
+const tituloDoAviso = computed(() =>
+  ninguem.value ? tp('SAIR.TITULO_NINGUEM') : tp('SAIR.TITULO')
+);
+const apoioDoAviso = computed(() => {
+  const quem = descrever(salvos.value);
+  return quem ? tp('SAIR.APOIO', { quem }) : tp('SAIR.APOIO_VAZIO');
+});
+// Fechar a aba ou recarregar: só o aviso do próprio navegador é possível, e só com algo por salvar.
+const avisarAoFechar = evento => {
+  if (!pendente.value) return;
+  evento.preventDefault();
+  evento.returnValue = '';
+};
+onMounted(() => window.addEventListener('beforeunload', avisarAoFechar));
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', avisarAoFechar);
+  responder(false);
+});
 
 const rotaDeConvidar = { name: 'agent_list' };
 const podeConvidar = computed(
@@ -379,5 +467,48 @@ const SELO = {
         class="empty:hidden [&>aside]:mb-0"
       />
     </template>
+    <Dialog
+      v-if="podeMudar"
+      ref="avisoDeSair"
+      type="alert"
+      width="md"
+      mobile-margin
+      :title="tituloDoAviso"
+      :description="apoioDoAviso"
+      @close="aoFecharOAviso"
+    >
+      <template #footer>
+        <div
+          class="flex flex-col w-full gap-2 [&>*]:w-full [&>*]:justify-center"
+        >
+          <BotaoDaJornada
+            v-if="ninguem"
+            :rotulo="tp('SAIR.MARCAR')"
+            data-marcar-alguem
+            @click="marcarAlguem"
+          />
+          <BotaoDaJornada
+            v-else
+            :rotulo="tp('SAIR.SALVAR')"
+            :carregando="salvandoAoSair"
+            data-salvar-e-sair
+            @click="salvarESair"
+          />
+          <BotaoDaJornada
+            secundario
+            :rotulo="tp('SAIR.DESCARTAR')"
+            data-sair-sem-salvar
+            @click="responder(true)"
+          />
+          <BotaoDaJornada
+            v-if="!ninguem"
+            secundario
+            :rotulo="tp('SAIR.FICAR')"
+            data-continuar-aqui
+            @click="responder(false)"
+          />
+        </div>
+      </template>
+    </Dialog>
   </LinhaQueAbre>
 </template>
