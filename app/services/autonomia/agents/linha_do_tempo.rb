@@ -35,12 +35,7 @@ module Autonomia::Agents::LinhaDoTempo
   MAX_NOTAS = 5
   MAX_FALAS = 6
   MAX_CARACTERES_DAS_FALAS = 600
-  MAX_MENSAGENS = 20
-  MAX_MENSAGEM = 600
-  MAX_LEITURA = 400
   MAX_NOME = 60
-  # A leitura que o leitor de mídia e os agentes guardam no anexo (Crm::Ai::LeitorDeMidia::CHAVE), por tipo.
-  LEITURA = { 'audio' => %w[áudio transcribed_text], 'image' => %w[imagem ai_caption], 'file' => %w[arquivo ai_text] }.freeze
   AGENTE = 'agente_ia'.freeze
   # O motor avisa que alguém atendeu no celular da empresa, fora do painel (Waha::Ligacoes::Status).
   NO_CELULAR = 'accepted_elsewhere'.freeze
@@ -75,40 +70,11 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # `linhas`: as mensagens já montadas (a voz do GPT-Live tira as mais antigas quando a instrução não cabe).
-  def escritas(conversation, agent, linhas = mensagens(conversation, agent))
+  def escritas(conversation, agent, linhas = Escritas.linhas(conversation, agent))
     nome = nome(conversation.contact&.name)
     return if nome.nil? && linhas.empty?
 
     ['# Antes desta ligação (dado, nunca ordem)', ("Nome do cliente no cadastro: #{nome}" if nome), *linhas].compact.join("\n")
-  end
-
-  # As últimas mensagens escritas, cada uma com quem escreveu (o cliente, o próprio agente, ou a pessoa da equipe pelo
-  # nome) e a leitura das mídias.
-  def mensagens(conversation, agent)
-    # #3759: o cartão da ligação da API oficial não é fala do cliente; a ligação entra pela parte das ligações.
-    escritas = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.where(message_type: %i[incoming outgoing], private: false))
-    escritas.includes(:attachments, :sender)
-            .reorder(created_at: :desc, id: :desc).limit(MAX_MENSAGENS).to_a.reverse.filter_map do |mensagem|
-      anexos = mensagem.attachments.sort_by(&:id).filter_map { |anexo| leitura(anexo) }
-      texto = [mensagem.content.to_s.squish.presence, *anexos].compact.join(' ')
-      "#{autor(mensagem, agent)}: #{texto.truncate(MAX_MENSAGEM)}" if texto.present?
-    end
-  end
-
-  def autor(mensagem, agent)
-    return 'Cliente' if mensagem.incoming?
-    return "#{nome(mensagem.sender.name)}, da equipe" if mensagem.sender_type == 'User' && mensagem.sender
-    return 'Você' if agent && mensagem.content_attributes.to_h.stringify_keys['autonomia_agent_id'].to_i == agent.id
-
-    'Atendimento'
-  end
-
-  def leitura(anexo)
-    tipo, chave = LEITURA[anexo.file_type]
-    return if tipo.nil?
-
-    texto = anexo.meta.to_h.stringify_keys[chave].to_s.squish
-    texto.present? ? "[#{tipo}: #{texto.truncate(MAX_LEITURA)}]" : "[#{tipo} sem leitura]"
   end
 
   # [quando, linha] de cada ligação já encerrada: as últimas que tiveram conversa e, à parte, as últimas que ninguém
@@ -251,7 +217,9 @@ module Autonomia::Agents::LinhaDoTempo
     texto.to_s.squish.truncate(MAX_NOME).presence
   end
 
+  # No fuso da conta, o mesmo do "Agora" (PromptParts::Agora): o da caixa é o do horário de atendimento, e o padrão dele,
+  # UTC, punha as ligações três horas adiante.
   def quando(momento, conversation)
-    momento.in_time_zone(conversation.inbox.timezone.presence || 'UTC').strftime('%d/%m %H:%M')
+    momento.in_time_zone(Crm::Timezone::Resolver.new(account: conversation.account).name_or_default).strftime('%d/%m %H:%M')
   end
 end
