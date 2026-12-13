@@ -239,7 +239,12 @@ const salvarESair = async () => {
   // O salvamento responde só ao aviso que o pediu: fechado e aberto de novo, não decide pelo aviso novo.
   const aviso = decidir;
   salvandoAoSair.value = true;
-  const salvouTudo = (await salvar()) && !mudou.value;
+  // Um salvamento a caminho pode ser de uma lista anterior (a pessoa mexeu enquanto ele ia): salva o que está na tela.
+  let salvouTudo = await salvar();
+  // Só se a pessoa ainda espera neste aviso: depois de "Sair sem salvar" (ou de fechar), nada mais é gravado.
+  if (salvouTudo && mudou.value && decidir === aviso)
+    salvouTudo = await salvar();
+  salvouTudo = salvouTudo && !mudou.value;
   salvandoAoSair.value = false;
   if (decidir !== aviso) return;
   responder(salvouTudo);
@@ -259,9 +264,18 @@ const marcarAlguem = async () => {
 const tituloDoAviso = computed(() =>
   ninguem.value ? tp('SAIR.TITULO_NINGUEM') : tp('SAIR.TITULO')
 );
+// Com ninguém marcado, o aviso diz por que não há "Salvar e sair" (só se chega aqui com alguém salvo).
 const apoioDoAviso = computed(() => {
   const quem = descrever(salvos.value);
+  if (ninguem.value) return tp('SAIR.APOIO_NINGUEM', { quem });
   return quem ? tp('SAIR.APOIO', { quem }) : tp('SAIR.APOIO_VAZIO');
+});
+// Não salvou: o aviso diz o que continua valendo de verdade, além de que as marcações seguem na tela.
+const textoDoNaoSalvou = computed(() => {
+  const quem = descrever(salvos.value);
+  return quem
+    ? tp('NAO_SALVOU.TEXTO', { quem })
+    : tp('NAO_SALVOU.TEXTO_VAZIO');
 });
 // Fechar a aba ou recarregar: só o aviso do próprio navegador é possível, e só com algo por salvar.
 const avisarAoFechar = evento => {
@@ -340,6 +354,7 @@ const SELO = {
         v-if="naoSalvou"
         :caixa="inbox"
         :salvando="salvando"
+        :texto="textoDoNaoSalvou"
         @tentar="salvar"
       />
 

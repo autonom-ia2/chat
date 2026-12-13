@@ -1117,7 +1117,12 @@
             "SALVAR": "Salvar e sair",
             "MARCAR": "Marcar pessoas",
             "DESCARTAR": "Sair sem salvar",
-            "FICAR": "Continuar aqui"
+            "FICAR": "Continuar aqui",
+            "APOIO_NINGUEM": "Para salvar, marque pelo menos uma pessoa. Se sair, continua valendo: {quem}."
+          },
+          "NAO_SALVOU": {
+            "TEXTO": "Continua valendo o que estava salvo: {quem}. Suas marcações continuam aqui. Pode ser a internet.",
+            "TEXTO_VAZIO": "O canal continua sem ninguém marcado. Suas marcações continuam aqui. Pode ser a internet."
           }
         },
         "DIVISAO": {

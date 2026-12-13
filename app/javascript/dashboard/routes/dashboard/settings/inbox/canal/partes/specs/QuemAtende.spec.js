@@ -820,8 +820,31 @@ describe('Quem atende (canal conectado)', () => {
         const wrapper = await montarComAviso();
         await caixa(wrapper, CARLA.id).setValue(true);
         const saida = guardas.sair(OUTRA, PARTE);
-        wrapper.findComponent({ name: 'Dialog' }).vm.close();
+        // Esc no <dialog> dispara "cancel".
+        aviso().dispatchEvent(new Event('cancel', { cancelable: true }));
         await expect(saida).resolves.toBe(false);
+        expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+      });
+
+      it('mexeu enquanto salvava: Salvar e sair grava também o que está na tela', async () => {
+        let responder;
+        InboxMembersAPI.update.mockReturnValueOnce(
+          new Promise(ok => {
+            responder = ok;
+          })
+        );
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        await wrapper.find('[data-salvar-pessoas]').trigger('click');
+        await caixa(wrapper, BRUNO.id).setValue(false);
+        const saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-salvar-e-sair]');
+        responder({});
+        await expect(saida).resolves.toBe(true);
+        expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({
+          inboxId: 42,
+          agentList: [EU.id, CARLA.id],
+        });
       });
 
       it('não salvou ao sair: fica na parte, com o erro e o Tentar de novo em foco', async () => {
@@ -832,7 +855,10 @@ describe('Quem atende (canal conectado)', () => {
         await tocar('[data-salvar-e-sair]');
         await expect(saida).resolves.toBe(false);
         const erro = wrapper.find('[data-pessoas-do-canal] [data-nao-salvou]');
-        expect(erro.exists()).toBe(true);
+        // O que continua valendo de verdade, além de que as marcações seguem na tela.
+        expect(erro.text()).toContain(
+          'Continua valendo o que estava salvo: Ana Souza e Bruno Lima.'
+        );
         expect(document.activeElement).toBe(
           erro.find('[data-tentar-de-novo]').element
         );
@@ -856,6 +882,26 @@ describe('Quem atende (canal conectado)', () => {
         expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
       });
 
+      it('desistiu no meio (Sair sem salvar): o que mudou depois não é gravado', async () => {
+        let responder;
+        InboxMembersAPI.update.mockReturnValueOnce(
+          new Promise(ok => {
+            responder = ok;
+          })
+        );
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        await wrapper.find('[data-salvar-pessoas]').trigger('click');
+        await caixa(wrapper, BRUNO.id).setValue(false);
+        const saida = guardas.sair(OUTRA, PARTE);
+        aviso().querySelector('[data-salvar-e-sair]').click();
+        await tocar('[data-sair-sem-salvar]');
+        await expect(saida).resolves.toBe(true);
+        responder({});
+        await flushPromises();
+        expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+      });
+
       it('ninguém marcado: o aviso leva de volta à lista para marcar alguém', async () => {
         const wrapper = await montarComAviso();
         await wrapper.find('[data-todas] input').setValue(true);
@@ -864,6 +910,9 @@ describe('Quem atende (canal conectado)', () => {
         await flushPromises();
         expect(aviso().textContent).toContain(
           'Você desmarcou todo mundo e não salvou.'
+        );
+        expect(aviso().textContent).toContain(
+          'Para salvar, marque pelo menos uma pessoa. Se sair, continua valendo: Ana Souza e Bruno Lima.'
         );
         expect(aviso().querySelector('[data-salvar-e-sair]')).toBeNull();
         await tocar('[data-marcar-alguem]');
