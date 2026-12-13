@@ -73,10 +73,10 @@ const conversas = computed(() => ({
 </script>
 
 <template>
-  <!-- #3850: nas partes, o cartão do problema fica a gap-6 da faixa, como o menu da coluna da esquerda. -->
+  <!-- #3850: no computador, nas partes, o cartão do problema fica a gap-6 da faixa, como o menu da coluna da esquerda. -->
   <div
     class="flex flex-col"
-    :class="enxuto ? 'gap-6' : 'gap-4'"
+    :class="enxuto ? 'gap-4 lg:gap-6' : 'gap-4'"
     data-topo-do-canal
   >
     <template v-if="enxuto">

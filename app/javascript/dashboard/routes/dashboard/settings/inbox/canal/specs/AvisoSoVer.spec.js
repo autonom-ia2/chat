@@ -43,4 +43,15 @@ describe('AvisoSoVer (#3669)', () => {
     );
     expect(wrapper.text()).not.toContain('SO_VER.QUEM');
   });
+
+  // #3850: a frase de quem muda vem depois de um espaço ("…não mudar. Para mudar algo…").
+  it('separa a frase de quem muda do título com um espaço', () => {
+    const wrapper = mount(AvisoSoVer, {
+      props: { quemMuda: 'Ana Souza' },
+      global: { mocks: { $t: chave => chave } },
+    });
+    expect(wrapper.get('p').text()).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM'
+    );
+  });
 });

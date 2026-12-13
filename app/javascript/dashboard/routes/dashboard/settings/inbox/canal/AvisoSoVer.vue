@@ -29,13 +29,16 @@ defineProps({
         <strong class="font-semibold text-n-slate-12">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.TITULO') }}
         </strong>
+        <!-- O espaço depois do ponto: a quebra de linha entre </strong> e o texto some ao compilar (#3850). -->
         <template v-if="!semQuem">
           {{
-            quemMuda
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', {
-                  nomes: quemMuda,
-                })
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+            ` ${
+              quemMuda
+                ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', {
+                    nomes: quemMuda,
+                  })
+                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+            }`
           }}
         </template>
       </p>
