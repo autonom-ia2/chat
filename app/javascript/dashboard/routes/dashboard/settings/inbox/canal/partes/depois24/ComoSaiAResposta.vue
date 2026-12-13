@@ -1,6 +1,6 @@
 <script setup>
 // #3669 (telas 21 e 33) — por onde sai a resposta, nas três situações. A do meio é a desta parte: fica em destaque quando o
-// celular responde, e diz "só mensagem aprovada" quando ele está desligado.
+// celular responde, e diz que só saem as mensagens prontas que o WhatsApp cobra quando ele está desligado (#3831).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
