@@ -1,9 +1,10 @@
 <script setup>
 // #3669 — o menu das partes do canal: um cartão com o nome e uma linha do que a parte tem. A parte com problema leva um
-// ponto (vermelho: a pessoa resolve; âmbar: é nosso), e o ponto tem texto para leitor de tela. Cada item é um link de
-// verdade: abre em outra aba e volta com o "voltar" do navegador.
+// ponto (vermelho: a pessoa resolve; âmbar: aviso para ver). Cada item é um link de verdade: abre em outra aba e volta
+// com o "voltar" do navegador.
 // #3776: no computador ele fica preso na coluna da esquerda; no celular e no tablet ele abre pelo TrocarDeParte, o
-// mesmo cartão, em vez de uma fila de pílulas que ocupava a primeira tela.
+// mesmo cartão, em vez de uma fila de pílulas que ocupava a primeira tela. A parte com ponto troca a linha do que tem
+// pelo motivo, na cor do ponto: a bolinha nunca fica sem explicação.
 defineProps({
   // [{ chave, icone, descricao }]
   partes: { type: Array, required: true },
@@ -12,11 +13,21 @@ defineProps({
   pontos: { type: Object, default: () => ({}) },
   // (chave) => destino do router-link
   destino: { type: Function, required: true },
+  // Quem só vê e não resolve o problema (o cartão do topo já diz a quem pedir): o motivo vermelho diz o estado, sem
+  // cobrar dela uma ação que ela não tem.
+  soVer: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['trocar']);
 
-const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
+const COR_DO_PONTO = {
+  vermelho: 'bg-n-ruby-9',
+  ambar: 'bg-n-amber-10 ring-2 ring-n-amber-4',
+};
+const COR_DO_MOTIVO = { vermelho: 'text-n-ruby-11', ambar: 'text-n-amber-11' };
+const MOTIVO = { vermelho: 'MOTIVO_VERMELHO', ambar: 'MOTIVO_AMBAR' };
+const motivo = (cor, soVer) =>
+  cor === 'vermelho' && soVer ? 'MOTIVO_VERMELHO_SO_VER' : MOTIVO[cor];
 </script>
 
 <template>
@@ -49,7 +60,20 @@ const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
               {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${parte.chave}.NOME`) }}
             </span>
             <span
-              class="text-sm lg:text-xs"
+              v-if="pontos[parte.chave]"
+              class="text-sm font-medium"
+              :class="COR_DO_MOTIVO[pontos[parte.chave]]"
+              :data-motivo="pontos[parte.chave]"
+            >
+              {{
+                $t(
+                  `CANAIS_DE_ATENDIMENTO.CANAL.MENU.${motivo(pontos[parte.chave], soVer)}`
+                )
+              }}
+            </span>
+            <span
+              v-else
+              class="text-sm text-balance"
               :class="
                 parte.chave === atual ? 'text-n-blue-11' : 'text-n-slate-11'
               "
@@ -66,15 +90,8 @@ const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
             class="mt-2 rounded-full shrink-0 size-2"
             :class="COR_DO_PONTO[pontos[parte.chave]]"
             :data-ponto="pontos[parte.chave]"
-          >
-            <span class="sr-only">
-              {{
-                $t(
-                  `CANAIS_DE_ATENDIMENTO.CANAL.MENU.PONTO_${pontos[parte.chave] === 'ambar' ? 'AMBAR' : 'VERMELHO'}`
-                )
-              }}
-            </span>
-          </span>
+            aria-hidden="true"
+          />
         </router-link>
       </li>
     </ul>

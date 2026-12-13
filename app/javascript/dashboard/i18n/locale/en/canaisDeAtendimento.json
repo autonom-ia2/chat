@@ -1005,11 +1005,12 @@
     "CANAL": {
       "MENU": {
         "ROTULO": "Channel sections",
-        "PONTO_VERMELHO": "needs you",
-        "PONTO_AMBAR": "our team is fixing it",
-        "TROCAR": "Change",
+        "TROCAR": "Menu",
         "OUTRA_VERMELHO": "another section needs you",
-        "OUTRA_AMBAR": "our team is fixing another section"
+        "OUTRA_AMBAR": "another section has a notice to check",
+        "MOTIVO_VERMELHO": "Needs you",
+        "MOTIVO_VERMELHO_SO_VER": "Has a problem",
+        "MOTIVO_AMBAR": "Has a notice to check"
       },
       "QUEM_ATENDE": {
         "SALVANDO": "Saving…",

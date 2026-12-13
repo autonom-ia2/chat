@@ -64,10 +64,22 @@ const TOM_DO_ICONE = {
   azul: 'bg-n-blue-3 text-n-blue-11',
   vermelho: 'bg-n-ruby-3 text-n-ruby-11',
 };
-const tomDoIcone = computed(() => {
-  if (props.aviso) return TOM_DO_ICONE[props.aviso.tom];
-  return TOM_DO_ICONE[emConserto.value || atencao.value ? 'ambar' : 'vermelho'];
+// #3776: fora do topo escuro, a borda do cartão leva o tom (como a borda do canal com problema na lista).
+const TOM_DA_BORDA = {
+  ambar: 'ring-n-amber-7',
+  azul: 'ring-n-blue-7',
+  vermelho: 'ring-n-ruby-7',
+};
+const tom = computed(() => {
+  if (props.aviso) return props.aviso.tom;
+  return emConserto.value || atencao.value ? 'ambar' : 'vermelho';
 });
+const tomDoIcone = computed(() => TOM_DO_ICONE[tom.value]);
+const moldura = computed(() =>
+  props.solto
+    ? ['ring-1 ring-inset', TOM_DA_BORDA[tom.value]]
+    : 'dark:bg-n-solid-3'
+);
 const icone = computed(() => {
   if (props.aviso) return props.aviso.icone;
   if (emConserto.value) return 'i-lucide-wrench';
@@ -113,12 +125,12 @@ const semPermissao = computed(() =>
   <div
     role="status"
     class="flex items-start gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 text-n-slate-12 md:p-6"
-    :class="solto ? 'ring-1 ring-inset ring-n-weak dark:ring-n-slate-6' : ''"
+    :class="moldura"
     data-problema
     :data-aviso="aviso ? estado : undefined"
   >
     <span
-      class="hidden shrink-0 rounded-xl size-10 place-items-center sm:grid"
+      class="grid shrink-0 rounded-xl size-9 place-items-center sm:size-10"
       :class="tomDoIcone"
       aria-hidden="true"
     >

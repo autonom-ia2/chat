@@ -85,6 +85,7 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { pedeQuemResolve } from './canais/useConsertoDoCanal';
 import {
   CANAL_SO_PODE_VER,
   CANAL_QUEM_MUDA,
@@ -552,6 +553,16 @@ export default {
         this.$route.hash === BLOCO_DA_CONFIGURACAO ||
         this.$route.params.tab === 'configuration'
       );
+    },
+    // #3776: o cartão do topo já diz a quem pedir; o aviso de quem só vê fica com a frase e o "Escrever para".
+    topoDizQuemResolve() {
+      if (!this.soPodeVer) return false;
+      if (this.avisoNoTopo) return Boolean(this.avisoNoTopo.semPermissao);
+      return pedeQuemResolve({
+        estado: this.estadoNoTopo,
+        podeConectar: this.podeConectar,
+        podeEntrar: this.podeEntrarNoCanal,
+      });
     },
     soPodeVer() {
       return this.canalConectadoNovo && !this.podeConectar;
@@ -1771,7 +1782,10 @@ export default {
         />
       </woot-tabs>
     </SettingIntroBanner>
-    <section class="w-full overflow-auto py-8">
+    <section
+      class="w-full overflow-auto"
+      :class="canalConectadoNovo ? 'py-4 md:py-8' : 'py-8'"
+    >
       <!-- #3669: no desenho novo, o topo do canal e o menu das partes; as abas de antes aparecem dentro da parte delas.
            #3776: a moldura (CascaDoCanal) põe o menu preso na coluna da esquerda no computador e num controle só no
            celular; nas partes, o topo é a faixa enxuta. -->
@@ -1784,6 +1798,7 @@ export default {
                 atual: parteAtual,
                 pontos: pontosDasPartes,
                 destino: destinoDaParte,
+                soVer: topoDizQuemResolve,
               }
             : { class: 'max-w-7xl mx-auto w-full' }
         "
@@ -1868,7 +1883,11 @@ export default {
             "
             #aviso
           >
-            <AvisoSoVer :quem-muda="quemMuda" :pedido="pedidoAoAdmin" />
+            <AvisoSoVer
+              :quem-muda="quemMuda"
+              :pedido="pedidoAoAdmin"
+              :sem-quem="topoDizQuemResolve"
+            />
           </template>
           <!-- #3669: toda parte abre com o nome dela e uma linha do que tem, como a Visão geral. -->
           <header
@@ -1896,6 +1915,7 @@ export default {
               class="lg:mt-4"
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
+              :sem-quem="topoDizQuemResolve"
             />
           </header>
           <DepoisDe24Horas

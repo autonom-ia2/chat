@@ -79,7 +79,14 @@ describe('TopoDoCanal enxuto', () => {
     expect(topo.find('[data-topo-enxuto]').exists()).toBe(true);
     expect(topo.find('[data-problema]').exists()).toBe(true);
     await topo.get('[data-resolver]').trigger('click');
-    expect(topo.emitted('resolver')).toHaveLength(1);
+    expect(topo.emitted('resolver')).toEqual([
+      [
+        {
+          name: 'settings_inbox_show',
+          params: { inboxId: 7, tab: 'connection' },
+        },
+      ],
+    ]);
   });
 
   it('tells who only views whom to ask, also in the slim top', async () => {
@@ -174,16 +181,58 @@ describe('TrocarDeParte', () => {
   });
 
   it('marks the closed button when another part needs the person', async () => {
-    const comProblema = await montarTroca({
-      pontos: { 'visao-geral': 'vermelho' },
+    const comAviso = await montarTroca({
+      pontos: { 'depois-de-24-horas': 'ambar' },
     });
-    expect(comProblema.get('[data-ponto-de-outra]').text()).toBe(
-      'CANAIS_DE_ATENDIMENTO.CANAL.MENU.OUTRA_VERMELHO'
+    expect(comAviso.get('[data-ponto-de-outra]').text()).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.MENU.OUTRA_AMBAR'
     );
 
-    const soAqui = await montarTroca({ pontos: { horario: 'ambar' } });
-    expect(soAqui.find('[data-ponto-de-outra]').exists()).toBe(false);
-    comProblema.unmount();
-    soAqui.unmount();
+    // A parte aberta e a Visão geral não marcam o botão: o problema do canal já está no cartão do topo, logo acima.
+    const jaNoTopo = await montarTroca({
+      pontos: { horario: 'ambar', 'visao-geral': 'vermelho' },
+    });
+    expect(jaNoTopo.find('[data-ponto-de-outra]').exists()).toBe(false);
+    comAviso.unmount();
+    jaNoTopo.unmount();
+  });
+
+  it('opens a list that exists, and gives the reason of a dot in words', async () => {
+    const troca = await montarTroca({
+      pontos: { 'visao-geral': 'vermelho' },
+    });
+    const botao = troca.get('[data-abrir-partes]');
+    const lista = document.getElementById(botao.attributes('aria-controls'));
+
+    expect(lista).not.toBeNull();
+    expect(lista.matches('[data-menu-das-partes]')).toBe(true);
+    expect(troca.get('[data-motivo="vermelho"]').text()).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.MENU.MOTIVO_VERMELHO'
+    );
+    troca.unmount();
+  });
+
+  it('tells who only views the state, not that the problem needs them', async () => {
+    const troca = await montarTroca({
+      pontos: { 'visao-geral': 'vermelho' },
+      soVer: true,
+    });
+    expect(troca.get('[data-motivo="vermelho"]').text()).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.MENU.MOTIVO_VERMELHO_SO_VER'
+    );
+    troca.unmount();
+  });
+
+  it('gives the focus back to the button when the open part is chosen again', async () => {
+    const troca = await montarTroca();
+    const botao = troca.get('[data-abrir-partes]');
+    await botao.trigger('click');
+
+    const atual = troca.get('[data-parte="horario"]');
+    atual.element.focus();
+    await atual.trigger('click');
+    expect(botao.attributes('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(botao.element);
+    troca.unmount();
   });
 });

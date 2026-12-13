@@ -1,15 +1,17 @@
 <script setup>
 // #3776 — no celular e no tablet, as partes do canal num controle só: o botão diz em que parte a pessoa está, o que ela
-// tem, e "Trocar"; o toque abre o mesmo cartão do computador (nome e uma linha de cada parte) logo abaixo, sem cobrir a tela. Escolher
+// tem (do tablet para cima), e "Menu"; o toque abre o mesmo cartão do computador (nome e uma linha de cada parte) logo abaixo, sem cobrir a tela. Escolher
 // uma parte, ou apertar Esc, fecha. Se outra parte tem problema, o ponto aparece já no botão fechado.
 import { computed, ref, useId, watch } from 'vue';
 import MenuDasPartes from './MenuDasPartes.vue';
+import { VISAO_GERAL } from './partesDoCanal';
 
 const props = defineProps({
   partes: { type: Array, required: true },
   atual: { type: String, required: true },
   pontos: { type: Object, default: () => ({}) },
   destino: { type: Function, required: true },
+  soVer: { type: Boolean, default: false },
 });
 
 const aberto = ref(false);
@@ -21,13 +23,17 @@ const parteAtual = computed(
 );
 // O ponto de outra parte: vermelho (a pessoa resolve) vem antes do âmbar (é nosso).
 const pontoDeOutra = computed(() => {
+  // O ponto da Visão geral só existe quando o topo já mostra o cartão do problema, logo acima: não se repete aqui.
   const outros = Object.entries(props.pontos)
-    .filter(([chave]) => chave !== props.atual)
+    .filter(([chave]) => chave !== props.atual && chave !== VISAO_GERAL)
     .map(([, cor]) => cor);
   if (outros.includes('vermelho')) return 'vermelho';
   return outros.includes('ambar') ? 'ambar' : '';
 });
-const COR_DO_PONTO = { vermelho: 'bg-n-ruby-9', ambar: 'bg-n-amber-9' };
+const COR_DO_PONTO = {
+  vermelho: 'bg-n-ruby-9',
+  ambar: 'bg-n-amber-10 ring-2 ring-n-amber-4',
+};
 
 const fechar = ({ voltarFoco = false } = {}) => {
   aberto.value = false;
@@ -47,7 +53,7 @@ watch(
       :aria-expanded="aberto"
       :aria-controls="idDaLista"
       data-abrir-partes
-      class="flex items-center w-full gap-3 px-4 py-2.5 transition shadow-sm text-start min-h-14 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      class="flex items-center w-full gap-3 px-4 py-2.5 transition text-start min-h-12 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
       @click="aberto = !aberto"
     >
       <span
@@ -66,8 +72,9 @@ watch(
         >
           {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${atual}.NOME`) }}
         </span>
-        <!-- A linha do que a parte tem mora aqui no celular (o cabeçalho da parte só a mostra no computador). -->
-        <span class="text-sm text-n-slate-11 line-clamp-2">
+        <!-- A linha do que a parte tem: no tablet ela cabe inteira; no celular o nome basta e o cartão da parte vem logo
+             abaixo (cortada no meio da palavra, parecia quebrada). -->
+        <span class="hidden text-sm truncate text-n-slate-11 sm:block">
           {{
             $t(
               `CANAIS_DE_ATENDIMENTO.CANAL.PARTES.${atual}.${parteAtual.descricao || 'DESCRICAO'}`
@@ -108,7 +115,8 @@ watch(
       :atual="atual"
       :pontos="pontos"
       :destino="destino"
-      @trocar="fechar()"
+      :so-ver="soVer"
+      @trocar="chave => fechar({ voltarFoco: chave === atual })"
     />
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup>
 // #3669 — a Visão geral do canal conectado. Diz primeiro se o canal funciona; o que deu errado já está no topo, com o passo
-// para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte.
+// para resolver, e a conexão de hoje (QR, saúde da conta) vem logo abaixo, no slot. Depois, um cartão clicável por parte
+// (#3776: só no celular e no tablet; no computador o menu preso à esquerda já leva às partes).
 // Neste PR o cartão diz o que a parte tem; o resumo com os dados de cada parte entra no PR que refaz aquela parte.
 import { computed, ref } from 'vue';
 import { ESTADOS } from '../canais/estadoDoCanal';
@@ -116,7 +117,7 @@ const outrasPartes = computed(() =>
 
     <section
       v-if="outrasPartes.length"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-3 lg:hidden"
       data-resumo-das-partes
     >
       <h3 class="m-0 text-sm font-semibold text-n-slate-11">

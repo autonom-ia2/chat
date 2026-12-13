@@ -3,17 +3,21 @@
 // Computador: o menu das partes sobe para o alto da coluna da esquerda, com o voltar em cima, e fica preso enquanto a
 // parte rola (a coluna não fica mais vazia). O topo do canal e a parte ocupam a coluna da direita.
 // Celular e tablet: o topo, um controle só para trocar de parte (TrocarDeParte) e a parte, que começa na primeira tela.
+// Na Visão geral, os cartões das partes fazem esse papel (no computador, quem faz é o menu preso).
 // A moldura não sabe quem pode mudar: o que trava quem só vê fica no conteúdo (slot padrão), como antes.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import MenuDasPartes from './MenuDasPartes.vue';
 import TrocarDeParte from './TrocarDeParte.vue';
+import { VISAO_GERAL } from './partesDoCanal';
 
 defineProps({
   partes: { type: Array, required: true },
   atual: { type: String, required: true },
   pontos: { type: Object, default: () => ({}) },
   destino: { type: Function, required: true },
+  // Quem só vê e não resolve o problema do canal: o menu diz o estado, não "Precisa de você".
+  soVer: { type: Boolean, default: false },
 });
 
 const route = useRoute();
@@ -25,7 +29,7 @@ const listaDeCanais = computed(() => ({
 
 <template>
   <div
-    class="w-full px-4 mx-auto max-w-7xl md:px-8 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8 lg:items-start"
+    class="w-full px-4 mx-auto max-w-7xl md:px-8 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8 lg:items-start"
     data-casca-do-canal
   >
     <aside
@@ -48,16 +52,20 @@ const listaDeCanais = computed(() => ({
         :atual="atual"
         :pontos="pontos"
         :destino="destino"
+        :so-ver="soVer"
       />
     </aside>
     <div class="flex flex-col min-w-0 gap-6">
       <slot name="topo" />
+      <!-- Na Visão geral, os cartões das partes já são o menu: o TrocarDeParte não repete a mesma lista. -->
       <TrocarDeParte
+        v-if="atual !== VISAO_GERAL"
         class="lg:hidden"
         :partes="partes"
         :atual="atual"
         :pontos="pontos"
         :destino="destino"
+        :so-ver="soVer"
       />
       <slot />
     </div>

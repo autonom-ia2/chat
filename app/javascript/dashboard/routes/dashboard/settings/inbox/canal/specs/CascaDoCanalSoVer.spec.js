@@ -7,6 +7,7 @@ import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
+import InboxHealthAPI from 'dashboard/api/inboxHealth';
 import Settings from '../../Settings.vue';
 
 let rota = { params: {} };
@@ -39,12 +40,29 @@ const META = {
   selected_feature_flags: [],
 };
 
-const montar = async ({ caixa, tab, soVer, hibrido = false }) => {
+const CELULAR_CAIDO = {
+  id: 7,
+  name: 'Loja Centro',
+  channel_type: 'Channel::Api',
+  waha_provider: 'waha',
+  waha_desconectada: true,
+  phone_number: '+5511999990000',
+  selected_feature_flags: [],
+};
+
+const montar = async ({
+  caixa,
+  tab,
+  soVer,
+  hibrido = false,
+  telaNova = true,
+}) => {
   rota = { params: { accountId: '1', inboxId: '7', tab }, query: {} };
   WhatsappHybridAPI.show.mockResolvedValue({ data: { available: hibrido } });
+  InboxHealthAPI.getHealthStatus.mockResolvedValue({ data: {} });
   const flags = [
-    FEATURE_FLAGS.CANAL_CONECTADO_NOVO,
     FEATURE_FLAGS.CHANNEL_VOICE,
+    ...(telaNova ? [FEATURE_FLAGS.CANAL_CONECTADO_NOVO] : []),
   ];
   const papel = soVer ? 'agent' : 'administrator';
   const store = createStore({
@@ -176,5 +194,46 @@ describe('CascaDoCanal com quem só vê', () => {
     expect(visao.findComponent({ name: 'TopoDoCanal' }).props('enxuto')).toBe(
       false
     );
+  });
+
+  it('does not repeat whom to ask when the top card already says it', async () => {
+    const parte = await montar({
+      caixa: CELULAR_CAIDO,
+      tab: 'horario',
+      soVer: true,
+    });
+    expect(parte.findComponent({ name: 'AvisoSoVer' }).props('semQuem')).toBe(
+      true
+    );
+    expect(parte.findComponent({ name: 'CascaDoCanal' }).props('soVer')).toBe(
+      true
+    );
+
+    const funcionando = await montar({
+      caixa: { ...CELULAR_CAIDO, waha_desconectada: false },
+      tab: 'horario',
+      soVer: true,
+    });
+    expect(
+      funcionando.findComponent({ name: 'AvisoSoVer' }).props('semQuem')
+    ).toBe(false);
+    expect(
+      funcionando.findComponent({ name: 'CascaDoCanal' }).props('soVer')
+    ).toBe(false);
+  });
+
+  it('keeps the old tabs screen, without the new frame, when the flag is off', async () => {
+    const wrapper = await montar({
+      caixa: TWILIO_COM_VOZ,
+      tab: 'voice-configuration',
+      soVer: false,
+      telaNova: false,
+    });
+
+    expect(wrapper.find('[data-casca-do-canal]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'SettingIntroBanner' }).exists()).toBe(
+      true
+    );
+    expect(wrapper.findComponent({ name: 'TopoDoCanal' }).exists()).toBe(false);
   });
 });

@@ -74,7 +74,7 @@ const conversas = computed(() => ({
   <div class="flex flex-col gap-4" data-topo-do-canal>
     <template v-if="enxuto">
       <div
-        class="flex items-center gap-3 py-3 ps-2 pe-3 text-white shadow-lg rounded-2xl bg-n-heroi ring-1 ring-inset ring-white/10 dark:bg-n-heroi-escuro sm:gap-4 sm:pe-4 lg:ps-4"
+        class="flex items-center gap-3 py-3 ps-2 pe-3 text-white shadow-sm rounded-2xl bg-n-heroi ring-1 ring-inset ring-white/10 dark:bg-n-heroi-escuro sm:gap-4 sm:pe-4 lg:ps-4"
         data-topo-enxuto
       >
         <!-- No computador o voltar fica em cima do menu das partes; aqui, só no celular e no tablet. -->
@@ -186,13 +186,30 @@ const conversas = computed(() => ({
           </p>
         </template>
         <template #acao>
+          <!-- #3683: com problema, no celular, "Ver as conversas" vira o ícone no canto do topo: o passo que resolve é a
+               única ação grande. -->
           <router-link
             :to="conversas"
             data-ver-conversas
-            class="inline-flex items-center gap-2 px-4 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-white/10 ring-1 ring-inset ring-white/25 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            :aria-label="
+              comProblema
+                ? $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS')
+                : undefined
+            "
+            class="inline-flex items-center justify-center gap-2 text-sm font-semibold text-white transition min-h-11 rounded-xl bg-white/10 ring-1 ring-inset ring-white/25 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            :class="
+              comProblema
+                ? 'absolute top-0 end-0 min-w-11 sm:static sm:px-4'
+                : 'px-4'
+            "
           >
             <span class="i-lucide-message-square size-4" aria-hidden="true" />
-            {{ $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS') }}
+            <span
+              :class="{ 'hidden sm:inline': comProblema }"
+              :aria-hidden="comProblema ? 'true' : undefined"
+            >
+              {{ $t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS') }}
+            </span>
           </router-link>
         </template>
         <template v-if="comProblema" #destaque>
