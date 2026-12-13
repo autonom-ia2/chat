@@ -480,7 +480,7 @@ module Autonomia
       # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
       # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
       def fora_do_atendimento?(tool)
-        return false unless tool.native? && tool.slug == Tools::Native::ConsultarHistorico::SLUG
+        return false unless tool.slug == Tools::Native::ConsultarHistorico::SLUG && tool.native?
         return true unless @trust_instruction
 
         @delivery.present? && !HistoricoDoCliente.disponivel?(@delivery.conversation)

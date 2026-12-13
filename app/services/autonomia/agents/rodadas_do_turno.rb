@@ -29,7 +29,11 @@ module Autonomia::Agents::RodadasDoTurno
       ::Autonomia::Insurance::QuoteAgent::Builder.rodadas_do_turno(agent)
   end
 
+  # A flag da conta primeiro: sem ela (a maioria), o catálogo nem é montado.
   def com_historico(agent)
-    COM_HISTORICO.dup if Array(agent&.ferramentas_nativas).include?(::Autonomia::Agents::Tools::Native::ConsultarHistorico::SLUG)
+    historico = ::Autonomia::Agents::Tools::Native::ConsultarHistorico
+    return unless agent && historico.ligada?(agent.account)
+
+    COM_HISTORICO.dup if Array(agent.ferramentas_nativas).include?(historico::SLUG)
   end
 end
