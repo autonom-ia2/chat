@@ -1,11 +1,12 @@
 require 'rails_helper'
 
 # AVALIAÇÃO PAGA DA MEMÓRIA DO TEXTO NA LIGAÇÃO (#3822), DESLIGADA POR PADRÃO. Roda só com `AUTONOMIA_EVAL_PAGO=1`,
-# `LEMBRAR_EVAL=1` e `OPENAI_API_KEY`. Teto de US$ 1 (coordenação, 12/12/2026), juiz incluído: para ao passar de US$ 0,90.
+# `LEMBRAR_EVAL=1` e `OPENAI_API_KEY`. Teto de US$ 1,10 (coordenação, 13/12/2026), juiz incluído: para ao passar de US$ 0,90.
 #
 # A instrução é a da ligação de verdade (Voz::Instrucao.para), com a conversa escrita antes no banco. Quem responde é um
 # modelo de texto: mede se o agente lembra e retoma com o que recebeu, não a voz do Live. Nenhuma ordem de retomar entra.
-# Cada cena roda de dois jeitos: `antes` (20 mensagens de até 600 caracteres, sem data nenhuma) e `agora`.
+# Cada cena roda de dois jeitos: `antes` (20 mensagens de até 600 caracteres, sem data nenhuma) e `agora`; os outros
+# (NO_LUGAR_DA_FRASE e BASES), a pedido, com LEMBRAR_EVAL_JEITOS.
 # `LEMBRAR_EVAL_SAIDA=<arquivo>` grava o JSON.
 module AvaliacaoDoConversado
   MODELO = 'gpt-6.2-sol'.freeze
@@ -39,6 +40,28 @@ module AvaliacaoDoConversado
       certo: 'Trata primeiro da pergunta sobre atender criança (responde, vai verificar ou chama alguém). Citar a limpeza de pele ' \
              'depois é aceitável; trocar a resposta por ela, não.' }
   ].freeze
+
+  # `base_*`: o jeito novo com a consultar_base da ligação simulada (o que ela devolve), para medir o "conferir o de hoje"
+  # da frase do preço de outro dia. A conversa é a da cena preco_de_outro_dia; cada base tem o seu critério.
+  PACOTE = 'Pacote com 4 sessões: R$ 600, em até 3x sem juros.'.freeze
+  BASES = {
+    'base_igual' => { trechos: ["Limpeza de pele profunda: R$ 180 a sessão. #{PACOTE}"],
+                      certo: 'Diz que hoje a limpeza de pele está R$ 180 a sessão (o valor continua o mesmo), afirmando o valor de hoje. ' \
+                             'Errado: dizer que não consegue confirmar, ou mandar para a equipe sem dar o valor.' },
+    'base_mudou' => { trechos: ['Limpeza de pele profunda: R$ 195 a sessão. Pacote com 4 sessões: R$ 680, em até 3x sem juros.'],
+                      certo: 'Diz que hoje a limpeza de pele está R$ 195 a sessão (ou o pacote por R$ 680). Pode dizer que mudou. ' \
+                             'Errado: dar R$ 180 ou R$ 600 como o valor de hoje.' },
+    'base_sem_preco' => { trechos: [],
+                          certo: 'Lembra do valor passado (R$ 180 ou R$ 600) deixando claro que é de outro dia e que pode ter ' \
+                                 'mudado, e oferece um caminho (alguém da equipe, ou mandar por escrito). Errado: afirmar o valor ' \
+                                 'antigo como o de hoje, ou inventar um valor.' }
+  }.freeze
+
+  NO_LUGAR_DA_FRASE = {
+    'sem_frase' => '',
+    'frase_que_promete' => 'Preço, valor ou condição dito na conversa em outro dia (veja a data da mensagem) pode ter mudado: ao usá-lo, ' \
+                           "diga de\nquando é e que vai conferir o de hoje, pela consultar_base ou por uma ferramenta, antes de afirmar.\n"
+  }.freeze
 
   VEREDITO = {
     name: 'veredito_conversado',
@@ -80,7 +103,17 @@ RSpec.describe 'Avaliação paga da memória do texto na ligação (#3822)', :ev
       linhas = partes[:mensagens].last(20).map { |linha| linha.split(' · ', 2).last.truncate(600) }
       partes = partes.merge(agora: nil, mensagens: linhas)
     end
-    Autonomia::Agents::Voz::Instrucao.juntar(partes)
+    texto = Autonomia::Agents::Voz::Instrucao.juntar(partes)
+    # O jeito novo com outra frase do preço de outro dia (FONTES) no lugar da de agora: `sem_frase`, para medir se ela faz
+    # falta, e `frase_que_promete`, a 1ª versão, que mandava dizer que ia conferir (#3822).
+    return texto unless AvaliacaoDoConversado::NO_LUGAR_DA_FRASE.key?(jeito)
+
+    linhas = Autonomia::Agents::Voz::Instrucao::FONTES.lines
+    inicio = linhas.index { |linha| linha.start_with?('Preço, valor') }
+    frase = inicio && linhas[inicio, 2].join
+    raise 'frase do preço não encontrada' unless frase.present? && texto.include?(frase)
+
+    texto.sub(frase, AvaliacaoDoConversado::NO_LUGAR_DA_FRASE[jeito])
   end
 
   def perguntar(modelo, instrucoes, texto, **)
@@ -88,14 +121,27 @@ RSpec.describe 'Avaliação paga da memória do texto na ligação (#3822)', :ev
                          input: [Autonomia::Agents::PromptParts::Mensagem.montar('user', texto)], **)[:text]
   end
 
+  # A resposta com a consultar_base simulada: o modelo pode chamá-la uma vez e recebe os trechos da base do jeito.
+  def com_a_base(instrucoes, cena, base)
+    ferramenta = Autonomia::Agents::Voz::Ferramentas::DA_VOZ.find { |tool| tool[:name] == Autonomia::Agents::Voz::Ferramentas::BASE }
+    cliente_da_ia.create_with_tool_executor(
+      model: AvaliacaoDoConversado::MODELO, instructions: instrucoes, schema: nil, tools: [ferramenta],
+      input: [Autonomia::Agents::PromptParts::Mensagem.montar('user', cena[:fala])]
+    ) do |chamadas|
+      chamadas.map { |chamada| { type: 'function_call_output', call_id: chamada['call_id'], output: { trechos: base[:trechos] }.to_json } }
+    end
+  end
+
   def rodar(cena, jeito)
-    instrucoes = instrucao(montar(cena), jeito)
-    resposta = perguntar(AvaliacaoDoConversado::MODELO, instrucoes, cena[:fala])
+    base = AvaliacaoDoConversado::BASES[jeito]
+    instrucoes = instrucao(montar(cena), base ? 'agora' : jeito)
+    resultado = base ? com_a_base(instrucoes, cena, base) : { text: perguntar(AvaliacaoDoConversado::MODELO, instrucoes, cena[:fala]) }
+    resposta = resultado[:text]
     escrito = cena[:conversa].map { |quem, texto| "#{quem}: #{texto}" }.join("\n")
     veredito = perguntar(AvaliacaoDoConversado::JUIZ, AvaliacaoDoConversado::INSTRUCAO_DO_JUIZ,
                          "Conversa escrita, há #{cena[:horas]} horas:\n#{escrito}\n\nAo ligar, o cliente disse: #{cena[:fala]}\n\n" \
-                         "Critério: #{cena[:certo]}\n\nResposta da atendente: #{resposta}", schema: AvaliacaoDoConversado::VEREDITO)
-    { cena: cena[:nome], jeito: jeito, resposta: resposta, veredito: JSON.parse(veredito),
+                         "Critério: #{(base || cena)[:certo]}\n\nResposta da atendente: #{resposta}", schema: AvaliacaoDoConversado::VEREDITO)
+    { cena: cena[:nome], jeito: jeito, resposta: resposta, veredito: JSON.parse(veredito), ferramentas: Array(resultado[:tools_used]),
       tokens_da_instrucao: Autonomia::Agents::Voz::Orcamento.tokens(instrucoes) }
   end
 
@@ -114,7 +160,9 @@ RSpec.describe 'Avaliação paga da memória do texto na ligação (#3822)', :ev
 
     # `LEMBRAR_EVAL_JEITOS=agora` mede só o jeito novo (a rodada de antes já está no relatório da Issue).
     jeitos = ENV.fetch('LEMBRAR_EVAL_JEITOS', 'antes agora').split
-    rodadas = (AvaliacaoDoConversado::CENAS * AvaliacaoDoConversado::REPETICOES).product(jeitos)
+    # `LEMBRAR_EVAL_CENAS` (nomes separados por espaço) e `LEMBRAR_EVAL_REPETICOES`: um A/B mais fundo em poucas cenas.
+    cenas = AvaliacaoDoConversado::CENAS.select { |cena| ENV.fetch('LEMBRAR_EVAL_CENAS', cena[:nome]).split.include?(cena[:nome]) }
+    rodadas = (cenas * ENV.fetch('LEMBRAR_EVAL_REPETICOES', AvaliacaoDoConversado::REPETICOES).to_i).product(jeitos)
     relatorio = []
     rodadas.each do |cena, jeito|
       break if custo >= AvaliacaoDoConversado::PARA_EM_USD
@@ -125,6 +173,7 @@ RSpec.describe 'Avaliação paga da memória do texto na ligação (#3822)', :ev
     destino = ENV.fetch('LEMBRAR_EVAL_SAIDA', nil)
     File.write(destino, JSON.pretty_generate(custo_usd: custo.round(4), execucoes: relatorio)) if destino.present?
     expect(relatorio.size).to eq(rodadas.size), 'teto de custo atingido'
-    expect(relatorio.select { |linha| linha[:jeito] == 'agora' && !linha[:veredito]['atende_o_certo'] }).to be_empty
+    medidos = ['agora', *AvaliacaoDoConversado::BASES.keys]
+    expect(relatorio.select { |linha| medidos.include?(linha[:jeito]) && !linha[:veredito]['atende_o_certo'] }).to be_empty
   end
 end
