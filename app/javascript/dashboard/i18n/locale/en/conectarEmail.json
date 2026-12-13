@@ -754,14 +754,15 @@
         "B": "Click Add secret (that is what Google calls the key).",
         "C": "Copy the new key. It only shows now.",
         "CAMPO": "New key",
-        "PARECE_ID": "That is the app ID, not the key. The new key starts with GOCSPX-."
+        "PARECE_ID": "That is the app ID, not the key. The new key starts with GOCSPX-.",
+        "FORMATO": "The Google key starts with GOCSPX-. Copy the new key again."
       },
       "FALTA": "Paste the new key to continue.",
       "SALVAR": "Save the new key",
       "PRONTO": {
         "TITULO": "New key saved",
-        "VOLTAM": "Emails for {email} start arriving again in a few minutes, and we bring in everything that arrived while it was stopped. If anything is still missing, the channel screen shows the step.",
-        "CONTINUA": "{email} keeps working, now with the new key.",
+        "VOLTAM": "On the next read, within 15 minutes, {oProvedor} checks the key. If it does not work, we let you know here and in the bell. Once it works, we bring in everything that arrived while it was stopped.",
+        "CONTINUA": "{email} keeps working. On the next read, within 15 minutes, {oProvedor} checks the new key. If it does not work, we let you know here and in the bell.",
         "VOLTAR": "Back to the channel"
       },
       "DO_ZERO": {
@@ -784,8 +785,9 @@
         "BOTAO": "See the channels"
       },
       "DA_PLATAFORMA": {
-        "TITULO": "This key belongs to the platform",
-        "TEXTO": "{email} signs in with the platform key, not a key from your company. Our team renews it: ask for the renewal, and we bring in everything that arrived."
+        "TITULO": "Our team takes care of this key",
+        "TEXTO": "{email} uses our team's key, and we are the ones who renew it. Tap below to let us know. Once we renew it, we bring in everything that arrived.",
+        "BOTAO": "Let the team know"
       },
       "MICROSOFT": {
         "A": "Open the app in Microsoft and create a new secret (that is what Microsoft calls the key).",
@@ -793,7 +795,8 @@
         "B": "Choose the longest period and add it.",
         "C": "Copy the Value column. It only shows now.",
         "CAMPO": "New key (the Value column)",
-        "PRAZO_ESCOLHIDO": "Period you chose in Microsoft: {prazo}"
+        "PRAZO_ESCOLHIDO": "Period you chose in Microsoft: {prazo}",
+        "DICA": "We let you know 30 days before it expires."
       }
     }
   }

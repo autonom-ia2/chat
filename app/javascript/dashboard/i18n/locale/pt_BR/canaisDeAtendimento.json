@@ -1501,13 +1501,15 @@
               "O": "o Google",
               "O_INICIO": "O Google",
               "NO": "no Google",
-              "COM": "com o Google"
+              "COM": "com o Google",
+              "SITE": "no Gmail"
             },
             "MICROSOFT": {
               "O": "a Microsoft",
               "O_INICIO": "A Microsoft",
               "NO": "na Microsoft",
-              "COM": "com a Microsoft"
+              "COM": "com a Microsoft",
+              "SITE": "no Outlook"
             }
           },
           "ENTRAR": {
@@ -1517,7 +1519,7 @@
             "BOTAO": "Entrar {comOProvedor}"
           },
           "CHAVE": {
-            "RECUSADA": "{OProvedor} recusou a chave da empresa",
+            "RECUSADA": "{OProvedor} não aceita mais a chave deste e-mail",
             "VENCEU": "A chave da Microsoft venceu em {data}",
             "TEXTO": "Os e-mails novos de {email} estão guardados {noProvedor}. Renove a chave: leva 2 minutos, no computador, e trazemos todos para cá.",
             "TEXTO_SEM_PERMISSAO": "Os e-mails novos de {email} estão guardados {noProvedor}. Quando alguém renovar a chave, trazemos todos para cá.",
@@ -1531,7 +1533,7 @@
           },
           "SERVIDOR": {
             "TITULO": "O endereço do servidor não funciona",
-            "TEXTO": "Os e-mails de {email} pararam. Peça o endereço certo a quem cuida do seu e-mail (ou veja na ajuda do provedor) e coloque aqui: os e-mails voltam na hora.",
+            "TEXTO": "Os e-mails de {email} pararam. Peça o endereço certo a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui: os e-mails voltam na hora.",
             "TEXTO_SEM_PERMISSAO": "Os e-mails de {email} pararam: o endereço do servidor precisa ser corrigido.",
             "BOTAO": "Conferir o endereço"
           },
@@ -1542,8 +1544,9 @@
             "DESDE_HOJE": "Desde as {hora}",
             "DESDE_ONTEM": "Desde ontem, às {hora}",
             "DESDE_DIA": "Desde {dia}, às {hora}",
-            "LONGO": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: se o e-mail abre normal no site do provedor, peça ajuda ao suporte.",
-            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: confira o endereço e a porta do servidor ou peça ajuda ao suporte."
+            "LONGO": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: se o e-mail abre normal {noSite}, peça ajuda ao suporte.",
+            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: pode ser o endereço do servidor. Confira ou peça ajuda ao suporte.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, tentamos de novo sozinhos, e nenhum e-mail fica para trás. Já passou de 2 horas: pode ser o endereço do servidor, que só quem cuida das integrações muda."
           },
           "VENCE": {
             "TITULO": "A chave da Microsoft vence em {data}",
@@ -1587,7 +1590,8 @@
           "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
           "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
           "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
-          "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas"
+          "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
+          "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo"
         }
       },
       "MAIS_AJUSTES": {

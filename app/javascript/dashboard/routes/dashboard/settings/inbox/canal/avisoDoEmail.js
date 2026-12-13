@@ -58,6 +58,7 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
     oProvedor: doProvedor('O'),
     OProvedor: doProvedor('O_INICIO'),
     noProvedor: doProvedor('NO'),
+    noSite: doProvedor('SITE'),
     comOProvedor: doProvedor('COM'),
   };
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -94,6 +95,7 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
       texto: quemVe('SERVIDOR.TEXTO', 'SERVIDOR.TEXTO_SEM_PERMISSAO'),
       rotulo: pode ? tx('SERVIDOR.BOTAO') : '',
       semPermissao: !pode,
+      suporte: 'EMAIL_SERVIDOR',
       aba: 'configuration',
       campo: 'servidor',
     };
@@ -161,14 +163,19 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
         texto: tx('INSTAVEL.TEXTO', { desde }),
       };
     const daSenha = !provedor && pode;
+    let chaveDoLongo = 'INSTAVEL.LONGO';
+    if (!provedor)
+      chaveDoLongo = pode
+        ? 'INSTAVEL.LONGO_SERVIDOR'
+        : 'INSTAVEL.LONGO_SERVIDOR_SEM_PERMISSAO';
     return {
       estado: ESTADOS.EMAIL_INSTAVEL,
       tom: 'ambar',
       icone: 'i-lucide-refresh-cw',
       titulo,
-      texto: tx(provedor ? 'INSTAVEL.LONGO' : 'INSTAVEL.LONGO_SERVIDOR', {
-        desde,
-      }),
+      texto: tx(chaveDoLongo, { desde }),
+      // Na caixa de senha, quem só vê fica sabendo a quem pedir o endereço.
+      semPermissao: !provedor && !pode,
       suporte: 'EMAIL_INSTAVEL',
       ...(daSenha
         ? {

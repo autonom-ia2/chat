@@ -300,6 +300,7 @@ const doZero = () => {
         <AjudaDoEmail
           principal
           motivo="CHAVE_DA_PLATAFORMA"
+          :rotulo="$t('CONECTAR_EMAIL.RENOVAR.DA_PLATAFORMA.BOTAO')"
           :email="email"
           :passo="titulo"
         />
@@ -368,7 +369,7 @@ const doZero = () => {
               : falta
                 ? $t('CONECTAR_EMAIL.RENOVAR.FALTA')
                 : microsoft
-                  ? $t('CONECTAR_EMAIL.M3.SEGREDO_DICA')
+                  ? $t('CONECTAR_EMAIL.RENOVAR.MICROSOFT.DICA')
                   : ''
           "
           :message-type="pareceId || falta ? 'error' : 'info'"

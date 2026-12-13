@@ -754,14 +754,15 @@
         "B": "Clique em Adicionar chave secreta (é assim que o Google chama a chave).",
         "C": "Copie a chave nova. Ela só aparece agora.",
         "CAMPO": "Chave nova",
-        "PARECE_ID": "Isso é o ID do app, não a chave. A chave nova começa com GOCSPX-."
+        "PARECE_ID": "Isso é o ID do app, não a chave. A chave nova começa com GOCSPX-.",
+        "FORMATO": "A chave do Google começa com GOCSPX-. Copie de novo a chave nova."
       },
       "FALTA": "Cole a chave nova para continuar.",
       "SALVAR": "Salvar a chave nova",
       "PRONTO": {
         "TITULO": "Chave nova salva",
-        "VOLTAM": "Os e-mails de {email} voltam a chegar em alguns minutos, e trazemos tudo o que chegou enquanto estava parado. Se algo ainda faltar, a tela do canal mostra o passo.",
-        "CONTINUA": "{email} continua funcionando, agora com a chave nova.",
+        "VOLTAM": "Na próxima leitura, em até 15 minutos, {oProvedor} confere a chave. Se ela não servir, avisamos aqui e no sino. Quando der certo, trazemos tudo o que chegou enquanto estava parado.",
+        "CONTINUA": "{email} continua funcionando. Na próxima leitura, em até 15 minutos, {oProvedor} confere a chave nova. Se ela não servir, avisamos aqui e no sino.",
         "VOLTAR": "Voltar ao canal"
       },
       "DO_ZERO": {
@@ -784,8 +785,9 @@
         "BOTAO": "Ver os canais"
       },
       "DA_PLATAFORMA": {
-        "TITULO": "Esta chave é da plataforma",
-        "TEXTO": "{email} entra com a chave da plataforma, não com uma chave da sua empresa. Quem renova é a nossa equipe: peça a renovação, e trazemos tudo o que chegou."
+        "TITULO": "Esta chave é cuidada pela nossa equipe",
+        "TEXTO": "{email} usa a chave da nossa equipe, e quem renova somos nós. Toque abaixo para nos avisar. Quando renovarmos, trazemos tudo o que chegou.",
+        "BOTAO": "Avisar a equipe"
       },
       "MICROSOFT": {
         "A": "Abra o app na Microsoft e crie um segredo novo (é assim que ela chama a chave).",
@@ -793,7 +795,8 @@
         "B": "Escolha o prazo mais longo e adicione.",
         "C": "Copie a coluna Valor. Ela só aparece agora.",
         "CAMPO": "Chave nova (a coluna Valor)",
-        "PRAZO_ESCOLHIDO": "Prazo que você escolheu na Microsoft: {prazo}"
+        "PRAZO_ESCOLHIDO": "Prazo que você escolheu na Microsoft: {prazo}",
+        "DICA": "Avisamos você 30 dias antes de ela vencer."
       }
     }
   }

@@ -375,7 +375,7 @@ export default {
         return avisoDoEmail({
           caixa: this.inbox,
           pode: this.canManageIntegrations,
-          hoje: new Date(this.agora),
+          hoje: new Date(this.agora * 1000),
           idioma: toLocaleTag(this.$i18n.locale),
           t: (chave, valores) => this.$t(chave, valores),
         });

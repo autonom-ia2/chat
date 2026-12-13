@@ -57,7 +57,7 @@ describe('avisoDoEmail', () => {
     expect(recusada).toMatchObject({
       estado: ESTADOS.EMAIL_PARADO,
       acao: 'renovar',
-      titulo: 'O Google recusou a chave da empresa',
+      titulo: 'O Google não aceita mais a chave deste e-mail',
       rotulo: 'Renovar a chave',
     });
     const venceu = aviso(

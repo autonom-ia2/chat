@@ -1501,13 +1501,15 @@
               "O": "Google",
               "O_INICIO": "Google",
               "NO": "in Google",
-              "COM": "with Google"
+              "COM": "with Google",
+              "SITE": "in Gmail"
             },
             "MICROSOFT": {
               "O": "Microsoft",
               "O_INICIO": "Microsoft",
               "NO": "in Microsoft",
-              "COM": "with Microsoft"
+              "COM": "with Microsoft",
+              "SITE": "in Outlook"
             }
           },
           "ENTRAR": {
@@ -1517,7 +1519,7 @@
             "BOTAO": "Sign in {comOProvedor}"
           },
           "CHAVE": {
-            "RECUSADA": "{OProvedor} refused the company key",
+            "RECUSADA": "{OProvedor} no longer accepts the key for this email",
             "VENCEU": "The Microsoft key expired on {data}",
             "TEXTO": "New emails for {email} are kept {noProvedor}. Renew the key: it takes 2 minutes on a computer, and we bring them all here.",
             "TEXTO_SEM_PERMISSAO": "New emails for {email} are kept {noProvedor}. When someone renews the key, we bring them all here.",
@@ -1531,7 +1533,7 @@
           },
           "SERVIDOR": {
             "TITULO": "The server address does not work",
-            "TEXTO": "Emails for {email} stopped. Ask whoever handles your email for the right address (or check your provider's help) and enter it here: emails come back right away.",
+            "TEXTO": "Emails for {email} stopped. Ask whoever handles your email, or our support, for the right address and enter it here: emails come back right away.",
             "TEXTO_SEM_PERMISSAO": "Emails for {email} stopped: the server address needs to be fixed.",
             "BOTAO": "Check the address"
           },
@@ -1542,8 +1544,9 @@
             "DESDE_HOJE": "Since {hora}",
             "DESDE_ONTEM": "Since yesterday at {hora}",
             "DESDE_DIA": "Since {dia} at {hora}",
-            "LONGO": "{desde}, we keep trying on our own, and no email is left behind. It has been over 2 hours: if the email opens normally on the provider's site, ask support for help.",
-            "LONGO_SERVIDOR": "{desde}, we keep trying on our own, and no email is left behind. It has been over 2 hours: check the server address and port or ask support for help."
+            "LONGO": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: if the email opens normally {noSite}, ask support for help.",
+            "LONGO_SERVIDOR": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: it may be the server address. Check it or ask support for help.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, we have kept trying on our own, and no email is left behind. It has been over 2 hours: it may be the server address, which only whoever handles integrations can change."
           },
           "VENCE": {
             "TITULO": "The Microsoft key expires on {data}",
@@ -1587,7 +1590,8 @@
           "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)",
           "APAGAR": "I couldn't delete a channel (tried more than once)",
           "PERFIL": "I want to change the name or photo of the official WhatsApp profile",
-          "EMAIL_INSTAVEL": "the email inbox has not been able to read emails for over 2 hours"
+          "EMAIL_INSTAVEL": "the email inbox has not been able to read emails for over 2 hours",
+          "EMAIL_SERVIDOR": "the email inbox server address does not work, and I need the right address"
         }
       },
       "MAIS_AJUSTES": {
