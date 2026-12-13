@@ -133,10 +133,19 @@ const semCorretora = props.ligacoes.falta === 'corretora';
 const empresa = props.agente.contratado
   ? props.agente.contratado.nome_corretora?.trim()
   : currentAccount.value?.name;
-const sugestao = (opcoes = {}) =>
+// Sempre em português, em qualquer idioma do painel: é o que a ligação fala (TextoDaSaudacao::PADRAO).
+const sugestao = () =>
   empresa
-    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa }, opcoes)
-    : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome }, opcoes);
+    ? t(
+        `${NS}.SAUDACAO_PADRAO`,
+        { nome: props.nome, empresa },
+        { locale: 'pt_BR' }
+      )
+    : t(
+        `${NS}.SAUDACAO_SEM_EMPRESA`,
+        { nome: props.nome },
+        { locale: 'pt_BR' }
+      );
 // As sugestões de antes, gravadas por quem salvou sem mexer, não são saudação própria: a antiga com a conta
 // (SAUDACAO_ANTIGA, "Oi! Aqui é Ana, de <conta>") e a sem empresa (SAUDACAO_SEM_EMPRESA). A ligação fala o padrão no lugar
 // delas (Waha::Ligacoes::Ia::TextoDaSaudacao), e a gaveta mostra o mesmo. Só o texto exato, nos dois idiomas do painel,
@@ -164,14 +173,10 @@ const saudacao = ref(
     ? sugestao()
     : inicial.greeting
 );
-// Igual à sugestão de agora em português (o padrão que o servidor fala, TextoDaSaudacao::PADRAO): grava vazio, e a
-// ligação acompanha a sugestão (com a corretora, quando ela chegar). A sugestão em inglês grava o texto: vazio, a
-// ligação falaria o padrão em português.
+// Igual à sugestão de agora: grava vazio, e a ligação acompanha a sugestão (com a corretora, quando ela chegar).
 const saudacaoParaGravar = () => {
   const texto = saudacao.value.trim();
-  return espacosUnicos(texto) === espacosUnicos(sugestao({ locale: 'pt_BR' }))
-    ? ''
-    : texto;
+  return espacosUnicos(texto) === espacosUnicos(sugestao()) ? '' : texto;
 };
 const escreveDepois = ref(inicial.escreve_depois === true);
 const ESCREVE = 'escreve';

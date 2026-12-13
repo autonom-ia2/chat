@@ -119,8 +119,9 @@ describe('GavetaLigacoes (#3530)', () => {
     ).toBe('Corretora Exemplo, Bia falando');
   });
 
-  // O servidor fala o padrão em português (TextoDaSaudacao::PADRAO): só a sugestão em português grava vazio.
-  it('a sugestão em inglês grava o texto; a em português grava vazio', async () => {
+  // A ligação fala o padrão em português (TextoDaSaudacao::PADRAO): com o painel em inglês, a sugestão também sai em
+  // português e, sem mexer, grava vazio.
+  it('a sugestão sai em português em qualquer idioma do painel e grava vazio', async () => {
     const GAVETA_DO = saudacao => ({
       AGENTS: {
         JORNADA: {
@@ -157,12 +158,13 @@ describe('GavetaLigacoes (#3530)', () => {
           },
         },
       });
+      const sugerida = wrapper.get('[data-saudacao]').element.value;
       await wrapper.get('[data-salvar]').trigger('click');
       await flushPromises();
-      return gravar.mock.lastCall[1].greeting;
+      return [sugerida, gravar.mock.lastCall[1].greeting];
     };
-    expect(await gravado('en')).toBe('Vendas Centro, Bia speaking');
-    expect(await gravado('pt_BR')).toBe('');
+    expect(await gravado('en')).toEqual(['Vendas Centro, Bia falando', '']);
+    expect(await gravado('pt_BR')).toEqual(['Vendas Centro, Bia falando', '']);
   });
 
   // #3759: até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto.
