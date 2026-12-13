@@ -6,22 +6,22 @@
       "DENTRO_TITULO": "Wrote in the last 24 hours",
       "DENTRO_TEXTO": "The reply goes out through the official WhatsApp, as always.",
       "FORA_TITULO": "Wrote more than 24 hours ago, or never wrote",
-      "FORA_TEXTO": "The reply goes out through the connected phone, without paying for an approved message.",
-      "FORA_DESLIGADO": "Off: approved messages only, through the official WhatsApp.",
-      "MODELO_TITULO": "Approved message (template)",
+      "FORA_TEXTO": "The reply goes out through the connected phone, without paying WhatsApp for the message.",
+      "FORA_DESLIGADO": "Off: only the ready-made messages WhatsApp charges for, through the official WhatsApp.",
+      "MODELO_TITULO": "Ready-made message, charged by WhatsApp",
       "MODELO_TEXTO": "Always goes out through the official WhatsApp."
     },
     "ACEITE": "This path is not official WhatsApp, and the number may be blocked. To protect it, we start slowly and without campaigns.",
     "ACEITE_TITULO": "I know there is a risk",
     "CONECTAR": {
       "TITULO": "Connect this number's phone",
-      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying for approved messages.",
+      "TEXTO": "Then you reply to people who went quiet more than 24 hours ago, from the same number and without paying WhatsApp for the message.",
       "BOTAO": "Connect the phone",
       "FALTA_ACEITE": "To connect, check the notice above.",
       "PRECISA": "You will need the phone of {numero}, with WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "You will need this number's phone, with WhatsApp Business.",
       "SEM_BUSINESS": "This number is not on WhatsApp Business on any phone?",
-      "SEM_BUSINESS_TEXTO": "Then this part does not work: it uses WhatsApp Business on the phone with the same number. Without it, whoever wrote more than 24 hours ago keeps receiving approved messages, through the official WhatsApp. To put the number on a phone and keep the official WhatsApp, talk to support.",
+      "SEM_BUSINESS_TEXTO": "Then this part does not work: it uses WhatsApp Business on the phone with the same number. Without it, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for, through the official WhatsApp. To put the number on a phone and keep the official WhatsApp, talk to support.",
       "ACEITE_NAO_FICOU": "The phone connected, but the notice was not confirmed. Confirm below to start replying.",
       "VER_COMO_SAI": "See how the reply goes out"
     },
@@ -95,7 +95,7 @@
     "QUEM": {
       "TITULO": "What can go out through the phone",
       "APOIO": "For people who wrote more than 24 hours ago. Checking or unchecking saves right away.",
-      "NENHUM": "Nothing checked: after 24 hours, everything goes out as an approved message, through the official WhatsApp.",
+      "NENHUM": "Nothing checked: after 24 hours, only the ready-made messages WhatsApp charges for go out, through the official WhatsApp.",
       "MAIS_TIPOS": "More types ({marcados} of {n} checked)"
     },
     "SALVO": {
@@ -147,14 +147,14 @@
       "NAO_ABRIU": "Could not open this part right now",
       "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
       "TENTAR": "Try now",
-      "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago only receives approved messages. The official WhatsApp keeps working."
+      "ENQUANTO": "Meanwhile, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. The official WhatsApp keeps working."
     },
     "DESCONECTAR": {
       "TITULO": "Stop using this phone here",
       "APOIO": "To stop only for a while, turn it off above.",
       "BOTAO": "Disconnect the phone",
       "PERGUNTA": "Disconnect this number's phone?",
-      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago only receives approved messages.",
+      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
       "ITEM_2": "The phone leaves Linked devices, in WhatsApp Business.",
       "ITEM_3": "The official WhatsApp and the conversations stay as they are.",
       "ITEM_4": "To come back, you will need to scan the QR code again.",
@@ -182,7 +182,7 @@
       "CAIU_TEXTO": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. It takes 1 minute.",
       "CAIU_BOTAO": "Connect again",
       "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
-      "OUTRO_TEXTO": "The official WhatsApp keeps working. Whoever wrote more than 24 hours ago only receives approved messages until the right phone scans the QR code.",
+      "OUTRO_TEXTO": "The official WhatsApp keeps working. Until the right phone scans the QR code, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
       "OUTRO_BOTAO": "Scan with the right phone"
     },
     "FRENTE": {

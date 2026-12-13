@@ -6,22 +6,22 @@
       "DENTRO_TITULO": "Escreveu nas últimas 24 horas",
       "DENTRO_TEXTO": "A resposta sai pelo WhatsApp oficial, como sempre.",
       "FORA_TITULO": "Escreveu há mais de 24 horas, ou nunca escreveu",
-      "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem aprovada.",
-      "FORA_DESLIGADO": "Desligado: só mensagem aprovada, pelo WhatsApp oficial.",
-      "MODELO_TITULO": "Mensagem aprovada (modelo)",
+      "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem ao WhatsApp.",
+      "FORA_DESLIGADO": "Desligado: só as mensagens prontas que o WhatsApp cobra, pelo WhatsApp oficial.",
+      "MODELO_TITULO": "Mensagem pronta, que o WhatsApp cobra",
       "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial."
     },
     "ACEITE": "Este caminho não é oficial do WhatsApp, e o número pode ser bloqueado. Para proteger, começamos devagar e sem campanhas.",
     "ACEITE_TITULO": "Sei que tem risco",
     "CONECTAR": {
       "TITULO": "Conecte o celular deste número",
-      "TEXTO": "Assim você responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem aprovada.",
+      "TEXTO": "Assim você responde quem sumiu há mais de 24 horas, pelo mesmo número e sem pagar mensagem ao WhatsApp.",
       "BOTAO": "Conectar o celular",
       "FALTA_ACEITE": "Para conectar, marque o aviso acima.",
       "PRECISA": "Você vai precisar do celular do {numero}, com o WhatsApp Business.",
       "PRECISA_SEM_NUMERO": "Você vai precisar do celular deste número, com o WhatsApp Business.",
       "SEM_BUSINESS": "Esse número não está no WhatsApp Business de nenhum celular?",
-      "SEM_BUSINESS_TEXTO": "Então esta parte não funciona: ela usa o WhatsApp Business do celular do mesmo número. Sem ele, quem escreveu há mais de 24 horas continua recebendo mensagem aprovada, pelo WhatsApp oficial. Para colocar o número num celular e manter o WhatsApp oficial, fale com o suporte.",
+      "SEM_BUSINESS_TEXTO": "Então esta parte não funciona: ela usa o WhatsApp Business do celular do mesmo número. Sem ele, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra, pelo WhatsApp oficial. Para colocar o número num celular e manter o WhatsApp oficial, fale com o suporte.",
       "ACEITE_NAO_FICOU": "O celular conectou, mas o aviso não ficou confirmado. Confirme abaixo para começar a responder.",
       "VER_COMO_SAI": "Ver como a resposta sai"
     },
@@ -95,7 +95,7 @@
     "QUEM": {
       "TITULO": "O que pode sair pelo celular",
       "APOIO": "Para quem escreveu há mais de 24 horas. Marcar ou desmarcar salva na hora.",
-      "NENHUM": "Nada marcado: depois de 24 horas, tudo sai como mensagem aprovada, pelo WhatsApp oficial.",
+      "NENHUM": "Nada marcado: depois de 24 horas, só saem as mensagens prontas que o WhatsApp cobra, pelo WhatsApp oficial.",
       "MAIS_TIPOS": "Mais tipos ({marcados} de {n} marcados)"
     },
     "SALVO": {
@@ -147,14 +147,14 @@
       "NAO_ABRIU": "Não deu para abrir esta parte agora",
       "NAO_ABRIU_TEXTO": "Tentamos de novo sozinhos a cada poucos segundos. O WhatsApp oficial continua normal.",
       "TENTAR": "Tentar agora",
-      "ENQUANTO": "Enquanto isso, quem escreveu há mais de 24 horas só recebe mensagem aprovada. O WhatsApp oficial continua normal."
+      "ENQUANTO": "Enquanto isso, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal."
     },
     "DESCONECTAR": {
       "TITULO": "Parar de usar este celular aqui",
       "APOIO": "Para parar só por um tempo, desligue lá em cima.",
       "BOTAO": "Desconectar o celular",
       "PERGUNTA": "Desconectar o celular deste número?",
-      "ITEM_1": "Nada mais sai pelo celular. Quem escreveu há mais de 24 horas só recebe mensagem aprovada.",
+      "ITEM_1": "Nada mais sai pelo celular. Quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
       "ITEM_2": "O celular sai de Aparelhos conectados, no WhatsApp Business.",
       "ITEM_3": "O WhatsApp oficial e as conversas continuam como estão.",
       "ITEM_4": "Para voltar, vai precisar ler o QR Code de novo.",
@@ -182,7 +182,7 @@
       "CAIU_TEXTO": "O WhatsApp oficial continua normal. Até o celular ser conectado de novo, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra. Leva 1 minuto.",
       "CAIU_BOTAO": "Conectar de novo",
       "OUTRO_TITULO": "O celular conectado para depois de 24 horas é de outro número",
-      "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Quem escreveu há mais de 24 horas só recebe mensagem aprovada até o celular certo ler o QR Code.",
+      "OUTRO_TEXTO": "O WhatsApp oficial continua normal. Até o celular certo ler o QR Code, quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
       "OUTRO_BOTAO": "Ler com o celular certo"
     },
     "FRENTE": {
