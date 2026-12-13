@@ -33,6 +33,7 @@ const montar = ({
   updateInbox,
   slots,
   portais = PORTAIS,
+  attachTo,
 } = {}) => {
   const atualizar = updateInbox || vi.fn();
   const apagarFoto = vi.fn();
@@ -51,6 +52,7 @@ const montar = ({
   const wrapper = mount(MaisAjustes, {
     props: { inbox: caixa, podeMudar: true, ...props },
     slots,
+    attachTo,
     global: {
       plugins: [store],
       mocks: { $t: chave => chave },
@@ -533,27 +535,36 @@ describe('MaisAjustes', () => {
   describe('vindo do aviso do mesmo número (?apagar=1, #3762)', () => {
     afterEach(() => {
       rota.query = {};
-      vi.useRealTimers();
     });
 
-    it('o Apagar já aparece em foco e em destaque, que some depois', async () => {
-      vi.useFakeTimers();
+    it('o Apagar já aparece em foco, em destaque e com o porquê', async () => {
       rota.query = { apagar: '1' };
-      const { wrapper } = montar();
+      const { wrapper } = montar({ attachTo: document.body });
       await flushPromises();
       const cartao = wrapper.find('[data-cartao="apagar"]');
       expect(cartao.classes()).toContain('ring-2');
-      vi.advanceTimersByTime(4000);
+      expect(cartao.find('[data-apagar-mesmo-numero]').text()).toBe(
+        'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.APAGAR.MESMO_NUMERO'
+      );
+      expect(document.activeElement).toBe(
+        cartao.find('[data-apagar-canal]').element
+      );
+      wrapper.unmount();
+    });
+
+    it('quem só vê não tem o Apagar, nem com o pedido no endereço', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar({ props: { podeMudar: false } });
       await flushPromises();
-      expect(cartao.classes()).not.toContain('ring-2');
+      expect(wrapper.find('[data-cartao="apagar"]').exists()).toBe(false);
     });
 
     it('sem o pedido no endereço, nada muda no Apagar', async () => {
       const { wrapper } = montar();
       await flushPromises();
-      expect(wrapper.find('[data-cartao="apagar"]').classes()).not.toContain(
-        'ring-2'
-      );
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
     });
   });
 

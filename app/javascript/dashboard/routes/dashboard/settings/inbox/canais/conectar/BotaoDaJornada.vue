@@ -26,7 +26,7 @@ const visual = computed(() =>
   <component
     :is="para ? 'router-link' : href ? 'a' : 'button'"
     :to="para || undefined"
-    :href="href || undefined"
+    v-bind="href && !para ? { href } : {}"
     :type="para || href ? undefined : tipo"
     :disabled="para || href ? undefined : carregando"
     :aria-busy="carregando || undefined"

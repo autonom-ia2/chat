@@ -616,23 +616,18 @@ const trocarSegredo = async () => {
 const janelaDeApagar = ref(null);
 const pedirParaApagar = () => janelaDeApagar.value?.abrir(props.inbox);
 // #3762: o aviso do mesmo número (Depois de 24 horas do oficial) traz quem muda até aqui com ?apagar=1: o Apagar já
-// aparece na tela, em foco e em destaque por alguns segundos, sem precisar rolar nem procurar.
+// aparece na tela, em foco e em destaque, com a frase que diz por que ela está aqui, enquanto estiver nesta parte.
 const cartaoDeApagar = ref(null);
 const destacarApagar = ref(false);
-let fimDoDestaque = null;
 onMounted(async () => {
   if (router.currentRoute.value.query?.apagar !== '1' || !props.podeMudar)
     return;
+  destacarApagar.value = true;
   await nextTick();
   const cartao = cartaoDeApagar.value;
   cartao?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   cartao?.querySelector('[data-apagar-canal]')?.focus({ preventScroll: true });
-  destacarApagar.value = true;
-  fimDoDestaque = setTimeout(() => {
-    destacarApagar.value = false;
-  }, 4000);
 });
-onBeforeUnmount(() => clearTimeout(fimDoDestaque));
 // Apagou: volta para a lista, onde o aviso "apagado" aparece.
 const apagou = () =>
   router.push({
@@ -1450,13 +1445,25 @@ const BOTAO_CONTORNO =
     <div
       v-if="podeMudar"
       ref="cartaoDeApagar"
-      class="flex flex-col gap-1 px-2 pt-2 transition-shadow rounded-xl sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
-      :class="destacarApagar ? 'ring-2 ring-n-ruby-7 pb-2' : ''"
+      class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4"
+      :class="
+        destacarApagar
+          ? 'p-4 rounded-2xl ring-2 ring-inset ring-n-ruby-7 bg-n-ruby-2'
+          : 'px-2 pt-2'
+      "
       data-cartao="apagar"
     >
+      <p
+        v-if="destacarApagar"
+        data-apagar-mesmo-numero
+        class="w-full m-0 mb-1 text-base font-semibold text-n-slate-12"
+      >
+        {{ $t(`${P}.APAGAR.MESMO_NUMERO`) }}
+      </p>
       <button
         type="button"
-        class="inline-flex items-center self-start gap-2 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
+        class="inline-flex items-center self-start gap-2 px-2 text-sm font-semibold rounded-lg min-h-11 text-n-ruby-11 hover:bg-n-ruby-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-ruby-9"
+        :class="destacarApagar ? '' : '-mx-2'"
         data-apagar-canal
         @click="pedirParaApagar"
       >

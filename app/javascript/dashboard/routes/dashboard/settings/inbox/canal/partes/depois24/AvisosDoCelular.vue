@@ -97,7 +97,11 @@ const pedidoParaApagar = computed(() => {
     canal: props.caixa?.name || '',
     outros,
   });
-  return `mailto:${pedido.value.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  // O endereço também vai codificado: um # ou ? no e-mail cortaria o resto do pedido.
+  const email = pedido.value.email;
+  const arroba = email.lastIndexOf('@');
+  const para = `${encodeURIComponent(email.slice(0, arroba))}@${encodeURIComponent(email.slice(arroba + 1))}`;
+  return `mailto:${para}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
 });
 </script>
 
@@ -138,15 +142,17 @@ const pedidoParaApagar = computed(() => {
         :caixa="caixa"
         oficial
       />
-      <router-link
-        v-for="canal in outrosCanais"
-        :key="canal.id"
-        data-abrir-outro-canal
-        :to="paraOCanal(canal.id)"
-        class="inline-flex items-center gap-1 px-2 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
-      >
-        {{ t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome }) }}
-      </router-link>
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-4">
+        <router-link
+          v-for="canal in outrosCanais"
+          :key="canal.id"
+          data-abrir-outro-canal
+          :to="paraOCanal(canal.id)"
+          class="inline-flex items-center self-start gap-1 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
+        >
+          {{ t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome }) }}
+        </router-link>
+      </div>
     </template>
   </AvisoDaJornada>
   <template v-if="onde === 'frente'">

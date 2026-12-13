@@ -75,7 +75,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762)', () => {
           canalSoPodeVer: true,
           canalPedidoAoAdmin: {
             nome: 'Bruno',
-            email: 'bruno@exemplo.com',
+            email: 'bruno#suporte@exemplo.com',
             endereco: 'mailto:bruno@exemplo.com',
           },
         },
@@ -84,8 +84,13 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762)', () => {
     expect(quadro.text()).toContain('peça para apagar');
     const pedir = quadro.find('[data-pedir-para-apagar]');
     expect(pedir.text()).toBe('Pedir a Bruno para apagar');
+    // O # do e-mail vai codificado: senão viraria o fim do endereço e o pedido sairia sem assunto nem texto.
+    expect(
+      pedir
+        .attributes('href')
+        .startsWith('mailto:bruno%23suporte@exemplo.com?subject=')
+    ).toBe(true);
     const endereco = decodeURIComponent(pedir.attributes('href'));
-    expect(endereco).toContain('mailto:bruno@exemplo.com?subject=');
     expect(endereco).toContain('“WhatsApp oficial Loja”');
     expect(endereco).toContain('“Loja Sul”');
     const abrir = quadro.findComponent(RouterLinkStub);

@@ -229,7 +229,7 @@
       "MESMO_NUMERO_VARIOS": "Vários canais no mesmo número aumentam o risco de o WhatsApp bloquear. Peça para apagar o que não é mais usado.",
       "PEDIR_PARA_APAGAR": "Pedir a {nome} para apagar",
       "APAGAR_ASSUNTO": "Apagar o canal que usa o mesmo número",
-      "APAGAR_CORPO": "Oi, {nome}. O número do canal “{canal}” também está conectado em {outros}. Duas conexões no mesmo número aumentam o risco de o WhatsApp bloquear. Se não usamos mais, pode apagar?",
+      "APAGAR_CORPO": "Oi, {nome}. O número do canal “{canal}” também está conectado em {outros}. Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Se não usamos mais, pode apagar?",
       "VOLTAR_A_TOCAR": "Para as ligações voltarem a tocar aqui, peça a {nomes}.",
       "LIBERAR_LIGACOES": "Para liberar as ligações neste número, peça a {nomes}."
     }

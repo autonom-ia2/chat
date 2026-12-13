@@ -229,7 +229,7 @@
       "MESMO_NUMERO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Ask for the one no longer used to be deleted.",
       "PEDIR_PARA_APAGAR": "Ask {nome} to delete it",
       "APAGAR_ASSUNTO": "Delete the channel that uses the same number",
-      "APAGAR_CORPO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two connections on the same number raise the risk of WhatsApp blocking it. If we no longer use it, can you delete it?",
+      "APAGAR_CORPO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two channels on the same number raise the risk of WhatsApp blocking it. If we no longer use it, can you delete it?",
       "VOLTAR_A_TOCAR": "For calls to ring here again, ask {nomes}.",
       "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}."
     }
