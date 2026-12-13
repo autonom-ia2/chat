@@ -189,6 +189,12 @@ class Autonomia::Agents::Tools::Delivery
   # leitura (a flag desligada, o turno sem âncora, o Testar, o Copiloto).
   attr_accessor :leitura
 
+  # Os ids das mensagens que o agente recebe neste turno (`Responder#recent_messages`): a memória sob demanda (#3824)
+  # não os devolve de novo. Fora do atendimento comum (passagem, evento, ligação), vazio.
+  attr_writer :janela
+
+  def janela = @janela || []
+
   def ler_no_turno(ids)
     @lidas_no_turno = (lidas_no_turno + Array(ids)).uniq
   end

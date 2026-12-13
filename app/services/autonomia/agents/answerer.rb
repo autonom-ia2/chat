@@ -470,8 +470,16 @@ module Autonomia
           reserved = enabled_specialists.flat_map(&:ferramentas_do_sistema).map(&:to_s).to_set
           # #1630: o turno da passagem não recebe as ferramentas que passam a conversa adiante.
           sem_passar = @delivery.try(:turno_da_passagem?)
-          Tools::Bound.for_agent(@agent).reject { |tool| reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) }
+          Tools::Bound.for_agent(@agent).reject do |tool|
+            reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) || fora_do_atendimento?(tool)
+          end
         end
+      end
+
+      # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
+      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação.
+      def fora_do_atendimento?(tool)
+        !@trust_instruction && tool.slug == Tools::Native::ConsultarHistorico::SLUG
       end
 
       # SÓ OS QUE ATENDEM NESTA CONTA (`Builder.disponivel?`): o especialista de um ramo que a corretora não cota

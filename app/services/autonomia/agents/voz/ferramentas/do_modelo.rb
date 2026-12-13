@@ -12,9 +12,10 @@ module Autonomia::Agents::Voz::Ferramentas::DoModelo
 
   module_function
 
-  # As ferramentas do agente que vão à ligação.
+  # As ferramentas do agente que vão à ligação. A memória sob demanda (#3824) entra na voz só no PR 3, com o teto de
+  # 2 mil caracteres e a espera medida na ligação.
   def na_ligacao(agent, tools)
-    fora = fora_da_ligacao(agent)
+    fora = fora_da_ligacao(agent) + [Autonomia::Agents::Tools::Native::ConsultarHistorico::SLUG]
     tools.reject { |tool| tool.native? && fora.include?(tool.slug) }
   end
 

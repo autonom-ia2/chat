@@ -806,6 +806,7 @@ module Autonomia
           @delivery ||= ::Autonomia::Agents::Tools::Delivery.new(conversation: @conversation,
                                                                  agent_inbox: @agent_inbox,
                                                                  origin_message_id: @reply_to_message_id)
+                                                            .tap { |turno| turno.janela = recent_messages.map(&:id) }
         end
 
         # Promove as execuções aceitas no turno e as enfileira. `replied` diz se o turno vai entregar
