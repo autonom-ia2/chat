@@ -16,8 +16,12 @@ const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
-// Logo depois do OK na pausa, a faixa "Pronto" já diz que o agente conversa e ainda não cota (#3807).
-const { voltou } = usePlanoDaCotacao();
+// Logo depois do OK na pausa com a senha recusada, a faixa "Pronto" já diz que o agente conversa e ainda não cota
+// (#3807). Com outro problema na conexão, ela não diz, e o aviso fica.
+const { voltou, plano } = usePlanoDaCotacao();
+const prontoJaDiz = computed(
+  () => voltou.value && Boolean(plano.value?.senha_recusada)
+);
 const canManage = useCanManage('insurance_manage');
 const canManageAgents = useCanManage('autonomia_manage');
 
@@ -67,7 +71,11 @@ const avisos = computed(() => {
   const lista = [];
   const conexao = situacaoConexao.value;
   // Atendendo e sem cotar (conexão parada ou sem produto): o que ele faz com o cliente que pede cotação.
-  if (estado.value === 'conexao' && conexao !== 'nao_lida' && !voltou.value) {
+  if (
+    estado.value === 'conexao' &&
+    conexao !== 'nao_lida' &&
+    !prontoJaDiz.value
+  ) {
     lista.push({
       chave: 'enquanto',
       tom: 'azul',

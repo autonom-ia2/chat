@@ -254,7 +254,10 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
 
       travel_to(em(2026, 11, 5)) do
         expect(janela('aceitar')['itens'].first['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao_gratis.texto'))
+        aceitar!
       end
+      # O registro gravado diz a mesma condição que a janela: depois dos dias grátis, só quando voltar a cotar.
+      expect(aceite.texto_aviso).to include(I18n.t('autonomia.planos_de_agente.aceitar.quando.sem_conexao_gratis.titulo', nome: 'Duda'))
     end
 
     it 'recusada DEPOIS do OK nos dias grátis e ainda recusada no primeiro dia cobrado: espera; volta no dia X, paga de X' do
