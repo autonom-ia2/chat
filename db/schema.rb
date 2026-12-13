@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_13_113907) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_13_141229) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2503,6 +2503,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_113907) do
     t.datetime "phone_number_health_checked_at"
     t.string "phone_number_health_error", limit: 500
     t.text "business_management_token"
+    t.jsonb "calling_request", default: {}, null: false
     t.index ["phone_number"], name: "index_channel_whatsapp_on_phone_number", unique: true
     t.index ["phone_number_health_checked_at"], name: "index_channel_whatsapp_on_phone_number_health_checked_at"
   end

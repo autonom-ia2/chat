@@ -4,6 +4,7 @@
 #
 #  id                             :bigint           not null, primary key
 #  business_management_token      :text
+#  calling_request                :jsonb            not null
 #  message_templates              :jsonb
 #  message_templates_last_updated :datetime
 #  phone_number                   :string           not null
