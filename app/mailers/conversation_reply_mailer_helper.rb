@@ -31,11 +31,12 @@ module ConversationReplyMailerHelper
 
   private
 
-  # #3836 — o servidor de saída informado na caixa caiu na rede interna: a resposta não sai, e a caixa cai na hora com o
-  # motivo, como na leitura. Volta quando o dono salva o endereço certo.
-  def servidor_recusado(_erro)
+  # #3836 — o servidor de saída informado na caixa caiu na rede interna: a caixa cai na hora com o motivo, como na
+  # leitura, e o erro segue com o texto da tela, para a resposta ficar como não enviada (Email::SendOnEmailService).
+  def servidor_recusado(erro)
     Rails.logger.error "[ConversationReplyMailer] SMTP server address refused for inbox #{@inbox&.id}"
     @channel.queda!('servidor_recusado')
+    raise erro.class, I18n.t('errors.inboxes.servidor_recusado')
   end
 
   def oauth_smtp_settings

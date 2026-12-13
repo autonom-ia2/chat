@@ -667,7 +667,8 @@ RSpec.describe ConversationReplyMailer do
         mail = described_class.email_reply(message)
         expect(mail.delivery_method).to be_a(EmailConexao::ServidorInformado::Entrega)
 
-        described_class.email_reply(message).deliver_now
+        expect { described_class.email_reply(message).deliver_now }
+          .to raise_error(EmailConexao::ServidorInformado::Recusado, I18n.t('errors.inboxes.servidor_recusado'))
         expect(smtp_channel.motivo_da_queda).to eq('servidor_recusado')
       end
 
