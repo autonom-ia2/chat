@@ -477,9 +477,13 @@ module Autonomia
       end
 
       # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
-      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação.
+      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
+      # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
       def fora_do_atendimento?(tool)
-        !@trust_instruction && tool.slug == Tools::Native::ConsultarHistorico::SLUG
+        return false unless tool.native? && tool.slug == Tools::Native::ConsultarHistorico::SLUG
+        return true unless @trust_instruction
+
+        @delivery.present? && !HistoricoDoCliente.disponivel?(@delivery.conversation)
       end
 
       # SÓ OS QUE ATENDEM NESTA CONTA (`Builder.disponivel?`): o especialista de um ramo que a corretora não cota

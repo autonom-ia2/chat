@@ -50,11 +50,22 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       expect(catalogo).not_to include(described_class)
     end
 
-    it 'o contratado também', :aggregate_failures do
+    it 'o contratado também, por cima das do modelo', :aggregate_failures do
       with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', INSURANCE_QUOTING_ENABLED: 'true') do
         account.update!(internal_attributes: account.internal_attributes.merge('autonomia_insurance_enabled' => true))
-        expect(contratado.ferramentas_nativas).to include(described_class::SLUG)
+        ana = contratado
+        do_modelo = Autonomia::Agents::Contratados.ferramentas(ana)
+        expect(do_modelo).to be_present
+        expect(ana.ferramentas_nativas).to include(*do_modelo, described_class::SLUG)
       end
+    end
+
+    it 'o agente com uma ferramenta própria de mesmo slug fica com a dele' do
+      # Gravada antes de o slug virar reservado (`Tool#slug_reservado` recusa agora): a do dono ganha.
+      propria = Autonomia::Agents::Tool.create!(account: account, agent: agent, name: 'Histórico do CRM', slug: 'historico_crm',
+                                                endpoint_url: 'https://adapters.example.com/historico', param_schema: [])
+      propria.update_column(:slug, described_class::SLUG) # rubocop:disable Rails/SkipsModelValidations
+      expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
     it 'fora: o interno (e com ele o ajudante e o Copiloto antigo), o Guia e a Lia até o PR 2b', :aggregate_failures do
@@ -83,10 +94,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       expect(na_ligacao.map(&:slug)).not_to include(described_class::SLUG)
     end
 
-    it 'o Copiloto (sem a instrução do atendimento) fica sem ela; o atendimento e o Testar ficam com ela' do
-      no_turno = ->(confia) { Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'oi', trust_instruction: confia) }
-      expect(no_turno.call(true).send(:enabled_agent_tools).map(&:slug)).to include(described_class::SLUG)
-      expect(no_turno.call(false).send(:enabled_agent_tools).map(&:slug)).not_to include(described_class::SLUG)
+    it 'o Copiloto (sem a instrução do atendimento) e o grupo ficam sem ela; o atendimento e o Testar, com ela' do
+      no_turno = lambda do |confia, entrega = nil|
+        Autonomia::Agents::Answerer.new(agent: agent.reload, query: 'oi', trust_instruction: confia, delivery: entrega)
+                                   .send(:enabled_agent_tools).map(&:slug)
+      end
+      expect(no_turno.call(true)).to include(described_class::SLUG)
+      expect(no_turno.call(true, delivery)).to include(described_class::SLUG)
+      expect(no_turno.call(false)).not_to include(described_class::SLUG)
+
+      allow(Crm::WhatsappGroupDetector).to receive(:group_conversation?).with(conversation).and_return(true)
+      expect(no_turno.call(true, delivery)).not_to include(described_class::SLUG)
     end
   end
 
@@ -117,11 +135,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       allow(historico).to receive(:buscar)
         .and_return(Autonomia::Agents::HistoricoDoCliente::Resultado.new({ aviso: 'a', trechos: [antiga.id], tem_mais: false }, {}))
 
-      saida = JSON.parse(chamar('pergunta' => 'valor do plano anual', 'desde' => '2026-11-01', 'ate' => 'ontem'))
+      saida = JSON.parse(chamar({ 'pergunta' => 'valor do plano anual', 'desde' => '2026-11-01', 'ate' => 'ontem' }))
 
       expect(saida).to eq('aviso' => 'a', 'trechos' => [antiga.id], 'tem_mais' => false)
       expect(historico).to have_received(:buscar)
-        .with('valor do plano anual', desde: Date.new(2026, 11, 1).in_time_zone.beginning_of_day, ate: nil)
+        .with('valor do plano anual', desde: Date.new(2026, 11, 1).in_time_zone(inbox.timezone.presence || 'UTC'), ate: nil)
     end
 
     it 'no Testar, sem conversa, diz que não há cliente' do

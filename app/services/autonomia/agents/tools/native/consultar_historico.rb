@@ -10,7 +10,9 @@
 # - o especialista, que só usa os slugs do próprio `tool_slugs`, e o slug não é aceito ali nem em `native_tool_slugs`
 #   (`Registry::PELA_FLAG`): a ferramenta entra só pela flag, como a agenda entra pela página;
 # - o Copiloto, que roda o mesmo agente sem a instrução do atendimento (`Answerer#ferramentas_do_atendimento`);
-# - a ligação, até o PR 3 (`Voz::Ferramentas::DoModelo`).
+# - a ligação, até o PR 3 (`Voz::Ferramentas::DoModelo`);
+# - a conversa em grupo (`Answerer#fora_do_atendimento?`);
+# - o agente que já tem uma ferramenta própria com o slug `consultar_historico` (a dele ganha).
 #
 # No Testar (o Playground, sem conversa) ela aparece como no atendimento (régua do #2918), e a resposta diz que ali
 # não há cliente. Só lê: nada escreve, e a pergunta do modelo nunca vai ao log (`args_registraveis` vazio).
@@ -56,8 +58,10 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     end
 
     # As nativas do agente com esta, quando a conta a tem e o agente fala com o cliente (`Agent#ferramentas_nativas`).
+    # Uma ferramenta da própria conta com o mesmo slug ganha: dois nomes iguais no pedido derrubariam o turno.
     def com_historico(agent, slugs)
       return slugs unless ligada?(agent.account) && fala_com_o_cliente?(agent)
+      return slugs if agent.persisted? && agent.tools.exists?(slug: SLUG)
 
       (Array(slugs) + [SLUG]).uniq
     end
@@ -72,15 +76,18 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     return SEM_CLIENTE if conversa.nil?
 
     historico = ::Autonomia::Agents::HistoricoDoCliente.new(conversation: conversa, agent: agent, janela: delivery.janela)
-    historico.buscar(params['pergunta'].to_s, desde: dia('desde')&.beginning_of_day, ate: dia('ate')&.end_of_day).saida.to_json
+    fuso = conversa.inbox&.timezone.presence || 'UTC'
+    historico.buscar(params['pergunta'].to_s, desde: dia('desde', fuso)&.beginning_of_day, ate: dia('ate', fuso)&.end_of_day)
+             .saida.to_json
   end
 
   private
 
-  # Data que não é AAAA-MM-DD vale como não dada: o período só estreita a busca, e os 12 meses continuam o limite.
-  def dia(nome)
-    Date.iso8601(params[nome].to_s).in_time_zone
-  rescue Date::Error
+  # O dia no fuso da caixa, o mesmo dos trechos. Data que não é AAAA-MM-DD vale como não dada: o período só estreita a
+  # busca, e os 12 meses continuam o limite.
+  def dia(nome, fuso)
+    Date.iso8601(params[nome].to_s).in_time_zone(fuso)
+  rescue ArgumentError # Date::Error e o fuso desconhecido
     nil
   end
 end
