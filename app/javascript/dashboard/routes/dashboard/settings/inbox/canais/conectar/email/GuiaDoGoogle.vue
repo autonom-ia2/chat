@@ -1,7 +1,7 @@
 <script setup>
 // #3793 PR 5 — o guia da chave do Google, um passo por tela: criar o projeto, ligar o Gmail e a agenda, dar nome ao app,
 // criar a chave e colar aqui. No Gmail pessoal (@gmail.com) o caminho muda: tudo com a conta do próprio Gmail, público
-// Pessoal. Os erros que o Google devolve no login (?passo=ge…) caem aqui, cada um com o conserto. Os nomes dos botões
+// Externo e publicado (Em teste, o Google só deixa entrar a lista de teste, e o acesso dela vence em 7 dias). Os erros que o Google devolve no login (?passo=ge…) caem aqui, cada um com o conserto. Os nomes dos botões
 // dos consoles seguem o esboço e ainda serão conferidos na conta de teste (#3793). A chave salva e nunca usada passa
 // pela conferida (gc) antes do login; a chave em teste no Google (403, ge8) leva a criar a chave da empresa.
 import { computed, ref, watch } from 'vue';
@@ -100,6 +100,16 @@ const itensDoPasso = computed(() => {
         { texto: tg(p ? 'G3.C_PESSOAL' : 'G3.C') },
         { texto: tg(p ? 'G3.D_PESSOAL' : 'G3.D') },
         { texto: tg('G3.E') },
+        // Gmail pessoal: o público Externo nasce Em teste e só deixa entrar a lista de teste (o acesso dela vence em
+        // 7 dias). Publicar é o que deixa a chave valer de vez (#3793).
+        ...(p
+          ? [
+              {
+                texto: tg('G3.F_PESSOAL'),
+                link: { href: link('publico'), rotulo: tg('GC.ABRIR_PUBLICO') },
+              },
+            ]
+          : []),
       ];
     case 'g4':
       return [
@@ -292,6 +302,14 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   >
     <AvisoDaJornada
       v-if="passo === 'g3' && pessoal"
+      data-aviso-nao-verificado
+      tom="azul"
+      icone="i-lucide-shield-question"
+      :titulo="tg('GE3.TITULO')"
+      :texto="tg('GE3.TEXTO')"
+    />
+    <AvisoDaJornada
+      v-if="passo === 'g3' && pessoal"
       tom="azul"
       icone="i-lucide-user-round-check"
       :titulo="tg('G3.CONTINUE_COM')"
@@ -479,11 +497,12 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
     :titulo="tg('GE8.TITULO')"
     :texto="tg('GE8.TEXTO')"
     :email="email"
+    :no-computador="!semPermissao || pessoal"
     motivo-da-ajuda="CHAVE"
   >
     <!-- Sem acesso às integrações: o pedido pronto para quem administra. -->
     <div
-      v-if="semPermissao"
+      v-if="semPermissao && !pessoal"
       data-caminho-principal
       data-pedir-a-chave
       class="flex flex-col gap-3"
@@ -493,18 +512,13 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
           {{ tg('GE8.PEDIR') }}
         </p>
         <p class="m-0 text-base text-n-slate-11">
-          {{
-            tg(pessoal ? 'GE8.PEDIR_TEXTO_PESSOAL' : 'GE8.PEDIR_TEXTO', {
-              quem: ctx.quemAdministra.value,
-            })
-          }}
+          {{ tg('GE8.PEDIR_TEXTO', { quem: ctx.quemAdministra.value }) }}
         </p>
       </div>
-      <PedidoPronto
-        :texto="tg(pessoal ? 'GE8.PEDIDO_PESSOAL' : 'GE8.PEDIDO')"
-      />
+      <PedidoPronto :texto="tg('GE8.PEDIDO')" />
     </div>
-    <!-- Gmail pessoal: a chave é de quem tem o Gmail, e o conserto é publicá-la (Pessoal em teste só deixa a lista). -->
+    <!-- Gmail pessoal: a chave é de quem tem o Gmail, e o conserto é publicá-la (Em teste só deixa entrar a lista). Publicar
+         não depende de permissão no painel: quem não lê a chave também vê os passos. -->
     <div
       v-else-if="pessoal"
       data-caminho-principal
@@ -524,7 +538,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         tom="azul"
         icone="i-lucide-shield-question"
         :titulo="tg('GE3.TITULO')"
-        :texto="tg('GE3.TEXTO')"
+        :texto="tg('GE8.AVISO_TEXTO_PESSOAL')"
       />
       <p class="m-0 text-base font-semibold text-n-slate-12">
         {{ tg('GE8.DEPOIS') }}
@@ -570,6 +584,20 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
         />
       </div>
     </div>
+    <!-- Gmail pessoal sem acesso às integrações: a chave nova nasce com o Gmail da pessoa, mas salvar pede quem administra. -->
+    <div
+      v-else-if="pessoal && semPermissao"
+      data-pedir-a-chave
+      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1"
+    >
+      <p class="m-0 text-base font-semibold text-n-slate-12">
+        {{ tg('GE8.NOVA_PESSOAL') }}
+      </p>
+      <p class="m-0 text-base text-n-slate-11">
+        {{ tg('GE8.PEDIR_TEXTO_PESSOAL', { quem: ctx.quemAdministra.value }) }}
+      </p>
+      <PedidoPronto :texto="tg('GE8.PEDIDO_PESSOAL')" />
+    </div>
     <!-- O conserto pelo console, recolhido: é para quem cuida da chave. -->
     <details
       v-else
@@ -587,13 +615,6 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
       </summary>
       <div class="flex flex-col gap-4 px-4 pt-2 pb-4">
         <ListaDoPasso :itens="itensDoPasso" />
-        <AvisoDaJornada
-          v-if="pessoal"
-          tom="azul"
-          icone="i-lucide-shield-question"
-          :titulo="tg('GE3.TITULO')"
-          :texto="tg('GE3.TEXTO')"
-        />
         <p class="m-0 text-base font-semibold text-n-slate-12">
           {{ tg('GE8.DEPOIS') }}
         </p>

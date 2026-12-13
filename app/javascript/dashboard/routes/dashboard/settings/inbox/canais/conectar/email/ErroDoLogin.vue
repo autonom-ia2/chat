@@ -49,9 +49,14 @@ const CHAVES = {
 const chave = computed(() => CHAVES[props.motivo] || CHAVES.falhou);
 const titulo = computed(() => tl(`${chave.value}.TITULO`));
 const texto = computed(() => {
+  // No Gmail pessoal, a recusa costuma ser no aviso do app não verificado: o texto ensina a passar por ele.
+  if (props.motivo === 'cancelado' && microsoft.value)
+    return tl('LOGIN.CANCELADO.TEXTO_MICROSOFT');
   if (props.motivo === 'cancelado')
     return tl(
-      `LOGIN.CANCELADO.${microsoft.value ? 'TEXTO_MICROSOFT' : 'TEXTO_GOOGLE'}`
+      ctx.gmailPessoal.value
+        ? 'LOGIN.CANCELADO.TEXTO_GOOGLE_PESSOAL'
+        : 'LOGIN.CANCELADO.TEXTO_GOOGLE'
     );
   return tl(`${chave.value}.TEXTO`);
 });

@@ -592,6 +592,16 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     expect(atual.query).toEqual({ passo: 'g0' });
   });
 
+  it('Gmail pessoal sem acesso às integrações: os passos de publicar continuam, e salvar uma chave nova vira o pedido', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-publicar-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-a-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
+  });
+
   it('a chave em teste, para quem não lê a chave: o pedido pronto no lugar de criar', async () => {
     guardarEmail({
       email: 'contato@loja.com.br',
@@ -737,7 +747,9 @@ describe('a volta do login', () => {
       'cancelado'
     );
     expect(wrapper.text()).toContain(
-      traduzir('CONECTAR_EMAIL.LOGIN.CANCELADO.TEXTO_GOOGLE')
+      traduzir('CONECTAR_EMAIL.LOGIN.CANCELADO.TEXTO_GOOGLE_PESSOAL', {
+        app: 'Autonomia',
+      })
     );
     expect(wrapper.find('[data-entrar]').exists()).toBe(true);
   });
@@ -805,6 +817,31 @@ describe('o guia da chave', () => {
     expect(wrapper.text()).toContain(
       traduzir('CONECTAR_EMAIL.G1.A_PESSOAL', { email: 'ana@gmail.com' })
     );
+  });
+
+  it('Gmail pessoal: a chave nasce Externo e é publicada, com o aviso do app não verificado antes', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    atual.query = { passo: 'g3' };
+    const wrapper = await montar();
+    expect(wrapper.text()).toContain(traduzir('CONECTAR_EMAIL.G3.C_PESSOAL'));
+    expect(wrapper.text()).toContain(traduzir('CONECTAR_EMAIL.G3.F_PESSOAL'));
+    expect(
+      wrapper
+        .findAll('[data-abrir-console]')
+        .map(botao => botao.attributes('href'))
+        .some(href => href.includes('/auth/audience'))
+    ).toBe(true);
+    expect(wrapper.find('[data-aviso-nao-verificado]').exists()).toBe(true);
+  });
+
+  it('Google Workspace: o passo 3 não muda (Interno, sem publicar)', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    atual.query = { passo: 'g3' };
+    const wrapper = await montar();
+    expect(wrapper.text()).not.toContain(
+      traduzir('CONECTAR_EMAIL.G3.F_PESSOAL')
+    );
+    expect(wrapper.find('[data-aviso-nao-verificado]').exists()).toBe(false);
   });
 
   it('Microsoft: os dois códigos iguais não passam, e o segredo que parece ID avisa', async () => {
@@ -881,7 +918,8 @@ it('a instrução da IA tem o endereço de retorno e manda parar antes do últim
   const bruto = wrapper.find('[data-instrucao]').element.textContent;
   expect(bruto).toBe(bruto.trim());
   expect(instrucao).toContain('https://app.test/google/callback');
-  expect(instrucao).toContain('Pessoal');
+  expect(instrucao).toContain('Externo');
+  expect(instrucao).toContain('Publicar app');
   expect(instrucao).toContain(
     traduzir('CONECTAR_EMAIL.IA.INSTRUCAO.R5_GOOGLE')
   );

@@ -20,7 +20,7 @@ export const resultadoDaDescoberta = descoberta => {
   return 'senha';
 };
 
-// O Gmail de uma pessoa (@gmail.com), e não o Google Workspace de uma empresa: a chave muda (público Pessoal).
+// O Gmail de uma pessoa (@gmail.com), e não o Google Workspace de uma empresa: a chave muda (público Externo, publicado).
 export const ehGmailPessoal = descoberta =>
   descoberta?.entrada === 'google' && descoberta?.conta === 'pessoal';
 
@@ -257,7 +257,7 @@ export const nomeDoApp = marca =>
     .split('.')
     .join('');
 
-// Os passos dos guias, na ordem. O de @gmail.com troca o passo 1 e o 3 (público Pessoal).
+// Os passos dos guias, na ordem. O de @gmail.com troca o passo 1 e o 3 (público Externo, publicado).
 export const PASSOS_DO_GOOGLE = ['g1', 'g2', 'g3', 'g4', 'g5'];
 export const PASSOS_DO_GMAIL = ['g1x', 'g2', 'g3x', 'g4', 'g5'];
 export const PASSOS_DA_MICROSOFT = ['m1', 'm2', 'm3'];

@@ -193,7 +193,8 @@
       "CANCELADO": {
         "TITULO": "Faltou permitir no final",
         "TEXTO_GOOGLE": "Nada foi conectado. Entre de novo e toque em Permitir no final.",
-        "TEXTO_MICROSOFT": "Nada foi conectado. Entre de novo e clique em Aceitar no final."
+        "TEXTO_MICROSOFT": "Nada foi conectado. Entre de novo e clique em Aceitar no final.",
+        "TEXTO_GOOGLE_PESSOAL": "Nada foi conectado. Entre de novo: no aviso \"O Google não verificou este app\", clique em Avançado e em Acessar {app}. No final, toque em Permitir."
       },
       "FALTOU_PERMISSAO": {
         "TITULO": "Faltou marcar uma caixinha no Google",
@@ -330,7 +331,7 @@
       "RESUMO_PESSOAL": {
         "P1": "Criar um projeto, entrando com o seu Gmail",
         "P2": "Ligar o e-mail e a agenda",
-        "P3": "Dizer ao Google que a chave é só sua",
+        "P3": "Dar nome ao app e publicar",
         "P4": "Criar a chave",
         "P5": "Colar a chave aqui"
       }
@@ -359,7 +360,7 @@
     },
     "G3": {
       "TITULO": "Dê nome ao app",
-      "TITULO_PESSOAL": "Diga ao Google que a chave é só sua",
+      "TITULO_PESSOAL": "Dê nome ao app e publique",
       "CONTINUE_COM": "Continue com {email}. Aparece outro?",
       "VOLTAR_AO_1": "Voltar ao passo 1",
       "A": "Abra a \"Plataforma de autenticação do Google\" e clique em Começar.",
@@ -367,10 +368,11 @@
       "B": "Em \"Nome do app\", escreva {app}. Em \"E-mail de suporte\", escolha o seu e-mail.",
       "B_PESSOAL": "Escreva o nome {app}. Em e-mail de suporte, escolha {email}. Ele não está na lista? Você entrou com outro Gmail: volte ao passo 1.",
       "C": "Em \"Público-alvo\", escolha \"Interno\" (só a sua empresa).",
-      "C_PESSOAL": "Em Público-alvo, escolha Pessoal (só você usa). Confira antes de seguir: o Google não deixa trocar depois.",
+      "C_PESSOAL": "Em Público-alvo, escolha Externo. (Interno só aparece para contas de empresa.)",
       "D": "Em contato, escreva o seu e-mail de novo.",
       "D_PESSOAL": "Em contato, escreva {email}.",
-      "E": "Marque que concorda e crie."
+      "E": "Marque que concorda e crie.",
+      "F_PESSOAL": "Abra o Público-alvo. Em Status de publicação, clique em Publicar app e confirme. Sem isso, o Google só deixa entrar a lista de teste."
     },
     "G4": {
       "TITULO": "Crie a chave",
@@ -412,7 +414,7 @@
     },
     "GE3": {
       "TITULO": "O Google vai mostrar um aviso. Pode seguir.",
-      "TEXTO": "O app é seu e acabou de nascer, então o Google diz que ele não foi verificado. Clique em Avançado e depois em Acessar {app}."
+      "TEXTO": "Na hora de entrar, o Google diz \"O Google não verificou este app\". É esperado: o app é seu e acabou de nascer. Clique em Avançado e depois em Acessar {app}."
     },
     "GE4": {
       "TITULO": "A sua empresa não deixa você criar projetos no Google Cloud",
@@ -615,7 +617,7 @@
         "G1_PESSOAL": "1. Abra console.cloud.google.com/projectcreate e crie um projeto chamado {app}.",
         "G2": "2. Nesse projeto, ative a \"Gmail API\" e a \"Google Calendar API\".",
         "G3": "3. Abra \"Plataforma de autenticação do Google\" e clique em Começar. Nome do app: {app}. E-mail de suporte: o meu. Em Público-alvo, escolha Interno.",
-        "G3_PESSOAL": "3. Abra \"Plataforma de autenticação do Google\" e clique em Começar. Nome do app: {app}. E-mail de suporte: o meu. Em Público-alvo, escolha Pessoal. Atenção: essa escolha não muda depois; para trocar, só criando outro projeto.",
+        "G3_PESSOAL": "3. Abra \"Plataforma de autenticação do Google\" e clique em Começar. Nome do app: {app}. E-mail de suporte: o meu. Em Público-alvo, escolha Externo e crie. Depois, ainda em Público-alvo, em Status de publicação, clique em Publicar app e confirme: sem isso, o Google só deixa entrar a lista de teste.",
         "G4": "4. Em Clientes, comece um cliente do tipo \"Aplicativo da Web\". Em \"URIs de redirecionamento autorizados\", adicione {callback}.",
         "G5": "5. Pare antes de clicar em Criar e encerre a tarefa. Eu clico e copio a chave sozinho.",
         "M1": "1. Abra entra.microsoft.com, vá em \"Registros de aplicativo\" e clique em \"Novo registro\". Nome: {app}. Quem pode usar: só esta organização (single tenant). Registre.",
@@ -683,8 +685,8 @@
       "TROCA_VARIAS_TEXTO": "{nomes} entram com a chave atual. Com a chave nova, eles param de receber até alguém entrar de novo com cada um, uma vez.",
       "TITULO_PASSO_GOOGLE": "A chave do Google desta conta nunca foi usada",
       "TITULO_PASSO_MICROSOFT": "A chave da Microsoft desta conta nunca foi usada",
-      "SALVA_EM": "Ela foi salva em {data}, e nenhum e-mail entrou com ela até agora.",
-      "SALVA": "Ela foi salva, e nenhum e-mail entrou com ela até agora.",
+      "SALVA_EM": "Ela foi salva em {data} e ainda não conectou nenhum e-mail.",
+      "SALVA": "Ela foi salva, mas ainda não conectou nenhum e-mail.",
       "TENTAR": "Tentar com esta chave",
       "SE_BARRAR_GOOGLE": "Se o Google barrar, a gente mostra o conserto na hora.",
       "SE_BARRAR_MICROSOFT": "Se a Microsoft barrar, a gente mostra o conserto na hora.",
@@ -707,7 +709,7 @@
       "A_PESSOAL": "Abra as chaves entrando com {email} e ache a que tem este ID do cliente.",
       "ABRIR": "Abrir as chaves no Google",
       "B": "Em Público-alvo, o tipo de usuário precisa ser Interno.",
-      "B_PESSOAL": "Em Público-alvo, o público precisa ser Pessoal, ou o app precisa estar Em produção.",
+      "B_PESSOAL": "Em Público-alvo, o status de publicação precisa ser Em produção, não Em teste.",
       "ABRIR_PUBLICO": "Abrir o Público-alvo",
       "C": "A chave precisa ser da {dominio}, a empresa deste e-mail. O Google só deixa usar a chave na empresa onde ela nasceu.",
       "C_PESSOAL": "A chave precisa ter sido criada com {email}. Ela só aceita o Gmail que a criou."
@@ -723,20 +725,21 @@
       "TEXTO": "O Google barrou a entrada porque essa chave ainda está em fase de teste. Nada foi conectado.",
       "CAMINHO": "O caminho mais simples: criar a chave da empresa",
       "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para os e-mails da sua empresa.",
-      "CAMINHO_TEXTO_PESSOAL": "Leva 1 minuto no computador, entrando no Google Cloud com {email}, o Gmail que criou a chave.",
+      "CAMINHO_TEXTO_PESSOAL": "Leva 1 minuto no computador, entrando no Google Cloud com a conta que criou a chave (em geral, {email}).",
       "A": "Abra o Público-alvo com a conta que criou o projeto.",
       "B": "Troque o tipo de usuário para Interno e salve.",
-      "B_PESSOAL": "Clique em Publicar app e confirme.",
+      "B_PESSOAL": "Em Status de publicação, clique em Publicar app e confirme.",
       "DEPOIS": "Mudou? Entre de novo:",
       "PEDIR": "Quem administra a conta resolve",
       "PEDIR_TEXTO": "{quem} cria a chave da empresa em uns 10 minutos. Mande este pedido pronto:",
       "PEDIDO": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode criar a chave da empresa? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}. Leva uns 10 minutos.",
       "CAMINHO_PESSOAL": "O conserto: publicar a sua chave",
-      "A_PESSOAL": "Abra o Público-alvo entrando com {email}.",
+      "A_PESSOAL": "Abra o Público-alvo com a conta que criou a chave (em geral, {email}).",
       "NO_CONSOLE": "Arrumar a chave atual no Google Cloud (para quem cuida dela)",
       "NOVA_PESSOAL": "Prefere criar uma chave nova?",
-      "PEDIR_TEXTO_PESSOAL": "{quem} publica a chave em 1 minuto. Mande este pedido pronto:",
-      "PEDIDO_PESSOAL": "Oi! O Google barrou a entrada do e-mail {email} no {marca}: a chave do Google da conta está em fase de teste. Você pode publicar a chave? No Google Cloud, abra Público-alvo, clique em Publicar app e confirme. Leva 1 minuto."
+      "AVISO_TEXTO_PESSOAL": "O Google vai dizer que o app não foi verificado. Com uma chave sua, isso é normal. Clique em Avançado e depois no link que começa com Acessar.",
+      "PEDIR_TEXTO_PESSOAL": "A chave nova é criada com o seu Gmail, mas salvar fica com {quem}. Mande este pedido pronto:",
+      "PEDIDO_PESSOAL": "Oi! Vou criar uma chave do Google nova para conectar o meu Gmail {email} no {marca}. Salvar a chave fica nas integrações da conta: você pode salvar comigo? É só abrir Configurações › Canais › Adicionar canal › E-mail e digitar {email}."
     }
   }
 }

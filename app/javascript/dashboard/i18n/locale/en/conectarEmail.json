@@ -193,7 +193,8 @@
       "CANCELADO": {
         "TITULO": "Permission was missing at the end",
         "TEXTO_GOOGLE": "Nothing was connected. Sign in again and tap Allow at the end.",
-        "TEXTO_MICROSOFT": "Nothing was connected. Sign in again and click Accept at the end."
+        "TEXTO_MICROSOFT": "Nothing was connected. Sign in again and click Accept at the end.",
+        "TEXTO_GOOGLE_PESSOAL": "Nothing was connected. Sign in again: on the \"Google hasn't verified this app\" warning, click Advanced and Go to {app}. At the end, tap Allow."
       },
       "FALTOU_PERMISSAO": {
         "TITULO": "A checkbox was left unchecked at Google",
@@ -330,7 +331,7 @@
       "RESUMO_PESSOAL": {
         "P1": "Create a project, signed in with your Gmail",
         "P2": "Turn on email and calendar",
-        "P3": "Tell Google the key is yours only",
+        "P3": "Name the app and publish it",
         "P4": "Create the key",
         "P5": "Paste the key here"
       }
@@ -359,7 +360,7 @@
     },
     "G3": {
       "TITULO": "Name the app",
-      "TITULO_PESSOAL": "Tell Google the key is yours only",
+      "TITULO_PESSOAL": "Name the app and publish it",
       "CONTINUE_COM": "Keep going with {email}. Shows another one?",
       "VOLTAR_AO_1": "Back to step 1",
       "A": "Open \"Google Auth Platform\" and click Get started.",
@@ -367,10 +368,11 @@
       "B": "In \"App name\", type {app}. In \"User support email\", pick your email.",
       "B_PESSOAL": "Type the name {app}. For support email, pick {email}. Not on the list? You signed in with another Gmail: go back to step 1.",
       "C": "In \"Audience\", choose \"Internal\" (your company only).",
-      "C_PESSOAL": "For Audience, pick Personal (only you use it). Check before moving on: Google doesn't let you change it later.",
+      "C_PESSOAL": "For Audience, pick External. (Internal only shows up for company accounts.)",
       "D": "For contact, type your email again.",
       "D_PESSOAL": "For contact, type {email}.",
-      "E": "Check that you agree and create it."
+      "E": "Check that you agree and create it.",
+      "F_PESSOAL": "Open Audience. Under Publishing status, click Publish app and confirm. Without it, Google only lets the test list sign in."
     },
     "G4": {
       "TITULO": "Create the key",
@@ -412,7 +414,7 @@
     },
     "GE3": {
       "TITULO": "Google will show a warning. You can go ahead.",
-      "TEXTO": "The app is yours and brand new, so Google says it wasn't verified. Click Advanced and then Go to {app}."
+      "TEXTO": "When you sign in, Google says \"Google hasn't verified this app\". That is expected: the app is yours and brand new. Click Advanced and then Go to {app}."
     },
     "GE4": {
       "TITULO": "Your company doesn't let you create projects in Google Cloud",
@@ -615,7 +617,7 @@
         "G1_PESSOAL": "1. Open console.cloud.google.com/projectcreate and create a project named {app}.",
         "G2": "2. In that project, enable the \"Gmail API\" and the \"Google Calendar API\".",
         "G3": "3. Open \"Google Auth Platform\" and click Get started. App name: {app}. Support email: mine. For Audience, pick Internal.",
-        "G3_PESSOAL": "3. Open \"Google Auth Platform\" and click Get started. App name: {app}. Support email: mine. For Audience, pick Personal. Heads up: this choice can't change later; switching means creating another project.",
+        "G3_PESSOAL": "3. Open \"Google Auth Platform\" and click Get started. App name: {app}. Support email: mine. For Audience, pick External and create it. Then, still in Audience, under Publishing status, click Publish app and confirm: without it, Google only lets the test list sign in.",
         "G4": "4. Under Clients, start a client of type \"Web application\". Under \"Authorized redirect URIs\", add {callback}.",
         "G5": "5. Stop before clicking Create and end the task. I click and copy the key myself.",
         "M1": "1. Open entra.microsoft.com, go to \"App registrations\" and click \"New registration\". Name: {app}. Who can use it: this organization only (single tenant). Register.",
@@ -683,8 +685,8 @@
       "TROCA_VARIAS_TEXTO": "{nomes} sign in with the current key. With the new key, they stop receiving until someone signs in again with each one, once.",
       "TITULO_PASSO_GOOGLE": "This account's Google key has never been used",
       "TITULO_PASSO_MICROSOFT": "This account's Microsoft key has never been used",
-      "SALVA_EM": "It was saved on {data}, and no email has signed in with it so far.",
-      "SALVA": "It was saved, and no email has signed in with it so far.",
+      "SALVA_EM": "It was saved on {data} and has not connected any email yet.",
+      "SALVA": "It was saved, but has not connected any email yet.",
       "TENTAR": "Try with this key",
       "SE_BARRAR_GOOGLE": "If Google blocks it, we show the fix right away.",
       "SE_BARRAR_MICROSOFT": "If Microsoft blocks it, we show the fix right away.",
@@ -707,7 +709,7 @@
       "A_PESSOAL": "Open the keys signed in as {email} and find the one with this client ID.",
       "ABRIR": "Open the keys in Google",
       "B": "Under Audience, the user type must be Internal.",
-      "B_PESSOAL": "Under Audience, the audience must be Personal, or the app must be In production.",
+      "B_PESSOAL": "Under Audience, the publishing status must be In production, not Testing.",
       "ABRIR_PUBLICO": "Open Audience",
       "C": "The key must belong to {dominio}, this email's company. Google only lets a key be used in the company where it was created.",
       "C_PESSOAL": "The key must have been created with {email}. It only accepts the Gmail that created it."
@@ -723,20 +725,21 @@
       "TEXTO": "Google blocked the sign-in because this key is still in the testing phase. Nothing was connected.",
       "CAMINHO": "The simplest way: create the company's key",
       "CAMINHO_TEXTO": "About 10 minutes on a computer, with every click guided. The new key is born open to your company's emails.",
-      "CAMINHO_TEXTO_PESSOAL": "It takes 1 minute on a computer, signing in to Google Cloud with {email}, the Gmail that created the key.",
+      "CAMINHO_TEXTO_PESSOAL": "It takes 1 minute on a computer, signing in to Google Cloud with the account that created the key (usually {email}).",
       "A": "Open Audience with the account that created the project.",
       "B": "Change the user type to Internal and save.",
-      "B_PESSOAL": "Click Publish app and confirm.",
+      "B_PESSOAL": "Under Publishing status, click Publish app and confirm.",
       "DEPOIS": "Changed it? Sign in again:",
       "PEDIR": "The account's administrator can fix it",
       "PEDIR_TEXTO": "{quem} creates the company's key in about 10 minutes. Send this ready-made request:",
       "PEDIDO": "Hi! Google blocked the sign-in of the email {email} to {marca}: the account's Google key is in the testing phase. Could you create the company's key? Just open Settings › Channels › Add channel › Email and type {email}. It takes about 10 minutes.",
       "CAMINHO_PESSOAL": "The fix: publish your key",
-      "A_PESSOAL": "Open Audience signing in with {email}.",
+      "A_PESSOAL": "Open Audience with the account that created the key (usually {email}).",
       "NO_CONSOLE": "Fix the current key in Google Cloud (for whoever manages it)",
       "NOVA_PESSOAL": "Rather create a new key?",
-      "PEDIR_TEXTO_PESSOAL": "{quem} publishes the key in 1 minute. Send this ready-made request:",
-      "PEDIDO_PESSOAL": "Hi! Google blocked the sign-in of the email {email} to {marca}: the account's Google key is in the testing phase. Could you publish the key? In Google Cloud, open Audience, click Publish app and confirm. It takes 1 minute."
+      "AVISO_TEXTO_PESSOAL": "Google will say the app wasn't verified. With a key of your own, that is normal. Click Advanced and then the link that starts with Go to.",
+      "PEDIR_TEXTO_PESSOAL": "The new key is created with your Gmail, but saving it is up to {quem}. Send this ready-made request:",
+      "PEDIDO_PESSOAL": "Hi! I'm creating a new Google key to connect my Gmail {email} to {marca}. Saving the key is in the account's integrations: could you save it with me? Just open Settings › Channels › Add channel › Email and type {email}."
     }
   }
 }
