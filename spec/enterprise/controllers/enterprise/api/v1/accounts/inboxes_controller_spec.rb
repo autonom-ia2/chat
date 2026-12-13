@@ -35,6 +35,33 @@ RSpec.describe 'Enterprise Inboxes API', type: :request do
     end
   end
 
+  describe 'quem conectou o canal (#3717)' do
+    let(:agente) { create(:user, account: account, role: :agent) }
+    let!(:inbox) { Audited::Audit.as_user(admin) { create(:inbox, account: account) } }
+
+    it 'vem na caixa aberta, para quem vê o canal' do
+      create(:inbox_member, user: agente, inbox: inbox)
+
+      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}", headers: agente.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body['quem_conectou']).to include('nome' => admin.available_name, 'na_equipe' => true)
+      expect(response.parsed_body['quem_conectou']['em']).to be_present
+    end
+
+    it 'não vem para quem não vê o canal' do
+      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}", headers: agente.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'não vem na lista, que seria uma consulta por caixa' do
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['payload'].first).not_to have_key('quem_conectou')
+    end
+  end
+
   describe 'POST /api/v1/accounts/{account.id}/inboxes' do
     let(:inbox) { create(:inbox, account: account) }
 

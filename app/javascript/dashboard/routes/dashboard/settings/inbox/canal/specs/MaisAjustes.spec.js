@@ -18,6 +18,10 @@ vi.mock('vue-router', () => ({
   }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+const mostrarCaixa = vi.fn();
+vi.mock('dashboard/api/inboxes', () => ({
+  default: { show: (...args) => mostrarCaixa(...args) },
+}));
 
 const CAIXA = {
   id: 9,
@@ -575,6 +579,97 @@ describe('MaisAjustes', () => {
       'true'
     );
     expect(aberto.find('[data-configuracao]').exists()).toBe(true);
+  });
+
+  describe('quem conectou o Instagram e o Telegram (#3717)', () => {
+    const INSTAGRAM = {
+      id: 9,
+      name: 'Instagram Loja',
+      channel_type: 'Channel::Instagram',
+      provider_name: 'lojaexemplo',
+    };
+    const linha = wrapper => wrapper.get('[data-linha-da-conta]').text();
+
+    beforeEach(() => mostrarCaixa.mockReset());
+
+    it('mostra a conta e quem conectou, lido da caixa aberta', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await flushPromises();
+
+      expect(mostrarCaixa).toHaveBeenCalledWith(9);
+      expect(wrapper.find('[data-cartao="tecnico"]').exists()).toBe(true);
+      expect(linha(wrapper)).toContain('TECNICO.INSTAGRAM.POR');
+      expect(linha(wrapper)).toContain('Bruno Lima');
+    });
+
+    it('quem saiu da conta não ganha nome', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: null,
+            na_equipe: false,
+          },
+        },
+      });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await flushPromises();
+
+      expect(linha(wrapper)).toContain('TECNICO.INSTAGRAM.POR_QUEM_SAIU');
+    });
+
+    it('canal antigo, sem o dado, ou leitura que falhou: só a conta', async () => {
+      mostrarCaixa.mockResolvedValueOnce({ data: { quem_conectou: null } });
+      const antigo = montar({ caixa: INSTAGRAM }).wrapper;
+      await flushPromises();
+      expect(linha(antigo)).toBe('@lojaexemplo');
+
+      mostrarCaixa.mockRejectedValueOnce(new Error('rede'));
+      const falhou = montar({ caixa: INSTAGRAM }).wrapper;
+      await flushPromises();
+      expect(linha(falhou)).toBe('@lojaexemplo');
+    });
+
+    it('Telegram: o robô, no masculino, e o código guardado', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      const { wrapper } = montar({
+        caixa: {
+          id: 9,
+          name: 'Telegram Loja',
+          channel_type: 'Channel::Telegram',
+          bot_name: 'loja_bot',
+        },
+      });
+      await flushPromises();
+
+      expect(linha(wrapper)).toContain('TECNICO.TELEGRAM.POR');
+      expect(linha(wrapper)).toContain('@loja_bot');
+      expect(wrapper.text()).toContain('TECNICO.TELEGRAM.CODIGO_GUARDADO');
+    });
+
+    it('outros canais não perguntam quem conectou', async () => {
+      montar();
+      await flushPromises();
+
+      expect(mostrarCaixa).not.toHaveBeenCalled();
+    });
   });
 
   it('chat do site: nome nas respostas e central de ajuda; sem técnico vazio', () => {

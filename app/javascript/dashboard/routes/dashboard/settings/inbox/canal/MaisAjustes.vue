@@ -5,13 +5,22 @@
 // Regra de salvar: escolha salva na hora, com "Salvo · Desfazer"; texto salva no botão do próprio cartão. Cada cartão
 // manda só os campos dele (#3669, A25): nada de mandar a tela inteira e desfazer o que outra parte acabou de salvar.
 // A saudação mora em "Horário e mensagens"; a aparência do chat do site, em "No seu site".
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { shouldBeUrl } from 'shared/helpers/Validators';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import InboxesAPI from 'dashboard/api/inboxes';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 import LogoDoCanal from '../canais/LogoDoCanal.vue';
@@ -19,6 +28,7 @@ import ApagarCanalDialog from '../canais/ApagarCanalDialog.vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import SalvoComDesfazer from './SalvoComDesfazer.vue';
 import { ajustesDoCanal } from './ajustesDoCanal';
+import { contaLigada, fraseDaConexao } from './quemConectou';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -35,7 +45,7 @@ const props = defineProps({
 });
 
 const P = 'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES';
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const store = useStore();
 const router = useRouter();
 const portais = useMapGetter('portals/allPortals');
@@ -559,8 +569,39 @@ watch(
     if (abrir) tecnicoAberto.value = true;
   }
 );
+// #3717: o perfil do Instagram e o robô do Telegram, com quem conectou e quando. Quem conectou só vem na caixa aberta
+// (GET da caixa, para quem pode ver o canal); enquanto não chega, ou se não vier, a linha mostra só a conta.
+const conta = computed(() => contaLigada(props.inbox));
+const quemConectou = ref(null);
+const lerQuemConectou = () => {
+  if (!conta.value) return;
+  InboxesAPI.show(props.inbox.id)
+    .then(({ data }) => {
+      quemConectou.value = data?.quem_conectou || null;
+    })
+    .catch(() => {});
+};
+onMounted(lerQuemConectou);
+watch(
+  () => props.inbox.id,
+  () => {
+    quemConectou.value = null;
+    lerQuemConectou();
+  }
+);
+const linhaDaConta = computed(() => {
+  if (!conta.value) return '';
+  const { chave, valores } = fraseDaConexao({
+    conta: conta.value.conta,
+    quem: quemConectou.value,
+    idioma: locale?.value,
+  });
+  return chave
+    ? t(`${P}.TECNICO.${conta.value.tipo}.${chave}`, valores)
+    : valores.conta;
+});
 const mostraTecnico = computed(
-  () => props.temTecnico || ajustes.value.apiDeSempre
+  () => props.temTecnico || ajustes.value.apiDeSempre || Boolean(conta.value)
 );
 // O WhatsApp oficial só manda os códigos (provider_config) para o administrador: os outros leem a quem pedir.
 const codigosSoDoAdministrador = computed(
@@ -1404,6 +1445,23 @@ const BOTAO_CONTORNO =
               />
             </div>
           </template>
+          <div v-if="conta" class="flex flex-col gap-1.5" data-conta-ligada>
+            <p class="m-0 text-sm font-medium text-n-slate-12">
+              {{ $t(`${P}.TECNICO.${conta.tipo}.ROTULO`) }}
+            </p>
+            <p
+              class="flex items-center px-3 py-2.5 m-0 text-base break-words min-h-11 rounded-xl bg-n-alpha-1 text-n-slate-12 ring-1 ring-inset ring-n-weak"
+              data-linha-da-conta
+            >
+              {{ linhaDaConta }}
+            </p>
+            <p
+              v-if="conta.tipo === 'TELEGRAM'"
+              class="m-0 text-sm text-n-slate-11"
+            >
+              {{ $t(`${P}.TECNICO.TELEGRAM.CODIGO_GUARDADO`) }}
+            </p>
+          </div>
           <p
             v-if="codigosSoDoAdministrador"
             class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
