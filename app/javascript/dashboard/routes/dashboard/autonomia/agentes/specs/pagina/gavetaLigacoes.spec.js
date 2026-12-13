@@ -119,6 +119,52 @@ describe('GavetaLigacoes (#3530)', () => {
     ).toBe('Corretora Exemplo, Bia falando');
   });
 
+  // O servidor fala o padrão em português (TextoDaSaudacao::PADRAO): só a sugestão em português grava vazio.
+  it('a sugestão em inglês grava o texto; a em português grava vazio', async () => {
+    const GAVETA_DO = saudacao => ({
+      AGENTS: {
+        JORNADA: {
+          PAGINA: { LIGACOES: { GAVETA: { SAUDACAO_PADRAO: saudacao } } },
+        },
+      },
+    });
+    const gravado = async locale => {
+      const i18n = createI18n({
+        legacy: false,
+        locale,
+        messages: {
+          en: GAVETA_DO('{empresa}, {nome} speaking'),
+          pt_BR: GAVETA_DO('{empresa}, {nome} falando'),
+        },
+      });
+      const wrapper = mount(GavetaLigacoes, {
+        props: {
+          agente: { id: 7 },
+          nome: 'Bia',
+          ligacoes: { ...LIGACOES, regra: null },
+        },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            AgenteGaveta: {
+              template: '<div><slot /><slot name="rodape" /></div>',
+            },
+            AgenteBotao: {
+              emits: ['click'],
+              template:
+                '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+            },
+          },
+        },
+      });
+      await wrapper.get('[data-salvar]').trigger('click');
+      await flushPromises();
+      return gravar.mock.lastCall[1].greeting;
+    };
+    expect(await gravado('en')).toBe('Vendas Centro, Bia speaking');
+    expect(await gravado('pt_BR')).toBe('');
+  });
+
   // #3759: até o #3797 o contratado recebia a sugestão com o nome da conta, e quem salvou sem mexer gravou esse texto.
   it('a saudação antiga do contratado, com o nome da conta, aparece como a sugestão com a corretora', () => {
     const i18n = createI18n({
@@ -1056,6 +1102,35 @@ describe('GavetaLigacoes: resumo e caminhos tristes (#3845)', () => {
     await wrapper.findAll('[role="radio"]')[0].trigger('click');
     expect(estado(wrapper)).toBe('ATENDE');
     expect(wrapper.find('[data-falta-salvar]').exists()).toBe(true);
+  });
+
+  // Só a caixa da API oficial depende da porta: na WAHA, a porta fora não para a ligação.
+  it('o selo "parado" pela porta fora vale só na caixa da API oficial', () => {
+    const estado = wrapper =>
+      wrapper.get('[data-estado-do-resumo]').attributes('data-estado');
+    expect(estado(abrir({ porta_fora: true }))).toBe('ATENDE');
+    expect(
+      estado(
+        abrir({ porta_fora: true, canal: { ...LIGACOES.canal, oficial: true } })
+      )
+    ).toBe('PARADO');
+  });
+
+  it('o X bloqueado acende o aviso; desfeita a mudança, ele volta ao tom calmo', async () => {
+    const wrapper = abrir();
+    const antes = wrapper.get('[data-saudacao]').element.value;
+    await mexer(wrapper);
+    await wrapper.get('[data-x]').trigger('click');
+    expect(wrapper.emitted('fechar')).toBeUndefined();
+    expect(wrapper.get('[data-nao-salvo]').classes()).toContain(
+      'text-n-amber-11'
+    );
+    await wrapper.get('[data-saudacao]').setValue(antes);
+    expect(wrapper.find('[data-nao-salvo]').exists()).toBe(false);
+    await mexer(wrapper);
+    expect(wrapper.get('[data-nao-salvo]').classes()).not.toContain(
+      'text-n-amber-11'
+    );
   });
 
   it('"Não atende": "Voltar a atender" traz de volta as escolhas de antes', async () => {

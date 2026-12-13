@@ -269,7 +269,9 @@ describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
     expect(html.indexOf('data-falta=')).toBeLessThan(
       html.indexOf('data-regra')
     );
-    expect(linha.get('[data-regra]').text()).toMatch(/^Quando começar/);
+    expect(linha.get('[data-regra]').text().startsWith('Quando começar')).toBe(
+      true
+    );
     expect(linha.get('[data-falta-escrever]').attributes('data-variante')).toBe(
       'primario'
     );

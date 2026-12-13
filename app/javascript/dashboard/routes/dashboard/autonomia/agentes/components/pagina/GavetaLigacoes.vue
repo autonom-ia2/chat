@@ -129,15 +129,14 @@ const { currentAccount } = useAccount();
 // A gaveta diz como pôr o nome, com o toque que abre o campo; com algo mudado aqui, só o caminho, sem o toque.
 const semCorretora = props.ligacoes.falta === 'corretora';
 // Todo agente atende como se atende telefone ("Corretora Exemplo, Bia falando."): o contratado com a corretora, o comum
-// com a conta (#3759).
-const sugestao = (opcoes = {}) => {
-  const empresa = props.agente.contratado
-    ? props.agente.contratado.nome_corretora?.trim()
-    : currentAccount.value?.name;
-  return empresa
+// com a conta (#3759). A empresa é a da abertura: a conta que chega depois não muda a sugestão nem acende o "mudou".
+const empresa = props.agente.contratado
+  ? props.agente.contratado.nome_corretora?.trim()
+  : currentAccount.value?.name;
+const sugestao = (opcoes = {}) =>
+  empresa
     ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa }, opcoes)
     : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome }, opcoes);
-};
 // As sugestões de antes, gravadas por quem salvou sem mexer, não são saudação própria: a antiga com a conta
 // (SAUDACAO_ANTIGA, "Oi! Aqui é Ana, de <conta>") e a sem empresa (SAUDACAO_SEM_EMPRESA). A ligação fala o padrão no lugar
 // delas (Waha::Ligacoes::Ia::TextoDaSaudacao), e a gaveta mostra o mesmo. Só o texto exato, nos dois idiomas do painel,
@@ -355,6 +354,10 @@ const podeFechar = () => {
   tentouFechar.value = true;
   return false;
 };
+// Desfeita a mudança, o aviso do rodapé volta ao tom calmo.
+watch(mudou, agora => {
+  if (!agora) tentouFechar.value = false;
+});
 // Faltam a corretora e a chave: a lista dos dois. O botão que troca de gaveta só aparece quando nada se perde.
 const faltaTudo = computed(() => semCorretora && semChave && atender.value);
 const corretoraNaLista = computed(() =>

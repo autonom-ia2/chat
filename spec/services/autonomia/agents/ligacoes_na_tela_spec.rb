@@ -66,6 +66,10 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
 
       agent.update!(config: agent.config.merge('contratado' => marca.merge('nome_corretora' => '  ')))
       expect(described_class.para(agent)).to include('pronta' => false, 'falta' => 'corretora')
+
+      # O nome do agente também é exigido pela instrução (Contratados::Instrucao) e se escreve no mesmo lugar.
+      agent.update!(config: agent.config.merge('contratado' => marca.merge('nome_agente' => '')))
+      expect(described_class.para(agent)).to include('pronta' => false, 'falta' => 'corretora')
     end
 
     # #3662 — a escolha do sotaque só existe no GPT-Live: sem a flag dele, a gaveta não a mostra.
