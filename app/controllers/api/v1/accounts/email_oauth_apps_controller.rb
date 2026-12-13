@@ -13,6 +13,7 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
       provider: provider,
       configured: resolver.configured?,
       source: creds[:source],
+      **uso_da_chave(creds[:client_id], app),
       client_id: app&.client_id,
       redirect_uri: app&.redirect_uri,
       tenant_id: app&.tenant_id,
@@ -45,6 +46,17 @@ class Api::V1::Accounts::EmailOauthAppsController < Api::V1::Accounts::BaseContr
 
   def account_app
     @account_app ||= Current.account.email_oauth_apps.find_by(provider: provider)
+  end
+
+  # #3793: as caixas da conta que já entraram com esta chave. Chave salva e nunca usada pede uma conferida antes do
+  # login, e trocar a chave diz quais caixas param de receber.
+  def uso_da_chave(client_id, app)
+    caixas = AccountEmailOauthApp.caixas_da_chave(Current.account, provider, client_id)
+    {
+      caixas_com_a_chave: caixas.count,
+      nomes_das_caixas: AccountEmailOauthApp.nomes_das_caixas(caixas),
+      chave_salva_em: app&.updated_at&.to_date&.iso8601
+    }
   end
 
   def validate_provider

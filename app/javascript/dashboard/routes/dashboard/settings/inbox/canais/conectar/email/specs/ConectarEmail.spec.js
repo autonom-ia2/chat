@@ -152,6 +152,15 @@ const CHAVE_PRONTA = {
   source: 'account',
   client_id: 'x.apps.googleusercontent.com',
   callback_url: 'https://app.test/google/callback',
+  caixas_com_a_chave: 2,
+  nomes_das_caixas: ['Suporte', 'Vendas'],
+  chave_salva_em: '2026-11-02',
+};
+// #3793: a chave salva na conta que nunca conectou um e-mail (o teste antigo, em teste no Google).
+const CHAVE_NUNCA_USADA = {
+  ...CHAVE_PRONTA,
+  caixas_com_a_chave: 0,
+  nomes_das_caixas: [],
 };
 const SEM_CHAVE = {
   configured: false,
@@ -446,6 +455,248 @@ describe('com senha', () => {
   });
 });
 
+describe('a chave que nunca conectou um e-mail (#3793)', () => {
+  it('tenta direto com a chave nunca usada, com a data dela, e as outras opções mostram o ID salvo e criar a chave nova', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: GOOGLE_EMPRESA });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    expect(wrapper.find('[data-chave-a-conferir]').exists()).toBe(true);
+    expect(wrapper.find('[data-chave-a-conferir]').text()).toContain(
+      '2 de novembro de 2026'
+    );
+    expect(wrapper.find('[data-entrar]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TENTAR')
+    );
+    await wrapper.find('[data-conferir-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'gc' });
+    await flushPromises();
+    expect(wrapper.find('[data-campo-de-copiar]').text()).toContain(
+      'x.apps.googleusercontent.com'
+    );
+    expect(wrapper.text()).toContain(traduzir('CONECTAR_EMAIL.GC.B'));
+    expect(
+      wrapper
+        .findAll('[data-abrir-console]')
+        .map(link => link.attributes('href'))
+    ).toContain('https://console.cloud.google.com/auth/audience');
+    expect(wrapper.text()).toContain('2 de novembro de 2026');
+    expect(wrapper.find('[data-entrar]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TENTAR')
+    );
+    // O que conferir no console fica recolhido, para quem cuida da chave.
+    expect(wrapper.find('[data-conferir-no-console]').attributes('open')).toBe(
+      undefined
+    );
+    await wrapper.find('[data-criar-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'g0' });
+    await flushPromises();
+    // Nenhum e-mail entrou com a chave: trocar não afeta ninguém.
+    expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(false);
+  });
+
+  it('Tentar com esta chave entra com o Google', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    atual.query = { passo: 'gc' };
+    const wrapper = await montar();
+    await wrapper.find('[data-entrar]').trigger('click');
+    await flushPromises();
+    expect(googleClient.generateAuthorization).toHaveBeenCalledWith({
+      email: 'contato@loja.com.br',
+    });
+  });
+
+  it('Microsoft: a conferida mostra o ID do app e o do diretório', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: MICROSOFT });
+    EmailOauthAppAPI.get.mockResolvedValue({
+      data: {
+        ...CHAVE_NUNCA_USADA,
+        client_id: '11111111-2222-3333-4444-555555555555',
+        tenant_id: '66666666-7777-8888-9999-000000000000',
+      },
+    });
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    await wrapper.find('[data-conferir-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'mc' });
+    await flushPromises();
+    const copiados = wrapper
+      .findAll('[data-campo-de-copiar]')
+      .map(campo => campo.text());
+    expect(copiados.join(' ')).toContain(
+      '11111111-2222-3333-4444-555555555555'
+    );
+    expect(copiados.join(' ')).toContain(
+      '66666666-7777-8888-9999-000000000000'
+    );
+  });
+
+  it('a chave que a pessoa acabou de salvar pelo guia não pede conferida', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    atual.query = { passo: 'g5' };
+    const wrapper = await montar();
+    await wrapper
+      .find('[data-campo="client-id"] input')
+      .setValue('2-b.apps.googleusercontent.com');
+    await wrapper
+      .find('[data-campo="client-secret"] input')
+      .setValue('segredo');
+    await wrapper.find('[data-colar-chave]').trigger('submit');
+    await flushPromises();
+    expect(atual.query).toEqual({ passo: 'g6' });
+    await push({ query: {} });
+    await flushPromises();
+    expect(wrapper.find('[data-chave-a-conferir]').exists()).toBe(false);
+    expect(wrapper.find('[data-entrar]').exists()).toBe(true);
+    // Se a volta do login falhar, a chave recém-salva ainda é a suspeita: a lista de erros vem primeiro.
+    lembrarLogin({ provedor: 'google', email: 'contato@loja.com.br' });
+    await push({ query: { passo: 'voltou' } });
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu-erro]').exists()).toBe(true);
+  });
+
+  it('quem não lê a chave e a conta tem uma nunca usada: tenta primeiro, e o pedido para conferir antes fica recolhido', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({
+      data: { ...GOOGLE_EMPRESA, chave_nunca_usada: true },
+    });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    expect(wrapper.find('[data-pedir-conferida]').exists()).toBe(true);
+    expect(wrapper.find('[data-entrar]').classes()).not.toContain(
+      'bg-n-solid-1'
+    );
+    expect(wrapper.find('[data-pedir-antes]').attributes('open')).toBe(
+      undefined
+    );
+    expect(wrapper.find('[data-texto-do-pedido]').text()).toContain(
+      'contato@loja.com.br'
+    );
+  });
+
+  it('a chave em teste no Gmail pessoal: o conserto é publicar a chave, e criar outra fica de alternativa', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-publicar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.GE8.B_PESSOAL')
+    );
+    expect(wrapper.find('[data-entrar]').classes()).not.toContain(
+      'bg-n-solid-1'
+    );
+    expect(wrapper.find('[data-arrumar-no-console]').exists()).toBe(false);
+    await wrapper.find('[data-criar-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'g0' });
+  });
+
+  it('Gmail pessoal sem acesso às integrações: os passos de publicar continuam, e salvar uma chave nova vira o pedido', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-publicar-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-a-chave]').attributes('open')).toBe(
+      undefined
+    );
+    expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
+  });
+
+  it('a chave em teste, para quem não lê a chave: o pedido pronto no lugar de criar', async () => {
+    guardarEmail({
+      email: 'contato@loja.com.br',
+      descoberta: { ...GOOGLE_EMPRESA, chave_nunca_usada: true },
+    });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    atual.query = { passo: 'ge8' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-pedir-a-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
+  });
+
+  it('voltou do Google sem terminar: o 403 da chave em teste leva a criar a chave da empresa', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    EmailOauthAppAPI.get.mockResolvedValue({ data: CHAVE_NUNCA_USADA });
+    lembrarLogin({ provedor: 'google', email: 'contato@loja.com.br' });
+    const wrapper = await montar();
+    expect(atual.query).toEqual({ passo: 'voltou' });
+    expect(wrapper.text()).toContain(
+      traduzir('CONECTAR_EMAIL.VOLTOU.DICA_GOOGLE')
+    );
+    // Com a chave nunca usada, entrar de novo repetiria o bloqueio: fica de contorno, depois da lista.
+    expect(wrapper.findAll('[data-entrar]')).toHaveLength(1);
+    expect(wrapper.find('[data-entrar]').classes()).toContain('bg-n-solid-1');
+    await wrapper.find('[data-codigo="access_denied"]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'ge8' });
+    await flushPromises();
+    expect(wrapper.text()).toContain(
+      traduzir('CONECTAR_EMAIL.GE8.TEXTO', { email: 'contato@loja.com.br' })
+    );
+    expect(wrapper.find('[data-entrar]').classes()).toContain('bg-n-solid-1');
+    await wrapper.find('[data-criar-chave]').trigger('click');
+    expect(atual.query).toEqual({ passo: 'g0' });
+  });
+
+  it('voltou sem terminar com a chave que já funcionou: entrar de novo continua o principal', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    lembrarLogin({ provedor: 'google', email: 'contato@loja.com.br' });
+    const wrapper = await montar();
+    expect(wrapper.find('[data-entrar]').classes()).not.toContain(
+      'bg-n-solid-1'
+    );
+    expect(wrapper.find('[data-nao-apareceu-erro]').exists()).toBe(false);
+  });
+});
+
+describe('trocar a chave (#3793)', () => {
+  it('com a chave que já conectou e-mails, o caminho discreto abre o guia com o aviso das outras caixas', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: GOOGLE_EMPRESA });
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    expect(wrapper.find('[data-entrar]').exists()).toBe(true);
+    await wrapper.find('[data-trocar-chave] button').trigger('click');
+    expect(atual.query).toEqual({ passo: 'g0' });
+    await flushPromises();
+    expect(wrapper.find('[data-aviso-da-troca]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TROCA_VARIAS_TITULO', { n: 2 })
+    );
+    expect(wrapper.find('[data-aviso-da-troca]').text()).toContain(
+      'Suporte e Vendas'
+    );
+  });
+
+  it('no passo de colar, o aviso e o botão Trocar a chave só aparecem com outro ID', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    atual.query = { passo: 'g5' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(false);
+    expect(wrapper.find('[data-salvar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.G5.SALVAR')
+    );
+    await wrapper
+      .find('[data-campo="client-id"] input')
+      .setValue('2-b.apps.googleusercontent.com');
+    expect(wrapper.find('[data-aviso-da-troca]').exists()).toBe(true);
+    expect(wrapper.find('[data-salvar-chave]').text()).toContain(
+      traduzir('CONECTAR_EMAIL.CONFERIR.TROCAR_SALVAR')
+    );
+    await wrapper.find('[data-manter-chave]').trigger('click');
+    expect(atual.query).toEqual({});
+    expect(EmailOauthAppAPI.update).not.toHaveBeenCalled();
+  });
+
+  it('quem não mexe nas integrações não vê o caminho de trocar', async () => {
+    EmailDescobertaAPI.descobrir.mockResolvedValue({ data: GOOGLE_EMPRESA });
+    EmailOauthAppAPI.get.mockRejectedValue(erroDoServidor(403, {}));
+    const wrapper = await montar();
+    await perguntar(wrapper, 'contato@loja.com.br');
+    expect(wrapper.find('[data-entrar]').exists()).toBe(true);
+    expect(wrapper.find('[data-trocar-chave]').exists()).toBe(false);
+  });
+});
+
 describe('a volta do login', () => {
   beforeEach(() => {
     guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
@@ -487,6 +738,22 @@ describe('a volta do login', () => {
     expect(push).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: { passo: 'ge7' } })
     );
+  });
+
+  // #3793: quem toca em Cancelar na tela do Google volta pelo retorno com access_denied.
+  it('o consentimento recusado no Google explica e deixa entrar de novo', async () => {
+    lembrarLogin({ provedor: 'google', email: 'ana@gmail.com' });
+    atual.query = { oauth_error: 'access_denied' };
+    const wrapper = await montar();
+    expect(wrapper.find('[data-erro-do-login]').attributes('data-motivo')).toBe(
+      'cancelado'
+    );
+    expect(wrapper.text()).toContain(
+      traduzir('CONECTAR_EMAIL.LOGIN.CANCELADO.TEXTO_GOOGLE_PESSOAL', {
+        app: 'Autonomia',
+      })
+    );
+    expect(wrapper.find('[data-entrar]').exists()).toBe(true);
   });
 
   it('a recusa da aprovação do administrador tem o texto dela', async () => {
@@ -552,6 +819,34 @@ describe('o guia da chave', () => {
     expect(wrapper.text()).toContain(
       traduzir('CONECTAR_EMAIL.G1.A_PESSOAL', { email: 'ana@gmail.com' })
     );
+  });
+
+  it('Gmail pessoal: a chave nasce Externo e é publicada, e o aviso do app não verificado vem antes de entrar', async () => {
+    guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
+    atual.query = { passo: 'g3' };
+    const wrapper = await montar();
+    expect(wrapper.text()).toContain(traduzir('CONECTAR_EMAIL.G3.C_PESSOAL'));
+    expect(wrapper.text()).toContain(traduzir('CONECTAR_EMAIL.G3.F_PESSOAL'));
+    expect(
+      wrapper
+        .findAll('[data-abrir-console]')
+        .map(botao => botao.attributes('href'))
+        .some(href => href.includes('/auth/audience'))
+    ).toBe(true);
+    // O aviso do app não verificado vem logo antes de entrar (g6), que é quando o Google o mostra.
+    await push({ query: { passo: 'g6' } });
+    await flushPromises();
+    expect(wrapper.find('[data-aviso-nao-verificado]').exists()).toBe(true);
+  });
+
+  it('Google Workspace: o passo 3 não muda (Interno, sem publicar)', async () => {
+    guardarEmail({ email: 'contato@loja.com.br', descoberta: GOOGLE_EMPRESA });
+    atual.query = { passo: 'g3' };
+    const wrapper = await montar();
+    expect(wrapper.text()).not.toContain(
+      traduzir('CONECTAR_EMAIL.G3.F_PESSOAL')
+    );
+    expect(wrapper.find('[data-aviso-nao-verificado]').exists()).toBe(false);
   });
 
   it('Microsoft: os dois códigos iguais não passam, e o segredo que parece ID avisa', async () => {
@@ -628,7 +923,8 @@ it('a instrução da IA tem o endereço de retorno e manda parar antes do últim
   const bruto = wrapper.find('[data-instrucao]').element.textContent;
   expect(bruto).toBe(bruto.trim());
   expect(instrucao).toContain('https://app.test/google/callback');
-  expect(instrucao).toContain('Pessoal');
+  expect(instrucao).toContain('Externo');
+  expect(instrucao).toContain('Publicar app');
   expect(instrucao).toContain(
     traduzir('CONECTAR_EMAIL.IA.INSTRUCAO.R5_GOOGLE')
   );

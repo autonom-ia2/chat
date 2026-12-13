@@ -2,7 +2,8 @@
 // #3793 PR 5 — o guia da chave da Microsoft: registrar o app, copiar os dois códigos, criar o segredo e, uma vez só, a
 // aprovação do administrador para a empresa (a própria pessoa abre agora, ou manda o link pronto a quem administra). Os
 // erros que a Microsoft devolve no login (?passo=me…) caem aqui, cada um com o conserto. Os nomes dos botões do Entra
-// seguem o esboço e ainda serão conferidos na conta de teste (#3793).
+// seguem o esboço e ainda serão conferidos na conta de teste (#3793). A chave salva e nunca usada passa pela conferida
+// (mc) antes do login.
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { addMonths, format } from 'date-fns';
@@ -12,6 +13,8 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
+import AvisoDaTroca from './AvisoDaTroca.vue';
+import ConferirAChave from './ConferirAChave.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import EscolhaDeQuem from './EscolhaDeQuem.vue';
 import PassoDoGuia from './PassoDoGuia.vue';
@@ -112,6 +115,14 @@ const pareceId = computed(
 );
 const salvando = ref(false);
 const naoSalvou = ref('');
+// Salvar outro ID quando a chave atual já conectou e-mails é trocar a chave: o botão diz isso.
+const trocando = computed(
+  () =>
+    !!ctx.chave.value.configurada &&
+    ctx.chave.value.caixas > 0 &&
+    !!clientId.value.trim() &&
+    clientId.value.trim() !== ctx.chave.value.clientId
+);
 const salvar = async () => {
   tentouOSegredo.value = true;
   if (salvando.value || faltaSegredo.value || pareceId.value) return;
@@ -171,6 +182,25 @@ const itensDoPasso = computed(() => {
         { texto: tm('M3.B') },
         { texto: tm('M3.C') },
       ];
+    case 'mc':
+      return [
+        {
+          texto: tm('MC.A'),
+          link: {
+            href: linkDaMicrosoft(
+              'autenticacao',
+              pareceGuid(ctx.chave.value.clientId)
+                ? ctx.chave.value.clientId
+                : ''
+            ),
+            rotulo: tm('MC.ABRIR'),
+          },
+          copiar: ctx.chave.value.clientId,
+        },
+        ctx.chave.value.tenantId
+          ? { texto: tm('MC.B'), copiar: ctx.chave.value.tenantId }
+          : { texto: tm('MC.B_SEM') },
+      ];
     case 'me3':
       return [
         {
@@ -218,7 +248,9 @@ const previaDoPedido = computed(() =>
 
 <template>
   <AvisoDaJornada
-    v-if="semPermissao && ['m0', 'm2', 'm3', 'me1', 'me2'].includes(passo)"
+    v-if="
+      semPermissao && ['m0', 'm2', 'm3', 'me1', 'me2', 'mc'].includes(passo)
+    "
     data-sem-permissao
     alerta
     :titulo="$t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.TITULO')"
@@ -245,6 +277,9 @@ const previaDoPedido = computed(() =>
     :email="email"
     @feito="ir('m1')"
   >
+    <template #antes>
+      <AvisoDaTroca />
+    </template>
     <template #rodape>
       <p
         class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
@@ -397,6 +432,7 @@ const previaDoPedido = computed(() =>
         </li>
       </ul>
     </AvisoDaJornada>
+    <AvisoDaTroca :client-id="clientId" />
     <form
       novalidate
       class="flex flex-col gap-4"
@@ -472,8 +508,18 @@ const previaDoPedido = computed(() =>
           tipo="submit"
           seta
           :carregando="salvando"
-          :rotulo="tm('M3.SALVAR')"
+          :rotulo="trocando ? tm('CONFERIR.TROCAR_SALVAR') : tm('M3.SALVAR')"
         />
+      </div>
+      <div v-if="trocando">
+        <button
+          type="button"
+          data-manter-chave
+          class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="ir('')"
+        >
+          {{ tm('CONFERIR.MANTER') }}
+        </button>
       </div>
     </form>
   </PassoDoGuia>
@@ -577,6 +623,12 @@ const previaDoPedido = computed(() =>
       />
     </div>
   </PassoDoGuia>
+
+  <ConferirAChave
+    v-else-if="passo === 'mc' && ctx.chave.value.configurada"
+    :rotulo="rotulo"
+    :itens="itensDoPasso"
+  />
 
   <PassoDoGuia
     v-else-if="passo === 'me3'"

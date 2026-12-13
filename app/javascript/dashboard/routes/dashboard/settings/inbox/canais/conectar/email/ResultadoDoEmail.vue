@@ -2,8 +2,10 @@
 // #3793 PR 5 — o que a descoberta respondeu, embaixo do e-mail, com o único passo que falta: no Google e na Microsoft,
 // entrar (ou, na primeira vez, criar a chave da empresa); nos outros provedores, a senha. O que não dá para conectar
 // por aqui (Outlook pessoal, endereço que só repassa, domínio sem e-mail) diz o caminho. Toda resposta deixa a pessoa
-// corrigir onde o e-mail fica, se a descoberta errou.
+// corrigir onde o e-mail fica, se a descoberta errou. A chave salva e nunca usada pede uma conferida antes de entrar, e
+// quem mexe nas integrações pode trocar a chave por aqui.
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import EmailDescobertaAPI from 'dashboard/api/channel/emailDescoberta';
 import Input from 'dashboard/components-next/input/Input.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
@@ -11,14 +13,19 @@ import BotaoDaJornada from '../BotaoDaJornada.vue';
 import AjudaDoEmail from './AjudaDoEmail.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import ConectarComSenha from './ConectarComSenha.vue';
+import PedidoPronto from './PedidoPronto.vue';
 import { useContextoDoEmail } from './contexto';
 import {
+  chaveAConferir,
+  chaveSemUso,
+  dataDaChave,
   pareceEmail,
   resultadoDaDescoberta,
   sugestaoComBr,
 } from './emailDaJornada';
 
 const emit = defineEmits(['descobrir']);
+const { t, locale } = useI18n();
 const ctx = useContextoDoEmail();
 
 const resultado = computed(() => resultadoDaDescoberta(ctx.descoberta.value));
@@ -37,6 +44,42 @@ const podeEntrar = computed(
   () =>
     chave.value.configurada ||
     ['sem_permissao', 'falhou'].includes(chave.value.estado)
+);
+// Salva e nunca usada: antes de entrar, a conferida (#3793).
+const aConferir = computed(() => chaveAConferir(chave.value));
+// Quem não lê as integrações e a conta tem uma chave nunca usada: o pedido para quem administra conferir.
+const pedirConferida = computed(
+  () =>
+    chave.value.estado === 'sem_permissao' &&
+    chaveSemUso(chave.value, ctx.descoberta.value)
+);
+const pedidoDaConferida = computed(() =>
+  t('CONECTAR_EMAIL.CONFERIR.PEDIDO', {
+    email: ctx.email.value,
+    marca: ctx.marca.value,
+    doProvedor: microsoft.value
+      ? t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DA_MICROSOFT')
+      : t('CONECTAR_EMAIL.GUIA.SEM_PERMISSAO.DO_GOOGLE'),
+  })
+);
+const quandoFoiSalva = computed(() => {
+  const data = dataDaChave(chave.value.salvaEm, locale.value);
+  return data
+    ? t('CONECTAR_EMAIL.CONFERIR.SALVA_EM', { data })
+    : t('CONECTAR_EMAIL.CONFERIR.SALVA');
+});
+// Se o provedor barrar, a volta do login mostra o conserto; no Google, para quem não lê a chave, o pedido pronto.
+const seBarrar = computed(() => {
+  if (microsoft.value) return t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_MICROSOFT');
+  return pedirConferida.value
+    ? t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_PEDIDO_GOOGLE', {
+        quem: ctx.quemAdministra.value,
+      })
+    : t('CONECTAR_EMAIL.CONFERIR.SE_BARRAR_GOOGLE');
+});
+// Trocar a chave: só quem leu a chave (integration_manage) vê o caminho.
+const podeTrocar = computed(
+  () => chave.value.estado === 'pronta' && chave.value.configurada
 );
 const promessas = ['RECEBE', 'RESPONDE'];
 
@@ -119,6 +162,67 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
         :titulo="$t('CONECTAR_EMAIL.CARREGANDO')"
       />
 
+      <template v-else-if="aConferir || pedirConferida">
+        <div
+          :data-chave-a-conferir="aConferir || null"
+          :data-pedir-conferida="pedirConferida || null"
+          class="flex flex-col gap-1"
+        >
+          <p class="m-0 text-base font-semibold text-n-slate-12">
+            {{
+              microsoft
+                ? $t('CONECTAR_EMAIL.CONFERIR.TITULO_MICROSOFT')
+                : $t('CONECTAR_EMAIL.CONFERIR.TITULO_GOOGLE')
+            }}
+          </p>
+          <p v-if="aConferir" class="m-0 text-base text-n-slate-11">
+            {{ quandoFoiSalva }}
+          </p>
+        </div>
+        <BotaoDeEntrar :rotulo="$t('CONECTAR_EMAIL.CONFERIR.TENTAR')" />
+        <p
+          class="flex items-start gap-2 m-0 text-base leading-relaxed text-n-slate-11"
+        >
+          <span
+            class="i-lucide-shield-check size-4 shrink-0 mt-1"
+            aria-hidden="true"
+          />
+          {{ seBarrar }}
+        </p>
+        <div v-if="aConferir">
+          <button
+            type="button"
+            data-conferir-chave
+            class="px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="ctx.ir(microsoft ? 'mc' : 'gc')"
+          >
+            {{ $t('CONECTAR_EMAIL.CONFERIR.OUTRAS') }}
+          </button>
+        </div>
+        <details
+          v-else
+          data-pedir-antes
+          class="group rounded-2xl ring-1 ring-inset ring-n-weak"
+        >
+          <summary
+            class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+          >
+            {{
+              $t('CONECTAR_EMAIL.CONFERIR.PEDIR_ANTES', {
+                quem: ctx.quemAdministra.value,
+              })
+            }}
+            <span
+              class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div class="px-4 pt-2 pb-4">
+            <PedidoPronto :texto="pedidoDaConferida" />
+          </div>
+        </details>
+      </template>
+
       <template v-else-if="podeEntrar">
         <BotaoDeEntrar />
         <template v-if="ctx.problema.value !== 'sem_chave'">
@@ -150,6 +254,20 @@ const ICONE = { google: 'i-woot-gmail', microsoft: 'i-woot-outlook' };
             </li>
           </ul>
         </template>
+        <p
+          v-if="podeTrocar"
+          data-trocar-chave
+          class="flex flex-wrap items-center m-0 text-sm gap-x-1 text-n-slate-11"
+        >
+          {{ $t('CONECTAR_EMAIL.CONFERIR.TROCAR_PERGUNTA') }}
+          <button
+            type="button"
+            class="px-1 text-sm underline rounded-lg min-h-11 text-n-slate-11 underline-offset-4 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="ctx.ir(microsoft ? 'm0' : 'g0')"
+          >
+            {{ $t('CONECTAR_EMAIL.CONFERIR.TROCAR') }}
+          </button>
+        </p>
       </template>
 
       <template v-else>

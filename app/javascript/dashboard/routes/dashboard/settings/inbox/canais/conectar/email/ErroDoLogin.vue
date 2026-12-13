@@ -3,7 +3,8 @@
 // caminho até o resultado: entrar de novo (quase sempre), a caixinha que faltou marcar, a conta certa, a aprovação do
 // administrador, ou a equipe da plataforma quando só ela resolve (o e-mail que já atende em outra conta). Quem voltou
 // pelo "voltar" do navegador vê "você voltou sem terminar" e, se o Google ou a Microsoft mostrou uma página de erro,
-// toca no código que viu e cai no conserto dele.
+// toca no código que viu e cai no conserto dele. Com a chave que nunca conectou um e-mail, o mais provável é a chave
+// (em teste no Google, de outra empresa): a lista de códigos vem primeiro e "Entrar de novo" fica de contorno.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -13,7 +14,7 @@ import AjudaDoEmail from './AjudaDoEmail.vue';
 import BotaoDeEntrar from './BotaoDeEntrar.vue';
 import PedidoPronto from './PedidoPronto.vue';
 import { useContextoDoEmail } from './contexto';
-import { errosDaPaginaDoProvedor } from './emailDaJornada';
+import { chaveSemUso, errosDaPaginaDoProvedor } from './emailDaJornada';
 
 const props = defineProps({
   voltou: { type: Boolean, default: false },
@@ -48,9 +49,14 @@ const CHAVES = {
 const chave = computed(() => CHAVES[props.motivo] || CHAVES.falhou);
 const titulo = computed(() => tl(`${chave.value}.TITULO`));
 const texto = computed(() => {
+  // No Gmail pessoal, a recusa costuma ser no aviso do app não verificado: o texto ensina a passar por ele.
+  if (props.motivo === 'cancelado' && microsoft.value)
+    return tl('LOGIN.CANCELADO.TEXTO_MICROSOFT');
   if (props.motivo === 'cancelado')
     return tl(
-      `LOGIN.CANCELADO.${microsoft.value ? 'TEXTO_MICROSOFT' : 'TEXTO_GOOGLE'}`
+      ctx.gmailPessoal.value
+        ? 'LOGIN.CANCELADO.TEXTO_GOOGLE_PESSOAL'
+        : 'LOGIN.CANCELADO.TEXTO_GOOGLE'
     );
   return tl(`${chave.value}.TEXTO`);
 });
@@ -84,6 +90,16 @@ const caminhoDaCaixa = computed(() =>
 const errosDaPagina = computed(() =>
   errosDaPaginaDoProvedor(ctx.provedor.value, ctx.gmailPessoal.value)
 );
+const daChave = computed(() =>
+  chaveSemUso(ctx.chave.value, ctx.descoberta.value)
+);
+// Enquanto a chave não chegou, não se sabe qual botão é o principal: nenhum aparece, para um toque rápido não repetir
+// o bloqueio.
+const lendoAChave = computed(
+  () =>
+    !!ctx.provedor.value &&
+    ['buscando', 'parada'].includes(ctx.chave.value.estado)
+);
 const irParaOErro = tela => ctx.ir(tela === 'aprovar' ? 'm4' : tela);
 const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
 </script>
@@ -100,11 +116,19 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
         tom="azul"
         icone="i-lucide-undo-2"
         :titulo="tl('VOLTOU.AVISO')"
-        :texto="tl('VOLTOU.AVISO_TEXTO')"
+        :texto="
+          tl(
+            daChave ? `VOLTOU.AVISO_TEXTO_CHAVE_${lado}` : 'VOLTOU.AVISO_TEXTO'
+          )
+        "
       />
-      <BotaoDeEntrar :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
+      <BotaoDeEntrar
+        v-if="!daChave && !lendoAChave"
+        :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')"
+      />
       <div
-        class="flex flex-col gap-3 pt-4 border-t border-n-weak"
+        class="flex flex-col gap-3"
+        :class="daChave ? '' : 'pt-4 border-t border-n-weak'"
         data-erros-da-pagina
       >
         <p class="m-0 text-base font-semibold text-n-slate-12">
@@ -130,6 +154,16 @@ const lado = computed(() => (microsoft.value ? 'MICROSOFT' : 'GOOGLE'));
             </button>
           </li>
         </ul>
+        <div
+          v-if="daChave"
+          data-nao-apareceu-erro
+          class="flex flex-col gap-3 pt-4 border-t border-n-weak"
+        >
+          <p class="m-0 text-base text-n-slate-11">
+            {{ tl('VOLTOU.SEM_ERRO') }}
+          </p>
+          <BotaoDeEntrar secundario :rotulo="tl('LOGIN.ENTRAR_DE_NOVO')" />
+        </div>
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
           <span class="text-base text-n-slate-11">{{
             tl('VOLTOU.OUTRA_COISA')

@@ -20,7 +20,7 @@ export const resultadoDaDescoberta = descoberta => {
   return 'senha';
 };
 
-// O Gmail de uma pessoa (@gmail.com), e não o Google Workspace de uma empresa: a chave muda (público Pessoal).
+// O Gmail de uma pessoa (@gmail.com), e não o Google Workspace de uma empresa: a chave muda (público Externo, publicado).
 export const ehGmailPessoal = descoberta =>
   descoberta?.entrada === 'google' && descoberta?.conta === 'pessoal';
 
@@ -188,7 +188,7 @@ export const telaDoErro = (codigo, provedor) => {
 };
 
 // Os erros que o Google e a Microsoft mostram na página deles, sem voltar ao painel: a pessoa volta à aba e diz qual
-// viu. Só os possíveis em cada caminho.
+// viu. Só os possíveis em cada caminho. O 403 access_denied do Google é a chave em teste: o e-mail não está na lista.
 export const errosDaPaginaDoProvedor = (provedor, gmailPessoal) => {
   if (provedor === 'microsoft')
     return [
@@ -199,14 +199,56 @@ export const errosDaPaginaDoProvedor = (provedor, gmailPessoal) => {
     ];
   if (gmailPessoal)
     return [
+      { codigo: 'access_denied', tela: 'ge8' },
       { codigo: 'client_user_mismatch', tela: 'ge7' },
       { codigo: 'redirect_uri_mismatch', tela: 'ge2' },
     ];
   return [
+    { codigo: 'access_denied', tela: 'ge8' },
     { codigo: 'org_internal', tela: 'ge5' },
     { codigo: 'admin_policy_enforced', tela: 'ge6' },
     { codigo: 'redirect_uri_mismatch', tela: 'ge2' },
   ];
+};
+
+// A chave da conta que nenhum e-mail usou ainda. Quem não lê as integrações (403) sabe disso pela descoberta, sem o ID.
+export const chaveSemUso = (chave, descoberta) => {
+  if (chave?.estado === 'sem_permissao') return !!descoberta?.chave_nunca_usada;
+  return (
+    chave?.estado === 'pronta' &&
+    !!chave.configurada &&
+    !!chave.daConta &&
+    !chave.caixas
+  );
+};
+
+// A chave da conta só conta como pronta depois que um e-mail entrou com ela: salva e nunca usada (de um teste antigo,
+// de outro projeto, em teste no Google), a tela pede uma conferida antes do login. A que a pessoa acabou de salvar pelo
+// guia não pede: quem a criou acabou de fazer cada passo. Se a volta do login falhar, ela ainda conta como sem uso.
+export const chaveAConferir = chave =>
+  chave?.estado === 'pronta' && chaveSemUso(chave) && !chave.nova;
+
+// O dia em que a chave foi salva (AAAA-MM-DD do servidor), por extenso no idioma da tela. Sem data, vazio.
+export const dataDaChave = (iso, idioma) => {
+  const [ano, mes, dia] = String(iso || '')
+    .split('-')
+    .map(Number);
+  if (!ano || !mes || !dia) return '';
+  return new Intl.DateTimeFormat(String(idioma || 'pt-BR').replace('_', '-'), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(ano, mes - 1, dia));
+};
+
+// Os nomes das caixas numa frase ("Vendas, Suporte e mais 2"): o servidor manda até 5, e o resto vira "mais N".
+export const nomesNaFrase = (nomes, total, idioma, mais) => {
+  const lista = [...(nomes || [])];
+  if (total > lista.length && lista.length)
+    lista.push(mais(total - lista.length));
+  return new Intl.ListFormat(String(idioma || 'pt-BR').replace('_', '-'), {
+    type: 'conjunction',
+  }).format(lista);
 };
 
 // O nome do app e do projeto no Google e na Microsoft: a marca da instalação, sem ponto (o projeto do Google não aceita).
@@ -215,7 +257,7 @@ export const nomeDoApp = marca =>
     .split('.')
     .join('');
 
-// Os passos dos guias, na ordem. O de @gmail.com troca o passo 1 e o 3 (público Pessoal).
+// Os passos dos guias, na ordem. O de @gmail.com troca o passo 1 e o 3 (público Externo, publicado).
 export const PASSOS_DO_GOOGLE = ['g1', 'g2', 'g3', 'g4', 'g5'];
 export const PASSOS_DO_GMAIL = ['g1x', 'g2', 'g3x', 'g4', 'g5'];
 export const PASSOS_DA_MICROSOFT = ['m1', 'm2', 'm3'];
@@ -275,7 +317,8 @@ export const esquecerLogin = () => {
   }
 };
 
-// O e-mail e a descoberta dele ficam na aba enquanto a pessoa anda pelo guia (F5, voltar do navegador).
+// O e-mail e a descoberta dele ficam na aba enquanto a pessoa anda pelo guia (F5, voltar do navegador). A descoberta
+// traz o estado da chave da conta (chave_nunca_usada): o guardado de outra conta da mesma aba não vale.
 const CHAVE_DO_EMAIL = 'conectarEmail:email';
 export const guardarEmail = dados => {
   try {
@@ -284,9 +327,14 @@ export const guardarEmail = dados => {
     // sem armazenamento: o guia pede o e-mail de novo
   }
 };
-export const emailGuardado = () => {
+export const emailGuardado = conta => {
   try {
-    return JSON.parse(window.sessionStorage.getItem(CHAVE_DO_EMAIL) || 'null');
+    const dados = JSON.parse(
+      window.sessionStorage.getItem(CHAVE_DO_EMAIL) || 'null'
+    );
+    if (dados?.conta && conta && String(dados.conta) !== String(conta))
+      return null;
+    return dados;
   } catch {
     return null;
   }
@@ -300,6 +348,7 @@ export const LINKS_DO_GOOGLE = {
   gmail: '/apis/library/gmail.googleapis.com',
   agenda: '/apis/library/calendar-json.googleapis.com',
   app: '/auth/overview',
+  publico: '/auth/audience',
   criarChave: '/auth/clients/create',
   chaves: '/auth/clients',
 };

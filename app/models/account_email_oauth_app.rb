@@ -49,6 +49,7 @@ class AccountEmailOauthApp < ApplicationRecord
   validates :client_secret, presence: true
   validates :tenant_id, format: { with: TENANT_ID_FORMAT }, allow_blank: true
   validate :data_de_vencimento_valida
+  before_update :marcar_caixas_da_chave_antiga, if: -> { client_id_changed? && client_id_was.present? }
 
   # Secret nunca em texto puro quando a instância tem criptografia configurada
   # (mesmo padrão de Channel::Email#imap_password).
@@ -67,6 +68,23 @@ class AccountEmailOauthApp < ApplicationRecord
     segredo_vence_estimado == true
   end
 
+  # #3793: as caixas OAuth do provedor que entraram com a chave. As de antes de a caixa guardar a chave
+  # (sem oauth_client_id) contam como da chave atual: o app global está vazio, então só a chave da conta as conectou.
+  def self.caixas_da_chave(account, provider, client_id)
+    return Channel::Email.none if client_id.blank?
+
+    caixas_oauth(account, provider).where("COALESCE(provider_config ->> 'oauth_client_id', :id) = :id", id: client_id)
+  end
+
+  # Os nomes das caixas da chave (até 5), para o aviso da troca dizer quais param de receber.
+  def self.nomes_das_caixas(caixas)
+    Inbox.where(channel_type: 'Channel::Email', channel_id: caixas.select(:id)).order(:name).limit(5).pluck(:name)
+  end
+
+  def self.caixas_oauth(account, provider)
+    Channel::Email.where(account_id: account.id, provider: provider).where("provider_config ->> 'access_token' IS NOT NULL")
+  end
+
   def segredo_vence_em_data
     Date.iso8601(segredo_vence_em) if segredo_vence_em.present?
   rescue Date::Error
@@ -74,6 +92,14 @@ class AccountEmailOauthApp < ApplicationRecord
   end
 
   private
+
+  # #3793: na troca da chave, as caixas de antes de a caixa guardar a chave ficam marcadas com a chave antiga (na mesma
+  # transação), para não contarem como da chave nova, que ainda precisa da conferida.
+  def marcar_caixas_da_chave_antiga
+    self.class.caixas_oauth(account, provider).where("provider_config ->> 'oauth_client_id' IS NULL").find_each do |canal|
+      canal.update!(provider_config: canal.provider_config.merge('oauth_client_id' => client_id_was))
+    end
+  end
 
   def data_normalizada(valor)
     Date.iso8601(valor.to_s).iso8601
