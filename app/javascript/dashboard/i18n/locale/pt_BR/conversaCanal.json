@@ -767,7 +767,6 @@
         "QR_DEMORANDO": "O QR Code está demorando",
         "QR_DEMORANDO_CODIGO": "Conecte com um código, sem precisar do QR Code.",
         "QR_DEMORANDO_AJUDA": "Já pedimos outro QR Code sozinhos e ele não chegou. A tela continua tentando. Se não der, peça ajuda à nossa equipe.",
-        "AJUDA_SE_QUISER": "Demorou mais do que esperava? Fale com a gente:",
         "NAO_DEU_TITULO": "Não conseguimos preparar o QR Code",
         "NAO_DEU_AJUDA": "A tela continua tentando sozinha a cada minuto.",
         "TENTAR_AGORA": "Tentar agora",

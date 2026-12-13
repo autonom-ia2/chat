@@ -464,7 +464,7 @@ describe('CanaisDeAtendimentoPage', () => {
     await flushPromises();
     // #3731: na segunda falha, o caminho até a equipe fica ali mesmo, sem mandar procurar no menu.
     const erro = wrapper.find('[data-erro-de-carga]');
-    expect(erro.text()).toContain('a nossa equipe ajuda');
+    expect(erro.text()).toContain('A nossa equipe resolve para você');
     expect(erro.find('[data-pedir-ajuda]').text()).toContain(
       'Pedir ajuda ao suporte'
     );

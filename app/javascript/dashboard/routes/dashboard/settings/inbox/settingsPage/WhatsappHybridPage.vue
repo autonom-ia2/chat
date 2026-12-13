@@ -183,15 +183,15 @@ const mostraLigacoes = computed(
           <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
           </p>
-          <!-- #3832: a equipe já avisada e o "fale com a gente" numa frase só, logo acima do link. -->
           <p class="mb-0 text-sm text-n-slate-11">
             {{ tk('WAITING_IP.TEAM') }}
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER') }}
           </p>
+          <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
           <PedirAjudaAEquipe
             discreto
             oficial
             motivo="PREPARANDO_NUMERO"
+            :rotulo="t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO')"
             :caixa="inbox"
           />
         </div>
