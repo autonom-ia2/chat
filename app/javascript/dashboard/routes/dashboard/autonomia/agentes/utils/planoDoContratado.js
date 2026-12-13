@@ -188,9 +188,15 @@ const titulos = (t, tipo, valores, plano) =>
 // #3719: a faixa `saiu` diz o motivo só no título; o texto é o mesmo dos dias grátis.
 const textos = (t, situacao, valores, plano, admin) => {
   const tipo = situacao === 'saiu' ? 'gratis' : situacao;
+  // #3807: com a senha do Aggilizador recusada, o preço dos dias grátis vem com a condição (só cobra quando voltar a cotar).
+  const espera =
+    plano.senha_recusada && ['gratis', 'ultimo_dia'].includes(tipo)
+      ? '_ESPERA'
+      : '';
   if (!admin && ACAO[tipo] === 'aceitar') {
-    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE`, valores);
+    return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_SO_VE${espera}`, valores);
   }
+  if (espera) return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_ESPERA`, valores);
   // #3807: com o OK e a senha do Aggilizador recusada, não há data de cobrança para mostrar.
   if (plano.aceite?.espera_conexao && ['aceito', 'voltou'].includes(tipo)) {
     return t(`${FAIXA}.${tipo.toUpperCase()}_TEXTO_ESPERA`, valores);

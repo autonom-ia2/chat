@@ -88,7 +88,7 @@ const copiar = async () => {
         v-if="faixa.acao"
         type="button"
         data-acao-plano="parar"
-        class="inline-flex items-center min-h-11 px-1 text-sm font-medium underline rounded-md text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+        class="inline-flex items-center min-h-11 -my-3.5 px-1 text-sm font-medium underline rounded-md text-n-slate-12 hover:text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}
@@ -191,6 +191,7 @@ const copiar = async () => {
       <AgenteBotao
         v-if="!faixa.cartao && faixa.acao === 'aceitar'"
         data-acao-plano="aceitar"
+        :variante="plano.senha_recusada ? 'contorno' : 'primario'"
         class="shrink-0"
         @click="emit('acao', faixa.acao)"
       >

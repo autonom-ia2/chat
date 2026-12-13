@@ -523,7 +523,25 @@ describe('planoDoContratado (#3270)', () => {
     expect(soVe.texto).toContain(
       'Para cotar, falta a senha nova do Aggilizador.'
     );
-    expect(soVe.recado).toContain('falta também a senha nova do Aggilizador');
+    expect(soVe.recado).toContain('só cobra quando Duda voltar a cotar');
+  });
+
+  it('#3807: free days with the password rejected: the price comes with the condition, for who manages and who only sees', () => {
+    const gratis = plano({ senha_recusada: true });
+    expect(
+      semNbsp(
+        faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda', admin: true }).texto
+      )
+    ).toBe(
+      'Depois dos dias grátis, você só paga quando Duda voltar a cotar: R$ 197,00 por mês na fatura da Hub2You.'
+    );
+    expect(faixaDoPlano(t, gratis, 'pt_BR', { nome: 'Duda' }).texto).toContain(
+      'Só cobra quando Duda voltar a cotar.'
+    );
+    const ultimo = plano({ dias_restantes: 0, senha_recusada: true });
+    expect(
+      faixaDoPlano(t, ultimo, 'pt_BR', { nome: 'Duda', admin: true }).texto
+    ).toContain('você só paga quando Duda voltar a cotar');
   });
 
   it('#3719: right after the OK in the pause, says once that the agent is back', () => {

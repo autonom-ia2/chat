@@ -88,8 +88,7 @@ class Autonomia::PlanosDeAgente::Cobranca
       janela = janela_de_parar(atual) || raise(Invalida, atual.situacao == Gratis::LIBERADO ? 'liberado' : 'nada_a_parar')
       raise Invalida, 'aviso_mudou' unless versao.to_s == janela['versao']
 
-      de_onde = atual.situacao == Gratis::GRATIS ? 'dias_gratis' : 'pagando'
-      gravar(Autonomia::AceiteDeAgente::PAROU, janela, de_onde, atende_ate: atende_ate(atual))
+      gravar(Autonomia::AceiteDeAgente::PAROU, janela, atual.situacao == Gratis::GRATIS ? 'dias_gratis' : 'pagando', atende_ate: atende_ate(atual))
     end
     estado(administrador: true)
   end
@@ -189,7 +188,7 @@ class Autonomia::PlanosDeAgente::Cobranca
 
     cobra = cobra_desde(atual)
     quando = chave_do_quando(atual)
-    espera = quando.start_with?('sem_conexao') ? '_espera' : ''
+    espera = { 'sem_conexao_gratis' => '_espera_gratis' }.fetch(quando, quando.start_with?('sem_conexao') ? '_espera' : '')
     valores = { nome: @agent.name, preco: preco_formatado, cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
                 fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
@@ -200,8 +199,9 @@ class Autonomia::PlanosDeAgente::Cobranca
   # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente
   # voltar a cotar, nunca antes do dia que ela valeria. O texto gravado no aceite é este.
   def chave_do_quando(atual)
-    return (atual.pausado? ? 'sem_conexao_pausa' : 'sem_conexao') if espera_conexao?(cobra_desde(atual))
-    return 'dias_gratis' if atual.situacao == Gratis::GRATIS
+    gratis = atual.situacao == Gratis::GRATIS
+    return (atual.pausado? ? 'sem_conexao_pausa' : "sem_conexao#{'_gratis' if gratis}") if espera_conexao?(cobra_desde(atual))
+    return 'dias_gratis' if gratis
 
     atual.pausado? ? 'pausa' : 'desfazer'
   end
@@ -209,7 +209,7 @@ class Autonomia::PlanosDeAgente::Cobranca
   # Esperando o agente voltar a cotar: a condição vem primeiro, e parar antes da volta não fala em mês pago.
   def itens_de_aceitar(quando, espera, valores)
     itens = [item('aceitar.preco', **valores), item("aceitar.quando.#{quando}", **valores)]
-    (espera.empty? ? itens : itens.reverse) + [item("aceitar.parar#{espera}", **valores)]
+    (espera.empty? ? itens : itens.reverse) << item("aceitar.parar#{'_espera' unless espera.empty?}", **valores)
   end
 
   def espera_conexao?(cobra)
@@ -275,7 +275,7 @@ class Autonomia::PlanosDeAgente::Cobranca
     ActiveSupport::NumberHelper.number_to_currency(
       BigDecimal(centavos) / 100, unit: preco.moeda == 'BRL' ? 'R$' : preco.moeda, precision: 2,
                                   separator: portugues ? ',' : '.', delimiter: portugues ? '.' : ',',
-                                  format: portugues ? '%u %n' : '%u%n'
+                                  format: portugues ? "%u\u00A0%n" : '%u%n'
     )
   end
 

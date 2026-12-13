@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
 import { useAgenteDaCotacao } from './useAgenteDaCotacao';
+import { usePlanoDaCotacao } from '../plano/usePlanoDaCotacao';
 
 // #3704 PR 4 (decisão 5) — o topo mostra um problema só; os outros aparecem aqui, no começo do corpo, cada um com o
 // caminho dele. E, com a conexão parada e o agente atendendo, o que ele faz com o cliente enquanto isso (a mesma
@@ -15,6 +16,8 @@ const route = useRoute();
 const router = useRouter();
 const NS = 'INSURANCE.AGENTE_NOVO.PROBLEMA';
 const { estado, nome, problemas, situacaoConexao } = useAgenteDaCotacao();
+// Logo depois do OK na pausa, a faixa "Pronto" já diz que o agente conversa e ainda não cota (#3807).
+const { voltou } = usePlanoDaCotacao();
 const canManage = useCanManage('insurance_manage');
 const canManageAgents = useCanManage('autonomia_manage');
 
@@ -64,7 +67,7 @@ const avisos = computed(() => {
   const lista = [];
   const conexao = situacaoConexao.value;
   // Atendendo e sem cotar (conexão parada ou sem produto): o que ele faz com o cliente que pede cotação.
-  if (estado.value === 'conexao' && conexao !== 'nao_lida') {
+  if (estado.value === 'conexao' && conexao !== 'nao_lida' && !voltou.value) {
     lista.push({
       chave: 'enquanto',
       tom: 'azul',

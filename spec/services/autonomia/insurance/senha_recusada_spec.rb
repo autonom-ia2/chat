@@ -253,7 +253,7 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       recusar(em(2026, 11, 4))
 
       travel_to(em(2026, 11, 5)) do
-        expect(janela('aceitar')['itens'].first['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao.texto'))
+        expect(janela('aceitar')['itens'].first['texto']).to start_with(primeira_frase('aceitar.quando.sem_conexao_gratis.texto'))
       end
     end
 
