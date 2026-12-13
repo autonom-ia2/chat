@@ -478,6 +478,44 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
     rota.fullPath = '/crm_kanban_index';
   });
 
+  describe('abrir a gaveta com a pílula da Cotação (#3719 PR 4)', () => {
+    afterEach(() => {
+      window.localStorage.clear();
+      cotacao.conta = {};
+    });
+
+    const abrirEFechar = async gaveta => {
+      gaveta.value = true;
+      await nextTick();
+      await nextTick();
+      gaveta.value = false;
+      await nextTick();
+    };
+
+    it('âmbar: o item fica à vista toda vez que a gaveta abre', async () => {
+      const rolar = vi.fn();
+      Element.prototype.scrollIntoView = rolar;
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta } = montar({ itens: [COTACAO] });
+      await abrirEFechar(gaveta);
+      await abrirEFechar(gaveta);
+      expect(rolar).toHaveBeenCalledTimes(2);
+      expect(rolar).toHaveBeenCalledWith({ block: 'center' });
+    });
+
+    it('verde: só na primeira vez neste aparelho', async () => {
+      const rolar = vi.fn();
+      Element.prototype.scrollIntoView = rolar;
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
+      };
+      const { gaveta } = montar({ itens: [COTACAO] });
+      await abrirEFechar(gaveta);
+      await abrirEFechar(gaveta);
+      expect(rolar).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('setas e esmaecido aparecem e somem conforme a rolagem; clicar rola uma tela', async () => {
     const { wrapper } = montar({ transicao: true });
     const nav = wrapper.find('nav').element;

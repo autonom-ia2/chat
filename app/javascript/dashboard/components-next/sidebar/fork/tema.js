@@ -55,7 +55,8 @@ const MARCA = {
   foco: 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white',
   contador: 'bg-white/15 text-white',
   contadorAtivo: 'bg-[var(--sidebar-background-color)] text-white',
-  pendencia: 'bg-n-amber-9 text-n-amber-12 ring-0',
+  // Conserto de contraste no escuro, encontrado de passagem no #3719 PR 4 (o mesmo da pílula âmbar).
+  pendencia: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
   pilulaVerde: 'bg-[#c6f1dd] text-[#0b4a31] ring-0',
   pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
   cartao: 'bg-white/10 border-white/15',

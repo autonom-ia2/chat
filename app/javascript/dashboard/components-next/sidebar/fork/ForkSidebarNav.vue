@@ -29,6 +29,7 @@ import DestaqueNoMenu from './DestaqueNoMenu.vue';
 import { pilulaDaCotacao } from './pilulaDaCotacao';
 import { CHAVE_DOS_FECHADOS, destaqueParaMostrar } from './destaqueNoMenu';
 import { useAdmin } from 'dashboard/composables/useAdmin';
+import { LocalStorage } from 'shared/helpers/localStorage';
 import { TELA_MEDIA_DE, useLarguraDoMenu } from './useLarguraDoMenu';
 import { ehTelaDeTrabalho, useRecolherSozinho } from './useRecolherSozinho';
 import { usePainelDoContatoRecolhido } from './usePainelDoContatoRecolhido';
@@ -241,17 +242,21 @@ useFocoDasSetas({
   abaixo: setas.abaixo,
 });
 
-// #3719 PR 4: ao abrir a gaveta do celular com a Cotação pedindo ação (último dia grátis, em pausa), o item fica à
-// vista. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
+// #3719 PR 4: ao abrir a gaveta do celular, o item Cotação fica à vista. Âmbar (último dia grátis, em pausa) pede
+// ação: sempre. Verde (dias grátis) só avisa: só na primeira vez neste aparelho, para não tirar Conversas e Contatos
+// da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
+const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
 watch(
   () => props.gavetaAberta,
   aberta => {
     if (!aberta) return;
     nextTick(() => {
-      const item = lista.value
-        ?.querySelector('[data-pilula][data-tom="ambar"]')
-        ?.closest('li');
-      item?.scrollIntoView?.({ block: 'center' });
+      const pilula = lista.value?.querySelector('[data-pilula]');
+      if (!pilula) return;
+      const verde = pilula.dataset.tom !== 'ambar';
+      if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA)) return;
+      pilula.closest('li')?.scrollIntoView?.({ block: 'center' });
+      if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, true);
     });
   }
 );
