@@ -400,13 +400,14 @@ RSpec.describe Account do
       # #3659 agente_voz_live (8, 1 << 7 = 128), #3651 PR 2 conectar_whatsapp_oficial_novo (9, 1 << 8 = 256),
       # #3669 canal_conectado_novo (10, 1 << 9 = 512), #3704 cotacao_tela_nova (11, 1 << 10 = 1024),
       # #3759 voz_porta_oficial (12, 1 << 11 = 2048), #3748 ligar_pelo_hibrido (13, 1 << 12 = 4096),
-      # #3719 PR 3a cotacao_oferta (14, 1 << 13 = 8192).
+      # #3719 PR 3a cotacao_oferta (14, 1 << 13 = 8192), #3793 conectar_email_novo (15, 1 << 14 = 16384),
+      # #3824 memoria_sob_demanda (16, 1 << 15 = 32768).
       expect(described_class.flag_mapping['feature_flags_ext_3']).to eq(
         feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4, feature_canais_de_atendimento: 8,
         feature_rag_site_todo: 16, feature_adicionar_canal_novo: 32, feature_conectar_whatsapp_novo: 64,
         feature_agente_voz_live: 128, feature_conectar_whatsapp_oficial_novo: 256, feature_canal_conectado_novo: 512,
         feature_cotacao_tela_nova: 1024, feature_voz_porta_oficial: 2048, feature_ligar_pelo_hibrido: 4096,
-        feature_cotacao_oferta: 8192, feature_conectar_email_novo: 16_384
+        feature_cotacao_oferta: 8192, feature_conectar_email_novo: 16_384, feature_memoria_sob_demanda: 32_768
       )
     end
 
