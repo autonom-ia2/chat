@@ -243,6 +243,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
     end
   end
 
+  # #3759, a ligação 9: a descrição pedia a confirmação antes de cotar, contra a instrução do contratado ("não peça
+  # confirmação dos dados antes de cotar"). Na voz, o backend devolvia a pergunta, e o "sim" dependia de uma segunda
+  # delegação, que não veio. Cota com os dados completos; quem confere é o cliente, ao ouvir os dados repetidos.
+  it 'a descrição não pede confirmação antes de cotar' do
+    expect(described_class.description).to include('Chame com os dados completos')
+    expect(described_class.description).not_to include('confirmar')
+  end
+
   it 'sem conversa não cota' do
     expect(described_class.new(agent: contratado, params: params, delivery: nil).call).to include('cotacao_sem_conversa')
     expect(a_request(:post, "#{base}/v1/Cotacao")).not_to have_been_made

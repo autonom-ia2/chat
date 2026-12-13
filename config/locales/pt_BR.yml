@@ -2605,7 +2605,7 @@ pt_BR:
         ferramenta_pedido_incerto: 'Na ligação, %{agente} fez um pedido (%{ferramentas}) e não chegou a confirmação de que deu certo. Confira se o pedido entrou antes de fazer de novo, para não ficar em dobro, e avise o cliente por aqui.'
         ferramenta_sem_retorno: 'Na ligação, %{agente} foi ver uma informação (%{ferramentas}) e a resposta não chegou ao cliente. O cliente está esperando: veja e responda por aqui.'
         falta_enviar: 'Na ligação, %{agente} disse ao cliente que já tinha mandado por escrito "%{o_que}", mas isso não saiu. O cliente está esperando: veja na conversa se %{agente} mandou depois da ligação e, se não, mande por aqui.'
-        ficou_por_fazer: 'Na ligação, %{agente} ficou de fazer algo pelo cliente e não fez até a ligação acabar. O cliente está esperando: veja na conversa se %{agente} fez por escrito depois da ligação e, se não, faça e responda por aqui. O que ficou por fazer: "%{o_que}"'
+        ficou_por_fazer: 'Na ligação, %{agente} ficou de fazer algo pelo cliente e não fez até a ligação acabar. O cliente está esperando: veja na conversa se %{agente} fez por escrito depois da ligação e, se não, faça e responda por aqui. Se era fechar, emitir ou pagar, confira antes se já não entrou. O que ficou por fazer: "%{o_que}"'
         pedido_sem_retorno: 'Na ligação, %{agente} ficou de mandar por escrito o que o cliente pediu e não conseguiu. O cliente está esperando: veja o fim da ligação aqui na conversa e responda por aqui.'
         ferramentas:
           consultar_base: 'Procurar nos materiais do agente'

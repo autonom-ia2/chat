@@ -44,7 +44,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
       'Cota o seguro viagem na seguradora com os países do roteiro, as datas de ida e volta e a idade de cada ' \
         'viajante; o comparativo dos planos em PDF sai junto com a sua resposta. Devolve os planos com o código (P1, P2...), o ' \
         'preço total em reais, o preço por dia e por pessoa, o destaque (o mesmo do PDF), as parcelas, as coberturas ' \
-        'principais e se o plano é anual. Chame só depois de o cliente confirmar todos os dados; nunca invente preço nem cobertura.'
+        'principais e se o plano é anual. Chame com os dados completos; nunca invente preço nem cobertura.'
     end
 
     def args_registraveis

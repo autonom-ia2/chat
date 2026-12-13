@@ -22,12 +22,13 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
   # Contados do fim da fala do cliente, que já sai PAUSA_DO_CLIENTE (1,5 s) depois da última palavra dele: a linha fica
   # ~4 s calada antes do aviso, e a agente responde dentro dos ~6 s.
   VEZ_DA_AGENTE = 2.5
-  # DA, 13/12: sem pedir a confirmação de novo (o cliente já disse sim) e sem inventar andamento.
+  # DA, 13/12: sem pedir confirmação ao cliente e sem inventar andamento.
   A_VEZ_E_SUA = 'Aviso do sistema, não é fala do cliente: o cliente terminou de falar e está esperando você. Nenhum ' \
                 'pedido seu está com o backend agora: nada está sendo cotado, consultado nem enviado. Se você disse ' \
-                'que ia fazer algo e o cliente concordou, delegue agora ao backend, sem pedir a confirmação de novo, e ' \
-                'diga só uma frase curta de espera. Se não, responda ao que ele disse. Não diga nenhum resultado nem ' \
-                'que alguém está vendo, e não fale em sistema.'.freeze
+                'que ia fazer algo, ou que já estava fazendo, delegue agora ao backend, sem pedir confirmação ao ' \
+                'cliente, e diga só uma frase curta de espera. Se ele corrigiu um dado do que você pediu, delegue de ' \
+                'novo com o dado certo. Se não, responda ao que ele disse. Não diga nenhum resultado nem que alguém ' \
+                'está vendo, e não fale em sistema.'.freeze
   # O que ficou sem fazer na ligação, no formato dos resultados tardios (EsperaDaFerramenta::TARDIOS).
   NAO_FEITA = { 'ferramenta' => 'consulta_da_ligacao', 'estado' => 'nao_feita' }.freeze
   # O backend que não respondeu a tempo (DA, 12/12): pede desculpa pela espera, lembra a promessa em vez de anunciá-la de
