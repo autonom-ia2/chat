@@ -47,7 +47,10 @@ RSpec.describe Autonomia::Agents::HistoricoDoCliente do
     described_class.new(conversation: conversa, agent: agente, **opcoes).buscar(pergunta)
   end
 
-  def quando(mensagem) = mensagem.created_at.utc.strftime('%d/%m/%Y %H:%M')
+  # No fuso da conta, o mesmo da linha do tempo (#3822: a caixa com fuso vazio dava UTC, 3 horas adiante).
+  def quando(mensagem)
+    mensagem.created_at.in_time_zone(Crm::Timezone::Resolver.new(account: account).name_or_default).strftime('%d/%m/%Y %H:%M')
+  end
 
   it 'devolve o trecho que o leitor apontou, com o dia, onde, quem falou e as vizinhas, tudo lido do banco' do
     pergunta = mensagem('Quanto fica o trimestral?', dias_atras: 20)

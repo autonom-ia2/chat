@@ -79,6 +79,12 @@ class Autonomia::Agents::HistoricoDoCliente
     resultado(@saida.montar(achados), inicio, **rastro)
   end
 
+  # O fuso da conta, o mesmo da linha do tempo e do "Agora" do turno (#3822): o dia e a hora de cada trecho batem com
+  # eles. A caixa com fuso vazio dava UTC, 3 horas adiante.
+  def fuso
+    @fuso ||= Crm::Timezone::Resolver.new(account: @conversation.account).name_or_default
+  end
+
   private
 
   # [índices achados por ordem de utilidade, motivo da queda ou nil, quantos o leitor leu]
@@ -176,7 +182,7 @@ class Autonomia::Agents::HistoricoDoCliente
   end
 
   def leitura(anexo)
-    tipo, chave = Autonomia::Agents::LinhaDoTempo::LEITURA[anexo.file_type]
+    tipo, chave = Autonomia::Agents::LinhaDoTempo::Escritas::LEITURA[anexo.file_type]
     return if tipo.nil?
 
     texto = anexo.meta.to_h.stringify_keys[chave].to_s.squish
@@ -213,9 +219,7 @@ class Autonomia::Agents::HistoricoDoCliente
     CANAIS.fetch(inbox.channel_type, 'Atendimento')
   end
 
-  def quando(mensagem)
-    mensagem.created_at.in_time_zone(mensagem.conversation.inbox.timezone.presence || 'UTC').strftime('%d/%m/%Y %H:%M')
-  end
+  def quando(mensagem) = mensagem.created_at.in_time_zone(fuso).strftime('%d/%m/%Y %H:%M')
 
   def moldura = Autonomia::Agents::Operate::MolduraDaEquipe
 
