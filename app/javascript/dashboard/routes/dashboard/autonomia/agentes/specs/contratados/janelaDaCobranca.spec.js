@@ -383,6 +383,41 @@ describe('PlanoNaPagina (#3719)', () => {
     expect(wrapper.find('[data-acao-plano]').exists()).toBe(false);
   });
 
+  // #3849: quem deixou de administrar com a janela aberta recebe 403. O plano relido traz `pode_mudar: false`, e a
+  // faixa passa a dizer quem administra, com o recado; a recusa continua na janela até a pessoa fechar.
+  it('after a 403, the banner follows the server: no button, who manages the account', async () => {
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({
+        data: {
+          payload: payload({
+            pode_mudar: false,
+            janelas: {},
+            quem_resolve: ['Ana Souza'],
+          }),
+        },
+      });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Só quem administra.' } },
+    });
+    const wrapper = mount(PlanoNaPagina, {
+      attachTo: document.body,
+      props: { agenteId: 7, nome: 'Bia', plano: payload() },
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-acao-plano]').trigger('click');
+    await flushPromises();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    expect(wrapper.find('[data-acao-plano]').exists()).toBe(false);
+    expect(wrapper.get('[data-pedido-plano]').text()).toContain('Ana Souza');
+    expect(achar('[data-janela-recusada]').textContent).toContain(
+      'Só quem administra'
+    );
+  });
+
   it('without the names, still says who to ask', async () => {
     admin.valor = false;
     api.plano.mockRejectedValue(new Error('rede'));
