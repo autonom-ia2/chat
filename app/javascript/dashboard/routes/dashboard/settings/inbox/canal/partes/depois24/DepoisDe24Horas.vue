@@ -116,8 +116,11 @@ const faltaAceite = computed(
   () => temCelular.value && !state.value.risk_accepted
 );
 // Com todos os tipos escolhidos, "Todas as mensagens", em vez de "5 de 5 tipos".
+const tiposMarcados = computed(
+  () => enabledOriginsFor(state.value.disabled_origins || []).length
+);
 const resumoDosAjustes = computed(() => {
-  const tipos = enabledOriginsFor(state.value.disabled_origins || []).length;
+  const tipos = tiposMarcados.value;
   const ritmo = state.value.rate_limit_per_minute || 0;
   if (!tipos) return t('CANAL_24H.FRENTE.AJUSTAR_RESUMO_NADA', { ritmo });
   return tipos === ROUTING_ORIGINS.length
@@ -554,9 +557,7 @@ const soPausar = () => mudarChave(false);
           :ligado="ligado"
           :pausado="phase === 'paused'"
           :com-ligacoes="mostraLigacoes && !semLigacoes"
-          :nada-marcado="
-            !enabledOriginsFor(state.disabled_origins || []).length
-          "
+          :nada-marcado="!tiposMarcados"
           :numero="numero"
           :enviadas="enviadas"
           :mudando="mudando"

@@ -42,7 +42,7 @@ const texto = computed(() => {
   if (!props.ligado) return t('CANAL_24H.LIGADO.DESLIGADO_TEXTO');
   if (props.nadaMarcado)
     return soPodeVer.value
-      ? t('CANAL_24H.FRENTE.LIGADO_NADA_MARCADO_SO_VER')
+      ? t('CANAL_24H.FRENTE.LIGADO_NADA_MARCADO_SO_VER', { nomes: nomes.value })
       : t('CANAL_24H.FRENTE.LIGADO_NADA_MARCADO');
   return props.numero
     ? t(

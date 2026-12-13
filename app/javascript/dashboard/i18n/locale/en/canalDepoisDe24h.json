@@ -199,7 +199,7 @@
       "COMO_ESTA": "How replies through the phone are set",
       "AJUSTAR_RESUMO_TODAS": "All messages · up to {ritmo} per minute",
       "LIGADO_NADA_MARCADO": "Check at least Agents in Adjust, right below.",
-      "LIGADO_NADA_MARCADO_SO_VER": "Nothing is checked in Adjust.",
+      "LIGADO_NADA_MARCADO_SO_VER": "Nothing is checked in Adjust. To change it, ask {nomes}.",
       "AJUSTAR_RESUMO_NADA": "Nothing checked · up to {ritmo} per minute",
       "LIGADO_NADA_TITULO": "On, but nothing goes out through the phone"
     },

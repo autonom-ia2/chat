@@ -9,9 +9,11 @@ const textos = objeto =>
   );
 
 describe('Depois de 24 horas sem "mensagem aprovada"', () => {
-  it('nenhum texto em pt_BR diz "aprovada"', () => {
+  it('nenhum texto em pt_BR diz "aprovada" nem "aprovado"', () => {
     const comTermo = textos(ptBR).filter(texto =>
-      texto.toLowerCase().includes('aprovada')
+      ['aprovada', 'aprovado'].some(termo =>
+        texto.toLowerCase().includes(termo)
+      )
     );
     expect(comTermo).toEqual([]);
   });

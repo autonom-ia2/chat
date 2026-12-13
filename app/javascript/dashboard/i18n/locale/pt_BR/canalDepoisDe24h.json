@@ -199,7 +199,7 @@
       "COMO_ESTA": "Como está a resposta pelo celular",
       "AJUSTAR_RESUMO_TODAS": "Todas as mensagens · até {ritmo} por minuto",
       "LIGADO_NADA_MARCADO": "Marque ao menos Atendentes em Ajustar, aqui embaixo.",
-      "LIGADO_NADA_MARCADO_SO_VER": "Nada está marcado em Ajustar.",
+      "LIGADO_NADA_MARCADO_SO_VER": "Nada está marcado em Ajustar. Para mudar, peça a {nomes}.",
       "AJUSTAR_RESUMO_NADA": "Nada marcado · até {ritmo} por minuto",
       "LIGADO_NADA_TITULO": "Ligado, mas nada sai pelo celular"
     },
