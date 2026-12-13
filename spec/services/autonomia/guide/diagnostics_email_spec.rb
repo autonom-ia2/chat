@@ -2,7 +2,8 @@ require 'rails_helper'
 
 # #3836: a caixa de senha que caiu por servidor recusado aparece para o dono no Guia, com o caminho do conserto.
 describe Autonomia::Guide::Diagnostics do
-  let(:channel) { create(:channel_email, :imap_email) }
+  # Fora do imap.gmail.com: esse endereço é tratado como Google antigo (legacy_google?) e cai no outro ramo do Guia.
+  let(:channel) { create(:channel_email, :imap_email, imap_address: 'imap.provedor.example') }
   let(:account) { channel.account }
   let(:user) { create(:user, account: account, role: :administrator) }
 
