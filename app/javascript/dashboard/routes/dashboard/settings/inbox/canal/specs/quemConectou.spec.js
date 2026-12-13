@@ -1,5 +1,8 @@
 import { contaLigada, dataDaConexao, fraseDaConexao } from '../quemConectou';
 
+// A data volta com espaços que não quebram; o teste compara com espaços comuns.
+const comum = texto => texto.replaceAll('\u00a0', ' ');
+
 // #3717 — quem conectou o Instagram e o Telegram, sem nome inventado.
 describe('quemConectou', () => {
   const hoje = new Date(2026, 11, 13);
@@ -19,12 +22,18 @@ describe('quemConectou', () => {
     expect(contaLigada(undefined)).toBeNull();
   });
 
-  it('data no idioma, com o ano só quando é de outro ano', () => {
+  it('a data não se parte: espaços que não quebram', () => {
     expect(
       dataDaConexao('2026-10-02T12:00:00Z', { idioma: 'pt_BR', hoje })
+    ).not.toContain(' ');
+  });
+
+  it('data no idioma, com o ano só quando é de outro ano', () => {
+    expect(
+      comum(dataDaConexao('2026-10-02T12:00:00Z', { idioma: 'pt_BR', hoje }))
     ).toBe('2 de outubro');
     expect(
-      dataDaConexao('2025-10-02T12:00:00Z', { idioma: 'pt_BR', hoje })
+      comum(dataDaConexao('2025-10-02T12:00:00Z', { idioma: 'pt_BR', hoje }))
     ).toBe('2 de outubro de 2025');
     expect(dataDaConexao('nada', { idioma: 'pt_BR', hoje })).toBe('');
   });
@@ -32,18 +41,22 @@ describe('quemConectou', () => {
   it('o dia é o do fuso da caixa, não o do navegador', () => {
     // 02:30Z do dia 2 ainda é dia 1 em São Paulo.
     expect(
-      dataDaConexao('2026-10-02T02:30:00Z', {
-        idioma: 'pt_BR',
-        hoje,
-        fuso: 'America/Sao_Paulo',
-      })
+      comum(
+        dataDaConexao('2026-10-02T02:30:00Z', {
+          idioma: 'pt_BR',
+          hoje,
+          fuso: 'America/Sao_Paulo',
+        })
+      )
     ).toBe('1 de outubro');
     expect(
-      dataDaConexao('2026-10-02T02:30:00Z', {
-        idioma: 'pt_BR',
-        hoje,
-        fuso: 'Fuso/Inventado',
-      })
+      comum(
+        dataDaConexao('2026-10-02T02:30:00Z', {
+          idioma: 'pt_BR',
+          hoje,
+          fuso: 'Fuso/Inventado',
+        })
+      )
     ).not.toBe('');
   });
 
@@ -57,7 +70,7 @@ describe('quemConectou', () => {
       })
     ).toEqual({
       chave: 'POR',
-      valores: { pessoa: 'Bruno Lima', data: '2 de outubro' },
+      valores: { pessoa: 'Bruno Lima', data: '2\u00a0de\u00a0outubro' },
     });
     expect(
       fraseDaConexao({
@@ -67,7 +80,7 @@ describe('quemConectou', () => {
       })
     ).toEqual({
       chave: 'POR_QUEM_SAIU',
-      valores: { data: '2 de outubro' },
+      valores: { data: '2\u00a0de\u00a0outubro' },
     });
     expect(fraseDaConexao({ quem: null })).toBeNull();
   });

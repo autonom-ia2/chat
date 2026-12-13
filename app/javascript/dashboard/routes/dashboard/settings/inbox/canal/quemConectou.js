@@ -26,7 +26,8 @@ const anoNoFuso = (data, fuso) =>
     data
   );
 
-// "2 de outubro"; de outro ano, "2 de outubro de 2025". No fuso da caixa (o dia de quem atende, não o do navegador);
+// "2 de outubro"; de outro ano, "2 de outubro de 2025", com espaços que não quebram (a data não se parte no celular).
+// No fuso da caixa (o dia de quem atende, não o do navegador);
 // fuso que o navegador não conhece fica com o do navegador. Data que não se lê: vazio.
 export const dataDaConexao = (
   iso,
@@ -46,7 +47,9 @@ export const dataDaConexao = (
     month: 'long',
     timeZone,
     ...(mesmoAno ? {} : { year: 'numeric' }),
-  }).format(data);
+  })
+    .format(data)
+    .replaceAll(' ', '\u00a0');
 };
 
 // A segunda linha, embaixo da conta: a chave do texto e os valores. Com a pessoa, "Conectada por Bruno Lima em…"; quem

@@ -1352,7 +1352,7 @@ const BOTAO_CONTORNO =
             <span class="text-base font-semibold text-n-slate-12">
               {{ $t(`${P}.TECNICO.TITULO`) }}
             </span>
-            <span class="text-sm font-normal text-n-slate-11">
+            <span class="text-sm font-normal text-n-slate-11 text-pretty">
               {{ $t(`${P}.TECNICO.FRASE`) }}
             </span>
           </span>
@@ -1454,7 +1454,7 @@ const BOTAO_CONTORNO =
             <dt class="text-sm font-medium text-n-slate-12">
               {{ $t(`${P}.TECNICO.${conta.tipo}.ROTULO`) }}
             </dt>
-            <dd class="flex items-center min-w-0 gap-3 m-0">
+            <dd class="flex items-start min-w-0 gap-3 m-0">
               <LogoDoCanal :caixa="inbox" pequeno />
               <span class="flex flex-col min-w-0 gap-0.5">
                 <span
@@ -1465,18 +1465,18 @@ const BOTAO_CONTORNO =
                 </span>
                 <span
                   v-if="quemELigou"
-                  class="text-sm break-words text-n-slate-11"
+                  class="text-sm break-words text-n-slate-11 text-pretty"
                   data-quem-ligou
                 >
                   {{ quemELigou }}
                 </span>
+                <span
+                  v-if="conta.tipo === 'TELEGRAM'"
+                  class="mt-1 text-sm text-n-slate-11 text-pretty"
+                >
+                  {{ $t(`${P}.TECNICO.TELEGRAM.CODIGO_GUARDADO`) }}
+                </span>
               </span>
-            </dd>
-            <dd
-              v-if="conta.tipo === 'TELEGRAM'"
-              class="m-0 text-sm text-n-slate-11"
-            >
-              {{ $t(`${P}.TECNICO.TELEGRAM.CODIGO_GUARDADO`) }}
             </dd>
           </dl>
           <p
