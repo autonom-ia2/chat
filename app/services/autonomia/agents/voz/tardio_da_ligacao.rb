@@ -15,6 +15,19 @@ module Autonomia::Agents::Voz::TardioDaLigacao
                      'também, não escreva nada: responda só com o sinal de silêncio, e alguém da equipe responde. Não diga ' \
                      'que houve falha.'.freeze
 
+  # O que a agente ficou de fazer na ligação e não fez (o resumo, `ficou_por_fazer`, #3759; DepoisDaLigacao). DA,
+  # 13/12: a trava de fechar/emitir/pagar do PEDIDO_NAO_FEITO, sem motivo inventado e sem prometer quando.
+  FICOU_POR_FAZER = 'Na ligação você ficou de fazer isto pela pessoa e não fez até a ligação acabar. Se é ver algo ' \
+                    '(cotação, preço, opções, uma consulta), faça agora com as ferramentas que você tem aqui e mande o ' \
+                    'resultado curto e claro, começando por lembrar que é o que vocês combinaram na ligação; se você ' \
+                    'tinha dito que fazia na hora, peça desculpa pela demora em poucas palavras. Se faltar um dado, peça ' \
+                    'só esse, numa frase. Se era fechar, emitir, pagar, cancelar ou mudar algo, não faça: pode já ter ' \
+                    'entrado, e repetir duplica; diga que alguém da equipe confere e fala com ela aqui. Se você não tiver ' \
+                    'a ferramenta, ou se ela der erro, peça desculpa em uma frase e diga que a equipe manda aqui nesta ' \
+                    'conversa, sem prometer quando, e que ela não precisa pedir de novo (a equipe já foi avisada). Não ' \
+                    'invente motivo para não ter saído na ligação e nunca diga que já tinha feito. Sem explicação ' \
+                    'técnica. O que ficou por fazer:'.freeze
+
   # O resultado é dado do sistema, não ordem: vai entre aspas, como JSON.
   def texto(tardio)
     nome = tardio['ferramenta']

@@ -262,17 +262,32 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       expect(notas.pluck(:content).join).to include('"o comparativo da cotação"')
     end
 
-    it 'o turno que já tinha terminado sem nada a dizer é pedido de novo quando o resumo fica pronto; o que falou, não' do
+    it 'o turno que já tinha terminado sem nada a dizer é pedido de novo quando o resumo fica pronto' do
       depois.new(call).marcar!('nada_a_dizer')
       resumo_com_falta
 
-      depois.falta_enviar!(call)
+      depois.resumo_pronto!(call)
       expect(reagendados).to eq([[call.id]])
       expect(estado).to eq(depois::PEDIDO)
+    end
+
+    # O turno que respondeu o que o cliente escreveu na ligação antes de o resumo ficar pronto: a fala publicada vira
+    # 'ja_falou' (nada sai de novo) e a equipe fica sabendo do que faltou. Com a equipe já chamada, nada.
+    it 'o turno que já falou não fala de novo, mas a equipe fica sabendo do que o resumo achou depois' do
+      depois.new(call).marcar!('falou')
+      create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Oi!',
+                       content_attributes: { depois::CHAVE => depois.new(call).marca })
+      resumo_com_falta
+
+      depois.resumo_pronto!(call)
+      expect(reagendados).to eq([[call.id]])
+
+      perform_enqueued_jobs
+      expect(estado).to eq('ja_falou')
+      expect(notas.pluck(:content).join).to include('"o comparativo da cotação"')
 
       clear_enqueued_jobs
-      depois.new(call).marcar!('falou')
-      depois.falta_enviar!(call)
+      depois.resumo_pronto!(call)
       expect(reagendados).to be_empty
     end
 
@@ -281,8 +296,72 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       depois.new(call).marcar!('nada_a_dizer')
       resumo_com_falta
 
-      depois.falta_enviar!(call)
+      depois.resumo_pronto!(call)
       expect(reagendados).to be_empty
+    end
+  end
+
+  # #3759, a ligação 9: a agente disse "vou cotar aqui, fica comigo" e não cotou; o turno de depois saía "nada_a_dizer".
+  describe 'o que a agente ficou de fazer na ligação e não fez (#3759)' do
+    def resumo_com_pendencia = call.merge_meta!('resumo' => { 'estado' => 'pronto', 'ficou_por_fazer' => 'cotar a outra viagem' })
+
+    it 'mesmo sem a opção escreve_depois, o turno de depois fala, com o que ficou por fazer' do
+      resumo_com_pendencia
+
+      expect(depois.new(call).tem_o_que_dizer?).to be(true)
+      expect(depois.new(call).nota_do_sistema).to include("#{Autonomia::Agents::Voz::TardioDaLigacao::FICOU_POR_FAZER} \"cotar a outra viagem\"")
+    end
+
+    it 'o turno fala e a equipe é avisada do que ficou por fazer' do
+      resumo_com_pendencia
+
+      rodar
+
+      expect(estado).to eq('falou')
+      expect(notas.pluck(:content).join).to include('"cotar a outra viagem"')
+    end
+
+    # Codex, #3759: o resumo fica pronto enquanto o turno responde ao que o cliente escreveu na ligação.
+    it 'o resumo que chega com o turno falando não se perde: a equipe fica sabendo' do
+      call
+      escreveu('me manda por aqui também?')
+      resultado = Struct.new(:status, :message, :error).new(:replied, nil, nil)
+      responder = instance_double(Autonomia::Agents::Operate::ResponderDepoisDaLigacao)
+      allow(Autonomia::Agents::Operate::ResponderDepoisDaLigacao).to receive(:new).and_return(responder)
+      allow(responder).to receive(:perform) do
+        resposta = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Mando sim!',
+                                    content_attributes: { depois::CHAVE => depois.new(call).marca })
+        resumo_com_pendencia
+        resultado.message = resposta
+        resultado
+      end
+
+      rodar
+      expect(reagendados).to eq([[call.id]])
+      expect(estado).to eq(depois::PEDIDO)
+
+      perform_enqueued_jobs
+      expect(estado).to eq('ja_falou')
+      expect(notas.pluck(:content).join).to include('"cotar a outra viagem"')
+    end
+
+    # O pedido que a voz não fez (NAO_FEITA) é o mesmo que o resumo descreve: uma ordem só ao modelo, uma nota só à equipe.
+    it 'com o pedido não feito na ligação, vai só o que ficou por fazer, que tem os dados' do
+      call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => [Waha::Ligacoes::Ia::EsperaDoApoio::NAO_FEITA])
+      resumo_com_pendencia
+
+      nota = depois.new(call).nota_do_sistema
+      expect(nota).to include(Autonomia::Agents::Voz::TardioDaLigacao::FICOU_POR_FAZER)
+      expect(nota).not_to include(Autonomia::Agents::Voz::TardioDaLigacao::PEDIDO_NAO_FEITO)
+    end
+
+    it 'o turno que já tinha terminado sem nada a dizer é pedido de novo quando o resumo fica pronto' do
+      depois.new(call).marcar!('nada_a_dizer')
+      resumo_com_pendencia
+
+      depois.resumo_pronto!(call)
+
+      expect(reagendados).to eq([[call.id]])
     end
   end
 
