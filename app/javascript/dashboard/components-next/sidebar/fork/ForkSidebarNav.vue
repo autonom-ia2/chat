@@ -312,7 +312,10 @@ watch(
       gavetaParada = true;
       rolarAteACotacao();
     });
-  }
+  },
+  // `immediate`: este menu só monta quando as funções da conta chegam (`v-if="forkMenuOn"` no Sidebar.vue). No
+  // primeiro carregamento a gaveta já pode estar aberta com o menu antigo, e aí ele nasce com ela aberta.
+  { immediate: true }
 );
 // A situação que chega com a gaveta já aberta (a conta ainda carregando no primeiro toque) também rola.
 watch(situacaoDaCotacao, () => {

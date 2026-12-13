@@ -201,9 +201,13 @@ const DESTAQUE = {
   dias: 7,
 };
 
-const montar = ({ transicao = false, itens = ITENS } = {}) => {
+const montar = ({
+  transicao = false,
+  itens = ITENS,
+  gavetaAberta = false,
+} = {}) => {
   const fechar = vi.fn();
-  const gaveta = ref(false);
+  const gaveta = ref(gavetaAberta);
   const wrapper = mount(
     defineComponent({
       setup: () => () =>
@@ -563,6 +567,18 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       await nextTick();
       await nextTick();
       expect(nav.scrollTop).toBe(420);
+    });
+
+    it('o menu que monta com a gaveta já aberta (as funções da conta chegaram depois) também rola', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({
+        itens: [COTACAO],
+        gavetaAberta: true,
+      });
+      await nextTick();
+      await nextTick();
+      expect(gaveta.value).toBe(true);
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
     });
 
     it('não rola antes de a gaveta parar de deslizar; sem o transitionend, a reserva rola', async () => {
