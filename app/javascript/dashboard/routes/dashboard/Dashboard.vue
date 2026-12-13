@@ -96,7 +96,7 @@ export default {
       windowWidth,
       hasActiveCall: computed(() => callsStore.hasActiveCall),
       hasIncomingCall: computed(() => callsStore.hasIncomingCall),
-      quantasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.length),
+      idsDasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.map(l => l.id)),
       telaDeConversa,
       // Remonta a página quando o Guia muda a conta (#894).
       versaoDaConta,
@@ -141,8 +141,9 @@ export default {
     hasIncomingCall(chegou) {
       if (chegou) this.closeMobileSidebar();
     },
-    quantasLigacoesWaha(agora, antes) {
-      if (agora > antes) this.closeMobileSidebar();
+    // A ligação nova, não a contagem: uma que termina e outra que chega na mesma rodada não mudam o total.
+    idsDasLigacoesWaha(agora, antes) {
+      if (agora.some(id => !antes.includes(id))) this.closeMobileSidebar();
     },
     isSmallScreen: {
       handler() {

@@ -255,6 +255,17 @@ describe('Dashboard', () => {
       await nextTick();
       expect(gavetaAberta()).toBe(false);
     });
+
+    it('uma ligação do WhatsApp que termina enquanto outra chega também fecha a gaveta', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
   });
 
   describe('when the account is not paywalled', () => {
