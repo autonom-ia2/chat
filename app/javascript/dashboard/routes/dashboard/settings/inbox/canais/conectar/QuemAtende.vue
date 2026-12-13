@@ -92,6 +92,10 @@ const pessoas = computed(() =>
 const soEu = computed(
   () => carga.value === 'pronta' && pessoas.value.length <= 1
 );
+// #3837: a linha sem caixinha é só para o próprio usuário sozinho na lista; vazia ou com outra pessoa, fica a lista.
+const soEuNaLista = computed(
+  () => soEu.value && pessoas.value[0]?.id === eu.value.id
+);
 const todas = computed(
   () =>
     pessoas.value.length > 0 &&
@@ -308,7 +312,7 @@ const salvar = async () => {
           </li>
           <!-- #3837: sozinha na equipe, a pessoa aparece sem caixinha. Uma caixa marcada que não desmarca parece escolha e
                não é: a pessoa tentava desmarcar. -->
-          <li v-if="soEu">
+          <li v-if="soEuNaLista">
             <div
               :data-pessoa="pessoas[0].id"
               data-so-eu

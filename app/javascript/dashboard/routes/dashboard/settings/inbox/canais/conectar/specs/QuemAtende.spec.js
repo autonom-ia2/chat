@@ -190,6 +190,16 @@ describe('QuemAtende', () => {
     });
   });
 
+  it('equipe sem o próprio usuário: não quebra e não mostra outra pessoa como você', async () => {
+    estado.equipe = [];
+    const vazia = await montar();
+    expect(vazia.find('[data-so-eu]').exists()).toBe(false);
+    estado.equipe = [BRUNO];
+    const outra = await montar();
+    expect(outra.find('[data-so-eu]').exists()).toBe(false);
+    expect(caixa(outra, BRUNO.id).exists()).toBe(true);
+  });
+
   it('com agente de IA, pergunta quem acompanha; quem já atendia pelo canal vem marcado', async () => {
     rota.query = { ia: '1' };
     InboxMembersAPI.show.mockResolvedValue({ data: { payload: [CARLA] } });
