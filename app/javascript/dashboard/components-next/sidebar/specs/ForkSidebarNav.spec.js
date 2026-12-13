@@ -63,11 +63,15 @@ vi.mock('dashboard/composables/store', async () => {
   return { useMapGetter: () => valor(false) };
 });
 vi.mock('dashboard/composables/useAccount', async () => {
-  const { computed: calculado } = await import('vue');
+  const { computed: calculado, ref: valor } = await import('vue');
+  // `cotacao.conta` não é reativa: o teste que troca a conta com o menu aberto avisa somando 1 aqui.
+  cotacao.versao = valor(0);
   return {
     useAccount: () => ({
       accountScopedRoute: name => ({ name, params: {} }),
-      currentAccount: calculado(() => cotacao.conta),
+      currentAccount: calculado(
+        () => cotacao.versao.value >= 0 && cotacao.conta
+      ),
     }),
   };
 });
@@ -479,14 +483,10 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
   });
 
   describe('abrir a gaveta com a pílula da Cotação (#3719 PR 4)', () => {
-    const rafOriginal = window.requestAnimationFrame;
     const rectOriginal = Element.prototype.getBoundingClientRect;
 
     beforeEach(() => {
-      window.requestAnimationFrame = cb => {
-        cb();
-        return 0;
-      };
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       // A lista mostra 400 px a partir do topo; o item da Cotação está 600 px abaixo do topo dela.
       Element.prototype.getBoundingClientRect = function rect() {
         if (this.tagName === 'NAV') return { top: 0, height: 400 };
@@ -496,7 +496,7 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
     });
 
     afterEach(() => {
-      window.requestAnimationFrame = rafOriginal;
+      vi.useRealTimers();
       Element.prototype.getBoundingClientRect = rectOriginal;
       window.localStorage.clear();
       cotacao.conta = {};
@@ -508,7 +508,7 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       nav.scrollTop = 0;
       gaveta.value = true;
       await nextTick();
-      await nextTick();
+      vi.advanceTimersByTime(250);
       const topo = nav.scrollTop;
       gaveta.value = false;
       await nextTick();
@@ -539,6 +539,22 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
       const gratis = montar({ itens: [COTACAO] });
       expect(await abrir(gratis)).toBe(420);
       expect(await abrir(gratis)).toBe(0);
+    });
+
+    it('a situação que chega com a gaveta já aberta também rola', async () => {
+      cotacao.conta = {};
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      const nav = wrapper.find('nav').element;
+      gaveta.value = true;
+      await nextTick();
+      vi.advanceTimersByTime(250);
+      expect(nav.scrollTop).toBe(0);
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      cotacao.versao.value += 1;
+      await nextTick();
+      await nextTick();
+      vi.advanceTimersByTime(250);
+      expect(nav.scrollTop).toBe(420);
     });
   });
 

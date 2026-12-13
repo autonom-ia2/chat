@@ -246,33 +246,47 @@ useFocoDasSetas({
 // ação: sempre. Verde (dias grátis) só avisa: uma vez por texto neste aparelho, para não tirar Conversas e Contatos
 // da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
 const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
+// Espera a gaveta terminar de deslizar (200 ms no Sidebar.vue) e procura o item de novo na hora de rolar: o menu
+// ainda se redesenha logo depois de abrir, e um item guardado antes saía da página sem rolar nada.
+const ESPERA_DA_GAVETA = 250;
+const situacaoDaCotacao = computed(
+  () =>
+    pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)?.texto
+);
+let rolouNestaAbertura = false;
+let esperaDaRolagem = null;
+const rolarAteACotacao = () => {
+  esperaDaRolagem = null;
+  const caixa = lista.value;
+  const pilula = caixa?.querySelector('[data-pilula]');
+  const item = pilula?.closest('li');
+  if (!item || rolouNestaAbertura) return;
+  rolouNestaAbertura = true;
+  // Guarda o texto, não "já vi": a oferta ("7 dias grátis") e cada dia da contagem rolam uma vez cada.
+  const verde = pilula.dataset.tom !== 'ambar';
+  const texto = pilula.textContent.trim();
+  if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
+  if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
+  // Rola só a lista: `scrollIntoView` no meio do deslize não rolava nada no celular e podia mexer na página de trás.
+  const c = caixa.getBoundingClientRect();
+  const r = item.getBoundingClientRect();
+  caixa.scrollTop += r.top - c.top - (c.height - r.height) / 2;
+};
+// Também quando a situação chega com a gaveta já aberta (a conta ainda carregando no primeiro toque).
 watch(
-  () => props.gavetaAberta,
-  aberta => {
-    if (!aberta) return;
-    nextTick(() => {
-      const pilula = lista.value?.querySelector('[data-pilula]');
-      if (!pilula) return;
-      // Guarda o texto, não "já vi": a oferta ("7 dias grátis") e cada dia da contagem rolam uma vez cada.
-      const verde = pilula.dataset.tom !== 'ambar';
-      const texto = pilula.textContent.trim();
-      if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === texto) return;
-      if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, texto);
-      // Rola só a lista, com a gaveta já desenhada (dois quadros): `scrollIntoView` no meio do deslize não rolava
-      // nada no celular e ainda podia mexer na página de trás.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const caixa = lista.value;
-          const item = pilula.closest('li');
-          if (!caixa || !item) return;
-          const c = caixa.getBoundingClientRect();
-          const r = item.getBoundingClientRect();
-          caixa.scrollTop += r.top - c.top - (c.height - r.height) / 2;
-        })
-      );
-    });
+  () => [props.gavetaAberta, situacaoDaCotacao.value],
+  ([aberta]) => {
+    if (!aberta) {
+      rolouNestaAbertura = false;
+      clearTimeout(esperaDaRolagem);
+      esperaDaRolagem = null;
+      return;
+    }
+    if (rolouNestaAbertura || esperaDaRolagem) return;
+    esperaDaRolagem = setTimeout(rolarAteACotacao, ESPERA_DA_GAVETA);
   }
 );
+onBeforeUnmount(() => clearTimeout(esperaDaRolagem));
 
 // #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
 const temTopo = ref(false);
