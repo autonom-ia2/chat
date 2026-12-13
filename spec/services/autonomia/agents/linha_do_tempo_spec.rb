@@ -295,6 +295,9 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       cliente = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'Oi')
       anexar_audio(cliente, meta: { 'transcribed_text' => 'quero o seguro do carro' })
       anexar_imagem(cliente)
+      # Com o relógio parado, todas teriam o mesmo created_at, e o evento da conversa (`chat.last`) poderia pegar a do
+      # cliente, cujo áudio de teste não tem arquivo para serializar.
+      travel 1.second
       create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
                        sender: agent_bot, content: 'Claro!', content_attributes: { 'autonomia_agent_id' => bia.id })
       create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
