@@ -85,6 +85,22 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
       expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), em(2026, 11, 10)]])
     end
 
+    it 'a senha que cai de novo no mesmo dia em que voltou reabre o período, sem somar outro' do
+      recusar(em(2026, 11, 8))
+      voltar(em(2026, 11, 12, 9))
+      recusar(em(2026, 11, 12, 18))
+
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), nil]])
+    end
+
+    it 'o período que terminou antes de todo dia de cobrança sai da lista: ela não cresce com o tempo' do
+      recusar(em(2026, 11, 3))
+      voltar(em(2026, 11, 5))
+      recusar(em(2026, 11, 15))
+
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 15), nil]])
+    end
+
     it 'outra queda (portal fora, causa nossa) não abre período' do
       conexao.update!(status: 'offline', metadata: { 'last_failure' => { 'cause' => 'timeout', 'actor' => 'platform' } })
       described_class.acompanhar!(conexao)
@@ -143,6 +159,18 @@ RSpec.describe Autonomia::Insurance::SenhaRecusada do
 
       expect(conexao.reload.ready?).to be(true)
       expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), nil]])
+    end
+
+    it 'o healthcheck (sem varredura) numa conexão já varrida: o portal aceitando a senha fecha a espera' do
+      recusar(em(2026, 11, 8))
+      conexao.update!(last_capability_scan_at: em(2026, 11, 1))
+
+      travel_to(em(2026, 11, 9)) do
+        Autonomia::Insurance::Connections::Sync.new(conexao.reload, connector: Autonomia::Insurance::Connector::Mock.new,
+                                                                    scan_capabilities: false).call
+      end
+
+      expect(described_class.periodos(account.reload)).to eq([[em(2026, 11, 8), em(2026, 11, 9)]])
     end
 
     it 'a senha já recusada antes do histórico e que volta direto: o período começa na queda, não some' do

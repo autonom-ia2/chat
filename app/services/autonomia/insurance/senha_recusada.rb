@@ -26,8 +26,18 @@ module Autonomia::Insurance::SenhaRecusada
     if cota?(connection)
       gravar!(account) { |periodos| fechado(periodos) } if aberto?(account)
     elsif recusada?(connection) && !aberto?(account)
-      gravar!(account) { |periodos| aberto?(account) ? periodos : periodos + [{ 'de' => Time.current.iso8601, 'ate' => nil }] }
+      gravar!(account) { |periodos| aberto?(account) ? periodos : reaberto(periodos, account) }
     end
+  end
+
+  # A senha que cai de novo no mesmo dia em que voltou reabre o período, em vez de somar outro: a cobrança conta dias,
+  # e o resultado é o mesmo. Uma recusa que vai e volta não faz a lista crescer a cada sincronização.
+  def reaberto(periodos, account)
+    ultimo = periodos.last
+    volta = ultimo && Time.zone.parse(ultimo['ate'].to_s)
+    return periodos + [{ 'de' => Time.current.iso8601, 'ate' => nil }] unless volta && dia_na_conta(volta, account) == hoje(account)
+
+    periodos[0...-1] + [ultimo.merge('ate' => nil)]
   end
 
   # A conta que já estava com a senha recusada antes deste histórico existir: no começo da sincronização, com o estado
@@ -81,10 +91,13 @@ module Autonomia::Insurance::SenhaRecusada
   def cobra_desde(account, dia, fuso: ::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account), conexao: :buscar, ate: nil)
     periodos(account, conexao: conexao).each do |comeco, fim|
       next if comeco.in_time_zone(fuso).to_date > dia
-      return nil if fim.nil? || (ate && fim > ate)
+      return nil if fim.nil?
 
       volta = fim.in_time_zone(fuso).to_date
-      dia = volta if volta > dia
+      next unless volta > dia
+      return nil if ate && fim > ate
+
+      dia = volta
     end
     dia
   end
@@ -106,10 +119,28 @@ module Autonomia::Insurance::SenhaRecusada
   # Com a conta travada: outra gravação dos atributos internos ao mesmo tempo não apaga esta. Só a coluna, sem validar
   # a conta nem rodar callbacks: roda dentro da transação da sincronização, e uma conta antiga com outro dado fora do
   # lugar não pode desfazer o status da conexão.
+  # Sem mudança (outra sincronização já gravou o mesmo), não escreve.
   def gravar!(account)
     account.with_lock do
       salvo = account.internal_attributes.to_h
-      account.update_columns(internal_attributes: salvo.merge(KEY => yield(Array(salvo[KEY]).map(&:to_h)))) # rubocop:disable Rails/SkipsModelValidations
+      atuais = Array(salvo[KEY]).map(&:to_h)
+      novos = sem_os_que_nao_importam(yield(atuais), account)
+      account.update_columns(internal_attributes: salvo.merge(KEY => novos)) unless novos == atuais # rubocop:disable Rails/SkipsModelValidations
     end
   end
+
+  # Um período que terminou antes de todo dia de cobrança (o mais antigo dos aceites da Cotação, ou hoje para um aceite
+  # que ainda não existe) não muda a data de nenhum: sai da lista. O aberto fica sempre.
+  def sem_os_que_nao_importam(periodos, account)
+    aceites = ::Autonomia::AceiteDeAgente.where(account_id: account.id, agente: ::Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO)
+    limite = [aceites.minimum(:cobra_desde), hoje(account)].compact.min
+    periodos.reject do |periodo|
+      volta = Time.zone.parse(periodo['ate'].to_s)
+      volta && dia_na_conta(volta, account) < limite
+    end
+  end
+
+  def dia_na_conta(hora, account) = hora.in_time_zone(::Autonomia::Agents::Contratados::Gratis.fuso_da_conta(account)).to_date
+
+  def hoje(account) = dia_na_conta(Time.current, account)
 end
