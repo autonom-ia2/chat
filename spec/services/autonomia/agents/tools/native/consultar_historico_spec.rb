@@ -68,12 +68,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
       expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
-    it 'fora: o interno (e com ele o ajudante e o Copiloto antigo), o Guia e a Lia até o PR 2b', :aggregate_failures do
+    it 'a Lia também (PR 2b), por cima da lista do deploy' do
+      expect(lia.ferramentas_nativas.to_a).to include(described_class::SLUG)
+    end
+
+    it 'fora: o interno (e com ele o ajudante e o Copiloto antigo) e o Guia', :aggregate_failures do
       expect(criar_ajudante(account).ferramentas_nativas.to_a).not_to include(described_class::SLUG)
       expect(criar_copiloto(account).ferramentas_nativas.to_a).not_to include(described_class::SLUG)
       guia = criar_principal(account, nome: 'Guia', config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY })
       expect(guia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
-      expect(lia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
     it 'o ajudante não a herda do principal pelo vínculo' do
@@ -115,6 +118,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::ConsultarHistorico do
 
       account.disable_features!(described_class::FLAG)
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
+    end
+
+    it 'a Lia, com a ferramenta, fica com as rodadas dela' do
+      com_lia = lia
+      expect(com_lia.ferramentas_nativas.to_a).to include(described_class::SLUG)
+      expect(Autonomia::Agents::RodadasDoTurno.para(com_lia))
+        .to eq(Autonomia::Insurance::QuoteAgent::Builder.rodadas_do_turno(com_lia))
     end
   end
 

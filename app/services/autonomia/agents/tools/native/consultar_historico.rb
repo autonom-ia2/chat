@@ -3,10 +3,11 @@
 # dito nas ligações. Quem acha e monta a resposta é `HistoricoDoCliente` (PR 1); aqui só a porta.
 #
 # QUEM RECEBE (`com_historico`, lido por `Agent#ferramentas_nativas`): com a Fase 2 e a flag `memoria_sob_demanda` da
-# conta, só o agente que fala com o cliente, o principal e o contratado. Ficam de fora:
+# conta, só o agente que fala com o cliente: o principal, o contratado e a Lia (PR 2b; decisão do Rodrigo em 13/12/2026:
+# só no texto, sem mexer na instrução dela; o preço velho que ela citar passa pela `ConferenciaDePrecos` quando há
+# cotação na conversa, e pelo aviso da saída sempre). Ficam de fora:
 # - o agente interno, e com ele o ajudante (tema 14: o ajudante é sempre interno, `Specialist#motivo_do_ajudante`);
 # - o Guia da Plataforma (`system_key`; o Registry também só dá a ele as do Guia);
-# - a Lia, até o PR 2b (decisão do Rodrigo em 13/12/2026: entra só no texto, sem mexer na instrução dela);
 # - o especialista, que só usa os slugs do próprio `tool_slugs`, e o slug não é aceito ali nem em `native_tool_slugs`
 #   (`Registry::PELA_FLAG`): a ferramenta entra só pela flag, como a agenda entra pela página;
 # - o Copiloto, que roda o mesmo agente sem a instrução do atendimento (`Answerer#ferramentas_do_atendimento`);
@@ -67,7 +68,7 @@ class Autonomia::Agents::Tools::Native::ConsultarHistorico < Autonomia::Agents::
     end
 
     def fala_com_o_cliente?(agent)
-      !agent.actuation_internal? && agent.config.to_h['system_key'].blank? && agent.agent_type != 'insurance_quote'
+      !agent.actuation_internal? && agent.config.to_h['system_key'].blank?
     end
   end
 
