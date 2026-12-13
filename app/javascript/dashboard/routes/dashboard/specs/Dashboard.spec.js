@@ -167,6 +167,36 @@ describe('Dashboard', () => {
     });
   });
 
+  // #3856: com a gaveta do menu aberta no celular, o Sidebar.vue deixa `inert` a camada da página. A ligação, o
+  // lembrete e as janelas que a gaveta abre ficam fora dela, para atender ao toque com o menu aberto.
+  describe('fundo da gaveta do menu', () => {
+    it('a página e o botão do menu ficam na camada que fica inert', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('main > [data-fundo-da-gaveta]');
+
+      expect(fundo.classes()).toContain('contents');
+      expect(fundo.find('.routed-content').exists()).toBe(true);
+      expect(fundo.find('.upgrade-page').exists()).toBe(true);
+      expect(fundo.find('mobile-sidebar-launcher-stub').exists()).toBe(true);
+    });
+
+    it('ligação, lembrete e janelas ficam fora dela', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('[data-fundo-da-gaveta]');
+
+      [
+        'janela-da-ligacao-waha-stub',
+        'crm-follow-up-reminder-modal-stub',
+        'add-account-modal-stub',
+        'woot-key-shortcut-modal-stub',
+        '.command-bar',
+      ].forEach(seletor => {
+        expect(wrapper.find(seletor).exists()).toBe(true);
+        expect(fundo.find(seletor).exists()).toBe(false);
+      });
+    });
+  });
+
   describe('when the account is not paywalled', () => {
     it('renders the routed content and keeps the upgrade page hidden', async () => {
       await mountDashboard();

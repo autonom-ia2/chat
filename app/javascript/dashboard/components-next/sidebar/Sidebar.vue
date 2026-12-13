@@ -56,6 +56,7 @@ import ChannelIcon from 'next/icon/ChannelIcon.vue';
 import EmojiIcon from 'next/emoji-icon-picker/EmojiIcon.vue';
 import SidebarAccountSwitcher from './SidebarAccountSwitcher.vue';
 import ForkSidebarNav from './fork/ForkSidebarNav.vue';
+import { useFundoInerte } from './useFundoInerte';
 import ComposeConversation from 'dashboard/components-next/NovaConversa/NovaConversaEntrada.vue';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useAtalhoDaBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
@@ -632,6 +633,14 @@ const sortedLabels = computed(() =>
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
   })
 );
+
+// #3856: no celular, a gaveta aberta do menu novo é uma janela para o leitor de tela: papel de diálogo, nome e o
+// fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair.
+const gavetaRef = ref(null);
+const gavetaModal = computed(
+  () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
+);
+useFundoInerte(gavetaRef, gavetaModal);
 
 const closeMobileSidebar = () => {
   if (!props.isMobileSidebarOpen) return;
@@ -1569,6 +1578,7 @@ const menuItems = computed(() => {
 
 <template>
   <aside
+    ref="gavetaRef"
     v-on-click-outside="[
       closeMobileSidebar,
       {
@@ -1591,6 +1601,9 @@ const menuItems = computed(() => {
       },
     ]"
     :style="sidebarStyle"
+    :role="gavetaModal ? 'dialog' : undefined"
+    :aria-modal="gavetaModal ? 'true' : undefined"
+    :aria-label="gavetaModal ? t('FORK_SIDEBAR.GAVETA') : undefined"
   >
     <section
       class="grid"

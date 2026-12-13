@@ -191,27 +191,34 @@ export default {
       class="flex flex-1 h-full w-full min-h-0 px-0 overflow-hidden bg-n-surface-1"
       :class="{ 'max-md:pb-20': !telaDeConversa }"
     >
-      <UpgradePage
-        v-show="showUpgradePage"
-        ref="upgradePageRef"
-        :bypass-upgrade-page="bypassUpgradePage"
-      >
-        <MobileSidebarLauncher
-          :is-mobile-sidebar-open="isMobileSidebarOpen"
-          @toggle="toggleMobileSidebar"
-        />
-      </UpgradePage>
+      <!-- #3856: a página. Com a gaveta do menu aberta no celular, o Sidebar.vue deixa esta camada `inert`
+        (useFundoInerte.js); `contents` não muda o layout. Ligação, lembrete e as janelas que a própria gaveta abre
+        (criar conta, atalhos, aparência) ficam de fora, para atender ao toque com o menu aberto. -->
+      <div data-fundo-da-gaveta class="contents">
+        <UpgradePage
+          v-show="showUpgradePage"
+          ref="upgradePageRef"
+          :bypass-upgrade-page="bypassUpgradePage"
+        >
+          <MobileSidebarLauncher
+            :is-mobile-sidebar-open="isMobileSidebarOpen"
+            @toggle="toggleMobileSidebar"
+          />
+        </UpgradePage>
+        <template v-if="!showUpgradePage">
+          <router-view :key="versaoDaConta" />
+          <AutonomiaGuideLauncher />
+          <MobileSidebarLauncher
+            :is-mobile-sidebar-open="isMobileSidebarOpen"
+            @toggle="toggleMobileSidebar"
+          />
+          <CopilotContainer />
+          <AutonomiaCopilotContainer />
+          <AutonomiaGuideContainer />
+          <GuideHighlight />
+        </template>
+      </div>
       <template v-if="!showUpgradePage">
-        <router-view :key="versaoDaConta" />
-        <AutonomiaGuideLauncher />
-        <MobileSidebarLauncher
-          :is-mobile-sidebar-open="isMobileSidebarOpen"
-          @toggle="toggleMobileSidebar"
-        />
-        <CopilotContainer />
-        <AutonomiaCopilotContainer />
-        <AutonomiaGuideContainer />
-        <GuideHighlight />
         <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
         <JanelaDaLigacaoWaha />
         <CrmFollowUpReminderModal />
