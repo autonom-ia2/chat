@@ -598,7 +598,9 @@ describe('a chave que nunca conectou um e-mail (#3793)', () => {
     atual.query = { passo: 'ge8' };
     const wrapper = await montar();
     expect(wrapper.find('[data-publicar-chave]').exists()).toBe(true);
-    expect(wrapper.find('[data-pedir-a-chave]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-a-chave]').attributes('open')).toBe(
+      undefined
+    );
     expect(wrapper.find('[data-criar-chave]').exists()).toBe(false);
   });
 
@@ -819,7 +821,7 @@ describe('o guia da chave', () => {
     );
   });
 
-  it('Gmail pessoal: a chave nasce Externo e é publicada, com o aviso do app não verificado antes', async () => {
+  it('Gmail pessoal: a chave nasce Externo e é publicada, e o aviso do app não verificado vem antes de entrar', async () => {
     guardarEmail({ email: 'ana@gmail.com', descoberta: GMAIL });
     atual.query = { passo: 'g3' };
     const wrapper = await montar();
@@ -831,6 +833,9 @@ describe('o guia da chave', () => {
         .map(botao => botao.attributes('href'))
         .some(href => href.includes('/auth/audience'))
     ).toBe(true);
+    // O aviso do app não verificado vem logo antes de entrar (g6), que é quando o Google o mostra.
+    await push({ query: { passo: 'g6' } });
+    await flushPromises();
     expect(wrapper.find('[data-aviso-nao-verificado]').exists()).toBe(true);
   });
 

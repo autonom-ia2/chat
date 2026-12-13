@@ -194,7 +194,7 @@
         "TITULO": "Permission was missing at the end",
         "TEXTO_GOOGLE": "Nothing was connected. Sign in again and tap Allow at the end.",
         "TEXTO_MICROSOFT": "Nothing was connected. Sign in again and click Accept at the end.",
-        "TEXTO_GOOGLE_PESSOAL": "Nothing was connected. Sign in again: on the \"Google hasn't verified this app\" warning, click Advanced and Go to {app}. At the end, tap Allow."
+        "TEXTO_GOOGLE_PESSOAL": "Nothing was connected. Sign in again: when Google says it hasn't verified the app, click Advanced and then the link that starts with Go to. At the end, click Allow."
       },
       "FALTOU_PERMISSAO": {
         "TITULO": "A checkbox was left unchecked at Google",
@@ -362,17 +362,17 @@
       "TITULO": "Name the app",
       "TITULO_PESSOAL": "Name the app and publish it",
       "CONTINUE_COM": "Keep going with {email}. Shows another one?",
-      "VOLTAR_AO_1": "Back to step 1",
+      "VOLTAR_AO_1": "Back to part 1",
       "A": "Open \"Google Auth Platform\" and click Get started.",
       "ABRIR": "Open Google Auth Platform",
       "B": "In \"App name\", type {app}. In \"User support email\", pick your email.",
-      "B_PESSOAL": "Type the name {app}. For support email, pick {email}. Not on the list? You signed in with another Gmail: go back to step 1.",
+      "B_PESSOAL": "Type the name {app}. For support email, pick {email}.",
       "C": "In \"Audience\", choose \"Internal\" (your company only).",
       "C_PESSOAL": "For Audience, pick External. (Internal only shows up for company accounts.)",
       "D": "For contact, type your email again.",
       "D_PESSOAL": "For contact, type {email}.",
       "E": "Check that you agree and create it.",
-      "F_PESSOAL": "Open Audience. Under Publishing status, click Publish app and confirm. Without it, Google only lets the test list sign in."
+      "F_PESSOAL": "Open Audience. Under Publishing status, click Publish app and confirm. Without it, Google blocks the sign-in."
     },
     "G4": {
       "TITULO": "Create the key",
@@ -725,7 +725,7 @@
       "TEXTO": "Google blocked the sign-in because this key is still in the testing phase. Nothing was connected.",
       "CAMINHO": "The simplest way: create the company's key",
       "CAMINHO_TEXTO": "About 10 minutes on a computer, with every click guided. The new key is born open to your company's emails.",
-      "CAMINHO_TEXTO_PESSOAL": "It takes 1 minute on a computer, signing in to Google Cloud with the account that created the key (usually {email}).",
+      "CAMINHO_TEXTO_PESSOAL": "It takes 1 minute on a computer.",
       "A": "Open Audience with the account that created the project.",
       "B": "Change the user type to Internal and save.",
       "B_PESSOAL": "Under Publishing status, click Publish app and confirm.",

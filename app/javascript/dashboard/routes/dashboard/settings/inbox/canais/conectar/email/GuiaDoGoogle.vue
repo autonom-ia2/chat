@@ -302,14 +302,6 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   >
     <AvisoDaJornada
       v-if="passo === 'g3' && pessoal"
-      data-aviso-nao-verificado
-      tom="azul"
-      icone="i-lucide-shield-question"
-      :titulo="tg('GE3.TITULO')"
-      :texto="tg('GE3.TEXTO')"
-    />
-    <AvisoDaJornada
-      v-if="passo === 'g3' && pessoal"
       tom="azul"
       icone="i-lucide-user-round-check"
       :titulo="tg('G3.CONTINUE_COM')"
@@ -474,6 +466,7 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
   >
     <AvisoDaJornada
       v-if="pessoal"
+      data-aviso-nao-verificado
       tom="azul"
       icone="i-lucide-shield-question"
       :titulo="tg('GE3.TITULO')"
@@ -585,19 +578,29 @@ const pedido = computed(() => tg('GE6.PEDIDO'));
       </div>
     </div>
     <!-- Gmail pessoal sem acesso às integrações: a chave nova nasce com o Gmail da pessoa, mas salvar pede quem administra. -->
-    <div
+    <details
       v-else-if="pessoal && semPermissao"
       data-pedir-a-chave
-      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1"
+      class="group rounded-2xl ring-1 ring-inset ring-n-weak"
     >
-      <p class="m-0 text-base font-semibold text-n-slate-12">
+      <summary
+        class="flex items-center justify-between gap-3 px-4 text-base font-semibold list-none cursor-pointer min-h-12 rounded-2xl text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [&::-webkit-details-marker]:hidden"
+      >
         {{ tg('GE8.NOVA_PESSOAL') }}
-      </p>
-      <p class="m-0 text-base text-n-slate-11">
-        {{ tg('GE8.PEDIR_TEXTO_PESSOAL', { quem: ctx.quemAdministra.value }) }}
-      </p>
-      <PedidoPronto :texto="tg('GE8.PEDIDO_PESSOAL')" />
-    </div>
+        <span
+          class="i-lucide-chevron-down size-5 shrink-0 transition group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div class="flex flex-col gap-3 px-4 pt-2 pb-4">
+        <p class="m-0 text-base text-n-slate-11">
+          {{
+            tg('GE8.PEDIR_TEXTO_PESSOAL', { quem: ctx.quemAdministra.value })
+          }}
+        </p>
+        <PedidoPronto :texto="tg('GE8.PEDIDO_PESSOAL')" />
+      </div>
+    </details>
     <!-- O conserto pelo console, recolhido: é para quem cuida da chave. -->
     <details
       v-else

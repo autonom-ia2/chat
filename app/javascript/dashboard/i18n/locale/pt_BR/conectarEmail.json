@@ -194,7 +194,7 @@
         "TITULO": "Faltou permitir no final",
         "TEXTO_GOOGLE": "Nada foi conectado. Entre de novo e toque em Permitir no final.",
         "TEXTO_MICROSOFT": "Nada foi conectado. Entre de novo e clique em Aceitar no final.",
-        "TEXTO_GOOGLE_PESSOAL": "Nada foi conectado. Entre de novo: no aviso \"O Google não verificou este app\", clique em Avançado e em Acessar {app}. No final, toque em Permitir."
+        "TEXTO_GOOGLE_PESSOAL": "Nada foi conectado. Entre de novo: quando o Google disser que não verificou o app, clique em Avançado e depois no link que começa com Acessar. No final, clique em Permitir."
       },
       "FALTOU_PERMISSAO": {
         "TITULO": "Faltou marcar uma caixinha no Google",
@@ -362,17 +362,17 @@
       "TITULO": "Dê nome ao app",
       "TITULO_PESSOAL": "Dê nome ao app e publique",
       "CONTINUE_COM": "Continue com {email}. Aparece outro?",
-      "VOLTAR_AO_1": "Voltar ao passo 1",
+      "VOLTAR_AO_1": "Voltar à parte 1",
       "A": "Abra a \"Plataforma de autenticação do Google\" e clique em Começar.",
       "ABRIR": "Abrir a Plataforma de autenticação",
       "B": "Em \"Nome do app\", escreva {app}. Em \"E-mail de suporte\", escolha o seu e-mail.",
-      "B_PESSOAL": "Escreva o nome {app}. Em e-mail de suporte, escolha {email}. Ele não está na lista? Você entrou com outro Gmail: volte ao passo 1.",
+      "B_PESSOAL": "Escreva o nome {app}. Em e-mail de suporte, escolha {email}.",
       "C": "Em \"Público-alvo\", escolha \"Interno\" (só a sua empresa).",
       "C_PESSOAL": "Em Público-alvo, escolha Externo. (Interno só aparece para contas de empresa.)",
       "D": "Em contato, escreva o seu e-mail de novo.",
       "D_PESSOAL": "Em contato, escreva {email}.",
       "E": "Marque que concorda e crie.",
-      "F_PESSOAL": "Abra o Público-alvo. Em Status de publicação, clique em Publicar app e confirme. Sem isso, o Google só deixa entrar a lista de teste."
+      "F_PESSOAL": "Abra o Público-alvo. Em Status de publicação, clique em Publicar app e confirme. Sem isso, o Google barra a entrada."
     },
     "G4": {
       "TITULO": "Crie a chave",
@@ -725,7 +725,7 @@
       "TEXTO": "O Google barrou a entrada porque essa chave ainda está em fase de teste. Nada foi conectado.",
       "CAMINHO": "O caminho mais simples: criar a chave da empresa",
       "CAMINHO_TEXTO": "Uns 10 minutos no computador, com cada clique guiado. A chave nova já nasce liberada para os e-mails da sua empresa.",
-      "CAMINHO_TEXTO_PESSOAL": "Leva 1 minuto no computador, entrando no Google Cloud com a conta que criou a chave (em geral, {email}).",
+      "CAMINHO_TEXTO_PESSOAL": "Leva 1 minuto no computador.",
       "A": "Abra o Público-alvo com a conta que criou o projeto.",
       "B": "Troque o tipo de usuário para Interno e salve.",
       "B_PESSOAL": "Em Status de publicação, clique em Publicar app e confirme.",
