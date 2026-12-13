@@ -50,6 +50,8 @@ const janela = ref(null);
 const situacao = ref('');
 const estado = ref('carregando');
 const aviso = ref('');
+// #3849: a recusa é de quem não administra (403): título curto, e a mensagem do servidor (nada mudou, quem decide) embaixo.
+const semPapel = ref(false);
 const tentativas = ref(0);
 let relogio = null;
 
@@ -93,6 +95,7 @@ const abrir = novoTipo => {
   tipo.value = novoTipo;
   janela.value = null;
   aviso.value = '';
+  semPapel.value = false;
   tentativas.value = 0;
   falha.value = '';
   pararRelogio();
@@ -154,6 +157,7 @@ const confirmarAgora = async () => {
     }
     if (status === 403 || status === 422) {
       aviso.value = data?.message || '';
+      semPapel.value = status === 403;
       estado.value = 'recusada';
       // A situação mudou por fora: a conta foi liberada, a cobrança já não existe (422) ou a pessoa deixou de
       // administrar a conta com a janela aberta (403, #3849). A faixa atrás se atualiza.
@@ -300,7 +304,12 @@ defineExpose({ abrir, fechar });
         v-else-if="estado === 'recusada'"
         data-janela-recusada
         tom="ambar"
-        :titulo="aviso || t(`${J}.MUDOU_TITULO`)"
+        :titulo="
+          semPapel
+            ? t(`${J}.SEM_PAPEL_TITULO`)
+            : aviso || t(`${J}.MUDOU_TITULO`)
+        "
+        :garantia="semPapel ? aviso : ''"
       />
       <p
         v-else-if="janela"

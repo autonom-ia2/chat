@@ -55,6 +55,10 @@ RSpec.describe 'Autonomia agente contratado: plano e cobrança', type: :request 
     post "#{plano_url}/aceitar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
     expect(response.parsed_body).to include('error' => 'somente_administrador')
+    # #3849: a recusa diz que nada mudou e quem decide, pelo nome, em qualquer tela que chame.
+    expect(response.parsed_body['message']).to eq(
+      I18n.t('autonomia.planos_de_agente.errors.somente_administrador', quem: 'Ana Souza')
+    )
 
     post "#{plano_url}/parar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)

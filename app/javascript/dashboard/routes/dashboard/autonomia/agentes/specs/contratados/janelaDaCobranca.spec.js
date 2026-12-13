@@ -155,6 +155,31 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(achar('[data-janela-itens]')).toBeNull();
   });
 
+  // #3849: na janela de parar, a recusa de quem não administra tem título curto e a mensagem do servidor embaixo.
+  it('stop window refused (403): short title and the server message, nothing else', async () => {
+    const parar = janela({ versao: 'v1:parar:xyz', botao: 'Parar a cobrança' });
+    api.plano.mockResolvedValue({
+      data: { payload: payload({ janelas: { parar } }) },
+    });
+    api.parar.mockRejectedValue({
+      response: {
+        status: 403,
+        data: { message: 'Nada mudou na cobrança. Quem decide é Ana Souza.' },
+      },
+    });
+    await montar('parar');
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    const recusa = achar('[data-janela-recusada]').textContent;
+    expect(recusa).toContain('Você não administra mais esta conta');
+    expect(recusa).toContain(
+      'Nada mudou na cobrança. Quem decide é Ana Souza.'
+    );
+    expect(achar('[data-janela-confirmar]')).toBeNull();
+  });
+
   // #3849: quem deixou de administrar a conta com a janela aberta recebe 403; a faixa atrás se atualiza também.
   it('refused (403): reads the plan again so the page behind is up to date', async () => {
     const atual = payload({ janelas: {} });
