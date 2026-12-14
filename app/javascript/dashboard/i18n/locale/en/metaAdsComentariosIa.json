@@ -50,6 +50,74 @@
       "OFF_READONLY": {
         "TITLE": "I'm not taking care of this post's comments yet.",
         "TEXT": "Someone who manages the account's posts can turn it on."
+      },
+      "AVISO_IG": {
+        "VOLTOU": "Done, Instagram is back. I’m reading the comments again.",
+        "ENTRAR": "Sign in to Instagram",
+        "DE_NOVO": "Sign in again",
+        "ERRO_RETRY": "Instagram still isn’t answering. Tap “{botao}” in a little while.",
+        "DESCONECTOU": {
+          "TITULO": "Instagram disconnected",
+          "TEXTO": "Until then, I can’t read the comments. Sign in again with {'@'}{perfil}: it takes a minute, and this screen opens by itself afterwards.",
+          "TEXTO_SEM_PERFIL": "Until then, I can’t read the comments. Sign in again with your business Instagram: it takes a minute, and this screen opens by itself afterwards.",
+          "DICA": "If Instagram asks whether it may, say yes.",
+          "TEXTO_PRIVADO": "So I can’t send private messages. Sign in again with {'@'}{perfil}: it takes a minute, and this screen opens by itself afterwards.",
+          "TEXTO_PRIVADO_SEM_PERFIL": "So I can’t send private messages. Sign in again with your business Instagram: it takes a minute, and this screen opens by itself afterwards."
+        },
+        "NAO_DEU": {
+          "TITULO": "Signing in to Instagram didn’t work",
+          "TEXTO": "Your comments and replies are still here. Sign in again with {'@'}{perfil}. If Instagram opens with another profile, switch to {'@'}{perfil} before going on.",
+          "TEXTO_SEM_PERFIL": "Your comments and replies are still here. Sign in again with your business Instagram. If Instagram opens with another profile, switch to the business one before going on.",
+          "AINDA_NAO": "I signed in with {'@'}{perfil} and it still didn’t work",
+          "AINDA_NAO_SEM_PERFIL": "I signed in with the right Instagram and it still didn’t work",
+          "LIBERACAO": "Reading comments may not be released for {'@'}{perfil} yet. We are the ones who request the release: send the ready-made request.",
+          "LIBERACAO_SEM_PERFIL": "Reading comments may not be released for your Instagram yet. We are the ones who request the release: send the ready-made request."
+        },
+        "EM_TESTE": {
+          "TITULO": "One step left: release {'@'}{perfil}",
+          "TITULO_SEM_PERFIL": "One step left: release your Instagram",
+          "TEXTO": "You signed in just fine. Meta, Instagram’s owner, still releases comment reading little by little, and we are the ones who request the release. Send the ready-made request and we take care of the rest.",
+          "JA_LIBERADO": "Did we tell you it’s released? Tap “Sign in to Instagram”.",
+          "TEXTO_SEM_EMAIL": "You signed in just fine. Meta, Instagram’s owner, still has to release comment reading, and we are the ones who request it."
+        },
+        "PEDIR": {
+          "TEXTO": "Only the account administrator can sign in to Instagram again. Copy the link to this screen and send it to them, on WhatsApp for example: they tap “Sign in to Instagram” and that’s it.",
+          "COPIAR": "Copy the link to this screen",
+          "COPIADO": "Link copied. Now just send it.",
+          "NAO_COPIOU": "I couldn’t copy it. Copy the address from the browser bar."
+        },
+        "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”.",
+        "SUPORTE": {
+          "TITULO": "I couldn’t open the Instagram sign-in",
+          "TEXTO": "The problem is on our side, and trying again won’t fix it. Send the ready-made request to our team."
+        }
+      },
+      "PEDIDO": {
+        "LIBERAR": {
+          "BOTAO": "Request the release by email",
+          "ASSUNTO": "Release Instagram for comments: {perfil} (account {conta})",
+          "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?",
+          "FRASE": "Release Instagram {perfil} for comment reading (account {conta})."
+        },
+        "LOGIN": {
+          "BOTAO": "Ask for help by email",
+          "ASSUNTO": "The Sign in to Instagram button didn’t open (account {conta})",
+          "INTRO": "Hi! In Take care of comments, the “Sign in to Instagram” button didn’t open the Instagram sign-in.",
+          "FRASE": "The Sign in to Instagram button didn’t open the sign-in (account {conta}, {perfil})."
+        },
+        "SE_NAO_ABRIR": "If your email doesn’t open, write to:",
+        "DEPOIS_DO_TOQUE": "We opened your email with the request ready. Just tap Send. Didn’t open? Copy the address:",
+        "COPIAR": "Copy",
+        "COPIADO": "Copied",
+        "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
+        "SEM_EMAIL": "Copy this sentence and send it to whoever serves your business on the platform, through the channel you already use (WhatsApp or email):",
+        "EMAIL": {
+          "CONTA": "Account: {nome} (ID {id})",
+          "PERFIL": "Instagram: {perfil}",
+          "QUEM": "Requested by: {nome}",
+          "CAIXA": "inbox {id}"
+        },
+        "COPIAR_FRASE": "Copy the sentence"
       }
     },
     "OLD_DIALOG": {
@@ -175,7 +243,12 @@
           "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Tap “Connect {rede}”. | The messages to {count} people didn’t go: {rede} disconnected. Tap “Connect {rede}”.",
           "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
           "AFTER": "Then come back here and tap “Message in private”.",
-          "BUTTON": "Connect {rede}"
+          "BUTTON": "Connect {rede}",
+          "CURTO": "The message to {nome} wasn't sent. | The messages to {count} people weren't sent.",
+          "ANUNCIOS": "The message to {nome} didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”. | The messages to {count} people didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”.",
+          "ANUNCIOS_BUTTON": "Connect Meta Ads",
+          "NO_AVISO": "What to do is in the notice at the top of the screen.",
+          "VER_AVISO": "See the notice"
         },
         "TOAST": "Done. {nome} got the private message."
       }
@@ -543,6 +616,7 @@
       "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
       "SENDING": "Sending the file…",
       "FAILED": "I couldn't send the file. Try again."
-    }
+    },
+    "BADGE_SEM_LEITURA": "Stopped until Instagram is back"
   }
 }

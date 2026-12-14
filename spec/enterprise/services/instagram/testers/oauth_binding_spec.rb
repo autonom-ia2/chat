@@ -42,4 +42,19 @@ RSpec.describe Instagram::Testers::OauthBinding do
     role.update!(permissions: ['inbox_view'])
     expect { described_class.authorize!(state) }.to(raise_error { |error| expect(error.code).to eq('forbidden') })
   end
+
+  describe 'reauthorizing an existing inbox (#3492)' do
+    let(:inbox) { create(:channel_instagram, account: account).inbox }
+    let(:reauth) { payload.merge('inbox_id' => inbox.id) }
+
+    it 'accepts the role with inbox_manage and integration_manage' do
+      role.update!(permissions: %w[inbox_manage integration_manage])
+
+      expect(described_class.authorize!(reauth)).to eq(account)
+    end
+
+    it 'rejects the credential swap when integration_manage was removed during the login' do
+      expect { described_class.authorize!(reauth) }.to(raise_error { |error| expect(error.code).to eq('forbidden') })
+    end
+  end
 end
