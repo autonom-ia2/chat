@@ -108,8 +108,9 @@ RSpec.describe 'WhatsApp Híbrido pause API', type: :request do
     get base, headers: admin.create_new_auth_token, as: :json
 
     # #3762: id junto do nome, para a aba levar direto ao outro canal.
-    expect(response.parsed_body).to include('same_number_inboxes' => [{ 'id' => vendas.id, 'nome' => 'Vendas WhatsApp' }],
-                                            'paused' => false)
+    # #3886: e a última conversa (nenhuma ainda), para a pessoa saber qual apagar.
+    outra = { 'id' => vendas.id, 'nome' => 'Vendas WhatsApp', 'ultima_conversa_em' => nil }
+    expect(response.parsed_body).to include('same_number_inboxes' => [outra], 'paused' => false)
   end
 
   it 'warns before connecting, when there is no connection yet' do
@@ -120,8 +121,8 @@ RSpec.describe 'WhatsApp Híbrido pause API', type: :request do
 
     get base, headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body).to include('status' => 'not_connected',
-                                            'same_number_inboxes' => [{ 'id' => atendimento.id, 'nome' => 'Atendimento WhatsApp' }])
+    outra = { 'id' => atendimento.id, 'nome' => 'Atendimento WhatsApp', 'ultima_conversa_em' => nil }
+    expect(response.parsed_body).to include('status' => 'not_connected', 'same_number_inboxes' => [outra])
   end
 
   it 'asks to try again in a few seconds when a paused session is still starting, without logging out' do

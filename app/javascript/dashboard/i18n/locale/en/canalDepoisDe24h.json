@@ -139,6 +139,9 @@
       "MESMO_NUMERO_TEXTO": "Two channels on the same number raise the risk of WhatsApp blocking it. No longer using the other one? Open it and delete it.",
       "MESMO_NUMERO_TEXTO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Open the one you no longer use and delete it.",
       "MESMO_NUMERO_ABRIR": "Open {nome}",
+      "MESMO_NUMERO_ULTIMA_CONVERSA": "Last conversation {quando}",
+      "MESMO_NUMERO_SEM_CONVERSA": "No conversations yet",
+      "MESMO_NUMERO_SUGERIDO": "Suggested to delete",
       "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
       "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
       "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."

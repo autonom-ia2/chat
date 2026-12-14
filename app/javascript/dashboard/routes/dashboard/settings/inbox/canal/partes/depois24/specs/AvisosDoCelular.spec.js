@@ -11,11 +11,12 @@ vi.mock('dashboard/composables/useAccount', async () => {
   return { useAccount: () => ({ currentAccount: ref({ timezone: 'UTC' }) }) };
 });
 
+const AGORA = Date.parse('2026-12-14T12:00:00Z');
 const montar = (outros, { provide = {}, onde = 'topo' } = {}) =>
   mount(AvisosDoCelular, {
     props: {
       estado: { same_number_inboxes: outros },
-      agora: 0,
+      agora: AGORA,
       contaId: '7',
       caixa: { id: 4, name: 'WhatsApp oficial Loja' },
       onde,
@@ -110,6 +111,85 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762)', () => {
     expect(quadro.find('[data-pedir-ajuda]').text()).toBe(
       'CANAL_24H.AJUDA.MESMO_NUMERO_SO_VER'
     );
+  });
+
+  it('a última conversa de cada canal, o sem uso primeiro e sugerido para apagar (#3886)', () => {
+    const quadro = aviso(
+      montar([
+        {
+          id: 12,
+          nome: 'Loja Sul',
+          ultima_conversa_em: '2026-12-14T09:00:00Z',
+        },
+        { id: 15, nome: 'Loja Norte', ultima_conversa_em: null },
+        {
+          id: 18,
+          nome: 'Loja Leste',
+          ultima_conversa_em: '2026-12-02T09:00:00Z',
+        },
+      ])
+    );
+    const linhas = quadro.findAll('[data-outro-canal]');
+    expect(
+      linhas.map(linha => linha.find('[data-abrir-outro-canal]').text())
+    ).toEqual(['Abrir Loja Norte', 'Abrir Loja Leste', 'Abrir Loja Sul']);
+    expect(
+      linhas.map(linha => linha.find('[data-sinal-do-canal]').text())
+    ).toEqual([
+      'Nenhuma conversa ainda Sugerido para apagar',
+      'Última conversa há 12 dias',
+      'Última conversa hoje',
+    ]);
+    expect(quadro.findAll('[data-sugerido-para-apagar]')).toHaveLength(1);
+    // O sinal é lido junto do botão.
+    const botao = linhas[0].findComponent(RouterLinkStub);
+    expect(botao.attributes('aria-describedby')).toBe(
+      linhas[0].find('[data-sinal-do-canal]').attributes('id')
+    );
+  });
+
+  it('empate ou um canal só: mostra a última conversa e não sugere', () => {
+    const empate = aviso(
+      montar([
+        { id: 12, nome: 'Loja Sul', ultima_conversa_em: null },
+        { id: 15, nome: 'Loja Norte', ultima_conversa_em: null },
+      ])
+    );
+    expect(empate.find('[data-sugerido-para-apagar]').exists()).toBe(false);
+    const um = aviso(
+      montar([
+        {
+          id: 12,
+          nome: 'Loja Sul',
+          ultima_conversa_em: '2026-12-13T09:00:00Z',
+        },
+      ])
+    );
+    expect(um.find('[data-sinal-do-canal]').text()).toBe(
+      'Última conversa ontem'
+    );
+    expect(um.find('[data-sugerido-para-apagar]').exists()).toBe(false);
+  });
+
+  it('quem só vê também vê a última conversa e o sugerido', () => {
+    const quadro = aviso(
+      montar(
+        [
+          {
+            id: 12,
+            nome: 'Loja Sul',
+            ultima_conversa_em: '2026-12-10T09:00:00Z',
+          },
+          { id: 15, nome: 'Loja Norte', ultima_conversa_em: null },
+        ],
+        { provide: { canalSoPodeVer: true } }
+      )
+    );
+    const sinais = quadro.findAll('[data-sinal-do-canal]');
+    expect(sinais[0].text()).toBe(
+      'Nenhuma conversa ainda · Sugerido para apagar'
+    );
+    expect(sinais[1].text()).toBe('Última conversa há 4 dias');
   });
 
   it('sem outro canal que a pessoa abra: nenhum aviso', () => {
