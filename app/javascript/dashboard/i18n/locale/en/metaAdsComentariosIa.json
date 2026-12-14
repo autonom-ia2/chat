@@ -56,7 +56,6 @@
         "ENTRAR": "Sign in to Instagram",
         "DE_NOVO": "Sign in again",
         "ERRO_RETRY": "Instagram still isn’t answering. Tap “{botao}” in a little while.",
-        "ERRO_SUPORTE": "I couldn’t open the Instagram sign-in, and trying again won’t fix it. Our team fixes this: send the ready-made request.",
         "DESCONECTOU": {
           "TITULO": "Instagram disconnected",
           "TEXTO": "Until then, I can’t read the comments. Sign in again with {'@'}{perfil}: it takes a minute, and this screen opens by itself afterwards.",
@@ -67,8 +66,8 @@
         },
         "NAO_DEU": {
           "TITULO": "Signing in to Instagram didn’t work",
-          "TEXTO": "Nothing changed here. Sign in again with {'@'}{perfil}. If Instagram opens with another profile, switch to {'@'}{perfil} before going on.",
-          "TEXTO_SEM_PERFIL": "Nothing changed here. Sign in again with your business Instagram. If Instagram opens with another profile, switch to the business one before going on.",
+          "TEXTO": "Your comments and replies are still here. Sign in again with {'@'}{perfil}. If Instagram opens with another profile, switch to {'@'}{perfil} before going on.",
+          "TEXTO_SEM_PERFIL": "Your comments and replies are still here. Sign in again with your business Instagram. If Instagram opens with another profile, switch to the business one before going on.",
           "AINDA_NAO": "I signed in with {'@'}{perfil} and it still didn’t work",
           "AINDA_NAO_SEM_PERFIL": "I signed in with the right Instagram and it still didn’t work",
           "LIBERACAO": "Reading comments may not be released for {'@'}{perfil} yet. We are the ones who request the release: send the ready-made request.",
@@ -87,7 +86,11 @@
           "COPIADO": "Link copied. Now just send it.",
           "NAO_COPIOU": "I couldn’t copy it. Copy the address from the browser bar."
         },
-        "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”."
+        "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”.",
+        "SUPORTE": {
+          "TITULO": "I couldn’t open the Instagram sign-in",
+          "TEXTO": "The problem is on our side, and trying again won’t fix it. Send the ready-made request to our team."
+        }
       },
       "PEDIDO": {
         "LIBERAR": {
@@ -108,7 +111,7 @@
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
         "VER_AJUDA": "See the help",
-        "SEM_EMAIL": "Send this sentence to the platform’s support:",
+        "SEM_EMAIL": "Copy this sentence and send it to whoever serves your business on the platform, through the channel you already use (WhatsApp or email):",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",

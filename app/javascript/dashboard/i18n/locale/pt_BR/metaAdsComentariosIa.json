@@ -56,7 +56,6 @@
         "ENTRAR": "Entrar no Instagram",
         "DE_NOVO": "Entrar de novo",
         "ERRO_RETRY": "O Instagram continua sem responder. Toque em “{botao}” daqui a pouco.",
-        "ERRO_SUPORTE": "Não consegui abrir o login do Instagram, e tentar de novo não resolve. Quem resolve é a nossa equipe: mande o pedido pronto.",
         "DESCONECTOU": {
           "TITULO": "O Instagram desconectou",
           "TEXTO": "Enquanto isso, não consigo ler os comentários. Entre de novo com o {'@'}{perfil}: leva um minuto, e esta tela abre sozinha depois.",
@@ -67,8 +66,8 @@
         },
         "NAO_DEU": {
           "TITULO": "Não deu para entrar no Instagram",
-          "TEXTO": "Nada mudou por aqui. Entre de novo com o {'@'}{perfil}. Se o Instagram abrir com outro perfil, troque para o {'@'}{perfil} antes de continuar.",
-          "TEXTO_SEM_PERFIL": "Nada mudou por aqui. Entre de novo com o Instagram da sua empresa. Se o Instagram abrir com outro perfil, troque para o da empresa antes de continuar.",
+          "TEXTO": "Seus comentários e respostas continuam aqui. Entre de novo com o {'@'}{perfil}. Se o Instagram abrir com outro perfil, troque para o {'@'}{perfil} antes de continuar.",
+          "TEXTO_SEM_PERFIL": "Seus comentários e respostas continuam aqui. Entre de novo com o Instagram da sua empresa. Se o Instagram abrir com outro perfil, troque para o da empresa antes de continuar.",
           "AINDA_NAO": "Entrei com o {'@'}{perfil} e mesmo assim não deu",
           "AINDA_NAO_SEM_PERFIL": "Entrei com o Instagram certo e mesmo assim não deu",
           "LIBERACAO": "A leitura de comentários pode ainda não estar liberada para o {'@'}{perfil}. Quem pede a liberação somos nós: mande o pedido pronto.",
@@ -87,7 +86,11 @@
           "COPIADO": "Link copiado. Agora é só mandar.",
           "NAO_COPIOU": "Não consegui copiar. Copie o endereço da barra do navegador."
         },
-        "ERRO_RETRY_AUTO": "O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “{botao}”."
+        "ERRO_RETRY_AUTO": "O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “{botao}”.",
+        "SUPORTE": {
+          "TITULO": "Não consegui abrir o login do Instagram",
+          "TEXTO": "O problema está do nosso lado, e tentar de novo não resolve. Mande o pedido pronto para a nossa equipe."
+        }
       },
       "PEDIDO": {
         "LIBERAR": {
@@ -108,7 +111,7 @@
         "COPIADO": "Copiado",
         "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
         "VER_AJUDA": "Ver a ajuda",
-        "SEM_EMAIL": "Mande esta frase para o atendimento da plataforma:",
+        "SEM_EMAIL": "Copie esta frase e mande para quem atende a sua empresa na plataforma, pelo canal que vocês já usam (WhatsApp ou e-mail):",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",

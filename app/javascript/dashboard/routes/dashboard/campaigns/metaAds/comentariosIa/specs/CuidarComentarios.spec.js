@@ -900,7 +900,7 @@ describe('CuidarComentarios (#2212)', () => {
 
         expect(aviso(wrapper).attributes('data-ia-aviso-ig')).toBe('nao_deu');
         expect(wrapper.find('[data-ia-aviso-ig-texto]').text()).toBe(
-          'Nada mudou por aqui. Entre de novo com o @corretora. Se o Instagram abrir com outro perfil, troque para o @corretora antes de continuar.'
+          'Seus comentários e respostas continuam aqui. Entre de novo com o @corretora. Se o Instagram abrir com outro perfil, troque para o @corretora antes de continuar.'
         );
         expect(wrapper.find('[data-ia-painel-problem]').exists()).toBe(false);
         expect(wrapper.findAll('[data-ia-aviso-ig-entrar]')).toHaveLength(1);
@@ -1004,8 +1004,10 @@ describe('CuidarComentarios (#2212)', () => {
 
           await wrapper.find('[data-ia-aviso-ig-entrar]').trigger('click');
           await flushPromises();
-          expect(wrapper.find('[data-ia-aviso-ig-erro]').text()).toBe(
-            AVISO.ERRO_SUPORTE
+          expect(wrapper.find('[data-ia-aviso-ig-erro]').exists()).toBe(false);
+          expect(aviso(wrapper).text()).toContain(AVISO.SUPORTE.TITULO);
+          expect(wrapper.find('[data-ia-aviso-ig-texto]').text()).toBe(
+            AVISO.SUPORTE.TEXTO
           );
           // Entrar de novo não resolve: o pedido de ajuda é o passo, e o botão de entrar sai.
           expect(wrapper.find('[data-ia-aviso-ig-entrar]').exists()).toBe(

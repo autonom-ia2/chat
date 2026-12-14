@@ -45,25 +45,30 @@ const comPerfil = (chave, extra = {}) =>
     ? t(`${KEY}.${chave}`, { perfil: props.perfil, ...extra })
     : t(`${KEY}.${chave}_SEM_PERFIL`, extra);
 
-const titulo = computed(
-  () =>
-    ({
-      desconectou: t(`${KEY}.DESCONECTOU.TITULO`),
-      nao_deu: t(`${KEY}.NAO_DEU.TITULO`),
-      em_teste: comPerfil('EM_TESTE.TITULO'),
-      pedir: t(`${KEY}.DESCONECTOU.TITULO`),
-    })[props.estado]
+// Na recusa do servidor, o aviso inteiro fala dela: o texto do estado mandaria entrar de novo, e o botão saiu.
+const titulo = computed(() =>
+  soAjuda.value && props.estado !== 'pedir'
+    ? t(`${KEY}.SUPORTE.TITULO`)
+    : {
+        desconectou: t(`${KEY}.DESCONECTOU.TITULO`),
+        nao_deu: t(`${KEY}.NAO_DEU.TITULO`),
+        em_teste: comPerfil('EM_TESTE.TITULO'),
+        pedir: t(`${KEY}.DESCONECTOU.TITULO`),
+      }[props.estado]
 );
-const texto = computed(
-  () =>
-    ({
-      desconectou: comPerfil(
-        `DESCONECTOU.TEXTO${props.soPrivado ? '_PRIVADO' : ''}`
-      ),
-      nao_deu: comPerfil('NAO_DEU.TEXTO'),
-      em_teste: t(`${KEY}.EM_TESTE.TEXTO${comEmail.value ? '' : '_SEM_EMAIL'}`),
-      pedir: t(`${KEY}.PEDIR.TEXTO`),
-    })[props.estado]
+const texto = computed(() =>
+  soAjuda.value && props.estado !== 'pedir'
+    ? t(`${KEY}.SUPORTE.TEXTO`)
+    : {
+        desconectou: comPerfil(
+          `DESCONECTOU.TEXTO${props.soPrivado ? '_PRIVADO' : ''}`
+        ),
+        nao_deu: comPerfil('NAO_DEU.TEXTO'),
+        em_teste: t(
+          `${KEY}.EM_TESTE.TEXTO${comEmail.value ? '' : '_SEM_EMAIL'}`
+        ),
+        pedir: t(`${KEY}.PEDIR.TEXTO`),
+      }[props.estado]
 );
 const botao = computed(() =>
   props.estado === 'nao_deu' ? t(`${KEY}.DE_NOVO`) : t(`${KEY}.ENTRAR`)
@@ -73,8 +78,8 @@ const erro = computed(() => {
   const chave = {
     retry_auto: 'ERRO_RETRY_AUTO',
     retry: 'ERRO_RETRY',
-    suporte: 'ERRO_SUPORTE',
   }[props.falha];
+  if (!chave) return '';
   return t(`${KEY}.${chave}`, { botao: botao.value });
 });
 
@@ -144,7 +149,7 @@ defineExpose({ focar: () => raiz.value?.focus() });
       />
     </template>
 
-    <template v-else-if="estado === 'em_teste'">
+    <template v-else-if="estado === 'em_teste' && !soAjuda">
       <PedirLiberacaoDoInstagram
         principal
         :perfil="perfil"
@@ -206,7 +211,7 @@ defineExpose({ focar: () => raiz.value?.focus() });
       :caixa-id="caixaId"
     />
 
-    <template v-if="estado === 'nao_deu'">
+    <template v-if="estado === 'nao_deu' && !soAjuda">
       <Button
         type="button"
         link
