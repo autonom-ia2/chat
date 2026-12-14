@@ -540,7 +540,7 @@
     "modelo": "Message",
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/conversations/messages_controller.rb:2",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -5339,7 +5339,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -15482,7 +15482,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:40",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -15507,7 +15507,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/concerns/conversa_canal/traducao_em_segundo_plano.rb:8",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -26693,7 +26693,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
