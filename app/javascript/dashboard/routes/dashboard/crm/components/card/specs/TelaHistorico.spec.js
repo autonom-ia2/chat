@@ -9,13 +9,15 @@ const item = (tipo, conversaId) => ({
   title: tipo,
   detail: 'Motivo: cliente quer trocar o produto',
 });
-const montar = itens =>
+const montar = (itens, conversa = {}) =>
   mount(TelaHistorico, {
     props: {
       dias: [{ dia: 'hoje', rotulo: 'Hoje', itens }],
-      conversas: [{ id: 41, display_id: 7 }],
+      conversas: [{ id: 41, display_id: 7, status: 'open', ...conversa }],
     },
   });
+const estados = wrapper =>
+  wrapper.findAll('[data-estado-pedido]').map(estado => estado.text());
 
 describe('TelaHistorico: atalho "Abrir conversa" (#1975)', () => {
   it('o pedido de pessoa abre a conversa dele pelo número', async () => {
@@ -57,6 +59,36 @@ describe('TelaHistorico: atalho "Abrir conversa" (#1975)', () => {
     expect(resolvido.find('[data-estado-pedido]').text()).toBe(
       'CRM_CARD.HISTORICO.JA_RESOLVIDO'
     );
+  });
+
+  it('passou direto para uma pessoa: o pedido não fica esperando', () => {
+    const wrapper = montar([
+      item('ai_handoff', 41),
+      item('ai_handoff_requested', 41),
+    ]);
+    expect(estados(wrapper)).toEqual(['CRM_CARD.HISTORICO.JA_ASSUMIDA']);
+    expect(wrapper.find('[data-abrir-conversa]').exists()).toBe(false);
+  });
+
+  it('a conversa como está agora manda: alguém atendendo ou encerrada não mostra espera', () => {
+    const atendida = montar([item('ai_handoff_requested', 41)], {
+      assignee_id: 3,
+    });
+    expect(estados(atendida)).toEqual(['CRM_CARD.HISTORICO.JA_ASSUMIDA']);
+    expect(atendida.find('[data-abrir-conversa]').exists()).toBe(false);
+    const encerrada = montar([item('ai_handoff_invite', 41)], {
+      status: 'resolved',
+    });
+    expect(estados(encerrada)).toEqual(['CRM_CARD.HISTORICO.ENCERRADA']);
+  });
+
+  it('um convite mais novo substitui o pedido: um aviso e um botão só', () => {
+    const wrapper = montar([
+      item('ai_handoff_invite', 41),
+      item('ai_handoff_requested', 41),
+    ]);
+    expect(estados(wrapper)).toEqual(['CRM_CARD.HISTORICO.ESPERANDO']);
+    expect(wrapper.findAll('[data-abrir-conversa]')).toHaveLength(1);
   });
 
   it('o motivo longo fica em 3 linhas e abre por "Ver tudo", no toque e no teclado', async () => {

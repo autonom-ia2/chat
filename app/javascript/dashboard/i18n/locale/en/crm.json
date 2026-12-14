@@ -6621,6 +6621,7 @@
       "ESPERANDO": "Waiting for a team member",
       "JA_ASSUMIDA": "A team member has already taken over",
       "JA_RESOLVIDO": "Solved in the conversation, no one needed",
+      "ENCERRADA": "The conversation was closed",
       "VER_TUDO": "Show all",
       "VER_MENOS": "Show less",
       "EVENTO": {

@@ -43,12 +43,29 @@ const numeroDaConversa = item =>
     ? props.conversas.find(conversa => conversa.id === item.conversaId)
         ?.display_id
     : null;
-// Em que pé está o pedido: um evento mais novo da mesma conversa (a lista vem da
-// mais nova para a mais velha) diz se alguém assumiu ou se resolveu sem pessoa.
-// Fora dos 25 eventos mostrados, o pedido aparece como esperando.
+// Em que pé está o pedido. Primeiro a conversa como está agora (quem atende e se
+// foi encerrada, que chegam com o card); depois o evento mais novo da mesma
+// conversa (a lista vem da mais nova para a mais velha). Um convite mais novo
+// substitui o pedido, que então fica sem aviso. "Esperando" só com a conversa
+// aberta e sem ninguém atendendo.
 const FECHAM = {
+  ai_handoff: 'JA_ASSUMIDA',
   ai_handoff_pickup: 'JA_ASSUMIDA',
   ai_handoff_withdrawn: 'JA_RESOLVIDO',
+};
+const estadoDe = (item, maisNovos) => {
+  const mesma = maisNovos.filter(mais => mais.conversaId === item.conversaId);
+  if (
+    item.tipo === 'ai_handoff_requested' &&
+    mesma.some(mais => mais.tipo === 'ai_handoff_invite')
+  )
+    return null;
+  const conversa = props.conversas.find(c => c.id === item.conversaId);
+  if (!conversa) return null;
+  if (conversa.assignee_id) return 'JA_ASSUMIDA';
+  if (conversa.status === 'resolved') return 'ENCERRADA';
+  const fechou = mesma.find(mais => FECHAM[mais.tipo]);
+  return fechou ? FECHAM[fechou.tipo] : 'ESPERANDO';
 };
 const estadoDoPedido = computed(() => {
   const itens = props.dias.flatMap(dia => dia.itens);
@@ -56,17 +73,14 @@ const estadoDoPedido = computed(() => {
     itens
       .map((item, indice) => [item, indice])
       .filter(([item]) => COM_ATALHO.includes(item.tipo) && item.conversaId)
-      .map(([item, indice]) => {
-        const fechou = itens
-          .slice(0, indice)
-          .find(
-            mais => FECHAM[mais.tipo] && mais.conversaId === item.conversaId
-          );
-        return [item.id, fechou ? FECHAM[fechou.tipo] : 'ESPERANDO'];
-      })
+      .map(([item, indice]) => [
+        item.id,
+        estadoDe(item, itens.slice(0, indice)),
+      ])
   );
 });
-const MOTIVO_LONGO = 160;
+// Cerca de 3 linhas no celular de 390 px; no computador pode sobrar um "Ver tudo".
+const MOTIVO_LONGO = 120;
 const abertos = ref({});
 const motivoLongo = item =>
   DO_PEDIDO.includes(item.tipo) && String(item.detail).length > MOTIVO_LONGO;
@@ -237,7 +251,7 @@ const mover = evento => {
                 {{ t(`${H}.${estadoDoPedido[item.id]}`) }}
               </span>
               <span
-                v-else-if="numeroDaConversa(item)"
+                v-else-if="estadoDoPedido[item.id] === 'ESPERANDO'"
                 data-estado-pedido
                 class="text-sm font-medium text-n-amber-11"
               >
