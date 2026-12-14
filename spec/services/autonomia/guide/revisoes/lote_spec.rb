@@ -89,6 +89,22 @@ RSpec.describe Autonomia::Guide::Revisoes::Lote do
     expect(revisao.reload).to have_attributes(status: 'concluida', lidas: 1, falhas: 2)
   end
 
+  it 'soma as falhas seguidas da IA de um lote para o outro e para no quinto', :aggregate_failures do
+    allow(revisor).to receive(:revisar).and_raise(Autonomia::Guide::Revisoes::Revisor::Falhou, 'Timeout')
+    revisao.update!(falhas_seguidas: 3)
+
+    described_class.new(revisao).rodar
+    expect(revisor).to have_received(:revisar).twice
+    expect(revisao.reload).to have_attributes(status: 'falhou', motivo: 'ia', falhas_seguidas: 5)
+  end
+
+  it 'zera as falhas seguidas quando a IA volta a responder' do
+    revisao.update!(falhas_seguidas: 4)
+
+    described_class.new(revisao).rodar
+    expect(revisao.reload).to have_attributes(status: 'concluida', falhas_seguidas: 0)
+  end
+
   it 'para a revisão inteira sem chave de IA' do
     allow(revisor).to receive(:revisar).and_raise(Autonomia::Guide::Revisoes::Revisor::SemChave)
 

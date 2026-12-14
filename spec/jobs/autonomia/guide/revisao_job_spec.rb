@@ -45,4 +45,12 @@ RSpec.describe Autonomia::Guide::RevisaoJob do
 
     expect { described_class.perform_now(revisao.id) }.not_to have_enqueued_job(described_class)
   end
+
+  it 'devolve a vaga da revisão parada entre um lote e outro' do
+    revisao.update!(status: 'parada')
+    allow(Autonomia::Guide::Revisoes::Semaforo).to receive(:sair)
+
+    described_class.perform_now(revisao.id)
+    expect(Autonomia::Guide::Revisoes::Semaforo).to have_received(:sair).with(revisao)
+  end
 end

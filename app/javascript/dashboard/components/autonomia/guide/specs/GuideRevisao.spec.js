@@ -27,6 +27,14 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ({ value: 7 }),
 }));
+// Quem pode ligar a IA da conta (administrador ou integration_manage).
+const ligaAIa = vi.hoisted(() => ({ value: true }));
+vi.mock('dashboard/composables/useCanManage', async () => {
+  const { computed } = await import('vue');
+  return { usePermissionGranted: () => computed(() => ligaAIa.value) };
+});
+const push = vi.fn();
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 
 // #3158 (B8b) — o cartão da revisão de conversas: andamento, desfecho e os
 // motivos agrupados.
@@ -133,7 +141,7 @@ describe('GuideRevisao', () => {
     ]);
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.OUTROS');
     expect(wrapper.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.MOTIVOS.COMPLETA:{"lidas":214}'
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.CONCLUIDA:{"count":214}'
     );
 
     vi.advanceTimersByTime(3000);
@@ -160,6 +168,28 @@ describe('GuideRevisao', () => {
     expect(wrapper.text()).toContain('Esperou dois dias');
   });
 
+  it('acima de 300, resume as lidas e oferece ler mais 300', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({
+        status: 'concluida',
+        total: 1200,
+        limite: 300,
+        lidas: 300,
+        faltam: 900,
+        categorias,
+      }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.find('[data-conclusao]').text()).toContain('PARCIAL_TRES');
+    const ler = wrapper
+      .findAll('button')
+      .find(item => item.text().includes('LER_MAIS'));
+    expect(ler.text()).toContain('{"count":300}');
+    expect(wrapper.text()).toContain('{"faltam":900,"n":300}');
+  });
+
   it('acima de 300, oferece ler as que faltam e volta a acompanhar', async () => {
     AutonomiaGuideAPI.revisao.mockResolvedValue({
       data: revisao({
@@ -180,11 +210,11 @@ describe('GuideRevisao', () => {
     expect(wrapper.text()).toContain(
       'AUTONOMIA_GUIDE.REVISAO.DESFECHO.NO_MAXIMO:{"lidas":300,"lidos":300,"limite":300,"total":386}'
     );
-    expect(wrapper.find('[data-conclusao]').exists()).toBe(false);
+    expect(wrapper.find('[data-conclusao]').text()).toContain('PARCIAL_TRES');
     const ler = wrapper
       .findAll('button')
       .find(item => item.text().includes('LER_FALTAM'));
-    expect(ler.text()).toContain('{"faltam":86}');
+    expect(ler.text()).toContain('{"count":86}');
 
     await ler.trigger('click');
     await flushPromises();
@@ -212,9 +242,58 @@ describe('GuideRevisao', () => {
     const semChave = montar();
     await flushPromises();
     expect(semChave.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.SEM_CHAVE'
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.SEM_CHAVE_ADMIN'
     );
     expect(semChave.text()).not.toContain('LER_FALTAM');
+    const abrir = semChave
+      .findAll('button')
+      .find(item => item.text().includes('ABRIR_IA'));
+    await abrir.trigger('click');
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'settings_applications_integration',
+        params: { accountId: 7, integration_id: 'crm_kanban_ai' },
+      })
+    );
+  });
+
+  it('sem chave e sem poder ligar a IA, manda pedir ao administrador', async () => {
+    ligaAIa.value = false;
+    AutonomiaGuideAPI.revisao.mockResolvedValueOnce({
+      data: revisao({ status: 'falhou', motivo: 'sem_chave', lidas: 0 }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+    ligaAIa.value = true;
+
+    expect(wrapper.text()).toContain(
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.SEM_CHAVE'
+    );
+    expect(wrapper.text()).not.toContain('SEM_CHAVE_ADMIN');
+    expect(wrapper.text()).not.toContain('ABRIR_IA');
+    expect(wrapper.text()).toContain('CONTINUAR_DE_ONDE_PAROU');
+  });
+
+  it('falha nossa no meio: continua de onde parou', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({ status: 'falhou', motivo: 'erro', categorias }),
+    });
+    AutonomiaGuideAPI.continuarRevisao.mockResolvedValue({
+      data: revisao({ status: 'na_fila' }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.FALHOU:'
+    );
+    await wrapper
+      .findAll('button')
+      .find(item => item.text().includes('CONTINUAR_DE_ONDE_PAROU'))
+      .trigger('click');
+    await flushPromises();
+    expect(AutonomiaGuideAPI.continuarRevisao).toHaveBeenCalledWith(3);
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.LENDO');
   });
 
   it('com conversas que não abriram, diz o que mais pesou e quantas ficaram de fora', async () => {
@@ -232,7 +311,7 @@ describe('GuideRevisao', () => {
 
     expect(wrapper.find('[data-conclusao]').text()).toContain('CONCLUSAO_TRES');
     expect(wrapper.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.CONCLUSAO_PARCIAL:{"falhas":4}'
+      'AUTONOMIA_GUIDE.REVISAO.CONCLUSAO_PARCIAL:{"count":4,"lidas":210}'
     );
   });
 
@@ -257,7 +336,7 @@ describe('GuideRevisao', () => {
     const verMais = wrapper
       .findAll('button')
       .find(item => item.text().includes('VER_MAIS'));
-    expect(verMais.text()).toContain('{"quantas":15}');
+    expect(verMais.text()).toContain('{"count":15}');
 
     await verMais.trigger('click');
     expect(wrapper.findAll('a')).toHaveLength(25);
@@ -284,8 +363,20 @@ describe('GuideRevisao', () => {
     await flushPromises();
 
     expect(AutonomiaGuideAPI.revisao).toHaveBeenCalledTimes(2);
-    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.NAO_CARREGOU');
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.NAO_DISPONIVEL');
+    expect(wrapper.text()).not.toContain('TENTAR_DE_NOVO');
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.REVISAO.LENDO');
+  });
+
+  it('com a sessão caída (401), manda recarregar a página', async () => {
+    AutonomiaGuideAPI.revisao.mockRejectedValueOnce({
+      response: { status: 401 },
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.SESSAO_TERMINOU');
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.RECARREGAR');
   });
 
   it('com "espere um pouco" (429), segue buscando', async () => {
@@ -353,7 +444,7 @@ describe('GuideRevisao', () => {
       expect(ptBR.AUTONOMIA_GUIDE.REVISAO[chave]).toBeTruthy();
     });
     expect(ptBR.AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TOQUE).toBe(
-      'Toque num motivo para ver as conversas.'
+      'Abra um motivo para ver as conversas.'
     );
   });
 });

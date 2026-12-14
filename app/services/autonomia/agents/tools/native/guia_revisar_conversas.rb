@@ -72,14 +72,17 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     andando = REVISAO.de(@operador.account, @operador.user).andando.last
     return "Já há uma revisão em andamento: #{andando.resumo}. Ela precisa terminar ou parar antes de outra." if andando
 
+    return sem_ia unless ::Crm::Ai::CredentialResolver.new(account: @operador.account).configured?
+
     selecao = SELECAO.new(account: @operador.account, user: @operador.user, params: @params)
     ids = selecao.ids
-    return "Nenhuma conversa atende a este filtro (#{periodo(selecao)})." if ids.empty?
+    return nenhuma(selecao) if ids.empty?
 
     revisao = criar(selecao, ids)
-    # O cartão antes do job: se o enfileiramento falhar, a revisão fica na tela e o vigia a retoma.
+    # O cartão antes do job: se o enfileiramento falhar, a revisão fica na tela e o vigia a retoma. Por isso a falha
+    # aqui não vira "não consegui começar": a revisão começou, e a pessoa pediria outra.
     @operador.revisao_iniciada(revisao)
-    ::Autonomia::Guide::RevisaoJob.perform_later(revisao.id)
+    enfileirar(revisao)
     "Achei #{ids.size} conversas (#{periodo(selecao)}). Comecei a ler #{revisao.ate}; o painel mostra o andamento e o " \
       'resultado. Diga à pessoa quantas achou e o período que você entendeu; não invente motivos agora.'
   end
@@ -96,6 +99,12 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
                     selecao: selecao.selecao, ids: ids, limite: REVISAO::POR_VEZ, batimento_em: Time.current)
   end
 
+  def enfileirar(revisao)
+    ::Autonomia::Guide::RevisaoJob.perform_later(revisao.id)
+  rescue StandardError => e
+    Rails.logger.warn("[autonomia][guide][revisao] revisao=#{revisao.id} enfileirar #{e.class}; o vigia retoma")
+  end
+
   def parar
     revisao = REVISAO.de(@operador.account, @operador.user).andando.last
     return 'Não há revisão em andamento.' if revisao.nil?
@@ -103,6 +112,17 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
 
     # A vaga fica com o job: ele a devolve quando a conversa que está lendo agora terminar.
     "Parei a revisão: #{revisao.resumo}. Os motivos até aqui aparecem no painel."
+  end
+
+  # Antes de criar a revisão: sem a IA da conta, nenhuma conversa abriria, e o Guia não pode dizer "comecei".
+  def sem_ia
+    'Não dá para revisar agora: a IA da conta está desligada. Quem é administrador liga em Configurações › ' \
+      'Integrações › IA da conta. Diga isso à pessoa e que, depois, é só pedir de novo.'
+  end
+
+  def nenhuma(selecao)
+    "Nenhuma conversa atende a este pedido (#{periodo(selecao)}, filtro usado: #{selecao.selecao.except('de', 'ate').to_json}). " \
+      'Diga à pessoa o período e o filtro que você usou e ofereça olhar um período maior.'
   end
 
   def periodo(selecao)

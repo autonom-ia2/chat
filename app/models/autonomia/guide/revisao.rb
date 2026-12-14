@@ -25,7 +25,7 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   STATUS = [NA_FILA, RODANDO, CONCLUIDA, PARADA, FALHOU].freeze
   ANDANDO = [NA_FILA, RODANDO].freeze
   AVANCO = 'posicao = posicao + 1, lidas = lidas + ?, falhas = falhas + ?, resultados = resultados || ?::jsonb, ' \
-           'custo = custo + ?, batimento_em = ?, updated_at = ?'.freeze
+           'custo = custo + ?, falhas_seguidas = ?, batimento_em = ?, updated_at = ?'.freeze
 
   belongs_to :account
   belongs_to :user
@@ -69,26 +69,31 @@ class Autonomia::Guide::Revisao < ApplicationRecord
 
   # "Ler as que faltam": mais 300, a partir de onde parou. Só depois do fim da vez anterior, e só se a pessoa não
   # tiver outra revisão andando (índice único parcial).
+  # A revisão que falhou (IA fora, chave desligada) continua a mesma vez, de onde parou, sem ler de novo nem cobrar
+  # de novo o que já leu: é o "Continuar de onde parei" do cartão.
   def continuar!
-    return false if posicao >= total
+    return false if posicao >= (status == FALHOU ? ate : total)
 
     # Savepoint: o índice recusando não pode estragar a transação de quem chamou.
-    self.class.transaction(requires_new: true) do
-      mudar!([CONCLUIDA, PARADA], NA_FILA, limite: posicao + POR_VEZ, motivo: nil, batimento_em: Time.current)
-    end
+    self.class.transaction(requires_new: true) { status == FALHOU ? retomar! : mudar!([CONCLUIDA, PARADA], NA_FILA, **mais_uma_vez) }
   rescue ActiveRecord::RecordNotUnique
     false
   end
 
+  def retomar! = mudar!(FALHOU, NA_FILA, motivo: nil, falhas_seguidas: 0, batimento_em: Time.current)
+  def mais_uma_vez = { limite: posicao + POR_VEZ, motivo: nil, falhas_seguidas: 0, batimento_em: Time.current }
+
   # Uma conversa a mais: lida (com o resultado) ou que não abriu (nil). Em SQL e só a partir da posição em que a
   # revisão está, rodando: uma segunda cadeia do job (trava vencida, vigia) não grava a mesma conversa duas vezes, e
   # a conversa que terminou depois de a pessoa parar não soma. `resultados` cresce no próprio banco.
+  # `falhas_seguidas`: quantas vezes seguidas a IA falhou até esta conversa. Fica no banco porque um lote dura 20 s,
+  # e a IA lenta (90 s por conversa) fecha um lote a cada conversa: contado só no lote, nunca chegaria a 5.
   # -> false quando não gravou.
-  def avancar!(resultado, custo:)
+  def avancar!(resultado, custo:, falhas_seguidas: 0)
     lida = resultado ? 1 : 0
     agora = Time.current
     mudou = self.class.where(id: id, status: RODANDO, posicao: posicao).update_all( # rubocop:disable Rails/SkipsModelValidations
-      [AVANCO, lida, 1 - lida, (resultado ? [resultado] : []).to_json, custo.to_d, agora, agora]
+      [AVANCO, lida, 1 - lida, (resultado ? [resultado] : []).to_json, custo.to_d, falhas_seguidas, agora, agora]
     )
     # Não gravou (parada, outra cadeia), mas a chamada foi paga: o gasto entra mesmo assim.
     self.class.where(id: id).update_all(['custo = custo + ?', custo.to_d]) if mudou.zero? && custo.to_d.positive? # rubocop:disable Rails/SkipsModelValidations
@@ -103,10 +108,12 @@ class Autonomia::Guide::Revisao < ApplicationRecord
 
   # `visiveis`: as conversas que a dona ainda abre (o controller confere a permissão na hora). O motivo e o link de
   # uma conversa que ela deixou de ver depois da leitura não aparecem. nil: todas.
+  # Os motivos vão também enquanto lê: quem tocou em "ler as que faltam" não perde os das 300 que já leu.
+  # `ocultas`: só quantas lidas ficaram de fora por permissão, sem conteúdo, para a conta do cartão fechar.
   def para_tela(visiveis: nil)
     { 'id' => id, 'status' => status, 'titulo' => titulo, 'de' => selecao['de'], 'ate' => selecao['ate'],
       'total' => total, 'limite' => ate, 'lidas' => lidas, 'falhas' => falhas, 'faltam' => total - posicao,
-      'motivo' => motivo, 'categorias' => andando? ? [] : categorias(visiveis) }
+      'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size }
   end
 
   # Os motivos agrupados, do mais comum ao menos; acima de `CATEGORIAS`, o resto junto em "outros" (o rótulo é

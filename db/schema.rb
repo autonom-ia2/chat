@@ -1154,6 +1154,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_14_120000) do
     t.integer "posicao", default: 0, null: false
     t.integer "lidas", default: 0, null: false
     t.integer "falhas", default: 0, null: false
+    t.integer "falhas_seguidas", default: 0, null: false
     t.jsonb "resultados", default: [], null: false
     t.decimal "custo", precision: 12, scale: 6, default: "0.0", null: false
     t.string "motivo"

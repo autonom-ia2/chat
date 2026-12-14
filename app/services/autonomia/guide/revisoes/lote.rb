@@ -8,7 +8,8 @@
 # leitura não recebe o motivo nem o link daquela conversa. Ela conta como "não abriu", como a conversa apagada.
 #
 # Conversa que não abre (apagada, sem acesso, sem mensagem legível, IA sem resposta) conta em `falhas` e a revisão
-# segue. Sem chave de IA, ou com 5 falhas seguidas da IA, a revisão inteira para como `falhou`, com o motivo.
+# segue. Sem chave de IA, ou com 5 falhas seguidas da IA, a revisão inteira para como `falhou`, com o motivo. As
+# falhas seguidas ficam na revisão (`falhas_seguidas`), e não no lote: com a IA lenta, cada lote lê uma conversa só.
 class Autonomia::Guide::Revisoes::Lote
   CONTINUAR = :continuar
   FIM = :fim
@@ -21,7 +22,7 @@ class Autonomia::Guide::Revisoes::Lote
   def initialize(revisao)
     @revisao = revisao
     @revisor = ::Autonomia::Guide::Revisoes::Revisor.new(revisao)
-    @seguidas = 0
+    @seguidas = revisao.falhas_seguidas
     # O revisor soma o custo do lote; cada avanço grava só a diferença desde o último.
     @custo_gravado = 0.0
   end
@@ -73,7 +74,7 @@ class Autonomia::Guide::Revisoes::Lote
   def avancar(resultado)
     custo = @revisor.custo - @custo_gravado
     @custo_gravado = @revisor.custo
-    @revisao.avancar!(resultado, custo: custo)
+    @revisao.avancar!(resultado, custo: custo, falhas_seguidas: @seguidas)
   end
 
   def permitidas

@@ -7,6 +7,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
   let(:contexto) { Autonomia::Guide::Contexto.new(account: account, user: admin) }
   let(:semana) { { 'de' => '2026-11-17', 'ate' => '2026-11-23' } }
 
+  let(:ia) { instance_double(Crm::Ai::CredentialResolver, configured?: true) }
+
+  before { allow(Crm::Ai::CredentialResolver).to receive(:new).with(account: account).and_return(ia) }
+
   def chamar(params, quem: contexto)
     described_class.new(agent: nil, operador: quem, params: params).call
   end
@@ -32,6 +36,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(revisao).to have_attributes(status: 'na_fila', titulo: 'Revisão da semana', limite: 300, user: admin)
     expect(revisao.ids).to eq(escolhidas.map(&:id).reverse)
     expect(contexto.revisao).to eq({ 'id' => revisao.id, 'status' => 'na_fila' })
+  end
+
+  it 'não começa sem a IA da conta, e diz onde ligar', :aggregate_failures do
+    conversa
+    allow(ia).to receive(:configured?).and_return(false)
+
+    expect(chamar(semana)).to include('IA da conta está desligada')
+    expect(Autonomia::Guide::Revisao.count).to eq(0)
   end
 
   it 'avisa quando nenhuma conversa atende ao filtro, sem criar nada', :aggregate_failures do

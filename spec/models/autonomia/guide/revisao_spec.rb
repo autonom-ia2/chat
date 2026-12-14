@@ -30,8 +30,16 @@ RSpec.describe Autonomia::Guide::Revisao do
     expect(categorias.last['conversas'].size).to eq(2)
   end
 
-  it 'não manda os motivos enquanto lê, só a contagem' do
-    expect(revisao(status: 'rodando', resultados: [resultado('Demora', 1)]).para_tela['categorias']).to eq([])
+  it 'manda os motivos já lidos também enquanto lê, para "ler as que faltam" não sumir com eles' do
+    expect(revisao(status: 'rodando', resultados: [resultado('Demora', 1)]).para_tela['categorias'].pluck('nome')).to eq(['Demora'])
+  end
+
+  it 'conta as lidas que a dona não vê mais, sem o conteúdo delas', :aggregate_failures do
+    lidos = [resultado('Demora', 1).merge('conversa_id' => 11), resultado('Demora', 2).merge('conversa_id' => 12)]
+    tela = revisao(resultados: lidos, lidas: 2, posicao: 2).para_tela(visiveis: Set[11])
+
+    expect(tela['ocultas']).to eq(1)
+    expect(tela['categorias'].first['conversas'].pluck('numero')).to eq([1])
   end
 
   it 'repete as categorias já dadas, da mais comum' do
@@ -51,6 +59,13 @@ RSpec.describe Autonomia::Guide::Revisao do
     it 'recusa quando já leu tudo, ou enquanto ainda lê', :aggregate_failures do
       expect(revisao(posicao: 10).continuar!).to be(false)
       expect(revisao(status: 'rodando', ids: (1..400).to_a, posicao: 100).continuar!).to be(false)
+    end
+
+    it 'continua a revisão que falhou de onde parou, na mesma vez', :aggregate_failures do
+      falhou = revisao(status: 'falhou', motivo: 'ia', ids: (1..400).to_a, posicao: 120, lidas: 115, falhas_seguidas: 5)
+
+      expect(falhou.continuar!).to be(true)
+      expect(falhou).to have_attributes(status: 'na_fila', limite: 300, posicao: 120, motivo: nil, falhas_seguidas: 0)
     end
 
     it 'recusa enquanto a pessoa tem outra revisão andando' do

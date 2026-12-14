@@ -20,7 +20,7 @@ class CreateAutonomiaGuideReviews < ActiveRecord::Migration[7.2]
       t.text :pedido, null: false
       t.jsonb :selecao, null: false, default: {}
       t.jsonb :ids, null: false, default: []
-      %i[limite posicao lidas falhas].each { |coluna| t.integer coluna, null: false, default: 0 }
+      %i[limite posicao lidas falhas falhas_seguidas].each { |coluna| t.integer coluna, null: false, default: 0 }
       t.jsonb :resultados, null: false, default: []
       t.decimal :custo, precision: 12, scale: 6, null: false, default: 0
       t.string :motivo

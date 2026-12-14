@@ -23,7 +23,10 @@ class Autonomia::Guide::RevisaoJob < ApplicationJob
 
   def perform(revisao_id)
     revisao = REVISAO.find_by(id: revisao_id)
-    return unless revisao&.andando?
+    return if revisao.nil?
+    # Parada entre um lote e outro: a vaga ainda é dela até vencer. Devolve agora, para a próxima revisão da conta
+    # não esperar 3 min (só apaga a vaga se for desta revisão).
+    return SEMAFORO.sair(revisao) unless revisao.andando?
 
     travou = Redis::LockManager.new.with_lock("autonomia:guide:revisao:#{revisao.id}", TRAVA.to_i) { rodar(revisao.reload) }
     # Ocupada e sem batimento recente: a outra cadeia morreu segurando a trava. Tenta de novo quando ela vencer.
