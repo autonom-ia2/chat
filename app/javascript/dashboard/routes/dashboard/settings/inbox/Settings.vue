@@ -602,6 +602,8 @@ export default {
       });
       return {
         nome,
+        // #3762: o aviso do mesmo número monta o próprio pedido (apagar o outro canal) para o mesmo administrador.
+        email: admin.email,
         endereco: `mailto:${admin.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`,
       };
     },

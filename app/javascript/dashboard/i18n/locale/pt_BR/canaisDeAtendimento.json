@@ -1620,7 +1620,8 @@
         "APAGAR": {
           "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
           "TROCAR": "Trocar de celular ou de número",
-          "BOTAO": "Apagar canal"
+          "BOTAO": "Apagar canal",
+          "MESMO_NUMERO": "Este canal usa o mesmo número de outro canal seu. Se você não usa mais este, apague aqui."
         }
       },
       "VOLTAR": "Voltar para Canais de atendimento"

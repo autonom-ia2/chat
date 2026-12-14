@@ -131,9 +131,11 @@
       "META_RECUSOU_TEXTO": "Delivered normally."
     },
     "AVISO": {
-      "MESMO_NUMERO_TITULO": "This number is also connected in another channel: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, delete it in Service channels.",
-      "MESMO_NUMERO_BOTAO": "Open Service channels",
+      "MESMO_NUMERO_TITULO": "This number is also connected in another channel",
+      "MESMO_NUMERO_TITULO_VARIOS": "This number is also connected in {n} more channels",
+      "MESMO_NUMERO_TEXTO": "Two channels on the same number raise the risk of WhatsApp blocking it. No longer using the other one? Open it and delete it.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Open the one you no longer use and delete it.",
+      "MESMO_NUMERO_ABRIR": "Open {nome}",
       "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
       "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
       "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."
@@ -174,7 +176,8 @@
         "FORA_DO_AR": "the phone that replies after 24 hours has been down on your side for more than 10 minutes",
         "SEM_BUSINESS": "the number is not on WhatsApp Business on any phone",
         "PREPARANDO": "the phone connection has been preparing for a long time",
-        "SO_VER": "someone who can only view the channel needs whoever manages the phone that replies after 24 hours, and found no administrator to ask"
+        "SO_VER": "someone who can only view the channel needs whoever manages the phone that replies after 24 hours, and found no administrator to ask",
+        "MESMO_NUMERO_SO_VER": "someone who can only view the channel needs another channel on the same number deleted, and found no administrator to ask"
       }
     },
     "TOPO": {
@@ -222,7 +225,11 @@
       "DESLIGADO": "The phone is still connected. To reply through it again, ask {nomes}: no QR code needed.",
       "PAUSADO": "Nothing goes out through it. To resume, ask {nomes}: no QR code needed.",
       "PAUSADO_COM_LIGACOES": "Nothing goes out through it, and dashboard calls stop. To resume, ask {nomes}: no QR code needed.",
-      "MESMO_NUMERO": "Two connections on the same number raise the risk of a ban. If that channel is no longer used, ask {nomes} to delete it.",
+      "MESMO_NUMERO": "Two channels on the same number raise the risk of WhatsApp blocking it. If the other one is no longer used, ask for it to be deleted.",
+      "MESMO_NUMERO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Ask for the one no longer used to be deleted.",
+      "PEDIR_PARA_APAGAR": "Ask {nome} to delete it",
+      "APAGAR_ASSUNTO": "Delete the channel that uses the same number",
+      "APAGAR_CORPO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two channels on the same number raise the risk of WhatsApp blocking it. If we no longer use it, can you delete it?",
       "VOLTAR_A_TOCAR": "For calls to ring here again, ask {nomes}.",
       "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}."
     }

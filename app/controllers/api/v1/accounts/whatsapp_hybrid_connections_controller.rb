@@ -148,9 +148,14 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     }
   end
 
-  # Outras caixas WhatsApp API comuns da conta no mesmo número (#1487): só aviso, nada é bloqueado.
+  # Outras caixas WhatsApp API comuns da conta no mesmo número (#1487): só aviso, nada é bloqueado. Vão { id, nome } (#3762),
+  # para a aba levar direto ao outro canal, e só as caixas que a pessoa abre na lista de canais (InboxPolicy#settings?).
   def same_number_inboxes
-    WhatsappHybrid::SameNumberInboxes.new(account_id: @inbox.account_id, phone: @inbox.channel.phone_number).names
+    outras = WhatsappHybrid::SameNumberInboxes.new(account_id: @inbox.account_id, phone: @inbox.channel.phone_number).inboxes
+    return outras if outras.empty?
+
+    visiveis = Current.account.inboxes.where(id: outras.pluck(:id)).select { |caixa| policy(caixa).settings? }.map(&:id)
+    outras.select { |caixa| visiveis.include?(caixa[:id]) }
   end
 
   # O que o WhatsApp está limitando neste número: o ciclo de conversas novas e o limite temporário (chat#1480).

@@ -1,7 +1,7 @@
 // #3791 — "Depois de 24 horas" fora do fieldset travado da página: quem só vê o canal lê cada fase do celular sem nenhum
 // controle que mude (nem pelo teclado), lê a quem pedir pelo nome, e continua com Tentar agora, Pedir ajuda e Ver os
 // últimos 7 dias.
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
 import DepoisDe24Horas from '../DepoisDe24Horas.vue';
@@ -63,6 +63,7 @@ const montar = (
         canalPedidoAoAdmin: pedido,
       },
       stubs: {
+        RouterLink: RouterLinkStub,
         LigacoesDaCaixa: { template: '<div data-ligacoes-stub />' },
         PedirAjudaAEquipe: { template: '<a data-pedir-ajuda href="#" />' },
         Dialog: true,
@@ -251,15 +252,23 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     semNadaQueMude(pausado);
   });
 
-  it('o mesmo número em outro canal: sem o botão da lista, com a quem pedir', async () => {
+  // #3762: abrir o outro canal só lê, então fica; apagar ela pede, com o e-mail pronto quando há administrador.
+  it('o mesmo número em outro canal: pede para apagar, e o link que só abre o outro canal', async () => {
     const wrapper = montar({
       ...LIGADO,
-      same_number_inboxes: ['WhatsApp Loja Sul'],
+      same_number_inboxes: [{ id: 12, nome: 'WhatsApp Loja Sul' }],
     });
     await flushPromises();
     const aviso = wrapper.find('[data-aviso-mesmo-numero]');
-    expect(aviso.text()).toContain('peça a Bruno Lima para apagá-lo');
-    expect(aviso.find('a, button').exists()).toBe(false);
+    expect(aviso.text()).toContain('peça para apagar');
+    expect(aviso.find('button').exists()).toBe(false);
+    expect(aviso.find('[data-pedir-ajuda]').exists()).toBe(true);
+    const abrir = aviso.findComponent(RouterLinkStub);
+    expect(abrir.text()).toBe('Abrir WhatsApp Loja Sul');
+    expect(abrir.props('to')).toEqual({
+      name: 'settings_inbox_show',
+      params: { accountId: '1', inboxId: 12 },
+    });
   });
 
   it('fora do ar: "Tentar agora" continua, porque só relê', async () => {

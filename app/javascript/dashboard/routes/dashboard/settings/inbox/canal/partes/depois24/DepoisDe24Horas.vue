@@ -552,6 +552,7 @@ const soPausar = () => mudarChave(false);
           :estado="state"
           :agora="now"
           :conta-id="route.params.accountId"
+          :caixa="inbox"
         />
         <CelularLigado
           :ligado="ligado"
