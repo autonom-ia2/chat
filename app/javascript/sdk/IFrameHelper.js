@@ -33,7 +33,11 @@ import {
   getAlertAudio,
   initOnEvents,
 } from 'shared/helpers/AudioNotificationHelper';
-import { getBubbleSettings, isFlatWidgetStyle } from './settingsHelper';
+import {
+  getBubbleSettings,
+  hasBubbleInCode,
+  isFlatWidgetStyle,
+} from './settingsHelper';
 import { popoutChatWindow } from '../widget/helpers/popoutHelper';
 
 const updateAuthCookie = (cookieContent, baseDomain = '') =>
@@ -50,8 +54,10 @@ const updateCampaignReadStatus = baseDomain => {
 };
 
 export const IFrameHelper = {
+  // #3687 e #3753 (A): `cw_bubble` diz ao servidor se o código do site traz o botão escrito ("code") ou não ("channel").
   getUrl({ baseUrl, websiteToken }) {
-    return `${baseUrl}/widget?website_token=${websiteToken}`;
+    const botao = hasBubbleInCode(window.chatwootSettings) ? 'code' : 'channel';
+    return `${baseUrl}/widget?website_token=${websiteToken}&cw_bubble=${botao}`;
   },
   createFrame: ({ baseUrl, websiteToken }) => {
     if (IFrameHelper.getAppFrame()) {

@@ -10,6 +10,7 @@ class WidgetsController < ActionController::Base
   before_action :set_contact
   before_action :build_contact
   after_action :allow_iframe_requests
+  after_action :registrar_visto_no_site
 
   private
 
@@ -73,7 +74,13 @@ class WidgetsController < ActionController::Base
   end
 
   def permitted_params
-    params.permit(:website_token, :cw_conversation)
+    params.permit(:website_token, :cw_conversation, :cw_bubble)
+  end
+
+  # #3687 e #3753 (A): o chat carregou numa página do site; o `Referer` do iframe é a página (no padrão dos navegadores, só
+  # a origem dela). Grava no máximo uma vez a cada dez minutos por canal.
+  def registrar_visto_no_site
+    Widget::VistoNoSiteService.new(web_widget: @web_widget, referer: request.referer, botao: permitted_params[:cw_bubble]).perform
   end
 
   def allow_iframe_requests

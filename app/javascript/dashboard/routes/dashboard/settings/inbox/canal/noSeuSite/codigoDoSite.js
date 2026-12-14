@@ -49,3 +49,32 @@ export const linkDoEmail = ({ para, assunto, corpo }) =>
 // O WhatsApp de quem manda abre com a mensagem escrita, sem número: a pessoa escolhe o contato lá e só toca em Enviar.
 export const linkDoWhatsapp = texto =>
   `https://wa.me/?text=${encodeURIComponent(texto)}`;
+
+// #3687 — o chat do site avisa o servidor quando carrega numa página (no máximo uma vez a cada dez minutos). Passados
+// estes dias sem visita, a tela não afirma mais que o chat está lá: pede para abrir o site e conferir.
+export const DIAS_SEM_VISITA = 7;
+const UM_DIA = 24 * 60 * 60 * 1000;
+
+// { estado: 'nunca' } | { estado: 'visto' | 'faz_tempo', site: 'loja.com.br', quando: Date }. Nunca visto quer dizer
+// "ainda não sabemos": o sinal começou a contar agora, e um site com o código pode só não ter tido visita.
+export const vistoNoSite = (inbox, agora = Date.now()) => {
+  if (!inbox.site_last_seen_at) return { estado: 'nunca' };
+  const quando = new Date(inbox.site_last_seen_at * 1000);
+  let site = inbox.site_last_seen_origin || '';
+  try {
+    site = new URL(site).host;
+  } catch {
+    // Fica como veio do servidor.
+  }
+  const estado =
+    agora - quando > DIAS_SEM_VISITA * UM_DIA ? 'faz_tempo' : 'visto';
+  return { estado, site, quando };
+};
+
+// 'HOJE' | 'ONTEM' | 'DIA': o dia da visita, no relógio de quem olha.
+export const diaDaVisita = (quando, agora = new Date()) => {
+  if (quando.toDateString() === agora.toDateString()) return 'HOJE';
+  const ontem = new Date(agora);
+  ontem.setDate(agora.getDate() - 1);
+  return quando.toDateString() === ontem.toDateString() ? 'ONTEM' : 'DIA';
+};

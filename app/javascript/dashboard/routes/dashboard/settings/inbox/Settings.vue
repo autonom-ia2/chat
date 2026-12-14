@@ -67,6 +67,7 @@ import { phaseFor, stoppedKeyFor } from './settingsPage/whatsappHybridState';
 import QuemAtende from './canal/partes/QuemAtende.vue';
 import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import NoSeuSite from './canal/NoSeuSite.vue';
+import { vistoNoSite } from './canal/noSeuSite/codigoDoSite';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
 import AvisoSoVer from './canal/AvisoSoVer.vue';
@@ -527,7 +528,12 @@ export default {
           texto: texto('EM_ANALISE.TEXTO'),
         };
       }
-      if (this.isAWebWidgetInbox) {
+      // #3687: o chat foi visto no site nos últimos dias, não há o que perguntar. Sem visita (ou faz tempo), o topo
+      // continua perguntando se o código já está no site.
+      if (
+        this.isAWebWidgetInbox &&
+        vistoNoSite(this.inbox).estado !== 'visto'
+      ) {
         return {
           estado: ESTADOS.PRONTO_PARA_O_SITE,
           tom: 'azul',

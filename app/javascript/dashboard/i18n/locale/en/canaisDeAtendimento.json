@@ -1226,9 +1226,16 @@
           "COPIADO_APOIO": "Code copied. Now paste it on the site or send it to whoever runs the site.",
           "NAO_COPIOU": "The browser didn't allow copying. The full code is below: tap it to select and copy.",
           "ABRIR_SITE": "Open my site",
-          "CONFERIR": "To check, open your site: the chat button shows up in the corner.",
           "AJUSTES": "Code settings",
           "ENDERECO_NAO_SALVOU": "Couldn't save the new address. It's still {antes}. It may be the internet."
+        },
+        "VISTO": {
+          "VISTO": "The chat is on your site: seen on {site} {quando}.",
+          "FAZ_TEMPO": "The chat was last seen on {site} {quando}. If the site changed, the code may have come off: open the site and check.",
+          "NUNCA": "We haven't seen the chat on your site yet. As soon as the code is there and someone opens the site, it shows up here.",
+          "HOJE": "today at {hora}",
+          "ONTEM": "yesterday at {hora}",
+          "DIA": "on {data} at {hora}"
         },
         "BOTAO": {
           "TITULO": "Chat button on the site",
@@ -1253,7 +1260,13 @@
           "NO_CANTO_ESQUERDO": "in the left corner",
           "NO_CANTO_DIREITO": "in the right corner",
           "RESUMO_REDONDO": "Round, {canto}",
-          "TEXTO_PADRAO": "Chat with us"
+          "TEXTO_PADRAO": "Chat with us",
+          "NO_CODIGO": "The code on {site} is the old one, with the button written in it.",
+          "NO_CODIGO_SEM_SITE": "The code on your site is the old one, with the button written in it.",
+          "NO_CODIGO_APOIO": "So what you choose here does not change the button on the site. Send the new code once to whoever takes care of the site. After that, your choices show up there on their own.",
+          "NO_CODIGO_SO_VER": "So what is chosen here does not change the button on the site. Sending the new code once to whoever takes care of the site fixes it.",
+          "MANDAR_CODIGO_NOVO": "Send the new code",
+          "SALVO_SO_AQUI": "Saved. On the site, the button changes once the new code is pasted."
         },
         "MANDAR": {
           "EMAIL_DE_QUEM": "Email of whoever runs the site",

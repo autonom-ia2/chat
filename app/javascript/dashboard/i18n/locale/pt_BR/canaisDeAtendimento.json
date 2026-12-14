@@ -1226,9 +1226,16 @@
           "COPIADO_APOIO": "Código copiado. Agora é colar no site ou mandar para quem cuida dele.",
           "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
           "ABRIR_SITE": "Abrir meu site",
-          "CONFERIR": "Para conferir, abra o seu site: o botão do chat aparece no canto.",
           "AJUSTES": "Ajustes do código",
           "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet."
+        },
+        "VISTO": {
+          "VISTO": "O chat está no seu site: visto em {site} {quando}.",
+          "FAZ_TEMPO": "O chat foi visto em {site} pela última vez {quando}. Se o site mudou, o código pode ter saído: abra o site e confira.",
+          "NUNCA": "Ainda não vimos o chat no seu site. Assim que o código estiver lá e alguém abrir o site, aparece aqui.",
+          "HOJE": "hoje às {hora}",
+          "ONTEM": "ontem às {hora}",
+          "DIA": "em {data} às {hora}"
         },
         "BOTAO": {
           "TITULO": "Botão do chat no site",
@@ -1253,7 +1260,13 @@
           "NO_CANTO_ESQUERDO": "no canto esquerdo",
           "NO_CANTO_DIREITO": "no canto direito",
           "RESUMO_REDONDO": "Redondo, {canto}",
-          "TEXTO_PADRAO": "Fale conosco no chat"
+          "TEXTO_PADRAO": "Fale conosco no chat",
+          "NO_CODIGO": "O código que está em {site} é o antigo, com o botão escrito nele.",
+          "NO_CODIGO_SEM_SITE": "O código que está no seu site é o antigo, com o botão escrito nele.",
+          "NO_CODIGO_APOIO": "Por isso, o que você escolher aqui não muda o botão no site. Mande o código novo uma vez para quem cuida do site. Depois disso, suas escolhas aparecem lá sozinhas.",
+          "NO_CODIGO_SO_VER": "Por isso, o que for escolhido aqui não muda o botão no site. Mandar o código novo uma vez para quem cuida do site resolve.",
+          "MANDAR_CODIGO_NOVO": "Mandar o código novo",
+          "SALVO_SO_AQUI": "Salvo. No site, o botão muda depois que o código novo for colado."
         },
         "MANDAR": {
           "EMAIL_DE_QUEM": "E-mail de quem cuida do site",

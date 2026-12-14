@@ -582,5 +582,107 @@ describe('NoSeuSite', () => {
       expect(wrapper.find('[data-abriu]').exists()).toBe(true);
       abrir.mockRestore();
     });
+
+    // #3753 (A): o chat do site contou que o código de lá traz o botão escrito.
+    it('warns right away a site whose code has the button written in it, and says the save stays here', async () => {
+      const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const { wrapper } = montar({
+        inbox: {
+          ...CANAL,
+          site_bubble_in_code: true,
+          site_last_seen_at: Math.floor(Date.now() / 1000),
+          site_last_seen_origin: 'https://lojaexemplo.com.br',
+        },
+      });
+      // O bloco já abre com o aviso, antes de escolher.
+      const aviso = wrapper.find('[data-botao-no-codigo]');
+      expect(aviso.text()).toContain(
+        'O código que está em lojaexemplo.com.br é o antigo'
+      );
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+      const botao = wrapper.find('[data-botao-do-chat]');
+      expect(botao.text()).toContain('depois que o código novo for colado');
+      expect(botao.text()).not.toContain('Quem abrir seu site agora');
+      expect(wrapper.find('[data-nao-mudou]').exists()).toBe(false);
+      await aviso.find('[data-mandar-codigo-novo]').trigger('click');
+      await flushPromises();
+      expect(abrir).toHaveBeenCalledWith(
+        expect.stringContaining('https://wa.me/?text='),
+        '_blank',
+        'noopener,noreferrer'
+      );
+      abrir.mockRestore();
+    });
+
+    it('with a site that follows the channel, neither warns nor plants the doubt', async () => {
+      const { wrapper } = montar({
+        inbox: { ...CANAL, site_bubble_in_code: false },
+      });
+      await abrirBotao(wrapper);
+      await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
+      await flushPromises();
+      expect(wrapper.find('[data-botao-no-codigo]').exists()).toBe(false);
+      expect(wrapper.find('[data-nao-mudou]').exists()).toBe(false);
+      expect(wrapper.find('[data-botao-do-chat]').text()).toContain(
+        'Quem abrir seu site agora já vê o botão assim'
+      );
+    });
+
+    it('tells who only sees that the site code holds the button, still with the way to send it', () => {
+      const { wrapper } = montar({
+        permissoes: [],
+        inbox: { ...CANAL, site_bubble_in_code: true },
+      });
+      const aviso = wrapper.find('[data-botao-no-codigo]');
+      expect(aviso.text()).toContain(
+        'O código que está no seu site é o antigo'
+      );
+      expect(aviso.text()).toContain('Mandar o código novo uma vez');
+      expect(aviso.find('[data-mandar-codigo-novo]').exists()).toBe(true);
+    });
+  });
+
+  // #3687: o chat do site avisa quando carrega numa página.
+  describe('seen on the site (#3687)', () => {
+    const visto = () => wrapper => wrapper.find('[data-visto-no-site]');
+    const agora = Math.floor(Date.now() / 1000);
+
+    it('says where and when the chat was seen', () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CANAL,
+          site_last_seen_at: agora,
+          site_last_seen_origin: 'https://lojaexemplo.com.br',
+        },
+      });
+      const linha = visto()(wrapper);
+      expect(linha.attributes('data-visto-no-site')).toBe('visto');
+      expect(linha.text()).toContain(
+        'O chat está no seu site: visto em lojaexemplo.com.br hoje às'
+      );
+    });
+
+    it('asks to check the site when the last visit is old', () => {
+      const { wrapper } = montar({
+        inbox: {
+          ...CANAL,
+          site_last_seen_at: agora - 10 * 24 * 60 * 60,
+          site_last_seen_origin: 'https://lojaexemplo.com.br',
+        },
+      });
+      const linha = visto()(wrapper);
+      expect(linha.attributes('data-visto-no-site')).toBe('faz_tempo');
+      expect(linha.text()).toContain('abra o site e confira');
+      expect(linha.find('[data-abrir-site]').exists()).toBe(true);
+    });
+
+    it('never seen yet only says so, with the way to open the site', () => {
+      const { wrapper } = montar();
+      const linha = visto()(wrapper);
+      expect(linha.attributes('data-visto-no-site')).toBe('nunca');
+      expect(linha.text()).toContain('Ainda não vimos o chat no seu site');
+      expect(linha.find('[data-abrir-site]').exists()).toBe(true);
+    });
   });
 });
