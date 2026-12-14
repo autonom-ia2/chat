@@ -331,3 +331,35 @@ check_green_instagram_or_suspend() {
   INSTAGRAM_GREEN_SUSPENDED=true
   echo "::warning::INSTAGRAM_ASSISTED_SUSPENDED step=$step"
 }
+
+# #3759: a ponte de voz da green liga antes de a da blue parar. Antes, a blue parava primeiro e a green só subia depois
+# (~48 s de boot do Rails): nesse meio nenhuma ponte lia a fila, e a ligação que chegava tocava só para a equipe (a agente
+# tem 15 s para atender na API oficial). As duas lendo a fila ao mesmo tempo não é problema: o BRPOP entrega cada pedido a
+# uma só, e a blue devolve à fila o que tirou e não vai atender. O sinal é o log "ponte de voz no ar" do Servidor, no
+# docker logs ou no journal da unit. Sem sinal até VOZ_GREEN_WAIT_SECONDS (do runner; os testes usam 0), ou com erro da
+# AWS, avisa e segue: a blue para mesmo assim, como antes. Este passo nunca para o deploy.
+ligar_a_ponte_de_voz_da_green() {
+  local command_id invocation status='' output=''
+  if ! command_id=$(aws ssm send-command --instance-ids "$1" --document-name AWS-RunShellScript \
+    --parameters 'commands=["set -eu","if ! sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then echo PONTE_DESLIGADA; exit 0; fi","inicio=$(date +%s)","sudo systemctl enable chatwoot-voz.service","sudo systemctl start --no-block chatwoot-voz.service","for i in $(seq 1 36); do if { sudo docker logs chatwoot-voz 2>&1; sudo journalctl -u chatwoot-voz.service --since @$inicio --no-pager 2>&1; } | grep -qF \"ponte de voz no ar\"; then echo PONTE_NO_AR; exit 0; fi; sleep 5; done","echo PONTE_SEM_SINAL"]' \
+    --query 'Command.CommandId' --output text); then
+    echo "::warning::Não deu para ligar a ponte de voz da green antes de parar a da blue: ela liga junto com o worker, como antes."
+    return 0
+  fi
+  local deadline=$((SECONDS + ${VOZ_GREEN_WAIT_SECONDS:-240}))
+  while :; do
+    if invocation=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$1" \
+      --query '{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}' --output json); then
+      status=$(printf '%s' "$invocation" | jq -r '.Status // ""') || status=''
+      output=$(printf '%s' "$invocation" | jq -r '.Output // ""') || output=''
+    fi
+    case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 10
+  done
+  case "$output" in
+    *PONTE_NO_AR*) echo "Ponte de voz da green no ar: a da blue para agora." ;;
+    *PONTE_DESLIGADA*) echo 'Ponte de voz desligada (PONTE_DE_VOZ não é "on"): nada a ligar na green.' ;;
+    *) echo "::warning::A ponte de voz da green não deu sinal (status=${status:-desconhecido}): a da blue para mesmo assim, e a fila fica sem ponte até a green subir." ;;
+  esac
+}
