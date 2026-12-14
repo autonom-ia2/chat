@@ -81,6 +81,21 @@ describe Widget::VistoNoSiteService do
     expect { registrar(pagina: 'http://loja.example.com/', esquema_do_chat: 'http') }.to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
+  it 'o Redis falhou na vez do canal: a próxima visita da mesma origem passa' do
+    chave_do_canal = "WIDGET::VISTO_NO_SITE::#{web_widget.id}"
+    falhou = false
+    allow(Redis::Alfred).to receive(:set).and_wrap_original do |original, chave, *args, **opcoes|
+      if chave == chave_do_canal && !falhou
+        falhou = true
+        raise Redis::CannotConnectError
+      end
+      original.call(chave, *args, **opcoes)
+    end
+
+    expect { registrar }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    expect { registrar }.to have_enqueued_job(Widget::VistoNoSiteJob)
+  end
+
   it 'não derruba o chat se o Redis falhar' do
     allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
 

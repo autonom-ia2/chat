@@ -1169,14 +1169,24 @@ export default {
         )
       );
     },
+    // #3687 e #3753 (A): o canal cujo sinal do site a tela mostra. Só existe com a flag da tela nova, num chat do site;
+    // a flag, o tipo e o canal podem chegar em qualquer ordem depois de abrir a tela.
+    canalDoSinalDoSite() {
+      if (!this.canalConectadoNovo || !this.isAWebWidgetInbox) return null;
+      return this.inbox?.id || null;
+    },
     widgetBuilderStorageKey() {
       return `${LOCAL_STORAGE_KEYS.WIDGET_BUILDER}${this.inbox.id}`;
     },
   },
   watch: {
-    // #3687: outro canal aberto na mesma tela, ou a lista chegou depois: o sinal do site vem fresco.
-    'inbox.id'() {
-      this.buscarSinalDoSite();
+    // #3687: abriu o canal, outro canal na mesma tela, ou a flag e a lista chegaram depois (em qualquer ordem): o sinal
+    // do site vem fresco. A lista pode vir guardada no navegador, sem avisar as outras telas a cada visita ao site.
+    canalDoSinalDoSite: {
+      handler(canal) {
+        if (canal) this.buscarSinalDoSite();
+      },
+      immediate: true,
     },
     // #3763: a flag da tela nova ou a permissão chegou depois da abertura: agora a consulta vale.
     leCelular24h(le) {
@@ -1228,9 +1238,6 @@ export default {
   },
   mounted() {
     document.addEventListener('visibilitychange', this.conferirChatNoSite);
-    // A lista de canais pode vir guardada no navegador (sem avisar as outras telas a cada visita ao site): o sinal do site
-    // vem sempre fresco ao abrir o canal.
-    this.buscarSinalDoSite();
     // Vindo do "Ver o que fazer" de outra parte: desce já e de novo quando a saúde carregar (o que vem antes cresce).
     if (this.$route.hash === '#saude-da-conta') {
       this.descerAoCarregarASaude = true;
@@ -1246,8 +1253,13 @@ export default {
     this.checkHybridAvailability();
     this.descerSePedido();
   },
+  // Cada parte do canal fica guardada (keep-alive): só a parte que está na tela confere o sinal ao voltar à aba.
   activated() {
+    document.addEventListener('visibilitychange', this.conferirChatNoSite);
     this.descerSePedido();
+  },
+  deactivated() {
+    document.removeEventListener('visibilitychange', this.conferirChatNoSite);
   },
   beforeUnmount() {
     document.removeEventListener('visibilitychange', this.conferirChatNoSite);
@@ -1260,10 +1272,9 @@ export default {
       if (document.visibilityState === 'visible') this.buscarSinalDoSite();
     },
     buscarSinalDoSite() {
-      if (!this.canalConectadoNovo || !this.isAWebWidgetInbox) return;
-      if (!this.inbox?.id) return;
+      if (!this.canalDoSinalDoSite) return;
       this.$store
-        .dispatch('inboxes/atualizarSinalDoSite', this.inbox.id)
+        .dispatch('inboxes/atualizarSinalDoSite', this.canalDoSinalDoSite)
         .catch(() => {});
     },
     // chat#1067: a aba "WhatsApp API" só aparece quando o servidor libera o híbrido para a caixa.

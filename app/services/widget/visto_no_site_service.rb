@@ -36,11 +36,7 @@ class Widget::VistoNoSiteService
 
     da_origem = "#{@web_widget.id}::#{@botao_no_codigo.inspect}::#{Digest::SHA256.hexdigest(origem)[0, 16]}"
     return unless trava(da_origem, INTERVALO)
-
-    unless trava(@web_widget.id.to_s, TETO_DO_CANAL)
-      Redis::Alfred.delete(chave(da_origem))
-      return
-    end
+    return unless vez_do_canal?(da_origem)
 
     Widget::VistoNoSiteJob.perform_later(@web_widget.id, origem, @botao_no_codigo, Time.current.to_i)
   rescue StandardError => e
@@ -48,6 +44,17 @@ class Widget::VistoNoSiteService
   end
 
   private
+
+  # Sem a vez do canal (outro sinal no último minuto, ou o Redis falhou no meio), a trava da origem é solta: a próxima
+  # visita dela tenta de novo, em vez de ficar calada pelos dez minutos.
+  def vez_do_canal?(da_origem)
+    conseguiu = trava(@web_widget.id.to_s, TETO_DO_CANAL)
+    Redis::Alfred.delete(chave(da_origem)) unless conseguiu
+    conseguiu
+  rescue StandardError
+    Redis::Alfred.delete(chave(da_origem))
+    raise
+  end
 
   def trava(nome, tempo)
     Redis::Alfred.set(chave(nome), 1, nx: true, ex: tempo)
