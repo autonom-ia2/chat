@@ -265,3 +265,9 @@ if resource.sms? && Current.account_user&.administrator?
   json.callback_auth_password resource.channel.secret
   json.callback_auth_enforced resource.channel.callback_auth_enforced
 end
+
+## #3717: quem conectou o canal e quando, só na caixa aberta (show), que já passa por InboxPolicy#settings? (quem pode
+## ver o canal). Na lista seria uma consulta por caixa. Sai do histórico de auditoria do Enterprise.
+if ChatwootApp.enterprise? && defined?(with_quem_conectou) && with_quem_conectou.present?
+  json.quem_conectou resource.quem_conectou
+end

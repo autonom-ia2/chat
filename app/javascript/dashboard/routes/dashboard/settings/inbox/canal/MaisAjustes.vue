@@ -5,13 +5,22 @@
 // Regra de salvar: escolha salva na hora, com "Salvo · Desfazer"; texto salva no botão do próprio cartão. Cada cartão
 // manda só os campos dele (#3669, A25): nada de mandar a tela inteira e desfazer o que outra parte acabou de salvar.
 // A saudação mora em "Horário e mensagens"; a aparência do chat do site, em "No seu site".
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { shouldBeUrl } from 'shared/helpers/Validators';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import InboxesAPI from 'dashboard/api/inboxes';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 import LogoDoCanal from '../canais/LogoDoCanal.vue';
@@ -19,6 +28,7 @@ import ApagarCanalDialog from '../canais/ApagarCanalDialog.vue';
 import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 import SalvoComDesfazer from './SalvoComDesfazer.vue';
 import { ajustesDoCanal } from './ajustesDoCanal';
+import { contaLigada, fraseDaConexao } from './quemConectou';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -35,7 +45,7 @@ const props = defineProps({
 });
 
 const P = 'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES';
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const store = useStore();
 const router = useRouter();
 const portais = useMapGetter('portals/allPortals');
@@ -559,8 +569,44 @@ watch(
     if (abrir) tecnicoAberto.value = true;
   }
 );
+// #3717: o perfil do Instagram e o robô do Telegram, com quem conectou e quando. Quem conectou só vem na caixa aberta
+// (GET da caixa, para quem pode ver o canal); enquanto não chega, ou se não vier, a linha mostra só a conta.
+const conta = computed(() => contaLigada(props.inbox));
+const quemConectou = ref(null);
+// A tela troca de caixa sem remontar: a resposta de uma caixa que já saiu da tela não vale.
+const lerQuemConectou = () => {
+  if (!conta.value) return;
+  const pedida = props.inbox.id;
+  InboxesAPI.show(pedida)
+    .then(({ data }) => {
+      if (pedida === props.inbox.id) {
+        quemConectou.value = data?.quem_conectou || null;
+      }
+    })
+    .catch(() => {});
+};
+onMounted(lerQuemConectou);
+watch(
+  () => props.inbox.id,
+  () => {
+    quemConectou.value = null;
+    lerQuemConectou();
+  }
+);
+// A conta fica parada na primeira linha; quem conectou entra embaixo quando chega, sem reescrever o que já estava lá.
+const quemELigou = computed(() => {
+  if (!conta.value) return '';
+  const frase = fraseDaConexao({
+    quem: quemConectou.value,
+    idioma: locale?.value,
+    fuso: props.inbox.timezone,
+  });
+  return frase
+    ? t(`${P}.TECNICO.${conta.value.tipo}.${frase.chave}`, frase.valores)
+    : '';
+});
 const mostraTecnico = computed(
-  () => props.temTecnico || ajustes.value.apiDeSempre
+  () => props.temTecnico || ajustes.value.apiDeSempre || Boolean(conta.value)
 );
 // O WhatsApp oficial só manda os códigos (provider_config) para o administrador: os outros leem a quem pedir.
 const codigosSoDoAdministrador = computed(
@@ -1306,7 +1352,7 @@ const BOTAO_CONTORNO =
             <span class="text-base font-semibold text-n-slate-12">
               {{ $t(`${P}.TECNICO.TITULO`) }}
             </span>
-            <span class="text-sm font-normal text-n-slate-11">
+            <span class="text-sm font-normal text-n-slate-11 text-pretty">
               {{ $t(`${P}.TECNICO.FRASE`) }}
             </span>
           </span>
@@ -1404,6 +1450,42 @@ const BOTAO_CONTORNO =
               />
             </div>
           </template>
+          <dl v-if="conta" class="flex flex-col gap-2 m-0" data-conta-ligada>
+            <dt class="text-sm font-medium text-n-slate-12">
+              {{ $t(`${P}.TECNICO.${conta.tipo}.ROTULO`) }}
+            </dt>
+            <dd
+              class="flex min-w-0 gap-3 m-0"
+              :class="
+                quemELigou || conta.tipo === 'TELEGRAM'
+                  ? 'items-start'
+                  : 'items-center'
+              "
+            >
+              <LogoDoCanal :caixa="inbox" pequeno />
+              <span class="flex flex-col min-w-0 gap-0.5">
+                <span
+                  class="text-base font-medium break-words text-n-slate-12"
+                  data-conta
+                >
+                  {{ conta.conta }}
+                </span>
+                <span
+                  v-if="quemELigou"
+                  class="text-sm break-words text-n-slate-11 text-pretty"
+                  data-quem-ligou
+                >
+                  {{ quemELigou }}
+                </span>
+                <span
+                  v-if="conta.tipo === 'TELEGRAM'"
+                  class="mt-1 text-sm text-n-slate-11 text-pretty"
+                >
+                  {{ $t(`${P}.TECNICO.TELEGRAM.CODIGO_GUARDADO`) }}
+                </span>
+              </span>
+            </dd>
+          </dl>
           <p
             v-if="codigosSoDoAdministrador"
             class="flex items-start gap-2 m-0 text-sm text-n-slate-11"

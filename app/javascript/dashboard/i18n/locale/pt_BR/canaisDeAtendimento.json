@@ -1626,11 +1626,22 @@
         },
         "TECNICO": {
           "TITULO": "Para quem cuida da tecnologia",
-          "FRASE": "Códigos, endereços e contas ligadas. Não precisa mexer no dia a dia.",
+          "FRASE": "Códigos, endereços e contas conectadas. Não precisa mexer no dia a dia.",
           "SALVAR_ENDERECO": "Salvar endereço",
           "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta.",
           "ENDERECO_DA_API": "Endereço que recebe as mensagens",
-          "CODIGO_SECRETO": "Código secreto"
+          "CODIGO_SECRETO": "Código secreto",
+          "INSTAGRAM": {
+            "ROTULO": "Conta conectada",
+            "POR": "Conectada por {pessoa} em {data}",
+            "POR_QUEM_SAIU": "Conectada em {data} por alguém que saiu da equipe"
+          },
+          "TELEGRAM": {
+            "ROTULO": "Robô do Telegram",
+            "POR": "Conectado por {pessoa} em {data}",
+            "POR_QUEM_SAIU": "Conectado em {data} por alguém que saiu da equipe",
+            "CODIGO_GUARDADO": "O código do robô fica guardado e não aparece aqui."
+          }
         },
         "APAGAR": {
           "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
