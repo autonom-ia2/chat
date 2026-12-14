@@ -30,8 +30,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
         opcionais = tool.params.select { |p| p['required'] == false }.pluck('name')
 
         opcionais.each do |nome|
-          expect(props[nome]['type']).to include('null'),
-                                         "#{tool.slug}.#{nome} é opcional mas o tipo não aceita null"
+          # O `object` sai com a chave de SÍMBOLO (`objeto`), o tipo simples com a de texto (#3273, T12 correção 2).
+          tipo = props[nome]['type'] || props[nome][:type]
+          expect(tipo).to include('null'), "#{tool.slug}.#{nome} é opcional mas o tipo não aceita null"
         end
       end
 
@@ -52,17 +53,6 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
       it 'nao repete chave em required' do
         expect(schema[:parameters][:required].uniq.size).to eq(props.keys.size)
       end
-    end
-  end
-
-  # A ferramenta que quebrou em produção, nomeada.
-  describe 'consultar_condicoes_gerais' do
-    it 'declara ramo como opcional sem tirá-lo de required' do
-      schema = Autonomia::Agents::Tools::Native::InsuranceGeneralConditions.openai_schema
-
-      expect(schema[:parameters][:required]).to include('ramo')
-      # A ordem dentro do array não importa para a OpenAI; o que importa é `null` estar lá.
-      expect(schema[:parameters][:properties]['ramo']['type']).to match_array(%w[string null])
     end
   end
 

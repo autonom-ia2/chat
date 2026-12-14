@@ -1,4 +1,8 @@
 import { ref } from 'vue';
+import {
+  TIPOS_DE_MATERIAL,
+  extensaoDe,
+} from 'dashboard/helper/tiposDeMaterial';
 
 // Drag-and-drop helper for the Materiais step (and the Knowledge tab). Tracks a
 // reactive `isDragging` flag and returns a `bind` object of native handlers to
@@ -6,11 +10,7 @@ import { ref } from 'vue';
 // `accept` (default: the formats the backend ingests) and emitted via the
 // `onFiles` callback. Invalid files are dropped silently here — the caller owns
 // any user-facing messaging.
-const DEFAULT_ACCEPTED = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
-
-const extensionOf = name => (name || '').split('.').pop()?.toLowerCase() || '';
-
-export function useFileDrop(onFiles, accept = DEFAULT_ACCEPTED) {
+export function useFileDrop(onFiles, accept = TIPOS_DE_MATERIAL) {
   const isDragging = ref(false);
   // Depth counter so nested children entering/leaving don't flip the flag off
   // while the pointer is still over the dropzone.
@@ -18,7 +18,7 @@ export function useFileDrop(onFiles, accept = DEFAULT_ACCEPTED) {
 
   const filterValid = fileList => {
     const files = Array.from(fileList || []);
-    return files.filter(file => accept.includes(extensionOf(file.name)));
+    return files.filter(file => accept.includes(extensaoDe(file.name)));
   };
 
   const onDragEnter = event => {

@@ -171,8 +171,15 @@
   "RESULT_JOURNEY": {
     "OVERVIEW": {
       "TOTALS": {
-        "DEALS_NOTE": "cards with a campaign mark · {won} closed"
+        "DEALS_NOTE": "cards with a campaign mark · {won} closed",
+        "REVENUE": "Premium closed",
+        "REVENUE_NOTE": "total premium of the {won} policies closed. On a renewal, the new policy’s counts."
       }
+    },
+    "CRM": {
+      "DEALS": "{cards} cards · {won} policies closed",
+      "WON_VALUE": "{value} in premium",
+      "NO_SALE": "No policy closed yet"
     }
   },
   "AUTOMATION": {
@@ -267,7 +274,7 @@
       },
       "FERRAMENTAS": {
         "FIPE": {
-          "USE_QUANDO": "Use when the customer asks for a car, motorcycle or truck insurance quote, or wants to know the vehicle's value.",
+          "USE_QUANDO": "Use when the customer asks for a car, motorcycle or truck insurance quote, or wants to know the vehicle's value. If plate lookup is available, also use it when they give the plate.",
           "CLIENTE": "I want to quote insurance for my 2020 Onix.",
           "AGENTE": "The 2020 Onix LT 1.0 is worth R$ 60,822 in this month's table. I'll use this value in the quote."
         },
@@ -326,5 +333,23 @@
   },
   "AUTOMACAO_MODELOS": {
     "DESTAQUE_RAMO": "Most used by insurance professionals"
+  },
+  "CAMPAIGN_JOURNEY": {
+    "RITMO": {
+      "FORA_DA_CONTA": "The limit doesn't apply to the insurance renewal notice, to replies to someone who just wrote to you, nor to your team's conversation with the customer."
+    }
+  },
+  "RELACIONAMENTOS_COMPRAS": {
+    "FICHA": {
+      "DE_ONDE": "A purchase shows up here when one of this person's cards closes a policy."
+    },
+    "HEROI": {
+      "NENHUMA_APOIO": "A purchase counts when a card closes a policy."
+    }
+  },
+  "FIDELIDADE": {
+    "PAINEL": {
+      "PASSO_1": "The customer buys and you tap Policy closed on their card, in the CRM."
+    }
   }
 }

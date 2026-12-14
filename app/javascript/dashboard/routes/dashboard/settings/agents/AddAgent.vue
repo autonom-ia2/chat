@@ -7,6 +7,7 @@ import { useVuelidate } from '@vuelidate/core';
 import { required, email } from '@vuelidate/validators';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useAgentRoleChoices } from './useAgentRoleChoices';
 import { usePeopleAccess } from 'dashboard/composables/usePeopleAccess';
@@ -121,10 +122,9 @@ const normalizedWhatsappPhone = computed(() =>
   whatsappApiPhone.value.toString().replace(/\D/g, '')
 );
 
+// #3407: celular ou fixo, do Brasil ou de outro país. O campo padrão só devolve o número quando ele é válido no país escolhido.
 const isWhatsappApiPhoneValid = computed(
-  () =>
-    !createWhatsappApiInbox.value ||
-    /^55\d{11}$/.test(normalizedWhatsappPhone.value)
+  () => !createWhatsappApiInbox.value || Boolean(whatsappApiPhone.value)
 );
 
 const canSubmit = computed(
@@ -348,26 +348,20 @@ const addAgent = async () => {
           {{ $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.CREATE') }}
         </label>
 
-        <label
+        <CampoDeTelefone
           v-if="createWhatsappApiInbox"
-          :class="{ error: inboxAssignmentTouched && !isWhatsappApiPhoneValid }"
-        >
-          {{ $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_LABEL') }}
-          <input
-            v-model="whatsappApiPhone"
-            type="text"
-            inputmode="numeric"
-            :placeholder="
-              $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_PLACEHOLDER')
-            "
-          />
-          <span
-            v-if="inboxAssignmentTouched && !isWhatsappApiPhoneValid"
-            class="message"
-          >
-            {{ $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_ERROR') }}
-          </span>
-        </label>
+          v-model="whatsappApiPhone"
+          :label="$t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_LABEL')"
+          :rotulo-do-pais="
+            $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_COUNTRY')
+          "
+          :erro="
+            inboxAssignmentTouched && !isWhatsappApiPhoneValid
+              ? $t('AGENT_MGMT.ADD.FORM.WHATSAPP_API_INBOX.PHONE_ERROR')
+              : ''
+          "
+          alto
+        />
       </div>
 
       <div

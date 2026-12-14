@@ -48,6 +48,11 @@ module Autonomia
         deleted_at.present?
       end
 
+      # #3530: a agente é o ator do aviso "parou de atender ligações" no sino (Notification#push_event_data).
+      def push_event_data
+        { id: id, name: name }
+      end
+
       include Avatarable
       # #1428 — versões do agente inteiro (gravar, voltar, versão da aplicação do Construtor).
       include Autonomia::Agents::AgentVersioning
@@ -55,12 +60,20 @@ module Autonomia
       include Autonomia::Agents::DesfazerAjuste
       # #1429 (F3) — "Atualizar com a nova base" e o Desfazer dela, pelo mesmo histórico de versões (Fase 2).
       include Autonomia::Agents::TrocaDaBase
-      # #1426 (tema 4b) — as chaves do material escritas pelo sistema (conferências e autoteste), protegidas do save.
+      # #1426 (tema 4b) — as chaves do material escritas pelo sistema (conferências), protegidas do save.
       include Autonomia::Agents::ConfigDoMaterial
       # #1479 / #2723 — "Endereço e telefone" do agente (`config['atendimento']`), validado em todo caminho que grava.
       include Autonomia::Agents::DadosDoAtendimento
+      # #3530 — as ligações de voz do agente (`config['calls']`), validadas em todo caminho que grava.
+      include Autonomia::Agents::LigacoesDoAgente
+      # #3729 — a versão de voz preparada da instrução, em sombra, a cada instrução nova.
+      include Autonomia::Agents::PreparoDaVoz
       # #2881 — a marca do modelo pronto de ramo (listas do dono e ferramentas), protegida do save com cópia velha.
       include Autonomia::Agents::MarcaDoModeloPronto
+      # #3211 — o agente contratado do catálogo: marca, acesso à seguradora e tipo fixo.
+      include Autonomia::Agents::Contratado
+      # #3504/#3518 — o que só a Lia tem: as ferramentas da base e o nome único (a troca leva o nome às escolhas).
+      include Autonomia::Agents::AgenteDeCotacao
 
       belongs_to :account
       belongs_to :created_by, class_name: 'User', optional: true
@@ -87,6 +100,9 @@ module Autonomia
       has_many :instruction_versions, class_name: 'Autonomia::Agents::InstructionVersion',
                                       foreign_key: :autonomia_agent_id, inverse_of: :agent,
                                       dependent: :delete_all
+      # #3729: a versão de voz preparada da instrução, por hash (Voz::Preparo). Em sombra até o PR 3.
+      has_many :voice_versions, class_name: 'Autonomia::Agents::VoiceVersion',
+                                foreign_key: :autonomia_agent_id, inverse_of: :agent, dependent: :delete_all
       has_many :tools, class_name: 'Autonomia::Agents::Tool',
                        foreign_key: :autonomia_agent_id, inverse_of: :agent,
                        dependent: :destroy
@@ -100,15 +116,15 @@ module Autonomia
                                  foreign_key: :autonomia_agent_id, inverse_of: :agent,
                                  dependent: :delete_all
 
-      enum status: { draft: 0, active: 1, paused: 2 }
-      enum mode:   { guided: 0, manual: 1 }
+      enum :status, { draft: 0, active: 1, paused: 2 }
+      enum :mode, { guided: 0, manual: 1 }
       # Modo vazio (`""`/`null` na API) virava erro do banco, e a mensagem do Postgres levava a linha inteira (com a
       # instrução e o andaime ocultos) ao log e ao Sentry. Validado aqui, vira 422 sem a linha (revisão adversarial
       # do #1492).
       validates :mode, presence: true
       # V2.1 — onde o agente atua. external (atende clientes, comportamento atual) /
       # internal (copiloto da equipe, nunca fala com cliente) / both. Default external.
-      enum actuation: { external: 0, internal: 1, both: 2 }, _prefix: :actuation
+      enum :actuation, { external: 0, internal: 1, both: 2 }, prefix: :actuation
 
       # `insurance_quote` é o Agente de Cotação (PRD §18-19), e não nasce pelo construtor
       # conversacional: a instrução dele é mantida pela Autonom.ia e a corretora não a edita — ela
@@ -120,6 +136,9 @@ module Autonomia
       # Levantado por qualquer caminho que tente escrever a instrução de um agente cuja instrução é
       # mantida pela Autonom.ia. A API devolve 422 com `autonomia.agents.instrucao_mantida`.
       class InstrucaoMantida < StandardError; end
+      # #3211 — a mesma recusa no agente contratado do catálogo, que a API responde com o texto dele (o da
+      # `InstrucaoMantida` nomeia o Agente de Cotação). Quem resgata `InstrucaoMantida` pega as duas.
+      InstrucaoDoContratado = Class.new(InstrucaoMantida)
 
       # #1514 (decisão do Rodrigo, 17/10/2026) — o Construtor ("Mudar conversando") não aplica em agente MANUAL: a
       # instrução dele é a que o dono escreveu, e a gerada pelo Construtor ficaria visível no GET e no histórico.
@@ -131,9 +150,10 @@ module Autonomia
       # quando o model declara a sua própria validação de tamanho. Declarar aqui evita mexer na
       # constante global, que protege a aplicação inteira.
       # O `instruction` é o PLAYBOOK do agente e cresce a cada ajuste do dono; 20.000 apertava um
-      # agente com cenários de verdade (o primeiro caso real chegou a 77% do teto antigo).
+      # agente com cenários de verdade (o primeiro caso real chegou a 77% do teto antigo). 50.000 apertou o agente
+      # contratado de seguro viagem (#3211, ~48.000): o teto passou a 100.000 (decisão do Rodrigo, 26/11/2026).
       MAX_TONE_LENGTH = 1_000
-      MAX_INSTRUCTION_LENGTH = 50_000
+      MAX_INSTRUCTION_LENGTH = 100_000
 
       validates :name, presence: true
       validates :agent_type, inclusion: { in: AGENT_TYPES }
@@ -146,15 +166,8 @@ module Autonomia
       # Quem atende: `operating?`, `atende_cliente?` e, desde o #1366, `tem_onde_trabalhar?` (validação de ativar e parada
       # automática). Moram juntos em Autonomia::Agents::OndeTrabalhar.
       include ::Autonomia::Agents::OndeTrabalhar
-
-      # #1035 — quando o agente DEIXA de atender (pausa, desliga) as conversas que estavam com ele voltam
-      # para a equipe e o espelho da caixa fica inativo (conversa nova nasce sem bot); quando VOLTA a
-      # atender, o espelho é reativado. Antes, pausar deixava a conversa com o bot, que não responde, e a
-      # distribuição automática a pulava. Dentro da transação do save: se falhar, a pausa não grava.
-      after_update :sync_mirror_bots, if: :operating_changed?
-      # Excluir também devolve as conversas (o after_destroy do AgentInbox só apaga o espelho).
-      # prepend: roda antes do dependent: :destroy de agent_inboxes.
-      before_destroy :release_bot_conversations, prepend: true
+      # O espelho (AgentBot) de cada vínculo segue o agente: liga/desliga, nome e conversas ao excluir. Autonomia::Agents::Espelhos.
+      include ::Autonomia::Agents::Espelhos
 
       store_accessor :config, :model, :temperature, :business_hours, :max_turns, :guardrails
       # V2.1 — hint de construção: o dono declarou que o agente terá (ou não) base de conhecimento.
@@ -199,6 +212,15 @@ module Autonomia
         ActiveModel::Type::Boolean.new.cast(config.to_h['faq_suggestions']) == true
       end
 
+      # #3606 — ler as anotações internas da equipe (só a versão neutra, NotaParaOAgente) na memória da conversa, na voz
+      # e no texto. DESLIGADA por padrão (decisão do Rodrigo, 10/12): só o `true` explícito liga; ausente/false = a regra
+      # do #1630, nenhuma nota escrita por pessoa vai ao modelo, e a neutralização não roda. A tela vem em PR próprio.
+      NOTAS_DA_EQUIPE = 'notas_da_equipe'.freeze
+
+      def le_notas_da_equipe?
+        ActiveModel::Type::Boolean.new.cast(config.to_h[NOTAS_DA_EQUIPE]) == true
+      end
+
       # C3 (custo): agente declarado SEM base de conhecimento. ATENÇÃO ao default histórico: a
       # AUSÊNCIA da chave `with_knowledge` significa COM base (true) — só o `false` explícito
       # (boolean ou a string 'false', como o jsonb pode guardar) desliga. Usado p/ pular o
@@ -214,7 +236,14 @@ module Autonomia
       # hub, rollback G2, refresh de conhecimento, "Ajustar com IA" — passaria a gravar um texto que o
       # agente não lê, e o cartão mentiria "salvo". A regra mora aqui, num predicado só; quem escreve
       # a coluna (abaixo e nos controllers) consulta este predicado, nunca o tipo direto.
+      # Ou o agente contratado do catálogo (#3211).
       def instrucao_mantida?
+        agent_type == 'insurance_quote' || contratado?
+      end
+
+      # A IA do CRM deixa de fora só a Lia; o agente pronto contratado é tratado como qualquer agente — Rodrigo, 24/11.
+      # Lido pela F1 (`Crm::Ai::FatosDaConversa.agente_protegido?`) e pela promessa do robô (`Crm::Ai::HandoffExecutor`).
+      def protegido_no_crm?
         agent_type == 'insurance_quote'
       end
 
@@ -222,7 +251,7 @@ module Autonomia
       # `refresh_instruction!`, `restore_instruction!`). Um lugar só: quem ganhar um escritor novo
       # chama isto, e a mutação que a remove de um deles reprova a spec daquele caminho.
       def recusar_se_instrucao_mantida!
-        raise InstrucaoMantida if instrucao_mantida?
+        raise erro_da_instrucao_mantida if instrucao_mantida?
       end
 
       # A guarda do Construtor contra agente manual (#1514): na porta (build_threads), no fechamento e de novo
@@ -237,8 +266,10 @@ module Autonomia
       # entrega 3 (`Specialist#instrucao_do_sistema`). Para os demais — e para o de cotação criado
       # antes de as escolhas serem guardadas — a coluna, como sempre. Quem monta o prompt
       # (`PromptBuilder#instructions`) lê daqui, nunca de `instruction` direto.
+      # O contratado do catálogo (#3211): o arquivo do modelo com a marca, montado a cada turno (`Contratados::Instrucao`).
       def instrucao_do_sistema
-        ::Autonomia::Insurance::QuoteAgent::Builder.instrucao_do_principal(self) || instruction
+        ::Autonomia::Agents::Contratados::Instrucao.renderizar(self) ||
+          ::Autonomia::Insurance::QuoteAgent::Builder.instrucao_do_principal(self) || instruction
       end
 
       # AS FERRAMENTAS NATIVAS QUE VALEM PARA ESTE AGENTE (fatia 2 do #420). Para o Agente de Cotação, a
@@ -246,11 +277,18 @@ module Autonomia
       # Quem monta o catálogo do turno (`Tools::Registry.for_agent`) lê daqui.
       # A agenda (#1196) liga junto com a escolha da página (`config['booking_page_id']`): escolher a página é ligar.
       # O mapa e o contato da página (#1479 F3) ligam do mesmo jeito, com a flag da conta (`CartaoDaPagina.com_cartoes`).
+      # O contratado do catálogo (#3211): as do modelo, fixas (`Contratados.ferramentas`), nunca `native_tool_slugs`.
+      # #3505: por cima delas, a agenda e os cartões, como no agente comum (os blocos "Marca reuniões" e "Endereço e
+      # telefone" da página): ligar o bloco dá a ferramenta de verdade, sem tocar na instrução do modelo.
+      # #3504: na Lia, a agenda e o mapa e o contato se somam às do deploy, pelos mesmos gatilhos dos outros agentes (a
+      # página escolhida, o telefone do bloco "Endereço e telefone"). As de cotação continuam as do deploy.
+      # #3824: e a memória sob demanda, com a flag da conta, no agente que fala com o cliente (`ConsultarHistorico`).
       def ferramentas_nativas
-        ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
-          ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
-            self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, native_tool_slugs)
-          )
+        ::Autonomia::Agents::Tools::Native::ConsultarHistorico.com_historico(
+          self, ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
+                  self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_da_base)
+                )
+        )
       end
 
       # Aplica config gerada pelo Construtor (token-guarded — análogo a ai_guarded_update do
@@ -300,7 +338,7 @@ module Autonomia
       # coluna `instruction` (oculta); `config` — topic_map/knowledge_summary/confidence — acabou de
       # ser gravado por recompute_overall! no mesmo agente, então NÃO é tocado (preservado por
       # omissão). Não dispara recompute_overall! de volta (não mexe em config/sources): sem loop.
-      # Agent não tem callbacks → update_all é seguro. Retorna true se ganhou a escrita.
+      # Nenhum callback do Agent (Espelhos) depende de `instruction` → update_all é seguro. Retorna true se ganhou a escrita.
       def refresh_instruction!(new_instruction, expected_instruction:)
         recusar_se_instrucao_mantida!
         rows = self.class.kept.where(id: id, mode: self.class.modes[:guided], instruction: expected_instruction)
@@ -313,7 +351,7 @@ module Autonomia
       # Usado por RefreshInstructionJob.enqueue p/ deduplicar a rajada de uploads. P2 (Onda 6) —
       # escrita ATÔMICA por chave (jsonb_set): toca SÓ `knowledge_refresh_token`, sem read-modify-write,
       # fechando a corrida de config end-to-end (não clobbera topic_map/knowledge_* nem um save do
-      # PanelTune que ocorra entre o reload e o write). Agent não tem callbacks → update_all é seguro.
+      # PanelTune que ocorra entre o reload e o write). Nenhum callback do Agent depende do token → update_all é seguro.
       def bump_knowledge_refresh_token!
         token = SecureRandom.hex(8)
         self.class.kept.where(id: id).update_all(
@@ -334,7 +372,8 @@ module Autonomia
           recusar_se_modo_manual!
           versionar_aplicacao_do_construtor(autor_id) do
             merged = attrs.dup
-            merged[:config] = config.to_h.merge(attrs[:config] || {}) if attrs.key?(:config)
+            # #3622: a voz que acompanha o nome é decidida aqui, com a origem relida sob a trava.
+            merged[:config] = Autonomia::Agents::VozDoNome.sob_a_trava(config.to_h, attrs[:config]) if attrs.key?(:config)
             update!(merged)
             # #2984 — decidido aqui, sob a trava: uma edição de outra pessoa logo depois não entra na conta.
             @escrita_do_construtor_mudou = saved_changes.except('updated_at').present?
@@ -343,29 +382,12 @@ module Autonomia
         end
       end
 
-      def operating_changed?
-        return false unless saved_change_to_enabled? || saved_change_to_status?
-
-        was_enabled = attribute_before_last_save(:enabled)
-        was_active = attribute_before_last_save(:status).to_s == 'active'
-        (was_enabled && was_active) != operating?
-      end
-
-      def sync_mirror_bots
-        agent_inboxes.kept.find_each { |agent_inbox| agent_inbox.sync_mirror!(operating: operating?) }
-      end
-
-      # #1433: sendo porta, as áreas da caixa ficam (a caixa passa a ser só de pessoas); saem só as conversas dele.
-      def release_bot_conversations
-        agent_inboxes.kept.find_each(&:release_bot_conversations!)
-      end
-
       # O modo manual é o que expõe a coluna no jbuilder e a aceita pela API; um agente de instrução
       # mantida nunca entra nele — por qualquer caminho de escrita, não só pelo controller.
       def instrucao_mantida_fica_guiada
         return unless instrucao_mantida? && manual?
 
-        errors.add(:mode, I18n.t('autonomia.agents.instrucao_mantida'))
+        errors.add(:mode, I18n.t(contratado? ? 'autonomia.contratados.instrucao_mantida' : 'autonomia.agents.instrucao_mantida'))
       end
 
       # Defesa na gravação; a ferramenta confere de novo ao rodar (a página pode ser apagada depois).

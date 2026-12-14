@@ -30,6 +30,8 @@ module Crm
     class AutoFollowupRunner
       # Texto livre pelo WhatsApp API fora das 24h, depois do template (chat#1349).
       include Crm::FollowUps::HybridFreeForm
+      # Texto livre em mensagem de voz para quem conversa por áudio (#3298).
+      include Crm::FollowUps::VoiceDelivery
 
       # :sent        -> message delivered, follow_up should be marked done
       # :stopped     -> a hard auto-stop fired, cadence canceled, follow_up done
@@ -100,6 +102,7 @@ module Crm
 
         choose_delivery_mode
         composition = compose_with_hybrid_retry
+        prepare_voice(composition)
         apply_current_composition(composition)
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         # Compose failure is not a delivery failure: keep the cadence intact and
@@ -119,6 +122,7 @@ module Crm
             refreshed_result = recheck_after_composition
             next refreshed_result if refreshed_result
 
+            revalidate_voice(composition)
             persist_decision(composition)
             apply_composition(composition)
           end
@@ -175,7 +179,7 @@ module Crm
       def persist_decision(composition)
         return if composition.blank?
 
-        @follow_up.update!(metadata: base_metadata.merge(decision_audit(composition)))
+        @follow_up.update!(metadata: without_delivery_format(base_metadata.merge(decision_audit(composition))))
       end
 
       def delivery_mode
@@ -210,7 +214,7 @@ module Crm
         prepare_send_metadata(composition)
         return reschedule_for_cap if capped?
 
-        handle_send_result(Crm::FollowUps::MessageSender.new(follow_up: @follow_up).perform)
+        handle_send_result(Crm::FollowUps::MessageSender.new(follow_up: @follow_up, voice: voice_for_sender).perform)
       end
 
       def reminder_mode?
@@ -243,12 +247,18 @@ module Crm
         return 'spent' if state['spent']
         return 'max_touches' if touch > max_touches
         return 'won_lost' unless @card.open?
+        return Crm::FollowUps::MessageSender::GROUP_REASON if grupo_calado?
 
         consent_reason = consent_stop_reason
         return consent_reason if consent_reason
         return 'replied' if customer_replied_since_scheduling?
 
         nil
+      end
+
+      # Grupo do WhatsApp (#3337): a IA não escreve para o grupo. O modo lembrete continua, porque fala só com a equipe.
+      def grupo_calado?
+        !reminder_mode? && Crm::WhatsappGroupDetector.group_conversation?(@follow_up.conversation)
       end
 
       # Cliente pediu para sair (card) ou o contato foi excluído do follow-up de IA.
@@ -290,7 +300,9 @@ module Crm
         conversation = @follow_up.conversation
         return if conversation.blank?
 
-        last_incoming = conversation.messages.incoming.reorder(id: :desc).first
+        # O cartão da ligação da API oficial (#3759) não é resposta escrita: a ligação tocando não para a cadência.
+        recebidas = ::Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.incoming)
+        last_incoming = recebidas.reorder(id: :desc).first
         baseline = reply_baseline_at
         return if last_incoming.blank? || baseline.blank? || last_incoming.created_at <= baseline
 
@@ -478,10 +490,11 @@ module Crm
       end
 
       def prepare_send_metadata(composition)
-        metadata = base_metadata.merge(decision_audit(composition))
+        metadata = without_delivery_format(base_metadata.merge(decision_audit(composition)))
         clear_hybrid_free_form_metadata(metadata)
         if @send_mode == :free_form
           metadata['message_body'] = composition['message_body'].to_s.strip
+          metadata.merge!(delivery_format_metadata)
           metadata.delete('whatsapp_api_message_template_id')
           metadata.delete('template_name')
           metadata.delete('template_language')
@@ -692,10 +705,11 @@ module Crm
       # ---- stop / skip helpers -------------------------------------------------
 
       # Hard auto-stop (won/lost/archived, opt-out, reply, spent). Terminal => spent, exceto a
-      # exclusão por contato: não gasta o ciclo, para o planner voltar a armar quando reativarem.
+      # exclusão por contato: não gasta o ciclo, para o planner voltar a armar quando reativarem. O grupo também não gasta:
+      # o planner não arma de novo em modo mensagem, e o funil pode passar para o modo lembrete (#3337).
       def stop_cadence(reason)
         cancel_pending_siblings
-        spent = reason != CONTACT_DISABLED_REASON
+        spent = [CONTACT_DISABLED_REASON, Crm::FollowUps::MessageSender::GROUP_REASON].exclude?(reason)
         merge_state!('active' => false, 'spent' => spent, 'stopped_reason' => reason, 'next_due_at' => nil)
         log_activity('ai_followup_stopped', reason: reason, touch: touch)
         Result.stopped(@follow_up)

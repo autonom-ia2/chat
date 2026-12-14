@@ -1,5 +1,6 @@
 class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autonomia::BaseController
   include ::Autonomia::ModoDoAgente
+  include ::Autonomia::InstrucaoMantidaNoPedido
   before_action :fetch_agent, only: [:show, :update, :destroy, :avatar]
 
   # #1211 — `config.native_tool_slugs` com ferramenta de outro fluxo (ou que não existe). Recusa com o
@@ -32,7 +33,11 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   SCAFFOLD
 
   def index
-    @agents = agents_scope.with_attached_avatar.includes(:agent_inboxes, vinculos_de_ajudante: :agent).order(created_at: :desc)
+    # #3211: o acesso à seguradora entra junto (o `contratado` do jbuilder o lê em cada agente contratado).
+    # #3306: e os posts cuidados, que dizem se o agente só de comentários tem onde trabalhar.
+    @agents = agents_scope.with_attached_avatar
+                          .includes(:acesso_da_seguradora, :cuidados_de_comentarios, agent_inboxes: { inbox: :channel }, vinculos_de_ajudante: :agent)
+                          .order(created_at: :desc)
   end
 
   def show; end
@@ -61,7 +66,8 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   # silenciosa de topic_map/knowledge_* num save do PanelTune). O update agora MESCLA (preserva o resto).
   # `agente_de_cotacao` (#380): as escolhas da corretora que o Agente de Cotação lê a cada turno
   # (`QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA`) — só o Builder as escreve, sempre as quatro; uma
-  # escrita parcial por aqui pararia o agente com `EscolhasIncompletas`.
+  # escrita parcial por aqui pararia o agente com `EscolhasIncompletas`. `perguntas_da_cotacao` (#3504): as perguntas que
+  # a corretora ligou na Lia, conferidas no catálogo (`QuoteAgent::Perguntas`) pela porta da Cotação.
   # `canal_pedido` (#2490): o canal que o dono pediu ao Construtor na criação; só o Builder o escreve.
   # `ferramentas_sugeridas`, `ferramentas_tambem`, `prontas_sugestao` e `prontas_dispensadas` (#2858 F3): só o Builder e
   # a sugestão de prontas escrevem; pelo PATCH, forjar a assinatura forçaria uma nova chamada paga.
@@ -69,7 +75,7 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
     topic_map knowledge_confidence knowledge_summary knowledge_refresh_token
     with_knowledge system_key builder_active_thread_id canal_pedido
     ferramentas_sugeridas ferramentas_tambem prontas_sugestao prontas_dispensadas
-  ] + [::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA]).freeze
+  ] + [::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA, ::Autonomia::Insurance::QuoteAgent::Perguntas::CHAVE]).freeze
 
   # #1366 — status, enabled ou actuation mudando: tudo (assign + save!) com o AGENTE TRAVADO (with_lock relê o agente),
   # para a validação de atender (Agent#tem_onde_trabalhar?) reler os vínculos depois da trava. Sem ela, um PATCH que
@@ -84,10 +90,15 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
     # A troca para manual também vai sob a trava (revisão adversarial do #1492): sem ela, o Construtor podia gravar a
     # instrução gerada entre o descarte e o save, e o agente ficava manual com ela visível.
     travar = ::Autonomia::Agents::Agent.muda_atendimento?(attrs) || troca_para_manual?
+    nome_antes = @agent.name
     instruction_before = travar ? @agent.with_lock { salvar_update(attrs) } : salvar_update(attrs)
     # performed?: reject_internal_with_channels já respondeu 422, sem salvar.
-    record_manual_instruction_version(instruction_before) unless performed?
-    render :show unless performed?
+    return if performed?
+
+    record_manual_instruction_version(instruction_before)
+    # #3622: a gaveta "Foto e nome" troca o nome por aqui; a voz acompanha (fora da trava: é uma chamada ao modelo).
+    ::Autonomia::Agents::VozDoNome.depois_da_troca!(@agent, nome_antes)
+    render :show
   end
 
   def destroy
@@ -155,52 +166,22 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
     Rails.logger.error("[autonomia][agents] manual instruction version record failed agent=#{@agent.id}: #{e.class.name}")
   end
 
-  # #380 — a instrução do Agente de Cotação é mantida pela Autonom.ia; o hub abre a Lia na mesma tela
-  # dos outros agentes, com o modo avançado. Antes desta guarda o PATCH com `instruction` era aceito,
-  # exibido e ignorado em silêncio (o prompt já era o arquivo do deploy). Recusa ANTES de qualquer
-  # assign: `instruction` presente, `mode` pedindo outra coisa que não guiado, ou `agent_type` diferente
-  # — o tipo é o insumo da regra, e trocá-lo era o desvio de dois requests (o model também fecha isso,
-  # `tipo_do_agente_de_cotacao_e_fixo`; aqui é para a resposta ser a mesma mensagem, não `RecordInvalid`).
-  # O `mode: 'guided'` que o PanelTune carimba em todo save passa — é o que ele já é. E o sentido
-  # contrário: um agente comum não VIRA o de cotação por PATCH (nasceria mantido sem as escolhas).
-  def rejeitar_edicao_da_instrucao_mantida
-    agente = params[:agent]
-    return unless agente.respond_to?(:key?)
-
-    raise ::Autonomia::Agents::Agent::InstrucaoMantida if @agent.instrucao_mantida? && edita_o_que_e_mantido?(agente)
-    raise ::Autonomia::Agents::Agent::InstrucaoMantida if !@agent.instrucao_mantida? && pede_o_tipo_mantido?(agente)
-  end
-
-  def edita_o_que_e_mantido?(agente)
-    modo = agente[:mode].to_s
-    agente.key?(:instruction) || (modo.present? && modo != 'guided') || troca_o_tipo?(agente)
-  end
-
-  def troca_o_tipo?(agente)
-    agente.key?(:agent_type) && agente[:agent_type].to_s != @agent.agent_type
-  end
-
-  def pede_o_tipo_mantido?(agente)
-    agente.key?(:agent_type) && instrucao_mantida_pelo_tipo?(agente[:agent_type])
-  end
-
-  # O tipo pedido no create, antes de existir um agente para perguntar `instrucao_mantida?`.
-  def instrucao_mantida_pelo_tipo?(agent_type)
-    ::Autonomia::Agents::Agent.new(agent_type: agent_type.to_s).instrucao_mantida?
-  end
-
   # Em modo manual o `scaffold` é SEMPRE setado pelo backend (andaime oculto), nunca pelo params.
 
   # Campos visíveis permitidos. `instruction` só é aceita em modo manual (texto do próprio
   # usuário, visível). `scaffold` JAMAIS vem do params. Em guiado, instruction também é ignorada.
   # Chaves de SISTEMA que o usuário NUNCA pode setar via API: forjar `system_key` tornaria um agente
   # invisível/imutável (agents_scope o esconde) e permitiria se passar pelo Guia da Plataforma.
-  # `papel` (tema 14): a marca de origem do ajudante só nasce pelo início do Construtor (BuildThread), nunca pela API.
-  # #1426 — as chaves do material (conferências e autoteste) são do sistema: a API nunca as escreve.
+  # `papel` (tema 14; #3306): a marca do ajudante e a de quem só responde comentários; o servidor grava, nunca a API.
+  # #1426 — as chaves do material (conferências) são do sistema: a API nunca as escreve.
   # `base` (#1429): a marca do segmento com que o agente nasceu; o sistema grava no nascimento, nunca a API.
   # `modelo_pronto` (#2881): a marca do modelo pronto de ramo (as listas que entram nas instruções do agente); só o
   # Construtor e a edição conferida do rascunho (`ModelosDeRamo::Edicao`) a escrevem, nunca o PATCH do agente.
-  RESERVED_CONFIG_KEYS = (%w[system_key hidden_from_hub papel base modelo_pronto] + ::Autonomia::Agents::ConfigDoMaterial::CHAVES).freeze
+  # #3211: a marca do agente contratado e a versão da base semeada só nascem e mudam pelo "Contratar"; a API genérica
+  # as tira do que chega (no PATCH o que já está gravado fica, pelo `merge_config!`).
+  RESERVED_CONFIG_KEYS = (%w[system_key hidden_from_hub papel base modelo_pronto] +
+                          ::Autonomia::Agents::ConfigDoMaterial::CHAVES +
+                          [::Autonomia::Agents::Contratados::MARCA, ::Autonomia::Agents::Contratados::BASE_VERSAO]).freeze
 
   def agent_params
     permitted = %i[name agent_type mode tone greeting fallback_message handoff_rule human_card
@@ -260,9 +241,11 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   # Onda 6 (P2) — MESCLA o config recebido (já sanitizado de system/guide_) sobre o salvo, removendo
   # ainda as chaves COMPUTADAS (topic_map/knowledge_*/with_knowledge) que o usuário não define pela API.
   # Antes o update SUBSTITUÍA o jsonb inteiro e apagava o que o Revisor/Construtor gerou.
+  # #3622: a voz que chega aqui é escolha da pessoa (`voz_origem`), e `voz_aviso: null` dispensa o aviso da voz
+  # (VozDoNome.config_do_pedido); a origem e o aviso nunca vêm da API.
   def merge_config!(incoming)
     safe = parameter_hash(incoming).except(*PROTECTED_CONFIG_KEYS)
-    @agent.config = @agent.config.to_h.merge(safe)
+    @agent.config = ::Autonomia::Agents::VozDoNome.config_do_pedido(@agent.config.to_h, safe)
   end
 
   def parameter_hash(value)

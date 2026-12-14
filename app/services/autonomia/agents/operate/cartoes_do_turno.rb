@@ -19,9 +19,17 @@
 # equipe que escreveu ao cliente depois da âncora (`PessoaDaEquipe.respondeu_depois?`), nem com a conta desligada
 # (`CartaoDaPagina.ligado?`). Não é o `still_eligible?` inteiro: ele barraria o cartão do turno que pediu passagem. A
 # desistência fica gravada na âncora (`autonomia_cartoes_encerrados`, `encerrar!`): um retry tardio não manda o cartão.
+# O COMPARATIVO DO SEGURO VIAGEM (#3223, `SeguroViagem::EntregaDoComparativo`) é um cartão deste mesmo caminho: sai depois
+# da âncora, com o token e os descartes de sempre, mas não é formato (`rich_message` nil) nem depende da flag do mapa e do
+# contato: na hora de postar vira o PDF da cotação, anexado. Nos pedaços ele resolve pela cotação, não pela página.
+# O VOUCHER DO SEGURO VIAGEM (#3246, `SeguroViagem::EntregaDoVoucher`) segue as mesmas regras do comparativo, com uma
+# diferença: o PDF vem da Universal pela rede, e é baixado fora do lock da conversa (`voucher!`).
 # A mensagem do cartão NÃO leva `autonomia_reply_to_message_id`: o `already_replied?` continua olhando só a resposta.
 # O conteúdo vai vazio (o formato da Meta não tem corpo); na caixa que não leva o formato (e-mail, chat do site), a
 # mesma regra da interação (`Interacao.sai_o_formato?`): sai a versão em texto, sem `rich_message`. O log leva só ids.
+# O CARTÃO "ANTES DA FALA" (#3273, T11: `posicao: 'antes'`, o PDF da cotação de auto) NÃO passa por aqui: fica fora da
+# `marca` da âncora e sai pelo `Operate::CartoesAntesDaFala`, antes da 1ª mensagem da resposta. Cartão sem `posicao`
+# (todos os outros, os da Bia inclusive) segue exatamente o caminho de sempre.
 class Autonomia::Agents::Operate::CartoesDoTurno
   TOKEN = 'autonomia_cartao_token'.freeze
   NA_ANCORA = 'autonomia_cartoes'.freeze
@@ -29,11 +37,18 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   CAMPOS = %w[tipo chave rich_message].freeze
   REFERENCIA = %w[tipo chave token].freeze
   NATIVO = ::Autonomia::Agents::Tools::Native::CartaoDaPagina
+  COMPARATIVO = ::Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo
+  VOUCHER = ::Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher
+  # Os cartões do Seguro Viagem: sem formato, resolvidos pela cotação da conversa.
+  DO_SEGURO_VIAGEM = [COMPARATIVO, VOUCHER].freeze
+  # #3258: o comparativo da fala em que o cliente escreveu no meio fica segurado até o fim do turno seguinte.
+  SEGURADOS = ::Autonomia::Agents::Operate::ComparativoSegurado
 
   class << self
-    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre.
+    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre. Os
+    # cartões `antes` ficam fora (`CartoesAntesDaFala.antes?`).
     def marca(delivery)
-      cartoes = Array(delivery&.cartoes)
+      cartoes = Array(delivery&.cartoes).reject { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes?(cartao) }
       return {} if cartoes.empty?
 
       { NA_ANCORA => cartoes.map { |cartao| cartao.slice(*CAMPOS).merge('token' => token(delivery.turno, cartao)) } }
@@ -77,10 +92,13 @@ class Autonomia::Agents::Operate::CartoesDoTurno
     end
 
     # As referências resolvidas pela página do agente agora (o contato, com o telefone do agente primeiro, como
-    # `enviar_contato`). -> [os cartões completos, quantos não resolveram].
+    # `enviar_contato`); o comparativo e o voucher, sem formato (o PDF nasce ao postar). -> [os cartões completos,
+    # quantos não resolveram].
     def resolver(referencias, agent)
       pagina = NATIVO.pagina(agent)
       completos = Array(referencias).filter_map do |referencia|
+        next referencia.slice(*REFERENCIA).merge('rich_message' => nil) if do_seguro_viagem(referencia)
+
         formato = formato_na_pagina(agent, pagina, referencia)
         referencia.slice(*REFERENCIA).merge('rich_message' => formato) if formato
       end
@@ -94,12 +112,37 @@ class Autonomia::Agents::Operate::CartoesDoTurno
       end
     end
 
+    # A mensagem do cartão com formato (o mapa, o contato): o formato, ou a versão em texto na caixa que não o leva.
+    # `atributos`: o agente e o token; na ligação, também a marca dela (`Voz::CartoesNaLigacao`, #3759).
+    def mensagem_com_formato!(conversation, cartao, sender_id:, atributos:)
+      formato = ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', conversation)
+      Messages::MessageBuilder.new(
+        nil, conversation,
+        ActionController::Parameters.new(
+          content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot', sender_id: sender_id,
+          private: false, content_attributes: { **atributos, **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {}) }
+        )
+      ).perform
+    end
+
+    def em_texto(cartao)
+      formato = cartao['rich_message']
+      RichMessages.type_class(formato['type']).new(formato).fallback_text('')
+    end
+
+    # A classe do cartão do Seguro Viagem (`DO_SEGURO_VIAGEM`), ou nil.
+    def do_seguro_viagem(cartao)
+      DO_SEGURO_VIAGEM.find { |entrega| entrega.cartao?(cartao) }
+    end
+
     def token(turno, cartao)
       "#{turno}:cartao:#{cartao['tipo']}:#{cartao['chave']}"
     end
 
+    # Os cartões que a âncora tem a enviar. #3258: sem o comparativo segurado (ou descartado) pelo `ComparativoSegurado`.
     def da_ancora(message)
       Array(message&.content_attributes.to_h[NA_ANCORA]).select { |cartao| cartao.is_a?(Hash) && cartao['token'].present? }
+                                                        .reject { |cartao| SEGURADOS.fora?(message, cartao) }
     end
 
     # O job da âncora: a que gravou a interação depois do áudio vai pela `EnviarInteracaoJob` (o worker antigo, no
@@ -140,8 +183,12 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   end
 
   # A mensagem que o cartão espera sair: a do cartão anterior da lista (já postado, a ordem é a da lista) ou a âncora.
-  # nil quando a anterior não está mais na conversa: o cartão não sai.
+  # nil quando a anterior não está mais na conversa: o cartão não sai. #3258: o comparativo solto depois do turno seguinte
+  # espera a resposta dele (`ComparativoSegurado.depois_de`).
   def anterior_de(cartao)
+    resposta_seguinte = SEGURADOS.depois_de(@ancora, cartao)
+    return resposta_seguinte if resposta_seguinte
+
     indice = cartoes.index(cartao)
     return @ancora if indice.nil? || indice.zero?
 
@@ -165,50 +212,71 @@ class Autonomia::Agents::Operate::CartoesDoTurno
 
   # Posta o cartão sob o lock da conversa, conferindo de novo que ele não saiu (dois jobs da mesma âncora), que nenhuma
   # pessoa da equipe escreveu depois da âncora e que a conta segue ligada. -> nil quando postou (ou outro job já o
-  # postou); senão o motivo de não postar. Erro sobe para quem chama.
+  # postou); senão o motivo de não postar. Erro sobe para quem chama. #3258: o comparativo que a decisão descartou (ou
+  # segurou) depois que este job montou a lista não sai, conferido na âncora relida sob o lock; não é desistência.
   def postar!(cartao)
+    return voucher!(cartao) if VOUCHER.cartao?(cartao)
+
     @conversation.with_lock do
-      motivo = motivo_para_nao_postar
-      construir!(cartao) unless motivo || postado?(cartao)
+      motivo = motivo_para_nao_postar(cartao)
+      construir!(cartao) unless motivo || postado?(cartao) || SEGURADOS.fora?(@ancora.reload, cartao)
       motivo
     end
   end
 
   private
 
-  def motivo_para_nao_postar
+  # O VOUCHER (#3246) é baixado fora do lock da conversa (`EntregaDoVoucher#postar_com_guarda`), com as guardas de
+  # sempre conferidas antes e de novo sob o lock, mais uma: o voucher desta cotação que outro turno já mandou.
+  def voucher!(cartao)
+    VOUCHER.new(conversation: @conversation, cotacao: VOUCHER.cotacao_do(cartao, @conversation), sender_id: @ancora.sender_id,
+                atributos: atributos_do(cartao))
+           .postar_com_guarda { motivo_para_nao_postar(cartao) || (VOUCHER::POSTADO if postado?(cartao)) }
+  end
+
+  def motivo_para_nao_postar(cartao)
     return 'pessoa_respondeu' if ::Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(@conversation, @ancora.id)
+
+    entrega = self.class.do_seguro_viagem(cartao)
+    return motivo_do_seguro_viagem(entrega, cartao) if entrega
 
     'desligado' unless NATIVO.ligado?(@conversation.account)
   end
 
+  # O comparativo e o voucher não dependem da flag do mapa e do contato: só dos agentes ligados na conta e da cotação na
+  # conversa (apagada com ela, não sai). O voucher também não sai quando outro turno já mandou o desta cotação depois
+  # do piso do turno desta âncora (`EntregaDoVoucher.saiu_depois?`: a mensagem do cliente que o abriu, ou a âncora).
+  def motivo_do_seguro_viagem(entrega, cartao)
+    return 'desligado' unless ::Autonomia::Agents::Config.enabled?(@conversation.account)
+
+    cotacao = entrega.cotacao_do(cartao, @conversation)
+    return 'cotacao_sumiu' if cotacao.nil?
+
+    return unless entrega == VOUCHER
+
+    VOUCHER::JA_SAIU if VOUCHER.saiu_depois?(@conversation, cotacao_id: cotacao.id, ancora: @ancora, token: cartao['token'])
+  end
+
+  # O que o cartão do Seguro Viagem grava na mensagem: o agente e o token do turno.
+  def atributos_do(cartao)
+    { 'autonomia_agent_id' => @ancora.content_attributes.to_h['autonomia_agent_id'], TOKEN => cartao['token'] }
+  end
+
   def construir!(cartao)
-    formato = sai_o_formato?(cartao)
-    Messages::MessageBuilder.new(
-      nil, @conversation,
-      ActionController::Parameters.new(
-        content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot',
-        sender_id: @ancora.sender_id, private: false,
-        content_attributes: {
-          'autonomia_agent_id' => @ancora.content_attributes.to_h['autonomia_agent_id'], TOKEN => cartao['token'],
-          **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {})
-        }
-      )
-    ).perform
+    return comparativo!(cartao) if COMPARATIVO.cartao?(cartao)
+
+    self.class.mensagem_com_formato!(@conversation, cartao, sender_id: @ancora.sender_id, atributos: atributos_do(cartao))
+  end
+
+  # O PDF da cotação, anexado, com o agente e o token do turno (`EntregaDoComparativo`).
+  def comparativo!(cartao)
+    COMPARATIVO.new(conversation: @conversation, cotacao: COMPARATIVO.cotacao_do(cartao, @conversation), sender_id: @ancora.sender_id,
+                    atributos: atributos_do(cartao)).postar!
   end
 
   def postada(token)
     @conversation.messages.outgoing.where(sender_type: 'AgentBot')
                  .where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(token)}%")
                  .find { |message| message.content_attributes.to_h[TOKEN].to_s == token }
-  end
-
-  def sai_o_formato?(cartao)
-    ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', @conversation)
-  end
-
-  def em_texto(cartao)
-    formato = cartao['rich_message']
-    RichMessages.type_class(formato['type']).new(formato).fallback_text('')
   end
 end

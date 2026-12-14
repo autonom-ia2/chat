@@ -9,8 +9,6 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import FaixaDoWhatsapp from '../faixa-whatsapp/FaixaDoWhatsapp.vue';
 import enCanal from 'dashboard/i18n/locale/en/conversaCanal.json';
 import ptCanal from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
-import enCaixas from 'dashboard/i18n/locale/en/inboxMgmt.json';
-import ptCaixas from 'dashboard/i18n/locale/pt_BR/inboxMgmt.json';
 import { INTERVALO_DA_CONSULTA } from '../faixa-whatsapp/useEstadoDaConexao';
 
 const push = vi.fn();
@@ -84,42 +82,48 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('FaixaDoWhatsapp (#1941)', () => {
   it.each([
-    ['en', enCanal, enCaixas],
-    ['pt_BR', ptCanal, ptCaixas],
-  ])('os textos existem em %s', (_, canal, caixas) => {
+    ['en', enCanal],
+    ['pt_BR', ptCanal],
+  ])('os textos existem em %s', (_, canal) => {
     const faixaTextos = canal.CONVERSA_CANAL.FAIXA_WHATSAPP;
-    ['SEM_MENSAGENS', 'RECONECTAR', 'PECA_AO_ADMIN'].forEach(chave =>
+    ['RECONECTAR', 'PECA_AO_ADMIN'].forEach(chave =>
       expect(faixaTextos[chave]).toBeTruthy()
     );
-    const estados = caixas.INBOX_MGMT.WAHA_CONNECTION.STATUS;
-    ['AWAITING', 'FAILED', 'DISCONNECTED'].forEach(chave =>
-      expect(estados[chave]).toBeTruthy()
+    const caiu = canal.CONVERSA_CANAL.WHATSAPP_CAIU;
+    ['DESCONECTADO', 'NAO_CONECTADO'].forEach(chave =>
+      expect(caiu[chave]).toBeTruthy()
+    );
+    ['ATE_RECONECTAR', 'ATE_CONECTAR', 'CONECTAR', 'PECA_PARA', 'OU'].forEach(
+      chave => expect(caiu.FAIXA[chave]).toBeTruthy()
     );
   });
 
-  it.each([
-    ['awaiting_scan', 'INBOX_MGMT.WAHA_CONNECTION.STATUS.AWAITING'],
-    ['failed', 'INBOX_MGMT.WAHA_CONNECTION.STATUS.FAILED'],
-    ['disconnected', 'INBOX_MGMT.WAHA_CONNECTION.STATUS.DISCONNECTED'],
-  ])('mostra a faixa em %s, com o estado e o botão', async (status, rotulo) => {
-    responde(status);
-    const wrapper = montar();
-    await flushPromises();
+  // #3326: os três estados dizem a mesma coisa a quem atende: o WhatsApp está fora.
+  it.each([['awaiting_scan'], ['failed'], ['disconnected']])(
+    'mostra a faixa em %s, com o aviso e o botão',
+    async status => {
+      responde(status);
+      const wrapper = montar();
+      await flushPromises();
 
-    expect(WahaInboxAPI.status).toHaveBeenCalledWith(CAIXA_WAHA.id);
-    expect(faixa(wrapper).exists()).toBe(true);
-    expect(wrapper.text()).toContain(rotulo);
-    expect(wrapper.text()).toContain(
-      'CONVERSA_CANAL.FAIXA_WHATSAPP.SEM_MENSAGENS'
-    );
-    expect(wrapper.get('button').text()).toBe(
-      'CONVERSA_CANAL.FAIXA_WHATSAPP.RECONECTAR'
-    );
-  });
+      expect(WahaInboxAPI.status).toHaveBeenCalledWith(CAIXA_WAHA.id);
+      expect(faixa(wrapper).exists()).toBe(true);
+      expect(wrapper.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO'
+      );
+      expect(wrapper.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.ATE_RECONECTAR'
+      );
+      expect(wrapper.get('button').text()).toBe(
+        'CONVERSA_CANAL.FAIXA_WHATSAPP.RECONECTAR'
+      );
+    }
+  );
 
   it.each(['connected', 'connecting', 'unknown', undefined])(
     'sem faixa em %s',
@@ -248,6 +252,71 @@ describe('FaixaDoWhatsapp (#1941)', () => {
     expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
   });
 
+  describe('com a aba escondida (#3388)', () => {
+    const aba = escondida => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(escondida);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    it('não consulta, e ao voltar consulta uma vez e segue no ritmo de sempre', async () => {
+      responde('connected');
+      const wrapper = montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA * 5);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+
+      responde('disconnected');
+      aba(false);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(2);
+      expect(faixa(wrapper).exists()).toBe(true);
+
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(3);
+    });
+
+    it('ida e volta antes da vez dela não gera consulta a mais', async () => {
+      responde('connected');
+      montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA / 2);
+      aba(false);
+      await flushPromises();
+
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+    });
+
+    it('lista aberta numa aba escondida: consulta só quando a pessoa chega', async () => {
+      aba(true);
+      responde('disconnected');
+      const wrapper = montar();
+      await flushPromises();
+      expect(WahaInboxAPI.status).not.toHaveBeenCalled();
+
+      aba(false);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+      expect(faixa(wrapper).exists()).toBe(true);
+    });
+
+    it('saiu da lista com a aba escondida: ao voltar, não consulta', async () => {
+      responde('connected');
+      const wrapper = montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA);
+      wrapper.unmount();
+      aba(false);
+      await flushPromises();
+
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('troca de caixa: para a antiga, consulta a nova e some com a faixa', async () => {
     responde('disconnected');
     const wrapper = montar();
@@ -343,4 +412,133 @@ describe('FaixaDoWhatsapp (#1941)', () => {
       expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
     }
   );
+
+  describe('#3326: quem reconecta e a quem pedir', () => {
+    const respondeCom = extra =>
+      WahaInboxAPI.status.mockResolvedValue({
+        data: { status: 'disconnected', connected: false, ...extra },
+      });
+
+    it.each(['convite', 'membro'])(
+      'pelo caminho %s: o botão leva à tela da caixa',
+      async caminho => {
+        respondeCom({ reconnect_via: caminho, ask_names: [] });
+        const wrapper = montar({ usuario: AGENTE });
+        await flushPromises();
+        await wrapper.get('button').trigger('click');
+
+        expect(push).toHaveBeenCalledWith({
+          name: 'autonomia_invite_connection',
+          params: { accountId: 1, inboxId: CAIXA_WAHA.id },
+        });
+      }
+    );
+
+    it('sem caminho: diz a quem pedir, pelo nome', async () => {
+      respondeCom({ reconnect_via: null, ask_names: ['Carla', 'Paulo'] });
+      const wrapper = montar({ usuario: SO_VE_CAIXAS });
+      await flushPromises();
+
+      expect(wrapper.find('button').exists()).toBe(false);
+      expect(wrapper.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.PECA_PARA'
+      );
+    });
+
+    it('caixa nunca vista conectada: pede para conectar, sem data', async () => {
+      respondeCom({});
+      const wrapper = montar({
+        caixa: { ...CAIXA_WAHA, waha_desconectada: true },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.NAO_CONECTADO'
+      );
+      expect(wrapper.text()).not.toContain('DESDE');
+      expect(wrapper.get('button').text()).toBe(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.CONECTAR'
+      );
+    });
+
+    it('trocar de caixa não leva o caminho da anterior', async () => {
+      respondeCom({ reconnect_via: 'membro', ask_names: [] });
+      const wrapper = montar({ usuario: AGENTE });
+      await flushPromises();
+      expect(wrapper.find('button').exists()).toBe(true);
+
+      respondeCom({ reconnect_via: null, ask_names: [] });
+      await wrapper.setProps({ caixa: OUTRA_WAHA });
+      await flushPromises();
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
+  });
+
+  // #3419: número bloqueado pelo WhatsApp e problema do nosso lado têm faixa própria: reconectar não resolve.
+  describe('#3419: bloqueado e problema do nosso lado', () => {
+    const BLOQUEIO = 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO';
+    const bloqueada = ate =>
+      WahaInboxAPI.status.mockResolvedValue({
+        data: { status: 'banned', connected: false, banned_until: ate },
+      });
+
+    it('bloqueado com prazo: diz até quando e leva à tela que explica', async () => {
+      bloqueada(Math.floor(Date.now() / 1000) + 4 * 60 * 60);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.exists()).toBe(true);
+      expect(faixa(wrapper).exists()).toBe(false);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.TITULO_ATE`);
+      expect(bloqueio.text()).not.toContain(`${BLOQUEIO}.SEM_PRAZO`);
+      expect(wrapper.get('button').text()).toBe(`${BLOQUEIO}.FAIXA.VER`);
+    });
+
+    it('bloqueado sem prazo: diz que o WhatsApp não informou', async () => {
+      bloqueada(null);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.TITULO`);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.SEM_PRAZO`);
+    });
+
+    it('o prazo passou e o WhatsApp não liberou: não repete o horário', async () => {
+      bloqueada(Math.floor(Date.now() / 1000) - 60 * 60);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.text()).not.toContain(`${BLOQUEIO}.TITULO_ATE`);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.FAIXA.CONFERINDO`);
+    });
+
+    it('problema do nosso lado: faixa amarela, sem botão', async () => {
+      responde('engine_issue');
+      const wrapper = montar();
+      await flushPromises();
+
+      expect(wrapper.find('[data-faixa="whatsapp-nosso-lado"]').exists()).toBe(
+        true
+      );
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.TITULO`);
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('caixa esperando o IP: faixa amarela, o que fazer até lá, sem botão', async () => {
+      responde('preparing');
+      const wrapper = montar();
+      await flushPromises();
+
+      const preparando = wrapper.find('[data-faixa="whatsapp-preparando"]');
+      expect(preparando.exists()).toBe(true);
+      expect(preparando.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_PREPARANDO.TITULO'
+      );
+      expect(preparando.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.CELULAR`);
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
+  });
 });

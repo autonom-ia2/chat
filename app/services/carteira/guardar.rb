@@ -5,6 +5,10 @@
 #   Carteira::Guardar.new(account, origem: 'planilha', user: user, importacao: importacao, valores: { arquivo: 'carteira.xlsx' })
 #                    .call(dados, contato: contato, empresa: nil)   # => Resultado(apolice:, situacao:)
 #
+# O lote de PDFs (E6, #2899) chama com `origem: 'pdf'` e `leitura:`: a apólice que nasce aponta para o lote
+# (`leitura_id`), e os passos da história levam `valores.leitura`, que é por onde o Desfazer do lote acha o que ele
+# completou. A fonte diz os passos dela: `chegou_pdf` na que nasce e `chegou_de_novo_pdf` na que muda.
+#
 # dados: { seguradora:, seguradora_chave:, numero:, numero_chave:, tipo:, ramo_original:, inicio_vigencia:, fim_vigencia:,
 #          valor_centavos:, bem: } — a forma do banco, conferida por Carteira::Guardar::Dados.
 #
@@ -27,6 +31,12 @@
 #   apólice não mudaram. A apólice de origem `manual` só é completada pelas fontes.
 # - A origem `manual` só CRIA: quem edita à mão a apólice que já existe é a gaveta (Carteira::Corrigir).
 # - Seguradora e número são a identidade (foi por eles que a apólice foi achada): ficam como estavam.
+# - Com `origem_ref` (E7, #2900: a referência do registro no conector), a apólice é achada primeiro pela referência, se
+#   ela é do mesmo termo dos dados (Carteira::Termo): o mesmo registro de novo (inclusive o endosso, que mantém a
+#   referência) atualiza a mesma apólice e nunca cria outra. A referência de OUTRO termo (a renovação que manteve a
+#   referência) não serve: a apólice é procurada pelo número, como sempre, e sem ela nasce outra. A referência fica com o
+#   termo mais novo (a anterior perde a dela), porque é ele que a busca de todo dia vai trazer de novo; o termo velho
+#   continua achado pelo número.
 #
 # Recusas com código (CustomExceptions::CarteiraRecusa), sem tocar em nada:
 # - `termo_ambiguo`: há mais de um termo guardado que pode ser o dos dados, e o gravador não adivinha (Carteira::Termo).
@@ -55,8 +65,10 @@ class Carteira::Guardar
   # As fontes que disputam os campos, da mais fraca para a mais forte. A apólice feita à mão fica acima de todas.
   FORCA = %w[planilha pdf conector].freeze
   # O primeiro passo da história de cada fonte. A fonte que não está aqui diz o dela em `chegada:`.
-  CHEGOU = { 'planilha' => 'chegou_planilha' }.freeze
+  CHEGOU = { 'planilha' => 'chegou_planilha', 'pdf' => 'chegou_pdf', 'conector' => 'chegou_agger' }.freeze
   DE_NOVO = 'chegou_de_novo'.freeze
+  # O passo de quando a apólice chega de novo e muda, da fonte que tem o seu. As outras usam DE_NOVO.
+  DE_NOVO_DA = { 'pdf' => 'chegou_de_novo_pdf' }.freeze
   TERMO_AMBIGUO = 'termo_ambiguo'.freeze
   DE_OUTRA_PESSOA = 'apolice_de_outra_pessoa'.freeze
   REPETIDA = 'apolice_repetida'.freeze
@@ -64,26 +76,32 @@ class Carteira::Guardar
   # Criar bateu no índice único: outra gravação da mesma apólice entrou no meio. Só existe para tentar de novo.
   ChegouJunto = Class.new(StandardError)
 
-  # origem: uma de Carteira::Apolice::ORIGENS. user: quem trouxe (nil: o sistema). importacao: o lote que trouxe.
-  # valores: o que a história mostra da chegada ({ arquivo: 'carteira.xlsx' }). chegada: o tipo do primeiro passo da
-  # história da apólice que nasce (um de Carteira::ApoliceEvento::TIPOS).
+  # origem: uma de Carteira::Apolice::ORIGENS. user: quem trouxe (nil: o sistema). importacao: a planilha que trouxe.
+  # leitura: o lote de PDFs que trouxe (Carteira::Leitura). valores: o que a história mostra da chegada
+  # ({ arquivo: 'carteira.xlsx' }). chegada: o tipo do primeiro passo da história da apólice que nasce (um de
+  # Carteira::ApoliceEvento::TIPOS).
   # rubocop:disable Metrics/ParameterLists -- o que cada fonte diz de si, cada um com o seu padrão
-  def initialize(account, origem:, user: nil, importacao: nil, valores: {}, chegada: CHEGOU[origem])
+  def initialize(account, origem:, user: nil, importacao: nil, leitura: nil, valores: {}, chegada: CHEGOU[origem])
     # rubocop:enable Metrics/ParameterLists
     @account = account
     @origem = origem
     @user = user
     @importacao = importacao
-    @valores = valores
+    @leitura = leitura
+    @valores = leitura && valores.is_a?(Hash) ? valores.merge(leitura: leitura.id) : valores
     @chegada = chegada
+    @de_novo = DE_NOVO_DA.fetch(origem, DE_NOVO)
     conferir_a_fonte
   end
 
-  def call(dados, contato:, empresa: nil)
+  # origem_ref: a referência do registro na origem (E7, #2900: o `ref` do conector). Com ela, a apólice é achada primeiro
+  # por ela, e a que nasce ou ainda não tinha referência passa a ter.
+  def call(dados, contato:, empresa: nil, origem_ref: nil)
     dados = Carteira::Guardar::Dados.call(dados)
     raise ArgumentError, 'contato' unless contato.is_a?(Contact)
     raise ArgumentError, 'empresa' unless empresa.nil? || empresa.is_a?(Company)
 
+    @origem_ref = referencia(origem_ref)
     tentativas = 0
     begin
       Carteira::Apolice.transaction(requires_new: true) { gravar(dados, contato, empresa) }
@@ -94,6 +112,12 @@ class Carteira::Guardar
   end
 
   private
+
+  def referencia(origem_ref)
+    raise ArgumentError, 'origem_ref' unless origem_ref.nil? || origem_ref.is_a?(String)
+
+    origem_ref.presence
+  end
 
   def conferir_a_fonte
     raise ArgumentError, 'account' unless @account.is_a?(Account)
@@ -107,31 +131,44 @@ class Carteira::Guardar
   def conferir_que_sao_da_conta
     raise ArgumentError, 'user' unless @user.nil? || @account.account_users.exists?(user_id: @user.id)
     raise ArgumentError, 'importacao' unless @importacao.nil? || @importacao.account_id == @account.id
+    raise ArgumentError, 'leitura' unless @leitura.nil? || @leitura.account_id == @account.id
   end
 
   def gravar(dados, contato, empresa)
-    guardada = achar(dados)
-    return Resultado.new(apolice: criar(dados, contato, empresa), situacao: NOVA) unless guardada
+    com_a_referencia = pela_referencia
+    guardada = do_mesmo_termo(com_a_referencia, dados) || achar(dados)
+    return Resultado.new(apolice: criar(dados, contato, empresa, com_a_referencia), situacao: NOVA) unless guardada
 
     recusar(DE_OUTRA_PESSOA) unless guardada.contact_id == contato.id
     return Resultado.new(apolice: guardada, situacao: CANCELADA) if guardada.cancelado_em
 
     recusar(REPETIDA) if @origem == MANUAL
+    dar_a_referencia(guardada, com_a_referencia)
     atualizar(guardada, dados)
   end
 
   # Trava as apólices de mesma seguradora e número e escolhe, entre elas, a do termo dos dados.
   def achar(dados)
-    return if dados[:numero_chave].blank?
-
-    guardadas = Carteira::Apolice.where(account_id: @account.id, **dados.slice(:seguradora_chave, :numero_chave)).lock.order(:id).to_a
-    achada = Carteira::Termo.escolher(guardadas, dados)
+    achada = Carteira::Termo.achar(@account.id, dados, travar: true)
     achada == Carteira::Termo::AMBIGUO ? recusar(TERMO_AMBIGUO) : achada
   end
 
-  def criar(dados, contato, empresa)
+  # A apólice da conta com esta referência na origem (E7). Travada, como a achada pelo número.
+  def pela_referencia
+    return if @origem_ref.nil?
+
+    Carteira::Apolice.where(account_id: @account.id, origem_ref: @origem_ref).lock.order(:id).first
+  end
+
+  # A apólice da referência só é a dos dados quando é do mesmo termo (G4 do #3030).
+  def do_mesmo_termo(apolice, dados)
+    apolice if apolice && Carteira::Termo.escolher([apolice], dados) == apolice
+  end
+
+  def criar(dados, contato, empresa, com_a_referencia = nil)
     apolice = Carteira::Apolice.create!(
-      dados.merge(account: @account, contact: contato, company: empresa, origem: @origem, campaign_import: @importacao)
+      dados.merge(account: @account, contact: contato, company: empresa, origem: @origem, campaign_import: @importacao, leitura: @leitura,
+                  origem_ref: referencia_da_que_nasce(com_a_referencia, dados))
     )
     registrar(apolice, @chegada, valores: @valores)
     apolice
@@ -146,7 +183,7 @@ class Carteira::Guardar
 
     subiu = origem == apolice.origem ? {} : { origem_antes: apolice.origem, origem_depois: origem }
     apolice.update!(mudancas.colunas.merge(origem: origem))
-    registrar(apolice, DE_NOVO, valores: @valores.merge(subiu), mudancas: mudancas.lista.presence)
+    registrar(apolice, @de_novo, valores: @valores.merge(subiu), mudancas: mudancas.lista.presence)
     Resultado.new(apolice: apolice, situacao: mudancas.nenhuma? ? IGUAL : ATUALIZADA)
   rescue ActiveRecord::RecordNotUnique
     recusar(TERMO_AMBIGUO)
@@ -154,6 +191,23 @@ class Carteira::Guardar
 
   def forca(origem)
     FORCA.index(origem) || FORCA.size
+  end
+
+  # A apólice achada pelo número que ainda não tinha referência passa a ter a da origem: a próxima chegada a acha por ela.
+  # A referência não é dado da apólice (não entra na história nem muda a situação). A que já tem outra fica com a dela, e
+  # a referência que já é de outro termo fica com ele.
+  def dar_a_referencia(apolice, com_a_referencia)
+    apolice.update!(origem_ref: @origem_ref) if @origem_ref && apolice.origem_ref.nil? && com_a_referencia.nil?
+  end
+
+  # O termo que nasce com a referência que já é de outro: fica com ela se termina depois (a renovação), e a anterior a
+  # perde; o termo mais velho que chega depois nasce sem ela.
+  def referencia_da_que_nasce(com_a_referencia, dados)
+    return @origem_ref if com_a_referencia.nil?
+    return if dados[:fim_vigencia].nil? || dados[:fim_vigencia] <= com_a_referencia.fim_vigencia
+
+    com_a_referencia.update!(origem_ref: nil)
+    @origem_ref
   end
 
   def registrar(apolice, tipo, valores:, mudancas: nil)

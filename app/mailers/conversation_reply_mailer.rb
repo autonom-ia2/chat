@@ -1,4 +1,7 @@
 class ConversationReplyMailer < ApplicationMailer
+  rescue_from EmailConexao::ServidorInformado::Recusado, with: :servidor_recusado
+  # #3836: no deliver_later o MailDeliveryJob trata o erro de novo, no nível da classe; a instância já marcou a caixa.
+  def self.servidor_recusado(erro) = raise(erro)
   # We needs to expose large attachments to the view as links
   # Small attachments are linked as mail attachments directly
   attr_reader :large_attachments
@@ -48,7 +51,8 @@ class ConversationReplyMailer < ApplicationMailer
 
     init_conversation_attributes(conversation)
 
-    @messages = @conversation.messages.chat.select(&:conversation_transcriptable?)
+    # #3637: as ligações do WhatsApp entram na ordem do tempo, com quem atendeu, a duração e o resumo (ou as últimas falas).
+    @messages = Waha::Ligacoes::Leitura.mensagens_com_ligacoes(@conversation, @conversation.messages.chat.select(&:conversation_transcriptable?))
 
     Rails.logger.info("Email sent from #{from_email_with_name} \
       to #{to_email} with subject #{@conversation.display_id} \
@@ -99,7 +103,7 @@ class ConversationReplyMailer < ApplicationMailer
         business_name: business_name
       ).build
     else
-      I18n.t('conversations.reply.email.header.professional_name', business_name: business_name, from_email: sender_email)
+      format_email_with_name(business_name, sender_email)
     end
   end
 
@@ -120,15 +124,11 @@ class ConversationReplyMailer < ApplicationMailer
   end
 
   def mail_subject
-    subject = @conversation.additional_attributes['mail_subject']
+    subject = @message&.forwarded? ? forwarded_subject : @conversation.additional_attributes['mail_subject']
     return "[##{@conversation.display_id}] #{I18n.t('conversations.reply.email_subject')}" if subject.nil?
+    return "Fwd: #{subject}" if @message&.forwarded?
 
-    chat_count = @conversation.messages.chat.count
-    if chat_count > 1
-      "Re: #{subject}"
-    else
-      subject
-    end
+    @conversation.messages.chat.count > 1 ? "Re: #{subject}" : subject
   end
 
   def reply_email
@@ -155,11 +155,14 @@ class ConversationReplyMailer < ApplicationMailer
 
   def custom_message_id
     last_message = @message || @messages&.last
+    return "<forward/#{last_message.id}@#{channel_email_domain}>" if last_message&.forwarded?
 
     "<conversation/#{@conversation.uuid}/messages/#{last_message&.id}@#{channel_email_domain}>"
   end
 
   def in_reply_to_email
+    return if @message&.forwarded?
+
     conversation_reply_email_id || "<account/#{@account.id}/conversation/#{@conversation.uuid}@#{channel_email_domain}>"
   end
 
@@ -175,7 +178,12 @@ class ConversationReplyMailer < ApplicationMailer
   end
 
   def references_header
-    build_references_header(@conversation, in_reply_to_email)
+    build_references_header(@conversation, in_reply_to_email).presence
+  end
+
+  def forwarded_subject
+    forwarded_message = @conversation.messages.find_by(id: @message.content_attributes['forwarded_message_id'])
+    forwarded_message&.content_attributes&.dig('email', 'subject').presence || @conversation.additional_attributes['mail_subject']
   end
 
   def cc_bcc_emails

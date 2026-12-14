@@ -5,6 +5,8 @@
 class ConversaCanal::DestinosDoEncaminhamento
   LIMITE = 20
   TAMANHO_DA_LINHA = 80
+  ULTIMA_DE_CADA = 'DISTINCT ON (messages.conversation_id) messages.conversation_id, messages.content, messages.inbox_id, ' \
+                   'messages.message_type, messages.private'.freeze
 
   def initialize(user:, account:, termo: nil)
     @user = user
@@ -37,8 +39,13 @@ class ConversaCanal::DestinosDoEncaminhamento
 
     Message.chat.where(conversation_id: ids).where.not(content: [nil, ''])
            .reorder('messages.conversation_id, messages.created_at DESC')
-           .select('DISTINCT ON (messages.conversation_id) messages.conversation_id, messages.content')
-           .to_h { |mensagem| [mensagem.conversation_id, mensagem.content.to_s.lines.first.to_s.strip.first(TAMANHO_DA_LINHA)] }
+           .select(ULTIMA_DE_CADA).preload(inbox: :channel)
+           .to_h { |mensagem| [mensagem.conversation_id, primeira_linha(mensagem)] }
+  end
+
+  # Em grupo do WAHA, só o nome de quem falou, sem o código do WhatsApp (#3355).
+  def primeira_linha(mensagem)
+    Waha::QuemFalouNoGrupo.texto(mensagem).to_s.lines.first.to_s.strip.first(TAMANHO_DA_LINHA)
   end
 
   def linha(conversa, ultima)

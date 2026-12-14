@@ -20,11 +20,9 @@ class Autonomia::Automacao::EnvioDoWebhook
   LER_EM = 10
   PRAZO_TOTAL = 15
   RESPOSTA_MAXIMA = 64.kilobytes
-  # As mesmas faixas que o SsrfFilter recusa (multicast, reservadas, de teste, Teredo, 6to4...), mais o IPv4 antigo
-  # dentro de IPv6 (::/96) e o NAT64 (64:ff9b::/96). Com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado o SsrfFilter sai do
+  # A régua da rede interna (Rede::EnderecoInterno). Com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado o SsrfFilter sai do
   # caminho, e esta lista é a barreira.
-  RESERVADOS = (::SsrfFilter::IPV4_BLACKLIST + ::SsrfFilter::IPV6_BLACKLIST +
-                %w[::/96 ::/128 64:ff9b::/96].map { |faixa| IPAddr.new(faixa) }).freeze
+  RESERVADOS = Rede::EnderecoInterno::RESERVADOS
   Resposta = Struct.new(:tipo, :codigo, :host, :ms, :corpo, :motivo, keyword_init: true)
 
   # Ao salvar: o endereço é https, tem host, não traz usuário e senha nem aponta para IP interno ou para a plataforma.
@@ -49,11 +47,7 @@ class Autonomia::Automacao::EnvioDoWebhook
     false
   end
 
-  # O IPv4 escrito dentro de um IPv6 (::ffff:10.0.0.1) é conferido como o IPv4 que ele é.
-  def self.endereco_interno?(endereco)
-    ip = endereco.ipv4_mapped? ? endereco.native : endereco
-    ip.private? || ip.loopback? || ip.link_local? || RESERVADOS.any? { |faixa| faixa.family == ip.family && faixa.include?(ip) }
-  end
+  def self.endereco_interno?(endereco) = Rede::EnderecoInterno.ip?(endereco)
 
   def self.hosts_da_plataforma
     [ENV.fetch('FRONTEND_URL', nil), ENV.fetch('HELPCENTER_URL', nil)].compact_blank.filter_map do |url|

@@ -157,6 +157,27 @@ RSpec.describe Carteira::Guardar do
       expect(passos(primeira)).to eq(%w[chegou_planilha])
     end
 
+    # E8.1 (#3043): os dados do segurado da cotação seguem as mesmas regras; nascimento, sexo e CEP entram na história sem
+    # o valor.
+    it 'os dados do segurado da cotação: preenche o vazio, e a história guarda o valor só da placa e do bônus' do
+      do_segurado = { segurado_nascimento: '1985-03-15', segurado_sexo: 'F', cep: '12345678', placa: 'EXM0A00', bonus_classe: 5 }
+
+      resultado = guardar(**do_segurado)
+
+      expect(resultado.situacao).to eq('atualizada')
+      expect(primeira.reload).to have_attributes(do_segurado)
+      expect(ultimas_mudancas(primeira)).to eq(
+        [{ 'campo' => 'nascimento', 'antes_vazio' => true }, { 'campo' => 'sexo', 'antes_vazio' => true },
+         { 'campo' => 'cep', 'antes_vazio' => true }, { 'campo' => 'placa', 'antes' => nil, 'depois' => 'EXM0A00' },
+         { 'campo' => 'bonus', 'antes' => nil, 'depois' => 5 }]
+      )
+      expect(primeira.eventos.last.attributes.to_json).not_to include('1985-03-15', '12345678')
+    end
+
+    it 'recusa a classe de bônus que não é inteiro, como o valor' do
+      expect { guardar(bonus_classe: '5') }.to raise_error(ArgumentError, 'bonus_classe')
+    end
+
     it 'o campo corrigido à mão não muda; os outros mudam' do
       primeira.update!(valor_centavos: 400_000, corrigido_a_mao: ['valor'])
 
@@ -302,7 +323,7 @@ RSpec.describe Carteira::Guardar do
       resultado = guardar(origem: 'pdf')
       passo = da_planilha.eventos.order(:id).last
 
-      expect([resultado.situacao, da_planilha.reload.origem, passos(da_planilha)]).to eq(['igual', 'pdf', %w[chegou_planilha chegou_de_novo]])
+      expect([resultado.situacao, da_planilha.reload.origem, passos(da_planilha)]).to eq(['igual', 'pdf', %w[chegou_planilha chegou_de_novo_pdf]])
       expect(passo.mudancas).to be_nil
       expect(passo.valores).to eq('arquivo' => 'carteira-exemplo.csv', 'origem_antes' => 'planilha', 'origem_depois' => 'pdf')
       expect { guardar(origem: 'pdf') }.not_to(change { passos(da_planilha) })
@@ -328,11 +349,22 @@ RSpec.describe Carteira::Guardar do
   end
 
   describe 'o que o gravador recusa' do
+    # A apólice feita à mão é a única origem sem primeiro passo próprio: quem a cria diz o dela em `chegada:`. O conector
+    # (E7, #2900) tem o seu, `chegou_agger`.
     it 'ao ser criado: a origem que não existe e a fonte sem primeiro passo da história' do
       expect { described_class.new(account, origem: 'email') }.to raise_error(ArgumentError, 'origem')
-      expect { described_class.new(account, origem: 'pdf') }.to raise_error(ArgumentError, 'chegada')
-      expect { described_class.new(account, origem: 'pdf', chegada: 'inventado') }.to raise_error(ArgumentError, 'chegada')
+      expect { described_class.new(account, origem: 'manual') }.to raise_error(ArgumentError, 'chegada')
+      expect { described_class.new(account, origem: 'conector', chegada: 'inventado') }.to raise_error(ArgumentError, 'chegada')
       expect(described_class.new(account, origem: 'planilha')).to be_a(described_class)
+      expect(described_class.new(account, origem: 'pdf')).to be_a(described_class)
+      expect(described_class.new(account, origem: 'manual', chegada: 'apolice_nova')).to be_a(described_class)
+    end
+
+    it 'o conector tem o primeiro passo dele: a apólice que nasce dele começa com chegou_agger' do
+      apolice = described_class.new(account, origem: 'conector', user: user).call(dados, contato: pessoa).apolice
+
+      expect(apolice.origem).to eq('conector')
+      expect(passos(apolice)).to eq(['chegou_agger'])
     end
 
     it 'ao ser criado: o usuário que não é da conta e a importação de outra conta' do

@@ -7,6 +7,8 @@
 # `execute` NUNCA levanta. Erro vira JSON curto e nomeado, que o modelo lê e trata. Um turno não
 # pode morrer porque uma ferramenta falhou.
 class Autonomia::Agents::Tools::Bound
+  include ::Autonomia::Agents::Tools::LeituraDaPronta
+
   AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
 
   MAX_OUTPUT_CHARS = 8_000
@@ -64,6 +66,9 @@ class Autonomia::Agents::Tools::Bound
   def passa_a_conversa?
     native? && @native.passa_a_conversa?
   end
+
+  # O prazo da HTTP cadastrada (a nativa cuida do dela), para a espera na ligação (#3642 A1, Voz::Ferramentas#espera).
+  def timeout_seconds = @record&.timeout_seconds
 
   # #2918: a nativa declara se escreve (`Native::Base.escreve?`); a HTTP cadastrada escreve fora do GET; a pronta só
   # consulta. Com as rodadas das prontas, a que escreve roda uma vez por turno (`UmaEscritaPorTurno`).
@@ -124,11 +129,6 @@ class Autonomia::Agents::Tools::Bound
     consulta(JSON.parse(call['arguments'].presence || '{}'), turno, call).disparar(pre_disparo: true)
   rescue JSON::ParserError, ::Autonomia::Agents::Tools::HttpExecutor::ValorRecusado
     nil
-  end
-
-  # A saída de uma consulta que não chegou na janela: não é dado de sistema (`Answerer#anotar_leitura`).
-  def consulta_em_andamento?(output)
-    output == ::Autonomia::Agents::Tools::ConsultaNoTurno::EM_ANDAMENTO
   end
 
   private

@@ -39,7 +39,7 @@ module Crm
         conversation = @card.primary_conversation
         return [] if conversation.blank?
 
-        mensagens = conversation.messages
+        mensagens = conversation.messages.sem_importadas
                                 .where(private: false)
                                 .where.not(message_type: :activity)
                                 .reorder(id: :desc)

@@ -21,10 +21,10 @@ RSpec.describe SeusPosts::Leitura do
 
   after { Current.reset }
 
-  def leitura(days: 30, perfil: nil, user: admin)
+  def leitura(days: 30, perfil: nil, user: admin, atualizar: false)
     Current.user = user
     viewer = { user: user, account: account, account_user: AccountUser.find_by(account: account, user: user) }
-    described_class.new(account: account, perfil: perfil, days: days, viewer: viewer).perform
+    described_class.new(account: account, perfil: perfil, days: days, viewer: viewer, atualizar: atualizar).perform
   end
 
   def numeros_ok(klass, extra = {})
@@ -212,6 +212,99 @@ RSpec.describe SeusPosts::Leitura do
 
       2.times { expect(leitura[:perfil]).to include(posts_status: 'ok', posts_stale: true) }
       expect(posts).to have_received(:perform).twice
+    end
+  end
+
+  # #3317: quem acabou de publicar não espera os 15 minutos da lista guardada.
+  describe 'atualizar' do
+    let!(:canal) { create(:channel_instagram, account: account) }
+
+    before do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      numeros_ok(SeusPosts::NumerosInstagram, username: 'studioacme')
+      publicados('velho')
+      leitura
+      travel 2.minutes
+      publicados('novo', 'velho')
+    end
+
+    def publicados(*ids)
+      midias = ids.map { |id| { 'id' => id, 'timestamp' => dias_atras(1), 'media_type' => 'IMAGE' } }
+      stub_request(:get, "#{ig}/me/media").with(query: hash_including({})).to_return(json(midias))
+    end
+
+    def ids(perfil)
+      perfil[:posts].pluck(:id)
+    end
+
+    def leituras_na_meta
+      a_request(:get, "#{ig}/me/media").with(query: hash_including({}))
+    end
+
+    it 'sem pedir, vem a lista guardada; pedindo, o post novo aparece e fica para as próximas leituras' do
+      expect(ids(leitura[:perfil])).to eq(%w[velho])
+
+      perfil = leitura(atualizar: true)[:perfil]
+      expect(ids(perfil)).to contain_exactly('novo', 'velho')
+      expect(perfil).to include(posts_recent: true, posts_stale: false)
+      expect(ids(leitura(days: 7)[:perfil])).to contain_exactly('novo', 'velho')
+    end
+
+    it 'o post novo abre (e o cuidado dele) depois de atualizar' do
+      viewer = { user: admin, account: account, account_user: AccountUser.find_by(account: account, user: admin) }
+      abrir = -> { described_class.new(account: account, perfil: "instagram-#{canal.id}", days: 30, viewer: viewer).post('novo') }
+
+      expect(abrir.call).to be_nil
+      leitura(atualizar: true)
+      expect(abrir.call).to include(status: 'ok', post: hash_including(id: 'novo'))
+    end
+
+    it 'pedir várias vezes seguidas lê a Meta uma vez só; passado o intervalo, lê de novo' do
+      3.times { leitura(atualizar: true) }
+      expect(leituras_na_meta).to have_been_made.twice # a primeira, do before, e uma só das três
+
+      travel described_class::RELEITURA + 1.second
+      expect(leitura[:perfil]).to include(posts_recent: false)
+      leitura(atualizar: true)
+      expect(leituras_na_meta).to have_been_made.times(3)
+    end
+
+    it 'com outro pedido já lendo, vem a lista guardada, sem outra leitura' do
+      Rails.cache.write(described_class.chave(account.id, "posts:instagram-#{canal.id}:relendo"), true, expires_in: described_class::RELEITURA)
+
+      expect(ids(leitura(atualizar: true)[:perfil])).to eq(%w[velho])
+      expect(leituras_na_meta).to have_been_made.once
+    end
+
+    it 'lista que acabou de ser lida não é lida de novo' do
+      travel 1.hour
+      leitura
+      expect(leitura(atualizar: true)[:perfil]).to include(posts_recent: true)
+
+      expect(leituras_na_meta).to have_been_made.twice
+    end
+
+    it 'passou do nosso tempo: a lista continua, marcada, e o próximo pedido lê de novo' do
+      posts = instance_double(SeusPosts::PostsInstagram)
+      allow(posts).to receive(:perform).and_raise(Crm::MetaAds::Organico::Indisponivel.new('passou do tempo', codigo: 'tempo'))
+      allow(SeusPosts::Posts).to receive(:para).and_return(posts)
+
+      2.times { expect(leitura(atualizar: true)[:perfil]).to include(posts_status: 'ok', posts_stale: true) }
+      expect(posts).to have_received(:perform).twice
+    end
+
+    it 'Meta fora: a lista continua, marcada, e insistir não chama a Meta de novo' do
+      stub_request(:get, "#{ig}/me/media")
+        .with(query: hash_including({}))
+        .to_return(status: 400, body: { error: { code: 4, message: 'limite' } }.to_json)
+
+      2.times do
+        perfil = leitura(atualizar: true)[:perfil]
+        expect(perfil).to include(posts_status: 'ok', posts_stale: true)
+        expect(ids(perfil)).to eq(%w[velho])
+      end
+      expect(leituras_na_meta).to have_been_made.twice
+      expect(leitura[:perfil]).to include(posts_status: 'ok', posts_stale: false)
     end
   end
 

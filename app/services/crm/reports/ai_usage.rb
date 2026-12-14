@@ -7,7 +7,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     'Organizar cards' => %w[avaliacao_card raio_x_etapa],
     'Lembretes de retorno' => %w[follow_up follow_up_saida],
     'Criação de e-mail' => %w[email], 'Resumos' => %w[resumo resumo_reuniao],
-    'Assistente de respostas' => %w[copilot agente_resposta agente_teste agente_prova_do_ajuste],
+    'Assistente de respostas' => %w[copilot agente_resposta agente_teste agente_prova_do_ajuste agente_resposta_volta],
     'Agendamento' => %w[sugestao_horario convite aviso_modelo aviso_redacao],
     'Mídia' => %w[midia], 'Campanhas' => %w[campanha_opt_out], 'Contato pelo e-mail' => %w[contato_pelo_email],
     'Base de conhecimento' => %w[kb_revisao kb_instrucao],
@@ -17,7 +17,10 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     'Guia da Plataforma' => %w[guia guia_midia], 'Modelos do WhatsApp' => %w[modelo_redacao modelo_fora_da_janela modelo_compativel],
     'Painel de desempenho' => %w[painel_leitura], 'Prospecção' => %w[prospeccao_frase],
     'Automações' => %w[automacao_decidir automacao_extrair automacao_escrever automacao_resumir automacao_para_cada automacao_testar],
-    'Ferramentas prontas' => %w[agente_ferramenta_experimente]
+    'Ferramentas prontas' => %w[agente_ferramenta_experimente],
+    'Carteira de seguros' => %w[carteira_leitor carteira_palavras],
+    'Ligações com IA' => %w[agente_voz agente_voz_preparo], 'Notas para o agente' => %w[agente_nota],
+    'Memória do cliente' => %w[agente_historico]
   }.freeze
   FEATURE_RESOURCES = RESOURCE_FEATURES.each_with_object({}) do |(resource, features), memo|
     features.each { |feature| memo[feature] = resource }

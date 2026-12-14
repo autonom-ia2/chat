@@ -5,6 +5,8 @@ class MessageTemplates::Template::OutOfOffice
     inbox = conversation.inbox
     return unless inbox.out_of_office?
     return if inbox.out_of_office_message.blank?
+    # Fork (#3332): num grupo do WhatsApp, o aviso iria para todos os participantes.
+    return if Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
     new(conversation: conversation).perform
   end

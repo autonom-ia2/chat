@@ -78,7 +78,7 @@ RSpec.describe 'Read status of email synced with the IMAP server', type: :reques
     ConversaCanal::EmailLidoCaixa.create!(account: account, inbox: inbox, ponto_de_partida: agora - 1.day)
     create(:inbox_member, user: agent, inbox: inbox)
     limpar_redis
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     allow(imap).to receive_messages(authenticate: nil, select: nil, logout: nil)
     allow(imap).to receive(:responses).with('UIDVALIDITY').and_yield([777])
     allow(imap).to receive(:search).with(%w[SINCE 25-Oct-2020]).and_return([])
@@ -100,7 +100,7 @@ RSpec.describe 'Read status of email synced with the IMAP server', type: :reques
     abrir(read_receipt: true)
 
     expect(job).to have_been_enqueued.with(inbox).on_queue('low')
-    expect(Net::IMAP).not_to have_received(:new)
+    expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
   end
 
   it 'sem read_receipt (marcar como lida pela lista, sincronização) não enfileira' do

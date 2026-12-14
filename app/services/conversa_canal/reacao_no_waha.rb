@@ -14,6 +14,8 @@ class ConversaCanal::ReacaoNoWaha
   end
 
   def validar!
+    raise ConversaCanal::ReacaoDoAtendente::Recusa, I18n.t('waha.conexao.reacao_suspensa') if Waha::Conexao.conector_desligado?(@message.inbox_id)
+
     recusar!(:caixa_desconectada) if sessao.blank?
     recusar!(:sem_identificacao) if message_id.blank?
   end

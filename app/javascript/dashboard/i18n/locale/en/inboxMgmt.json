@@ -56,6 +56,9 @@
       },
       "INSTAGRAM": {
         "CONTINUE_WITH_INSTAGRAM": "Continue with Instagram",
+        "SELECT_ACCOUNT": "Choose an Instagram account",
+        "CONNECT_ACCOUNT": "Connect account",
+        "START_AGAIN": "Start again",
         "CONNECT_YOUR_INSTAGRAM_PROFILE": "Connect your Instagram Profile",
         "HELP": "To add your Instagram profile as a channel, you need to authenticate your Instagram Profile by clicking on 'Continue with Instagram' ",
         "ERROR_MESSAGE": "There was an error connecting to Instagram, please try again",
@@ -255,6 +258,16 @@
           "ERROR_MESSAGE": "We were not able to save the SMS channel"
         },
         "BANDWIDTH": {
+          "CALLBACK_AUTH": {
+            "TITLE": "Callback credentials",
+            "DESCRIPTION": "Add these as the inbound and outbound callback credentials in your Bandwidth application. If several inboxes share one Bandwidth application, use the callback URL and credentials of one of them.",
+            "RESET_SUCCESS": "Callback password reset. Update it in your Bandwidth application.",
+            "RESET_ERROR": "Could not reset the callback password. Please try again.",
+            "USERNAME": "Username",
+            "PASSWORD": "Password",
+            "ENFORCE": "Require callback credentials",
+            "ENFORCE_DESCRIPTION": "Reject callbacks that do not use these credentials. Turn this on after adding the credentials to your Bandwidth application."
+          },
           "ACCOUNT_ID": {
             "LABEL": "Account ID",
             "PLACEHOLDER": "Please enter your Bandwidth Account ID",
@@ -292,6 +305,30 @@
           "API_CALLBACK": {
             "TITLE": "Callback URL",
             "SUBTITLE": "You have to configure the message callback URL in Bandwidth with the URL mentioned here."
+          },
+          "CLIENT_ID": {
+            "LABEL": "Client ID",
+            "PLACEHOLDER": "Enter your Bandwidth Client ID",
+            "ERROR": "This field is required"
+          },
+          "CLIENT_SECRET": {
+            "LABEL": "Client Secret",
+            "PLACEHOLDER": "Enter your Bandwidth Client Secret",
+            "ERROR": "This field is required"
+          },
+          "OAUTH": {
+            "TITLE": "API credentials",
+            "MIGRATE": "Update credentials",
+            "READ_ONLY": "Read-only",
+            "SHOW_SECRET": "Show client secret",
+            "HIDE_SECRET": "Hide client secret",
+            "LEGACY_DESCRIPTION": "Update your Bandwidth credentials before December 2, 2026 to keep this inbox connected.",
+            "DESCRIPTION": "This inbox uses OAuth. Enter a new Client ID and Client Secret to replace its credentials.",
+            "SAVE": "Verify and save credentials",
+            "SUCCESS": "Bandwidth OAuth credentials saved.",
+            "LOAD_ERROR": "Unable to load Bandwidth credentials. Reload this page to try again.",
+            "ERROR": "Unable to save Bandwidth credentials. Please try again.",
+            "CALLBACK_DESCRIPTION": "Use this URL for inbound messages and delivery status callbacks in your Bandwidth application."
           }
         }
       },
@@ -342,6 +379,11 @@
           "LABEL": "API key",
           "SUBTITLE": "Configure the WhatsApp API key.",
           "PLACEHOLDER": "API key",
+          "ERROR": "Please enter a valid value."
+        },
+        "APP_SECRET": {
+          "LABEL": "App secret",
+          "PLACEHOLDER": "App secret of your Meta app",
           "ERROR": "Please enter a valid value."
         },
         "API_CALLBACK": {
@@ -397,7 +439,10 @@
             "PHONE_ID_LABEL": "Phone Number ID",
             "PHONE_ID_PLACEHOLDER": "Enter Phone Number ID",
             "TOKEN_LABEL": "Permanent access token",
-            "TOKEN_PLACEHOLDER": "Paste access token"
+            "TOKEN_PLACEHOLDER": "Paste access token",
+            "APP_SECRET_LABEL": "App secret",
+            "APP_SECRET_PLACEHOLDER": "Paste app secret",
+            "APP_SECRET_HELP": "Find it in your Meta app under App settings > Basic. It is used to verify incoming webhooks."
           },
           "REVIEW": {
             "TITLE": "Create your WhatsApp inbox",
@@ -554,18 +599,29 @@
           "ERROR": "Please enter an inbox name"
         },
         "PHONE": {
-          "LABEL": "Phone",
-          "PLACEHOLDER": "5511987654321",
-          "SUBTITLE": "Required in the format 55DDDNUMBER (e.g. 5511987654321).",
-          "ERROR": "Enter a valid number in the format 55DDDNUMBER."
+          "LABEL": "WhatsApp number",
+          "COUNTRY": "Number country",
+          "SUBTITLE": "Mobile or landline, from Brazil or another country. Type the whole number.",
+          "ERROR": "Some digits are missing. Type the whole number, with the area code."
         },
         "SUBMIT_BUTTON": "Create WhatsApp inbox",
         "ERROR": {
-          "INVALID_PHONE": "Invalid number. Use the format 55DDDNUMBER.",
+          "INVALID_PHONE": "This number is not valid. Check the country and the area code. Brazilian mobiles start with 9.",
           "NOT_CONFIGURED": "WhatsApp connection is not set up yet. Please contact support.",
-          "PHONE_IN_USE_ELSEWHERE": "This number is already in use in another system. Ask the administrator to release it before creating the inbox.",
           "ENGINE_UNAVAILABLE": "The WhatsApp connection service did not answer. Wait a few minutes and try again.",
           "GENERIC": "We could not create the inbox. Try again in a few minutes; if it happens again, contact support."
+        },
+        "IN_USE": {
+          "THIS_ACCOUNT_TITLE": "This number already has an inbox: {nome}",
+          "THIS_ACCOUNT_HELP": "A number works in only one inbox at a time. Open the inbox {nome} to connect it, or use another number.",
+          "OPEN": "Open the inbox {nome}",
+          "OTHER_ACCOUNT_TITLE": "This number is already in an inbox of another account",
+          "OTHER_ACCOUNT_HELP": "A number works in only one inbox at a time. Is the other account yours? Go into it and delete the inbox of this number. The conversations of that inbox are deleted with it. Then tap Create WhatsApp inbox again. Not yours? Use another number or ask for help.",
+          "OUTSIDE_TITLE": "This number is connected to another system",
+          "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Ask for help, or use another number.",
+          "USE_ANOTHER": "Use another number",
+          "HELP": "Ask for help",
+          "HELP_AFTER": "The answer arrives in your email. After it, open Settings, Inboxes, and create the inbox again with this number."
         }
       },
       "API_CHANNEL": {
@@ -670,7 +726,7 @@
             "DESCRIPTION": "Support your customers on Official WhatsApp"
           },
           "WHATSAPP_API": {
-            "TITLE": "WhatsApp API",
+            "TITLE": "WhatsApp on the phone",
             "DESCRIPTION": "Connect a number and scan a QR code"
           },
           "WHATSAPP_CALL": {
@@ -863,63 +919,69 @@
       }
     },
     "WAHA_CONNECTION": {
-      "SUBTITLE": "Connection status, updated automatically",
-      "SCAN_TITLE": "Scan the QR code to connect",
-      "STEP_1": "Open WhatsApp (or WhatsApp Business) on the phone of this number",
-      "STEP_2": "Tap ⋮ (Android) or Settings (iPhone), then Linked devices",
-      "STEP_3": "Tap Link a device and point the phone at this code",
       "HINT": "Scan it from inside WhatsApp, not with the phone camera.",
       "TIME_LEFT": "Time left to scan: about {time}",
+      "WAITING_IP": {
+        "TITLE": "We are getting your WhatsApp ready",
+        "HELP": "Your channel is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything. It usually takes up to 10 minutes.",
+        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own. If it asks, just scan the QR code with this number's phone."
+      },
       "PREPARING": "Preparing the code…",
       "EXPIRED_TITLE": "The QR code expired",
-      "EXPIRED_HELP": "WhatsApp ends the pairing when no code is scanned within about two and a half minutes. Generate a new one with the phone in hand. The inbox and its settings stay as they are.",
       "DISCONNECTED_TITLE": "WhatsApp disconnected",
-      "DISCONNECTED_HELP": "The connection with this number was closed. Generate a new QR code and scan it with the phone of this number. The inbox and its settings stay as they are.",
       "RECONNECT": "Generate new QR code",
       "CONNECTED_HELP": "Connected. You can send and receive messages now.",
       "STATUS": {
         "CONNECTED": "Connected",
         "AWAITING": "Waiting for QR scan",
         "CONNECTING": "Connecting",
-        "FAILED": "Connection failed",
-        "DISCONNECTED": "Disconnected",
-        "CHECKING": "Checking"
+        "CHECKING": "Checking",
+        "CODE": "Waiting for the code",
+        "BANNED": "Blocked by WhatsApp",
+        "PAUSED": "Being fixed",
+        "WAITING_IP": "Preparing"
       }
     },
     "WHATSAPP_HYBRID": {
-      "TITLE": "WhatsApp API on this number",
-      "CONNECT": "Connect WhatsApp API",
-      "SCAN_TITLE": "Scan the QR code with this inbox's WhatsApp Business",
-      "QR_ALT": "QR code to connect WhatsApp API",
+      "TITLE": "After 24 hours",
+      "WAITING_IP": {
+        "TITLE": "We are getting the phone's connection ready",
+        "HELP": "It usually takes up to 10 minutes. This screen changes on its own: you can leave and come back later."
+      },
+      "CONNECT": "Connect the phone",
+      "SCAN_TITLE": "Scan the QR code with this number's WhatsApp Business",
+      "QR_ALT": "QR code to connect the phone",
       "STEP_1": "Open WhatsApp Business on the phone of this number",
       "STEP_2": "Go to Settings and then Linked devices",
       "STEP_3": "Tap Link a device and point the phone at this code",
       "USE_CODE": "Use a code instead",
       "CODE_HELP": "On the phone, tap Link with phone number instead and type this code.",
       "NEW_QR": "New QR code",
-      "EXPIRED_HELP": "WhatsApp ends pairing when no code is read for about two and a half minutes. Create a new one with the phone in hand. The official inbox keeps working normally.",
-      "DISCONNECTED_HELP": "The WhatsApp API connection of this number was closed. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
-      "REMOVED_TITLE": "WhatsApp disconnected this device",
-      "REMOVED_HELP": "WhatsApp closed the WhatsApp API connection of this number. Generate a new QR code and scan it with the phone of this number. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
-      "CONNECTED_HELP": "Connected to {phone}. Same number as the official inbox.",
-      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Disconnect and connect the right phone.",
-      "DISCONNECT": "Disconnect WhatsApp API",
+      "EXPIRED_HELP": "The QR code lasts about 2 and a half minutes. Create a new one with the phone in hand. Official WhatsApp keeps working.",
+      "DISCONNECTED_HELP": "Scan a new QR code with this number's phone. Until then, people who wrote more than 24 hours ago only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
+      "REMOVED_TITLE": "WhatsApp disconnected the phone",
+      "REMOVED_HELP": "Scan a new QR code with this number's phone. Until then, people who wrote more than 24 hours ago only get the ready-made messages WhatsApp charges for. Official WhatsApp keeps working.",
+      "CONNECTED_HELP": "Connected to {phone}. Same number as the official WhatsApp.",
+      "WRONG_NUMBER": "The connected phone ({phone}) is not this channel's number. Take the phone of this channel's number and tap the button below.",
+      "CONNECT_RIGHT_PHONE": "Connect the right phone",
+      "DISCONNECT": "Disconnect the phone",
       "CAPPING": {
-        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through WhatsApp API slowed down by itself. The cycle ends on {end}.",
-        "BLOCKED": "WhatsApp blocked new conversations through WhatsApp API until {end}. Replies to people you already talk to keep going; for new contacts use an approved message."
+        "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). We already slowed the phone down on our own. The limit resets on {end}.",
+        "BLOCKED": "WhatsApp blocked new conversations through the phone until {end}. Replies to people you already talk to keep going; for new contacts, use a ready-made message, which WhatsApp charges for."
       },
       "TIMELOCK": {
-        "UNTIL": "WhatsApp limited new conversations through WhatsApp API on this number until {end}. Replying to people who already talk to you keeps working; for new contacts, use an approved message. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own.",
-        "NO_END": "WhatsApp limited new conversations through WhatsApp API on this number for now. Replying to people who already talk to you keeps working; for new contacts, use an approved message. Do not reconnect or generate a new QR code meanwhile: the limit lifts on its own."
+        "UNTIL": "WhatsApp limited new conversations through the phone until {end}. People who already talk to you keep getting replies. For new contacts, use a ready-made message, which WhatsApp charges for. Do not generate a new QR code: the limit lifts on its own.",
+        "NO_END": "WhatsApp limited new conversations through the phone for now. People who already talk to you keep getting replies. For new contacts, use a ready-made message, which WhatsApp charges for. Do not generate a new QR code: the limit lifts on its own."
       },
       "STATS": {
-        "TITLE": "Last {days} days through WhatsApp API",
-        "EMPTY": "No message went through WhatsApp API yet.",
+        "TITLE": "Last {days} days through the phone",
+        "EMPTY": "No message went out through the phone yet.",
         "WHO": "Who sent",
         "SENT": "Sent",
         "FAILED": "Failed",
         "WAITED": "Waited their turn",
-        "FALLBACK": "Plan B"
+        "FALLBACK": "WhatsApp refused",
+        "FALLBACK_HELP": "WhatsApp refused: went out through the phone when the official WhatsApp refused to send."
       },
       "STATUS": {
         "NOT_CONNECTED": "Not connected",
@@ -928,11 +990,13 @@
         "REMOVED": "Disconnected by WhatsApp",
         "DISCONNECTED": "Disconnected",
         "PAUSED": "Paused",
-        "EXPIRED": "QR code expired"
+        "EXPIRED": "QR code expired",
+        "WAITING_IP": "Preparing"
       },
       "RISK": {
         "TITLE": "Before turning it on",
-        "TEXT": "I understand that WhatsApp API is not an official Meta channel and that the official number may be restricted or banned by Meta."
+        "TEXT": "I understand that replying through the phone is not an official WhatsApp path and that the number may be blocked.",
+        "ACCEPTED": "You accepted the risk of the number being blocked."
       },
       "ROUTING": {
         "TITLE": "Automatic sending",
@@ -943,19 +1007,19 @@
         "OFF_HINT": "Turn it on above to choose.",
         "WAY": {
           "TITLE": "How messages go out",
-          "SWITCH": "Use WhatsApp API after 24 hours",
-          "SWITCH_HINT": "Through the phone connected to this inbox.",
-          "INSIDE": "Customer wrote in the last 24 h → goes out through the official number.",
-          "OUTSIDE_ON": "More than 24 h → goes out through WhatsApp API.",
-          "OUTSIDE_OFF": "More than 24 h → only approved messages.",
-          "TEMPLATES": "Approved message → always goes out through the official number."
+          "SWITCH": "Reply through the phone after 24 hours",
+          "SWITCH_HINT": "Through the phone connected to this channel.",
+          "INSIDE": "Customer wrote in the last 24 h → goes out through the official WhatsApp.",
+          "OUTSIDE_ON": "More than 24 h → goes out through the phone.",
+          "OUTSIDE_OFF": "More than 24 h → only a ready-made message, which WhatsApp charges for.",
+          "TEMPLATES": "WhatsApp ready-made message → always goes out through the official WhatsApp."
         },
         "WHO": {
-          "TITLE": "Who can use WhatsApp API after 24 h",
+          "TITLE": "Who replies through the phone",
           "DRAWER_TITLE": "Who can use it after 24 h",
-          "DRAWER_TEXT": "Check who can send through WhatsApp API when more than 24 hours have passed.",
-          "SUMMARY": "{list} uses WhatsApp API after 24 h. | {list} use WhatsApp API after 24 h.",
-          "NONE": "Nobody uses WhatsApp API after 24 h: everything goes out as an approved message.",
+          "DRAWER_TEXT": "Check who can send through the phone when more than 24 hours have passed.",
+          "SUMMARY": "{list} replies through the phone after 24 h. | {list} reply through the phone after 24 h.",
+          "NONE": "Nobody replies through the phone after 24 h: only ready-made messages go out, and WhatsApp charges for them.",
           "RECOMMENDED": "Recommended",
           "RISK": "Higher risk of the number being blocked",
           "ORIGINS": {
@@ -975,8 +1039,8 @@
               "EXAMPLE": "When an automation sends a message by itself."
             },
             "CRM_FOLLOW_UP": {
-              "TITLE": "CRM reminders",
-              "SHORT": "CRM reminders",
+              "TITLE": "Follow-ups",
+              "SHORT": "Follow-ups",
               "EXAMPLE": "The \"did everything go well?\" after Resolved."
             },
             "CAMPAIGN": {
@@ -988,10 +1052,10 @@
         },
         "PACE": {
           "TITLE": "Pace",
-          "SUMMARY": "Up to {n} messages per minute through WhatsApp API.",
+          "SUMMARY": "Up to {n} messages per minute through the phone.",
           "DRAWER_TEXT": "Anything above the pace waits its turn instead of going out all at once.",
           "BEFORE": "Send at most",
-          "AFTER": "messages per minute through WhatsApp API.",
+          "AFTER": "messages per minute through the phone.",
           "CHOICE_LABEL": "Messages per minute",
           "OTHER": "Other…",
           "OTHER_LABEL": "How many per minute ({min} to {max})",
@@ -1002,10 +1066,10 @@
         "PREVIEW": {
           "BADGE": "Preview",
           "TITLE": "How it works",
-          "FOLLOW_UP_WEB": "Carlos has not replied for 2 days. The CRM reminder goes out through WhatsApp API at 10:00.",
-          "FOLLOW_UP_TEMPLATE": "Carlos has not replied for 2 days. The CRM reminder goes out as an approved message through the official number.",
-          "AGENT_WEB": "Ana, from the team, replies to Maria 3 days later. The reply goes out through WhatsApp API.",
-          "AGENT_TEMPLATE": "Ana, from the team, replies to Maria 3 days later. She can only send an approved message.",
+          "FOLLOW_UP_WEB": "Carlos has not replied for 2 days. The follow-up goes out through the phone at 10:00.",
+          "FOLLOW_UP_TEMPLATE": "Carlos has not replied for 2 days. The follow-up can only go out as a ready-made message, which WhatsApp charges for.",
+          "AGENT_WEB": "Ana, from the team, replies to Maria 3 days later. The reply goes out through the phone.",
+          "AGENT_TEMPLATE": "Ana, from the team, replies to Maria 3 days later. She can only send a ready-made message, which WhatsApp charges for.",
           "PACE": "Up to {n} per minute: anything above waits its turn."
         }
       },
@@ -1013,58 +1077,75 @@
         "HUMAN": "Agents",
         "BOT": "AI agents and external agents",
         "AUTOMATION": "Automations",
-        "CRM_FOLLOW_UP": "CRM reminders",
+        "CRM_FOLLOW_UP": "Follow-ups",
         "CAMPAIGN": "Campaigns"
       },
       "ERRORS": {
-        "CONNECT": "Could not connect WhatsApp API. Try again.",
+        "CONNECT": "Could not connect the phone. Try again.",
         "CODE": "Could not create the code. Try again.",
         "SAVE": "Could not save. Try again.",
         "DISCONNECT": "Could not disconnect. Try again.",
         "PAUSE": "Could not pause. Try again.",
         "RESUME": "Could not resume. Try again.",
-        "WAKING": "WhatsApp API is starting again. Try again in a few seconds."
+        "WAKING": "The phone's connection is starting again. Try again in a few seconds."
       },
       "PAUSE": {
-        "BUTTON": "Pause WhatsApp API",
-        "CONFIRM_TITLE": "Pause WhatsApp API?",
-        "CONFIRM_TEXT": "While paused, everything goes through the official API; after 24 hours, only approved messages. The phone stays linked and you can resume at any time.",
+        "BUTTON": "Pause replies through the phone",
+        "CONFIRM_TITLE": "Pause replies through the phone?",
+        "CONFIRM_TEXT": "While paused, everything goes out through the official WhatsApp: after 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected and you can resume at any time.",
         "CONFIRM": "Pause",
         "CANCEL": "Cancel",
-        "PAUSED_TITLE": "WhatsApp API paused",
-        "PAUSED_HELP": "Everything is going through the official API. After 24 hours, only approved messages. The phone stays linked.",
-        "RESUME": "Resume"
+        "PAUSED_TITLE": "Replies through the phone paused",
+        "PAUSED_HELP": "Everything is going out through the official WhatsApp. After 24 hours, only the ready-made messages WhatsApp charges for. The phone stays connected.",
+        "RESUME": "Reply through the phone again",
+        "PAUSED_PREPARING": "When you resume, we still need to finish getting this number's connection ready. It may take a while, and this screen lets you know when it is ready."
       },
       "CONNECT_ORDER": {
         "TITLE": "Follow this order",
-        "STEP_1": "The official inbox is already connected",
+        "STEP_1": "The official WhatsApp is already connected",
         "STEP_2": "Open WhatsApp Business on the phone",
         "STEP_3": "Scan the QR code"
       },
       "NOTICES": {
-        "SAME_NUMBER": "This number is also linked in the inbox {inbox} as WhatsApp API (unofficial). Two connections on the same number raise the risk of a ban.",
+        "SAME_NUMBER": "This number is also connected through the phone in the channel {inbox}. Two connections on the same number raise the risk of a ban.",
         "APP_EVERY_14_DAYS": "WhatsApp asks that the WhatsApp Business app be opened on this phone at least every 14 days."
       },
       "HERO": {
-        "TITLE": "Reply after 24 hours without a template",
-        "TEXT": "When 24 hours have passed since the last message from the customer, your reply goes out through WhatsApp API, on this same number."
+        "TITLE": "Reply after 24 hours without paying for the message",
+        "TEXT": "When 24 hours have passed since the last message from the customer, your reply goes out through the phone of this same number, without paying WhatsApp for the message."
       },
       "STATE": {
-        "NOT_CONNECTED_TITLE": "Turn on WhatsApp API",
-        "CONNECTED_TITLE": "WhatsApp API is on",
+        "NOT_CONNECTED_TITLE": "Connect this number's phone",
+        "CONNECTED_TITLE": "Phone connected",
         "WRONG_NUMBER_TITLE": "This is another phone"
       },
-      "LOADING": "Loading WhatsApp API",
-      "LOAD_ERROR": "Could not open this tab right now.",
-      "RETRY": "Try again",
+      "LOADING": "Opening this part…",
+      "LOAD_ERROR": "Could not open this part right now.",
+      "LOAD_RETRYING": "You do not need to do anything: the page tries again on its own.",
+      "ENGINE_DOWN": "The phone's connection stopped because of a problem on our side",
+      "ENGINE_DOWN_QR": "It is not your phone. Keep this page open and the phone nearby: the QR code shows up here on its own when the connection is back.",
+      "ENGINE_DOWN_RESUME": "It is not your phone. Keep this page open: the connection comes back on its own, without a QR code.",
+      "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official WhatsApp.",
+      "RETRY": "Try now",
       "MORE": {
         "TITLE": "Other actions"
       },
       "DISCONNECT_CONFIRM": {
-        "TITLE": "Disconnect WhatsApp API?",
-        "TEXT": "The phone is unlinked from this inbox. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause.",
+        "TITLE": "Disconnect this number's phone?",
+        "TEXT": "The phone is unlinked from this channel. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause replies through the phone.",
         "CONFIRM": "Disconnect"
-      }
+      },
+      "GIVE_UP": {
+        "LABEL": "Give up connecting the phone",
+        "CONFIRM": {
+          "TITLE": "Give up connecting the phone?",
+          "TEXT": "We will stop getting this number's connection ready. Your conversations keep arriving through the official WhatsApp. If you change your mind, just tap Connect the phone.",
+          "CONFIRM": "Give up"
+        },
+        "DONE": "Done. We stopped getting the phone's connection ready. Your conversations keep going through the official WhatsApp."
+      },
+      "DISCONNECTED_TITLE": "The phone disconnected",
+      "REMOVE_PHONE": "Remove the phone from this channel"
     },
     "TABS": {
       "SETTINGS": "Settings",
@@ -1080,7 +1161,7 @@
       "CSAT": "CSAT",
       "VOICE": "Voice",
       "CALLS": "Calls",
-      "WHATSAPP_API": "WhatsApp API"
+      "WHATSAPP_API": "After 24 hours"
     },
     "VOICE_CONFIGURATION": {
       "ENABLE_VOICE": {
@@ -1102,27 +1183,119 @@
       "TRANSCRIPTION": {
         "LABEL": "Transcribe recordings",
         "DESCRIPTION": "Turn each recording into a text transcript. Uses Captain and requires audio transcription to be enabled for the account."
+      },
+      "BUSINESS_HOURS": {
+        "LABEL": "Apply business hours to calls",
+        "DESCRIPTION": "Outside this inbox's business hours, incoming calls don't ring agents. The caller gets your out-of-hours message, and the call is logged as missed.",
+        "HOURS_NOT_ENABLED": "Business hours are turned off for this inbox, so calls keep ringing. Turn them on in the Business Hours tab.",
+        "MESSAGE": {
+          "LABEL": "Out-of-hours message",
+          "PLACEHOLDER": "Our support team is available Monday through Friday, from 9 AM to 6 PM. Please call again during business hours.",
+          "TWILIO_HELP": "Saving generates the spoken announcement using one Captain response credit. You can listen to the saved audio below."
+        },
+        "READ_BY_TWILIO": "Captain isn't available. You can save the text for Twilio to read.",
+        "ACTIVE": "Current announcement",
+        "SAVE": "Save announcement"
+      }
+    },
+    "CALL_SETTINGS": {
+      "SAVE": "Save changes",
+      "OPTIONAL": "(optional)",
+      "OFF": "Off",
+      "SECONDS": "{seconds} seconds",
+      "MINUTES": "{n} minute | {n} minutes",
+      "CALLING": {
+        "TITLE": "Calling",
+        "DESCRIPTION": "Whether voice calling is enabled for this inbox",
+        "TAKE_INCOMING": "Taking incoming calls",
+        "TAKE_INCOMING_HELP": "Turn off to stop calls ringing without disconnecting the number. Outgoing calls still work.",
+        "CREDENTIALS_HELP": "Calling needs an API key from your Twilio account, and the account's auth token to check Twilio's requests.",
+        "REPLACE_HELP": "Enter a new API key to replace the one this inbox uses.",
+        "CONNECT": "Turn on calling",
+        "CONNECTED": "Connected",
+        "TWILIO_ACCOUNT": "Twilio account {sid}",
+        "MANAGE_CONNECTION": "Manage connection",
+        "HIDE_CONNECTION": "Hide connection",
+        "UPDATE_CONNECTION": "Update connection",
+        "WHATSAPP_ENABLE": "Turn on WhatsApp calling",
+        "WHATSAPP_ENABLE_HELP": "Customers can call this number from WhatsApp. Agents answer in the browser, which needs microphone access.",
+        "META_ON": "Calling on at Meta",
+        "META_HELP": "Calls ring on this WhatsApp number",
+        "TURN_OFF": "Turn off calling"
+      },
+      "INCOMING": {
+        "TITLE": "When a call comes in",
+        "DESCRIPTION": "What the caller hears and who rings.",
+        "GREETING": "Greeting",
+        "GREETING_PLACEHOLDER": "Thanks for calling. Connecting you to the team.",
+        "GREETING_HELP": "Played once to the caller while agents ring, followed by hold music. Leave empty for no greeting.",
+        "SIMULTANEOUS": "Ring everyone at once",
+        "SIMULTANEOUS_HELP": "All available agents ring together. The first to answer gets the call.",
+        "SEQUENTIAL": "Ring one agent at a time",
+        "SEQUENTIAL_HELP": "Starts with the longest-idle agent, then adds the next if nobody answers.",
+        "STEP": "Add another agent after",
+        "ASSIGNEE_FIRST": "Ring the conversation assignee first for returning callers",
+        "ASSIGNEE_FIRST_HELP": "Turn off for line-staffed teams on rotation.",
+        "ALWAYS": "Always:",
+        "ALWAYS_NOTE": "agents who are on a call, in wrap-up, or not taking calls are never rung. The caller waits, and the first agent who frees up rings.",
+        "ROUTING": "How calls are routed",
+        "WHATSAPP_DESCRIPTION": "Who rings, and in what order."
+      },
+      "UNANSWERED": {
+        "TITLE": "If nobody answers",
+        "DESCRIPTION": "Also used straight away when no agent is available.",
+        "WAIT": "Wait",
+        "THEN": "then play the message and hang up",
+        "MESSAGE": "Missed-call message",
+        "MESSAGE_HELP": "Read out to the caller."
+      },
+      "OUT_OF_HOURS": {
+        "TITLE": "Outside business hours",
+        "DESCRIPTION": "Uses the inbox's hours from the Business hours tab.",
+        "APPLY": "Apply business hours to calls",
+        "APPLY_HELP": "When on, calls outside business hours follow the rule below.",
+        "HOURS_OFF": "Business hours are off for this inbox. Turn them on for the inbox first, then calls can follow them.",
+        "HOURS_OFF_APPLIED": "Business hours are off for this inbox, so calls will keep ringing as usual at all times. Turn business hours on for the inbox to apply this.",
+        "GO_TO_HOURS": "Go to Business hours",
+        "INBOX_HOURS": "Inbox hours:",
+        "ALL_DAY": "all day",
+        "ALWAYS_CLOSED": "Closed every day",
+        "EDIT_HOURS": "Edit hours",
+        "MESSAGE": "Out-of-hours message",
+        "SAME": "Same as the missed-call message",
+        "MESSAGE_HELP": "What callers hear outside business hours, after which the call ends.",
+        "WHATSAPP_APPLY_HELP": "WhatsApp won't put calls through outside these hours. Callers see when they can call next and can message you instead.",
+        "WHATSAPP_HOURS_CHECKING": "Checking WhatsApp…",
+        "WHATSAPP_HOURS_APPLYING": "Applying on WhatsApp…",
+        "WHATSAPP_HOURS_APPLIED": "Applied on WhatsApp",
+        "WHATSAPP_HOURS_DIFFER": "WhatsApp is using different call hours from this inbox. Calls follow WhatsApp's hours until you apply the inbox hours.",
+        "WHATSAPP_APPLY_INBOX_HOURS": "Apply inbox hours",
+        "WHATSAPP_HOURS_STILL_ON": "WhatsApp is still applying call hours, but this inbox doesn't. Calls outside those hours won't go through until you turn them off.",
+        "WHATSAPP_TURN_OFF_HOURS": "Turn off on WhatsApp"
+      },
+      "AFTER_CALL": {
+        "TITLE": "After a call",
+        "DESCRIPTION": "Wrap-up and records.",
+        "WRAP_UP": "Wrap-up time",
+        "WRAP_UP_HELP": "Agents in wrap-up aren't rung; resolving the conversation also ends it.",
+        "RECORD": "Record calls",
+        "TRANSCRIBE": "Transcribe recordings",
+        "TRANSCRIBE_HELP": "Turned into text with Captain and shown with the call. Needs recording on.",
+        "RECORD_HELP": "The recording is attached to the conversation."
+      },
+      "PLAY": "Play",
+      "PLAY_AFTER_SAVE": "Save changes to record and play the new message",
+      "STOP": "Stop",
+      "CALLING_CUSTOMERS": {
+        "TITLE": "Calling customers",
+        "DESCRIPTION": "WhatsApp needs the customer's permission before you call them.",
+        "PERMISSION_MESSAGE": "Permission request message",
+        "PERMISSION_PLACEHOLDER": "We would like to call you regarding your conversation.",
+        "PERMISSION_HELP": "Sent when an agent calls a customer who hasn't allowed calls yet. Leave empty to use the default."
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE": {
-        "LABEL": "Enable WhatsApp Calling",
-        "DESCRIPTION": "Allow agents to receive and place WhatsApp Cloud calls on this inbox. Customers can call this business number directly from WhatsApp."
-      },
-      "ENABLE_FAILED": "Voice calling couldn't be turned on for this number — it isn't enrolled in the WhatsApp Business Calling API yet. Reach out to Meta or your WhatsApp Business Solution Provider to onboard it, then try again.",
-      "PHONE_NUMBER": {
-        "LABEL": "Business phone number",
-        "HELP_TEXT": "WhatsApp number that customers will call."
-      },
-      "HOW_IT_WORKS": {
-        "LABEL": "How it works",
-        "DESCRIPTION": "Calls are placed peer-to-peer between the agent's browser and Meta — no extra credentials are required. Make sure the agent's browser has microphone permission for this site."
-      },
-      "PERMISSION_REQUEST_BODY": {
-        "LABEL": "Call permission request message",
-        "HELP_TEXT": "Shown to the contact when they haven't yet consented to receive calls. Leave blank to use the default.",
-        "PLACEHOLDER": "We would like to call you regarding your conversation."
-      }
+      "ENABLE_FAILED": "Voice calling couldn't be turned on for this number — it isn't enrolled in the WhatsApp Business Calling API yet. Reach out to Meta or your WhatsApp Business Solution Provider to onboard it, then try again."
     },
     "CHANNEL_PREFERENCES": "Channel Preferences",
     "WIDGET_FEATURES": "Widget features",
@@ -1161,6 +1334,22 @@
         "VOICE_CALLING": {
           "LABEL": "Voice calling",
           "TOOLTIP": "Whether calling is turned on for this inbox"
+        },
+        "SENDER_STATUS": {
+          "LABEL": "WhatsApp sender status",
+          "TOOLTIP": "The sender must be online to send and receive WhatsApp messages"
+        },
+        "DISPLAY_NAME": {
+          "LABEL": "WhatsApp display name",
+          "TOOLTIP": "The business name shown to customers on WhatsApp"
+        },
+        "QUALITY_RATING": {
+          "LABEL": "Quality rating",
+          "TOOLTIP": "The WhatsApp sender quality rating reported by Twilio"
+        },
+        "MESSAGING_LIMIT": {
+          "LABEL": "Messaging limit",
+          "TOOLTIP": "The WhatsApp messaging limit reported by Twilio"
         }
       },
       "VALUES": {
@@ -1179,10 +1368,25 @@
         },
         "SENDER_TYPES": {
           "PHONE_NUMBER": "Phone number",
-          "MESSAGING_SERVICE": "Messaging service"
+          "MESSAGING_SERVICE": "Messaging service",
+          "WHATSAPP_SENDER": "WhatsApp sender"
         },
         "ENABLED": "Enabled",
-        "DISABLED": "Disabled"
+        "DISABLED": "Disabled",
+        "SENDER_STATUSES": {
+          "ONLINE": "Online",
+          "OFFLINE": "Offline",
+          "CREATING": "Creating",
+          "VERIFYING": "Verifying",
+          "UPDATING": "Updating",
+          "DELETING": "Deleting",
+          "UNKNOWN": "Unknown"
+        },
+        "QUALITY_RATINGS": {
+          "HIGH": "High",
+          "MEDIUM": "Medium",
+          "LOW": "Low"
+        }
       },
       "WEBHOOKS": {
         "TITLE": "Webhooks",
@@ -1221,7 +1425,7 @@
     "ACCOUNT_HEALTH": {
       "TITLE": "Manage your WhatsApp account",
       "DESCRIPTION": "Review your WhatsApp phone number health, messaging capacity, and linked Meta business details.",
-      "GO_TO_SETTINGS": "Go to Meta Business Manager",
+      "GO_TO_SETTINGS": "Open this account on Meta's site",
       "NO_DATA": "Health data is not available",
       "ERRORS": {
         "AUTHORIZATION": {
@@ -1333,7 +1537,7 @@
         }
       },
       "VALUES": {
-        "NOT_AVAILABLE": "Not available",
+        "NOT_AVAILABLE": "Meta didn't say",
         "TIERS": {
           "TIER_250": "250 customers per 24h",
           "TIER_1000": "1K customers per 24h",
@@ -1365,6 +1569,20 @@
         "MODES": {
           "SANDBOX": "Sandbox",
           "LIVE": "Live"
+        },
+        "QUALITY": {
+          "GREEN": "Green",
+          "YELLOW": "Yellow",
+          "RED": "Red"
+        },
+        "TIER_NAMES": {
+          "TIER_250": "Tier 250",
+          "TIER_1000": "Tier 1K",
+          "TIER_1K": "Tier 1K",
+          "TIER_2K": "Tier 2K",
+          "TIER_10K": "Tier 10K",
+          "TIER_100K": "Tier 100K",
+          "TIER_UNLIMITED": "Unlimited"
         }
       },
       "BUSINESS_PROFILE": {
@@ -1386,6 +1604,7 @@
       }
     },
     "SETTINGS": "Settings",
+    "VIEW_CONVERSATIONS": "View conversations",
     "FEATURES": {
       "LABEL": "Features",
       "DISPLAY_FILE_PICKER": "Display file picker on the widget",
@@ -1469,6 +1688,10 @@
       "WHATSAPP_SECTION_UPDATE_TITLE": "Update API Key",
       "WHATSAPP_SECTION_UPDATE_PLACEHOLDER": "Enter the new API Key here",
       "WHATSAPP_SECTION_UPDATE_BUTTON": "Update",
+      "WHATSAPP_APP_SECRET_TITLE": "App Secret",
+      "WHATSAPP_APP_SECRET_SUBHEADER": "Enter the app secret of your Meta app (App settings > Basic). It is used to verify that incoming webhooks come from Meta.",
+      "WHATSAPP_APP_SECRET_MISSING": "Incoming webhooks for this inbox are not verified yet. Add your Meta app secret to complete the setup.",
+      "WHATSAPP_APP_SECRET_PLACEHOLDER": "Enter the app secret here",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_ADD_TITLE": "Add Business Management Token",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_REPLACE_TITLE": "Replace Business Management Token",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_CONFIGURED": "Business management token configured",
@@ -1538,6 +1761,8 @@
           "DISPLAY_PHONE_NUMBER_HELP": "The customer-facing WhatsApp number. This cannot be changed during migration.",
           "ACCESS_TOKEN": "Permanent access token or system user token",
           "ACCESS_TOKEN_PLACEHOLDER": "Paste access token",
+          "APP_SECRET": "App secret",
+          "APP_SECRET_PLACEHOLDER": "App secret from App settings > Basic in your Meta app",
           "TOKEN_HELP_PREFIX": "The token must include",
           "TOKEN_HELP_MIDDLE": "Add",
           "TOKEN_HELP_SUFFIX": "for template sync and template management.",
@@ -1565,7 +1790,7 @@
           },
           "ACCESS_TOKEN": {
             "TITLE": "Access token",
-            "DESCRIPTION": "Paste a permanent access token or system user token with WhatsApp permissions."
+            "DESCRIPTION": "Paste a permanent access token or system user token with WhatsApp permissions, and the app secret of your Meta app."
           },
           "REVIEW_MIGRATION": {
             "TITLE": "Review migration",
@@ -1629,7 +1854,10 @@
       "VIEW_ALL_POLICIES": "View all policies",
       "CURRENT_BEHAVIOR": "Currently using default assignment behavior:",
       "LINK_SUCCESS": "Assignment policy linked successfully",
-      "LINK_ERROR": "Failed to link assignment policy"
+      "LINK_ERROR": "Failed to link assignment policy",
+      "SELF_HOSTED_PROMPT": "Custom assignment policies are available on the Premium plan",
+      "FEATURE_DISABLED_PROMPT": "Custom assignment policies are not enabled for this account.",
+      "UPGRADE_TO_PREMIUM": "Upgrade to Premium"
     },
     "ASSIGNMENT_POLICY": {
       "DELETE_CONFIRM_TITLE": "Delete assignment policy?",
@@ -1683,7 +1911,8 @@
       },
       "BUTTON_TEXT": {
         "LABEL": "Button text",
-        "PLACEHOLDER": "Please rate us"
+        "PLACEHOLDER": "Please rate us",
+        "DEFAULT": "Please rate us"
       },
       "LANGUAGE": {
         "LABEL": "Language",
@@ -1806,6 +2035,9 @@
       "TOGGLE_HELP": "Enabling SMTP will help the user to send email",
       "EDIT": {
         "SUCCESS_MESSAGE": "SMTP settings updated successfully",
+        "SUCCESS_ENVIO": "Sending password saved. Now tap Send again on the replies marked in the conversation.",
+        "VER_CONVERSAS": "See the conversations",
+        "SUCCESS_ENVIO_CURTO": "Sending password saved.",
         "ERROR_MESSAGE": "Unable to update SMTP settings"
       },
       "ADDRESS": {
@@ -1822,7 +2054,9 @@
       },
       "PASSWORD": {
         "LABEL": "Password",
-        "PLACE_HOLDER": "Password"
+        "PLACE_HOLDER": "Password",
+        "LABEL_ENVIO": "Sending password",
+        "RECUSADA": "The email did not accept this password. Check that it is the right one and save again."
       },
       "DOMAIN": {
         "LABEL": "Domain",
@@ -1949,6 +2183,12 @@
       "TENANT_ID_MICROSOFT": "Tenant ID (Directory ID)",
       "TENANT_ID_MICROSOFT_PH": "common",
       "TENANT_ID_MICROSOFT_HINT": "Required when the Azure app is single-tenant. Leave empty for multi-tenant apps.",
+      "SECRET_EXPIRY": "When does this secret expire?",
+      "SECRET_EXPIRY_PH": "Choose the period",
+      "SECRET_EXPIRY_MONTHS": "{meses} months",
+      "SECRET_EXPIRY_UNKNOWN": "I don't know",
+      "SECRET_EXPIRY_HINT": "It's in Azure, next to the secret. We'll remind you 30 and 7 days before, so your email doesn't stop.",
+      "SECRET_EXPIRY_CURRENT": "The current secret expires on {data}. Choose the period of the new one: we'll remind you 30 and 7 days before.",
       "SAVE_AND_CONTINUE": "Save and continue",
       "SAVE_ERROR": "Could not save the credentials. Please check the values and try again.",
       "USING_ACCOUNT_APP": "Using this account's own application.",
@@ -1984,7 +2224,26 @@
       "GUIDE_REQUIREMENT_GOOGLE": "Inbox and calendar access require the Gmail API and the Google Calendar API enabled in the Cloud project. Without them, authorization fails.",
       "GUIDE_SCOPES_EXPAND": "View the permissions requested",
       "GUIDE_SCOPES_MICROSOFT": "offline_access, IMAP.AccessAsUser.All, Mail.Send, Mail.ReadWrite, openid, profile, email, Calendars.ReadWrite.",
-      "GUIDE_SCOPES_GOOGLE": "email, profile, https://mail.google.com/, https://www.googleapis.com/auth/calendar."
+      "GUIDE_SCOPES_GOOGLE": "email, profile, https://mail.google.com/, https://www.googleapis.com/auth/calendar.",
+      "SECRET_EXPIRY_RECOMMENDED": "6 months (Azure recommended)",
+      "SECRET_EXPIRY_CHOSEN": "Expires on {data}. Check it against the date Azure shows next to the secret.",
+      "SECRET_EXPIRY_UNKNOWN_HINT": "Without the exact date, we'll remind you around 6 months from now, the usual period.",
+      "SECRET_EXPIRY_MISSING": "Just choose when the secret expires.",
+      "SECRET_EXPIRY_CURRENT_ESTIMATED": "We estimate the current secret expires around {data}. Choose the period of the new one: we'll remind you 30 and 7 days before.",
+      "SAVED_MICROSOFT": "Secret saved. It expires on {data}. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
+      "SAVED_MICROSOFT_ESTIMATED": "Secret saved. We'll remind you around {data}. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
+      "SAVED_GOOGLE": "Credentials saved. The email inboxes you already have keep working. Only tap {botao} if you're adding a new email.",
+      "NO_PERMISSION_TITLE": "Only whoever manages the account integrations adds or changes the secret {doProvedor}",
+      "NO_PERMISSION_TEXT": "Ask {quem}: they open this same screen and paste the secret.",
+      "NO_PERMISSION_WHO": "whoever manages the account",
+      "NO_PERMISSION_CONNECT": "If the secret is already in place, tap {botao}. If a message says it is missing, ask {quem}.",
+      "BACK_TO_CHANNELS": "Back to Channels",
+      "NO_PERMISSION_MISSING": "The secret {doProvedor} is still missing. Ask {quem}.",
+      "SIGN_IN_MICROSOFT": "Sign in with Microsoft",
+      "SECRET_EXPIRY_SUMMARY": "The Microsoft secret expires on {data}.",
+      "SECRET_EXPIRY_SUMMARY_ESTIMATED": "The Microsoft secret should expire around {data}.",
+      "OF_MICROSOFT": "from Microsoft",
+      "OF_GOOGLE": "from Google"
     },
     "CHANNELS": {
       "MESSENGER": "Messenger",
@@ -2007,6 +2266,7 @@
         "TITLE": "WhatsApp account",
         "DISPLAY_NAME": "Name your customers see",
         "OWNER": "Company that owns the account",
+        "NOT_INFORMED": "Meta didn't say",
         "HINT": "Does this number need to belong to another company? Switch it here and the conversations stay in this inbox.",
         "ACTION": "Switch account"
       },
@@ -2067,6 +2327,23 @@
         "TRY_AGAIN": "Try again",
         "RETRY_RECEIVING": "Connect receiving"
       }
+    },
+    "AJUDA_POR_EMAIL": {
+      "ASSUNTO": "Release WhatsApp number {numero} (account {conta})",
+      "INTRO": "Hi! I need help to connect a WhatsApp number by QR code.",
+      "CASO_OUTRA_CONTA": "What the screen says: this number is already in an inbox of another account.",
+      "CASO_OUTRO_SISTEMA": "What the screen says: this number is connected in another system.",
+      "CONTA": "Account: {nome} (id {id})",
+      "CAIXA": "Inbox: {nome} (id {id})",
+      "SEM_CAIXA": "Inbox: not created yet (the message showed up while creating it)",
+      "NUMERO": "Number: {numero}",
+      "QUEM": "Asked by: {nome}",
+      "SE_NAO_ABRIR": "If nothing opens, copy the address below and send an email from wherever you usually do. Write the number {numero} in it.",
+      "COPIAR": "Copy",
+      "COPIADO": "Copied",
+      "NAO_COPIOU": "Could not copy. Write down the address on the screen and send the email to it.",
+      "BOTAO": "Ask for help by email",
+      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email."
     }
   }
 }

@@ -24,8 +24,14 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
            status: :conflict
   end
 
+  # O catálogo é o mesmo do Guia; os nomes de anúncio da conta (#3474) vão junto, para o filtro "O último anúncio que o
+  # cliente clicou" oferecer a escolha em vez de pedir texto. Sem a permissão de ver o anúncio, a lista vai vazia.
+  # #3637: e se o resumo das ligações está ativo, para o gatilho do resumo pronto avisar quando nunca dispararia.
   def passos
-    render json: ::Autonomia::Automacao::Catalogo.todos
+    render json: ::Autonomia::Automacao::Catalogo.todos.merge(
+      'anuncios' => ::Autonomia::Automacao::NomesDeAnuncio.para(Current.account, Current.user, Current.account_user),
+      'resumo_das_ligacoes' => ::Autonomia::Automacao::Ligacao.resumo_na_conta(Current.account)
+    )
   end
 
   # A lista mostra cada automação em frase (Quando → primeiro passo), então leva a receita, e o fato da semana
@@ -46,7 +52,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
   # (Definicao#salvar_versao!), para a tela avisar antes. Só no show: na lista, seria uma conta por bloco.
   def show
     pausaria = ::Autonomia::Automacao::Bloco.ligadas_por_outras(@automacao, Current.user).map(&:nome) if @automacao.bloco
-    render json: para_tela(@automacao, receita: true, pausa: pausa_de(@automacao)).merge({ bloco_pausaria: pausaria }.compact)
+    render json: para_o_editor(@automacao, bloco_pausaria: pausaria)
   end
 
   def create
@@ -57,7 +63,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
       automacao.save!
       automacao.salvar_versao!(receita: receita, autor: Current.user)
     end
-    render json: para_tela(automacao, receita: true), status: :created
+    render json: para_o_editor(automacao), status: :created
   rescue ActiveRecord::RecordInvalid => e
     recusar(e.record)
   end
@@ -70,7 +76,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
       @automacao.update!(nome: params[:nome]) if params.key?(:nome)
       salvar_versao_nova! if params.key?(:receita)
     end
-    render json: para_tela(@automacao.reload, receita: true, pausa: pausa_de(@automacao))
+    render json: para_o_editor(@automacao.reload)
   rescue ActiveRecord::RecordInvalid => e
     recusar(e.record)
   end
@@ -96,7 +102,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
     com_valores = Current.account_user&.permission_granted?('financial_view') || false
     historico = ::Autonomia::Automacao::Historico.new(automacao: @automacao, usuario: Current.user, com_valores: com_valores,
                                                       pagina: params[:pagina])
-    return render(json: historico.resultado) if params[:dentro].blank?
+    return render(json: historico.resultado.merge(compras: compras_do_historico)) if params[:dentro].blank?
 
     # #2933: o que aconteceu dentro de um bloco que ela usou.
     dentro = historico.dentro(params[:dentro])
@@ -113,6 +119,15 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
   def ensaio_novo = ensaiar(receita, conferir: true)
 
   private
+
+  # #3098: quanto compraram as pessoas com quem a automação agiu (o topo do histórico). Só na primeira página e com o
+  # CRM ligado (as compras são cards do CRM).
+  def compras_do_historico
+    return unless Crm::Config.enabled? && params[:pagina].to_i <= 1
+
+    ::Autonomia::Automacao::ComprasDoHistorico.new(automacao: @automacao, user: Current.user,
+                                                   account_user: Current.account_user).resumo
+  end
 
   def exigir_flag
     head :not_found unless Current.account.feature_enabled?(FLAG)
@@ -251,18 +266,8 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
            status: :unprocessable_entity
   end
 
-  def pausa_de(automacao) = ::Autonomia::Automacao::Pausa.das([automacao])[automacao.id]
+  # O que a tela recebe (Autonomia::Automacao::ParaTela, #2556): o editor leva também a pausa e o aviso das datas.
+  def para_o_editor(automacao, **extra) = ::Autonomia::Automacao::ParaTela.do_editor(automacao, Current.account_user, Current.user, **extra)
 
-  # `pausa` (#2572): o motivo com que o motor a desligou, para a tela mostrar "Assumir e religar". Ligar e desligar
-  # respondem sem ela: ligada não está pausada, e a tela só oferece desligar a que está ligada.
-  def para_tela(automacao, receita: false, pausa: nil)
-    versao = automacao.versao_ativa
-    {
-      id: automacao.id, nome: automacao.nome, ativa: automacao.ativa, origem: automacao.origem, bloco: automacao.bloco,
-      ligada_por: automacao.ligada_por&.slice(:id, :name), atualizada_em: automacao.updated_at,
-      pausa: ::Autonomia::Automacao::Pausa.para_tela(pausa),
-      versao: versao && { id: versao.id, numero: versao.numero, autor_id: versao.autor_id, criada_em: versao.created_at,
-                          receita: (versao.receita_para_tela(Current.account_user) if receita) }.compact
-    }
-  end
+  def para_tela(automacao, **opcoes) = ::Autonomia::Automacao::ParaTela.de(automacao, Current.account_user, **opcoes)
 end

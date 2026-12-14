@@ -198,8 +198,11 @@ class Crm::FollowUps::ServiceReminderScheduler
   end
 
   def sendable_conversation?
-    conversation.present? && messaging_window.whatsapp_capable?
+    conversation.present? && messaging_window.whatsapp_capable? && !grupo?
   end
+
+  # Em grupo do WhatsApp a IA não escreve (#3337).
+  def grupo? = Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
   # As mesmas guardas do envio (CallbackRunner#precondition_fallback_reason), na origem: sem elas, o lembrete era
   # criado, cancelado no envio e criado de novo na rodada seguinte.
@@ -225,6 +228,7 @@ class Crm::FollowUps::ServiceReminderScheduler
     @travados.each do |follow_up|
       next if keys.include?(follow_up.metadata.to_h['key'])
       next unless follow_up.pending? || follow_up.overdue?
+      next Crm::FollowUps::LembreteEmGrupo.cancelar(follow_up, now: @now) if grupo?
 
       follow_up.update!(status: :canceled, canceled_at: @now,
                         metadata: follow_up.metadata.merge('canceled_reason' => 'no_longer_due'))

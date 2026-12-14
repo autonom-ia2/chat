@@ -139,6 +139,7 @@ const item = (postId, care) => ({
   post_id: postId,
   care,
   network: 'instagram',
+  modes: ['private'],
   results: { sent: 4, replied: 2 },
 });
 

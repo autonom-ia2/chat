@@ -11,10 +11,11 @@ module Autonomia
       # Usado pelo ReplyJob (decidir agir) E no momento de postar (Responder/ChunkedDelivery), com estado
       # FRESCO, para nunca postar se algo mudou durante a chamada de IA (humano assumiu, agente desligado,
       # conversa movida de caixa). Devolve o AgentInbox ou nil.
-      def self.eligible_agent_inbox(conversation)
+      # `iniciado_em`: quando o pedido que esta fala continua começou (#3719, decisão 16; ver `authorized_agent_inbox`).
+      def self.eligible_agent_inbox(conversation, iniciado_em: nil)
         return if conversation.blank? || conversation.assignee_id.present?
 
-        authorized_agent_inbox(conversation)
+        authorized_agent_inbox(conversation, iniciado_em: iniciado_em)
       end
 
       # O vínculo `agent_inbox` ainda responde a conversa: o contrato inteiro (`eligible_agent_inbox`), com estado fresco,
@@ -34,7 +35,41 @@ module Autonomia
       # sumir — mas TAMBÉM não pode fazer o kill-switch da conta, o desligamento do agente ou a
       # allowlist de piloto sumirem junto. Por isso o assíncrono relaxa UM predicado nomeado, em vez
       # de abandonar o contrato.
-      def self.authorized_agent_inbox(conversation)
+      #
+      # #3270: o agente contratado PAUSADO (os dias grátis acabaram e a conta não tem a liberação) não fala com cliente
+      # por nenhum caminho do turno: a mensagem, o evento da cotação, a passagem e a entrega em segundo plano passam todos
+      # por aqui. Nada muda na Atribuição: quem a conversa tem continua igual (`QuemResponde` não olha a pausa), e ela fica
+      # com a equipe como fica quando o agente não responde.
+      #
+      # #3719 PR 3a: o Agente de Cotação também pausa (o mesmo `Gratis`), e para na hora com a Cotação bloqueada pelo
+      # super admin. Decisão 16: o que começou ANTES da pausa ou do bloqueio termina e é entregue. Quem entrega em
+      # segundo plano passa `iniciado_em` (quando a execução nasceu); o turno novo não passa, e o agente parado não fala.
+      # `iniciado_em` pode vir como algo que se chama (`method(:iniciado_em)`): só é lido com o agente parado, então o
+      # turno do agente que está atendendo não depende de o evento saber quando começou.
+      def self.authorized_agent_inbox(conversation, iniciado_em: nil)
+        agent_inbox = vinculo_que_atenderia(conversation)
+        return if agent_inbox.nil?
+
+        desde = parado_desde(agent_inbox.agent)
+        return agent_inbox if desde.nil?
+
+        inicio = iniciado_em.respond_to?(:call) ? iniciado_em.call : iniciado_em
+        agent_inbox if inicio.present? && inicio < desde
+      end
+
+      # -> desde quando o agente não atende cliente pela cobrança: a pausa do plano ou o bloqueio da Cotação (o que
+      # veio antes), ou nil. A porta da pausa continua sendo `Gratis.pausado?`, como antes do #3719: a data só é
+      # calculada com o agente pausado, e a pausa sem data conhecida vale desde sempre.
+      def self.parado_desde(agent)
+        gratis = ::Autonomia::Agents::Contratados::Gratis
+        pausa = (gratis.pausado_desde(agent) || Time.zone.at(0) if gratis.pausado?(agent))
+        bloqueio = (::Autonomia::Insurance::Config.bloqueada_em(agent.account) if agent.agent_type == 'insurance_quote')
+        [pausa, bloqueio].compact.min
+      end
+
+      # O contrato inteiro do `authorized_agent_inbox`, menos a pausa do contratado (#3270): o vínculo que falaria se o
+      # agente não estivesse pausado. Só para quem precisa saber POR QUE ninguém respondeu (Contratados::AvisoDaPausa).
+      def self.vinculo_que_atenderia(conversation)
         return if conversation.blank?
         return unless ::Autonomia::Agents::Config.enabled?(conversation.account)
 
@@ -51,6 +86,8 @@ module Autonomia
         return unless agent && agent.account_id == conversation.account_id
         return unless agent.atende_cliente?
         return unless test_allowlist_permits?(conversation, agent)
+        # #3332: em grupo do WhatsApp a IA não fala por nenhum caminho do turno; a resposta iria para todos.
+        return if ::Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
         agent_inbox
       end

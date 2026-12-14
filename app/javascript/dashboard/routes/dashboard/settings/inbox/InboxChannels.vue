@@ -6,12 +6,19 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useBranding } from 'shared/composables/useBranding';
 
 import PageHeader from '../SettingsSubPageHeader.vue';
+import { useAdicionarCanalNovo } from './canais/adicionar/useAdicionarCanalNovo';
+import { useJornadaNaRota } from './canais/conectar/jornada';
 
 const { t } = useI18n();
 const route = useRoute();
 const { replaceInstallationName } = useBranding();
 
 const globalConfig = useMapGetter('globalConfig/get');
+// #3649: a escolha nova do canal tem o próprio topo e ocupa a tela; os passos seguintes seguem no trilho de sempre.
+const escolhaNova = useAdicionarCanalNovo();
+// #3651: a jornada de conectar o WhatsApp (do celular e oficial) também: ela mostra os próprios três passos.
+const jornadaNaRota = useJornadaNaRota();
+const telaNova = computed(() => escolhaNova.value || jornadaNaRota.value);
 
 const createFlowSteps = computed(() => {
   const steps = ['CHANNEL', 'INBOX', 'AGENT', 'FINISH'];
@@ -59,7 +66,10 @@ const items = computed(() => {
 </script>
 
 <template>
-  <div class="mx-auto flex flex-col gap-6 mb-8 max-w-7xl w-full !px-6">
+  <div v-if="telaNova" class="w-full h-full overflow-y-auto">
+    <router-view />
+  </div>
+  <div v-else class="mx-auto flex flex-col gap-6 mb-8 max-w-7xl w-full !px-6">
     <PageHeader class="block lg:hidden !mb-0" :header-title="pageTitle" />
     <div
       class="grid grid-cols-1 lg:grid-cols-8 lg:divide-x lg:rtl:divide-x-reverse lg:divide-n-weak rounded-xl border border-n-weak h-full min-h-[50dvh]"

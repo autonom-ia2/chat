@@ -4,6 +4,8 @@ module EmailCampaigns
     # com intervalo aleatório (60-120s), só em horário comercial (9-18h, dias úteis),
     # respeitando o teto diário da caixa e com auto-pausa por falhas. Sem SES.
     class DeliveryEngine
+      include ::Autonomia::MelhorHorario::DoMotor
+
       TIMEZONE = 'America/Sao_Paulo'.freeze
       CHAIN_KEY = 'email_campaigns:direct_inbox:next_tick:%<campaign_id>d'.freeze
       # The key only marks the newest chain; it expires a little after its tick's time, so it never outlives the chain.
@@ -36,9 +38,11 @@ module EmailCampaigns
         return reschedule(seconds_until_next_window) if daily_cap_reached?
 
         recipient = next_pending
-        return finalize if recipient.nil?
+        # #3063: only later recipients left (limit per customer or sending hours): the chain stops and the sweep
+        # (Autonomia::RitmoDeEnvio::Varredura) enqueues the DeliveryJob again when the time comes.
+        return if recipient.nil?
 
-        RecipientSender.new(@campaign, Sender.new(@inbox)).deliver(recipient)
+        deliver_now_or_postpone(recipient)
 
         @campaign.reload
         return finalize if @campaign.sending? && no_pending?
@@ -46,8 +50,17 @@ module EmailCampaigns
         reschedule(random_interval) if @campaign.sending?
       end
 
+      # #3063: the limit per customer and the sending hours of the account, right before the send.
+      def deliver_now_or_postpone(recipient)
+        contato = ::EmailCampaigns::RitmoDoDestinatario.contato(@campaign, recipient)
+        return if ::EmailCampaigns::RitmoDoDestinatario.adiado?(@campaign, recipient, contato, melhor_horario: melhor_horario_ligado?(@campaign))
+
+        result = RecipientSender.new(@campaign, Sender.new(@inbox)).deliver(recipient)
+        ::EmailCampaigns::RitmoDoDestinatario.contar!(@campaign, contato) if result == :sent
+      end
+
       def next_pending
-        @campaign.email_campaign_recipients.pending.order(:id).first
+        ::EmailCampaigns::RitmoDoDestinatario.pendentes_na_vez(@campaign).order(:id).first
       end
 
       def no_pending?

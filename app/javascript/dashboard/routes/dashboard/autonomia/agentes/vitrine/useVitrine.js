@@ -9,7 +9,8 @@ import FerramentasProntasAPI from 'dashboard/api/autonomia/ferramentasProntas';
 //
 // Erros em categorias que a tela sabe dizer (AGENTS.VITRINE.MOTIVOS.<MOTIVO>):
 //   SEM_PERMISSAO (401/403), DESLIGADA (404 com o motivo "desligada": a vitrine saiu da conta; ou 422 "desligada"),
-//   NAO_ENCONTRADO (outro 404: o agente ou a ferramenta não existe mais), COTACAO (a Lia),
+//   NAO_ENCONTRADO (outro 404: o agente ou a ferramenta não existe mais), COTACAO (a Lia), CONTRATADO (o agente pronto
+//   contratado, #3211, que já vem com as ferramentas dele),
 //   NOME_EM_USO (o agente já tem uma ferramenta feita à mão com o mesmo nome), REDE (sem resposta) e GERAL.
 
 const STATUS_SEM_PERMISSAO = [401, 403];
@@ -19,6 +20,7 @@ const MOTIVOS_DO_INCLUIR = {
   // A fonte que saiu da vitrine (Produtos das seguradoras): para quem está na tela, é o mesmo que desligada.
   fora_da_vitrine: 'DESLIGADA',
   agente_de_cotacao: 'COTACAO',
+  agente_contratado: 'CONTRATADO',
   nome_em_uso: 'NOME_EM_USO',
 };
 
@@ -40,6 +42,8 @@ const comMotivo = erro =>
   });
 
 const fontes = ref([]);
+// A conta das consultas grátis vem do servidor, que conhece as consultas disponíveis nesta instalação.
+const consultas = ref({});
 // #2858 F5: chave da base baixada -> o dia em que a cópia que vale entrou ("2026-11-11"), ou null antes de baixar.
 const atualizacoes = ref({});
 const emPreparacao = ref([]);
@@ -67,6 +71,9 @@ const carregar = () => {
       velha = versaoDoPedido !== versao;
       if (velha) return;
       fontes.value = (data?.fontes || []).map(item => item.chave);
+      consultas.value = Object.fromEntries(
+        (data?.fontes || []).map(item => [item.chave, item.consultas])
+      );
       atualizacoes.value = Object.fromEntries(
         (data?.fontes || [])
           .filter(item => 'atualizado_em' in item)
@@ -246,6 +253,7 @@ export const useVitrine = () => ({
   carregando: computed(() => carregando.value),
   carregada: computed(() => carregada.value),
   erro: computed(() => erro.value),
+  consultasDe: fonte => consultas.value[fonte],
   premiumDe,
   doAgente,
   tem,

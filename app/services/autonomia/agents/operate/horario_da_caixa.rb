@@ -15,9 +15,14 @@
 class Autonomia::Agents::Operate::HorarioDaCaixa
   DIAS_PROCURADOS = 7
 
-  def initialize(conversation:)
-    @conversation = conversation
-    @inbox = conversation.inbox
+  # A caixa que não tem horário nenhum (nem calendário de CRM, nem horário de atendimento ligado): conta como sempre
+  # aberta, e "fora do horário" nunca acontece nela (#3471). `aberta_agora` nil é o único sinal.
+  def self.sem_horario?(inbox) = new(inbox: inbox).aberta_agora.nil?
+
+  # `conversation` (a conversa em curso) ou `inbox` (a caixa sozinha, para quem pergunta antes de haver conversa).
+  def initialize(conversation: nil, inbox: nil)
+    @inbox = inbox || conversation.inbox
+    @conta = @inbox.account
     @agora = Time.current
   end
 
@@ -58,11 +63,11 @@ class Autonomia::Agents::Operate::HorarioDaCaixa
   def calendario
     return @calendario if defined?(@calendario)
 
-    @calendario = if ::Autonomia::HorarioUnicoCaixa.ligado?(@conversation.account)
+    @calendario = if ::Autonomia::HorarioUnicoCaixa.ligado?(@conta)
                     nil
                   else
-                    ::Crm::ServiceSchedule.find_by(account_id: @conversation.account_id, owner_type: 'Inbox',
-                                                   owner_id: @conversation.inbox_id)&.then { |agenda| agenda if agenda.usable? }
+                    ::Crm::ServiceSchedule.find_by(account_id: @inbox.account_id, owner_type: 'Inbox',
+                                                   owner_id: @inbox.id)&.then { |agenda| agenda if agenda.usable? }
                   end
   end
 

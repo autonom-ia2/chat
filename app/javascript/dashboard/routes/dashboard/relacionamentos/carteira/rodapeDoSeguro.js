@@ -6,9 +6,45 @@
 // guardar o PDF deixa de ser o próximo passo e vai para o "⋯".
 // Quem só pode ver a pessoa (`podeEditar` falso) não tem o que mude o seguro:
 // fica só "Ver PDF", e só quando há PDF.
-import { estaValendo } from '../fonte/selosDoSeguro';
+// #2898 — a renovação muda o próximo passo. Com a renovação aberta, o azul é
+// "Renovou" e ao lado fica "Não renovou"; o PDF e o "Corrigir" vão para o "⋯".
+// Depois de renovar, o azul é "Guardar a apólice nova", até ela existir. E toda
+// renovação que terminou ganha "Desfazer" no "⋯", sem prazo. No seguro
+// cancelado o servidor não desfaz a renovação (o cancelamento a fechou): o
+// "Desfazer" dela só volta depois de desfazer o cancelamento.
+// "Renovou", "Não renovou" e o "Desfazer" fecham ou reabrem o card da
+// renovação: só aparecem para quem enxerga esse card (`renovacao.cardId`).
+// Para quem não enxerga, a renovação é só leitura
+// (carteira/situacaoDaRenovacao.js) e o rodapé é o de um seguro comum.
+// #2899 (E6.5) — o seguro de outra corretora (`deFora`) não se cancela: no
+// lugar de "Marcar como cancelado", o "⋯" tem "Apagar este seguro", em
+// vermelho (a gaveta pergunta antes).
+// #3057 — o seguro que vence logo (ativo e termina em até 30 dias,
+// carteira/tomDoSelo.js) e não tem renovação aberta pede uma conversa com o
+// cliente: o azul é "Conversar com {nome}" e o PDF fica ao lado ("Ver PDF", ou
+// "Guardar o PDF" quando falta). "Corrigir" desce para o "⋯". Quem só pode ver
+// a pessoa também conversa (falar não muda o seguro), e o PDF fica ao lado
+// quando há. Só onde a gaveta pode conversar (`podeConversar`).
+// #3057 (2ª rodada) — com a renovação aberta e a proposta da cotação pronta
+// para sair (`podeEnviar`, carteira/cotacaoDaRenovacao.js#podeEnviarProposta),
+// o próximo passo é mandá-la: o azul é "Enviar proposta" (que pergunta antes),
+// "Renovou" fica ao lado e "Não renovou" desce para o "⋯".
+import {
+  diasParaTerminar,
+  estaValendo,
+  renovacaoAberta,
+  seloDoSeguro,
+} from '../fonte/selosDoSeguro';
+import {
+  faltaApoliceNova,
+  renovacaoSoDeLeitura,
+  terminou,
+} from './situacaoDaRenovacao';
+import { venceLogo } from './tomDoSelo';
 
 export const DO_RODAPE = {
+  CONVERSAR: 'CONVERSAR',
+  ENVIAR_PROPOSTA: 'ENVIAR_PROPOSTA',
   VER_PDF: 'VER_PDF',
   GUARDAR_PDF: 'GUARDAR_PDF',
   GUARDAR_OUTRO_PDF: 'GUARDAR_OUTRO_PDF',
@@ -16,10 +52,26 @@ export const DO_RODAPE = {
   CORRIGIR: 'CORRIGIR',
   MARCAR_CANCELADO: 'MARCAR_CANCELADO',
   DESFAZER_CANCELAMENTO: 'DESFAZER_CANCELAMENTO',
+  RENOVOU: 'RENOVOU',
+  NAO_RENOVOU: 'NAO_RENOVOU',
+  GUARDAR_APOLICE_NOVA: 'GUARDAR_APOLICE_NOVA',
+  DESFAZER_RENOVACAO: 'DESFAZER_RENOVACAO',
+  APAGAR_DE_FORA: 'APAGAR_DE_FORA',
 };
 
 // O que não tem volta fácil aparece em vermelho no "⋯".
-export const DESTRUTIVOS = [DO_RODAPE.APAGAR_PDF, DO_RODAPE.MARCAR_CANCELADO];
+export const DESTRUTIVOS = [
+  DO_RODAPE.APAGAR_PDF,
+  DO_RODAPE.MARCAR_CANCELADO,
+  DO_RODAPE.APAGAR_DE_FORA,
+];
+
+const cancelarOuDesfazer = seguro => {
+  if (seguro.deFora) return DO_RODAPE.APAGAR_DE_FORA;
+  return seguro.canceladoEm
+    ? DO_RODAPE.DESFAZER_CANCELAMENTO
+    : DO_RODAPE.MARCAR_CANCELADO;
+};
 
 const azulDe = (seguro, valendo) => {
   if (seguro.temPdf) return DO_RODAPE.VER_PDF;
@@ -31,26 +83,77 @@ const doPdfNoMenu = (seguro, valendo) => {
   return valendo ? [] : [DO_RODAPE.GUARDAR_PDF];
 };
 
+// Quando o azul é da renovação, tudo do PDF mora no "⋯": ver, guardar, trocar
+// e apagar.
+const pdfNoMenuInteiro = seguro =>
+  seguro.temPdf
+    ? [DO_RODAPE.VER_PDF, DO_RODAPE.GUARDAR_OUTRO_PDF, DO_RODAPE.APAGAR_PDF]
+    : [DO_RODAPE.GUARDAR_PDF];
+
+// Com "Não renovou" ao lado do azul, "Corrigir" também desce para o "⋯".
+const pdfECorrigirNoMenu = seguro => {
+  const [primeiro, ...resto] = pdfNoMenuInteiro(seguro);
+  return [primeiro, DO_RODAPE.CORRIGIR, ...resto];
+};
+
+// Vence logo e ninguém está cuidando da renovação: hora de conversar.
+const pedeConversa = (seguro, agora) =>
+  !renovacaoAberta(seguro) &&
+  venceLogo(seloDoSeguro(seguro, agora), diasParaTerminar(seguro, agora));
+
 export const rodapeDoSeguro = (
   seguro,
-  { podeEditar = true, agora = Date.now() } = {}
+  {
+    podeEditar = true,
+    podeConversar = false,
+    podeEnviar = false,
+    agora = Date.now(),
+  } = {}
 ) => {
+  const conversa = podeConversar && pedeConversa(seguro, agora);
   if (!podeEditar) {
-    return {
-      azul: seguro.temPdf ? DO_RODAPE.VER_PDF : null,
-      secundario: null,
-      menu: [],
-    };
+    const pdf = seguro.temPdf ? DO_RODAPE.VER_PDF : null;
+    return conversa
+      ? { azul: DO_RODAPE.CONVERSAR, secundario: pdf, menu: [] }
+      : { azul: pdf, secundario: null, menu: [] };
   }
   const valendo = estaValendo(seguro, agora);
+  const fimDoMenu = cancelarOuDesfazer(seguro);
+  const mexeNaRenovacao = !seguro.canceladoEm && !renovacaoSoDeLeitura(seguro);
+  if (renovacaoAberta(seguro) && mexeNaRenovacao && podeEnviar) {
+    return {
+      azul: DO_RODAPE.ENVIAR_PROPOSTA,
+      secundario: DO_RODAPE.RENOVOU,
+      menu: [DO_RODAPE.NAO_RENOVOU, ...pdfECorrigirNoMenu(seguro), fimDoMenu],
+    };
+  }
+  if (renovacaoAberta(seguro) && mexeNaRenovacao) {
+    return {
+      azul: DO_RODAPE.RENOVOU,
+      secundario: DO_RODAPE.NAO_RENOVOU,
+      menu: [...pdfECorrigirNoMenu(seguro), fimDoMenu],
+    };
+  }
+  const desfazer =
+    terminou(seguro) && mexeNaRenovacao ? [DO_RODAPE.DESFAZER_RENOVACAO] : [];
+  // Renovou e a apólice nova ainda não foi guardada: guardar é o próximo passo.
+  const guardaANova = faltaApoliceNova(seguro) && !seguro.canceladoEm;
+  const doPdf = guardaANova
+    ? pdfNoMenuInteiro(seguro)
+    : doPdfNoMenu(seguro, valendo);
+  if (conversa && !guardaANova) {
+    const [pdfAoLado, ...pdfNoMenu] = pdfNoMenuInteiro(seguro);
+    return {
+      azul: DO_RODAPE.CONVERSAR,
+      secundario: pdfAoLado,
+      menu: [DO_RODAPE.CORRIGIR, ...pdfNoMenu, ...desfazer, fimDoMenu],
+    };
+  }
   return {
-    azul: azulDe(seguro, valendo),
+    azul: guardaANova
+      ? DO_RODAPE.GUARDAR_APOLICE_NOVA
+      : azulDe(seguro, valendo),
     secundario: DO_RODAPE.CORRIGIR,
-    menu: [
-      ...doPdfNoMenu(seguro, valendo),
-      seguro.canceladoEm
-        ? DO_RODAPE.DESFAZER_CANCELAMENTO
-        : DO_RODAPE.MARCAR_CANCELADO,
-    ],
+    menu: [...doPdf, ...desfazer, fimDoMenu],
   };
 };

@@ -24,6 +24,8 @@ export const statusKeyFor = (data = {}) => {
   if (data.status === 'not_connected') return 'NOT_CONNECTED';
   if (data.paused) return 'PAUSED';
   if (data.connected) return 'CONNECTED';
+  // #3451: a sessão espera o IP próprio do número para ligar.
+  if (data.preparing) return 'WAITING_IP';
   // QR vencido (falhou sem nunca ter conectado): o selo diz o mesmo que o título, "expirado".
   if (data.status === 'failed') return data.phone ? 'REMOVED' : 'EXPIRED';
   if (data.status === 'disconnected') return 'DISCONNECTED';
@@ -38,6 +40,7 @@ export const phaseFor = (data = {}) => {
   }
   if (data.paused) return 'paused';
   if (data.connected) return data.same_number ? 'connected' : 'wrong_number';
+  if (data.preparing) return 'preparing';
   if (['failed', 'disconnected'].includes(status)) return 'stopped';
   return 'pairing';
 };
@@ -48,6 +51,7 @@ export const phaseFor = (data = {}) => {
 export const STATUS_VISUALS = {
   NOT_CONNECTED: { icon: 'i-lucide-circle-dashed', tone: 'text-[#475569]' },
   AWAITING: { icon: 'i-lucide-clock-3', tone: 'text-[#B45309]' },
+  WAITING_IP: { icon: 'i-lucide-clock-3', tone: 'text-[#B45309]' },
   CONNECTED: { icon: 'i-lucide-circle-check', tone: 'text-[#0F766E]' },
   PAUSED: { icon: 'i-lucide-circle-pause', tone: 'text-[#475569]' },
   DISCONNECTED: { icon: 'i-lucide-unplug', tone: 'text-[#475569]' },
@@ -68,19 +72,27 @@ const intlLocale = locale => (locale || 'en').split('_').join('-');
 
 // chat#1487 — datas dos limites do WhatsApp no fuso e no idioma da conta (fusoDaConta), nunca no do navegador.
 // `epochSeconds`: como o motor manda. Sem fuso válido, o Intl usa o padrão dele (só em teste).
-export const limitDateTime = (epochSeconds, { locale, timeZone } = {}) =>
+// `longo` (#3669): o mês por extenso ("14 de dezembro"), para a tela nova do canal.
+export const limitDateTime = (
+  epochSeconds,
+  { locale, timeZone, longo = false } = {}
+) =>
   new Date(epochSeconds * 1000).toLocaleString(intlLocale(locale), {
-    day: '2-digit',
-    month: '2-digit',
+    day: longo ? 'numeric' : '2-digit',
+    month: longo ? 'long' : '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
   });
 
-export const limitDate = (epochSeconds, { locale, timeZone } = {}) =>
-  new Date(epochSeconds * 1000).toLocaleDateString(intlLocale(locale), {
-    timeZone,
-  });
+export const limitDate = (
+  epochSeconds,
+  { locale, timeZone, longo = false } = {}
+) =>
+  new Date(epochSeconds * 1000).toLocaleDateString(
+    intlLocale(locale),
+    longo ? { day: 'numeric', month: 'long', timeZone } : { timeZone }
+  );
 
 // "551140001487" → "+55 (11) 4000-1487", com o mesmo formatador da Nova conversa. Vazio fica vazio.
 export const phoneLabel = digits =>

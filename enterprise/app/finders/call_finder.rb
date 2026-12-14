@@ -1,5 +1,7 @@
 class CallFinder
   RESULTS_PER_PAGE = 25
+  # #3606 (P4): a ligação que a agente de IA atendeu (Waha::Ligacoes::Ia::Atendimento::MARCA no `meta`).
+  DA_AGENTE_IA = "calls.meta -> 'agente_ia' IS NOT NULL".freeze
 
   def initialize(current_user, current_account, params)
     @current_user = current_user
@@ -14,6 +16,7 @@ class CallFinder
     filter_by_direction
     filter_by_inbox
     filter_by_agent
+    filter_by_agente_ia
     filter_by_date_range
 
     { calls: paginated_calls, count: @calls.count }
@@ -21,16 +24,42 @@ class CallFinder
 
   private
 
-  # Admins and report managers see the whole account; everyone else only sees
-  # calls they handled within conversations they can still access.
+  # #3606 (P4): a ligação atendida pela agente de IA não tem pessoa da equipe: aparece para quem pode ver a conversa
+  # dela (o mesmo filtro das próprias ligações). Antes, só o administrador ou quem tem report_manage a via.
   def filter_by_visibility
-    return if account_wide_access?
+    own = @calls.where(accepted_by_agent_id: @current_user.id, conversation_id: accessible_conversations).or(da_agente_ia)
+    if ringing_requested?
+      @calls = own.or(ringing_for_current_user)
+    elsif !account_wide_access?
+      @calls = own
+    end
+  end
 
-    @calls = @calls.where(accepted_by_agent_id: @current_user.id, conversation_id: accessible_conversations)
+  # An unanswered inbound call is visible to the agents it rang, as recorded when its ring
+  # started or reached them, less those who dismissed it, within the conversations the
+  # agent's role lets them see, and only while the agent is online and takes calls. A phone
+  # that lost its socket, and a web page as it loads, ask for these.
+  def ringing_for_current_user
+    return @calls.none unless Current.account_user&.online? && Current.account_user.accepts_calls
+
+    @calls.where(status: 'ringing', accepted_by_agent_id: nil, direction: :incoming)
+          .where("calls.ring_state -> 'ring_recipient_ids' @> ?::jsonb", [@current_user.id].to_json)
+          .where.not(Call.arel_table[:ring_state].contains('dismissed_user_ids' => [@current_user.id]))
+          .where(conversation_id: permitted_conversations.select(:id))
+  end
+
+  def ringing_requested?
+    @params[:status].present? && Call.status_from_display(@params[:status]) == 'ringing'
   end
 
   def accessible_conversations
-    Conversations::PermissionFilterService.new(@current_account.conversations, @current_user, @current_account).perform.select(:id)
+    permitted_conversations.select(:id)
+  end
+
+  def permitted_conversations
+    @permitted_conversations ||= Conversations::PermissionFilterService.new(
+      @current_account.conversations, @current_user, @current_account
+    ).perform
   end
 
   def account_wide_access?
@@ -54,6 +83,14 @@ class CallFinder
     @calls = @calls.where(accepted_by_agent_id: @params[:agent_id]) if @params[:agent_id].present?
   end
 
+  def da_agente_ia
+    @calls.where(accepted_by_agent_id: nil, conversation_id: accessible_conversations).where(DA_AGENTE_IA)
+  end
+
+  def filter_by_agente_ia
+    @calls = @calls.where(DA_AGENTE_IA) if ActiveModel::Type::Boolean.new.cast(@params[:agente_ia])
+  end
+
   # since/until are unix timestamps, matching DateRangeHelper conventions.
   def filter_by_date_range
     return if @params[:since].blank? || @params[:until].blank?
@@ -61,8 +98,11 @@ class CallFinder
     @calls = @calls.where(created_at: Time.zone.at(@params[:since].to_i)..Time.zone.at(@params[:until].to_i))
   end
 
+  # #3508: a gravação da ligação WAHA é o áudio da linha na conversa (ou o anexo do próprio registro) e o resumo lê a
+  # chave da conta: tudo carregado de uma vez, sem uma consulta por linha da lista.
   def paginated_calls
-    @calls.includes(:contact, :conversation, :accepted_by_agent, inbox: :channel)
+    @calls.includes(:contact, :conversation, :accepted_by_agent, { inbox: :channel }, { account: :hooks },
+                    { recording_attachment: :blob }, { message: { attachments: { file_attachment: :blob } } })
           .order(created_at: :desc)
           .page(@params[:page] || 1)
           .per(RESULTS_PER_PAGE)

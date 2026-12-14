@@ -56,7 +56,7 @@ const montar = anexos =>
           }),
         ],
         stubs: {
-          GalleryView: {
+          GaleriaDaConversa: {
             props: ['attachment'],
             template: '<div data-galeria>{{ attachment.data_url }}</div>',
           },

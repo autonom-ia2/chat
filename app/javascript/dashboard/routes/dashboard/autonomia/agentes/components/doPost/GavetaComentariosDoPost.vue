@@ -27,7 +27,11 @@ const KEY = 'AGENTS.AGENTE_DO_POST.COMENTARIOS';
 const GRUPOS = ['respondidos', 'esperando', 'nao_respondo'];
 
 const comentarios = computed(() => props.detalhe.comentarios || {});
-const enviados = computed(() => comentarios.value.results?.sent || 0);
+// #3306: "respondi" soma quem recebeu no privado e as perguntas respondidas no próprio comentário.
+const noComentario = computed(() => comentarios.value.results?.public || 0);
+const enviados = computed(
+  () => (comentarios.value.results?.sent || 0) + noComentario.value
+);
 // A Meta não deixou ler (sem permissão, fora do ar): esperando e não respondo ficam sem número, nunca zero. No anúncio
 // nas duas redes com uma só lida (#2522), os números são os da rede que leu, e o aviso diz qual faltou.
 const leu = computed(() => comentarios.value.status === 'ready');
@@ -86,18 +90,28 @@ const alvo = computed(() =>
         data-respondidos
         class="flex flex-col gap-3"
       >
-        <p class="m-0 text-sm leading-6 text-n-slate-11">
+        <p
+          v-if="noComentario"
+          data-no-comentario
+          class="m-0 text-sm leading-6 text-n-slate-12"
+        >
+          {{ t(`${KEY}.NO_COMENTARIO`, { n: noComentario }, noComentario) }}
+        </p>
+        <p
+          v-if="noPrivado.length || !noComentario"
+          class="m-0 text-sm leading-6 text-n-slate-11"
+        >
           {{ t(`${KEY}.RESPONDIDOS_TEXTO`) }}
         </p>
         <p
-          v-if="!noPrivado.length"
+          v-if="!noPrivado.length && !noComentario"
           data-nenhum
           class="m-0 text-sm leading-6 text-n-slate-11"
         >
           {{ t(`${KEY}.NENHUM`) }}
         </p>
         <ol
-          v-else
+          v-else-if="noPrivado.length"
           data-no-privado
           class="flex flex-col gap-3 p-0 m-0 list-none"
         >

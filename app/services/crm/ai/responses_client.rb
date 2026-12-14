@@ -4,18 +4,29 @@ require 'resolv'
 module Crm
   module Ai
     class ResponsesClient
+      include LacoComLeitura
+
       # `status`: o HTTP da resposta, quando houve resposta. `passageira?`: a falha que pode passar sozinha, depois das
       # novas tentativas daqui (rede, tempo esgotado, 408, 429 e 5xx); quem chama decide se tenta de novo mais tarde
       # (o leitor de mídia do CRM, #2109). Sem `status:` nem `rede:`, como antes: não é passageira. `tempo_esgotado?`: o
       # pedido chegou e a resposta não voltou a tempo (Net::ReadTimeout): a OpenAI pode ter processado e cobrado (#2301).
       # `incomplete_reason`: a OpenAI parou a resposta no meio (status incomplete; por exemplo, max_output_tokens) e não
       # sobrou texto. Vem só o motivo que ela manda, nunca o texto (#2696).
+      # `code`: o código do erro que a OpenAI manda no JSON (`error.code`, ou `error.type` sem ele); `error_type`: o
+      # `error.type`. `sem_credito?`: a chave ficou sem crédito; o Construtor usa para dizer isso ao dono da chave (#3202).
+      # A OpenAI manda, para a mesma falta de crédito, `code: credit_balance_exhausted` com `type: insufficient_quota`
+      # (visto no log de produção em 24/11) ou `code: insufficient_quota`: vale qualquer um dos dois campos.
       class Error < StandardError
-        attr_reader :status, :incomplete_reason
+        SEM_CREDITO = %w[insufficient_quota credit_balance_exhausted].freeze
 
-        def initialize(message = nil, status: nil, rede: false, tempo_esgotado: false, incomplete_reason: nil)
+        attr_reader :status, :incomplete_reason, :code, :error_type
+
+        def initialize(message = nil, status: nil, rede: false, tempo_esgotado: false, incomplete_reason: nil, code: nil,
+                       error_type: nil)
           super(message)
           @status = status
+          @code = code
+          @error_type = error_type
           @rede = rede
           @tempo_esgotado = tempo_esgotado
           @incomplete_reason = incomplete_reason
@@ -26,6 +37,8 @@ module Crm
         end
 
         def tempo_esgotado? = @tempo_esgotado
+
+        def sem_credito? = SEM_CREDITO.include?(@code) || SEM_CREDITO.include?(@error_type)
       end
 
       REQUEST_TIMEOUT = 180
@@ -58,6 +71,12 @@ module Crm
       # especialista de cotação, chat#585, que não pode ter rodada cortada pelo relógio).
       MAX_SEGUNDOS_DE_FERRAMENTA = 180
 
+      # Modelos que põem o `instructions` do topo DEPOIS do `input` (#3582). Neles a instrução fica fora do cache de
+      # prompt e é cobrada cheia em toda chamada; como 1ª mensagem `developer` do input, a mesma instrução entra no cache
+      # (guia de prompt caching da OpenAI, "How prefix matching works"). Provado na chamada real em 10/12/2026, com a
+      # instrução da Universal: 0 tokens lidos do cache com `instructions`, 18.169 de 18.172 como `developer`.
+      INSTRUCOES_COMO_DEVELOPER = %w[gpt-6.2-sol].freeze
+
       # feature/account/pipeline são OPCIONAIS e só servem à telemetria de consumo (Gestão IA):
       # quando ambos feature+account estão presentes, cada chamada bem-sucedida grava 1 evento de uso
       # (só metadados — nunca prompt/resposta). Sem eles, comportamento idêntico ao anterior.
@@ -69,9 +88,13 @@ module Crm
       # cada nova tentativa usa o `timeout` inteiro de novo, mais a espera, e passaria do teto de 15 s.
       # `cache_key:` (#1367) é para quem mede com um rótulo diferente da chave de cache (o Construtor, com uma
       # feature por fase e uma chave só por conta). Ausente, a chave é exatamente a de antes.
+      # `log_so_tipo_e_status: true` (#2899, decisão D5) é para quem manda dado de cliente que a mensagem de erro pode
+      # ecoar (o leitor de apólice em PDF): o registro de falha leva o tipo, o código e o status do erro, nunca a
+      # mensagem. Desligado, o padrão, o registro é exatamente o de antes.
       def initialize(credential:, feature: nil, account: nil, pipeline: nil, cache_key_scope: :account, max_retries: MAX_RETRIES,
-                     cache_key: nil)
+                     cache_key: nil, log_so_tipo_e_status: false)
         @credential = credential
+        @log_so_tipo_e_status = log_so_tipo_e_status
         @max_retries = max_retries
         @feature = feature
         @account = account
@@ -110,35 +133,13 @@ module Crm
       # Plataforma precisa (#568) e o que a esteira anterior não conseguia fazer.
       # A última rodada SEMPRE vai sem ferramenta — é isso que garante que o laço
       # termina, mesmo com um modelo que insista em chamar.
-      def create_with_tool_executor(model:, instructions:, input:, schema:, reasoning_effort: 'low', tools: nil,
-                                    timeout: REQUEST_TIMEOUT, max_rodadas: 1, max_segundos: MAX_SEGUNDOS_DE_FERRAMENTA)
-        unless block_given? && tools.present?
-          return create(model: model, instructions: instructions, input: input, schema: schema,
-                        reasoning_effort: reasoning_effort, tools: tools, timeout: timeout)
-        end
+      #
+      # `leitura:` (#3225) é a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`): com
+      # ela, o laço é o do `LacoComLeitura`. Sem ela (o padrão), o laço é o de sempre (`laco_de_ferramentas`).
+      def create_with_tool_executor(leitura: nil, **, &)
+        return laco_com_leitura(novo_laco(leitura: leitura, **), &) if leitura
 
-        conversa = normalize_input(input)
-        usadas = []
-        comeco = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-        max_rodadas.to_i.clamp(1, MAX_RODADAS_DE_FERRAMENTA).times do
-          break if tempo_esgotado?(comeco, max_segundos)
-
-          payload, started_at = rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout)
-          usadas |= tools_used(payload)
-          log_call(model, tools, usadas, started_at)
-          record_usage(payload['usage'], model, reasoning_effort, started_at)
-
-          calls = function_calls(payload)
-          return respondido(payload, model, tools, started_at, reasoning_effort, usadas) if calls.empty?
-
-          conversa += Array(payload['output']) + Array(yield(calls))
-        end
-
-        # Acabaram as rodadas (ou o tempo) e ele ainda queria chamar. A última
-        # ida vai SEM ferramenta: ou ele responde com o que já leu, ou diz que
-        # não conseguiu — nunca fica girando.
-        fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas)
+        laco_de_ferramentas(**, &)
       end
 
       # Background mode: a OpenAI aceita o pedido e processa do lado dela; retorna na hora um
@@ -185,6 +186,38 @@ module Crm
 
       private
 
+      # O laço de sempre (sem a leitura do meio do turno).
+      def laco_de_ferramentas(model:, instructions:, input:, schema:, reasoning_effort: 'low', tools: nil,
+                              timeout: REQUEST_TIMEOUT, max_rodadas: 1, max_segundos: MAX_SEGUNDOS_DE_FERRAMENTA)
+        unless block_given? && tools.present?
+          return create(model: model, instructions: instructions, input: input, schema: schema,
+                        reasoning_effort: reasoning_effort, tools: tools, timeout: timeout)
+        end
+
+        conversa = normalize_input(input)
+        usadas = []
+        comeco = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+        max_rodadas.to_i.clamp(1, MAX_RODADAS_DE_FERRAMENTA).times do
+          break if tempo_esgotado?(comeco, max_segundos)
+
+          payload, started_at = rodada(model, instructions, conversa, schema, reasoning_effort, tools, timeout)
+          usadas |= tools_used(payload)
+          log_call(model, tools, usadas, started_at)
+          record_usage(payload['usage'], model, reasoning_effort, started_at)
+
+          calls = function_calls(payload)
+          return respondido(payload, model, tools, started_at, reasoning_effort, usadas) if calls.empty?
+
+          conversa += Array(payload['output']) + Array(yield(calls))
+        end
+
+        # Acabaram as rodadas (ou o tempo) e ele ainda queria chamar. A última
+        # ida vai SEM ferramenta: ou ele responde com o que já leu, ou diz que
+        # não conseguiu — nunca fica girando.
+        fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas)
+      end
+
       # O laço já gastou o orçamento de tempo? Medido em relógio monotônico, que
       # não anda para trás com ajuste de hora do sistema.
       def tempo_esgotado?(comeco, max_segundos)
@@ -227,6 +260,7 @@ module Crm
           input: normalize_input(input),
           reasoning: { effort: reasoning_effort }
         }
+        instrucoes_como_developer!(body) if INSTRUCOES_COMO_DEVELOPER.include?(model)
         key = prompt_cache_key
         body[:prompt_cache_key] = key if key.present?
         body[:text] = structured_text_format(schema) if schema.present?
@@ -234,8 +268,18 @@ module Crm
         body
       end
 
+      # Ver INSTRUCOES_COMO_DEVELOPER. A instrução vira a 1ª mensagem do input, antes de tudo, e o corpo deixa de levar
+      # `instructions`: o resto do pedido (modelo, raciocínio, formato, ferramentas) fica igual.
+      def instrucoes_como_developer!(body)
+        instrucoes = body.delete(:instructions)
+        return if instrucoes.blank?
+
+        body[:input] = [{ role: 'developer', content: [{ type: 'input_text', text: instrucoes }] }] + body[:input]
+      end
+
       # Etiqueta de roteamento de cache da OpenAI: pedidos com a mesma chave tendem ao mesmo backend,
-      # elevando o hit-rate do prefixo estável (instructions). Derivada de feature:account — isola por
+      # elevando o hit-rate do prefixo estável (a instrução; no gpt-6.2-sol, a 1ª mensagem developer, ver
+      # INSTRUCOES_COMO_DEVELOPER). Derivada de feature:account — isola por
       # conta (multi-tenant) p/ uma conta de alto volume não degradar o roteamento das outras. Só
       # metadado de roteamento — NUNCA contém conteúdo/credencial. Ausente quando não há feature
       # (caching automático ≥1024 tok segue valendo, só sem o ganho de roteamento).
@@ -288,7 +332,8 @@ module Crm
       end
 
       # Até duas novas tentativas só do HTTP; nunca repete o executor de ferramentas.
-      # Erros permanentes (400/401/403/404/422) seguem direto ao tratamento existente.
+      # Erros permanentes (400/401/403/404/422) seguem direto ao tratamento existente. A 429 de chave sem crédito
+      # também (#3202): ela não passa sozinha em segundos, e repetir só atrasava a resposta à pessoa.
       # Timeout e erro HTTP (aqui e no parse_raw) não gravam consumo: sem `usage` no payload não há
       # número a gravar, e não se inventa um (#1656).
       def with_timeout_guard(operation: nil, model: nil, response_id: nil, started_at: nil)
@@ -296,7 +341,7 @@ module Crm
         loop do
           begin
             response = yield
-            return response unless RETRYABLE_STATUS_CODES.include?(response.code.to_i) && retries < @max_retries
+            return response unless repetir?(response, retries)
           rescue *NETWORK_ERRORS => e
             if retries >= @max_retries
               log_exception(operation || 'openai.request', e, model: model, response_id: response_id, started_at: started_at)
@@ -310,10 +355,19 @@ module Crm
         end
       end
 
+      def repetir?(response, retries)
+        RETRYABLE_STATUS_CODES.include?(response.code.to_i) && retries < @max_retries && !sem_credito_na_resposta?(response)
+      end
+
+      def sem_credito_na_resposta?(response)
+        Error.new(code: extract_error_code(response), error_type: extract_error_type(response)).sem_credito?
+      end
+
       def parse_raw(response, operation: 'openai.request', model: nil, response_id: nil, started_at: nil)
         unless response.success?
           log_http_error(response, operation: operation, model: model, response_id: response_id, started_at: started_at)
-          raise Error.new(extract_error_message(response), status: response.code.to_i)
+          raise Error.new(extract_error_message(response), status: response.code.to_i, code: extract_error_code(response),
+                                                           error_type: extract_error_type(response))
         end
 
         response.parsed_response
@@ -359,7 +413,8 @@ module Crm
       def parse_response(response, model: nil, requested_tools: nil, started_at: nil, reasoning_effort: nil)
         unless response.success?
           log_http_error(response, operation: 'responses.create', model: model, started_at: started_at)
-          raise Error.new(extract_error_message(response), status: response.code.to_i)
+          raise Error.new(extract_error_message(response), status: response.code.to_i, code: extract_error_code(response),
+                                                           error_type: extract_error_type(response))
         end
 
         parse_response_payload(response.parsed_response, model: model, requested_tools: requested_tools,
@@ -409,12 +464,13 @@ module Crm
 
       # Telemetria de consumo (Gestão IA). Só dispara quando o cliente foi construído com
       # feature+account; o próprio UsageRecorder é best-effort e nunca levanta.
-      def record_usage(usage, model, reasoning_effort, started_at)
+      # `feature:` (#3225): a etiqueta desta ida, quando não é a do cliente (as voltas da leitura no meio do turno).
+      def record_usage(usage, model, reasoning_effort, started_at, feature: @feature)
         return if @feature.blank? || @account.blank?
 
         latency = started_at ? ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round : nil
         UsageRecorder.record(
-          account: @account, feature: @feature, model: model, usage: usage,
+          account: @account, feature: feature, model: model, usage: usage,
           reasoning_effort: reasoning_effort, latency_ms: latency, pipeline: @pipeline
         )
       end
@@ -481,7 +537,7 @@ module Crm
           "[crm][ai][openai_error] operation=#{operation} model=#{model} status=#{status} " \
           "error_code=#{error_code} error_type=#{error_type} request_id=#{request_id} " \
           "response_id=#{response_id} credential_source=#{@credential[:source]} api_host=#{api_host} " \
-          "latency_ms=#{latency} message=#{error_message.to_s.truncate(300)}"
+          "latency_ms=#{latency} message=#{@log_so_tipo_e_status ? nil : error_message.to_s.truncate(300)}"
         )
       end
 
@@ -514,6 +570,20 @@ module Crm
         return parsed['error']['message'] if parsed.is_a?(Hash) && parsed.dig('error', 'message').present?
 
         "openai_responses_error_#{response.code}"
+      end
+
+      def extract_error_code(response)
+        parsed = safe_parsed_response(response)
+        return unless parsed.is_a?(Hash) && parsed['error'].is_a?(Hash)
+
+        (parsed['error']['code'].presence || parsed['error']['type'].presence)&.to_s
+      end
+
+      def extract_error_type(response)
+        parsed = safe_parsed_response(response)
+        return unless parsed.is_a?(Hash) && parsed['error'].is_a?(Hash)
+
+        parsed['error']['type'].presence&.to_s
       end
     end
   end

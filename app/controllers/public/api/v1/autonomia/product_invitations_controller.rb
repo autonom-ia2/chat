@@ -1,5 +1,5 @@
 class Public::Api::V1::Autonomia::ProductInvitationsController < PublicController
-  INVITATION_TTL = 6.hours
+  EXPIRES_IN_HOURS = Autonomia::ProductInvitations::AgentInviter::EXPIRES_IN_HOURS
 
   def validate
     token = params[:token].to_s
@@ -16,14 +16,14 @@ class Public::Api::V1::Autonomia::ProductInvitationsController < PublicControlle
       return
     end
 
-    expires_at = created_at + INVITATION_TTL
+    expires_at = created_at + EXPIRES_IN_HOURS.hours
 
     if expires_at.past?
-      render json: { valid: false, reason: 'expired', expires_in_hours: 6 }, status: :gone
+      render json: { valid: false, reason: 'expired', expires_in_hours: EXPIRES_IN_HOURS }, status: :gone
       return
     end
 
-    render json: { valid: true, expires_in_hours: 6, expires_at: expires_at.iso8601 }
+    render json: { valid: true, expires_in_hours: EXPIRES_IN_HOURS, expires_at: expires_at.iso8601 }
   rescue ArgumentError
     render json: { valid: false, reason: 'invalid' }, status: :not_found
   end

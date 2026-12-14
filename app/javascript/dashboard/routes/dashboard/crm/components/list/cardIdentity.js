@@ -1,4 +1,5 @@
 import { nomeDoContatoNaTela } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import { assuntoDoCard } from 'dashboard/helper/assuntoDoCard';
 
 // A card's company belongs to the opportunity payload. The contact snapshot
 // can be shared by several opportunities and must never replace that company.
@@ -10,14 +11,15 @@ export const buildCrmCardIdentity = (card, standaloneLabel) => {
   const main = company || person || title || standaloneLabel;
   const secondaryPerson = company && person && company !== person ? person : '';
   // O título não repete o que o card já mostra: nem o telefone nem o nome gravado do
-  // contato, que pode ser o número cru enquanto a tela mostra o legível (#2255).
+  // contato, que pode ser o número cru enquanto a tela mostra o legível (#2255). Nem o nome
+  // automático com que o card nasceu, quando o do contato já foi trocado (#3330).
   const repetidos = [
     main,
     secondaryPerson,
-    String(card?.contact?.phone_number || '').trim(),
     String(card?.contact?.name || '').trim(),
   ];
-  const business = title && !repetidos.includes(title) ? title : '';
+  const assunto = assuntoDoCard(title, card?.contact);
+  const business = repetidos.includes(assunto) ? '' : assunto;
 
   return { company, person: secondaryPerson, business, main };
 };

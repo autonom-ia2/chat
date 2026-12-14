@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 RSpec.describe WhatsappProxy::ApplyJob do
-  let(:webshare) { instance_double(Webshare::Client, configured?: true) }
+  let(:webshare) { instance_double(Webshare::Client, configured?: true, replacements: {}) }
   let(:client) { instance_double(Waha::Client, update_session: {}, list_sessions: [], list_apps: []) }
   let(:proxy) { webshare_proxy(id: 2, address: '10.0.0.2') }
   let(:account) { create(:account) }

@@ -82,19 +82,37 @@ RSpec.describe DeleteObjectJob do
     modelo = create_whatsapp_api_template(account: account, inbox: create_crm_whatsapp_api_inbox(account: account), user: user)
     linha!('whatsapp_api_campaigns', account_id: account.id, created_by_id: user.id, title: 'Aviso',
                                      whatsapp_api_message_template_id: modelo.id)
+    # Leituras da carteira (#2899): o item guarda o PDF e aponta para o contato com SET NULL.
+    leitura = linha!('carteira_leituras', account_id: account.id, user_id: user.id, origem: 'pdf')
+    item_lido = linha!('carteira_leitura_itens', account_id: account.id, leitura_id: leitura, posicao: 0, contact_id: contact.id)
+    pdf_lido = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('%PDF-1.4 exemplo'), filename: 'exemplo.pdf')
+    anexo_lido = ActiveStorage::Attachment.create!(record_type: 'Carteira::LeituraItem', record_id: item_lido, name: 'pdf', blob: pdf_lido)
     # Carteira (#2897): a apólice aponta para o contato sem cascata (sai antes do pré-apagar) e leva a história dela.
     apolice = linha!('carteira_apolices', account_id: account.id, contact_id: contact.id, tipo: 'auto', seguradora: 'Seguradora Exemplo',
                                           seguradora_chave: 'seguradoraexemplo', numero: 'EX-001234', numero_chave: 'EX001234',
                                           fim_vigencia: 1.year.from_now.to_date, origem: 'planilha')
     historia = linha!('carteira_apolice_eventos', apolice_id: apolice, tipo: 'chegou_planilha', quando: Time.current)
     # E5 (#2898): a escolha de onde ficam as renovações, e uma apólice que renovou a anterior (chave para a própria tabela).
-    linha!('carteira_renovacao_configs', account_id: account.id, pipeline_id: pipeline.id, stage_id: stage.id, user_id: user.id)
+    # E8 (#2901): a caixa por onde a cotação manda (chave para a caixa com SET NULL, que sai no pré-apagar das caixas).
+    linha!('carteira_renovacao_configs', account_id: account.id, pipeline_id: pipeline.id, stage_id: stage.id, user_id: user.id,
+                                         inbox_id: inbox.id)
     linha!('carteira_apolices', account_id: account.id, contact_id: contact.id, tipo: 'auto', seguradora: 'Seguradora Exemplo',
                                 seguradora_chave: 'seguradoraexemplo', numero: 'EX-001235', numero_chave: 'EX001235',
                                 fim_vigencia: 2.years.from_now.to_date, origem: 'manual', apolice_anterior_id: apolice)
+    # Conexão da caixa WAHA (#3326): sai com a caixa, e o que sobrar sai pela lista.
+    linha!('waha_conexoes', account_id: account.id, inbox_id: inbox.id)
+    linha!('waha_trazidas', account_id: account.id, inbox_id: inbox.id, periodo_inicio: 2.days.ago, periodo_fim: 1.day.ago,
+                            comecar_em: 1.day.ago)
+    # Conversa fixada por pessoa (#3363): sai com a conversa, e o que sobrar sai pela lista.
+    linha!('conversas_fixadas', account_id: account.id, user_id: user.id, conversation_id: conversation.id)
+    # CPF e CNPJ (#1240, R1): o documento da pessoa sai na cascata do contato. O da empresa ainda existe quando a conta
+    # sai (as empresas só saem depois do commit) e barraria o DELETE da conta se a exclusão não o apagasse antes.
+    empresa = linha!('companies', account_id: account.id, name: 'Oficina Exemplo')
+    linha!('relacionamentos_documentos', account_id: account.id, contact_id: contact.id, tipo: 'cpf', valor: '12345678909')
+    linha!('relacionamentos_documentos', account_id: account.id, company_id: empresa, tipo: 'cnpj', valor: '11222333000181')
     # Linhas sem account_id: achadas pela campanha, pelo dono do token e pela apólice. O usuário técnico do MCP sai pelo revoke!.
     { 'email_campaign_recipients' => destinatario, 'email_events' => evento, 'access_tokens' => bearer, 'users' => mcp.account_user.user_id,
-      'carteira_apolice_eventos' => historia }
+      'carteira_apolice_eventos' => historia, 'active_storage_attachments' => anexo_lido.id }
   end
   # rubocop:enable Metrics/AbcSize, Metrics/MethodLength
 

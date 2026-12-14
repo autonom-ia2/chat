@@ -7,6 +7,7 @@ import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import { ACEITA_MATERIAL } from 'dashboard/helper/tiposDeMaterial';
 
 const props = defineProps({
   agentId: {
@@ -19,8 +20,6 @@ const emit = defineEmits(['added', 'close']);
 
 const { t } = useI18n();
 const store = useStore();
-
-const ACCEPTED_FORMATS = '.pdf,.txt,.md,.json,.xlsx,.docx';
 
 const dialogRef = ref(null);
 const mode = ref('link');
@@ -134,7 +133,7 @@ defineExpose({ open, close });
           ref="fileInputRef"
           type="file"
           class="hidden"
-          :accept="ACCEPTED_FORMATS"
+          :accept="ACEITA_MATERIAL"
           @change="onFileChange"
         />
         <button

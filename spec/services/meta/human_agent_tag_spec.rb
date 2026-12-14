@@ -72,6 +72,17 @@ RSpec.describe Meta::HumanAgentTag do
     expect(described_class.apply?(reply, config_key)).to be(false)
   end
 
+  # #3306: the tap on the button of a comment's private reply opens the window, like a message.
+  it 'on Instagram, counts from the last tap on the comment button', :aggregate_failures do
+    instagram = create(:conversation, account: account, inbox: create(:channel_instagram, account: account).inbox)
+    janela = Crm::MetaAds::ComentariosIa::JanelaDoToque
+    travel_to(30.hours.ago) { janela.anotar!(instagram) }
+    expect(described_class.outside_standard_window?(instagram)).to be(true)
+
+    janela.anotar!(instagram)
+    expect(described_class.outside_standard_window?(instagram)).to be(false)
+  end
+
   it 'does not tag when the customer never wrote' do
     expect(described_class.apply?(reply, config_key)).to be(false)
   end

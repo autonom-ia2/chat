@@ -55,6 +55,9 @@
 module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
   extend ActiveSupport::Concern
 
+  # A lista das identidades dos comparativos pedidos depois do fecho (#3478, `comparativo_tardio_assumido?`).
+  COMPARATIVOS_TARDIOS_KEY = 'comparativos_tardios'.freeze
+
   # O COMPARATIVO NÃO PODE SER REFÉM DA SEGURADORA MAIS LENTA. Ele era gerado só no ramo `done`,
   # quando o portal marcava a cotação como `completed` — e em 08/09/2026 a execução entregou cinco
   # preços e estourou o prazo na 22ª consulta, então o PDF nunca saiu. O comparativo é o que o
@@ -86,6 +89,41 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
     return [] if entrega.nil?
 
     gravar_na_linha { run.merge_handle!(marcas_do_comparativo(entrega)) } if run
+    [entrega]
+  end
+
+  # O COMPARATIVO QUE AINDA VALE PEDIR DEPOIS DO FECHO (#3478): há preço emitido e nenhum comparativo foi assumido,
+  # nem o do fecho (`comparativo_assumido?`) nem um tardio (`comparativo_tardio_assumido?`). Sem o teto de
+  # `TETO_DE_TENTATIVAS`, que é das passadas da cotação: quem espaça e limita as tentativas tardias é o
+  # `EntregaTardiaJob`.
+  def reentrega_tardia?(handle)
+    handle = handle.to_h
+    Array(handle[self.class::DELIVERED_KEY]).any? && !comparativo_assumido?(handle) && !comparativo_tardio_assumido?(handle)
+  end
+
+  # O comparativo tardio já foi aceito ou já é mensagem (o retry do `EntregaTardiaJob` que caiu depois do aceite).
+  def entrega_tardia_feita?(handle)
+    comparativo_tardio_assumido?(handle.to_h)
+  end
+
+  # O comparativo tardio chegou ao CLIENTE (mensagem pública)? Com uma pessoa no comando ele vira nota interna para
+  # ela (#313), e aí nem a fala da Lia nem a nota de "chegou" afirmam o arquivo. Decide pela mensagem, não por quem
+  # está no comando agora: no retry, ou com a pessoa saindo logo depois, as duas coisas se separam.
+  def entrega_tardia_publica?(handle)
+    Array(handle.to_h[COMPARATIVOS_TARDIOS_KEY]).any? do |token|
+      ::Autonomia::Agents::Tools::EntregaPublicada.para(run&.conversation, token)&.private == false
+    end
+  end
+
+  # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
+  # prazo saiu minutos depois. A identidade vai à linha ANTES de publicar (`registrar_comparativo_tardio`).
+  def entregas_tardias(handle)
+    return [] unless reentrega_tardia?(handle)
+
+    entrega = gerar_comparativo(handle.to_h)
+    return [] if entrega.nil?
+
+    registrar_comparativo_tardio(entrega)
     [entrega]
   end
 
@@ -159,6 +197,21 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
   end
 
   private
+
+  # AS IDENTIDADES DOS COMPARATIVOS TARDIOS (#3478) ficam numa LISTA, escrita por `registrar_identidade_emitida!`, que
+  # não é guardada pelo status: quando o `EntregaTardiaJob` roda, a linha já está `failed` ou `done`, e o
+  # `merge_handle!` (que só escreve em linha `running`) não gravaria nada. Cada pedido ao portal devolve outra URL, e
+  # com ela outra identidade; sem a lista, um segundo job pediria e publicaria um segundo PDF.
+  def comparativo_tardio_assumido?(handle)
+    Array(handle[COMPARATIVOS_TARDIOS_KEY]).any? do |token|
+      aceita?(token) || ::Autonomia::Agents::Tools::EntregaPublicada.para(run&.conversation, token).present?
+    end
+  end
+
+  def registrar_comparativo_tardio(entrega)
+    token = token_da_entrega(entrega)
+    gravar_na_linha { run.registrar_identidade_emitida!(COMPARATIVOS_TARDIOS_KEY, token) } if run && token.present?
+  end
 
   # A ESCRITA IMEDIATA É REFORÇO, NUNCA REQUISITO: o valor segue no handle que a passada devolve, e
   # o `record_attempt!` do fim o persiste como sempre — esta escrita só fecha a janela entre os

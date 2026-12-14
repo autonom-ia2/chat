@@ -1,0 +1,11 @@
+{
+ "bonus_verification": {
+  "status": "not_applicable"
+ },
+ "p2": {
+  "requested_pct": null,
+  "applied_pct": 0,
+  "clamped": false,
+  "held_brl": 0
+ }
+}

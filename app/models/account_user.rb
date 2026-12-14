@@ -3,6 +3,8 @@
 # Table name: account_users
 #
 #  id                       :bigint           not null, primary key
+#  accepts_calls            :boolean          default(TRUE), not null
+#  accepts_conversations    :boolean          default(TRUE), not null
 #  active_at                :datetime
 #  ausente_ate              :datetime
 #  auto_offline             :boolean          default(TRUE), not null
@@ -30,13 +32,14 @@
 class AccountUser < ApplicationRecord
   include AvailabilityStatusable
   include AusenciaDaPessoa
+  include ConexaoDoWhatsappSegueOAdministrador
 
   belongs_to :account
   belongs_to :user
   belongs_to :inviter, class_name: 'User', optional: true
 
-  enum role: { agent: 0, administrator: 1 }
-  enum availability: { online: 0, offline: 1, busy: 2 }
+  enum :role, { agent: 0, administrator: 1 }
+  enum :availability, { online: 0, offline: 1, busy: 2 }
 
   accepts_nested_attributes_for :account
 
@@ -48,11 +51,14 @@ class AccountUser < ApplicationRecord
   after_create_commit :notify_creation, :create_notification_setting, unless: :integration?
   after_destroy :notify_deletion, :remove_user_from_account, unless: :integration?
   after_destroy :apagar_o_que_o_guia_guardou
+  after_destroy :desafixar_conversas
+  after_destroy :remove_oauth_access
   after_save :update_presence_in_redis, if: :saved_change_to_availability?
   after_commit :invalidate_filtered_unread_count_visibility, on: [:create, :destroy]
   after_update_commit :invalidate_filtered_unread_count_visibility_update, if: :filtered_unread_count_visibility_changed?
 
   validates :user_id, uniqueness: { scope: :account_id }
+  validate :accepts_conversations_or_calls
 
   def create_notification_setting
     setting = user.notification_settings.new(account_id: account.id)
@@ -64,6 +70,12 @@ class AccountUser < ApplicationRecord
 
   def remove_user_from_account
     ::Agents::DestroyJob.perform_later(account, user)
+  end
+
+  # An OAuth token works for one account, so it must stop working once the user leaves that account.
+  def remove_oauth_access
+    Doorkeeper::AccessToken.where(resource_owner_id: user_id, account_id: account_id).delete_all
+    Doorkeeper::AccessGrant.where(resource_owner_id: user_id, account_id: account_id).delete_all
   end
 
   def permissions
@@ -105,6 +117,11 @@ class AccountUser < ApplicationRecord
     ::Autonomia::Guide::Conversa.de(account_id, user_id).delete_all
   end
 
+  # Quem sai da conta não deixa conversa fixada nela (#3363): se voltar um dia, começa sem nenhuma.
+  def desafixar_conversas
+    ::ConversaFixada.where(account_id: account_id, user_id: user_id).delete_all
+  end
+
   def update_presence_in_redis
     OnlineStatusTracker.set_status(account.id, user.id, availability)
   end
@@ -123,6 +140,12 @@ class AccountUser < ApplicationRecord
 
   def dispatch_account_cache_invalidated
     Rails.configuration.dispatcher.dispatch(ACCOUNT_CACHE_INVALIDATED, Time.zone.now, account: account, cache_keys: account.cache_keys)
+  end
+
+  def accepts_conversations_or_calls
+    return if accepts_conversations || accepts_calls
+
+    errors.add(:base, I18n.t('errors.account_user.no_work_preference'))
   end
 end
 

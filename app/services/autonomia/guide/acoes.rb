@@ -55,9 +55,10 @@ class Autonomia::Guide::Acoes
   SEM_DESFAZER = [
     'POST conversations',
     'POST conversations/:conversation_id/messages',
-    'POST conversations/:conversation_id/messages/:id/retry',
+    # #3106 — a reação vai ao WhatsApp do cliente (WAHA): o desfazer apaga a linha, não a reação que ele já viu.
+    'POST conversations/:conversation_id/messages/:id/retry', 'POST conversations/:conversation_id/messages/:id/reaction',
     'POST conversations/:conversation_id/contact_info_request',
-    'POST contacts/:id/call',
+    'POST contacts/:id/call', 'POST conversa_canal/reacoes',
     'POST whatsapp_calls/initiate',
     'POST campaigns',
     'POST whatsapp_api_campaigns',
@@ -109,7 +110,10 @@ class Autonomia::Guide::Acoes
     # cards abertos dele em lote: o desfazer do Guia não alcança isso.
     # #2414 F1.3 — a cópia de uma regra nasce ligada (o `active` vem junto), então passa a agir sozinha: confirma.
     'PUT crm/contacts/:contact_id/relacao', 'POST automation_rules/:automation_rule_id/clone'
-  ].freeze
+    # #2896 — e toda escrita da conferência de "Trazer minha lista" (`Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA`):
+    # ela grava com update_all, anexo e job, onde o caderno não chega.
+    # #3106 — e o que manda dado para fora da conta ou dá acesso a alguém (`SaiDaPlataforma::ACOES`).
+  ].concat(::Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA, ::Autonomia::Guide::SaiDaPlataforma::TODAS).freeze
 
   # O que só a pessoa faz, na tela, e por isso nem entra no catálogo (nem com confirmação). #1586: o aceite do dono
   # para o sistema criar modelos da Meta vale pelo texto exato do aviso que a tela mostra e o registro grava; uma
@@ -130,7 +134,13 @@ class Autonomia::Guide::Acoes
 
   # O que é encanamento do painel, não ação de quem usa: nem entra no catálogo nem tem formato. #1841: o registro
   # de erro do navegador; o Guia chamando isso só gravaria linha falsa no log de diagnóstico.
-  FORA_DO_GUIA = ['POST client_errors'].freeze
+  # #3119: as rotas que o upgrade 4.19.1 trouxe para recursos sem uso ficam fora como antes dele (ver o módulo).
+  # #3326: trazer as conversas do período desconectado (ver o módulo).
+  # #3408: a lupa dentro da conversa (ver o serviço).
+  # #3502, #3508, #3512 e #3564: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
+  FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
+                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES,
+                  *::Autonomia::PlanosDeAgente::Cobranca::FORA_DO_GUIA].freeze
 
   def self.fora_do_catalogo?(acao) = SO_NA_TELA.key?(acao.to_s) || FORA_DO_GUIA.include?(acao.to_s)
 
@@ -164,8 +174,8 @@ class Autonomia::Guide::Acoes
     end.uniq.sort
   end
 
-  # O que a execução DIRETA (sem clique) recusa — ação fora do catálogo, quem
-  # não administra, identificador faltando e o que não tem volta — recusado
+  # O que a execução DIRETA (sem clique) recusa — ação fora do catálogo,
+  # identificador faltando e o que não tem volta — recusado
   # ANTES de abrir a execução, para a lista "Feito pelo Guia" não ganhar um turno
   # vazio. O que não tem volta fica aqui, e não só na ferramenta (#856): qualquer
   # caminho que execute pelo turno passa por este ponto, e a confirmação não
@@ -182,9 +192,9 @@ class Autonomia::Guide::Acoes
   # ação só (o formato da ação não tem corpo); com eles, também pelo que o corpo faz.
   # O corpo também conta pelo esquema: o que cai num nó `x-sem-volta` (regra que manda mensagem) confirma.
   def desfazivel?(acao, dados = nil)
-    # #2889: ajuste numa automação do motor novo ligada vale na hora, como o Decisor ligado: a pessoa confirma.
-    SEM_DESFAZER.exclude?(acao.to_s) && !::Autonomia::Guide::RegraComDecisor.new(@account).fica_ligada?(acao.to_s, dados) &&
-      !::Autonomia::Guide::MotorNovo.new(@account).ajusta_ligada?(acao.to_s, dados) && !(dados && conferencia(acao, dados).sem_volta?)
+    # O que o pedido faz também pode não ter volta: ligar o Decisor, ajustar automação ligada, trocar credencial (PeloQueFaz).
+    SEM_DESFAZER.exclude?(acao.to_s) &&
+      !::Autonomia::Guide::PeloQueFaz.sem_volta?(@account, acao.to_s, dados, dados && conferencia(acao, dados))
   end
 
   # O texto que a pessoa lê ANTES de confirmar. Sem isso não há confirmação
@@ -224,8 +234,7 @@ class Autonomia::Guide::Acoes
 
     return concluida(acao, dados, resposta, conferencia) if sucesso?(resposta)
 
-    Resultado.new(ok: false, mensagem: recusa_da_plataforma(resposta) || traduzir('failed'),
-                  dica: ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).dica)
+    ::Autonomia::Guide::RecusaDaPlataforma.new(acao, resposta).resultado
   rescue Recusada
     raise
   rescue StandardError => e
@@ -257,12 +266,23 @@ class Autonomia::Guide::Acoes
     raise Recusada, so_na_tela(acao) if SO_NA_TELA.key?(acao.to_s)
     raise Recusada, traduzir('unknown_action') unless catalogo.include?(acao.to_s)
 
-    # #2414 F1.3: quem não administra ainda monta automação com automation_manage (Autonomia::Guide::PorteiroDaAutomacao).
     # #2889: sem a porta da Automação, ninguém mexe no motor novo pelo Guia (MotorNovo#recusa), nem quem administra.
-    recusa = ::Autonomia::Guide::MotorNovo.new(@account).recusa(acao) ||
-             (::Autonomia::Guide::PorteiroDaAutomacao.recusa(acao, @account_user, dados ? corpo_de(dados) : {}) unless administrador?)
+    recusa = ::Autonomia::Guide::MotorNovo.new(@account).recusa(acao) || recusa_do_papel(acao, dados ? corpo_de(dados) : {})
     raise Recusada, traduzir(recusa) if recusa
   end
+
+  # #3117 (decisão do Rodrigo, 22/11): o Guia faz para qualquer pessoa da conta. Quem decide o que ela pode é a policy da
+  # plataforma, pelo token dela, como na tela. As regras automáticas ainda passam pelo Porteiro antes, para a recusa dizer
+  # qual chave falta na função.
+  def recusa_do_papel(acao, corpo)
+    return if administrador?
+
+    porteiro = ::Autonomia::Guide::PorteiroDaAutomacao
+    so_administrador? ? porteiro.so_administrador(acao, @account_user, corpo) : porteiro.recusa(acao, @account_user, corpo)
+  end
+
+  # Os apps conectados pelo MCP seguem só para quem administra até decisão própria (#3117): `Mcp::Plataforma::Acoes`.
+  def so_administrador? = false
 
   def administrador? = @account_user&.role.to_s == 'administrator'
 
@@ -335,20 +355,6 @@ class Autonomia::Guide::Acoes
 
   # O que a auditoria leva além da ação: a Automação livre põe o id dela (#2459).
   def trilha = {}
-
-  # O erro que volta é o da própria plataforma: é ele que diz a verdade sobre o
-  # que faltou ou o que não foi permitido. Quando não há motivo legível, devolve
-  # nulo — quem chama troca por uma frase traduzida, em vez de mostrar um número
-  # de status HTTP para quem está tentando trabalhar.
-  def recusa_da_plataforma(resposta)
-    dados = JSON.parse(resposta.corpo.to_s)
-    return unless dados.is_a?(Hash)
-
-    motivo = dados['message'] || dados['error'] || Array(dados['errors']).join(', ')
-    motivo.presence
-  rescue JSON::ParserError
-    nil
-  end
 
   # Algumas ações devolvem uma LISTA (POST teams/:id/team_members devolve os membros). Ler a lista
   # como registro quebrava aqui, DEPOIS de a plataforma ter gravado, e o Guia dizia que não tinha

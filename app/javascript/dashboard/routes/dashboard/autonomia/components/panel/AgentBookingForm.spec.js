@@ -117,14 +117,6 @@ describe('AgentBookingForm', () => {
     expect(wrapper.find('.choice').attributes('id')).toBe(forId);
   });
 
-  it('stays hidden, without reading the pages, for an agent that does not take the calendar', async () => {
-    CrmBookingPagesAPI.get.mockResolvedValue({ data: { payload: PAGES } });
-    const wrapper = await mountForm({ booking_available: false, config: {} });
-
-    expect(wrapper.find('section').exists()).toBe(false);
-    expect(CrmBookingPagesAPI.get).not.toHaveBeenCalled();
-  });
-
   it('stays hidden when the account has no booking pages API (flag off)', async () => {
     CrmBookingPagesAPI.get.mockRejectedValue(new Error('404'));
     const wrapper = await mountForm({ config: {} });

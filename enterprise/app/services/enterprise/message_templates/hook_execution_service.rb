@@ -2,6 +2,7 @@ module Enterprise::MessageTemplates::HookExecutionService
   def trigger_templates
     super
     return unless captain_conversation_message?
+    return keep_captain_out_of_group if group_conversation?
 
     # Eligibility is demand-level: every inbound customer message in a
     # Captain-connected inbox counts, including conversations a human grabbed
@@ -35,9 +36,15 @@ module Enterprise::MessageTemplates::HookExecutionService
 
   private
 
-  def track_captain_eligibility
-    return unless conversation.account.feature_enabled?('captain_integration_v2')
+  # Fork (#3332): in a WhatsApp group Captain says nothing, not even the handoff message. The conversation opens without
+  # Captain as its owner, so the team sees it in "Unassigned" instead of it waiting for a reply that will not come.
+  def keep_captain_out_of_group
+    conversation.ai_assignee = nil if conversation.ai_assignee_type == 'Captain::Assistant'
+    conversation.status = :open if conversation.pending?
+    conversation.save!
+  end
 
+  def track_captain_eligibility
     Captain::ConversationOutcomeTracker.new(
       conversation: conversation,
       assistant: inbox.captain_assistant

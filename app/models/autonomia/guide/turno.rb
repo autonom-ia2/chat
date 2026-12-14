@@ -8,6 +8,10 @@
 # `diagnostico` é o que o Guia leu, chamou e decidiu — só metadado. Nunca entra
 # instrução, catálogo, trecho da base, conteúdo do que foi lido nem valor que a
 # pessoa mandou gravar (`Registro`).
+#
+# A exceção são os gráficos (#3158), em `diagnostico['graficos']`: o jsonb já
+# existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
+# (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
   self.table_name = 'autonomia_guide_turns'
 
@@ -15,7 +19,10 @@ class Autonomia::Guide::Turno < ApplicationRecord
   PRONTO = 'done'.freeze
   FALHOU = 'failed'.freeze
   RETIDO = 'retido'.freeze
-  STATUS = [PENDENTE, PRONTO, FALHOU, RETIDO].freeze
+  # A pessoa escreveu enquanto o Guia trabalhava em outro pedido (`Pedido.acrescentar`). Este turno não tem resposta
+  # própria: quem responde é o turno de `junto_de`.
+  JUNTO = 'junto'.freeze
+  STATUS = [PENDENTE, PRONTO, FALHOU, RETIDO, JUNTO].freeze
 
   # Os estados de uma ação sem desfazer, os mesmos da tela.
   ACAO_FEITA = 'feita'.freeze
@@ -48,13 +55,28 @@ class Autonomia::Guide::Turno < ApplicationRecord
               pergunta: pergunta.to_s, tela: tela.to_s.presence, anexos: limpar_anexos(anexos))
     end
 
-    # O desfecho do pedido, com o diagnóstico. Best-effort: a resposta já foi
-    # entregue pelo `Pedido`, e uma falha aqui não pode apagá-la.
+    # O desfecho do pedido, com o diagnóstico. Best-effort: a resposta sai pelo
+    # `Pedido`, e uma falha aqui não pode segurá-la. Roda antes do `Pedido`
+    # terminar: a pergunta seguinte (`ChatJob#encerrar`) já lê esta resposta no histórico.
     def concluir(pedido_id, resultado, diagnostico)
       turno = find_by(pedido_id: pedido_id)
-      turno&.update!(desfecho(resultado.to_h.with_indifferent_access).merge(diagnostico: diagnostico))
+      dados = resultado.to_h.with_indifferent_access
+      turno&.update!(desfecho(dados).merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
+    end
+
+    # A mensagem junta que vai ser respondida por conta própria: virou a pergunta seguinte (`ChatJob#encerrar`).
+    def reabrir(pedido_id)
+      find_by(pedido_id: pedido_id)&.update!(status: PENDENTE, diagnostico: {})
+    rescue StandardError => e
+      Rails.logger.warn("[autonomia][guide][turno] reabrir pedido=#{pedido_id} #{e.class}")
+    end
+
+    def juntar(pedido_id, junto_de)
+      find_by(pedido_id: pedido_id)&.update!(status: JUNTO, diagnostico: { 'junto_de' => junto_de.to_s })
+    rescue StandardError => e
+      Rails.logger.warn("[autonomia][guide][turno] juntar pedido=#{pedido_id} #{e.class}")
     end
 
     def falhar(pedido_id, diagnostico)
@@ -70,6 +92,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
       { status: status_de(resultado), resposta: resultado[:text], navegacoes: Array(resultado[:navigations]),
         artigos: Array(resultado[:artigos]), acao: resultado[:acao], execution_id: execucao[:id],
         passos: Array(execucao[:passos]) }
+    end
+
+    def com_graficos(diagnostico, graficos)
+      return diagnostico if graficos.blank?
+
+      diagnostico.to_h.merge('graficos' => Array(graficos).map { |grafico| grafico.to_h.deep_stringify_keys })
     end
 
     def status_de(resultado)
@@ -100,6 +128,17 @@ class Autonomia::Guide::Turno < ApplicationRecord
     [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
   end
 
+  # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
+  def junto_de
+    diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
+  end
+
+  # O Guia fora do ar (`Chat#unavailable`) termina como falha; o registro diz qual foi. A tela reabre a conversa com
+  # a mesma frase que mostrou na hora.
+  def fora_do_ar?
+    status == FALHOU && diagnostico.is_a?(Hash) && diagnostico['erro'] == 'indisponivel'
+  end
+
   def aviso_id
     diagnostico.is_a?(Hash) ? diagnostico['aviso_id'] : nil
   end
@@ -108,7 +147,13 @@ class Autonomia::Guide::Turno < ApplicationRecord
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao,
       'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
-      'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'criado_em' => created_at.iso8601 }
+      'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
+      'graficos' => graficos, 'criado_em' => created_at.iso8601 }
+  end
+
+  # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.
+  def graficos
+    diagnostico.is_a?(Hash) ? diagnostico['graficos'].presence : nil
   end
 
   # #936 — a tarefa longa planejada neste turno: o cartão volta ao reabrir a conversa e busca o

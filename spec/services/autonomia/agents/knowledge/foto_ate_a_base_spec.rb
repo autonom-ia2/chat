@@ -32,7 +32,7 @@ RSpec.describe 'Foto da criação até a base (#1426)' do # rubocop:disable RSpe
 
   before do
     Autonomia::Agents::Fase2.ligar!(account)
-    allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler).and_return(texto_da_foto)
+    allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler_hocr).and_return(hocr_de(texto_da_foto))
     embedder = instance_double(Autonomia::Agents::EmbeddingService)
     allow(embedder).to receive(:embed_batch) { |trechos| trechos.map { Array.new(1536, 0.1) } }
     allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(embedder)

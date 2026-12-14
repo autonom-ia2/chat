@@ -8,6 +8,7 @@
 #  end_reason           :string
 #  meta                 :jsonb
 #  provider             :integer          default("twilio"), not null
+#  ring_state           :jsonb            not null
 #  started_at           :datetime
 #  status               :string           default("ringing"), not null
 #  transcript           :text
@@ -23,26 +24,35 @@
 #
 # Indexes
 #
-#  index_calls_on_account_id_and_contact_id       (account_id,contact_id)
-#  index_calls_on_account_id_and_conversation_id  (account_id,conversation_id)
-#  index_calls_on_account_id_and_created_at       (account_id,created_at)
-#  index_calls_on_message_id                      (message_id)
-#  index_calls_on_provider_and_provider_call_id   (provider,provider_call_id) UNIQUE
+#  index_calls_on_account_id_and_contact_id        (account_id,contact_id)
+#  index_calls_on_account_id_and_conversation_id   (account_id,conversation_id)
+#  index_calls_on_account_id_and_created_at        (account_id,created_at)
+#  index_calls_on_message_id                       (message_id)
+#  index_calls_on_provider_and_provider_call_id    (provider,provider_call_id) UNIQUE
+#  index_calls_ringing_on_provider_and_created_at  (provider,created_at) WHERE ((status)::text = 'ringing'::text)
 #
 class Call < ApplicationRecord
   STATUSES = %w[ringing in_progress completed no_answer failed rejected].freeze
   TERMINAL_STATUSES = %w[completed no_answer failed rejected].freeze
+  OUTSIDE_WORKING_HOURS = 'outside_working_hours'.freeze
+  NO_AGENTS_AVAILABLE = 'no_agents_available'.freeze
+  RING_TIMEOUT = 'ring_timeout'.freeze
+  # Calls ended before anyone was rung, and the announcement that tells the caller why
+  ANNOUNCED_END_REASONS = { OUTSIDE_WORKING_HOURS => :out_of_hours, NO_AGENTS_AVAILABLE => :unanswered }.freeze
 
   store_accessor :meta, :conference_sid, :twilio_conference_sid, :recording_sid, :parent_call_sid, :initiated_at, :ended_at,
-                 :accepted_broadcast_at, :recording_enabled
+                 :accepted_broadcast_at, :recording_enabled, :provider_status
 
   # Frontend voice bubbles/stores expect inbound/outbound string values
   DISPLAY_DIRECTION = { 'incoming' => 'inbound', 'outgoing' => 'outbound' }.freeze
 
   DEFAULT_STUN_URL = 'stun:stun.l.google.com:19302'.freeze
 
-  enum :provider, { twilio: 0, whatsapp: 1 }
+  # waha (#3502): ligação de voz do WhatsApp atendida pelo motor da caixa WAHA (Waha::Ligacoes).
+  enum :provider, { twilio: 0, whatsapp: 1, waha: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
+  # As ligações que a agente de voz pode atender (#3759): as das caixas WAHA (motor) e as da API oficial (porta oficial).
+  scope :da_agente_de_voz, -> { where(provider: %i[waha whatsapp]) }
 
   belongs_to :account
   belongs_to :inbox
@@ -52,13 +62,24 @@ class Call < ApplicationRecord
   belongs_to :accepted_by_agent, class_name: 'User', optional: true
 
   has_one_attached :recording
+  # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
+  include Waha::Ligacoes::GravacaoDoRegistro
+  # #3637: recebida, perdida e encerrada com resumo, para a Automação e o CRM.
+  include Call::Eventos
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
 
-  validates :provider_call_id, presence: true
-  validates :provider, presence: true
-  validates :direction, presence: true
+  validates :provider_call_id, :provider, :direction, presence: true
+
+  after_update_commit :cancel_phone_ring, if: :ring_just_ended?
+  include Concerns::CallAssignmentHold
+  # #3637: a ligação feita que o cliente atendeu conta como a última interação dele.
+  include Concerns::CallInteracaoDoContato
+  # #3759: a ligação da API oficial atendida tira a conversa de "Esperando há…".
+  include Concerns::CallAtendidaNaoEspera
+  # Out-of-order webhooks can create and end a call in the same transaction.
+  after_commit :notify_missed_call, on: %i[create update], if: :missed_just_now?
   validates :status, presence: true, inclusion: { in: STATUSES }
 
   scope :active, -> { where.not(status: TERMINAL_STATUSES) }
@@ -67,6 +88,20 @@ class Call < ApplicationRecord
 
   def self.find_by_provider_call_id(provider, sid)
     find_by(provider: provider, provider_call_id: sid)
+  end
+
+  # Providers can report a caller hangup during ringing as completed or failed.
+  def missed?
+    return false unless incoming?
+
+    status == 'no_answer' || (%w[completed failed].include?(status) && !answered_by_agent?)
+  end
+
+  # An inbound Twilio claim can precede the agent's actual join.
+  def answered_by_agent?
+    return false if accepted_by_agent_id.nil?
+
+    !twilio? || started_at.present? || accepted_broadcast_at.present?
   end
 
   # nil = a channel with no call settings, or a call that predates them: record.
@@ -111,34 +146,104 @@ class Call < ApplicationRecord
     TERMINAL_STATUSES.include?(status)
   end
 
+  def agent_legs
+    meta&.fetch('agent_legs', nil) || {}
+  end
+
+  AGENT_LEG_JOIN_GRACE_SECONDS = 30
+
+  def agent_leg_join_wait(except: nil)
+    now = Time.zone.now.to_i
+    joining = agent_legs.except(except.to_s).values.select { |leg| leg['state'] == 'joining' && leg['at'].to_i > now - AGENT_LEG_JOIN_GRACE_SECONDS }
+    joining.map { |leg| leg['at'].to_i + AGENT_LEG_JOIN_GRACE_SECONDS - now }.max&.clamp(1..)
+  end
+
+  def agent_leg_joined?(except: nil, since: nil)
+    agent_legs.except(except.to_s).values.any? { |leg| leg['state'] == 'joined' && (since.nil? || leg['at'].to_i >= since) }
+  end
+
+  # The attempt ID links an API reservation to its matching TwiML request.
+  def self.pending_agent_leg(attempt) = "pending:#{attempt}"
+
+  def open_agent_leg!(sid, attempt: nil)
+    with_lock do
+      leg_state = agent_legs.dig(sid.to_s, 'state')
+      # A ring timeout under way is moving the caller out, so a late leg would find nobody
+      next false if terminal? || leg_state == 'gone' || (ringing? && ring_timeout_in_progress?)
+
+      if attempt.present?
+        self.class.where(id: id).update_all(['meta = meta #- ARRAY[?, ?]', 'agent_legs', self.class.pending_agent_leg(attempt)]) # rubocop:disable Rails/SkipsModelValidations
+      end
+      record_agent_leg!(sid, 'joining') unless leg_state == 'joined'
+      true
+    end
+  end
+
+  # The caller holds the row lock; out-of-order callbacks cannot revive a gone leg.
+  def record_agent_leg!(sid, state)
+    return if sid.blank? || agent_legs.dig(sid, 'state') == 'gone'
+
+    leg = { sid => { 'state' => state, 'at' => Time.zone.now.to_i } }
+    self.class.where(id: id).update_all( # rubocop:disable Rails/SkipsModelValidations
+      ["meta = jsonb_set(COALESCE(meta, '{}'::jsonb), '{agent_legs}', COALESCE(meta->'agent_legs', '{}'::jsonb) || ?::jsonb)", leg.to_json]
+    )
+    reload
+  end
+
+  def unanswered_by_failed_join? = status == 'no_answer' && meta&.dig('unanswered_by_failed_join').present?
+
+  # Called under the row lock
+  def retire_pending_agent_legs!
+    legs = agent_legs.reject { |sid, _| sid.start_with?('pending:') }
+    self.class.where(id: id).update_all(["meta = jsonb_set(COALESCE(meta, '{}'::jsonb), '{agent_legs}', ?::jsonb)", legs.to_json]) # rubocop:disable Rails/SkipsModelValidations
+    reload
+  end
+
+  def merge_meta!(values)
+    self.class.where(id: id).update_all(["meta = COALESCE(meta, '{}'::jsonb) || ?::jsonb", values.to_json]) # rubocop:disable Rails/SkipsModelValidations
+    reload
+  end
+
+  def ring_timeout_in_progress? = ring_timeout_wait.present?
+
+  # Seconds until the ring timeout's mark goes stale, or nil when no attempt is in progress
+  def ring_timeout_wait
+    started_at = ring_state['timing_out_at']
+    return if started_at.blank?
+
+    wait = started_at + Voice::RingingTimeoutService::ATTEMPT_TTL_SECONDS - Time.zone.now.to_i
+    wait if wait.positive?
+  end
+
   def display_status
     status.to_s.tr('_', '-')
   end
 
+  def dismissed_user_ids = ring_state.fetch('dismissed_user_ids', [])
+
+  # The step a ring in turn is on; a dismiss moves it on, so the step queued before is dropped
+  def ring_step = ring_state.fetch('ring_step', 1)
+
   # Payload shape matches Whatsapp::CallService#broadcast so the frontend's
   # onVoiceCallAccepted/onVoiceCallEnded handlers can treat both providers uniformly.
-  def broadcast_voice_call_event(event, **extra)
+  def broadcast_voice_call_event(event, streams: nil, **extra)
     payload = {
       event: "voice_call.#{event}",
       data: { id: id, call_id: provider_call_id, provider: provider,
               conversation_id: conversation_id, account_id: account_id }.merge(extra)
     }
-    # Acesso por funil (#1148, parte C): só a quem pode ver a conversa.
-    Crm::Access::CallStreams.for(conversation).each { |stream| ActionCable.server.broadcast(stream, payload) }
+    # Acesso por funil (#1148, parte C): só a quem pode ver a conversa. `streams` para conteúdo (as falas, #3530).
+    (streams || Crm::Access::CallStreams.for(conversation)).each { |stream| ActionCable.server.broadcast(stream, payload) }
   end
 
+  # O canal da caixa WAHA é um canal API, sem número: `try` em vez de chamar direto. A linha da ligação na conversa passou
+  # a levar a ligação (#3508), e o erro aqui derrubava a conversa inteira.
   def from_number
-    incoming? ? contact&.phone_number : inbox.channel&.phone_number
+    incoming? ? contact&.phone_number : inbox.channel.try(:phone_number)
   end
 
   def to_number
-    incoming? ? inbox.channel&.phone_number : contact&.phone_number
-  end
-
-  def recording_url
-    return nil unless recording.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_url(recording)
+    incoming? ? inbox.channel.try(:phone_number) : contact&.phone_number
   end
 
   def push_event_data
@@ -148,6 +253,7 @@ class Call < ApplicationRecord
       provider: provider,
       direction: direction,
       status: display_status,
+      provider_status: provider_status,
       duration_seconds: duration_seconds,
       end_reason: end_reason,
       conference_sid: conference_sid,
@@ -159,6 +265,25 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }
+    }.merge(gravacao_e_resumo).merge({ agente_ia_nome: agente_ia_da_porta }.compact)
+  end
+
+  # Push delivery can record devices after this instance is loaded.
+  def ring_just_ended?
+    return false unless saved_change_to_status? && status_before_last_save == 'ringing'
+
+    self.class.uncached { self.class.where(id: id).pick(:ring_state) }&.dig('rung_devices').present?
+  end
+
+  def cancel_phone_ring
+    Voice::VoipPushJob.perform_later(id, 'cancel')
+  end
+
+  def missed_just_now?
+    saved_change_to_status? && ring_state.key?('ring_recipient_ids') && ring_state['rings_phones'] != false && missed?
+  end
+
+  def notify_missed_call
+    Voice::MissedCallNotificationJob.perform_later(id)
   end
 end

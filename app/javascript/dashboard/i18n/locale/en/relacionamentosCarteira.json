@@ -1,6 +1,12 @@
 {
   "RELACIONAMENTOS_CARTEIRA": {
     "TITULO": "Insurance",
+    "VOLTAR": {
+      "PESSOAS": "Back to People",
+      "EMPRESAS": "Back to Companies",
+      "SEGUROS": "Back to Policies",
+      "COMO": "Back to choose another way"
+    },
     "ABA": "Insurance",
     "NUMERO_DA_APOLICE": "no. {numero}",
     "TIPOS": {
@@ -12,8 +18,14 @@
     },
     "SELOS": {
       "ATIVO": "Active",
+      "VENCE_LOGO": "Ends soon",
       "VENCIDO": "Expired",
-      "CANCELADO": "Cancelled"
+      "EM_RENOVACAO": "Renewing",
+      "RENOVADO": "Renewed",
+      "DESCONHECIDO": "Policy",
+      "CANCELADO": "Cancelled",
+      "DE_FORA": "From another broker",
+      "VENCE_EM_DIAS": "Ends today | Ends tomorrow | Ends in {count} days"
     },
     "CAMPOS": {
       "TIPO": "Type of insurance",
@@ -22,7 +34,12 @@
       "COMECA": "Starts",
       "TERMINA": "Ends",
       "VALOR": "Price the client pays",
-      "BEM": "What is insured"
+      "BEM": "What is insured",
+      "NASCIMENTO": "Insured date of birth",
+      "SEXO": "Insured sex",
+      "CEP": "ZIP code (CEP)",
+      "PLACA": "Vehicle plate",
+      "BONUS": "Bonus class"
     },
     "GRUPOS": {
       "TODOS": {
@@ -40,6 +57,10 @@
         "NOME": "Ends within 90 days",
         "EXPLICACAO": "Policies that end in the next three months."
       },
+      "EM_RENOVACAO": {
+        "NOME": "Renewing",
+        "EXPLICACAO": "Policies with the renewal in progress: they are already in the pipeline and nobody has said yet whether they renewed."
+      },
       "VENCIDO": {
         "NOME": "Expired",
         "EXPLICACAO": "Policies that have already ended."
@@ -47,6 +68,18 @@
       "SEM_TELEFONE": {
         "NOME": "No phone",
         "EXPLICACAO": "The person has no phone, so you cannot send a message. Open the policy, click their name and type the phone on their page."
+      },
+      "NAO_RENOVARAM_30": {
+        "NOME": "Did not renew (last 30 days)",
+        "EXPLICACAO": "Policies that ended in the last 30 days and did not renew."
+      },
+      "NAO_RENOVARAM_90": {
+        "NOME": "Did not renew (last 90 days)",
+        "EXPLICACAO": "Policies that ended in the last 90 days and did not renew."
+      },
+      "NAO_RENOVARAM_365": {
+        "NOME": "Did not renew (last 12 months)",
+        "EXPLICACAO": "Policies that ended in the last 12 months and did not renew."
       }
     },
     "HEROI": {
@@ -62,6 +95,7 @@
     "LISTA": {
       "BUSCA": "Search by name or policy number",
       "BUSCA_CURTA": "Search policy",
+      "AJUSTAR": "Renewal settings",
       "ORDENAR": {
         "ROTULO": "Sort",
         "VENCE_PRIMEIRO": "Ends first",
@@ -76,6 +110,8 @@
         "SEGURADORA": "Insurer",
         "TODOS": "All",
         "TODAS": "All",
+        "CUIDA": "In charge of the renewal",
+        "QUALQUER_PESSOA": "Anyone",
         "VER_RESULTADO": "See result",
         "LIMPAR": "Clear",
         "SEM_RESULTADO": "No policy with these filters.",
@@ -88,7 +124,9 @@
       "LIMPAR_BUSCA": "Clear search",
       "ERRO": "I could not show the policies. Try again.",
       "SEM_ACESSO": "You do not have access to this account's policies.",
-      "EXEMPLO_LEGENDA": "Your list of policies will look like this:"
+      "EXEMPLO_LEGENDA": "Your list of policies will look like this:",
+      "RENOVACOES": "Renewals",
+      "VER_RESULTADOS": "See how the renewals went"
     },
     "PESSOAS": {
       "BUSCA": "Search by name, phone, document or policy",
@@ -98,7 +136,11 @@
       },
       "SELOS": {
         "ATIVO": "Active policy",
+        "VENCE_LOGO": "Policy ends soon",
         "VENCIDO": "Expired policy",
+        "EM_RENOVACAO": "Policy in renewal",
+        "RENOVADO": "Renewed policy",
+        "DESCONHECIDO": "Policy",
         "CANCELADO": "Cancelled policy"
       },
       "SELOS_FALHARAM": "I couldn't show who has insurance right now."
@@ -131,7 +173,8 @@
         "VENCE_NA_DATA": "ends on {data}",
         "VENCEU_HA": "expired {count} days ago",
         "VENCEU_ONTEM": "expired yesterday",
-        "CANCELADO_EM": "cancelled on {data}"
+        "CANCELADO_EM": "cancelled on {data}",
+        "RENOVOU_EM": "renewed on {data}"
       },
       "FICHA": {
         "VENCE_EM": "Ends in {count} days · {data}",
@@ -140,7 +183,8 @@
         "VENCE_NA_DATA": "Ends on {data}",
         "VENCEU_HA": "Expired {count} days ago",
         "VENCEU_ONTEM": "Expired yesterday",
-        "CANCELADO_EM": "Cancelled on {data}"
+        "CANCELADO_EM": "Cancelled on {data}",
+        "RENOVOU_EM": "Renewed on {data}"
       }
     },
     "GAVETA": {
@@ -160,6 +204,7 @@
         "VENCEU_HA": "Expired {count} days ago.",
         "VENCEU_ONTEM": "Expired yesterday.",
         "CANCELADO_EM": "Cancelled on {data}.",
+        "RENOVOU_EM": "Renewed on {data}.",
         "SEM_PDF": "The PDF has not been saved yet."
       },
       "AVISOS": {
@@ -168,9 +213,19 @@
         "PDF_GUARDADO": "PDF saved.",
         "PDF_TROCADO": "PDF replaced.",
         "PDF_APAGADO": "PDF deleted.",
+        "RENOVOU": "Marked as renewed.",
+        "NAO_RENOVOU": "Marked as not renewed.",
+        "MOTIVO_GUARDADO": "Reason saved.",
+        "RENOVACAO_DESFEITA": "Result undone. The policy is renewing again.",
+        "APOLICE_NOVA": "New policy saved. It already shows in the list of policies.",
+        "HISTORICO_BAIXADO": "History downloaded.",
         "DESFEITO": "Undone.",
+        "NAO_PODE_FECHAR_A_RENOVACAO": "You do not have permission to change the renewal of this policy. Ask an account administrator or whoever is in charge of renewals.",
         "NAO_DEU": "I could not do that. Try again.",
-        "DESFAZER": "Undo"
+        "DESFAZER": "Undo",
+        "PALAVRAS_ENVIADAS": "Message sent in the conversation.",
+        "PROPOSTA_ENVIADA": "Proposal sent to the client.",
+        "NAO_PODE_ENVIAR_A_PROPOSTA": "You cannot send this proposal. Whoever sends it must be able to change the person and see the renewal card in the CRM."
       },
       "DADOS": {
         "TITULO": "Policy details",
@@ -182,21 +237,39 @@
         "TERMINA": "Ends",
         "VALOR": "Price the client pays",
         "BEM": "What is insured",
+        "NASCIMENTO": "Insured date of birth",
+        "SEXO": "Insured sex",
+        "CEP": "ZIP code (CEP)",
+        "PLACA": "Vehicle plate",
+        "BONUS": "Bonus class",
         "ORIGEM": "How it arrived",
         "POR_PLANILHA": "Arrived from a spreadsheet, on {data}",
+        "POR_AGGER": "Arrived from Agger, on {data}",
+        "POR_PDF": "Arrived from a PDF, on {data}",
+        "A_MAO": "Added by hand, on {data}",
         "CHEGOU_EM": "Arrived on {data}",
         "NAO_INFORMADO": "Not informed"
       },
       "RODAPE": {
         "VER_PDF": "See PDF",
+        "CONVERSAR": "Chat with {nome}",
         "GUARDAR_PDF": "Save the PDF",
         "GUARDAR_OUTRO_PDF": "Save another PDF",
         "APAGAR_PDF": "Delete the PDF",
         "CORRIGIR": "Fix",
         "MARCAR_CANCELADO": "Mark as cancelled",
         "DESFAZER_CANCELAMENTO": "Undo the cancellation",
-        "MAIS": "More options for this policy"
-      }
+        "RENOVOU": "Client renewed",
+        "NAO_RENOVOU": "Did not renew",
+        "GUARDAR_APOLICE_NOVA": "Save the new policy",
+        "DESFAZER_RENOVACAO": "Undo the renewal result",
+        "MAIS": "More options for this policy",
+        "APAGAR_DE_FORA": "Delete this policy",
+        "ENVIAR_PROPOSTA": "Send proposal",
+        "ENVIAR_DE_NOVO": "Send again"
+      },
+      "SEM_CONVERSA": "You have not talked here yet. The phone number is on the person’s page.",
+      "CONVERSAS_NAO_LIDAS": "I could not check this person’s conversations right now. Try again."
     },
     "CORRIGIR": {
       "TITULO": "Fix the {tipo} policy",
@@ -205,11 +278,21 @@
       "OUTRA": "Another one",
       "OUTRA_SEGURADORA": "Insurer name",
       "NUMERO": "Policy number",
+      "NUMERO_DA_APOLICE_NOVA": "Policy number (you can fill it in later)",
       "COMECA": "Starts",
       "TERMINA": "Ends",
       "VALOR": "Price the client pays (R$)",
       "BEM": "What is insured",
+      "DADOS_DA_COTACAO": "Details for the quote",
+      "APOIO_DA_COTACAO": "With these details, the renewal can be quoted without anyone on the team. Copy them from the policy. Leave blank what you do not know.",
+      "NASCIMENTO": "Insured date of birth",
+      "SEXO": "Insured sex",
+      "SEXO_NAO_INFORMADO": "Not informed",
+      "CEP": "Insured ZIP code (CEP)",
+      "PLACA": "Vehicle plate",
+      "BONUS": "Bonus class",
       "APOIO": "What you fix here stays this way, even if this policy arrives again in another spreadsheet.",
+      "APOIO_DA_APOLICE_NOVA": "It already comes with what does not change from one year to the next. Check the dates and the amount. If the insurer has not sent the policy number yet, save without it and fill it in later, under Fix.",
       "SALVAR": "Save",
       "VOLTAR": "Back",
       "SALVO": "Saved.",
@@ -221,7 +304,11 @@
         "TERMINA": "Choose when the policy ends.",
         "TERMINA_ANTES": "The policy cannot end before it starts. Check both dates.",
         "VALOR": "Type the price the client pays in reais, like 1.250,00. If you do not know it, leave it blank.",
-        "OUTRA_SEGURADORA": "Type the insurer name."
+        "OUTRA_SEGURADORA": "Type the insurer name.",
+        "NASCIMENTO": "That date does not work. Pick in the calendar the day the insured was born.",
+        "CEP": "Type the ZIP code with 8 digits, like 12345-678. If you do not know it, leave it blank.",
+        "PLACA": "Type the plate with 7 letters and digits, like ABC1D23. If you do not know it, leave it blank.",
+        "BONUS": "Type the bonus class as written on the policy, a number from 0 to 10. If you do not know it, leave it blank."
       },
       "SAIR": {
         "TITULO": "Leave without saving?",
@@ -230,11 +317,23 @@
         "VOLTAR": "Keep fixing"
       }
     },
+    "APOLICE_NOVA": {
+      "TITULO": "New policy for the {tipo} insurance",
+      "CONTINUAR": "Keep filling in"
+    },
     "HISTORIA": {
       "TITULO": "History",
       "ERRO": "I could not show the history. Try again.",
       "MUDOU_DE_PARA": "{item}: was {antes}, now {depois}",
+      "MUDOU_SEM_VALOR": "{item}: changed",
       "NAO_INFORMADO": "not informed",
+      "EXPORTAR": "Export",
+      "ARQUIVO": {
+        "DATA": "Date",
+        "HORA": "Time",
+        "O_QUE": "What happened",
+        "QUEM": "Who did it"
+      },
       "TIPOS": {
         "CHEGOU_PLANILHA": "Arrived from a spreadsheet.",
         "CHEGOU_DE_NOVO": "Arrived again from a spreadsheet.",
@@ -242,13 +341,318 @@
         "CANCELADO": "Policy marked as cancelled.",
         "VOLTOU_A_ATIVO": "Cancellation undone.",
         "PDF_ANEXADO": "PDF saved.",
-        "PDF_TIRADO": "PDF deleted."
+        "PDF_TIRADO": "PDF deleted.",
+        "CARD_NASCEU": "The renewal started.",
+        "RENOVACAO_CARD_NASCEU": "The renewal started.",
+        "RENOVOU": "Renewed.",
+        "NAO_RENOVOU": "Did not renew.",
+        "NAO_RENOVOU_OUTRO": "Did not renew.",
+        "APOLICE_NOVA": "New policy saved.",
+        "DESFEZ_DESFECHO": "Renewal result undone. The policy is in renewal again.",
+        "CHEGOU_PDF": "Arrived from a PDF.",
+        "CHEGOU_DE_NOVO_PDF": "Updated from a PDF.",
+        "CHEGOU_DE_FORA": "Saved as a policy from another broker.",
+        "PALAVRAS_ENVIADAS": "The policy in plain words was sent to the client.",
+        "COTACAO_PEDIDA": "We asked the client if anything changed in the policy.",
+        "ALGO_MUDOU_NAO_SAIU": "The \"Did anything change?\" question did not go out.",
+        "RESPONDEU_ALGO_MUDOU": "The client answered if anything changed.",
+        "CLIENTE_RESPONDEU": "The client said what changed.",
+        "PROPOSTA_PEDIDA": "The renewal quote started with the insurers.",
+        "PROPOSTA_NAO_SAIU": "The renewal quote did not produce a proposal.",
+        "PROPOSTA_PRONTA": "The renewal proposal is ready.",
+        "PROPOSTA_ENVIADA": "The renewal proposal was sent to the client.",
+        "PROPOSTA_ENVIADA_SOZINHA": "The renewal proposal went out to the client on its own.",
+        "DADOS_LIDOS_PDF": "Insured details read from the saved PDF, for the quote.",
+        "CHEGOU_AGGER": "Arrived from Agger.",
+        "PDF_LIDO": "PDF read. What was blank was filled in."
+      },
+      "PDF_LIDO": {
+        "NADA": "PDF read. Nothing was blank to fill in.",
+        "NAO_E_APOLICE": "The saved PDF does not look like a policy. Nothing changed in this policy.",
+        "NAO_DEU": "Could not read the saved PDF. Nothing changed in this policy."
+      },
+      "DO_AGGER": {
+        "CHEGOU_DE_NOVO": "Updated from Agger."
+      },
+      "TIPOS_COM": {
+        "RENOVACAO_CARD_NASCEU": "The renewal started. In charge: {cuida}.",
+        "NAO_RENOVOU": "Did not renew: {motivo}.",
+        "NAO_RENOVOU_OUTRO": "Did not renew. Reason: {texto}",
+        "APOLICE_NOVA": "New policy saved. The previous one was {anterior}."
+      },
+      "DESFEZ": {
+        "RENOVOU": "\"Renewed\" was undone. The policy is in renewal again.",
+        "NAO_RENOVOU": "\"Did not renew\" was undone. The policy is in renewal again."
+      },
+      "PASSO_SEM_NOME": "Something changed in this policy."
+    },
+    "RENOVACAO": {
+      "TITULO": "Renewal",
+      "QUEM_CUIDA": "In charge: {nome}",
+      "DIZER_O_MOTIVO": "Say why it did not renew",
+      "ABRIR_NO_CRM": "See the renewal card",
+      "SITUACAO": {
+        "EM_ETAPA": "The renewal is at “{etapa}”.",
+        "EM_ANDAMENTO": "The renewal is in progress. Whoever is in charge of it records whether it renewed or not.",
+        "RENOVOU_FALTA": "Renewed. The new policy still has to be saved.",
+        "RENOVOU": "Renewed. The new policy is already saved.",
+        "NAO_RENOVOU": "Did not renew. Nobody said why.",
+        "NAO_RENOVOU_MOTIVO": "Did not renew: {motivo}.",
+        "NAO_RENOVOU_ESCRITO": "Did not renew. Reason: {texto}",
+        "NAO_RENOVOU_SO": "Did not renew."
+      },
+      "MOTIVO": {
+        "TITULO": "Why did it not renew?",
+        "NOME": {
+          "ACHOU_CARO": "Found it expensive",
+          "OUTRA_CORRETORA": "Went to another broker",
+          "VENDEU_O_BEM": "Sold the asset",
+          "NAO_RESPONDEU": "Did not answer",
+          "CANCELOU": "The policy was cancelled",
+          "OUTRO": "Another reason"
+        },
+        "NA_FRASE": {
+          "ACHOU_CARO": "found it expensive",
+          "OUTRA_CORRETORA": "went to another broker",
+          "VENDEU_O_BEM": "sold the asset",
+          "NAO_RESPONDEU": "did not answer",
+          "CANCELOU": "the policy was cancelled",
+          "OUTRO": "another reason"
+        },
+        "QUAL": "What was the reason?",
+        "SALVAR": "Save the reason",
+        "VOLTAR": "Back",
+        "FALTA": "Type the reason or tap one of the reasons above."
+      },
+      "CONVITE": {
+        "FRASE": "Choose the pipeline where renewals show up.",
+        "APOIO": "While nobody chooses, the renewal of policies close to the end does not show up in any pipeline.",
+        "PAROU": {
+          "ARQUIVADO": "The renewals pipeline was archived.",
+          "APAGADO": "The renewals pipeline or stage no longer exists."
+        },
+        "APOIO_PAROU": "While nobody chooses another pipeline, the renewal of policies close to the end does not show up in any pipeline.",
+        "BOTAO_PAROU": "Choose another pipeline",
+        "BOTAO": "Choose the pipeline"
       }
+    },
+    "COTACAO": {
+      "TITULO": "Quote",
+      "SITUACAO": {
+        "PERGUNTOU": "We asked the client if anything changed in the policy.",
+        "PERGUNTA_NAO_SAIU": "The question to the client did not go out.",
+        "NADA_MUDOU": "The client said nothing changed. The quote is about to start.",
+        "MUDOU": "The client said something changed. The quote stopped so someone can see what changed.",
+        "CLIENTE_CONTOU": "The client said what changed. See the conversation.",
+        "COTANDO": "We are quoting the renewal with the insurers.",
+        "FALTAM": "Could not quote: missing {campos}.",
+        "NAO_SAIU_SEM_MOTIVO": "Could not quote this renewal.",
+        "PRONTA": "Proposal ready: {valor}, {seguradora}.",
+        "PRONTA_SEM_SEGURADORA": "Proposal ready: {valor}.",
+        "ENVIADA": "The proposal was sent to the client on {data}.",
+        "ENVIADA_SOZINHA": "The proposal went out on its own on {data}.",
+        "ANDANDO": "The renewal quote is in progress.",
+        "INCERTA": "We don't know if the proposal reached the client. Check the conversation; if it didn't arrive, send it again."
+      },
+      "MOTIVO": {
+        "CONFERENCIA_CAIU": "The quote check did not answer. We try again on our own and, if it still fails, the team is told on the card.",
+        "SEM_CONEXAO": "Could not quote: the connection to the quote portal is not ready.",
+        "SEM_AGENTE": "Could not quote: the account does not have the Quote Agent.",
+        "COTACAO_FALHOU": "The quote did not finish on the portal.",
+        "SEM_PRECO": "No insurer gave a price for this renewal.",
+        "SEM_PDF": "The quote has a price, but the proposal PDF did not come.",
+        "ENVIO": "The proposal did not go out to the client."
+      },
+      "ENVIO": {
+        "CONTATO_RECUSOU": "The client refused messages or is blocked.",
+        "SEM_CAIXA": "No WhatsApp was chosen in Adjust renewals.",
+        "SEM_MODELO": "The message is not approved yet on the chosen WhatsApp.",
+        "SEM_TELEFONE": "The client has no phone number on their profile.",
+        "CAMPO_VAZIO": "The client has no name on their profile.",
+        "SEM_CARD": "The renewal card no longer exists."
+      },
+      "PROPOSTA": "Proposal: {valor}, {seguradora}.",
+      "PROPOSTA_SEM_SEGURADORA": "Proposal: {valor}.",
+      "VARIACAO": {
+        "SUBIU": "Up {percentual} from last year.",
+        "CAIU": "Down {percentual} from last year.",
+        "IGUAL": "Same as last year."
+      },
+      "AVISADA": "The team was told on the renewal card.",
+      "OUTROS_DADOS": "other policy details",
+      "COMO_COMPLETAR": "Attach the policy PDF or fix the policy by hand.",
+      "CAMPOS": {
+        "PRODUTO": "type of insurance",
+        "QUOTATION_PREVIOUSINSURERCODE": "previous insurer",
+        "QUOTATION_PREVIOUSPOLICYNUMBER": "policy number",
+        "QUOTATION_PREVIOUSPOLICYENDDATE": "policy end date",
+        "QUOTATION_BONUSCLASS": "bonus class",
+        "INSURED_NAME": "insured's name",
+        "INSURED_DOCUMENT": "insured's CPF or CNPJ",
+        "INSURED_BIRTHDATE": "insured's date of birth",
+        "INSURED_GENDER": "insured's sex",
+        "ADDRESS_ZIPCODE": "ZIP code (CEP)",
+        "VEHICLE_PLATE": "vehicle plate",
+        "RENOVACAO_SEGURADORAANTERIOR": "previous insurer",
+        "RENOVACAO_NUMEROAPOLICE": "policy number",
+        "RENOVACAO_FIMVIGENCIA": "policy end date",
+        "RENOVACAO_BONUS": "bonus class",
+        "SEGURADO_CPFCNPJ": "insured's CPF or CNPJ",
+        "SEGURADO_NOME": "insured's name",
+        "SEGURADO_CEP": "ZIP code (CEP)"
+      },
+      "ENVIAR_APOIO": "The proposal only goes to the client when you tap Send proposal.",
+      "CONFIRMAR": {
+        "TITULO": "Send the proposal?",
+        "PARA": "It goes to {nome} through the WhatsApp {caixa}: the {valor} proposal, from {seguradora}, with the PDF.",
+        "PARA_SEM_CAIXA": "It goes to {nome} through the renewals WhatsApp: the {valor} proposal, from {seguradora}, with the PDF.",
+        "VER_PDF": "See the proposal in the CRM (opens in another tab)",
+        "ENVIAR": "Send now",
+        "VOLTAR": "Back",
+        "PARA_SEM_SEGURADORA": "It goes to {nome} through the WhatsApp {caixa}: the {valor} proposal, with the PDF.",
+        "PARA_SEM_CAIXA_SEM_SEGURADORA": "It goes to {nome} through the renewals WhatsApp: the {valor} proposal, with the PDF."
+      }
+    },
+    "AJUSTES": {
+      "TITULO": "Renewal settings",
+      "APOIO": "Change what you want and save.",
+      "APOIO_SEM_FUNIL": "Choose the pipeline where renewals stay. Until then, no renewal shows up.",
+      "VOLTAR_ROTULO": "Back to the policies",
+      "ERRO": "I could not open the settings. Try again.",
+      "SALVAR": "Save settings",
+      "SALVO": "Settings saved.",
+      "ERRO_SALVAR": "I could not save. Try again.",
+      "NADA_MUDOU": "You have not changed anything yet. Change what you want and save.",
+      "HOJE": "Today renewals stay in the {funil} pipeline, at the {etapa} stage, and show up {count} day before the end. | Today renewals stay in the {funil} pipeline, at the {etapa} stage, and show up {count} days before the end.",
+      "HOJE_SEM_FUNIL": "Nobody has chosen the pipeline where renewals stay yet. Until then, no renewal shows up.",
+      "SEM_PERMISSAO": "You can see these settings, but not change them. Ask an account administrator.",
+      "SEM_ACESSO": "You do not have access to the renewal settings. Ask an account administrator.",
+      "FALTA": {
+        "FUNIL": "Choose the pipeline where renewals stay.",
+        "ETAPA": "Choose the stage where the renewal enters.",
+        "SEM_ETAPA": "That pipeline has no stage for the renewal to enter. Choose another pipeline or create a stage in it in the CRM.",
+        "DIAS": "Type how many days before, starting from 1.",
+        "CAIXA": "Choose which WhatsApp the robot uses to talk to the client."
+      },
+      "ONDE": {
+        "TITULO": "Where do renewals stay?",
+        "SEM_FUNIL": "Your account has no pipeline yet. Create a pipeline in the CRM and come back here to choose.",
+        "SEM_FUNIL_CRIAR": "Your account has no pipeline yet. A pipeline is the CRM board where each renewal becomes a card. I create one ready for you.",
+        "CRIAR_FUNIL": "Create the renewal pipeline for me",
+        "FUNIL_CRIADO": "I created the {funil} pipeline and already chose it. Now tap Save settings, down below.",
+        "ERRO_CRIAR_FUNIL": "I could not create the pipeline. Try again.",
+        "SEM_ETAPA": "That pipeline has no stage yet. Choose another pipeline, or create a stage in it in the CRM and come back here.",
+        "ABRIR_CRM": "Open the CRM",
+        "FUNIL": "Pipeline",
+        "ESCOLHA_O_FUNIL": "Choose the pipeline",
+        "ETAPA": "At which stage does the renewal enter?",
+        "ESCOLHA_A_ETAPA": "Choose the stage",
+        "APOIO": "The renewal of each policy that gets close to the end shows up in the pipeline, at the stage you choose.",
+        "FUNIL_INCOMPLETO": "The {funil} pipeline was created. Check its stages in the CRM.",
+        "CRIAR_FUNIL_CURTO": "Create the pipeline for me",
+        "FUNIL_SEM_ESCOLHA": "I created the {funil} pipeline, but could not select it. Choose the {funil} pipeline in the list."
+      },
+      "DIAS": {
+        "TITULO": "How many days before the end?",
+        "ROTULO": "Days before the policy ends",
+        "MENOS": "One day less",
+        "MAIS": "One day more",
+        "COM_DIAS": "With {count} day, | With {count} days,",
+        "ENTRAM": "no policy enters renewal now. | {count} policy already enters renewal. | {count} policies already enter renewal."
+      },
+      "MENSAGENS": {
+        "TITULO": "Messages before it ends",
+        "MANDAR": "Send",
+        "NAO_MANDAR": "Do not send",
+        "APOIO": "This choice applies to every policy in the account."
+      },
+      "COTACAO": {
+        "TITULO": "Renewal quote",
+        "APOIO": "When a policy starts renewing, the robot asks the client if anything changed and quotes the renewal with the insurers.",
+        "QUEM_COTA": {
+          "PERGUNTA": "Who does the quote?",
+          "NINGUEM": "Nobody, manual quote",
+          "ROBO": "The robot quotes"
+        },
+        "SO_NINGUEM": {
+          "SEM_AGENTE": "The robot quotes once the account has the Quote Agent. Until then, the team does the quote.",
+          "SEM_CAIXA": "The robot quotes once the account has an official WhatsApp connected. Until then, the team does the quote."
+        },
+        "QUEM_ENVIA": {
+          "PERGUNTA": "How does the proposal go out?",
+          "PESSOA": "A person checks it and clicks Send",
+          "SOZINHO": "It goes out on its own",
+          "APOIO_PESSOA": "The proposal waits on the policy and only goes to the client when someone clicks Send proposal.",
+          "APOIO_SOZINHO": "The proposal goes to the client as soon as it is ready, with nobody checking it first."
+        },
+        "QUEM_RESPONDE": {
+          "PERGUNTA": "Who replies to the client?",
+          "EQUIPE": "The team",
+          "LIA": "{agente}"
+        },
+        "CAIXA": {
+          "PERGUNTA": "Through which WhatsApp?",
+          "ESCOLHA": "Choose the WhatsApp"
+        },
+        "AVISO_DO_AGENTE": "{agente} is not on the WhatsApp {caixa}. Turn {agente} on for that WhatsApp in Agents, or choose another WhatsApp, so no reply from the client is left unanswered.",
+        "AVISO_DO_AGENTE_SEM_NOME": "{agente} is not on that WhatsApp. Turn {agente} on for that WhatsApp in Agents, or choose another WhatsApp, so no reply from the client is left unanswered.",
+        "AVISO_DA_DISTRIBUICAO": "This WhatsApp hands every new conversation to someone on the team, and then {agente} does not reply. Turn off automatic assignment for this WhatsApp or choose 'The team'.",
+        "CONSUMO": {
+          "COTACOES": "Quotes this month: {count}",
+          "COM_PRECO": "Insurers with a price: {count}"
+        }
+      },
+      "PAROU": {
+        "ARQUIVADO": "The renewals pipeline was archived. Choose another one so renewals show up again.",
+        "APAGADO": "The renewals pipeline or stage no longer exists. Choose another pipeline so renewals show up again."
+      },
+      "HOJE_PAROU": {
+        "ARQUIVADO": "The renewals pipeline was archived. Until someone chooses another one, no renewal shows up.",
+        "APAGADO": "The renewals pipeline or stage no longer exists. Until someone chooses another pipeline, no renewal shows up."
+      },
+      "SAIR": {
+        "TITULO": "Leave without saving?",
+        "AVISO": "Renewals only start to show up after you save.",
+        "SALVAR": "Save settings",
+        "SAIR": "Leave without saving"
+      }
+    },
+    "RESULTADOS": {
+      "TITULO": "Renewal results",
+      "HEROI": {
+        "DIAS_30": "In the last 30 days, you renewed {renovou} of {count} policy. | In the last 30 days, you renewed {renovou} of {count} policies.",
+        "DIAS_90": "In the last 90 days, you renewed {renovou} of {count} policy. | In the last 90 days, you renewed {renovou} of {count} policies.",
+        "DIAS_365": "In the last 12 months, you renewed {renovou} of {count} policy. | In the last 12 months, you renewed {renovou} of {count} policies."
+      },
+      "VER_NAO_RENOVARAM": "See the one that did not renew | See the {count} that did not renew",
+      "VOLTAR": "Policies",
+      "VOLTAR_ROTULO": "Back to the policies",
+      "SEM_ACESSO": "You do not have access to the renewal results. Ask an account administrator.",
+      "PERIODO": {
+        "ROTULO": "Period",
+        "DIAS_30": "Last 30 days",
+        "DIAS_90": "Last 90 days",
+        "DIAS_365": "Last 12 months"
+      },
+      "MOTIVOS": "Why it did not renew",
+      "SEM_MOTIVO": "No reason",
+      "RECORTE": {
+        "TITULO": "Who renewed the most",
+        "ROTULO": "View by",
+        "TIPO": "Type of insurance",
+        "SEGURADORA": "Insurer",
+        "CUIDA": "In charge",
+        "NAO_INFORMADO": "Not informed"
+      },
+      "RENOVARAM": "{count} of {total} renewed | {count} of {total} renewed",
+      "VENCEM_30": "Ending in the next 30 days: {count} policy. | Ending in the next 30 days: {count} policies.",
+      "VER_QUAIS": "See which ones",
+      "VAZIO": "No policy ended in this period.",
+      "ERRO": "I could not show the results. Try again."
     },
     "PDF": {
       "TITULO": "Save the PDF of the {tipo} policy",
       "TITULO_OUTRO": "Save another PDF of the {tipo} policy",
-      "SOLTAR": "Drag the PDF here or click to choose",
       "APOIO": "As soon as you choose it, the PDF is saved in this policy.",
       "APOIO_OUTRO": "After you choose, you confirm the replacement.",
       "GUARDANDO": "Saving the PDF…",
@@ -267,7 +671,31 @@
         "AVISO": "The PDF that is saved goes out and does not come back. The new one takes its place.",
         "CONFIRMAR": "Replace the PDF",
         "VOLTAR": "Back"
-      }
+      },
+      "APOIO_LER": "After you choose, I read the PDF and show what is different before saving.",
+      "LENDO": "Reading the PDF… this can take a few minutes.",
+      "GUARDAR_SEM_LER": "Save without reading",
+      "MUDOU": {
+        "TITULO": "The PDF says something different",
+        "APOIO": "Choose what to take from the PDF. What you do not choose stays as it is.",
+        "OUTRA_APOLICE": "The insurer or the policy number in the PDF is not the one saved. This PDF may be from another policy: check before using anything from it.",
+        "ANTES": "Saved",
+        "NO_PDF": "In the PDF",
+        "LEGENDA": "What the PDF says that is different from the saved policy",
+        "INFORMACAO": "Information",
+        "USAR": "Use the one in the PDF",
+        "CONFIRA": "Check: I found this without certainty.",
+        "CORRIGIDO_A_MAO": "Someone fixed this by hand. If you use the one in the PDF, it stays protected as fixed.",
+        "GUARDAR": "Save",
+        "MANTER": "Keep as it is"
+      },
+      "ARRASTE": "Drag the PDF here",
+      "ARRASTE_VARIOS": "Drag the PDFs here",
+      "TOQUE": "Tap to choose the PDF",
+      "TOQUE_VARIOS": "Tap to choose the PDFs",
+      "ESCOLHER": "Choose the PDF",
+      "ESCOLHER_VARIOS": "Choose the PDFs",
+      "OU": "or"
     },
     "RECUSAS": {
       "FALTA_NUMERO": "The policy number is missing. Type the number and save again.",
@@ -284,7 +712,460 @@
       "TIPO": "This file is not a PDF. Choose the policy PDF.",
       "ARQUIVO_GRANDE": "This PDF is too large to save here. Ask the insurer for the policy PDF, not the scanned copy, and save that one.",
       "SEM_PDF": "This policy no longer has a saved PDF. I refreshed the screen.",
-      "PEDIDO_INVALIDO": "I could not do that. Refresh the page and try again."
-    }
+      "PEDIDO_INVALIDO": "I could not do that. Refresh the page and try again.",
+      "LOTE_GRANDE": "That is too many PDFs at once. Send some now and the rest later.",
+      "FUNIL_DESCONHECIDO": "That pipeline no longer exists or you cannot see it. I refreshed the list: choose another pipeline and save again.",
+      "ETAPA_DE_OUTRO_FUNIL": "That stage is no longer part of that pipeline. I refreshed the list: choose the stage and save again.",
+      "DIAS_INVALIDOS": "That number of days does not work. Type a whole number from 1 to 3650 and save again.",
+      "MENSAGENS_INVALIDAS": "I did not understand the choice about messages. Choose \"Send\" or \"Do not send\" and save again.",
+      "SEM_RENOVACAO": "This policy is no longer in renewal. I refreshed the screen.",
+      "JA_TEM_DESFECHO": "This renewal already has a result. I refreshed the screen: check how it is now.",
+      "SEM_DESFECHO": "The renewal of this policy changed some other way, so I could not do that. I refreshed the screen: check how it is now.",
+      "MOTIVO_DESCONHECIDO": "I do not know that reason. Open the reasons again and choose one from the list.",
+      "FALTA_TEXTO": "The reason was not typed. Open the reasons again and type what it was, or choose one from the list.",
+      "TEXTO_LONGO": "The reason is too long. Open the reasons again and type it in fewer words.",
+      "ANTERIOR_DESCONHECIDA": "I could no longer find the policy this one renews. Refresh the page and try again.",
+      "ANTERIOR_CANCELADA": "This policy was marked as cancelled. I refreshed the screen: to save the new policy, undo the cancellation first.",
+      "JA_TEM_APOLICE_NOVA": "The new policy for this one is already saved. I refreshed the screen: look for it in the list of policies.",
+      "FALTA_TIPO": "The type of insurance is missing. Choose the type and save again.",
+      "TERMINA_ANTES_DA_ANTERIOR": "The new policy must end after the policy it renews. Check the date it ends.",
+      "APOLICE_DE_OUTRA_PESSOA": "This insurer and this policy number are already saved in another person's policy. Check the policy number.",
+      "TERMO_AMBIGUO": "There is already more than one policy saved with this insurer and this number, and I could not tell which of them this one is. Check the number and both dates.",
+      "LEITURA_DESLIGADA": "Reading PDFs is not available in this account. You can still save the PDF without reading it.",
+      "NAO_E_APOLICE": "This PDF is not an insurance policy. Choose the policy PDF the insurer sent.",
+      "NAO_DEU_PARA_LER": "I could not read this PDF. You can save it without reading, or ask the insurer for the policy PDF, not a scanned copy, and try again.",
+      "LEITURA_EXPIROU": "This reading is no longer here. Choose the PDF again.",
+      "LEITURA_NAO_PRONTA": "The PDF is still being read. Wait a moment and try again.",
+      "LEITURA_FECHADA": "These PDFs were already brought in. I refreshed the screen.",
+      "ITEM_FECHADO": "This PDF can no longer be changed. I refreshed the screen.",
+      "CAMPO_INVALIDO": "I did not understand what was typed. Check it and save again.",
+      "NADA_PARA_TRAZER": "No PDF is ready to come in yet. Fill in what is missing, or leave the PDF out.",
+      "NAO_PODE_DESFAZER": "These PDFs can no longer be undone.",
+      "SEGURO_DE_FORA_REPETIDO": "This policy is already saved on this profile, with the same insurer, the same type and the same end date. Nothing was saved again.",
+      "NAO_E_DE_FORA": "Only a policy from another broker can be deleted. The screen was refreshed.",
+      "NAO_DEU_PARA_ESCREVER": "I could not write the text right now. Try again.",
+      "SEM_CONVERSA": "This client has no conversation here. Copy the text and send it another way.",
+      "FORA_DA_JANELA": "The conversation with the client is closed for messages right now. Copy the text and send it another way.",
+      "AGGER_DESLIGADO": "Bringing from Agger is not on for this account.",
+      "COTACAO_DESLIGADA": "The renewal quote is turned off for this account. Check Adjust renewals.",
+      "ESCOLHA_INVALIDA": "That choice is not valid. Choose again and save.",
+      "SEM_AGENTE_DE_COTACAO": "The account no longer has the Quote Agent. I refreshed the screen: choose again and save.",
+      "CAIXA_INVALIDA": "That WhatsApp can no longer be used for the quote. I refreshed the screen: choose another WhatsApp and save.",
+      "CAIXA_DISTRIBUI": "This WhatsApp hands every new conversation to someone on the team, and then the agent does not reply. I refreshed the screen: turn off automatic assignment for this WhatsApp or choose 'The team', and save.",
+      "PROPOSTA_JA_ENVIADA": "This proposal was already sent to the client. I refreshed the screen.",
+      "PROPOSTA_INCERTA": "We don't know if the proposal reached the client. I refreshed the screen: check the conversation.",
+      "SEM_PROPOSTA": "There is no proposal ready to send yet. I refreshed the screen.",
+      "CONTATO_RECUSOU": "The proposal did not go out: the client refused messages or is blocked.",
+      "SEM_CAIXA": "The proposal did not go out: choose which WhatsApp it goes through in Adjust renewals and send again.",
+      "SEM_MODELO": "The proposal did not go out: its message is not approved yet on the chosen WhatsApp. Send again once it is approved.",
+      "SEM_TELEFONE": "The proposal did not go out: the client has no phone number. Add the phone number to their profile and send again.",
+      "CAMPO_VAZIO": "The proposal did not go out: the client has no name. Add the name to their profile and send again.",
+      "SEM_CARD": "The proposal did not go out: the renewal card no longer exists.",
+      "NASCIMENTO_INVALIDO": "That date of birth does not work. Pick in the calendar the day the insured was born and save again.",
+      "SEXO_INVALIDO": "Choose the insured sex from the list and save again.",
+      "CEP_INVALIDO": "The ZIP code needs 8 digits. Check it and save again.",
+      "PLACA_INVALIDA": "The plate needs 7 letters and digits. Check it and save again.",
+      "BONUS_INVALIDO": "The bonus class is a number from 0 to 10. Check the policy and save again."
+    },
+    "TRAZER": {
+      "BOTAO": "Bring policies",
+      "BOTAO_VAZIO": "Bring my policies",
+      "PERGUNTA": {
+        "TITULO": "Does this spreadsheet have policies?",
+        "APOIO": "If it does, each policy comes in together with the person who owns it.",
+        "TEM_SEGUROS": "Yes, it has the policies",
+        "SO_PESSOAS": "No, only the people",
+        "JA_RESPONDIDA": "(your earlier answer)"
+      },
+      "DESTINOS": {
+        "NUMERO": "Policy number",
+        "SEGURADORA": "Insurer",
+        "TIPO": "Type of insurance",
+        "TERMINA": "When the policy ends",
+        "COMECA": "When the policy starts",
+        "VALOR": "Price the client pays",
+        "BEM": "What is insured"
+      },
+      "COLUNAS": {
+        "TITULO_SUGERIDO": "I found the policies in your spreadsheet. Is this right?",
+        "APOIO_SUGERIDO": "See in which column of the spreadsheet I found each thing. If one is wrong, change it. If everything is right, tap “That's right”.",
+        "TITULO": "Tell me where the policies are",
+        "APOIO": "To bring the policies, I need to know which column of the spreadsheet holds each of these things. Choose the column for each one and tap “That's right”.",
+        "LISTA": "Where each part of the policy is",
+        "ESCOLHER": "Spreadsheet column with: {destino}",
+        "ESCOLHA": "Choose the column",
+        "COLUNA_SEM_NOME": "Column {numero}",
+        "SITUACAO": {
+          "CERTA": "Already saved.",
+          "ESCOLHIDA": "You chose this one.",
+          "SUGERIDA": "This is the column I found. Please check.",
+          "FALTA": "I did not find it. Choose the column.",
+          "OPCIONAL": "I did not find it. If the spreadsheet does not have it, you can leave it like this."
+        },
+        "FALTA": "You still need to choose the column for: {lista}.",
+        "CERTO": "That's right",
+        "GUARDANDO": "Saving the columns…",
+        "ERRO": "I could not save all the columns. What worked is already saved."
+      },
+      "CONFERIR": {
+        "ACHEI": "I found {count} policy | I found {count} policies",
+        "DE_PESSOAS": "from {count} person. | from {count} people.",
+        "CONTADOR": {
+          "LISTA": "What I found in the spreadsheet",
+          "PRECISAM": "row needs you | rows need you",
+          "DEIXADOS": "row left out | rows left out",
+          "PESSOAS_NOVAS": "new person | new people",
+          "JA_ESTAVAM": "person who was already here | people who were already here"
+        },
+        "POR_TIPO_LISTA": "Policies by type",
+        "POR_TIPO": "{tipo}: {count} policy | {tipo}: {count} policies",
+        "REPETIDOS": "{count} repeated row does not come in twice. | {count} repeated rows do not come in twice.",
+        "EXEMPLOS": "See how it will look",
+        "SEGUROS_DE": "Policies of {nome}",
+        "SEGURO": "{tipo} · {seguradora}",
+        "TERMINA_EM": "ends on {data}",
+        "RAMO": "in the spreadsheet: {ramo}",
+        "SEM_SEGUROS": "No policy in this spreadsheet can come in as it is.",
+        "TRAZER": "Bring {count} policy | Bring {count} policies",
+        "TRAZER_DE": "from {count} person | from {count} people",
+        "CANCELADOS": "{count} policy in this spreadsheet is cancelled here and stays as it is. | {count} policies in this spreadsheet are cancelled here and stay as they are.",
+        "TRAZENDO": "Bringing the policies… {porcentagem}%."
+      },
+      "PRECISAM": {
+        "QUEM_SEM_NOME": "Row {linha}",
+        "CONSERTO": "For this policy to come in, fix it in the spreadsheet and bring the spreadsheet again. Or leave it out.",
+        "FICAR_COM_ESTE": "Keep this one",
+        "PROBLEMA": {
+          "NUMERO": "{quem}: the policy number is missing.",
+          "NUMERO_ESTRAGADO": "{quem}: the policy number came damaged from the spreadsheet, with letters and signs in place of the digits. Write the right number in the spreadsheet and bring it again.",
+          "NUMERO_COM_PROBLEMA": "{quem}: the policy number needs fixing in the spreadsheet.",
+          "SEGURADORA": "{quem}: the insurer is missing.",
+          "TERMINA": "{quem}: the date the policy ends is missing.",
+          "TERMINA_ILEGIVEL": "{quem}: I did not understand the date the policy ends.",
+          "TERMINA_ANTES": "{quem}: the policy ends before it starts.",
+          "TERMINA_COM_PROBLEMA": "{quem}: the date the policy ends needs fixing in the spreadsheet.",
+          "COMECA": "{quem}: I did not understand the date the policy starts.",
+          "VALOR": "{quem}: I did not understand the price of the policy.",
+          "DUPLICADO": "{quem}: policy {numero} appears in two rows, with different data. Which one do you keep?",
+          "DUPLICADO_ESCOLHIDO": "{quem}: policy {numero} appeared in two rows.",
+          "DE_OUTRA_PESSOA": "{quem}: this policy is already saved here under another person. Check the policy number, the phone and the email of this row in the spreadsheet.",
+          "TERMO_AMBIGUO": "{quem}: more than one policy is already saved here with this policy number, and the dates in this row do not tell which one it is. Check the start date and the end date in the spreadsheet."
+        }
+      },
+      "PRONTO": {
+        "CHEGARAM": "{count} policy arrived, | {count} policies arrived,",
+        "DE_PESSOAS": "from {count} person. | from {count} people.",
+        "PESSOAS_NOVAS": "{count} person is new here. | {count} people are new here.",
+        "VER": "See the policies"
+      },
+      "MUDANCA_DESFEITA": "I did not make that change: with it I could not read the spreadsheet. I left it as it was. Check that the column you chose really has what you said. For example: the column for when the policy ends must have dates.",
+      "DESFAZER": {
+        "SAEM": "{count} policy leaves the portfolio | {count} policies leave the portfolio",
+        "SAEM_PORQUE": "It came in this list and nobody touched it afterwards. | They came in this list and nobody touched them afterwards.",
+        "FICAM": "{count} policy stays in the portfolio | {count} policies stay in the portfolio",
+        "FICAM_PORQUE": "Someone already corrected it, saved its PDF or is working on its renewal. | Someone already corrected them, saved their PDF or is working on their renewal.",
+        "VOLTAM": "{count} policy goes back to how it was | {count} policies go back to how they were",
+        "VOLTAM_PORQUE": "It was already here. Only what this list changed in it is removed. | They were already here. Only what this list changed in them is removed."
+      }
+    },
+    "PDFS": {
+      "TITULO": "Bring policies from PDFs",
+      "APOIO": "Choose the policy PDFs. I read each one for you.",
+      "ENVIANDO": "Sending the PDFs…",
+      "LENDO": "Reading the PDFs… {lidos} of {total} read. You can leave this page: the reading continues.",
+      "NAO_DEU": "I could not do that. Try again.",
+      "TRAZENDO": "Bringing the policies in… {porcentagem}%",
+      "PARADO": "This is taking longer than usual. Tap \"Try again\" and I will continue where I stopped.",
+      "TENTAR_DE_NOVO": "Try again",
+      "COMO": {
+        "TITULO": "How do you want to bring in your clients?",
+        "PLANILHA": {
+          "TITULO": "An Excel or Google Sheets spreadsheet",
+          "APOIO": "A list with your clients and the policies of each one."
+        },
+        "PDFS": {
+          "TITULO": "The PDFs the insurer sent",
+          "APOIO": "You choose the policy PDFs and I read each one for you."
+        },
+        "AGGER": {
+          "TITULO": "My policies in Agger",
+          "APOIO": "Agger is the system where your brokerage keeps its policies. With your login, I bring everything from there."
+        },
+        "APOIO": "Your clients and their policies come into your portfolio.",
+        "MAIS_FACIL": "The easiest way"
+      },
+      "CONFERIR": {
+        "ENTRAM": "{seguros} policies are ready to come in, from {pessoas} people.",
+        "PRECISAM": "{n} need you",
+        "RECUSADOS": "{n} are not policies",
+        "NAO_LEU": "{n} could not be read",
+        "FORA": "{n} left out",
+        "TRAZER": "Bring {count} policy from the PDFs | Bring {count} policies from the PDFs",
+        "OUTROS": "Send other PDFs"
+      },
+      "ITEM": {
+        "TITULO": "PDF {posicao}",
+        "FALTAM": "I could not find this. Type it to bring this policy, or leave the PDF out.",
+        "SALVAR": "Save what I typed",
+        "FALTA_CAMPO": {
+          "TIPO": "Choose the type of insurance.",
+          "SEGURADORA": "Type the name of the insurer.",
+          "TERMINA": "Choose the date the policy ends.",
+          "NOME": "Type the name of the insured."
+        },
+        "DEIXAR_DE_FORA": "Leave this PDF out",
+        "TRAZER_DE_VOLTA": "Bring this PDF back",
+        "CAMPOS": {
+          "TIPO": "Type of insurance",
+          "SEGURADORA": "Insurer",
+          "TERMINA": "Ends",
+          "NOME": "Name of the insured"
+        },
+        "CONFIRA": {
+          "TELEFONE": "I found the phone {valor}, but it may be the broker's. Is it the client's?",
+          "EMAIL": "I found the e-mail {valor}, but it may be the broker's. Is it the client's?",
+          "VALOR": "I found the price {valor} without \"R$\". Is it the price the client pays?",
+          "E_DO_CLIENTE": "Yes, it is the client's",
+          "NAO_E_DO_CLIENTE": "No, it is not the client's"
+        },
+        "ESTADO": {
+          "RECUSADO": "This PDF is not an insurance policy. It does not come in.",
+          "FALHOU": "I could not read this PDF. Send this PDF again, or ask the insurer for the policy PDF, not a scanned copy.",
+          "FORA": "Left out. It does not come in.",
+          "NAO_ENTROU": "This policy did not come in. It may already be saved in another way: check the list of policies. If it is not there, send this PDF again.",
+          "LENDO": "Still reading.",
+          "TRAZIDO": "Brought in."
+        }
+      },
+      "HISTORICO": {
+        "TITULO": "PDFs already sent",
+        "LINHA": "{pdfs} PDFs · {seguros} policies",
+        "CONTINUAR": "Continue",
+        "DESFAZER": "Undo",
+        "SITUACAO": {
+          "LENDO": "reading",
+          "LIDA": "waiting for you",
+          "TRAZENDO": "coming in",
+          "TRAZIDA": "brought in",
+          "DESFAZENDO": "being undone",
+          "DESFEITA": "undone"
+        },
+        "PREVIA": {
+          "TITULO": "Undo these PDFs?",
+          "AVISO": "{saem} policies leave and {voltam} go back to how they were. {ficam} stay because someone already took care of them. {pessoasSaem} people leave; {pessoasFicam} stay.",
+          "CONFIRMAR": "Undo",
+          "VOLTAR": "Back"
+        },
+        "QUANDO": "{quando} · {situacao}"
+      }
+    },
+    "AGGER": {
+      "TITULO": "Bring your policies from Agger",
+      "APOIO": "I look up your clients’ policies in Agger. You check them before anything comes in.",
+      "BUSCAR": "Bring my policies from Agger",
+      "BUSCANDO": "Looking up your policies… You can leave this page: the search continues.",
+      "PARADO": "This is taking longer than usual. Tap \"Try again\".",
+      "NAO_DEU": "I could not do that. Try again.",
+      "TENTAR_DE_NOVO": "Try again",
+      "ENTRAR": "Sign in to Agger",
+      "PECA_AO_ADMIN": "Ask the person who manages the account to turn on Agger.",
+      "RECUSAS": {
+        "LEITURA_NAO_PRONTA": "This search is not finished yet. Wait a little and try again.",
+        "LEITURA_FECHADA": "This search was already brought in or undone. Look at the searches below.",
+        "NADA_PARA_TRAZER": "No policy from this search is ready to come in.",
+        "NAO_PODE_DESFAZER": "This search can no longer be undone."
+      },
+      "TRAZENDO": "Bringing the policies in… {porcentagem}%",
+      "PAROU": {
+        "PEDE_LOGIN": "Agger did not accept your sign-in.",
+        "PEDE_LOGIN_FAZER": "Tap \"Sign in to Agger\" and type the login and password you use in Agger.",
+        "FALHOU": "I could not search Agger right now.",
+        "FALHOU_FAZER": "Tap \"Try again\". The policies already here stay as they are."
+      },
+      "SEGURADORAS": {
+        "LINHA": "{count} insurer needs your login in Agger to bring new policies. | {count} insurers need your login in Agger to bring new policies.",
+        "VER_QUAIS": "See which insurers",
+        "ESCONDER": "Hide",
+        "UMA": "one insurer | {count} insurers",
+        "MAIS": "one more insurer | {count} more insurers",
+        "PEDE_LOGIN": "Sign in to this insurer again, in Agger. On the next search, its policies come along. | Sign in to these insurers again, in Agger. On the next search, their policies come along.",
+        "SEM_LOGIN": "Save this insurer's login in Agger. On the next search, its policies come along. | Save these insurers' logins in Agger. On the next search, their policies come along."
+      },
+      "CONFERIR": {
+        "ENTRAM": "{count} policy is ready to come in, | {count} policies are ready to come in,",
+        "DE_PESSOAS": "from {count} person. | from {count} people.",
+        "JA_NA_CARTEIRA": "{count} was already in your book and is only updated | {count} were already in your book and are only updated",
+        "PESSOAS_NOVAS": "{count} new person | {count} new people",
+        "SEM_TELEFONE": "{count} person has no phone | {count} people have no phone",
+        "NAO_DEU": "{count} could not be brought | {count} could not be brought",
+        "DE_NOVO": "Search again",
+        "TRAZER": "Bring {count} policy from Agger | Bring {count} policies from Agger",
+        "DEPOIS": "New policies that Agger brings later come in on their own with the daily search.",
+        "NADA": "There are no policies to bring from Agger yet. Tap \"Search again\" later."
+      },
+      "POR_QUE": {
+        "VER": "See why",
+        "ESCONDER": "Hide",
+        "QUANTOS": "{count} policy | {count} policies",
+        "SEM_DADOS": "Some details of this policy are missing in Agger, or they do not add up, like the dates. When Agger fixes them, it comes in on the next search. | Some details of these policies are missing in Agger, or they do not add up, like the dates. When Agger fixes them, they come in on the next search.",
+        "SEM_DOCUMENTO": "Agger does not have the right tax ID for this person, or their name, and without it I do not know who they are. Check it in Agger and tap \"Search again\". | Agger does not have the right tax IDs for these people, or their names, and without them I do not know who each one is. Check them in Agger and tap \"Search again\".",
+        "NAO_LEU": "Agger sent this policy in a way I cannot read. | Agger sent these policies in a way I cannot read."
+      },
+      "PRONTO": {
+        "APOIO": "With the switch below on, I look up new policies in Agger every day.",
+        "VOLTAR": "See the searches",
+        "NENHUM": "No policy came in.",
+        "JA_ESTAVAM": "The policies from this search were already in your book, unchanged.",
+        "NAO_ENTRARAM": "{count} policy did not come in. | {count} policies did not come in.",
+        "BUSCAR_DE_NOVO": "Search again",
+        "PORQUE": {
+          "SEM_DOCUMENTO": "{count} policy does not have the right tax ID for the person in Agger, or their name, and without it I do not know whose it is. Check it in Agger and tap \"Search again\". | {count} policies do not have the right tax ID for the person in Agger, or their name, and without it I do not know whose they are. Check them in Agger and tap \"Search again\".",
+          "DADOS_ERRADOS": "{count} policy has details that do not add up in Agger, like the dates. Check it in Agger and tap \"Search again\". | {count} policies have details that do not add up in Agger, like the dates. Check them in Agger and tap \"Search again\".",
+          "CONFERIR": "{count} policy matches another one already in your book (from another person or with the same number). Check it in your book. | {count} policies match others already in your book (from another person or with the same number). Check them in your book.",
+          "OUTROS": "{count} policy could not be saved right now. Tap \"Search again\" to try once more. | {count} policies could not be saved right now. Tap \"Search again\" to try once more."
+        }
+      },
+      "TODO_DIA": {
+        "ROTULO": "Look up new policies every day",
+        "LIGADO": "On: once a day I search Agger, and new policies come in on their own. You can undo them from the searches below.",
+        "DESLIGADO": "Off: policies only come when you tap \"Bring my policies from Agger\".",
+        "PEDE_LOGIN": "Agger asked you to sign in again",
+        "PEDE_LOGIN_FAZER": "Until then, I do not search every day. Tap \"Sign in to Agger\" and type the login and password you use in Agger."
+      },
+      "LOGIN": {
+        "TITULO": "Sign in to Agger",
+        "PARA_QUE": "Use the same login and password you use in Agger.",
+        "CAMPO_LOGIN": "Agger login",
+        "CAMPO_SENHA": "Agger password",
+        "ENTRAR": "Sign in and search",
+        "TENTAR_DE_NOVO": "Try again",
+        "VOLTAR": "Back",
+        "FALTA": "Type the Agger login and password.",
+        "RECUSADO": "Agger did not accept this login and password. Check them and try again.",
+        "FORA_DO_AR": "Agger is down right now. Try again later.",
+        "NAO_DEU": "I could not reach Agger right now. Try again.",
+        "AJUDA_SENHA": "Your password is kept secret.",
+        "MOSTRAR_SENHA": "Show the password",
+        "ESCONDER_SENHA": "Hide the password"
+      },
+      "HISTORICO": {
+        "TITULO": "Agger searches",
+        "LINHA": "Agger search · {count} policy | Agger search · {count} policies",
+        "LINHA_DIARIA": "Came from Agger · {count} policy | Came from Agger · {count} policies",
+        "CONTINUAR": "Continue",
+        "DESFAZER": "Undo",
+        "SITUACAO": {
+          "LENDO": "searching",
+          "PAROU": "stopped",
+          "LIDA": "waiting for you",
+          "TRAZENDO": "coming in",
+          "TRAZIDA": "brought in",
+          "DESFAZENDO": "being undone",
+          "DESFEITA": "undone"
+        },
+        "PREVIA": {
+          "TITULO": "Undo this search?",
+          "AVISO": {
+            "SAEM": "{count} policy leaves. | {count} policies leave.",
+            "VOLTAM": "{count} policy goes back to how it was. | {count} policies go back to how they were.",
+            "FICAM": "{count} policy stays because someone already took care of it. | {count} policies stay because someone already took care of them.",
+            "PESSOAS_SAEM": "{count} person leaves. | {count} people leave.",
+            "PESSOAS_FICAM": "{count} person stays. | {count} people stay.",
+            "NADA": "Nothing changes in your book."
+          },
+          "CONFIRMAR": "Undo",
+          "VOLTAR": "Back"
+        },
+        "QUANDO": "{quando} · {situacao}"
+      },
+      "SELO": "Your password is kept secret and is used only to look up your policies."
+    },
+    "DE_FORA": {
+      "ENTRADA": "Save a policy from another broker",
+      "TITULO": "Policy from another broker",
+      "ERRO_ABRIR": "I could not open this right now. Try again.",
+      "QUAL_ARQUIVO": "Which PDF is the policy?",
+      "DA_CONVERSA": "PDFs received in the conversation",
+      "APOIO": "I read the PDF and show what I found before saving.",
+      "LENDO": "Reading the PDF… this can take a few minutes.",
+      "O_QUE_LI": "What I read in the PDF",
+      "CONFIRA_APOIO": "Check and fix what is needed. What I did not find stays blank for you to fill in.",
+      "ESCOLHA": "Choose the type",
+      "FALTA_TIPO": "Choose the policy type.",
+      "FALTA_SEGURADORA": "Write the insurer.",
+      "FALTA_TERMINA": "Choose the date the policy ends.",
+      "NAO_ACHEI": "Not found in the PDF. Write it here.",
+      "NAO_ACHEI_DATA": "I did not find this date in the PDF. Pick it on the calendar.",
+      "CORRETORA": "Broker that holds the policy today",
+      "TAMBEM": "Also found in the PDF",
+      "CAMPO_E_VALOR": "{campo}: {valor}",
+      "CONFIRA": "Check: I am not sure about this value. It is only saved if you say it is right.",
+      "ESTA_CERTO": "It is right",
+      "OUTRO_ARQUIVO": "Choose another PDF",
+      "QUER": "Does {nome} want the renewal reminder?",
+      "QUER_SEM_NOME": "Does the client want the renewal reminder?",
+      "QUER_APOIO": "With the reminder, this policy joins the renewals when it is close to ending, like the policies in your book. Without it, the policy is only kept on the profile.",
+      "SIM": "Yes, wants the reminder",
+      "NAO": "No, just save it",
+      "FALTA_RESPOSTA": "Say whether {nome} wants the reminder.",
+      "FALTA_RESPOSTA_SEM_NOME": "Say whether the client wants the reminder.",
+      "GUARDAR": "Save the policy",
+      "NAO_LEU": "I could not read this PDF. Try again.",
+      "NAO_GUARDOU": "I could not save the policy. Try again.",
+      "NAO_DEU_PARA_LER": "I could not read this PDF. Try again, or ask the client for the policy PDF, not a scanned copy.",
+      "DESLIGADA": "PDF reading is not available on this account.",
+      "TEXTO_LONGO": "The insurer or the broker is too long. Use fewer words and save again.",
+      "GUARDADO": "Policy from another broker saved on the profile.",
+      "GUARDADO_COM_LEMBRETE": "Policy from another broker saved on the profile, with the renewal reminder.",
+      "DESFEITO": "Undone. The policy left the profile.",
+      "APAGAR": {
+        "TITULO": "Delete this policy from another broker?",
+        "AVISO": "The policy and its PDF leave the profile and do not come back. If you need it later, save it again.",
+        "CONFIRMAR": "Delete the policy",
+        "VOLTAR": "Go back"
+      }
+    },
+    "PALAVRAS": {
+      "TITULO": "Your policy in plain words",
+      "NAO_ABRIU": "I could not open this right now. Try again.",
+      "APOIO": "A short text about the policy, the way {nome} will read it: what is covered and when it ends. You read it, can change it and send it.",
+      "APOIO_SEM_NOME": "A short text about the policy, the way the client will read it: what is covered and when it ends. You read it, can change it and send it.",
+      "ESCREVENDO": "Writing the text… this takes a few seconds.",
+      "ESCREVER": "Write for {nome}",
+      "ESCREVER_SEM_NOME": "Write for the client",
+      "TEXTO": "The message text",
+      "FALTA_TEXTO": "Write the text before saving.",
+      "TEXTO_LONGO": "The text is too long. Use fewer words and save again.",
+      "DESLIGADA": "This is not available on this account.",
+      "SALVAR": "Save the text",
+      "VOLTAR": "Go back",
+      "ENVIADO": "Sent on {data} at {hora}.",
+      "FORA_DA_JANELA": "The conversation with the client is closed for messages right now: replies are only allowed up to 24 hours after their last message. Copy the text and send it another way.",
+      "SEM_CONVERSA": "{nome} has no conversation here. Copy the text and send it another way.",
+      "SEM_CONVERSA_SEM_NOME": "The client has no conversation here. Copy the text and send it another way.",
+      "ENVIAR": "Send to {nome}",
+      "ENVIAR_SEM_NOME": "Send to the client",
+      "ENVIAR_DE_NOVO": "Send to {nome} again",
+      "ENVIAR_DE_NOVO_SEM_NOME": "Send to the client again",
+      "COPIAR": "Copy the text",
+      "COPIADO": "Text copied.",
+      "NAO_COPIOU": "I could not copy. Select the text and copy it by hand.",
+      "ALTERAR": "Change the text",
+      "ESCREVER_DE_NOVO": "Write again",
+      "NAO_DEU": "I could not do that. Try again."
+    },
+    "SEXOS": {
+      "F": "Female",
+      "M": "Male"
+    },
+    "CLASSE_DE_BONUS": "Class {classe}",
+    "ETAPAS": {
+      "ROTULO": "Where you are",
+      "ENVIAR": "Send",
+      "BUSCAR": "Search",
+      "CONFERIR": "Check",
+      "PRONTO": "Done"
+    },
+    "CONFIANCA": "Nothing comes in before you check."
   }
 }

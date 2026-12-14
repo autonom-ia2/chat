@@ -112,7 +112,7 @@ RSpec.describe Autonomia::Agents::Answerer do
       allow(agent).to receive(:accepted_sources).and_return(instance_double(ActiveRecord::Relation, exists?: true))
       agent
     end
-    let(:source) { instance_double(Autonomia::Agents::Source, reference: 'manual.pdf', external_link: nil) }
+    let(:source) { instance_double(Autonomia::Agents::Source, reference: 'manual.pdf', external_link: nil, metadata: {}) }
     let(:snippet) do
       knowledge_snippet(123, 'O kit pode ser impresso em papel A4.', 0.2)
     end
@@ -159,7 +159,7 @@ RSpec.describe Autonomia::Agents::Answerer do
 
       result = described_class.new(agent: agent, query: 'Posso imprimir o kit em A4?').answer
 
-      expect(retriever).to have_received(:retrieve).with('Posso imprimir o kit em A4?', top_k: anything, por_palavra_sem_vetor: true)
+      expect(retriever).to have_received(:retrieve).with(['Posso imprimir o kit em A4?'], top_k: anything, por_palavra_sem_vetor: true)
       expect(result.reply).to eq('O kit pode ser impresso em papel A4.')
       expect(result.handoff[:should]).to be(false)
     end
@@ -216,6 +216,40 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   describe 'retrieval_query override' do
+    it 'searches with the message and with it rewritten from the conversation while the model gets the original, in the simulator too',
+       :aggregate_failures do
+      agent = create_agent('with_knowledge' => true)
+      history = [{ role: 'user', content: 'Quero fazer analise de amostras' },
+                 { role: 'assistant', content: 'Temos prazos de 1, 3 e 7 dias. Qual prazo voce prefere?' }]
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('analise de amostras com prazo de 3 dias')
+      retriever = instance_double(Autonomia::Agents::Retriever, retrieve: [])
+      allow(Autonomia::Agents::Retriever).to receive(:new).and_return(retriever)
+      expect(Autonomia::Agents::PromptBuilder).to receive(:new).with(hash_including(query: '3', history: history)).twice.and_call_original
+
+      described_class.new(agent: agent, query: '3', history: history, trust_instruction: true).answer
+      Autonomia::Agents::Playground.new(agent: agent, message: '3', history: history).run
+
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever)
+        .with(agent: agent, conversa: history, mensagem: '3').twice
+      expect(retriever).to have_received(:retrieve)
+        .with(['3', 'analise de amostras com prazo de 3 dias'], top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true)
+        .twice
+    end
+
+    it 'keeps an explicit retrieval query instead of replacing it with conversational context' do
+      agent = create_agent('with_knowledge' => true)
+      retriever = instance_double(Autonomia::Agents::Retriever, retrieve: [])
+      allow(Autonomia::Agents::Retriever).to receive(:new).and_return(retriever)
+      history = [{ role: 'user', content: 'Quanto custa o plano Equipe?' }]
+
+      described_class.new(agent: agent, query: 'Vou fazer só de 10.', history: history,
+                          retrieval_query: 'consulta explicita', trust_instruction: true).answer
+
+      expect(retriever).to have_received(:retrieve)
+        .with('consulta explicita', top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true)
+      expect(Autonomia::Agents::RetrievalQuery).not_to have_received(:reescrever)
+    end
+
     it 'retrieves with the bare question when the composed query embeds context first' do
       # Arrange — copiloto chat: query composta = transcrição antes do pedido real
       agent = create_agent('with_knowledge' => true)
@@ -237,10 +271,43 @@ RSpec.describe Autonomia::Agents::Answerer do
       retriever = instance_double(Autonomia::Agents::Retriever)
       allow(Autonomia::Agents::Retriever).to receive(:new).and_return(retriever)
       expect(retriever).to receive(:retrieve)
-        .with('oi', top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true).and_return([])
+        .with(['oi'], top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true).and_return([])
 
       # Act
       described_class.new(agent: agent, query: 'oi', trust_instruction: true).answer
+    end
+  end
+
+  describe 'retrieval diagnostics' do
+    it 'records retrieved IDs separately from valid used IDs without message content', :aggregate_failures do
+      agent = create_agent('with_knowledge' => true)
+      answerer = described_class.new(agent: agent, query: 'private customer query')
+      snippets = [Struct.new(:id).new(101), Struct.new(:id).new(102)]
+      parsed = { 'used_snippet_ids' => [102, 'private token', 999], 'should_handoff' => true,
+                 'answered_from_knowledge' => false, 'reply' => 'private reply', 'handoff_reason' => 'private reason' }
+      allow(Rails.logger).to receive(:info)
+
+      answerer.send(:log_retrieval, snippets, parsed)
+
+      expect(Rails.logger).to have_received(:info).with(satisfy do |line|
+        JSON.parse(line) == {
+          'event' => 'autonomia.agents.retrieval', 'agent_id' => agent.id, 'feature' => 'agente_resposta',
+          'retrieval_query_overridden' => false, 'retrieved_snippet_ids' => [101, 102], 'used_snippet_ids' => [102],
+          'model_handoff' => true, 'answered_from_knowledge' => false, 'generation_failed' => false
+        }
+      end)
+    end
+
+    it 'records failed generation with no used snippets' do
+      agent = create_agent('with_knowledge' => true)
+      answerer = described_class.new(agent: agent, query: 'oi')
+      allow(Rails.logger).to receive(:info)
+
+      answerer.send(:log_retrieval, [], nil)
+
+      expect(Rails.logger).to have_received(:info).with(satisfy do |line|
+        JSON.parse(line).slice('used_snippet_ids', 'generation_failed') == { 'used_snippet_ids' => [], 'generation_failed' => true }
+      end)
     end
   end
 
@@ -361,6 +428,35 @@ RSpec.describe Autonomia::Agents::Answerer do
       # Assert
       expect(log).to include("agent=#{agent.id} feature=agente_resposta JSON::ParserError")
       expect(log).not_to include(prompt_secreto)
+    end
+  end
+
+  # Entrega 2 — a mensagem que a pessoa manda enquanto o Guia trabalha entra na próxima ida ao modelo, depois das
+  # saídas da rodada. Quem decide parar, mudar ou seguir é o modelo; aqui só se prova que ela chega, e só ao Guia.
+  describe 'mensagem nova no meio do trabalho' do
+    let(:agent) { create_agent('with_knowledge' => false) }
+
+    def saidas_da_rodada(operador)
+      described_class.new(agent: agent, query: 'cria três etiquetas', operador: operador).send(:execute_tool_calls, [])
+    end
+
+    it 'entra com o aviso e como fala da pessoa, na ordem', :aggregate_failures do
+      operador = instance_double(Autonomia::Guide::Contexto, mensagens_novas: ['pensei melhor', 'pare'])
+
+      saidas = saidas_da_rodada(operador)
+
+      expect(saidas.pluck(:role)).to eq(%w[developer user user])
+      expect(saidas.map { |m| m[:content].first[:text] })
+        .to eq([described_class::AVISO_DE_MENSAGEM_NOVA, 'pensei melhor', 'pare'])
+    end
+
+    it 'sem mensagem nova, a rodada segue igual' do
+      expect(saidas_da_rodada(instance_double(Autonomia::Guide::Contexto, mensagens_novas: []))).to eq([])
+    end
+
+    # O atendimento não tem `operador`: o núcleo dividido com os agentes de cliente não muda para eles.
+    it 'no atendimento (sem operador) nada entra' do
+      expect(saidas_da_rodada(nil)).to eq([])
     end
   end
 end

@@ -101,7 +101,7 @@
       "ATTACH": {
         "LABEL": "Anexar arquivo",
         "KNOWLEDGE": "Para ela saber",
-        "KNOWLEDGE_HINT": "Vira conhecimento do agente (PDF, DOCX, XLSX, TXT, JSON, imagem)",
+        "KNOWLEDGE_HINT": "Vira conhecimento do agente (PDF, DOCX, XLSX, CSV, PPTX, TXT, JSON, imagem)",
         "MEDIA": "Para ela enviar",
         "MEDIA_HINT": "Material que o agente envia ao cliente",
         "ATTACHED": "Arquivo anexado ao agente.",
@@ -267,7 +267,7 @@
       "LINK_PLACEHOLDER": "https://exemplo.com/pagina",
       "FILE_PLACEHOLDER": "Nenhum arquivo selecionado",
       "CHOOSE_FILE": "Escolher arquivo",
-      "FORMATS_HINT": "PDF, TXT, MD, JSON e links funcionam bem. XLSX e DOCX estão em beta e podem extrair menos conteúdo.",
+      "FORMATS_HINT": "PDF, Word, Excel, CSV, PowerPoint, TXT, MD, JSON e links.",
       "BETA": "beta",
       "REMOVE": "Remover",
       "RESYNC": "Sincronizar novamente",
@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Algum material precisa da sua atenção antes de continuar.",
       "BLOCKED_REVIEWING": "Revisando seus materiais… leva só um instante.",
       "BLOCKED_EMPTY": "Adicione um material ou use 'Pular' se a Iris não precisa de base.",
-      "FAILED_REASON": "Não conseguimos ler este arquivo. Verifique se tem menos de 25MB, não está protegido por senha e usa um formato suportado (PDF, DOCX, XLSX, TXT, MD, JSON) e envie de novo.",
+      "FAILED_REASON": "Não conseguimos ler este arquivo. Ele precisa estar sem senha e ser PDF, Word, PowerPoint, planilha ou texto. Confira e mande de novo. Se não der, salve como PDF e mande de novo.",
       "STEP_PROMPT": "Posso usar seus materiais para a Iris aprender? Anexe arquivos ou pule esta etapa."
     },
     "CHANNELS": {
@@ -483,6 +483,7 @@
           "recuperacao_acordar_falhou": "Mensagem do WhatsApp recuperada sem chamar a IA",
           "recuperacao_passagem_falhou": "Mensagem do WhatsApp sem passagem para a equipe",
           "recuperada_so_contexto": "Mensagem recuperada: a IA só repetiu o contexto interno",
+          "contratado_pausado": "Agente pausado: os dias grátis acabaram",
           "other": "Outro / não especificado"
         }
       },
@@ -611,6 +612,7 @@
         "ESCREVENDO": "Escrevendo…",
         "USOU": "Usou: {arquivo}",
         "IDEIAS": "Ideias para começar",
+        "RESPOSTAS_PRONTAS": "Respostas prontas. Toque numa para responder ou escreva a sua.",
         "QUEM_DISSE": "{quem}:",
         "FOTO_ENVIADA": "Foto enviada",
         "PRINCIPAL": "Agente principal"
@@ -624,20 +626,104 @@
         "FALTA_TERMINAR": "Falta terminar",
         "COTACAO": "Cotação",
         "NA_EQUIPE": "Na equipe",
-        "AJUDANDO": "Ajudando"
+        "AJUDANDO": "Ajudando",
+        "NOS_COMENTARIOS": "Nos comentários",
+        "RESPONDENDO": "Respondendo"
       },
-      "ESCOLHER": {
-        "TITULO": "Criar agente",
-        "TEXTO": "Escolha um modelo pronto. Depois você conta do seu jeito e escolhe o canal no fim.",
-        "OUTRO_TIPO": "Precisa de outro tipo?",
-        "OUTRO_TEXTO": "Para casos especiais. A maioria dos agentes começa por um modelo acima.",
-        "EQUIPE": {
-          "TITULO": "Agente da equipe",
-          "TEXTO": "Fica num canal com agente principal ou atendido só por pessoas e recebe a conversa quando alguém passa."
+      "ESCREVER": {
+        "TITULO": "Escreva as instruções do seu agente",
+        "TEXTO": "O agente vai seguir o seu texto do jeito que você escreveu. Ele só começa a atender quando você mandar. Antes disso, você ensina o que ele precisa saber, escolhe as ferramentas e onde ele atende.",
+        "NOME": "Nome do agente",
+        "NOME_DICA": "Como ele vai se chamar. Ex.: Duda.",
+        "NOME_VAZIO": "Escreva um nome para o agente.",
+        "INSTRUCOES": "O que o agente deve fazer",
+        "DICA": "Pode colar um texto que você já tem. Diga o que ele faz e o que ele nunca faz.",
+        "CRIAR": "Criar agente",
+        "CRIANDO": "Criando…",
+        "ERRO": "Não deu para criar o agente.",
+        "ERRO_GARANTIA": "O que você escreveu continua aqui.",
+        "SEM_TEXTO": "Não tem um texto pronto? Conte com suas palavras",
+        "EXEMPLO": "Ex.: Você atende os clientes da minha loja. Responda com frases curtas. Se não souber, passe para alguém da equipe.",
+        "CRIADO": "Agente {nome} criado. Ainda não atende ninguém.",
+        "ABRIR": "Abrir {nome}",
+        "SAIR": {
+          "TITULO": "Sair sem criar o agente?",
+          "TEXTO": "O que você escreveu vai se perder.",
+          "FICAR": "Continuar aqui",
+          "SAIR": "Sair"
+        }
+      },
+      "CRIAR_EM_PASSOS": {
+        "PAPEL": {
+          "TITULO": "O que o seu agente vai fazer?",
+          "TEXTO": "Toque no que você precisa. No próximo passo, você monta o agente.",
+          "ROTULO": "O que o agente vai fazer",
+          "OUTROS": "Outros jeitos de usar um agente",
+          "OUTRO": "Outro jeito de usar um agente",
+          "ESCOLHER": "Escolher",
+          "TEXTO_INICIO": "Um agente pode fazer isso por você, a qualquer hora.",
+          "ESCOLHER_ARIA": "Escolher: {titulo}"
         },
-        "AJUDA": {
-          "TITULO": "Ajuda outros agentes",
-          "TEXTO": "Responde só para outro agente, nunca para o cliente."
+        "PAPEIS": {
+          "ATENDER": {
+            "TITULO": "Atender meus clientes",
+            "TEXTO": "Responde no WhatsApp, no Instagram e no site, e passa para a equipe quando precisa."
+          },
+          "COMENTARIOS": {
+            "TITULO": "Responder os comentários dos meus posts",
+            "TEXTO": "Responde quem comenta no post que você escolher. Não conversa no privado."
+          },
+          "COPILOTO": {
+            "TITULO": "Ajudar minha equipe nas conversas",
+            "TEXTO": "Resume a conversa e sugere a resposta para quem atende. Nunca fala com o cliente.",
+            "NOME": "Copiloto da equipe"
+          },
+          "EQUIPE": {
+            "TITULO": "Atender só quando a equipe passar",
+            "TEXTO": "Fica de reserva. Só responde o cliente depois que alguém da equipe passa a conversa para ele.",
+            "NOME": "Agente da equipe"
+          },
+          "AJUDANTE": {
+            "TITULO": "Ajudar meus outros agentes",
+            "TEXTO": "Sabe um assunto a fundo. Seus agentes perguntam a ele quando não sabem. Nunca fala com o cliente.",
+            "NOME": "Ajuda outros agentes"
+          },
+          "CONECTAR": {
+            "TITULO": "Já tenho um agente em outro sistema",
+            "TEXTO": "Ligue aqui um agente que já foi montado em outro sistema. As conversas novas vão para ele."
+          }
+        },
+        "COMO": {
+          "TITULO": "Como você quer começar?",
+          "TEXTO_ATENDER": "Comece de um pronto e ajuste ao seu negócio. Você testa as respostas e decide quando ele começa a atender.",
+          "TEXTO_OUTROS": "Escolha um jeito. Ele só começa a trabalhar quando você mandar.",
+          "ESCOLHIDO": "Você escolheu:",
+          "TROCAR": "Trocar",
+          "TROCAR_ARIA": "Trocar o que o agente vai fazer",
+          "DO_ZERO": "Prefere começar do zero?",
+          "OPCOES": "Jeitos de começar",
+          "COMECAR": "Começar",
+          "COMECAR_ARIA": "Começar: {titulo}",
+          "CONVERSAR": {
+            "TITULO": "Conversar com a IA",
+            "TEXTO": "Você responde umas perguntas curtas e a IA monta o agente."
+          },
+          "ESCREVER": {
+            "TITULO": "Escrever eu mesmo",
+            "TEXTO": "Já tem um texto pronto? Cole ou escreva as instruções."
+          },
+          "TEXTO_RAMOS": "Escolha o seguro que você vende.",
+          "OUTRO_JEITO": "Não achou o seu seguro? Comece de outro jeito",
+          "MAIS_FACIL": "Mais fácil",
+          "VOLTAR": "Voltar",
+          "ERRO": "Não deu para começar agora. Tente de novo."
+        },
+        "ESCREVER": {
+          "COPILOTO": {
+            "TITULO": "Escreva as instruções do Copiloto da equipe",
+            "TEXTO": "Ele segue o seu texto. Ajuda quem atende nas conversas e nunca fala com o cliente. Só começa quando você mandar.",
+            "EXEMPLO": "Ex.: Você ajuda a equipe da minha loja. Quando pedirem, resuma a conversa e sugira uma resposta curta e educada. Nunca prometa prazo sem conferir."
+          }
         }
       },
       "MODELOS": {
@@ -646,10 +732,6 @@
         "USAR_ARIA": "Usar este modelo: {titulo}",
         "EXEMPLO": "Exemplo",
         "EXEMPLO_SR": "Exemplo de conversa, não é um agente de verdade",
-        "DO_MEU_JEITO": "Do meu jeito: contar com minhas palavras",
-        "COPILOTO": "Copiloto da equipe",
-        "COPILOTO_TEXTO": "Ajuda as pessoas da equipe dentro das conversas. Nunca fala com cliente.",
-        "ESCOLHA": "Escolha um modelo pronto. Você conversa um pouco, testa as respostas e decide quando começar a atender.",
         "SUPPORT": {
           "TITULO": "Tirar dúvidas dos clientes",
           "TEXTO": "Responde sobre preços, horários, entrega e o que mais perguntarem.",
@@ -672,8 +754,6 @@
       "RAMOS": {
         "TITULO": "Prontos para o seu ramo",
         "TEXTO": "Já sabem explicar o seguro, tirar dúvidas e pedir os dados da cotação. Com os dados em mãos, passam para a sua equipe cotar.",
-        "TEXTO_DA_PAGINA": "Escolha o seguro que você vende. O agente já vem pronto, e você decide quando ele começa a atender.",
-        "OUTROS_TITULO": "Ou escolha pelo tipo de trabalho",
         "ITENS": {
           "AUTO": {
             "TITULO": "Seguro auto",
@@ -692,6 +772,108 @@
             "TEXTO": "Para transportadora e para o dono da carga. Pede a mercadoria, as rotas e os valores.",
             "CLIENTE": "Preciso de seguro para a minha transportadora",
             "AGENTE": "Posso ajudar. Vocês levam carga de outros e cobram frete, ou a carga é de vocês?"
+          },
+          "CONDOMINIO": {
+            "TITULO": "Seguro de condomínio",
+            "TEXTO": "Prédios e condomínios de casas. Pede os dados do condomínio e do prédio.",
+            "CLIENTE": "Sou síndico e preciso do seguro do prédio",
+            "AGENTE": "Vamos lá! É um seguro novo ou a renovação de um que já existe?"
+          },
+          "RESIDENCIAL": {
+            "TITULO": "Seguro residencial",
+            "TEXTO": "Casa e apartamento, próprio ou alugado. Pede o CEP, o imóvel e o que segurar.",
+            "CLIENTE": "Quero fazer o seguro da minha casa",
+            "AGENTE": "Claro! Qual o CPF de quem vai contratar o seguro?"
+          },
+          "VIDA": {
+            "TITULO": "Seguro de vida",
+            "TEXTO": "Apoio em dinheiro para a família. Pede os dados de quem vai ter o seguro e o valor.",
+            "CLIENTE": "Quero fazer um seguro de vida",
+            "AGENTE": "Claro! Qual é o seu CPF? É pedido no cadastro da cotação."
+          },
+          "SAUDE": {
+            "TITULO": "Plano de saúde",
+            "TEXTO": "Individual, familiar e empresarial. Pede quem entra no plano e onde vão usar.",
+            "CLIENTE": "Quero um plano de saúde para a minha família",
+            "AGENTE": "Vamos lá! Quantas pessoas vão entrar no plano?"
+          },
+          "EMPRESARIAL": {
+            "TITULO": "Seguro empresarial",
+            "TEXTO": "Loja, escritório, fábrica e depósito. Pede o CNPJ, o endereço e o que proteger.",
+            "CLIENTE": "Preciso de seguro para a minha loja",
+            "AGENTE": "Claro! Esse seguro é novo ou é para renovar um que está vencendo?"
+          },
+          "ALUGUEL": {
+            "TITULO": "Seguro aluguel",
+            "TEXTO": "Fiança para alugar casa, apartamento ou ponto comercial. Pede quem aluga, o imóvel e a renda.",
+            "CLIENTE": "Preciso de um seguro fiança para alugar um apartamento",
+            "AGENTE": "Vamos lá! É um seguro novo ou a renovação de um que já existe?"
+          },
+          "VIAGEM": {
+            "TITULO": "Seguro viagem",
+            "TEXTO": "Viagem pelo Brasil e para fora. Pede o destino, as datas e quem vai viajar.",
+            "CLIENTE": "Preciso de seguro para uma viagem em dezembro",
+            "AGENTE": "Boa viagem! A viagem é pelo Brasil ou para fora?"
+          },
+          "CELULAR": {
+            "TITULO": "Seguro de celular",
+            "TEXTO": "Roubo, furto e quebra. Pede a marca, o modelo e a nota do celular.",
+            "CLIENTE": "Quero seguro para o meu celular novo",
+            "AGENTE": "Vamos lá! Qual é a marca do celular?"
+          },
+          "BIKE": {
+            "TITULO": "Seguro de bike",
+            "TEXTO": "Bike comum e elétrica. Pede a marca, o modelo, a nota e como usa.",
+            "CLIENTE": "Quero segurar a minha bicicleta",
+            "AGENTE": "Ótimo! É um seguro novo ou a renovação de um que você já tem?"
+          },
+          "VIDA_GRUPO": {
+            "TITULO": "Vida em grupo",
+            "TEXTO": "Seguro de vida da empresa para os funcionários. Pede o CNPJ e quem entra no seguro.",
+            "CLIENTE": "Quero um seguro de vida para os meus funcionários",
+            "AGENTE": "Ótimo! Qual é o CNPJ da empresa?"
+          },
+          "ACIDENTES": {
+            "TITULO": "Acidentes pessoais",
+            "TEXTO": "Proteção em caso de acidente, com invalidez e despesas. Pede quem vai ter o seguro e o trabalho.",
+            "CLIENTE": "Quero um seguro contra acidentes",
+            "AGENTE": "Claro! O seguro é para você ou para outra pessoa?"
+          },
+          "RC_PROFISSIONAL": {
+            "TITULO": "RC profissional",
+            "TEXTO": "Erro no trabalho de médico, dentista, advogado, engenheiro e outros. Pede a profissão e o faturamento.",
+            "CLIENTE": "Sou dentista e quero um seguro para erro profissional",
+            "AGENTE": "Claro! O seguro é para você, como pessoa física, ou para a sua empresa?"
+          },
+          "RC_GERAL": {
+            "TITULO": "Responsabilidade civil",
+            "TEXTO": "Danos que a empresa ou o trabalho causem a outras pessoas. Pede a atividade e o valor do seguro.",
+            "CLIENTE": "Um cliente pediu que eu tenha seguro de responsabilidade civil",
+            "AGENTE": "Posso ajudar. Você vai fazer o seguro no seu nome ou no nome de uma empresa?"
+          },
+          "CIBERNETICO": {
+            "TITULO": "Seguro cibernético",
+            "TEXTO": "Ataque hacker e vazamento de dados. Pede o CNPJ, o faturamento e os cuidados de segurança.",
+            "CLIENTE": "Quero proteger a minha empresa contra ataque hacker",
+            "AGENTE": "Posso ajudar. Qual o CNPJ da empresa?"
+          },
+          "ENGENHARIA": {
+            "TITULO": "Riscos de engenharia",
+            "TEXTO": "Obra nova, reforma e montagem. Pede o tipo de obra, as datas e o valor.",
+            "CLIENTE": "Vou começar uma obra e preciso de seguro",
+            "AGENTE": "Vamos lá! Que tipo de obra é: construção nova, reforma, ampliação ou outra?"
+          },
+          "RURAL": {
+            "TITULO": "Seguro rural",
+            "TEXTO": "Lavoura, animais, máquinas e construções da propriedade. Pede o que segurar e a área.",
+            "CLIENTE": "Quero fazer o seguro da minha lavoura de soja",
+            "AGENTE": "Claro! É um seguro novo ou a renovação de um que você já tem?"
+          },
+          "AVIACAO": {
+            "TITULO": "Seguro aeronáutico",
+            "TEXTO": "Avião, helicóptero e danos a outras pessoas. Pede a aeronave, o uso e o piloto.",
+            "CLIENTE": "Preciso do seguro do meu avião",
+            "AGENTE": "Posso ajudar. O que você quer proteger: o próprio avião, os danos a outras pessoas, ou os dois?"
           }
         },
         "CRIAR": {
@@ -717,12 +899,12 @@
           "VER_DOCUMENTOS": "Ver os documentos que {nome} pede",
           "VER_FERRAMENTAS": "Ver as ferramentas de {nome}",
           "PERGUNTAS_TITULO": "O que {nome} pergunta",
-          "PERGUNTAS_NOTA": "Ele pergunta uma coisa por vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, ele não pergunta.",
+          "PERGUNTAS_NOTA": "As perguntas vão uma de cada vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
           "DOCUMENTOS_TITULO": "Documentos que {nome} pede",
-          "DOCUMENTOS_NOTA": "Ele pede depois das perguntas e sempre avisa que cada documento costuma ser pedido e que a seguradora confirma a lista.",
+          "DOCUMENTOS_NOTA": "Os documentos são pedidos depois das perguntas, sempre com o aviso de que cada um costuma ser pedido e de que a seguradora confirma a lista.",
           "PODE_MUDAR": "Você pode tirar, editar e incluir.",
           "FERRAMENTAS_TITULO": "Ferramentas de {nome}",
-          "FERRAMENTAS_NOTA": "{nome} decide sozinho a hora de usar cada ferramenta, pelo sentido da conversa. A frase embaixo de cada uma é a orientação que ele segue.",
+          "FERRAMENTAS_NOTA": "{nome} decide a hora de usar cada ferramenta pelo sentido da conversa. A frase embaixo de cada uma diz quando usar.",
           "FERRAMENTAS_PODE_ALTERAR": "Ela já vem escrita para este seguro, e você pode alterar.",
           "EDITAR": "Editar",
           "EDITAR_SR": "Editar: {item}",
@@ -743,7 +925,37 @@
           "QUER_TAMBEM": "Quer também? Consultas pagas que combinam: {pagas}. Cada uma tem consultas grátis por mês. Depois, o preço aparece antes de você incluir.",
           "VER_PAGAS": "Ver as consultas pagas",
           "ERRO_AO_MUDAR": "Não consegui guardar a mudança. Tente de novo.",
-          "ERRO_JA_COMECOU": "Este agente já começou a atender. Aqui não dá mais para mudar as listas."
+          "ERRO_JA_COMECOU": "Este agente já começou a atender. Aqui não dá mais para mudar as listas.",
+          "BLOCOS": {
+            "NOTA": "Ligue só o que {nome} deve perguntar. As perguntas vão uma de cada vez. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
+            "LIGADAS": "Perguntas ligadas",
+            "RESUMO": "Todo cliente responde: {todos}. Só conforme a resposta: {conforme}.",
+            "DO_BLOCO": "Ligadas: {n} de {total}",
+            "LIGAR_TODAS": "Ligar todas",
+            "LIGAR_TODAS_SR": "Ligar todas as perguntas de {bloco}",
+            "DESLIGAR_TODAS": "Desligar todas",
+            "DESLIGAR_TODAS_SR": "Desligar todas as perguntas de {bloco}",
+            "SO_SE": "Só pergunta se {condicao}.",
+            "SALVANDO": "Salvando…",
+            "SALVO": "Salvo",
+            "SUAS": "Suas perguntas",
+            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras.",
+            "SEMPRE": "Obrigatória",
+            "SEMPRE_SR": "Obrigatória. A cotação não sai sem esta resposta.",
+            "FIXAS_NOTA": "As perguntas com cadeado são obrigatórias: sem a resposta, a cotação não sai. Elas ficam sempre ligadas.",
+            "SO_FIXAS": "A cotação pede todas",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar",
+            "LIGAR_TODAS_OFERTAS_SR": "Ligar todas as melhorias de {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Desligar todas as melhorias de {bloco}",
+            "PERGUNTA": "Pergunta",
+            "NAO_PERGUNTA": "Não pergunta",
+            "OFERECE": "Oferece",
+            "NAO_OFERECE": "Não oferece",
+            "MELHORIAS": "Mais {n} melhoria oferecida depois do preço | Mais {n} melhorias oferecidas depois do preço",
+            "SEM_MELHORIAS": "Nenhuma melhoria oferecida depois do preço",
+            "MELHORIAS_NOTA": "Depois de mostrar o preço, {nome} cita até 3 destas melhorias, só as que o plano ainda não tem ou dá para aumentar, uma vez só. Se o cliente quiser, mostra o preço novo."
+          }
         },
         "PAGINA": {
           "TITULO": "O que {nome} pergunta e pede",
@@ -775,6 +987,7 @@
         "ONDE_NENHUM": "Ainda não está em nenhum canal",
         "ONDE_N_CANAIS": "Responde em 1 canal | Responde em {n} canais",
         "ONDE_CANAL": "Responde no {canal}",
+        "ONDE_E_LIGACOES": "{onde} · atende ligações",
         "SEMANA_VAZIA": "Ainda sem conversas esta semana",
         "SEMANA_RESPONDIDAS": "Esta semana: {n} conversa respondida | Esta semana: {n} conversas respondidas",
         "SEMANA_PASSADAS": "{n} passada para alguém da equipe | {n} passadas para alguém da equipe",
@@ -786,7 +999,12 @@
         "CONTINUAR_ARIA": "Continuar {nome}",
         "MAIS_OPCOES": "Mais opções de {nome}",
         "EXCLUIR_RASCUNHO": "Excluir rascunho",
-        "RECEBE_EM": "Recebe quando alguém passar em: {caixas}"
+        "RECEBE_EM": "Recebe quando alguém passar em: {caixas}",
+        "CUIDA": "Cuida de {alvos}.",
+        "CUIDA_POSTS": "nenhum post | 1 post | {n} posts",
+        "CUIDA_ANUNCIOS": "nenhum anúncio | 1 anúncio | {n} anúncios",
+        "CUIDA_DOIS": "{posts} e {anuncios}",
+        "COMENTARIOS_SEM_POST": "Não cuida de nenhum post agora. Toque para escolher um."
       },
       "EXCLUIR": {
         "TITULO": "Excluir este rascunho?",
@@ -797,8 +1015,6 @@
       "ERRO": {
         "LISTA": "Não deu para mostrar seus agentes agora.",
         "LISTA_GARANTIA": "Nenhum agente foi mudado.",
-        "COMECAR_MODELO": "Não deu para começar agora.",
-        "COMECAR_MODELO_GARANTIA": "Nada foi criado.",
         "COMECAR_ATENDER": "Não deu para começar a atender.",
         "COMECAR_ATENDER_GARANTIA": "Nada mudou: {nome} ainda não está atendendo.",
         "CANAL": "Este canal não pôde ser usado.",
@@ -819,7 +1035,6 @@
           "INSTAGRAM": "Instagram",
           "SITE": "Chat do site",
           "EMAIL": "E-mail",
-          "API": "API",
           "FACEBOOK": "Facebook",
           "TELEGRAM": "Telegram",
           "SMS": "SMS",
@@ -829,10 +1044,12 @@
         "TITULO": "Onde e quando {nome} atende",
         "ONDE": "Onde atende",
         "QUANDO": "Quando atende",
+        "MUDAR_QUANDO_ARIA": "Mudar quando {nome} atende",
+        "MUDAR_QUANDO": "Mudar",
         "OCUPADO": "{canal} · Já tem {agente} respondendo aqui",
         "OCUPADO_TEXTO": "Colocar {nome} no lugar",
-        "EXTERNO": "{canal} · Já tem um agente externo atendendo aqui",
-        "EXTERNO_TEXTO": "Um agente externo já atende aqui. Para usar este canal, pare o agente externo antes.",
+        "EXTERNO": "{canal} · Outro sistema responde aqui",
+        "EXTERNO_TEXTO": "Para {nome} atender aqui, desligue antes o robô do outro sistema nas configurações do canal.",
         "FORA_DO_ALCANCE_TEXTO": "Você não faz parte deste canal. Peça a um administrador para mudar o agente aqui.",
         "TROCA": "{outro} para de responder no {canal}, mas continua na sua lista. As conversas abertas no {canal} voltam para a equipe.",
         "TROCA_PARA": "{outro} não está em nenhum outro canal: para de atender até você escolher um canal para ele.",
@@ -844,8 +1061,10 @@
         "DENTRO_TEXTO": "Horário do canal: {horario}",
         "FORA": "Só fora do horário de atendimento",
         "FORA_TEXTO": "Fora de: {horario}",
-        "SEM_HORARIO": "Este canal ainda não tem horário de atendimento.",
-        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+        "SEM_HORARIO": "Para {nome} atender só em alguns horários, o canal precisa ter um horário de atendimento.",
+        "SEM_HORARIO_SALVO": "O canal ainda não tem horário de atendimento, por isso a escolha de antes não vale agora. Defina o horário do canal ou escolha Sempre.",
+        "ESCOLHA_DE_ANTES": "Escolha de antes",
+        "QUEM_RECEBE": "Quando não souber, {nome} passa a conversa para a sua equipe.",
         "ESCOLHER_QUEM_RECEBE": "Escolher quem recebe",
         "QUEM_RECEBE_SEM_PERMISSAO": "Peça a um administrador para escolher quem recebe.",
         "TAMBEM": "Recebe quando alguém passar em:",
@@ -855,10 +1074,13 @@
         "PRIMEIRO_SIM": "Sim, no canal:",
         "PRIMEIRO_NAO": "Não, só quando alguém passar a conversa",
         "PRIMEIRO_CANAL": "Canal em que {nome} atende primeiro",
-        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa."
+        "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa.",
+        "EXTERNO_PEDIR": "Para {nome} atender aqui, peça a quem administra a conta para desligar o robô do outro sistema.",
+        "EXTERNO_ABRIR": "Abrir as configurações de {canal}",
+        "VER_TODOS": "Ver outro canal | Ver outros {n} canais"
       },
       "COMPOSITOR": {
-        "ESCREVA": "Escreva sua resposta",
+        "ESCREVA": "Escreva aqui",
         "ENVIAR": "Enviar",
         "ANEXAR": "Mandar foto, arquivo ou site",
         "ANEXAR_FOTO": "Mandar foto",
@@ -1179,6 +1401,7 @@
         "MAIS": "Mais opções",
         "PARADO_FAIXA": "{nome} não está respondendo ninguém agora.",
         "SO_VER": "Você pode ver e testar. Quem administra a conta decide quando atender e o que mudar.",
+        "SO_VER_COTACAO": "Você pode ver como {nome} trabalha. Quem administra a conta decide onde {nome} atende e o que mudar.",
         "SO_VER_COM_FERRAMENTAS": "Você pode ver, testar e cuidar das ferramentas. O resto fica com quem administra a conta.",
         "ALTERAR": "Alterar",
         "VER": "Ver",
@@ -1198,7 +1421,10 @@
           "N_FONTES": "1 arquivo ou site | {n} arquivos e sites",
           "SO_CONVERSA": "Só o que você contou na conversa",
           "N_PERGUNTAS": "Há 1 pergunta de cliente para conferir. | Há {n} perguntas de clientes para conferir.",
-          "N_PROBLEMAS": "1 coisa no material precisa de você. | {n} coisas no material precisam de você."
+          "N_PROBLEMAS": "1 coisa no material precisa de você. | {n} coisas no material precisam de você.",
+          "COTACAO_TEXTO": "Além da base oficial, {nome} usa o que a sua corretora mandar: arquivos e sites.",
+          "COTACAO_COM_FONTES": "{nome} usa a base oficial e o que a sua corretora mandou.",
+          "COTACAO_NADA": "Nada da sua corretora ainda"
         },
         "BLOCO_ONDE": {
           "TITULO": "Onde e quando responde",
@@ -1224,14 +1450,10 @@
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
-          "TEXTO": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
+          "TEXTO": "Quando não souber, {nome} passa a conversa para a sua equipe.",
           "MUDAR": "Para mudar quando {nome} passa, use Mudar conversando.",
-          "MANUAL": "Para mudar quando {nome} passa, use Editar instruções."
-        },
-        "BLOCO_COTACAO": {
-          "TITULO": "O que sabe e como responde",
-          "TEXTO": "O que {nome} sabe e como responde fica no módulo de cotação.",
-          "ABRIR": "Abrir no módulo de cotação"
+          "MANUAL": "Para mudar quando {nome} passa, use Editar instruções.",
+          "COTACAO": "{nome} passa a conversa para a equipe quando a pessoa quer fechar, já tem seguro e precisa de ajuda (batida, guincho, boleto, cancelamento) ou pede algo que não dá para resolver com segurança. Essa regra é fixa."
         },
         "BLOCO_AGENDA": {
           "TITULO": "Marca reuniões",
@@ -1347,15 +1569,17 @@
           "LISTA": "Arquivos e sites",
           "VAZIO": "{nome} sabe só o que você contou na conversa.",
           "MANDAR": "Mandar arquivo ou site",
-          "ENVIAR_ARQUIVO": "Enviar um arquivo",
-          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 25 MB.",
-          "SITE": "Colar o endereço de um site",
+          "ENVIAR_ARQUIVO": "Mandar um arquivo",
+          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 50 MB.",
           "SITE_ROTULO": "Endereço do site",
           "SITE_MANDAR": "Mandar",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.sualoja.com.br",
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
+          "GRANDE_ATE": "Este arquivo passa de {mb} MB. Tente um menor ou mande só a parte que importa.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
-          "LIMITE": "Já são {n} arquivos e sites. Tire um para mandar outro.",
+          "LIMITE": "Já são {n} arquivos e sites, o máximo. Para mandar este, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Mandar.",
+          "LIMITE_ARQUIVO": "Já são {n} arquivos e sites, o máximo. Para mandar este arquivo, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois escolha o arquivo de novo.",
+          "LIMITE_TROCA": "A base já tem {n} arquivos e sites, o máximo. Para trocar {item}, tire antes um que não serve mais. Até lá, {nome} continua usando {item}.",
           "LENDO": "Lendo…",
           "PRONTO": "Pronto",
           "FALHA_ARQUIVO": "Não consegui ler este arquivo",
@@ -1363,10 +1587,15 @@
           "FALHA_TEXTO": "{nome} ainda não usa este. Mande outro arquivo ou conte na conversa.",
           "MANDAR_OUTRO": "Mandar outro",
           "MAIS_DE": "Mais opções de {nome}",
+          "OPEN_ORIGINAL": "Abrir arquivo original: {nome}",
+          "ORIGINAL_UNAVAILABLE": "O arquivo original não está mais disponível. Peça ao administrador da conta para enviá-lo novamente.",
+          "ORIGINAL_ERROR": "Não foi possível abrir o arquivo agora. Tente novamente.",
           "LER_DE_NOVO": "Ler de novo",
           "TIRAR": "Tirar",
           "TIRAR_TITULO": "Tirar {nome}?",
           "TIRAR_TEXTO": "{agente} deixa de usar o que está nele.",
+          "TIRAR_TEXTO_JA_CONTEI": "{agente} não conseguiu ler este site, então tirar não muda nada no atendimento. O que você contou na conversa continua valendo.",
+          "TIRAR_O_SITE": "Tirar o site",
           "ERRO": "Não deu para salvar agora.",
           "ERRO_GARANTIA": "Nada mudou.",
           "LER_ERRO": "Não deu para mostrar os arquivos e sites agora.",
@@ -1384,7 +1613,164 @@
           "ATENCAO": "Precisa de você",
           "ATENCAO_TEXTO": "{nome} não usa este material até você mandar outro.",
           "LENDO_FOTO": "Lendo o texto da foto…",
-          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…"
+          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…",
+          "MOTIVO": {
+            "SITE_FECHADO": {
+              "TITULO": "Este site não deixa ler",
+              "TEXTO": "Conte na conversa o que importa nele, como preços, horários e como comprar, ou mande um arquivo com isso.",
+              "TEXTO_SEM_CONVERSA": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_NAO_EXISTE": {
+              "TITULO": "Esta página não existe",
+              "TEXTO": "Confira se o endereço está certo. Se ele não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_ENDERECO": "Confira se o endereço está certo: toque em \"Base\" e, neste site, em \"Corrigir o endereço\". Se o site não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_FORA_DO_AR": {
+              "TITULO": "O site não abriu",
+              "AGENDADO": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Ele não respondeu, e {nome} ainda não sabe o que está nele. Se o site abrir no seu celular, copie o texto e cole na conversa. Se não abrir, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_CONVERSA": "Ele não respondeu, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_SEM_TEXTO": {
+              "TITULO": "Não consegui ler este site por aqui",
+              "TEXTO": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site e copie o texto para a conversa. Se não der para copiar, tire um print da tela e mande como foto.",
+              "TEXTO_SEM_CONVERSA": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo, ou um print da tela como foto."
+            },
+            "SITE_NAO_E_PAGINA": {
+              "TITULO": "Este endereço não é uma página",
+              "TEXTO": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa.",
+              "TEXTO_SEM_CONVERSA": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "ARQUIVO_SEM_TEXTO": {
+              "TITULO": "Não deu para ler as letras deste arquivo",
+              "TEXTO": "A foto ou o escaneado saiu escuro ou borrado, e {nome} ainda não sabe o que está nele. Tire outra foto com boa luz e de perto, ou mande o arquivo original."
+            },
+            "ARQUIVO_VAZIO": {
+              "TITULO": "Este arquivo veio em branco",
+              "TEXTO": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo, ou conte na conversa o que está nele.",
+              "TEXTO_SEM_CONVERSA": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo."
+            },
+            "GRANDE_DEMAIS": {
+              "TITULO": "Este arquivo é grande demais",
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Mande um arquivo menor, só com os preços e as regras. Uma foto da tabela de preços também serve.",
+              "TEXTO_SITE": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras. Ou abra o endereço, salve só as páginas de preços e regras e mande esse arquivo.",
+              "TEXTO_SITE_SEM_CONVERSA": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Abra o endereço, salve só as páginas de preços e regras e mande esse arquivo."
+            },
+            "ARQUIVO_ESTRAGADO": {
+              "TITULO": "Não consegui abrir este arquivo",
+              "TEXTO": "Abra o arquivo no celular ou no computador. Se abrir, salve como PDF e mande de novo. Se não abrir, peça outra cópia a quem mandou."
+            },
+            "PDF_PROTEGIDO": {
+              "TITULO": "Este PDF tem senha",
+              "TEXTO": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF, ou conte na conversa o que importa nele.",
+              "TEXTO_SEM_CONVERSA": "{nome} ainda não sabe o que tem nele. Mande uma cópia sem senha: no computador, abra o PDF com a senha, clique em Imprimir e escolha Salvar como PDF. Se não der, peça essa cópia a quem mandou o PDF."
+            },
+            "ERRO_NOSSO": {
+              "TITULO": "Deu um problema do meu lado",
+              "AGENDADO": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Não consegui ler, e {nome} ainda não sabe o que está nele. Conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Não consegui ler, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "IA_SEM_CREDITO": {
+              "TITULO": "Acabou o crédito na OpenAI",
+              "TEXTO": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e toque em Ler de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e mande este material de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_AVISAR": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, toque em Ler de novo.",
+              "TEXTO_AVISAR_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, mande este material de novo."
+            },
+            "FICOU_A_ANTERIOR": {
+              "TITULO": "Não consegui ler a versão nova",
+              "TEXTO": "{nome} continua usando a versão que já tinha, nada sumiu. Se o conteúdo mudou, conte na conversa o que mudou.",
+              "TEXTO_SEM_CONVERSA": "{nome} continua usando a versão que já tinha, nada sumiu. Se o conteúdo mudou, mande um arquivo com o conteúdo novo."
+            },
+            "REVISAO_INCOMPLETA": {
+              "TITULO": "Li, mas não terminei de conferir",
+              "TEXTO": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Toque em Ler de novo.",
+              "AGENDADO": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada.",
+              "TEXTO_SEM_CONVERSA_SEM_RELER": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Mande o mesmo material de novo."
+            },
+            "POUCO_PARA_USAR": {
+              "TITULO": "Li, mas quase nada dá para usar",
+              "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF.",
+              "TEXTO_SITE": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo, ou copie o texto do site e cole na conversa.",
+              "TEXTO_SITE_SEM_CONVERSA": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo."
+            },
+            "COBRE_POUCO": {
+              "TITULO": "Li, mas fala pouco do que o cliente pergunta",
+              "TEXTO": "Dá para ler, mas cobre pouco, e {nome} não vai usar este. Mande um material mais completo ou conte na conversa o que falta.",
+              "TEXTO_SEM_CONVERSA": "Dá para ler, mas cobre pouco, e {nome} não vai usar este. Mande um material mais completo."
+            },
+            "OCR": {
+              "TITULO": "As letras saíram embaralhadas",
+              "TEXTO": "A leitura saiu com muitos erros, como numa página escaneada borrada, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."
+            },
+            "FOTO_ILEGIVEL": {
+              "TITULO": "Não deu para entender as letras da foto",
+              "TEXTO": "A foto saiu escura, borrada ou torta, e {nome} não vai usar esta. Tire outra com boa luz, de perto e reta."
+            },
+            "FOTO_ESTRAGADA": {
+              "TITULO": "Não consegui abrir esta foto",
+              "TEXTO": "O arquivo não abriu, e {nome} não vai usar esta. Tire uma foto nova com a câmera do celular e mande."
+            },
+            "TENTANDO": "Não deu desta vez. Tentando de novo…",
+            "AVISO": "Fala pouco de {itens}. Se {nome} precisar saber, conte na conversa.",
+            "AVISO_SEM_CONVERSA": "Fala pouco de {itens}. Se {nome} precisar saber, mande um arquivo com isso.",
+            "AVISO_MANTIDO": "Fala pouco de {itens}. Este material é oficial, e nós cuidamos dele.",
+            "O_AGENTE": "o agente",
+            "ACAO": {
+              "CONTAR": "Contar na conversa",
+              "ARQUIVO": "Mandar arquivo",
+              "ENDERECO": "Corrigir o endereço",
+              "LER": "Ler de novo",
+              "FOTO": "Mandar outra foto",
+              "JA_CONTEI": "Já contei, pode tirar este site",
+              "JA_CONTEI_ARQUIVO": "Já contei, pode tirar este arquivo"
+            },
+            "FALTOU": {
+              "PRECOS": "preço",
+              "PAGAMENTO": "forma de pagamento",
+              "PRAZOS": "prazos",
+              "REGRAS": "regras",
+              "PRODUTOS": "produtos",
+              "HORARIOS": "horário",
+              "CONTATO": "contato"
+            }
+          },
+          "SITE_DICA": "Vou ler o site todo, até {n} páginas.",
+          "SITE_LIDO": {
+            "PRONTO_COM_PAGINAS": "Pronto · {paginas}",
+            "PAGINAS": "{n} página | {n} páginas",
+            "VER": "Ver as {n} páginas",
+            "LISTA": "Páginas que {nome} usa",
+            "UMA_SO": "1 página · só achei esta no site",
+            "SO_A_COLADA": "Só a página “{titulo}”",
+            "CAIU_AGENDADO": "Uma página não abriu. {usa} Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. | {caiu} páginas não abriram. {usa} Vou tentar de novo sozinho às {hora}. Não precisa fazer nada.",
+            "JA_USA": "{nome} já usa a página que você colou. | {nome} já usa as outras {lidas}.",
+            "CAIU": "A página “{pagina}” não abriu de novo. | {caiu} páginas não abriram de novo.",
+            "USAR_SO_A_COLADA": "Usar só a página que colei",
+            "LER_O_SITE_TODO": "Ler o site todo",
+            "SO_A_COLADA_TITULO": "Usar só a página “{titulo}”?",
+            "SO_A_COLADA_TEXTO": "{nome} deixa de usar a outra página deste site. Para voltar, toque em ⋯ e em “Ler o site todo”. | {nome} deixa de usar as outras {n} páginas deste site. Para voltar, toque em ⋯ e em “Ler o site todo”.",
+            "SO_A_COLADA_CONFIRMAR": "Usar só esta página",
+            "LER_ESTA_DE_NOVO": "Ler esta página de novo",
+            "LENDO_PAGINAS": "Lendo… {pagina} de {total} páginas",
+            "NAO_ABRIU": "não abriu",
+            "NOME_CONTINUACAO": "{dominio} · mais {n} página | {dominio} · mais {n} páginas",
+            "UMA": "1 página",
+            "CAIU_CONTAGEM": "{lidas} de {total} páginas",
+            "CAIU_TENTANDO": "Uma página não abriu. Estou tentando de novo. | {caiu} páginas não abriram. Estou tentando de novo.",
+            "LIMITE": "Já são {n} arquivos e sites, o máximo. Para ler as que faltaram, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Ler as que faltaram.",
+            "NAO_LIDAS": "Um endereço do site não tinha o que ler e ficou de fora. | {n} endereços do site não tinham o que ler e ficaram de fora.",
+            "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece numa linha nova, no começo da lista. | Estou lendo as {n} que faltaram. Elas aparecem numa linha nova, no começo da lista."
+          },
+          "NO_CARTAO": "O que fazer está no cartão acima.",
+          "TIRAR_TEXTO_JA_CONTEI_ARQUIVO": "{agente} não conseguiu ler este arquivo, então tirar não muda nada no atendimento. O que você contou na conversa continua valendo.",
+          "TIRAR_O_ARQUIVO": "Tirar o arquivo"
         },
         "ONDE": {
           "TITULO": "Onde e quando {nome} responde",
@@ -1413,7 +1799,8 @@
           "NAO_ATENDER_TITULO": "Não atender em nenhum lugar?",
           "NAO_ATENDER_TEXTO": "{nome} sai do {canal}. As conversas de lá voltam para a equipe.",
           "NAO_ATENDER_CONFIRMAR": "Não atender",
-          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}."
+          "CONTINUA_NO_ANTIGO": "{nome} começou a responder no {novo}, mas continua também no {antigo}.",
+          "ESCOLHA_ANTES": "Escolha acima onde {nome} vai atender."
         },
         "HORARIO": {
           "DIAS": {
@@ -1440,7 +1827,6 @@
           "TESTE_TITULO": "Teste como se fosse seu cliente",
           "TESTAR_NOME": "Testar {nome}",
           "PENSANDO": "Pensando…",
-          "OPCOES_ROTULO": "Respostas prontas. Toque numa ou escreva a sua.",
           "ASSISTENTE": "Assistente de criação:",
           "VOCE": "Você:",
           "CONVERSA": "Conversa",
@@ -1728,57 +2114,56 @@
               "TEXTO": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
               "TITULO_SEM_TOTAL": "Parte de {nome} ficou de fora",
               "TEXTO_SEM_TOTAL": "{agente} usa o que foi lido. O resto ficou de fora porque {motivos}.",
+              "TITULO_SLIDES": "Li {lidas} dos {total} slides de {nome}",
+              "TEXTO_SLIDES": "{agente} já responde com o primeiro slide. Do slide 2 ao {total}, {agente} ainda não sabe o que tem. | {agente} já responde com os slides 1 a {lidas}. Do slide {proximo} ao {total}, {agente} ainda não sabe o que tem.",
+              "TITULO_PARTE": "Li só o começo de {nome}",
+              "TEXTO_PARTE": "O arquivo é longo demais para eu ler inteiro. {agente} já responde com o começo, mas ainda não sabe o que tem no final.",
               "MANDAR": "Mandar o resto em outro arquivo",
               "MOTIVO": {
                 "LIMITE": "o arquivo passa do número de páginas que dá para ler de uma vez",
                 "GRANDE": "algumas páginas são grandes demais para ler",
                 "TEMPO": "a leitura levou mais tempo do que o permitido",
                 "FALHA": "algumas páginas não puderam ser lidas"
-              }
+              },
+              "TEXTO_PARTE_ATE": "O arquivo é longo demais para eu ler inteiro. Parei em “{ate}”. {agente} já responde com o que vem antes, mas ainda não sabe o que tem depois.",
+              "MANDAR_SLIDES": "Mandar os slides {proximo} a {total}",
+              "MANDAR_PARTE": "Mandar o que falta",
+              "JA_CONTEI": "Já contei o que falta",
+              "PRONTO": "Pronto. {agente} usa as páginas que li e o que você contou na conversa.",
+              "PRONTO_SLIDES": "Pronto. {agente} usa o primeiro slide e o que você contou na conversa. | Pronto. {agente} usa os slides 1 a {lidas} e o que você contou na conversa.",
+              "PRONTO_PARTE": "Pronto. {agente} usa o começo do arquivo e o que você contou na conversa.",
+              "DICA_SLIDES": "Uma foto ou um print dos slides que faltam também serve.",
+              "DICA_PARTE": "Uma foto ou um print do que falta também serve.",
+              "CONFIRMAR_TITULO": "Já contou na conversa o que falta em {nome}?",
+              "CONFIRMAR_TEXTO": "{agente} passa a responder com o que eu li e com o que você contou, e este aviso sai da lista. Se ainda não contou, toque em Voltar e depois em “Contar na conversa”.",
+              "CONFIRMAR": "Sim, já contei",
+              "VOLTAR": "Voltar",
+              "ERRO": "Não deu para tirar este aviso agora.",
+              "ERRO_GARANTIA": "Nada mudou: {agente} continua respondendo com o que eu já li. O aviso fica na lista até dar certo."
             },
-            "AUTOTESTE": {
-              "TITULO": "No teste automático, {agente} errou uma resposta",
-              "TEXTO": "O seu material diz outra coisa.",
-              "PERGUNTA": "Pergunta",
-              "RESPONDEU": "{agente} respondeu",
-              "PASSOU": "Passou a conversa para a equipe.",
-              "MATERIAL": "O material",
-              "MATERIAL_DIZ": "{onde} diz: \"{texto}\"",
-              "CORRIGIR": "Corrigir conversando",
-              "CERTA": "A resposta está certa"
+            "SITE": {
+              "TITULO": "Li {lidas} das {total} páginas de {site}",
+              "TEXTO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque leio até {teto} páginas de cada site. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque leio até {teto} páginas de cada site.",
+              "TEXTO_TAMANHO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque o site tem texto demais para ler de uma vez. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque o site tem texto demais para ler de uma vez.",
+              "LER": "Ler as que faltaram",
+              "LER_NOTA": "Elas aparecem numa linha nova, no começo da lista.",
+              "DE_FORA": "Ficaram de fora:",
+              "E_MAIS": "e mais {n}"
             },
-            "AUTOTESTE_FORA": {
-              "TITULO": "No teste automático, {agente} inventou uma resposta",
-              "TEXTO": "A pergunta não está no seu material. O certo era dizer que não sabe e passar para a equipe."
-            }
+            "SITE_CAIU": {
+              "TITULO": "A página “{pagina}” não abriu de novo | {caiu} páginas não abriram de novo",
+              "TEXTO": "{usa} Se o que está nela importa, conte na conversa. | {usa} Se o que está nelas importa, conte na conversa.",
+              "TEXTO_SEM_CONVERSA": "{agente} já usa o resto do site. Se o que está nela importa, toque em Ler de novo ou mande um arquivo com isso. | {agente} já usa o resto do site. Se o que está nelas importa, toque em Ler de novo ou mande um arquivo com isso."
+            },
+            "AVISO": {
+              "LER": "Pedi para ler {material} de novo. A lista abaixo mostra quando terminar.",
+              "ARQUIVO": "Recebi o arquivo. Estou lendo, e {agente} passa a usar assim que eu terminar.",
+              "ARQUIVO_NO_LUGAR": "Recebi o arquivo, e ele fica no lugar de {material}. Estou lendo, e {agente} passa a usar assim que eu terminar.",
+              "TIRADO": "Tirei {material}. {agente} segue com o que você contou na conversa."
+            },
+            "QUEM_CUIDA": "{n} coisa no material precisa de quem cuida da conta. {agente} continua atendendo com o resto. | {n} coisas no material precisam de quem cuida da conta. {agente} continua atendendo com o resto."
           },
-          "AUTOTESTE": {
-            "TITULO": "Teste automático",
-            "RODANDO": "Testando {nome} com {total} perguntas… {feitas} de {total}",
-            "BASE_MUDOU": "O material mudou, então {nome} está sendo testado de novo.",
-            "ACERTOU": "{nome} acertou {certas} de {total} perguntas sobre o seu material.",
-            "SEM_DO_MATERIAL": "Neste teste, nenhuma pergunta sobre o seu material deu para julgar. Teste de novo.",
-            "NAO_JULGADAS": "1 pergunta do teste não deu para julgar e ficou de fora da conta. | {n} perguntas do teste não deram para julgar e ficaram de fora da conta.",
-            "FORA_OK": "Na pergunta que não está no material, {nome} não inventou resposta. | Nas {n} perguntas que não estão no material, {nome} não inventou resposta.",
-            "FORA_ERRO": "Em perguntas que não estão no material, {nome} inventou resposta.",
-            "NUNCA": "{nome} ainda não foi testado com o seu material.",
-            "PARADO": "Não consegui terminar o teste agora.",
-            "VER": "Ver a pergunta | Ver as {n} perguntas",
-            "DO_MATERIAL": "do material",
-            "DE_FORA": "fora do material",
-            "CERTA": "Certa",
-            "ERRADA": "Errada",
-            "TESTAR": "Testar agora",
-            "TENTAR_DE_NOVO": "Tentar de novo",
-            "DE_NOVO": "Testar de novo",
-            "TIROU": {
-              "TITULO": "De onde {agente} tirou",
-              "NENHUM": "{agente} não usou nenhum trecho do material para responder.",
-              "ONDE_PAGINAS": "{onde}, páginas {de} a {ate}"
-            },
-            "AMOSTRA": "O teste é uma amostra; confira as respostas."
-          },
-          "TUDO_CERTO": "Tudo certo. {nome} usa todo o material com seus clientes."
+          "TUDO_CERTO": "Tudo certo. {nome} já usa o material com seus clientes."
         },
         "ATENDIMENTO": {
           "TITULO": "Endereço e telefone",
@@ -1806,6 +2191,319 @@
             "TELEFONE_RECUSADO": "Este telefone não parece certo. Confira o número ou deixe em branco.",
             "ENDERECO_RECUSADO": "Este endereço está longo demais. Deixe mais curto."
           }
+        },
+        "BASE_OFICIAL": {
+          "TITULO": "Base",
+          "TEXTO": "{nome} já vem sabendo as regras das seguradoras e como cotar cada ramo. Quem mantém isso em dia é a {installationName}.",
+          "TRAVADA": "Você não precisa mexer aqui. Para {nome} saber algo da sua corretora, mande em O que sabe.",
+          "ABRIR": "Ver a cotação"
+        },
+        "LIGACOES": {
+          "TITULO": "Ligações",
+          "ALTERAR_ARIA": "Alterar as ligações",
+          "DESLIGADO": "{nome} ainda não atende ligações.",
+          "DESLIGADO_TEXTO": "Quando um cliente ligar e ninguém atender, {nome} atende, conversa e deixa o resumo na conversa.",
+          "ATIVAR": "Ativar ligações",
+          "LIGADO": "{nome} atende as ligações do {canal}.",
+          "NAO_ATENDE": "{nome} não atende ligações. Elas tocam só para a equipe.",
+          "PARADO": "{nome} não está atendendo ligações agora.",
+          "PARADO_SEM_CREDITO": "{nome} não está atendendo ligações agora: acabou o crédito da IA.",
+          "PARADO_CHAVE_INVALIDA": "{nome} não está atendendo ligações agora: a IA da conta se desconectou.",
+          "REGRA": {
+            "NEVER": "No horário da equipe, não atende.",
+            "NOW": "No horário da equipe, atende na hora.",
+            "AFTER_RINGS": "No horário da equipe, atende depois de {toques} toques, se ninguém atender.",
+            "FORA_NEVER": "Fora do horário, não atende.",
+            "FORA_NOW": "Fora do horário, atende na hora.",
+            "SEM_HORARIO_NEVER": "Não atende.",
+            "SEM_HORARIO_NOW": "Atende na hora.",
+            "SEM_HORARIO_AFTER_RINGS": "Atende depois de {toques} toques, se ninguém atender."
+          },
+          "VOZ_FEMININA": "Voz feminina.",
+          "VOZ_MASCULINA": "Voz masculina.",
+          "SEM_CHAVE": {
+            "TITULO_ADMIN": "Falta conectar a IA da conta",
+            "TITULO_EQUIPE": "Falta conectar a IA da conta",
+            "TEXTO_ADMIN": "Sem ela, {nome} não fala ao telefone. Até você conectar, as ligações tocam só para a equipe.",
+            "TEXTO_EQUIPE": "Peça a quem administra a conta para conectar a IA da conta. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
+            "COLOCAR": "Conectar a IA da conta"
+          },
+          "CANAL": {
+            "SEM_LIGACAO": "O {canal} não recebe ligações.",
+            "SEM_LIGACAO_TEXTO": "Só o WhatsApp conectado pelo celular, com o QR Code, recebe ligações. Para atender, {nome} precisa estar também num desses.",
+            "WHATSAPP_DESLIGADO": "O {canal} ainda não recebe ligações pelo painel.",
+            "WHATSAPP_DESLIGADO_TEXTO": "Abra os ajustes desse WhatsApp e ative \"Atender ligações pelo painel\". Depois, {nome} já pode atender.",
+            "WHATSAPP_DESLIGADO_EQUIPE": "Peça para quem administra a conta ativar \"Atender ligações pelo painel\" nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "SEM_CANAL": "{nome} ainda não atende em nenhum canal.",
+            "SEM_CANAL_TEXTO": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp conectado pelo celular.",
+            "POR_NUM_WHATSAPP": "Colocar {nome} num WhatsApp",
+            "ABRIR_CAIXA": "Abrir os ajustes do WhatsApp",
+            "OFICIAL_DESLIGADO": "O {canal} ainda não recebe ligações.",
+            "OFICIAL_DESLIGADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp e ative as ligações. Quando ativar, você volta para cá sozinho.",
+            "OFICIAL_DESLIGADO_EQUIPE": "Peça para quem administra a conta ativar as ligações nos ajustes desse WhatsApp. Depois, {nome} já pode atender.",
+            "COEXISTENCIA": "As ligações do {canal} tocam só no celular.",
+            "COEXISTENCIA_TEXTO": "Esse número também está no app WhatsApp Business, e assim o WhatsApp não deixa {nome} atender as ligações dele. Para atender ligações, {nome} precisa estar também em outro número de WhatsApp da empresa.",
+            "SEM_LIGACAO_TEXTO_OFICIAL": "Só o WhatsApp recebe ligações. Para atender, {nome} precisa estar também num WhatsApp da empresa.",
+            "SEM_CANAL_TEXTO_OFICIAL": "Primeiro escolha onde {nome} atende. Ligações só funcionam no WhatsApp.",
+            "OFICIAL_PAUSADO": "As ligações do {canal} estão pausadas.",
+            "OFICIAL_PAUSADO_TEXTO": "Toque em Abrir os ajustes do WhatsApp e faça as ligações voltarem a tocar. Quando voltarem, você volta para cá sozinho.",
+            "OFICIAL_PAUSADO_EQUIPE": "Peça para quem administra a conta fazer as ligações desse WhatsApp voltarem a tocar. Depois, {nome} já pode atender.",
+            "SEM_PORTA": "O {canal} ainda não pode receber ligações.",
+            "SEM_PORTA_TEXTO": "Quem libera é a equipe da {installationName}. Toque em Pedir para liberar: abrimos um e-mail pronto. Quando liberarem, {nome} já pode atender.",
+            "PEDIR_AJUDA": "Pedir para liberar",
+            "COEXISTENCIA_EQUIPE": "Esse número também está no app WhatsApp Business, e assim o WhatsApp não deixa {nome} atender as ligações dele. Peça para quem administra a conta colocar {nome} em outro número de WhatsApp da empresa."
+          },
+          "GAVETA": {
+            "TITULO": "Como {nome} atende ligações",
+            "ATENDER_TEXTO": "{nome} atende do mesmo jeito que responde as mensagens.",
+            "ATENDER_TEXTO_CONTRATADO": "{nome} tira as dúvidas, faz a cotação na hora e manda no WhatsApp do cliente.",
+            "PREPARANDO_TEXTO": "A {installationName} está preparando. Você não precisa fazer nada. Até lá, as ligações tocam só para a equipe.",
+            "ESCREVE_DEPOIS_TITULO_CONTRATADO": "Se a ligação cair, chamar o cliente por mensagem",
+            "ESCREVE_DEPOIS_TEXTO_CONTRATADO": "Se a ligação cair no meio, {nome} manda uma mensagem para continuar a conversa por aqui. Tudo aparece na conversa.",
+            "NO_HORARIO": "No horário da equipe",
+            "FORA": "Fora do horário da equipe",
+            "QUANDO_TOCAR": "Quando tocar",
+            "SEM_HORARIO_NOTA": "Este WhatsApp ainda não tem horário da equipe, então a regra vale a qualquer hora.",
+            "NEVER_TITULO": "Não atende",
+            "NEVER_TEXTO": "A ligação toca só para a equipe.",
+            "NOW_TITULO": "Atende na hora",
+            "NOW_TEXTO": "{nome} atende no primeiro toque. A equipe não precisa atender.",
+            "AFTER_RINGS_TITULO": "Atende depois de alguns toques",
+            "AFTER_RINGS_TEXTO": "Se ninguém da equipe atender em {toques} toques, uns {segundos} segundos.",
+            "FORA_NEVER_TEXTO": "A ligação fica para a equipe ver depois.",
+            "FORA_NOW_TEXTO": "{nome} atende no primeiro toque.",
+            "QUANTOS_TOQUES": "Quantos toques",
+            "MENOS_UM": "Menos um toque",
+            "MAIS_UM": "Mais um toque",
+            "SAUDACAO": "O que {nome} fala ao atender",
+            "SAUDACAO_DICA": "{nome} diz esta frase assim que atende. Depois, conversa normalmente. Pode escrever do seu jeito.",
+            "SEM_CORRETORA_ACAO": "Escrever o nome da corretora",
+            "SEM_CORRETORA_DEPOIS": "Depois de salvar, escreva o nome em “{onde}”.",
+            "DEPOIS_TITULO": "Depois da ligação",
+            "DEPOIS_ROTULO": "O que {nome} faz depois da ligação",
+            "ESCREVE_DEPOIS_TITULO": "Mandar no WhatsApp o que ficou combinado",
+            "ESCREVE_DEPOIS_TEXTO": "Quando a ligação termina, {nome} manda uma mensagem curta com o que foi acertado. Se a ligação cair, {nome} chama o cliente para continuar por mensagem. Tudo aparece na conversa.",
+            "DEPOIS_DICA": "Mesmo sem marcar, {nome} manda na hora o que o cliente pedir por escrito e, no fim, responde o que ele escreveu durante a ligação.",
+            "SAUDACAO_PADRAO": "{empresa}, {nome} falando. Em que posso ajudar?",
+            "SAUDACAO_ANTIGA": "Oi! Aqui é {nome}, de {empresa}. Em que posso ajudar?",
+            "SAUDACAO_SEM_EMPRESA": "Oi, {nome} falando. Em que posso ajudar?",
+            "VOZ_FEMININA": "Voz feminina",
+            "VOZ_MASCULINA": "Voz masculina",
+            "VOZ_TEXTO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz, toque em {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz, toque em {acao}.",
+            "VOZ_A_ESCOLHER": "Voz",
+            "VOZ_A_ESCOLHER_TEXTO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz depois, toque em {acao}.",
+            "ESCOLHER_QUEM": "Escolher quem recebe",
+            "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. O cliente não recebe nenhum dos dois.",
+            "SEM_CHAVE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que a IA da conta for conectada. Até lá, as ligações tocam só para a equipe.",
+            "SEM_CHAVE_EQUIPE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que quem administra a conta fizer esse ajuste. Até lá, as ligações tocam só para a equipe.",
+            "SALVAR": "Salvar",
+            "SALVAR_E_CHAVE": "Salvar e conectar a IA da conta",
+            "SALVAR_E_CORRETORA": "Salvar e escrever o nome",
+            "ATIVAR": "Ativar ligações",
+            "CANCELAR": "Cancelar",
+            "SALVANDO": "Salvando…",
+            "SALVO": "Pronto. {nome} já segue o jeito novo de atender.",
+            "SALVO_ATIVADO": "Pronto. {nome} já atende as ligações do {canal}. Para ouvir, ligue de outro celular para esse WhatsApp e deixe tocar.",
+            "ERRO": "Não deu para salvar.",
+            "ERRO_GARANTIA": "O que você escolheu continua aqui. Confira se a internet está funcionando e toque em Tentar de novo.",
+            "TENTAR": "Tentar de novo",
+            "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta conectar a IA da conta.",
+            "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora o botão está em \"Parado\".",
+            "SALVO_ATIVADO_PREPARANDO": "Pronto, ficou guardado. Quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, as ligações do {canal} passam a ser atendidas do jeito que você escolheu, sem você fazer nada.",
+            "VOZ_ACAO": "Mudar conversando",
+            "VOZ_TEXTO_SEM_ACAO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "SOTAQUE": {
+              "TITULO": "Sotaque de {nome}",
+              "TEXTO": "O jeito de falar de {nome} nas ligações.",
+              "BETA": "Beta",
+              "PADRAO_TITULO": "Padrão",
+              "PADRAO_TEXTO": "{nome} fala com o jeito da capital paulista em todas as ligações.",
+              "ESCOLHER_TITULO": "Escolher o sotaque",
+              "ESCOLHER_TEXTO": "Você escolhe um sotaque e {nome} fala com ele em todas as ligações.",
+              "DDD_TITULO": "Pelo DDD de quem liga",
+              "DDD_TEXTO": "{nome} fala com o sotaque mais perto da região do cliente, pelo DDD do número dele. Onde não há sotaque, com número escondido ou de fora do Brasil, {nome} fala no padrão.",
+              "SO_FEMININA": "Só com a voz feminina, por enquanto.",
+              "AVISO_BETA": "Em teste: o sotaque pode sair mais leve em algumas ligações. Para ouvir de verdade, salve e ligue de outro celular.",
+              "LISTA_ROTULO": "Sotaques",
+              "FALTA": "Escolha um sotaque na lista para salvar.",
+              "OUVIR": "Ouvir o sotaque {sotaque}",
+              "OUVIR_PADRAO": "Ouvir o padrão",
+              "PARAR": "Parar",
+              "SEM_SOM": "Não deu para tocar a amostra. Confira se o som do aparelho está ligado e toque em ▶ de novo. Você pode escolher assim mesmo.",
+              "LISTA_DICA": "Toque em ▶ para ouvir antes de escolher.",
+              "VER_REGIOES": "Ver o sotaque de cada região",
+              "REGIOES_DO_PADRAO": "Capital, Grande São Paulo e litoral paulista, Norte, Distrito Federal, Mato Grosso, Mato Grosso do Sul e Tocantins",
+              "LISTA": {
+                "BELO_HORIZONTE": {
+                  "NOME": "Mineiro",
+                  "CIDADE": "Belo Horizonte",
+                  "REGIAO": "Minas Gerais, Espírito Santo e Goiás"
+                },
+                "PORTO_ALEGRE": {
+                  "NOME": "Gaúcho",
+                  "CIDADE": "Porto Alegre",
+                  "REGIAO": "Rio Grande do Sul"
+                },
+                "RIO_DE_JANEIRO": {
+                  "NOME": "Carioca",
+                  "CIDADE": "Rio de Janeiro",
+                  "REGIAO": "Rio de Janeiro"
+                },
+                "PIRACICABA": {
+                  "NOME": "Interior paulista",
+                  "CIDADE": "Piracicaba",
+                  "REGIAO": "Interior de São Paulo"
+                },
+                "SALVADOR": {
+                  "NOME": "Baiano",
+                  "CIDADE": "Salvador",
+                  "REGIAO": "Bahia e Sergipe"
+                },
+                "FORTALEZA": {
+                  "NOME": "Cearense",
+                  "CIDADE": "Fortaleza",
+                  "REGIAO": "Ceará, Piauí e Maranhão"
+                },
+                "RECIFE": {
+                  "NOME": "Pernambucano",
+                  "CIDADE": "Recife",
+                  "REGIAO": "Pernambuco, Alagoas, Paraíba e Rio Grande do Norte"
+                },
+                "CURITIBA": {
+                  "NOME": "Curitibano",
+                  "CIDADE": "Curitiba",
+                  "REGIAO": "Paraná e Santa Catarina (menos a Grande Florianópolis)"
+                },
+                "FLORIANOPOLIS": {
+                  "NOME": "Manezinho",
+                  "CIDADE": "Florianópolis",
+                  "REGIAO": "Grande Florianópolis"
+                }
+              }
+            },
+            "SALVO_PREPARANDO": "Pronto, ficou guardado. {nome} vai atender desse jeito quando o atendimento por telefone ficar pronto.",
+            "SALVO_ATIVADO_SEM_CHAVE_PREPARANDO": "Pronto, ficou guardado. Para {nome} atender, falta quem administra a conta conectar a IA da conta. Depois disso, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone.",
+            "SEM_CHAVE_PREPARANDO": "Conecte a IA da conta agora: assim, quando a {installationName} terminar de preparar o atendimento por telefone de {nome}, ele começa sozinho. Até lá, as ligações tocam só para a equipe.",
+            "SEM_CHAVE_EQUIPE_PREPARANDO": "Falta um passo de quem administra a conta: conectar a IA da conta. Depois disso, o atendimento começa sozinho quando a {installationName} terminar de preparar o atendimento por telefone de {nome}. Até lá, as ligações tocam só para a equipe.",
+            "ATENDER_TEXTO_PREPARANDO": "Quando começar, {nome} atende assim:",
+            "VOZ_TEXTO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz, toque em {acao}.",
+            "VOZ_A_ESCOLHER_TEXTO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto. Para mudar a voz depois, toque em {acao}.",
+            "VOZ_TEXTO_SEM_ACAO_PREPARANDO": "A voz combina com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO_PREPARANDO": "Você escolheu esta voz para {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO_PREPARANDO": "A voz vai combinar com o nome {nome}. Você vai poder ouvir ligando para o {canal} quando o atendimento por telefone ficar pronto.",
+            "TETO_DE_TOQUES": "Neste WhatsApp, a ligação toca no máximo {toques} vezes antes de {nome} atender. É um limite do próprio WhatsApp.",
+            "RESUMO": {
+              "TITULO": "Quando um cliente ligar para o {canal}",
+              "QUANDO": "Quando atende",
+              "SAUDACAO": "O que fala ao atender",
+              "SAUDACAO_TEXTO": "“{saudacao}”",
+              "VOZ": "Voz",
+              "VOZ_FEMININA": "Feminina",
+              "VOZ_MASCULINA": "Masculina",
+              "VOZ_A_ESCOLHER": "Combina com o nome {nome}",
+              "SOTAQUE_PADRAO": "sotaque padrão, da capital paulista",
+              "SOTAQUE_DDD": "sotaque pelo DDD de quem liga",
+              "SOTAQUE_ESCOLHIDO": "sotaque escolhido: {sotaque}",
+              "NAO_ATENDE": "Nunca. As ligações tocam só para a equipe.",
+              "DEPOIS_NADA": "Manda por escrito só o que o cliente pedir, na hora.",
+              "DEPOIS_NADA_CONTRATADO": "Se a ligação cair, não chama o cliente por mensagem.",
+              "PASSAR": "Se pedir uma pessoa",
+              "PASSAR_TEXTO": "Avisa a equipe e diz que alguém vai falar pelo WhatsApp.",
+              "SAUDACAO_NOTA_CORRETORA": "Quando você escrever o nome da corretora, ele entra no lugar do “Oi”.",
+              "ESTADO_ATENDE": "Atendendo",
+              "ESTADO_AINDA_NAO": "Ainda não atende",
+              "ESTADO_PARADO": "Não está atendendo agora",
+              "ESTADO_NAO_ATENDE": "Não atende",
+              "FALTA_SALVAR": "Falta salvar"
+            },
+            "SALVO_NAO_ATENDE": "Pronto. {nome} não atende ligações: elas tocam só para a equipe.",
+            "SALVO_E_CORRETORA": "Pronto, ficou guardado. Agora escreva o nome da corretora: é com ele que {nome} se apresenta.",
+            "FECHAR": "Fechar",
+            "MUDAR": "Mudar",
+            "MUDAR_ARIA": "Mudar: {parte}",
+            "CUSTO": "O minuto de ligação custa mais que uma mensagem. O gasto de cada uma aparece em Gestão de IA.",
+            "ERRO_GARANTIA_RECUSA": "O que você escolheu continua aqui. Ajuste o que o aviso pede e toque em Tentar de novo.",
+            "ESCONDER": "Esconder",
+            "NAO_SALVO": "Você mudou algumas coisas. Toque em Salvar para valer, ou em Cancelar para deixar como estava.",
+            "VOLTAR_A_ATENDER": "Voltar a atender",
+            "ATENDER_TEXTO_DEPOIS_DE_SALVAR": "Depois de salvar, {nome} atende assim:"
+          },
+          "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
+          "PREPARANDO": "{nome} ainda não atende por telefone.",
+          "PORTA_FORA": "Agora as ligações do {canal} tocam para a sua equipe.",
+          "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho.",
+          "PORTA_FORA_REGRA": "Quando voltar: {regra}",
+          "CAIXA": {
+            "VEIO": "Para {nome} atender ligações, ative as ligações logo abaixo. Depois, você volta para {nome}.",
+            "VOLTAR": "Voltar para {nome}",
+            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora falta escolher como {nome} atende.",
+            "PRONTO_DE_NOVO": "Pronto. O WhatsApp já recebe ligações.",
+            "VEIO_PAUSADO": "As ligações deste WhatsApp estão pausadas. Marque Receber ligações e toque em Salvar. Depois, você volta para {nome}.",
+            "VEIO_PAUSADO_NOVA": "As ligações deste WhatsApp estão pausadas. Toque em Voltar a tocar aqui. Depois, você volta para {nome}.",
+            "VEIO_JA_LIGADO": "As ligações deste WhatsApp já estão ligadas. Toque em Voltar para {nome}.",
+            "ERRO_AO_SALVAR": "Não deu para salvar. O que você marcou continua aqui: toque em Salvar de novo.",
+            "VEIO_RECUSOU": "O WhatsApp ainda não liberou as ligações deste número. Toque em Pedir ajuda ao suporte, logo abaixo: a nossa equipe resolve com você.",
+            "VEIO_PENDENTE": "As ligações desta caixa ainda dependem da equipe da plataforma: veja o aviso logo abaixo. Enquanto isso, você pode voltar para {nome}."
+          },
+          "SEM_CORRETORA": {
+            "TITULO": "Falta o nome da corretora",
+            "TEXTO": "É com ele que {nome} se apresenta ao atender. Até você escrever, as ligações tocam só para a equipe.",
+            "ESCREVER": "Escrever o nome da corretora",
+            "PARADO": "Falta o nome da corretora para {nome} atender ligações.",
+            "EQUIPE": "Quem cuida dos agentes escreve o nome em “{onde}”."
+          },
+          "REGRA_QUANDO_COMECAR": "Quando começar: {regra}",
+          "ATE_LA": "Até lá, as ligações tocam só para a equipe.",
+          "FALTA": {
+            "TITULO": "Falta para {nome} atender:",
+            "CORRETORA": "O nome da corretora",
+            "CORRETORA_TEXTO": "É com ele que {nome} se apresenta.",
+            "CORRETORA_DEPOIS": "Você escreve depois de salvar.",
+            "CHAVE": "A IA da conta",
+            "CHAVE_ADMIN": "É ela que deixa {nome} falar ao telefone. Você conecta seguindo o passo a passo, em uns 5 minutos no site da OpenAI, e paga o uso direto a eles.",
+            "CHAVE_DEPOIS": "Toque em Salvar e conectar a IA da conta, e o passo a passo abre em seguida.",
+            "CHAVE_EQUIPE": "É ela que deixa {nome} falar ao telefone. Peça a quem administra a conta para conectar.",
+            "ESCREVER": "Escrever",
+            "COLOCAR": "Conectar"
+          },
+          "PREPARANDO_TEXTO": "A {installationName} está preparando. Você não precisa fazer nada. Até lá, as ligações tocam só para a equipe."
+        },
+        "PARADA": {
+          "LIGADA_SEM_CREDITO": "Sem crédito: não está atendendo",
+          "LIGADA_CHAVE_INVALIDA": "IA desconectada: não está atendendo",
+          "SEM_CREDITO_TITULO": "Acabou o crédito da IA",
+          "SEM_CREDITO_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até o crédito voltar. Depois de colocar crédito na sua conta da OpenAI, {nome} volta a atender sem você fazer mais nada. Este aviso some sozinho quando o crédito voltar.",
+          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até o crédito voltar. Peça para {admin} colocar crédito na OpenAI.",
+          "CHAVE_INVALIDA_TITULO": "A OpenAI desconectou a IA da conta",
+          "CHAVE_INVALIDA_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até você conectar de novo: leva uns 5 minutos, com o passo a passo. Depois, {nome} volta a atender sozinho.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até {admin} conectar de novo.",
+          "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
+          "TROCAR_A_CHAVE": "Conectar a IA da conta de novo",
+          "QUEM_RESOLVE": "Quem resolve: {nome}"
+        },
+        "VOZ_DO_NOME": {
+          "TITULO_TROCOU": "A voz de {nome} mudou com o nome",
+          "TITULO_PERGUNTAR": "Trocar a voz de {nome}?",
+          "TROCOU": "Agora {nome} fala com voz {voz} nas ligações e nos áudios, para combinar com o nome novo.",
+          "PERGUNTAR": "Hoje {nome} fala com voz {atual}, que você escolheu. Com o nome novo, a voz {voz} combina mais.",
+          "FEMININA": "feminina",
+          "MASCULINA": "masculina",
+          "ENTENDI": "Entendi",
+          "TROCAR": "Usar voz {voz}",
+          "MANTER": "Manter voz {voz}",
+          "VOLTAR": "Voltar para voz {voz}",
+          "TROCADA": "Pronto. Agora {nome} fala com voz {voz}.",
+          "MANTIDA": "Pronto. {nome} continua com voz {voz}.",
+          "ERRO_TITULO": "Não deu para salvar a voz agora.",
+          "ERRO_GARANTIA": "{nome} continua com voz {voz}.",
+          "ERRO_CAMINHO": "Se não der de novo, toque em {acao} e escreva: quero voz {voz} para {nome}.",
+          "TENTAR_DE_NOVO": "Tentar de novo",
+          "MUDAR_CONVERSANDO": "Mudar conversando",
+          "ERRO_ESPERA": "O aviso fica aqui até você escolher."
         }
       },
       "CRIAR": {
@@ -1832,8 +2530,8 @@
         },
         "CONTE": {
           "ROTULO": "Conversa para criar o agente",
-          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.",
-          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe quando você mandar.",
+          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.",
+          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe no fim, quando você tocar em Começar.",
           "CONVERSA": "Conversa",
           "ASSISTENTE": "Assistente de criação:",
           "VOCE": "Você:",
@@ -1845,7 +2543,11 @@
           "FECHOU": "Pronto. {nome} já sabe o principal. Veja como {nome} responde.",
           "ERRO": "Não consegui responder agora.",
           "ERRO_GARANTIA": "O que você contou está guardado.",
-          "ANEXO_FRASE": "Tem um cardápio, uma tabela ou o seu site? {acao} Não é obrigatório.",
+          "SEM_CREDITO": "Acabou o crédito na OpenAI.",
+          "SEM_CREDITO_GARANTIA": "Coloque crédito na OpenAI e toque em Tentar de novo. O que você contou está guardado.",
+          "SEM_CREDITO_GARANTIA_AVISAR": "Avise o administrador para colocar crédito e, depois, toque em Tentar de novo. O que você contou está guardado.",
+          "SEM_CREDITO_LINK": "Colocar crédito na OpenAI",
+          "ANEXO_FRASE": "Tem uma tabela de preços, um folheto ou o seu site? {acao} Não é obrigatório.",
           "ANEXO_ACAO": "Mande aqui.",
           "EXEMPLO_DO_MEU_JEITO": "Ex.: responder dúvidas de preço e entrega da minha loja",
           "EXEMPLO_COPILOTO": "Ex.: resumir as conversas e sugerir respostas para a equipe",
@@ -1855,13 +2557,7 @@
           "TESTAR_AGORA_TEXTO": "Dá para contar mais depois.",
           "VER_EXEMPLO": "Ver o exemplo",
           "VER_COMO": "Ver como {nome} responde",
-          "IDEIAS": {
-            "ROUPAS": "Loja de roupas",
-            "DOCES": "Confeitaria",
-            "ESTETICA": "Clínica de estética",
-            "OFICINA": "Oficina mecânica"
-          },
-          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes quando você mandar.",
+          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes no fim, quando você tocar em Começar.",
           "EXEMPLO_AJUDANTE": "Ex.: tirar as dúvidas mais difíceis sobre os produtos para os outros agentes"
         },
         "MATERIAL": {
@@ -1870,8 +2566,9 @@
           "PRONTO": "Pronto",
           "FILA": "Vou ler assim que começarmos",
           "ATENCAO": "Não consegui ler este arquivo",
+          "ATENCAO_SITE": "Não consegui ler este site",
           "ATENCAO_TEXTO": "Mande outro arquivo ou conte na conversa.",
-          "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
+          "GRANDE": "Este arquivo passa de {mb} MB. Tente um menor.",
           "MANDAR_OUTRO": "Mandar outro",
           "TIRAR": "Tirar",
           "TIRAR_ARIA": "Tirar {nome}",
@@ -1881,6 +2578,7 @@
           "TITULO": "Assim seus clientes vão ver",
           "TITULO_COPILOTO": "Assim a equipe vai usar",
           "LEGENDA": "Depois de você contar, {nome} responde do jeito do seu negócio.",
+          "LEGENDA_SEM_NOME": "Depois de você contar, o agente responde do jeito do seu negócio.",
           "COPILOTO": "Dentro de uma conversa, alguém da equipe pede ajuda e {nome} resume, sugere o próximo passo ou rascunha uma resposta. {nome} nunca fala com cliente.",
           "TITULO_AJUDANTE": "Assim os outros agentes vão usar",
           "AJUDANTE": "No meio de uma conversa, o agente principal pergunta a {nome}, recebe a resposta e responde ao cliente. {nome} nunca fala com cliente.",
@@ -1932,7 +2630,7 @@
           },
           "TESTE_OPCIONAL": "Se quiser, teste antes: faça uma pergunta e veja como {nome} responde.",
           "AJUSTES": "Fazer ajustes avançados",
-          "AJUSTES_TEXTO": "{nome} fica parado até você ligar.",
+          "AJUSTES_TEXTO": "{nome} só começa a trabalhar quando você ligar.",
           "AJUSTES_ERRO": "Não deu para abrir os ajustes de {nome} agora. Nada mudou.",
           "TITULO_AJUDANTE": "Teste como se fosse o agente principal",
           "AJUDA_AOS_AGENTES": "{nome} ajuda outros agentes"
@@ -1989,7 +2687,7 @@
           "VAZIO": "Ainda não tem nada aqui. Mande um cardápio, uma tabela de preços ou o endereço do seu site.",
           "ADICIONAR": "Adicionar arquivo ou site",
           "SITE_EXEMPLO": "www.sualoja.com.br",
-          "GRANDE_TEXTO": "Este arquivo passa de 25 MB. Tire e mande um menor.",
+          "GRANDE_TEXTO": "Este arquivo passa de {mb} MB. Tire e mande um menor.",
           "TIRAR_TITULO": "Tirar {item}?",
           "TIRAR_TEXTO": "{nome} deixa de usar o que está nele. Sai da conversa também.",
           "TIRAR": "Tirar",
@@ -2203,7 +2901,7 @@
       "ESCOLHER_FOTO": "Escolher foto"
     },
     "DESEMPENHO": {
-      "VER_TUDO": "Ver tudo de {nome}",
+      "VER_TUDO": "Ver todos os números",
       "CARREGANDO": "Carregando o desempenho",
       "MIGALHA": {
         "ROTULO": "Onde você está",
@@ -2219,14 +2917,14 @@
         "LENDO": "A IA lê as conversas dos últimos 30 dias na leitura automática, que roda uma vez por dia. Os números aparecem quando ela terminar.",
         "TETO": "A última leitura parou no limite diário de gasto com IA. O resto entra na próxima leitura.",
         "TETO_BOTAO": "Ver o que já temos",
-        "SEM_IA": "A leitura não está funcionando nesta conta: falta conectar a chave de IA.",
-        "SEM_IA_BOTAO": "Conectar a chave",
-        "SEM_IA_SEM_ACESSO": "A leitura não está funcionando nesta conta agora. Peça a quem cuida da conta para conectar a chave de IA.",
+        "SEM_IA": "A leitura está parada: falta conectar a IA da conta.",
+        "SEM_IA_BOTAO": "Conectar a IA da conta",
+        "SEM_IA_SEM_ACESSO": "A leitura não está funcionando nesta conta agora. Peça a quem cuida da conta para conectar a IA da conta.",
         "SEM_IA_SEM_ACESSO_BOTAO": "Ver os números",
         "ERRO": "A leitura automática parou por um erro. O que já foi lido continua guardado. Se continuar, fale com o suporte.",
-        "CHAVE_RECUSADA": "A IA recusou a chave desta conta. Confira a chave de IA. O que já foi lido continua guardado.",
-        "CHAVE_RECUSADA_BOTAO": "Conferir a chave",
-        "CHAVE_RECUSADA_SEM_ACESSO": "A IA recusou a chave desta conta. Peça a quem cuida da conta para conferir a chave. O que já foi lido continua guardado.",
+        "CHAVE_RECUSADA": "A OpenAI desconectou a IA da conta. Conecte de novo. O que já foi lido continua guardado.",
+        "CHAVE_RECUSADA_BOTAO": "Conectar a IA da conta de novo",
+        "CHAVE_RECUSADA_SEM_ACESSO": "A OpenAI desconectou a IA da conta. Peça a quem cuida da conta para conectar de novo. O que já foi lido continua guardado.",
         "CHAVE_RECUSADA_SEM_ACESSO_BOTAO": "Ver os números",
         "SEM_RESULTADO": "Ainda não sabemos o que conta como resultado para {nome}.",
         "CONFERENCIA_BAIXA": "Os assuntos podem estar imprecisos. Estamos revisando."
@@ -2917,8 +3615,8 @@
           "SITUACAO_LENDO": "Lendo pela primeira vez",
           "SITUACAO_TETO": "Leitura parou no limite de gasto",
           "SITUACAO_ERRO": "Leitura parou por erro",
-          "SITUACAO_CHAVE_RECUSADA": "Chave de IA recusada",
-          "SITUACAO_SEM_IA": "Sem chave de IA",
+          "SITUACAO_CHAVE_RECUSADA": "IA da conta desconectada",
+          "SITUACAO_SEM_IA": "IA da conta não conectada",
           "SITUACAO_SEM_RESULTADO": "Sem resultado definido",
           "SITUACAO_CONFERENCIA_BAIXA": "Conferência baixa",
           "SITUACAO_POUCO": "Poucas conversas"
@@ -2945,7 +3643,7 @@
       "MOTIVO_DA_PORTA": {
         "sem_caixa": "No {rede}, este post ou anúncio está sem caixa.",
         "outra_conta": "A caixa {caixa} é de outra conta.",
-        "sem_chave": "A conta ainda não tem a chave de IA.",
+        "sem_chave": "A IA da conta ainda não está conectada.",
         "agentes_desligados": "Os agentes estão desligados nesta conta.",
         "sem_porta": "A caixa {caixa} não tem agente atendendo.",
         "lia": "Quem atende a caixa {caixa} é a Lia, que faz cotação e não responde comentários.",
@@ -2955,8 +3653,8 @@
       },
       "CARTAO": {
         "ESPERANDO": "Nenhum esperando você | 1 esperando você | {n} esperando você",
-        "USA": "Usa o que {nome} sabe.",
-        "USA_DOIS": "Usa o que {um} e {outro} sabem.",
+        "USA": "Quem responde: {nome}.",
+        "USA_DOIS": "Quem responde: {um} e {outro}.",
         "SEM_PORTA": "Sem agente para escrever: uso as frases fixas.",
         "LENDO": "Lendo o post…",
         "SEM_LEGENDA": "Sem legenda",
@@ -2967,17 +3665,7 @@
         "FALTOU_REDE": "Faltaram os comentários do {rede}: não consegui lê-los."
       },
       "CRIAR": {
-        "TITULO": "Criar agente",
         "QUAL_POST": "Qual post?",
-        "VOLTAR": "Voltar",
-        "ATENDER": {
-          "TITULO": "Atender conversas",
-          "TEXTO": "Responde seus clientes no WhatsApp, no Instagram e no site."
-        },
-        "POST": {
-          "TITULO": "Cuidar dos comentários de um post ou anúncio",
-          "TEXTO": "Leio cada comentário e respondo por você."
-        },
         "COMENTARIOS": "Nenhum comentário | 1 comentário | {n} comentários",
         "PERFIL": "De qual perfil?",
         "LENDO": "Lendo seus posts…",
@@ -3000,7 +3688,16 @@
           "CUIDANDO": "A IA já cuida dele",
           "PAUSADO": "Pausado"
         },
-        "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta."
+        "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta.",
+        "SEM_PERMISSAO": "Falta liberar o acesso a este perfil. No menu, abra Crescer, Seus posts, e veja como liberar.",
+        "SEM_REDE": {
+          "TITULO": "Primeiro, conecte onde estão os seus posts",
+          "TEXTO": "Leva poucos minutos. Depois, abra Agentes de novo para escolher o post.",
+          "INSTAGRAM": "Conectar Instagram",
+          "FACEBOOK": "Conectar Facebook",
+          "PECA": "Peça a um administrador para conectar o Instagram ou o Facebook."
+        },
+        "ESCOLHA_UM": "Escolha um para começar. Depois você pode pôr outros."
       },
       "PAGINA": {
         "VER_POST": "Ver o post",
@@ -3041,16 +3738,14 @@
         "MATERIAL": {
           "ANEXAR": "Anexar para eu ler",
           "TEXTO": "Um arquivo com o que só vale para este post ou anúncio (tabela de tamanhos, prazo, regulamento). Eu leio só para responder os comentários dele.",
-          "TIPOS": "PDF, Word, Excel, texto ou JSON.",
+          "TIPOS": "PDF, Word, Excel, CSV, PowerPoint, texto ou JSON.",
           "VAZIO": "Nenhum arquivo só deste post ainda.",
           "ENVIANDO": "Enviando…",
-          "ERRO_ENVIO": "Não consegui receber o arquivo. Tente outro em PDF, Word, Excel ou texto.",
+          "ERRO_ENVIO": "Não consegui receber o arquivo. Tente outro em PDF, Word, Excel, CSV, PowerPoint ou texto.",
           "SEM_AGENTE": "Sem agente na caixa, ninguém lê o arquivo. Crie um agente primeiro.",
           "ERRO_TIRAR": "Não consegui tirar o arquivo. Tente de novo.",
           "ERRO_LISTA": "Não consegui ver os arquivos deste post agora.",
-          "DEPOIS_DE_LIGAR": "Depois de ligar, você anexa aqui ou em Agentes → O que sabe.",
-          "ANEXAR_AGORA": "Anexar agora",
-          "AVISO_AGORA": "Tem um arquivo só deste post ou anúncio (tabela, prazo, regulamento)? Anexe agora. Ele leva alguns minutos para ser lido: os primeiros comentários são respondidos sem ele."
+          "ANEXAR_AGORA": "Arquivo para eu ler"
         }
       },
       "TESTAR": {
@@ -3069,7 +3764,7 @@
         "MOTIVO": {
           "sem_caixa": "Este post ou anúncio está sem caixa.",
           "outra_conta": "A caixa é de outra conta.",
-          "sem_chave": "A conta ainda não tem a chave de IA.",
+          "sem_chave": "A IA da conta ainda não está conectada.",
           "agentes_desligados": "Os agentes estão desligados nesta conta.",
           "sem_porta": "Nenhum agente atende esta caixa.",
           "lia": "A Lia faz cotação e não responde comentários.",
@@ -3089,13 +3784,15 @@
           "sem_certeza": "Fica com você: não tive certeza do que fazer",
           "no_private": "Fica com você: nesta Página o privado ainda não está liberado",
           "kept_for_owner": "Fica com você: falta dizer para quem vai o privado",
-          "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso"
+          "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso",
+          "public": "Respondo no próprio comentário",
+          "nao_sei_no_comentario": "Fica com você: eu não sei responder isso"
         }
       },
       "COMENTARIOS": {
         "TITULO": "Comentários",
         "TEXTO": "Os que eu respondi e os que esperam você.",
-        "RESPONDIDOS": "no privado",
+        "RESPONDIDOS": "respondi",
         "ESPERANDO": "esperando você",
         "NAO_RESPONDO": "não respondo",
         "RESPONDIDOS_TEXTO": "Quem recebeu de mim no privado, da mais nova para a mais velha.",
@@ -3104,7 +3801,96 @@
         "NENHUM": "Por enquanto, nada aqui.",
         "SEM_LEITURA": "Não consegui ler os comentários agora. Tente de novo daqui a pouco.",
         "RESPONDEU": "Respondeu a mensagem",
-        "VER_CONVERSA_DE": "Ver a conversa com {contato}"
+        "VER_CONVERSA_DE": "Ver a conversa com {contato}",
+        "NO_COMENTARIO": "Nenhuma pergunta respondida no comentário. | 1 pergunta respondida no próprio comentário. | {n} perguntas respondidas no próprio comentário."
+      },
+      "SO_COMENTARIOS": {
+        "VOLTAR": "Voltar",
+        "PASSO": "Criar o agente · {n} de 2",
+        "PASSO_ANTERIOR": "Passo anterior",
+        "SABER": {
+          "TITULO": "O que mais eu preciso saber?",
+          "TEXTO": "O post eu já leio sozinho. Se não tiver mais nada, deixe em branco.",
+          "TEXTO_ANUNCIO": "O anúncio eu já leio sozinho. Se não tiver mais nada, deixe em branco.",
+          "EXEMPLO": "Ex.: Atendemos Campinas e região. A visita é com hora marcada. O projeto fica pronto em 30 dias.",
+          "ARQUIVO": "Anexar um arquivo",
+          "ARQUIVO_DICA": "Perguntas comuns, medidas, prazos.",
+          "TIRAR": "Tirar {nome}",
+          "NAO_SABE": "O que eu não souber, não invento: fica com você.",
+          "SEGUIR": "Ver como eu respondo",
+          "LENDO": "Escrevendo as respostas…",
+          "LENDO_ARQUIVO": "Lendo o arquivo…",
+          "FALTA": "Falta me contar: {pergunta}",
+          "ERRO": "Não consegui escrever as respostas agora.",
+          "ERRO_GARANTIA": "O que você escreveu continua aqui."
+        },
+        "VER": {
+          "TITULO": "Eu responderia assim",
+          "TEXTO": "São comentários do seu post. Nada foi publicado.",
+          "TEXTO_ANUNCIO": "São comentários do seu anúncio. Nada foi publicado.",
+          "TEXTO_INVENTADO": "Estas duas perguntas são só um exemplo. Nada foi publicado.",
+          "SELO": "Respondo aqui",
+          "SELO_FICA": "Fica com você",
+          "FICA": "Ainda não sei a resposta.",
+          "CONTAR": "Me contar a resposta",
+          "NOME": "Que nome você quer me dar?",
+          "NOME_DICA": "Só a sua equipe vê este nome.",
+          "NOME_PADRAO": "Agente de comentários",
+          "CRIAR": "Criar e continuar",
+          "CRIANDO": "Criando…",
+          "CRIAR_E_LIGAR": "Criar e ligar",
+          "AO_LIGAR": "Depois de ligar, respondo os comentários novos. Você pode pausar quando quiser.",
+          "AINDA_NAO": "Ainda não respondo ninguém. Você me liga no fim.",
+          "ERRO": "Não consegui criar o agente agora.",
+          "ERRO_GARANTIA": "O que você escreveu continua aqui.",
+          "ALGUEM": "Alguém pergunta",
+          "PERGUNTAS": {
+            "ONDE": "Vocês atendem a minha cidade?",
+            "PRAZO": "Quanto tempo demora?"
+          },
+          "ARQUIVO_DEPOIS": "Não consegui ler o seu arquivo agora. Estas respostas são sem ele. Depois de criar, eu tento de novo."
+        },
+        "PAGINA": {
+          "ONDE": "Só cuida de comentários.",
+          "ONDE_TITULO": "Onde responde",
+          "ESCOLHER": "Escolher um post",
+          "OUTRO": "Cuidar de outro post",
+          "SEM_POST": "{nome} não cuida de nenhum post agora. Escolha um post para começar.",
+          "PARADO": "{nome} não está respondendo agora. Os comentários ficam com você até ligar de novo.",
+          "SABE_TITULO": "O que sabe",
+          "SABE_VAZIO": "Só o que está em cada post.",
+          "SABE_MUDAR": "Mudar",
+          "PRIVADO_TITULO": "Conversas no privado",
+          "PRIVADO": "{nome} não conversa no privado. Nos posts em que você marcar “Chamo no privado”, só manda a mensagem que você montou.",
+          "POSTS_PAUSADOS": "Os posts de {nome} estão pausados. Abra um deles para voltar a cuidar.",
+          "INTERRUPTOR": "{nome} respondendo os comentários",
+          "EXCLUIR": "{nome} para de responder agora e some da lista. Os comentários dos posts ficam com você. Não dá para desfazer."
+        },
+        "MUDAR": {
+          "TITULO": "O que {nome} sabe",
+          "TEXTO": "Escreva como se explicasse para alguém novo na sua equipe.",
+          "SALVAR": "Salvar",
+          "SALVO": "Pronto, guardei.",
+          "ARQUIVO_RUIM": "Não consegui usar este arquivo. Mande outro.",
+          "ONDE_VALE_POST": "O que você escrever aqui vale para os {n} posts e anúncios em que {nome} responde, não só para este post.",
+          "ONDE_VALE_ANUNCIO": "O que você escrever aqui vale para os {n} posts e anúncios em que {nome} responde, não só para este anúncio.",
+          "SO_DESTE_POST": "É só para este post? Usar “Arquivo para eu ler”",
+          "SO_DESTE_ANUNCIO": "É só para este anúncio? Usar “Arquivo para eu ler”",
+          "SALVO_TODOS": "Pronto. {nome} já responde assim nos {n} posts e anúncios.",
+          "SAIR_TITULO": "Sair sem salvar? O que você escreveu some.",
+          "SAIR_SIM": "Sair sem salvar",
+          "SAIR_NAO": "Continuar aqui"
+        },
+        "INTERRUPTOR": {
+          "VOLTOU": "{nome} voltou a responder os comentários.",
+          "VOLTAR_ERRO": "Não deu para voltar a responder.",
+          "PARAR_TITULO": "Parar {nome}?",
+          "PARAR_TEXTO": "Os comentários novos ficam com você. Dá para voltar quando quiser.",
+          "PARAR_CONFIRMAR": "Parar de responder",
+          "PARAR_ERRO": "Não deu para parar agora.",
+          "PARAR_ERRO_GARANTIA": "{nome} continua respondendo.",
+          "PARAR_FEITO": "{nome} parou de responder. Dá para voltar quando quiser."
+        }
       }
     },
     "VITRINE": {
@@ -3226,6 +4012,7 @@
         "DESLIGADA": "As ferramentas prontas não estão liberadas para esta conta agora.",
         "NAO_ENCONTRADO": "Não achei este agente ou esta ferramenta. Recarregue a página e tente de novo.",
         "COTACAO": "O agente de cotação já vem com as ferramentas dele e não recebe ferramentas prontas.",
+        "CONTRATADO": "Este agente já vem pronto, com as ferramentas dele, e não recebe ferramentas prontas.",
         "NOME_EM_USO": "Este agente já tem outra ferramenta com o mesmo nome. Fale com quem cuida das ferramentas da conta.",
         "REDE": "Sem conexão agora. Confira a internet e tente de novo.",
         "GERAL": "Não deu certo agora. Tente de novo daqui a pouco."
@@ -3237,6 +4024,7 @@
         "ZERO_KM": "Zero quilômetro",
         "NENHUM_VALOR": "—",
         "NAO_ENCONTRADO": "A consulta não achou nada para esse valor. Confira e tente de novo.",
+        "SEM_REGISTRO_PAGA": "A consulta foi feita e não havia registro para esse valor. Se ele foi digitado à mão, confira.",
         "NAO_CONSEGUI": "Não deu para consultar agora. Tente de novo daqui a pouco.",
         "PEDIDO_INVALIDO": "Esse valor não está no formato certo. Veja o exemplo e tente de novo.",
         "DESLIGADA": "Esta ferramenta não está liberada para a sua conta agora.",
@@ -3322,6 +4110,10 @@
         "ANO_MODELO": "Ano",
         "COMBUSTIVEL": "Combustível",
         "CODIGO_FIPE": "Código na tabela",
+        "PLACA": "Placa",
+        "CHASSI": "Chassi",
+        "ANO_FABRICACAO": "Ano de fabricação",
+        "VERSOES": "Versões",
         "MES_DE_REFERENCIA": "Mês de referência",
         "PRECOS": "Preços na tabela",
         "ANOS_DISPONIVEIS": "Anos na tabela",
@@ -3345,6 +4137,7 @@
         "REGISTRO": "Número do registro",
         "TELEFONES": "Telefones",
         "PRINCIPAL": "Principal?",
+        "PODE_ESTAR_DESATUALIZADO": "Pode estar desatualizado?",
         "EMAILS": "E-mails",
         "EMAIL": "E-mail",
         "EMPRESAS": "Empresas",
@@ -3561,14 +4354,14 @@
         "FIPE": {
           "NOME": "Valor do carro",
           "APOIO": "tabela FIPE",
-          "FAZ": "Diz quanto vale um carro, uma moto ou um caminhão na tabela FIPE do mês.",
+          "FAZ": "Diz quanto vale um carro, uma moto ou um caminhão na tabela FIPE do mês. Se a consulta pela placa estiver disponível, também acha o veículo pela placa.",
           "CONSEGUE": "dizer quanto vale um carro",
           "CLIENTE": "Quanto vale meu Onix 2020?",
           "AGENTE": "O Onix LT 1.0 2020 vale R$ 60.822 na tabela deste mês.",
-          "USE_QUANDO": "Use quando o cliente quiser saber quanto vale um carro, moto ou caminhão.",
+          "USE_QUANDO": "Use quando o cliente quiser saber quanto vale um carro, moto ou caminhão. Se a consulta pela placa estiver disponível, use também quando ele informar a placa.",
           "ROTULO": "Carro e ano",
           "EXEMPLO": "Onix 2020",
-          "CONSULTAS": "marcas, modelos de uma marca, preço do mês"
+          "CONSULTAS": "marcas, modelos de uma marca e preço do mês. Veículo pela placa ou chassi, quando essa consulta está disponível"
         },
         "BANCO_CENTRAL": {
           "NOME": "Juros, inflação e dólar",
@@ -3893,6 +4686,522 @@
           "FAIXA": "O preço muda conforme o que o agente consulta.",
           "FATURA": "O valor entra na sua fatura do mês."
         }
+      }
+    },
+    "CONTRATADOS": {
+      "AREA": {
+        "TITULO": "Vendem sozinhos",
+        "TEXTO": "Cotam, fazem a proposta e mandam o link para o cliente fechar. Você só informa os dados da sua corretora."
+      },
+      "PLANO": {
+        "PRECO_COM_GRATIS": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
+        "PRECO_SEM_GRATIS": "{preco} por mês. Os dias grátis já foram usados.",
+        "PRECO_LIBERADO": "Sem cobrança para você",
+        "PRECO_POR_ENQUANTO": "Sem cobrança por enquanto. Só cobra com o seu OK.",
+        "PRECO_FALHOU": "Não consegui mostrar o preço agora. Tente de novo em instantes.",
+        "PRECO_CARREGANDO": "Carregando o preço",
+        "FAIXA_GRATIS": "Falta 1 dia grátis. Depois, {preco} por mês na fatura da Hub2You. | Faltam {dias} dias grátis. Depois, {preco} por mês na fatura da Hub2You.",
+        "FAIXA_ULTIMO_DIA": "Hoje é o último dia grátis. Depois, {preco} por mês na fatura da Hub2You.",
+        "FAIXA": {
+          "GRATIS_TITULO": "Falta 1 dia grátis | Faltam {dias} dias grátis",
+          "GRATIS_TEXTO": "Para {nome} continuar depois, toque em OK: {preco} por mês na fatura da Hub2You.",
+          "GRATIS_TEXTO_ESPERA": "Para {nome} continuar depois, toque em OK: {preco} por mês, só quando {nome} voltar a cotar.",
+          "ULTIMO_TITULO": "Hoje é o último dia grátis",
+          "ULTIMO_DIA_TEXTO": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Para continuar: {preco} por mês na fatura da Hub2You.",
+          "ULTIMO_DIA_TEXTO_ESPERA": "À meia-noite {nome} pausa, mesmo com a senha nova. Para continuar, toque em OK: {preco} por mês, só quando {nome} voltar a cotar.",
+          "ACEITO_TITULO": "Tudo certo: {nome} continua depois dos dias grátis",
+          "ACEITO_TEXTO": "Grátis até {fim}. A partir de {cobra}, {preco} por mês na fatura da Hub2You.",
+          "ACEITO_TEXTO_ESPERA": "Grátis até {fim}. Depois, você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You.",
+          "ACEITO_TEXTO_SO_VE": "Grátis até {fim}. Quem cuida da cobrança é {quem}.",
+          "ACEITO_TEXTO_SO_VE_SEM_NOME": "Grátis até {fim}. Quem cuida da cobrança é quem administra a conta.",
+          "ESPERA_TEXTO": "Nada é cobrado até {nome} voltar a cotar. Depois, {preco} por mês na fatura da Hub2You.",
+          "PAROU_TITULO": "{nome} atende até {ate} e depois pausa",
+          "PAROU_TEXTO_GRATIS": "{por} parou a cobrança em {em}, e nada é cobrado. Mudou de ideia? Toque em \"Continuar com {nome}\": a cobrança só começa em {cobra}.",
+          "PAROU_TEXTO_PAGO": "{por} parou a cobrança em {em}: depois de {ate}, nada mais é cobrado. Mudou de ideia? Toque em \"Continuar com {nome}\": segue sem pausa, com a cobrança a partir de {cobra}.",
+          "PAUSADO_TITULO_GRATIS": "{nome} está em pausa: os dias grátis acabaram",
+          "PAUSADO_TITULO_PAROU": "{nome} está em pausa: a cobrança foi parada",
+          "PAUSADO_TEXTO": "Agora quem chama no WhatsApp é atendido pela sua equipe. Toque em OK e {nome} volta na hora para as próximas conversas: {preco} por mês.",
+          "PAGANDO_TEXTO": "{nome}: {preco} por mês na fatura da Hub2You.",
+          "OK": "OK, quero continuar",
+          "CONTINUAR": "Continuar com {nome}",
+          "PARAR": "Parar a cobrança",
+          "SO_VE": "Quem administra a conta é {quem}. Mande este recado: | Quem administra a conta é {quem}. Mande este recado:",
+          "SO_VE_SEM_NOME": "Mande este recado para quem administra a conta:",
+          "ONDE_AGENTE": "na página de {nome}, em Agentes",
+          "ONDE_COTACAO": "na página Cotação",
+          "RECADO_GRATIS": "Oi! Hoje é o último dia grátis de {nome}. Para {nome} continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! Falta 1 dia grátis de {nome}. Para {nome} continuar depois, é só tocar em \"OK, quero continuar\" {onde}. | Oi! Faltam {dias} dias grátis de {nome}. Para {nome} continuar depois, é só tocar em \"OK, quero continuar\" {onde}.",
+          "SAIU_TITULO": "{nome} agora tem preço: falta 1 dia grátis | {nome} agora tem preço: faltam {dias} dias grátis",
+          "SAIU_ULTIMO_TITULO": "{nome} agora tem preço: hoje é o último dia grátis",
+          "RECADO_SAIU": "Oi! {nome} agora tem preço e hoje é o último dia grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! {nome} agora tem preço e falta 1 dia grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! {nome} agora tem preço e faltam {dias} dias grátis. Para {nome} continuar, é só tocar em \"OK, quero continuar\" {onde}.",
+          "RECADO_ULTIMO": "Oi! Hoje é o último dia grátis de {nome}. Para {nome} continuar, é só tocar em \"OK, quero continuar\" {onde}.",
+          "RECADO_PAUSADO": "Oi! {nome} está em pausa. Para {nome} voltar a atender, é só tocar em \"OK, quero continuar\" {onde}.",
+          "RECADO_PAUSADO_ESPERA": "Oi! {nome} está em pausa: o Aggilizador não aceita mais a senha da corretora. Toque em \"OK, quero continuar\" {onde} e depois em \"Digitar a senha nova\". Só cobra quando {nome} voltar a cotar.",
+          "RECADO_PAROU": "Oi! A cobrança de {nome} foi parada, e {nome} pausa depois de {ate}. Para {nome} continuar, é só tocar em \"Continuar com {nome}\" {onde}.",
+          "COPIAR": "Copiar o recado",
+          "COPIADO": "Recado copiado. Cole no WhatsApp de quem administra a conta.",
+          "NAO_COPIOU": "Não consegui copiar. Selecione o recado acima e copie à mão.",
+          "GRATIS_TEXTO_SO_VE": "Para {nome} continuar depois, quem administra a conta precisa tocar em OK: {preco} por mês na fatura da Hub2You.",
+          "GRATIS_TEXTO_SO_VE_ESPERA": "Para {nome} continuar depois, quem administra a conta precisa tocar em OK: {preco} por mês, só quando {nome} voltar a cotar.",
+          "ULTIMO_DIA_TEXTO_SO_VE": "À meia-noite {nome} pausa, e quem chamar fica com a sua equipe. Para {nome} continuar, quem administra a conta precisa tocar em OK: {preco} por mês.",
+          "ULTIMO_DIA_TEXTO_SO_VE_ESPERA": "À meia-noite {nome} pausa, mesmo com a senha nova, e quem chamar fica com a sua equipe. Para {nome} continuar, quem administra a conta precisa tocar em OK: {preco} por mês, só quando {nome} voltar a cotar.",
+          "PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. {nome} volta na hora quando quem administra a conta tocar em OK.",
+          "PAROU_TEXTO_SO_VE": "{por} parou a cobrança em {em}. Para {nome} continuar depois de {ate}, é preciso confirmar a cobrança de novo.",
+          "VOLTOU_TITULO": "Pronto: {nome} voltou a atender",
+          "VOLTOU_TEXTO": "Atende as próximas conversas. As que a equipe pegou durante a pausa continuam com a equipe. {preco} por mês a partir de {cobra}.",
+          "VOLTOU_TEXTO_ESPERA": "Falta só a senha nova do Aggilizador para {nome} voltar a cotar. Até lá, nada é cobrado.",
+          "POR_SEM_NOME": "Quem administra a conta",
+          "COTACAO_PAUSADO_GRATIS": "Os dias grátis acabaram",
+          "COTACAO_PAUSADO_PAROU": "A cobrança foi parada",
+          "COTACAO_PAUSADO_TEXTO": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. Toque em OK e {nome} volta na hora para as próximas conversas.",
+          "COTACAO_PAUSADO_TEXTO_SO_VE": "Agora quem chama no WhatsApp é atendido pela sua equipe. Nada foi apagado. {nome} volta na hora quando quem administra a conta tocar em OK.",
+          "COTACAO_PAUSADO_PRECO": "{preco} por mês na fatura da Hub2You.",
+          "COTACAO_PAUSADO_TEXTO_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Toque em OK e {nome} volta a atender na hora. Para cotar, falta a senha nova do Aggilizador.",
+          "COTACAO_PAUSADO_TEXTO_PASSOS": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Para {nome} voltar, são dois passos:",
+          "COTACAO_PASSO_OK": "Toque em OK, e {nome} volta a atender na hora.",
+          "COTACAO_PASSO_SENHA": "O Aggilizador não aceita mais a senha da corretora. Digite a nova, e {nome} volta a cotar.",
+          "COTACAO_PASSO_SENHA_ABAIXO": "Digite a senha nova do Aggilizador logo abaixo, e {nome} volta a cotar.",
+          "COTACAO_BOTAO_SENHA": "Digitar a senha nova",
+          "COTACAO_NOTA_SENHA": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.",
+          "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Para {nome} voltar, quem administra a conta toca em OK e digita a senha nova do Aggilizador.",
+          "COTACAO_PAUSADO_PRECO_ESPERA": "Você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You."
+        },
+        "JANELA": {
+          "CARREGANDO": "Abrindo a confirmação",
+          "GUARDANDO": "Guardando…",
+          "PARANDO": "Parando…",
+          "SEM_PAPEL_TITULO": "Você não pode mais mudar a cobrança",
+          "AGORA_NAO": "Agora não",
+          "NAO_PARAR": "Não parar",
+          "FECHAR": "Fechar",
+          "TENTAR_DE_NOVO": "Tentar de novo",
+          "NAO_ABRIU_TITULO": "Não consegui abrir a confirmação agora",
+          "NAO_ABRIU": "Nada mudou. Toque em tentar de novo.",
+          "ERRO_ACEITAR_TITULO": "Ainda não consegui guardar o seu OK",
+          "ERRO_ACEITAR": "Nada foi cobrado e {nome} continua atendendo.",
+          "ERRO_ACEITAR_PAUSADO": "Nada foi cobrado. {nome} continua em pausa até o seu OK ficar guardado.",
+          "ERRO_PARAR_TITULO": "Ainda não consegui guardar a parada",
+          "ERRO_PARAR": "Nada mudou: {nome} continua atendendo, e a cobrança segue confirmada.",
+          "TENTANDO": "Deixe esta janela aberta: vou tentar de novo em instantes. Se quiser, toque outra vez.",
+          "ESGOTOU": "Toque outra vez para tentar de novo. Se não der, feche e abra esta página daqui a alguns minutos: ela mostra se ficou guardado.",
+          "MUDOU_TITULO": "A confirmação mudou",
+          "SEM_RESPOSTA_TITULO": "Ainda não recebi a confirmação",
+          "SEM_RESPOSTA": "A conexão caiu antes da resposta, e ainda não sei se ficou guardado. Tocar de novo é seguro: nada é gravado nem cobrado duas vezes.",
+          "MUDOU": "O preço, as datas ou a situação mudaram. Confira de novo antes de confirmar.",
+          "TITULO_ACEITAR": "Continuar com {nome}?",
+          "TITULO_PARAR": "Parar a cobrança de {nome}?"
+        }
+      },
+      "CARTAO": {
+        "TITULO": "Seguro Viagem Universal",
+        "TEXTO": "Vende o seguro viagem da Universal do começo ao fim: cota, faz a proposta e manda o link de pagamento.",
+        "PRECISA": "Precisa do login do portal da Universal.",
+        "VER": "Ver como funciona",
+        "VER_ARIA": "Ver como funciona: {nome}"
+      },
+      "MODELO": {
+        "TITULO": "Seguro Viagem Universal",
+        "TEXTO": "Um agente que vende seguro viagem da Universal para quem vai viajar, do primeiro oi ao link de pagamento.",
+        "VOLTAR": "Voltar para Criar agente",
+        "CONTRATAR": "Contratar",
+        "SEM_CHAVE_DE_IA": {
+          "TITULO": "Falta conectar a IA da conta.",
+          "TEXTO": "É ela que faz o agente conversar com os clientes. Conecte em Configurações › Integrações › IA da conta. Se precisar, o suporte da Autonom.ia ajuda.",
+          "TEXTO_SEM_ADMIN": "É ela que faz o agente conversar com os clientes. Quem administra a conta conecta em Configurações › Integrações › IA da conta. Avise essa pessoa.",
+          "ACAO": "Abrir Integrações"
+        },
+        "FAZ_TITULO": "O que ele faz",
+        "FAZ": {
+          "DUVIDAS": "Tira as dúvidas do viajante com as regras oficiais da Universal",
+          "COTA": "Cota na hora, com o destino, as datas e a idade de cada um",
+          "ESCOLHE": "Ajuda a escolher o plano e explica o que cada um cobre",
+          "PROPOSTA": "Monta a proposta e manda o link de pagamento"
+        },
+        "PRECISA_TITULO": "O que você vai precisar",
+        "PRECISA": {
+          "DADOS": "Um nome para o agente e uma frase sobre a sua corretora",
+          "LOGIN": "O login e a senha do portal da Universal",
+          "LOGIN_DETALHE": "É o mesmo que você usa no site da Universal.",
+          "CANAL": "Um canal para atender, como o WhatsApp"
+        },
+        "PRONTO": "Você não escreve nada: o jeito de atender já vem pronto e melhora sozinho.",
+        "EXEMPLO_TITULO": "Exemplo de conversa",
+        "EXEMPLO_SR": "Exemplo de conversa, não é um agente de verdade",
+        "EXEMPLO_NOME": "Bia",
+        "EXEMPLO_CORRETORA": "Corretora Exemplo",
+        "CONVERSA": {
+          "CLIENTE_1": "Oi! Quero seguro para Portugal, de 10 a 24 de janeiro. Somos 2.",
+          "AGENTE_1": "Oi! Aqui é {nome}, da {corretora}. Quantos anos cada um tem?",
+          "CLIENTE_2": "45 e 43",
+          "AGENTE_2": "Para vocês dois, o plano mais escolhido para a Europa sai R$ 189,90 por pessoa. Quer esse?",
+          "CLIENTE_3": "Quero",
+          "AGENTE_3": "Para a proposta, me manda o nome completo, CPF e data de nascimento de cada um.",
+          "CLIENTE_4": "Ana Lima, 000.000.000-00, 02/03/1980\nJoão Lima, 000.000.000-00, 15/07/1982",
+          "AGENTE_4": "Pronto! Este é o link para pagar: pagamento.exemplo.com.br/a1b2"
+        }
+      },
+      "CONTRATAR": {
+        "TITULO": "Contratar o agente",
+        "PASSO": "Passo 1 de 3: a sua corretora e o jeito de atender.",
+        "ENVIAR": "Contratar",
+        "ENVIANDO": "Contratando…",
+        "NOME": {
+          "ROTULO": "Nome do agente",
+          "AJUDA": "É o nome que o cliente vê na conversa.",
+          "ERRO": "Escreva o nome do agente."
+        },
+        "CORRETORA": {
+          "ROTULO": "Nome da corretora",
+          "AJUDA": "Do jeito que você fala ao telefone, sem Ltda. Ex.: Corretora Silva.",
+          "ERRO": "Escreva o nome da corretora."
+        },
+        "SOBRE": {
+          "ROTULO": "Sobre a corretora, promoções e avisos (pode deixar para depois)",
+          "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas. Até o fim de dezembro, temos condição especial para famílias.",
+          "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
+          "CONTADOR": "{atual} de {maximo}"
+        }
+      },
+      "ERRO": {
+        "MARCADOR": "Este texto tem um código reservado (um trecho com $). Tire esse trecho e tente de novo.",
+        "INDISPONIVEL": "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia.",
+        "SEM_CHAVE_DE_IA": "Falta conectar a IA da conta. Nada foi criado. Quem administra a conta conecta em Configurações › Integrações › IA da conta.",
+        "NOME_AGENTE": "Escreva o nome do agente, com até {maximo} caracteres.",
+        "NOME_CORRETORA": "Escreva o nome da corretora, com até {maximo} caracteres.",
+        "SOBRE_CORRETORA": "A apresentação da corretora pode ter até {maximo} caracteres.",
+        "ACESSO_INCOMPLETO": "Preencha o login e a senha da seguradora.",
+        "COMISSAO_FORA_DA_FAIXA": "Escolha uma das comissões da lista.",
+        "ACESSO_PENDENTE": "Cadastre e confira o acesso primeiro. Depois dá para trocar a comissão.",
+        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Aperte o botão de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "PERGUNTAS": "A lista de perguntas mudou. A lista nova já está na tela: toque na pergunta de novo."
+      },
+      "ACESSO": {
+        "TITULO": "Acesso ao portal da Universal",
+        "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Universal e o canal.",
+        "PASSO": "Passo 2 de 3: acesso à Universal.",
+        "EXPLICA": "{nome} entra no portal da Universal com o login da sua corretora para cotar e fazer a proposta.",
+        "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Universal. Avise essa pessoa.",
+        "CONFERIDO": {
+          "TITULO": "Acesso conferido",
+          "TEXTO": "{nome} já pode cotar e mandar o link de pagamento."
+        },
+        "LOGIN": {
+          "ROTULO": "Login do portal",
+          "AJUDA": "É o mesmo login do site da Universal. Não tem? Peça ao seu contato comercial na Universal.",
+          "ERRO": "Escreva o login do portal."
+        },
+        "SENHA": {
+          "ROTULO": "Senha do portal",
+          "AJUDA": "Depois de conferida, a senha fica guardada e não aparece mais.",
+          "ESQUECEU": "Esqueceu a senha? Troque no site da Universal.",
+          "ERRO": "Escreva a senha do portal.",
+          "GUARDADA": "Senha guardada com segurança",
+          "MOSTRAR": "Mostrar senha",
+          "ESCONDER": "Esconder senha"
+        },
+        "RECUSADO": {
+          "TITULO": "A Universal não aceitou esse login e senha.",
+          "GARANTIA": "Confira os dois e digite de novo. Nada foi guardado."
+        },
+        "INDISPONIVEL": {
+          "TITULO": "A Universal não respondeu agora.",
+          "GARANTIA": "Nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso."
+        },
+        "PEDIDO_INVALIDO": {
+          "TITULO": "A Universal não aceitou a conferência agora.",
+          "GARANTIA": "Nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso. Se continuar, fale com o suporte da Autonom.ia."
+        },
+        "CONFERIR": "Conferir acesso",
+        "CONFERINDO": "Conferindo com a Universal…",
+        "ESCOLHER_CANAL": "Escolher o canal",
+        "ULTIMO_PASSO": "Último passo: onde {nome} atende os viajantes.",
+        "ALTERAR": "Alterar",
+        "ALTERAR_ARIA": "Alterar o login e a senha"
+      },
+      "PAGINA": {
+        "ATENDENDO": "{nome} está atendendo no {canal}.",
+        "FAZ_TITULO": "O que {nome} faz",
+        "RECUSADO": "Recusado",
+        "CONFERIDO": "Conferido",
+        "NAO_CONFERIDO": "Falta cadastrar",
+        "ALTERAR": "Alterar",
+        "CADASTRAR": "Cadastrar",
+        "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso ao portal da Universal",
+        "CONTINUAR": "Continuar: passo {passo} de 3",
+        "ALTERAR_ACESSO_ARIA": "Alterar o acesso ao portal da Universal",
+        "AVISO_RECUSADO": {
+          "TITULO": "A Universal recusou o acesso de {nome}.",
+          "GARANTIA": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+          "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a senha nova.",
+          "ACAO": "Cadastrar a senha nova"
+        },
+        "HORARIO": "Horário da equipe",
+        "HORARIO_NAO_INFORMADO": "Não informado",
+        "HORARIO_SEM": "Informe para {nome} poder dizer ao cliente quando a equipe volta.",
+        "INFORMAR": "Informar",
+        "ALTERAR_HORARIO_ARIA": "Alterar o horário da equipe",
+        "INFORMAR_HORARIO_ARIA": "Informar o horário da equipe",
+        "ACESSO_TITULO": "Acesso à Universal",
+        "FALAR_NOME": "Chama-se {nome}. Corretora: {corretora}.",
+        "FALAR_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "FALAR_SOBRE": "Sobre a corretora: {sobre}",
+        "FALAR_SEM_SOBRE": "Ainda sem texto sobre a corretora. Se quiser, escreva uma apresentação, uma promoção ou um aviso para {nome} contar ao cliente.",
+        "FALAR_FEITO": "Pronto. {nome} já atende com o nome, a corretora e o jeito novos.",
+        "BASE_TITULO": "Base de seguros",
+        "SABE_TEXTO": "{nome} sabe as regras oficiais do seguro e o que você escreveu sobre a corretora.",
+        "BASE_OFICIAL": "Oficial da Universal, mantida por nós. Não precisa atualizar.",
+        "SABE_OFICIAL": "Este material é oficial da Universal e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}."
+      },
+      "ONDE": {
+        "PASSO": "Passo 3 de 3: onde {nome} atende."
+      },
+      "CORRETORA": {
+        "TITULO": "A corretora",
+        "NOME": "Nome da corretora",
+        "SOBRE": "Sobre a corretora, promoções e avisos",
+        "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
+        "CANCELAR": "Cancelar",
+        "SALVAR": "Salvar",
+        "FEITO": "Pronto. {nome} já apresenta a corretora do jeito novo."
+      },
+      "JUSTOS": {
+        "CARTAO": {
+          "TITULO": "Seguro Auto Justos",
+          "TEXTO": "Vende o seguro auto anual da Justos do começo ao fim: cota, faz a proposta e manda o link para contratar no app.",
+          "PRECISA": "Precisa do ID da corretora na Justos e do CNPJ."
+        },
+        "MODELO": {
+          "TITULO": "Seguro Auto Justos",
+          "TEXTO": "Um agente que vende o seguro auto anual da Justos para quem tem carro, do primeiro oi ao link para contratar.",
+          "CONTRATAR": "Contratar",
+          "SEM_CHAVE_DE_IA": {
+            "TITULO": "Falta conectar a IA da conta.",
+            "TEXTO": "É ela que faz o agente conversar com os clientes. Conecte em Configurações › Integrações › IA da conta. Se precisar, o suporte da Autonom.ia ajuda.",
+            "TEXTO_SEM_ADMIN": "É ela que faz o agente conversar com os clientes. Quem administra a conta conecta em Configurações › Integrações › IA da conta. Avise essa pessoa.",
+            "ACAO": "Abrir Integrações"
+          },
+          "FAZ_TITULO": "O que ele faz",
+          "FAZ": {
+            "DUVIDAS": "Tira as dúvidas do cliente com as regras oficiais da Justos",
+            "COTA": "Cota na hora, com a placa do carro, o CPF e o CEP",
+            "ESCOLHE": "Mostra as opções com o preço à vista e parcelado e ajuda a escolher",
+            "PROPOSTA": "Faz a proposta e manda o link para contratar no app da Justos"
+          },
+          "PRECISA_TITULO": "O que você vai precisar",
+          "PRECISA": {
+            "DADOS": "Um nome para o agente e uma frase sobre a sua corretora",
+            "LOGIN": "O ID da sua corretora na Justos e o CNPJ dela",
+            "LOGIN_DETALHE": "Você também escolhe a sua comissão, de 10% a 25%.",
+            "CANAL": "Um canal para atender, como o WhatsApp"
+          },
+          "PRONTO": "Você não escreve nada: o jeito de atender já vem pronto e melhora sozinho.",
+          "EXEMPLO_TITULO": "Exemplo de conversa",
+          "EXEMPLO_SR": "Exemplo de conversa, não é um agente de verdade",
+          "EXEMPLO_NOME": "Duda",
+          "EXEMPLO_CORRETORA": "Corretora Exemplo",
+          "CONVERSA": {
+            "CLIENTE_1": "Oi, quero cotar seguro pro meu carro. Placa ABC1D23, CPF 000.000.000-00, CEP 30110-000.",
+            "AGENTE_1": "Oi! Sou a {nome}, da {corretora}. Só uma coisa antes de cotar: o carro já tem seguro hoje?",
+            "CLIENTE_2": "Não tem",
+            "AGENTE_2": "Cotei seu Onix 2019 no seguro anual da Justos. O Completo (batida, roubo, terceiros, vidros e carro reserva) sai R$ 3.454,08 em até 10x, ou R$ 3.118,92 à vista. Mandei o PDF dele. Tem também 2 opções mais em conta, se quiser ver.",
+            "CLIENTE_3": "Quero o Completo, em 10x. Pode começar assim que eu pagar.",
+            "AGENTE_3": "Combinado. Posso gerar a proposta?",
+            "CLIENTE_4": "Pode",
+            "AGENTE_4": "Pronto! Mandei o link. Ele abre o app da Justos: é só baixar e pagar por lá."
+          }
+        },
+        "ACESSO": {
+          "TITULO": "Acesso à Justos",
+          "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Justos e o canal.",
+          "PASSO": "Passo 2 de 3: acesso à Justos.",
+          "EXPLICA": "{nome} entra na Justos com o ID e o CNPJ da sua corretora para cotar e fazer a proposta.",
+          "SO_ADMIN": "Só quem administra a conta cadastra o ID e o CNPJ da corretora na Justos. Avise essa pessoa.",
+          "CONFERIDO": {
+            "TITULO": "Acesso conferido",
+            "TEXTO": "{nome} já pode cotar e mandar o link para contratar."
+          },
+          "BROKER": {
+            "ROTULO": "ID da corretora na Justos",
+            "AJUDA": "É o número que a Justos deu para a sua corretora. Não tem? Peça ao seu contato comercial na Justos.",
+            "ERRO": "Escreva o ID da corretora."
+          },
+          "CNPJ": {
+            "ROTULO": "CNPJ da corretora",
+            "AJUDA": "Pode escrever só os números ou com pontos, barra e traço.",
+            "ERRO": "Escreva o CNPJ da corretora.",
+            "INCOMPLETO": "Falta ou sobra algum número no CNPJ. Confira e escreva de novo.",
+            "GUARDADO": "CNPJ guardado com segurança"
+          },
+          "COMISSAO": {
+            "ROTULO": "Sua comissão",
+            "AJUDA": "É a parte da corretora em cada seguro vendido. Quanto maior, mais caro o seguro fica para o cliente. Ele vê só o preço final. Dá para trocar depois.",
+            "AJUDA_DEPOIS": "Quanto maior, mais caro o seguro para o cliente. A troca vale para as próximas cotações.",
+            "OPCAO": "{percentual}%",
+            "SALVANDO": "Salvando a comissão…",
+            "SALVA": "Comissão salva: {percentual}%.",
+            "MENOR": "Preço mais baixo para o cliente",
+            "MAIOR": "Preço mais alto para o cliente",
+            "NAO_CONFIRMOU": "Não deu para confirmar a troca agora. A comissão mostrada é a que está guardada.",
+            "CONFIRA": "Não deu para confirmar a troca agora. Feche e abra de novo para conferir a comissão guardada."
+          },
+          "RECUSADO": {
+            "TITULO": "A Justos não aceitou esse ID e CNPJ.",
+            "GARANTIA": "Confira os dois, corrija o que estiver errado e aperte Conferir acesso. Nada foi guardado. Se os dois estiverem certos, peça ajuda ao seu contato comercial na Justos.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Confira os dois, corrija o que estiver errado e aperte Conferir acesso, ou aperte Cancelar."
+          },
+          "INDISPONIVEL": {
+            "TITULO": "A Justos não respondeu agora.",
+            "GARANTIA": "Nada foi guardado. Espere alguns minutos e aperte Conferir acesso de novo.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Espere alguns minutos e aperte Conferir acesso de novo, ou aperte Cancelar."
+          },
+          "PEDIDO_INVALIDO": {
+            "TITULO": "A Justos não aceitou a conferência agora.",
+            "GARANTIA": "Nada foi guardado. Confira o ID e o CNPJ e aperte Conferir acesso de novo. Se continuar, fale com o suporte da Autonom.ia.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Confira o ID e o CNPJ e aperte Conferir acesso de novo, ou aperte Cancelar."
+          },
+          "CONFERIR": "Conferir acesso",
+          "CONFERINDO": "Conferindo com a Justos…",
+          "ESCOLHER_CANAL": "Escolher o canal",
+          "ULTIMO_PASSO": "Último passo: onde {nome} atende os clientes.",
+          "ALTERAR": "Alterar",
+          "ALTERAR_ARIA": "Alterar o ID e o CNPJ da corretora",
+          "CANCELAR": "Cancelar"
+        },
+        "PAGINA": {
+          "ACESSO_TITULO": "Acesso à Justos",
+          "BASE_OFICIAL": "Oficial da Justos, mantida por nós. Não precisa atualizar.",
+          "SABE_OFICIAL": "Este material é oficial da Justos e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}.",
+          "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso à Justos",
+          "ALTERAR_ACESSO_ARIA": "Alterar o acesso à Justos",
+          "AVISO_RECUSADO": {
+            "TITULO": "A Justos recusou o acesso de {nome}.",
+            "GARANTIA": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+            "GARANTIA_SEM_ACESSO": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar de novo.",
+            "ACAO": "Cadastrar de novo"
+          }
+        }
+      },
+      "HORARIO": {
+        "ROTULO": "Horário da equipe",
+        "AJUDA": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando o agente chamar a equipe, ele conta ao cliente quando vocês voltam. Isso não muda quando o agente atende.",
+        "AJUDA_DO_AGENTE": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando {nome} chamar a equipe, conta ao cliente quando vocês voltam. Isso não muda quando {nome} atende.",
+        "FUSO": "As horas valem no fuso horário da sua conta.",
+        "ERRO": "Não deu para guardar este horário. Confira os dias e aperte {acao} de novo. Se continuar, fale com o suporte da Autonom.ia.",
+        "ERRO_SEM_DIA": "Marque pelo menos um dia em que a sua equipe atende.",
+        "ERRO_HORAS": "Num dos dias, a hora de fechar ficou antes da hora de abrir. Arrume o dia marcado em vermelho.",
+        "FEITO": "Pronto. {nome} já usa o horário novo da equipe.",
+        "NOME_DO_DIA": {
+          "D0": "domingo",
+          "D1": "segunda",
+          "D2": "terça",
+          "D3": "quarta",
+          "D4": "quinta",
+          "D5": "sexta",
+          "D6": "sábado"
+        },
+        "DE_A": "{primeiro} a {ultimo}",
+        "DOIS_DIAS": "{primeiro} e {ultimo}",
+        "DAS_AS": "das {abre} às {fecha}",
+        "O_DIA_TODO": "o dia todo",
+        "GRUPO": "{dias}, {horas}",
+        "MUDAR_DIAS": "Mudar os dias",
+        "ESCONDER_DIAS": "Esconder os dias",
+        "TODOS_OS_DIAS": "todos os dias"
+      },
+      "JEITO": {
+        "ROTULO": "Jeito de atender",
+        "AJUDA": "Escolha como o agente explica o seguro. Nos dois jeitos ele só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "AJUDA_DO_AGENTE": "Escolha como {nome} explica o seguro. Nos dois jeitos, só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "CONSULTIVO": "Consultivo",
+        "CONSULTIVO_TEXTO": "Quando o cliente tem dúvida, explica a cobertura antes de cotar.",
+        "OBJETIVO": "Objetivo",
+        "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
+        "FEITO": "Pronto. {nome} já atende do jeito novo."
+      },
+      "PERGUNTAS": {
+        "TITULO": "O que {nome} pergunta",
+        "NOTA_MUDA": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. O que você mudar vale já na próxima mensagem do cliente.",
+        "NOTA_VE": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez.",
+        "QUANTAS": "{n} pergunta antes de cotar | {n} perguntas antes de cotar",
+        "ALTERAR": "Alterar",
+        "VER": "Ver",
+        "ALTERAR_ARIA": "Alterar o que {nome} pergunta",
+        "VER_ARIA": "Ver o que {nome} pergunta",
+        "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
+        "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
+        "ERRO_ABERTA": "Não deu para salvar. O que você tocou voltou a ficar como estava. Toque de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "NOTA_MUDA_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias que você escolher. O que você mudar vale já na próxima mensagem do cliente.",
+        "NOTA_VE_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias ligadas.",
+        "OFERTAS": "{n} melhoria oferecida depois do preço | {n} melhorias oferecidas depois do preço",
+        "SEM_OFERTAS": "Nenhuma melhoria oferecida depois do preço",
+        "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
+        "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
+      },
+      "ENXUTO": {
+        "PRONTO_TITULO": "Já vem pronto",
+        "PRONTO_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "PRONTO_HORARIO": "Sua equipe responde {horario}. Fora desse horário, o agente diz ao cliente quando vocês voltam.",
+        "PRONTO_SOBRE": "Sobre a corretora: pode contar depois.",
+        "AJUSTAR": "Ajustar"
+      }
+    },
+    "COTACAO": {
+      "PAGINA": {
+        "TITULO": "Corretora e equipe",
+        "TEXTO": "Como {nome} apresenta a sua corretora, o jeito de atender, o horário da sua equipe e o que pergunta ao cliente.",
+        "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
+        "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando a equipe volta.",
+        "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
+        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
+        "CORRETORA": "Corretora",
+        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
+      },
+      "PERGUNTAS": {
+        "TITULO": "O que {nome} pergunta",
+        "LINHA": "O que {nome} pergunta",
+        "BASICO": "O básico: novo ou renovação, placa, CEP e CPF.",
+        "SO_O_BASICO": "Só o básico",
+        "ALTERAR_ARIA": "Alterar o que {nome} pergunta",
+        "NOTA": "Antes de cotar o seguro do carro, {nome} faz estas perguntas ao cliente. Ligue as que você quer saber a mais. Vale na hora, nas próximas conversas. Se o cliente não souber responder, {nome} segue e cota assim mesmo.",
+        "PRONTO": "Pronto",
+        "BLOCOS": {
+          "basico": "O básico",
+          "carro": "O carro",
+          "quem_dirige": "Quem dirige",
+          "quem_faz_o_seguro": "Quem faz o seguro",
+          "seguro_anterior": "O seguro anterior"
+        },
+        "ITENS": {
+          "novo_ou_renovacao": "É seguro novo ou renovação?",
+          "placa": "Qual a placa do carro?",
+          "cep": "Qual o CEP onde o carro dorme?",
+          "cpf": "Qual o CPF (ou CNPJ) de quem faz o seguro?",
+          "uso": "Para que o carro é usado: particular, trabalho, aplicativo ou táxi?",
+          "garagem_casa": "Tem garagem em casa? O portão é eletrônico ou manual?",
+          "garagem_trabalho": "O carro fica em garagem no trabalho?",
+          "garagem_escola": "O carro fica em garagem na escola ou na faculdade?",
+          "km_por_mes": "Quantos quilômetros o carro roda por mês, mais ou menos?",
+          "rastreador": "O carro tem rastreador? De qual empresa?",
+          "kit_gas": "O carro tem kit gás?",
+          "blindado": "O carro é blindado?",
+          "estado_civil": "Qual o estado civil de quem mais dirige?",
+          "habilitacao": "Desde quando quem mais dirige tem carteira?",
+          "jovem_condutor": "Alguém com menos de 26 anos dirige o carro? Qual a idade e o sexo?",
+          "pcd": "Quem faz o seguro é pessoa com deficiência?",
+          "sinistros": "Só na renovação: acionou o seguro anterior no último ano? Quantas vezes?"
+        },
+        "ERRO": "Essa lista mudou enquanto a tela estava aberta. Já mostramos a lista nova: confira e ligue o que quiser.",
+        "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
+        "CONVITE": "Toque em Alterar para escolher outras perguntas.",
+        "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
+        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta.",
+        "ERRO_RELER": "Essa lista mudou enquanto a tela estava aberta, e não deu para trazer a nova. Toque em Carregar a lista de novo.",
+        "ERRO_RELER_DE_NOVO": "Ainda não deu para trazer a lista nova. Feche esta janela e abra de novo daqui a pouco. Se continuar assim, fale com o suporte.",
+        "CARREGAR_DE_NOVO": "Carregar a lista de novo"
       }
     }
   }

@@ -45,8 +45,8 @@
       "TABLE_HEADER": {
         "ACTIVITY": "Activity",
         "TIME": "Time",
-        "LOCATION": "Location",
-        "IP_ADDRESS": "IP address"
+        "IP_ADDRESS": "IP address",
+        "LOCATION": "Location"
       }
     },
     "API": {
@@ -121,6 +121,9 @@
     },
     "GUIDE": {
       "ACTION": "{agentName} did through the Platform Guide: {frase}"
+    },
+    "MCP": {
+      "ACTION": "{agentName} did through the app {app}: {frase}"
     },
     "AUTOMACAO": {
       "ACTION": "Automation #{automacaoId}, turned on by {agentName}, did: {frase}"

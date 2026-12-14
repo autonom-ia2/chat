@@ -2,9 +2,11 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import { useMapGetter } from 'dashboard/composables/store';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
+import { lerAssuntosDaConversa } from 'dashboard/routes/dashboard/crm/composables/lerAssuntosDaConversa';
 import {
   crmSubjectsChange,
   notifyCrmSubjectsChanged,
@@ -53,9 +55,7 @@ const fetchRepasse = async () => {
   lastRequest += 1;
   const requestId = lastRequest;
   try {
-    const { data } = await CrmKanbanAPI.getConversationSubjects(
-      props.conversationId
-    );
+    const { data } = await lerAssuntosDaConversa(props.conversationId);
     if (requestId === lastRequest) repasse.value = data?.repasse || null;
   } catch {
     if (requestId === lastRequest) repasse.value = null;
@@ -97,12 +97,15 @@ watch(
   }
 );
 
+const aoFicar = useAoFicar();
 watch(
   () => [props.conversationId, isMine.value],
   () => {
+    // A resposta da conversa de antes não vale mais, mesmo que o pedido desta ainda espere.
+    lastRequest += 1;
     repasse.value = null;
     confirming.value = false;
-    fetchRepasse();
+    aoFicar(fetchRepasse);
   },
   { immediate: true }
 );

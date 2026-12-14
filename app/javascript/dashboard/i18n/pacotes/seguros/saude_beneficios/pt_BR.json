@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Tem a tabela de preços dos planos, uma lista de perguntas comuns ou o seu site? {acao} Não é obrigatório.",
           "EXEMPLO_AJUDANTE": "Ex.: explicar carência e rede com base no material da operadora, para os outros agentes",
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre os planos de saúde e passar para a equipe",
-          "IDEIAS": {
-            "DOCES": "Corretora de planos de saúde e odonto",
-            "ESTETICA": "Corretora de planos por adesão",
-            "OFICINA": "Corretora de planos para empresas",
-            "ROUPAS": "Corretora de planos individuais e familiares"
-          },
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar"
         }
       },
@@ -698,7 +692,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
         },
         "TESTE": {
@@ -720,6 +714,16 @@
         "GAVETA_AGENDA": {
           "EXEMPLO": {
             "CLIENTE": "Oi! Queria conversar sobre o plano de saúde da minha empresa."
+          }
+        }
+      },
+      "ESCREVER": {
+        "EXEMPLO": "Ex.: Você atende os clientes da minha corretora de planos de saúde. Responda com frases curtas. Se não souber, passe para alguém da equipe."
+      },
+      "CRIAR_EM_PASSOS": {
+        "ESCREVER": {
+          "COPILOTO": {
+            "EXEMPLO": "Ex.: Você ajuda a equipe da minha corretora de planos. Quando pedirem, resuma a conversa e diga o que falta para a cotação. Nunca prometa preço sem cotar."
           }
         }
       }
@@ -985,10 +989,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem aprovada.",
-          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo WhatsApp API.",
-          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai como mensagem aprovada pelo número oficial.",
-          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai pelo WhatsApp API às 10:00."
+          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem pronta, que o WhatsApp cobra.",
+          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo celular.",
+          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O retorno só pode sair como mensagem pronta, que o WhatsApp cobra.",
+          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O retorno sai pelo celular às 10:00."
         },
         "WHO": {
           "ORIGINS": {
@@ -1202,6 +1206,9 @@
     },
     "LIVE_CHAT": {
       "URL_PLACEHOLDER": "https://www.suacorretora.com.br/planos-de-saude"
+    },
+    "RITMO": {
+      "FORA_DA_CONTA": "O limite não vale para o aviso de renovação do plano, para a resposta a quem acabou de te escrever, nem para a conversa da sua equipe com o cliente."
     }
   },
   "MACROS": {
@@ -1254,8 +1261,15 @@
   "RESULT_JOURNEY": {
     "OVERVIEW": {
       "TOTALS": {
-        "DEALS_NOTE": "cards com marca de campanha · {won} implantados"
+        "DEALS_NOTE": "cards com marca de campanha · {won} implantados",
+        "REVENUE": "Prêmio implantado",
+        "REVENUE_NOTE": "soma do prêmio dos {won} implantados. Na renovação, conta o do plano novo."
       }
+    },
+    "CRM": {
+      "DEALS": "{cards} cards · {won} implantados",
+      "WON_VALUE": "{value} de prêmio",
+      "NO_SALE": "Nenhum plano implantado ainda"
     }
   },
   "AGENT_MGMT": {
@@ -1437,6 +1451,19 @@
         "TITULO": "Contrato implantado entra no seu sistema",
         "TEXTO": "Ao implantar, o sistema pega os dados que faltam, envia ao seu sistema de gestão e manda as boas-vindas."
       }
+    }
+  },
+  "RELACIONAMENTOS_COMPRAS": {
+    "FICHA": {
+      "DE_ONDE": "A compra aparece aqui quando um card desta pessoa é marcado como implantado."
+    },
+    "HEROI": {
+      "NENHUMA_APOIO": "A compra conta quando um card é marcado como implantado."
+    }
+  },
+  "FIDELIDADE": {
+    "PAINEL": {
+      "PASSO_1": "O cliente compra e você toca em Implantado no card dele, no CRM."
     }
   }
 }

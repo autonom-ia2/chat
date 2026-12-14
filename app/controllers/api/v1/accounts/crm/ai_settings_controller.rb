@@ -75,7 +75,7 @@ class Api::V1::Accounts::Crm::AiSettingsController < Api::V1::Accounts::Crm::Bas
       :enabled, :auto_move_enabled, :attribute_extraction_enabled, :score_enabled, :callback_enabled, :callback_mode,
       :stale_hours,
       auto_followup: [
-        :enabled, :mode, :max_touches, :tone_instructions,
+        :enabled, :mode, :max_touches, :tone_instructions, :format,
         { intervals_hours: [], allowed_days: [], quiet_hours: [:start, :end, :tz] }
       ],
       service_reminders: [:progress, :resolved_check, :payment, :progress_after_hours, :resolved_check_after_hours],

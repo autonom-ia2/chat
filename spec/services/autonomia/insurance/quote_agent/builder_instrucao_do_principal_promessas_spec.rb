@@ -129,11 +129,20 @@ module ManualDoPrincipal
     # chega aqui quando ela terminar", e a Lia a devolveu quase igual ao cliente: "O comparativo chega por
     # aqui assim que ficar pronto" (conversa 6984). Processo sem sujeito; agora é ela quem continua.
     'você continua com a cotação dela' => -> { !CONDICOES_GERAIS.async? && COTACAO.async? },
-    # Perguntar de qual seguradora é a dúvida não é capricho: o parâmetro é obrigatório no schema, e
-    # sem ele a ferramenta recusa antes de consultar (`condicoes_sem_seguradora`).
+    # Perguntar de qual seguradora é a dúvida não é capricho. Desde o #3035 a seguradora é opcional
+    # (só para o catálogo), e o que sustenta a frase é a ferramenta: um trecho sem seguradora
+    # identificada não sai, e ela manda perguntar (`WHICH_INSURER`, exercitado em
+    # `insurance_general_conditions_spec`). O parâmetro diz o mesmo ao modelo.
     'Se ela não disse de qual seguradora' => lambda {
-      CONDICOES_GERAIS.openai_schema[:parameters][:required].include?('seguradora') &&
-        CONDICOES_GERAIS.params.find { |p| p['name'] == 'seguradora' }['required'] != false
+      CONDICOES_GERAIS.const_defined?(:WHICH_INSURER) &&
+        CONDICOES_GERAIS.params.find { |p| p['name'] == 'seguradora' }['description']
+                        .include?('Dúvida de cobertura sem seguradora: pergunte ao cliente')
+    },
+    # "Quem tem o seguro X" vai à base sem seguradora (decisão do Rodrigo, 16/11/2026): só é possível
+    # porque o schema aceita null na seguradora e a ferramenta lê a rota `catalogo` da API.
+    'quais seguradoras têm' => lambda {
+      CONDICOES_GERAIS.openai_schema[:parameters][:properties]['seguradora']['type'] == %w[string null] &&
+        CONDICOES_GERAIS.private_method_defined?(:describe_catalog)
     },
     # Voltar ao especialista quando o dado muda é o que o código faz: a abertura compara a identidade
     # do pedido (`ToolRun::PEDIDO`, gravada na abertura) e barra o repetido (entrega 10) — dado
@@ -282,7 +291,7 @@ module ManualDoPrincipalResultado
 
   # UMA CONVERSA COM UMA COTAÇÃO ENCERRADA: Porto cotou, Sancor recusou pelo tipo do veículo. A conta NÃO tem
   # conexão com o portal, de propósito: a ferramenta de resultado responde sem ela.
-  def conversa_com_cotacao(status: 'done', cobertura: nil)
+  def conversa_com_cotacao(status: 'done', cobertura: nil, criada: Time.current)
     account = FactoryBot.create(:account, internal_attributes: { 'autonomia_insurance_enabled' => true })
     inbox = FactoryBot.create(:inbox, account: account)
     conversation = FactoryBot.create(:conversation, account: account, inbox: inbox)
@@ -295,7 +304,7 @@ module ManualDoPrincipalResultado
     guardado = Autonomia::Insurance::ResultadoPorSeguradora.unir({}, ofertas)
     Autonomia::Agents::ToolRun.create!(account: account, agent: agent, slug: COTACAO.slug, status: status,
                                        conversation_id: conversation.id, execution_key: SecureRandom.uuid, arguments: {},
-                                       handle: { 'quote_id' => 'q-1:1', COTACAO::RESULTADO_KEY => guardado })
+                                       handle: { 'quote_id' => 'q-1:1', COTACAO::RESULTADO_KEY => guardado }, created_at: criada)
     [agent, conversation]
   end
 
@@ -336,6 +345,14 @@ module ManualDoPrincipalResultado
       consultar(nil)
       !RESULTADO.async? && BUILDER::TOOLS_DO_ESPECIALISTA.include?(RESULTADO.slug) &&
         Autonomia::Agents::ToolRun.where(slug: [RESULTADO.slug]).none?
+    },
+    # A cotação de outro dia (chat#3294): nenhum preço nem seguradora ao modelo nem à conferência, e a ordem de cotar de
+    # novo, que o especialista cumpre porque cotar_seguro é dele.
+    'quando a ferramenta disser que a cotação venceu, cote de novo como ela manda, no mesmo turno.' => lambda {
+      ao_modelo, turno = consultar(nil, conversa_com_cotacao(criada: 2.days.ago))
+      ao_modelo.include?('cote de novo agora com cotar_seguro') && ao_modelo.exclude?('Porto Seguro') &&
+        turno.seguradoras.empty? && Autonomia::Agents::ConferenciaDePrecos.valores(turno.texto).empty? &&
+        BUILDER::TOOLS_DO_ESPECIALISTA.include?(COTACAO.slug)
     },
     # A ferramenta devolve ao modelo o valor com o período, e o registra no turno para a conferência (fatia 3).
     'Quem escreve os preços é você, com os dados que a ferramenta devolve.' => lambda {
@@ -481,6 +498,12 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
   # corretora que ainda não conectou (ou cuja conexão caiu) continua respondendo dúvida. O contraste
   # com a cotação, no mesmo agente e no mesmo estado, é o que dá sentido à afirmação.
   describe 'a ferramenta chega ao agente sem conexão com o portal (termo 3)' do
+    # Desde o #3035 a ferramenta também exige a chave de IA da própria conta; aqui ela existe, e o que
+    # se prova é só a independência da conexão com o portal.
+    before do
+      allow(Autonomia::Insurance::GeneralConditions::Client).to receive(:account_key).and_return('sk-conta-do-cliente-0123456789')
+    end
+
     it 'available_for? é verdadeiro com o módulo ligado e sem conexão AGGER' do
       agente = construir
 
@@ -532,6 +555,8 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
   # 21/09/2026 (`b5bbc4c0…` -> `99684ba9…`): a promessa de que a cotação segue virou fala da Lia na
   # primeira pessoa, e a âncora da tabela foi trocada junto. Pela paridade da jornada (`befd61f2…` -> `8d987440…`,
   # 25/09/2026): saem as crases de consultar_condicoes_gerais e de consultar_produtos_cotacao, com os nomes intactos.
+  # Pelo catálogo do #3035 (`8d987440…` -> `d8d912e0…`, 16/11/2026, texto aprovado pelo Rodrigo): "quem tem o seguro X"
+  # consulta sem seguradora, e a regra de cobertura continua por seguradora. A tabela ganhou a âncora nova.
   describe 'a §7.1 é o texto revisado' do
     let(:secao) { ManualDoPrincipal.secao_duvida(texto) }
 
@@ -542,12 +567,12 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
     it 'está no arquivo e é extraída inteira' do
       expect(secao).to be_present
       expect(secao).to start_with('### 7.1 ')
-      expect(secao).to end_with("A consulta é por seguradora, e sem esse nome não existe resposta.\n")
+      expect(secao).to end_with("O que a corretora atende sai de consultar_produtos_cotacao.\n")
     end
 
     it 'mudou? revise PROMESSAS e assine aqui' do
       expect(secao).to be_present
-      expect(Digest::MD5.hexdigest(secao)).to eq('8d987440c707db36ff868f8288d12d23')
+      expect(Digest::MD5.hexdigest(secao)).to eq('d8d912e06c9e39656b59d846ee77015e')
     end
 
     # O ARQUIVO É LIDO COM AS ESCOLHAS SUBSTITUÍDAS (#380): a §7.1 não pode trazer marcador novo.
@@ -653,7 +678,9 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
       # Paridade da jornada (`507f2eab…` -> `53a976b0…`, 25/09/2026): sai a crase de ver_resultado_da_cotacao.
       # Lista fechada, chat#718 (`53a976b0…` -> `bf8bf028…`, 25/09/2026): o campo seguradoras leva cada nome como a
       # cotação o escreve, e o nome fora da cotação volta com a lista para o especialista escolher. Promessas em PROMESSAS.
-      expect(Digest::MD5.hexdigest(secao)).to eq('bf8bf02841043f2402aa41de94891eec')
+      # Preço do dia, chat#3294 (`bf8bf028…` -> `ec21fc12…`, 01/12/2026, decisão do Rodrigo): pedir os preços não é
+      # pedir outra cotação, menos quando a cotação é de outro dia. Promessa nova em PROMESSAS.
+      expect(Digest::MD5.hexdigest(secao)).to eq('ec21fc126f655dac7cddcb9f3346c2f7')
     end
 
     it 'não escreve valor em reais nem introduz variável para substituir' do
@@ -743,14 +770,17 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
       expect(secao).to include('peça ao especialista; nunca de memória')
     end
 
-    # Conversa 7057 (24/09/2026): sem o PDF, a Lia busca os valores e os manda. O aviso do sistema e o manual dizem o
-    # mesmo; se um dissesse "ela pode pedir", a regra mais perto da ação venceria, e a pessoa ficaria sem os preços.
-    it 'sem o comparativo, manda os valores na mesma mensagem, e o aviso diz o mesmo' do
-      expect(secao).to include('peça ao especialista os valores agora e mande a ela as opções')
+    # Conversa 7057 (24/09/2026): sem o PDF e sem nova tentativa, a Lia busca os valores e os manda. #3478 (decisão do
+    # Rodrigo, 08/12/2026): com a nova tentativa agendada, o PDF é o principal, e os preços só vão se a pessoa pedir. O
+    # aviso do sistema e o manual dizem o mesmo; se divergissem, a regra mais perto da ação venceria.
+    it 'sem o comparativo, promete o arquivo quando ele vem e manda os valores quando não vem, e o aviso diz o mesmo' do
+      expect(secao).to include('o comparativo em PDF é o principal', 'É a única promessa para depois que você faz',
+                               'peça ao especialista os valores agora')
       expect(secao).not_to include('ela pode pedir aqui')
-      fato = Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos::FATOS['valores_guardados']
-      expect(fato).to include('Consulte agora o especialista', 'mande à pessoa nesta resposta')
-      expect(fato).not_to include('pode pedi-los')
+      eventos = Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
+      expect(eventos::FATOS['valores_guardados']).to include('Consulte agora o especialista', 'mande à pessoa nesta resposta')
+      expect(eventos::FATOS['valores_guardados']).not_to include('pode pedi-los')
+      expect(eventos::ARQUIVO_A_CAMINHO).to include('assim que ele ficar pronto', 'Não mande preços nesta resposta')
     end
 
     # 23/09/2026 (`2b8bf39d…` -> `cc80f26b…`): "Começou" sem verbo para copiar; o prazo com comparativo não oferece
@@ -773,8 +803,11 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
     # e a contagem de seguradoras com preço do aviso é a única exceção à regra do número que não veio de ferramenta.
     # Avaliação paga no mesmo dia (`b586b10a…` -> `83c3fe7a…`): o contexto é o que a pessoa contou no pedido, e não só deste
     # bem; no último aviso ela ignorava que o apê, outro bem, era o urgente.
+    # #3478, 08/12/2026 (`83c3fe7a…` -> `db446952…`): o PDF é o principal. Com o arquivo a caminho, a Lia promete o
+    # arquivo (a única promessa para depois, porque ele chega sozinho) e só manda preços se a pessoa pedir; o arquivo
+    # que chega depois ou não sai segue o aviso.
     it 'mudou? revise este bloco e assine aqui' do
-      expect(Digest::MD5.hexdigest(secao)).to eq('83c3fe7a177642fc10e4294303c6aef8')
+      expect(Digest::MD5.hexdigest(secao)).to eq('db446952b4f9deb0a640c860f4311d9f')
     end
 
     it 'não traz frase de exemplo, travessão, valor em reais nem variável' do

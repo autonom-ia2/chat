@@ -119,6 +119,11 @@ describe('autonomiaGuide store — anexos e voz', () => {
 // #861 — a conversa guardada no servidor volta para a tela.
 describe('autonomiaGuide store — conversa guardada', () => {
   const store = useAutonomiaGuideStore();
+  const ACAO_RETIDA = {
+    nome: 'criar_funil',
+    dados: { nome: 'Vendas' },
+    descricao: { frase: 'Vou criar o funil Vendas.' },
+  };
   const avisos = { retido: 'RETIDO', falhou: 'FALHOU' };
 
   const turno = (extra = {}) => ({
@@ -192,6 +197,199 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(pendente).toBe('p3');
   });
 
+  // Entrega 2 — a mensagem do meio do trabalho volta onde estava: depois da
+  // pergunta que o Guia estava fazendo e antes da resposta que a leu.
+  it('a mensagem mandada no meio do trabalho volta antes da resposta que a leu', () => {
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({ pergunta: 'cria três etiquetas', resposta: 'Parei.' }),
+          turno({
+            pedido_id: 'p2',
+            pergunta: 'pensei melhor, pare',
+            status: 'junto',
+            resposta: null,
+            junto_de: 'p1',
+          }),
+        ],
+      },
+      avisos
+    );
+
+    expect(
+      store.messages.map(m => [m.message_type, m.message.content])
+    ).toEqual([
+      ['user', 'cria três etiquetas'],
+      ['user', 'pensei melhor, pare'],
+      ['assistant', 'Parei.'],
+    ]);
+  });
+
+  it('fora do ar volta escrito, e falha e retida guardam a pergunta para repetir', () => {
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({ status: 'failed', resposta: null, fora_do_ar: true }),
+          turno({
+            pedido_id: 'p2',
+            status: 'retido',
+            resposta: null,
+            acao: ACAO_RETIDA,
+          }),
+        ],
+      },
+      { ...avisos, indisponivel: 'FORA' }
+    );
+
+    expect(store.messages[1]).toEqual(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: 'FORA' }),
+        repetir: 'quantos funis?',
+      })
+    );
+    expect(store.messages[3]).toEqual(
+      expect.objectContaining({
+        acao: ACAO_RETIDA,
+        acaoEstado: 'aguardando',
+        repetir: 'quantos funis?',
+      })
+    );
+  });
+
+  // Conserto pós-deploy do #3144: o turno em que o Guia mexeu na conta volta
+  // com o cartão e sem "Tentar de novo" — repetir faria tudo outra vez.
+  it('falha e retida em que o Guia já fez algo voltam com o cartão, sem repetir', () => {
+    const feito = { id: 9, passos: [{ acao: 'criar_contato', ok: true }] };
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({
+            status: 'failed',
+            resposta: null,
+            fora_do_ar: true,
+            execucao: feito,
+          }),
+          turno({
+            pedido_id: 'p2',
+            status: 'retido',
+            resposta: null,
+            execucao: feito,
+          }),
+        ],
+      },
+      { ...avisos, fezSemResposta: 'FIZ' }
+    );
+
+    expect(store.messages[1]).toEqual(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: 'FIZ' }),
+        execucao: feito,
+        repetir: null,
+      })
+    );
+    expect(store.messages[3]).toEqual(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: 'FIZ' }),
+        execucao: feito,
+        repetir: null,
+      })
+    );
+  });
+
+  it('a resposta que chegou depois de mensagens novas fica antes delas', () => {
+    store.addUserMessage('cria três etiquetas');
+    const tardia = store.addUserMessage('e mais uma');
+    store.marcarJunto(tardia.id, 'p2');
+
+    store.addAssistantMessage({
+      content: 'Criei as três.',
+      antesDosPedidos: ['p2'],
+    });
+
+    expect(store.messages.map(m => m.message.content)).toEqual([
+      'cria três etiquetas',
+      'Criei as três.',
+      'e mais uma',
+    ]);
+  });
+
+  // Revisão do #3144: a pergunta seguinte (C) reabre depois das mensagens que
+  // ela cobre (B), como aconteceu — e o "Tentar de novo" leva as duas.
+  it('a pergunta seguinte volta depois das mensagens que ela cobre', () => {
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({ pergunta: 'cria três etiquetas', resposta: 'Criei.' }),
+          turno({
+            pedido_id: 'p2',
+            pergunta: 'e mais uma',
+            status: 'junto',
+            resposta: null,
+            junto_de: 'p3',
+          }),
+          turno({
+            pedido_id: 'p3',
+            pergunta: 'chama de Vendas',
+            status: 'failed',
+            resposta: null,
+          }),
+        ],
+      },
+      avisos
+    );
+
+    expect(store.messages.map(m => m.message.content)).toEqual([
+      'cria três etiquetas',
+      'Criei.',
+      'e mais uma',
+      'chama de Vendas',
+      'FALHOU',
+    ]);
+    expect(store.messages[4].repetir).toBe('e mais uma\n\nchama de Vendas');
+  });
+
+  it('a junta cujo turno não está na conversa aparece sozinha', () => {
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({
+            pedido_id: 'p2',
+            pergunta: 'pare',
+            status: 'junto',
+            resposta: null,
+            junto_de: 'p-antigo',
+          }),
+        ],
+      },
+      avisos
+    );
+
+    expect(store.messages.map(m => m.message.content)).toEqual(['pare']);
+  });
+
+  it('a mensagem marcada depois da resposta que devia ficar antes desce para depois dela', () => {
+    store.addUserMessage('cria três etiquetas');
+    const tardia = store.addUserMessage('e mais uma');
+    store.addAssistantMessage({
+      content: 'Criei as três.',
+      antesDosPedidos: ['p2'],
+    });
+
+    store.marcarJunto(tardia.id, 'p2');
+
+    expect(store.messages.map(m => m.message.content)).toEqual([
+      'cria três etiquetas',
+      'Criei as três.',
+      'e mais uma',
+    ]);
+    expect(store.textoDosPedidos(['p2'])).toBe('e mais uma');
+  });
+
   it('a ação sem desfazer volta aguardando, ou com o desfecho que teve', () => {
     const acao = {
       nome: 'DELETE inboxes/1',
@@ -238,6 +436,41 @@ describe('autonomiaGuide store — conversa guardada', () => {
       }),
     ]);
     expect(store.arquivosPendentes().map(item => item.id)).toEqual([esperando]);
+  });
+
+  // #3158 — o gráfico do relatório volta ao reabrir a conversa, nos três
+  // desfechos: o número veio da ferramenta, não do modelo.
+  it('os gráficos do turno voltam na resposta pronta, retida e com falha', () => {
+    const graficos = [
+      {
+        id: '1',
+        modo: 'serie',
+        titulo: 'Conversas por dia',
+        barras: [{ rotulo: '01/10', valor: 3 }],
+      },
+    ];
+    store.hidratar(
+      {
+        id: 1,
+        turnos: [
+          turno({ graficos }),
+          turno({ pedido_id: 'p2', status: 'retido', graficos }),
+          turno({ pedido_id: 'p3', status: 'failed', graficos }),
+          turno({ pedido_id: 'p4' }),
+        ],
+      },
+      avisos
+    );
+
+    const respostas = store.messages.filter(
+      m => m.message_type === 'assistant'
+    );
+    expect(respostas.slice(0, 3).map(m => m.graficos)).toEqual([
+      graficos,
+      graficos,
+      graficos,
+    ]);
+    expect(respostas[3].graficos).toEqual([]);
   });
 
   it('"Nova conversa" esquece a conversa guardada', () => {

@@ -105,7 +105,7 @@ class Autonomia::Automacao::PassoDeIaAssumir
   # Quem estava com a conversa, lido do banco agora: o agente de IA dono, a pessoa no nome ou o robô.
   def passar(agente)
     origem = ::Crm::AgentesIa.dono(@conversa) || @conversa.assignee || @conversa.ai_assignee
-    ::Autonomia::Automacao::Ato.da(@execucao.automacao_id) do
+    ::Autonomia::Automacao::Ato.da(@execucao.automacao_id, execucao_id: @execucao.id) do
       ::Crm::Entrega::ParaIa.resultado!(conversation: @conversa, agent: agente, motivo: MOTIVO, origem: origem, **quem_pede)
     end
   end

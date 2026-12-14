@@ -5,12 +5,14 @@ module Waha
   # Waha::Client::Error em qualquer falha, com status + corpo para diagnóstico.
   class Client
     # status: o código HTTP quando a WAHA respondeu; nil quando não houve resposta (conexão, timeout).
+    # motivo: o `error` do corpo da resposta, quando o motor diz por que recusou (ex.: o 409 da espera, #3512).
     class Error < StandardError
-      attr_reader :status
+      attr_reader :status, :motivo
 
-      def initialize(message = nil, status: nil)
+      def initialize(message = nil, status: nil, motivo: nil)
         super(message)
         @status = status
+        @motivo = motivo
       end
     end
 
@@ -23,8 +25,11 @@ module Waha
     class InvalidResponse < Error; end
 
     DEFAULT_TIMEOUT = 20
+    # Consulta feita dentro de um pedido de tela: ela prende uma linha do servidor web enquanto o motor não responde.
+    LIMITE_DA_TELA = { timeout: 3, max_retries: 0 }.freeze
 
     include Waha::Client::FotoDePerfil
+    prepend Waha::Client::SemIpNaoLiga
 
     def initialize(config: Waha::Config)
       @base = config.api_url
@@ -38,8 +43,12 @@ module Waha
       post('/api/sessions', payload)
     end
 
-    def get_session(name, timeout: DEFAULT_TIMEOUT)
-      get("/api/sessions/#{name}", timeout: timeout)
+    # O próprio motor espera até 3 s pelos dados do aparelho antes de responder a esta consulta. O limite da tela fica acima disso.
+    LIMITE_DA_SESSAO = { timeout: 5, max_retries: 0 }.freeze
+
+    # limite: LIMITE_DA_SESSAO quando a consulta é feita dentro de um pedido de tela.
+    def get_session(name, **limite)
+      get("/api/sessions/#{name}", **limite)
     end
 
     # Sem `apps`, a chave não vai no corpo e o motor mantém os apps da sessão (verificado no motor em 14/10/2026).
@@ -50,8 +59,8 @@ module Waha
       put("/api/sessions/#{name}", body)
     end
 
-    def list_sessions(all: true)
-      get("/api/sessions?all=#{all}")
+    def list_sessions(all: true, **limite)
+      get("/api/sessions?all=#{all}", **limite)
     end
 
     def start_session(name, timeout: DEFAULT_TIMEOUT)
@@ -75,9 +84,15 @@ module Waha
       delete("/api/sessions/#{name}")
     end
 
+    # O motor segura este pedido por até 10 s quando a sessão não está esperando leitura, e quem pede é uma tela que repete a
+    # consulta: sem limite curto, poucas abas abertas prendem todas as linhas do servidor web.
+    QR_TIMEOUT = 3
+
     # QR como valor cru (string) — { "value": "..." }. O proxy de imagem fica no controller.
+    # Só com a sessão em SCAN_QR_CODE. O limite cobre a que sai desse estado entre a consulta e este pedido. Sem
+    # `max_retries: 0`, o Net::HTTP repete sozinho o GET sem resposta, e a espera dobra.
     def qr_value(name)
-      get("/api/#{name}/auth/qr?format=raw")
+      get("/api/#{name}/auth/qr?format=raw", timeout: QR_TIMEOUT, max_retries: 0)
     end
 
     # QR como bytes PNG (para o controller repassar como imagem).
@@ -91,16 +106,16 @@ module Waha
     end
 
     # Limite de conversas novas do número no ciclo atual (WhatsApp Híbrido, chat#1067).
-    def capping(session)
-      get("/api/sessions/#{session}/capping")
+    def capping(session, **limite)
+      get("/api/sessions/#{session}/capping", **limite)
     end
 
     # Limite temporário de conversas novas pelos aparelhos conectados (WhatsApp Híbrido, chat#1480).
-    # Só informativo na aba: timeout curto para não segurar a tela.
+    # Só informativo na aba: timeout curto, sem repetir, para não segurar a tela.
     TIMELOCK_TIMEOUT = 5
 
     def timelock(session)
-      get("/api/sessions/#{session}/timelock", timeout: TIMELOCK_TIMEOUT)
+      get("/api/sessions/#{session}/timelock", timeout: TIMELOCK_TIMEOUT, max_retries: 0)
     end
 
     # "digitando…" antes do envio (WhatsApp Híbrido, chat#1067).
@@ -156,32 +171,22 @@ module Waha
     include Waha::Client::RichSends
     # ---- AGENDA DO APARELHO (#1865): Waha::Client::Agenda ----
     include Waha::Client::Agenda
+    # ---- PESSOAS DO GRUPO (#3329): Waha::Client::Grupos ----
+    include Waha::Client::Grupos
+    # ---- LIGAÇÕES DE VOZ PELO PAINEL (#3502): Waha::Client::Ligacoes ----
+    include Waha::Client::Ligacoes
+    # ---- ESPERA E PASSAGEM DA LIGAÇÃO (#3512): Waha::Client::Espera ----
+    include Waha::Client::Espera
 
-    # ---- APPS (conector de mensagens) ----
-    def create_app(session:, app_id:, config:, app: 'chatwoot')
-      post('/api/apps', { id: app_id, session: session, app: app, enabled: true, config: config })
-    end
-
-    def list_apps(session)
-      get("/api/apps?session=#{session}")
-    end
-
-    def get_app(app_id)
-      get("/api/apps/#{app_id}")
-    end
-
-    def update_app(app_id, app)
-      put("/api/apps/#{app_id}", app)
-    end
-
-    def delete_app(app_id)
-      delete("/api/apps/#{app_id}")
-    end
+    # ---- APPS (conector de mensagens): Waha::Client::Apps ----
+    include Waha::Client::Apps
 
     # timeout: segundos de espera desta consulta (quem chama dentro de um lote, como o cron de avisos, usa menos).
-    def check_contact_exists(phone:, session:, timeout: DEFAULT_TIMEOUT)
+    # `max_retries: 0` (consulta dentro de um pedido de tela, #3564): o Net::HTTP não repete a leitura que estourou o
+    # prazo, e a conexão cortada no meio chega como Timeout.
+    def check_contact_exists(phone:, session:, timeout: DEFAULT_TIMEOUT, **)
       query = URI.encode_www_form(phone: phone, session: session)
-      get("/api/contacts/check-exists?#{query}", timeout: timeout)
+      get("/api/contacts/check-exists?#{query}", timeout: timeout, **)
     end
 
     # Read-only capability probe. When the module is enabled but no App is configured
@@ -210,12 +215,24 @@ module Waha
       { 'X-Api-Key' => @key, 'Content-Type' => 'application/json', 'Accept' => 'application/json' }
     end
 
-    def post(path, body = nil, timeout: DEFAULT_TIMEOUT)
-      request(:post, path, body, timeout: timeout)
+    # `opcoes`: LIMITE_DA_TELA quando o pedido é feito dentro de um pedido de tela (o POST nunca é repetido pelo Net::HTTP).
+    def post(path, body = nil, timeout: DEFAULT_TIMEOUT, **opcoes)
+      request(:post, path, body, timeout: timeout, **opcoes)
+    rescue SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+      sem_resposta!(:post, path, e, opcoes)
     end
 
-    def get(path, timeout: DEFAULT_TIMEOUT)
-      request(:get, path, timeout: timeout)
+    def get(path, timeout: DEFAULT_TIMEOUT, **opcoes)
+      request(:get, path, timeout: timeout, **opcoes)
+    rescue SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+      sem_resposta!(:get, path, e, opcoes)
+    end
+
+    # Sem a repetição do Net::HTTP, a conexão cortada no meio chega aqui. Para a tela, é o mesmo que o motor não responder.
+    def sem_resposta!(metodo, path, erro, opcoes)
+      raise erro unless opcoes[:max_retries]&.zero?
+
+      raise Timeout, "WAHA #{metodo.upcase} #{path} sem resposta: #{erro.class}"
     end
 
     def put(path, body, timeout: DEFAULT_TIMEOUT)
@@ -226,14 +243,15 @@ module Waha
       request(:delete, path)
     end
 
-    def request(method, path, body = nil, timeout: DEFAULT_TIMEOUT)
+    def request(method, path, body = nil, timeout: DEFAULT_TIMEOUT, **)
       response = HTTParty.public_send(
         method, "#{@base}#{path}",
-        headers: headers, body: body.nil? ? nil : body.to_json, timeout: timeout
+        headers: headers, body: body.nil? ? nil : body.to_json, timeout: timeout, **
       )
       unless response.success?
         error_class = response.code == 404 ? NotFound : Error
-        raise error_class.new("WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}", status: response.code)
+        mensagem = "WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}"
+        raise error_class.new(mensagem, status: response.code, motivo: motivo_do_corpo(response))
       end
 
       response.parsed_response
@@ -248,6 +266,11 @@ module Waha
 
     def error_detail(response, body)
       scrub(scrub("#{response.code}: #{response.body.to_s[0, 300]}", body), parsed_or_nil(response))
+    end
+
+    def motivo_do_corpo(response)
+      corpo = parsed_or_nil(response)
+      corpo['error'].to_s.presence if corpo.is_a?(Hash)
     end
 
     def parsed_or_nil(response)

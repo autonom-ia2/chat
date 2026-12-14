@@ -64,6 +64,8 @@ class Crm::MetaAds::WhatsappReport::Origins
   def waha_origin(inbox)
     session = inbox.channel.additional_attributes.to_h['session']
     return if session.blank? || !Waha::Config.enabled?
+    # Um membro está reconectando, e o celular ainda não foi conferido (#3326).
+    return if Waha::Conexao.conector_desligado?(inbox.id)
 
     remote = waha_client.get_session(session).to_h
     return unless remote['status'] == WAHA_CONNECTED

@@ -1,0 +1,30 @@
+en:
+  waha:
+    conexao:
+      curta: "%b %-d at %-I:%M %p"
+      hora: "%-I:%M %p"
+      longa: "%{semana}, %{mes} %{dia}, at %{hora}"
+      semana: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+      meses: [January, February, March, April, May, June, July, August, September, October, November, December]
+      envio_suspenso: "Message not sent: the WhatsApp of this inbox is being reconnected. Send it again once it is connected."
+      reacao_suspensa: "The WhatsApp of this inbox is being reconnected. Try again in a few minutes."
+      sino:
+        titulo: "WhatsApp connection"
+        caiu: "%{caixa}: disconnected since %{quando}. Customer messages are not arriving here."
+        continua: "%{caixa}: still disconnected, since %{quando}. Customer messages are not arriving here."
+        voltou: "%{caixa}: reconnected on %{quando}."
+        voltou_por: "%{caixa}: reconnected by %{quem} on %{quando}."
+      email:
+        caiu: "The WhatsApp of the %{caixa} inbox disconnected"
+        continua: "The WhatsApp of the %{caixa} inbox is still disconnected"
+        ola: "Hello, %{nome}."
+        desde: "WhatsApp has been disconnected since %{quando}."
+        efeito: "You can't receive or answer customers in the dashboard. Until it is reconnected, answer from the phone with this WhatsApp. Those answers don't show up in the dashboard."
+        como_reconectar: "To reconnect, open this email on a computer and get the phone of this inbox. It will scan a QR code on the screen."
+        pedir: "Ask %{nomes} to reconnect."
+        pedir_a_administrador: "Ask an administrator to reconnect."
+        ou: " or "
+        ultimo: "We won't send another email about this."
+        reconectar: "Reconnect WhatsApp"
+        ver_a_caixa: "See the inbox"
+        rodape: "This email was sent by"

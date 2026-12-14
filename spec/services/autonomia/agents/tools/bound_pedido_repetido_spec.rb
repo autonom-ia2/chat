@@ -14,8 +14,8 @@ require 'rails_helper'
 #
 # PROVA POR MUTAÇÃO (10/09/2026): `pedido_repetido` devolvendo sempre nil reprova "não abre";
 # comparar o cru (`arguments`) em vez do digest reprova "o padrão escrito por extenso";
-# `conta_como_pedido?` contando `failed` sem entrega reprova "tentativa nova"; sem `PEDIDO_VALE_POR`
-# reprova "velha: abre".
+# `conta_como_pedido?` contando `failed` sem entrega reprova "tentativa nova"; sem a régua do dia da abertura
+# (`pedido_ainda_vale?`, chat#3294) reprova "velha: abre".
 RSpec.describe Autonomia::Agents::Tools::Bound do
   let(:account) do
     create(:account, internal_attributes: { 'autonomia_agents_enabled' => true, 'autonomia_insurance_enabled' => true })
@@ -234,11 +234,11 @@ RSpec.describe Autonomia::Agents::Tools::Bound do
       expect(saida).to include('já terminou nesta conversa', 'concluída', '2 resultados encaminhados para publicação')
       expect(runs.count).to eq(1)
 
-      # A janela conta do ENCERRAMENTO, não de `updated_at`: uma publicação adiada que sai depois do
-      # fim mexe em `updated_at` e não pode renovar o pedido.
+      # A cotação conta só no DIA EM QUE FOI ABERTA (chat#3294): nem o encerramento nem uma publicação adiada, que mexe
+      # em `updated_at`, renovam o pedido.
       encerrada_em = Autonomia::Agents::ToolRun::ENCERRADA_EM
-      antiga = run.handle.merge(encerrada_em => (Autonomia::Agents::ToolRun::PEDIDO_VALE_POR + 1.hour).ago.iso8601)
-      run.update_columns(handle: antiga, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      de_ontem = run.handle.merge(encerrada_em => Time.current.iso8601)
+      run.update_columns(handle: de_ontem, created_at: 1.day.ago, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
       expect(pedir(auto, turno: 3)).to eq(cotacao.accepted_message)
       expect(runs.count).to eq(2)
     end
@@ -295,11 +295,10 @@ RSpec.describe Autonomia::Agents::Tools::Bound do
         expect(runs.count).to eq(2)
       end
 
-      it 'a janela de 24 horas vale igual para o resultado guardado' do
+      it 'o dia da abertura vale igual para o resultado guardado' do
         run = consulta_existente(auto, desfecho: 'done')
         guardar(run, cotou('8'))
-        antiga = run.reload.handle.merge(Autonomia::Agents::ToolRun::ENCERRADA_EM => 25.hours.ago.iso8601)
-        run.update_columns(handle: antiga) # rubocop:disable Rails/SkipsModelValidations
+        run.reload.update_columns(created_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
 
         expect(pedir(auto, turno: 2)).to eq(cotacao.accepted_message)
         expect(runs.count).to eq(2)

@@ -16,7 +16,10 @@ export default {
       type: Object,
       required: true,
     },
+    // #3669: a tela do canal no desenho novo mostra a falha no cartão do topo; o aviso que some sozinho só repetiria.
+    avisoNoTopo: { type: Boolean, default: false },
   },
+  emits: ['falhou'],
   computed: {
     inboxId() {
       return this.inbox.id;
@@ -31,6 +34,12 @@ export default {
     window.fbAsyncInit = this.runFBInit;
   },
   methods: {
+    // #3669: a tela do canal no desenho novo mostra o erro no cartão do topo, que não some como o aviso.
+    // O motivo vai junto: 'cancelou' (fechou a janela ou não deu a permissão) ou 'outro'.
+    falhar(mensagem, motivo = 'outro') {
+      if (!this.avisoNoTopo) useAlert(mensagem);
+      this.$emit('falhou', motivo);
+    },
     runFBInit() {
       FB.init({
         appId: window.chatwootConfig.fbAppId,
@@ -59,11 +68,11 @@ export default {
       } catch (error) {
         if (error.name === 'ScriptLoaderError') {
           // if the error was related to script loading, we show a toast
-          useAlert(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_LOADING'));
+          this.falhar(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_LOADING'));
         } else {
           // if the error was anything else, we capture it and show a toast
           Sentry.captureException(error);
-          useAlert(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'));
+          this.falhar(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'));
         }
       }
     },
@@ -75,11 +84,17 @@ export default {
             this.reauthorizeFBPage(response.authResponse.accessToken);
           } else if (response.status === 'not_authorized') {
             // The person is logged into Facebook, but not your app.
-            useAlert(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'));
+            this.falhar(
+              this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'),
+              'cancelou'
+            );
           } else {
             // The person is not logged into Facebook, so we're not sure if
             // they are logged into this app or not.
-            useAlert(this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'));
+            this.falhar(
+              this.$t('INBOX_MGMT.DETAILS.ERROR_FB_AUTH'),
+              'cancelou'
+            );
           }
         },
         {
@@ -96,7 +111,7 @@ export default {
         });
         useAlert(this.$t('INBOX_MGMT.FACEBOOK_REAUTHORIZE.MESSAGE_SUCCESS'));
       } catch (error) {
-        useAlert(this.$t('INBOX_MGMT.FACEBOOK_REAUTHORIZE.MESSAGE_ERROR'));
+        this.falhar(this.$t('INBOX_MGMT.FACEBOOK_REAUTHORIZE.MESSAGE_ERROR'));
       }
     },
   },

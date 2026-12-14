@@ -69,6 +69,9 @@ module Autonomia
         /\bcusta\s+R?\$?\s?\d/i
       ].freeze
 
+      # O que vem antes da mensagem que a pessoa mandou no meio do trabalho do Guia (`mensagens_novas_da_pessoa`).
+      AVISO_DE_MENSAGEM_NOVA = 'A pessoa mandou a mensagem a seguir enquanto você trabalhava no pedido dela. ' \
+                               'Leia junto com o que ela já tinha pedido e decida o que fazer a partir daqui.'.freeze
       # A prova do ajuste: o teto de cada resposta (entrega B do #1428).
       PROVA_TIMEOUT_S = 30
       # Na prova o agente roda sem ferramenta: ele é avisado para não afirmar o que não fez.
@@ -80,7 +83,8 @@ module Autonomia
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
                      care_id: nil, uma_escrita_por_turno: false)
         @agent = agent
-        # #2918: com as rodadas das prontas, a ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
+        # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
+        # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
         @uma_escrita = Tools::UmaEscritaPorTurno.new(agente: agent, delivery: delivery) if uma_escrita_por_turno
         # #1428 (parte 3, entrega B): a PROVA DO AJUSTE. Nenhuma ferramenta vai ao modelo (nem a busca na web, nem
         # especialista ou ajudante): sem `tools`, o ResponsesClient faz uma chamada só e nada pode ser executado. Teto
@@ -99,7 +103,9 @@ module Autonomia
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
         # do embedding. O caller passa aqui só a pergunta, usada exclusivamente no retrieval.
-        @retrieval_query = retrieval_query.to_s.presence || @query
+        # Sem override, a busca procura com a mensagem e com ela reescrita com o assunto da conversa (#3590, uma lista); a
+        # pergunta ao modelo não muda.
+        @retrieval_query = retrieval_query.presence || RetrievalQuery.new(agent: agent, query: @query, history: history).call
         # Trechos que entram sempre, antes dos que a busca achar (o Guia: os fluxos da tela em que a
         # pessoa está). Vazio para os demais agentes: nada muda para eles.
         @fixos = Array(fixos)
@@ -153,6 +159,7 @@ module Autonomia
         @orcamento_dos_ajudantes = Ajudantes::Orcamento.new
         snippets = retrieve_snippets
         parsed = generate(snippets)
+        log_retrieval(snippets, parsed)
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
         return safe_handoff if parsed.nil?
 
@@ -346,7 +353,19 @@ module Autonomia
         (@fixos + achados.reject { |trecho| ids.include?(trecho.id) }).first(Config::ANSWER_TOP_K)
       end
 
-      # Roda o LLM (síncrono, schema, gpt-6.1-sol) e devolve o hash parseado, ou nil em qualquer
+      def log_retrieval(snippets, parsed)
+        ids = snippets.map(&:id)
+        Rails.logger.info({
+          event: 'autonomia.agents.retrieval', agent_id: @agent.id, feature: @feature,
+          retrieval_query_overridden: Array(@retrieval_query) != [@query],
+          retrieved_snippet_ids: ids, used_snippet_ids: ids & Array(parsed&.dig('used_snippet_ids')),
+          model_handoff: parsed&.dig('should_handoff') == true,
+          answered_from_knowledge: parsed&.dig('answered_from_knowledge') == true,
+          generation_failed: parsed.nil?
+        }.to_json)
+      end
+
+      # Roda o LLM (síncrono, schema, gpt-6.2-sol) e devolve o hash parseado, ou nil em qualquer
       # falha de IA (credencial vazia, erro do cliente, timeout, JSON inválido) -> handoff seguro.
       def generate(snippets)
         credential = Crm::Ai::CredentialResolver.new(account: @agent.account).resolve
@@ -364,12 +383,30 @@ module Autonomia
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova) }.compact
+          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno }.compact
         ) { |calls| execute_tool_calls(calls) }
-        parsed = JSON.parse(raw[:text])
-        parsed.is_a?(Hash) ? parsed : nil # JSON não-objeto (ex.: "[]") -> handoff seguro, nunca 500.
+        resposta_do_modelo(raw[:text])
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
+      end
+
+      # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
+      # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.
+      def leitura_no_turno
+        @delivery&.leitura
+      end
+
+      # O texto do modelo como hash, ou nil se não for objeto JSON (ex.: "[]") -> handoff seguro, nunca 500.
+      # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
+      # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
+      # automática da busca, no meio da frase, sai inteira.
+      def resposta_do_modelo(texto)
+        parsed = JSON.parse(texto)
+        return nil unless parsed.is_a?(Hash)
+
+        sem_citacao = Contratados.sites_da_busca(@agent).present?
+        parsed.slice('reply').transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao) }
+              .then { |limpo| parsed.merge(limpo) }
       end
 
       # A entrada do PromptBuilder e, só na prova, o aviso de que é um teste sem ferramentas.
@@ -407,7 +444,7 @@ module Autonomia
         return if @prova || FormatoDoComentario.comentario?(@formato)
 
         tools = []
-        tools.concat(Array(Crm::Ai::WebSearch.tools)) if web_search_permitida?
+        tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
         tools.concat(enabled_agent_tools.map(&:openai_schema))
         tools.concat(enabled_specialists.map(&:openai_schema))
         tools.presence
@@ -433,8 +470,20 @@ module Autonomia
           reserved = enabled_specialists.flat_map(&:ferramentas_do_sistema).map(&:to_s).to_set
           # #1630: o turno da passagem não recebe as ferramentas que passam a conversa adiante.
           sem_passar = @delivery.try(:turno_da_passagem?)
-          Tools::Bound.for_agent(@agent).reject { |tool| reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) }
+          Tools::Bound.for_agent(@agent).reject do |tool|
+            reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) || fora_do_atendimento?(tool)
+          end
         end
+      end
+
+      # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
+      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
+      # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
+      def fora_do_atendimento?(tool)
+        return false unless tool.slug == Tools::Native::ConsultarHistorico::SLUG && tool.native?
+        return true unless @trust_instruction
+
+        @delivery.present? && !HistoricoDoCliente.disponivel?(@delivery.conversation)
       end
 
       # SÓ OS QUE ATENDEM NESTA CONTA (`Builder.disponivel?`): o especialista de um ramo que a corretora não cota
@@ -456,11 +505,28 @@ module Autonomia
         specialists_by_function = enabled_specialists.index_by(&:function_name)
         repetidas = @uma_escrita&.repetidas(calls, tools_by_slug, specialists_by_function) || {}
         disparar_consultas(Array(calls).reject { |call| repetidas.key?(call) }, tools_by_slug, specialists_by_function)
+        saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function) + mensagens_novas_da_pessoa
+      end
+
+      # O Guia (quem chama com `operador`) pode receber, no meio do trabalho, outra mensagem da pessoa. Ela entra
+      # depois das saídas desta rodada, como fala dela, e o modelo decide na próxima ida o que fazer — parar, mudar
+      # o caminho ou seguir. Atendimento não tem `operador`: nada muda.
+      def mensagens_novas_da_pessoa
+        return [] unless @operador.respond_to?(:mensagens_novas)
+
+        textos = @operador.mensagens_novas
+        return [] if textos.empty?
+
+        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA)] +
+          textos.map { |texto| PromptParts::Mensagem.montar('user', texto) }
+      end
+
+      def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
         Array(calls).map do |call|
           inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           output = executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
           registrar_chamada(call, output, inicio)
-          saida = output.to_s.truncate(8_000)
+          saida = output.to_s.truncate(Tools::Bound::MAX_OUTPUT_CHARS)
           # #1479: só a saída de ferramenta (HTTP, sistema) pode trazer endereço para o botão; a de especialista ou
           # ajudante não (pode repetir o que o cliente disse).
           (@saidas_do_turno ||= []) << saida if @interacao && ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
@@ -476,8 +542,9 @@ module Autonomia
 
         recusas_antes = Tools::Recusa.registradas
         output = dispatch_tool_call(call, tools_by_slug, specialists_by_function)
+        situacao = ler_saida_pronta(tool, output) if ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
         recusou = Tools::Recusa.registradas > recusas_antes
-        anotar_leitura(tool, output, recusou: recusou)
+        anotar_leitura(tool, output, recusou: recusou, situacao: situacao)
         @uma_escrita&.concluir(call, tools_by_slug, specialists_by_function, recusou: recusou)
         output
       end
@@ -488,12 +555,26 @@ module Autonomia
         specialists_by_function[nome].nil? && tools_by_slug.key?(nome)
       end
 
+      # Só a ferramenta direta do principal muda a leitura; o Guia e as consultas internas mantêm a regra anterior.
+      def ler_saida_pronta(tool, output)
+        return if @operador
+
+        situacao = tool.situacao_da_pronta(output)
+        if situacao == 'nao_consegui_consultar'
+          Tools::Recusa.registrar(
+            'consulta_pronta_indisponivel', slug: tool.slug, agente: @agent, conversa: Tools::Recusa.conversa_de(@delivery)
+          )
+        end
+        situacao
+      end
+
       # DADO DE SISTEMA NO TURNO (#1361). Quem diz que a chamada recusou é o registro de recusas (`Tools::Recusa`),
       # nunca o texto da saída. A promessa da ferramenta assíncrona ("consulta iniciada") não é dado, e saída vazia
       # ou com erro também não. A busca na web não passa por aqui: quem a executa é a OpenAI.
-      def anotar_leitura(tool, output, recusou:)
+      def anotar_leitura(tool, output, recusou:, situacao: nil)
         @recusa_no_turno = true if recusou
         return if recusou || tool&.async? || tool&.consulta_em_andamento?(output) || saida_sem_dado?(output)
+        return if %w[pedido_invalido nao_consegui_consultar].include?(situacao)
 
         @dado_de_sistema = true
       end

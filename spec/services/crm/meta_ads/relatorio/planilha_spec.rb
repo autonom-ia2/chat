@@ -63,7 +63,7 @@ RSpec.describe Crm::MetaAds::Relatorio::Planilha do
     expect(celulas).not_to include('Valor vendido', 'Valor', 950)
   end
 
-  it 'com conexão, o gasto dos anúncios que levam ao site sai numa linha própria, fora do investido (#2054)' do
+  it 'com conexão, o investido soma tudo e o gasto dos anúncios que levam ao site sai numa linha própria (#2054, #3488)' do
     connection = create_meta_ads_insights_connection(account)
     Crm::MetaAdObject.create!(account: account, meta_object_id: 'set-site', object_type: 'adset', destination_type: 'WEBSITE', fetched_at: now)
     [[auto, 100, nil], ['120254932730050416', 40, 'set-site']].each do |ad_id, value, adset_id|
@@ -78,6 +78,6 @@ RSpec.describe Crm::MetaAds::Relatorio::Planilha do
     planilha = Roo::Excelx.new(StringIO.new(described_class.new(dados).gerar))
     resumo = (1..planilha.sheet(0).last_row).map { |linha| planilha.sheet(0).row(linha) }
 
-    expect(resumo).to include(['Investido', 100], ['Anúncios que não abrem conversa', 40])
+    expect(resumo).to include(['Investido', 140], ['Parte em anúncios que não levam ao WhatsApp', 40])
   end
 end

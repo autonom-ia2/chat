@@ -593,6 +593,7 @@ fora:
       - channels/twilio_channels
       - inboxes
       - waha_inboxes
+      - waha_member_connections
       - whatsapp_hybrid_connections
   - motivo: Rotas de IA, do CRM e dos agentes. Sempre fora (ADR-001 2.1); a IA como passo é nativa, na F7.
     sempre: true
@@ -609,6 +610,8 @@ fora:
       - autonomia/agents/instruction_versions
       - autonomia/agents/material
       - autonomia/agents/modelo_pronto
+      - autonomia/agents/contratado
+      - autonomia/contratados
       - autonomia/agents/onde_atende
       - autonomia/agents/playground
       - autonomia/agents/sources
@@ -652,6 +655,8 @@ fora:
       - conversa_canal/ditados
       - contacts/calls
       - whatsapp_calls
+      # #3606: segurar a agente de IA na ligação que toca é decisão de quem está no painel, ao vivo.
+      - waha_calls
       - conference
       - campaigns
       - whatsapp_api_campaigns
@@ -659,7 +664,11 @@ fora:
       - campaign_journey/campaigns
       - campaign_journey/conversa_aberta
       - campaign_journey/conversation_audiences
+      # #3098: a medição da campanha por e-mail é parte de confirmar o envio.
+      - campaign_journey/email_medicoes
       - campaign_journey/recipient_previews
+      # #3099: escolher à mão a versão vencedora manda o resto do público com ela; é decisão de pessoa, sem desfazer.
+      - campaign_journey/vencedoras
       - email_campaigns/ai
       - email_campaigns/assets
       # G52: criar e mudar a lista é da tela de campanhas; a automação põe o contato na lista pelo passo próprio.
@@ -708,16 +717,60 @@ fora:
       - autonomia/tarefas
   - motivo: >-
       Ação em grupo da Lista de Relacionamentos (#2894): grava em muitas pessoas de uma vez, e a pessoa confirma antes
-      (Acoes::SEM_DESFAZER). A automação cria card e põe etiqueta uma pessoa por vez, pelos passos dela.
+      (Acoes::SEM_DESFAZER). A automação cria card e põe etiqueta uma pessoa por vez, pelos passos dela. Tirar
+      etiquetas em grupo (#3062) é a mesma ação em lote. "Baixar planilha" (#3062) manda a lista inteira para o e-mail
+      de quem pediu: é pedido de pessoa na tela, não passo de automação.
     recursos:
       - relacionamentos/cards
       - relacionamentos/etiqueta
+      - relacionamentos/pessoas
+  - motivo: >-
+      Grupos de compra (#3097): as faixas dos grupos ("campeão", "sem comprar há tanto tempo") são escolha da conta
+      inteira, feita pelo administrador na tela "Ajustar os grupos". Mudar as faixas troca o grupo de todo mundo de uma
+      vez, e não é passo de automação: a automação usa o grupo pelo gatilho "entrou no grupo de compra".
+    recursos:
+      - relacionamentos/grupos_de_compra
+  - motivo: >-
+      Trazer minha lista (#2896): a pessoa envia a planilha, confere o que foi lido e traz pela tela. Enviar e trazer
+      gravam em lote, num job; colunas, respostas e linhas só valem dentro dessa conferência. Desfazer uma lista
+      trazida apaga pessoas e esvazia campos em lote, também num job. No Guia, as dez escritas pedem confirmação e não
+      têm desfazer (Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA).
+    recursos:
+      - relacionamentos/trazer/leituras
+      - relacionamentos/trazer/colunas
+      - relacionamentos/trazer/linhas
+      - relacionamentos/trazer/listas
   - motivo: >-
       Carteira de seguros (#2897): corrigir um seguro, marcar como cancelado e voltar a ativo mudam o dado de um cliente
       que a corretora confere com a apólice na mão; nesta entrega é ação de pessoa, na gaveta do seguro, não passo de
       automação. Guardar e tirar o PDF nem chegam ao catálogo: só se fazem na tela (Acoes::SO_NA_TELA).
     recursos:
       - relacionamentos/seguros
+  - motivo: >-
+      Renovação da carteira de seguros (#2898): onde ficam as renovações é escolha da conta inteira, feita por uma
+      pessoa na tela "Ajustar renovações"; não é passo de automação. Dizer como a renovação terminou (renovou, não
+      renovou com o motivo, desfazer) e guardar a apólice nova à mão são ações de pessoa, na gaveta do seguro: a
+      automação que fecha o card de renovação já chega ao seguro pelo próprio card.
+    recursos:
+      - relacionamentos/seguros/renovacoes
+      - relacionamentos/seguros/desfechos
+      - relacionamentos/seguros/apolices_novas
+  - motivo: >-
+      Seu seguro em palavras simples (#2899, E6.6): guardar o texto ajustado é ação de pessoa, na gaveta do seguro. Escrever
+      o texto chama IA paga e mandar o texto fala com o cliente; as duas só se fazem pelo clique na tela, nunca como
+      passo de automação, e por isso não chegam ao catálogo (Acoes::SO_NA_TELA).
+    recursos:
+      - relacionamentos/seguros/palavras
+  - motivo: >-
+      Fidelidade (#3100): o cartão e os cupons são escolha da conta inteira, feita na tela da Fidelidade por quem pode
+      mudar o cartão; criar, mudar, pausar e ligar de novo não é passo de automação. Dar o prêmio, dar ou tirar carimbos
+      à mão e marcar o cupom como usado são ações de pessoa, na ficha ou no Conferir, e não têm desfazer. A automação dá
+      carimbos e manda cupom pelos passos próprios ("Dar carimbos ou pontos" e "Mandar cupom").
+    recursos:
+      - fidelidade/programa
+      - fidelidade/cupons
+      - fidelidade/cupom_codigos
+      - relacionamentos/fidelidade
   - motivo: Mexe nas próprias automações e vigias. Automação que monta automação é laço de montagem, não uso.
     recursos:
       - automation_rules
@@ -725,6 +778,8 @@ fora:
       - autonomia/automacoes_ia
       - autonomia/automacoes_webhook
       - autonomia/automacoes_passos_novos
+      # #3099: escolher a versão vencedora de um passo muda a própria automação.
+      - autonomia/automacoes_duas_versoes
       # #2931: responder o pedido de aprovação é da pessoa que a automação escolheu, nunca de outra automação.
       - autonomia/aprovacoes
       - crm/stage_automations
@@ -777,9 +832,16 @@ fora:
       - contacts/contact_inboxes
       - contact_inboxes
       - conversations/passar_para
+      # #3363: a conversa fixada arruma a lista de uma pessoa só; automação não tem lista.
+      - conversations/fixar
       - conversa_canal/pastas_do_email
       - autonomia/prospecting/audiences
       - autonomia/prospecting/lead_audiences
       - autonomia/prospecting/lead_consent_refusals
       - autonomia/prospecting/lead_queue_postponements
       - autonomia/prospecting/search_interpretations
+  - motivo: >-
+      O ritmo de envio da conta (#3063: limite de mensagens por cliente e horário de envio) é a regra que vale para as
+      próprias automações e campanhas. Quem ajusta é a pessoa, na tela; automação que muda o próprio freio não é uso.
+    recursos:
+      - ritmo_de_envio

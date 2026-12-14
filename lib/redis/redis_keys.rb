@@ -54,6 +54,8 @@ module Redis::RedisKeys
   ## User Keys
   # SSO Auth Tokens
   USER_SSO_AUTH_TOKEN = 'USER_SSO_AUTH_TOKEN::%<user_id>d::%<token>s'.freeze
+  USER_SSO_IMPERSONATOR = 'USER_SSO_IMPERSONATOR::%<user_id>d::%<token>s'.freeze
+  SUPER_ADMIN_MFA_FAILED_ATTEMPTS = 'SUPER_ADMIN_MFA_FAILED_ATTEMPTS::%<user_id>d'.freeze
 
   ## Online Status Keys
   # hash containing user_id key and status as value
@@ -67,6 +69,17 @@ module Redis::RedisKeys
   # Used to track token expiry and such issues for facebook slack integrations etc
   AUTHORIZATION_ERROR_COUNT = 'AUTHORIZATION_ERROR_COUNT:%<obj_type>s:%<obj_id>d'.freeze
   REAUTHORIZATION_REQUIRED =  'REAUTHORIZATION_REQUIRED:%<obj_type>s:%<obj_id>d'.freeze
+  # #3794 — por que a caixa de e-mail caiu (Imap::QuedaDaConexao); some junto com a marca de reconectar.
+  EMAIL_MOTIVO_DA_QUEDA = 'EMAIL_MOTIVO_DA_QUEDA:%<channel_id>d'.freeze
+  # #3794 — o primeiro invalid_grant fica anotado; só o segundo seguido derruba a caixa.
+  EMAIL_PRIMEIRA_RECUSA = 'EMAIL_PRIMEIRA_RECUSA:%<channel_id>d'.freeze
+  # #3794 — trava de 15 min entre um teste e outro do login da caixa de senha recusada.
+  EMAIL_RETESTE_DO_LOGIN = 'EMAIL_RETESTE_DO_LOGIN:%<channel_id>d'.freeze
+  EMAIL_ULTIMA_LEITURA = 'EMAIL_ULTIMA_LEITURA:%<channel_id>d'.freeze
+  # #3793 PR 7 (q1) — desde quando a leitura da caixa falha de um jeito passageiro, sem nenhuma leitura boa no meio.
+  EMAIL_INSTAVEL_DESDE = 'EMAIL_INSTAVEL_DESDE:%<channel_id>d'.freeze
+  # #3715 — o servidor de saída da caixa de senha recusou a senha: as respostas não saem (a leitura segue).
+  EMAIL_ENVIO_RECUSADO = 'EMAIL_ENVIO_RECUSADO:%<channel_id>d'.freeze
 
   ## Internal Installation related keys
   CHATWOOT_INSTALLATION_ONBOARDING = 'CHATWOOT_INSTALLATION_ONBOARDING'.freeze
@@ -99,6 +112,7 @@ module Redis::RedisKeys
 
   ## Auto Assignment Keys
   # Track conversation assignments to agents for rate limiting
+  # Fork (upgrade 4.19.1, #3119): keys as before; the upstream sorted set would forget the assignments made before the deploy.
   ASSIGNMENT_KEY = 'ASSIGNMENT::%<inbox_id>d::AGENT::%<agent_id>d::CONVERSATION::%<conversation_id>d'.freeze
   ASSIGNMENT_KEY_PATTERN = 'ASSIGNMENT::%<inbox_id>d::AGENT::%<agent_id>d::*'.freeze
   # At-most-one AssignmentJob per inbox in-flight (queued or running); further enqueues are skipped
@@ -110,4 +124,28 @@ module Redis::RedisKeys
 
   ## Account Email Rate Limiting
   ACCOUNT_OUTBOUND_EMAIL_COUNT_KEY = 'OUTBOUND_EMAIL_COUNT::%<account_id>d::%<date>s'.freeze
+
+  ## Device verification (cloud sign-in challenge)
+  # HMAC digest of the emailed code, consumed atomically on redemption
+  DEVICE_VERIFICATION_CODE = 'DEVICE_VERIFICATION::CODE::%<user_id>d::%<jti>s'.freeze
+  # Wrong-code counter per challenge
+  DEVICE_VERIFICATION_ATTEMPTS = 'DEVICE_VERIFICATION::ATTEMPTS::%<user_id>d::%<jti>s'.freeze
+  # Rolling per-user challenge issuance budget
+  DEVICE_VERIFICATION_ISSUANCE = 'DEVICE_VERIFICATION::ISSUANCE::%<user_id>d'.freeze
+
+  ## Captain email verification (one-time code typed by the customer in a conversation)
+  # Email address the active code was sent to, with the HMAC digest of the code, consumed atomically on verification
+  CAPTAIN_EMAIL_VERIFICATION_CODE = 'CAPTAIN::EMAIL_VERIFICATION::CODE::%<conversation_id>d'.freeze
+  # Wrong-code counter for the active code
+  CAPTAIN_EMAIL_VERIFICATION_ATTEMPTS = 'CAPTAIN::EMAIL_VERIFICATION::ATTEMPTS::%<conversation_id>d'.freeze
+  # Hourly budget of codes sent from one contact inbox, counted from the first send
+  CAPTAIN_EMAIL_VERIFICATION_SENDS = 'CAPTAIN::EMAIL_VERIFICATION::SENDS::%<contact_inbox_id>d'.freeze
+  # Hourly budget of codes sent to one email address across contact inboxes, counted from the first send
+  CAPTAIN_EMAIL_VERIFICATION_EMAIL_SENDS = 'CAPTAIN::EMAIL_VERIFICATION::EMAIL_SENDS::%<email_digest>s'.freeze
+  # Email address verified in the conversation
+  CAPTAIN_EMAIL_VERIFICATION_VERIFIED = 'CAPTAIN::EMAIL_VERIFICATION::VERIFIED::%<conversation_id>d'.freeze
+
+  ## Captain MCP servers
+  # MCP server an OAuth sign-in started for, keyed by the OAuth state, so the callback finds the server
+  CAPTAIN_MCP_OAUTH_STATE = 'CAPTAIN::MCP::OAUTH_STATE::%<state>s'.freeze
 end

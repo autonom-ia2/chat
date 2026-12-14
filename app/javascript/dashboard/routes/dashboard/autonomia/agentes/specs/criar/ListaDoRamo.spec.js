@@ -192,6 +192,18 @@ describe('ListaDoRamo', () => {
     expect(wrapper.find('[data-incluir-item]').exists()).toBe(false);
   });
 
+  // #3574: quem só vê lê se cada item vale, sem o texto riscado.
+  it('who cannot change reads "Asks" or "Does not ask" on each item', () => {
+    const wrapper = montar({
+      podeMudar: false,
+      marcas: { vale: 'Pergunta', tirada: 'Não pergunta' },
+    });
+
+    expect(item(wrapper, 'p1').get('[data-marca]').text()).toBe('Pergunta');
+    expect(item(wrapper, 'p3').get('[data-marca]').text()).toBe('Não pergunta');
+    expect(wrapper.html()).not.toContain('line-through');
+  });
+
   it('at the limit of 20 items, says so instead of offering "Add"', () => {
     const cheia = Array.from({ length: 20 }, (_, indice) => ({
       id: `p${indice + 1}`,

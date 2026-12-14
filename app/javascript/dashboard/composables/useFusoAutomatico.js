@@ -4,6 +4,7 @@ import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useStore } from 'dashboard/composables/store';
+import { idiomaDaContaAplicado } from 'dashboard/i18n/localeLoader';
 
 // O nome que o navegador dá para o fuso, se for um fuso de verdade.
 export const fusoDoNavegador = () => {
@@ -59,6 +60,8 @@ export function useFusoAutomatico() {
         timezone: fuso,
         options: { silent: true },
       });
+      // #3664: na carga direta, o idioma da conta pode ainda estar chegando.
+      await idiomaDaContaAplicado(conta.id);
       useAlert(t('FUSO_AUTOMATICO.AJUSTADO', { cidade: cidadeDoFuso(fuso) }), {
         type: 'link',
         to: accountScopedRoute('general_settings_index'),

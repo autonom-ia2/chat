@@ -37,7 +37,7 @@ class Autonomia::Decisores::Teste
   private
 
   def caso(conversation)
-    message = conversation.messages.incoming.reorder(id: :desc).first
+    message = conversation.messages.sem_importadas.incoming.reorder(id: :desc).first
     estado = message && Autonomia::Decisores::Estado.new(conversation: conversation, message: message, leituras: @decisor.leituras_efetivas,
                                                          anuncio: @anuncio)
     estado unless estado.nil? || estado.vazio?

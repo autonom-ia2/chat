@@ -10,12 +10,12 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
   # These extensions should be enabled to support this database
+  enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
   enable_extension "pgcrypto"
-  enable_extension "plpgsql"
   enable_extension "vector"
 
   create_table "access_tokens", force: :cascade do |t|
@@ -49,6 +49,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.json "role_mappings", default: {}
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "metadata_url"
+    t.datetime "metadata_refreshed_at"
     t.index ["account_id"], name: "index_account_saml_settings_on_account_id"
   end
 
@@ -66,6 +68,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.bigint "agent_capacity_policy_id"
     t.boolean "integration", default: false, null: false
     t.datetime "ausente_ate"
+    t.boolean "accepts_conversations", default: true, null: false
+    t.boolean "accepts_calls", default: true, null: false
     t.index ["account_id", "user_id"], name: "uniq_user_id_per_account_id", unique: true
     t.index ["account_id"], name: "index_account_users_on_account_id"
     t.index ["agent_capacity_policy_id"], name: "index_account_users_on_agent_capacity_policy_id"
@@ -91,6 +95,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.bigint "flags", default: 0, null: false
     t.bigint "feature_flags_ext_1", default: 0, null: false
     t.bigint "feature_flags_ext_2", default: 0, null: false
+    t.bigint "feature_flags_ext_3", default: 0, null: false
     t.index ["status"], name: "index_accounts_on_status"
   end
 
@@ -248,6 +253,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id"], name: "index_articles_on_account_id"
     t.index ["associated_article_id"], name: "index_articles_on_associated_article_id"
     t.index ["author_id"], name: "index_articles_on_author_id"
+    t.index ["category_id"], name: "index_articles_on_category_id"
     t.index ["portal_id"], name: "index_articles_on_portal_id"
     t.index ["slug"], name: "index_articles_on_slug", unique: true
     t.index ["status"], name: "index_articles_on_status"
@@ -344,7 +350,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "updated_at", null: false
     t.boolean "active", default: true, null: false
     t.integer "execution_delay"
+    t.bigint "monitor_id"
+    t.datetime "monitor_event_activated_at"
     t.index ["account_id"], name: "index_automation_rules_on_account_id"
+    t.index ["monitor_id"], name: "index_automation_rules_on_monitor_id"
   end
 
   create_table "autonomia_account_links", force: :cascade do |t|
@@ -355,6 +364,43 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_autonomia_account_links_on_account_id"
     t.index ["identity_organization_id"], name: "idx_autonomia_account_links_identity_org", unique: true
+  end
+
+  create_table "autonomia_aceites_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "plano_id", null: false
+    t.bigint "user_id"
+    t.string "user_name"
+    t.string "agente", null: false
+    t.string "acao", null: false
+    t.string "de_onde", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.date "cobra_desde"
+    t.date "atende_ate"
+    t.string "versao_aviso", null: false
+    t.text "texto_aviso", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "agente", "created_at"], name: "idx_autonomia_aceites_de_agente_conta_agente"
+    t.index ["plano_id"], name: "idx_autonomia_aceites_de_agente_plano"
+  end
+
+  create_table "autonomia_acessos_da_seguradora", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "autonomia_agent_id", null: false
+    t.string "seguradora", default: "universal", null: false
+    t.text "login"
+    t.text "senha"
+    t.string "login_dica"
+    t.string "estado", default: "nao_conferido", null: false
+    t.datetime "conferido_em"
+    t.string "motivo"
+    t.jsonb "capacidades", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "comissao_percentual", limit: 2
+    t.index ["account_id"], name: "index_autonomia_acessos_da_seguradora_on_account_id"
+    t.index ["autonomia_agent_id"], name: "index_autonomia_acessos_da_seguradora_on_autonomia_agent_id", unique: true
   end
 
   create_table "autonomia_agent_build_threads", force: :cascade do |t|
@@ -572,6 +618,23 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.check_constraint "timeout_seconds > 0", name: "autonomia_agent_tools_timeout_seconds"
   end
 
+  create_table "autonomia_agent_voice_versions", force: :cascade do |t|
+    t.bigint "autonomia_agent_id", null: false
+    t.bigint "account_id", null: false
+    t.string "source_hash", null: false
+    t.string "estagio", null: false
+    t.string "status", null: false
+    t.text "texto"
+    t.jsonb "relatorio", default: {}, null: false
+    t.string "modelo", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_agent_voice_versions_on_account_id"
+    t.index ["autonomia_agent_id", "source_hash"], name: "idx_autonomia_voice_versions_agent_hash", unique: true
+    t.check_constraint "estagio::text = ANY (ARRAY['e0'::text, 'e1'::text])", name: "autonomia_voice_versions_estagio"
+    t.check_constraint "status::text = ANY (ARRAY['valida'::text, 'invalida'::text])", name: "autonomia_voice_versions_status"
+  end
+
   create_table "autonomia_agents", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.string "name", null: false
@@ -694,6 +757,38 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["autor_id"], name: "index_autonomia_automacao_versoes_on_autor_id"
   end
 
+  create_table "autonomia_automacao_versoes_envios", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "automacao_id", null: false
+    t.string "passo", null: false
+    t.bigint "execucao_id"
+    t.string "alvo_type", null: false
+    t.bigint "alvo_id", null: false
+    t.bigint "contact_id"
+    t.integer "versao", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id"], name: "index_autonomia_automacao_versoes_envios_on_account_id"
+    t.index ["automacao_id", "passo", "versao"], name: "idx_autonomia_automacao_versoes_envios_passo"
+    t.index ["contact_id"], name: "index_autonomia_automacao_versoes_envios_on_contact_id"
+    t.index ["execucao_id"], name: "index_autonomia_automacao_versoes_envios_on_execucao_id"
+  end
+
+  create_table "autonomia_automacao_versoes_vencedoras", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "automacao_id", null: false
+    t.string "passo", null: false
+    t.integer "vencedora"
+    t.string "escolhida_por"
+    t.bigint "escolhida_por_user_id"
+    t.datetime "escolhida_em"
+    t.datetime "teste_desde", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_automacao_versoes_vencedoras_on_account_id"
+    t.index ["automacao_id", "passo"], name: "idx_autonomia_automacao_vencedoras_passo", unique: true
+    t.index ["escolhida_por_user_id"], name: "idx_autonomia_automacao_vencedoras_user"
+  end
+
   create_table "autonomia_automacoes", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.string "nome", null: false
@@ -709,6 +804,44 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id", "ativa"], name: "idx_autonomia_automacoes_ligadas"
     t.index ["ligada_por_id"], name: "index_autonomia_automacoes_on_ligada_por_id"
     t.index ["versao_ativa_id"], name: "index_autonomia_automacoes_on_versao_ativa_id"
+  end
+
+  create_table "autonomia_cotacoes_de_auto", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "autonomia_agent_id", null: false
+    t.string "quote_id", null: false
+    t.string "chave_do_pedido", null: false
+    t.text "dados_pessoais"
+    t.jsonb "veiculo", default: {}, null: false
+    t.jsonb "condicoes", default: {}, null: false
+    t.jsonb "opcoes", default: {}, null: false
+    t.jsonb "planos", default: [], null: false
+    t.jsonb "gravado", default: {}, null: false
+    t.jsonb "pdf", default: {}, null: false
+    t.jsonb "proposta"
+    t.datetime "expira_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_cotacoes_de_auto_on_account_id"
+    t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_auto_on_autonomia_agent_id"
+    t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_auto_pedido"
+    t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_auto_on_conversation_id_and_id"
+  end
+
+  create_table "autonomia_cotacoes_de_viagem", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "autonomia_agent_id", null: false
+    t.string "id_cotacao", null: false
+    t.jsonb "pedido", default: {}, null: false
+    t.jsonb "planos", default: [], null: false
+    t.jsonb "proposta"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_cotacoes_de_viagem_on_account_id"
+    t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_viagem_on_autonomia_agent_id"
+    t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_viagem_on_conversation_id_and_id"
   end
 
   create_table "autonomia_decisor_decisoes", force: :cascade do |t|
@@ -1124,6 +1257,25 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id", "provider"], name: "idx_autonomia_insurance_connections_account_provider", unique: true
   end
 
+  create_table "autonomia_planos_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "agente", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.integer "dias_gratis", null: false
+    t.datetime "gratis_desde"
+    t.boolean "liberado", default: false, null: false
+    t.datetime "liberado_em"
+    t.string "origem", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "agente"], name: "idx_autonomia_planos_de_agente_conta_agente", unique: true
+    t.index ["agente", "liberado"], name: "idx_autonomia_planos_de_agente_agente_liberado"
+    t.check_constraint "dias_gratis >= 0", name: "chk_autonomia_planos_de_agente_dias"
+    t.check_constraint "liberado = (liberado_em IS NOT NULL)", name: "chk_autonomia_planos_de_agente_liberado_em"
+    t.check_constraint "preco_mensal_centavos >= 0", name: "chk_autonomia_planos_de_agente_preco"
+  end
+
   create_table "autonomia_prontas_aeronaves", force: :cascade do |t|
     t.integer "geracao", null: false
     t.string "matricula", null: false
@@ -1506,10 +1658,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.text "transcript"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "ring_state", default: {}, null: false
     t.index ["account_id", "contact_id"], name: "index_calls_on_account_id_and_contact_id"
     t.index ["account_id", "conversation_id"], name: "index_calls_on_account_id_and_conversation_id"
     t.index ["account_id", "created_at"], name: "index_calls_on_account_id_and_created_at"
     t.index ["message_id"], name: "index_calls_on_message_id"
+    t.index ["provider", "created_at"], name: "index_calls_ringing_on_provider_and_created_at", where: "((status)::text = 'ringing'::text)"
     t.index ["provider", "provider_call_id"], name: "index_calls_on_provider_and_provider_call_id", unique: true
   end
 
@@ -1522,9 +1676,32 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.jsonb "variable_defaults", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "janela_de_compra_dias", default: 7, null: false
+    t.integer "grupo_de_controle_pct", default: 0, null: false
+    t.string "teste_criterio"
+    t.integer "teste_divisao", default: 50, null: false
+    t.integer "teste_espera_horas", default: 4, null: false
+    t.string "teste_estado"
+    t.integer "teste_resto", default: 0, null: false
+    t.datetime "teste_escolhe_em"
+    t.integer "teste_vencedora"
+    t.string "teste_escolhida_por"
+    t.bigint "teste_escolhida_por_user_id"
+    t.datetime "teste_escolhida_em"
+    t.jsonb "segunda_versao", default: {}, null: false
     t.index ["account_id"], name: "index_campaign_audience_links_on_account_id"
     t.index ["campaign_import_id"], name: "index_campaign_audience_links_on_campaign_import_id"
     t.index ["campaign_type", "campaign_id"], name: "index_campaign_audience_links_on_campaign_type_and_campaign_id", unique: true
+  end
+
+  create_table "campaign_control_contacts", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "campaign_audience_link_id", null: false
+    t.bigint "contact_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id"], name: "index_campaign_control_contacts_on_account_id"
+    t.index ["campaign_audience_link_id", "contact_id"], name: "idx_campaign_control_contacts_link_contact", unique: true
+    t.index ["contact_id"], name: "index_campaign_control_contacts_on_contact_id"
   end
 
   create_table "campaign_free_text_deliveries", force: :cascade do |t|
@@ -1706,12 +1883,17 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "failed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "adiado_ate"
+    t.bigint "contact_inbox_id"
+    t.datetime "send_attempted_at"
     t.index ["account_id", "campaign_id"], name: "index_campaign_recipients_on_account_id_and_campaign_id"
     t.index ["account_id"], name: "index_campaign_recipients_on_account_id"
+    t.index ["adiado_ate"], name: "idx_campaign_recipients_adiado_ate", where: "(adiado_ate IS NOT NULL)"
     t.index ["campaign_id", "contact_id"], name: "index_campaign_recipients_on_campaign_id_and_contact_id", unique: true
     t.index ["campaign_id", "status"], name: "index_campaign_recipients_on_campaign_id_and_status"
     t.index ["campaign_id"], name: "index_campaign_recipients_on_campaign_id"
     t.index ["contact_id"], name: "index_campaign_recipients_on_contact_id"
+    t.index ["contact_inbox_id"], name: "index_campaign_recipients_on_contact_inbox_id"
     t.index ["inbox_id"], name: "index_campaign_recipients_on_inbox_id"
     t.index ["source_id"], name: "index_campaign_recipients_on_source_id", unique: true, where: "(source_id IS NOT NULL)"
   end
@@ -1726,6 +1908,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id"], name: "index_campaign_reply_codes_on_account_id"
     t.index ["campaign_type", "campaign_id"], name: "index_campaign_reply_codes_on_campaign_type_and_campaign_id", unique: true
     t.index ["code"], name: "index_campaign_reply_codes_on_code", unique: true
+  end
+
+  create_table "campaign_version_contacts", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "campaign_audience_link_id", null: false
+    t.bigint "contact_id", null: false
+    t.integer "versao", null: false
+    t.string "fase", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id"], name: "index_campaign_version_contacts_on_account_id"
+    t.index ["campaign_audience_link_id", "contact_id"], name: "idx_campaign_version_contacts_link_contact", unique: true
+    t.index ["campaign_audience_link_id", "versao", "fase"], name: "idx_campaign_version_contacts_link_versao"
+    t.index ["contact_id"], name: "index_campaign_version_contacts_on_contact_id"
   end
 
   create_table "campaigns", force: :cascade do |t|
@@ -1748,11 +1943,31 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.jsonb "template_params"
     t.datetime "started_at"
     t.datetime "completed_at"
+    t.bigint "whatsapp_cursor"
     t.index ["account_id"], name: "index_campaigns_on_account_id"
     t.index ["campaign_status"], name: "index_campaigns_on_campaign_status"
     t.index ["campaign_type"], name: "index_campaigns_on_campaign_type"
     t.index ["inbox_id"], name: "index_campaigns_on_inbox_id"
     t.index ["scheduled_at"], name: "index_campaigns_on_scheduled_at"
+  end
+
+  create_table "campanha_opcoes_de_envio", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "campanha_type", null: false
+    t.bigint "campanha_id", null: false
+    t.boolean "melhor_horario", default: false, null: false
+    t.string "reenvio_quem"
+    t.integer "reenvio_dias"
+    t.jsonb "reenvio_mensagem"
+    t.string "reenvio_status"
+    t.datetime "reenvio_em"
+    t.string "reenvio_campanha_type"
+    t.bigint "reenvio_campanha_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "idx_campanha_opcoes_de_envio_conta"
+    t.index ["campanha_type", "campanha_id"], name: "idx_campanha_opcoes_de_envio_campanha", unique: true
+    t.index ["reenvio_status", "reenvio_em"], name: "idx_campanha_opcoes_de_envio_reenvio"
   end
 
   create_table "canned_responses", id: :serial, force: :cascade do |t|
@@ -1809,8 +2024,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.boolean "enabled", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["account_id", "slug"], name: "index_captain_custom_tools_on_account_id_and_slug", unique: true
+    t.bigint "assistant_id"
+    t.jsonb "headers", default: {}, null: false
+    t.jsonb "source_metadata"
+    t.jsonb "settings", default: {}, null: false
     t.index ["account_id"], name: "index_captain_custom_tools_on_account_id"
+    t.index ["assistant_id", "slug"], name: "index_captain_custom_tools_on_assistant_id_and_slug", unique: true
   end
 
   create_table "captain_documents", force: :cascade do |t|
@@ -1875,6 +2094,42 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["captain_assistant_id", "inbox_id"], name: "index_captain_inboxes_on_captain_assistant_id_and_inbox_id", unique: true
     t.index ["captain_assistant_id"], name: "index_captain_inboxes_on_captain_assistant_id"
     t.index ["inbox_id"], name: "index_captain_inboxes_on_inbox_id"
+  end
+
+  create_table "captain_mcp_servers", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "assistant_id", null: false
+    t.text "url", null: false
+    t.string "name", null: false
+    t.string "auth_type", default: "none", null: false
+    t.string "auth_header"
+    t.jsonb "auth_config", default: {}
+    t.jsonb "oauth_credentials", default: {}
+    t.string "status", default: "active", null: false
+    t.text "last_error"
+    t.boolean "enabled", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_captain_mcp_servers_on_account_id"
+    t.index ["assistant_id", "url"], name: "index_captain_mcp_servers_on_assistant_id_and_url", unique: true
+  end
+
+  create_table "captain_mcp_tools", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "mcp_server_id", null: false
+    t.string "name", null: false
+    t.string "captain_name", null: false
+    t.jsonb "approved_definition", default: {}, null: false
+    t.string "approved_digest", null: false
+    t.jsonb "param_sources", default: {}, null: false
+    t.jsonb "settings", default: {}, null: false
+    t.boolean "enabled", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "review_state", default: "current", null: false
+    t.index ["account_id"], name: "index_captain_mcp_tools_on_account_id"
+    t.index ["captain_name"], name: "index_captain_mcp_tools_on_captain_name", unique: true
+    t.index ["mcp_server_id", "name"], name: "index_captain_mcp_tools_on_mcp_server_id_and_name", unique: true
   end
 
   create_table "captain_message_reports", force: :cascade do |t|
@@ -1949,20 +2204,71 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "nao_renovou_em"
     t.string "motivo_nao_renovou"
     t.string "motivo_escrito"
+    t.bigint "leitura_id"
+    t.jsonb "duvidas", default: [], null: false
+    t.boolean "de_fora", default: false, null: false
+    t.string "corretora_de_fora"
+    t.datetime "lembrete_aceito_em"
+    t.text "palavras_texto"
+    t.datetime "palavras_enviadas_em"
+    t.string "origem_ref"
+    t.date "parcela_aberta_em"
+    t.text "segurado_nascimento"
+    t.string "segurado_sexo"
+    t.string "cep"
+    t.string "placa"
+    t.integer "bonus_classe", limit: 2
     t.index ["account_id", "fim_vigencia"], name: "index_carteira_apolices_on_account_id_and_fim_vigencia"
+    t.index ["account_id", "origem", "origem_ref"], name: "idx_carteira_apolices_origem_ref", unique: true, where: "(origem_ref IS NOT NULL)"
     t.index ["account_id", "seguradora_chave", "numero_chave", "fim_vigencia"], name: "idx_carteira_apolices_seguradora_numero_vigencia", unique: true, where: "(numero_chave IS NOT NULL)"
     t.index ["apolice_anterior_id"], name: "idx_carteira_apolices_apolice_anterior", where: "(apolice_anterior_id IS NOT NULL)"
     t.index ["campaign_import_id"], name: "index_carteira_apolices_on_campaign_import_id", where: "(campaign_import_id IS NOT NULL)"
     t.index ["company_id"], name: "index_carteira_apolices_on_company_id", where: "(company_id IS NOT NULL)"
     t.index ["contact_id"], name: "index_carteira_apolices_on_contact_id"
     t.index ["crm_card_id"], name: "idx_carteira_apolices_crm_card", unique: true, where: "(crm_card_id IS NOT NULL)"
+    t.index ["leitura_id"], name: "idx_carteira_apolices_leitura", where: "(leitura_id IS NOT NULL)"
     t.check_constraint "(numero IS NULL) = (numero_chave IS NULL)", name: "carteira_apolices_numero"
     t.check_constraint "apolice_anterior_id <> id", name: "carteira_apolices_anterior_nao_e_ela"
+    t.check_constraint "bonus_classe >= 0 AND bonus_classe <= 10", name: "carteira_apolices_bonus"
     t.check_constraint "inicio_vigencia IS NULL OR fim_vigencia >= inicio_vigencia", name: "carteira_apolices_vigencia"
+    t.check_constraint "length(cep::text) = 8 AND translate(cep::text, '0123456789'::text, ''::text) = ''::text", name: "carteira_apolices_cep"
     t.check_constraint "numero_chave::text <> ''::text AND seguradora_chave::text <> ''::text", name: "carteira_apolices_chaves"
     t.check_constraint "origem::text = ANY ('{planilha,manual,pdf,conector}'::text[])", name: "carteira_apolices_origem"
+    t.check_constraint "segurado_sexo::text = ANY ('{F,M}'::text[])", name: "carteira_apolices_sexo"
     t.check_constraint "tipo::text = ANY ('{auto,residencial,vida,empresarial,outro}'::text[])", name: "carteira_apolices_tipo"
     t.check_constraint "valor_centavos IS NULL OR valor_centavos >= 0", name: "carteira_apolices_valor"
+  end
+
+  create_table "carteira_leitura_itens", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "leitura_id", null: false
+    t.integer "posicao", null: false
+    t.string "estado", default: "lendo", null: false
+    t.jsonb "campos", default: {}, null: false
+    t.jsonb "duvidas", default: [], null: false
+    t.bigint "contact_id"
+    t.bigint "apolice_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_carteira_leitura_itens_on_account_id"
+    t.index ["apolice_id"], name: "index_carteira_leitura_itens_on_apolice_id", where: "(apolice_id IS NOT NULL)"
+    t.index ["contact_id"], name: "index_carteira_leitura_itens_on_contact_id", where: "(contact_id IS NOT NULL)"
+    t.index ["leitura_id", "posicao"], name: "index_carteira_leitura_itens_on_leitura_id_and_posicao", unique: true
+  end
+
+  create_table "carteira_leituras", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id"
+    t.string "origem", null: false
+    t.string "estado", default: "lendo", null: false
+    t.jsonb "totais", default: {}, null: false
+    t.datetime "confirmada_em"
+    t.datetime "desfeita_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "created_at"], name: "index_carteira_leituras_on_account_id_and_created_at"
+    t.index ["user_id"], name: "index_carteira_leituras_on_user_id", where: "(user_id IS NOT NULL)"
+    t.check_constraint "origem::text = ANY ('{pdf,conector}'::text[])", name: "carteira_leituras_origem"
   end
 
   create_table "carteira_renovacao_configs", force: :cascade do |t|
@@ -1974,7 +2280,13 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.bigint "user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "busca_diaria", default: false, null: false
+    t.string "quem_cota", default: "ninguem", null: false
+    t.string "quem_envia", default: "pessoa", null: false
+    t.string "quem_responde", default: "equipe", null: false
+    t.bigint "inbox_id"
     t.index ["account_id"], name: "index_carteira_renovacao_configs_on_account_id", unique: true
+    t.index ["inbox_id"], name: "index_carteira_renovacao_configs_on_inbox_id"
     t.index ["pipeline_id"], name: "index_carteira_renovacao_configs_on_pipeline_id"
     t.index ["stage_id"], name: "index_carteira_renovacao_configs_on_stage_id"
     t.index ["user_id"], name: "index_carteira_renovacao_configs_on_user_id"
@@ -2066,7 +2378,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
 
   create_table "channel_instagram", force: :cascade do |t|
     t.string "access_token", null: false
-    t.datetime "expires_at", null: false
+    t.datetime "expires_at"
     t.integer "account_id", null: false
     t.string "instagram_id", null: false
     t.datetime "created_at", null: false
@@ -2075,6 +2387,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.string "app_scoped_user_id"
     t.string "login", default: "instagram", null: false
     t.string "page_id"
+    t.string "auth_type", default: "instagram_login", null: false
+    t.string "configuration_id"
     t.index ["app_scoped_user_id"], name: "index_channel_instagram_on_app_scoped_user_id"
     t.index ["instagram_id", "account_id"], name: "index_channel_instagram_on_instagram_id_and_account_id", unique: true
   end
@@ -2096,6 +2410,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.jsonb "provider_config", default: {}
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "secret"
+    t.boolean "callback_auth_enforced", default: false, null: false
     t.index ["phone_number"], name: "index_channel_sms_on_phone_number", unique: true
   end
 
@@ -2170,6 +2486,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.boolean "hmac_mandatory", default: false
     t.boolean "continuity_via_email", default: true, null: false
     t.text "allowed_domains", default: ""
+    t.string "bubble_position", default: "right", null: false
+    t.string "bubble_type", default: "standard", null: false
+    t.string "launcher_title", default: "", null: false
     t.index ["hmac_token"], name: "index_channel_web_widgets_on_hmac_token", unique: true
     t.index ["website_token"], name: "index_channel_web_widgets_on_website_token", unique: true
   end
@@ -2187,6 +2506,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "phone_number_health_checked_at"
     t.string "phone_number_health_error", limit: 500
     t.text "business_management_token"
+    t.jsonb "calling_request", default: {}, null: false
     t.index ["phone_number"], name: "index_channel_whatsapp_on_phone_number", unique: true
     t.index ["phone_number_health_checked_at"], name: "index_channel_whatsapp_on_phone_number_health_checked_at"
   end
@@ -2216,6 +2536,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "updated_at", null: false
     t.boolean "hmac_verified", default: false
     t.string "pubsub_token"
+    t.index ["contact_id", "inbox_id"], name: "index_contact_inboxes_on_contact_id_and_inbox_id"
     t.index ["contact_id"], name: "index_contact_inboxes_on_contact_id"
     t.index ["inbox_id", "source_id"], name: "index_contact_inboxes_on_inbox_id_and_source_id", unique: true
     t.index ["inbox_id"], name: "index_contact_inboxes_on_inbox_id"
@@ -2318,6 +2639,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["inbox_id", "email"], name: "index_conversa_canal_remetentes_no_spam_on_inbox_id_and_email", unique: true
   end
 
+  create_table "conversas_fixadas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "conversation_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "user_id"], name: "index_conversas_fixadas_on_account_id_and_user_id"
+    t.index ["conversation_id"], name: "index_conversas_fixadas_on_conversation_id"
+    t.index ["user_id", "conversation_id"], name: "index_conversas_fixadas_on_user_id_and_conversation_id", unique: true
+  end
+
   create_table "conversation_audience_batches", force: :cascade do |t|
     t.bigint "search_id", null: false
     t.integer "number", null: false
@@ -2375,6 +2706,119 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id", "user_id", "created_at"], name: "idx_on_account_id_user_id_created_at_ccbd24423f"
     t.index ["campaign_import_id"], name: "index_conversation_audience_searches_on_campaign_import_id"
     t.index ["user_id"], name: "index_conversation_audience_searches_on_user_id"
+  end
+
+  create_table "conversation_monitor_automation_deliveries", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "monitor_id", null: false
+    t.bigint "automation_rule_id", null: false
+    t.bigint "conversation_id", null: false
+    t.string "status", default: "pending", null: false
+    t.string "skip_reason"
+    t.datetime "claimed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_conversation_monitor_automation_deliveries_on_account_id"
+    t.index ["automation_rule_id", "monitor_id", "conversation_id"], name: "index_monitor_automation_deliveries_unique", unique: true
+    t.index ["automation_rule_id"], name: "idx_on_automation_rule_id_c6ed670e50"
+    t.index ["conversation_id"], name: "idx_on_conversation_id_ea2ef1d691"
+    t.index ["monitor_id"], name: "index_conversation_monitor_automation_deliveries_on_monitor_id"
+    t.index ["status", "updated_at"], name: "index_monitor_automation_deliveries_sweep"
+  end
+
+  create_table "conversation_monitor_daily_usages", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.date "usage_date", null: false
+    t.integer "calls_count", default: 0, null: false
+    t.datetime "limit_reached_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "usage_date"], name: "index_monitor_daily_usage_unique", unique: true
+    t.check_constraint "calls_count >= 0", name: "monitor_daily_usage_nonnegative"
+  end
+
+  create_table "conversation_monitor_evaluations", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "monitor_id", null: false
+    t.bigint "conversation_id", null: false
+    t.string "status", default: "pending", null: false
+    t.bigint "input_revision", default: 0, null: false
+    t.bigint "generation", default: 0, null: false
+    t.bigint "requested_version"
+    t.float "score"
+    t.string "model"
+    t.string "error_code"
+    t.datetime "matched_at"
+    t.datetime "evaluated_at"
+    t.datetime "first_matched_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_conversation_monitor_evaluations_on_account_id"
+    t.index ["conversation_id"], name: "index_conversation_monitor_evaluations_on_conversation_id"
+    t.index ["monitor_id", "conversation_id"], name: "index_monitor_evaluations_unique", unique: true
+    t.index ["monitor_id", "status", "conversation_id"], name: "index_monitor_evaluations_status"
+    t.index ["monitor_id"], name: "index_conversation_monitor_evaluations_on_monitor_id"
+  end
+
+  create_table "conversation_monitor_scans", force: :cascade do |t|
+    t.bigint "monitor_id", null: false
+    t.string "kind", null: false
+    t.bigint "collection_version", null: false
+    t.datetime "started_at", null: false
+    t.datetime "ended_at", null: false
+    t.bigint "cursor", default: 0, null: false
+    t.datetime "enumerated_at"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["monitor_id", "collection_version", "kind"], name: "index_monitor_scans_version_kind", unique: true
+    t.index ["monitor_id"], name: "index_monitor_scans_initial", unique: true, where: "((kind)::text = 'initial'::text)"
+  end
+
+  create_table "conversation_monitor_work_items", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "revision", default: 0, null: false
+    t.bigint "processed_revision", default: 0, null: false
+    t.bigint "full_history_revision", default: 0, null: false
+    t.bigint "generation", default: 0, null: false
+    t.datetime "due_at"
+    t.string "lease_token"
+    t.datetime "lease_expires_at"
+    t.integer "attempts", default: 0, null: false
+    t.string "error_code"
+    t.datetime "requested_at"
+    t.datetime "activity_at"
+    t.bigint "live_activity_revision", default: 0, null: false
+    t.datetime "live_activity_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_conversation_monitor_work_items_on_account_id"
+    t.index ["conversation_id"], name: "index_conversation_monitor_work_items_on_conversation_id", unique: true
+    t.index ["due_at"], name: "index_monitor_work_due", where: "(due_at IS NOT NULL)"
+  end
+
+  create_table "conversation_monitors", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id"
+    t.string "name", null: false
+    t.text "condition", null: false
+    t.string "model", null: false
+    t.float "threshold", null: false
+    t.datetime "history_since", null: false
+    t.datetime "paused_at"
+    t.datetime "resumed_at"
+    t.datetime "deleted_at"
+    t.bigint "data_revision", default: 0, null: false
+    t.bigint "collection_version", default: 0, null: false
+    t.datetime "recheck_requested_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "icon", default: "chat-3-line", null: false
+    t.string "icon_color", default: "#3B82F6", null: false
+    t.string "slack_channel_id"
+    t.index ["account_id"], name: "index_conversation_monitors_on_account_id"
+    t.index ["user_id"], name: "index_conversation_monitors_on_user_id"
   end
 
   create_table "conversation_outcomes", force: :cascade do |t|
@@ -2465,11 +2909,23 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["identifier", "account_id"], name: "index_conversations_on_identifier_and_account_id"
     t.index ["inbox_id"], name: "index_conversations_on_inbox_id"
     t.index ["priority"], name: "index_conversations_on_priority"
+    t.index ["sla_policy_id"], name: "index_conversations_on_sla_policy_id", where: "(sla_policy_id IS NOT NULL)"
     t.index ["status", "account_id"], name: "index_conversations_on_status_and_account_id"
     t.index ["status", "priority"], name: "index_conversations_on_status_and_priority"
     t.index ["team_id"], name: "index_conversations_on_team_id"
     t.index ["uuid"], name: "index_conversations_on_uuid", unique: true
     t.index ["waiting_since"], name: "index_conversations_on_waiting_since"
+  end
+
+  create_table "copilot_action_items", force: :cascade do |t|
+    t.bigint "copilot_run_id", null: false
+    t.bigint "record_id", null: false
+    t.string "status", null: false
+    t.string "error"
+    t.integer "attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["copilot_run_id", "record_id"], name: "index_copilot_action_items_on_copilot_run_id_and_record_id", unique: true
   end
 
   create_table "copilot_messages", force: :cascade do |t|
@@ -2483,6 +2939,53 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["copilot_thread_id"], name: "index_copilot_messages_on_copilot_thread_id"
   end
 
+  create_table "copilot_review_findings", force: :cascade do |t|
+    t.bigint "copilot_run_id", null: false
+    t.bigint "conversation_id", null: false
+    t.string "status", null: false
+    t.boolean "matched", default: false, null: false
+    t.string "category"
+    t.text "reason"
+    t.float "screening_score"
+    t.jsonb "evidence_message_ids", default: [], null: false
+    t.jsonb "reviewed_message_ids", default: [], null: false
+    t.boolean "history_truncated", default: false, null: false
+    t.integer "attempts", default: 0, null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["copilot_run_id", "conversation_id"], name: "index_copilot_findings_on_run_and_conversation", unique: true
+  end
+
+  create_table "copilot_runs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "copilot_thread_id", null: false
+    t.bigint "copilot_message_id"
+    t.bigint "copilot_tool_call_id"
+    t.bigint "source_run_id"
+    t.string "type", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "context", default: {}, null: false
+    t.jsonb "transcript", default: {}, null: false
+    t.decimal "total_cost_usd", precision: 16, scale: 10, default: "0.0", null: false
+    t.boolean "cost_complete", default: true, null: false
+    t.datetime "lease_until"
+    t.string "lease_token"
+    t.integer "attempts", default: 0, null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_copilot_runs_on_account_id"
+    t.index ["copilot_message_id"], name: "index_copilot_runs_on_copilot_message_id", unique: true
+    t.index ["copilot_thread_id"], name: "index_copilot_runs_on_copilot_thread_id"
+    t.index ["copilot_tool_call_id"], name: "index_copilot_runs_on_copilot_tool_call_id", unique: true
+    t.index ["source_run_id"], name: "index_copilot_runs_on_source_run_id"
+    t.index ["status"], name: "index_copilot_runs_awaiting_approval", where: "((status)::text = 'awaiting_approval'::text)"
+    t.index ["status"], name: "index_copilot_runs_claimable", where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
+    t.index ["user_id"], name: "index_copilot_runs_on_user_id"
+  end
+
   create_table "copilot_threads", force: :cascade do |t|
     t.string "title", null: false
     t.bigint "user_id", null: false
@@ -2493,6 +2996,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id"], name: "index_copilot_threads_on_account_id"
     t.index ["assistant_id"], name: "index_copilot_threads_on_assistant_id"
     t.index ["user_id"], name: "index_copilot_threads_on_user_id"
+  end
+
+  create_table "copilot_tool_calls", force: :cascade do |t|
+    t.bigint "copilot_run_id", null: false
+    t.string "call_id", null: false
+    t.string "name", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "arguments", default: {}, null: false
+    t.jsonb "result"
+    t.integer "attempts", default: 0, null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["copilot_run_id", "call_id"], name: "index_copilot_tool_calls_on_copilot_run_id_and_call_id", unique: true
+    t.index ["status"], name: "index_copilot_tool_calls_running", where: "((status)::text = 'running'::text)"
   end
 
   create_table "crm_activities", force: :cascade do |t|
@@ -3225,7 +3743,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.string "status", default: "on", null: false
     t.jsonb "offer"
     t.text "note"
-    t.text "message", null: false
+    t.text "message"
     t.text "para_quem"
     t.jsonb "button"
     t.jsonb "phrases", default: [], null: false
@@ -3240,7 +3758,14 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.jsonb "temas", default: [], null: false
     t.string "assunto_proibido"
     t.string "tom"
+    t.bigint "agent_id"
+    t.jsonb "modes", default: ["private"], null: false
+    t.integer "public_answers_count", default: 0, null: false
+    t.string "delivery", default: "direct", null: false
+    t.text "invite_text"
+    t.jsonb "path_texts", default: {}, null: false
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_cares_target", unique: true
+    t.index ["agent_id"], name: "index_crm_meta_ads_comment_cares_on_agent_id"
     t.index ["created_by_id"], name: "index_crm_meta_ads_comment_cares_on_created_by_id"
     t.index ["inbox_id"], name: "index_crm_meta_ads_comment_cares_on_inbox_id"
     t.index ["post_ids"], name: "index_crm_meta_ads_comment_cares_on_post_ids", using: :gin
@@ -3256,6 +3781,33 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_drafts_target", unique: true
+  end
+
+  create_table "crm_meta_ads_comment_paths", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "care_id", null: false
+    t.bigint "inbox_id", null: false
+    t.bigint "conversation_id"
+    t.string "comment_id", null: false
+    t.string "person_id"
+    t.datetime "asked_at"
+    t.boolean "without_button", default: false, null: false
+    t.datetime "tapped_at"
+    t.datetime "not_following_at"
+    t.datetime "reminded_at"
+    t.datetime "followed_at"
+    t.datetime "file_sent_at"
+    t.datetime "received_at"
+    t.datetime "failed_at"
+    t.datetime "working_at"
+    t.string "working_by"
+    t.datetime "sending_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "comment_id"], name: "idx_crm_meta_ads_comment_paths_once", unique: true
+    t.index ["care_id"], name: "index_crm_meta_ads_comment_paths_on_care_id"
+    t.index ["conversation_id"], name: "index_crm_meta_ads_comment_paths_on_conversation_id"
+    t.index ["inbox_id", "person_id"], name: "idx_crm_meta_ads_comment_paths_person"
   end
 
   create_table "crm_meta_ads_comment_people", force: :cascade do |t|
@@ -3493,6 +4045,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.string "devolvida_por_nome"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "razao", limit: 500
+    t.jsonb "detalhes", default: {}, null: false
     t.index ["account_id", "created_at"], name: "idx_crm_passagens_account_created"
     t.index ["card_id"], name: "index_crm_passagens_on_card_id"
     t.index ["conversation_id", "id"], name: "idx_crm_passagens_conversation"
@@ -3797,6 +4351,28 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["user_id"], name: "index_dashboard_apps_on_user_id"
   end
 
+  create_table "data_exports", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "initiated_by_id"
+    t.string "name", null: false
+    t.string "data_type", default: "contacts", null: false
+    t.integer "status", default: 0, null: false
+    t.jsonb "export_options", default: {}, null: false
+    t.string "active_run_id"
+    t.integer "processed_records", default: 0, null: false
+    t.integer "total_records"
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "notification_sent_at"
+    t.datetime "artifacts_expired_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "id"], name: "index_data_exports_on_account_id_and_id"
+    t.index ["completed_at"], name: "index_data_exports_on_unexpired_completion", where: "(artifacts_expired_at IS NULL)"
+    t.index ["initiated_by_id"], name: "index_data_exports_on_initiated_by_id"
+  end
+
   create_table "data_import_errors", force: :cascade do |t|
     t.bigint "data_import_id", null: false
     t.bigint "data_import_item_id"
@@ -3827,6 +4403,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["chatwoot_record_type", "chatwoot_record_id"], name: "idx_data_import_items_on_record"
+    t.index ["data_import_id", "id"], name: "index_pending_data_import_items", where: "(status = 0)"
     t.index ["data_import_id", "source_object_type", "source_object_id"], name: "idx_data_import_items_on_import_and_source", unique: true
     t.index ["data_import_id"], name: "index_data_import_items_on_data_import_id"
     t.index ["source_provider", "source_object_type", "source_object_id"], name: "idx_data_import_items_on_source"
@@ -3921,8 +4498,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "preflight_checked_at"
     t.datetime "preflight_valid_until"
     t.bigint "contact_id"
+    t.datetime "adiado_ate"
     t.index "email_campaign_id, lower((email)::text)", name: "idx_email_campaign_recipients_campaign_email", unique: true
     t.index "lower((email)::text), sent_at", name: "idx_email_campaign_recipients_lower_email_sent_at"
+    t.index ["adiado_ate"], name: "idx_email_campaign_recipients_adiado_ate", where: "(adiado_ate IS NOT NULL)"
     t.index ["contact_id"], name: "index_email_campaign_recipients_on_contact_id"
     t.index ["email_campaign_id", "id"], name: "idx_recipients_preflight_unchecked", where: "((status = 0) AND ((preflight_status)::text = 'unchecked'::text))"
     t.index ["email_campaign_id", "preflight_valid_until"], name: "idx_recipients_preflight_due"
@@ -4221,6 +4800,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["name", "template_type", "locale"], name: "index_email_templates_on_installation_scope", unique: true, where: "((account_id IS NULL) AND (inbox_id IS NULL))"
   end
 
+  create_table "envios_ao_cliente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.datetime "enviado_em", null: false
+    t.string "origem", null: false
+    t.index ["account_id", "contact_id", "enviado_em"], name: "idx_envios_ao_cliente_conta_contato_quando"
+    t.index ["contact_id"], name: "index_envios_ao_cliente_on_contact_id"
+    t.index ["enviado_em"], name: "idx_envios_ao_cliente_enviado_em"
+  end
+
   create_table "etiquetas_nomes", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "label_id", null: false
@@ -4231,12 +4820,114 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["label_id"], name: "index_etiquetas_nomes_on_label_id", unique: true
   end
 
+  create_table "fidelidade_cupom_codigos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cupom_id", null: false
+    t.bigint "contact_id", null: false
+    t.string "codigo", limit: 20, null: false
+    t.string "codigo_limpo", limit: 20, null: false
+    t.datetime "enviado_em"
+    t.datetime "vale_ate"
+    t.integer "usos", default: 0, null: false
+    t.datetime "usado_em"
+    t.bigint "usado_por_id"
+    t.bigint "automacao_execucao_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "codigo_limpo"], name: "idx_fidelidade_cupom_codigos_codigo", unique: true
+    t.index ["contact_id"], name: "index_fidelidade_cupom_codigos_on_contact_id"
+    t.index ["cupom_id", "contact_id"], name: "idx_fidelidade_cupom_codigos_pessoa", unique: true
+  end
+
+  create_table "fidelidade_cupons", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "nome", limit: 60, null: false
+    t.string "oferta_tipo", null: false
+    t.integer "oferta_valor"
+    t.string "oferta_texto", limit: 60
+    t.string "moeda"
+    t.string "prefixo", limit: 8, null: false
+    t.integer "validade_dias", null: false
+    t.integer "limite_por_cliente", default: 1, null: false
+    t.boolean "ligado", default: true, null: false
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "created_at"], name: "idx_fidelidade_cupons_conta"
+  end
+
+  create_table "fidelidade_movimentos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "programa_id", null: false
+    t.string "tipo", null: false
+    t.integer "quantos", null: false
+    t.integer "vez", default: 1, null: false
+    t.string "origem_type"
+    t.bigint "origem_id"
+    t.bigint "user_id"
+    t.bigint "valor_centavos"
+    t.string "moeda"
+    t.string "motivo", limit: 60
+    t.datetime "vence_em"
+    t.integer "restante", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "idx_fidelidade_movimentos_conta"
+    t.index ["contact_id", "created_at"], name: "idx_fidelidade_movimentos_pessoa"
+    t.index ["programa_id", "contact_id", "origem_type", "origem_id", "tipo", "vez"], name: "idx_fidelidade_movimentos_origem", unique: true, where: "(((tipo)::text = 'compra'::text) OR ((tipo)::text = 'estorno'::text))"
+    t.index ["programa_id", "tipo", "created_at"], name: "idx_fidelidade_movimentos_programa_tipo"
+    t.index ["vence_em"], name: "idx_fidelidade_movimentos_a_vencer", where: "((restante > 0) AND (vence_em IS NOT NULL))"
+  end
+
+  create_table "fidelidade_programas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "tipo", null: false
+    t.bigint "a_cada_centavos", null: false
+    t.string "moeda", default: "BRL", null: false
+    t.integer "ganha", null: false
+    t.integer "meta", null: false
+    t.string "premio", limit: 80, null: false
+    t.integer "validade_meses"
+    t.boolean "ligado", default: true, null: false
+    t.datetime "ligado_em"
+    t.bigint "created_by_id"
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_fidelidade_programas_on_account_id", unique: true
+  end
+
+  create_table "fidelidade_saldos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "programa_id", null: false
+    t.integer "saldo", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "idx_fidelidade_saldos_conta"
+    t.index ["contact_id"], name: "index_fidelidade_saldos_on_contact_id"
+    t.index ["programa_id", "contact_id"], name: "idx_fidelidade_saldos_pessoa", unique: true
+    t.index ["programa_id", "saldo"], name: "idx_fidelidade_saldos_saldo"
+  end
+
   create_table "folders", force: :cascade do |t|
     t.integer "account_id", null: false
     t.integer "category_id", null: false
     t.string "name"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "horarios_de_resposta", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.integer "por_hora", null: false, array: true
+    t.integer "respostas", default: 0, null: false
+    t.integer "hora", limit: 2
+    t.datetime "calculado_em", null: false
+    t.index ["account_id", "contact_id"], name: "idx_horarios_de_resposta_contato", unique: true
+    t.index ["contact_id"], name: "index_horarios_de_resposta_on_contact_id"
   end
 
   create_table "idempotency_keys", force: :cascade do |t|
@@ -4498,6 +5189,53 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "oauth_access_grants", force: :cascade do |t|
+    t.bigint "resource_owner_id", null: false
+    t.bigint "application_id", null: false
+    t.bigint "account_id", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.text "redirect_uri", null: false
+    t.string "scopes", default: "", null: false
+    t.string "code_challenge"
+    t.string "code_challenge_method"
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.boolean "all_accounts", default: false, null: false
+    t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
+    t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+  end
+
+  create_table "oauth_access_tokens", force: :cascade do |t|
+    t.bigint "resource_owner_id"
+    t.bigint "application_id", null: false
+    t.bigint "account_id", null: false
+    t.string "token", null: false
+    t.string "refresh_token"
+    t.integer "expires_in"
+    t.string "scopes"
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.boolean "all_accounts", default: false, null: false
+    t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
+    t.index ["refresh_token"], name: "index_oauth_access_tokens_on_refresh_token", unique: true
+    t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
+  end
+
+  create_table "oauth_applications", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "uid", null: false
+    t.string "secret"
+    t.text "redirect_uri", null: false
+    t.string "scopes", default: "", null: false
+    t.boolean "confidential", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
+  end
+
   create_table "platform_app_permissibles", force: :cascade do |t|
     t.bigint "platform_app_id", null: false
     t.string "permissible_type", null: false
@@ -4521,6 +5259,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "title"
+    t.string "video_url"
+    t.string "agente"
+    t.string "botao"
   end
 
   create_table "portals", force: :cascade do |t|
@@ -4549,6 +5291,55 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["portal_id", "user_id"], name: "index_portals_members_on_portal_id_and_user_id", unique: true
     t.index ["portal_id"], name: "index_portals_members_on_portal_id"
     t.index ["user_id"], name: "index_portals_members_on_user_id"
+  end
+
+  create_table "relacionamentos_campos_preenchidos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "campaign_import_row_id", null: false
+    t.bigint "contact_id"
+    t.string "campo", null: false
+    t.string "valor_posto_hash", null: false
+    t.integer "tipo_anterior", limit: 2
+    t.datetime "devolvido_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_relacionamentos_campos_preenchidos_on_account_id"
+    t.index ["campaign_import_row_id", "campo"], name: "idx_rel_campos_preenchidos_linha_campo", unique: true
+    t.index ["contact_id"], name: "index_relacionamentos_campos_preenchidos_on_contact_id"
+  end
+
+  create_table "relacionamentos_compras", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.integer "quantas", null: false
+    t.datetime "primeira_em", null: false
+    t.datetime "ultima_em", null: false
+    t.bigint "total_brl_cents", default: 0, null: false
+    t.jsonb "por_moeda", default: [], null: false
+    t.string "grupo", null: false
+    t.datetime "grupo_desde", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "grupo"], name: "idx_relacionamentos_compras_conta_grupo"
+    t.index ["account_id", "total_brl_cents"], name: "idx_relacionamentos_compras_conta_total"
+    t.index ["account_id", "ultima_em"], name: "idx_relacionamentos_compras_conta_ultima"
+    t.index ["contact_id"], name: "index_relacionamentos_compras_on_contact_id", unique: true
+  end
+
+  create_table "relacionamentos_documentos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id"
+    t.bigint "company_id"
+    t.string "tipo", null: false
+    t.string "valor", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "tipo", "valor"], name: "idx_relacionamentos_documentos_busca"
+    t.index ["company_id", "tipo"], name: "idx_relacionamentos_documentos_da_empresa", unique: true, where: "(company_id IS NOT NULL)"
+    t.index ["contact_id", "tipo"], name: "idx_relacionamentos_documentos_da_pessoa", unique: true, where: "(contact_id IS NOT NULL)"
+    t.check_constraint "num_nonnulls(contact_id, company_id) = 1", name: "relacionamentos_documentos_dono"
+    t.check_constraint "tipo::text = 'cnpj'::text OR contact_id IS NOT NULL", name: "relacionamentos_documentos_cpf_so_de_pessoa"
+    t.check_constraint "tipo::text = ANY ('{cpf,cnpj}'::text[])", name: "relacionamentos_documentos_tipo"
   end
 
   create_table "related_categories", force: :cascade do |t|
@@ -4596,6 +5387,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.index ["account_id", "date", "dimension_type", "dimension_id", "metric"], name: "index_rollup_unique_key", unique: true
     t.index ["account_id", "dimension_type", "date"], name: "index_rollup_summary"
     t.index ["account_id", "metric", "date"], name: "index_rollup_timeseries"
+  end
+
+  create_table "shopify_custom_apps", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "shop_domain", null: false
+    t.string "client_id", null: false
+    t.text "client_secret", null: false
+    t.text "install_url", null: false
+    t.boolean "enabled", default: true, null: false
+    t.integer "installation_generation", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_shopify_custom_apps_on_account_id", unique: true
+    t.index ["client_id"], name: "index_shopify_custom_apps_on_client_id", unique: true
+    t.index ["shop_domain"], name: "index_shopify_custom_apps_on_shop_domain", unique: true
   end
 
   create_table "sla_events", force: :cascade do |t|
@@ -4732,12 +5538,67 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.integer "consumed_timestep"
     t.boolean "otp_required_for_login", default: false, null: false
     t.text "otp_backup_codes"
+    t.integer "device_trust_version", default: 0, null: false
     t.index ["email"], name: "index_users_on_email"
     t.index ["otp_required_for_login"], name: "index_users_on_otp_required_for_login"
     t.index ["otp_secret"], name: "index_users_on_otp_secret", unique: true
     t.index ["pubsub_token"], name: "index_users_on_pubsub_token", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["uid", "provider"], name: "index_users_on_uid_and_provider", unique: true
+  end
+
+  create_table "waha_conexoes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.datetime "conectada_em"
+    t.datetime "caiu_em"
+    t.datetime "confirmada_em"
+    t.datetime "avisada_em"
+    t.datetime "lembrada_em"
+    t.datetime "voltou_em"
+    t.datetime "conector_desligado_em"
+    t.bigint "reconectada_por_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "motivo"
+    t.datetime "motivo_ate"
+    t.string "motivo_causa"
+    t.datetime "outro_numero_em"
+    t.index ["account_id"], name: "index_waha_conexoes_on_account_id"
+    t.index ["inbox_id", "caiu_em"], name: "index_waha_conexoes_on_inbox_id_and_caiu_em"
+    t.index ["inbox_id"], name: "index_waha_conexoes_on_inbox_id_aberta", unique: true, where: "(voltou_em IS NULL)"
+    t.index ["reconectada_por_id"], name: "index_waha_conexoes_on_reconectada_por_id", where: "(reconectada_por_id IS NOT NULL)"
+  end
+
+  create_table "waha_trazidas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.bigint "user_id"
+    t.integer "situacao", default: 0, null: false
+    t.datetime "periodo_inicio", null: false
+    t.datetime "periodo_fim", null: false
+    t.boolean "com_grupos", default: false, null: false
+    t.datetime "comecar_em", null: false
+    t.datetime "comecou_em"
+    t.datetime "ultimo_sinal_em"
+    t.datetime "terminou_em"
+    t.datetime "chegou_em"
+    t.text "chegou_id"
+    t.integer "trazidas", default: 0, null: false
+    t.integer "ja_existiam", default: 0, null: false
+    t.integer "falharam", default: 0, null: false
+    t.integer "sem_arquivo", default: 0, null: false
+    t.integer "sem_resposta", default: 0, null: false
+    t.string "desfecho"
+    t.string "erro"
+    t.jsonb "conversas", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_waha_trazidas_on_account_id"
+    t.index ["inbox_id"], name: "index_waha_trazidas_on_inbox_id"
+    t.index ["inbox_id"], name: "index_waha_trazidas_on_inbox_id_ativa", unique: true, where: "(situacao = ANY (ARRAY[0, 1]))"
+    t.index ["situacao"], name: "index_waha_trazidas_uma_por_vez", unique: true, where: "(situacao = 1)"
+    t.index ["user_id"], name: "index_waha_trazidas_on_user_id", where: "(user_id IS NOT NULL)"
   end
 
   create_table "webhooks", force: :cascade do |t|
@@ -4774,7 +5635,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
     t.datetime "cancelled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "adiado_ate"
     t.index ["account_id"], name: "index_whatsapp_api_campaign_recipients_on_account_id"
+    t.index ["adiado_ate"], name: "idx_whatsapp_api_campaign_recipients_adiado_ate", where: "(adiado_ate IS NOT NULL)"
     t.index ["contact_id"], name: "index_whatsapp_api_campaign_recipients_on_contact_id"
     t.index ["conversation_id"], name: "index_whatsapp_api_campaign_recipients_on_conversation_id"
     t.index ["inbox_id", "status", "created_at"], name: "idx_wa_api_recipients_inbox_status"
@@ -4977,6 +5840,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "autonomia_account_links", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_acessos_da_seguradora", "accounts"
+  add_foreign_key "autonomia_acessos_da_seguradora", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_agent_build_threads", "accounts"
   add_foreign_key "autonomia_agent_build_threads", "autonomia_agents"
   add_foreign_key "autonomia_agent_build_threads", "users", column: "created_by_id"
@@ -5001,6 +5866,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "autonomia_agent_tool_runs", "accounts"
   add_foreign_key "autonomia_agent_tools", "accounts"
   add_foreign_key "autonomia_agent_tools", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_agents", "accounts"
   add_foreign_key "autonomia_agents", "users", column: "created_by_id"
   add_foreign_key "autonomia_agents", "users", column: "deleted_by_id", on_delete: :nullify
@@ -5017,9 +5884,22 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "autonomia_automacao_versoes", "accounts"
   add_foreign_key "autonomia_automacao_versoes", "autonomia_automacoes", column: "automacao_id"
   add_foreign_key "autonomia_automacao_versoes", "users", column: "autor_id", on_delete: :nullify
+  add_foreign_key "autonomia_automacao_versoes_envios", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_automacao_versoes_envios", "autonomia_automacao_execucoes", column: "execucao_id", on_delete: :nullify
+  add_foreign_key "autonomia_automacao_versoes_envios", "autonomia_automacoes", column: "automacao_id", on_delete: :cascade
+  add_foreign_key "autonomia_automacao_versoes_envios", "contacts", on_delete: :cascade
+  add_foreign_key "autonomia_automacao_versoes_vencedoras", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_automacao_versoes_vencedoras", "autonomia_automacoes", column: "automacao_id", on_delete: :cascade
+  add_foreign_key "autonomia_automacao_versoes_vencedoras", "users", column: "escolhida_por_user_id", on_delete: :nullify
   add_foreign_key "autonomia_automacoes", "accounts"
   add_foreign_key "autonomia_automacoes", "autonomia_automacao_versoes", column: "versao_ativa_id", on_delete: :nullify
   add_foreign_key "autonomia_automacoes", "users", column: "ligada_por_id", on_delete: :nullify
+  add_foreign_key "autonomia_cotacoes_de_auto", "accounts"
+  add_foreign_key "autonomia_cotacoes_de_auto", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_auto", "conversations", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_viagem", "accounts"
+  add_foreign_key "autonomia_cotacoes_de_viagem", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_viagem", "conversations", on_delete: :cascade
   add_foreign_key "autonomia_decisor_decisoes", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_decisor_decisoes", "automation_rules", on_delete: :nullify
   add_foreign_key "autonomia_decisor_decisoes", "autonomia_decisores", column: "decisor_id", on_delete: :cascade
@@ -5061,6 +5941,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "autonomia_guide_vigias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_vigias", "users", column: "criado_por_id", on_delete: :nullify
   add_foreign_key "autonomia_insurance_connections", "accounts"
+  add_foreign_key "autonomia_planos_de_agente", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prontas_proxies", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "autonomia_prospecting_company_profiles", column: "company_profile_id", on_delete: :nullify
@@ -5092,6 +5973,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "brand_kits", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "campaign_audience_links", "accounts", on_delete: :cascade
   add_foreign_key "campaign_audience_links", "campaign_imports", on_delete: :nullify
+  add_foreign_key "campaign_control_contacts", "accounts", on_delete: :cascade
+  add_foreign_key "campaign_control_contacts", "campaign_audience_links", on_delete: :cascade
+  add_foreign_key "campaign_control_contacts", "contacts", on_delete: :cascade
   add_foreign_key "campaign_free_text_deliveries", "accounts", on_delete: :cascade
   add_foreign_key "campaign_free_text_deliveries", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_free_texts", "accounts", on_delete: :cascade
@@ -5107,18 +5991,30 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "inboxes", on_delete: :cascade
   add_foreign_key "campaign_reply_codes", "accounts", on_delete: :cascade
+  add_foreign_key "campaign_version_contacts", "accounts", on_delete: :cascade
+  add_foreign_key "campaign_version_contacts", "campaign_audience_links", on_delete: :cascade
+  add_foreign_key "campaign_version_contacts", "contacts", on_delete: :cascade
+  add_foreign_key "campanha_opcoes_de_envio", "accounts"
   add_foreign_key "carteira_apolice_eventos", "campaign_imports", on_delete: :nullify
   add_foreign_key "carteira_apolice_eventos", "carteira_apolices", column: "apolice_id", on_delete: :cascade
   add_foreign_key "carteira_apolice_eventos", "users", on_delete: :nullify
   add_foreign_key "carteira_apolices", "accounts"
   add_foreign_key "carteira_apolices", "campaign_imports", on_delete: :nullify
   add_foreign_key "carteira_apolices", "carteira_apolices", column: "apolice_anterior_id", on_delete: :nullify
+  add_foreign_key "carteira_apolices", "carteira_leituras", column: "leitura_id", on_delete: :nullify
   add_foreign_key "carteira_apolices", "companies", on_delete: :nullify
   add_foreign_key "carteira_apolices", "contacts"
   add_foreign_key "carteira_apolices", "crm_cards", on_delete: :nullify
+  add_foreign_key "carteira_leitura_itens", "accounts"
+  add_foreign_key "carteira_leitura_itens", "carteira_apolices", column: "apolice_id", on_delete: :nullify
+  add_foreign_key "carteira_leitura_itens", "carteira_leituras", column: "leitura_id", on_delete: :cascade
+  add_foreign_key "carteira_leitura_itens", "contacts", on_delete: :nullify
+  add_foreign_key "carteira_leituras", "accounts"
+  add_foreign_key "carteira_leituras", "users", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "accounts"
   add_foreign_key "carteira_renovacao_configs", "crm_pipeline_stages", column: "stage_id", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "crm_pipelines", column: "pipeline_id", on_delete: :nullify
+  add_foreign_key "carteira_renovacao_configs", "inboxes", on_delete: :nullify
   add_foreign_key "carteira_renovacao_configs", "users", on_delete: :nullify
   add_foreign_key "contacts", "users", column: "opted_out_by_id", on_delete: :nullify, validate: false
   add_foreign_key "conversa_canal_email_lido_caixas", "accounts", on_delete: :cascade
@@ -5129,6 +6025,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "conversa_canal_pastas_do_email", "conversations", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "accounts", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "inboxes", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "accounts", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "conversations", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "users", on_delete: :cascade
   add_foreign_key "conversation_audience_batches", "conversation_audience_searches", column: "search_id", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "contacts", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "conversation_audience_searches", column: "search_id", on_delete: :cascade
@@ -5136,6 +6035,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "conversation_audience_searches", "accounts", on_delete: :cascade
   add_foreign_key "conversation_audience_searches", "campaign_imports", on_delete: :nullify
   add_foreign_key "conversation_audience_searches", "users", on_delete: :nullify
+  add_foreign_key "conversation_monitor_daily_usages", "accounts", on_delete: :cascade
+  add_foreign_key "conversation_monitor_evaluations", "accounts", on_delete: :cascade
+  add_foreign_key "conversation_monitor_evaluations", "conversation_monitors", column: "monitor_id", on_delete: :cascade
+  add_foreign_key "conversation_monitor_evaluations", "conversations", on_delete: :cascade
+  add_foreign_key "conversation_monitor_scans", "conversation_monitors", column: "monitor_id", on_delete: :cascade
+  add_foreign_key "conversation_monitor_work_items", "accounts", on_delete: :cascade
+  add_foreign_key "conversation_monitor_work_items", "conversations", on_delete: :cascade
+  add_foreign_key "conversation_monitors", "accounts", on_delete: :cascade
+  add_foreign_key "conversation_monitors", "users", on_delete: :nullify
   add_foreign_key "crm_activities", "accounts"
   add_foreign_key "crm_activities", "conversations", on_delete: :cascade
   add_foreign_key "crm_activities", "crm_cards", column: "card_id", on_delete: :cascade
@@ -5237,9 +6145,14 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "crm_meta_ads_comment_actions", "conversations", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_actions", "users", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_cares", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_cares", "autonomia_agents", column: "agent_id", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_cares", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_cares", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_drafts", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "conversations", on_delete: :nullify
+  add_foreign_key "crm_meta_ads_comment_paths", "crm_meta_ads_comment_cares", column: "care_id", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_people", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_connections", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_created_objects", "accounts", on_delete: :cascade
@@ -5298,6 +6211,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "ctwa_tracked_link_clicks", "ctwa_tracked_links", column: "tracked_link_id", on_delete: :cascade
   add_foreign_key "ctwa_tracked_links", "accounts", on_delete: :cascade
   add_foreign_key "ctwa_tracked_links", "inboxes", on_delete: :cascade
+  add_foreign_key "data_exports", "accounts"
+  add_foreign_key "data_exports", "users", column: "initiated_by_id", on_delete: :nullify
   add_foreign_key "email_campaign_import_issues", "email_campaign_imports", on_delete: :cascade
   add_foreign_key "email_campaign_import_issues", "email_campaigns", on_delete: :cascade
   add_foreign_key "email_campaign_imports", "email_campaigns"
@@ -5320,15 +6235,48 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "email_suppression_states", "accounts", on_delete: :cascade
   add_foreign_key "email_suppressions", "accounts"
   add_foreign_key "email_template_import_ai_quotas", "accounts", on_delete: :cascade
+  add_foreign_key "envios_ao_cliente", "accounts"
+  add_foreign_key "envios_ao_cliente", "contacts", on_delete: :cascade
   add_foreign_key "etiquetas_nomes", "accounts", on_delete: :cascade
   add_foreign_key "etiquetas_nomes", "labels", on_delete: :cascade
+  add_foreign_key "fidelidade_cupom_codigos", "accounts"
+  add_foreign_key "fidelidade_cupom_codigos", "contacts", on_delete: :cascade
+  add_foreign_key "fidelidade_cupom_codigos", "fidelidade_cupons", column: "cupom_id"
+  add_foreign_key "fidelidade_cupom_codigos", "users", column: "usado_por_id", on_delete: :nullify
+  add_foreign_key "fidelidade_cupons", "accounts"
+  add_foreign_key "fidelidade_cupons", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "fidelidade_movimentos", "accounts"
+  add_foreign_key "fidelidade_movimentos", "contacts", on_delete: :cascade
+  add_foreign_key "fidelidade_movimentos", "fidelidade_programas", column: "programa_id"
+  add_foreign_key "fidelidade_movimentos", "users", on_delete: :nullify
+  add_foreign_key "fidelidade_programas", "accounts"
+  add_foreign_key "fidelidade_programas", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "fidelidade_programas", "users", column: "updated_by_id", on_delete: :nullify
+  add_foreign_key "fidelidade_saldos", "accounts"
+  add_foreign_key "fidelidade_saldos", "contacts", on_delete: :cascade
+  add_foreign_key "fidelidade_saldos", "fidelidade_programas", column: "programa_id"
+  add_foreign_key "horarios_de_resposta", "accounts"
+  add_foreign_key "horarios_de_resposta", "contacts", on_delete: :cascade
   add_foreign_key "idempotency_keys", "accounts"
   add_foreign_key "inboxes", "portals"
   add_foreign_key "mcp_integration_tokens", "account_users", on_delete: :nullify
   add_foreign_key "mcp_integration_tokens", "accounts"
   add_foreign_key "mcp_integration_tokens", "custom_roles", on_delete: :nullify
   add_foreign_key "mcp_integration_tokens", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "relacionamentos_campos_preenchidos", "campaign_import_rows", on_delete: :cascade
+  add_foreign_key "relacionamentos_compras", "accounts"
+  add_foreign_key "relacionamentos_compras", "contacts", on_delete: :cascade
+  add_foreign_key "relacionamentos_documentos", "accounts"
+  add_foreign_key "relacionamentos_documentos", "companies", on_delete: :cascade
+  add_foreign_key "relacionamentos_documentos", "contacts", on_delete: :cascade
+  add_foreign_key "shopify_custom_apps", "accounts"
   add_foreign_key "user_sessions", "users"
+  add_foreign_key "waha_conexoes", "accounts", on_delete: :cascade
+  add_foreign_key "waha_conexoes", "inboxes", on_delete: :cascade
+  add_foreign_key "waha_conexoes", "users", column: "reconectada_por_id", on_delete: :nullify
+  add_foreign_key "waha_trazidas", "accounts", on_delete: :cascade
+  add_foreign_key "waha_trazidas", "inboxes", on_delete: :cascade
+  add_foreign_key "waha_trazidas", "users", on_delete: :nullify
   add_foreign_key "whatsapp_api_campaign_recipients", "accounts"
   add_foreign_key "whatsapp_api_campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "whatsapp_api_campaign_recipients", "conversations", on_delete: :cascade
@@ -5347,6 +6295,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_13_180000) do
   add_foreign_key "whatsapp_template_profiles", "accounts", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "inboxes", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "users", column: "created_by_id", on_delete: :nullify
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute(<<-SQL)
+CREATE OR REPLACE FUNCTION public.autonomia_aceites_de_agente_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN RAISE EXCEPTION 'autonomia_aceites_de_agente: registro append-only, % recusado', TG_OP; END; $function$
+  SQL
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_row BEFORE DELETE OR UPDATE ON \"autonomia_aceites_de_agente\" FOR EACH ROW EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_truncate BEFORE TRUNCATE ON \"autonomia_aceites_de_agente\" FOR EACH STATEMENT EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
   # no candidate create_trigger statement could be found, creating an adapter-specific one
   execute(<<-SQL)
 CREATE OR REPLACE FUNCTION public.email_reputation_audit_append_only()

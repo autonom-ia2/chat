@@ -1,0 +1,5 @@
+en:
+  waha:
+    verificacao_de_origem:
+      texto_reservado: "Message not sent: the beginning of this text is reserved for the WhatsApp connection. Write it another way and send it again."
+      conversa_tecnica: "Message not sent: this conversation only shows notices about the WhatsApp connection. No customer receives what is written here."

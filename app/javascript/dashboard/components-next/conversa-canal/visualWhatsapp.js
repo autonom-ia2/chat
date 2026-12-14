@@ -116,6 +116,8 @@ const RECHEIO = [
   // Mandada pelo celular (#1941): o 📱 entra antes da hora; sem o espaço a mais, cobria o fim do texto.
   '[&[data-bubble-name=text]:has([data-eco-do-celular])_.prose-bubble>p:last-child]:after:!w-[84px]',
   '[&[data-bubble-name=text]:has([data-eco-do-celular]):has([data-rotulo-editada])_.prose-bubble>p:last-child]:after:!w-[136px]',
+  // Lista ou botões que chegaram (#3327): a hora tem a linha dela, acima dos botões, e o espaço não é preciso.
+  '[&[data-bubble-name=text]:has([data-opcoes-recebidas])_.prose-bubble>p:last-child]:after:!hidden',
 ].join(' ');
 
 // Citação (resposta a uma mensagem): faixa verde à esquerda e fundo levemente
@@ -255,7 +257,9 @@ export const classesDaHora = ({ variante, nomeDoBalao }) => {
     'enquete',
     'contatos',
   ];
-  let lugar = 'justify-end !mt-0.5';
+  // Foto ou documento com botões que chegaram (#3327): o balão só tem 3 px de moldura.
+  let lugar =
+    'justify-end !mt-0.5 [[data-bubble-name]:has([data-opcoes-recebidas]):has([data-midia-do-whatsapp],[data-documento-do-whatsapp])_&]:pe-1';
   if (
     ['text', NAO_SUPORTADA_COM_TIPO, MIDIA_INDISPONIVEL].includes(nomeDoBalao)
   ) {

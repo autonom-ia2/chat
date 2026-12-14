@@ -17,6 +17,17 @@ RSpec.describe AccountUser do
     end
   end
 
+  describe 'work preferences' do
+    it 'allows turning off one of conversations or calls' do
+      expect(account_user.update(accepts_calls: false)).to be(true)
+    end
+
+    it 'rejects turning off both conversations and calls' do
+      expect(account_user.update(accepts_conversations: false, accepts_calls: false)).to be(false)
+      expect(account_user.errors[:base]).to include('Receive conversations or Receive voice calls must stay on')
+    end
+  end
+
   describe 'permissions' do
     it 'returns the right permissions' do
       expect(account_user.permissions).to eq(['agent'])
@@ -25,6 +36,35 @@ RSpec.describe AccountUser do
     it 'returns the right permissions for administrator' do
       account_user.administrator!
       expect(account_user.permissions).to eq(['administrator'])
+    end
+  end
+
+  describe 'oauth access' do
+    let(:application) { Doorkeeper::Application.create!(name: 'ChatGPT', redirect_uri: 'https://chatgpt.com/callback', confidential: false) }
+    let(:other_account) { create(:account) }
+
+    before { create(:account_user, account: other_account, user: account_user.user) }
+
+    it 'removes the tokens and grants bound to the account when the user leaves it' do
+      [account_user.account, other_account].each do |account|
+        Doorkeeper::AccessToken.create!(application: application, resource_owner_id: account_user.user_id, account_id: account.id)
+        Doorkeeper::AccessGrant.create!(application: application, resource_owner_id: account_user.user_id, account_id: account.id,
+                                        redirect_uri: application.redirect_uri, expires_in: 600)
+      end
+
+      account_user.destroy!
+
+      expect(Doorkeeper::AccessToken.pluck(:account_id)).to eq([other_account.id])
+      expect(Doorkeeper::AccessGrant.pluck(:account_id)).to eq([other_account.id])
+    end
+
+    it 'keeps the tokens of other users on the account' do
+      other_user = create(:user, account: account_user.account)
+      Doorkeeper::AccessToken.create!(application: application, resource_owner_id: other_user.id, account_id: account_user.account_id)
+
+      account_user.destroy!
+
+      expect(Doorkeeper::AccessToken.pluck(:resource_owner_id)).to eq([other_user.id])
     end
   end
 

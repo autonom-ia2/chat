@@ -71,6 +71,40 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(classificador).to have_received(:avaliar!).once
   end
 
+  # #3306: um defeito nosso antes da chamada deixava a pessoa marcada como quem já recebeu, sem nada ter saído.
+  it 'erro nosso antes de a Meta ser chamada: o erro sobe, ninguém fica preso e o mesmo comentário tenta de novo', :aggregate_failures do
+    tentativas = 0
+    allow(rede).to receive(:privado) do
+      tentativas += 1
+      next enviado if tentativas > 1
+
+      Crm::MetaAds::ComentariosIa::Registro.reivindicar!(comentario('c-1'), 'private_reply')
+      raise ArgumentError
+    end
+
+    expect { cuidar(comentario('c-1')) }.to raise_error(ArgumentError)
+    expect(Crm::MetaAdsCommentPerson.count).to eq(0)
+    expect(Crm::MetaAdsCommentAction.count).to eq(0)
+
+    cuidar(comentario('c-1'))
+    expect(tentativas).to eq(2)
+    expect(Crm::MetaAdsCommentPerson.sole.comment_id).to eq('c-1')
+  end
+
+  it 'erro nosso com a Meta já chamada: nada sai de novo, e a equipe confere', :aggregate_failures do
+    allow(conversa).to receive(:para_voce!).and_return(conversation)
+    allow(rede).to receive(:privado) do
+      Crm::MetaAds::ComentariosIa::Registro.reivindicar!(comentario('c-1'), 'private_reply').attempt!
+      raise ArgumentError
+    end
+
+    2.times { cuidar(comentario('c-1')) }
+    cuidar(comentario('c-2'))
+
+    expect(rede).to have_received(:privado).once
+    expect(conversa).to have_received(:para_voce!).once.with(anything, anything, 'private_reply_unsure')
+  end
+
   it 'privado recusado pela Meta: a reserva sai, e o próximo comentário da pessoa pode receber' do
     allow(conversa).to receive(:para_voce!).and_return(conversation)
     recusa = Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused')

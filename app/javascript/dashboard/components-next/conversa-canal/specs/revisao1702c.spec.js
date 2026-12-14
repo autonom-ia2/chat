@@ -26,7 +26,11 @@ const i18n = () =>
 const global = () => ({
   ...montagem,
   plugins: [...montagem.plugins, i18n()],
-  stubs: { ...montagem.stubs, NovaConversaEntrada: true, GalleryView: true },
+  stubs: {
+    ...montagem.stubs,
+    NovaConversaEntrada: true,
+    GaleriaDaConversa: true,
+  },
 });
 
 const comPele = filho =>

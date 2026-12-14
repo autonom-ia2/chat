@@ -9,11 +9,12 @@ vi.mock('vue-i18n', () => ({
     t: (chave, valores = {}) =>
       chave === 'FORK_SIDEBAR.ROTULO_COM_EXTRA'
         ? `${valores.item}, ${valores.extra}`
-        : `${valores.count} novas`,
+        : (valores.count && `${valores.count} novas`) || chave,
   }),
 }));
+let caixas = [];
 vi.mock('dashboard/composables/store', () => ({
-  useMapGetter: () => ref(false),
+  useMapGetter: chave => ref(chave === 'inboxes/getInboxes' ? caixas : false),
 }));
 vi.mock('../provider', () => ({
   usePopoverState: () => ({
@@ -34,7 +35,7 @@ const RouterLink = defineComponent({
   },
 });
 
-const montar = () =>
+const montar = (item = {}) =>
   mount(ForkSidebarIcone, {
     props: {
       item: {
@@ -42,6 +43,7 @@ const montar = () =>
         label: 'Notificações',
         icon: 'i-lucide-bell',
         to: { name: 'inbox_view' },
+        ...item,
       },
       tema: temaDoMenu(false),
       contagem: 3,
@@ -89,5 +91,16 @@ describe('ForkSidebarIcone', () => {
     await nextTick();
     const id = wrapper.find('a').attributes('aria-describedby');
     expect(document.getElementById(id).className).not.toContain('invisible');
+  });
+
+  it('#3326: o ícone de Conversas diz que o WhatsApp está desconectado, e os outros não', () => {
+    caixas = [{ id: 3, waha_desconectada: true, waha_desconectada_desde: 1 }];
+    const conversas = montar({ name: 'Conversation', label: 'Conversas' });
+    expect(conversas.find('a').attributes('aria-label')).toBe(
+      'Conversas, CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO. 3 novas'
+    );
+    expect(conversas.find('[data-sinal="whatsapp-ponto"]').exists()).toBe(true);
+    expect(montar().find('[data-sinal]').exists()).toBe(false);
+    caixas = [];
   });
 });

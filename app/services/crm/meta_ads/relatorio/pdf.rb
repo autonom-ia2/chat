@@ -58,7 +58,7 @@ class Crm::MetaAds::Relatorio::Pdf
   def capa
     topo = @pdf.capa(conta: @dados.account.name, titulo: t('title'), periodo: periodo,
                      rotulo: t('hero_label', name: nome_do_periodo(@dados.report)), frase: frase)
-    return @pdf.nota(t('empty'), topo: topo - 30, tamanho: 12) if totais[:conversations].to_i.zero?
+    return @pdf.nota(t(@dados.gasto_so_fora? ? 'empty_outside' : 'empty'), topo: topo - 30, tamanho: 12) if totais[:conversations].to_i.zero?
 
     topo = @pdf.kpis(numeros, topo: topo + 34) - 26
     caminho(topo)

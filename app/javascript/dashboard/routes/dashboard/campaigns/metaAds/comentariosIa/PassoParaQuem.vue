@@ -1,21 +1,19 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { FOR_WHOM_LIMIT, FRASE_DO_DONO_LIMIT } from './useCuidado';
+import { FOR_WHOM_LIMIT } from './useCuidado';
 
-// #2458 (PR 2 do #2436), com a IA escrevendo as respostas: o passo 2 do cuidado. Os chips somam: cada um é um tema, e
+// #2458 (PR 2 do #2436), com a IA escrevendo as respostas: quem ela chama no privado. Os chips somam: cada um é um tema, e
 // dá para marcar vários. O campo mostra os marcados numa frase ("Quem perguntar o preço ou pedir o link", pelo
-// Intl.ListFormat) e o dono pode reescrever: é a frase que a IA lê. "Sobre o que eu não falo?": o comentário sobre esse
-// assunto fica com o dono, mesmo que a IA saiba responder. Quem decide se o comentário é o caso é o modelo, nunca uma
-// lista de palavras (regra do Rodrigo, 20/09/2026).
+// Intl.ListFormat) e o dono pode reescrever: é a frase que a IA lê. Quem decide se o comentário é o caso é o modelo, nunca
+// uma lista de palavras (regra do Rodrigo, 20/09/2026).
 const forWhom = defineModel('forWhom', { type: String, required: true });
-// Os chips marcados, pela chave estável (price, link, catalog): o texto de cada um vem do idioma de quem abre a tela.
+// Os chips marcados, pela chave estável (offer, price, link, catalog): o texto de cada um vem do idioma de quem abre a tela.
 const temas = defineModel('temas', { type: Array, required: true });
-const naoFalo = defineModel('naoFalo', { type: String, required: true });
 
 const { t, locale } = useI18n();
 const KEY = 'META_ADS_COMMENTS_AI.DONO';
-const TEMAS = ['price', 'link', 'catalog'];
+const TEMAS = ['offer', 'price', 'link', 'catalog'];
 const CHIP_ON = 'bg-n-blue-3 text-n-blue-11 ring-1 ring-inset ring-n-blue-8';
 const CHIP_OFF = 'bg-n-alpha-2 text-n-slate-12 hover:bg-n-alpha-1';
 const FIELD =
@@ -47,9 +45,6 @@ const marcar = tema => {
 
 const forWhomTooLong = computed(
   () => forWhom.value.trim().length > FOR_WHOM_LIMIT
-);
-const naoFaloTooLong = computed(
-  () => naoFalo.value.trim().length > FRASE_DO_DONO_LIMIT
 );
 </script>
 
@@ -97,36 +92,6 @@ const naoFaloTooLong = computed(
       class="m-0 -mt-3 text-sm font-medium text-n-ruby-11"
     >
       {{ $t(`${KEY}.WHO.TOO_LONG`, { max: FOR_WHOM_LIMIT }) }}
-    </p>
-    <label
-      for="ia-dono-nao-falo"
-      class="flex flex-col gap-2 text-sm font-medium text-n-slate-11"
-    >
-      <span class="text-base font-semibold text-n-slate-12">
-        {{ $t(`${KEY}.NAO_FALO.TITLE`) }}
-        <span class="text-sm font-normal text-n-slate-11">
-          {{ $t(`${KEY}.NAO_FALO.OPTIONAL`) }}
-        </span>
-      </span>
-      {{ $t(`${KEY}.NAO_FALO.TEXT`) }}
-      <input
-        id="ia-dono-nao-falo"
-        v-model="naoFalo"
-        data-ia-dono-nao-falo
-        type="text"
-        :aria-invalid="naoFaloTooLong"
-        :placeholder="$t(`${KEY}.NAO_FALO.PLACEHOLDER`)"
-        :class="FIELD"
-        class="min-h-11 font-normal"
-      />
-    </label>
-    <p
-      v-if="naoFaloTooLong"
-      role="alert"
-      data-ia-dono-nao-falo-too-long
-      class="m-0 -mt-3 text-sm font-medium text-n-ruby-11"
-    >
-      {{ $t(`${KEY}.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }) }}
     </p>
   </div>
 </template>

@@ -2,9 +2,10 @@
 // (dashboard/api/relacionamentosSeguros.js), no formato que as peças da tela
 // usam. Duas traduções moram aqui, e só aqui:
 //
-//   1. datas. O servidor fala `comeca` e `termina` como "AAAA-MM-DD" (data sem
-//      hora, na leitura e na escrita). As peças guardam a data em segundos, ao
-//      meio-dia do relógio de quem lê: formatada, ela cai sempre no mesmo dia.
+//   1. datas. O servidor fala `comeca`, `termina` e `nascimento` (#3043) como
+//      "AAAA-MM-DD" (data sem hora, na leitura e na escrita). As peças guardam
+//      a data em segundos, ao meio-dia do relógio de quem lê: formatada, ela
+//      cai sempre no mesmo dia.
 //      A ida e a volta usam o mesmo relógio (carteira/formatosDoSeguro.js), e
 //      nenhuma passa por UTC. `selo` e `dias` vêm prontos, no dia da conta, e
 //      seguem como vieram. O que é instante (quando chegou, quando foi
@@ -27,17 +28,26 @@ import { preenchido } from '../lista/filtros';
 
 // ---- datas -----------------------------------------------------------------
 
-const CAMPOS_DE_DATA = ['comeca', 'termina'];
+const CAMPOS_DE_DATA = ['comeca', 'termina', 'nascimento'];
 const ehData = campo => CAMPOS_DE_DATA.includes(campo);
+
+// #3043 — o nascimento do segurado só quando o servidor o manda.
+const nascimentoDaTela = seguro =>
+  'nascimento' in seguro
+    ? { nascimento: doCampoDeData(seguro.nascimento) }
+    : {};
 
 const seguroDaTela = seguro => ({
   ...seguro,
   comeca: doCampoDeData(seguro.comeca),
   termina: doCampoDeData(seguro.termina),
+  ...nascimentoDaTela(seguro),
 });
 
+// #3043 — do nascimento, a história guarda só que mudou (sem antes nem
+// depois): segue como veio.
 const mudancaDaTela = mudanca =>
-  ehData(mudanca.campo)
+  ehData(mudanca.campo) && 'depois' in mudanca
     ? {
         ...mudanca,
         antes: doCampoDeData(mudanca.antes),
@@ -91,8 +101,10 @@ const comNome = falha => {
     : falha;
 };
 
-// `pedido()` é uma ida ao servidor: devolve o corpo da resposta.
-const noServidor = async pedido => {
+// `pedido()` é uma ida ao servidor: devolve o corpo da resposta. A fonte das
+// renovações (fonte/renovacoesFonteReal.js) fala com o servidor por aqui: as
+// recusas dela ganham os mesmos nomes.
+export const noServidor = async pedido => {
   try {
     return (await pedido()).data;
   } catch (falha) {
@@ -106,8 +118,8 @@ const variosSeguros = async pedido =>
 
 // ---- o pedido da lista -----------------------------------------------------
 
-// O que vai na URL: só o que está preenchido. "Quem cuida" não existe nesta
-// entrega (o servidor responde 422 para o filtro): não vai.
+// O que vai na URL: só o que está preenchido. "Quem cuida" (#2898) vai pelo id
+// da pessoa.
 const paramsDoPedido = ({ grupo, busca, ordem, pagina, filtros = {} }) =>
   Object.fromEntries(
     [
@@ -117,7 +129,92 @@ const paramsDoPedido = ({ grupo, busca, ordem, pagina, filtros = {} }) =>
       ['pagina', pagina],
       ['filtros[tipo]', filtros.tipo],
       ['filtros[seguradora]', filtros.seguradora],
+      ['filtros[cuida]', filtros.cuida],
     ].filter(([, valor]) => preenchido(valor))
+  );
+
+// #2899 (E6.2) — a leitura do PDF anexado roda em segundo plano: a fonte
+// pergunta de PERGUNTA_MS em PERGUNTA_MS até sair de "lendo", por no máximo
+// TENTATIVAS vezes. O PDF que não é apólice e o que não deu para ler chegam
+// como a falha `RECUSADO` com o código (`nao_e_apolice`, `nao_deu_para_ler`).
+const PERGUNTA_MS = 2000;
+const TENTATIVAS = 120;
+const LENDO = 'lendo';
+
+const esperarUmPouco = () =>
+  new Promise(resolve => {
+    setTimeout(resolve, PERGUNTA_MS);
+  });
+
+const recusaDaLeitura = codigo =>
+  Object.assign(new Error('A leitura do PDF não deu.'), {
+    name: RECUSADO,
+    codigo,
+  });
+
+const mudancaDoPdf = mudanca =>
+  ehData(mudanca.campo)
+    ? {
+        ...mudanca,
+        antes: doCampoDeData(mudanca.antes),
+        noPdf: doCampoDeData(mudanca.noPdf),
+      }
+    : mudanca;
+
+// Pergunta pela leitura até ela sair de "lendo" e devolve a resposta final.
+const esperarALeitura = async perguntar => {
+  for (let vez = 0; vez < TENTATIVAS; vez += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await esperarUmPouco();
+    // eslint-disable-next-line no-await-in-loop
+    const leitura = await noServidor(perguntar);
+    if (leitura.recusa) throw recusaDaLeitura(leitura.recusa);
+    if (leitura.estado !== LENDO) return leitura;
+  }
+  throw recusaDaLeitura('nao_deu_para_ler');
+};
+
+const lerPdf = async (id, arquivo) => {
+  const { leituraId } = await noServidor(() => SegurosAPI.lerPdf(id, arquivo));
+  const leitura = await esperarALeitura(() =>
+    SegurosAPI.leituraDoPdf(id, leituraId)
+  );
+  return {
+    leituraId,
+    outraApolice: Boolean(leitura.outraApolice),
+    mudancas: (leitura.mudancas || []).map(mudancaDoPdf),
+  };
+};
+
+// #2899 (E6.5) — o seguro de outra corretora. `origem` é `{ arquivo }` (o PDF
+// escolhido no computador) ou `{ anexoId }` (um PDF da conversa). Devolve
+// `{ leituraId, lido: { tipo, seguradora, termina, corretora }, tambem }`,
+// com `termina` em segundos (nulo: não achei) e as datas de `tambem` também.
+const doTambem = item =>
+  ehData(item.campo) ? { ...item, valor: doCampoDeData(item.valor) } : item;
+
+const lerDeFora = async (pessoaId, origem) => {
+  const { leituraId } = await noServidor(() =>
+    SegurosAPI.lerDeFora(pessoaId, origem)
+  );
+  const leitura = await esperarALeitura(() =>
+    SegurosAPI.leituraDeFora(pessoaId, leituraId)
+  );
+  const lido = leitura.lido || {};
+  return {
+    leituraId,
+    lido: { ...lido, termina: doCampoDeData(lido.termina) },
+    tambem: (leitura.tambem || []).map(doTambem),
+  };
+};
+
+// O que a tela conferiu, como o servidor lê: a data volta a ser "AAAA-MM-DD".
+const guardarDeFora = (pessoaId, { campos, ...resto }) =>
+  umSeguro(() =>
+    SegurosAPI.guardarDeFora(pessoaId, {
+      ...resto,
+      campos: { ...campos, termina: paraCampoDeData(campos.termina) },
+    })
   );
 
 export const carteiraFonteReal = () => ({
@@ -152,5 +249,36 @@ export const carteiraFonteReal = () => ({
   guardarPdf: (id, arquivo) =>
     umSeguro(() => SegurosAPI.guardarPdf(id, arquivo)),
   tirarPdf: id => umSeguro(() => SegurosAPI.tirarPdf(id)),
+  // #2899 (E6.2) — ler o PDF antes de guardar: `{ leituraId, outraApolice,
+  // mudancas }`, e guardar com os campos escolhidos (devolve o seguro).
+  lerPdf,
+  guardarPdfLido: (id, leituraId, usar) =>
+    umSeguro(() => SegurosAPI.guardarPdfLido(id, leituraId, usar)),
+  // #2898 — como a renovação terminou. As três devolvem o seguro como ficou.
+  renovou: id => umSeguro(() => SegurosAPI.renovou(id)),
+  naoRenovou: (id, dados) => umSeguro(() => SegurosAPI.naoRenovou(id, dados)),
+  desfazerDesfecho: id => umSeguro(() => SegurosAPI.desfazerDesfecho(id)),
+  // #2901 (E8) — "Enviar proposta" da cotação da renovação: devolve o seguro
+  // como ficou (com a cotação de agora).
+  enviarProposta: id => umSeguro(() => SegurosAPI.enviarProposta(id)),
+  // A apólice nova do seguro `id`, escrita à mão: devolve o seguro NOVO.
+  apoliceNova: (id, dados) =>
+    umSeguro(() =>
+      SegurosAPI.criar({ anteriorId: id, ...correcaoDoServidor(dados) })
+    ),
   pdf: async id => (await noServidor(() => SegurosAPI.linkDoPdf(id))).url,
+  // #2899 (E6.5) — o seguro de outra corretora: os PDFs das conversas da
+  // pessoa, ler, guardar (devolve o seguro) e apagar.
+  arquivosDeFora: pessoaId =>
+    noServidor(() => SegurosAPI.arquivosDeFora(pessoaId)),
+  lerDeFora,
+  guardarDeFora,
+  apagarDeFora: id => noServidor(() => SegurosAPI.apagar(id)),
+  // #2899 (E6.6) — seu seguro em palavras simples: cada uma devolve
+  // `{ texto, enviadoEm, vale, envio }`.
+  palavras: id => noServidor(() => SegurosAPI.palavras(id)),
+  escreverPalavras: id => noServidor(() => SegurosAPI.escreverPalavras(id)),
+  salvarPalavras: (id, texto) =>
+    noServidor(() => SegurosAPI.salvarPalavras(id, texto)),
+  enviarPalavras: id => noServidor(() => SegurosAPI.enviarPalavras(id)),
 });

@@ -3,9 +3,11 @@ import { useRelationships } from 'dashboard/composables/useRelationships';
 import { h, ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { provideSidebarContext, useSidebarResize } from './provider';
+import { useMenuRecolheComOGuia } from './menuEGuia';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useConfig } from 'dashboard/composables/useConfig';
 import { useKbd } from 'dashboard/composables/utils/useKbd';
+import { useCommandBar } from '@chatwoot/jumpbar';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useNomeDaEtiqueta } from 'dashboard/composables/useNomeDaEtiqueta';
 import { useBrandedSidebar } from 'dashboard/composables/useBrandedSidebar';
@@ -32,6 +34,7 @@ import {
   META_ADS_VIEW_PERMISSION,
   META_ADS_MANAGE_PERMISSION,
   POSTS_PERMISSIONS,
+  FIDELIDADE_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
 import { canViewRelationshipRecordsFrom } from 'dashboard/composables/useRelationshipPermissions';
 
@@ -53,10 +56,12 @@ import ChannelIcon from 'next/icon/ChannelIcon.vue';
 import EmojiIcon from 'next/emoji-icon-picker/EmojiIcon.vue';
 import SidebarAccountSwitcher from './SidebarAccountSwitcher.vue';
 import ForkSidebarNav from './fork/ForkSidebarNav.vue';
+import { useFundoInerte } from './useFundoInerte';
 import ComposeConversation from 'dashboard/components-next/NovaConversa/NovaConversaEntrada.vue';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useAtalhoDaBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useQuemVeNumeros } from 'dashboard/routes/dashboard/crm/components/numeros/useQuemVeNumeros';
+import { cotacaoAbre } from 'dashboard/routes/dashboard/autonomia/insurance/cotacaoAbre';
 import {
   SIDEBAR_SORT_SECTIONS,
   getSidebarSortOptions,
@@ -92,6 +97,7 @@ const searchShortcut = useKbd([`$mod`, 'k']);
 // A página /search continua existindo (link antigo, Guia 08.12), só sem entrada aqui.
 const listaNova = useListaNova();
 useAtalhoDaBusca();
+const commandBar = useCommandBar();
 const { t } = useI18n();
 
 const isACustomBrandedInstance = useMapGetter(
@@ -109,6 +115,10 @@ const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'
 );
 
+// Fork (upgrade 4.20.1, #3120): the new command bar (jumpbar, #16503) stays off, so its search
+// button never shows; ⌘K focuses the conversation list search (#2211).
+const hasCommandBarV2 = computed(() => false);
+
 const hasAdvancedAssignment = computed(() => {
   return isFeatureEnabledonAccount.value(
     accountId.value,
@@ -124,6 +134,14 @@ const captainEnabled = computed(() => {
     FEATURE_FLAGS.CAPTAIN
   );
 });
+
+// #3614: com a lista nova, o item do menu diz "Canais de atendimento", o mesmo nome da tela.
+const canaisDeAtendimento = computed(() =>
+  isFeatureEnabledonAccount.value(
+    accountId.value,
+    FEATURE_FLAGS.CANAIS_DE_ATENDIMENTO
+  )
+);
 
 const hasConversationUnreadCounts = computed(() => {
   return isFeatureEnabledonAccount.value(
@@ -268,14 +286,14 @@ const autonomiaProspectingEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_prospecting_enabled ===
       true
 );
-// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E conta
-// marcada pelo SuperAdmin (`autonomia_insurance_enabled` no payload da conta). Admin ou função com
-// insurance_view/insurance_manage (#452), como no backend.
+// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E a página abre na conta, ou a oferta
+// para quem administra (#3719 PR 3c, `cotacaoAbre`). Admin ou função com insurance_view/insurance_manage (#452), como
+// no backend.
 const autonomiaInsuranceEnabled = computed(
   () =>
     globalConfig.value?.insuranceQuotingEnabled === true &&
     (isAdministrator.value || hasAnyPermission(INSURANCE_PERMISSIONS)) &&
-    currentAccount.value(accountId.value)?.autonomia_insurance_enabled === true
+    cotacaoAbre(currentAccount.value(accountId.value), isAdministrator.value)
 );
 
 // LOCKED DECISION: administrators and plain (non-custom-role) agents keep full
@@ -349,10 +367,19 @@ const forkMenuOn = computed(() =>
   )
 );
 
+// Fork (upgrade 4.20.1, #3120): Data stays behind the data_import flag; upstream (#16181) shows it to
+// every account, and its migration that turns the flag on everywhere is a no-op here.
 const hasDataImport = computed(() => {
   return isFeatureEnabledonAccount.value(
     accountId.value,
     FEATURE_FLAGS.DATA_IMPORT
+  );
+});
+
+const hasCaptainMcpServers = computed(() => {
+  return isFeatureEnabledonAccount.value(
+    accountId.value,
+    FEATURE_FLAGS.CAPTAIN_MCP_SERVERS
   );
 });
 
@@ -372,9 +399,34 @@ const fetchSidebarSortPreferences = ([currentAccountId, userId]) => {
   store.dispatch('sidebarSortPreferences/initialize');
 };
 
+// #3856: no celular, a gaveta aberta do menu novo é uma janela para o leitor de tela: papel de diálogo, nome e o
+// fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair. Fechada,
+// fora da tela, a gaveta é que fica `inert` (no template): o leitor de tela e o Tab não passam pelo menu escondido.
+const gavetaRef = ref(null);
+const gavetaModal = computed(
+  () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
+);
+useFundoInerte(gavetaRef, gavetaModal);
+
+const closeMobileSidebar = () => {
+  if (!props.isMobileSidebarOpen) return;
+  emit('closeMobileSidebar');
+};
+
+// #3856: o que a gaveta abre fora dela (criar conta, atalhos, aparência, suporte) fecha a gaveta antes. Aberta, o
+// aria-modal dela esconderia a janela nova do leitor de tela.
+const abrirCriarConta = () => {
+  closeMobileSidebar();
+  emit('showCreateAccountModal');
+};
+const abrirAtalhos = () => {
+  closeMobileSidebar();
+  emit('openKeyShortcutModal');
+};
+
 const toggleShortcutModalFn = show => {
   if (show) {
-    emit('openKeyShortcutModal');
+    abrirAtalhos();
   } else {
     emit('closeKeyShortcutModal');
   }
@@ -417,6 +469,10 @@ const sidebarStyle = computed(() => ({
       }
     : {}),
 }));
+
+// #3184 — o menu publica a largura para o Guia, e recolhe (sem gravar) quando o
+// Guia abre. Ver menuEGuia.js.
+useMenuRecolheComOGuia({ sidebarWidth, isCollapsed, celular: isMobile });
 
 // On mobile, sidebar is always expanded (flyout mode)
 const isEffectivelyCollapsed = computed(
@@ -602,11 +658,6 @@ const sortedLabels = computed(() =>
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
   })
 );
-
-const closeMobileSidebar = () => {
-  if (!props.isMobileSidebarOpen) return;
-  emit('closeMobileSidebar');
-};
 
 const newReportRoutes = () => [
   {
@@ -851,8 +902,16 @@ const menuItems = computed(() => {
               },
               {
                 name: 'Tools',
-                label: t('SIDEBAR.CAPTAIN_TOOLS'),
-                activeOn: ['captain_tools_index'],
+                label: hasCaptainMcpServers.value
+                  ? t('SIDEBAR.CAPTAIN_TOOLS_AND_MCP')
+                  : t('SIDEBAR.CAPTAIN_TOOLS'),
+                activeOn: [
+                  'captain_tools_index',
+                  'captain_tools_installed',
+                  'captain_tools_custom',
+                  'captain_tools_explore',
+                  'captain_mcp_servers_index',
+                ],
                 to: accountScopedRoute('captain_assistants_index', {
                   navigationPath: 'captain_tools_index',
                 }),
@@ -880,7 +939,7 @@ const menuItems = computed(() => {
       ? [
           {
             name: 'Calls',
-            label: t('SIDEBAR.CALLS'),
+            label: t('LIGACAO_NO_PAINEL.PAGINA.MENU'),
             icon: 'i-lucide-phone',
             to: accountScopedRoute('calls_dashboard_index'),
             activeOn: ['calls_dashboard_index'],
@@ -1259,6 +1318,22 @@ const menuItems = computed(() => {
           : []),
       ]),
     },
+    // Fidelidade (#3100): depois de Campanhas, sem flag. Vê o administrador ou quem tem fidelidade_view/_manage.
+    ...(isAdministrator.value || hasAnyPermission(FIDELIDADE_PERMISSIONS)
+      ? [
+          {
+            name: 'Fidelidade',
+            label: t('FIDELIDADE.TITULO'),
+            icon: 'i-lucide-gift',
+            to: accountScopedRoute('fidelidade_index'),
+            activeOn: [
+              'fidelidade_index',
+              'fidelidade_montar',
+              'fidelidade_cupom_novo',
+            ],
+          },
+        ]
+      : []),
     // Central de Ajuda da plataforma (#501): a tela de leitura, aberta a todas as contas. O editor de
     // portais do Chatwoot saiu do menu: a Central é só leitura e o conteúdo vem do repositório.
     {
@@ -1363,7 +1438,9 @@ const menuItems = computed(() => {
           : []),
         {
           name: 'Settings Inboxes',
-          label: t('SIDEBAR.INBOXES'),
+          label: canaisDeAtendimento.value
+            ? t('CANAIS_DE_ATENDIMENTO.MENU')
+            : t('SIDEBAR.INBOXES'),
           icon: 'i-lucide-inbox',
           activeOn: [
             'settings_inbox_list',
@@ -1491,6 +1568,8 @@ const menuItems = computed(() => {
         'relacionamentos_pessoa',
         'relacionamentos_empresa',
         'relacionamentos_trazer',
+        'relacionamentos_renovacoes',
+        'relacionamentos_resultados',
         'relationships_company_media',
         'attributes_list',
         'companies_dashboard_index',
@@ -1511,6 +1590,7 @@ const menuItems = computed(() => {
 
 <template>
   <aside
+    ref="gavetaRef"
     v-on-click-outside="[
       closeMobileSidebar,
       {
@@ -1533,12 +1613,33 @@ const menuItems = computed(() => {
       },
     ]"
     :style="sidebarStyle"
+    :inert="(isMobile && !isMobileSidebarOpen) || undefined"
+    :role="gavetaModal ? 'dialog' : undefined"
+    :aria-modal="gavetaModal ? 'true' : undefined"
+    :aria-label="gavetaModal ? t('FORK_SIDEBAR.GAVETA') : undefined"
   >
     <section
       class="grid"
       :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-2 mb-4 gap-2'"
     >
+      <!-- #3661: no menu novo o topo é uma linha só, símbolo + nome da conta + Recolher (o botão vem do
+        ForkSidebarNav por Teleport). Recolhido, sobra o símbolo, que abre o menu; trocar de conta fica no
+        nome (aberto) e em "Alterar conta" no menu da foto. -->
       <div
+        v-if="forkMenuOn"
+        class="flex gap-1 items-center min-w-0"
+        :class="isEffectivelyCollapsed ? 'justify-center px-1' : 'ps-3 pe-2'"
+      >
+        <SidebarAccountSwitcher
+          v-if="!isEffectivelyCollapsed"
+          em-linha
+          class="flex-grow min-w-0"
+          @show-create-account-modal="abrirCriarConta"
+        />
+        <div id="fork-menu-topo" class="contents" />
+      </div>
+      <div
+        v-else
         class="flex gap-2 items-center min-w-0"
         :class="{
           'justify-center px-1': isEffectivelyCollapsed,
@@ -1548,13 +1649,13 @@ const menuItems = computed(() => {
         <template v-if="isEffectivelyCollapsed">
           <SidebarAccountSwitcher
             is-collapsed
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
         <template v-else>
           <SidebarAccountSwitcher
             class="flex-grow min-w-0"
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
       </div>
@@ -1562,16 +1663,40 @@ const menuItems = computed(() => {
         pessoa achada); a linha da busca e do lápis sai do menu. -->
       <div
         v-if="!listaNova"
-        class="flex gap-2"
+        class="flex gap-2 min-w-0"
         :class="isEffectivelyCollapsed ? 'flex-col items-center' : 'px-2'"
       >
+        <div
+          v-if="hasCommandBarV2 && !isEffectivelyCollapsed"
+          class="flex items-center w-full min-w-0 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
+        >
+          <RouterLink
+            :to="{ name: 'search' }"
+            class="flex flex-grow gap-2 items-center px-2 py-1 min-w-0 h-7"
+          >
+            <span
+              class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10"
+            />
+            <span class="flex-grow min-w-0 truncate text-start text-n-slate-10">
+              {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
+            </span>
+          </RouterLink>
+          <button
+            type="button"
+            class="flex-shrink-0 px-2 h-full text-xs tracking-wide whitespace-nowrap rounded-e-lg text-n-slate-10 hover:text-n-slate-12 hover:bg-n-alpha-2 dark:hover:bg-n-slate-9/30"
+            :title="t('COMMAND_BAR.SEARCH_PLACEHOLDER')"
+            @click="commandBar.open()"
+          >
+            {{ searchShortcut }}
+          </button>
+        </div>
         <RouterLink
-          v-if="!isEffectivelyCollapsed"
+          v-else-if="!isEffectivelyCollapsed"
           :to="{ name: 'search' }"
-          class="flex gap-2 items-center px-2 py-1 w-full h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
+          class="flex gap-2 items-center px-2 py-1 w-full min-w-0 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
         >
           <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10" />
-          <span class="flex-grow text-start text-n-slate-10">
+          <span class="flex-grow min-w-0 truncate text-start text-n-slate-10">
             {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
           </span>
           <span
@@ -1656,7 +1781,8 @@ const menuItems = computed(() => {
       >
         <SidebarProfileMenu
           :is-collapsed="isEffectivelyCollapsed"
-          @open-key-shortcut-modal="emit('openKeyShortcutModal')"
+          @open-key-shortcut-modal="abrirAtalhos"
+          @abriu-fora="closeMobileSidebar"
         />
       </div>
     </section>

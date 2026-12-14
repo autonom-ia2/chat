@@ -15,7 +15,7 @@
 #   1. as que ABSORVEM a mensagem (voto, resposta ao evento, reação, edição, apagada, ligação, álbum): exclusivas, a
 #      primeira presente decide e as outras saem; quando ela absorve (a mensagem vira atividade), nada mais roda. A
 #      apagada, por ora, marca a original e mantém a nota da main visível (Waha::RichNative::Inbound::Revoke);
-#   2. as que mudam o conteúdo (mídia que falhou, localização, contato, pedido, desconhecida);
+#   2. as que mudam o conteúdo (mídia que falhou, localização, contato, pedido, opções recebidas, desconhecida);
 #   3. a mídia (`waha_media`); 4. a citação (`waha_quote`); 5. o contexto (`waha_context`: encaminhada, temporária).
 #   Erro num passo: só ele não vale (log com a classe do erro; o que ele gravou no banco volta, ponto de salvamento) e os
 #   outros seguem; a criação nunca é interrompida.
@@ -34,6 +34,7 @@ class Waha::RichNative::Inbound
     'waha_location' => 'Waha::RichNative::Inbound::Location',
     'waha_contacts' => 'Waha::RichNative::Inbound::Contacts',
     'waha_order' => 'Waha::RichNative::Inbound::Order',
+    'waha_options' => 'Waha::RichNative::Inbound::Options',
     'waha_unknown' => 'Waha::RichNative::Inbound::Unknown',
     'waha_view_once_unavailable' => 'Waha::RichNative::Inbound::ViewOnceUnavailable',
     'waha_media' => 'Waha::RichNative::Inbound::Media',

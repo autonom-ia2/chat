@@ -2,13 +2,17 @@ import { computed, h, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { flushPromises, mount } from '@vue/test-utils';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
+import { useCallsStore } from 'dashboard/stores/calls';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import Dashboard from '../Dashboard.vue';
 
+const uiSettingsState = vi.hoisted(() => ({ current: {} }));
+
 vi.mock('dashboard/composables/useUISettings', async () => {
-  const { ref: createRef } = await import('vue');
+  const { computed: createComputed } = await import('vue');
   return {
     useUISettings: () => ({
-      uiSettings: createRef({}),
+      uiSettings: createComputed(() => uiSettingsState.current),
       updateUISettings: vi.fn(),
     }),
   };
@@ -31,9 +35,23 @@ vi.mock('dashboard/components-next/sidebar/useTelaDeConversa', async () => {
 });
 const telaDeConversa = useTelaDeConversa();
 
-vi.mock('dashboard/stores/calls', () => ({
-  useCallsStore: () => ({ hasActiveCall: false, hasIncomingCall: false }),
+vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
+  useRingingCallsOnLoad: vi.fn(),
 }));
+
+vi.mock('dashboard/stores/calls', async () => {
+  const { reactive } = await import('vue');
+  const calls = reactive({ hasActiveCall: false, hasIncomingCall: false });
+  return { useCallsStore: () => calls };
+});
+const calls = useCallsStore();
+
+vi.mock('dashboard/stores/ligacoesWaha', async () => {
+  const { reactive } = await import('vue');
+  const ligacoesWaha = reactive({ ligacoes: [] });
+  return { useLigacoesWahaStore: () => ligacoesWaha };
+});
+const ligacoesWaha = useLigacoesWahaStore();
 
 const RoutedContent = { template: '<div class="routed-content" />' };
 
@@ -62,8 +80,8 @@ const createUpgradePageStub = paywalled => ({
 
 // ninja-keys binds cmd+k / ctrl+k when it connects and unbinds when it
 // disconnects, so the hotkey only works while the component stays mounted.
-const createCommandBarStub = tracker => ({
-  name: 'CommandBar',
+const createCommandBarStub = (tracker, name = 'CommandBar') => ({
+  name,
   props: { isPaywalled: { type: Boolean, default: false } },
   setup(props) {
     tracker.mounts += 1;
@@ -76,7 +94,7 @@ const createCommandBarStub = tracker => ({
     onUnmounted(() => document.removeEventListener('keydown', onKeydown));
     return () =>
       h('div', {
-        class: 'command-bar',
+        class: ['command-bar', name],
         'data-paywalled': String(props.isPaywalled),
       });
   },
@@ -93,7 +111,9 @@ describe('Dashboard', () => {
   const mountDashboard = async ({
     paywalled = false,
     routeName = 'home',
+    commandBarV2 = false,
   } = {}) => {
+    uiSettingsState.current = { command_bar_v2: commandBarV2 };
     const isPaywalled = ref(paywalled);
     const commandBar = { mounts: 0, opens: 0 };
     const router = createRouter({
@@ -109,11 +129,13 @@ describe('Dashboard', () => {
         stubs: {
           UpgradePage: createUpgradePageStub(isPaywalled),
           CommandBar: createCommandBarStub(commandBar),
+          CommandBarV2: createCommandBarStub(commandBar, 'CommandBarV2'),
           NextSidebar: true,
           MobileSidebarLauncher: true,
           CopilotLauncher: true,
           CopilotContainer: true,
           FloatingCallWidget: true,
+          JanelaDaLigacaoWaha: true,
           AddAccountModal: true,
           WootKeyShortcutModal: true,
           // Fork-only children that read the Vuex store; the spec mounts
@@ -138,6 +160,9 @@ describe('Dashboard', () => {
   afterEach(() => {
     wrapper?.unmount();
     telaDeConversa.value = false;
+    calls.hasIncomingCall = false;
+    ligacoesWaha.ligacoes = [];
+    window.innerWidth = 1024;
   });
 
   // #2477: abaixo de md, o layout reserva embaixo a faixa do botão flutuante
@@ -157,6 +182,92 @@ describe('Dashboard', () => {
     });
   });
 
+  // #3856: com a gaveta do menu aberta no celular, o Sidebar.vue deixa `inert` a camada da página. A ligação, o
+  // lembrete e as janelas que a gaveta abre ficam fora dela, para atender ao toque com o menu aberto.
+  describe('fundo da gaveta do menu', () => {
+    it('a página e o botão do menu ficam na camada que fica inert', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('main > [data-fundo-da-gaveta]');
+
+      expect(fundo.classes()).toContain('contents');
+      expect(fundo.find('.routed-content').exists()).toBe(true);
+      expect(fundo.find('.upgrade-page').exists()).toBe(true);
+      expect(fundo.find('mobile-sidebar-launcher-stub').exists()).toBe(true);
+    });
+
+    it('ligação, lembrete e janelas ficam fora dela', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('[data-fundo-da-gaveta]');
+
+      [
+        'janela-da-ligacao-waha-stub',
+        'crm-follow-up-reminder-modal-stub',
+        'add-account-modal-stub',
+        'woot-key-shortcut-modal-stub',
+        '.command-bar',
+      ].forEach(seletor => {
+        expect(wrapper.find(seletor).exists()).toBe(true);
+        expect(fundo.find(seletor).exists()).toBe(false);
+      });
+    });
+  });
+
+  // #3856: a gaveta do menu fecha sozinha quando a tela alarga e quando chega ligação: o cartão da ligação fica fora
+  // da gaveta e precisa atender ao toque e ao leitor de tela, que o aria-modal da gaveta esconderia.
+  describe('gaveta do menu fecha sozinha', () => {
+    const gavetaAberta = () => wrapper.vm.isMobileSidebarOpen;
+
+    it('alargar a tela fecha a gaveta: voltar ao celular não a reabre sozinha', async () => {
+      window.innerWidth = 390;
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      window.innerWidth = 1024;
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do canal fecha a gaveta', async () => {
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      calls.hasIncomingCall = true;
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do WhatsApp fecha a gaveta; uma que termina, não', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [];
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('uma ligação do WhatsApp que termina enquanto outra chega também fecha a gaveta', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+  });
+
   describe('when the account is not paywalled', () => {
     it('renders the routed content and keeps the upgrade page hidden', async () => {
       await mountDashboard();
@@ -169,6 +280,23 @@ describe('Dashboard', () => {
       const { commandBar } = await mountDashboard();
 
       expect(wrapper.find('.command-bar').exists()).toBe(true);
+      expect(commandBar.mounts).toBe(1);
+    });
+
+    it('mounts ninja-keys until the user enables the v2 command bar', async () => {
+      await mountDashboard();
+
+      expect(wrapper.find('.command-bar.CommandBar').exists()).toBe(true);
+      expect(wrapper.find('.command-bar.CommandBarV2').exists()).toBe(false);
+    });
+
+    // Fork (upgrade 4.20.1, #3120): the v2 command bar (jumpbar) stays off;
+    // ⌘K focuses the conversation list search (#2211).
+    it('keeps ninja-keys even when the user setting asks for the v2 command bar', async () => {
+      const { commandBar } = await mountDashboard({ commandBarV2: true });
+
+      expect(wrapper.find('.command-bar.CommandBar').exists()).toBe(true);
+      expect(wrapper.find('.command-bar.CommandBarV2').exists()).toBe(false);
       expect(commandBar.mounts).toBe(1);
     });
 

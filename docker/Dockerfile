@@ -1,8 +1,35 @@
 # pre-build stage
-FROM node:24-alpine as node
-FROM ruby:3.4.4-alpine3.21 AS pre-builder
+FROM node:24.22.1-alpine as node
 
-ARG NODE_VERSION="24.13.0"
+# npm and corepack are only needed to build assets and to install pnpm in
+# non-production images; production only runs the node binary
+FROM node AS node-modules
+ARG RAILS_ENV=production
+RUN if [ "$RAILS_ENV" = "production" ]; then \
+  rm -rf /usr/local/lib/node_modules/* \
+  && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack; \
+  fi
+
+# #3714: a tiktoken_ruby (o contador de tokens, Autonomia::Agents::OrcamentoDeContexto) é Rust. Esta imagem instala as
+# gems do código-fonte (force_ruby_platform, no pre-builder), e compilá-la pede cargo e clang, que ficam só neste
+# estágio: o pre-builder recebe a gem pronta e a camada do grpc não muda. O estágio fica no cache enquanto as versões
+# não mudam; elas têm de ser as do Gemfile.lock (tests/instagram_testers/deploy-paths_test.py confere). Se divergirem,
+# o bundle install tenta compilar a do lock sem cargo e o build falha. O código-fonte e os arquivos da compilação (ext/)
+# saem na mesma camada: para a imagem só vai a extensão compilada. O -crt-static deixa o Rust gerar uma biblioteca
+# dinâmica no musl.
+FROM ruby:3.4.13-alpine3.23 AS tiktoken
+ARG RB_SYS_VERSION=0.9.130
+ARG TIKTOKEN_VERSION=0.0.18
+ENV GEM_HOME="/gems/ruby/3.4.0"
+RUN apk add --no-cache build-base cargo clang-dev \
+  && gem install rb_sys -v "$RB_SYS_VERSION" --no-document \
+  && RUSTFLAGS="-C target-feature=-crt-static" gem install tiktoken_ruby -v "$TIKTOKEN_VERSION" --platform ruby \
+    --ignore-dependencies --no-document \
+  && rm -rf "$GEM_HOME/gems/tiktoken_ruby-$TIKTOKEN_VERSION/ext" "$GEM_HOME/cache" /root/.cargo
+
+FROM ruby:3.4.13-alpine3.23 AS pre-builder
+
+ARG NODE_VERSION="24.22.1"
 ARG PNPM_VERSION="10.2.0"
 ENV NODE_VERSION=${NODE_VERSION}
 ENV PNPM_VERSION=${PNPM_VERSION}
@@ -20,7 +47,10 @@ ARG RAILS_ENV=production
 ENV RAILS_ENV ${RAILS_ENV}
 
 # 6144: com a onda 2 do agendamento (#1209) o vite build passou de 4 GB e o deploy de 10/10 falhou por heap (runner 16 GB).
-ARG NODE_OPTIONS="--max-old-space-size=6144 --openssl-legacy-provider"
+# 8192: o deploy do #3051 (20/11) estourou 6 GB duas vezes (#3086). Teto prático: o runner tem 16 GB e o Ruby/Docker
+# rodam junto. Passou disso, atacar o consumo do vite build em vez de subir o limite (#3088).
+# Os jobs de teste que rodam o vite build usam o mesmo teto (.github/workflows, NODE_OPTIONS).
+ARG NODE_OPTIONS="--max-old-space-size=8192 --openssl-legacy-provider"
 ENV NODE_OPTIONS ${NODE_OPTIONS}
 
 ENV BUNDLE_PATH="/gems"
@@ -72,6 +102,9 @@ ARG GRPC_VERSION=1.72.0
 RUN gem install grpc -v "$GRPC_VERSION" --platform ruby --ignore-dependencies --no-document \
   --install-dir "$BUNDLE_PATH/ruby/3.4.0"
 
+# #3714: a tiktoken_ruby já compilada (e o rb_sys do lock), do estágio acima. O bundle install a encontra e só a usa.
+COPY --from=tiktoken /gems/ /gems/
+
 COPY Gemfile Gemfile.lock ./
 
 # Do not install development or test gems in production
@@ -93,7 +126,7 @@ RUN mkdir -p /app/log
 RUN if [ "$RAILS_ENV" = "production" ]; then \
   SECRET_KEY_BASE=precompile_placeholder RAILS_LOG_TO_STDOUT=enabled bundle exec rake assets:precompile \
   && node scripts/compress-vite-assets.mjs \
-  && rm -rf spec node_modules tmp/cache; \
+  && rm -rf spec tests node_modules tmp/cache; \
   fi
 
 # Generate .git_sha file with current commit hash
@@ -106,9 +139,9 @@ RUN rm -rf /gems/ruby/3.4.0/cache/*.gem \
   && rm .gitignore
 
 # final build stage
-FROM ruby:3.4.4-alpine3.21
+FROM ruby:3.4.13-alpine3.23
 
-ARG NODE_VERSION="24.13.0"
+ARG NODE_VERSION="24.22.1"
 ARG PNPM_VERSION="10.2.0"
 ENV NODE_VERSION=${NODE_VERSION}
 ENV PNPM_VERSION=${PNPM_VERSION}
@@ -140,7 +173,9 @@ ENV BUNDLE_PATH="/gems"
 # e a cadeia valida contra qualquer armazenamento que a tenha (conferido com `openssl verify`).
 # O que falhava era o LibreSSL 3.3.6 do macOS numa máquina de desenvolvimento; a imagem usa
 # OpenSSL e não tem esse comportamento.
-RUN apk update && apk add --no-cache \
+#
+# apk upgrade picks up Alpine security fixes released after the base image
+RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   build-base \
   ca-certificates \
   openssl \
@@ -160,7 +195,7 @@ RUN apk update && apk add --no-cache \
 ENV VIPS_BLOCK_UNTRUSTED=1
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/
-COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node-modules /usr/local/lib/node_modules /usr/local/lib/node_modules
 
 RUN if [ "$RAILS_ENV" != "production" ]; then \
   apk add --no-cache curl \

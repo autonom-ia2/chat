@@ -1,6 +1,15 @@
 require 'rails_helper'
 
 RSpec.describe Conversation, type: :model do
+  describe '#can_reply?' do
+    it 'returns false for a conversation whose inbox was already removed' do
+      conversation = create(:conversation)
+      conversation.inbox.delete
+
+      expect(conversation.reload.can_reply?).to be(false)
+    end
+  end
+
   describe 'captain audience routing on create' do
     let(:account) { create(:account) }
     let(:inbox) { create(:inbox, account: account) }
@@ -9,6 +18,7 @@ RSpec.describe Conversation, type: :model do
     let(:ca_contact) { create(:contact, account: account, additional_attributes: { 'country_code' => 'CA' }) }
 
     before do
+      account.enable_features!('captain_integration')
       create(:captain_inbox, captain_assistant: assistant, inbox: inbox)
       assistant.update!(config: assistant.config.merge('audience' => {
                                                          'attribute_key' => 'country_code', 'filter_operator' => 'equal_to', 'values' => ['US']

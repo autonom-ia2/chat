@@ -3,7 +3,7 @@
 # Configure sensitive parameters which will be filtered from the log file.
 Rails.application.config.filter_parameters += [
   :password, :secret, :_key, :auth, :crypt, :salt, :certificate, :otp, :access, :private, :protected, :ssn,
-  :otp_secret, :otp_code, :backup_code, :mfa_token, :otp_backup_codes,
+  :install_url, :otp_secret, :otp_code, :backup_code, :mfa_token, :otp_backup_codes,
   :phone, :phone_number, :raw_phone, :normalized_phone,
   :code, :state, :signed_request, :error_description, :fb_dtsg, :lsd, :cookie, :session_json, :ticket,
   # O que a pessoa digita na busca da Central (#977) pode trazer dado de cliente: não vai para o log.
@@ -47,7 +47,24 @@ Rails.application.config.filter_parameters += [
   # guarda são dados do cliente. O número da apólice, a seguradora e o bem (que costuma trazer a placa) não vão para o log,
   # nem o `arquivo` enviado (o log mostraria o nome do arquivo); `valor` e `busca` já saem filtrados acima. O filtro casa
   # qualquer chave que contenha "numero", "seguradora", "bem" ou "arquivo": em outro endpoint, só o log perde o valor.
-  :numero, :seguradora, :bem, :arquivo
+  :numero, :seguradora, :bem, :arquivo,
+  # #3043 — os dados do segurado para a cotação da renovação (PATCH relacionamentos/seguros/:id e POST apolices_novas):
+  # nascimento, sexo, CEP, placa e classe de bônus são dados do cliente e não vão para o log. O filtro casa qualquer chave
+  # que contenha "nascimento", "sexo", "placa" ou "bonus": em outro endpoint, só o log perde o valor. O CEP vai pela
+  # chave exata (abaixo): "cep" está dentro de "accepted", "exception" e outras que não são dado do cliente.
+  :nascimento, :sexo, :placa, :bonus,
+  # #3211 — o login e a senha do corretor na seguradora do agente contratado (POST agents/:agent_id/acesso_da_seguradora).
+  # O filtro casa qualquer chave que contenha "login" ou "senha": em outro endpoint, só o log perde o valor.
+  :login, :senha,
+  # #3273 — o `broker_id` da corretora na Justos (POST agents/:agent_id/acesso_da_seguradora); o CNPJ já sai pelo `:cnpj`.
+  :broker_id
+]
+
+# #3043 — o CEP do segurado, só pela chave exata `cep`.
+Rails.application.config.filter_parameters += [
+  lambda do |chave, valor|
+    valor.replace('[FILTERED]') if chave.to_s == 'cep' && valor.is_a?(String)
+  end
 ]
 
 # Regex to filter all occurrences of 'token' in keys except for 'website_token'

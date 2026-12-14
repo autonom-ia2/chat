@@ -2,6 +2,7 @@ class Instagram::CallbacksController < ApplicationController
   include InstagramConcern
   include Instagram::IntegrationHelper
 
+  # Fork (upgrade 4.20.1, #3120): no Unified Login path (#16645/#16646, PendingConnection) and no expired-state retry page.
   def show
     @oauth_payload = instagram_token_payload(params[:state])
     return redirect_to '/app' unless @oauth_payload
@@ -105,7 +106,13 @@ class Instagram::CallbacksController < ApplicationController
     )
   end
 
+  # A volta da Meta não traz a sessão do painel: sem isto, o histórico gravava a criação e a troca da caixa sem pessoa,
+  # e a tela não sabia dizer quem conectou o canal (#3717). Quem age é o actor do state, conferido na conta.
   def find_or_create_inbox
+    Audited::Audit.as_user(actor) { connect_inbox }
+  end
+
+  def connect_inbox
     user_details = fetch_instagram_user_details(@long_lived_token_response['access_token'])
     if @tester_selection && Instagram::Testers::Validation.normalize_username(user_details['username']) != @tester_selection.fetch('username')
       raise Instagram::Testers::Error, 'invalid_selection'
@@ -215,6 +222,10 @@ class Instagram::CallbacksController < ApplicationController
 
   def account
     @account ||= Account.find(account_id)
+  end
+
+  def actor
+    User.find_by(id: @oauth_payload['actor_id'])
   end
 
   def provider_name

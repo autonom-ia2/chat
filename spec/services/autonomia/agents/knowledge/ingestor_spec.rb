@@ -31,7 +31,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
     # O Ingestor chama Processors::Dispatcher.for (método de classe verificável); stubamos o
     # dispatcher p/ não tocar o extrator real de PDF.
     allow(Autonomia::Agents::Knowledge::Processors::Dispatcher).to receive(:for).with(source).and_return(processor)
-    allow(processor).to receive(:extract).and_return(text)
+    allow(processor).to receive_messages(extract: text, tipo_lido: 'pdf')
     # 1 vetor por chunk (qualquer chunk count); vetor não-vazio p/ passar do guard de embeddings.
     allow(embedder).to receive(:embed_batch) { |chunks| chunks.map { fake_vector } }
     allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(embedder)
@@ -166,6 +166,20 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(guincho.metadata['secao_id']).to be_present
     end
 
+    # PR 2b (#3536): as linhas da planilha que o trecho cobre vão ao metadado, como as páginas.
+    context 'with the lines of a spreadsheet' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'Planos' },
+         { tipo: :tabela, texto: 'Plano: Ouro | Valor: 90', itens: ['Plano: Ouro | Valor: 90'], sozinho: true, linhas: [2, 2] }]
+      end
+
+      it 'keeps them on the piece' do
+        run!
+
+        expect(source.reload.knowledge_entries.sole.metadata).to include('linhas' => [2, 2], 'material_type' => 'secao')
+      end
+    end
+
     # PR 1b: o trecho de item aponta para o chunk_index do trecho da seção; o vetor vazio no meio não pode deslocá-lo, e o
     # "N trechos" do material não conta item.
     context 'with item pieces' do
@@ -212,6 +226,80 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(entries.last.metadata).to include('paginas' => [6, 10], 'paginas_do_trecho' => [9, 9])
     end
 
+    context 'with blocks without a page (DOCX, MD, JSON)' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'COBERTURAS' },
+         { tipo: :paragrafo, texto: 'A cobertura basica protege o veiculo contra colisao, incendio e roubo total. ' * 4 }]
+      end
+
+      it 'leaves the pages out of the metadata', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.first
+        expect(entry.metadata).not_to have_key('paginas_do_trecho')
+        expect(entry.metadata).not_to have_key('paginas')
+      end
+    end
+
+    # #3618 — a página de um site começa o caminho pelo domínio, e não pelo "nome do arquivo" do endereço.
+    context 'with the page of a site' do
+      before do
+        source.update!(source_type: 'link', reference: 'https://www.clinicavida.com.br/', external_link: 'https://www.clinicavida.com.br/')
+        allow(processor).to receive(:tipo_lido).and_return('link')
+      end
+
+      it 'starts the path with the domain', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.order(:chunk_index).first
+        expect(entry.content).to start_with("www.clinicavida.com.br › COBERTURAS\n\n")
+        expect(entry.metadata['caminho']).to eq(['www.clinicavida.com.br', 'COBERTURAS'])
+      end
+
+      it 'keeps the name of the file when the link led to one' do
+        source.update!(reference: 'https://www.clinicavida.com.br/condicoes-gerais.pdf')
+        allow(processor).to receive(:tipo_lido).and_return('pdf')
+        run!
+
+        expect(source.reload.knowledge_entries.order(:chunk_index).first.content).to start_with("condicoes-gerais › COBERTURAS\n\n")
+      end
+    end
+
+    # O caminho se repete em cada trecho, o título da coluna em cada fileira, e a fileira de novo como trecho de item: o
+    # arquivo de fora não multiplica o texto além do orçamento. O piso é zerado para medir com material pequeno.
+    context 'with a budget for the cut by section' do
+      let(:colunas) { ['Mensalidade acomodacao apartamento (R$)', 'Mensalidade acomodacao enfermaria (R$)', 'Coparticipacao consulta (R$)'] }
+      let(:fileiras) { (1..30).map { |n| colunas.map { |coluna| "#{coluna}: #{n}0,00" }.join(' | ') } }
+      let(:blocos) { [{ tipo: :titulo, nivel: 1, texto: 'TABELA DE PRECOS' }, { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras }] }
+      let(:texto_lido) { (1..30).map { |n| (["#{n}0,00"] * 3).join(' | ') }.join("\n") }
+
+      before do
+        stub_const('Autonomia::Agents::Knowledge::CortePorSecao::PISO_DO_ORCAMENTO', 0)
+        allow(processor).to receive(:extract) do
+          source.blocos = blocos
+          texto_lido
+        end
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it 'keeps a price table with descriptive column titles in the cut by section' do
+        run!
+
+        expect(source.reload.knowledge_entries.pluck(:metadata)).to all(include('caminho'))
+      end
+
+      context 'with pieces beyond the budget' do
+        let(:texto_lido) { 'Tabela de precos dos planos de saude.' }
+
+        it 'cuts the text read with the Chunker and logs the sizes', :aggregate_failures do
+          run!
+
+          expect(source.reload.knowledge_entries.pluck(:metadata)).to all(satisfy { |metadata| metadata['caminho'].nil? })
+          expect(Rails.logger).to have_received(:warn).with(a_string_including('corte_por_secao_acima_do_orcamento'))
+        end
+      end
+    end
+
     it 'leaves the document name out of the path when the material has none' do
       source.update!(reference: nil)
       run!
@@ -228,6 +316,65 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
 
   # B1 — com o modelo 3-large ativo, o Ingestor grava na coluna halfvec `embedding_large` (SQL cru) e
   # deixa a coluna legada `embedding` (vector 1536) NULL — a base fica pronta p/ o cutover sem misturar.
+  # #3541 — o link que levou a um arquivo: cortado como o arquivo, e o vazio diz qual arquivo era.
+  describe '#perform with a link that led to a file' do
+    let(:source) do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', status: :pending,
+                                        external_link: 'https://93.184.216.34/tabela')
+    end
+
+    before { allow(processor).to receive(:tipo_lido).and_return('xlsx') }
+
+    it 'cuts the text with the profile of the file it read' do
+      allow(Autonomia::Agents::Knowledge::Chunker).to receive(:new).and_call_original
+
+      run!
+
+      expect(Autonomia::Agents::Knowledge::Chunker).to have_received(:new).with(text, source_type: 'xlsx')
+    end
+
+    it 'names the file in the empty extraction, with the same prefix' do
+      allow(processor).to receive_messages(extract: '   ', tipo_lido: 'pdf')
+
+      expect { run! }.to raise_error(described_class::EmptyExtraction, 'empty_extraction: pdf')
+    end
+  end
+
+  # #3541 — reler um link de PDF: cada leitura baixa de novo, lê como PDF e a fonte continua sendo um link.
+  describe '#perform reading a link to a PDF again' do
+    let(:pdf) { Prawn::Document.new { text 'Tabela de precos: Plano Basico R$ 50 por mes' }.render }
+    let(:source) do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', status: :pending,
+                                        external_link: 'https://93.184.216.34/tabela.pdf')
+    end
+
+    before do
+      allow(Autonomia::Agents::Knowledge::Processors::Dispatcher).to receive(:for).and_call_original
+      allow(Autonomia::Agents::Knowledge::DocumentClassifier).to receive(:new).and_return(classifier)
+      allow(Autonomia::Agents::Knowledge::Chunker).to receive(:new).and_call_original
+      resultado = SafeFetch::Result.new(tempfile: StringIO.new(pdf.b), filename: 'tabela.pdf', content_type: 'application/pdf')
+      allow(SafeFetch).to receive(:fetch).and_yield(resultado)
+    end
+
+    def ler_como_um_job_novo
+      fonte = Autonomia::Agents::Source.find(source.id)
+      token = fonte.begin_ingestion!
+      count = described_class.new(source: fonte, token: token).perform
+      fonte.mark_ready!(token, chunk_count: count)
+      fonte
+    end
+
+    it 'reads the PDF every time and the material stays a link', :aggregate_failures do
+      2.times { ler_como_um_job_novo }
+
+      relida = Autonomia::Agents::Source.find(source.id)
+      expect(relida.source_type).to eq('link')
+      expect(relida.knowledge_entries.pluck(:content).join).to include('Plano Basico')
+      expect(SafeFetch).to have_received(:fetch).twice
+      expect(Autonomia::Agents::Knowledge::Chunker).to have_received(:new).with(anything, source_type: 'pdf').twice
+    end
+  end
+
   describe '#perform with the large embedding model active' do
     before do
       allow(Autonomia::Agents::Config).to receive(:active_embedding_model).and_return('text-embedding-3-large')

@@ -2,8 +2,13 @@
 import { onMounted, computed, ref, toRefs } from 'vue';
 import { useTimeoutFn } from '@vueuse/core';
 import { provideMessageContext } from './provider.js';
+import { isContactSide } from 'dashboard/store/modules/conversations/helpers';
 import { useTrack } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
+import {
+  useConversaDaTela,
+  useSoLeitura,
+} from 'dashboard/components-next/conversa-canal/conversaDaTela';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { emitter } from 'shared/helpers/mitt';
 import { useI18n } from 'vue-i18n';
@@ -11,7 +16,6 @@ import { useRoute } from 'vue-router';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { ACCOUNT_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
-import { getInboxIconByType, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import {
   MESSAGE_TYPES,
@@ -64,6 +68,7 @@ import {
 import ContatosDoWhatsapp from 'dashboard/components-next/conversa-canal/midia/ContatosDoWhatsapp.vue';
 import { usePele } from 'dashboard/components-next/conversa-canal/pele';
 import { mensagemDestacada } from 'dashboard/components-next/conversa-canal/destaqueDaCitada';
+import { opcoesRecebidas } from 'dashboard/components-next/conversa-canal/opcoesRecebidas';
 import { balaoDaPele } from 'dashboard/components-next/conversa-canal/balaoDaPele';
 import LigacaoDoWhatsapp from 'dashboard/components-next/conversa-canal/ligacao/LigacaoDoWhatsapp.vue';
 import {
@@ -78,8 +83,13 @@ import BotaoDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminh
 import MarcaDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminhar/MarcaDeEncaminhar.vue';
 import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-canal/encaminhar/useEncaminharDaMensagem';
 import { useBranding } from 'shared/composables/useBranding';
-import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
+import { avisoDaNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import {
+  useTextoDoGrupo,
+  useVersoesDoGrupo,
+} from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
+import { rostoDaCaixa } from 'dashboard/components-next/conversa-canal/rostoDaCaixa';
 import { useEcoDoCelular } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import LinhaDoInstagram from 'dashboard/components-next/conversa-canal/instagram/LinhaDoInstagram.vue';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
@@ -188,9 +198,10 @@ const { t } = useI18n();
 const route = useRoute();
 const inboxGetter = useMapGetter('inboxes/getInbox');
 const inbox = computed(() => inboxGetter.value(props.inboxId) || {});
-// #1941: a nota técnica antiga do conector WAHA aparece como a linha de aviso.
+// #1941, #3464: a nota técnica antiga do conector WAHA aparece como a linha de aviso
+// (a chave do texto curto, ou null).
 const notaDoConector = computed(() =>
-  ehNotaDoConector({
+  avisoDaNotaDoConector({
     caixa: inbox.value,
     privada: props.private,
     conteudo: props.content,
@@ -198,17 +209,32 @@ const notaDoConector = computed(() =>
 );
 const isOnChatwootCloud = useMapGetter('globalConfig/isOnChatwootCloud');
 const { replaceInstallationName } = useBranding();
+// Upgrade 4.19.1: TranslationToggle e CSAT (do upstream) leem estes dois do contexto;
+// sem a tradução automática (desligada), a tela segue igual à de antes.
+const showingOriginal = ref(false);
+const contactSide = computed(() =>
+  isContactSide(props.messageType, props.sender?.type ?? props.senderType)
+);
 
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
 // (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou.
 const eco = useEcoDoCelular(computed(() => props.contentAttributes));
-const conteudo = computed(() =>
-  textoDaMensagem(props.content, props.contentAttributes)
+// #3327: a lista que chegou só perde as opções no texto onde os botões aparecem (com a pele).
+const pele = usePele();
+const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
+// #3329: na mensagem de grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo();
+// Editar parte do texto gravado: o nome de quem foi marcado é só da tela e não vai ao grupo.
+const textoGravado = computed(() =>
+  comOpcoes.value && !pele.value
+    ? props.content
+    : textoDaMensagem(props.content, props.contentAttributes)
 );
+const conteudo = computed(() => textoDoGrupo(props, textoGravado.value));
 
 // fork chat#1709 (fase 3): reagir e editar pelo painel, só com a ação no campo da conversa.
 // Também serve ao "só leitura" do #1800, mais abaixo.
-const selectedChat = useMapGetter('getSelectedChat');
+const selectedChat = useConversaDaTela();
 const messageActionDialogs = ref(null);
 const isReactable = computed(() => canReact(selectedChat.value, props));
 // A janela de edição é conferida na hora em que o menu abre (o computed não anda sozinho com o relógio).
@@ -227,6 +253,7 @@ const messageReactions = computed(() =>
     : []
 );
 const isEdited = computed(() => !!props.contentAttributes?.editedAt);
+const versoesDoGrupo = useVersoesDoGrupo();
 const hasMessageExtras = computed(
   () => messageReactions.value.length > 0 || isEdited.value
 );
@@ -389,7 +416,6 @@ const album = useAlbumDaMensagem(computed(() => props.id));
 // #1702: contatos mandados de uma vez (uma mensagem por contato) viram um cartão só.
 const contatosJuntos = useContatosDaMensagem(computed(() => props.id));
 // #1702: enquete, pedido, vários contatos, só emoji e aviso por tipo (só com a pele).
-const pele = usePele();
 const balaoDoWhatsapp = computed(() =>
   pele.value ? balaoDaPele(props) : null
 );
@@ -408,14 +434,28 @@ const linhaDoInstagram = computed(
     balaoDoInstagram(props) !== null
 );
 // #1702/#2211: a citação ou o link com ?messageId= levou até aqui: a linha fica destacada
-// 3 s em âmbar (só com a pele).
+// 3 s em âmbar. #3408: sem a pele também (a lupa vale em todos os canais).
 const destacadaPelaCitacao = computed(
-  () => !!pele.value && mensagemDestacada.value === props.id
+  () => mensagemDestacada.value === props.id
 );
 // #1702: o aviso de ligação vira o cartão de ligação do app (só com a pele).
-const ligacao = computed(
-  () => !!pele.value && !!resumoDaLigacao(props.contentAttributes)
+const resumoDaLinhaDeLigacao = computed(() =>
+  pele.value ? resumoDaLigacao(props.contentAttributes) : null
 );
+const ligacao = computed(() => !!resumoDaLinhaDeLigacao.value);
+// #3571: a ligação feita pela empresa (#3509) fica do lado dela, como a bolha enviada:
+// à direita. A recebida, à esquerda. O cartão só existe com a pele, que tira a coluna do
+// avatar (FUNDO_DA_CONVERSA): sem recuo, ele encosta onde encosta a bolha enviada.
+const ladoDaLigacao = computed(() => {
+  if (!ligacao.value) return null;
+  return resumoDaLinhaDeLigacao.value.deSaida
+    ? ORIENTATION.RIGHT
+    : ORIENTATION.LEFT;
+});
+const CLASSE_DO_LADO_DA_LIGACAO = {
+  [ORIENTATION.RIGHT]: 'flex w-full justify-end',
+  [ORIENTATION.LEFT]: 'flex w-full justify-start',
+};
 // #1709: o aviso de mensagens temporárias vira a frase do app (só com a pele).
 const temporarias = computed(
   () => !!pele.value && !!avisoDeTemporarias(props.contentAttributes)
@@ -644,11 +684,14 @@ const allContextMenuOptions = computed(() => {
 
 // Quem só lê a conversa (#1800) copia, copia o link e baixa o áudio; o resto escreve e o servidor recusa.
 // Fora da conversa aberta (outras telas que mostram mensagens) nada muda. `selectedChat` é o mesmo do #1709, acima.
+// #3165: a conversa mostrada fora da tela da conversa (o card do CRM) é sempre só leitura.
 const canOperateConversation = useMapGetter('canOperateConversation');
+const soLeitura = useSoLeitura();
 const isReadOnly = computed(
   () =>
-    selectedChat.value?.id === props.conversationId &&
-    !canOperateConversation.value(selectedChat.value)
+    soLeitura.value ||
+    (selectedChat.value?.id === props.conversationId &&
+      !canOperateConversation.value(selectedChat.value))
 );
 const READ_ONLY_OPTIONS = ['copy', 'copyLink', 'baixarAudio'];
 
@@ -677,6 +720,7 @@ const shouldRenderMessage = computed(() => {
   return (
     hasAttachments ||
     conteudo.value ||
+    comOpcoes.value ||
     isEmailContentType ||
     isUnsupported ||
     isAnIntegrationMessage ||
@@ -731,20 +775,7 @@ const avatarInfo = computed(() => {
     };
   }
   if (props.contentAttributes?.externalEcho) {
-    const { name, avatar_url, medium, voice_enabled } = inbox.value;
-    const iconName = avatar_url
-      ? null
-      : getInboxIconByType(
-          tipoDoIconeDaCaixa(inbox.value),
-          medium,
-          'fill',
-          voice_enabled
-        );
-    return {
-      name: iconName ? '' : name || t('CONVERSATION.NATIVE_APP'),
-      src: avatar_url || '',
-      iconName,
-    };
+    return rostoDaCaixa(inbox.value, t('CONVERSATION.NATIVE_APP'));
   }
 
   // If no sender, check for Slack (or other integration) sender info
@@ -804,10 +835,10 @@ onMounted(setupHighlightTimer);
 provideMessageContext({
   ...toRefs(props),
   content: computed(() =>
-    notaDoConector.value
-      ? t('CONVERSA_CANAL.NOTA_DO_CONECTOR.AVISO')
-      : conteudo.value
+    notaDoConector.value ? t(notaDoConector.value) : conteudo.value
   ),
+  showingOriginal,
+  contactSide,
   isPrivate: computed(() => props.private),
   variant,
   orientation,
@@ -843,7 +874,8 @@ provideMessageContext({
     />
     <div
       v-if="variant === MESSAGE_VARIANTS.ACTIVITY"
-      :class="{ 'flex w-full justify-start': ligacao }"
+      :class="CLASSE_DO_LADO_DA_LIGACAO[ladoDaLigacao]"
+      :data-lado-da-ligacao="ladoDaLigacao"
     >
       <LigacaoDoWhatsapp v-if="ligacao" />
       <AvisoDeTemporarias v-else-if="temporarias" />
@@ -921,7 +953,7 @@ provideMessageContext({
         <!-- #1709: com a pele valem o RotuloEditada e o SeloDeReacoes dela. -->
         <EditedMark
           v-if="isEdited && !pele"
-          :history="contentAttributes.editHistory"
+          :history="versoesDoGrupo(props)"
           :current-user-id="currentUserId"
         />
         <MessageReactions
@@ -959,7 +991,7 @@ provideMessageContext({
         ref="messageActionDialogs"
         :conversation-id="conversationId"
         :message-id="id"
-        :content="conteudo || ''"
+        :content="textoGravado || ''"
         :reactions="messageReactions"
       />
     </div>

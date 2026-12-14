@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -10,6 +10,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarDono from './CuidarDono.vue';
 import AvisoRedeQueFaltou from './AvisoRedeQueFaltou.vue';
+import PrivadoPrevia from './PrivadoPrevia.vue';
 import {
   FOR_WHOM_LIMIT,
   FRASE_DO_DONO_LIMIT,
@@ -17,7 +18,9 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { porRede } from './redes';
+import { nomeDoAutor, porRede } from './redes';
+import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
+import { SO_SEGUIDOR } from './caminhoDoPrivado';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
@@ -67,9 +70,11 @@ const {
   foto,
   corrigirFoto,
   lerAntigos,
+  privados,
+  mandarPrivado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
-const { isCloudFeatureEnabled } = useAccount();
+const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
 const comFoto = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA)
 );
@@ -77,6 +82,9 @@ const comFoto = computed(() =>
 const heading = ref(null);
 const started = ref(null);
 const oldDialog = ref(null);
+const privadoDialog = ref(null);
+// #3489: o comentário que o dono está prestes a chamar no privado (o diálogo mostra a prévia antes de mandar).
+const aChamar = ref(null);
 const changing = ref(false);
 
 const on = computed(() => ['on', 'paused'].includes(painel.value?.care));
@@ -123,12 +131,20 @@ const focusHeading = async () => {
   heading.value?.focus();
 };
 
-// Os comentários que chegaram antes de ligar: só quem pode mudar, com o privado liberado e nada lido ainda.
+// O cuidado que só chama no privado, na rede que ainda não o libera, não tem o que fazer com os antigos. Antes de ligar
+// não há escolha guardada, e responder no comentário sempre dá.
+const semSaida = computed(
+  () =>
+    painel.value?.private_available === false &&
+    painel.value?.modes?.length > 0 &&
+    !painel.value.modes.includes(NO_COMENTARIO)
+);
+// Os comentários que chegaram antes de ligar: só quem pode mudar, com o que fazer com eles e nada lido ainda.
 const canSendOld = computed(
   () =>
     props.canManage &&
     !changing.value &&
-    painel.value?.private_available !== false &&
+    !semSaida.value &&
     !painel.value?.read_old &&
     painel.value?.unanswered > 0
 );
@@ -143,6 +159,10 @@ const AVISO_DA_FALHA = {
     t(`${KEY}.DONO.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }),
   invalid_tom: () =>
     t(`${KEY}.DONO.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }),
+  invalid_agent: () => t(`${KEY}.QUEM.NOT_NOW`),
+  invalid_path_texts: () => t(`${KEY}.DONO.WHAT.TOO_LONG`),
+  invalid_button: () => t(`${KEY}.BOTAO.LINK_WRONG`),
+  invalid_file: () => t(`${KEY}.ARQUIVO.FAILED`),
 };
 const avisarFalha = () => {
   const aviso = AVISO_DA_FALHA[falhaAoSalvar.value];
@@ -155,16 +175,15 @@ const phrasesWith = phrase => {
   return phrase ? [phrase, ...others] : others;
 };
 
-const finishDono = async ({ message, paraQuem, phrase, escrita }) => {
+// `ligar`: o botão do fim disse que liga (no cuidado novo e no pausado, #3314); sem ele, o estado não muda.
+const finishDono = async ({ phrase, ligar, ...cuidado }) => {
   const wasChanging = changing.value;
   // Pergunta dos antigos só depois de ligar, e só se havia o que perguntar antes de gravar.
   const askOld = canSendOld.value;
   const valeu = await salvar({
-    message,
-    paraQuem,
+    ...cuidado,
     phrases: phrasesWith(phrase),
-    status: wasChanging ? undefined : 'on',
-    escrita,
+    status: ligar ? 'on' : undefined,
   });
   if (!valeu) {
     avisarFalha();
@@ -173,19 +192,39 @@ const finishDono = async ({ message, paraQuem, phrase, escrita }) => {
   changing.value = false;
   focusHeading();
   if (wasChanging) {
-    useAlert(t(`${KEY}.ON.SAVED`));
+    useAlert(t(`${KEY}.ON.${ligar ? 'SAVED_AND_RESUMED' : 'SAVED'}`));
     return;
   }
   started.value = 'new';
   if (askOld) oldDialog.value?.open();
 };
 
-const change = () => {
+// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado e faz a pergunta dos antigos. Quem
+// traz só o `agente` para um cuidado ligado veio trocar quem responde: abre na mudança (CuidarDono lê o resto).
+const route = useRoute();
+watch(
+  () => painel.value?.care,
+  async care => {
+    const { ligou, agente, ...query } = route.query;
+    if (agente && !ligou && on.value && props.canManage) changing.value = true;
+    if (!ligou || care !== 'on' || started.value) return;
+    started.value = 'new';
+    router.replace({ query });
+    await nextTick();
+    if (canSendOld.value) oldDialog.value?.open();
+  }
+);
+
+// #3442: "Arquivo para eu ler", pedido de dentro da gaveta do agente, abre os passos já no do material.
+const abrirEm = ref(null);
+const change = destino => {
+  abrirEm.value = typeof destino === 'string' ? destino : null;
   changing.value = true;
   started.value = null;
   focusHeading();
 };
 const leaveChanges = () => {
+  abrirEm.value = null;
   changing.value = false;
   focusHeading();
 };
@@ -200,6 +239,35 @@ const startOld = async () => {
   started.value = 'queued';
   focusHeading();
 };
+
+// #3489: "Chamar no privado" abre a prévia do que a pessoa vai receber; só "Mandar agora" pede o envio.
+const itemAChamar = computed(() =>
+  painel.value?.to_see?.find(item => item.id === aChamar.value)
+);
+const pedirPrivado = id => {
+  aChamar.value = id;
+  privadoDialog.value?.open();
+};
+const confirmarPrivado = () => {
+  privadoDialog.value?.close();
+  mandarPrivado(aChamar.value);
+};
+// Quando o privado sai e o comentário deixa a lista, além do aviso do grupo, um aviso rápido com o nome.
+watch(privados, (novo, antigo) => {
+  Object.entries(novo)
+    .filter(
+      ([id, estado]) => estado.fase === 'saiu' && antigo?.[id]?.fase !== 'saiu'
+    )
+    .forEach(([, estado]) =>
+      useAlert(
+        t(`${KEY}.ON.SEND_PRIVATE.TOAST`, {
+          nome: nomeDoAutor({ author: estado.autor, network: estado.network }),
+        })
+      )
+    );
+});
+// A conexão com a Meta venceu: o botão "Conectar" leva a conectar de novo (a mesma tela do primeiro passo).
+const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
 
 const pause = async () => {
   started.value = null;
@@ -219,12 +287,38 @@ const openInbox = path => {
   const destino = path || props.inboxPath || inboxDoPainel.value;
   if (destino) router.push(destino);
 };
+// No anúncio, a foto e o nome vêm do próprio painel: a gestão do anúncio pode estar desligada.
+const cabecalho = computed(() => {
+  const anuncio = painel.value?.ad;
+  if (!anuncio) return props.post;
+  return {
+    image_url: anuncio.image_url,
+    text: anuncio.name,
+  };
+});
+const comResposta = computed(
+  () => painel.value?.modes?.includes(NO_COMENTARIO) ?? false
+);
+// O que acontece com os antigos, conforme onde a IA responde.
+const antigos = computed(() => {
+  if (!comResposta.value) return `${KEY}.DONO.OLD_DIALOG`;
+  return painel.value.modes.includes(NO_PRIVADO)
+    ? `${KEY}.MODO.OLD_BOTH`
+    : `${KEY}.MODO.OLD`;
+});
+// Só para quem segue: o que sai primeiro é o botão, e a mensagem depois.
+const textoDosAntigos = computed(() =>
+  painel.value.modes?.includes(NO_PRIVADO) &&
+  painel.value.delivery === SO_SEGUIDOR
+    ? `${KEY}.CAMINHO.${comResposta.value ? 'OLD_TEXT_BOTH' : 'OLD_TEXT'}`
+    : `${antigos.value}.TEXT`
+);
 </script>
 
 <template>
   <section
     data-ia-care-screen
-    class="flex w-full max-w-3xl flex-col gap-5 pb-28 sm:pb-0"
+    class="flex w-full max-w-3xl flex-col gap-5 pb-40 sm:pb-0"
   >
     <button
       type="button"
@@ -238,8 +332,8 @@ const openInbox = path => {
 
     <header class="flex items-center gap-4">
       <img
-        v-if="post?.image_url"
-        :src="post.image_url"
+        v-if="cabecalho?.image_url"
+        :src="cabecalho.image_url"
         alt=""
         class="size-16 shrink-0 rounded-xl object-cover"
       />
@@ -261,8 +355,11 @@ const openInbox = path => {
         <p class="m-0 text-sm text-n-slate-11">
           {{ $t(`${KEY}.SCREEN.${fromKey}`) }}
         </p>
-        <p v-if="post?.text" class="m-0 line-clamp-2 text-sm text-n-slate-12">
-          {{ post.text }}
+        <p
+          v-if="cabecalho?.text"
+          class="m-0 line-clamp-2 text-sm text-n-slate-12"
+        >
+          {{ cabecalho.text }}
         </p>
       </div>
     </header>
@@ -357,10 +454,14 @@ const openInbox = path => {
         :can-manage="canManage"
         :busy="salvando"
         :can-reply="canReply"
+        :no-anuncio="origin === 'anuncio'"
+        :privados="privados"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
+        @send-private="pedirPrivado"
+        @connect="conectar"
         @inbox="openInbox"
         @change="change"
       />
@@ -386,7 +487,9 @@ const openInbox = path => {
         :draft="target.kind === 'post' ? rascunho : null"
         :photo="comFoto ? foto : null"
         :fix-photo="comFoto ? corrigirFoto : null"
+        :no-anuncio="origin === 'anuncio'"
         :changing="changing"
+        :abrir-em="abrirEm"
         :can-send-old="canSendOld"
         :saving="salvando"
         @done="finishDono"
@@ -405,11 +508,7 @@ const openInbox = path => {
         )
       "
       :description="
-        $t(
-          `${KEY}.DONO.OLD_DIALOG.TEXT`,
-          { count: painel.unanswered },
-          painel.unanswered
-        )
+        $t(textoDosAntigos, { count: painel.unanswered }, painel.unanswered)
       "
     >
       <p
@@ -420,7 +519,9 @@ const openInbox = path => {
         <span class="i-lucide-clock mt-1 size-4 shrink-0" aria-hidden="true" />
         {{
           $t(
-            porRede(`${KEY}.OLD_DIALOG.OLDER`, network),
+            comResposta
+              ? `${KEY}.MODO.OLDER`
+              : porRede(`${KEY}.OLD_DIALOG.OLDER`, network),
             { count: painel.older },
             painel.older
           )
@@ -434,7 +535,7 @@ const openInbox = path => {
             data-ia-old-confirm
             :label="
               $t(
-                `${KEY}.DONO.OLD_DIALOG.CONFIRM`,
+                `${antigos}.CONFIRM`,
                 { count: painel.unanswered },
                 painel.unanswered
               )
@@ -450,6 +551,31 @@ const openInbox = path => {
             :label="$t(`${KEY}.DONO.OLD_DIALOG.BACK`)"
             class="!min-h-11 w-full !rounded-xl"
             @click="oldDialog?.close()"
+          />
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog v-if="painel && on" ref="privadoDialog" width="lg">
+      <PrivadoPrevia v-if="itemAChamar" :data="painel" :item="itemAChamar" />
+      <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
+      <template #footer>
+        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+          <Button
+            type="button"
+            data-ia-private-confirm
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.CONFIRM`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="confirmarPrivado"
+          />
+          <Button
+            type="button"
+            variant="faded"
+            color="slate"
+            data-ia-private-back
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="privadoDialog?.close()"
           />
         </div>
       </template>

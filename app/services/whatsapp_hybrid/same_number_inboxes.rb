@@ -7,6 +7,7 @@
 # O número vem do aparelho conectado na sessão (`me.id`) quando o motor informa; senão, do nome da sessão (a sessão
 # WAHA comum nasce com o nome igual ao número; caixas migradas podem ter outro nome, por isso o nome é procurado na
 # lista do motor e não comparado como número). Celular brasileiro antigo, sem o 9, é o mesmo número que o atual.
+# Cada caixa vem com o id e o nome (#3762), para a aba levar direto a ela; quem pode abrir qual o controller decide.
 class WhatsappHybrid::SameNumberInboxes
   LIVE_STATUSES = %w[WORKING STARTING SCAN_QR_CODE].freeze
   CACHE_TTL = 1.minute
@@ -35,12 +36,12 @@ class WhatsappHybrid::SameNumberInboxes
     @client = client
   end
 
-  def names
+  def inboxes
     number = self.class.canonical(@phone)
     channels = waha_channels.to_a
     return [] if number.blank? || channels.empty?
 
-    Rails.cache.fetch(cache_key(number), expires_in: CACHE_TTL) { matching_names(channels, number) }
+    Rails.cache.fetch(cache_key(number), expires_in: CACHE_TTL) { matching_inboxes(channels, number) }
   rescue Waha::Client::Error => e
     Rails.logger.warn("[whatsapp_hybrid] same number check skipped account=#{@account_id}: #{e.class}")
     []
@@ -48,21 +49,22 @@ class WhatsappHybrid::SameNumberInboxes
 
   private
 
-  def matching_names(channels, number)
+  def matching_inboxes(channels, number)
     live = live_sessions
     channels.filter_map do |channel|
       session = live[channel.additional_attributes.to_h['session'].to_s]
-      channel.inbox.name if session && self.class.canonical(session_number(session)) == number
+      { id: channel.inbox.id, nome: channel.inbox.name } if session && self.class.canonical(session_number(session)) == number
     end
   end
 
   # Nome da sessão → sessão, só as vivas.
   def live_sessions
-    Array(@client.list_sessions).select { |session| LIVE_STATUSES.include?(session['status']) }.index_by { |session| session['name'].to_s }
+    sessions = Waha::Conexoes::SemResposta.consultar(:sessoes) { @client.list_sessions(**Waha::Client::LIMITE_DA_SESSAO) }
+    Array(sessions).select { |session| LIVE_STATUSES.include?(session['status']) }.index_by { |session| session['name'].to_s }
   end
 
   def session_number(session)
-    session.dig('me', 'id').to_s.split('@').first.presence || session['name']
+    WhatsappHybrid::Connection.phone_of(session['me']) || session['name']
   end
 
   def waha_channels
@@ -71,6 +73,7 @@ class WhatsappHybrid::SameNumberInboxes
   end
 
   def cache_key(number)
-    "whatsapp_hybrid:same_number:#{@account_id}:#{number}"
+    # v2 (#3762): a lista passou de nomes para { id, nome }; a chave nova não lê o formato antigo guardado antes do deploy.
+    "whatsapp_hybrid:same_number:v2:#{@account_id}:#{number}"
   end
 end

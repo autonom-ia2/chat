@@ -15,6 +15,7 @@ import {
 import CannedResponse from '../conversation/CannedResponse.vue';
 import KeyboardEmojiSelector from './keyboardEmojiSelector.vue';
 import TagAgents from '../conversation/TagAgents.vue';
+import PessoasDoGrupo from 'dashboard/components-next/conversa-canal/marcar-no-grupo/PessoasDoGrupo.vue';
 import VariableList from '../conversation/VariableList.vue';
 import MacroList from '../conversation/MacroList.vue';
 import TagTools from '../conversation/TagTools.vue';
@@ -76,6 +77,15 @@ import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/reguaDoEditor';
+import { useMarcarNoCampo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoCampo';
+import {
+  ESCREVER_OPCAO,
+  documentoComOpcao,
+  opcaoPorEscrever,
+  respondeComOpcao,
+  transacaoDaAssinaturaDeVolta,
+  transacaoDaOpcao,
+} from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -110,6 +120,8 @@ const props = defineProps({
   // links) are meant for the conversation reply editor only — other mounted
   // editors (canned responses, signature, etc.) must not consume them.
   enableInsertEvents: { type: Boolean, default: false },
+  // #3329: o grupo do WhatsApp da conversa (useMarcarNoGrupo); com ele, o @ da resposta marca as pessoas do grupo.
+  grupo: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -177,9 +189,20 @@ const editorMenuOptions = computed(() => {
 const createState = (content, placeholder, plugins = [], methods = {}) => {
   const schema = editorSchema.value;
   // Strip unsupported formatting before parsing to prevent "Token type not supported" errors
-  const sanitizedContent = stripUnsupportedFormatting(content, schema);
+  const ler = texto =>
+    new MessageMarkdownTransformer(schema).parse(
+      stripUnsupportedFormatting(texto, schema)
+    );
   return EditorState.create({
-    doc: new MessageMarkdownTransformer(schema).parse(sanitizedContent),
+    // #3327: a opção tocada continua igual ao título quando o rascunho reabre.
+    doc: props.isPrivate
+      ? ler(content)
+      : documentoComOpcao({
+          conversa: props.conversationId,
+          texto: content,
+          schema,
+          ler,
+        }),
     plugins: buildEditor({
       schema,
       placeholder,
@@ -280,6 +303,21 @@ const shouldShowUserMentions = computed(() => {
   return showUserMentions.value && props.isPrivate;
 });
 
+const {
+  mostrarPessoas,
+  plugin: pluginDoGrupo,
+  conferirCursor,
+  fecharPessoas,
+  marcarPessoa,
+} = useMarcarNoCampo({
+  grupo: () => props.grupo,
+  editor: () => editorView,
+  gatilho: range,
+  aberta: showUserMentions,
+  termo: mentionSearchKey,
+  privada: () => props.isPrivate,
+});
+
 // The picker owns the search field, so it takes focus while open. Dismissing it hands
 // focus back; selecting one does so through the insert itself. The suggestion stays
 // active in the document, so the picker only reopens once the trigger is typed afresh.
@@ -324,6 +362,7 @@ function createSuggestionPlugin({
       if (!isAllowed()) return false;
       range.value = args.range;
       editorView = args.view;
+      conferirCursor(args.view);
       if (searchTerm) searchTerm.value = args.text || '';
       showMenu.value = true;
       return false;
@@ -351,6 +390,7 @@ const plugins = computed(() => {
   }
 
   return [
+    pluginDoGrupo,
     createSuggestionPlugin({
       trigger: '@',
       showMenu: showToolsMenu,
@@ -410,9 +450,12 @@ const sendWithSignature = computed(() => {
   return false;
 });
 
-watch(shouldShowUserMentions, updatedValue => {
-  emit('toggleUserMention', updatedValue);
-});
+watch(
+  () => shouldShowUserMentions.value || mostrarPessoas.value,
+  updatedValue => {
+    emit('toggleUserMention', updatedValue);
+  }
+);
 watch(shouldShowCannedResponses, updatedValue => {
   emit('toggleCannedMenu', updatedValue);
 });
@@ -624,7 +667,41 @@ function emitOnChange() {
   emit('update:modelValue', contentFromEditor());
 }
 
+// #3327: a resposta que é uma opção tocada sai sem assinatura (opcaoNaResposta).
+const contextoDaOpcao = () => ({
+  conversa: props.conversationId,
+  assinatura:
+    sendWithSignature.value && props.signature
+      ? { texto: props.signature, canal: effectiveChannelType.value }
+      : null,
+});
+
+function aplicarDaOpcao(tr) {
+  state = editorView.state.apply(tr);
+  editorView.updateState(state);
+  emitOnChange();
+}
+
+// A opção tocada na lista que chegou, como texto puro e sem assinatura.
+function escreverOpcaoTocada() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const opcao = opcaoPorEscrever(props.conversationId);
+  if (!opcao) return;
+  aplicarDaOpcao(
+    transacaoDaOpcao(editorView.state, { ...opcao, ...contextoDaOpcao() })
+  );
+  editorView.focus();
+}
+
+// A nota tem o texto dela: a opção escrita na resposta não é conferida ali.
+function conferirAssinaturaDaOpcao() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const tr = transacaoDaAssinaturaDeVolta(editorView.state, contextoDaOpcao());
+  if (tr) aplicarDaOpcao(tr);
+}
+
 function toggleSignatureInEditor(signatureEnabled) {
+  if (respondeComOpcao(props.conversationId, props.modelValue)) return;
   // The toggleSignatureInEditor gets the new value from the
   // watcher, this means that if the value is true, the signature
   // is supposed to be added, else we remove it.
@@ -659,9 +736,11 @@ function onImageInsertInEditor(fileUrl) {
   }
 }
 
-async function uploadImageToStorage(file) {
+// #3356: a imagem só entra no texto da conversa em que foi escolhida ou colada.
+async function uploadImageToStorage(file, conversationId) {
   try {
     const { fileUrl } = await uploadFile(file);
+    if (conversationId !== props.conversationId) return;
     if (fileUrl) {
       onImageInsertInEditor(fileUrl);
     }
@@ -679,10 +758,13 @@ async function uploadImageToStorage(file) {
   }
 }
 
-function uploadImageIfWithinSizeLimit(file) {
+function uploadImageIfWithinSizeLimit(
+  file,
+  conversationId = props.conversationId
+) {
   if (!file) return;
   if (checkFileSizeLimit(file, MAXIMUM_FILE_UPLOAD_SIZE)) {
-    uploadImageToStorage(file);
+    uploadImageToStorage(file, conversationId);
   } else {
     useAlert(
       t(
@@ -714,6 +796,7 @@ const allowsInlineImagePaste = computed(
 async function pasteInlineImageFromClipboard() {
   if (!editorView?.hasFocus()) return;
   if (!allowsInlineImagePaste.value || !navigator.clipboard?.read) return;
+  const { conversationId } = props;
   try {
     const items = await navigator.clipboard.read();
     const imageItem = items.find(item =>
@@ -725,7 +808,8 @@ async function pasteInlineImageFromClipboard() {
     );
     const blob = await imageItem.getType(imageType);
     uploadImageIfWithinSizeLimit(
-      new File([blob], 'pasted-image', { type: imageType })
+      new File([blob], 'pasted-image', { type: imageType }),
+      conversationId
     );
   } catch (error) {
     // clipboard-read denied/unfocused (NotAllowedError): image can't be read.
@@ -849,6 +933,7 @@ function createEditorView() {
       editorView.updateState(state);
       if (tx.docChanged) {
         emitOnChange();
+        conferirAssinaturaDaOpcao();
       }
       checkSelection(state);
     },
@@ -988,6 +1073,8 @@ onMounted(() => {
   if (props.focusOnMount) {
     focusEditorInputField();
   }
+  // #3327: tocada com o gravador (ou a IA) no lugar do campo, entra quando o campo volta.
+  escreverOpcaoTocada();
 });
 
 defineExpose({ focusEditorInputField });
@@ -999,6 +1086,13 @@ defineExpose({ focusEditorInputField });
 useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
   if (!props.enableInsertEvents) return;
   insertContentIntoEditor(content);
+});
+
+useEmitter(ESCREVER_OPCAO, escreverOpcaoTocada);
+// Fechar a citação e enviar passam por aqui; o texto novo chega ao editor no tick seguinte.
+useEmitter(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, async () => {
+  await nextTick();
+  conferirAssinaturaDaOpcao();
 });
 </script>
 
@@ -1017,6 +1111,15 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       @close="dismissUserMentions"
       @remove-trigger="removeSuggestionTrigger"
       @select-agent="content => insertSpecialContent('mention', content)"
+    />
+    <PessoasDoGrupo
+      v-if="mostrarPessoas"
+      :grupo="grupo"
+      :caret-position="caretPosition"
+      :search-key="mentionSearchKey"
+      @close="fecharPessoas"
+      @remove-trigger="removeSuggestionTrigger"
+      @select="marcarPessoa"
     />
     <CannedResponse
       v-if="shouldShowCannedResponses"
@@ -1091,7 +1194,7 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
       hidden
       @change="onFileChange"
     />
-    <div ref="editor" />
+    <div ref="editor" class="editor-mount" />
     <slot name="footer" />
   </div>
 </template>

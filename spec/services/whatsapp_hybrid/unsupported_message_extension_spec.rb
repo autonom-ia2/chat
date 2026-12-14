@@ -49,13 +49,13 @@ describe WhatsappHybrid::UnsupportedMessageExtension do
       expect(received.content_attributes).not_to have_key('unsupported_type')
     end
 
-    %w[interactive button list template].each do |type|
+    %w[interactive button list template unknown].each do |type|
       it "#{type} é mensagem nova: nasce pendente" do
         expect(deliver(incoming.merge(unsupported: { type: type })).content_attributes['hybrid_recovery']).to eq('pending')
       end
     end
 
-    %w[edit reaction poll_update pin keep_in_chat poll_creation image].each do |type|
+    %w[edit reaction poll_update pin keep_in_chat poll_creation image album].each do |type|
       it "#{type} não é mensagem nova: fica com o aviso e sem job" do
         received = nil
         expect { received = deliver(incoming.merge(unsupported: { type: type })) }.not_to have_enqueued_job(recover_job)

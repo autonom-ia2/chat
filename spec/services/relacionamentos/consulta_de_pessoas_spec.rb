@@ -213,6 +213,83 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
     it 'os mais novos primeiro' do
       expect(nomes(ordem: 'mais_novos')).to eq(%w[Bruno Ana ana Érica])
     end
+
+    it 'os sentidos contrários (#3062): conversa mais antiga, nome de Z a A e os mais antigos primeiro' do
+      expect(nomes(ordem: 'conversa_mais_antiga')).to eq(%w[Érica Ana ana Bruno])
+      expect(nomes(ordem: 'nome_z_a')).to eq(%w[Érica Bruno ana Ana])
+      expect(nomes(ordem: 'mais_antigos')).to eq(%w[Érica ana Ana Bruno])
+    end
+  end
+
+  # #3062 — as ordens da lista de contatos de hoje que a nova não tinha: e-mail, empresa, país e cidade, nos dois sentidos,
+  # sem diferença de acento nem de maiúscula. Quem não tem o dado (ou tem texto vazio) fica no fim nos dois sentidos.
+  describe 'ordem por e-mail, empresa, país e cidade' do
+    before do
+      pessoa('Carla', email: 'carla@exemplo.com.br',
+                      additional_attributes: { company_name: 'Ótica Sol', country: 'Brasil', city: 'São Paulo' })
+      pessoa('Ana', email: 'Ana@exemplo.com.br',
+                    additional_attributes: { company_name: 'padaria Lua', country: 'Argentina', city: 'Campinas' })
+      pessoa('Bruno', additional_attributes: { company_name: '', city: '' })
+    end
+
+    {
+      'email_a_z' => %w[Ana Carla Bruno], 'email_z_a' => %w[Carla Ana Bruno],
+      'empresa_a_z' => %w[Carla Ana Bruno], 'empresa_z_a' => %w[Ana Carla Bruno],
+      'pais_a_z' => %w[Ana Carla Bruno], 'pais_z_a' => %w[Carla Ana Bruno],
+      'cidade_a_z' => %w[Ana Carla Bruno], 'cidade_z_a' => %w[Carla Ana Bruno]
+    }.each do |ordem, esperado|
+      it "ordena por #{ordem}" do
+        expect(nomes(ordem: ordem)).to eq(esperado)
+      end
+    end
+
+    it 'a consulta inteira para a planilha sai na mesma ordem, sem página' do
+      stub_const('Relacionamentos::Consulta::POR_PAGINA', 1)
+
+      expect(consulta(ordem: 'cidade_z_a', pagina: '1').para_exportar.map(&:name)).to eq(%w[Carla Ana Bruno])
+    end
+  end
+
+  # #3062 — "No site agora": quem está com o chat do site aberto, a mesma presença que a lista de contatos de hoje lê.
+  describe 'grupo no site agora' do
+    it 'traz só quem está online agora, na lista e na contagem' do
+      ana = pessoa('Ana Albuquerino')
+      pessoa('Bruno Brandolim')
+      OnlineStatusTracker.update_presence(account.id, 'Contact', ana.id)
+
+      expect(nomes(grupo: 'ativos_agora')).to eq(['Ana Albuquerino'])
+      expect(consulta.contagens).to include('todos' => 2, 'ativos_agora' => 1)
+    end
+
+    it 'sem ninguém online, o grupo vem vazio' do
+      pessoa('Ana Albuquerino')
+
+      expect(nomes(grupo: 'ativos_agora')).to be_empty
+      expect(consulta.contagens).to include('ativos_agora' => 0)
+    end
+
+    # Paridade com ContactsController#active, que lê a conta inteira: o visitante do chat do site, ainda sem e-mail nem
+    # telefone, aparece neste grupo (e só nele).
+    it 'mostra o visitante anônimo do chat do site, como a lista de hoje' do
+      visitante = create(:contact, account: account, name: 'Visitante do site')
+      visitante.update_columns(contact_type: 0) # rubocop:disable Rails/SkipsModelValidations
+      pessoa('Ana Albuquerino')
+      OnlineStatusTracker.update_presence(account.id, 'Contact', visitante.id)
+
+      expect(nomes(grupo: 'ativos_agora')).to eq(['Visitante do site'])
+      expect(consulta.contagens).to include('todos' => 1, 'ativos_agora' => 1)
+      expect(consulta(grupo: 'ativos_agora').total).to eq(1)
+      expect(consulta(grupo: 'ativos_agora').todos.pluck(:name)).to eq(['Visitante do site'])
+    end
+
+    it 'não mostra quem está online em outra conta' do
+      de_la = create(:contact, account: create(:account), name: 'De outra conta', email: 'outra@example.com')
+      OnlineStatusTracker.update_presence(de_la.account_id, 'Contact', de_la.id)
+      OnlineStatusTracker.update_presence(account.id, 'Contact', de_la.id)
+
+      expect(nomes(grupo: 'ativos_agora')).to be_empty
+      expect(consulta.contagens).to include('ativos_agora' => 0)
+    end
   end
 
   describe 'página' do
@@ -257,7 +334,19 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
       todas = consulta(ordem: 'nome', pagina: '2').todos
 
       expect(todas.pluck(:name)).to eq(%w[Ana Bruno Carla Diego Elisa])
-      expect(todas.first.keys).to eq(%i[id name phone_number blocked opted_out_at])
+      expect(todas.first.keys).to eq(%i[id name phone_number blocked opted_out_at labels])
+    end
+
+    # #3062 — "Tirar etiquetas" mostra quantas das marcadas têm cada etiqueta, também depois de "Marcar todas".
+    it '"todas" traz as etiquetas de cada pessoa, numa consulta só' do
+      Contact.find_by!(name: 'Ana').update_labels(%w[feira site])
+      Contact.find_by!(name: 'Bruno').update_labels(%w[site])
+      lendo = consulta(ordem: 'nome')
+      todas = nil
+
+      expect(consultas_feitas { todas = lendo.todos }).to eq(1)
+      expect(todas.to_h { |pessoa| [pessoa[:name], pessoa[:labels].sort] })
+        .to eq('Ana' => %w[feira site], 'Bruno' => %w[site], 'Carla' => [], 'Diego' => [], 'Elisa' => [])
     end
   end
 
@@ -265,7 +354,8 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
     let(:pedido) { { busca: 'brandolim', filtros: { cidade: 'Campinas' } } }
     let(:esperado) do
       { 'todos' => 5, 'clientes' => 2, 'falou_ha_pouco' => 1, 'sumiu_1_a_3_meses' => 2, 'sumiu_mais_de_3_meses' => 1,
-        'nunca_conversou' => 1, 'nao_quer_mensagens' => 1 }
+        'nunca_conversou' => 1, 'nao_quer_mensagens' => 1, 'ativos_agora' => 0 }
+        .merge(Relacionamentos::Compras::Grupo::TODOS.index_with(0), 'compra_nunca' => 5) # #3097: ninguém comprou
     end
 
     before do
@@ -324,6 +414,8 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
     it 'não faz uma consulta por pessoa para etiquetas e foto' do
       3.times { |n| pessoa("Pessoa #{n}").update_labels(%w[feira]) }
       ler = -> { consulta.itens.each { |item| [item.label_taggings.map(&:tag), item.avatar.attached?] } }
+      # A primeira leitura aquece o que é da conta e da instalação (o nicho da carteira, #2902), não de cada pessoa.
+      ler.call
       com_tres = consultas_feitas(&ler)
       4.times { |n| pessoa("Outra #{n}").update_labels(%w[site]) }
 
@@ -442,10 +534,10 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
     end
 
     describe 'com a carteira desligada' do
-      # A conta já tem seguros gravados; desligar a chave tem de devolver a lista de antes, inteira.
+      # A conta já tem seguros gravados; sair do nicho seguros tem de devolver a lista de antes, inteira.
       before do
         com_seguros('Marina Exemplo', { numero: 'EX-001234', bem: 'Carro Exemplo 2022' })
-        account.disable_features!('carteira_seguros')
+        sem_a_carteira!(account)
       end
 
       def sql_de(&)
@@ -456,7 +548,7 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
       end
 
       it 'a lista não tem o grupo nem procura nos seguros' do
-        expect(consulta.contagens.keys).to eq(described_class::GRUPOS.keys)
+        expect(consulta.contagens.keys).to match_array(described_class::GRUPOS.keys + Relacionamentos::Compras::Grupo::TODOS)
         expect { consulta(grupo: 'so_um_seguro') }.to raise_error(Relacionamentos::PedidoInvalido, 'grupo desconhecido: so_um_seguro')
         expect(nomes(busca: 'EX-001234')).to be_empty
         expect(nomes(busca: 'carro exemplo')).to be_empty
@@ -477,6 +569,111 @@ RSpec.describe Relacionamentos::ConsultaDePessoas do
         expect(feitas.transform_values(&:size)).to eq(contagens: 1, total: 1, todos: 1)
         expect(feitas.values.flatten.select { |sql| sql.include?('carteira_apolices') }).to be_empty
       end
+    end
+  end
+
+  # #3168 — "Por outra informação": as linhas do filtro da lista de contatos de hoje, em JSON no `condicoes`.
+  describe 'condições por outra informação' do
+    def linha(chave, como, valores, ligacao = nil)
+      { attribute_key: chave, filter_operator: como, values: valores, query_operator: ligacao,
+        attribute_model: 'standard', custom_attribute_type: '' }.compact
+    end
+
+    def com_condicoes(*linhas, **pedido)
+      nomes(condicoes: linhas.to_json, **pedido)
+    end
+
+    before do
+      create(:custom_attribute_definition, account: account, attribute_key: 'plano', attribute_display_name: 'Plano',
+                                           attribute_display_type: :text, attribute_model: :contact_attribute)
+      pessoa('Ana Albuquerino', email: 'ana@exemplo.com', custom_attributes: { 'plano' => 'Ouro anual' })
+      pessoa('Bruno Bragantino', email: 'bruno@exemplo.org', custom_attributes: { 'plano' => 'Prata' })
+      pessoa('Carla Carvalhedo', email: 'carla@exemplo.com', blocked: true)
+    end
+
+    it 'mostra quem tem tudo isso (E)' do
+      expect(com_condicoes(linha('email', 'contains', ['exemplo.com'], 'and'), linha('blocked', 'equal_to', [false])))
+        .to contain_exactly('Ana Albuquerino')
+    end
+
+    it 'mostra quem tem pelo menos uma (OU)' do
+      expect(com_condicoes(linha('name', 'contains', ['bruno'], 'or'), linha('blocked', 'equal_to', [true])))
+        .to contain_exactly('Bruno Bragantino', 'Carla Carvalhedo')
+    end
+
+    it 'lê campo da conta pelo texto' do
+      expect(com_condicoes(linha('plano', 'contains', ['ouro']))).to contain_exactly('Ana Albuquerino')
+    end
+
+    it 'soma com o grupo, a busca e as contagens' do
+      expect(com_condicoes(linha('email', 'contains', ['exemplo.com']), busca: 'carla')).to contain_exactly('Carla Carvalhedo')
+      expect(consulta(condicoes: [linha('email', 'contains', ['exemplo.com'])].to_json).contagens).to include('todos' => 2)
+    end
+
+    # "No site agora" lê a conta inteira: a condição não pode trazer de volta a base da lista de hoje.
+    it 'no grupo "No site agora", a condição vale também para o visitante anônimo' do
+      visitante = create(:contact, account: account, name: 'Visitante do site')
+      visitante.update_columns(contact_type: 0) # rubocop:disable Rails/SkipsModelValidations
+      OnlineStatusTracker.update_presence(account.id, 'Contact', visitante.id)
+
+      expect(com_condicoes(linha('name', 'contains', ['visitante']), grupo: 'ativos_agora')).to eq(['Visitante do site'])
+      expect(consulta(condicoes: [linha('name', 'contains', ['visitante'])].to_json).contagens).to include('ativos_agora' => 1)
+    end
+
+    it 'sem condições, nada muda' do
+      expect(nomes(condicoes: '')).to contain_exactly('Ana Albuquerino', 'Bruno Bragantino', 'Carla Carvalhedo')
+    end
+
+    {
+      'JSON quebrado' => '[{',
+      'objeto em vez de lista' => '{"attribute_key":"name"}',
+      'lista vazia' => '[]',
+      'linha que não é objeto' => '["name"]',
+      'informação desconhecida' => [{ attribute_key: 'nao_existe', filter_operator: 'equal_to', values: ['x'] }].to_json,
+      '"como" que a informação não tem' => [{ attribute_key: 'blocked', filter_operator: 'contains', values: ['x'] }].to_json,
+      'valor que falta' => [{ attribute_key: 'name', filter_operator: 'contains', values: [] }].to_json,
+      'ligação na última linha' => [{ attribute_key: 'name', filter_operator: 'contains', values: ['a'], query_operator: 'and' }].to_json,
+      'valores fora de uma lista' => [{ attribute_key: 'name', filter_operator: 'equal_to', values: 'Ana' }].to_json,
+      'texto procurado que não é texto' => [{ attribute_key: 'name', filter_operator: 'contains', values: [5] }].to_json,
+      'telefone que não é texto' => [{ attribute_key: 'phone_number', filter_operator: 'equal_to', values: [11] }].to_json,
+      'sim/não que não é true ou false' => [{ attribute_key: 'blocked', filter_operator: 'equal_to', values: ['sim'] }].to_json,
+      '"como" desconhecido' => [{ attribute_key: 'name', filter_operator: 'starts_with', values: ['a'] }].to_json,
+      '"como" que o campo da conta não tem' => [{ attribute_key: 'plano', filter_operator: 'is_greater_than', values: ['a'] }].to_json,
+      'ligação que falta no meio' => [{ attribute_key: 'name', filter_operator: 'contains', values: ['a'] },
+                                      { attribute_key: 'name', filter_operator: 'contains', values: ['b'] }].to_json,
+      'ligação desconhecida' => [{ attribute_key: 'name', filter_operator: 'contains', values: ['a'], query_operator: 'xor' },
+                                 { attribute_key: 'name', filter_operator: 'contains', values: ['b'] }].to_json
+    }.each do |caso, texto|
+      it "recusa #{caso} (422 na lista)" do
+        expect { consulta(condicoes: texto) }.to raise_error(Relacionamentos::PedidoInvalido, /condicoes/)
+      end
+    end
+
+    it 'recusa campo da conta de um tipo que a lista não filtra (moeda) e o de marcar com texto' do
+      create(:custom_attribute_definition, account: account, attribute_key: 'renda', attribute_display_type: :currency,
+                                           attribute_model: :contact_attribute)
+      create(:custom_attribute_definition, account: account, attribute_key: 'vip', attribute_display_type: :checkbox,
+                                           attribute_model: :contact_attribute)
+
+      expect { consulta(condicoes: [linha('renda', 'equal_to', ['10'])].to_json) }
+        .to raise_error(Relacionamentos::PedidoInvalido, /condicoes/)
+      expect { consulta(condicoes: [linha('vip', 'equal_to', ['abc'])].to_json) }
+        .to raise_error(Relacionamentos::PedidoInvalido, /condicoes/)
+    end
+
+    it 'lê campo da conta de marcar com true ou false e "está vazio" sem valor' do
+      create(:custom_attribute_definition, account: account, attribute_key: 'vip', attribute_display_type: :checkbox,
+                                           attribute_model: :contact_attribute)
+      Contact.find_by(name: 'Ana Albuquerino').update!(custom_attributes: { 'plano' => 'Ouro anual', 'vip' => true })
+
+      expect(com_condicoes(linha('vip', 'equal_to', [true]))).to contain_exactly('Ana Albuquerino')
+      expect(com_condicoes(linha('plano', 'is_not_present', []))).to contain_exactly('Carla Carvalhedo')
+    end
+
+    it 'recusa mais de 20 linhas' do
+      linhas = Array.new(21) { |indice| linha('name', 'contains', ["n#{indice}"], indice < 20 ? 'or' : nil) }
+
+      expect { consulta(condicoes: linhas.to_json) }.to raise_error(Relacionamentos::PedidoInvalido, /condicoes/)
     end
   end
 end

@@ -10,7 +10,7 @@ en:
         moveu_lixeira: '%{user_name} moved the conversation to Trash.'
         spam_do_remetente: "Moved to Spam: this sender is in this inbox's Spam."
     ditado:
-      sem_ia: 'To dictate, AI must be turned on. Ask an account admin to connect the OpenAI key in Settings.'
+      sem_ia: 'To dictate, the account''s AI needs to be connected. The account admin connects it in Settings › Integrations › Account AI.'
       sem_audio: 'The audio did not arrive. Record again.'
       grande: 'The audio is too long. Record in smaller parts.'
       vazio: 'Could not understand what was said. Speak again, closer to the microphone.'

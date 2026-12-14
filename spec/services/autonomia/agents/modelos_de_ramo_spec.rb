@@ -7,25 +7,30 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::ModelosDeRamo do
   include ModelosDeRamoHelper
 
-  let(:piloto) { %w[seguro_auto seguro_garantia transporte_carga] }
+  # #3024: os 20 ramos, todos com as perguntas em blocos.
+  let(:ramos) do
+    %w[acidentes_pessoais aviacao planos_de_saude rc_geral rc_profissional riscos_de_engenharia seguro_aluguel seguro_auto
+       seguro_bike seguro_celular seguro_cibernetico seguro_condominio seguro_empresarial seguro_garantia seguro_residencial
+       seguro_rural seguro_viagem transporte_carga vida_em_grupo vida_individual]
+  end
 
-  describe 'os modelos do piloto' do
-    it 'carrega os três, cada um com o tipo comercial, o roteiro e as listas' do
-      expect(described_class.chaves).to match_array(piloto)
+  describe 'os modelos dos ramos' do
+    it 'carrega os vinte, cada um com o tipo comercial, as perguntas em blocos e as listas' do
+      expect(described_class.chaves).to match_array(ramos)
 
-      piloto.each do |chave|
+      ramos.each do |chave|
         modelo = described_class.buscar(chave)
         expect(modelo.chave).to eq(chave)
         expect(modelo.tipo).to eq('sdr')
         expect(modelo.nome_padrao).to be_present
-        expect(modelo.perguntas).not_to be_empty
+        expect(modelo.molde_das_perguntas).to be_present.and all(include('bloco'))
         expect(modelo.ja_vem).not_to be_empty
         expect(modelo.teste.size).to eq(3)
       end
     end
 
     it 'guarda o roteiro cru em até 8.000 bytes, com cada marcador uma vez e sozinho na linha' do
-      piloto.each do |chave|
+      ramos.each do |chave|
         roteiro = described_class.buscar(chave).roteiro
         linhas = roteiro.lines.map(&:strip)
 
@@ -36,7 +41,7 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
 
     # O que o ramo explica (o seguro em palavras simples e as dúvidas comuns) vai do roteiro para a marca do agente.
     it 'traz o conhecimento do ramo no roteiro e o copia para a marca com que o agente nasce' do
-      piloto.each do |chave|
+      ramos.each do |chave|
         modelo = described_class.buscar(chave)
         saber = described_class::Conhecimento.do_roteiro(modelo.roteiro)
 
@@ -46,10 +51,17 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
       end
     end
 
+    # #3699: o roteiro vira instrução (e o conhecimento vai cru ao agente); nenhum ramo manda dizer que é assistente virtual.
+    it 'nenhum roteiro manda o agente dizer que é assistente virtual' do
+      ramos.each do |chave|
+        expect(described_class.buscar(chave).roteiro).not_to include('assistente virtual'), chave
+      end
+    end
+
     it 'só traz ferramenta grátis da vitrine no "Já vem com" e no "Também combina", sem repetir' do
       sugeriveis = Autonomia::FerramentasProntas::Catalogo.chaves_sugeriveis
 
-      piloto.each do |chave|
+      ramos.each do |chave|
         fontes = described_class.buscar(chave).ferramentas.map(&:fonte)
         expect(fontes - sugeriveis).to be_empty
         expect(fontes.uniq).to eq(fontes)
@@ -59,7 +71,7 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
     it 'só sugere cartão Premium na lista dos pagos' do
       cartoes = Autonomia::FerramentasProntas::Catalogo.premium_no_codigo.map(&:chave)
 
-      expect(piloto.flat_map { |chave| described_class.buscar(chave).premium } - cartoes).to be_empty
+      expect(ramos.flat_map { |chave| described_class.buscar(chave).premium } - cartoes).to be_empty
     end
 
     it 'devolve nil para chave desconhecida, vazia ou que não é texto' do
@@ -69,11 +81,53 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
     end
   end
 
+  # #3020 — as perguntas em blocos: o ramo traz a lista inteira, e só o mínimo vem ligado.
+  describe 'o modelo em blocos' do
+    let(:modelo) { described_class.buscar('seguro_condominio') }
+    let(:marca) { described_class::Marca.inicial(modelo) }
+
+    it 'carrega com o roteiro, as ferramentas e cada pergunta no bloco dela' do
+      expect(modelo.tipo).to eq('sdr')
+      expect(modelo.roteiro.bytesize).to be <= described_class::Formato::ROTEIRO_MAX
+      expect(modelo.perguntas.size).to be > described_class::ITENS_MAX
+      expect(modelo.molde_das_perguntas.pluck('bloco').uniq.first(3)).to eq(['O pedido', 'Quem é e contato', 'Endereço'])
+      expect(modelo.molde_das_perguntas).to all(include('bloco'))
+    end
+
+    it 'nasce só com o mínimo ligado: o resto fica guardado, desligado' do
+      ligadas = marca['perguntas'].reject { |item| item['tirada'] }
+
+      expect(ligadas.size).to eq(12)
+      expect(ligadas.pluck('texto')).to include('Qual o CNPJ do próprio condomínio?', 'Qual o CEP do condomínio?')
+      expect(marca['perguntas'].pluck('id')).to eq((1..modelo.perguntas.size).map { |numero| "p#{numero}" })
+    end
+
+    it 'manda ao agente só as ligadas, com a condição na frente da pergunta que tem uma' do
+      textos = described_class::Marca.textos(marca, 'perguntas')
+
+      expect(textos.size).to eq(12)
+      expect(textos).to include('Se for de prédios: Quantos andares tem cada bloco, contando térreo e subsolos?')
+      expect(textos).not_to include(a_string_including('extintores'))
+    end
+
+    it 'entrega à tela o lugar de cada pergunta, e nada a mais nos itens de um modelo de lista corrida' do
+      da_tela = described_class::Marca.itens(marca, 'perguntas')
+      andares = da_tela.find { |item| item['texto'].start_with?('Quantos andares') }
+
+      expect(andares).to include('bloco' => 'O prédio', 'se' => 'for de prédios', 'segue' => true, 'tirada' => false)
+      # O agente que nasceu de um modelo de lista corrida (antes do #3024) guarda as perguntas sem lugar.
+      corrida = { 'perguntas' => [{ 'id' => 'p1', 'texto' => 'Qual o CNPJ?', 'tirada' => false }] }
+      expect(described_class::Marca.itens(corrida, 'perguntas').first.keys).to eq(%w[id texto tirada])
+    end
+  end
+
   describe 'a conferência do arquivo' do
     let(:pasta) { Pathname(Dir.mktmpdir) }
     let(:original) { described_class::PASTA }
     let(:dados) { YAML.safe_load(File.read(original.join('seguro_garantia.yml'), encoding: 'UTF-8')) }
     let(:roteiro) { File.read(original.join('seguro_garantia.md'), encoding: 'UTF-8') }
+    # O formato de antes do #3020, que o leitor ainda aceita: as perguntas numa lista corrida, sem blocos.
+    let(:corrida) { dados.except('blocos').merge('perguntas' => ['Para que é a garantia?', 'Qual o CNPJ?']) }
 
     after { FileUtils.remove_entry(pasta) }
 
@@ -86,10 +140,11 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
       described_class::Leitor.new(pasta).modelos
     end
 
-    it 'aceita a cópia fiel do arquivo do piloto' do
-      gravar(dados)
-
-      expect(lidos.keys).to eq(['seguro_garantia'])
+    it 'aceita a cópia fiel do arquivo do ramo e a lista corrida de antes' do
+      [dados, corrida].each do |conteudo|
+        gravar(conteudo)
+        expect(lidos.keys).to eq(['seguro_garantia'])
+      end
     end
 
     it 'recusa o que não é YAML e segue sem o modelo, sem levantar' do
@@ -99,18 +154,53 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
     end
 
     it 'recusa campo desconhecido, campo que falta e chave diferente do nome do arquivo' do
-      [dados.merge('preco' => 'R$ 10'), dados.except('perguntas'), dados.merge('chave' => 'outra')].each do |invalido|
+      [dados.merge('preco' => 'R$ 10'), dados.except('blocos'), dados.merge('chave' => 'outra')].each do |invalido|
         gravar(invalido)
         expect(lidos).to eq({})
       end
     end
 
     it 'recusa texto acima do limite e lista longa demais' do
-      longa = dados.merge('perguntas' => Array.new(described_class::ITENS_MAX + 1) { |i| "Pergunta #{i}?" })
+      # A lista corrida segue no teto de 20; o de 200 é só do modelo em blocos.
+      longa = corrida.merge('perguntas' => Array.new(described_class::ITENS_MAX + 1) { |i| "Pergunta #{i}?" })
       comprida = dados.merge('documentos' => ['a' * (described_class::ITEM_MAX + 1)])
       frase = dados.merge('ja_vem' => [{ 'fonte' => 'cnpj', 'usar_quando' => 'a' * 501 }])
 
       [longa, comprida, frase, dados.merge('teste' => %w[uma duas])].each do |invalido|
+        gravar(invalido)
+        expect(lidos).to eq({})
+      end
+    end
+
+    # #3020
+    it 'aceita as perguntas em blocos no lugar da lista corrida' do
+      perguntas = [{ 'texto' => 'Qual o CNPJ?', 'ligada' => true },
+                   { 'texto' => 'Qual a razão social?', 'se' => 'o CNPJ não trouxer', 'segue' => true }]
+      gravar(dados.merge('blocos' => [{ 'nome' => 'A empresa', 'perguntas' => perguntas }]))
+
+      expect(lidos['seguro_garantia'].molde_das_perguntas).to eq(
+        [{ 'texto' => 'Qual o CNPJ?', 'tirada' => false, 'bloco' => 'A empresa' },
+         { 'texto' => 'Qual a razão social?', 'tirada' => true, 'bloco' => 'A empresa', 'se' => 'o CNPJ não trouxer', 'segue' => true }]
+      )
+    end
+
+    it 'recusa blocos fora do formato' do
+      bloco = ->(perguntas, nome = 'A empresa') { { 'nome' => nome, 'perguntas' => perguntas } }
+      ligada = { 'texto' => 'Qual o CNPJ?', 'ligada' => true }
+      sem_lista = dados.except('blocos')
+      invalidos = [
+        corrida.merge('blocos' => [bloco.call([ligada])]),                                            # perguntas e blocos
+        sem_lista.merge('blocos' => [bloco.call([{ 'texto' => 'Qual o CNPJ?' }])]),                   # nenhuma ligada
+        sem_lista.merge('blocos' => [bloco.call([ligada]), bloco.call([ligada])]),                    # nome repetido
+        sem_lista.merge('blocos' => [bloco.call([])]),                                                # bloco vazio
+        sem_lista.merge('blocos' => [bloco.call([ligada.merge('segue' => true)])]),                   # a primeira segue
+        sem_lista.merge('blocos' => [bloco.call([ligada, { 'texto' => 'Qual?' }, { 'texto' => 'E?', 'segue' => true, 'ligada' => true }])]),
+        sem_lista.merge('blocos' => [bloco.call([ligada.merge('ordem' => 2)])]),                      # campo desconhecido
+        sem_lista.merge('blocos' => [bloco.call([ligada.merge('ligada' => 'sim')])]),                 # não é sim ou não
+        sem_lista.merge('blocos' => [bloco.call([ligada] * (described_class::PERGUNTAS_MAX + 1))])    # passa de 200
+      ]
+
+      invalidos.each do |invalido|
         gravar(invalido)
         expect(lidos).to eq({})
       end
@@ -186,7 +276,7 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
 
       conta_de_seguros(account)
       expect(described_class.liberado?(account)).to be(true)
-      expect(described_class.liberados(account)).to match_array(piloto)
+      expect(described_class.liberados(account)).to match_array(ramos)
     end
 
     it 'não libera conta de seguros sem a flag, nem com o interruptor dos pacotes desligado' do

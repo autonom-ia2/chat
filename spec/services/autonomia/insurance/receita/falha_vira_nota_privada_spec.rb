@@ -157,7 +157,8 @@ RSpec.describe 'R20: toda falha da cotação chega à equipe em nota privada' do
       expect(publicas_nossas).to be_empty
     end
 
-    it 'PDF do comparativo não gerado: há preço, o portal não gera o PDF, e a nota diz que ele não chegou' do
+    # #3478: a nota diz também que a plataforma tenta mandar o PDF sozinha (`EntregaTardiaJob`).
+    it 'PDF do comparativo não gerado: há preço, o portal não gera o PDF, e a nota diz que ele não saiu' do
       conexao
       portal(quote_proposal: nil)
       allow(Autonomia::Insurance::Connector.client).to receive(:quote_proposal).and_raise(erro(:unavailable))
@@ -167,7 +168,7 @@ RSpec.describe 'R20: toda falha da cotação chega à equipe em nota privada' do
       Autonomia::Agents::Tools::Encerramento.new(run: run, native: cotacao) { raise 'nada a publicar' }.encerrar
 
       expect(eventos_disparados(run)).to eq(['valores_guardados'])
-      expect(notas.sole.content).to eq(desfecho(run, 'valores_guardados'))
+      expect(notas.sole.content).to eq(format(cotacao::ENTREGA_TARDIA.fetch(:agendada), cotacao: 'auto, Gol', run: run.id))
       expect(publicas_nossas).to be_empty
     end
   end

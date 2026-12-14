@@ -3,6 +3,8 @@ module Enterprise::Message
     base.class_eval do
       has_one :call, class_name: 'Call', foreign_key: :message_id, dependent: :nullify, inverse_of: :message
 
+      validate :validate_anonymous_caller_reply, on: :create
+
       scope :with_call, -> { includes(call: [:contact, { inbox: :channel }]) }
       # Scheduling and freshness checks must share this scope so an email auto reply cannot cancel a pending response.
       scope :captain_response_triggering, lambda {
@@ -17,8 +19,16 @@ module Enterprise::Message
 
   def push_event_data
     data = super
-    data[:call] = call.push_event_data if content_type == 'voice_call' && call.present?
+    data[:call] = call_do_painel.push_event_data if call_do_painel
     data
+  end
+
+  # A ligação que o painel mostra junto da mensagem: a da mensagem de chamada e (#3508) a da linha da ligação WAHA, que
+  # traz a gravação e o resumo. Só procura a ligação nessas duas, para não consultar uma por mensagem.
+  def call_do_painel
+    return unless content_type == 'voice_call' || content_attributes.to_h.key?(Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY)
+
+    call
   end
 
   def captain_response_triggering?
@@ -28,6 +38,14 @@ module Enterprise::Message
   end
 
   private
+
+  def validate_anonymous_caller_reply
+    return if private? || voice_call? || (!outgoing? && !template?)
+    # Fork (upgrade 4.19.1, #3119): inbox type first, so non-Twilio messages skip the contact inbox query.
+    return unless conversation.inbox.channel_type == 'Channel::TwilioSms' && conversation.contact_inbox.anonymous_caller?
+
+    errors.add(:base, I18n.t('errors.conversations.anonymous_caller_reply'))
+  end
 
   def reopen_resolved_conversation
     assistant = conversation.inbox.captain_assistant

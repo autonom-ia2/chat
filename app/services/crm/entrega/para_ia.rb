@@ -21,7 +21,10 @@ class Crm::Entrega::ParaIa
   # de volta: a regra que aponta para ele mesmo vira alguém da equipe, sem chamar os Agentes. A guarda é do CRM: para o
   # serviço dos Agentes, a área que espera pessoa e recebe a conversa de novo é uma troca válida (`passou`), e isso
   # seria o laço.
+  # Grupo do WhatsApp também não vai para agente de IA (#3332): lá ele não fala, e a regra cai para alguém da equipe.
   def self.alvo(conversation:, settings:, sugestao:, quem_passa:)
+    return if ::Crm::WhatsappGroupDetector.group_conversation?(conversation)
+
     agente = alvo_da_regra(conversation, settings, sugestao)
     agente unless espelho_de?(agente, quem_passa, conversation)
   end

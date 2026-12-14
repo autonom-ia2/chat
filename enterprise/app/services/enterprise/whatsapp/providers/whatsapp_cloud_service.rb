@@ -4,6 +4,12 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudService
   # Use the configured global version (defaulting to v22.0) for call-flow endpoints.
   WHATSAPP_CALLING_API_VERSION_FALLBACK = 'v22.0'.freeze
 
+  include Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings
+
+  # O status HTTP da última ação de chamada (#3759): o `false` não separa a recusa da Meta (4xx) da falha do lado dela
+  # (5xx, que pode ter atendido), e no `accept` da agente de voz isso decide se a ligação foi atendida.
+  attr_reader :ultimo_status_da_meta
+
   def pre_accept_call(call_id, sdp_answer)
     call_api('pre_accept_call', call_action_body(call_id, 'pre_accept', sdp_answer))
   end
@@ -40,22 +46,6 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudService
     process_initiate_call_response(response)
   end
 
-  # Sets WABA calling status ('ENABLED'/'DISABLED'). Returns true, or raises with
-  # Meta's user-facing message on failure so the caller can surface it.
-  def update_calling_status(status)
-    response = HTTParty.post(
-      "#{calls_phone_id_path}/settings",
-      headers: api_headers,
-      body: { calling: { status: status } }.to_json
-    )
-    return true if response.success?
-
-    parsed = response.parsed_response.is_a?(Hash) ? response.parsed_response : {}
-    error = parsed['error'].is_a?(Hash) ? parsed['error'] : {}
-    Rails.logger.error "[WHATSAPP CALL] update_calling_status failed: status=#{response.code} body=#{response.body}"
-    raise meta_error_message(error, 'Failed to update calling status')
-  end
-
   private
 
   def calls_phone_id_path
@@ -74,6 +64,7 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudService
     url = "#{calls_phone_id_path}/calls"
     Rails.logger.info "[WHATSAPP CALL] #{action_name} POST #{url} body=#{body.except(:session).to_json}"
     response = HTTParty.post(url, headers: api_headers, body: body.to_json)
+    @ultimo_status_da_meta = response.code
     Rails.logger.error "[WHATSAPP CALL] #{action_name} failed: status=#{response.code} body=#{response.body}" unless response.success?
     response.success?
   end

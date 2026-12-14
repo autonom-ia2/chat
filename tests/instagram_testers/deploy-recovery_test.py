@@ -4,6 +4,7 @@ Only selected run blocks/functions are executed, never user-data/bootstrap.
 Absolute publisher executables are replaced with fakes before Bash runs.
 AWS fakes return API envelopes and apply only the workflow's exact projections.
 """
+import gzip
 import json
 import os
 import shutil
@@ -17,6 +18,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = [ROOT / '.github/workflows' / f'deploy-{stack}-blue-green.yml'
              for stack in ('hub2you', 'autonomia')]
+# #3530: o env da stack com a ponte de voz ligada (o deploy só espera a ponte da blue com a chave).
+PONTE_LIGADA = 'A=1\nPONTE_DE_VOZ=on\nB=2'
 HELPER = ROOT / 'scripts/deploy/blue-green-recovery.sh'
 
 
@@ -78,7 +81,14 @@ def fake_aws():
     payload = None
     if operation == 'send-command':
         parameters = arg('--parameters')
-        if parameters.startswith('commands='):
+        if parameters.startswith('executionTimeout='):
+            # #3530: a espera da ponte de voz, a única com prazo próprio (a ponte termina as ligações em até 30 min).
+            timeout, commands = parameters.removeprefix('executionTimeout=').split(',commands=', 1)
+            assert json.loads(timeout) == ['2000']
+            payload = json.loads(commands)
+            assert payload == ['sudo systemctl stop chatwoot-voz.service || true']
+            command_kind = 'voice-drain'
+        elif parameters.startswith('commands='):
             # O AWS CLI real só decodifica \" no formato abreviado: \n, \\ e afins viram texto e quebram o script (#1406).
             assert '\n' not in parameters, 'multi-line SSM command must use full JSON --parameters'
             escapes = [parameters[i + 1:i + 2] for i, char in enumerate(parameters) if char == '\\']
@@ -113,7 +123,7 @@ def fake_aws():
                 assert payload[0] == ('systemd-run --unit=green-retire --no-block sh -c '
                                       '"while [ -e /run/chatwoot-deploy.running ]; do sleep 5; done; shutdown -h now"')
                 command_kind = 'retirement'
-            if command_kind == 'service':
+            if command_kind in ('service', 'voice-drain'):
                 assert arg('--instance-ids') in ('i-blue', 'i-green', 'i-older', 'i-next', 'i-other')
             else:
                 assert arg('--instance-ids') == 'i-green'
@@ -214,6 +224,14 @@ def fake_aws():
         result = envelope['InstanceInformationList'][0]['PingStatus']
     elif operation == 'send-command':
         instance = arg('--instance-ids')
+        if command_kind == 'voice-drain' and state.get('voice_drain_send_errors', 0) > 0:
+            # #3530: o erro real da AWS traz o ARN de quem chamou; o log do repositório é público.
+            state['voice_drain_send_errors'] -= 1
+            state['time'] += state.get('voice_drain_call_seconds', 0)
+            save()
+            print('\nAn error occurred (ThrottlingException) when calling the SendCommand operation: '
+                  'User: arn:aws:sts::123456789012:assumed-role/deploy/gh is throttled', file=sys.stderr)
+            sys.exit(254)
         command_id = f'command-{number}'
         state.setdefault('commands', {})[command_id] = {'kind': command_kind, 'instance': instance, 'payload': payload}
         actions = []
@@ -226,6 +244,15 @@ def fake_aws():
             actions.append(['ssm-worker-stopped', instance, False])
         if any('restart chatwoot-web.service' in item for item in payload):
             state.setdefault('command_web_restarts', {})[command_id] = instance
+        # #3530: um rollback que roda enquanto a ponte de voz da blue termina as ligações.
+        if any('stop chatwoot-voz.service' in item and '--no-block' not in item for item in payload):
+            rollback = state.get('rollback_during_voice_drain')
+            if rollback == 'listener':
+                state['listener'] = 'tg-blue'
+            elif rollback == 'pointer':
+                state['parameters'].update({'current-tg': 'tg-blue', 'current-instance': 'i-blue'})
+            elif rollback == 'freeze':
+                state['parameters']['deploy-freeze'] = 'on:1:1:pedido'
         # try-restart keeps a stopped worker stopped and a running one running (#1540).
         if any('start chatwoot-worker.service' in item and 'try-restart' not in item for item in payload):
             state['workers'].append(['start', instance])
@@ -259,7 +286,17 @@ def fake_aws():
             if envelope['Status'] == 'Success':
                 state['retirement_scheduled'] = True
         query = arg('--query')
-        if query == '[Status,StandardOutputContent]':
+        if command['kind'] == 'voice-drain':
+            assert query == 'Status' and arg('--output') == 'text'
+            if state.get('voice_drain_errors', 0) > 0:
+                state['voice_drain_errors'] -= 1
+                state['time'] += state.get('voice_drain_call_seconds', 0)
+                save()
+                print('\nAn error occurred (AccessDeniedException) when calling the GetCommandInvocation operation: '
+                      'User: arn:aws:sts::123456789012:assumed-role/deploy/gh is not authorized', file=sys.stderr)
+                sys.exit(254)
+            result = envelope['Status']
+        elif query == '[Status,StandardOutputContent]':
             assert arg('--output') == 'text'
             assert command['kind'] in ('deploy-status', 'retirement')
             result = f"{envelope['Status']}\t{envelope['StandardOutputContent']}"
@@ -354,7 +391,7 @@ class DeployRecoveryTest(unittest.TestCase):
             'PREVIOUS_TG_PARAMETER': 'previous-tg', 'PREVIOUS_INSTANCE_PARAMETER': 'previous-instance',
             # #1979: congelamento em duas chaves; sem as chaves no SSM falso, a produção está descongelada.
             'DEPLOY_FREEZE_PARAMETER': 'deploy-freeze', 'DEPLOY_FREEZE_RELEASED_PARAMETER': 'deploy-freeze-released',
-            'LISTENER_ARN': 'listener-test', 'ALB_NAME': 'lb-test',
+            'LISTENER_ARN': 'listener-test', 'ALB_NAME': 'lb-test', 'ENV_PARAMETER': 'stack-env',
             'BLUE_TG_ARN': 'tg-blue', 'BLUE_INSTANCE_ID': 'i-blue',
             'GREEN_TG_ARN': 'tg-green', 'GREEN_INSTANCE_ID': 'i-green',
             'GREEN_WORKER_START_ATTEMPTED': 'true',
@@ -826,6 +863,11 @@ publisher_setup() {
                     payloads.append(json.loads(line.split(prefix, 1)[1].split("'", 1)[0]))
             for payload in payloads:
                 commands = payload[1:]
+                # Optional steps (the voice bridge, #3530) end in "|| true" and come after every mandatory step: a
+                # failure there must not abort, and a failure in a mandatory step must stop before them.
+                optional = [command for command in commands if '|| true' in command]
+                mandatory = [command for command in commands if '|| true' not in command]
+                self.assertEqual(commands, mandatory + optional, workflow.name)
                 preamble = '''
 count=0
 fake_step() {
@@ -837,7 +879,7 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                 # In a pipeline sudo tee runs in a subshell, so count by shared log.
                 preamble = preamble.replace('count=$((count+1));', 'count=$(wc -l < "$STEP_LOG"); count=$((count+1));')
                 preamble = preamble.replace('[ "$count" != "$FAIL_STEP" ]\n}', '[ "$count" != "$FAIL_STEP" ] || return 77\n}')
-                for fail_step in range(len(commands)+1):
+                for fail_step in range(len(mandatory)+1):
                     log = self.directory / 'remote-steps'
                     log.write_text('')
                     result = subprocess.run(['/bin/bash', '-c', preamble + '\n' + '\n'.join(payload)],
@@ -845,7 +887,22 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                         capture_output=True, timeout=5)
                     with self.subTest(stack=workflow.name, commands=len(commands), fail_at=fail_step):
                         self.assertEqual(result.returncode == 0, fail_step == 0, result.stderr)
-                        self.assertEqual(len(log.read_text().splitlines()), len(commands) if fail_step == 0 else fail_step)
+                        steps = len(log.read_text().splitlines())
+                        if fail_step:
+                            self.assertEqual(steps, fail_step)
+                        else:
+                            # Each mandatory command is one sudo; an optional one runs all of its sudos when they succeed.
+                            self.assertEqual(steps, len(mandatory) + sum(command.count('sudo ') for command in optional))
+                if optional:
+                    # Every sudo in the optional steps fails in turn: the payload still succeeds.
+                    log = self.directory / 'remote-steps'
+                    for fail_step in range(len(mandatory) + 1, len(mandatory) + 4):
+                        log.write_text('')
+                        result = subprocess.run(['/bin/bash', '-c', preamble + '\n' + '\n'.join(payload)],
+                            env={**self.env, 'STEP_LOG': str(log), 'FAIL_STEP': str(fail_step)}, text=True,
+                            capture_output=True, timeout=5)
+                        with self.subTest(stack=workflow.name, optional_fail_at=fail_step):
+                            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_all_run_blocks_and_nested_shells_parse_without_execution(self):
         for workflow in WORKFLOWS:
@@ -1147,8 +1204,9 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                     self.assertIn('ca.crt:/run/igcoord/ca.crt:ro', line)
                     self.assertLess(line.index('instagram-tester.env'), line.index('igcoord/redis.env'))
             self.assertLess(source.index('"$APP_DIR/igcoord/check.sh"'), source.index('rails db:chatwoot_prepare'))
-            self.assertEqual(source.count('Wants=instagram-coordination-tunnel.service'), 2)
-            self.assertEqual(source.count('After=docker.service network-online.target instagram-coordination-tunnel.service'), 2)
+            # web, worker and the voice bridge (#3530).
+            self.assertEqual(source.count('Wants=instagram-coordination-tunnel.service'), 3)
+            self.assertEqual(source.count('After=docker.service network-online.target instagram-coordination-tunnel.service'), 3)
 
     def test_previous_is_written_only_after_confirmed_green_and_never_on_failed_switch(self):
         for workflow in WORKFLOWS:
@@ -1636,6 +1694,91 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                     self.assertIn('voltou a ser a atual', result.stdout)
                     self.assertNotIn('stopped', state)
                     self.assertEqual(state['terminated'], ['i-older'])
+
+    def test_shutdown_rechecks_after_voice_drain_and_keeps_blue_restored_by_rollback(self):
+        # #3530: esperar a ponte de voz da blue pode levar 30 min. Um rollback nesse meio-tempo põe a blue de volta;
+        # parar a instância depois disso desligaria a produção.
+        for workflow in WORKFLOWS:
+            for rollback in ('listener', 'pointer', 'freeze'):
+                with self.subTest(stack=workflow.name, rollback=rollback):
+                    result, state = self.shutdown(workflow, rollback_during_voice_drain=rollback, parameters={
+                        'current-tg': 'tg-green', 'current-instance': 'i-green',
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue', 'stack-env': PONTE_LIGADA})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('durante a espera da ponte de voz', result.stdout)
+                    self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    self.assertNotIn('stopped', state)
+                    religou = [call for call in state['calls'] if call[1] == 'send-command' and
+                               'start --no-block chatwoot-voz.service' in call[call.index('--parameters')+1]]
+                    if rollback == 'freeze':
+                        self.assertNotIn('terminated', state)
+                        self.assertEqual(religou, [])
+                    else:
+                        # De volta no ar, a blue religa a ponte que a espera acabou de parar.
+                        self.assertEqual([call[call.index('--instance-ids')+1] for call in religou], ['i-blue'])
+
+    def test_shutdown_voice_drain_retries_aws_errors_and_logs_only_the_code(self):
+        # #3530: erro passageiro da AWS não libera a parada da blue com ligação em curso, e o erro cru (com ARN) não vai
+        # ao log público. Erro que não passa espera o prazo, que é de relógio: chamada lenta não o estica além do job.
+        # O relógio é o do fake (o sleep e as chamadas lentas o avançam).
+        (self.bin / 'date').write_text(f'#!{sys.executable}\nimport json, os, sys\nfrom pathlib import Path\n'
+                                       'assert sys.argv[1:] == ["+%s"], sys.argv\n'
+                                       'print(json.loads(Path(os.environ["FAKE_STATE"]).read_text())["time"])\n')
+        (self.bin / 'date').chmod(0o700)
+        for workflow in WORKFLOWS:
+            for changes, code, confirmed in (({'voice_drain_errors': 3}, 'AccessDeniedException', True),
+                                             ({'voice_drain_send_errors': 2}, 'ThrottlingException', True),
+                                             ({'voice_drain_errors': 1000, 'voice_drain_call_seconds': 290},
+                                              'AccessDeniedException', False)):
+                with self.subTest(stack=workflow.name, changes=changes):
+                    result, state = self.shutdown(workflow, parameters={
+                        'current-tg': 'tg-green', 'current-instance': 'i-green',
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue', 'stack-env': PONTE_LIGADA}, **changes)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = result.stdout + result.stderr
+                    self.assertIn(f'Erro da AWS ao acompanhar a ponte de voz da blue ({code})', output)
+                    self.assertNotIn('arn:aws', output)
+                    self.assertNotIn('123456789012', output)
+                    self.assertEqual(state['stopped'], ['i-blue'])
+                    waited = sum(event[2] for event in state['events'] if event[0] == 'sleep')
+                    if confirmed:
+                        self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    else:
+                        self.assertNotIn('Ponte de voz da blue: Success', result.stdout)
+                        self.assertIn('O prazo de 30 min passou', result.stdout)
+                        # Esperou até o prazo de 2000 s e passou dele no máximo uma volta (uma chamada lenta + a pausa).
+                        self.assertGreaterEqual(state['time'], 2000)
+                        self.assertLessEqual(state['time'], 2000 + 290 + 10)
+                        self.assertEqual(waited, 10 * 7)
+                        self.assertEqual(result.stdout.count('Erro da AWS ao acompanhar'), 1)  # o mesmo erro aparece uma vez
+
+    def test_shutdown_skips_voice_drain_when_the_bridge_key_is_off(self):
+        # #3530: sem PONTE_DE_VOZ=on a ponte nunca subiu na blue. O deploy não chama a blue (o agente SSM dela pode não
+        # responder e seguraria a fila até o prazo). Sem conseguir ler o env, espera, que não corta ligação em curso.
+        # O env traz segredos: nenhuma linha dele vai ao log.
+        for workflow in WORKFLOWS:
+            for env, waits in (('A=segredo-1\nB=2', False), ('A=segredo-1\nPONTE_DE_VOZ=off\nPONTE_DE_VOZ=on-not', False),
+                               (None, True)):
+                with self.subTest(stack=workflow.name, env=env):
+                    parameters = {'current-tg': 'tg-green', 'current-instance': 'i-green',
+                                  'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'}
+                    if env is not None:
+                        parameters['stack-env'] = env
+                    result, state = self.shutdown(workflow, parameters=parameters)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = result.stdout + result.stderr
+                    self.assertNotIn('segredo-1', output)
+                    self.assertEqual(state['stopped'], ['i-blue'])
+                    leituras = [call for call in state['calls'] if call[1] == 'get-parameter' and call[call.index('--name')+1] == 'stack-env']
+                    self.assertEqual(len(leituras), 1)
+                    self.assertIn('--with-decryption', leituras[0])
+                    na_blue = [call for call in state['calls'] if call[1] in ('send-command', 'get-command-invocation')]
+                    if waits:
+                        self.assertIn('Não deu para ler o env da stack (erro da AWS: ParameterNotFound)', result.stdout)
+                        self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    else:
+                        self.assertIn('Ponte de voz desligada', result.stdout)
+                        self.assertEqual(na_blue, [])
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',
@@ -2468,8 +2611,12 @@ class GreenBootInstagramTest(unittest.TestCase):
             source = workflow.read_text()
             userdata = source.split("          cat > \"$RUNNER_TEMP/green-user-data.sh\" <<'USERDATA'\n", 1)[1].split('          USERDATA\n', 1)[0]
             rendered = '\n'.join(line[10:] for line in userdata.splitlines()) + '\n'
-            # EC2 rejects user data above 16 KB; leave room for the substituted image and registry.
-            self.assertLess(len(rendered.encode()), 16384 - 512, workflow.name)
+            # EC2 rejects user data above 16 KB (raw bytes); the script goes gzipped (#3530) and cloud-init unpacks it.
+            # Leave room for the substituted image and registry.
+            self.assertIn('--user-data "fileb://$RUNNER_TEMP/green-user-data.sh.gz"', source, workflow.name)
+            self.assertIn('gzip -9 -n -c "$RUNNER_TEMP/green-user-data.sh" > "$RUNNER_TEMP/green-user-data.sh.gz"', source,
+                          workflow.name)
+            self.assertLess(len(gzip.compress(rendered.encode(), 9, mtime=0)), 16384 - 512, workflow.name)
 
 
 if __name__ == '__main__':

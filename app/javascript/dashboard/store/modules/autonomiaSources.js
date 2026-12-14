@@ -191,10 +191,12 @@ export const actions = {
     }
   },
 
-  resync: async ({ commit, dispatch }, { agentId, sourceId }) => {
+  resync: async ({ commit, dispatch }, { agentId, sourceId, soAColada }) => {
     commit('SET_UI_FLAG', { resyncingItem: true });
     try {
-      const { data } = await AutonomiaSourcesAPI.resync(agentId, sourceId);
+      const { data } = await AutonomiaSourcesAPI.resync(agentId, sourceId, {
+        soAColada,
+      });
       const source = data.payload || data;
       commit('UPSERT', source);
       dispatch('schedulePoll', { agentId, records: [source], novo: true });

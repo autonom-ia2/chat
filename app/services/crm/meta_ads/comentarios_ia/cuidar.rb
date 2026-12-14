@@ -26,6 +26,9 @@
 #      comentário no topo da conversa. Depois responde no comentário com a frase da vez, ou com o preço, se a pessoa
 #      ligou essa chave. Privado recusado: a reserva da pessoa sai, nada em público, e a conversa fica para a pessoa.
 #      Sem resposta da Meta (pode ter saído): a reserva fica, e a conversa vai para a pessoa conferir no direct;
+#    - pergunta, com a resposta no comentário ligada (#3306): o agente escreve e a IA responde ali mesmo, à vista de todos,
+#      quantas vezes a pessoa perguntar. Se o dono pausou ou alguém da equipe agiu enquanto ela escrevia, nada sai. O
+#      que ele não sabe fica com o dono, e nunca sai frase fixa;
 #    - reclamação: não responde, e a conversa abre urgente para a pessoa;
 #    - propaganda: esconde;
 #    - o resto: nada (a reivindicação já registra que a IA leu).
@@ -38,7 +41,7 @@
 #    nunca manda privado: a pergunta fica com o dono (`kept_for_owner`, "Esperando você" no Painel).
 #
 # Erro antes de a IA agir na Meta solta a reivindicação e sobe: o job tenta de novo. Depois de agir, a reivindicação
-# fica, para o reenvio não mandar o privado de novo.
+# fica, para o reenvio não mandar o privado de novo. No privado, "agir" é a chamada à Meta (`attempted_at`, em `mandar`).
 class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength -- no teto antes do #2458; a escrita fica entre a reserva e o envio
   FLAG = 'meta_ads_comentarios_ia'.freeze
   # Até quando o comentário aceita o Private Reply.
@@ -194,6 +197,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   def executar(decisao)
     case decisao
     when 'private', 'price' then privado(decisao)
+    when Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO then no_comentario(decisao)
     when 'to_you' then agir { para_voce('to_you') }
     when 'hide' then esconder
     when FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO then @registro.gravar!(registrado, FICA_COM_O_DONO)
@@ -203,6 +207,37 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   def agir
     @agiu = true
     yield
+  end
+
+  # #3306: a resposta no próprio comentário. Nada sai antes de o agente escrever: a IA fora do ar solta a leitura, e o job
+  # tenta de novo. Sem saber quem comentou, pode ser a própria conta (a Graph às vezes omite o autor da resposta dela): fica
+  # com o dono, e a IA nunca responde a si mesma. A IA leva segundos: antes de publicar, confere de novo se a pessoa já agiu
+  # no comentário e se o dono não pausou nem desligou a resposta.
+  def no_comentario(decisao)
+    return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank?
+
+    textos = textos_escritos(decisao)
+    return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
+    return if pessoa_agiu?
+    return nao_cuidou('desligado_no_meio') unless ainda_responde?
+
+    publicar(textos[:publico])
+  end
+
+  def ainda_responde?
+    Crm::MetaAdsCommentCare.on.find_by(id: care.id)&.no_comentario? || false
+  end
+
+  def publicar(texto)
+    return contar_resposta if agir { rede.responder(texto) }
+
+    recusou('reply')
+    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU)
+  end
+
+  # O número da tela (Painel, `results.public`), somado no banco: dois comentários ao mesmo tempo contam os dois.
+  def contar_resposta
+    Crm::MetaAdsCommentCare.update_counters(care.id, public_answers_count: 1) # rubocop:disable Rails/SkipsModelValidations
   end
 
   # Sem saber quem comentou, não dá para garantir um privado por pessoa: fica com o dono. A pessoa que já tem o privado
@@ -217,11 +252,31 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
 
     inicio = Time.current
-    envio = agir { rede.privado(care, texto: textos[:privado]) }
+    envio = mandar(textos[:privado])
     return nao_saiu(envio, decisao) unless envio.ok
 
     na_conversa(envio.conversation, inicio)
     responder(decisao, textos[:publico])
+  end
+
+  # Um erro nosso (defeito, banco fora do ar) nunca prende a pessoa em silêncio. Antes de a Meta ser chamada, nada saiu: a
+  # reserva da pessoa e a do comentário saem, e o job tenta de novo. Com a chamada feita, o privado pode ter saído: nada é
+  # mandado outra vez, e a equipe recebe a conversa para conferir, como quando a Meta não responde.
+  def mandar(texto)
+    agir { rede.privado(care, texto: texto) }
+  rescue StandardError => e
+    unless @registro.chamou_a_meta?(registrado)
+      desfazer_o_privado
+      raise
+    end
+    ChatwootExceptionTracker.new(e, account: inbox.account).capture_exception
+    Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, talvez_entregue: true)
+  end
+
+  def desfazer_o_privado
+    @registro.soltar!(registrado, 'private_reply')
+    @registro.soltar_pessoa!(registrado)
+    @agiu = false
   end
 
   # #2458: com a escrita ligada, a mensagem do privado e a frase do comentário escritas pela IA (Escrita#textos), as duas

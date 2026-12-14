@@ -11,9 +11,9 @@ import {
 
 // #1196 — "Marcar reuniões": a página de agendamento que a IA usa para
 // oferecer horários e marcar. Escolher a página liga a agenda do agente; "Não
-// marcar" desliga. Quando aparece (agenda nova na conta, permissão de ver as
-// páginas, `booking_available`) é regra de useAgendaDoAgente, a mesma da
-// página nova do agente (#1253).
+// marcar" desliga. Quando aparece (agenda nova na conta e permissão de ver as
+// páginas) é regra de useAgendaDoAgente, a mesma da página nova do agente
+// (#1253).
 const props = defineProps({
   agent: { type: Object, default: () => ({}) },
   isSaving: { type: Boolean, default: false },

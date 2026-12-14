@@ -1,30 +1,35 @@
 require 'agents'
 
 class Captain::Tools::BasePublicTool < Agents::Tool
+  NEWER_MESSAGE_ARRIVED = 'Tool skipped because a newer customer message arrived'.freeze
+
+  # A tool class built at runtime needs a constant, or Class#name is nil and the LLM request gets an empty function name.
+  # Registering a name again replaces the class an earlier build left there.
+  def self.register_generated(namespace, class_name, tool_class)
+    namespace.send(:remove_const, class_name) if namespace.const_defined?(class_name, false)
+    namespace.const_set(class_name, tool_class)
+  end
+
   def initialize(assistant)
     @assistant = assistant
     super()
   end
 
   def execute(tool_context, **params)
-    return super unless captain_v2_enabled?
-    return super if safe_to_run_after_new_customer_message?
-    if newer_customer_message_arrived?(tool_context.state)
-      return failure_result('Tool skipped because a newer customer message arrived', tool_context.state)
-    end
+    return super if read_only?
+    return failure_result(NEWER_MESSAGE_ARRIVED, tool_context.state) if newer_customer_message_arrived?(tool_context.state)
 
     super
   end
 
-  def active?
-    # Public tools are always active
-    true
+  # A tool that changes nothing can still run after a newer customer message, and can run for a reply suggestion
+  def read_only?
+    false
   end
 
-  def permissions
-    # Override in subclasses to specify required permissions
-    # Returns empty array for public tools (no permissions required)
-    []
+  # The tool to use when an admin or an agent is the user. A tool that fills verified values builds its Copilot version.
+  def for_copilot
+    self
   end
 
   private
@@ -51,14 +56,6 @@ class Captain::Tools::BasePublicTool < Agents::Tool
     account_scoped(::Contact).find_by(id: contact_id)
   end
 
-  def safe_to_run_after_new_customer_message?
-    false
-  end
-
-  def captain_v2_enabled?
-    @assistant.account.feature_enabled?('captain_integration_v2')
-  end
-
   def newer_customer_message_arrived?(state)
     responding_to_message_id = state&.dig(:responding_to_message_id)
     return false if responding_to_message_id.blank?
@@ -68,6 +65,7 @@ class Captain::Tools::BasePublicTool < Agents::Tool
     ::Message.uncached do
       account_scoped(::Message)
         .where(conversation_id: conversation_id)
+        .sem_importadas
         .captain_response_triggering
         .exists?(['messages.id > ?', responding_to_message_id])
     end

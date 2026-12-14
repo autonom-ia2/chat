@@ -488,3 +488,19 @@ describe('GuideComposer — gravação nunca se perde sozinha', () => {
     ).toBeUndefined();
   });
 });
+
+describe('GuideComposer — texto de quem responde (#3191, #3198)', () => {
+  it('mostra o texto de quem responde no campo', () => {
+    const wrapper = montar({ placeholder: 'Pergunte para Clara' });
+
+    expect(wrapper.get('textarea').attributes('placeholder')).toBe(
+      'Pergunte para Clara'
+    );
+  });
+
+  it('sem texto próprio, continua "Pergunte ao Guia"', () => {
+    expect(montar().get('textarea').attributes('placeholder')).toBe(
+      'AUTONOMIA_GUIDE.PLACEHOLDER'
+    );
+  });
+});

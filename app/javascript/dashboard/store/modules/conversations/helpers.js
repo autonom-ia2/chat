@@ -1,5 +1,35 @@
-import { CONVERSATION_PRIORITY_ORDER } from 'shared/constants/messages';
+import {
+  CONVERSATION_PRIORITY_ORDER,
+  MESSAGE_TYPE,
+} from 'shared/constants/messages';
+import { CONTENT_TYPES } from 'dashboard/components-next/message/constants.js';
 import { isAssignedToUser } from 'dashboard/helper/assigneeHelper';
+
+export const languageCode = locale => locale?.split(/[-_]/)[0];
+
+const BOT_SENDERS = ['agent_bot', 'captain_assistant'];
+// A contact message, or a bot reply written in the contact language: both read in the agent language.
+export const isContactSide = (messageType, senderType) =>
+  messageType === MESSAGE_TYPE.INCOMING || BOT_SENDERS.includes(senderType);
+
+const TRANSLATABLE_CONTENT_TYPES = [
+  CONTENT_TYPES.TEXT,
+  CONTENT_TYPES.INCOMING_EMAIL,
+];
+
+// Only text is translated: call bubbles, cards and forms carry fixed labels, and html mail keeps its markup.
+export const isTranslatable = message =>
+  isContactSide(message.message_type, message.sender?.type) &&
+  TRANSLATABLE_CONTENT_TYPES.includes(message.content_type) &&
+  !!message.content &&
+  !message.content_attributes?.deleted &&
+  !message.content_attributes?.email?.html_content?.full;
+
+// Stored with another language, a message stays translated after the thread switched to the agent language.
+export const isForeign = (message, locale) => {
+  const source = message.content_attributes?.source_language;
+  return !!source && languageCode(source) !== languageCode(locale);
+};
 
 export const findPendingMessageIndex = (chat, message) => {
   const { echo_id: tempMessageId } = message;
@@ -71,7 +101,17 @@ export const filterPeloFiltroDoLink = (
   );
 };
 
+// A conversa "Integração WhatsApp" do conector WAHA: o mesmo critério do Waha::IntegracaoDoConector no servidor
+// (#1941). Ela fica fora da lista, mas continua no store: chega ao vivo e por link direto, e quem a abre pelo link
+// precisa receber as mensagens dela (#3670).
+const IDENTIFIER_DA_INTEGRACAO = 'whatsapp.integration';
+export const contatoDoConector = contato =>
+  contato?.identifier === IDENTIFIER_DA_INTEGRACAO;
+export const daIntegracaoDoConector = conversation =>
+  contatoDoConector(conversation?.meta?.sender);
+
 export const applyPageFilters = (conversation, filters) => {
+  if (daIntegracaoDoConector(conversation)) return false;
   const {
     inboxId,
     status,

@@ -3,6 +3,7 @@
     "MENU": "Menu principal",
     "NOVAS": "1 nova | {count} novas",
     "ROTULO_COM_EXTRA": "{item}, {extra}",
+    "GAVETA": "Menu",
     "FECHAR_GAVETA": "Fechar o menu",
     "FALTAM_PASSOS": "Falta 1 passo | Faltam {count} passos",
     "GRUPOS": {
@@ -22,7 +23,6 @@
       "VISAO_GERAL": "Visão geral",
       "AGENTES": "Agentes",
       "GASTO_IA": "Gasto com IA",
-      "AJUDA": "Ajuda",
       "CONFIGURACOES": "Configurações",
       "MEUS_RESULTADOS": "Meus resultados",
       "RELATORIO_USUARIOS": "Usuários",
@@ -32,6 +32,7 @@
     },
     "RECOLHER": "Recolher menu",
     "ABRIR_MENU": "Abrir menu",
+    "VOLTAR": "Voltar",
     "ANUNCIO_RECOLHIDO": "Menu recolhido",
     "ANUNCIO_ABERTO": "Menu aberto",
     "ROLAR_ACIMA": "Rolar o menu para cima",
@@ -47,7 +48,18 @@
       "TITULO_NUMEROS": "Números",
       "VISTAS": "Como ver o CRM"
     },
-    "ACAO_COM_ATALHO": "{acao} ({tecla})"
+    "ACAO_COM_ATALHO": "{acao} ({tecla})",
+    "COTACAO": {
+      "DIAS_GRATIS": "1 dia grátis | {count} dias grátis",
+      "NOVO": "Novo",
+      "ULTIMO_DIA": "Último dia grátis",
+      "EM_PAUSA": "Em pausa",
+      "NO_BOTAO_DO_MENU": "{menu}. Cotação: {aviso}"
+    },
+    "DESTAQUE": {
+      "NOVO": "Novo",
+      "FECHAR": "Esconder este destaque"
+    }
   },
   "SETTINGS_INICIO": {
     "ROTULO": "Configurações",
@@ -150,7 +162,7 @@
       },
       "INTEGRACOES": {
         "TITULO": "Integrações",
-        "TEXTO": "Ligue a plataforma a outros sistemas, como a chave da IA."
+        "TEXTO": "Ligue a plataforma a outros sistemas e conecte a IA da conta."
       },
       "ROBOS": {
         "TITULO": "Agentes externos",
@@ -181,7 +193,7 @@
         "TEXTO": "O endereço que aparece para quem recebe suas campanhas por e-mail."
       }
     },
-    "RECONECTAR": "Precisa reconectar: 1 canal | Precisa reconectar: {count} canais",
+    "PRECISA_ATENCAO": "Precisa da sua atenção: 1 canal | Precisa da sua atenção: {count} canais",
     "PASSOS_FALTAM": "Falta 1 passo | Faltam {count} passos",
     "TUDO_PRONTO": "Tudo pronto"
   }

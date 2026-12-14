@@ -67,6 +67,11 @@ RSpec.describe Autonomia::Agents::Tools::AsyncRunJob, type: :job do
     format(cotacao::DESFECHOS.fetch(tipo), cotacao: 'auto', run: run.id)
   end
 
+  # #3478: com o PDF que ainda pode sair agendado, a nota do fecho diz que a plataforma tenta sozinha.
+  def nota_da_nova_tentativa(run)
+    format(cotacao::ENTREGA_TARDIA.fetch(:agendada), cotacao: 'auto', run: run.id)
+  end
+
   # O PREÇO COMO O CLIENTE O LÊ, e o comparativo como o portal o entrega. Os dois são ENTREGAS: o
   # que o Arrange precisa montar não é "o handle diz que saiu", é a MENSAGEM na conversa — é ela
   # que o fecho consulta desde a entrega 8a.
@@ -297,7 +302,7 @@ RSpec.describe Autonomia::Agents::Tools::AsyncRunJob, type: :job do
     described_class.new.perform(run.id, 5)
 
     expect(publicas).to be_empty
-    expect(notas_da_equipe).to eq([nota_do_desfecho(run, 'valores_guardados')])
+    expect(notas_da_equipe).to eq([nota_da_nova_tentativa(run)])
     expect(eventos_disparados(run)).to eq(['valores_guardados'])
   end
 
@@ -519,7 +524,7 @@ RSpec.describe Autonomia::Agents::Tools::AsyncRunJob, type: :job do
 
     # Assert
     expect(publicas).to be_empty
-    expect(notas_da_equipe).to eq([nota_do_desfecho(run, 'valores_guardados')])
+    expect(notas_da_equipe).to eq([nota_da_nova_tentativa(run)])
     expect(eventos_disparados(run)).to eq(['valores_guardados'])
     expect(run.reload).to have_attributes(status: 'failed', failure_code: 'execucao_abandonada')
   end

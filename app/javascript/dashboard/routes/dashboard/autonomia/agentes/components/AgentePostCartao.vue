@@ -231,7 +231,7 @@ const aoClicar = (evento, grupo = '') => {
       data-usa
       class="flex items-center gap-1.5 px-5 pt-1 pb-5 text-sm text-n-slate-11 min-h-[1.5rem]"
     >
-      <span class="i-lucide-book-open size-4 shrink-0" aria-hidden="true" />
+      <span class="i-lucide-bot size-4 shrink-0" aria-hidden="true" />
       {{ usa }}
     </span>
   </li>

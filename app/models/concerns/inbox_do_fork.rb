@@ -13,5 +13,8 @@ module InboxDoFork
     # #2487: o cuidado dos comentários sai pela app (não pela cascata do banco), para levar o material só do post junto
     # com os trechos e o arquivo.
     has_many :crm_meta_ads_comment_cares, class_name: 'Crm::MetaAdsCommentCare', dependent: :destroy
+    # #3326: os períodos de conexão da caixa WAHA, com os avisos deles no sino, e o que está aberto agora.
+    has_many :waha_conexoes, class_name: 'Waha::Conexao', dependent: :destroy
+    has_one :waha_conexao_aberta, -> { abertas }, class_name: 'Waha::Conexao', dependent: false, inverse_of: :inbox
   end
 end

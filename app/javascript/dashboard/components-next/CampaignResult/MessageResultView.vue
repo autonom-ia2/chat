@@ -18,9 +18,19 @@ import { CAMPAIGN_CHANNELS } from 'dashboard/components-next/CampaignJourney/cam
 import ResultHeader from './ResultHeader.vue';
 import ResultKpiStrip from './ResultKpiStrip.vue';
 import ResultCrmBand from './ResultCrmBand.vue';
+import ResultVendas from './ResultVendas.vue';
+// #3099: duas versões da mensagem, logo abaixo dos números.
+import ResultDuasVersoesDaCampanha from './ResultDuasVersoesDaCampanha.vue';
+// #3101: a segunda mensagem do "Mandar de novo", depois dos números da primeira.
+import ResultSegundaMensagem from './ResultSegundaMensagem.vue';
 import ResultPeopleTable from './ResultPeopleTable.vue';
 import { useResultPolling } from './useResultPolling';
-import { journeyStatus, messageKpis, resultBalance } from './resultMetrics';
+import {
+  journeyStatus,
+  messageKpis,
+  resultBalance,
+  segundaMensagemSaindo,
+} from './resultMetrics';
 
 const props = defineProps({
   channel: { type: String, required: true },
@@ -131,7 +141,13 @@ const refresh = async () => {
   refreshKey.value += 1;
 };
 
-useResultPolling(refresh, () => Boolean(campaign.value.processing));
+// #3206: também enquanto a segunda mensagem do "Mandar de novo" ainda sai, para os números dela subirem.
+useResultPolling(
+  refresh,
+  () =>
+    Boolean(campaign.value.processing) ||
+    segundaMensagemSaindo(result.value?.segunda_mensagem)
+);
 
 const runApiAction = async action => {
   if (busy.value) return;
@@ -269,12 +285,27 @@ watch(() => [props.channel, props.campaignId], load, { immediate: true });
         }}
       </p>
 
+      <ResultDuasVersoesDaCampanha
+        v-if="result.duas_versoes"
+        :channel="channel"
+        :campaign-id="campaignId"
+        :teste="result.duas_versoes"
+        @escolhida="refresh"
+        @recarregar="refresh"
+      />
+
       <CampaignDeliveryBreakdown
         v-if="showBreakdown"
         :metrics="breakdownMetrics"
       />
 
+      <ResultSegundaMensagem
+        v-if="result.segunda_mensagem"
+        :segunda="result.segunda_mensagem"
+      />
+
       <ResultCrmBand :name="campaign.name" :crm="result.crm" />
+      <ResultVendas v-if="result.vendas" :vendas="result.vendas" />
 
       <ResultPeopleTable
         :channel="channel"

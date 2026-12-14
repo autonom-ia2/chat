@@ -23,8 +23,11 @@ import {
   useReleituraPeriodica,
 } from 'dashboard/composables/chatlist/useFiltrosDoLinkNaCaixa';
 import { cancelarReleituraDoFiltroDoLink } from 'dashboard/store/modules/conversations/actions';
+import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import { useStore } from 'vuex';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+// #3147: "Ver todas" do detalhamento do relatório abre a lista com o filtro avançado no endereço (upstream #15832).
+import { parseRouteFilters } from 'dashboard/helper/validations';
 import {
   useMapGetter,
   useFunctionGetter,
@@ -43,7 +46,12 @@ import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversa
 import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/CampoDaBusca.vue';
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
+import { pedidoDeBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import {
+  fixadasNaFrente,
+  useFixadasNaLista,
+} from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
 import FaixaDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/FaixaDoWhatsapp.vue';
 import {
   FUNNEL_ALL,
@@ -67,6 +75,10 @@ import {
   useSnakeCase,
 } from 'dashboard/composables/useTransformKeys';
 import { useEmitter } from 'dashboard/composables/emitter';
+import {
+  CMD_MARK_UNREAD,
+  CMD_SWITCH_TAB,
+} from 'dashboard/helper/commandbar/events';
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
 
 import { emitter } from 'shared/helpers/mitt';
@@ -105,6 +117,7 @@ const props = defineProps({
 const emit = defineEmits(['conversationLoad']);
 const { uiSettings } = useUISettings();
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const { buildConversationListPath } = useConversationRoutePath();
@@ -148,6 +161,11 @@ const campaigns = useMapGetter('campaigns/getAllCampaigns');
 const labels = useMapGetter('labels/getLabels');
 const { nomeDe: nomeDaEtiqueta } = useNomeDaEtiqueta();
 const currentAccountId = useMapGetter('getCurrentAccountId');
+const getAccount = useMapGetter('accounts/getAccount');
+// #3151: filtro de data da pasta no fuso da conta, como no servidor.
+const fusoDosFiltros = computed(() =>
+  fusoDaConta(getAccount.value(currentAccountId.value))
+);
 
 // Filtro "Funil" (multifunil #1150): id do funil, "none" (Sem assunto) ou vazio (todos os meus). Lembrado por conta e
 // pessoa; vale para todas as listas de conversa.
@@ -516,6 +534,19 @@ function sortByUnreadStatus(conversations) {
   );
 }
 
+// #3363: as conversas que a pessoa fixou, no topo da lista dela.
+const { fixadas } = useFixadasNaLista({
+  recomecarPaginas: () => {
+    const filtrosAbertos = showAdvancedFilters.value;
+    store.dispatch('invalidateConversationListRequests');
+    store.dispatch('conversationPage/reset');
+    // eslint-disable-next-line no-use-before-define
+    loadMoreConversations();
+    // Pedir a lista fecha o painel de filtros; aqui a pessoa pode estar no meio dele.
+    showAdvancedFilters.value = filtrosAbertos;
+  },
+});
+
 const conversationList = computed(() => {
   let localConversationList = [];
 
@@ -547,7 +578,7 @@ const conversationList = computed(() => {
   if (activeFolder.value) {
     const { payload } = activeFolder.value.query;
     localConversationList = localConversationList.filter(conversation => {
-      return matchesFilters(conversation, payload);
+      return matchesFilters(conversation, payload, fusoDosFiltros.value);
     });
   }
 
@@ -558,7 +589,10 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  // O histórico de um contato segue a ordem do tempo, a mesma das setas de anterior e próxima.
+  return appliedContactFilter.value
+    ? localConversationList
+    : fixadasNaFrente(localConversationList, fixadas.value);
 });
 
 const showEndOfListMessage = computed(() => {
@@ -635,6 +669,30 @@ function onApplyFilter(payload) {
     .dispatch('applyConversationFilters', { filters: payload })
     .catch(() => useAlert(t('CHAT_LIST.FETCH_ERROR')))
     .finally(emitConversationLoaded);
+}
+
+// #3147: o `?filters=` vem do "Ver todas" do relatório. Aplica como filtro avançado (o mesmo do botão Filtrar, que a
+// pessoa vê e pode limpar) e tira do endereço. Não mexe nos filtros do link do Números (#1883), que usam outros nomes.
+function applyRouteFilters() {
+  const { filters: serializedFilters, ...query } = route.query;
+  if (!serializedFilters) return false;
+
+  router.replace({ query });
+  // Só na lista geral: numa caixa, etiqueta, time, pasta ou menção o filtro avançado trocaria o escopo da tela.
+  const telaComEscopo =
+    props.conversationInbox ||
+    props.teamId ||
+    props.label ||
+    props.foldersId ||
+    props.conversationType;
+  if (telaComEscopo) return false;
+
+  const filters = parseRouteFilters(serializedFilters);
+  if (!filters) return false;
+
+  store.dispatch('setConversationFilters', filters);
+  onApplyFilter(filters);
+  return true;
 }
 
 function closeAdvanceFiltersModal() {
@@ -1025,6 +1083,25 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
+// lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
+watch(
+  pedidoDeBusca,
+  texto => {
+    if (texto === null) return;
+    pedidoDeBusca.value = null;
+    if (usaCabecalhoNovo.value) {
+      busca.texto.value = texto;
+      return;
+    }
+    router.push({
+      name: 'search',
+      params: { accountId: currentAccountId.value },
+      query: { q: texto },
+    });
+  },
+  { immediate: true }
+);
 let rolagemAntesDaBusca = 0;
 watch(buscaAtiva, async (ativa, antes) => {
   const lista = conversationListComponentRef.value?.conversationListRef;
@@ -1045,6 +1122,8 @@ useEmitter('fetch_conversation_stats', () => {
   if (hasAppliedFiltersOrActiveFolders.value) return;
   store.dispatch('conversationStats/get', conversationFilters.value);
 });
+useEmitter(CMD_SWITCH_TAB, updateAssigneeTab);
+useEmitter(CMD_MARK_UNREAD, markAsUnread);
 
 onMounted(() => {
   activeAssigneeTab.value = abaAoAbrir();
@@ -1058,7 +1137,7 @@ onMounted(() => {
   );
   store.dispatch('setChatStatusFilter', activeStatus.value);
   store.dispatch('setChatSortFilter', activeSortBy.value);
-  resetAndFetchData();
+  if (!applyRouteFilters()) resetAndFetchData();
   if (hasActiveFolders.value) {
     store.dispatch('campaigns/get');
   }

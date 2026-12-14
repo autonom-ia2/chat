@@ -6,6 +6,7 @@ import { folhasDe } from '../forkSidebarMenu';
 import ForkContador from './ForkContador.vue';
 import ForkSidebarFolha from './ForkSidebarFolha.vue';
 import ForkSidebarSubgrupo from './ForkSidebarSubgrupo.vue';
+import SinalDoWhatsapp from './SinalDoWhatsapp.vue';
 
 // Um item do menu novo (#1617), aberto: ícone, nome, contagem ou pendência e, quando tem filhos, a lista dele.
 // Clicar num item com filhos abre a lista e já leva à primeira tela, como o menu de sempre.
@@ -16,6 +17,8 @@ const props = defineProps({
   tema: { type: Object, required: true },
   contagem: { type: Number, default: 0 },
   pendencia: { type: String, default: '' },
+  // #3719 PR 4: { texto, tom } à direita do nome (o item Cotação). Ver pilulaDaCotacao.js.
+  pilula: { type: Object, default: null },
 });
 
 const emit = defineEmits(['alternar', 'navegou']);
@@ -109,8 +112,17 @@ const classesDoIcone = computed(() => {
           </span>
         </span>
         <span v-else class="flex-1 min-w-0 truncate">{{ item.label }}</span>
+        <span
+          v-if="pilula"
+          data-pilula
+          :data-tom="pilula.tom"
+          class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold leading-4 whitespace-nowrap"
+          :class="pilula.tom === 'ambar' ? tema.pilulaAmbar : tema.pilulaVerde"
+        >
+          {{ pilula.texto }}
+        </span>
         <ForkContador
-          v-if="!pendencia"
+          v-else-if="!pendencia"
           :numero="contagem"
           :classes="souAtivo ? tema.contadorAtivo : tema.contador"
         />
@@ -133,7 +145,12 @@ const classesDoIcone = computed(() => {
           :class="classesDoIcone"
           aria-hidden="true"
         />
-        <span class="flex-1 min-w-0 truncate">{{ item.label }}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block truncate">{{ item.label }}</span>
+          <SinalDoWhatsapp
+            v-if="item.name === 'Conversation' && !mostraFilhos"
+          />
+        </span>
         <ForkContador :numero="contagem" :classes="tema.contador" />
         <span
           class="i-lucide-chevron-down size-4 shrink-0 opacity-70 transition-transform duration-150 motion-reduce:transition-none"

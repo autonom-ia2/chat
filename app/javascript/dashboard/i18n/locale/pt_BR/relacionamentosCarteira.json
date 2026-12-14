@@ -1,6 +1,12 @@
 {
   "RELACIONAMENTOS_CARTEIRA": {
     "TITULO": "Seguros",
+    "VOLTAR": {
+      "PESSOAS": "Voltar para Pessoas",
+      "EMPRESAS": "Voltar para Empresas",
+      "SEGUROS": "Voltar para Seguros",
+      "COMO": "Voltar e escolher outro jeito"
+    },
     "ABA": "Seguros",
     "NUMERO_DA_APOLICE": "nº {numero}",
     "TIPOS": {
@@ -12,8 +18,14 @@
     },
     "SELOS": {
       "ATIVO": "Ativo",
+      "VENCE_LOGO": "Vence logo",
       "VENCIDO": "Vencido",
-      "CANCELADO": "Cancelado"
+      "EM_RENOVACAO": "Em renovação",
+      "RENOVADO": "Renovado",
+      "DESCONHECIDO": "Seguro",
+      "CANCELADO": "Cancelado",
+      "DE_FORA": "De outra corretora",
+      "VENCE_EM_DIAS": "Vence hoje | Vence amanhã | Vence em {count} dias"
     },
     "CAMPOS": {
       "TIPO": "Tipo de seguro",
@@ -22,7 +34,12 @@
       "COMECA": "Começa",
       "TERMINA": "Termina",
       "VALOR": "Valor que o cliente paga",
-      "BEM": "O que está segurado"
+      "BEM": "O que está segurado",
+      "NASCIMENTO": "Nascimento do segurado",
+      "SEXO": "Sexo do segurado",
+      "CEP": "CEP",
+      "PLACA": "Placa do veículo",
+      "BONUS": "Classe de bônus"
     },
     "GRUPOS": {
       "TODOS": {
@@ -40,6 +57,10 @@
         "NOME": "Vence em até 90 dias",
         "EXPLICACAO": "Seguros que terminam nos próximos três meses."
       },
+      "EM_RENOVACAO": {
+        "NOME": "Em renovação",
+        "EXPLICACAO": "Seguros com a renovação em andamento: já estão no funil e ainda falta dizer se renovaram."
+      },
       "VENCIDO": {
         "NOME": "Vencido",
         "EXPLICACAO": "Seguros que já terminaram."
@@ -47,6 +68,18 @@
       "SEM_TELEFONE": {
         "NOME": "Sem telefone",
         "EXPLICACAO": "A pessoa está sem telefone, então não dá para mandar mensagem. Abra o seguro, clique no nome dela e escreva o telefone na ficha."
+      },
+      "NAO_RENOVARAM_30": {
+        "NOME": "Não renovaram (últimos 30 dias)",
+        "EXPLICACAO": "Seguros que terminaram nos últimos 30 dias e não renovaram."
+      },
+      "NAO_RENOVARAM_90": {
+        "NOME": "Não renovaram (últimos 90 dias)",
+        "EXPLICACAO": "Seguros que terminaram nos últimos 90 dias e não renovaram."
+      },
+      "NAO_RENOVARAM_365": {
+        "NOME": "Não renovaram (últimos 12 meses)",
+        "EXPLICACAO": "Seguros que terminaram nos últimos 12 meses e não renovaram."
       }
     },
     "HEROI": {
@@ -62,6 +95,7 @@
     "LISTA": {
       "BUSCA": "Buscar por nome ou número da apólice",
       "BUSCA_CURTA": "Buscar seguro",
+      "AJUSTAR": "Ajustar renovações",
       "ORDENAR": {
         "ROTULO": "Ordenar",
         "VENCE_PRIMEIRO": "Vence primeiro",
@@ -76,6 +110,8 @@
         "SEGURADORA": "Seguradora",
         "TODOS": "Todos",
         "TODAS": "Todas",
+        "CUIDA": "Quem cuida da renovação",
+        "QUALQUER_PESSOA": "Qualquer pessoa",
         "VER_RESULTADO": "Ver resultado",
         "LIMPAR": "Limpar",
         "SEM_RESULTADO": "Nenhum seguro com esses filtros.",
@@ -88,7 +124,9 @@
       "LIMPAR_BUSCA": "Limpar busca",
       "ERRO": "Não consegui mostrar os seguros. Tente de novo.",
       "SEM_ACESSO": "Você não tem acesso aos seguros desta conta.",
-      "EXEMPLO_LEGENDA": "Sua lista de seguros vai ficar assim:"
+      "EXEMPLO_LEGENDA": "Sua lista de seguros vai ficar assim:",
+      "RENOVACOES": "Renovações",
+      "VER_RESULTADOS": "Ver como foram as renovações"
     },
     "PESSOAS": {
       "BUSCA": "Buscar por nome, telefone, documento ou apólice",
@@ -98,7 +136,11 @@
       },
       "SELOS": {
         "ATIVO": "Seguro ativo",
+        "VENCE_LOGO": "Seguro vence logo",
         "VENCIDO": "Seguro vencido",
+        "EM_RENOVACAO": "Seguro em renovação",
+        "RENOVADO": "Seguro renovado",
+        "DESCONHECIDO": "Seguro",
         "CANCELADO": "Seguro cancelado"
       },
       "SELOS_FALHARAM": "Não consegui mostrar quem tem seguro agora."
@@ -131,7 +173,8 @@
         "VENCE_NA_DATA": "vence em {data}",
         "VENCEU_HA": "venceu há {count} dias",
         "VENCEU_ONTEM": "venceu ontem",
-        "CANCELADO_EM": "cancelado em {data}"
+        "CANCELADO_EM": "cancelado em {data}",
+        "RENOVOU_EM": "renovado em {data}"
       },
       "FICHA": {
         "VENCE_EM": "Vence em {count} dias · {data}",
@@ -140,7 +183,8 @@
         "VENCE_NA_DATA": "Vence em {data}",
         "VENCEU_HA": "Venceu há {count} dias",
         "VENCEU_ONTEM": "Venceu ontem",
-        "CANCELADO_EM": "Cancelado em {data}"
+        "CANCELADO_EM": "Cancelado em {data}",
+        "RENOVOU_EM": "Renovado em {data}"
       }
     },
     "GAVETA": {
@@ -160,6 +204,7 @@
         "VENCEU_HA": "Venceu há {count} dias.",
         "VENCEU_ONTEM": "Venceu ontem.",
         "CANCELADO_EM": "Cancelado em {data}.",
+        "RENOVOU_EM": "Renovado em {data}.",
         "SEM_PDF": "Ainda não tem o PDF guardado."
       },
       "AVISOS": {
@@ -168,9 +213,19 @@
         "PDF_GUARDADO": "PDF guardado.",
         "PDF_TROCADO": "PDF trocado.",
         "PDF_APAGADO": "PDF apagado.",
+        "RENOVOU": "Marcado como renovado.",
+        "NAO_RENOVOU": "Marcado como não renovado.",
+        "MOTIVO_GUARDADO": "Motivo guardado.",
+        "RENOVACAO_DESFEITA": "Resultado desfeito. O seguro voltou a estar em renovação.",
+        "APOLICE_NOVA": "Apólice nova guardada. Ela já aparece na lista de seguros.",
+        "HISTORICO_BAIXADO": "Histórico baixado.",
         "DESFEITO": "Desfeito.",
+        "NAO_PODE_FECHAR_A_RENOVACAO": "Você não tem permissão para mexer na renovação deste seguro. Peça a um administrador da conta ou a quem cuida das renovações.",
         "NAO_DEU": "Não consegui fazer isso. Tente de novo.",
-        "DESFAZER": "Desfazer"
+        "DESFAZER": "Desfazer",
+        "PALAVRAS_ENVIADAS": "Mensagem enviada na conversa.",
+        "PROPOSTA_ENVIADA": "Proposta enviada ao cliente.",
+        "NAO_PODE_ENVIAR_A_PROPOSTA": "Você não pode enviar esta proposta. Quem envia precisa poder alterar a pessoa e ver o card da renovação no CRM."
       },
       "DADOS": {
         "TITULO": "Dados do seguro",
@@ -182,21 +237,39 @@
         "TERMINA": "Termina",
         "VALOR": "Valor que o cliente paga",
         "BEM": "O que está segurado",
+        "NASCIMENTO": "Nascimento do segurado",
+        "SEXO": "Sexo do segurado",
+        "CEP": "CEP",
+        "PLACA": "Placa do veículo",
+        "BONUS": "Classe de bônus",
         "ORIGEM": "Como chegou",
         "POR_PLANILHA": "Chegou por planilha, em {data}",
+        "POR_AGGER": "Chegou pelo Agger, em {data}",
+        "POR_PDF": "Chegou por PDF, em {data}",
+        "A_MAO": "Cadastrado à mão, em {data}",
         "CHEGOU_EM": "Chegou em {data}",
         "NAO_INFORMADO": "Não informado"
       },
       "RODAPE": {
         "VER_PDF": "Ver PDF",
+        "CONVERSAR": "Conversar com {nome}",
         "GUARDAR_PDF": "Guardar o PDF",
         "GUARDAR_OUTRO_PDF": "Guardar outro PDF",
         "APAGAR_PDF": "Apagar o PDF",
         "CORRIGIR": "Corrigir",
         "MARCAR_CANCELADO": "Marcar como cancelado",
         "DESFAZER_CANCELAMENTO": "Desfazer o cancelamento",
-        "MAIS": "Mais opções deste seguro"
-      }
+        "RENOVOU": "Cliente renovou",
+        "NAO_RENOVOU": "Não renovou",
+        "GUARDAR_APOLICE_NOVA": "Guardar a apólice nova",
+        "DESFAZER_RENOVACAO": "Desfazer o resultado da renovação",
+        "MAIS": "Mais opções deste seguro",
+        "APAGAR_DE_FORA": "Apagar este seguro",
+        "ENVIAR_PROPOSTA": "Enviar proposta",
+        "ENVIAR_DE_NOVO": "Enviar de novo"
+      },
+      "SEM_CONVERSA": "Vocês ainda não conversaram por aqui. O telefone está na ficha.",
+      "CONVERSAS_NAO_LIDAS": "Não consegui ver as conversas dessa pessoa agora. Tente de novo."
     },
     "CORRIGIR": {
       "TITULO": "Corrigir o seguro {tipo}",
@@ -205,11 +278,21 @@
       "OUTRA": "Outra",
       "OUTRA_SEGURADORA": "Nome da seguradora",
       "NUMERO": "Número da apólice",
+      "NUMERO_DA_APOLICE_NOVA": "Número da apólice (pode preencher depois)",
       "COMECA": "Começa",
       "TERMINA": "Termina",
       "VALOR": "Valor que o cliente paga (R$)",
       "BEM": "O que está segurado",
+      "DADOS_DA_COTACAO": "Dados para a cotação",
+      "APOIO_DA_COTACAO": "Com estes dados, a renovação pode ser cotada sem ninguém da equipe. Copie da apólice. O que não souber, deixe em branco.",
+      "NASCIMENTO": "Nascimento do segurado",
+      "SEXO": "Sexo do segurado",
+      "SEXO_NAO_INFORMADO": "Não informado",
+      "CEP": "CEP do segurado",
+      "PLACA": "Placa do veículo",
+      "BONUS": "Classe de bônus",
       "APOIO": "O que você corrigir aqui fica assim, mesmo se este seguro chegar de novo em outra planilha.",
+      "APOIO_DA_APOLICE_NOVA": "Já veio com o que não muda de um ano para o outro. Confira as datas e o valor. Se a seguradora ainda não mandou o número da apólice, salve sem ele e preencha depois, em Corrigir.",
       "SALVAR": "Salvar",
       "VOLTAR": "Voltar",
       "SALVO": "Salvo.",
@@ -221,7 +304,11 @@
         "TERMINA": "Escolha quando o seguro termina.",
         "TERMINA_ANTES": "O seguro não pode terminar antes de começar. Confira as duas datas.",
         "VALOR": "Escreva o valor que o cliente paga em reais, como 1.250,00. Se não souber, deixe em branco.",
-        "OUTRA_SEGURADORA": "Escreva o nome da seguradora."
+        "OUTRA_SEGURADORA": "Escreva o nome da seguradora.",
+        "NASCIMENTO": "Essa data não serve. Escolha no calendário o dia em que o segurado nasceu.",
+        "CEP": "Escreva o CEP com 8 números, como 12345-678. Se não souber, deixe em branco.",
+        "PLACA": "Escreva a placa com 7 letras e números, como ABC1D23. Se não souber, deixe em branco.",
+        "BONUS": "Escreva a classe de bônus como está na apólice, um número de 0 a 10. Se não souber, deixe em branco."
       },
       "SAIR": {
         "TITULO": "Sair sem salvar?",
@@ -230,11 +317,23 @@
         "VOLTAR": "Continuar corrigindo"
       }
     },
+    "APOLICE_NOVA": {
+      "TITULO": "Apólice nova do seguro {tipo}",
+      "CONTINUAR": "Continuar preenchendo"
+    },
     "HISTORIA": {
       "TITULO": "Histórico",
       "ERRO": "Não consegui mostrar o histórico. Tente de novo.",
       "MUDOU_DE_PARA": "{item}: era {antes}, ficou {depois}",
+      "MUDOU_SEM_VALOR": "{item}: mudou",
       "NAO_INFORMADO": "não informado",
+      "EXPORTAR": "Exportar",
+      "ARQUIVO": {
+        "DATA": "Data",
+        "HORA": "Hora",
+        "O_QUE": "O que aconteceu",
+        "QUEM": "Quem fez"
+      },
       "TIPOS": {
         "CHEGOU_PLANILHA": "Chegou por planilha.",
         "CHEGOU_DE_NOVO": "Chegou de novo por planilha.",
@@ -242,13 +341,318 @@
         "CANCELADO": "Seguro marcado como cancelado.",
         "VOLTOU_A_ATIVO": "Cancelamento desfeito.",
         "PDF_ANEXADO": "PDF guardado.",
-        "PDF_TIRADO": "PDF apagado."
+        "PDF_TIRADO": "PDF apagado.",
+        "CARD_NASCEU": "A renovação começou.",
+        "RENOVACAO_CARD_NASCEU": "A renovação começou.",
+        "RENOVOU": "Renovou.",
+        "NAO_RENOVOU": "Não renovou.",
+        "NAO_RENOVOU_OUTRO": "Não renovou.",
+        "APOLICE_NOVA": "Apólice nova guardada.",
+        "DESFEZ_DESFECHO": "Resultado da renovação desfeito. O seguro voltou a estar em renovação.",
+        "CHEGOU_PDF": "Chegou por PDF.",
+        "CHEGOU_DE_NOVO_PDF": "Atualizado por PDF.",
+        "CHEGOU_DE_FORA": "Guardado como seguro de outra corretora.",
+        "PALAVRAS_ENVIADAS": "O seguro em palavras simples foi enviado ao cliente.",
+        "COTACAO_PEDIDA": "Perguntamos ao cliente se algo mudou no seguro.",
+        "ALGO_MUDOU_NAO_SAIU": "A pergunta \"Algo mudou?\" não saiu.",
+        "RESPONDEU_ALGO_MUDOU": "O cliente respondeu se algo mudou.",
+        "CLIENTE_RESPONDEU": "O cliente contou o que mudou.",
+        "PROPOSTA_PEDIDA": "A cotação da renovação começou nas seguradoras.",
+        "PROPOSTA_NAO_SAIU": "A cotação da renovação não deu proposta.",
+        "PROPOSTA_PRONTA": "A proposta de renovação ficou pronta.",
+        "PROPOSTA_ENVIADA": "A proposta de renovação foi enviada ao cliente.",
+        "PROPOSTA_ENVIADA_SOZINHA": "A proposta de renovação saiu sozinha para o cliente.",
+        "DADOS_LIDOS_PDF": "Dados do segurado lidos do PDF guardado, para a cotação.",
+        "CHEGOU_AGGER": "Chegou pelo Agger.",
+        "PDF_LIDO": "PDF lido. O que estava em branco foi completado."
+      },
+      "PDF_LIDO": {
+        "NADA": "PDF lido. Não tinha nada em branco para completar.",
+        "NAO_E_APOLICE": "O PDF guardado não parece ser uma apólice. Nada mudou no seguro.",
+        "NAO_DEU": "Não deu para ler o PDF guardado. Nada mudou no seguro."
+      },
+      "DO_AGGER": {
+        "CHEGOU_DE_NOVO": "Atualizado pelo Agger."
+      },
+      "TIPOS_COM": {
+        "RENOVACAO_CARD_NASCEU": "A renovação começou. Quem cuida: {cuida}.",
+        "NAO_RENOVOU": "Não renovou: {motivo}.",
+        "NAO_RENOVOU_OUTRO": "Não renovou. Motivo: {texto}",
+        "APOLICE_NOVA": "Apólice nova guardada. A anterior era a {anterior}."
+      },
+      "DESFEZ": {
+        "RENOVOU": "O \"Renovou\" foi desfeito. O seguro voltou a estar em renovação.",
+        "NAO_RENOVOU": "O \"Não renovou\" foi desfeito. O seguro voltou a estar em renovação."
+      },
+      "PASSO_SEM_NOME": "Algo mudou neste seguro."
+    },
+    "RENOVACAO": {
+      "TITULO": "Renovação",
+      "QUEM_CUIDA": "Quem cuida: {nome}",
+      "DIZER_O_MOTIVO": "Dizer por que não renovou",
+      "ABRIR_NO_CRM": "Ver o cartão da renovação",
+      "SITUACAO": {
+        "EM_ETAPA": "A renovação está em “{etapa}”.",
+        "EM_ANDAMENTO": "A renovação está em andamento. Quem cuida dela marca se renovou ou não.",
+        "RENOVOU_FALTA": "Renovou. Falta guardar a apólice nova.",
+        "RENOVOU": "Renovou. A apólice nova já está guardada.",
+        "NAO_RENOVOU": "Não renovou. Ninguém disse o motivo.",
+        "NAO_RENOVOU_MOTIVO": "Não renovou: {motivo}.",
+        "NAO_RENOVOU_ESCRITO": "Não renovou. Motivo: {texto}",
+        "NAO_RENOVOU_SO": "Não renovou."
+      },
+      "MOTIVO": {
+        "TITULO": "Por que não renovou?",
+        "NOME": {
+          "ACHOU_CARO": "Achou caro",
+          "OUTRA_CORRETORA": "Foi para outra corretora",
+          "VENDEU_O_BEM": "Vendeu o bem",
+          "NAO_RESPONDEU": "Não respondeu",
+          "CANCELOU": "O seguro foi cancelado",
+          "OUTRO": "Outro motivo"
+        },
+        "NA_FRASE": {
+          "ACHOU_CARO": "achou caro",
+          "OUTRA_CORRETORA": "foi para outra corretora",
+          "VENDEU_O_BEM": "vendeu o bem",
+          "NAO_RESPONDEU": "não respondeu",
+          "CANCELOU": "o seguro foi cancelado",
+          "OUTRO": "outro motivo"
+        },
+        "QUAL": "Qual foi o motivo?",
+        "SALVAR": "Salvar o motivo",
+        "VOLTAR": "Voltar",
+        "FALTA": "Escreva o motivo ou toque em um dos motivos acima."
+      },
+      "CONVITE": {
+        "FRASE": "Escolha em que funil as renovações aparecem.",
+        "APOIO": "Enquanto ninguém escolhe, a renovação dos seguros perto de vencer não aparece em funil nenhum.",
+        "PAROU": {
+          "ARQUIVADO": "O funil das renovações foi arquivado.",
+          "APAGADO": "O funil ou a etapa das renovações não existe mais."
+        },
+        "APOIO_PAROU": "Enquanto ninguém escolhe outro funil, a renovação dos seguros perto de vencer não aparece em funil nenhum.",
+        "BOTAO_PAROU": "Escolher outro funil",
+        "BOTAO": "Escolher o funil"
       }
+    },
+    "COTACAO": {
+      "TITULO": "Cotação",
+      "SITUACAO": {
+        "PERGUNTOU": "Perguntamos ao cliente se algo mudou no seguro.",
+        "PERGUNTA_NAO_SAIU": "A pergunta ao cliente não saiu.",
+        "NADA_MUDOU": "O cliente disse que nada mudou. A cotação vai começar.",
+        "MUDOU": "O cliente disse que algo mudou. A cotação parou para alguém ver o que mudou.",
+        "CLIENTE_CONTOU": "O cliente contou o que mudou. Veja na conversa.",
+        "COTANDO": "Estamos cotando a renovação nas seguradoras.",
+        "FALTAM": "Não deu para cotar: falta {campos}.",
+        "NAO_SAIU_SEM_MOTIVO": "Não deu para cotar esta renovação.",
+        "PRONTA": "Proposta pronta: {valor}, {seguradora}.",
+        "PRONTA_SEM_SEGURADORA": "Proposta pronta: {valor}.",
+        "ENVIADA": "A proposta foi enviada ao cliente em {data}.",
+        "ENVIADA_SOZINHA": "A proposta saiu sozinha em {data}.",
+        "ANDANDO": "A cotação da renovação está em andamento.",
+        "INCERTA": "Não sabemos se a proposta chegou. Confira na conversa; se não chegou, envie de novo."
+      },
+      "MOTIVO": {
+        "CONFERENCIA_CAIU": "A conferência da cotação não respondeu. Tentamos de novo sozinhos e, se não der, a equipe é avisada no card.",
+        "SEM_CONEXAO": "Não deu para cotar: a conexão com o portal de cotação não está pronta.",
+        "SEM_AGENTE": "Não deu para cotar: a conta não tem o Agente de Cotação.",
+        "COTACAO_FALHOU": "A cotação não terminou no portal.",
+        "SEM_PRECO": "Nenhuma seguradora deu preço para esta renovação.",
+        "SEM_PDF": "A cotação deu preço, mas o PDF da proposta não veio.",
+        "ENVIO": "A proposta não saiu para o cliente."
+      },
+      "ENVIO": {
+        "CONTATO_RECUSOU": "O cliente recusou mensagens ou está bloqueado.",
+        "SEM_CAIXA": "Nenhum WhatsApp foi escolhido em Ajustar renovações.",
+        "SEM_MODELO": "A mensagem ainda não está aprovada no WhatsApp escolhido.",
+        "SEM_TELEFONE": "O cliente não tem telefone na ficha.",
+        "CAMPO_VAZIO": "O cliente não tem nome na ficha.",
+        "SEM_CARD": "O card da renovação não existe mais."
+      },
+      "PROPOSTA": "Proposta: {valor}, {seguradora}.",
+      "PROPOSTA_SEM_SEGURADORA": "Proposta: {valor}.",
+      "VARIACAO": {
+        "SUBIU": "Subiu {percentual} em relação ao ano passado.",
+        "CAIU": "Caiu {percentual} em relação ao ano passado.",
+        "IGUAL": "Ficou igual ao ano passado."
+      },
+      "AVISADA": "A equipe foi avisada no card da renovação.",
+      "OUTROS_DADOS": "outros dados do seguro",
+      "COMO_COMPLETAR": "Anexe o PDF da apólice ou corrija o seguro à mão.",
+      "CAMPOS": {
+        "PRODUTO": "tipo do seguro",
+        "QUOTATION_PREVIOUSINSURERCODE": "seguradora anterior",
+        "QUOTATION_PREVIOUSPOLICYNUMBER": "número da apólice",
+        "QUOTATION_PREVIOUSPOLICYENDDATE": "fim da vigência",
+        "QUOTATION_BONUSCLASS": "classe de bônus",
+        "INSURED_NAME": "nome do segurado",
+        "INSURED_DOCUMENT": "CPF ou CNPJ do segurado",
+        "INSURED_BIRTHDATE": "nascimento do segurado",
+        "INSURED_GENDER": "sexo do segurado",
+        "ADDRESS_ZIPCODE": "CEP",
+        "VEHICLE_PLATE": "placa do veículo",
+        "RENOVACAO_SEGURADORAANTERIOR": "seguradora anterior",
+        "RENOVACAO_NUMEROAPOLICE": "número da apólice",
+        "RENOVACAO_FIMVIGENCIA": "fim da vigência",
+        "RENOVACAO_BONUS": "classe de bônus",
+        "SEGURADO_CPFCNPJ": "CPF ou CNPJ do segurado",
+        "SEGURADO_NOME": "nome do segurado",
+        "SEGURADO_CEP": "CEP"
+      },
+      "ENVIAR_APOIO": "A proposta só vai ao cliente quando você tocar em Enviar proposta.",
+      "CONFIRMAR": {
+        "TITULO": "Enviar a proposta?",
+        "PARA": "Vai para {nome} pelo WhatsApp {caixa}: a proposta de {valor}, da {seguradora}, com o PDF.",
+        "PARA_SEM_CAIXA": "Vai para {nome} pelo WhatsApp das renovações: a proposta de {valor}, da {seguradora}, com o PDF.",
+        "VER_PDF": "Ver a proposta no CRM (abre em outra aba)",
+        "ENVIAR": "Enviar agora",
+        "VOLTAR": "Voltar",
+        "PARA_SEM_SEGURADORA": "Vai para {nome} pelo WhatsApp {caixa}: a proposta de {valor}, com o PDF.",
+        "PARA_SEM_CAIXA_SEM_SEGURADORA": "Vai para {nome} pelo WhatsApp das renovações: a proposta de {valor}, com o PDF."
+      }
+    },
+    "AJUSTES": {
+      "TITULO": "Ajustar renovações",
+      "APOIO": "Mude o que quiser e salve.",
+      "APOIO_SEM_FUNIL": "Escolha em que funil as renovações ficam. Até lá, nenhuma renovação aparece.",
+      "VOLTAR_ROTULO": "Voltar aos seguros",
+      "ERRO": "Não consegui abrir os ajustes. Tente de novo.",
+      "SALVAR": "Salvar ajustes",
+      "SALVO": "Ajustes salvos.",
+      "ERRO_SALVAR": "Não consegui salvar. Tente de novo.",
+      "NADA_MUDOU": "Você ainda não mudou nada. Mude o que quiser e salve.",
+      "HOJE": "Hoje as renovações ficam no funil {funil}, na etapa {etapa}, e aparecem {count} dia antes do fim. | Hoje as renovações ficam no funil {funil}, na etapa {etapa}, e aparecem {count} dias antes do fim.",
+      "HOJE_SEM_FUNIL": "Ninguém escolheu ainda em que funil as renovações ficam. Até lá, nenhuma renovação aparece.",
+      "SEM_PERMISSAO": "Você pode ver estes ajustes, mas não mudar. Peça a um administrador da conta.",
+      "SEM_ACESSO": "Você não tem acesso aos ajustes das renovações. Peça a um administrador da conta.",
+      "FALTA": {
+        "FUNIL": "Escolha o funil em que as renovações ficam.",
+        "ETAPA": "Escolha a etapa em que a renovação entra.",
+        "SEM_ETAPA": "Esse funil não tem etapa para a renovação entrar. Escolha outro funil ou crie uma etapa nele no CRM.",
+        "DIAS": "Escreva quantos dias antes, a partir de 1.",
+        "CAIXA": "Escolha por qual WhatsApp o robô fala com o cliente."
+      },
+      "ONDE": {
+        "TITULO": "Onde ficam as renovações?",
+        "SEM_FUNIL": "Sua conta ainda não tem funil. Crie um funil no CRM e volte aqui para escolher.",
+        "SEM_FUNIL_CRIAR": "Sua conta ainda não tem um funil. Funil é o quadro do CRM onde cada renovação vira um cartão. Eu crio um pronto para você.",
+        "CRIAR_FUNIL": "Criar o funil de renovações para mim",
+        "FUNIL_CRIADO": "Criei o funil {funil} e já deixei escolhido. Falta tocar em Salvar ajustes, lá embaixo.",
+        "ERRO_CRIAR_FUNIL": "Não consegui criar o funil. Tente de novo.",
+        "SEM_ETAPA": "Esse funil ainda não tem etapa. Escolha outro funil, ou crie uma etapa nele no CRM e volte aqui.",
+        "ABRIR_CRM": "Abrir o CRM",
+        "FUNIL": "Funil",
+        "ESCOLHA_O_FUNIL": "Escolha o funil",
+        "ETAPA": "Em qual etapa a renovação entra?",
+        "ESCOLHA_A_ETAPA": "Escolha a etapa",
+        "APOIO": "A renovação de cada seguro que chega perto do fim aparece no funil, na etapa que você escolher.",
+        "FUNIL_INCOMPLETO": "O funil {funil} foi criado. Confira as etapas no CRM.",
+        "CRIAR_FUNIL_CURTO": "Criar o funil para mim",
+        "FUNIL_SEM_ESCOLHA": "Criei o funil {funil}, mas não consegui deixá-lo escolhido. Escolha o funil {funil} na lista."
+      },
+      "DIAS": {
+        "TITULO": "Quantos dias antes do fim?",
+        "ROTULO": "Dias antes de o seguro terminar",
+        "MENOS": "Um dia a menos",
+        "MAIS": "Um dia a mais",
+        "COM_DIAS": "Com {count} dia, | Com {count} dias,",
+        "ENTRAM": "nenhum seguro entra em renovação agora. | {count} seguro já entra em renovação. | {count} seguros já entram em renovação."
+      },
+      "MENSAGENS": {
+        "TITULO": "Mensagens antes de vencer",
+        "MANDAR": "Mandar",
+        "NAO_MANDAR": "Não mandar",
+        "APOIO": "Esta escolha vale para todos os seguros da conta."
+      },
+      "COTACAO": {
+        "TITULO": "Cotação da renovação",
+        "APOIO": "Quando um seguro entra em renovação, o robô pergunta ao cliente se algo mudou e cota a renovação nas seguradoras.",
+        "QUEM_COTA": {
+          "PERGUNTA": "Quem faz a cotação?",
+          "NINGUEM": "Ninguém, cotação manual",
+          "ROBO": "O robô cota"
+        },
+        "SO_NINGUEM": {
+          "SEM_AGENTE": "O robô cota quando a conta tiver o Agente de Cotação. Até lá, a cotação é feita pela equipe.",
+          "SEM_CAIXA": "O robô cota quando a conta tiver um WhatsApp oficial conectado. Até lá, a cotação é feita pela equipe."
+        },
+        "QUEM_ENVIA": {
+          "PERGUNTA": "Como a proposta sai?",
+          "PESSOA": "Uma pessoa confere e aperta Enviar",
+          "SOZINHO": "Sai sozinha",
+          "APOIO_PESSOA": "A proposta fica pronta no seguro e só vai ao cliente quando alguém clicar em Enviar proposta.",
+          "APOIO_SOZINHO": "A proposta vai para o cliente assim que fica pronta, sem ninguém conferir antes."
+        },
+        "QUEM_RESPONDE": {
+          "PERGUNTA": "Quem responde o cliente?",
+          "EQUIPE": "A equipe",
+          "LIA": "{agente}"
+        },
+        "CAIXA": {
+          "PERGUNTA": "Por qual WhatsApp?",
+          "ESCOLHA": "Escolha o WhatsApp"
+        },
+        "AVISO_DO_AGENTE": "{agente} não está no WhatsApp {caixa}. Ligue {agente} nesse WhatsApp em Agentes, ou escolha outro WhatsApp, para nenhuma resposta do cliente ficar sem ninguém.",
+        "AVISO_DO_AGENTE_SEM_NOME": "{agente} não está nesse WhatsApp. Ligue {agente} nesse WhatsApp em Agentes, ou escolha outro WhatsApp, para nenhuma resposta do cliente ficar sem ninguém.",
+        "AVISO_DA_DISTRIBUICAO": "Este WhatsApp entrega toda conversa nova a alguém da equipe, e aí {agente} não responde. Desligue a entrega automática desse WhatsApp ou escolha 'A equipe'.",
+        "CONSUMO": {
+          "COTACOES": "Cotações neste mês: {count}",
+          "COM_PRECO": "Seguradoras com preço: {count}"
+        }
+      },
+      "PAROU": {
+        "ARQUIVADO": "O funil das renovações foi arquivado. Escolha outro para as renovações voltarem a aparecer.",
+        "APAGADO": "O funil ou a etapa das renovações não existe mais. Escolha outro funil para as renovações voltarem a aparecer."
+      },
+      "HOJE_PAROU": {
+        "ARQUIVADO": "O funil das renovações foi arquivado. Até alguém escolher outro, nenhuma renovação aparece.",
+        "APAGADO": "O funil ou a etapa das renovações não existe mais. Até alguém escolher outro funil, nenhuma renovação aparece."
+      },
+      "SAIR": {
+        "TITULO": "Sair sem salvar?",
+        "AVISO": "As renovações só começam a aparecer depois de salvar.",
+        "SALVAR": "Salvar ajustes",
+        "SAIR": "Sair sem salvar"
+      }
+    },
+    "RESULTADOS": {
+      "TITULO": "Resultados das renovações",
+      "HEROI": {
+        "DIAS_30": "Nos últimos 30 dias, você renovou {renovou} de {count} seguro. | Nos últimos 30 dias, você renovou {renovou} de {count} seguros.",
+        "DIAS_90": "Nos últimos 90 dias, você renovou {renovou} de {count} seguro. | Nos últimos 90 dias, você renovou {renovou} de {count} seguros.",
+        "DIAS_365": "Nos últimos 12 meses, você renovou {renovou} de {count} seguro. | Nos últimos 12 meses, você renovou {renovou} de {count} seguros."
+      },
+      "VER_NAO_RENOVARAM": "Ver o que não renovou | Ver os {count} que não renovaram",
+      "VOLTAR": "Seguros",
+      "VOLTAR_ROTULO": "Voltar aos seguros",
+      "SEM_ACESSO": "Você não tem acesso aos resultados das renovações. Peça a um administrador da conta.",
+      "PERIODO": {
+        "ROTULO": "Período",
+        "DIAS_30": "Últimos 30 dias",
+        "DIAS_90": "Últimos 90 dias",
+        "DIAS_365": "Últimos 12 meses"
+      },
+      "MOTIVOS": "Por que não renovou",
+      "SEM_MOTIVO": "Sem motivo",
+      "RECORTE": {
+        "TITULO": "Quem renovou mais",
+        "ROTULO": "Ver por",
+        "TIPO": "Tipo de seguro",
+        "SEGURADORA": "Seguradora",
+        "CUIDA": "Quem cuida",
+        "NAO_INFORMADO": "Não informado"
+      },
+      "RENOVARAM": "{count} de {total} renovou | {count} de {total} renovaram",
+      "VENCEM_30": "Vence nos próximos 30 dias: {count} seguro. | Vencem nos próximos 30 dias: {count} seguros.",
+      "VER_QUAIS": "Ver quem vence",
+      "VAZIO": "Nenhum seguro venceu neste período.",
+      "ERRO": "Não consegui mostrar os resultados. Tente de novo."
     },
     "PDF": {
       "TITULO": "Guardar o PDF do seguro {tipo}",
       "TITULO_OUTRO": "Guardar outro PDF do seguro {tipo}",
-      "SOLTAR": "Arraste o PDF aqui ou clique para escolher",
       "APOIO": "Assim que você escolher, o PDF fica guardado neste seguro.",
       "APOIO_OUTRO": "Depois de escolher, você confirma a troca.",
       "GUARDANDO": "Guardando o PDF…",
@@ -267,7 +671,31 @@
         "AVISO": "O PDF que está guardado sai e não volta. O novo entra no lugar.",
         "CONFIRMAR": "Trocar o PDF",
         "VOLTAR": "Voltar"
-      }
+      },
+      "APOIO_LER": "Depois de escolher, eu leio o PDF e mostro o que está diferente antes de guardar.",
+      "LENDO": "Lendo o PDF… isso pode levar alguns minutos.",
+      "GUARDAR_SEM_LER": "Guardar sem ler",
+      "MUDOU": {
+        "TITULO": "O PDF diz algo diferente",
+        "APOIO": "Escolha o que trazer do PDF. O que você não escolher fica como está.",
+        "OUTRA_APOLICE": "A seguradora ou o número da apólice no PDF não são os guardados. Este PDF pode ser de outra apólice: confira antes de usar qualquer coisa dele.",
+        "ANTES": "Guardado",
+        "NO_PDF": "No PDF",
+        "LEGENDA": "O que o PDF diz de diferente do seguro guardado",
+        "INFORMACAO": "Informação",
+        "USAR": "Usar o do PDF",
+        "CONFIRA": "Confira: achei isto sem certeza.",
+        "CORRIGIDO_A_MAO": "Alguém corrigiu isto à mão. Se usar o do PDF, ele continua protegido como corrigido.",
+        "GUARDAR": "Guardar",
+        "MANTER": "Manter como está"
+      },
+      "ARRASTE": "Arraste o PDF para cá",
+      "ARRASTE_VARIOS": "Arraste os PDFs para cá",
+      "TOQUE": "Toque para escolher o PDF",
+      "TOQUE_VARIOS": "Toque para escolher os PDFs",
+      "ESCOLHER": "Escolher o PDF",
+      "ESCOLHER_VARIOS": "Escolher os PDFs",
+      "OU": "ou"
     },
     "RECUSAS": {
       "FALTA_NUMERO": "Falta o número da apólice. Escreva o número e salve de novo.",
@@ -284,7 +712,460 @@
       "TIPO": "Este arquivo não é um PDF. Escolha o PDF da apólice.",
       "ARQUIVO_GRANDE": "Este PDF é grande demais para guardar aqui. Peça à seguradora o PDF da apólice, não a cópia escaneada, e guarde esse.",
       "SEM_PDF": "Este seguro não tem mais PDF guardado. Atualizei a tela.",
-      "PEDIDO_INVALIDO": "Não consegui fazer isso. Atualize a página e tente de novo."
-    }
+      "PEDIDO_INVALIDO": "Não consegui fazer isso. Atualize a página e tente de novo.",
+      "LOTE_GRANDE": "São PDFs demais de uma vez. Envie uma parte agora e o resto depois.",
+      "FUNIL_DESCONHECIDO": "Esse funil não existe mais ou você não pode vê-lo. Atualizei a lista: escolha outro funil e salve de novo.",
+      "ETAPA_DE_OUTRO_FUNIL": "Essa etapa não é mais desse funil. Atualizei a lista: escolha a etapa e salve de novo.",
+      "DIAS_INVALIDOS": "Esse número de dias não serve. Escreva um número inteiro, de 1 a 3650, e salve de novo.",
+      "MENSAGENS_INVALIDAS": "Não entendi a escolha das mensagens. Escolha \"Mandar\" ou \"Não mandar\" e salve de novo.",
+      "SEM_RENOVACAO": "Este seguro não está mais em renovação. Atualizei a tela.",
+      "JA_TEM_DESFECHO": "Esta renovação já tem resultado. Atualizei a tela: confira como ficou.",
+      "SEM_DESFECHO": "A renovação deste seguro mudou por outro caminho e não deu para fazer isso. Atualizei a tela: confira como ela ficou.",
+      "MOTIVO_DESCONHECIDO": "Não conheço esse motivo. Abra os motivos de novo e escolha um da lista.",
+      "FALTA_TEXTO": "Faltou escrever o motivo. Abra os motivos de novo e escreva qual foi, ou escolha um da lista.",
+      "TEXTO_LONGO": "O motivo ficou comprido demais. Abra os motivos de novo e escreva com menos palavras.",
+      "ANTERIOR_DESCONHECIDA": "Não achei mais o seguro que esta apólice renova. Atualize a página e tente de novo.",
+      "ANTERIOR_CANCELADA": "Este seguro foi marcado como cancelado. Atualizei a tela: para guardar a apólice nova, desfaça o cancelamento primeiro.",
+      "JA_TEM_APOLICE_NOVA": "A apólice nova deste seguro já está guardada. Atualizei a tela: procure por ela na lista de seguros.",
+      "FALTA_TIPO": "Falta o tipo de seguro. Escolha o tipo e salve de novo.",
+      "TERMINA_ANTES_DA_ANTERIOR": "A apólice nova precisa terminar depois do seguro que ela renova. Confira a data em que ela termina.",
+      "APOLICE_DE_OUTRA_PESSOA": "Essa seguradora e esse número de apólice já estão guardados no seguro de outra pessoa. Confira o número da apólice.",
+      "TERMO_AMBIGUO": "Já há mais de um seguro guardado com essa seguradora e esse número, e não deu para saber de qual deles esta apólice é. Confira o número e as duas datas.",
+      "LEITURA_DESLIGADA": "A leitura de PDF não está disponível nesta conta. Você ainda pode guardar o PDF sem ler.",
+      "NAO_E_APOLICE": "Este PDF não é uma apólice de seguro. Escolha o PDF da apólice que a seguradora mandou.",
+      "NAO_DEU_PARA_LER": "Não consegui ler este PDF. Você pode guardar sem ler, ou pedir à seguradora o PDF da apólice, não a cópia escaneada, e tentar de novo.",
+      "LEITURA_EXPIROU": "Esta leitura não está mais aqui. Escolha o PDF de novo.",
+      "LEITURA_NAO_PRONTA": "O PDF ainda está sendo lido. Espere um pouco e tente de novo.",
+      "LEITURA_FECHADA": "Estes PDFs já foram trazidos. Atualizei a tela.",
+      "ITEM_FECHADO": "Este PDF não pode mais ser mudado. Atualizei a tela.",
+      "CAMPO_INVALIDO": "Não entendi o que foi escrito. Confira e salve de novo.",
+      "NADA_PARA_TRAZER": "Nenhum PDF está pronto para entrar ainda. Preencha o que falta ou deixe o PDF de fora.",
+      "NAO_PODE_DESFAZER": "Estes PDFs não podem mais ser desfeitos.",
+      "SEGURO_DE_FORA_REPETIDO": "Este seguro já está guardado nesta ficha, com a mesma seguradora, o mesmo tipo e a mesma data de término. Nada foi guardado de novo.",
+      "NAO_E_DE_FORA": "Só dá para apagar um seguro de outra corretora. Atualizei a tela.",
+      "NAO_DEU_PARA_ESCREVER": "Não consegui escrever o texto agora. Tente de novo.",
+      "SEM_CONVERSA": "Este cliente não tem conversa aqui. Copie o texto e mande por outro caminho.",
+      "FORA_DA_JANELA": "A conversa com o cliente está fechada para mensagens agora. Copie o texto e mande por outro caminho.",
+      "AGGER_DESLIGADO": "Trazer do Agger não está ligado nesta conta.",
+      "COTACAO_DESLIGADA": "A cotação da renovação está desligada nesta conta. Veja em Ajustar renovações.",
+      "ESCOLHA_INVALIDA": "Essa escolha não vale. Escolha de novo e salve.",
+      "SEM_AGENTE_DE_COTACAO": "A conta não tem mais o Agente de Cotação. Atualizei a tela: escolha de novo e salve.",
+      "CAIXA_INVALIDA": "Esse WhatsApp não serve mais para a cotação. Atualizei a tela: escolha outro WhatsApp e salve.",
+      "CAIXA_DISTRIBUI": "Este WhatsApp entrega toda conversa nova a alguém da equipe, e aí o agente não responde. Atualizei a tela: desligue a entrega automática desse WhatsApp ou escolha 'A equipe' e salve.",
+      "PROPOSTA_JA_ENVIADA": "Essa proposta já foi enviada ao cliente. Atualizei a tela.",
+      "PROPOSTA_INCERTA": "Não sabemos se a proposta chegou. Atualizei a tela: confira na conversa.",
+      "SEM_PROPOSTA": "Ainda não há proposta pronta para enviar. Atualizei a tela.",
+      "CONTATO_RECUSOU": "A proposta não saiu: o cliente recusou mensagens ou está bloqueado.",
+      "SEM_CAIXA": "A proposta não saiu: escolha por qual WhatsApp ela sai em Ajustar renovações e envie de novo.",
+      "SEM_MODELO": "A proposta não saiu: a mensagem dela ainda não está aprovada no WhatsApp escolhido. Envie de novo quando ela for aprovada.",
+      "SEM_TELEFONE": "A proposta não saiu: o cliente não tem telefone. Escreva o telefone na ficha dele e envie de novo.",
+      "CAMPO_VAZIO": "A proposta não saiu: o cliente não tem nome. Escreva o nome na ficha dele e envie de novo.",
+      "SEM_CARD": "A proposta não saiu: o card da renovação não existe mais.",
+      "NASCIMENTO_INVALIDO": "Essa data de nascimento não serve. Escolha no calendário o dia em que o segurado nasceu e salve de novo.",
+      "SEXO_INVALIDO": "Escolha o sexo do segurado na lista e salve de novo.",
+      "CEP_INVALIDO": "O CEP precisa ter 8 números. Confira o CEP e salve de novo.",
+      "PLACA_INVALIDA": "A placa precisa ter 7 letras e números. Confira a placa e salve de novo.",
+      "BONUS_INVALIDO": "A classe de bônus é um número de 0 a 10. Confira na apólice e salve de novo."
+    },
+    "TRAZER": {
+      "BOTAO": "Trazer seguros",
+      "BOTAO_VAZIO": "Trazer meus seguros",
+      "PERGUNTA": {
+        "TITULO": "Esta planilha tem seguros?",
+        "APOIO": "Se tiver, cada seguro entra junto da pessoa que é dona dele.",
+        "TEM_SEGUROS": "Sim, tem os seguros",
+        "SO_PESSOAS": "Não, só as pessoas",
+        "JA_RESPONDIDA": "(sua resposta de antes)"
+      },
+      "DESTINOS": {
+        "NUMERO": "Número da apólice",
+        "SEGURADORA": "Seguradora",
+        "TIPO": "Tipo de seguro",
+        "TERMINA": "Quando o seguro termina",
+        "COMECA": "Quando o seguro começa",
+        "VALOR": "Valor que o cliente paga",
+        "BEM": "O que está segurado"
+      },
+      "COLUNAS": {
+        "TITULO_SUGERIDO": "Achei os seguros na sua planilha. Está certo?",
+        "APOIO_SUGERIDO": "Veja em qual coluna da planilha encontrei cada coisa. Se alguma estiver errada, troque. Se estiver tudo certo, toque em “Está certo”.",
+        "TITULO": "Me diga onde estão os seguros",
+        "APOIO": "Para trazer os seguros, preciso saber em qual coluna da planilha está cada uma destas coisas. Escolha a coluna de cada uma e toque em “Está certo”.",
+        "LISTA": "Onde está cada coisa do seguro",
+        "ESCOLHER": "Coluna da planilha com: {destino}",
+        "ESCOLHA": "Escolha a coluna",
+        "COLUNA_SEM_NOME": "Coluna {numero}",
+        "SITUACAO": {
+          "CERTA": "Já está guardada.",
+          "ESCOLHIDA": "Foi você quem escolheu.",
+          "SUGERIDA": "Foi a coluna que achei. Confira.",
+          "FALTA": "Não achei. Escolha a coluna.",
+          "OPCIONAL": "Não achei. Se a planilha não tiver, pode deixar assim."
+        },
+        "FALTA": "Ainda falta escolher a coluna de: {lista}.",
+        "CERTO": "Está certo",
+        "GUARDANDO": "Guardando as colunas…",
+        "ERRO": "Não consegui guardar todas as colunas. O que deu certo já está salvo."
+      },
+      "CONFERIR": {
+        "ACHEI": "Achei {count} seguro | Achei {count} seguros",
+        "DE_PESSOAS": "de {count} pessoa. | de {count} pessoas.",
+        "CONTADOR": {
+          "LISTA": "O que achei na planilha",
+          "PRECISAM": "linha precisa de você | linhas precisam de você",
+          "DEIXADOS": "linha deixada de fora | linhas deixadas de fora",
+          "PESSOAS_NOVAS": "pessoa nova | pessoas novas",
+          "JA_ESTAVAM": "pessoa que já estava aqui | pessoas que já estavam aqui"
+        },
+        "POR_TIPO_LISTA": "Seguros por tipo",
+        "POR_TIPO": "{tipo}: {count} seguro | {tipo}: {count} seguros",
+        "REPETIDOS": "{count} linha repetida não entra duas vezes. | {count} linhas repetidas não entram duas vezes.",
+        "EXEMPLOS": "Veja como vai ficar",
+        "SEGUROS_DE": "Seguros de {nome}",
+        "SEGURO": "{tipo} · {seguradora}",
+        "TERMINA_EM": "termina em {data}",
+        "RAMO": "na planilha: {ramo}",
+        "SEM_SEGUROS": "Nenhum seguro desta planilha pode entrar do jeito que está.",
+        "TRAZER": "Trazer {count} seguro | Trazer {count} seguros",
+        "TRAZER_DE": "de {count} pessoa | de {count} pessoas",
+        "CANCELADOS": "{count} seguro desta planilha está cancelado aqui e fica como está. | {count} seguros desta planilha estão cancelados aqui e ficam como estão.",
+        "TRAZENDO": "Trazendo os seguros… {porcentagem}%."
+      },
+      "PRECISAM": {
+        "QUEM_SEM_NOME": "Linha {linha}",
+        "CONSERTO": "Para este seguro entrar, conserte na planilha e traga a planilha de novo. Ou deixe de fora.",
+        "FICAR_COM_ESTE": "Ficar com este",
+        "PROBLEMA": {
+          "NUMERO": "{quem}: falta o número da apólice.",
+          "NUMERO_ESTRAGADO": "{quem}: o número da apólice veio estragado da planilha, com letras e sinais no lugar dos números. Escreva o número certo na planilha e traga de novo.",
+          "NUMERO_COM_PROBLEMA": "{quem}: o número da apólice precisa de conserto na planilha.",
+          "SEGURADORA": "{quem}: falta a seguradora.",
+          "TERMINA": "{quem}: falta a data em que o seguro termina.",
+          "TERMINA_ILEGIVEL": "{quem}: não entendi a data em que o seguro termina.",
+          "TERMINA_ANTES": "{quem}: o seguro termina antes de começar.",
+          "TERMINA_COM_PROBLEMA": "{quem}: a data em que o seguro termina precisa de conserto na planilha.",
+          "COMECA": "{quem}: não entendi a data em que o seguro começa.",
+          "VALOR": "{quem}: não entendi o valor do seguro.",
+          "DUPLICADO": "{quem}: a apólice {numero} aparece em duas linhas, com dados diferentes. Com qual você fica?",
+          "DUPLICADO_ESCOLHIDO": "{quem}: a apólice {numero} aparecia em duas linhas.",
+          "DE_OUTRA_PESSOA": "{quem}: este seguro já está guardado aqui no nome de outra pessoa. Confira na planilha o número da apólice, o telefone e o e-mail desta linha.",
+          "TERMO_AMBIGUO": "{quem}: já existe mais de um seguro guardado aqui com este número de apólice, e as datas desta linha não dizem qual deles é. Confira na planilha a data em que o seguro começa e a data em que termina."
+        }
+      },
+      "PRONTO": {
+        "CHEGARAM": "{count} seguro chegou, | {count} seguros chegaram,",
+        "DE_PESSOAS": "de {count} pessoa. | de {count} pessoas.",
+        "PESSOAS_NOVAS": "{count} pessoa é nova aqui. | {count} pessoas são novas aqui.",
+        "VER": "Ver os seguros"
+      },
+      "MUDANCA_DESFEITA": "Não fiz essa mudança: com ela eu não conseguiria ler a planilha. Deixei como estava. Confira se a coluna que você escolheu tem mesmo o que você disse. Por exemplo: a coluna de quando o seguro termina precisa ter datas.",
+      "DESFAZER": {
+        "SAEM": "{count} seguro sai da carteira | {count} seguros saem da carteira",
+        "SAEM_PORQUE": "Veio nesta lista e ninguém mexeu nele depois. | Vieram nesta lista e ninguém mexeu neles depois.",
+        "FICAM": "{count} seguro fica na carteira | {count} seguros ficam na carteira",
+        "FICAM_PORQUE": "Alguém já corrigiu, guardou o PDF ou está cuidando da renovação dele. | Alguém já corrigiu, guardou o PDF ou está cuidando da renovação deles.",
+        "VOLTAM": "{count} seguro volta a ser como era | {count} seguros voltam a ser como eram",
+        "VOLTAM_PORQUE": "Já estava aqui antes. Sai só o que esta lista mudou nele. | Já estavam aqui antes. Sai só o que esta lista mudou neles."
+      }
+    },
+    "PDFS": {
+      "TITULO": "Trazer seguros por PDFs",
+      "APOIO": "Escolha os PDFs das apólices. Eu leio cada um para você.",
+      "ENVIANDO": "Enviando os PDFs…",
+      "LENDO": "Lendo os PDFs… {lidos} de {total} lidos. Pode sair desta página: a leitura continua.",
+      "NAO_DEU": "Não consegui fazer isso. Tente de novo.",
+      "TRAZENDO": "Trazendo os seguros… {porcentagem}%",
+      "PARADO": "Está demorando mais do que o normal. Toque em \"Tentar de novo\" para eu continuar de onde parei.",
+      "TENTAR_DE_NOVO": "Tentar de novo",
+      "COMO": {
+        "TITULO": "Como você quer trazer seus clientes?",
+        "PLANILHA": {
+          "TITULO": "Planilha do Excel ou do Google Planilhas",
+          "APOIO": "Uma lista com seus clientes e os seguros de cada um."
+        },
+        "PDFS": {
+          "TITULO": "Os PDFs que a seguradora mandou",
+          "APOIO": "Você escolhe os PDFs das apólices e eu leio cada um para você."
+        },
+        "AGGER": {
+          "TITULO": "Meus seguros no Agger",
+          "APOIO": "O Agger é o sistema onde a corretora guarda os seguros. Com o seu login, eu trago tudo de lá."
+        },
+        "APOIO": "Seus clientes e os seguros deles entram na carteira.",
+        "MAIS_FACIL": "O jeito mais fácil"
+      },
+      "CONFERIR": {
+        "ENTRAM": "{seguros} seguros prontos para entrar, de {pessoas} pessoas.",
+        "PRECISAM": "{n} precisam de você",
+        "RECUSADOS": "{n} não são apólices",
+        "NAO_LEU": "{n} não deram para ler",
+        "FORA": "{n} deixados de fora",
+        "TRAZER": "Trazer {count} seguro dos PDFs | Trazer {count} seguros dos PDFs",
+        "OUTROS": "Enviar outros PDFs"
+      },
+      "ITEM": {
+        "TITULO": "PDF {posicao}",
+        "FALTAM": "Não achei isto. Escreva para trazer este seguro, ou deixe o PDF de fora.",
+        "SALVAR": "Salvar o que escrevi",
+        "FALTA_CAMPO": {
+          "TIPO": "Escolha o tipo de seguro.",
+          "SEGURADORA": "Escreva o nome da seguradora.",
+          "TERMINA": "Escolha a data em que o seguro termina.",
+          "NOME": "Escreva o nome do segurado."
+        },
+        "DEIXAR_DE_FORA": "Deixar este PDF de fora",
+        "TRAZER_DE_VOLTA": "Trazer este PDF de volta",
+        "CAMPOS": {
+          "TIPO": "Tipo de seguro",
+          "SEGURADORA": "Seguradora",
+          "TERMINA": "Termina",
+          "NOME": "Nome do segurado"
+        },
+        "CONFIRA": {
+          "TELEFONE": "Achei o telefone {valor}, mas ele pode ser do corretor. É do cliente?",
+          "EMAIL": "Achei o e-mail {valor}, mas ele pode ser do corretor. É do cliente?",
+          "VALOR": "Achei o valor {valor} sem \"R$\". É o valor que o cliente paga?",
+          "E_DO_CLIENTE": "Sim, é do cliente",
+          "NAO_E_DO_CLIENTE": "Não, não é do cliente"
+        },
+        "ESTADO": {
+          "RECUSADO": "Este PDF não é uma apólice de seguro. Ele não entra.",
+          "FALHOU": "Não consegui ler este PDF. Envie este PDF outra vez, ou peça à seguradora o PDF da apólice, não a cópia escaneada.",
+          "FORA": "Deixado de fora. Ele não entra.",
+          "NAO_ENTROU": "Este seguro não entrou. Ele pode já estar guardado de outro jeito: confira na lista de seguros. Se não estiver lá, envie este PDF outra vez.",
+          "LENDO": "Ainda lendo.",
+          "TRAZIDO": "Trazido."
+        }
+      },
+      "HISTORICO": {
+        "TITULO": "PDFs já enviados",
+        "LINHA": "{pdfs} PDFs · {seguros} seguros",
+        "CONTINUAR": "Continuar",
+        "DESFAZER": "Desfazer",
+        "SITUACAO": {
+          "LENDO": "lendo",
+          "LIDA": "esperando você",
+          "TRAZENDO": "entrando",
+          "TRAZIDA": "trazido",
+          "DESFAZENDO": "sendo desfeito",
+          "DESFEITA": "desfeito"
+        },
+        "PREVIA": {
+          "TITULO": "Desfazer estes PDFs?",
+          "AVISO": "{saem} seguros saem e {voltam} voltam ao que eram. {ficam} ficam porque alguém já cuidou deles. {pessoasSaem} pessoas saem; {pessoasFicam} ficam.",
+          "CONFIRMAR": "Desfazer",
+          "VOLTAR": "Voltar"
+        },
+        "QUANDO": "{quando} · {situacao}"
+      }
+    },
+    "AGGER": {
+      "TITULO": "Trazer seus seguros do Agger",
+      "APOIO": "Eu busco no Agger os seguros dos seus clientes. Você confere antes de qualquer coisa entrar.",
+      "BUSCAR": "Trazer meus seguros do Agger",
+      "BUSCANDO": "Buscando seus seguros… Pode sair desta página: a busca continua.",
+      "PARADO": "Está demorando mais do que o normal. Toque em \"Tentar de novo\".",
+      "NAO_DEU": "Não consegui fazer isso. Tente de novo.",
+      "TENTAR_DE_NOVO": "Tentar de novo",
+      "ENTRAR": "Entrar no Agger",
+      "PECA_AO_ADMIN": "Peça a quem administra a conta para ligar o Agger.",
+      "RECUSAS": {
+        "LEITURA_NAO_PRONTA": "Esta busca ainda não terminou. Espere um pouco e tente de novo.",
+        "LEITURA_FECHADA": "Esta busca já foi trazida ou desfeita. Veja as buscas aqui embaixo.",
+        "NADA_PARA_TRAZER": "Nenhum seguro desta busca está pronto para entrar.",
+        "NAO_PODE_DESFAZER": "Esta busca não pode mais ser desfeita."
+      },
+      "TRAZENDO": "Trazendo os seguros… {porcentagem}%",
+      "PAROU": {
+        "PEDE_LOGIN": "O Agger não aceitou o seu login.",
+        "PEDE_LOGIN_FAZER": "Toque em \"Entrar no Agger\" e escreva o login e a senha que você usa no Agger.",
+        "FALHOU": "Não deu para buscar no Agger agora.",
+        "FALHOU_FAZER": "Toque em \"Tentar de novo\". Os seguros que já estão aqui ficam como estão."
+      },
+      "SEGURADORAS": {
+        "LINHA": "{count} seguradora precisa do seu login no Agger para trazer seguros novos. | {count} seguradoras precisam do seu login no Agger para trazer seguros novos.",
+        "VER_QUAIS": "Ver quais seguradoras",
+        "ESCONDER": "Esconder",
+        "UMA": "uma seguradora | {count} seguradoras",
+        "MAIS": "mais uma seguradora | mais {count} seguradoras",
+        "PEDE_LOGIN": "Entre de novo nessa seguradora, no Agger. Na próxima busca, os seguros dela vêm junto. | Entre de novo nessas seguradoras, no Agger. Na próxima busca, os seguros delas vêm junto.",
+        "SEM_LOGIN": "Guarde no Agger o login dessa seguradora. Na próxima busca, os seguros dela vêm junto. | Guarde no Agger o login dessas seguradoras. Na próxima busca, os seguros delas vêm junto."
+      },
+      "CONFERIR": {
+        "ENTRAM": "{count} seguro pronto para entrar, | {count} seguros prontos para entrar,",
+        "DE_PESSOAS": "de {count} pessoa. | de {count} pessoas.",
+        "JA_NA_CARTEIRA": "{count} já estava na carteira e só é atualizado | {count} já estavam na carteira e só são atualizados",
+        "PESSOAS_NOVAS": "{count} pessoa nova | {count} pessoas novas",
+        "SEM_TELEFONE": "{count} pessoa fica sem telefone | {count} pessoas ficam sem telefone",
+        "NAO_DEU": "{count} não deu para trazer | {count} não deram para trazer",
+        "DE_NOVO": "Buscar de novo",
+        "TRAZER": "Trazer {count} seguro do Agger | Trazer {count} seguros do Agger",
+        "DEPOIS": "Seguros novos que o Agger trouxer depois entram sozinhos na busca de todo dia.",
+        "NADA": "Ainda não há seguros para trazer do Agger. Toque em \"Buscar de novo\" mais tarde."
+      },
+      "POR_QUE": {
+        "VER": "Ver por quê",
+        "ESCONDER": "Esconder",
+        "QUANTOS": "{count} seguro | {count} seguros",
+        "SEM_DADOS": "Faltam dados desse seguro no Agger, ou eles não batem, como as datas. Quando o Agger acertar, ele entra na próxima busca. | Faltam dados desses seguros no Agger, ou eles não batem, como as datas. Quando o Agger acertar, eles entram na próxima busca.",
+        "SEM_DOCUMENTO": "O Agger não tem o CPF ou CNPJ certo dessa pessoa, ou o nome dela, e sem isso eu não sei quem é. Confira no Agger e toque em \"Buscar de novo\". | O Agger não tem o CPF ou CNPJ certo dessas pessoas, ou o nome delas, e sem isso eu não sei quem é cada uma. Confira no Agger e toque em \"Buscar de novo\".",
+        "NAO_LEU": "O Agger mandou esse seguro de um jeito que eu não consigo ler. | O Agger mandou esses seguros de um jeito que eu não consigo ler."
+      },
+      "PRONTO": {
+        "APOIO": "Com o interruptor abaixo ligado, eu busco os seguros novos no Agger todo dia.",
+        "VOLTAR": "Ver as buscas",
+        "NENHUM": "Nenhum seguro entrou.",
+        "JA_ESTAVAM": "Os seguros desta busca já estavam na carteira, sem mudança.",
+        "NAO_ENTRARAM": "{count} seguro não entrou. | {count} seguros não entraram.",
+        "BUSCAR_DE_NOVO": "Buscar de novo",
+        "PORQUE": {
+          "SEM_DOCUMENTO": "{count} seguro não tem no Agger o CPF ou CNPJ certo da pessoa, ou o nome dela, e sem isso eu não sei de quem é. Confira no Agger e toque em \"Buscar de novo\". | {count} seguros não têm no Agger o CPF ou CNPJ certo da pessoa, ou o nome dela, e sem isso eu não sei de quem são. Confira no Agger e toque em \"Buscar de novo\".",
+          "DADOS_ERRADOS": "{count} seguro tem dados que não batem no Agger, como as datas. Confira no Agger e toque em \"Buscar de novo\". | {count} seguros têm dados que não batem no Agger, como as datas. Confira no Agger e toque em \"Buscar de novo\".",
+          "CONFERIR": "{count} seguro bate com outro que já está na carteira (de outra pessoa ou com o mesmo número). Confira na carteira. | {count} seguros batem com outros que já estão na carteira (de outra pessoa ou com o mesmo número). Confira na carteira.",
+          "OUTROS": "{count} seguro não deu para guardar agora. Toque em \"Buscar de novo\" para tentar outra vez. | {count} seguros não deram para guardar agora. Toque em \"Buscar de novo\" para tentar outra vez."
+        }
+      },
+      "TODO_DIA": {
+        "ROTULO": "Buscar novos seguros todo dia",
+        "LIGADO": "Ligado: uma vez por dia eu busco no Agger, e os seguros novos entram sozinhos. Você desfaz pelas buscas, aqui embaixo.",
+        "DESLIGADO": "Desligado: os seguros só vêm quando você tocar em \"Trazer meus seguros do Agger\".",
+        "PEDE_LOGIN": "O Agger pediu para você entrar de novo",
+        "PEDE_LOGIN_FAZER": "Até lá, eu não busco todo dia. Toque em \"Entrar no Agger\" e escreva o login e a senha que você usa no Agger."
+      },
+      "LOGIN": {
+        "TITULO": "Entrar no Agger",
+        "PARA_QUE": "Use o mesmo login e a mesma senha que você usa no Agger.",
+        "CAMPO_LOGIN": "Login do Agger",
+        "CAMPO_SENHA": "Senha do Agger",
+        "ENTRAR": "Entrar e buscar",
+        "TENTAR_DE_NOVO": "Tentar de novo",
+        "VOLTAR": "Voltar",
+        "FALTA": "Escreva o login e a senha do Agger.",
+        "RECUSADO": "O Agger não aceitou esse login e essa senha. Confira e tente de novo.",
+        "FORA_DO_AR": "O Agger está fora do ar agora. Tente de novo mais tarde.",
+        "NAO_DEU": "Não consegui falar com o Agger agora. Tente de novo.",
+        "AJUDA_SENHA": "A senha fica guardada em segredo.",
+        "MOSTRAR_SENHA": "Mostrar a senha",
+        "ESCONDER_SENHA": "Esconder a senha"
+      },
+      "HISTORICO": {
+        "TITULO": "Buscas no Agger",
+        "LINHA": "Busca no Agger · {count} seguro | Busca no Agger · {count} seguros",
+        "LINHA_DIARIA": "Chegou do Agger · {count} seguro | Chegou do Agger · {count} seguros",
+        "CONTINUAR": "Continuar",
+        "DESFAZER": "Desfazer",
+        "SITUACAO": {
+          "LENDO": "buscando",
+          "PAROU": "parada",
+          "LIDA": "esperando você",
+          "TRAZENDO": "entrando",
+          "TRAZIDA": "trazida",
+          "DESFAZENDO": "sendo desfeita",
+          "DESFEITA": "desfeita"
+        },
+        "PREVIA": {
+          "TITULO": "Desfazer esta busca?",
+          "AVISO": {
+            "SAEM": "{count} seguro sai. | {count} seguros saem.",
+            "VOLTAM": "{count} seguro volta ao que era. | {count} seguros voltam ao que eram.",
+            "FICAM": "{count} seguro fica porque alguém já cuidou dele. | {count} seguros ficam porque alguém já cuidou deles.",
+            "PESSOAS_SAEM": "{count} pessoa sai. | {count} pessoas saem.",
+            "PESSOAS_FICAM": "{count} pessoa fica. | {count} pessoas ficam.",
+            "NADA": "Nada muda na sua carteira."
+          },
+          "CONFIRMAR": "Desfazer",
+          "VOLTAR": "Voltar"
+        },
+        "QUANDO": "{quando} · {situacao}"
+      },
+      "SELO": "Sua senha fica guardada em segredo e serve só para buscar seus seguros."
+    },
+    "DE_FORA": {
+      "ENTRADA": "Guardar seguro de outra corretora",
+      "TITULO": "Seguro de outra corretora",
+      "ERRO_ABRIR": "Não consegui abrir isto agora. Tente de novo.",
+      "QUAL_ARQUIVO": "Qual é o PDF do seguro?",
+      "DA_CONVERSA": "PDFs que chegaram na conversa",
+      "APOIO": "Eu leio o PDF e mostro o que achei antes de guardar.",
+      "LENDO": "Lendo o PDF… isso pode levar alguns minutos.",
+      "O_QUE_LI": "O que eu li no PDF",
+      "CONFIRA_APOIO": "Confira e corrija o que for preciso. O que eu não achei fica em branco para você escrever.",
+      "ESCOLHA": "Escolha o tipo",
+      "FALTA_TIPO": "Escolha o tipo de seguro.",
+      "FALTA_SEGURADORA": "Escreva a seguradora.",
+      "FALTA_TERMINA": "Escolha a data em que o seguro termina.",
+      "NAO_ACHEI": "Não achei no PDF. Escreva aqui.",
+      "NAO_ACHEI_DATA": "Não achei essa data no PDF. Escolha no calendário.",
+      "CORRETORA": "Corretora em que o seguro está hoje",
+      "TAMBEM": "Também achei no PDF",
+      "CAMPO_E_VALOR": "{campo}: {valor}",
+      "CONFIRA": "Confira: não tenho certeza deste valor. Ele só é guardado se você disser que está certo.",
+      "ESTA_CERTO": "Está certo",
+      "OUTRO_ARQUIVO": "Escolher outro PDF",
+      "QUER": "{nome} quer o lembrete da renovação?",
+      "QUER_SEM_NOME": "O cliente quer o lembrete da renovação?",
+      "QUER_APOIO": "Com o lembrete, este seguro entra nas renovações quando estiver perto de vencer, como os seguros da sua carteira. Sem o lembrete, ele só fica guardado na ficha.",
+      "SIM": "Sim, quer o lembrete",
+      "NAO": "Não, só guardar",
+      "FALTA_RESPOSTA": "Diga se {nome} quer o lembrete.",
+      "FALTA_RESPOSTA_SEM_NOME": "Diga se o cliente quer o lembrete.",
+      "GUARDAR": "Guardar o seguro",
+      "NAO_LEU": "Não consegui ler este PDF. Tente de novo.",
+      "NAO_GUARDOU": "Não consegui guardar o seguro. Tente de novo.",
+      "NAO_DEU_PARA_LER": "Não consegui ler este PDF. Tente de novo, ou peça ao cliente o PDF da apólice, não a cópia escaneada.",
+      "DESLIGADA": "A leitura de PDF não está disponível nesta conta.",
+      "TEXTO_LONGO": "A seguradora ou a corretora ficou comprida demais. Escreva com menos palavras e guarde de novo.",
+      "GUARDADO": "Seguro de outra corretora guardado na ficha.",
+      "GUARDADO_COM_LEMBRETE": "Seguro de outra corretora guardado na ficha, com o lembrete da renovação.",
+      "DESFEITO": "Desfeito. O seguro saiu da ficha.",
+      "APAGAR": {
+        "TITULO": "Apagar este seguro de outra corretora?",
+        "AVISO": "O seguro e o PDF dele saem da ficha e não voltam. Se precisar dele depois, guarde de novo.",
+        "CONFIRMAR": "Apagar o seguro",
+        "VOLTAR": "Voltar"
+      }
+    },
+    "PALAVRAS": {
+      "TITULO": "Seu seguro em palavras simples",
+      "NAO_ABRIU": "Não consegui abrir isto agora. Tente de novo.",
+      "APOIO": "Um texto curto sobre o seguro, do jeito que {nome} vai ler: o que está segurado e quando vence. Você lê, pode alterar e manda.",
+      "APOIO_SEM_NOME": "Um texto curto sobre o seguro, do jeito que o cliente vai ler: o que está segurado e quando vence. Você lê, pode alterar e manda.",
+      "ESCREVENDO": "Escrevendo o texto… isso leva alguns segundos.",
+      "ESCREVER": "Escrever para {nome}",
+      "ESCREVER_SEM_NOME": "Escrever para o cliente",
+      "TEXTO": "O texto da mensagem",
+      "FALTA_TEXTO": "Escreva o texto antes de salvar.",
+      "TEXTO_LONGO": "O texto ficou comprido demais. Escreva com menos palavras e salve de novo.",
+      "DESLIGADA": "Isto não está disponível nesta conta.",
+      "SALVAR": "Salvar o texto",
+      "VOLTAR": "Voltar",
+      "ENVIADO": "Enviado em {data}, às {hora}.",
+      "FORA_DA_JANELA": "A conversa com o cliente está fechada para mensagens agora: só dá para responder até 24 horas depois da última mensagem dele. Copie o texto e mande por outro caminho.",
+      "SEM_CONVERSA": "{nome} não tem conversa aqui. Copie o texto e mande por outro caminho.",
+      "SEM_CONVERSA_SEM_NOME": "O cliente não tem conversa aqui. Copie o texto e mande por outro caminho.",
+      "ENVIAR": "Enviar a {nome}",
+      "ENVIAR_SEM_NOME": "Enviar ao cliente",
+      "ENVIAR_DE_NOVO": "Enviar de novo a {nome}",
+      "ENVIAR_DE_NOVO_SEM_NOME": "Enviar de novo ao cliente",
+      "COPIAR": "Copiar o texto",
+      "COPIADO": "Texto copiado.",
+      "NAO_COPIOU": "Não consegui copiar. Selecione o texto e copie à mão.",
+      "ALTERAR": "Alterar o texto",
+      "ESCREVER_DE_NOVO": "Escrever de novo",
+      "NAO_DEU": "Não consegui fazer isso. Tente de novo."
+    },
+    "SEXOS": {
+      "F": "Feminino",
+      "M": "Masculino"
+    },
+    "CLASSE_DE_BONUS": "Classe {classe}",
+    "ETAPAS": {
+      "ROTULO": "Onde você está",
+      "ENVIAR": "Enviar",
+      "BUSCAR": "Buscar",
+      "CONFERIR": "Conferir",
+      "PRONTO": "Pronto"
+    },
+    "CONFIANCA": "Nada entra antes de você conferir."
   }
 }

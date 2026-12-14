@@ -15,23 +15,36 @@ import EsqueletoDeLista from '../comum/EsqueletoDeLista.vue';
 import VazioComUmBotao from '../comum/VazioComUmBotao.vue';
 import GavetaLateral from '../ficha/GavetaLateral.vue';
 import MenuMaisAcoes from '../lista/MenuMaisAcoes.vue';
+import {
+  enviaDeNovo,
+  podeEnviarProposta,
+} from '../../carteira/cotacaoDaRenovacao';
+import { leituraDePdf } from '../../carteira/leituraDePdf';
 import { chaveDaRecusa, seguroJaMudou } from '../../carteira/recusas';
 import {
   DESTRUTIVOS,
   DO_RODAPE,
   rodapeDoSeguro,
 } from '../../carteira/rodapeDoSeguro';
+import { naoRenovou } from '../../carteira/situacaoDaRenovacao';
+import { useConversarComPessoa } from '../../carteira/useConversarComPessoa';
 import { useSeguroAberto } from '../../carteira/useSeguroAberto';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import { useVerPdf } from '../../carteira/useVerPdf';
 import { ESTADOS_DA_FICHA as ESTADOS } from '../../ficha/useEstadoDaFicha';
 import AvisoComDesfazer from './AvisoComDesfazer.vue';
+import ConfirmarProposta from './ConfirmarProposta.vue';
+import ConversaNova from './ConversaNova.vue';
 import CorrigirSeguro from './CorrigirSeguro.vue';
+import CotacaoDoSeguro from './CotacaoDoSeguro.vue';
 import DadosDoSeguro from './DadosDoSeguro.vue';
 import DialogoAnexarPdf from './DialogoAnexarPdf.vue';
 import DialogoDeConfirmacao from './DialogoDeConfirmacao.vue';
 import FraseDoSeguro from './FraseDoSeguro.vue';
 import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
+import RenovacaoDoSeguro from './RenovacaoDoSeguro.vue';
+import DialogoMotivo from './renovacao/DialogoMotivo.vue';
+import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 
 // #2897 — a gaveta do seguro: tudo de um seguro e o que dá para fazer com ele.
 // O rodapé (à vista também no celular) tem no máximo UM botão azul: "Ver PDF",
@@ -45,16 +58,49 @@ import HistoriaDoSeguro from './HistoriaDoSeguro.vue';
 // gaveta já mostra outro quando a resposta chega, nada é dito nem gravado nele.
 // Quem só pode ver a pessoa (`podeEditar` falso) lê tudo e só tem "Ver PDF".
 // `apoliceId` nulo = fechada.
+// #2898 — o seguro que tem renovação mostra em que pé ela está, logo abaixo da
+// frase do topo. Com a renovação aberta, o azul do rodapé é "Renovou" e ao lado
+// fica "Não renovou", que pergunta o motivo em um toque. Nenhum dos dois pede
+// confirmação: o aviso traz "Desfazer", e o "⋯" guarda "Desfazer a renovação",
+// sem prazo. Depois de renovar, o azul é "Guardar a apólice nova": o mesmo
+// formulário do Corrigir, já com o que não muda de um ano para o outro.
+// #2899 — na conta que lê PDF, quem pode editar a pessoa tem "Seu seguro em
+// palavras simples" (E6.6) no seguro da carteira que não está cancelado. O
+// seguro de outra corretora (E6.5) tem "Apagar este seguro" no "⋯", com a
+// pergunta antes; apagado, a gaveta fecha.
+// #2901 (E8) — na conta com a cotação da renovação, o seguro que tem cotação
+// mostra em que pé ela está, abaixo da renovação, com "Enviar proposta" quando
+// ela está pronta (CotacaoDoSeguro.vue). O aviso diz que saiu; a recusa diz o
+// que fazer, e a gaveta relê o seguro, que já mostra a cotação de agora.
+// #3057 — "Enviar proposta" pergunta antes (ConfirmarProposta.vue): para quem
+// vai, por qual WhatsApp, o PDF da proposta, "Enviar agora" e "Voltar". O
+// envio é o mesmo pedido de antes. E onde a gaveta pode conversar
+// (`podeConversar`: a aba Seguros e a ficha; no painel da conversa a pessoa já
+// está no chat), o seguro que vence logo sem renovação aberta tem o azul
+// "Conversar com {nome}", com o PDF ao lado (carteira/rodapeDoSeguro.js).
+// #3057 (2ª rodada) — "Conversar" com quem não tem conversa abre a "Nova
+// conversa" já com a pessoa (ConversaNova). Com a renovação aberta e a
+// proposta pronta, "Enviar proposta" é o azul do rodapé (saiu de dentro da
+// Cotação); a pergunta só abre depois de ler o nome do WhatsApp, e o azul gira
+// enquanto isso.
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
   podeEditar: { type: Boolean, default: false },
+  podeExportar: { type: Boolean, default: false },
+  podeConversar: { type: Boolean, default: false },
   agora: { type: Number, default: () => Date.now() },
 });
-const emit = defineEmits(['fechar', 'mudou', 'abrirSegurado']);
+const emit = defineEmits(['fechar', 'mudou', 'abrirSegurado', 'abrirCard']);
 
 const NAO_DEU = 'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_DEU';
+// Fechar ou reabrir a renovação pede poder mexer no card dela no quadro.
+const NAO_PODE_FECHAR =
+  'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_PODE_FECHAR_A_RENOVACAO';
 const NAO_SALVOU = 'RELACIONAMENTOS_CARTEIRA.CORRIGIR.ERRO_AO_SALVAR';
+// Enviar a proposta pede poder alterar a pessoa e enxergar o card no quadro.
+const NAO_PODE_ENVIAR =
+  'RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.NAO_PODE_ENVIAR_A_PROPOSTA';
 
 const { t } = useI18n();
 const tCarteira = (chave, valores) =>
@@ -65,8 +111,16 @@ const textos = useTextosDoSeguro();
 const aberto = useSeguroAberto(props.fonte, toRef(props, 'apoliceId'));
 const { seguro } = aberto;
 const verPdfDe = useVerPdf(props.fonte);
+const conversaNova = useTemplateRef('conversaNova');
+const conversarCom = useConversarComPessoa({
+  demo: props.fonte.usaDemo,
+  abrirConversaNova: async pessoaId =>
+    Boolean(await conversaNova.value?.abrir(pessoaId)),
+});
 
 const corrigindo = ref(false);
+// O formulário aberto é o da apólice nova, e não o de corrigir este seguro.
+const paraApoliceNova = ref(false);
 const seguradoras = ref([]);
 // O que acabou de acontecer (com o desfazer, quando há) e o que não deu certo.
 const aviso = ref({ texto: '', desfazer: null });
@@ -76,24 +130,59 @@ const alertaDeApagar = ref('');
 // Para onde a pessoa ia quando a gaveta perguntou "Sair sem salvar?".
 const saidaPendente = ref(null);
 const abrindoPdf = ref(false);
+// A pergunta do "Enviar proposta" lendo o nome do WhatsApp antes de abrir.
+const preparandoProposta = ref(false);
 const corpo = useTemplateRef('corpo');
 const formulario = useTemplateRef('formulario');
 const dialogoDoPdf = useTemplateRef('dialogoDoPdf');
 const dialogoDeApagar = useTemplateRef('dialogoDeApagar');
 const dialogoDeSair = useTemplateRef('dialogoDeSair');
+const dialogoDoMotivo = useTemplateRef('dialogoDoMotivo');
+const dialogoDeApagarDeFora = useTemplateRef('dialogoDeApagarDeFora');
+const dialogoDaProposta = useTemplateRef('dialogoDaProposta');
+// A conta lê PDF? Perguntado uma vez, na primeira abertura; na dúvida, não.
+const lePdf = ref(false);
+let perguntouSeLe = false;
+const apagandoDeFora = ref(false);
+const alertaDeApagarDeFora = ref('');
 
 const pronto = computed(() => aberto.estado.value === ESTADOS.PRONTO);
+const comPalavras = computed(
+  () =>
+    lePdf.value &&
+    props.podeEditar &&
+    !seguro.value.deFora &&
+    !seguro.value.canceladoEm
+);
+const primeiroNome = computed(() => {
+  const nome = seguro.value?.pessoa?.name || '';
+  return nome.trim().split(' ')[0];
+});
 const tipo = computed(() => (seguro.value ? textos.tipo(seguro.value) : ''));
 const titulo = computed(() => {
   if (aberto.estado.value === ESTADOS.CARREGANDO) return tg('CARREGANDO');
   if (!pronto.value) return tCarteira('TITULO');
-  return corrigindo.value
-    ? tCarteira('CORRIGIR.TITULO', { tipo: tipo.value })
-    : tg('TITULO', { tipo: tipo.value, seguradora: seguro.value.seguradora });
+  if (corrigindo.value) {
+    return tCarteira(
+      paraApoliceNova.value ? 'APOLICE_NOVA.TITULO' : 'CORRIGIR.TITULO',
+      { tipo: tipo.value }
+    );
+  }
+  return tg('TITULO', {
+    tipo: tipo.value,
+    seguradora: seguro.value.seguradora,
+  });
 });
+const comEnviar = computed(() =>
+  podeEnviarProposta(seguro.value, props.podeEditar)
+);
 const rodape = computed(() =>
   rodapeDoSeguro(seguro.value, {
     podeEditar: props.podeEditar,
+    // Só com a pessoa do seguro: sem ela não há com quem conversar (igual à
+    // linha da aba Seguros).
+    podeConversar: props.podeConversar && Boolean(seguro.value?.pessoa?.id),
+    podeEnviar: comEnviar.value,
     agora: props.agora,
   })
 );
@@ -102,7 +191,12 @@ const rodape = computed(() =>
 const temRodape = computed(
   () =>
     pronto.value &&
-    Boolean(rodape.value.azul || rodape.value.secundario || alerta.value)
+    Boolean(
+      rodape.value.azul ||
+        rodape.value.secundario ||
+        alerta.value ||
+        aviso.value.texto
+    )
 );
 
 const dizer = (texto, desfazer = null) => {
@@ -134,20 +228,30 @@ const noMesmoSeguro = async acao => {
 
 // O que não deu certo, na frase do código que o servidor mandou. Quando a
 // recusa diz que o seguro já mudou por outro caminho (outra pessoa cancelou,
-// apagou o PDF), a gaveta relê o seguro e avisa quem a abriu.
-const dizerRecusa = async padrao => {
+// apagou o PDF), a gaveta relê o seguro e avisa quem a abriu. `semAcesso` é a
+// frase de quando o servidor diz que quem pediu não pode fazer aquilo.
+const dizerRecusa = async (padrao, semAcesso = padrao) => {
   const codigo = aberto.recusa.value;
-  alertar(t(chaveDaRecusa(codigo, padrao)));
+  alertar(
+    t(aberto.semAcesso.value ? semAcesso : chaveDaRecusa(codigo, padrao))
+  );
   if (seguroJaMudou(codigo) && (await aberto.reler())) emit('mudou');
 };
 
+// Um pedido por vez. Com uma escrita ainda a caminho, o segundo clique (no
+// mesmo botão ou em outro) não manda outro pedido nem troca o aviso do
+// primeiro por uma recusa. Os botões continuam ligados: a guarda fica no
+// começo de cada ação.
+const emAndamento = () => Boolean(aberto.ocupado.value);
+
 // Cada ação que muda o seguro: avisa quem abriu a gaveta (a lista e a ficha
 // releem) e diz o que aconteceu, com o desfazer quando há.
-const agir = async (acao, texto, desfazer = null) => {
+const agir = async (acao, texto, desfazer = null, semAcesso = NAO_DEU) => {
+  if (emAndamento()) return false;
   const { vale, certo } = await noMesmoSeguro(acao);
   if (!vale) return false;
   if (!certo) {
-    await dizerRecusa(NAO_DEU);
+    await dizerRecusa(NAO_DEU, semAcesso);
     return false;
   }
   emit('mudou');
@@ -161,6 +265,56 @@ const marcarCancelado = () =>
   agir(aberto.cancelar, tg('AVISOS.CANCELADO'), () =>
     agir(aberto.voltarAAtivo, tg('AVISOS.DESFEITO'))
   );
+
+// "Renovou" e "Não renovou" não pedem confirmação: o aviso traz "Desfazer".
+// As três ações da renovação fecham ou reabrem o card dela: quem não mexe
+// naquele funil lê que não pode, em vez de "tente de novo".
+const naRenovacao = (acao, texto, desfazer = null) =>
+  agir(acao, texto, desfazer, NAO_PODE_FECHAR);
+const desfazerRenovacao = () =>
+  naRenovacao(aberto.desfazerDesfecho, tg('AVISOS.RENOVACAO_DESFEITA'));
+const desfazerNoAviso = () =>
+  naRenovacao(aberto.desfazerDesfecho, tg('AVISOS.DESFEITO'));
+const marcarRenovou = () =>
+  naRenovacao(aberto.renovou, tg('AVISOS.RENOVOU'), desfazerNoAviso);
+// O motivo de uma renovação que já estava perdida só completa o que faltava:
+// não há o que desfazer.
+const guardarMotivo = escolha =>
+  naoRenovou(seguro.value)
+    ? naRenovacao(
+        () => aberto.naoRenovou(escolha),
+        tg('AVISOS.MOTIVO_GUARDADO')
+      )
+    : naRenovacao(
+        () => aberto.naoRenovou(escolha),
+        tg('AVISOS.NAO_RENOVOU'),
+        desfazerNoAviso
+      );
+const perguntarSeEnvia = async () => {
+  if (emAndamento() || preparandoProposta.value) return;
+  preparandoProposta.value = true;
+  try {
+    await dialogoDaProposta.value?.abrir();
+  } finally {
+    preparandoProposta.value = false;
+  }
+};
+// Saiu ou não, a pergunta fecha quando a resposta chega: o rodapé diz que saiu
+// ou o que fazer.
+const enviarProposta = async () => {
+  await agir(
+    aberto.enviarProposta,
+    tg('AVISOS.PROPOSTA_ENVIADA'),
+    null,
+    NAO_PODE_ENVIAR
+  );
+  dialogoDaProposta.value?.fechar();
+};
+const conversar = () => conversarCom(seguro.value.pessoa);
+const perguntarMotivo = () => {
+  if (emAndamento()) return;
+  dialogoDoMotivo.value?.abrir();
+};
 
 const verPdf = async () => {
   const alvo = props.apoliceId;
@@ -195,6 +349,7 @@ const perguntarSeApaga = () => {
 // dentro dela; se a recusa é "este seguro já não tem PDF", não há mais o que
 // perguntar: ela fecha e a gaveta relê o seguro.
 const apagarPdf = async () => {
+  if (emAndamento()) return;
   alertaDeApagar.value = '';
   const { vale, certo } = await noMesmoSeguro(aberto.tirarPdf);
   if (!vale) return;
@@ -212,6 +367,39 @@ const apagarPdf = async () => {
   alertaDeApagar.value = t(chaveDaRecusa(aberto.recusa.value, NAO_DEU));
 };
 
+const perguntarSeLe = async () => {
+  lePdf.value = await leituraDePdf({
+    demo: props.fonte.usaDemo,
+    fonte: props.fonte,
+  });
+};
+
+const perguntarSeApagaDeFora = () => {
+  alertaDeApagarDeFora.value = '';
+  dialogoDeApagarDeFora.value?.abrir();
+};
+// Apagou: a gaveta fecha e quem abriu relê. Não apagou: a frase fica dentro da
+// pergunta, que continua aberta.
+const apagarDeFora = async () => {
+  if (apagandoDeFora.value) return;
+  apagandoDeFora.value = true;
+  alertaDeApagarDeFora.value = '';
+  try {
+    await props.fonte.apagarDeFora(props.apoliceId);
+    dialogoDeApagarDeFora.value?.fechar();
+    emit('mudou');
+    emit('fechar');
+  } catch {
+    alertaDeApagarDeFora.value = t(NAO_DEU);
+  } finally {
+    apagandoDeFora.value = false;
+  }
+};
+const aoEnviarPalavras = () => {
+  aberto.carregarHistoria();
+  dizer(tg('AVISOS.PALAVRAS_ENVIADAS'));
+};
+
 const abrirCorrecao = async () => {
   dizer('');
   try {
@@ -223,9 +411,14 @@ const abrirCorrecao = async () => {
   corrigindo.value = true;
   focarTitulo();
 };
+const abrirApoliceNova = async () => {
+  paraApoliceNova.value = true;
+  await abrirCorrecao();
+};
 const sairDaCorrecao = () => {
   alerta.value = '';
   corrigindo.value = false;
+  paraApoliceNova.value = false;
   focarTitulo();
 };
 const fecharGaveta = () => emit('fechar');
@@ -245,21 +438,43 @@ const sairSemSalvar = () => {
   dialogoDeSair.value?.fechar();
   saida?.();
 };
+// O formulário serve aos dois: corrigir este seguro ou guardar a apólice nova
+// dele (que é outro seguro; este só passa a dizer que já a tem).
 const salvarCorrecao = async dados => {
+  if (emAndamento()) return;
   alerta.value = '';
-  const { vale, certo } = await noMesmoSeguro(() => aberto.corrigir(dados));
+  const daApoliceNova = paraApoliceNova.value;
+  const { vale, certo } = await noMesmoSeguro(async () =>
+    daApoliceNova
+      ? Boolean(await aberto.guardarApoliceNova(dados))
+      : aberto.corrigir(dados)
+  );
   if (!vale) return;
   if (!certo) {
+    // O seguro mudou por outro caminho e a apólice nova já não cabe (outra
+    // pessoa a guardou, o seguro foi cancelado): não há o que continuar
+    // preenchendo. A gaveta volta ao seguro, já relido, e diz o que houve.
+    if (daApoliceNova && seguroJaMudou(aberto.recusa.value)) sairDaCorrecao();
     await dizerRecusa(NAO_SALVOU);
     return;
   }
   emit('mudou');
   sairDaCorrecao();
-  dizer(tCarteira('CORRIGIR.SALVO'));
+  dizer(
+    daApoliceNova ? tg('AVISOS.APOLICE_NOVA') : tCarteira('CORRIGIR.SALVO')
+  );
 };
 
 // O que cada nome do rodapé (carteira/rodapeDoSeguro.js) faz e como aparece.
 const DO_SEGURO = {
+  [DO_RODAPE.CONVERSAR]: {
+    icone: 'i-lucide-message-circle',
+    fazer: conversar,
+  },
+  [DO_RODAPE.ENVIAR_PROPOSTA]: {
+    icone: 'i-lucide-send',
+    fazer: perguntarSeEnvia,
+  },
   [DO_RODAPE.VER_PDF]: { icone: 'i-lucide-file-text', fazer: verPdf },
   [DO_RODAPE.GUARDAR_PDF]: { icone: 'i-lucide-paperclip', fazer: guardarPdf },
   [DO_RODAPE.GUARDAR_OUTRO_PDF]: {
@@ -279,9 +494,53 @@ const DO_SEGURO = {
     icone: 'i-lucide-circle-slash',
     fazer: marcarCancelado,
   },
+  [DO_RODAPE.RENOVOU]: { icone: 'i-lucide-check', fazer: marcarRenovou },
+  [DO_RODAPE.NAO_RENOVOU]: { icone: 'i-lucide-x', fazer: perguntarMotivo },
+  [DO_RODAPE.GUARDAR_APOLICE_NOVA]: {
+    icone: 'i-lucide-file-plus',
+    fazer: abrirApoliceNova,
+  },
+  [DO_RODAPE.DESFAZER_RENOVACAO]: {
+    icone: 'i-lucide-rotate-ccw',
+    fazer: desfazerRenovacao,
+  },
+  [DO_RODAPE.APAGAR_DE_FORA]: {
+    icone: 'i-lucide-trash-2',
+    fazer: perguntarSeApagaDeFora,
+  },
 };
+// O `data-carteira` do botão ao lado do azul, e o que deixa o azul girando.
+const MARCA_DO_SECUNDARIO = {
+  [DO_RODAPE.CORRIGIR]: 'corrigir',
+  [DO_RODAPE.NAO_RENOVOU]: 'nao-renovou',
+  [DO_RODAPE.RENOVOU]: 'renovou',
+  [DO_RODAPE.VER_PDF]: 'ver-pdf',
+  [DO_RODAPE.GUARDAR_PDF]: 'guardar-pdf',
+};
+const azulOcupado = computed(
+  () =>
+    (rodape.value.azul === DO_RODAPE.VER_PDF && abrindoPdf.value) ||
+    (rodape.value.azul === DO_RODAPE.RENOVOU &&
+      aberto.ocupado.value === 'renovou') ||
+    (rodape.value.azul === DO_RODAPE.ENVIAR_PROPOSTA &&
+      (preparandoProposta.value || aberto.ocupado.value === 'enviarProposta'))
+);
+const secundarioOcupado = computed(
+  () =>
+    (rodape.value.secundario === DO_RODAPE.VER_PDF && abrindoPdf.value) ||
+    (rodape.value.secundario === DO_RODAPE.RENOVOU &&
+      aberto.ocupado.value === 'renovou')
+);
+const SALVANDO = ['corrigir', 'apoliceNova'];
 const fazer = nome => DO_SEGURO[nome].fazer();
-const rotuloDe = nome => tg(`RODAPE.${nome}`);
+// "Conversar com Ana": o primeiro nome de quem conversa.
+// A proposta que pode ter saído sem confirmação é enviada "de novo".
+const chaveDoRotulo = id =>
+  id === DO_RODAPE.ENVIAR_PROPOSTA && enviaDeNovo(seguro.value?.cotacao)
+    ? 'ENVIAR_DE_NOVO'
+    : id;
+const rotuloDe = id =>
+  tg(`RODAPE.${chaveDoRotulo(id)}`, { nome: primeiroNome.value });
 const itensDoMenu = computed(() =>
   rodape.value.menu.map(id => ({
     id,
@@ -295,9 +554,14 @@ watch(
   () => props.apoliceId,
   id => {
     corrigindo.value = false;
+    paraApoliceNova.value = false;
     saidaPendente.value = null;
     dizer('');
-    if (id) aberto.carregar();
+    if (!id) return;
+    aberto.carregar();
+    if (perguntouSeLe) return;
+    perguntouSeLe = true;
+    perguntarSeLe();
   },
   { immediate: true }
 );
@@ -357,6 +621,7 @@ onMounted(() => {
         ref="formulario"
         :seguro="seguro"
         :seguradoras="seguradoras"
+        :apolice-nova="paraApoliceNova"
         @salvar="salvarCorrecao"
       />
       <template v-else>
@@ -365,12 +630,33 @@ onMounted(() => {
           :agora="agora"
           @abrir-segurado="emit('abrirSegurado', $event)"
         />
+        <RenovacaoDoSeguro
+          v-if="seguro.renovacao"
+          :seguro="seguro"
+          :pode-editar="podeEditar"
+          @abrir-card="emit('abrirCard', $event)"
+          @dizer-motivo="perguntarMotivo"
+        />
+        <CotacaoDoSeguro
+          v-if="seguro.cotacao?.etapa"
+          :seguro="seguro"
+          :pode-enviar="comEnviar"
+        />
         <DadosDoSeguro :seguro="seguro" :agora="agora" />
+        <PalavrasSimples
+          v-if="comPalavras"
+          :seguro-id="seguro.id"
+          :fonte="fonte"
+          :nome="primeiroNome"
+          @mudou="aoEnviarPalavras"
+        />
         <HistoriaDoSeguro
           :itens="aberto.historia.value"
           :estado="aberto.estadoDaHistoria.value"
+          :pode-exportar="podeExportar"
           :agora="agora"
           @tentar="aberto.carregarHistoria"
+          @exportado="dizer(tg('AVISOS.HISTORICO_BAIXADO'))"
         />
       </template>
     </div>
@@ -397,7 +683,7 @@ onMounted(() => {
             size="lg"
             class="flex-1 sm:flex-none"
             data-carteira="salvar-correcao"
-            :is-loading="aberto.ocupado.value === 'corrigir'"
+            :is-loading="SALVANDO.includes(aberto.ocupado.value)"
             :label="tCarteira('CORRIGIR.SALVAR')"
             @click="formulario?.tentarSalvar()"
           />
@@ -419,7 +705,7 @@ onMounted(() => {
             data-carteira="gaveta-acao"
             :data-acao="rodape.azul"
             :icon="DO_SEGURO[rodape.azul].icone"
-            :is-loading="rodape.azul === DO_RODAPE.VER_PDF && abrindoPdf"
+            :is-loading="azulOcupado"
             :label="rotuloDe(rodape.azul)"
             @click="fazer(rodape.azul)"
           />
@@ -435,12 +721,13 @@ onMounted(() => {
               slate
               faded
               size="lg"
-              class="flex-1 sm:flex-none"
-              data-carteira="corrigir"
+              class="flex-1 sm:flex-none whitespace-nowrap"
+              :data-carteira="MARCA_DO_SECUNDARIO[rodape.secundario]"
+              :is-loading="secundarioOcupado"
               :label="rotuloDe(rodape.secundario)"
               @click="fazer(rodape.secundario)"
             />
-            <div data-carteira="mais-do-seguro">
+            <div v-if="itensDoMenu.length" data-carteira="mais-do-seguro">
               <MenuMaisAcoes
                 tamanho="lg"
                 :rotulo="tg('RODAPE.MAIS')"
@@ -453,6 +740,7 @@ onMounted(() => {
       </div>
     </template>
   </GavetaLateral>
+  <ConversaNova v-if="podeConversar" ref="conversaNova" />
   <template v-if="podeEditar">
     <DialogoAnexarPdf
       ref="dialogoDoPdf"
@@ -476,9 +764,32 @@ onMounted(() => {
       :titulo="tCarteira('CORRIGIR.SAIR.TITULO')"
       :aviso="tCarteira('CORRIGIR.SAIR.AVISO')"
       :confirmar="tCarteira('CORRIGIR.SAIR.CONFIRMAR')"
-      :voltar="tCarteira('CORRIGIR.SAIR.VOLTAR')"
+      :voltar="
+        tCarteira(
+          paraApoliceNova ? 'APOLICE_NOVA.CONTINUAR' : 'CORRIGIR.SAIR.VOLTAR'
+        )
+      "
       @confirmar="sairSemSalvar"
       @fechou="saidaPendente = null"
+    />
+    <DialogoMotivo ref="dialogoDoMotivo" @escolher="guardarMotivo" />
+    <ConfirmarProposta
+      ref="dialogoDaProposta"
+      :seguro="seguro"
+      :demo="fonte.usaDemo"
+      :ocupado="aberto.ocupado.value === 'enviarProposta'"
+      @confirmar="enviarProposta"
+    />
+    <DialogoDeConfirmacao
+      ref="dialogoDeApagarDeFora"
+      marca="apagar-de-fora"
+      :titulo="tCarteira('DE_FORA.APAGAR.TITULO')"
+      :aviso="tCarteira('DE_FORA.APAGAR.AVISO')"
+      :confirmar="tCarteira('DE_FORA.APAGAR.CONFIRMAR')"
+      :voltar="tCarteira('DE_FORA.APAGAR.VOLTAR')"
+      :ocupado="apagandoDeFora"
+      :alerta="alertaDeApagarDeFora"
+      @confirmar="apagarDeFora"
     />
   </template>
 </template>

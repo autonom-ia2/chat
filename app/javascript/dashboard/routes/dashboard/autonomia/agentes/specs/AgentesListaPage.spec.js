@@ -46,10 +46,23 @@ const router = vi.hoisted(() => ({
   push: vi.fn(),
   resolve: vi.fn(rota => ({ href: `/app/${rota.name}` })),
 }));
-vi.mock('vue-router', () => ({ useRouter: () => router }));
+const rotaAtual = vi.hoisted(() => ({ query: {} }));
+vi.mock('vue-router', () => ({
+  useRouter: () => router,
+  useRoute: () => rotaAtual,
+  isNavigationFailure: () => false,
+}));
 
-const api = vi.hoisted(() => ({ semana: vi.fn(), canaisOcupados: vi.fn() }));
+const api = vi.hoisted(() => ({
+  semana: vi.fn(),
+  canaisOcupados: vi.fn(),
+  modelosDeRamo: vi.fn(),
+}));
 vi.mock('dashboard/api/autonomia/jornada', () => ({ default: api }));
+// #3211: os agentes prontos para contratar vêm do servidor (passo 2 de atender clientes). Aqui, nenhum.
+vi.mock('dashboard/api/autonomia/contratados', () => ({
+  default: { lista: vi.fn(() => Promise.resolve({ data: { modelos: [] } })) },
+}));
 // #2469: os cartões dos posts e anúncios com o cuidado dos comentários (só com a flag meta_ads_comentarios_ia).
 const doPost = vi.hoisted(() => ({
   list: vi.fn(),
@@ -66,6 +79,8 @@ const seusPosts = vi.hoisted(() => ({
         perfil: {
           id: 'instagram-3',
           network: 'instagram',
+          posts_status: 'ok',
+          posts_recent: true,
           posts: [{ id: '1790', text: 'Seguro viagem.', image_url: null }],
         },
       },
@@ -128,6 +143,7 @@ describe('AgentesListaPage', () => {
     estado.podeConectarCanal = true;
     estado.admin = true;
     prepararStore();
+    api.modelosDeRamo.mockResolvedValue({ data: { modelos: [] } });
     api.semana.mockResolvedValue({
       data: { payload: [{ agent_id: 3, answered: 12, handed: 3 }] },
     });
@@ -153,6 +169,15 @@ describe('AgentesListaPage', () => {
       const wrapper = await montar();
       const nomes = wrapper.findAll('[data-cartao] h2').map(n => n.text());
       expect(nomes).toEqual(['Bia', 'Leo', 'Rascunho']);
+      wrapper.unmount();
+    });
+
+    it('has no ready-made insurance row once the account has agents (#3208)', async () => {
+      api.modelosDeRamo.mockResolvedValue({
+        data: { modelos: ['seguro_auto'] },
+      });
+      const wrapper = await montar();
+      expect(wrapper.find('[data-ramos]').exists()).toBe(false);
       wrapper.unmount();
     });
 
@@ -593,92 +618,61 @@ describe('AgentesListaPage', () => {
     });
   });
 
+  // #3219 — T01: o passo 1 de "Criar agente" (CriarEmPassos no modo `inicio`). O passo 2 mora na página "Criar
+  // agente"; os jeitos de começar, os ramos e o aviso de canal ficam testados em criar/CriarEmPassos.spec.js.
   describe('T01 · lista vazia', () => {
     beforeEach(() => prepararStore({ agentes: [] }));
 
-    it('shows the big hero with three templates and "Do meu jeito"', async () => {
+    it('shows step 1 in the big hero, with the strong question, its own subtitle and the example chat', async () => {
       const wrapper = await montar();
       expect(wrapper.findAll('[data-heroi]')).toHaveLength(1);
+      expect(wrapper.get('[data-heroi]').attributes('data-passo')).toBe('1');
       expect(wrapper.get('h1').text()).toBe('AGENTS.JORNADA.HEROI.TITULO');
-      expect(wrapper.text()).toContain('AGENTS.JORNADA.MODELOS.ESCOLHA');
-      expect(wrapper.findAll('[data-usar]')).toHaveLength(3);
-      expect(wrapper.find('[data-do-meu-jeito]').exists()).toBe(true);
-      expect(wrapper.find('[data-copiloto]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(
+        'AGENTS.JORNADA.CRIAR_EM_PASSOS.PAPEL.TEXTO_INICIO'
+      );
+      expect(wrapper.find('[data-papel="atender"]').exists()).toBe(true);
+      expect(wrapper.find('[data-papel="copiloto"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(
+        'AGENTS.JORNADA.MODELOS.SUPPORT.CLIENTE'
+      );
+      // Sem os modelos, os links de antes nem o aviso de canal (ficam no passo 2 de atender clientes).
+      expect(wrapper.find('[data-usar]').exists()).toBe(false);
       expect(wrapper.find('[data-sem-canal]').exists()).toBe(false);
       wrapper.unmount();
     });
 
-    it('opens the team copilot from the big hero (#1494)', async () => {
-      const wrapper = await montar();
-      const copiloto = wrapper.get('[data-copiloto]');
-      expect(copiloto.text()).toBe('AGENTS.JORNADA.MODELOS.COPILOTO');
-      expect(wrapper.text()).toContain('AGENTS.JORNADA.MODELOS.COPILOTO_TEXTO');
-      await copiloto.trigger('click');
-      await flushPromises();
-      expect(router.push).toHaveBeenLastCalledWith({
-        name: 'autonomia_agents_builder',
-        query: { atuacao: 'interno' },
+    it('never shows the helper on the empty list, even with Phase 2 (there is no agent to help)', async () => {
+      store.state['accounts/getAccount'] = () => ({
+        autonomia_agents_fase2: true,
       });
-      wrapper.unmount();
-    });
-
-    it('goes to the builder with the chosen template', async () => {
+      store.state.getCurrentAccountId = 1;
       const wrapper = await montar();
-      await wrapper.findAll('[data-usar]')[1].trigger('click');
-      await flushPromises();
-      expect(router.push).toHaveBeenCalledWith({
-        name: 'autonomia_agents_builder',
-        query: { modelo: 'sdr' },
-      });
-
-      await wrapper.get('[data-do-meu-jeito]').trigger('click');
-      expect(router.push).toHaveBeenLastCalledWith({
-        name: 'autonomia_agents_builder',
-        query: { modelo: 'custom' },
-      });
+      expect(wrapper.find('[data-papel="equipe"]').exists()).toBe(true);
+      expect(wrapper.find('[data-papel="ajudante"]').exists()).toBe(false);
       wrapper.unmount();
     });
 
-    it('shows the failure under the template when it cannot start (t01-falha)', async () => {
-      router.push.mockRejectedValueOnce(new Error('falhou'));
-      const wrapper = await montar();
-      await wrapper.findAll('[data-usar]')[0].trigger('click');
-      await flushPromises();
-      expect(wrapper.get('[role="alert"]').text()).toContain(
-        'AGENTS.JORNADA.ERRO.COMECAR_MODELO_GARANTIA'
-      );
-      wrapper.unmount();
-    });
+    it.each([
+      ['atender', '[data-escolher-papel]'],
+      ['copiloto', '[data-papel="copiloto"]'],
+    ])(
+      'opens step 2 of %s on the "Criar agente" page',
+      async (papel, seletor) => {
+        const wrapper = await montar();
+        await wrapper.get(seletor).trigger('click');
+        expect(router.push).toHaveBeenCalledWith({
+          name: 'autonomia_agents_builder',
+          query: { papel },
+        });
+        wrapper.unmount();
+      }
+    );
 
-    it('warns about the missing channel without blocking (t01-semcanal)', async () => {
-      store.state['inboxes/getInboxes'] = [];
-      const wrapper = await montar();
-      const aviso = wrapper.get('[data-sem-canal]');
-      expect(aviso.text()).toContain('AGENTS.JORNADA.HEROI.SEM_CANAL');
-      expect(aviso.get('a').attributes('href')).toBe('/app/settings_inbox_new');
-      expect(wrapper.findAll('[data-usar]')).toHaveLength(3);
-      wrapper.unmount();
-    });
-
-    it('asks for an administrator when the seat cannot connect a channel', async () => {
-      store.state['inboxes/getInboxes'] = [];
-      estado.podeConectarCanal = false;
-      const wrapper = await montar();
-      const aviso = wrapper.get('[data-sem-canal]');
-      expect(aviso.find('a').exists()).toBe(false);
-      expect(aviso.text()).toContain(
-        'AGENTS.JORNADA.HEROI.SEM_CANAL_SEM_PERMISSAO'
-      );
-      wrapper.unmount();
-    });
-
-    it('explains the screen to a view only seat, without templates to use', async () => {
+    it('explains the screen to a view only seat, without any action', async () => {
       estado.podeGerenciar = false;
       const wrapper = await montar();
       expect(wrapper.text()).toContain('AGENTS.JORNADA.HEROI.SO_VER');
-      expect(wrapper.find('[data-usar]').exists()).toBe(false);
-      expect(wrapper.find('[data-do-meu-jeito]').exists()).toBe(false);
-      expect(wrapper.find('[data-copiloto]').exists()).toBe(false);
       expect(textoDosBotoes(wrapper)).toEqual([]);
       wrapper.unmount();
     });
@@ -840,130 +834,73 @@ describe('AgentesListaPage', () => {
       wrapper.unmount();
     });
 
-    it('"Criar agente" pergunta o tipo antes', async () => {
+    // #3306: quem responde comentários é uma das escolhas da página de criar, não mais uma pergunta antes dela.
+    it('"Criar agente" abre a página de criar', async () => {
       const wrapper = await montar();
 
       await wrapper.get('[data-criar]').trigger('click');
 
-      expect(document.body.querySelector('[data-criar-tipos]')).not.toBeNull();
-      expect(router.push).not.toHaveBeenCalledWith({
-        name: 'autonomia_agents_builder',
-      });
-      wrapper.unmount();
-    });
-
-    it('sem o Seus posts, "Criar agente" segue a criação de hoje (o "Qual post?" vem dele)', async () => {
-      store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-        flag === 'meta_ads_comentarios_ia';
-      const wrapper = await montar();
-
-      await wrapper.get('[data-criar]').trigger('click');
-
-      expect(document.body.querySelector('[data-criar-tipos]')).toBeNull();
       expect(router.push).toHaveBeenCalledWith({
         name: 'autonomia_agents_builder',
       });
       wrapper.unmount();
     });
 
-    // #2479: o "Qual post?" também lista os anúncios, com as guardas da tela do cuidado do anúncio.
-    describe('#2479 · anúncios no "Qual post?"', () => {
-      // #2520: sem a gestão (meta_ads_gestao), que não entra na régua dos comentários.
-      const FLAGS_DOS_ANUNCIOS = [
-        'meta_ads_comentarios_ia',
-        'meta_ads_hub',
-        'meta_ads_comentarios_facebook',
-      ];
-
-      beforeEach(() => {
-        window.globalConfig = { CRM_KANBAN_ENABLED: 'true' };
-        estado.veAnuncios = true;
-        doPost.anuncios.mockResolvedValue({
-          data: { anuncios: [{ id: '120', name: 'Seguro', care: null }] },
+    describe('#3306 · o agente que só responde comentários', () => {
+      const bruno = (extra = {}) =>
+        agente(5, {
+          name: 'Bruno',
+          channels_count: 0,
+          so_comentarios: true,
+          tem_onde_trabalhar: true,
+          cuida: [
+            { id: 7, kind: 'post' },
+            { id: 10, kind: 'ad' },
+          ],
+          ...extra,
         });
-      });
-      afterEach(() => {
-        delete window.globalConfig;
-      });
+      const cartoesDePost = wrapper =>
+        wrapper
+          .findAll('[data-post-comentarios]')
+          .map(no => no.attributes('data-kind'));
 
-      it('só com Anúncios: "Criar agente" pergunta o tipo e o anúncio escolhido abre o cuidado dele, voltando para Agentes', async () => {
+      it('os posts dele ficam no cartão dele, e só aparecem separados no filtro', async () => {
+        prepararStore({ agentes: [bruno()] });
         store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          FLAGS_DOS_ANUNCIOS.includes(flag);
+          flag === 'meta_ads_comentarios_ia';
+        store.state.getCurrentAccountId = 1;
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-        document.body.querySelector('[data-criar-tipo="post"]').click();
-        await flushPromises();
-        expect(document.body.querySelector('[data-criar-fontes]')).toBeNull();
-        document.body.querySelector('[data-criar-anuncio="120"]').click();
-        await flushPromises();
-
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'campaigns_meta_ads_cuidar',
-          params: { adId: '120' },
-          query: { de: 'agentes' },
-        });
+        expect(cartoesDePost(wrapper)).toEqual(['post', 'ad']);
+        await wrapper.get('[data-filtro-chip="posts"]').trigger('click');
+        expect(cartoesDePost(wrapper)).toHaveLength(4);
         wrapper.unmount();
       });
 
-      it('com posts e anúncios, o chip aparece; o post escolhido também volta para Agentes', async () => {
-        store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          [
-            ...FLAGS_DOS_ANUNCIOS,
-            'seus_posts',
-            'seus_posts_comentarios',
-          ].includes(flag);
+      it('quem não vê os posts e toca em "esperando você" vai para a página dele, não para uma lista vazia', async () => {
+        doPost.list.mockRejectedValue(new Error('403'));
+        doPost.get.mockRejectedValue({ response: { status: 403 } });
+        prepararStore({ agentes: [bruno()] });
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-        document.body.querySelector('[data-criar-tipo="post"]').click();
-        await flushPromises();
-
-        expect(
-          document.body.querySelector('[data-criar-fontes]')
-        ).not.toBeNull();
-        document.body.querySelector('[data-criar-post="1790"]').click();
-        await flushPromises();
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'seus_posts_cuidar',
-          params: { postId: '1790' },
-          query: { perfil: 'instagram-3', de: 'agentes' },
+        await wrapper.get('[data-esperando]').trigger('click');
+        expect(router.push).toHaveBeenLastCalledWith({
+          name: 'autonomia_agent_panel',
+          params: { agentId: 5 },
         });
+        expect(wrapper.find('[data-esperando]').exists()).toBe(true);
         wrapper.unmount();
       });
 
-      it.each([
-        [
-          'sem o CRM',
-          () => {
-            delete window.globalConfig;
-          },
-        ],
-        [
-          'sem ver Anúncios',
-          () => {
-            estado.veAnuncios = false;
-          },
-        ],
-        [
-          'sem a flag dos comentários de nenhuma rede',
-          () => {
-            store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-              FLAGS_DOS_ANUNCIOS.slice(0, 2).includes(flag);
-          },
-        ],
-      ])('%s, só com Anúncios: a criação de hoje', async (_caso, tirar) => {
+      it('parado, os posts ligados dele não contam como cuidados', async () => {
+        prepararStore({ agentes: [bruno({ status: 'paused' })] });
         store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          FLAGS_DOS_ANUNCIOS.includes(flag);
-        tirar();
+          flag === 'meta_ads_comentarios_ia';
+        store.state.getCurrentAccountId = 1;
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-
-        expect(document.body.querySelector('[data-criar-tipos]')).toBeNull();
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'autonomia_agents_builder',
-        });
+        // Dos três ligados, dois são dele.
+        expect(wrapper.vm.cuidando).toBe(1);
         wrapper.unmount();
       });
     });

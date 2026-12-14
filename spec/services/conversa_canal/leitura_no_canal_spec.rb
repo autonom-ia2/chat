@@ -175,6 +175,15 @@ describe ConversaCanal::LeituraNoCanal do
       expect(ultima.reload.content_attributes['read_receipt_sent_at']).to be_present
     end
 
+    it 'não manda com o conector da caixa desligado: o celular conectado ainda não foi conferido (#3326)' do
+      Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+
+      marcar(conversa)
+
+      expect(WebMock).not_to have_requested(:post, seen_url)
+      expect(ultima.reload.content_attributes['read_receipt_sent_at']).to be_nil
+    end
+
     it 'não manda para grupo' do
       contato.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
 

@@ -148,8 +148,8 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Veiculo
     dados
   end
 
-  # O que a consulta acrescenta, POR CIMA do que o modelo escreveu: tipo e ano do modelo. Vazio
-  # quando não houve consulta — no turno sem sessão viva.
+  # O que a consulta acrescenta, POR CIMA do que o modelo escreveu: tipo, ano do modelo e, quando a FIPE diz sem
+  # dúvida, o combustível (chat#3292). Vazio quando não houve consulta — no turno sem sessão viva.
   # O nome do carro fica guardado para o texto do zero-km — não vai na entrada (o adapter não tem
   # esse campo; o nome ele mesmo resolve pela placa).
   def lido_da_placa(placa)
@@ -157,7 +157,16 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Veiculo
     return sem_sessao_viva if consulta.nil?
 
     @modelo_lido = consulta['model'].presence
-    { 'vehicleType' => consulta['vehicle_type'], 'modelYear' => consulta['model_year'] }.compact
+    { 'vehicleType' => consulta['vehicle_type'], 'modelYear' => consulta['model_year'],
+      'fuelType' => combustivel_pela_fipe(consulta) }.compact
+  end
+
+  # Só no envio (sem `delivery`): no turno o modelo espera, e o combustível não muda o que a conferência recusa.
+  def combustivel_pela_fipe(consulta)
+    return if delivery.present?
+
+    Autonomia::Insurance::CombustivelPelaFipe.codigo(fipe_code: consulta['fipe_code'], ano: consulta['model_year'],
+                                                     tipo: consulta['vehicle_type'], conta: account.id)
   end
 
   # ONDE ESTA INSTÂNCIA RODA decide com que sessão consultar. `delivery` é o contexto do turno

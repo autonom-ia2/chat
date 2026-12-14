@@ -5,10 +5,13 @@ import AgenteErro from '../AgenteErro.vue';
 import CompositorAA from '../CompositorAA.vue';
 import RespostasRapidas from '../RespostasRapidas.vue';
 import MaterialDaConversa from './MaterialDaConversa.vue';
+import { COBRANCA_DA_OPENAI } from '../../utils/motivoDaFonte';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR2 (protótipo T03) — a conversa com o Construtor, à esquerda (no celular, a tela inteira,
-// com o campo fixo embaixo). A IA fala primeiro; "ideias para começar" só antes da primeira resposta
-// (preenchem o campo, a pessoa edita e manda). Clipe opcional para arquivo ou foto; nada é
+// com o campo fixo embaixo). A IA fala primeiro. #3547: cada pergunta vem com as respostas prontas que o
+// próprio Construtor escreveu (`opcoes`); tocar numa envia na hora, como botão de resposta do WhatsApp. As
+// "ideias" do agente de ramo (#2881) preenchem o campo. Clipe opcional para arquivo ou foto; nada é
 // obrigatório. Falha vira cartão no lugar da resposta, com "Tentar de novo".
 // Recebe o estado pronto (useConversaDeCriacao na página) e só emite o que a pessoa fez. O texto do
 // campo é `v-model:rascunho`: a página o preenche ("Respondeu errado?") e o devolve quando o turno
@@ -16,15 +19,22 @@ import MaterialDaConversa from './MaterialDaConversa.vue';
 const props = defineProps({
   falas: { type: Array, required: true },
   estadoDoMaterial: { type: Function, required: true },
+  // #3532 — o material como o servidor o vê (motivo, nova leitura, o que faltou) e o nome que os balões usam.
+  fonteDoMaterial: { type: Function, default: () => null },
+  nomeDoAgente: { type: String, default: '' },
   pensando: { type: Boolean, default: false },
   demorando: { type: Boolean, default: false },
   falhou: { type: Boolean, default: false },
+  // #3202 — a falha foi a chave da OpenAI da conta sem crédito: o cartão diz isso e leva à cobrança da OpenAI.
+  semCredito: { type: Boolean, default: false },
   aviso: { type: String, default: null },
   // #2489 — { nome } do arquivo que não subiu enquanto o turno esperava, ou null.
   falhaAoSubir: { type: Object, default: null },
   fechada: { type: Boolean, default: false },
   respostas: { type: Number, default: 0 },
   ideias: { type: Array, default: () => [] },
+  // #3547 — as respostas prontas da pergunta da vez, do Construtor. Sem elas, só o campo.
+  opcoes: { type: Array, default: () => [] },
   exemploDoCampo: { type: String, default: '' },
   // #2881 — agente pronto por ramo: a conversa tem duas perguntas, e as ideias e o exemplo do campo acompanham cada
   // uma (a página troca os textos), não só a primeira.
@@ -37,9 +47,12 @@ const props = defineProps({
   ajudante: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar']);
+// `trocar` (arquivo, material): "Mandar arquivo" no balão de um material com problema; o novo entra no lugar dele.
+const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar', 'trocar']);
 
 const { t } = useI18n();
+// #3532 — o link da cobrança só para quem cuida da chave; os outros avisam o administrador (o mesmo critério do balão).
+const podeColocarCredito = usePodeColocarCredito();
 const NS = 'AGENTS.JORNADA.CRIAR.CONTE';
 
 const intro = computed(() => {
@@ -57,23 +70,32 @@ const offline = computed(
     typeof navigator !== 'undefined' &&
     navigator.onLine === false
 );
-// #1369 — as ideias respondem à primeira pergunta do Construtor: só aparecem depois que ela chega
-// (não durante o "Pensando…" da abertura nem quando a abertura falhou).
-const primeiraPerguntaChegou = computed(
-  () => !props.pensando && props.falas.some(fala => fala.de === 'assistente')
+// #1369 — ideias e opções respondem à pergunta do Construtor: só com ela aberta, a última fala da conversa,
+// sem "Pensando…" e sem falha (#3547: senão a pessoa responderia a pergunta anterior debaixo do erro). Arquivo
+// mandado sem texto não é resposta (não sai turno): a pergunta continua aberta.
+const perguntaAberta = computed(
+  () =>
+    !props.pensando &&
+    !props.falhou &&
+    !props.fechada &&
+    props.falas.filter(fala => fala.de !== 'material').at(-1)?.de ===
+      'assistente'
 );
 const noComeco = computed(
   () => props.respostas === 0 || props.ideiasEmTodaPergunta
 );
 const mostrarIdeias = computed(
-  () =>
-    props.ideias.length > 0 &&
-    noComeco.value &&
-    !props.fechada &&
-    primeiraPerguntaChegou.value
+  () => props.ideias.length > 0 && noComeco.value && perguntaAberta.value
 );
+const mostrarOpcoes = computed(
+  () => props.opcoes.length > 0 && perguntaAberta.value
+);
+// #3547 — o convite do clipe aparece uma vez, logo depois da primeira resposta, e some quando algo foi mandado.
 const mostrarLinhaDoAnexo = computed(
-  () => props.respostas >= 1 && !props.fechada
+  () =>
+    props.respostas === 1 &&
+    !props.fechada &&
+    !props.falas.some(fala => fala.de === 'material')
 );
 const silencioso = computed(() => props.fechada && !props.celular);
 const placeholder = computed(() =>
@@ -93,7 +115,35 @@ const enviar = carga => {
   rascunho.value = '';
 };
 
+// A resposta pronta vai como a fala da pessoa; o que ela já tinha escrito fica no campo, e o foco volta a ele.
+const responderComOpcao = async opcao => {
+  emit('enviar', { texto: opcao, anexos: [] });
+  // No celular, focar o campo abre o teclado em quem tocou justamente para não digitar.
+  if (props.celular) return;
+  await nextTick();
+  compositor.value?.focar();
+};
+
 const abrirArquivos = () => compositor.value?.abrirArquivos();
+
+// #3532 — "Mandar arquivo" no balão de um arquivo ou site com problema troca o material, como na caixa da base. A foto
+// segue pelo clipe da conversa (ela não vai para a base).
+const seletorDaTroca = ref(null);
+const trocando = ref(null);
+const mandarOutro = material => {
+  if (material.tipo === 'foto') {
+    abrirArquivos();
+    return;
+  }
+  trocando.value = material;
+  seletorDaTroca.value?.click();
+};
+const aoEscolherATroca = evento => {
+  const [arquivo] = evento.target.files || [];
+  evento.target.value = '';
+  if (arquivo) emit('trocar', arquivo, trocando.value);
+  trocando.value = null;
+};
 
 // A conversa acompanha o fim a cada fala nova.
 watch(
@@ -143,8 +193,11 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             v-if="fala.de === 'material'"
             :material="fala.material"
             :estado="estadoDoMaterial(fala.material)"
-            @mandar-outro="abrirArquivos"
+            :fonte="fonteDoMaterial(fala.material)"
+            :nome-agente="nomeDoAgente"
+            @mandar-outro="mandarOutro(fala.material)"
             @tirar="emit('tirar', $event)"
+            @contar="compositor?.focar()"
           />
           <div
             v-else
@@ -203,7 +256,32 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
           {{ t(`${NS}.DEMORANDO`) }}
         </p>
         <AgenteErro
-          v-if="falhou && !pensando"
+          v-if="falhou && !pensando && semCredito && !offline"
+          data-erro-conversa
+          data-sem-credito
+          :titulo="t(`${NS}.SEM_CREDITO`)"
+          :garantia="
+            podeColocarCredito
+              ? t(`${NS}.SEM_CREDITO_GARANTIA`)
+              : t(`${NS}.SEM_CREDITO_GARANTIA_AVISAR`)
+          "
+          :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
+          @acao="emit('tentarDeNovo')"
+        >
+          <a
+            v-if="podeColocarCredito"
+            :href="COBRANCA_DA_OPENAI"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-link-credito
+            class="inline-flex items-center gap-1 text-sm font-medium text-n-blue-11 underline min-h-11"
+          >
+            {{ t(`${NS}.SEM_CREDITO_LINK`) }}
+            <span aria-hidden="true" class="i-lucide-external-link size-4" />
+          </a>
+        </AgenteErro>
+        <AgenteErro
+          v-else-if="falhou && !pensando"
           data-erro-conversa
           :tom="offline ? 'ambar' : 'rubi'"
           :titulo="offline ? t('AGENTS.JORNADA.ERRO.OFFLINE') : t(`${NS}.ERRO`)"
@@ -219,13 +297,22 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
         :opcoes="ideias"
         @escolher="usarIdeia"
       />
+      <RespostasRapidas
+        v-if="mostrarOpcoes"
+        data-opcoes
+        class="ps-10"
+        :empilhar="celular"
+        :rotulo="t('AGENTS.JORNADA.COMUM.RESPOSTAS_PRONTAS')"
+        :opcoes="opcoes"
+        @escolher="responderComOpcao"
+      />
       <p
         v-if="mostrarLinhaDoAnexo"
         data-linha-anexo
         class="flex items-start gap-1.5 m-0 text-sm text-n-slate-11"
       >
         <span
-          class="i-lucide-paperclip size-4 mt-3.5 shrink-0"
+          class="i-lucide-paperclip size-4 mt-0.5 shrink-0"
           aria-hidden="true"
         />
         <I18nT :keypath="`${NS}.ANEXO_FRASE`" tag="span" scope="global">
@@ -233,7 +320,7 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             <button
               type="button"
               data-mande-aqui
-              class="font-semibold underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              class="py-3 -my-3 font-semibold underline text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
               @click="abrirArquivos"
             >
               {{ t(`${NS}.ANEXO_ACAO`) }}
@@ -254,6 +341,13 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
       <p v-if="silencioso" class="px-1 m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.MAIS`) }}
       </p>
+      <input
+        ref="seletorDaTroca"
+        data-seletor-da-troca
+        type="file"
+        class="hidden"
+        @change="aoEscolherATroca"
+      />
       <CompositorAA
         ref="compositor"
         v-model="rascunho"

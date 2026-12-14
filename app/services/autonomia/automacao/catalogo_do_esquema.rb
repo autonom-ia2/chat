@@ -23,15 +23,20 @@ module Autonomia::Automacao::CatalogoDoEsquema
     end
   end
 
-  # A flag da F6: os de card, os de tempo e os de contato.
+  # A flag da F6: os de card, os de tempo e os de contato. #3637: os da ligação, a das ligações pelo painel (sem ela,
+  # nenhuma ligação chega à conversa).
   def requer(tipo, card, tempo)
+    return ::Autonomia::Automacao::Ligacao::FLAG if ::Autonomia::Automacao::Ligacao.da_ligacao?(tipo)
+
     ::Autonomia::Automacao::Motor::FLAG_GATILHOS if card || tempo || ::Autonomia::Automacao::Gatilhos.do_contato?(tipo)
   end
 
   # A reunião (G12) é do card, mas fica num grupo próprio no editor: quem procura "reunião" não pensa em "card do funil".
   # #2499 PR3: os de tempo (inclusive o card parado e a data do card) ficam no grupo Tempo.
+  # #3637: os da ligação num grupo próprio, pelo mesmo motivo.
   def grupo(tipo, card, tempo)
     return 'reuniao' if ::Autonomia::Automacao::Gatilhos.de_reuniao?(tipo)
+    return ::Autonomia::Automacao::Ligacao::GRUPO if ::Autonomia::Automacao::Ligacao.da_ligacao?(tipo)
     return 'tempo' if tempo
     return 'contato' if ::Autonomia::Automacao::Gatilhos.do_contato?(tipo)
 

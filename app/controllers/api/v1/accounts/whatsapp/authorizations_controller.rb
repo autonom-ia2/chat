@@ -1,4 +1,6 @@
 class Api::V1::Accounts::Whatsapp::AuthorizationsController < Api::V1::Accounts::BaseController
+  # Fork (upgrade 4.20.1, #3120): upstream #16525 makes connecting WhatsApp admin-only (check_admin_authorization?).
+  # Neutralized (Issue #3126): the gate below already asks admin or the custom-role key, as before.
   before_action :ensure_embedded_signup_enabled
   # Connecting a new number creates an inbox (inbox_manage); reauthorizing a live one swaps its credentials
   # (integration_manage). Admin always (#452, #2027).
@@ -14,6 +16,8 @@ class Api::V1::Accounts::Whatsapp::AuthorizationsController < Api::V1::Accounts:
     render_success_response(channel.inbox)
   rescue CustomExceptions::Inbox::LimitExceeded => e
     render_error_response(e)
+  rescue Whatsapp::ChannelCreationService::PhoneNumberTaken => e
+    render_phone_number_taken(e)
   rescue StandardError => e
     render_embedded_signup_error(e)
   end
@@ -73,6 +77,17 @@ class Api::V1::Accounts::Whatsapp::AuthorizationsController < Api::V1::Accounts:
     render json: {
       success: false,
       error: error.message
+    }, status: :unprocessable_entity
+  end
+
+  # #3651: same body as any signup error, plus a code and the number, so the panel says which channel problem it is.
+  def render_phone_number_taken(error)
+    Rails.logger.info "[WHATSAPP AUTHORIZATION] Embedded signup refused: number already in a channel account_id=#{Current.account.id}"
+    render json: {
+      success: false,
+      error: error.message,
+      code: 'phone_number_taken',
+      phone_number: error.phone_number
     }, status: :unprocessable_entity
   end
 

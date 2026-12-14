@@ -24,7 +24,8 @@ class CsatSurveyService
   end
 
   def conversation_allows_csat?
-    conversation.resolved? && !conversation.tweet?
+    # Fork (#3332): num grupo do WhatsApp, a pesquisa iria para todos os participantes.
+    conversation.resolved? && !conversation.tweet? && !Crm::WhatsappGroupDetector.group_conversation?(conversation)
   end
 
   def csat_enabled?
@@ -179,3 +180,5 @@ class CsatSurveyService
     ::Conversations::ActivityMessageJob.perform_later(conversation, activity_message_params) if content
   end
 end
+
+CsatSurveyService.prepend_mod_with('CsatSurveyService')

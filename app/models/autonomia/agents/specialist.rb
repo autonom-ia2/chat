@@ -204,15 +204,21 @@ class Autonomia::Agents::Specialist < ApplicationRecord
   end
 
   # Mesma conta; nenhum dos dois é a Lia (instrução mantida) nem agente de sistema; o principal é um agente
-  # terminado e não nasceu como ajudante (revisão do PR2); e o ajudante serve (abaixo).
+  # terminado, não nasceu como ajudante (revisão do PR2) e não é o que só responde comentários (#3306: a resposta ao
+  # comentário não consulta ajudante); e o ajudante serve (abaixo).
   def motivo_de_recusa_do_ajudante
     return 'outra_conta' unless mesma_conta?
     return 'ele_mesmo' if delegate.id == agent.id
     return 'tipo_proibido' if tipo_proibido?(agent) || tipo_proibido?(delegate)
+
+    motivo_do_principal || motivo_do_ajudante
+  end
+
+  def motivo_do_principal
     return 'principal_rascunho' if agent.draft?
     return 'principal_ajudante' if agent.ajudante_de_origem?
 
-    motivo_do_ajudante
+    'principal_so_comentarios' if agent.so_comentarios?
   end
 
   # O ajudante é interno e NASCEU como ajudante (a marca de origem: um Copiloto da equipe nunca vira ajudante); o

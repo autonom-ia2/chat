@@ -29,10 +29,14 @@ class AsyncDispatcher < BaseDispatcher
       Crm::BookingNoticeToldListener.instance,
       # #1524: o toque em "Parar avisos" no modelo do aviso para os avisos do contato.
       Crm::BookingNoticeStopReplyListener.instance,
+      # #2901: a resposta do segurado ao "Algo mudou?" da renovação; atrás da chave da cotação da conta.
+      Carteira::CotacaoRespostaListener.instance,
       # #1601: a memória das IAs (autoria das mensagens); só enfileira, atrás da flag `memoria_ia`.
       Crm::MemoriaListener.instance,
       # #1813: o e-mail recebido completa o contato; só enfileira, atrás da flag `contato_pelo_email`.
       Autonomia::ContatoPeloEmailListener.instance,
+      # #3606: a nota interna da equipe é neutralizada para o agente; só enfileira, nas contas com a Fase 2 e os Agentes.
+      Autonomia::NotaParaOAgenteListener.instance,
       # #2212: a IA cuida dos comentários; só enfileira, atrás da flag `meta_ads_comentarios_ia`.
       Crm::MetaAdsComentariosIaListener.instance,
       # #2521: a resposta da pessoa ao privado de um comentário de anúncio liga a conversa ao anúncio; só enfileira.

@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { useFichaDoContato } from 'dashboard/composables/useFichaDoContato';
 import { formatTime } from '@chatwoot/utils';
 import format from 'date-fns/format';
 import fromUnixTime from 'date-fns/fromUnixTime';
@@ -19,6 +20,8 @@ const props = defineProps({
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
+const ficha = useFichaDoContato();
 
 const conversation = computed(() => props.record.conversation || {});
 const message = computed(() => props.record.message || {});
@@ -105,9 +108,7 @@ const conversationPath = computed(() => {
 const contactPath = computed(() => {
   if (!conversation.value.contact_id) return '';
 
-  return frontendURL(
-    `accounts/${route.params.accountId}/contacts/${conversation.value.contact_id}`
-  );
+  return router.resolve(ficha.pessoa(conversation.value.contact_id)).href;
 });
 
 const inboxPath = computed(() => {
@@ -227,30 +228,32 @@ const openRecord = () => {
       <div
         class="ms-2 flex shrink-0 items-center justify-end gap-1 text-end text-xs leading-4 text-n-slate-10"
       >
-        <span
-          v-if="isMessageRecord"
-          v-tooltip.left="messageCreatedTooltip"
-          :aria-label="messageCreatedTooltip"
-          class="whitespace-nowrap"
-        >
-          {{ compactTimestamp(message.created_at) }}
-        </span>
-        <TimeAgo
-          v-else
-          :is-auto-refresh-enabled="false"
-          :conversation-id="conversation.id"
-          :last-activity-timestamp="conversation.last_activity_at"
-          :created-at-timestamp="conversation.created_at"
-          class="font-440 !text-xs !text-n-slate-10"
-        />
-        <span
-          v-if="isEventBackedConversationRecord"
-          v-tooltip.left="eventOccurredTooltip"
-          :aria-label="eventOccurredTooltip"
-          class="whitespace-nowrap rounded bg-n-alpha-2 px-1 py-0.5 text-[11px] leading-4 text-n-slate-10"
-        >
-          {{ compactTimestamp(record.occurred_at) }}
-        </span>
+        <slot name="timestamp">
+          <span
+            v-if="isMessageRecord"
+            v-tooltip.left="messageCreatedTooltip"
+            :aria-label="messageCreatedTooltip"
+            class="whitespace-nowrap"
+          >
+            {{ compactTimestamp(message.created_at) }}
+          </span>
+          <TimeAgo
+            v-else
+            :is-auto-refresh-enabled="false"
+            :conversation-id="conversation.id"
+            :last-activity-timestamp="conversation.last_activity_at"
+            :created-at-timestamp="conversation.created_at"
+            class="font-440 !text-xs !text-n-slate-10"
+          />
+          <span
+            v-if="isEventBackedConversationRecord"
+            v-tooltip.left="eventOccurredTooltip"
+            :aria-label="eventOccurredTooltip"
+            class="whitespace-nowrap rounded bg-n-alpha-2 px-1 py-0.5 text-[11px] leading-4 text-n-slate-10"
+          >
+            {{ compactTimestamp(record.occurred_at) }}
+          </span>
+        </slot>
       </div>
     </div>
 

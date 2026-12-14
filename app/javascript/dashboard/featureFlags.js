@@ -7,11 +7,13 @@ export const FEATURE_FLAGS = {
   ASSIGNMENT_V2: 'assignment_v2',
   ADVANCED_ASSIGNMENT: 'advanced_assignment',
   AUTO_RESOLVE_CONVERSATIONS: 'auto_resolve_conversations',
+  AUTO_TRANSLATE: 'auto_translate',
   AUTOMATIONS: 'automations',
   CRM_CONFIGURAR_CAIXAS: 'crm_configurar_caixas',
   CAMPAIGN_OPEN_WINDOW_TEXT: 'campaign_open_window_text',
   CAMPAIGNS: 'campaigns',
   WHATSAPP_CAMPAIGNS: 'whatsapp_campaign',
+  CAMPAIGN_ANALYTICS: 'campaign_analytics',
   WHATSAPP_EMBEDDED_SIGNUP_FLOW: 'whatsapp_embedded_signup_inbox_creation',
   WHATSAPP_MANUAL_TRANSFER: 'whatsapp_manual_transfer',
   CANNED_RESPONSES: 'canned_responses',
@@ -26,6 +28,7 @@ export const FEATURE_FLAGS = {
   MACROS: 'macros',
   HELP_CENTER: 'help_center',
   REPORTS: 'reports',
+  CONVERSATION_MONITORS: 'conversation_monitors',
   TEAM_MANAGEMENT: 'team_management',
   VOICE_RECORDER: 'voice_recorder',
   AUDIT_LOGS: 'audit_logs',
@@ -43,6 +46,8 @@ export const FEATURE_FLAGS = {
   IP_LOOKUP: 'ip_lookup',
   LINEAR: 'linear_integration',
   SHOPIFY: 'shopify_integration',
+  SHOPIFY_CUSTOM_APPS: 'shopify_custom_apps',
+  STRIPE: 'stripe_integration',
   CAPTAIN: 'captain_integration',
   CUSTOM_ROLES: 'custom_roles',
   CHATWOOT_V4: 'chatwoot_v4',
@@ -100,11 +105,11 @@ export const FEATURE_FLAGS = {
   AGENTE_FERRAMENTAS_PRONTAS_VITRINE: 'agente_ferramentas_prontas_vitrine',
   AGENTE_FERRAMENTAS_PRONTAS_CONSTRUTOR:
     'agente_ferramentas_prontas_construtor',
+  AGENTE_SEGURO_VIAGEM_UNIVERSAL: 'agente_seguro_viagem_universal',
+  AGENTE_SEGURO_AUTO_JUSTOS: 'agente_seguro_auto_justos',
   AGENTES_ENVIAR_LOCAL_E_CONTATO: 'agentes_enviar_local_e_contato',
-  // #2894 — Relacionamentos: lista, ficha e "Trazer minha lista" novas.
-  RELACIONAMENTOS_NOVO: 'relacionamentos_novo',
-  // #2897 — carteira de seguros: aba Seguros, bloco na ficha e painel da conversa.
-  CARTEIRA_SEGUROS: 'carteira_seguros',
+  // #3530 — o agente de IA atende ligações de voz (a linha e a gaveta "Ligações" da página do agente).
+  AGENTE_DE_VOZ: 'agente_de_voz',
   CAMPANHAS_PUBLICO_POR_CONVERSA: 'campanhas_publico_por_conversa',
   FUNCOES_GUIADAS: 'funcoes_guiadas',
   AUTOMACAO_EDITOR: 'automacao_editor',
@@ -117,15 +122,33 @@ export const FEATURE_FLAGS = {
   AUTOMACAO_PASSOS_NOVOS: 'automacao_passos_novos',
   // "Automações deste card" e "desta etapa" no CRM (#2499 F6.3/F6.5): a tela e as três rotas dela.
   AUTOMACAO_NO_CRM: 'automacao_no_crm',
+  // #3614 — a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada").
+  CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
+  // #3669 — a tela do canal conectado na moldura da casa (topo, menu de partes, Visão geral).
+  CANAL_CONECTADO_NOVO: 'canal_conectado_novo',
+  // #3649 — Adicionar canal (a escolha do canal) no desenho da casa.
+  ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
+  // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
+  CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
+  // #3651 PR 2 — a mesma jornada para o WhatsApp oficial (Facebook, dados da Meta e Twilio).
+  CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
+  // #3793 PR 5 — a jornada de conectar o e-mail (provedor descoberto, só a senha, o guia da chave).
+  CONECTAR_EMAIL_NOVO: 'conectar_email_novo',
+  // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
+  COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
+  MOBILE_VOICE_PUSH: 'mobile_voice_push',
   CONTACT_CHATWOOT_SUPPORT_TEAM: 'contact_chatwoot_support_team',
   CAPTAIN_CUSTOM_TOOLS: 'custom_tools',
-  CAPTAIN_V2: 'captain_integration_v2',
   CAPTAIN_TASKS: 'captain_tasks',
+  CAPTAIN_CLASSIFIER: 'captain_classifier',
   CAPTAIN_DOCUMENT_AUTO_SYNC: 'captain_document_auto_sync',
+  COPILOT_WORKFLOWS: 'copilot_workflows',
+  CAPTAIN_MCP_SERVERS: 'captain_mcp_servers',
   SAML: 'saml',
   COMPANIES: 'companies',
+  COMPANY_ENRICHMENT: 'company_enrichment',
   ADVANCED_SEARCH: 'advanced_search',
   CONVERSATION_REQUIRED_ATTRIBUTES: 'conversation_required_attributes',
   CONVERSATION_UNREAD_COUNTS: 'conversation_unread_counts',
@@ -134,6 +157,7 @@ export const FEATURE_FLAGS = {
 };
 
 export const PREMIUM_FEATURES = [
+  FEATURE_FLAGS.CAMPAIGN_ANALYTICS,
   FEATURE_FLAGS.SLA,
   FEATURE_FLAGS.CAPTAIN,
   FEATURE_FLAGS.CAPTAIN_CUSTOM_TOOLS,
@@ -143,4 +167,8 @@ export const PREMIUM_FEATURES = [
   FEATURE_FLAGS.SAML,
   FEATURE_FLAGS.CONVERSATION_REQUIRED_ATTRIBUTES,
   FEATURE_FLAGS.ADVANCED_ASSIGNMENT,
+  FEATURE_FLAGS.COMPANY_ENRICHMENT,
 ];
+
+// Paywalled on Chatwoot Cloud only; free on self-hosted installs.
+export const CLOUD_PAYWALLED_FEATURES = [FEATURE_FLAGS.COMPANIES];

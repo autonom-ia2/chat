@@ -521,6 +521,19 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_inbox.messages.count).to be 1
         expect(instagram_inbox.messages.last.content).to eq 'Buy Now'
       end
+
+      # #3306: o botão do privado de um comentário. O que o toque faz está no toque_spec.
+      it 'hands the tap on our own private reply button to its job, without creating an incoming message' do
+        account.enable_features!('meta_ads_comentarios_ia')
+        care = create(:crm_meta_ads_comment_care, :so_quem_segue, account: account)
+        path = Crm::MetaAdsCommentPath.create!(account: account, care: care, inbox: instagram_inbox, comment_id: 'c-1', person_id: 'Sender-id-1')
+        postback_event = build(:instagram_postback_event, sender_id: 'Sender-id-1').with_indifferent_access
+        postback_event[:entry][0][:messaging][0][:postback][:payload] = path.payload('opening_button')
+
+        expect { instagram_webhook.perform_now(postback_event[:entry]) }
+          .to have_enqueued_job(Crm::MetaAds::ComentariosIa::ToqueJob).with(path.id, 'opening_button', start_with('postback-'))
+        expect(instagram_inbox.messages.count).to eq 0
+      end
     end
   end
 end

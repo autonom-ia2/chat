@@ -49,6 +49,7 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   it 'com a Fase 2 desligada o pedido fica byte a byte o de antes, e não há interação' do
+    freeze_time # o item Agora leva o minuto: os dois inputs saem do mesmo instante
     agente = criar_principal(conta_da_fase2(ligada: false))
     modelo_responde(opcoes)
     resultado = atender(agente: agente)
@@ -67,7 +68,8 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   def ferramenta_devolve(saida, slug: 'pedido')
-    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: false, disparar: nil, consulta_em_andamento?: false,
+    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: false, disparar: nil,
+                                                             consulta_em_andamento?: false, situacao_da_pronta: nil,
                                                              openai_schema: { type: 'function', name: slug, parameters: {} })
     allow(bound).to receive(:execute).and_return(saida)
     allow(Autonomia::Agents::Tools::Bound).to receive(:for_agent).and_return([bound])

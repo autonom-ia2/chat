@@ -88,7 +88,8 @@ export class DashboardAudioNotificationHelper {
       tone: audioAlertTone,
     };
 
-    if (previousAudioTone !== audioAlertTone) {
+    // Upgrade 4.19.1 (#3119), approved by Rodrigo: also load the audio when none is loaded yet, so the default tone plays.
+    if (!this.audioConfig.audio || previousAudioTone !== audioAlertTone) {
       this.intializeAudio();
     }
 
@@ -178,6 +179,10 @@ export class DashboardAudioNotificationHelper {
     // If the conversation status is pending, then dismiss the alert
     // This case is common for all audio event types
     if (this.store.isMessageFromPendingConversation(message)) {
+      return;
+    }
+
+    if (this.store.isMessageFromIntegracaoDoConector(message)) {
       return;
     }
 

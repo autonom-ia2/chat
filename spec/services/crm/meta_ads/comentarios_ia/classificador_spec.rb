@@ -77,6 +77,40 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     end
   end
 
+  describe 'a resposta no próprio comentário (#3306)' do
+    before { responde('public', 0.9, 'Pergunta sobre a entrega.') }
+
+    def decisoes_oferecidas
+      pedido[:schema][:schema][:properties][:decision][:enum]
+    end
+
+    it 'só no comentário: sem o privado nem o preço para escolher, e sem o critério de quem recebe', :aggregate_failures do
+      care.update!(modes: ['comment'], offer: nil, para_quem: 'Quem pedir o link')
+
+      expect(classificador.decidir!('Entrega em Campinas?')).to eq('public')
+
+      expect(decisoes_oferecidas).to eq(%w[to_you hide no_reply public])
+      expect(pedido[:entrada]).not_to have_key('owner_criterion')
+      expect(pedido[:instructions]).not_to include(described_class::SEM_PRODUTO)
+    end
+
+    it 'com os dois: o critério decide o privado, e a pergunta fora dele é respondida no comentário', :aggregate_failures do
+      care.update!(modes: %w[comment private], offer: nil, para_quem: 'Quem pedir o link')
+
+      classificador.decidir!('Entrega em Campinas?')
+
+      expect(decisoes_oferecidas).to eq(%w[private price to_you hide no_reply public])
+      expect(pedido[:entrada]).to include('owner_criterion' => 'Quem pedir o link')
+      expect(pedido[:instructions]).to include(described_class::DECISOES_COM_CRITERIO['private'], described_class::NOS_DOIS['public'],
+                                               described_class::DECISOES['no_reply'])
+      expect(pedido[:instructions]).not_to include(described_class::DECISOES_COM_CRITERIO['no_reply'])
+    end
+
+    it 'só no privado, a resposta no comentário não existe: devolvida pelo modelo, é resposta inválida' do
+      expect { classificador.decidir!('Entrega em Campinas?') }.to raise_error(described_class::Indisponivel)
+    end
+  end
+
   describe 'o que a foto mostra (#2454)' do
     let(:foto) { 'Um vestido azul de linho num cabide. Etiqueta: R$ 259.' }
 
@@ -242,6 +276,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:entrada]).to include('owner_forbidden_topic' => 'reembolso em andamento', 'comment' => 'E o meu reembolso?')
       expect(pedido[:schema][:schema][:properties][:decision][:enum]).to eq(%w[private price to_you hide no_reply owner_topic])
       expect(pedido[:instructions]).to include(described_class::PROIBIDO, described_class::ASSUNTO_DO_DONO['owner_topic'])
+    end
+
+    it 'com a resposta no comentário, o assunto do dono vem antes de responder' do
+      care.update!(modes: %w[comment private])
+
+      classificador.decidir!('E o meu reembolso?')
+
+      expect(pedido[:instructions]).to include(described_class::DONO_ANTES_DE_RESPONDER)
+    end
+
+    it 'só no privado, o texto do assunto é o de antes' do
+      classificador.decidir!('E o meu reembolso?')
+
+      expect(pedido[:instructions]).not_to include(described_class::DONO_ANTES_DE_RESPONDER)
     end
 
     it 'sem o assunto escrito: o pedido fica o de antes, sem o assunto nem a decisão', :aggregate_failures do

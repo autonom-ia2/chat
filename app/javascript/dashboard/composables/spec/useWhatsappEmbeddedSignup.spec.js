@@ -127,6 +127,105 @@ describe('useWhatsappEmbeddedSignup', () => {
     });
   });
 
+  describe('reopenEmbeddedSignup (#3651: the popup got lost behind the page)', () => {
+    it('opens the popup again in the same run, and the new code connects', async () => {
+      const first = createDeferred();
+      const second = createDeferred();
+      initWhatsAppEmbeddedSignup
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const { runEmbeddedSignup, reopenEmbeddedSignup } =
+        useWhatsappEmbeddedSignup();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      expect(initWhatsAppEmbeddedSignup).toHaveBeenCalledTimes(2);
+      expect(setupFacebookSdk).toHaveBeenCalledTimes(1);
+
+      // Facebook drops the first FB.login callback when the second opens: not a cancel while one is still open.
+      first.reject(new Error('Login cancelled'));
+      second.resolve('second-code');
+      emit({ event: 'FINISH', data: VALID_BUSINESS });
+      await expect(result).resolves.toMatchObject({ code: 'second-code' });
+    });
+
+    it('the first code to arrive wins, even from the popup the person found again', async () => {
+      const first = createDeferred();
+      const second = createDeferred();
+      initWhatsAppEmbeddedSignup
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const { runEmbeddedSignup, reopenEmbeddedSignup } =
+        useWhatsappEmbeddedSignup();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      first.resolve('old-popup-code');
+      await flushPromises();
+      second.resolve('late-code');
+      emit({ event: 'FINISH', data: VALID_BUSINESS });
+      await expect(result).resolves.toMatchObject({ code: 'old-popup-code' });
+    });
+
+    it('a bare CANCEL after reopening does not end the run; closing the last popup does', async () => {
+      const first = createDeferred();
+      const second = createDeferred();
+      initWhatsAppEmbeddedSignup
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const { runEmbeddedSignup, reopenEmbeddedSignup, isAuthenticating } =
+        useWhatsappEmbeddedSignup();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      emit({ event: 'CANCEL', data: { current_step: 'PHONE_NUMBER_SETUP' } });
+      first.reject(new Error('Login cancelled'));
+      await flushPromises();
+      expect(isAuthenticating.value).toBe(true);
+
+      second.reject(new Error('Login cancelled'));
+      await expect(result).resolves.toBeNull();
+      expect(isAuthenticating.value).toBe(false);
+    });
+
+    it("Meta's refusal in the old popup is what the run reports when the new one is closed", async () => {
+      const first = createDeferred();
+      const second = createDeferred();
+      initWhatsAppEmbeddedSignup
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const { runEmbeddedSignup, reopenEmbeddedSignup } =
+        useWhatsappEmbeddedSignup();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      first.reject(new Error('Permissions error: not an admin'));
+      await flushPromises();
+      second.reject(new Error('Login cancelled'));
+      await expect(result).rejects.toThrow('Permissions error: not an admin');
+    });
+
+    it('does nothing outside a run, or once the code arrived', async () => {
+      initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
+      const { runEmbeddedSignup, reopenEmbeddedSignup } =
+        useWhatsappEmbeddedSignup();
+
+      expect(() => reopenEmbeddedSignup()).not.toThrow();
+      expect(initWhatsAppEmbeddedSignup).not.toHaveBeenCalled();
+
+      const result = runEmbeddedSignup();
+      await flushPromises();
+      reopenEmbeddedSignup();
+      expect(initWhatsAppEmbeddedSignup).toHaveBeenCalledTimes(1);
+      emit({ event: 'FINISH', data: VALID_BUSINESS });
+      await expect(result).resolves.toMatchObject({ code: 'auth-code' });
+    });
+  });
+
   it('resolves a coexistence completion that only carries waba_id', async () => {
     initWhatsAppEmbeddedSignup.mockResolvedValue('auth-code');
 

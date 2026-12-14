@@ -10,6 +10,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import { useCanOperateConversation } from 'dashboard/composables/useCanOperateConversation';
 import CrmMeuAcessoAPI from 'dashboard/api/crmMeuAcesso';
 import { usePainelNovo } from '../usePainelNovo';
@@ -164,15 +165,18 @@ watch(
   },
   { immediate: true }
 );
+const aoFicar = useAoFicar();
+const lerQuemAcompanha = () => {
+  const conversationId = props.conversa?.id;
+  if (!ligado.value || !conversationId) return;
+  // Sem a leitura, o item diz "Acompanhar"; ao tocar, a lista é lida de novo.
+  store
+    .dispatch('conversationWatchers/show', { conversationId })
+    .catch(() => {});
+};
 watch(
   () => [ligado.value, props.conversa?.id],
-  ([sim, conversationId]) => {
-    if (!sim || !conversationId) return;
-    // Sem a leitura, o item diz "Acompanhar"; ao tocar, a lista é lida de novo.
-    store
-      .dispatch('conversationWatchers/show', { conversationId })
-      .catch(() => {});
-  },
+  () => aoFicar(lerQuemAcompanha),
   { immediate: true }
 );
 

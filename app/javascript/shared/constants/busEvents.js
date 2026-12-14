@@ -1,6 +1,7 @@
 export const BUS_EVENTS = {
   // #935 — chegou um aviso do Guia (ActionCable `guide.aviso.created`).
   GUIDE_AVISO_CREATED: 'GUIDE_AVISO_CREATED',
+  MONITOR_UPDATED: 'MONITOR_UPDATED',
   SHOW_ALERT: 'SHOW_ALERT',
   START_NEW_CONVERSATION: 'START_NEW_CONVERSATION',
   FOCUS_CUSTOM_ATTRIBUTE: 'FOCUS_CUSTOM_ATTRIBUTE',
@@ -26,6 +27,7 @@ export const BUS_EVENTS = {
   // Lead da Prospecção mudou no servidor (enriquecimento, WhatsApp): a tela
   // aberta troca o card e o painel sem recarregar (#678).
   PROSPECTING_LEAD_UPDATED: 'PROSPECTING_LEAD_UPDATED',
+  WAHA_TRAZIDA_TERMINOU: 'WAHA_TRAZIDA_TERMINOU',
   // Emitted when a realtime card event arrives while a server-only filter
   // (responsible=bot/none, AI-pending) is active and the card cannot be
   // classified client-side; the board page refetches the active view.
@@ -38,4 +40,6 @@ export const BUS_EVENTS = {
   TELA_INICIAL_ABA: 'TELA_INICIAL_ABA',
   // Filtros pelo link (#1883): a releitura voltou a lista longa para a primeira página; a rolagem vai ao topo.
   LISTA_DO_FILTRO_DO_LINK_NO_TOPO: 'LISTA_DO_FILTRO_DO_LINK_NO_TOPO',
+  CAPTAIN_PLAYGROUND_RESPONSE: 'CAPTAIN_PLAYGROUND_RESPONSE',
+  ASK_COPILOT: 'ASK_COPILOT',
 };

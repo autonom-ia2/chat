@@ -19,8 +19,11 @@ class Conversations::SortService
     'sort_on_waiting_since' => %w[sort_on_waiting_since asc]
   }.with_indifferent_access.freeze
 
-  def self.apply(scope, sort_by)
+  # fixadas: os ids que a pessoa fixou (#3363). Vêm antes de tudo; entre elas vale a mesma ordenação. Sem nenhum, a
+  # consulta é a de sempre.
+  def self.apply(scope, sort_by, fixadas: [])
     sort_method, sort_order = SORT_OPTIONS[sort_by] || SORT_OPTIONS[DEFAULT_SORT]
+    scope = scope.order(Arel::Nodes::Descending.new(Conversation.arel_table[:id].in(fixadas))) if fixadas.any?
     # Desempate por id na mesma direção: sem ele, conversas com o mesmo valor (mesma última atividade)
     # trocam de lugar entre consultas e a paginação repete ou pula conversas.
     scope.public_send(sort_method, sort_order).order(Conversation.arel_table[:id].public_send(sort_order))

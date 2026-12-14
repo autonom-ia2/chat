@@ -30,14 +30,16 @@ class IntegrationsAPI extends ApiClient {
     return axios.post(`${this.baseUrl()}/integrations/hooks`, hookData);
   }
 
-  deleteHook(hookId) {
-    return axios.delete(`${this.baseUrl()}/integrations/hooks/${hookId}`);
+  // #3508: trocar a chave da OpenAI da conta sem desconectar (o que já está salvo vai junto).
+  updateHook(hookId, hookData) {
+    return axios.patch(
+      `${this.baseUrl()}/integrations/hooks/${hookId}`,
+      hookData
+    );
   }
 
-  connectShopify({ shopDomain }) {
-    return axios.post(`${this.baseUrl()}/integrations/shopify/auth`, {
-      shop_domain: shopDomain,
-    });
+  deleteHook(hookId) {
+    return axios.delete(`${this.baseUrl()}/integrations/hooks/${hookId}`);
   }
 }
 
