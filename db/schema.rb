@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_14_110347) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_14_135533) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2516,6 +2516,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_14_110347) do
     t.string "bubble_position", default: "right", null: false
     t.string "bubble_type", default: "standard", null: false
     t.string "launcher_title", default: "", null: false
+    t.datetime "site_last_seen_at"
+    t.string "site_last_seen_origin"
+    t.boolean "site_bubble_in_code"
     t.index ["hmac_token"], name: "index_channel_web_widgets_on_hmac_token", unique: true
     t.index ["website_token"], name: "index_channel_web_widgets_on_website_token", unique: true
   end

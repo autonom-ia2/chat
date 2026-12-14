@@ -14,6 +14,9 @@
 #  pre_chat_form_enabled :boolean          default(FALSE)
 #  pre_chat_form_options :jsonb
 #  reply_time            :integer          default("in_a_few_minutes")
+#  site_bubble_in_code   :boolean
+#  site_last_seen_at     :datetime
+#  site_last_seen_origin :string
 #  website_token         :string
 #  website_url           :string
 #  welcome_tagline       :string
