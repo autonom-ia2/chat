@@ -3,9 +3,11 @@ module SearchServiceAcesso
   private
 
   # A busca é uma lista de leitura: conversation_view acha toda conversa das caixas da pessoa (for_reading, #1800;
-  # upstream #15895 respeita a função personalizada; #3617).
+  # upstream #15895 respeita a função personalizada; #3617). com_participacao: a conversa de outra pessoa em que ela
+  # participa continua achável, como na busca da main.
   def readable_conversations
-    Conversations::PermissionFilterService.new(current_account.conversations, current_user, current_account, for_reading: true).perform
+    Conversations::PermissionFilterService.new(current_account.conversations, current_user, current_account,
+                                               for_reading: true, com_participacao: true).perform
   end
 
   # Acesso por funil (#1148): só restringe quem tem caixa com acesso configurado.

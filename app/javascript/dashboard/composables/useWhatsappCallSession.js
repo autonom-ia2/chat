@@ -505,7 +505,16 @@ export const setWhatsappCallOnHold = async onHold => {
     return;
   }
 
-  const music = holdMusic || (await startHoldMusic());
+  // Fork (#3617): o microfone cala no clique, antes de a música carregar (rede lenta não deixa o cliente ouvindo).
+  // Se a música não carregar, o microfone volta e a tela continua "falando", com o aviso de falha.
+  micTrack.enabled = false;
+  let music;
+  try {
+    music = holdMusic || (await startHoldMusic());
+  } catch (error) {
+    if (pc === connection) micTrack.enabled = true;
+    throw error;
+  }
   // The call ended while the music loaded
   if (pc !== connection) {
     music.context.close().catch(() => {});
@@ -516,9 +525,9 @@ export const setWhatsappCallOnHold = async onHold => {
     await sender.replaceTrack(music.track);
   } catch (error) {
     stopHoldMusic();
+    micTrack.enabled = true;
     throw error;
   }
-  micTrack.enabled = false;
 };
 
 export const sendWhatsappDigits = digit => {

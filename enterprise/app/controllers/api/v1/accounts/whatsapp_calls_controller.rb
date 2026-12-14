@@ -215,8 +215,11 @@ class Api::V1::Accounts::WhatsappCallsController < Api::V1::Accounts::BaseContro
       Current.account.calls.whatsapp.outgoing.where(conversation_id: conversation_ids).exists?(started_at: window_start..)
   end
 
+  # Fork (upgrade 4.20.3, #3617): desde o 4.20.3 o painel mostra o `error` desta resposta. O texto destes erros vem
+  # da Meta ou do serviço (técnico, em inglês): fica no log, e a pessoa vê a mensagem traduzida.
   def render_call_error(error)
-    render_could_not_create_error(error.message)
+    Rails.logger.warn("[whatsapp_calls] #{action_name}: #{error.class.name}: #{error.message}")
+    render_could_not_create_error(I18n.t('errors.whatsapp.calls.call_failed'))
   end
 
   # 409 (not 422) so the FE can tell "already ended" from a generic failure and dismiss the ringing UI.

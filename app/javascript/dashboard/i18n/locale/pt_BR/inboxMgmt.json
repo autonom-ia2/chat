@@ -1603,6 +1603,35 @@
         "EXPECTED_URL": "URL esperada",
         "COPY_URL": "Copiar URL do webhook",
         "COPY_SUCCESS": "URL do webhook copiada para a área de transferência"
+      },
+      "CALLING": {
+        "TITLE": "Ligações pelo WhatsApp",
+        "DESCRIPTION": "Confere se o WhatsApp deixa este número fazer e receber ligações por esta caixa.",
+        "UNVERIFIED_HINT": "O WhatsApp não respondeu esta conferência agora. Recarregue a página para tentar de novo.",
+        "STATUSES": {
+          "ENABLED": "Ligadas",
+          "DISABLED": "Desligadas",
+          "CONFIGURED": "Tudo certo",
+          "MISSING": "Falta um ajuste",
+          "ELIGIBLE": "Sem bloqueio",
+          "RESTRICTED": "Pausadas pelo WhatsApp",
+          "UNVERIFIED": "Não deu para conferir"
+        },
+        "META_STATUS": {
+          "LABEL": "Ligações no WhatsApp",
+          "DISABLED_HINT": "As ligações estão desligadas no WhatsApp para este número: o cliente não consegue ligar e a equipe não consegue ligar para ele.",
+          "FIX_BUTTON": "Ativar as ligações"
+        },
+        "WEBHOOK_SUBSCRIPTION": {
+          "LABEL": "Ligações chegando ao painel",
+          "APP_NOT_SUBSCRIBED": "O WhatsApp parou de mandar para cá as ligações e mensagens deste número. Toque em registrar para consertar.",
+          "CALLS_FIELD_MISSING": "Falta um ajuste no aplicativo da Meta para as ligações chegarem aqui (o campo \"calls\" nos webhooks da conta do WhatsApp Business). Se você não cuida desse aplicativo, peça ajuda ao suporte."
+        },
+        "ELIGIBILITY": {
+          "LABEL": "Bloqueio do WhatsApp",
+          "RESTRICTED_BUSINESS_INITIATED_CALLING": "O WhatsApp pausou as ligações para clientes e os pedidos de permissão até {date}, porque muitos clientes bloquearam ou denunciaram ligações. Volta sozinho nessa data.",
+          "RESTRICTED_USER_INITIATED_CALLING": "O WhatsApp pausou as ligações dos clientes para este número e escondeu o botão de ligar até {date}, porque muitos clientes bloquearam ou denunciaram ligações. Volta sozinho nessa data."
+        }
       }
     },
     "SETTINGS": "Configurações",
@@ -1970,6 +1999,11 @@
       "API": {
         "SUCCESS_MESSAGE": "Configurações de CSAT atualizadas com sucesso",
         "ERROR_MESSAGE": "Não foi possível atualizar as configurações do CSAT. Por favor, tente novamente mais tarde."
+      },
+      "RESPONSE_WINDOW": {
+        "LABEL": "Prazo para o cliente responder (dias)",
+        "DESCRIPTION": "O cliente pode dar ou mudar a nota até esse número de dias depois do envio da pesquisa. Vale também para pesquisas já enviadas.",
+        "ERROR": "Digite um número inteiro de dias, a partir de 1."
       }
     },
     "BUSINESS_HOURS": {

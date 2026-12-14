@@ -383,7 +383,7 @@ RSpec.describe 'WhatsApp Calls API', type: :request do
            headers: agent.create_new_auth_token
 
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to eq('Meta error')
+      expect(response.parsed_body['error']).to eq(I18n.t('errors.whatsapp.calls.call_failed'))
     end
 
     it 'returns 422 when a contact-level request has no phone number' do

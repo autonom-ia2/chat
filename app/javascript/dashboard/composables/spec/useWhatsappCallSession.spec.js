@@ -281,6 +281,25 @@ describe('setWhatsappCallOnHold', () => {
     expect(audioContexts[0].close).toHaveBeenCalledOnce();
   });
 
+  // Fork (#3617): the caller stops hearing the agent on the click, not when the music arrives
+  it('mutes the mic before the music finishes loading', async () => {
+    let finishFetch;
+    fetch.mockReturnValue(
+      new Promise(resolve => {
+        finishFetch = resolve;
+      })
+    );
+    await useWhatsappCallSession().prepareOutboundOffer();
+
+    const hold = setWhatsappCallOnHold(true);
+    expect(micTrack.enabled).toBe(false);
+
+    finishFetch({ arrayBuffer: () => new ArrayBuffer(8) });
+    await hold;
+    expect(sender.replaceTrack).toHaveBeenLastCalledWith(musicTrack);
+    expect(micTrack.enabled).toBe(false);
+  });
+
   it('keeps the mic live when the music fails to load', async () => {
     fetch.mockRejectedValue(new Error('offline'));
     await useWhatsappCallSession().prepareOutboundOffer();

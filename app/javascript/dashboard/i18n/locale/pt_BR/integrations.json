@@ -149,7 +149,10 @@
             "CONVERSATION_TYPING_OFF": "Status de Digitação desativado",
             "CALL_SUMMARY_READY": "Resumo da ligação pronto",
             "INBOX_CREATED": "Caixa de entrada criada",
-            "INBOX_UPDATED": "Caixa de entrada atualizada"
+            "INBOX_UPDATED": "Caixa de entrada atualizada",
+            "ARTICLE_CREATED": "Artigo da central de ajuda criado",
+            "ARTICLE_UPDATED": "Artigo da central de ajuda atualizado",
+            "ARTICLE_DELETED": "Artigo da central de ajuda apagado"
           },
           "CRM_EVENTS": {
             "LABEL": "Eventos do CRM",
@@ -345,7 +348,8 @@
     "DELETE": {
       "BUTTON_TEXT": "Excluir",
       "API": {
-        "SUCCESS_MESSAGE": "Integração excluída com sucesso"
+        "SUCCESS_MESSAGE": "Integração excluída com sucesso",
+        "ERROR_MESSAGE": "Não deu para desconectar a integração. Tente de novo."
       }
     },
     "CONNECT": {

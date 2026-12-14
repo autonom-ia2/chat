@@ -17,12 +17,13 @@ class Api::V1::Widget::MessagesController < Api::V1::Widget::BaseController
   def update
     if @message.content_type == 'input_email'
       @message.update!(submitted_email: contact_email)
-      @contact = ContactIdentifyAction.new(
+      identify_action = ContactIdentifyAction.new(
         contact: @contact,
         params: { email: contact_email, name: contact_name },
-        contact_inbox: @contact_inbox,
         retain_original_contact_name: true
-      ).perform
+      )
+      @contact = identify_action.perform
+      Conversations::UnverifiedContactNoteService.new(conversation: @message.conversation, matches: identify_action.unverified_matches).perform
     else
       @message.update!(message_update_params[:message])
     end

@@ -172,6 +172,12 @@ pt_BR:
       feature_not_enabled: SAML não está habilitado para esta conta
       sso_not_enabled: O SSO via SAML não está habilitado para esta instalação
       multi_account_invitation_not_allowed: Usuários associados a outra conta não podem ser adicionados enquanto o SAML estiver habilitado
+      saml_user_invitation_not_allowed: Esta pessoa entra com SAML por outra conta e não pode ser adicionada a esta conta
+    csat_survey:
+      expired:
+        one: 'Esta pesquisa fechou depois de %{count} dia e não aceita mais notas'
+        other: 'Esta pesquisa fechou depois de %{count} dias e não aceita mais notas'
+      invalid_response_window: 'O prazo de resposta precisa ser um número inteiro de dias, a partir de 1'
     conversations:
       anonymous_caller_reply: 'Não é possível enviar mensagens porque o número de telefone de quem está ligando não está disponível.'
       resolved: A conversa está resolvida e não aceita novas mensagens
@@ -244,6 +250,8 @@ pt_BR:
         sdp_offer_required: 'sdp_offer é obrigatório'
         contact_phone_required: 'Número de telefone do contato é obrigatório'
         permission_request_failed: 'Falha ao enviar solicitação de permissão de chamada'
+        call_failed: 'Não deu para completar a ligação agora. Tente de novo em instantes.'
+        permission_window_closed: 'Este cliente ainda não autorizou ligações e não escreveu nas últimas 24 horas. Mande primeiro uma mensagem pronta (modelo) do WhatsApp pela conversa.'
       authentication_template_requires_phone: "Modelos de autenticação exigem o número de WhatsApp do contato e não podem ser enviados a um contato identificado só pelo BSUID."
       template_category_required_for_bsuid: "Não foi possível confirmar a categoria do modelo para este contato identificado só pelo BSUID."
       contact_info_request:
@@ -253,8 +261,13 @@ pt_BR:
         outside_messaging_window: "Só é possível pedir dados de contato dentro da janela de atendimento de 24 horas do WhatsApp."
         template_not_configured: "Fora da janela de atendimento de 24 horas, é preciso um modelo do WhatsApp aprovado com o botão de pedir dados de contato."
         pending_request: "Já existe um pedido de dados de contato aguardando resposta."
+    dialogflow:
+      invalid_credentials: 'Use uma chave JSON de uma conta de serviço do Google Cloud para o Dialogflow.'
+      invalid_region: 'Escolha uma região do Dialogflow que seja aceita.'
     google_translate:
       invalid_credentials: 'Esta chave do Google Cloud não está funcionando. Verifique o ID do projeto e o arquivo da chave e tente novamente.'
+    leadsquared:
+      invalid_endpoint_url: 'O endereço precisa ser uma URL da API do LeadSquared.'
     openai:
       invalid_api_key: 'Chave da OpenAI recusada. Confira se ela está correta, se não foi revogada e se a conta tem crédito em platform.openai.com.'
     inboxes:
