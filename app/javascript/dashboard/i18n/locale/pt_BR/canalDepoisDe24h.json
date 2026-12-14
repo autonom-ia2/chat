@@ -249,7 +249,7 @@
     "RECUSOU_TITULO": "O WhatsApp ainda não liberou ligações neste número",
     "RECUSOU_SEM_MOTIVO": "Quase sempre falta liberar ligações para este número na conta do WhatsApp da empresa.",
     "RECUSOU_ONDE": "Onde fica: Gerenciador de Negócios da Meta",
-    "RECUSOU_O_QUE_FAZER": "Já liberou lá? Toque em Pedir de novo. Não sabe como? A nossa equipe faz com você.",
+    "RECUSOU_O_QUE_FAZER": "Já liberou lá? Peça de novo. Não sabe como? A nossa equipe faz com você.",
     "PEDIR_DE_NOVO": "Pedir de novo",
     "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui.",
     "DESLIGAR_NAO_DEU": "Não deu para desligar agora. As ligações continuam ligadas: toque na chave de novo.",
@@ -267,7 +267,7 @@
         "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações",
         "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp",
         "SO_VER": "quem só vê o canal precisa de quem cuida das ligações, e não achou um administrador para pedir",
-        "FALHOU": "o pedido de liberação das ligações travou na configuração desta caixa"
+        "FALHOU": "o pedido de liberação das ligações não saiu por um ajuste deste canal"
       }
     },
     "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",
@@ -291,11 +291,14 @@
     "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações deste WhatsApp caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho.",
     "PAUSADO": "Pausado",
     "ESPERANDO_RECUSA_TITULO": "O WhatsApp pediu um tempo antes de liberar as ligações",
-    "ESPERANDO_SEM_RESPOSTA_TITULO": "O WhatsApp não respondeu agora",
-    "ESPERANDO_TEXTO": "Vamos pedir de novo sozinhos às {hora}. Você não precisa fazer nada: quando o WhatsApp liberar, as ligações ligam aqui.",
-    "ESPERANDO_AGORA_TEXTO": "Estamos pedindo de novo agora. Você não precisa fazer nada: quando o WhatsApp liberar, as ligações ligam aqui.",
-    "RECUSOU_RESPOSTA": "O que o WhatsApp respondeu em {quando}:",
-    "FALHOU_TITULO": "O pedido não saiu daqui",
-    "FALHOU_TEXTO": "Algo na configuração desta caixa travou o pedido ao WhatsApp. Toque em Pedir de novo. Se não der, a nossa equipe resolve com você."
+    "ESPERANDO_SEM_RESPOSTA_TITULO": "O WhatsApp não respondeu",
+    "ESPERANDO_TEXTO": "Vamos pedir de novo sozinhos às {hora}. Você não precisa fazer nada: quando o WhatsApp liberar, a chave acima liga sozinha.",
+    "ESPERANDO_AGORA_TEXTO": "Estamos pedindo de novo agora. Você não precisa fazer nada: quando o WhatsApp liberar, a chave acima liga sozinha.",
+    "RECUSOU_RESPOSTA": "Resposta do WhatsApp em {quando}:",
+    "FALHOU_TITULO": "O pedido não saiu do painel",
+    "FALHOU_TEXTO": "Um ajuste deste canal impediu o pedido. Não é nada que você fez. Toque em Pedir ajuda ao suporte e a nossa equipe resolve com você.",
+    "FALHOU_SO_VER": "Um ajuste deste canal impediu o pedido. Quem cuida do canal resolve com a nossa equipe.",
+    "JA_PEDIMOS_TEXTO": "Já pedimos algumas vezes sozinhos e não veio resposta. Toque em Pedir de novo. Se não der, a nossa equipe resolve com você.",
+    "AGUARDANDO": "Aguardando"
   }
 }

@@ -83,7 +83,7 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     expect(onde).toBeGreaterThan(0);
     expect(fazer).toBe(onde + 1);
     expect(aviso.find('[data-meta-recusou-o-que-fazer]').text()).toBe(
-      'Já liberou lá? Toque em Pedir de novo. Não sabe como? A nossa equipe faz com você.'
+      'Já liberou lá? Peça de novo. Não sabe como? A nossa equipe faz com você.'
     );
   });
 
@@ -112,7 +112,7 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
       at: '2026-12-13T14:05:00Z',
     }).find('[data-meta-recusou]');
     expect(recusa.find('[data-meta-recusou-motivo]').text()).toContain(
-      'O que o WhatsApp respondeu em'
+      'Resposta do WhatsApp em'
     );
     expect(vezesMeta(recusa.text())).toBe(1);
 

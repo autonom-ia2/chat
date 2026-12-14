@@ -447,8 +447,8 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(recusa.find('[data-meta-recusou-motivo]').text()).toContain(
       'Este número ainda não pode receber ligações.'
     );
-    // com o motivo, a suposição genérica sai
-    expect(recusa.text()).not.toContain('RECUSOU_SEM_MOTIVO');
+    // a nossa frase simples fica; a da Meta vem abaixo, menor (DA)
+    expect(recusa.text()).toContain('RECUSOU_SEM_MOTIVO');
     expect(recusa.find('[data-meta-recusou-onde]').exists()).toBe(true);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).exists()).toBe(
@@ -480,6 +480,12 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(aviso.text()).toContain('ESPERANDO_TEXTO');
     expect(recusa.find('[data-pedir-de-novo]').exists()).toBe(false);
     expect(recusa.find('[data-meta-recusou]').exists()).toBe(false);
+    // a chave trava e diz que aguarda: tocar nela pediria por cima da nova tentativa
+    const chave = recusa.find('[data-chave-meta]');
+    expect(chave.attributes('aria-disabled')).toBe('true');
+    expect(chave.find('[data-estado-da-chave]').text()).toBe(
+      'CANAL_LIGACOES.AGUARDANDO'
+    );
 
     const semResposta = comPedido({
       status: 'no_answer',
@@ -514,9 +520,11 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
   });
 
-  it('sem resposta e sem nova tentativa: "Pedir de novo" e a ajuda', () => {
+  it('sem resposta e sem nova tentativa: diz que já pedimos, "Pedir de novo" e a ajuda', () => {
     const wrapper = comPedido({ status: 'no_answer', at: daqui(-200) });
-    expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
+    expect(wrapper.find('[data-meta-nao-pediu]').text()).toContain(
+      'JA_PEDIMOS_TEXTO'
+    );
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
   });
 
@@ -526,9 +534,10 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(aviso.text()).toContain('FALHOU_TITULO');
     expect(aviso.text()).toContain('FALHOU_TEXTO');
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
-    expect(
-      wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).props('motivo')
-    ).toBe('FALHOU');
+    // a falha é nossa: a ajuda é a ação principal
+    const ajuda = wrapper.findComponent({ name: 'PedirAjudaAEquipe' });
+    expect(ajuda.props('motivo')).toBe('FALHOU');
+    expect(ajuda.props('principal')).toBe(true);
   });
 
   it('quem só vê a recusa: o motivo e a quem pedir, sem "Pedir de novo"', () => {
@@ -544,6 +553,7 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(wrapper.find('[data-meta-recusou-o-que-fazer]').exists()).toBe(
       false
     );
+    expect(wrapper.find('[data-meta-recusou-onde]').exists()).toBe(false);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(false);
     expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
       'CANAL_24H.SO_VER.LIBERAR_LIGACOES'

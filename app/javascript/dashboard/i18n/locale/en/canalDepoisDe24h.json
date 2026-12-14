@@ -249,7 +249,7 @@
     "RECUSOU_TITULO": "WhatsApp has not enabled calls on this number yet",
     "RECUSOU_SEM_MOTIVO": "Usually calls still need to be enabled for this number in the company WhatsApp account.",
     "RECUSOU_ONDE": "Where it is: Meta Business Manager",
-    "RECUSOU_O_QUE_FAZER": "Already enabled it there? Tap Ask again. Not sure how? Our team does it with you.",
+    "RECUSOU_O_QUE_FAZER": "Already allowed it there? Ask again. Not sure how? Our team will do it with you.",
     "PEDIR_DE_NOVO": "Ask again",
     "PRONTO_TITULO": "Ready: the next call already rings here.",
     "DESLIGAR_NAO_DEU": "Could not turn it off right now. Calls stay on: tap the switch again.",
@@ -267,7 +267,7 @@
         "NAO_PEDIU": "we could not ask WhatsApp to enable calls",
         "SEM_PORTA": "the AI agent can't answer calls on this WhatsApp yet",
         "SO_VER": "someone who can only view the channel needs whoever manages calls, and found no administrator to ask",
-        "FALHOU": "the request to allow calls got stuck in this inbox's setup"
+        "FALHOU": "the request to allow calls didn't go out because of a setting on this channel"
       }
     },
     "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",
@@ -291,11 +291,14 @@
     "PORTA_FORA_TEXTO": "{nome}'s connection to this WhatsApp's calls dropped. You don't need to do anything: {nome} starts answering again on its own.",
     "PAUSADO": "Paused",
     "ESPERANDO_RECUSA_TITULO": "WhatsApp asked for a moment before allowing calls",
-    "ESPERANDO_SEM_RESPOSTA_TITULO": "WhatsApp didn't answer just now",
-    "ESPERANDO_TEXTO": "We'll ask again on our own at {hora}. You don't need to do anything: once WhatsApp allows it, calls turn on here.",
-    "ESPERANDO_AGORA_TEXTO": "We're asking again right now. You don't need to do anything: once WhatsApp allows it, calls turn on here.",
-    "RECUSOU_RESPOSTA": "What WhatsApp answered on {quando}:",
-    "FALHOU_TITULO": "The request didn't go out from here",
-    "FALHOU_TEXTO": "Something in this inbox's setup stopped the request to WhatsApp. Tap Ask again. If it still doesn't work, our team will sort it out with you."
+    "ESPERANDO_SEM_RESPOSTA_TITULO": "WhatsApp didn't answer",
+    "ESPERANDO_TEXTO": "We'll ask again on our own at {hora}. You don't need to do anything: once WhatsApp allows it, the switch above turns on by itself.",
+    "ESPERANDO_AGORA_TEXTO": "We're asking again right now. You don't need to do anything: once WhatsApp allows it, the switch above turns on by itself.",
+    "RECUSOU_RESPOSTA": "WhatsApp's answer on {quando}:",
+    "FALHOU_TITULO": "The request didn't leave the dashboard",
+    "FALHOU_TEXTO": "A setting on this channel stopped the request. It's nothing you did. Tap Ask support for help and our team will sort it out with you.",
+    "FALHOU_SO_VER": "A setting on this channel stopped the request. Whoever manages the channel will sort it out with our team.",
+    "JA_PEDIMOS_TEXTO": "We already asked a few times on our own and got no answer. Tap Ask again. If it still doesn't work, our team will sort it out with you.",
+    "AGUARDANDO": "Waiting"
   }
 }
