@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { shallowMount, flushPromises } from '@vue/test-utils';
+import { mount, shallowMount, flushPromises } from '@vue/test-utils';
 import CustomerSatisfactionPage from '../CustomerSatisfactionPage.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
@@ -8,23 +8,25 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 
 // #3669 PR 0: a new survey starts in the panel's language; a survey that is already set up keeps its own text,
 // language and Meta template.
-const { panelLocale, dispatch } = vi.hoisted(() => ({
+const { panelLocale, dispatch, alert, whatsApp } = vi.hoisted(() => ({
   panelLocale: { value: 'pt_BR' },
   dispatch: vi.fn(),
+  alert: vi.fn(),
+  whatsApp: { value: true },
 }));
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: key => key, locale: ref(panelLocale.value) }),
 }));
-vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/composables', () => ({ useAlert: alert }));
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
   useMapGetter: () => ref([]),
 }));
 vi.mock('dashboard/composables/useInbox', () => ({
   useInbox: () => ({
-    isAWhatsAppChannel: ref(true),
+    isAWhatsAppChannel: ref(whatsApp.value),
     isATwilioWhatsAppChannel: ref(false),
   }),
 }));
@@ -52,6 +54,7 @@ const templateLanguage = wrapper =>
 describe('CustomerSatisfactionPage defaults', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    whatsApp.value = true;
     panelLocale.value = 'pt_BR';
     dispatch.mockResolvedValue({ template_exists: false });
   });
@@ -132,4 +135,74 @@ describe('CustomerSatisfactionPage defaults', () => {
 
     expect(templateLanguage(wrapper)).toBe('en');
   });
+});
+
+// Upstream 4.20.3 (#3617): the response window of the survey, on an inbox that is not WhatsApp.
+const mountFullPage = (config = {}) =>
+  mount(CustomerSatisfactionPage, {
+    props: {
+      inbox: { id: 1, csat_survey_enabled: true, csat_config: config },
+    },
+    global: {
+      stubs: {
+        NextButton: false,
+        Editor: true,
+        FluentIcon: true,
+        FilterSelect: true,
+        CSATDisplayTypeSelector: true,
+        ConfirmTemplateUpdateDialog: true,
+      },
+    },
+  });
+
+const responseWindow = wrapper => wrapper.find('#csat-response-window-days');
+const saveButton = wrapper => wrapper.find('button[type="submit"]');
+
+describe('CustomerSatisfactionPage response window', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    whatsApp.value = false;
+    dispatch.mockResolvedValue({});
+  });
+
+  it('defaults existing inboxes to 14 days', () => {
+    expect(responseWindow(mountFullPage()).element.value).toBe('14');
+  });
+
+  it('loads the configured response window', () => {
+    const wrapper = mountFullPage({ response_window_days: 3 });
+    expect(responseWindow(wrapper).element.value).toBe('3');
+  });
+
+  it('saves the response window as a number alongside other CSAT settings', async () => {
+    const wrapper = mountFullPage({ message: 'Please rate us' });
+    await responseWindow(wrapper).setValue('1');
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith(
+      'inboxes/updateInbox',
+      expect.objectContaining({
+        id: 1,
+        csat_config: expect.objectContaining({
+          response_window_days: 1,
+          message: 'Please rate us',
+        }),
+      })
+    );
+  });
+
+  it.each(['', '0', '-1', '1.5'])(
+    'prevents saving an invalid response window: %s',
+    async value => {
+      const wrapper = mountFullPage();
+      await responseWindow(wrapper).setValue(value);
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('INBOX_MGMT.CSAT.RESPONSE_WINDOW.ERROR');
+      expect(dispatch).not.toHaveBeenCalledWith(
+        'inboxes/updateInbox',
+        expect.anything()
+      );
+    }
+  );
 });
