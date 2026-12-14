@@ -142,7 +142,7 @@ onMounted(loadConfiguration);
             <Button
               type="submit"
               size="lg"
-              class="w-full sm:w-auto !h-auto min-h-12 py-3 !bg-n-blue-11 dark:!bg-n-blue-8 hover:enabled:!brightness-100 focus-visible:!brightness-100 focus-visible:ring-2 focus-visible:ring-n-brand"
+              class="w-full sm:w-auto !h-auto min-h-12 py-3 focus-visible:ring-2 focus-visible:ring-n-brand"
               :disabled="busy || disabled"
               :is-loading="busy && operation === 'search'"
             >
@@ -294,7 +294,7 @@ onMounted(loadConfiguration);
           size="lg"
           :disabled="busy"
           :is-loading="busy"
-          class="w-full sm:w-auto !h-auto min-h-12 py-3 !bg-n-blue-11 dark:!bg-n-blue-8 hover:enabled:!brightness-100 focus-visible:!brightness-100 focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="w-full sm:w-auto !h-auto min-h-12 py-3 focus-visible:ring-2 focus-visible:ring-n-brand"
           @click="loadConfiguration"
         >
           <span class="whitespace-normal">{{
@@ -307,7 +307,7 @@ onMounted(loadConfiguration);
           icon="i-ri-instagram-line"
           :disabled="busy || disabled"
           :is-loading="busy && operation === 'oauth'"
-          class="w-full sm:w-auto !h-auto min-h-12 py-3 !bg-n-blue-11 dark:!bg-n-blue-8 hover:enabled:!brightness-100 focus-visible:!brightness-100 focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="w-full sm:w-auto !h-auto min-h-12 py-3 focus-visible:ring-2 focus-visible:ring-n-brand"
           @click="authorize"
         >
           <span class="whitespace-normal">{{
@@ -321,7 +321,7 @@ onMounted(loadConfiguration);
           size="lg"
           :disabled="busy || disabled"
           :is-loading="busy && operation === 'invite'"
-          class="w-full sm:w-auto !h-auto min-h-12 py-3 !bg-n-blue-11 dark:!bg-n-blue-8 hover:enabled:!brightness-100 focus-visible:!brightness-100 focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="w-full sm:w-auto !h-auto min-h-12 py-3 focus-visible:ring-2 focus-visible:ring-n-brand"
           @click="invite"
         >
           <span class="whitespace-normal">{{
@@ -333,7 +333,7 @@ onMounted(loadConfiguration);
           size="lg"
           :disabled="busy || disabled"
           :is-loading="busy && operation === 'status'"
-          class="w-full sm:w-auto !h-auto min-h-12 py-3 !bg-n-blue-11 dark:!bg-n-blue-8 hover:enabled:!brightness-100 focus-visible:!brightness-100 focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="w-full sm:w-auto !h-auto min-h-12 py-3 focus-visible:ring-2 focus-visible:ring-n-brand"
           @click="checkStatus"
         >
           <span class="whitespace-normal">{{

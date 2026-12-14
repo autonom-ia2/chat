@@ -5,7 +5,9 @@ import { ATTACHMENT_ICONS } from 'shared/constants/messages';
 import { ultimaEFigurinha } from 'dashboard/components-next/conversa-canal/figurinha';
 import { ultimaEVisualizacaoUnica } from 'dashboard/components-next/conversa-canal/visualizacaoUnica';
 import { usePeleDaMensagem } from 'dashboard/components-next/conversa-canal/usePeleDaConversa';
+import { useNotaDoConector } from 'dashboard/components-next/conversa-canal/useNotaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 
 export default {
   name: 'MessagePreview',
@@ -22,34 +24,44 @@ export default {
       type: String,
       default: '',
     },
+    // #2202: dentro de um <button> (card da lista nova) a prévia precisa ser `span`.
+    tag: {
+      type: String,
+      default: 'div',
+    },
   },
   setup(props) {
     const { getPlainText } = useMessageFormatter();
     // #1702: os rótulos do WhatsApp só com a pele; sem ela, a prévia de sempre.
     const pele = usePeleDaMensagem(() => props.message);
+    // #1941: a nota técnica antiga do conector WAHA aparece como aviso, com o texto curto.
+    const notaDoConector = useNotaDoConector(() => props.message);
     return {
       getPlainText,
       pele,
+      notaDoConector,
+      // #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
+      textoDoGrupo: useTextoDoGrupo(),
     };
   },
   computed: {
     messageByAgent() {
       const { message_type: messageType } = this.message;
-      return messageType === MESSAGE_TYPE.OUTGOING;
+      return !this.notaDoConector && messageType === MESSAGE_TYPE.OUTGOING;
     },
     isMessageAnActivity() {
       const { message_type: messageType } = this.message;
-      return messageType === MESSAGE_TYPE.ACTIVITY;
+      return this.notaDoConector || messageType === MESSAGE_TYPE.ACTIVITY;
     },
     isMessagePrivate() {
       const { private: isPrivate } = this.message;
-      return isPrivate;
+      return !this.notaDoConector && isPrivate;
     },
     // #1941: mandada pelo celular, sem o prefixo do conector WAHA. Sem a marca, o texto de sempre.
     textoDaPrevia() {
-      return textoDaMensagem(
-        this.message.content,
-        this.message.content_attributes
+      return this.textoDoGrupo(
+        this.message,
+        textoDaMensagem(this.message.content, this.message.content_attributes)
       );
     },
     parsedLastMessage() {
@@ -83,7 +95,7 @@ export default {
 </script>
 
 <template>
-  <div class="overflow-hidden text-ellipsis whitespace-nowrap">
+  <component :is="tag" class="overflow-hidden text-ellipsis whitespace-nowrap">
     <template v-if="showMessageType">
       <fluent-icon
         v-if="isMessagePrivate"
@@ -112,6 +124,9 @@ export default {
       />
       {{ $t('CHAT_LIST.ATTACHMENTS.image.CONTENT') }}
     </span>
+    <span v-else-if="notaDoConector">
+      {{ $t(notaDoConector) }}
+    </span>
     <span v-else-if="textoDaPrevia">
       {{ parsedLastMessage }}
     </span>
@@ -127,5 +142,5 @@ export default {
     <span v-else>
       {{ defaultEmptyMessage || $t('CHAT_LIST.NO_CONTENT') }}
     </span>
-  </div>
+  </component>
 </template>

@@ -718,28 +718,6 @@ describe('#mutations', () => {
     });
   });
 
-  describe('#SET_MISSING_MESSAGES', () => {
-    it('should replace message array with new data', () => {
-      const state = {
-        allConversations: [{ id: 1, messages: [{ id: 'old' }] }],
-      };
-      const payload = { id: 1, data: [{ id: 'new' }] };
-
-      mutations[types.SET_MISSING_MESSAGES](state, payload);
-      expect(state.allConversations[0].messages).toEqual([{ id: 'new' }]);
-    });
-
-    it('should do nothing if conversation is not found', () => {
-      const state = {
-        allConversations: [],
-      };
-      const payload = { id: 1, data: [{ id: 'new' }] };
-
-      mutations[types.SET_MISSING_MESSAGES](state, payload);
-      expect(state.allConversations).toEqual([]);
-    });
-  });
-
   describe('#ASSIGN_AGENT', () => {
     it('should assign agent to the correct conversation by ID', () => {
       const assignee = { id: 1, name: 'Agent' };
@@ -844,6 +822,47 @@ describe('#mutations', () => {
   });
 
   describe('#UPDATE_CONVERSATION', () => {
+    // #2067: o evento ao vivo não traz de qual IA a conversa veio; a tela guarda o que sabia.
+    describe('veio_da_ia', () => {
+      const comAna = { assignee: { id: 9 }, assignee_type: 'User' };
+      const veio = { tipo: 'ia', id: 30, name: 'Lia' };
+      const estado = () => ({
+        allConversations: [
+          { id: 1, updated_at: 100, meta: { ...comAna, veio_da_ia: veio } },
+        ],
+      });
+
+      it('o evento sem a chave, com o mesmo dono, mantém o que já se sabia', () => {
+        const state = estado();
+        mutations[types.UPDATE_CONVERSATION](state, {
+          id: 1,
+          updated_at: 200,
+          meta: { ...comAna },
+        });
+        expect(state.allConversations[0].meta.veio_da_ia).toEqual(veio);
+      });
+
+      it('o dono mudou sem dizer de onde veio: esquece', () => {
+        const state = estado();
+        mutations[types.UPDATE_CONVERSATION](state, {
+          id: 1,
+          updated_at: 200,
+          meta: { assignee: { id: 10 }, assignee_type: 'User' },
+        });
+        expect(state.allConversations[0].meta).not.toHaveProperty('veio_da_ia');
+      });
+
+      it('a troca de dono diz (mesmo null): vale o que ela diz', () => {
+        const state = estado();
+        mutations[types.UPDATE_CONVERSATION](state, {
+          id: 1,
+          updated_at: 200,
+          meta: { ...comAna, veio_da_ia: null },
+        });
+        expect(state.allConversations[0].meta.veio_da_ia).toBeNull();
+      });
+    });
+
     it('should update existing conversation', () => {
       const state = {
         allConversations: [
@@ -1176,21 +1195,6 @@ describe('#mutations', () => {
 
       mutations[types.UPDATE_ASSIGNEE](state, payload);
       expect(state.allConversations[0].meta.assignee).toEqual(payload.assignee);
-    });
-  });
-
-  describe('#SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION', () => {
-    it('should update the sync conversation message ID', () => {
-      const state = {
-        syncConversationsMessages: {},
-      };
-
-      mutations[types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION](state, {
-        conversationId: 1,
-        messageId: 100,
-      });
-
-      expect(state.syncConversationsMessages[1]).toBe(100);
     });
   });
 });

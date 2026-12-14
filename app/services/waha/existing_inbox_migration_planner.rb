@@ -23,7 +23,7 @@ class Waha::ExistingInboxMigrationPlanner
     phone_app_id = snapshot.phone_app&.dig('id') || "br_#{SecureRandom.hex(16)}"
     desired_chatwoot = desired_chatwoot_app(snapshot.chatwoot)
     desired_phone = desired_phone_numbers_app(snapshot.phone_app, context.session, phone_app_id)
-    desired_config = snapshot.session_info['config'].deep_merge('ignore' => { 'status' => @config.session_ignore.fetch(:status) })
+    desired_config = snapshot.session_info['config'].deep_merge('ignore' => desired_ignore(context))
 
     Plan.new(
       context: context,
@@ -68,6 +68,8 @@ class Waha::ExistingInboxMigrationPlanner
   def validate_local_context!(context)
     raise SkipError, 'local_account_mismatch' unless context.channel.account_id == context.inbox.account_id
     raise SkipError, 'local_channel_mismatch' unless context.inbox.channel_type == 'Channel::Api' && context.inbox.channel_id == context.channel.id
+    # Conector desligado de propósito, até o número ser conferido (#3326): não é o estado normal da caixa.
+    raise SkipError, 'connector_off_while_reconnecting' if Waha::Conexao.conector_desligado?(context.inbox.id)
   end
 
   def validate_remote_target!(context, chatwoot)
@@ -151,10 +153,23 @@ class Waha::ExistingInboxMigrationPlanner
     Waha::BrazilianPhoneNumbers.app_payload(session: session, app_id: app_id).deep_stringify_keys
   end
 
+  # Grupos (#3331): só se ligam, e só em conta autorizada. Nas outras, o filtro fica como está no motor, para não desligar
+  # o que foi ligado à mão.
+  def desired_ignore(context)
+    ignore = { 'status' => @config.session_ignore.fetch(:status) }
+    ignore['groups'] = false if Waha::GruposDaConta.ligada?(context.channel.account)
+    ignore
+  end
+
+  def filter_changes(context, snapshot)
+    current = snapshot.session_info.dig('config', 'ignore').to_h
+    desired_ignore(context).filter_map { |filter, value| "session_#{filter}_filter" if current[filter] != value }
+  end
+
   def required_changes(context, snapshot, desired_chatwoot, desired_phone, phone_app_id)
     changes = []
     changes << 'remote_chatwoot_app' if desired_chatwoot != snapshot.chatwoot
-    changes << 'session_status_filter' if snapshot.session_info.dig('config', 'ignore', 'status') != @config.session_ignore.fetch(:status)
+    changes.concat(filter_changes(context, snapshot))
     changes << 'brazilian_phone_numbers_app' if snapshot.phone_app.blank? || desired_phone != snapshot.phone_app
     changes << 'phone_numbers_app_reference' if stored_phone_app_id(context) != phone_app_id
     changes << 'single_conversation' unless context.inbox.lock_to_single_conversation?

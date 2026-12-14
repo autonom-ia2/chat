@@ -25,6 +25,16 @@ module Crm
         'archive' => Events::Types::CRM_CARD_ARCHIVED
       }.freeze
 
+      # #2499 (G12): the meeting activities feed only the Automação livre. They stay out of EVENT_MAP, so the account
+      # webhooks, Meta and Google syncs never see them; the dispatch happens only when an automation listens.
+      AUTOMACAO_EVENT_MAP = {
+        'meeting_scheduled' => Events::Types::CRM_MEETING_SCHEDULED,
+        'meeting_rescheduled' => Events::Types::CRM_MEETING_RESCHEDULED,
+        'meeting_canceled' => Events::Types::CRM_MEETING_CANCELED,
+        # G56: "Aconteceu" / "Não compareceu". The automation job keeps only the first "Aconteceu" (payload first_held).
+        'meeting_outcome_recorded' => Events::Types::CRM_MEETING_OUTCOME_RECORDED
+      }.freeze
+
       # Dispatcher event -> pipeline.metadata['meta_sync']['events'] token consumed by
       # Crm::MetaCapiListener. Only these three lifecycle events feed the Meta CAPI sync.
       META_SYNC_EVENT_TOKENS = {
@@ -47,9 +57,22 @@ module Crm
 
       def perform
         event = EVENT_MAP[@event_type]
-        return if event.blank?
-        return unless any_account_webhook_subscribed?(event) || meta_sync_subscribed?(event) || google_sync_subscribed?(event)
+        return dispatch_for_automacao if event.blank?
+        # Carteira::Renovacao::Escuta (#2898): the outcome of a renewal card reaches its insurance policy.
+        return unless any_account_webhook_subscribed?(event) || meta_sync_subscribed?(event) || google_sync_subscribed?(event) ||
+                      automacao_subscribed?(event) || Carteira::Renovacao::Escuta.assinante?(account, event, card_id: @card_id)
 
+        dispatch(event)
+      end
+
+      private
+
+      def dispatch_for_automacao
+        event = AUTOMACAO_EVENT_MAP[@event_type]
+        dispatch(event) if event.present? && automacao_subscribed?(event)
+      end
+
+      def dispatch(event)
         Rails.configuration.dispatcher.dispatch(
           event,
           Time.zone.now,
@@ -61,12 +84,11 @@ module Crm
         )
       end
 
-      private
-
+      # In a bulk change (Autonomia::Automacao::EmLote) the account is loaded once for the whole batch, not once per card.
       def account
         return @account if defined?(@account)
 
-        @account = Account.find_by(id: @account_id)
+        @account = Autonomia::Automacao::EmLote.lembrar([:conta, @account_id]) { Account.find_by(id: @account_id) }
       end
 
       # Early-exit (plan R1): skip enqueuing EventDispatcherJob unless at least one
@@ -89,6 +111,13 @@ module Crm
       # only google_sync enabled must still get the dispatch.
       def google_sync_subscribed?(event)
         sync_subscribed?(event, 'google_sync')
+      end
+
+      # #2499 (Automação livre F6, ADR 2.5): the event also goes out when an active automation has a card trigger it
+      # fires, in the stage or pipeline of this event. The flag is read first (no query for accounts without it); then
+      # one exists? on (account_id, ativa). On error it answers true (fail-open): the async job decides.
+      def automacao_subscribed?(event)
+        Autonomia::Automacao::Escuta.assinante?(account, event, @changed_attributes, card_id: @card_id)
       end
 
       def sync_subscribed?(event, metadata_key)

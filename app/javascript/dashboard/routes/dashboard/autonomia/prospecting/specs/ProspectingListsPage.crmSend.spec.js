@@ -1,9 +1,10 @@
 // Enviar ao CRM pela tela de Listas (#680, ACAO-X01): cada lead e a lista
 // inteira abrem a mesma janela de funil e estágio da busca, com o destino
 // padrão da conta como sugestão. O que foi ganha o link do card.
+import { useRoteadorDasFichas } from 'dashboard/composables/spec/fixtures/roteadorDasFichas';
 import { mount, flushPromises } from '@vue/test-utils';
+import { uiSettingsStore } from './support/uiSettingsStore';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
-import CampaignsAPI from 'dashboard/api/campaigns';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import CrmSendModal from '../components/crm/CrmSendModal.vue';
 import ProspectingListsPage from '../pages/ProspectingListsPage.vue';
@@ -21,6 +22,7 @@ import { linkWithText } from './support/resultsHelpers';
 const permission = vi.hoisted(() => ({ canManage: true }));
 
 vi.mock('vue-router', () => ({
+  useRouter: () => useRoteadorDasFichas(),
   useRoute: () => ({ params: { accountId: '1' }, query: {} }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -38,7 +40,6 @@ vi.mock('dashboard/api/autonomiaProspecting', () => ({
     createCrmCards: vi.fn(),
   },
 }));
-vi.mock('dashboard/api/campaigns', () => ({ default: { get: vi.fn() } }));
 vi.mock('dashboard/api/crmKanban', () => ({
   default: { getPipelines: vi.fn(), getStages: vi.fn() },
 }));
@@ -74,14 +75,16 @@ const mountLists = async (
   AutonomiaProspectingAPI.verifyLeadWhatsApp.mockResolvedValue({
     data: { payload: {} },
   });
-  CampaignsAPI.get.mockResolvedValue({ data: [] });
   CrmKanbanAPI.getPipelines.mockResolvedValue({ data: { payload: PIPELINES } });
   CrmKanbanAPI.getStages.mockImplementation(pipelineId =>
     Promise.resolve({ data: { payload: STAGES_BY_PIPELINE[pipelineId] } })
   );
 
   const wrapper = mount(ProspectingListsPage, {
-    global: { stubs: { ChoiceSelect: ChoiceSelectStub } },
+    global: {
+      plugins: [uiSettingsStore().store],
+      stubs: { ChoiceSelect: ChoiceSelectStub },
+    },
   });
   await flushPromises();
   return wrapper;
@@ -153,7 +156,7 @@ describe('ProspectingListsPage · enviar ao CRM', () => {
     ).toBe('/app/accounts/1/crm?card_id=1030');
     expect(
       linkWithText(lua, 'PROSPECTING.SEARCH.OPEN_CONTACT').attributes('href')
-    ).toBe('/app/accounts/1/contacts/930');
+    ).toBe('/app/accounts/1/relacionamentos/pessoas/930');
     expect(buttonWithText(lua, SEND)).toBeUndefined();
 
     await sendModal(wrapper)

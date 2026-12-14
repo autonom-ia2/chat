@@ -38,6 +38,21 @@ describe('#actions', () => {
     });
   });
 
+  // Fork (#2308): quem já tem o usuário (a gaveta de Funções) o põe na store como o validityCheck, com o setUser junto.
+  describe('#setCurrentUser', () => {
+    it('stores the user and tells the widget and analytics, like validityCheck', () => {
+      const localCommit = vi.fn();
+      APIHelpers.setUser.mockClear();
+
+      actions.setCurrentUser({ commit: localCommit }, { id: 2, name: 'Jane' });
+
+      expect(APIHelpers.setUser).toHaveBeenCalledWith({ id: 2, name: 'Jane' });
+      expect(localCommit.mock.calls).toEqual([
+        [types.SET_CURRENT_USER, { id: 2, name: 'Jane' }],
+      ]);
+    });
+  });
+
   describe('#loginWithSso', () => {
     it('stores auth credentials and current user', async () => {
       const mockResponse = {
@@ -164,6 +179,73 @@ describe('#actions', () => {
         [types.SET_CURRENT_USER_AUTO_OFFLINE, false],
         [types.SET_CURRENT_USER_AUTO_OFFLINE, true],
       ]);
+    });
+  });
+
+  describe('#updateWorkPreferences', () => {
+    const getters = {
+      getCurrentUserAcceptsConversations: true,
+      getCurrentUserAcceptsCalls: true,
+    };
+
+    it('sends correct actions if API is success', async () => {
+      axios.post.mockResolvedValue({
+        data: {
+          id: 1,
+          name: 'John',
+          accounts: [{ id: 1, accepts_calls: false }],
+        },
+      });
+      await actions.updateWorkPreferences(
+        { commit, getters },
+        { accountId: 1, accepts_calls: false }
+      );
+      expect(commit.mock.calls).toEqual([
+        [types.SET_CURRENT_USER_WORK_PREFERENCES, { accepts_calls: false }],
+        [
+          types.SET_CURRENT_USER,
+          {
+            id: 1,
+            name: 'John',
+            accounts: [{ id: 1, accepts_calls: false }],
+          },
+        ],
+      ]);
+    });
+
+    it('restores the previous preferences if API is failure', async () => {
+      axios.post.mockRejectedValue({ error: 'Authentication Failure' });
+      await actions.updateWorkPreferences(
+        { commit, getters },
+        { accountId: 1, accepts_calls: false }
+      );
+      expect(commit.mock.calls).toEqual([
+        [types.SET_CURRENT_USER_WORK_PREFERENCES, { accepts_calls: false }],
+        [
+          types.SET_CURRENT_USER_WORK_PREFERENCES,
+          { accepts_conversations: true, accepts_calls: true },
+        ],
+      ]);
+    });
+  });
+
+  describe('#setCurrentUserWorkPreferences', () => {
+    it('commits the preferences', () => {
+      actions.setCurrentUserWorkPreferences(
+        { commit },
+        { accepts_conversations: false, accepts_calls: true }
+      );
+      expect(commit.mock.calls).toEqual([
+        [
+          types.SET_CURRENT_USER_WORK_PREFERENCES,
+          { accepts_conversations: false, accepts_calls: true },
+        ],
+      ]);
+    });
+
+    it('does nothing without preferences', () => {
+      actions.setCurrentUserWorkPreferences({ commit }, undefined);
+      expect(commit).not.toHaveBeenCalled();
     });
   });
 

@@ -92,6 +92,21 @@ RSpec.describe 'Autonomia Insurance Connection API', type: :request do
       expect(response.parsed_body['payload']['last_error']).to start_with('auth_required')
     end
 
+    # #3703, S2: com a sessão da senha antiga guardada, o Sync a reusava e a senha nova nem chegava ao portal.
+    it 'trocar a senha descarta a sessão guardada, e o login é feito com a senha nova' do
+      enable_feature!
+      post base, params: credentials, headers: admin.create_new_auth_token, as: :json
+      connector = Autonomia::Insurance::Connector::Mock.new
+      allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
+      allow(connector).to receive(:open_session).and_call_original
+
+      post base, params: { connection: { username: 'corretora@exemplo.com.br', password: 'outra-senha' } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(connector).to have_received(:open_session).with(hash_including(password: 'outra-senha'))
+    end
+
     it 'is tenant-scoped: another account does not see the connection' do
       enable_feature!
       post base, params: credentials, headers: admin.create_new_auth_token, as: :json
@@ -121,6 +136,38 @@ RSpec.describe 'Autonomia Insurance Connection API', type: :request do
       expect(response).to have_http_status(:success)
       get base, headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body['payload']['last_capability_scan_at']).to be_present
+    end
+  end
+
+  # chat#2647: `discovering` de conexão já varrida serve às ferramentas da Lia. Só pode nascer de uma
+  # conexão pronta; a que está fora do ar não pode virar utilizável antes de o portal responder.
+  describe 'POST /connection/scan e as ferramentas da Lia' do
+    def conexao_varrida(status)
+      Autonomia::Insurance::Connection.create!(account: account, username: 'c@x.com', password: 'segredo',
+                                               status: status, last_capability_scan_at: 1.day.ago)
+    end
+
+    it 'conexão pronta segue servindo às ferramentas enquanto a varredura espera na fila' do
+      enable_feature!
+      conexao = conexao_varrida('ready')
+
+      post "#{base}/scan", headers: admin.create_new_auth_token, as: :json
+
+      expect(conexao.reload.status).to eq('discovering')
+      expect(conexao).to be_usable
+    end
+
+    %w[auth_required offline degraded].each do |status|
+      it "conexão #{status} não vira utilizável só porque pediram a varredura" do
+        enable_feature!
+        conexao = conexao_varrida(status)
+
+        post "#{base}/scan", headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:accepted)
+        expect(conexao.reload.status).to eq('authenticating')
+        expect(conexao).not_to be_usable
+      end
     end
   end
 

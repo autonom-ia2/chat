@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { quandoSai } from '../funil';
+import PreviaAudio from './PreviaAudio.vue';
 
 // #1384 — o que acontece nas duas situações, com a Ana de exemplo: quando
 // ela some (a mensagem de retorno, ou o lembrete da equipe, e o calendário
@@ -13,6 +14,10 @@ const props = defineProps({
 
 const { t } = useI18n();
 const avisaEquipe = computed(() => props.retorno.mode === 'ai_reminder');
+// #3298 — "do jeito do cliente": a Ana de exemplo manda áudio e recebe áudio.
+const formato = computed(() => props.retorno.format || 'texto');
+const anaEmAudio = computed(() => formato.value === 'cliente');
+const retornoEmAudio = computed(() => formato.value !== 'texto');
 
 const calendario = computed(() =>
   quandoSai({
@@ -63,7 +68,9 @@ const calendario = computed(() =>
           >
             {{ $t('CRM_FUNIL.PREVIA.MSG_NOSSA') }}
           </p>
+          <PreviaAudio v-if="anaEmAudio" duracao="0:07" />
           <p
+            v-else
             class="mb-0 max-w-[85%] self-start rounded-xl rounded-es-sm bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12"
           >
             {{ $t('CRM_FUNIL.PREVIA.MSG_CLIENTE') }}
@@ -73,7 +80,18 @@ const calendario = computed(() =>
           >
             {{ calendario[0]?.texto }}
           </span>
+          <PreviaAudio
+            v-if="retornoEmAudio"
+            nossa
+            duracao="0:09"
+            :legenda="
+              $t('CRM_FUNIL.PREVIA.AUDIO_DIZ', {
+                texto: $t('CRM_FUNIL.PREVIA.MSG_RETORNO'),
+              })
+            "
+          />
           <p
+            v-else
             class="mb-0 max-w-[85%] self-end rounded-xl rounded-ee-sm bg-n-blue-9 px-3 py-2 text-sm text-white"
           >
             {{ $t('CRM_FUNIL.PREVIA.MSG_RETORNO') }}
@@ -94,6 +112,18 @@ const calendario = computed(() =>
             {{ $t('CRM_FUNIL.PREVIA.LEMBRETE_TEXTO') }}
           </span>
         </div>
+        <p
+          v-if="!avisaEquipe && retornoEmAudio"
+          class="mb-0 text-sm text-n-slate-11"
+        >
+          {{
+            $t(
+              anaEmAudio
+                ? 'CRM_FUNIL.PREVIA.SE_ESCREVESSE'
+                : 'CRM_FUNIL.PREVIA.MESMO_ESCREVENDO'
+            )
+          }}
+        </p>
         <p class="mb-0 text-sm text-n-slate-11">
           {{ $t('CRM_FUNIL.PREVIA.SEMANA_INICIO') }}
         </p>

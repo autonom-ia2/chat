@@ -17,7 +17,10 @@ class Crm::FollowUps::MetadataSanitizer
   # Escritas só pelo servidor (runners de IA): o cliente nunca as define (chat#1349).
   # `preflight` (#1624) e `envio_fora_da_janela` (#1585) são provas do servidor: o cliente não as grava. O mesmo vale para
   # `callback_original`, o que o aviso da equipe trocou e o reagendar devolve (CallbackFallback).
-  SERVER_OWNED_KEYS = %w[delivery_transport hybrid_free_form_reason preflight envio_fora_da_janela callback_original].freeze
+  # `delivery_format` e `delivery_format_reason` (#3298) são a base da comparação entre texto e áudio.
+  SERVER_OWNED_KEYS = %w[
+    delivery_transport hybrid_free_form_reason preflight envio_fora_da_janela callback_original delivery_format delivery_format_reason
+  ].freeze
 
   def self.without_server_keys(metadata)
     metadata.to_h.stringify_keys.except(*SERVER_OWNED_KEYS)

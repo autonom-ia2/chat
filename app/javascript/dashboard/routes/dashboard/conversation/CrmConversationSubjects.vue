@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import {
   CLOSED_STATUSES,
   cardStatusLabel,
 } from 'dashboard/routes/dashboard/crm/helpers/cardOutcome';
+import { lerAssuntosDaConversa } from 'dashboard/routes/dashboard/crm/composables/lerAssuntosDaConversa';
 import {
   crmSubjectsChange,
   notifyCrmSubjectsChanged,
@@ -46,7 +48,7 @@ const fetchSubjects = async () => {
   isLoading.value = true;
   hasError.value = false;
   try {
-    const { data } = await CrmKanbanAPI.getConversationSubjects(requestedFor);
+    const { data } = await lerAssuntosDaConversa(requestedFor);
     if (requestId !== lastRequest) return;
     subjects.value = data?.payload || [];
     suggestion.value = data?.suggestion || null;
@@ -93,16 +95,29 @@ const statusLabel = subject => {
 
 const openNewSubject = () => dialogRef.value?.open();
 
+// #2162: a sugestão que veio de uma dúvida da IA pergunta "criar card?"; pode vir sem nome (o card nasce sem nome).
+const doubtCreateTexts = params => [
+  params.title
+    ? t(
+        'CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_DOUBT_CREATE_TITLE',
+        params
+      )
+    : t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_DOUBT_CREATE', params),
+  t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_DOUBT_CREATE_ACCEPT'),
+];
+
 const suggestionTexts = () => {
   const params = {
     title: suggestion.value.title || suggestion.value.card_title,
     pipeline: suggestion.value.pipeline_name,
   };
   return {
-    create: [
-      t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_CREATE', params),
-      t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_CREATE_ACCEPT'),
-    ],
+    create: suggestion.value.duvida
+      ? doubtCreateTexts(params)
+      : [
+          t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_CREATE', params),
+          t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_CREATE_ACCEPT'),
+        ],
     rename: [
       t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_RENAME', params),
       t('CRM_KANBAN.CONVERSATION.SUBJECTS.SUGGESTION_RENAME_ACCEPT'),
@@ -150,21 +165,27 @@ watch(
   }
 );
 
+const aoFicar = useAoFicar();
 watch(
   () => props.conversationId,
   () => {
+    // A resposta da conversa de antes não vale mais, mesmo que o pedido desta ainda espere.
+    lastRequest += 1;
     subjects.value = [];
     suggestion.value = null;
-    fetchSubjects();
+    hasError.value = false;
+    isLoading.value = Boolean(props.conversationId);
+    aoFicar(fetchSubjects);
   },
   { immediate: true }
 );
 </script>
 
 <template>
-  <div class="grid gap-2" data-crm-conversation-subjects>
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-xs font-medium text-n-slate-11">
+  <!-- grid-cols-1 = minmax(0, 1fr): a coluna não cresce com o texto, e o bloco cabe na coluna da conversa. -->
+  <div class="grid min-w-0 grid-cols-1 gap-2" data-crm-conversation-subjects>
+    <div class="flex min-w-0 items-center justify-between gap-2">
+      <span class="min-w-0 truncate text-xs font-medium text-n-slate-11">
         {{ t('CRM_KANBAN.CONVERSATION.SUBJECTS.LABEL') }}
       </span>
       <NextButton
@@ -174,13 +195,14 @@ watch(
         xs
         slate
         faded
+        class="shrink-0"
         @click="openNewSubject"
       />
     </div>
 
     <div
       v-if="suggestionView"
-      class="grid gap-2 rounded-lg border border-n-amber-6 bg-n-amber-2 px-2.5 py-2"
+      class="grid grid-cols-1 gap-2 rounded-lg border border-n-amber-6 bg-n-amber-2 px-2.5 py-2"
       data-crm-subject-suggestion
     >
       <p
@@ -190,7 +212,7 @@ watch(
         <span
           class="i-lucide-sparkles mt-0.5 size-4 shrink-0 text-n-amber-11"
         />
-        <span>{{ suggestionView.text }}</span>
+        <span class="min-w-0 break-words">{{ suggestionView.text }}</span>
       </p>
       <div class="flex flex-wrap gap-2">
         <NextButton
@@ -223,7 +245,9 @@ watch(
       v-else-if="hasError"
       class="flex items-center justify-between gap-2 text-xs leading-5 text-n-slate-11"
     >
-      <span>{{ t('CRM_KANBAN.CONVERSATION.SUBJECTS.LOAD_ERROR') }}</span>
+      <span class="min-w-0">
+        {{ t('CRM_KANBAN.CONVERSATION.SUBJECTS.LOAD_ERROR') }}
+      </span>
       <NextButton
         :label="t('CRM_KANBAN.CONVERSATION.SUBJECTS.RETRY')"
         xs
@@ -239,8 +263,8 @@ watch(
       }}
     </p>
 
-    <ul v-else class="mb-0 grid list-none gap-1.5 p-0">
-      <li v-for="subject in subjects" :key="subject.id">
+    <ul v-else class="mb-0 grid min-w-0 list-none grid-cols-1 gap-1.5 p-0">
+      <li v-for="subject in subjects" :key="subject.id" class="min-w-0">
         <component
           :is="canSwitch(subject) ? 'button' : 'div'"
           :type="canSwitch(subject) ? 'button' : undefined"

@@ -30,6 +30,49 @@ beforeAll(() => {
 afterEach(() => wrapper?.unmount());
 
 describe('ChoiceSelect', () => {
+  // #3273 — a variante `campo` dá ao botão a cara do campo de texto do formulário; sem ela, nada muda.
+  it('sem variante, mantém a aparência de sempre', () => {
+    wrapper = mountSelect();
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'h-10',
+        'rounded-lg',
+        'bg-n-alpha-black2',
+        'text-sm',
+      ])
+    );
+    expect(classes).not.toContain('min-h-11');
+  });
+
+  it('variante campo: 44 px, cantos xl, texto base, fundo sólido e o contorno do campo', () => {
+    wrapper = mountSelect('pt_BR', { variante: 'campo' });
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'min-h-11',
+        'rounded-xl',
+        'text-base',
+        'bg-n-solid-1',
+        'outline-1',
+        'outline-n-slate-7',
+      ])
+    );
+    expect(classes).not.toEqual(expect.arrayContaining(['h-10']));
+    ['rounded-lg', 'bg-n-alpha-black2', 'text-sm'].forEach(classe =>
+      expect(classes).not.toContain(classe)
+    );
+  });
+
+  it('variante campo inválida ganha o anel vermelho mais grosso', () => {
+    wrapper = mountSelect('pt_BR', { variante: 'campo', invalid: true });
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining(['outline-2', 'outline-n-ruby-9'])
+    );
+    expect(classes).not.toContain('outline-n-slate-7');
+  });
+
   it('não usa select nativo e mostra a opção escolhida', () => {
     wrapper = mountSelect();
     expect(wrapper.find('select').exists()).toBe(false);
@@ -37,6 +80,26 @@ describe('ChoiceSelect', () => {
     expect(trigger.text()).toBe('Português (Brasil)');
     expect(trigger.attributes('aria-expanded')).toBe('false');
     expect(trigger.attributes('aria-label')).toBe('Idioma preferido');
+  });
+
+  it('abre pela API abrir, focada e na opção escolhida, sem clique simulado', async () => {
+    wrapper = mountSelect();
+    const trigger = wrapper.get('[role="combobox"]');
+    wrapper.vm.abrir();
+    await wrapper.vm.$nextTick();
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+    expect(trigger.attributes('aria-activedescendant')).toMatch(/option-1$/);
+    expect(document.activeElement).toBe(trigger.element);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('abrir não faz nada desabilitado', async () => {
+    wrapper = mountSelect('pt_BR', { disabled: true });
+    wrapper.vm.abrir();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[role="combobox"]').attributes('aria-expanded')).toBe(
+      'false'
+    );
   });
 
   it('dá ao botão o id pedido, para um <label for> visível', () => {
@@ -251,17 +314,53 @@ describe('ChoiceSelect', () => {
     expect(trigger.classes()).not.toContain('text-xs');
   });
 
-  it('rolagem fora da lista fecha, como o select nativo; a da lista não', async () => {
-    wrapper = mountSelect();
-    const trigger = wrapper.get('[role="combobox"]');
-    await trigger.trigger('click');
-    wrapper.get('[role="listbox"]').element.dispatchEvent(new Event('scroll'));
-    await wrapper.vm.$nextTick();
-    expect(trigger.attributes('aria-expanded')).toBe('true');
+  describe('rolagem com a lista aberta', () => {
+    // O botão no lugar `topo` da tela; a rolagem de verdade muda esse lugar.
+    const botaoEm = (trigger, lugar) => {
+      trigger.element.getBoundingClientRect = () => ({
+        top: lugar.topo,
+        bottom: lugar.topo + 40,
+        left: 30,
+        right: 230,
+        width: 200,
+        height: 40,
+      });
+    };
 
-    document.dispatchEvent(new Event('scroll'));
-    await wrapper.vm.$nextTick();
-    expect(trigger.attributes('aria-expanded')).toBe('false');
+    it('rolagem que tira o botão do lugar fecha, como o select nativo; a da lista não', async () => {
+      wrapper = mountSelect();
+      const trigger = wrapper.get('[role="combobox"]');
+      const lugar = { topo: 100 };
+      botaoEm(trigger, lugar);
+      await trigger.trigger('click');
+      // O botão já saiu do lugar: só a origem da rolagem (a própria lista)
+      // segura a lista aberta.
+      lugar.topo = 60;
+      wrapper
+        .get('[role="listbox"]')
+        .element.dispatchEvent(new Event('scroll'));
+      await wrapper.vm.$nextTick();
+      expect(trigger.attributes('aria-expanded')).toBe('true');
+
+      document.dispatchEvent(new Event('scroll'));
+      await wrapper.vm.$nextTick();
+      expect(trigger.attributes('aria-expanded')).toBe('false');
+    });
+
+    // #2927: o foco (clique no rótulo, Tab) rola a tela para mostrar o botão e
+    // só então a lista abre. O navegador entrega o evento dessa rolagem um
+    // quadro depois, com a lista já aberta e o botão no mesmo lugar em que ela
+    // foi posicionada: não é motivo para fechar.
+    it('o evento de uma rolagem anterior à abertura não fecha a lista', async () => {
+      wrapper = mountSelect();
+      const trigger = wrapper.get('[role="combobox"]');
+      botaoEm(trigger, { topo: 100 });
+      await trigger.trigger('click');
+
+      document.dispatchEvent(new Event('scroll'));
+      await wrapper.vm.$nextTick();
+      expect(trigger.attributes('aria-expanded')).toBe('true');
+    });
   });
 
   it('clique no vazio da lista não tira o foco do campo', async () => {
@@ -289,6 +388,23 @@ describe('ChoiceSelect', () => {
     expect(trigger.classes()).toContain('h-8');
     expect(trigger.classes()).toContain('before:-inset-y-1.5');
     expect(trigger.classes()).not.toContain('h-10');
+  });
+
+  // #2754: a escolha longa quebra linha no botão fechado em vez de virar "…".
+  it('wrapSelected deixa o texto escolhido quebrar linha e a altura crescer', () => {
+    wrapper = mountSelect('pt_BR', { wrapSelected: true });
+    const trigger = wrapper.get('[role="combobox"]');
+    expect(trigger.classes()).toContain('min-h-10');
+    expect(trigger.classes()).not.toContain('h-10');
+    expect(trigger.find('.break-words').exists()).toBe(true);
+    expect(trigger.find('.truncate').exists()).toBe(false);
+  });
+
+  it('sem wrapSelected, o texto escolhido continua cortado numa linha', () => {
+    wrapper = mountSelect();
+    expect(wrapper.get('[role="combobox"]').find('.truncate').exists()).toBe(
+      true
+    );
   });
 
   it('expõe o valor de cada opção em data-value (motor de vídeo da Central)', async () => {
@@ -545,6 +661,69 @@ describe('ChoiceSelect', () => {
       expect(host.get('[role="combobox"]').attributes('aria-expanded')).toBe(
         'true'
       );
+    });
+  });
+
+  // #2202: fitSelected é opt-in. Sem a prop, a largura e a posição da lista são as de sempre.
+  describe('fitSelected (#2202)', () => {
+    const CANTO_DIREITO = {
+      top: 100,
+      bottom: 140,
+      left: 300,
+      right: 380,
+      width: 80,
+      height: 40,
+    };
+    const abrirNoCanto = async extra => {
+      wrapper = mountSelect('pt_BR', extra);
+      const trigger = wrapper.get('[role="combobox"]');
+      trigger.element.getBoundingClientRect = () => CANTO_DIREITO;
+      await trigger.trigger('click');
+      return wrapper.get('[role="listbox"]').element.style;
+    };
+    let larguraDaJanela;
+    beforeEach(() => {
+      larguraDaJanela = window.innerWidth;
+      window.innerWidth = 390;
+    });
+    afterEach(() => {
+      window.innerWidth = larguraDaJanela;
+    });
+
+    it('sem a prop: mede todas as opções e a lista sai pela esquerda do botão, como antes', async () => {
+      const style = await abrirNoCanto();
+      const medidas = wrapper.findAll('[data-medida]').map(m => m.text());
+      expect(medidas).toEqual(options.map(option => option.label));
+      expect(style.left).toBe('300px');
+      expect(style.right).toBe('');
+      expect(style.maxWidth).toBe('82px');
+    });
+
+    it('com a prop: mede só o texto escolhido', async () => {
+      await abrirNoCanto({ fitSelected: true });
+      const medidas = wrapper.findAll('[data-medida]').map(m => m.text());
+      expect(medidas).toEqual(['Português (Brasil)']);
+    });
+
+    it('com a prop, no canto direito: a lista se alinha pela direita do botão', async () => {
+      const style = await abrirNoCanto({ fitSelected: true });
+      expect(style.left).toBe('');
+      expect(style.right).toBe('10px');
+      expect(style.maxWidth).toBe('372px');
+    });
+
+    it('com a prop e espaço à direita: a lista sai pela esquerda do botão', async () => {
+      wrapper = mountSelect('pt_BR', { fitSelected: true });
+      const trigger = wrapper.get('[role="combobox"]');
+      trigger.element.getBoundingClientRect = () => ({
+        ...CANTO_DIREITO,
+        left: 20,
+        right: 100,
+      });
+      await trigger.trigger('click');
+      const { style } = wrapper.get('[role="listbox"]').element;
+      expect(style.left).toBe('20px');
+      expect(style.right).toBe('');
     });
   });
 });

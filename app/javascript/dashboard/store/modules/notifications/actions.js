@@ -1,6 +1,19 @@
 import types from '../../mutation-types';
 import NotificationsAPI from '../../../api/notifications';
 
+// Os avisos cujo ator não é conversa: marcar como lido vai pelo id do aviso.
+const LIDOS_PELO_ID = [
+  'ConversationAudienceSearch',
+  'Autonomia::Automacao::Registro',
+  'Waha::Conexao',
+  // #3508: o aviso da chave da OpenAI da conta (o ator é o hook da integração).
+  'Integrations::Hook',
+  // #3530: a agente de IA parou de atender ligações (o ator é a agente).
+  'Autonomia::Agents::Agent',
+  // #3719 PR 4: o último dia grátis e a pausa do Agente de Cotação (o ator é o plano da conta).
+  'Autonomia::PlanoDeAgente',
+];
+
 export const actions = {
   index: async ({ commit }, { page = 1, status, type, sortOrder } = {}) => {
     commit(types.SET_NOTIFICATIONS_UI_FLAG, { isFetching: true });
@@ -41,7 +54,13 @@ export const actions = {
   ) => {
     commit(types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: true });
     try {
-      await NotificationsAPI.read(primaryActorType, primaryActorId);
+      // #2277: the audience search notification is read by its own id. The same
+      // for the approval request of an automation (#2931).
+      if (LIDOS_PELO_ID.includes(primaryActorType)) {
+        await NotificationsAPI.readOne(id);
+      } else {
+        await NotificationsAPI.read(primaryActorType, primaryActorId);
+      }
       commit(types.SET_NOTIFICATIONS_UNREAD_COUNT, unreadCount - 1);
       commit(types.READ_NOTIFICATION, { id, read_at: new Date() });
       commit(types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: false });

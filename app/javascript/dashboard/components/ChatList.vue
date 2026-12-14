@@ -7,17 +7,27 @@ import {
   watch,
   onMounted,
   onBeforeUnmount,
+  nextTick,
 } from 'vue';
 import { useNomeDaEtiqueta } from 'dashboard/composables/useNomeDaEtiqueta';
 import { usePastaDoEmail } from 'dashboard/components-next/conversa-canal/email/pastaDoEmail';
 import {
   filtroDoLinkDaLista,
+  filtroDoLinkLigado,
+  abaDoFiltroDoLink,
+  statusDoFiltroDoLink,
+  funilDoFiltroDoLink,
+  abaDaListaComLink,
+  chaveDaPaginaDaLista,
   useFiltrosDoLinkNaCaixa,
   useReleituraPeriodica,
 } from 'dashboard/composables/chatlist/useFiltrosDoLinkNaCaixa';
 import { cancelarReleituraDoFiltroDoLink } from 'dashboard/store/modules/conversations/actions';
+import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import { useStore } from 'vuex';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+// #3147: "Ver todas" do detalhamento do relatório abre a lista com o filtro avançado no endereço (upstream #15832).
+import { parseRouteFilters } from 'dashboard/helper/validations';
 import {
   useMapGetter,
   useFunctionGetter,
@@ -30,6 +40,19 @@ import ConversationFilter from 'next/filter/ConversationFilter.vue';
 import SaveCustomView from 'next/filter/SaveCustomView.vue';
 import ChatTypeTabs from './widgets/ChatTypeTabs.vue';
 import FunnelFilter from 'dashboard/components-next/Conversation/FunnelFilter.vue';
+import ListaCabecalho from 'dashboard/components-next/Conversation/ListaDeConversas/ListaCabecalho.vue';
+import ListaAbas from 'dashboard/components-next/Conversation/ListaDeConversas/ListaAbas.vue';
+import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversas/ChipDoStatus.vue';
+import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/CampoDaBusca.vue';
+import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
+import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
+import { pedidoDeBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
+import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import {
+  fixadasNaFrente,
+  useFixadasNaLista,
+} from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
+import FaixaDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/FaixaDoWhatsapp.vue';
 import {
   FUNNEL_ALL,
   readFunnelChoice,
@@ -52,6 +75,10 @@ import {
   useSnakeCase,
 } from 'dashboard/composables/useTransformKeys';
 import { useEmitter } from 'dashboard/composables/emitter';
+import {
+  CMD_MARK_UNREAD,
+  CMD_SWITCH_TAB,
+} from 'dashboard/helper/commandbar/events';
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
 
 import { emitter } from 'shared/helpers/mitt';
@@ -69,6 +96,7 @@ import {
   filterItemsByPermission,
 } from 'dashboard/helper/permissionsHelper.js';
 import { matchesFilters } from '../store/modules/conversations/helpers/filterHelpers';
+import { isAssignedToUser } from 'dashboard/helper/assigneeHelper';
 import {
   sortComparator,
   filterPeloFiltroDoLink,
@@ -89,6 +117,7 @@ const props = defineProps({
 const emit = defineEmits(['conversationLoad']);
 const { uiSettings } = useUISettings();
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const { buildConversationListPath } = useConversationRoutePath();
@@ -132,6 +161,11 @@ const campaigns = useMapGetter('campaigns/getAllCampaigns');
 const labels = useMapGetter('labels/getLabels');
 const { nomeDe: nomeDaEtiqueta } = useNomeDaEtiqueta();
 const currentAccountId = useMapGetter('getCurrentAccountId');
+const getAccount = useMapGetter('accounts/getAccount');
+// #3151: filtro de data da pasta no fuso da conta, como no servidor.
+const fusoDosFiltros = computed(() =>
+  fusoDaConta(getAccount.value(currentAccountId.value))
+);
 
 // Filtro "Funil" (multifunil #1150): id do funil, "none" (Sem assunto) ou vazio (todos os meus). Lembrado por conta e
 // pessoa; vale para todas as listas de conversa.
@@ -248,23 +282,61 @@ function defaultAssigneeTab() {
     : ME;
 }
 
+// #1809: Spam e Lixeira da caixa de e-mail (a pasta vem do endereço, ?pasta=).
+const { pasta: pastaDoEmail, versao: versaoDasPastas } = usePastaDoEmail();
+
+// #1883: filtros pelo link do Números (?da_ia=1, ?esperando_min=30) e de Seus posts (?desde_dias=30, #2209). No Spam
+// e na Lixeira a pasta manda; com filtro avançado ou pasta salva, a lista vem de outro pedido e eles não valem.
+const {
+  daIa: daIaDoLink,
+  esperandoMin: esperandoDoLink,
+  noFunil: noFunilDoLink,
+  desdeDias: desdeDiasDoLink,
+  assinatura: assinaturaDoLink,
+  limparTudo: limparTudoDoLink,
+  irParaALista,
+} = useFiltrosDoLinkNaCaixa();
+const idsDoFiltroDoLink = useMapGetter('getIdsDoFiltroDoLink');
+const filtroDoLink = computed(() =>
+  filtroDoLinkDaLista({
+    daIa: daIaDoLink.value,
+    esperandoMin: esperandoDoLink.value,
+    noFunil: noFunilDoLink.value,
+    desdeDias: desdeDiasDoLink.value,
+    pasta: pastaDoEmail.value,
+    filtroAvancado: hasAppliedFiltersOrActiveFolders.value,
+  })
+);
+// #1999: sem a aba "Todas", a lista do link junta as abas da pessoa (o servidor corta pelas permissões dela), e as abas
+// somem enquanto o link está ligado, porque a lista é a do link.
+const abaDaLista = computed(() =>
+  abaDaListaComLink(
+    filtroDoLink.value,
+    assigneeTabItems.value.map(item => item.key),
+    activeAssigneeTab.value,
+    wootConstants.ASSIGNEE_TYPE.ALL
+  )
+);
+const listaJuntaDoLink = computed(
+  () => abaDaLista.value !== activeAssigneeTab.value
+);
+
 const showAssigneeInConversationCard = computed(() => {
   return (
     hasAppliedFiltersOrActiveFolders.value ||
-    activeAssigneeTab.value === wootConstants.ASSIGNEE_TYPE.ALL
+    abaDaLista.value === wootConstants.ASSIGNEE_TYPE.ALL
   );
 });
 
-const currentPageFilterKey = computed(() => {
-  return hasAppliedFiltersOrActiveFolders.value
-    ? 'appliedFilters'
-    : activeAssigneeTab.value;
-});
+// A página e o fim da lista seguem a aba que a lista pede (#1999), onde a resposta grava o avanço.
+const currentPageFilterKey = computed(() =>
+  chaveDaPaginaDaLista(hasAppliedFiltersOrActiveFolders.value, abaDaLista.value)
+);
 
 const inbox = useFunctionGetter('inboxes/getInbox', activeInbox);
 const currentPage = useFunctionGetter(
   'conversationPage/getCurrentPageFilter',
-  activeAssigneeTab
+  abaDaLista
 );
 const currentFiltersPage = useFunctionGetter(
   'conversationPage/getCurrentPageFilter',
@@ -280,11 +352,12 @@ const conversationCustomAttributes = useFunctionGetter(
   'conversation_attribute'
 );
 
-// Antes de montar, a aba ainda é "Minhas", que quem só lê não tem (#1800).
+// Antes de montar, a aba ainda é "Minhas", que quem só lê não tem (#1800). Com a lista junta do link (#1999), a aba
+// "Todas" que a pessoa não tem: sem contagem, a paginação segue a página gravada.
 const activeAssigneeTabCount = computed(
   () =>
-    assigneeTabItems.value.find(item => item.key === activeAssigneeTab.value)
-      ?.count || 0
+    assigneeTabItems.value.find(item => item.key === abaDaLista.value)?.count ||
+    0
 );
 
 const conversationListPagination = computed(() => {
@@ -306,36 +379,76 @@ const conversationListPagination = computed(() => {
 
   return currentPage.value + 1;
 });
-
-// #1809: Spam e Lixeira da caixa de e-mail (a pasta vem do endereço, ?pasta=).
-const { pasta: pastaDoEmail, versao: versaoDasPastas } = usePastaDoEmail();
-
-// #1883: filtros pelo link do Números (?da_ia=1, ?esperando_min=30). No Spam e na Lixeira a pasta manda; com filtro
-// avançado ou pasta salva, a lista vem de outro pedido e eles não valem.
-const {
-  daIa: daIaDoLink,
-  esperandoMin: esperandoDoLink,
-  limparTudo: limparTudoDoLink,
-  irParaALista,
-} = useFiltrosDoLinkNaCaixa();
-const idsDoFiltroDoLink = useMapGetter('getIdsDoFiltroDoLink');
-const filtroDoLink = computed(() =>
-  filtroDoLinkDaLista({
-    daIa: daIaDoLink.value,
-    esperandoMin: esperandoDoLink.value,
-    pasta: pastaDoEmail.value,
-    filtroAvancado: hasAppliedFiltersOrActiveFolders.value,
-  })
+// #1999: com o filtro do link, o funil da lista vem do link; o escolhido na caixa não é tocado.
+const funilDaLista = computed(() =>
+  funilDoFiltroDoLink(filtroDoLink.value, crmPipelineId.value, FUNNEL_ALL)
 );
+// #1999: com o filtro do link, a caixa abre em "Todas" (se a pessoa tem) e em "Abertas", para bater com o número do
+// Números. "Ver conversas" de Seus posts (#2209) abre em "Todas" e em todos os status.
+function abaAoAbrir() {
+  const abas = assigneeTabItems.value.map(item => item.key);
+  const todas = wootConstants.ASSIGNEE_TYPE.ALL;
+  return (
+    abaDoFiltroDoLink(filtroDoLink.value, abas, todas) || defaultAssigneeTab()
+  );
+}
 // A conversa aberta fica na lista filtrada enquanto estiver aberta.
 const conversaAberta = useMapGetter('getSelectedChat');
 // Saindo da caixa, nenhuma releitura agendada roda por baixo.
 onBeforeUnmount(cancelarReleituraDoFiltroDoLink);
-const temFiltroDoLink = computed(() =>
-  Boolean(filtroDoLink.value.daIa || filtroDoLink.value.esperandoMin)
+const temFiltroDoLink = computed(() => filtroDoLinkLigado(filtroDoLink.value));
+// #2202: com a chave lista_quem_espera, o topo novo ("Recentes ▾", "Filtrar ▾", abas
+// Minhas · Para pegar · Todas). Filtro avançado, pasta salva, escopo de contato, filtro do link e pastas
+// do e-mail continuam no topo de sempre, que já mostra e limpa o filtro do jeito dele.
+const listaNova = useListaNova();
+const cabecalhoNovo = ref(null);
+const usaCabecalhoNovo = computed(
+  () =>
+    listaNova.value &&
+    !hasAppliedFiltersOrActiveFolders.value &&
+    !appliedContactFilter.value &&
+    !temFiltroDoLink.value &&
+    !pastaDoEmail.value
 );
+// Fora das abertas (resolvidas, adiadas, pendentes, todos os status), o chip mostra o status e volta.
+const mostraChipDoStatus = computed(
+  () =>
+    usaCabecalhoNovo.value &&
+    activeStatus.value !== wootConstants.STATUS_TYPE.OPEN
+);
+const voltarParaAbertas = () => cabecalhoNovo.value?.voltarParaAbertas();
+// O painel que as abas da lista nova controlam (aria-controls).
+const PAINEL_DA_LISTA = 'lista-de-conversas-painel';
+// A lista só é o painel das abas quando as abas novas aparecem.
+const listaComAbas = computed(
+  () =>
+    listaNova.value &&
+    !hasAppliedFiltersOrActiveFolders.value &&
+    !listaJuntaDoLink.value
+);
+const VAZIA_POR_ABA = { me: 'MINHAS', unassigned: 'PARA_PEGAR', all: 'TODAS' };
+// A lista vazia fala do status antes da aba: em "Pendentes", não adianta dizer "nada para pegar".
+const VAZIA_POR_STATUS = {
+  resolved: 'RESOLVIDAS',
+  snoozed: 'ADIADAS',
+  pending: 'PENDENTES',
+  all: 'TODOS_OS_STATUS',
+};
+const textoDaListaVazia = computed(() => {
+  if (!usaCabecalhoNovo.value) return t('CHAT_LIST.LIST.404');
+  const chave =
+    VAZIA_POR_STATUS[activeStatus.value] || VAZIA_POR_ABA[abaDaLista.value];
+  return chave
+    ? t(`LISTA_DE_CONVERSAS.VAZIA.${chave}`)
+    : t('CHAT_LIST.LIST.404');
+});
 const tituloDoFiltroDoLink = computed(() => {
-  const { daIa, esperandoMin: n } = filtroDoLink.value;
+  const { daIa, esperandoMin: n, desdeDias } = filtroDoLink.value;
+  if (!daIa && !n) {
+    return t('FORK_CONVERSATION_LIST.FILTRO_DO_LINK.DESDE_DIAS', {
+      n: desdeDias,
+    });
+  }
   if (daIa && n) {
     return t('FORK_CONVERSATION_LIST.FILTRO_DO_LINK.DA_IA_ESPERANDO', { n });
   }
@@ -346,7 +459,7 @@ const tituloDoFiltroDoLink = computed(() => {
 const conversationFilters = computed(() => {
   return {
     inboxId: props.conversationInbox ? props.conversationInbox : undefined,
-    assigneeType: activeAssigneeTab.value,
+    assigneeType: abaDaLista.value,
     // #1809: Spam e Lixeira resolvem a conversa; dentro da pasta, todos os status.
     status: pastaDoEmail.value ? 'all' : activeStatus.value,
     sortBy: activeSortBy.value,
@@ -354,7 +467,7 @@ const conversationFilters = computed(() => {
     labels: props.label ? [props.label] : undefined,
     teamId: props.teamId || undefined,
     conversationType: props.conversationType || undefined,
-    crmPipelineId: (isCrmEnabled && crmPipelineId.value) || undefined,
+    crmPipelineId: (isCrmEnabled && funilDaLista.value) || undefined,
     pasta: pastaDoEmail.value || undefined,
     ...filtroDoLink.value,
   };
@@ -404,12 +517,12 @@ const pageTitle = computed(() => {
 });
 
 function filterByAssigneeTab(conversations) {
-  if (activeAssigneeTab.value === wootConstants.ASSIGNEE_TYPE.ME) {
-    return conversations.filter(
-      c => c.meta?.assignee?.id === currentUser.value?.id
+  if (abaDaLista.value === wootConstants.ASSIGNEE_TYPE.ME) {
+    return conversations.filter(c =>
+      isAssignedToUser(c, currentUser.value?.id)
     );
   }
-  if (activeAssigneeTab.value === wootConstants.ASSIGNEE_TYPE.UNASSIGNED) {
+  if (abaDaLista.value === wootConstants.ASSIGNEE_TYPE.UNASSIGNED) {
     return conversations.filter(c => !c.meta?.assignee);
   }
   return [...conversations];
@@ -420,6 +533,19 @@ function sortByUnreadStatus(conversations) {
     sortComparator(a, b, wootConstants.SORT_BY_TYPE.UNREAD)
   );
 }
+
+// #3363: as conversas que a pessoa fixou, no topo da lista dela.
+const { fixadas } = useFixadasNaLista({
+  recomecarPaginas: () => {
+    const filtrosAbertos = showAdvancedFilters.value;
+    store.dispatch('invalidateConversationListRequests');
+    store.dispatch('conversationPage/reset');
+    // eslint-disable-next-line no-use-before-define
+    loadMoreConversations();
+    // Pedir a lista fecha o painel de filtros; aqui a pessoa pode estar no meio dele.
+    showAdvancedFilters.value = filtrosAbertos;
+  },
+});
 
 const conversationList = computed(() => {
   let localConversationList = [];
@@ -432,16 +558,16 @@ const conversationList = computed(() => {
       localConversationList = filterByAssigneeTab(
         participatingChatsList.value(filters)
       );
-    } else if (activeAssigneeTab.value === 'me') {
+    } else if (abaDaLista.value === 'me') {
       localConversationList = [...mineChatsList.value(filters)];
-    } else if (activeAssigneeTab.value === 'unassigned') {
+    } else if (abaDaLista.value === 'unassigned') {
       localConversationList = [...unAssignedChatsList.value(filters)];
     } else {
       localConversationList = [...allChatList.value(filters)];
     }
     localConversationList = filterPeloFiltroDoLink(
       localConversationList,
-      Boolean(filters.daIa || filters.esperandoMin),
+      filtroDoLinkLigado(filters),
       idsDoFiltroDoLink.value,
       conversaAberta.value?.id
     );
@@ -452,7 +578,7 @@ const conversationList = computed(() => {
   if (activeFolder.value) {
     const { payload } = activeFolder.value.query;
     localConversationList = localConversationList.filter(conversation => {
-      return matchesFilters(conversation, payload);
+      return matchesFilters(conversation, payload, fusoDosFiltros.value);
     });
   }
 
@@ -463,7 +589,10 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  // O histórico de um contato segue a ordem do tempo, a mesma das setas de anterior e próxima.
+  return appliedContactFilter.value
+    ? localConversationList
+    : fixadasNaFrente(localConversationList, fixadas.value);
 });
 
 const showEndOfListMessage = computed(() => {
@@ -542,6 +671,30 @@ function onApplyFilter(payload) {
     .finally(emitConversationLoaded);
 }
 
+// #3147: o `?filters=` vem do "Ver todas" do relatório. Aplica como filtro avançado (o mesmo do botão Filtrar, que a
+// pessoa vê e pode limpar) e tira do endereço. Não mexe nos filtros do link do Números (#1883), que usam outros nomes.
+function applyRouteFilters() {
+  const { filters: serializedFilters, ...query } = route.query;
+  if (!serializedFilters) return false;
+
+  router.replace({ query });
+  // Só na lista geral: numa caixa, etiqueta, time, pasta ou menção o filtro avançado trocaria o escopo da tela.
+  const telaComEscopo =
+    props.conversationInbox ||
+    props.teamId ||
+    props.label ||
+    props.foldersId ||
+    props.conversationType;
+  if (telaComEscopo) return false;
+
+  const filters = parseRouteFilters(serializedFilters);
+  if (!filters) return false;
+
+  store.dispatch('setConversationFilters', filters);
+  onApplyFilter(filters);
+  return true;
+}
+
 function closeAdvanceFiltersModal() {
   showAdvancedFilters.value = false;
   appliedFilter.value = [];
@@ -609,7 +762,7 @@ function initializeExistingFilterToModal() {
   const statusFilter = initializeStatusAndAssigneeFilterToModal(
     activeStatus.value,
     currentUserDetails.value,
-    activeAssigneeTab.value
+    abaDaLista.value
   );
   // TODO: Remove the usage of useCamelCase after migrating useFilter to camelcase
   if (statusFilter) {
@@ -926,6 +1079,41 @@ function abrirAbaDaTelaInicial(aba) {
 useEmitter(BUS_EVENTS.TELA_INICIAL_ABA, abrirAbaDaTelaInicial);
 // #1883: a releitura voltou a lista longa (mais de 5 páginas) para a primeira página.
 const conversationListComponentRef = ref(null);
+// #2211: a busca no topo da lista. Enquanto busca, a lista some (sem desmontar) e o resultado aparece no
+// lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
+const busca = useBuscaDaLista();
+const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
+// lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
+watch(
+  pedidoDeBusca,
+  texto => {
+    if (texto === null) return;
+    pedidoDeBusca.value = null;
+    if (usaCabecalhoNovo.value) {
+      busca.texto.value = texto;
+      return;
+    }
+    router.push({
+      name: 'search',
+      params: { accountId: currentAccountId.value },
+      query: { q: texto },
+    });
+  },
+  { immediate: true }
+);
+let rolagemAntesDaBusca = 0;
+watch(buscaAtiva, async (ativa, antes) => {
+  const lista = conversationListComponentRef.value?.conversationListRef;
+  if (ativa && !antes) {
+    rolagemAntesDaBusca = lista?.scrollTop || 0;
+    return;
+  }
+  if (!ativa && antes) {
+    await nextTick();
+    if (lista) lista.scrollTop = rolagemAntesDaBusca;
+  }
+});
 useEmitter(BUS_EVENTS.LISTA_DO_FILTRO_DO_LINK_NO_TOPO, () => {
   const lista = conversationListComponentRef.value?.conversationListRef;
   if (lista) lista.scrollTop = 0;
@@ -934,14 +1122,22 @@ useEmitter('fetch_conversation_stats', () => {
   if (hasAppliedFiltersOrActiveFolders.value) return;
   store.dispatch('conversationStats/get', conversationFilters.value);
 });
+useEmitter(CMD_SWITCH_TAB, updateAssigneeTab);
+useEmitter(CMD_MARK_UNREAD, markAsUnread);
 
 onMounted(() => {
-  activeAssigneeTab.value = defaultAssigneeTab();
+  activeAssigneeTab.value = abaAoAbrir();
   store.dispatch('setChatListFilters', conversationFilters.value);
   setFiltersFromUISettings();
+  activeStatus.value = statusDoFiltroDoLink(
+    filtroDoLink.value,
+    activeStatus.value,
+    wootConstants.STATUS_TYPE.OPEN,
+    wootConstants.STATUS_TYPE.ALL
+  );
   store.dispatch('setChatStatusFilter', activeStatus.value);
   store.dispatch('setChatSortFilter', activeSortBy.value);
-  resetAndFetchData();
+  if (!applyRouteFilters()) resetAndFetchData();
   if (hasActiveFolders.value) {
     store.dispatch('campaigns/get');
   }
@@ -996,7 +1192,15 @@ watch(
 );
 watch([pastaDoEmail, versaoDasPastas], () => resetAndFetchData());
 // Os valores do link, não o filtro já combinado: aplicar um filtro avançado não pode disparar uma releitura que o apaga.
-watch([daIaDoLink, esperandoDoLink], () => resetAndFetchData());
+// O filtro do link abre num status próprio (Abertas no Números, todos em Seus posts) sem gravar a escolha da pessoa:
+// quando o link sai (Limpar, menu), a lista volta ao status salvo.
+watch(assinaturaDoLink, () => {
+  if (!temFiltroDoLink.value) {
+    setFiltersFromUISettings();
+    store.dispatch('setChatStatusFilter', activeStatus.value);
+  }
+  resetAndFetchData();
+});
 
 // A seta "Limpar filtros" do topo: um clique limpa tudo. Com o link no endereço (mesmo com o filtro avançado por cima),
 // tira o link e o watch acima relê a lista, o que também tira o avançado.
@@ -1040,12 +1244,23 @@ watch(appliedFilters, () => resetBulkActions());
   <div
     class="flex flex-col flex-shrink-0 conversations-list-wrap bg-n-surface-1 relative"
     :class="[
-      { hidden: !showConversationList },
+      { hidden: !showConversationList, 'min-w-0': usaCabecalhoNovo },
       isOnExpandedLayout ? 'basis-full' : 'w-[340px] 2xl:w-[412px]',
     ]"
   >
     <slot />
+    <ListaCabecalho
+      v-if="usaCabecalhoNovo"
+      ref="cabecalhoNovo"
+      :page-title="pageTitle"
+      :active-status="activeStatus"
+      :active-sort-by="activeSortBy"
+      :is-on-expanded-layout="isOnExpandedLayout"
+      @basic-filter-change="onBasicFilterChange"
+      @filters-modal="onToggleAdvanceFiltersModal"
+    />
     <ChatListHeader
+      v-else
       :page-title="pageTitle"
       :contact-filter="appliedContactFilter"
       :has-applied-filters="hasAppliedFilters"
@@ -1061,6 +1276,10 @@ watch(appliedFilters, () => resetBulkActions());
       @reset-filters="onResetFilters"
       @basic-filter-change="onBasicFilterChange"
     />
+    <CampoDaBusca v-if="usaCabecalhoNovo" v-model="busca.texto.value" />
+
+    <!-- #1941: lista de uma caixa WAHA comum cujo WhatsApp parou. -->
+    <FaixaDoWhatsapp :caixa="inbox" />
 
     <TeleportWithDirection
       v-if="showAddFoldersModal"
@@ -1084,25 +1303,62 @@ watch(appliedFilters, () => resetBulkActions());
     />
 
     <FunnelFilter
-      v-if="isCrmEnabled && !hasAppliedFiltersOrActiveFolders"
+      v-if="
+        isCrmEnabled && !hasAppliedFiltersOrActiveFolders && !temFiltroDoLink
+      "
+      v-show="!buscaAtiva"
       v-model="crmPipelineId"
-    />
-
-    <ChatTypeTabs
-      v-if="!hasAppliedFiltersOrActiveFolders"
-      :items="assigneeTabItems"
-      :active-tab="activeAssigneeTab"
-      is-compact
-      @chat-tab-change="updateAssigneeTab"
-    />
-
-    <p
-      v-if="!chatListLoading && !conversationList.length"
-      class="flex overflow-auto justify-center items-center p-4"
+      :lista-nova="listaNova"
     >
-      {{ $t('CHAT_LIST.LIST.404') }}
+      <template v-if="mostraChipDoStatus" #antes>
+        <ChipDoStatus :status="activeStatus" @limpar="voltarParaAbertas" />
+      </template>
+    </FunnelFilter>
+    <div
+      v-else-if="mostraChipDoStatus"
+      v-show="!buscaAtiva"
+      class="flex px-4 pb-2"
+    >
+      <ChipDoStatus :status="activeStatus" @limpar="voltarParaAbertas" />
+    </div>
+
+    <template v-if="!hasAppliedFiltersOrActiveFolders && !listaJuntaDoLink">
+      <ListaAbas
+        v-if="listaNova"
+        v-show="!buscaAtiva"
+        :painel-id="PAINEL_DA_LISTA"
+        :items="assigneeTabItems"
+        :active-tab="activeAssigneeTab"
+        @chat-tab-change="updateAssigneeTab"
+      />
+      <ChatTypeTabs
+        v-else
+        :items="assigneeTabItems"
+        :active-tab="activeAssigneeTab"
+        is-compact
+        @chat-tab-change="updateAssigneeTab"
+      />
+    </template>
+
+    <ResultadoDaBusca
+      v-if="buscaAtiva"
+      :resultado="busca.resultado.value"
+      :buscado="busca.buscado.value"
+      :texto="busca.texto.value"
+      :carregando="busca.carregando.value"
+      :erro="busca.erro.value"
+      @tentar="busca.buscar"
+    />
+    <p
+      v-if="!buscaAtiva && !chatListLoading && !conversationList.length"
+      class="flex overflow-auto justify-center items-center p-4"
+      :class="usaCabecalhoNovo && 'text-center text-sm text-n-slate-11'"
+      :data-lista-vazia="usaCabecalhoNovo || undefined"
+    >
+      {{ textoDaListaVazia }}
     </p>
     <ConversationBulkActions
+      v-show="!buscaAtiva"
       :conversations="selectedConversations"
       :all-conversations-selected="allConversationsSelected"
       :selected-inboxes="uniqueInboxes"
@@ -1113,7 +1369,11 @@ watch(appliedFilters, () => resetBulkActions());
       @select-all-conversations="toggleSelectAll"
     />
     <ConversationList
+      v-show="!buscaAtiva"
+      :id="listaNova ? PAINEL_DA_LISTA : undefined"
       ref="conversationListComponentRef"
+      :role="listaComAbas ? 'tabpanel' : undefined"
+      :aria-labelledby="listaComAbas ? `lista-aba-${abaDaLista}` : undefined"
       :conversation-list="conversationList"
       :is-loading="chatListLoading"
       :show-end-of-list-message="showEndOfListMessage"

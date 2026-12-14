@@ -175,6 +175,7 @@
       "PARADA": "stopped by the template",
       "SISTEMA": {
         "agendamento": "Used by the platform in the booking notices.",
+        "carteira": "Used by the platform in the insurance renewals.",
         "anuncios": "Used by the platform in the Ads notices.",
         "cobranca": "Used by the platform in the pipeline's payment reminders.",
         "satisfacao": "Used by the platform in the satisfaction survey after a conversation."
@@ -278,6 +279,16 @@
         "PARA": "To talk again to someone who went quiet.",
         "TEXTO": "Hi, [nome_cliente]! This is [nome_empresa]. Any questions left from our last conversation? Just reply here and we will pick it up."
       },
+      "renovacao": {
+        "TITULO": "Renewal coming up",
+        "PARA": "To let them know the contract is about to expire and needs renewing.",
+        "TEXTO": "Hello, [nome_cliente]. A notice from [nome_empresa]: your contract expires on [data]. Do you want to renew? Tap one of the options below."
+      },
+      "andamento": {
+        "TITULO": "Order update",
+        "PARA": "To tell the customer their order has moved forward.",
+        "TEXTO": "Hello, [nome_cliente]. An update from [nome_empresa]: your order has moved forward. Want to know the details? Tap the button below."
+      },
       "em_branco": {
         "TITULO": "Start from scratch",
         "PARA": "Write everything your own way."
@@ -294,7 +305,10 @@
       "COPIAR_CODIGO": "Copy code",
       "QUERO_CONTINUAR": "Let's continue",
       "SEGUNDA_VIA": "I need a copy of the bill",
-      "JA_PAGUEI": "I have already paid"
+      "JA_PAGUEI": "I have already paid",
+      "QUERO_RENOVAR": "I want to renew",
+      "FALAR_COM_ALGUEM": "Talk to someone",
+      "VER_DETALHES": "See details"
     },
     "CAMPOS": {
       "nome_cliente": {
@@ -437,12 +451,12 @@
       "LIMITE_DO_BOTAO": "{n} of {limite} characters",
       "ARQUIVO_ERRADO": {
         "foto": "Pick a JPG or PNG photo.",
-        "video": "Pick an MP4 video.",
+        "video": "Pick an MP4 or MOV video.",
         "documento": "Pick a PDF file."
       },
       "ARQUIVO_GRANDE": {
         "foto": "The photo can have up to 5 MB.",
-        "video": "The video can have up to 16 MB.",
+        "video": "The video can have up to 100 MB.",
         "documento": "The PDF can have up to 100 MB."
       },
       "TOPO_AJUDA": "Optional. The same file goes to everyone who receives the message. Use it for something that is the same for everyone (menu, catalog, rules). A bill, receipt or document for each customer does not go here."
@@ -703,7 +717,8 @@
         "oferta_vencida": "The offer deadline passed before the send. Nothing was sent.",
         "produto_indisponivel": "The product “{produto}” is out of stock or left the catalog. Nothing was sent.",
         "sem_catalogo": "The WhatsApp account no longer has a product catalog connected. Nothing was sent.",
-        "produtos_desligados": "Campaigns with catalog products are no longer enabled for this account. Nothing was sent."
+        "produtos_desligados": "Campaigns with catalog products are no longer enabled for this account. Nothing was sent.",
+        "etiqueta_excluida_apagada": "A label this automation campaign leaves out was deleted. Nothing was sent, so none of those people got it. Edit the automation and choose the labels again."
       },
       "ACOES": {
         "ABRIR_MODELO": "See the template",
@@ -723,13 +738,14 @@
       "NOVA_DATA": "Create the campaign again with a later date.",
       "AGUARDE_PRODUTO": "When the product is back in the catalog, tap Resume. Or create the campaign again with another product.",
       "FALE_COM_SUPORTE": "Contact support to enable catalog products again, then tap Resume.",
-      "CONECTE_CATALOGO": "Connect the catalog again on WhatsApp and tap Resume."
+      "CONECTE_CATALOGO": "Connect the catalog again on WhatsApp and tap Resume.",
+      "EDITE_AUTOMACAO": "The campaign will not go out anymore. Edit the automation, choose the labels again and it creates a new campaign."
     },
     "PONTE": {
       "CAIXA_RECONECTAR": "{nome} · needs reconnecting",
       "RECONECTAR_MOTIVO": "{nome} needs to be reconnected to WhatsApp to send campaigns.",
       "RECONECTAR": "Reconnect",
-      "SEM_MODELO": "This WhatsApp account has no template ready for campaigns yet.",
+      "SEM_MODELO": "This WhatsApp account has no approved message for campaigns yet.",
       "NAO_VAI": {
         "FORMATO_NAO_VAI": "cannot go in campaigns yet",
         "RECUSADO": "rejected",
@@ -1153,7 +1169,7 @@
         "LIGADA_TUDO": "On for Service notice and Promotion.",
         "ABRIR": "See permission"
       },
-      "SO_ADMIN": "Only account administrators can change this."
+      "SO_ADMIN": "Only account administrators, or roles with Finance in Edit, can change this."
     },
     "CONVERSA": {
       "SELO": {

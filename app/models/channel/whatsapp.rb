@@ -4,6 +4,7 @@
 #
 #  id                             :bigint           not null, primary key
 #  business_management_token      :text
+#  calling_request                :jsonb            not null
 #  message_templates              :jsonb
 #  message_templates_last_updated :datetime
 #  phone_number                   :string           not null
@@ -33,10 +34,15 @@ class Channel::Whatsapp < ApplicationRecord
   # default at the moment is 360dialog lets change later.
   PROVIDERS = %w[default whatsapp_cloud].freeze
   before_validation :ensure_webhook_verify_token
+  before_validation :ensure_webhook_token
 
   validates :provider, inclusion: { in: PROVIDERS }
   validates :phone_number, presence: true, uniqueness: true
   validate :validate_provider_config
+  # Fork (upgrade 4.20.1, #3120): upstream #16548 made the Meta app secret mandatory to create a manual WhatsApp Cloud
+  # channel, to move one from 360dialog or embedded signup to manual setup, and to clear it once saved. The fork keeps
+  # those saves working without it (UI, manual setup and API clients); the field and the "pending" banner stay, and the
+  # webhook verifies the signature as soon as a secret is saved (see app_secret_pending?).
 
   after_create :sync_templates
   after_update_commit :log_credentials_transfer, if: :saved_change_to_provider_config?
@@ -57,10 +63,22 @@ class Channel::Whatsapp < ApplicationRecord
   # Mirrors Channel::TwilioSms#voice_enabled? so the call subsystem can duck-type across providers.
   # Meta's Calling API is available to any whatsapp_cloud inbox (embedded-signup or manual keys);
   # only 360dialog (default provider) can't reach the call APIs.
+  # #3748: in coexistence Meta's Calling API is not supported, so a stored calling_enabled is kept (reversible) but ignored.
   def voice_enabled?
-    voice_calling_supported? &&
-      provider_config['calling_enabled'].present? &&
-      account.feature_enabled?('channel_voice')
+    voice_available? && provider_config['calling_enabled'].present?
+  end
+
+  # Calls can be turned on for this inbox (the Calls tab shows): Cloud API, the account has voice, no coexistence.
+  def voice_available?
+    voice_calling_supported? && account.feature_enabled?('channel_voice') && !coexistencia?
+  end
+
+  # #3748: o número também está no app WhatsApp Business (coexistência). Vale o que o Embedded Signup disse, o que a
+  # leitura de saúde da Meta grava a cada 6 h (`is_on_biz_app`, Whatsapp::HealthService) ou a conexão do Híbrido, que é
+  # um aparelho vinculado do app. Sem nenhum dos três, é Cloud direto.
+  def coexistencia?
+    provider_config['signup_is_coexistence'] == true || phone_number_health.to_h['is_on_biz_app'] == true ||
+      (inbox.present? && WhatsappHybrid::Config.hybrid_inbox?(inbox.id))
   end
 
   # Mutes only the incoming side of calling; default on, so only an explicit false disables inbound.
@@ -87,10 +105,6 @@ class Channel::Whatsapp < ApplicationRecord
     return provider_config['api_key'] unless ChatwootApp.chatwoot_cloud? && provider_config['source'] == 'embedded_signup'
 
     business_management_token.presence || provider_config['api_key']
-  end
-
-  def serializable_hash(options = nil)
-    super.except('business_management_token')
   end
 
   # Enables voice: turns calling on at Meta (idempotent), then re-registers webhooks
@@ -131,6 +145,10 @@ class Channel::Whatsapp < ApplicationRecord
     before&.dig('source') == 'embedded_signup' && after['source'] != 'embedded_signup'
   end
 
+  def app_secret_pending?
+    manual_cloud_setup? && provider_config['app_secret'].blank?
+  end
+
   def mark_message_templates_updated
     # rubocop:disable Rails/SkipsModelValidations
     update_column(:message_templates_last_updated, Time.zone.now)
@@ -162,8 +180,25 @@ class Channel::Whatsapp < ApplicationRecord
     provider_config['webhook_verify_token'] ||= SecureRandom.hex(16) if provider == 'whatsapp_cloud'
   end
 
+  def ensure_webhook_token
+    return unless provider == 'default'
+
+    # Derived for existing channels so concurrent saves register the same token with 360dialog.
+    provider_config['webhook_token'] ||= if new_record?
+                                           SecureRandom.hex(16)
+                                         else
+                                           OpenSSL::HMAC.hexdigest('SHA256', Rails.application.secret_key_base, "whatsapp_webhook_token:#{id}")
+                                         end
+  end
+
   def validate_provider_config
+    return if errors.any?
+
     errors.add(:provider_config, 'Invalid Credentials') unless provider_service.validate_provider_config?
+  end
+
+  def manual_cloud_setup?
+    provider == 'whatsapp_cloud' && provider_config['source'] != 'embedded_signup'
   end
 
   # Logs only the embedded signup → manual migration (the save drops the

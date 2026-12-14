@@ -3,12 +3,15 @@ import { useEventListener } from '@vueuse/core';
 import axios from 'dashboard/api/relationships';
 import { useStore } from './store';
 import { useAccount } from './useAccount';
+import { semChavesInternas } from 'dashboard/helper/chavesInternas';
 
 // A store belongs to one application session. CLEAR_USER also invalidates pending work.
 const sessions = new WeakMap();
 const emptyState = () => ({
   configuration: null,
   definitions: [],
+  // #3082: campos apagados que a conta guardou escondidos (Relationships::CamposGuardados).
+  guardados: [],
   can_manage: false,
   error: false,
   stale: false,
@@ -60,11 +63,24 @@ export function useRelationships() {
       isCloudFeatureEnabled('relationships_company_media')
   );
   const key = computed(() => `${userId.value}:${accountId.value}`);
-  const state = computed(() =>
+  const rawState = computed(() =>
     attributesEnabled.value
       ? session.entries[key.value]?.state || emptyState()
       : emptyState()
   );
+  // Fork (#2138, #3176): as telas recebem as definições sem as das chaves
+  // internas (lista do servidor, pelo getter attributes/getChavesInternas); a
+  // sessão guarda a lista inteira, que é a que vai para o store.
+  const state = computed(() => ({
+    ...rawState.value,
+    definitions: semChavesInternas(
+      rawState.value.definitions,
+      store.getters['attributes/getChavesInternas']
+    ),
+  }));
+  // A lista inteira, para quem grava a configuração das áreas (FieldConfigurator):
+  // montar a lista salva só com as visíveis apagaria os ids escondidos dela.
+  const allDefinitions = computed(() => rawState.value.definitions);
   const url = id => `/api/v1/accounts/${id}/relationships/configuration`;
   let context = 0;
   let disposed = false;
@@ -172,6 +188,28 @@ export function useRelationships() {
     return data;
   };
 
+  // #3082 — apagar é "guardar escondido": o servidor tira a definição e anota o campo. Depois,
+  // uma leitura nova traz as definições e os guardados de uma vez só.
+  const remove = async (definition, expectedAccountId) => {
+    if (accountId.value !== expectedAccountId || !attributesEnabled.value)
+      throw new Error('Account changed');
+    const identity = key.value;
+    const entry = session.entries[identity];
+    if (!entry?.state.can_manage) throw new Error('Management unavailable');
+    await axios.delete(
+      `/api/v1/accounts/${expectedAccountId}/custom_attribute_definitions/${definition.id}`
+    );
+    if (
+      disposed ||
+      identity !== key.value ||
+      session.entries[identity] !== entry
+    )
+      return undefined;
+    entry.generation += 1;
+    session.pending.delete(identity);
+    return load();
+  };
+
   watch(
     [key, attributesEnabled, companiesEnabled],
     (_next, previous) => {
@@ -195,7 +233,9 @@ export function useRelationships() {
     mediaEnabled,
     companiesEnabled,
     state,
+    allDefinitions,
     load,
     save,
+    remove,
   };
 }

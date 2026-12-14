@@ -237,6 +237,82 @@ RSpec.describe SentryHttpAuthScrubber do
     expect(filtered.values).not_to include(*secrets.values)
   end
 
+  # #1427 — o corpo JSON do Testar do agente leva as fotos em `images` (data-url): o Sentry lê o corpo cru, sem o
+  # filter_parameters do Rails, então a chave sai aqui também.
+  it 'filters the photos of the agent test (images) from a JSON body, keeping the question' do
+    foto = "data:image/png;base64,#{Base64.strict_encode64('foto-de-teste')}"
+    data = { body: JSON.generate(message: 'Quanto custa este?', images: [foto]) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('message' => 'Quanto custa este?', 'images' => '[FILTERED]')
+  end
+
+  # #2327 — a resposta a comentário e o texto de mensagem vão em `content`: o log do Rails filtra, e o Sentry, que lê o
+  # corpo JSON cru (send_default_pii), também precisa filtrar.
+  it 'filters content from the JSON body of an exported event' do
+    body = JSON.generate(content: 'Oi, Carla! Seu CPF confere.', hidden: true)
+    event = Sentry::ErrorEvent.new(configuration: configuration, message: 'reply failed')
+    env_options = { 'REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', :input => body }
+    event.rack_env = Rack::MockRequest.env_for('https://app.example.invalid/api/v1/accounts/1/crm/reply', env_options)
+    expect(event.request.data.to_s).to include('Oi, Carla!')
+
+    described_class.install(configuration)
+    client.send_event(event)
+    payload = client.transport.payloads.fetch(0)
+
+    expect(payload).not_to include('Oi, Carla!')
+    expect(JSON.parse(JSON.parse(payload.lines.fetch(2)).dig('request', 'data'))).to eq('content' => '[FILTERED]', 'hidden' => true)
+  end
+
+  # #2696 — o pedido em uma frase da Prospecção vai em `frase`: o log do Rails filtra, e o Sentry, que lê o corpo JSON
+  # cru, também precisa filtrar.
+  it 'filters the prospecting request sentence (frase) from a JSON body' do
+    data = { body: JSON.generate(frase: 'padarias perto da casa da Carla', hidden: true) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('frase' => '[FILTERED]', 'hidden' => true)
+  end
+
+  # #2858 F2 — o valor do "Experimente" (CPF, CNPJ, CEP) e o texto da busca da vitrine de ferramentas prontas.
+  it 'filters the ready-made tools test value (valor) and search text (termo) from a JSON body' do
+    data = { body: JSON.generate(fonte: 'cpf', valor: '11144477735', termo: 'carro do joão', hidden: true) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('fonte' => 'cpf', 'valor' => '[FILTERED]', 'termo' => '[FILTERED]', 'hidden' => true)
+  end
+
+  # #2895 — o CPF e o CNPJ que vão no salvar do contato e da empresa, e o texto da busca de Relacionamentos.
+  it 'filters cpf, cnpj, documento and the relationships search text (busca) from a JSON body' do
+    data = { body: JSON.generate(name: 'Ana', custom_attributes: { cpf: '11144477735' }, additional_attributes: { cnpj: '11222333000181' },
+                                 documento: '11144477735', busca: '111.444.777-35') }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('name' => 'Ana', 'custom_attributes' => { 'cpf' => '[FILTERED]' },
+                           'additional_attributes' => { 'cnpj' => '[FILTERED]' }, 'documento' => '[FILTERED]', 'busca' => '[FILTERED]')
+  end
+
+  # #3211 — o login e a senha do corretor na seguradora (POST agents/:agent_id/acesso_da_seguradora).
+  it 'filters the insurer login and password (login, senha) from a JSON body' do
+    data = { body: JSON.generate(login: 'corretor.teste', senha: 's3nha-teste', hidden: true) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('login' => '[FILTERED]', 'senha' => '[FILTERED]', 'hidden' => true)
+  end
+
+  # #3273 — o acesso da corretora na Justos (POST agents/:agent_id/acesso_da_seguradora): broker_id e CNPJ.
+  it 'filters the Justos brokerage access (broker_id, cnpj) from a JSON body' do
+    data = { body: JSON.generate(broker_id: 'corretora-teste', cnpj: '12.345.678/0001-90', comissao_percentual: 15) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('broker_id' => '[FILTERED]', 'cnpj' => '[FILTERED]', 'comissao_percentual' => 15)
+  end
+
   %i[before_send before_send_transaction].each do |callback_name|
     it "preserves #{callback_name} behavior and sanitizes its returned event" do
       hint = { background: false }

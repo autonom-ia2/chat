@@ -38,6 +38,24 @@ const textoDe = activities =>
     .join(' ');
 
 describe('useCardHistorico — texto de cada evento', () => {
+  it('says why the AI message did not go out in a WhatsApp group (#3337)', () => {
+    ['ai_followup_stopped', 'follow_up_overdue'].forEach(eventType => {
+      const grupo = activity(1, eventType, { reason: 'whatsapp_group' });
+      const outro = activity(2, eventType, { reason: 'replied' });
+      expect(describeActivity(grupo).detail).toBe(
+        'In a WhatsApp group, the assistant does not send messages'
+      );
+      expect(describeActivity(outro).detail).toBe('');
+    });
+    const lembrete = activity(3, 'follow_up_canceled', {
+      title: 'Progress update',
+      reason: 'whatsapp_group',
+    });
+    expect(describeActivity(lembrete).detail).toBe(
+      'Progress update · In a WhatsApp group, the assistant does not send messages'
+    );
+  });
+
   it('never shows the raw provider error of a failed follow-up', () => {
     const activities = [
       activity(1, 'follow_up_message_failed', {
@@ -62,6 +80,22 @@ describe('useCardHistorico — texto de cada evento', () => {
     );
     expect(texto).not.toContain(PROVIDER_ERROR);
     expect(texto).not.toContain('131047');
+  });
+
+  // #2694: o dono escolhido por uma pessoa vence o "atribuir dono" da automação.
+  it('says the chosen owner stayed when the stage automation kept it', () => {
+    const kept = activity(
+      1,
+      'automation_owner_kept',
+      { owner_id: 8 },
+      { labels: { owner_id: 'Paula Ribeiro' } }
+    );
+    const { title, detail } = describeActivity(kept);
+
+    expect(title).toBe(
+      'An automatic rule would change who takes care, but the person chosen stays'
+    );
+    expect(detail).toContain('Paula Ribeiro');
   });
 
   it('shows the follow-up title on a failed manual follow-up', () => {
@@ -281,5 +315,237 @@ describe('useCardHistorico — funil de Atender', () => {
     expect(descrever(reabriu).title).toBe(
       t('CRM_KANBAN.DRAWER.ACTIVITY_REOPEN')
     );
+  });
+});
+
+// #1922: o card que a IA arquivou como "não é negócio" mostra a IA como autora
+// e o motivo em texto nosso; o arquivamento à mão continua do jeito de sempre.
+describe('useCardHistorico — card arquivado pela IA', () => {
+  const REASONING = 'Fornecedor oferecendo serviço';
+
+  it('shows the AI as the actor and the reason in our own words', () => {
+    const arquivou = activity(1, 'archive', {
+      by: 'ai',
+      motivo: 'fora_do_negocio',
+      confidence: 0.9,
+      reasoning: REASONING,
+    });
+    const item = describeActivity(arquivou);
+
+    expect(item.actor).toBe(t('CRM_CARD.HISTORICO.EVENTO.AI_ACTOR'));
+    expect(item.detail).toBe(
+      t('CRM_KANBAN.DRAWER.ACTIVITY_DETAIL_NAO_E_NEGOCIO')
+    );
+    expect(item.detail).not.toContain(REASONING);
+  });
+
+  it('names a repeated card', () => {
+    const repetido = activity(1, 'archive', { by: 'ai', motivo: 'duplicado' });
+
+    expect(describeActivity(repetido).detail).toBe(
+      t('CRM_KANBAN.DRAWER.ACTIVITY_DETAIL_DUPLICADO')
+    );
+  });
+
+  it('keeps a manual archive as before', () => {
+    const aMao = activity(
+      1,
+      'archive',
+      {},
+      { actor_type: 'user', actor_name: 'Ana' }
+    );
+    const item = describeActivity(aMao);
+
+    expect(item.actor).toBe('Ana');
+    expect(item.detail).toBe('');
+  });
+});
+
+// #2509: o movimento feito por automação aparece como da automação, não da
+// pessoa que a ligou nem do "sistema"; quem ligou fica em texto menor.
+describe('useCardHistorico — movimento feito por automação', () => {
+  const movimento = (payload, extra = {}) =>
+    activity(
+      1,
+      'move',
+      { from_stage_id: 1, to_stage_id: 2, ...payload },
+      { labels: { from_stage_id: 'Novo', to_stage_id: 'Proposta' }, ...extra }
+    );
+
+  it('shows the free automation with its name, who turned it on and a link', () => {
+    const item = describeActivity(
+      movimento(
+        { by: 'automacao', origem: 'livre', automacao_id: 7 },
+        {
+          actor_type: 'user',
+          actor_name: 'Ana',
+          automacao: {
+            origem: 'livre',
+            id: 7,
+            nome: 'Boas-vindas',
+            pode_abrir: true,
+          },
+        }
+      )
+    );
+
+    expect(item.actor).toBe('Automation «Boas-vindas»');
+    expect(item.ligadaPor).toBe('turned on by Ana');
+    expect(item.automacaoLink).toEqual({
+      name: 'automacoes_livre_editar',
+      params: { id: 7 },
+    });
+  });
+
+  it('shows the rule and the stage automation instead of "System"', () => {
+    const regra = describeActivity(
+      movimento(
+        { by: 'automacao', origem: 'regra', automacao_id: 3 },
+        {
+          automacao: {
+            origem: 'regra',
+            id: 3,
+            nome: 'Regra do lead',
+            pode_abrir: false,
+          },
+        }
+      )
+    );
+    const etapa = describeActivity(
+      movimento(
+        { by: 'automacao', origem: 'etapa', automacao_id: 4 },
+        {
+          automacao: {
+            origem: 'etapa',
+            id: 4,
+            nome: 'Entrou na proposta',
+            pode_abrir: false,
+          },
+        }
+      )
+    );
+
+    expect(regra.actor).toBe('Automation «Regra do lead»');
+    expect(regra.automacaoLink).toBeNull();
+    expect(regra.ligadaPor).toBe('');
+    expect(etapa.actor).toBe('Automation «Entrou na proposta»');
+    expect(etapa.automacaoLink).toBeNull();
+  });
+
+  // Na de etapa e na regra, o ator é quem moveu o card ou disparou o evento, e
+  // não quem ligou a automação: a linha não pode dizer que essa pessoa a ligou.
+  it('does not say who turned on a stage automation or a rule', () => {
+    const comPessoa = origem =>
+      describeActivity(
+        movimento(
+          { by: 'automacao', origem, automacao_id: 4 },
+          {
+            actor_type: 'user',
+            actor_name: 'Bruno',
+            automacao: { origem, id: 4, nome: 'Entrou', pode_abrir: false },
+          }
+        )
+      );
+
+    expect(comPessoa('etapa').actor).toBe('Automation «Entrou»');
+    expect(comPessoa('etapa').ligadaPor).toBe('');
+    expect(comPessoa('regra').ligadaPor).toBe('');
+  });
+
+  it('says "An automation" when the automation no longer exists', () => {
+    const item = describeActivity(
+      movimento(
+        { by: 'automacao', origem: 'livre', automacao_id: 9 },
+        {
+          automacao: { origem: 'livre', id: 9, nome: null, pode_abrir: false },
+        }
+      )
+    );
+
+    expect(item.actor).toBe('An automation');
+    expect(item.automacaoLink).toBeNull();
+  });
+
+  it('keeps a move made by a person as before', () => {
+    const item = describeActivity(
+      movimento({}, { actor_type: 'user', actor_name: 'Ana', automacao: null })
+    );
+
+    expect(item.actor).toBe('Ana');
+    expect(item.ligadaPor).toBe('');
+    expect(item.automacaoLink).toBeNull();
+  });
+});
+
+// #2501: o pedido da API sem uma etapa do funil põe o card na etapa de entrada
+// dele, e o histórico diz por quê.
+describe('useCardHistorico — etapa de entrada do funil', () => {
+  const labels = { from_stage_id: 'Novo Lead', to_stage_id: 'Entrada' };
+
+  it('says the card went to the entry stage because the request had no stage', () => {
+    const item = describeActivity(
+      activity(
+        1,
+        'move',
+        {
+          from_stage_id: 1,
+          to_stage_id: 2,
+          motivo: 'etapa_nao_veio',
+          to_pipeline_name: 'Pós-venda',
+        },
+        { labels }
+      )
+    );
+
+    expect(item.detail).toBe(
+      'Moved to Pós-venda › Entrada (the stage was not in the request)'
+    );
+  });
+
+  it('says the stage in the request was from another pipeline', () => {
+    const item = describeActivity(
+      activity(
+        1,
+        'move',
+        {
+          to_stage_id: 2,
+          motivo: 'etapa_de_outro_funil',
+          to_pipeline_name: 'Pós-venda',
+        },
+        { labels }
+      )
+    );
+
+    expect(item.detail).toBe(
+      'Moved to Pós-venda › Entrada (the stage in the request is not from this pipeline)'
+    );
+  });
+
+  it('says where a card created without a stage was placed', () => {
+    const item = describeActivity(
+      activity(
+        1,
+        'create',
+        { stage_id: 2, motivo: 'etapa_nao_veio', pipeline_name: 'Pós-venda' },
+        { labels: { stage_id: 'Entrada' } }
+      )
+    );
+
+    expect(item.detail).toBe(
+      'Created in Pós-venda › Entrada (the stage was not in the request)'
+    );
+  });
+
+  it('keeps the usual move text without the pipeline name', () => {
+    const item = describeActivity(
+      activity(
+        1,
+        'move',
+        { from_stage_id: 1, to_stage_id: 2, motivo: 'etapa_nao_veio' },
+        { labels }
+      )
+    );
+
+    expect(item.detail).toBe('From Novo Lead to Entrada');
   });
 });

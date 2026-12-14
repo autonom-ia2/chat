@@ -11,8 +11,11 @@ import Auth from '../../../../api/auth';
 import wootConstants from 'dashboard/constants/globals';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useAgentRoleChoices } from './useAgentRoleChoices';
+import { agentUpdateErrorKey } from './agentUpdateError';
 import CrmScheduleEditor from 'dashboard/routes/dashboard/crm/components/sla/CrmScheduleEditor.vue';
 import CrmServiceSchedulesAPI from 'dashboard/api/crmServiceSchedules';
+import CampoAusenteAte from 'dashboard/components/ausencia/CampoAusenteAte.vue';
+import PasswordSteps from './PasswordSteps.vue';
 
 const props = defineProps({
   id: {
@@ -24,6 +27,11 @@ const props = defineProps({
     required: true,
   },
   email: {
+    type: String,
+    default: '',
+  },
+  // #3323: e-mail do login único; vazio para quem só tem a senha interna.
+  loginEmail: {
     type: String,
     default: '',
   },
@@ -43,6 +51,11 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  // #2737 G23: ISO da API, ou null.
+  ausenteAte: {
+    type: String,
+    default: null,
+  },
 });
 
 const emit = defineEmits(['close']);
@@ -54,6 +67,7 @@ const { t } = useI18n();
 
 const agentName = ref(props.name);
 const agentAvailability = ref(props.availability);
+const agentAusenteAte = ref(props.ausenteAte);
 const selectedRoleId = ref(props.customRoleId || props.type);
 const agentCredentials = ref({ email: props.email });
 
@@ -117,7 +131,9 @@ const onScheduleSaved = saved => {
   showScheduleEditor.value = false;
 };
 
-const { roles, roleChoices } = useAgentRoleChoices();
+const { roles, roleChoices } = useAgentRoleChoices({
+  currentCustomRoleId: props.customRoleId,
+});
 
 const selectedRole = computed(() =>
   roles.value.find(
@@ -152,6 +168,10 @@ const editAgent = async () => {
       name: agentName.value,
       availability: agentAvailability.value,
     };
+    // Só manda o "ausente até" que mudou aqui: a lista da Equipe pode estar velha (a pessoa marcou no perfil depois).
+    if (agentAusenteAte.value !== props.ausenteAte) {
+      payload.ausente_ate = agentAusenteAte.value;
+    }
 
     if (selectedRole.value.name.startsWith('custom_')) {
       payload.custom_role_id = selectedRole.value.id;
@@ -164,11 +184,23 @@ const editAgent = async () => {
     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
     emit('close');
   } catch (error) {
-    useAlert(t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE'));
+    useAlert(t(agentUpdateErrorKey(error)));
   }
 };
 
+const usesSingleSignOn = computed(
+  () =>
+    window.chatwootConfig?.autonomiaSsoEnabled === 'true' &&
+    Boolean(props.loginEmail)
+);
+const showPasswordSteps = ref(false);
+
 const resetPassword = async () => {
+  if (usesSingleSignOn.value) {
+    showPasswordSteps.value = true;
+    return;
+  }
+
   try {
     await Auth.resetPassword(agentCredentials.value);
     useAlert(t('AGENT_MGMT.EDIT.PASSWORD_RESET.ADMIN_SUCCESS_MESSAGE'));
@@ -230,6 +262,10 @@ const resetPassword = async () => {
         </label>
       </div>
 
+      <div class="w-full mb-4">
+        <CampoAusenteAte v-model="agentAusenteAte" />
+      </div>
+
       <div v-if="showSlaSchedule" class="flex flex-col w-full gap-1 py-2">
         <span class="text-sm font-medium text-n-slate-12">
           {{ $t('CRM_SLA.AGENT.SECTION_TITLE') }}
@@ -249,19 +285,24 @@ const resetPassword = async () => {
         />
       </div>
 
-      <div class="flex flex-row justify-start w-full gap-2 px-0 py-2">
-        <div class="w-[50%] ltr:text-left rtl:text-right">
-          <Button
-            v-if="provider !== 'saml'"
-            ghost
-            type="button"
-            icon="i-lucide-lock-keyhole"
-            class="!px-2"
-            :label="$t('AGENT_MGMT.EDIT.PASSWORD_RESET.ADMIN_RESET_BUTTON')"
-            @click.prevent="resetPassword"
-          />
-        </div>
-        <div class="w-[50%] flex justify-end items-center gap-2">
+      <PasswordSteps
+        v-if="showPasswordSteps"
+        :name="name"
+        :login-email="loginEmail"
+      />
+
+      <div class="flex flex-wrap items-center w-full gap-2 px-0 py-2">
+        <Button
+          v-if="provider !== 'saml' && !showPasswordSteps"
+          data-testid="reset_password_button"
+          ghost
+          type="button"
+          icon="i-lucide-lock-keyhole"
+          class="!px-2"
+          :label="$t('AGENT_MGMT.EDIT.PASSWORD_RESET.ADMIN_RESET_BUTTON')"
+          @click.prevent="resetPassword"
+        />
+        <div class="flex items-center justify-end gap-2 ms-auto">
           <Button
             faded
             slate

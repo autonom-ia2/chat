@@ -6,10 +6,22 @@ require 'json'
 # and HTTP URL/query fields before either event type reaches its transport.
 module SentryHttpAuthScrubber
   FILTERED = '[FILTERED]'.freeze
+  # `images` (#1427): as fotos do Testar do agente, em data-url, no corpo JSON que o Sentry lê cru.
+  # `content` (#2327): texto de mensagem e de resposta a comentário, que o log do Rails já filtra (#2103).
+  # `frase` (#2696): o pedido em uma frase da Prospecção (POST searches/interpret), texto livre de quem busca.
+  # `valor` e `termo` (#2858 F2): o CPF, o CNPJ ou o CEP do "Experimente" da vitrine de ferramentas prontas e o texto
+  # da busca dela, que o log do Rails já filtra.
+  # `cpf`, `cnpj`, `documento` e `busca` (#2895): o documento da pessoa e da empresa no salvar da ficha de Relacionamentos e
+  # o texto buscado na lista, que o log do Rails já filtra.
+  # `login` e `senha` (#3211): o login do corretor na seguradora do agente contratado, que o log do Rails já filtra.
+  # `broker_id` (#3273): o acesso da corretora na Justos (o CNPJ já sai pelo `cnpj`), que o log do Rails já filtra.
   SECRET_KEYS = %w[
     access_token refresh_token id_token client_secret app_secret appsecret_proof
     password token secret authorization proxy_authorization cookie set_cookie x_api_key
     fb_dtsg lsd x_fb_lsd signed_request session_json
+    images content frase valor termo
+    cpf cnpj documento busca
+    login senha broker_id
   ].freeze
   OAUTH_KEYS = %w[code state].freeze
   QUERY_KEYS = %w[query query_string http.query].freeze

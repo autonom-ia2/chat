@@ -2,6 +2,7 @@ class Instagram::CallbacksController < ApplicationController
   include InstagramConcern
   include Instagram::IntegrationHelper
 
+  # Fork (upgrade 4.20.1, #3120): no Unified Login path (#16645/#16646, PendingConnection) and no expired-state retry page.
   def show
     @oauth_payload = instagram_token_payload(params[:state])
     return redirect_to '/app' unless @oauth_payload
@@ -38,6 +39,7 @@ class Instagram::CallbacksController < ApplicationController
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
+    return redirect_to meta_ads_return_path if return_to == 'meta_ads'
 
     if already_exists
       redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
@@ -104,7 +106,13 @@ class Instagram::CallbacksController < ApplicationController
     )
   end
 
+  # A volta da Meta não traz a sessão do painel: sem isto, o histórico gravava a criação e a troca da caixa sem pessoa,
+  # e a tela não sabia dizer quem conectou o canal (#3717). Quem age é o actor do state, conferido na conta.
   def find_or_create_inbox
+    Audited::Audit.as_user(actor) { connect_inbox }
+  end
+
+  def connect_inbox
     user_details = fetch_instagram_user_details(@long_lived_token_response['access_token'])
     if @tester_selection && Instagram::Testers::Validation.normalize_username(user_details['username']) != @tester_selection.fetch('username')
       raise Instagram::Testers::Error, 'invalid_selection'
@@ -154,7 +162,10 @@ class Instagram::CallbacksController < ApplicationController
   def update_channel(channel_instagram, user_details)
     expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
 
+    # Entrar pelo login do Instagram numa caixa trocada para o login do Facebook (#2406) a devolve ao login do Instagram.
     channel_instagram.update!(
+      login: 'instagram',
+      page_id: nil,
       access_token: @long_lived_token_response['access_token'],
       expires_at: expires_at,
       provider_name: user_details['username'],
@@ -191,6 +202,16 @@ class Instagram::CallbacksController < ApplicationController
     @oauth_payload&.fetch('sub')
   end
 
+  # Reautorização que saiu de Anúncios da Meta (#2199/#2196) ou de Seus posts (#2304): volta para a tela e a aba do
+  # purpose, da lista fixa, e ao anúncio quando houver (`ad_id`, só dígitos, conferido no state por
+  # Instagram::Testers::OauthBinding).
+  def meta_ads_return_path
+    purpose = REAUTH_PURPOSES[@oauth_payload['purpose']].to_h
+    query = purpose[:return_query]
+    query = [query, "anuncio=#{@oauth_payload['ad_id']}"].compact.join('&') if @oauth_payload['ad_id']
+    ["/app/accounts/#{account_id}/#{purpose.fetch(:return_path, 'campaigns/meta-ads')}", query].compact.join('?')
+  end
+
   def return_to
     @oauth_payload['return_to']
   end
@@ -201,6 +222,10 @@ class Instagram::CallbacksController < ApplicationController
 
   def account
     @account ||= Account.find(account_id)
+  end
+
+  def actor
+    User.find_by(id: @oauth_payload['actor_id'])
   end
 
   def provider_name

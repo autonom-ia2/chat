@@ -12,9 +12,11 @@ module Autonomia
         # engajamento (eventos skipped_*), para aparecerem em "Principais motivos" da aba Desempenho.
         # `escolhas_incompletas` (#380): o Agente de Cotação emudeceu porque as escolhas da corretora no
         # config estão incompletas — o motivo fica no evento com o próprio nome, não colapsado em `other`.
+        # `contratado_pausado` (#3270): o agente contratado com os dias grátis vencidos passou a conversa para a equipe.
         ALLOWED_REASONS = %w[low_confidence ai_unavailable human_requested missing_knowledge policy audience schedule
                              escolhas_incompletas assunto_atrasou recuperada_tarde recuperacao_falhou
-                             recuperacao_acordar_falhou recuperacao_passagem_falhou recuperada_so_contexto other].freeze
+                             recuperacao_acordar_falhou recuperacao_passagem_falhou recuperada_so_contexto contratado_pausado
+                             other].freeze
 
         # Porta de engajamento (#284 · Entrega 2a): a conversa foi passada DIRETO para humanos sem
         # resposta. `reason` ∈ audience | schedule -> event_type skipped_audience | skipped_schedule.
@@ -62,6 +64,25 @@ module Autonomia
             agent: agent, conversation: conversation, event_type: :handed_off,
             handoff_reason: reason.present? ? curate_code(reason) : curated_reason(result)
           )
+        end
+
+        # #2154 (flag `agente_so_informa`): o agente avisou o cliente que vai chamar alguém e seguiu atendendo; quem decide
+        # passar é a IA de Atribuição. Registro do turno, não passagem, gravado quando a fala sai de fato (a mensagem única,
+        # ou o 1º pedaço). `reason`: o código já curado que a entrega em pedaços leva no meta; senão, o do result. O motivo
+        # passa pela mesma allowlist do handed_off.
+        def self.avisou_que_chama_alguem(agent:, conversation:, result: nil, reason: nil, message: nil)
+          create!(agent: agent, conversation: conversation, event_type: :avisou_que_chama_alguem,
+                  handoff_reason: reason.present? ? curate_code(reason) : curated_reason(result), message_id: message&.id)
+        end
+
+        # #2154: a fala do agente que avisou saiu, mas a IA de Atribuição não vai avaliar (sem card, funil sem passagem,
+        # IA do funil desligada, sem credencial...). Sem isto, o cliente ouviria "vou chamar alguém" e ninguém viria, em
+        # silêncio. `motivo`: rótulo de lista fechada do CRM (Crm::Ai::AvaliacaoDepoisDaFala), nunca texto.
+        def self.atribuicao_nao_avaliou(conversation:, motivo:)
+          agent = ::Autonomia::Agents::QuemResponde.agent_inbox(conversation)&.agent
+          return if agent.blank?
+
+          create!(agent: agent, conversation: conversation, event_type: :atribuicao_nao_avaliou, metadata: { 'motivo' => motivo.to_s })
         end
 
         # Handoff operacional (ex.: Crm::Ai::HandoffExecutor) numa caixa que pode ou não ter agente

@@ -1,0 +1,16 @@
+# Sonda da CAUDA (só busca): dúvidas reais de cliente cuja resposta só existe DEPOIS do caractere 1.500 de um trecho das
+# condições gerais (nenhum resumo da base traz o fato). Mede o estrago do corte do prompt; não entra na média do
+# gabarito principal.
+perguntas:
+  - pergunta: "roubaram o dinheiro que tava na mala, o seguro cobre?"
+    tipo: cauda
+    ancoras: ["tais como dinheiro, em moeda ou papel, cheques"]
+  - pergunta: "tenho ansiedade, se eu tiver uma crise la fora cobre?"
+    tipo: cauda
+    ancoras: ["Doenças mentais, incluindo neuroses, psicoses"]
+  - pergunta: "engravidei depois de comprar o seguro e desisti da viagem, cobre?"
+    tipo: cauda
+    ancoras: ["Gravidez concebida após a data de aquisição do seguro viagem"]
+  - pergunta: "o seguro paga tratamento pra emagrecer?"
+    tipo: cauda
+    ancoras: ["Tratamentos voluntários para obesidade"]

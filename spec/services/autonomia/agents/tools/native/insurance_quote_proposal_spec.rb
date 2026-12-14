@@ -26,6 +26,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteProposal do
   end
 
   before do
+    # PREÇO SÓ VALE NO DIA (chat#3294): as cotações destes exemplos nascem minutos antes de agora, e perto da
+    # meia-noite cairiam no dia anterior. O relógio fica no meio do dia.
+    travel_to Time.zone.now.change(hour: 12)
     enable_test_encryption!
     conexao_pronta
     allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
@@ -89,6 +92,32 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteProposal do
       expect(anexo.file.download).to eq(pdf)
       expect(ao_modelo).to include('Usebens', 'enviada')
       expect(ao_modelo).not_to include('http', 'R$', '—')
+    end
+
+    # O PORTAL SEM O DOCUMENTO DA SEGURADORA (chat#2886): o adapter imprime o resumo da cotação e avisa com
+    # `official: false`; o arquivo e o texto ao modelo dizem resumo, nunca proposta.
+    it 'sem o documento oficial, publica o resumo da cotação com esse nome e avisa o modelo' do
+      cotacao_da_conversa
+      allow(connector).to receive(:quote_proposal)
+        .and_return({ 'quote_id' => 'q-1:1', 'url' => 'https://exemplo.test/proposta-44-mock.pdf', 'official' => false })
+
+      ao_modelo = pedir('Usebens')
+
+      expect(mensagens_do_bot.sole.attachments.sole.file.filename.to_s).to eq('Resumo da cotação Usebens, placa HIK9383.pdf')
+      expect(ao_modelo).to eq(format(described_class::ENVIADO_RESUMO, nome: 'Usebens'))
+      expect(ao_modelo).to include('resumo da cotação', 'não trouxe a proposta oficial da Usebens')
+      expect(ao_modelo).not_to include('A proposta da Usebens foi enviada', 'http', 'R$', '—')
+    end
+
+    it 'resposta sem o campo official segue como proposta, como antes' do
+      cotacao_da_conversa
+      allow(connector).to receive(:quote_proposal)
+        .and_return({ 'quote_id' => 'q-1:1', 'url' => 'https://exemplo.test/proposta-44-mock.pdf' })
+
+      ao_modelo = pedir('Usebens')
+
+      expect(mensagens_do_bot.sole.attachments.sole.file.filename.to_s).to eq('Proposta Usebens, placa HIK9383.pdf')
+      expect(ao_modelo).to eq(format(described_class::ENVIADA, nome: 'Usebens'))
     end
 
     it 'pelo nome da lista, sem diferença de caixa nem de espaço' do
@@ -260,6 +289,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteProposal do
 
     it 'sem cotação na conversa: diz que não há cotação' do
       expect(pedir('Usebens')).to eq(described_class::SEM_COTACAO)
+    end
+
+    # PREÇO SÓ VALE NO DIA (chat#3294): a proposta da cotação de outro dia leva um preço que já não vale.
+    it 'a cotação é de outro dia: não pede ao portal, não manda nada, e diz que precisa cotar de novo' do
+      cotacao_da_conversa.update!(created_at: 2.days.ago)
+
+      ao_modelo = pedir('Usebens')
+
+      expect(ao_modelo).to include('só vale no dia em que saiu', 'Nada foi enviado ao cliente')
+      expect(connector).not_to have_received(:quote_proposal)
+      expect(mensagens_do_bot).to be_empty
     end
   end
 

@@ -5,12 +5,10 @@ require 'rails_helper'
 RSpec.describe Crm::Ai::ClassifierPrompt do
   # SHA-256 dos prefixos da main antes do aviso (16/10/2026). Mudou de propósito um texto do prompt? Atualize aqui:
   # cada mudança antes do fim faz todas as contas perderem o cache de prompt uma vez.
-  # #1975 (20/10): mudou de propósito, com o parágrafo do anúncio superado e o "reason" obrigatório no HANDOFF; de novo
-  # com o pedido que falhou, o aviso de espera e a pergunta ao cliente (decisão do Rodrigo), e com
-  # o repasse de todos os pedidos da conversa; e sem a frase "sem copiar dados pessoais" no "reason" (decisão do
-  # Rodrigo, 20/10).
-  let(:sha_do_text_de_antes) { '4227f04c61d899aed98ff1f6a8cb1922f2de636f1341ced56a26de2f88d3427e' }
-  let(:sha_do_text_com_agentes_ia_de_antes) { '7a48c8626b2efdeee107d60a1e606f6f5399e5c350c12a73030594aaa3dec38e' }
+  # #1926 (20/10/2026): de propósito, o exemplo de "fechou negócio" passou a exigir "conosco" e entrou o FIM_DO_ASSUNTO.
+  # #1975 (14/12): de propósito, o parágrafo do anúncio superado e o "reason" obrigatório no HANDOFF.
+  let(:sha_do_text_de_antes) { '45945ddc24a0692e70fb00f29fa341cd6d5bb55663deecf33c3580ac1f3515fe' }
+  let(:sha_do_text_com_agentes_ia_de_antes) { '4a90933a30ba015fc620d4e1d9d434cd647c90bcbf1e256cd05cb0469f3b4985' }
   let(:sufixo) { "\n\n#{described_class::DADOS_NAO_INSTRUCOES}" }
 
   # Pega: o prompt de um card voltar a não avisar que mensagens e textos do funil são dados.

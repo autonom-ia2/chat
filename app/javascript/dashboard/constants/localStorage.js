@@ -6,7 +6,10 @@ export const LOCAL_STORAGE_KEYS = {
   COLOR_SCHEME: 'color_scheme',
   DISMISSED_LABEL_SUGGESTIONS: 'labelSuggestionsDismissed',
   MESSAGE_REPLY_TO: 'messageReplyTo',
+  // #3329: quem foi marcado no rascunho de cada conversa de grupo.
+  MARCACOES_DO_GRUPO: 'marcacoesDoGrupo',
   RECENT_SEARCHES: 'recentSearches',
   SIDEBAR_MINIMIZED_SECTIONS: 'sidebarMinimizedSections',
-  CAPTAIN_OVERVIEW_V2: 'captain_overview_v2',
+  CAPTAIN_ASSISTANT_TOOLS_BANNER_DISMISSED:
+    'captain_assistant_tools_banner_dismissed',
 };

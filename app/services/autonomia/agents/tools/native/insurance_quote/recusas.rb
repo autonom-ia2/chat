@@ -32,7 +32,12 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Recusas
     # não acha (#470).
     'insured.birthDate' => 'data de nascimento do titular', 'insured.gender' => 'sexo do titular',
     # O único problema que o chat2you levanta sozinho (`Veiculo#problema_de_zero_km`).
-    'vehicle.isZeroKm' => 'se o veículo é zero-quilômetro'
+    'vehicle.isZeroKm' => 'se o veículo é zero-quilômetro',
+    # Os que o adapter exige numa renovação de auto (adapters#131) e o uso que ele recusa num caminhão.
+    'quotation.previousInsurerCode' => 'seguradora da apólice anterior',
+    'quotation.previousPolicyEndDate' => 'fim da vigência da apólice anterior',
+    'quotation.bonusClass' => 'classe de bônus da apólice anterior',
+    'vehicle.usageType' => 'uso do veículo'
   }.freeze
   # SEM O NOME DO BEM NÃO HÁ COMO SABER QUAL COTAÇÃO É (chat#612): em branco, a cotação cairia calada na faixa do ramo,
   # e dois bens no mesmo turno virariam um. Recusa grátis, antes do portal. Texto para o MODELO.

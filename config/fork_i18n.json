@@ -51,6 +51,9 @@
       "file": "horarioDoCanal.json"
     },
     {
+      "file": "canalDepoisDe24h.json"
+    },
+    {
       "file": "novaConversa.json"
     },
     {
@@ -70,10 +73,118 @@
       "file": "conversaCanal.json"
     },
     {
+      "file": "ligacaoNoPainel.json"
+    },
+    {
       "file": "sidebarFork.json"
     },
     {
       "file": "telaInicial.json"
+    },
+    {
+      "file": "painelDoContato.json"
+    },
+    {
+      "file": "listaDeConversas.json"
+    },
+    {
+      "file": "metaAdsOrganico.json"
+    },
+    {
+      "file": "seusPosts.json"
+    },
+    {
+      "file": "metaAdsComentariosIa.json"
+    },
+    {
+      "file": "funcoesDaEquipe.json"
+    },
+    {
+      "file": "automacaoLivre.json"
+    },
+    {
+      "file": "automacaoLivreGatilhos.json"
+    },
+    {
+      "file": "automacaoLivreIa.json"
+    },
+    {
+      "file": "automacaoLivreReceitas.json"
+    },
+    {
+      "file": "automacaoModelos.json"
+    },
+    {
+      "file": "automacaoLivreEnsaio.json"
+    },
+    {
+      "file": "automacaoLivreCampanha.json"
+    },
+    {
+      "file": "automacaoLivreRetorno.json"
+    },
+    {
+      "file": "automacaoLivreListaDeEmail.json"
+    },
+    {
+      "file": "emailLists.json"
+    },
+    {
+      "file": "automacaoLivreOutroRegistro.json"
+    },
+    {
+      "file": "automacaoLivreProspeccao.json"
+    },
+    {
+      "file": "automacaoLivreParaCada.json"
+    },
+    {
+      "file": "automacaoLivreWebhook.json"
+    },
+    {
+      "file": "automacaoLivrePassosNovos.json"
+    },
+    {
+      "file": "ausencia.json"
+    },
+    {
+      "file": "prospectingAchar.json"
+    },
+    {
+      "file": "automacaoNoCrm.json"
+    },
+    {
+      "file": "relacionamentos.json"
+    },
+    {
+      "file": "relacionamentosFicha.json"
+    },
+    {
+      "file": "relacionamentosTrazer.json"
+    },
+    {
+      "file": "relacionamentosCarteira.json"
+    },
+    {
+      "file": "relacionamentosCompras.json"
+    },
+    {
+      "file": "campanhaVendas.json"
+    },
+    {
+      "file": "duasVersoes.json"
+    },
+    {
+      "file": "fidelidade.json"
+    },
+    {
+      "file": "reenvioHorario.json"
+    },
+    {
+      "file": "canaisDeAtendimento.json"
+    },
+    {
+      "file": "conectarEmail.json"
     }
   ],
   "pacotes": {

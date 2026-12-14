@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMessageFormatter } from 'shared/composables/useMessageFormatter';
-import { getInboxIconByType } from 'dashboard/helper/inbox';
+import { getInboxIconByType, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 
 import CardLayout from 'dashboard/components-next/CardLayout.vue';
@@ -43,6 +43,10 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  showEdit: {
+    type: Boolean,
+    default: false,
+  },
   showAnalytics: {
     type: Boolean,
     default: false,
@@ -61,6 +65,15 @@ const { formatMessage } = useMessageFormatter();
 
 const isActive = computed(() =>
   props.isLiveChatType ? props.isEnabled : props.status !== STATUS_COMPLETED
+);
+
+// A processing campaign is already sending, so edits cannot apply to the run.
+const isEditable = computed(
+  () =>
+    props.isLiveChatType ||
+    (props.showEdit &&
+      props.status !== STATUS_COMPLETED &&
+      props.status !== STATUS_PROCESSING)
 );
 
 const statusTextColor = computed(() => ({
@@ -89,12 +102,13 @@ const campaignStatus = computed(() => {
 const inboxName = computed(() => props.inbox?.name || '');
 
 const inboxIcon = computed(() => {
-  const {
+  const { medium, voice_enabled: voiceEnabled } = props.inbox;
+  return getInboxIconByType(
+    tipoDoIconeDaCaixa(props.inbox),
     medium,
-    channel_type: type,
-    voice_enabled: voiceEnabled,
-  } = props.inbox;
-  return getInboxIconByType(type, medium, 'fill', voiceEnabled);
+    'fill',
+    voiceEnabled
+  );
 });
 </script>
 
@@ -145,7 +159,7 @@ const inboxIcon = computed(() => {
         @click="emit('analytics')"
       />
       <Button
-        v-if="canManage && isLiveChatType"
+        v-if="canManage && isEditable"
         variant="faded"
         size="sm"
         color="slate"

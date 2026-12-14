@@ -4,6 +4,8 @@ module EmailCampaigns
   # refreshes counters; marks the campaign sent when no pending remain. Defensive: a single
   # recipient failure never strands the run.
   class DeliveryEngine
+    include Autonomia::MelhorHorario::DoMotor
+
     BATCH_SIZE = 100
     SEND_INTERVAL = (1.0 / EmailCampaigns::DeliveryConfig.max_send_rate).seconds
 
@@ -28,7 +30,8 @@ module EmailCampaigns
       @campaign.mark_sending! if @campaign.scheduled?
       sender = EmailCampaigns::Ses::Sender.new(@campaign.sender_identity)
 
-      @campaign.email_campaign_recipients.pending.find_each(batch_size: BATCH_SIZE) do |recipient|
+      # #3063: only who may go now; whoever waits for the limit or the sending hours keeps pending (RitmoDoDestinatario).
+      EmailCampaigns::RitmoDoDestinatario.pendentes_na_vez(@campaign).find_each(batch_size: BATCH_SIZE) do |recipient|
         break unless @campaign.reload.sending?
         break if @campaign.recipient_import_active? || @admission.park_if_blocked!
 
@@ -49,6 +52,9 @@ module EmailCampaigns
     end
 
     def deliver_one(recipient, sender, _suppressed = nil)
+      contato = EmailCampaigns::RitmoDoDestinatario.contato(@campaign, recipient)
+      return if EmailCampaigns::RitmoDoDestinatario.adiado?(@campaign, recipient, contato, melhor_horario: melhor_horario_ligado?(@campaign))
+
       gate = EmailCampaigns::DeliveryClaim.new(@campaign)
       return unless gate.prepare(recipient) == :ready
 
@@ -62,6 +68,7 @@ module EmailCampaigns
       # SES has ACCEPTED the message by here — never route a post-send failure through the
       # transient-retry path (that would re-queue + re-send a delivered message = duplicate email).
       persist_sent!(recipient, message_id)
+      EmailCampaigns::RitmoDoDestinatario.contar!(@campaign, contato)
     rescue StandardError => e
       Rails.logger.error("[EmailCampaigns::DeliveryEngine] campaign=#{@campaign.id} recipient=#{recipient.id} #{e.message}")
       handle_send_failure(recipient, e) if claimed
@@ -138,7 +145,7 @@ module EmailCampaigns
 
     def from_email
       name = @campaign.from_name.presence
-      addr = @campaign.from_email.presence || @campaign.sender_identity.from_email.presence
+      addr = @campaign.sender_address
       addr.present? && name.present? ? "#{name} <#{addr}>" : addr
     end
 

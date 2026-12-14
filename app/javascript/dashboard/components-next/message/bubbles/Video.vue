@@ -4,7 +4,7 @@ import BaseBubble from './Base.vue';
 import Icon from 'next/icon/Icon.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../provider.js';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import { ATTACHMENT_TYPES } from '../constants';
 import VideoDoWhatsapp from '../../conversa-canal/midia/VideoDoWhatsapp.vue';
 import { usePele } from '../../conversa-canal/pele';
@@ -48,7 +48,7 @@ const isReel = computed(() => {
       </div>
       <video
         controls
-        class="rounded-lg skip-context-menu"
+        class="rounded-lg skip-context-menu max-h-[min(24rem,40vh)] w-auto"
         :src="attachment.dataUrl"
         :class="{
           'max-w-48': isReel,
@@ -59,7 +59,7 @@ const isReel = computed(() => {
       />
     </div>
   </BaseBubble>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="showGallery"
     v-model:show="showGallery"
     :attachment="useSnakeCase(attachment)"

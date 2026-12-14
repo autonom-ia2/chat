@@ -71,17 +71,17 @@ class EmailCampaign < ApplicationRecord
   # Images the body shows stay attached here, wherever they were uploaded (#1822).
   include RetainsEmailImages
 
-  enum status: {
+  enum :status, {
     draft: 0, scheduled: 1, sending: 2, sent: 3, paused: 4, canceled: 5, failed: 6
   }
 
   # ses = domínio verificado no SES (massa, padrão). direct_inbox = pela própria caixa
   # (webmail conectado), baixo volume + throttle, para o pequeno negócio.
-  enum delivery_mode: { ses: 0, direct_inbox: 1 }
+  enum :delivery_mode, { ses: 0, direct_inbox: 1 }
 
   # Estado da geração de e-mail por IA (assíncrona/durável — modo background da OpenAI).
   # Prefixo `ai_` p/ não colidir com o enum status (que também tem `failed`).
-  enum ai_status: { idle: 0, processing: 1, ready: 2, failed: 3 }, _prefix: :ai
+  enum :ai_status, { idle: 0, processing: 1, ready: 2, failed: 3 }, prefix: :ai
 
   BODY_HTML_MAX = 500_000
   CANCELLATION_BATCH_SIZE = 100
@@ -130,6 +130,16 @@ class EmailCampaign < ApplicationRecord
     else
       sender_identity&.usable?
     end
+  end
+
+  # The From address the e-mail really carries (#2237). The inbox address in direct mode; by the
+  # domain, the campaign's own address, then the domain's default, then no-reply@<domain> — the
+  # same chain Ses::Sender#resolve_from ends with. The send, the test send and the Reply-To all
+  # read it here, so they cannot drift apart again.
+  def sender_address
+    return from_email.presence if direct_inbox?
+
+    from_email.presence || sender_identity&.from_email.presence || (sender_identity && "no-reply@#{sender_identity.domain}")
   end
 
   # The account does not e-mail this address: it is suppressed (bounce, complaint, unsubscribe) or

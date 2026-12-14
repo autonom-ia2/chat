@@ -200,7 +200,7 @@ describe('destaque da mensagem citada', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('pisca por 1,5 s e apaga', () => {
+  it('fica destacada por 3 s e apaga', () => {
     destacarMensagem('42');
     expect(mensagemDestacada.value).toBe(42);
     vi.advanceTimersByTime(DESTAQUE_EM_MS - 1);
@@ -211,11 +211,11 @@ describe('destaque da mensagem citada', () => {
 
   it('outra citação no meio recomeça o tempo', () => {
     destacarMensagem(1);
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(2000);
     destacarMensagem(2);
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(2000);
     expect(mensagemDestacada.value).toBe(2);
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(1000);
     expect(mensagemDestacada.value).toBeNull();
   });
 });
@@ -309,6 +309,23 @@ describe('BotaoDeDescer', () => {
     { id: 1, conversationId: 5, messageType: 0 },
     { id: 2, conversationId: 5, messageType: 1 },
   ];
+
+  // #3359: a tela relê o fim quando ainda há um trecho por buscar antes da última.
+  it('descer rola até o fim e avisa a tela', async () => {
+    const wrapper = montar({ mensagens: base, primeiraNaoLida: null });
+    await rolar(wrapper, 1000);
+    const painel = wrapper.find('.conversation-panel').element;
+    painel.scrollTo = vi.fn();
+    await wrapper.find('button').trigger('click');
+
+    expect(painel.scrollTo).toHaveBeenCalledWith({
+      top: 3000,
+      behavior: 'smooth',
+    });
+    expect(wrapper.findComponent(BotaoDeDescer).emitted('descer')).toHaveLength(
+      1
+    );
+  });
 
   it('lendo lá em cima, as do cliente que chegam acendem o selo; descer zera', async () => {
     const wrapper = montar({ mensagens: base, primeiraNaoLida: null });

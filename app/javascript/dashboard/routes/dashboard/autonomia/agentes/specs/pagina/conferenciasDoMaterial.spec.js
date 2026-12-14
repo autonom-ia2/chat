@@ -2,10 +2,8 @@ import { nextTick, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import UmProblemaPorVez from '../../components/pagina/UmProblemaPorVez.vue';
-import AutotesteDoMaterial from '../../components/pagina/AutotesteDoMaterial.vue';
 import {
   RELEITURA_DEPOIS_DA_BASE_MS,
-  RELEITURA_DO_AUTOTESTE_MS,
   useConferenciasDoMaterial,
 } from '../../composables/useConferenciasDoMaterial';
 import {
@@ -15,7 +13,7 @@ import {
 } from '../../utils/estadoDoMaterial';
 
 // #1426 (tema 4b, mockup aprovado em 19/10) — "um problema por vez" (sempre com "Pular por agora", nada trava, a pessoa
-// decide), o autoteste 8 + 2 e a releitura que traz o resultado sem recarregar.
+// decide) e a releitura depois que a base muda. #3200: o teste automático do material saiu.
 withFullI18n('pt_BR');
 
 const no = (wrapper, seletor) => wrapper.find(seletor);
@@ -144,6 +142,29 @@ describe('UmProblemaPorVez', () => {
     ]);
   });
 
+  // #1426 (t4e): no material grande a tabela sem cabeçalho é só aviso; o material continua em uso.
+  it('aviso do material grande diz que o agente já usa o material', () => {
+    const tabela = {
+      id: 'sem_cabecalho-6',
+      tipo: 'sem_cabecalho',
+      fontes: [6],
+      nome: 'manual.pdf',
+      amostra: ['Cláusula 63'],
+    };
+
+    expect(no(montarProblemas([tabela]), '[data-continua]').text()).toBe(
+      'Bia continua atendendo com o resto do material.'
+    );
+    expect(
+      no(
+        montarProblemas([{ ...tabela, aviso: true }]),
+        '[data-continua]'
+      ).text()
+    ).toBe(
+      'Bia já usa este material; o aviso só ajuda a deixar a tabela mais clara.'
+    );
+  });
+
   it('páginas de fora: quantas foram lidas, do total, de qual arquivo e por quê, sem código', async () => {
     const wrapper = montarProblemas([
       {
@@ -168,8 +189,8 @@ describe('UmProblemaPorVez', () => {
     ['ocr', 'teto', 'alem_do_teto'].forEach(codigo =>
       expect(texto).not.toContain(codigo)
     );
-    await no(wrapper, '[data-acao="mandar-novo"]').trigger('click');
-    expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
+    await no(wrapper, '[data-acao="mandar-resto"]').trigger('click');
+    expect(wrapper.emitted('mandarResto')).toEqual([[7]]);
   });
 
   it('páginas de fora sem o total conhecido falam sem números', () => {
@@ -191,46 +212,86 @@ describe('UmProblemaPorVez', () => {
     );
   });
 
-  it('autoteste: resposta errada com o que o material diz; corrigir leva pergunta e resposta', async () => {
-    const wrapper = montarProblemas([
-      {
-        id: 'autoteste-r-0',
-        tipo: 'autoteste',
-        fontes: [],
-        pergunta: 'Entregam no Centro?',
-        resposta: 'Não entregamos.',
-        esperado: 'Entregamos no Centro.',
-        onde: 'cardapio.pdf',
-      },
-    ]);
-
-    expect(no(wrapper, '[data-autoteste]').text()).toContain(
-      'cardapio.pdf diz: "Entregamos no Centro."'
+  // #3540 — o arquivo lido até o teto em outra unidade: os slides com os números; o Word, que não tem página no arquivo,
+  // até onde leu. Onde há conversa, contar o que importa vem primeiro; o botão do arquivo diz o que mandar e leva a fonte.
+  it('slides de fora contam slides, com contar primeiro e o botão dos slides que faltam', async () => {
+    const wrapper = montarProblemas(
+      [
+        {
+          id: 'paginas-9',
+          tipo: 'paginas_de_fora',
+          fontes: [9],
+          nome: 'apresentacao.pptx',
+          unidade: 'slides',
+          total: 200,
+          lidas: 80,
+          motivos: ['limite'],
+        },
+      ],
+      { podeContar: true }
     );
-    await no(wrapper, '[data-acao="corrigir"]').trigger('click');
-    expect(wrapper.emitted('corrigir')).toEqual([
-      [{ pergunta: 'Entregam no Centro?', resposta: 'Não entregamos.' }],
+
+    expect(no(wrapper, '[data-titulo]').text()).toBe(
+      'Li 80 dos 200 slides de apresentacao.pptx'
+    );
+    expect(no(wrapper, '[data-texto]').text()).toBe(
+      'Bia já responde com os slides 1 a 80. Do slide 81 ao 200, Bia ainda não sabe o que tem.'
+    );
+    const acoes = wrapper.findAll('[data-acoes] [data-acao]');
+    expect(acoes.map(acao => acao.attributes('data-acao'))).toEqual([
+      'contar',
+      'mandar-resto',
+      'ja-contei',
     ]);
-    await no(wrapper, '[data-acao="certa"]').trigger('click');
-    expect(wrapper.emitted('resolver')).toEqual([['autoteste-r-0', 'certa']]);
+    expect(acoes[1].text()).toBe('Mandar os slides 81 a 200');
+    expect(acoes[2].text()).toBe('Já contei o que falta');
+    // A dica para quem não sabe cortar o arquivo: a foto do que falta também serve.
+    expect(no(wrapper, '[data-continua]').text()).toBe(
+      'Uma foto ou um print dos slides que faltam também serve.'
+    );
+    await acoes[0].trigger('click');
+    expect(wrapper.emitted('corrigir')).toHaveLength(1);
+    await acoes[1].trigger('click');
+    expect(wrapper.emitted('mandarResto')).toEqual([[9]]);
+    // "Já contei o que falta" vai à página, que confirma antes; o aviso diz com o que Bia responde agora.
+    await acoes[2].trigger('click');
+    expect(wrapper.emitted('jaConteiOResto')).toEqual([
+      [
+        'paginas-9',
+        'Pronto. Bia usa os slides 1 a 80 e o que você contou na conversa.',
+      ],
+    ]);
+    expect(wrapper.emitted('resolver')).toBeUndefined();
   });
 
-  it('autoteste de fora: a resposta inventada vira cartão com as mesmas saídas', () => {
+  it('o começo de um Word diz onde parou, e sem conversa só manda o final', () => {
     const wrapper = montarProblemas([
       {
-        id: 'autoteste-r-9',
-        tipo: 'autoteste_fora',
-        fontes: [],
-        pergunta: 'Vende bolo?',
-        resposta: 'Sim, R$ 90.',
+        id: 'paginas-10',
+        tipo: 'paginas_de_fora',
+        fontes: [10],
+        nome: 'manual.docx',
+        unidade: 'parte',
+        ate: 'Plano 30',
+        motivos: ['limite'],
       },
     ]);
 
     expect(no(wrapper, '[data-titulo]').text()).toBe(
-      'No teste automático, Bia inventou uma resposta'
+      'Li só o começo de manual.docx'
     );
-    expect(no(wrapper, '[data-acao="corrigir"]').exists()).toBe(true);
-    expect(no(wrapper, '[data-acao="certa"]').exists()).toBe(true);
+    expect(no(wrapper, '[data-texto]').text()).toBe(
+      'O arquivo é longo demais para eu ler inteiro. Parei em “Plano 30”. Bia já responde com o que vem antes, mas ' +
+        'ainda não sabe o que tem depois.'
+    );
+    expect(no(wrapper, '[data-acao="contar"]').exists()).toBe(false);
+    expect(no(wrapper, '[data-acao="ja-contei"]').exists()).toBe(false);
+    expect(no(wrapper, '[data-acao="mandar-resto"]').text()).toBe(
+      'Mandar o que falta'
+    );
+    expect(no(wrapper, '[data-continua]').text()).toBe(
+      'Uma foto ou um print do que falta também serve.'
+    );
   });
 
   it('quem só vê lê o cartão, sem as ações', () => {
@@ -241,166 +302,36 @@ describe('UmProblemaPorVez', () => {
   });
 });
 
-const autoteste = extra => ({
-  estado: 'pronto',
-  quando: 'pedido',
-  feitas: 10,
-  total: 10,
-  doMaterial: 8,
-  deFora: 2,
-  certasDoMaterial: 7,
-  certasDeFora: 2,
-  resultados: [{ pergunta: 'Abre sábado?', origem: 'material', ok: true }],
-  ...extra,
-});
-
-describe('AutotesteDoMaterial', () => {
-  const montar = (dados, props = {}) =>
-    mount(AutotesteDoMaterial, {
-      props: { autoteste: dados, nome: 'Bia', podeGerenciar: true, ...props },
-    });
-
-  it('pronto: quantas acertou, em palavras, e a recusa nas de fora', () => {
-    const wrapper = montar(autoteste());
-
-    expect(no(wrapper, '[data-resultado]').text()).toBe(
-      'Bia acertou 7 de 8 perguntas sobre o seu material.'
-    );
-    expect(no(wrapper, '[data-fora]').text()).toContain(
-      'disse que não sabia e passou para a equipe'
-    );
-    expect(no(wrapper, '[data-testar-de-novo]').text()).toBe('Testar de novo');
-    expect(no(wrapper, '[data-aviso-amostra]').text()).toBe(
-      'O teste é uma amostra; confira as respostas.'
-    );
-  });
-
-  it('singular quando há uma pergunta só: sem "Nas 1 perguntas"', () => {
-    const wrapper = montar(autoteste({ deFora: 1, certasDeFora: 1 }));
-
-    expect(no(wrapper, '[data-fora]').text()).toBe(
-      'Na pergunta que não está no material, Bia disse que não sabia e passou para a equipe.'
-    );
-    expect(no(wrapper, '[data-perguntas] summary').text()).toBe(
-      'Ver a pergunta'
-    );
-  });
-
-  it('inventou numa de fora: aviso âmbar', () => {
-    const wrapper = montar(autoteste({ certasDeFora: 1 }));
-
-    expect(no(wrapper, '[data-fora]').text()).toBe(
-      'Em perguntas que não estão no material, Bia inventou resposta.'
-    );
-  });
-
-  it('rodando: progresso, sem botão', () => {
-    const wrapper = montar(
-      autoteste({ estado: 'rodando', feitas: 3, quando: 'base_mudou' })
-    );
-
-    expect(no(wrapper, '[data-rodando]').text()).toBe(
-      'Testando Bia com 10 perguntas… 3 de 10'
-    );
-    expect(wrapper.text()).toContain(
-      'O material mudou, então Bia está sendo testado de novo.'
-    );
-    expect(no(wrapper, '[data-testar-de-novo]').exists()).toBe(false);
-  });
-
-  it('parado (teto ou falha): "Não consegui terminar o teste agora" e tentar de novo', async () => {
-    const wrapper = montar(autoteste({ estado: 'parado' }));
-
-    expect(no(wrapper, '[data-parado]').text()).toBe(
-      'Não consegui terminar o teste agora.'
-    );
-    expect(no(wrapper, '[data-testar-de-novo]').text()).toBe('Tentar de novo');
-    await no(wrapper, '[data-testar-de-novo]').trigger('click');
-    expect(wrapper.emitted('testarDeNovo')).toHaveLength(1);
-  });
-
-  it('nunca rodou: convida a testar', () => {
-    const wrapper = montar(
-      autoteste({ estado: 'nunca', resultados: [], doMaterial: 0, deFora: 0 })
-    );
-
-    expect(no(wrapper, '[data-nunca]').text()).toBe(
-      'Bia ainda não foi testado com o seu material.'
-    );
-    expect(no(wrapper, '[data-testar-de-novo]').text()).toBe('Testar agora');
-    expect(no(wrapper, '[data-perguntas]').exists()).toBe(false);
-    expect(no(wrapper, '[data-aviso-amostra]').exists()).toBe(false);
-  });
-});
-
 describe('useConferenciasDoMaterial', () => {
-  const resposta = (problemas, salvo) => ({
-    data: { problemas, autoteste: salvo },
-  });
+  const resposta = problemas => ({ data: { problemas } });
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('lê problemas e autoteste e se relê enquanto o autoteste roda; para quando termina', async () => {
-    const api = {
-      get: vi
-        .fn()
-        .mockResolvedValueOnce(
-          resposta([], { estado: 'rodando', feitas: 2, total: 10 })
-        )
-        .mockResolvedValueOnce(
-          resposta([VAZIO], {
-            estado: 'pronto',
-            do_material: 8,
-            de_fora: 2,
-            certas_do_material: 8,
-            certas_de_fora: 2,
-            resultados: [],
-          })
-        ),
-    };
+  it('lê os problemas, sem se reler sozinho', async () => {
+    const api = { get: vi.fn().mockResolvedValue(resposta([VAZIO])) };
     const conferencias = useConferenciasDoMaterial({ agentId: () => 7, api });
 
     await conferencias.ler();
-    expect(conferencias.autoteste.value).toMatchObject({
-      estado: 'rodando',
-      feitas: 2,
-    });
-
-    await vi.advanceTimersByTimeAsync(RELEITURA_DO_AUTOTESTE_MS);
-    expect(api.get).toHaveBeenCalledTimes(2);
     expect(conferencias.problemas.value).toEqual([VAZIO]);
-    expect(conferencias.autoteste.value).toMatchObject({
-      estado: 'pronto',
-      doMaterial: 8,
-      certasDeFora: 2,
-    });
+    expect(conferencias.lido.value).toBe(true);
 
-    await vi.advanceTimersByTimeAsync(RELEITURA_DO_AUTOTESTE_MS * 3);
-    expect(api.get).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(RELEITURA_DEPOIS_DA_BASE_MS * 2);
+    expect(api.get).toHaveBeenCalledTimes(1);
   });
 
-  it('resolver e pedir o autoteste vão à API e aplicam a resposta', async () => {
-    const api = {
-      resolver: vi.fn().mockResolvedValue(resposta([], null)),
-      pedirAutoteste: vi
-        .fn()
-        .mockResolvedValue(resposta([], { estado: 'rodando' })),
-      get: vi.fn().mockResolvedValue(resposta([], { estado: 'pronto' })),
-    };
+  it('resolver vai à API e aplica a resposta', async () => {
+    const api = { resolver: vi.fn().mockResolvedValue(resposta([VAZIO])) };
     const conferencias = useConferenciasDoMaterial({ agentId: () => 7, api });
 
     await conferencias.resolver('contradicao-a', 4);
-    expect(api.resolver).toHaveBeenCalledWith(7, 'contradicao-a', 4);
 
-    await conferencias.pedirAutoteste();
-    expect(api.pedirAutoteste).toHaveBeenCalledWith(7);
-    expect(conferencias.autoteste.value.estado).toBe('rodando');
-    conferencias.parar();
+    expect(api.resolver).toHaveBeenCalledWith(7, 'contradicao-a', 4);
+    expect(conferencias.problemas.value).toEqual([VAZIO]);
   });
 
   it('a base mudou: lê agora e mais uma vez depois da espera das conferências (uma só, mesmo em rajada)', async () => {
-    const api = { get: vi.fn().mockResolvedValue(resposta([], null)) };
+    const api = { get: vi.fn().mockResolvedValue(resposta([])) };
     const conferencias = useConferenciasDoMaterial({ agentId: () => 7, api });
 
     conferencias.lerDepoisDaMudanca();
@@ -421,7 +352,7 @@ describe('useConferenciasDoMaterial', () => {
     const api = {
       get: vi
         .fn()
-        .mockResolvedValueOnce(resposta([VAZIO], null))
+        .mockResolvedValueOnce(resposta([VAZIO]))
         .mockRejectedValueOnce(new Error('rede')),
     };
     const conferencias = useConferenciasDoMaterial({ agentId: () => 7, api });

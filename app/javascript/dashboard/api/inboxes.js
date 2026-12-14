@@ -84,7 +84,20 @@ class Inboxes extends CacheEnabledApiClient {
   }
 
   enableWhatsappCalling(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/enable_whatsapp_calling`);
+    // A Meta responde em segundos; sem resposta em 30 s, a tela diz que não deu e oferece pedir de novo (#3669).
+    return axios.post(
+      `${this.url}/${inboxId}/enable_whatsapp_calling`,
+      {},
+      { timeout: 30000 }
+    );
+  }
+
+  getWhatsappCallHours(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/whatsapp_call_hours`);
+  }
+
+  applyWhatsappCallHours(inboxId) {
+    return axios.patch(`${this.url}/${inboxId}/whatsapp_call_hours`);
   }
 
   disableWhatsappCalling(inboxId) {
@@ -101,6 +114,34 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/set_call_recording`, {
       recording_enabled: recordingEnabled,
       transcription_enabled: transcriptionEnabled,
+    });
+  }
+
+  setCallRouting(
+    inboxId,
+    {
+      ringStrategy,
+      ringStepSeconds,
+      assigneeRingsFirst,
+      callCooldownSeconds,
+      businessHoursCallsEnabled,
+    }
+  ) {
+    return axios.patch(`${this.url}/${inboxId}/call_routing`, {
+      ring_strategy: ringStrategy,
+      ring_step_seconds: ringStepSeconds,
+      assignee_rings_first: assigneeRingsFirst,
+      call_cooldown_seconds: callCooldownSeconds,
+      business_hours_calls_enabled: businessHoursCallsEnabled,
+    });
+  }
+
+  // kind: 'greeting' | 'unanswered'; only 'unanswered' carries a ring time
+  setCallAnnouncement(inboxId, kind, { enabled, message, timeoutSeconds }) {
+    return axios.patch(`${this.url}/${inboxId}/call_announcements/${kind}`, {
+      enabled,
+      message,
+      timeout_seconds: timeoutSeconds,
     });
   }
 }

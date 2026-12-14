@@ -3,7 +3,7 @@ require 'rails_helper'
 RSpec.describe Crm::Ai::AttributeSchemaBuilder do
   let(:account) { create(:account) }
 
-  def create_attribute(key:, model:, type:, label: nil, values: nil, description: nil)
+  def create_attribute(key:, model:, type:, label: nil, **opcoes)
     create(
       :custom_attribute_definition,
       account: account,
@@ -11,8 +11,8 @@ RSpec.describe Crm::Ai::AttributeSchemaBuilder do
       attribute_display_name: label || key.humanize,
       attribute_model: model,
       attribute_display_type: type,
-      attribute_description: description,
-      attribute_values: values
+      attribute_description: opcoes[:description],
+      attribute_values: opcoes[:values]
     )
   end
 
@@ -78,5 +78,25 @@ RSpec.describe Crm::Ai::AttributeSchemaBuilder do
       { key: 'sw_cidade', label: 'Cidade', type: 'text' }
     )
     expect(schema[:conversation]).to contain_exactly({ key: 'motivo_contato', label: 'Motivo do contato', type: 'text' })
+  end
+
+  # MOTIVO (#2435): "Mostrar na tela" desligado só tira o campo da tela; a IA do funil continua lendo e preenchendo.
+  it 'keeps a field hidden from the screen in the schema' do
+    create_attribute(key: 'contador', model: 'contact_attribute', type: 'number', label: 'Contador').update!(oculto_na_tela: true)
+
+    schema = described_class.new(account: account, prefix: '').perform
+
+    expect(schema[:contact]).to contain_exactly({ key: 'contador', label: 'Contador', type: 'number' })
+  end
+
+  # MOTIVO (#3176): a definição da WAHA existe na conta, mas a IA não pode receber o chat id como campo que ela preenche.
+  it 'leaves the internal keys out of the schema' do
+    create_attribute(key: 'waha_whatsapp_chat_id', model: 'contact_attribute', type: 'text', label: 'Chat id')
+    create_attribute(key: 'autonomia_prospecting_lead_id', model: 'contact_attribute', type: 'number', label: 'Lead')
+    create_attribute(key: 'cpf', model: 'contact_attribute', type: 'text', label: 'CPF')
+
+    schema = described_class.new(account: account, prefix: '').perform
+
+    expect(schema[:contact]).to contain_exactly({ key: 'cpf', label: 'CPF', type: 'text' })
   end
 end

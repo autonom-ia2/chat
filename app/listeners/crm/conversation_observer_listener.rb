@@ -8,6 +8,8 @@ class Crm::ConversationObserverListener < BaseListener
     Crm::SyncConversationCardJob.perform_later(message.conversation_id, message.id)
     # Multifunil (#1145): só mensagem do cliente, e só em caixa com a IA de assunto ligada.
     Crm::Subjects.identificar_depois(message)
+    # IA entende a conversa F4 (flag `crm_ia_leitor_de_midia`): o anexo é lido na chegada, uma vez, para todas as IAs.
+    Crm::Ai::LeitorDeMidia.ler_depois(message)
   end
 
   # SLA auto-apply v1 (gatilho "conversa criada"): hand off to a job so listener
@@ -76,7 +78,19 @@ class Crm::ConversationObserverListener < BaseListener
     Crm::Repasse.limpar!(conversation)
   end
 
+  # #3637: a ligação perdida e o resumo pronto reavaliam o card (Crm::ReavaliarPelaLigacaoJob). A recebida não: no toque
+  # ainda não há o que ler.
+  def ligacao_perdida(event) = reavaliar_pela_ligacao(event)
+  def ligacao_encerrada_com_resumo(event) = reavaliar_pela_ligacao(event)
+
   private
+
+  def reavaliar_pela_ligacao(event)
+    return unless Crm::Config.enabled?
+
+    call = event.data[:call]
+    Crm::ReavaliarPelaLigacaoJob.perform_later(call.conversation_id) if call&.conversation_id
+  end
 
   # Falha ao carimbar não pode custar a sincronização do card nem o registro de quem pegou o convite, que vêm logo
   # depois: fica no log.
@@ -97,10 +111,12 @@ class Crm::ConversationObserverListener < BaseListener
     Crm::Ai::HandoffPickupJob.perform_later(conversation.id, conversation.assignee_id, event.timestamp.iso8601)
   end
 
+  # #2395: a conversa do conector do WhatsApp (avisos de QR e de vínculo, Waha::IntegracaoDoConector) não é de cliente.
   def ignored_message?(message)
     message.blank? ||
       message.conversation_id.blank? ||
       message.activity? ||
-      message.private?
+      message.private? ||
+      Waha::IntegracaoDoConector.da_integracao?(message.conversation)
   end
 end

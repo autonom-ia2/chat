@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import CardGaveta from '../CardGaveta.vue';
 
 const { keyboard, alertSpy, dialogos, link, marcar, conta, despachar } =
@@ -87,6 +88,9 @@ vi.mock('dashboard/api/crmKanban', () => ({
     dismissAiSuggestion: vi.fn().mockResolvedValue({}),
     summarizeCardConversation: vi.fn().mockResolvedValue({ data: {} }),
     getOwnerOptions: vi.fn(),
+    upcomingMeetings: vi
+      .fn()
+      .mockResolvedValue({ data: { payload: { cards: [] } } }),
   },
 }));
 vi.mock('dashboard/api/metaConversions', () => ({
@@ -196,6 +200,12 @@ const montar = (props = {}) =>
         },
         CrmMeetingDayActions: true,
         TeleportWithDirection: { template: '<div><slot /></div>' },
+        VisorDaConversa: {
+          name: 'VisorDaConversa',
+          props: ['conversa'],
+          template:
+            '<div data-visor-stub :data-numero="conversa.display_id" />',
+        },
       },
     },
   });
@@ -436,6 +446,31 @@ describe('CardGaveta (#1423)', () => {
     expect(wrapper.emitted('archive')).toHaveLength(1);
   });
 
+  it('Arquivar avisa a reunião marcada, que continua marcada (#2091)', async () => {
+    const api = (await import('dashboard/api/crmKanban')).default;
+    api.upcomingMeetings.mockResolvedValueOnce({
+      data: {
+        payload: {
+          timezone: 'America/Sao_Paulo',
+          cards: [{ card_id: 5, starts_at: '2026-10-24T10:00:00-03:00' }],
+        },
+      },
+    });
+    const wrapper = montar({ canDeleteCards: true });
+    await flushPromises();
+    await botaoComTexto(
+      wrapper.find('[data-card-arquivar]'),
+      'CRM_CARD.ARQUIVAR.BOTAO'
+    ).trigger('click');
+    await flushPromises();
+
+    expect(api.upcomingMeetings).toHaveBeenCalledWith([5]);
+    expect(wrapper.find('[data-aviso-reuniao]').text()).toContain(
+      'CRM_CARD.ARQUIVAR.REUNIAO'
+    );
+    expect(wrapper.emitted('archive')).toBeUndefined();
+  });
+
   // #1874 — arquivar tem chave própria: quem mexe no card sem ela não vê o Arquivar.
   it('sem Arquivar cards, a gaveta não oferece arquivar', async () => {
     const wrapper = montar({ canManageCards: true, canDeleteCards: false });
@@ -477,6 +512,49 @@ describe('CardGaveta (#1423)', () => {
     });
   });
 
+  // #3165: na seção Conversas, a direita mostra a conversa inteira no lugar do funil.
+  it('Conversas mostra a mais recente ao lado e troca ao tocar na lista', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const wrapper = montar({
+      initialTab: 'conversations',
+      card: {
+        ...cardBase,
+        linked_conversations: [
+          { id: 9, display_id: 42, inbox_id: 1, status: 'open' },
+          { id: 8, display_id: 41, inbox_id: 2, status: 'resolved' },
+        ],
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-card-gaveta]').attributes('data-tela')).toBe(
+      'conversas'
+    );
+    expect(wrapper.find('[data-funil-previa]').exists()).toBe(false);
+    expect(wrapper.find('[data-visor-stub]').attributes('data-numero')).toBe(
+      '42'
+    );
+
+    const itens = wrapper.findAll('[data-conversa]');
+    expect(itens[0].find('button[aria-current="true"]').exists()).toBe(true);
+    await itens[1].find('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-visor-stub]').attributes('data-numero')).toBe(
+      '41'
+    );
+    expect(wrapper.findAll('[data-conversa]')[1].attributes('data-vista')).toBe(
+      'true'
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('Conversas sem conversa continua com Onde está no funil', async () => {
+    const wrapper = montar({ initialTab: 'conversations' });
+    await flushPromises();
+    expect(wrapper.find('[data-visor-stub]').exists()).toBe(false);
+    expect(wrapper.find('[data-funil-previa]').exists()).toBe(true);
+  });
+
   it('sem o funil do card, não mostra os botões da sugestão (PM-08)', async () => {
     const sugestao = { id: 4, to_stage_id: 11, to_stage_name: 'Em conversa' };
     window.globalConfig = { CRM_AI_ENABLED: 'true' };
@@ -491,6 +569,66 @@ describe('CardGaveta (#1423)', () => {
       'CRM_CARD.PASSO.VER_ETAPA'
     );
     expect(wrapper.find('[data-passo-outro]').exists()).toBe(false);
+    delete window.globalConfig;
+  });
+
+  // #2150 — a sugestão de etapa é de quem tem crm_manage_ai: sem a chave, nada
+  // dela aparece e a gaveta nem pede ao servidor.
+  it('sem crm_manage_ai, não mostra nem pede a sugestão de etapa', async () => {
+    const api = (await import('dashboard/api/crmKanban')).default;
+    api.getCurrentAiSuggestion.mockClear();
+    const sugestao = { id: 4, to_stage_id: 11, to_stage_name: 'Em conversa' };
+    window.globalConfig = { CRM_AI_ENABLED: 'true' };
+    const comSugestao = montar({
+      card: { ...cardBase, ai_suggestion: sugestao },
+    });
+    await flushPromises();
+    expect(
+      comSugestao.find('[data-card-proximo]').attributes('data-passo')
+    ).toBe('sugestao');
+
+    const wrapper = montar({
+      canManageAi: false,
+      card: { ...cardBase, ai_suggestion: sugestao },
+    });
+    await flushPromises();
+    expect(
+      wrapper.find('[data-card-proximo]').attributes('data-passo')
+    ).not.toBe('sugestao');
+    expect(wrapper.find('[data-resumo-sugestao]').exists()).toBe(false);
+
+    const semInicial = montar({ canManageAi: false });
+    await flushPromises();
+    expect(semInicial.find('[data-card-proximo]').exists()).toBe(true);
+    expect(api.getCurrentAiSuggestion).not.toHaveBeenCalled();
+    delete window.globalConfig;
+  });
+
+  // IA entende a conversa F3: a sugestão de fechar usa o mesmo cartão, com o
+  // texto dela (o que acabou e por quê) e o botão Encerrar, em vez de "Mover".
+  it('sugestão de fechar: frase do fim, aviso do retorno e Encerrar', async () => {
+    const api = (await import('dashboard/api/crmKanban')).default;
+    const sugestao = {
+      id: 7,
+      to_stage_id: 10,
+      to_stage_name: 'Novo',
+      reasoning: 'Disse que vai pensar.',
+      fechar: { resultado: 'perdido', motivo: 'adiou' },
+    };
+    window.globalConfig = { CRM_AI_ENABLED: 'true' };
+    const wrapper = montar({ card: { ...cardBase, ai_suggestion: sugestao } });
+    await flushPromises();
+    const cartao = wrapper.find('[data-card-proximo]');
+    expect(cartao.attributes('data-passo')).toBe('sugestao');
+    expect(cartao.text()).toContain('CRM_CARD.FECHAR_SUGESTAO.FRASE.PERDIDO');
+    expect(cartao.text()).toContain('CRM_CARD.FECHAR_SUGESTAO.RETORNO');
+    expect(cartao.text()).not.toContain('CRM_CARD.PASSO.SUGESTAO');
+    expect(wrapper.find('[data-passo-principal]').text()).toContain(
+      'CRM_CARD.FECHAR_SUGESTAO.ENCERRAR'
+    );
+    await clicar(wrapper, '[data-passo-principal]');
+    expect(api.acceptAiSuggestion).toHaveBeenCalledWith(7);
+    expect(alertSpy).toHaveBeenCalledWith('CRM_CARD.FECHAR_SUGESTAO.FECHOU');
     delete window.globalConfig;
   });
 
@@ -526,6 +664,41 @@ describe('CardGaveta (#1423)', () => {
     expect(wrapper.find('[data-criacao-stub]').attributes('data-passo')).toBe(
       '1'
     );
+  });
+  // #3130 — o "Novo card" da ficha nova abre o CRM; voltar do primeiro passo
+  // leva para a ficha nova, não para a tela antiga de Contatos.
+  it('criar a partir de uma pessoa: voltar leva para a ficha nova dela', async () => {
+    const wrapper = mount(CardGaveta, {
+      props: {
+        show: true,
+        mode: 'create',
+        card: null,
+        initialContact: { id: 42, name: 'Rodrigo Victor' },
+        stages: etapas,
+        pipelines: [{ id: 1, name: 'Comercial', counts_as_sale: true }],
+        pipelineId: 1,
+        canManageCards: true,
+      },
+      global: {
+        stubs: { Dialog: DialogStub, CrmCardRelationshipPanel: true },
+        plugins: [
+          createStore({
+            getters: {
+              getCurrentAccountId: () => 1,
+              'accounts/isFeatureEnabledonAccount': () => () => true,
+            },
+          }),
+        ],
+      },
+    });
+    await flushPromises();
+    navigate.mockClear();
+    wrapper.findComponent({ name: 'CardHeroi' }).vm.$emit('voltar');
+    await flushPromises();
+    expect(navigate).toHaveBeenCalledWith({
+      name: 'relacionamentos_pessoa',
+      params: { accountId: 1, contactId: 42 },
+    });
   });
   it('nada se repete: o que está no Próximo passo não volta no cartão Agenda', async () => {
     const wrapper = montar({
@@ -623,6 +796,33 @@ describe('CardGaveta (#1423)', () => {
       'CRM_CARD.ORIGEM.FONTE.ANUNCIO_WHATSAPP'
     );
     expect(wrapper.text()).not.toContain('CRM_KANBAN.META_SYNC_STATUS');
+  });
+
+  it('De onde veio, sem ver os anúncios: só que veio de anúncio, sem nome nem imagem (#2271)', async () => {
+    const wrapper = montar({
+      card: {
+        ...cardBase,
+        campaigns: [
+          {
+            source: 'meta_ctwa',
+            source_type: 'ad',
+            touched_at: '2026-10-01T12:00:00Z',
+            ad_hidden: true,
+            headline: 'Plano anual com 20% off',
+            ad_thumbnail_url: 'https://thumb.example/ad.jpg',
+            ad_preview_url: 'https://preview.example/ad',
+          },
+        ],
+      },
+    });
+    await flushPromises();
+    await clicar(wrapper, '[data-mais="origem"]');
+    const caminho = wrapper.find('[data-origem-caminho]');
+    expect(caminho.text()).toContain('CRM_CARD.ORIGEM.FONTE.ANUNCIO_WHATSAPP');
+    expect(caminho.text()).toContain('CRM_CARD.ORIGEM.ANUNCIO_OCULTO');
+    expect(caminho.text()).not.toContain('Plano anual com 20% off');
+    expect(caminho.find('[data-crm-origin-ad-preview]').exists()).toBe(false);
+    expect(caminho.find('img').exists()).toBe(false);
   });
 
   it('Novo retorno não mostra erro antes de a pessoa escrever', async () => {
@@ -1228,6 +1428,58 @@ describe('CardGaveta (#1423)', () => {
     expect(wrapper.find('[data-resumo-cliente-acao]').text()).toContain(
       'CRM_CARD.RESUMO.DESFAZER_CLIENTE'
     );
+  });
+
+  it('#2710: no card da página de agendamento, o selo do topo abre a compra', async () => {
+    // Sem customer_since no contato: o topo usa a mesma data do selo do quadro (a do ganho).
+    const cliente = { ...cardBase.contact, contact_type: 'customer' };
+    const wrapper = montar({
+      card: {
+        ...cardBase,
+        contact: cliente,
+        ja_cliente: { card_id: 41, desde: 1790000000 },
+      },
+    });
+    await flushPromises();
+    const botao = wrapper.find('[data-card-heroi] [data-heroi-compra]');
+    expect(botao.find('[data-heroi-cliente]').exists()).toBe(true);
+    const selo = botao.findComponent({ name: 'CustomerBadge' });
+    expect(selo.props('contact').customer_since).toBe(1790000000);
+    await botao.trigger('click');
+    expect(wrapper.emitted('abrirCompra')).toEqual([
+      [{ card_id: 41, desde: 1790000000 }],
+    ]);
+  });
+
+  it('#2710: enquanto a página busca a compra, o selo do topo espera', async () => {
+    const wrapper = montar({
+      abrindoCompra: true,
+      card: {
+        ...cardBase,
+        contact: { ...cardBase.contact, contact_type: 'customer' },
+        ja_cliente: { card_id: 41, desde: 1790000000 },
+      },
+    });
+    await flushPromises();
+    const botao = wrapper.find('[data-heroi-compra]');
+    expect(botao.attributes('disabled')).toBeDefined();
+    expect(botao.attributes('aria-busy')).toBe('true');
+  });
+
+  it('#2710: sem compra que a pessoa possa ver, o selo do topo não é botão', async () => {
+    const wrapper = montar({
+      card: {
+        ...cardBase,
+        contact: {
+          ...cardBase.contact,
+          contact_type: 'customer',
+          customer_since: 1790000000,
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-heroi-cliente]').exists()).toBe(true);
+    expect(wrapper.find('[data-heroi-compra]').exists()).toBe(false);
   });
 
   it('Marcar como cliente pede confirmação e usa a mesma rota da ficha do contato', async () => {

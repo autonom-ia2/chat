@@ -1,14 +1,17 @@
 class Api::V1::ProfilesController < Api::BaseController
+  include MfaEnforcementGuard
+
   before_action :set_user
+  # show leaks pubsub_token, which grants realtime access; the rest of the
+  # profile surface is equally off-limits to a token that MFA enforcement blocks.
+  before_action :check_user_mfa_enforcement, if: :authenticate_by_access_token?
 
   def show; end
 
   def update
-    if password_params[:password].present?
-      render_could_not_create_error('Invalid current password') and return unless @user.valid_password?(password_params[:current_password])
+    return render_could_not_create_error('Invalid current password') unless current_password_verified?
 
-      @user.update!(password_params.except(:current_password))
-    end
+    @user.update!(password_params.except(:current_password)) if password_params[:password].present?
 
     @user.assign_attributes(profile_params)
     @user.custom_attributes.merge!(custom_attributes_params)
@@ -26,6 +29,21 @@ class Api::V1::ProfilesController < Api::BaseController
 
   def availability
     @user.account_users.find_by!(account_id: availability_params[:account_id]).update!(availability: availability_params[:availability])
+  end
+
+  # #2737 G23: a própria pessoa marca até quando está ausente, só na conta dela (account_id), como a disponibilidade.
+  # Sem a chave `ausente_ate` é erro (422), não limpeza: só o nulo explícito limpa.
+  def ausencia
+    @user.account_users.find_by!(account_id: ausencia_params[:account_id]).update!(ausente_ate: ausencia_params.fetch(:ausente_ate))
+  end
+
+  def work_preferences
+    preferences = work_preferences_params.except(:account_id)
+    unless preferences.values.all? { |value| [true, false].include?(value) }
+      return render_could_not_create_error(I18n.t('errors.account_user.invalid_work_preference'))
+    end
+
+    @user.account_users.find_by!(account_id: work_preferences_params[:account_id]).update!(preferences)
   end
 
   def set_active_account
@@ -49,12 +67,28 @@ class Api::V1::ProfilesController < Api::BaseController
     @user = current_user
   end
 
+  # Fork (upgrade 4.20.1, #3120): upstream #16574 also asks for the current password to change the email.
+  # Neutralized (flow change, Issue #3124): only a password change asks for it, as before.
+  def current_password_verified?
+    return true if password_params[:password].blank?
+
+    @user.valid_password?(password_params[:current_password])
+  end
+
   def availability_params
     params.require(:profile).permit(:account_id, :availability)
   end
 
+  def ausencia_params
+    params.require(:profile).permit(:account_id, :ausente_ate)
+  end
+
   def auto_offline_params
     params.require(:profile).permit(:account_id, :auto_offline)
+  end
+
+  def work_preferences_params
+    params.require(:profile).permit(:account_id, :accepts_conversations, :accepts_calls)
   end
 
   def profile_params

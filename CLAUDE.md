@@ -141,10 +141,10 @@ Practical checklist for any change impacting core logic or public APIs
 ## Funções personalizadas (custom roles)
 
 - Módulo novo que é só de admin: gate com `AccountUser#permission_granted?('<modulo>_view' | '<modulo>_manage')`. No OSS responde `administrator?`; o EE soma as chaves da função, e `_manage` implica `_view`. Agente comum sem função continua sem acesso.
-- Checklist de uma chave nova: `CustomRole::PERMISSIONS`, policy/controller, módulo em `settings/customRoles/permissionMatrix.js`, i18n `CUSTOM_ROLE.MATRIX` (en + pt_BR), `meta.permissions` da rota, entrada do menu e `useCanManage('<modulo>_manage')` nos botões de escrita.
+- Checklist de uma chave nova: `CustomRole::PERMISSIONS` (e `CustomRole::DELEGATION_KEYS`, se for da lista delegável abaixo), policy/controller, módulo em `settings/customRoles/permissionMatrix.js`, i18n `CUSTOM_ROLE.MATRIX` (en + pt_BR), `meta.permissions` da rota, entrada do menu e `useCanManage('<modulo>_manage')` nos botões de escrita.
 - Delegação em duas listas (regra do Rodrigo, 17/10/2026, #1782). Substitui o antigo "nunca delegar por função". "Administrador" aqui é o papel `administrator` da conta.
-  - **Só o administrador**, nunca vira chave de função: excluir ou transferir a conta; plano, forma de pagamento e cancelamento do contrato com a Hub2You; promover alguém a administrador.
-  - **Delegável só com chave própria e as quatro proteções (hoje: só o administrador)**: usuários, equipes e funções; financeiro e faturamento (ver faturas, custos e o módulo Financeiro); integrações, webhooks e tokens; login único (SAML) e leitura do histórico de auditoria; configurações gerais da conta (nome, idioma, fuso, horário). As quatro proteções, no servidor:
+  - **Só o administrador**, nunca vira chave de função: excluir ou transferir a conta; plano, faturas, pagamentos, forma de pagamento e cancelamento do contrato com a Hub2You (o módulo Financeiro); promover alguém a administrador.
+  - **Delegável só com chave própria e as quatro proteções (hoje: só o administrador)**: usuários, equipes e funções; custos da conta (`financial_view`: valores do uso de IA e a autorização de cobranças da Meta; `financial_manage`: ligar e desligar essa autorização, #1969); integrações, webhooks e tokens (`integration_manage`: conectar integrações, webhooks, robôs e importações e trocar a credencial de uma caixa que já existe; `token_manage`: ver e trocar os segredos que a plataforma gera, sem emitir token acima da própria função; credencial colada de outro sistema só volta para o administrador, #2027); Anúncios da Meta (`meta_ads_manage`: conectar, configurar e desconectar, inclusive dar à plataforma acesso à conta de anúncios do cliente, ligar o aviso de vendas no funil e o resumo no WhatsApp, #2070); ferramentas dos agentes de IA (`autonomia_tools_manage`, a partir da #1430; até lá, só a equipe da plataforma: criar, editar, testar, ligar e apagar as ferramentas que mandam dados da conversa para um sistema de fora; não vem com `autonomia_manage` e nenhum modelo pronto a inclui; o valor de um cabeçalho marcado como segredo é só de escrita, ninguém o relê, nem o administrador; levar a ferramenta para outro site (esquema, domínio ou porta) pede o segredo digitado de novo, e `Host` e cabeçalhos de encaminhamento são recusados; a Lia fica de fora); valores de venda em R$ do CRM (`sales_value_view`: valor do card, somas, metas e taxas tiradas do dinheiro; sem ela, a função vê contagens e os próprios cards, e o `crm_admin` não a liga, #2075); login único (SAML) e leitura do histórico de auditoria; configurações gerais da conta (nome, idioma, fuso, horário). As quatro proteções, no servidor:
     1. só o administrador entrega essas chaves;
     2. quem entrega uma função só entrega função cujas chaves ele também tem. Exceção: o ajuste fino "Pode entregar acesso acima do próprio", que só o administrador liga numa função. Com ele, quem tem a função entrega qualquer função da conta, inclusive com áreas desta lista (o RH que contrata o diretor comercial cria o acesso dele). Nem com o ajuste alguém promove a administrador (regra do Rodrigo, 20/10/2026, #1931);
     3. ninguém edita a própria função nem o próprio acesso;
@@ -162,16 +162,24 @@ Practical checklist for any change impacting core logic or public APIs
 - **Tela nova sem explicação não passa no PR** (`.github/workflows/guia-trava.yml`, #535). A IA comenta no próprio PR o rascunho do bloco; a trava só libera quando uma pessoa põe a explicação em `porques.md` — o rascunho da IA não libera sozinho. Há três saídas: explicar; declarar a tela em `_fora_do_guia` com o motivo (definitivo); ou o rótulo `guia-nao-se-aplica` com uma linha `Guia não se aplica: <motivo>` no corpo do PR (vale só para aquele PR).
 - Tela que entrou sem explicação mesmo assim (dispensada pelo rótulo, ou push direto no `main`) é pega depois do merge pelo **modo aprendiz** (`.github/workflows/guia-aprendiz.yml`, #537), que abre um PR com o rascunho. Sem tela nova, os dois ficam calados.
 
-## Limpeza depois do deploy: branch, worktree e snapshot (regra do Rodrigo, 09/10/2026)
+## Limpeza no fim da entrega: branch, worktree, snapshot, demo, Codex e chat (regra do Rodrigo, 09/10/2026; ampliada em 06/12/2026)
 
 A entrega só termina depois do deploy, da conferência em produção ("ok, SHA")
-**e da limpeza**. Na mesma etapa, pedir e fazer as três:
+**e da limpeza**. Na mesma etapa, pedir e fazer todas:
 
 1. **Branch** — apagar a branch remota, se o merge não apagou.
 2. **Worktree** — `git worktree remove` + `git worktree prune`, com as
    verificações do `/Users/rodrigosilva/dev/CLAUDE.md` (seção 2).
 3. **Snapshot do MacCluster** — apagar os snapshots da entrega em
    `/Users/Shared/maccluster-workspaces/<projeto>/<snapshot>`.
+4. **Demo** — `bin/demo down <slug> --apagar`, se a entrega subiu uma.
+5. **Codex** — encerrar a tarefa do Codex aberta para a entrega.
+6. **Chat** — por último, arquivar o chat da sessão.
+
+**Quem faz.** Sessão que terminou o que precisava entregar não fica aberta: quem
+a abriu (a sessão-mãe) ou a Orquestração faz a limpeza acima e arquiva o chat.
+Vale também para sessão sem deploy (diagnóstico, revisão, conteúdo): entregou,
+limpa e arquiva.
 
 Como apagar o snapshot (não existe comando `maccluster` de remoção):
 
@@ -189,6 +197,22 @@ de novo. Snapshot novo só quando muda a base (outro HEAD, migration nova).
 
 Por que a regra existe: em dois dias as rodadas de teste criaram cerca de 120
 snapshots de ~360 MB cada. O disco do M4 chegou a 98% e travou o trabalho.
+
+## CI: um push por rodada, main na branch só quando precisa (#3422, 06/12/2026)
+
+A CI é o único lugar onde o rspec roda (nem no M4 nem no M2), e cada push num PR dispara a suíte inteira: 12
+máquinas, ~160 min de máquina por rodada. Em 05/12/2026 o GitHub desligou o Actions do fork por escala de uso, e os
+PRs ficaram sem teste até alguém religar.
+
+- **Um push por rodada de correções.** Junte as correções de uma rodada e envie de uma vez. Cada push novo cancela a
+  rodada anterior no meio, e os minutos dela já foram gastos: 18.247 min em 14 dias (22/11 a 06/12).
+- **Não traga a main para a branch só para ficar em dia.** A CI do PR já testa o merge com a main do momento, e a fila
+  testa de novo. Em 14 dias, 61 rodadas (10.944 min) foram só esse merge. Traga a main só quando:
+  - houver conflito;
+  - a CI do PR ficou vermelha por algo que já foi consertado na main ("Re-run" repete o mesmo commit de merge e falha
+    de novo);
+  - um arquivo gerado (Guia, formatos) depende do que mudou na main. Depois do merge, regere e envie no mesmo push.
+- Rodada vermelha: leia a falha inteira antes de corrigir e enviar de novo.
 
 ## n8n: onde está a credencial (regra do Rodrigo, 13/10/2026)
 

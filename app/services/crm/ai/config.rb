@@ -5,6 +5,9 @@ module Crm
 
       AUTO_MOVE_THRESHOLD = 0.75
       SUGGESTION_THRESHOLD = 0.55
+      # IA entende a conversa F3 (decisão do Rodrigo, 30/10, #2389): fechar o card (Crm::Ai::FecharCard) é sempre sugestão,
+      # a partir de SUGGESTION_THRESHOLD; a IA nunca fecha sozinha. Na semana, os fechamentos errados vieram com 0,95–0,99,
+      # na mesma faixa dos certos: nenhum limiar de confiança separa um do outro. Mover de etapa segue AUTO_MOVE_THRESHOLD.
       DEBOUNCE_SECONDS = 15
       MIN_EVALUATION_INTERVAL_SECONDS = 30
       AUTO_MOVE_COOLDOWN_SECONDS = DEBOUNCE_SECONDS
@@ -16,8 +19,8 @@ module Crm
       MODEL_AUTO_MOVE = 'gpt-6-luna'.freeze
       MODEL_FOLLOWUP = 'gpt-6-luna'.freeze
       # E-mail builder copilot (multimodal generate). Full model — sees images/PDFs and writes MJML.
-      # gpt-6.1-sol: mesma tarifa do 6-sol, mas leitura de cache -50% (pricing OpenAI, 2026-09-30).
-      MODEL_EMAIL = 'gpt-6.1-sol'.freeze
+      # gpt-6.2-sol (#3242): mesma tarifa e mesmas capacidades do 6.1-sol, geração mais nova (2026-11-17).
+      MODEL_EMAIL = 'gpt-6.2-sol'.freeze
 
       # REASONING EFFORT por tarefa (modelos seguem o leve). Todas as features leves usam 'high':
       # corte de custo (xhigh/max faturam muito mais token de raciocínio) sem trocar de modelo.
@@ -44,8 +47,14 @@ module Crm
         'max_touches' => 3,
         'intervals_hours' => [20, 72, 168],
         'quiet_hours' => { 'start' => 8, 'end' => 20, 'tz' => 'contact' },
-        'tone_instructions' => ''
+        'tone_instructions' => '',
+        # #3298 — como o retorno sai: 'cliente' (áudio para quem conversa por áudio), 'texto' ou 'audio'. Sem escolha
+        # gravada, texto: o funil que já mandava retorno antes do áudio continua como estava (decisão do Rodrigo, 01/12).
+        'format' => 'texto'
       }.freeze
+      AUTO_FOLLOWUP_FORMATS = %w[cliente texto audio].freeze
+      # O funil criado depois do áudio já nasce "do jeito do cliente" (Crm::Pipeline#initialize_followup_days).
+      NEW_PIPELINE_FOLLOWUP_FORMAT = 'cliente'.freeze
 
       # DETECÇÃO DE RETORNO POR DATA ("me liga terça que vem") — o classificador (que já lê TODA
       # mensagem) também extrai um pedido de retorno com data/hora; quando concreto e confiável, cria um
@@ -129,7 +138,8 @@ module Crm
       CAPTION_MAX_CHARS = 400
 
       # Exclusão do follow-up automático de IA por contato (auto-followup e retorno por data).
-      # Mora no contato, não no card, para valer em qualquer funil e sobreviver a um card novo.
+      # Mora no contato, não no card, para valer em qualquer funil e sobreviver a um card novo. Contato fora do funil
+      # (#2084, parceiro do mercado ou não é negócio) também fica de fora: a IA não corre atrás de quem não compra.
       CONTACT_FOLLOWUP_DISABLED_KEY = 'crm_ai_followup_disabled'.freeze
 
       def self.enabled?
@@ -138,6 +148,7 @@ module Crm
 
       def self.contact_followup_disabled?(contact)
         return false if contact.blank?
+        return true if ::Crm::Relacao.fora_do_funil?(contact)
 
         BOOLEAN.cast(contact.additional_attributes.to_h[CONTACT_FOLLOWUP_DISABLED_KEY]) == true
       end
@@ -244,6 +255,11 @@ module Crm
         (stage.metadata || {}).fetch('ai_criteria', '').to_s.strip
       end
 
+      # #3298 — como o retorno sai. Valor fora da lista mantém o que já estava (fallback) ou, sem nada válido, o padrão.
+      def self.auto_followup_format(value, fallback = nil)
+        [value, fallback].map(&:to_s).find { |format| AUTO_FOLLOWUP_FORMATS.include?(format) } || DEFAULT_AUTO_FOLLOWUP['format']
+      end
+
       # Effective AI auto follow-up config for a pipeline. Pipeline-level
       # metadata.ai.auto_followup overrides the defaults; +enabled+ is always
       # cast to a real boolean so the planner/runner/scan-job can branch safely.
@@ -285,15 +301,15 @@ module Crm
         opcoes.find { |horas| horas.eql?(valor) || horas.to_s.eql?(valor) }
       end
 
+      # Modelos sem pedido aberto: sem aviso de andamento nem "deu certo?". Cobrança tem o lembrete de pagamento; a
+      # Carteira (#2083) acompanha quem já tem plano, e o card fica meses em "Em uso" (a pessoa pode ligar depois).
+      SEM_PEDIDO_TEMPLATES = %w[COBRANCA CARTEIRA].freeze
+
       def self.default_service_reminders(pipeline)
         template = (pipeline.metadata || {})['template'].to_s
         novo_de_atender = !pipeline.counts_as_sale? && template.present? && template != 'VENDAS'
-        cobranca = template == 'COBRANCA'
-        {
-          'progress' => novo_de_atender && !cobranca,
-          'resolved_check' => novo_de_atender && !cobranca,
-          'payment' => novo_de_atender && cobranca
-        }
+        acompanha = novo_de_atender && SEM_PEDIDO_TEMPLATES.exclude?(template)
+        { 'progress' => acompanha, 'resolved_check' => acompanha, 'payment' => novo_de_atender && template == 'COBRANCA' }
       end
 
       # Don't re-hand-off the same conversation within this window (loop/spam guard).

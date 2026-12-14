@@ -32,7 +32,7 @@ module Autonomia::Agents::PromptParts::Memoria
 
   PREFIXO = ::Autonomia::Agents::Operate::MolduraDaEquipe::PREFIXO_DO_REGISTRO
   ORIGENS = { cliente_informou: 'cliente informou', confirmado: 'confirmado pela equipe', equipe: 'equipe',
-              ferramenta: 'resultado de ferramenta', sistema: 'sistema' }.freeze
+              ferramenta: 'resultado de ferramenta', sistema: 'sistema', ligacao: 'resumo de ligação' }.freeze
   ORIGEM_DESCONHECIDA = 'não verificado'.freeze
   SITUACAO_DESCONHECIDA = 'confirme se ainda vale'.freeze
   SITUACOES = { vigente: 'vigente', divergente: 'divergente', vencido: 'antigo' }.freeze

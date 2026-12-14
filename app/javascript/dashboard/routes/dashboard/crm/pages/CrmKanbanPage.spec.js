@@ -108,6 +108,7 @@ const setPermissions = overrides => {
     canManagePipelines: ref(true),
     canManageAi: ref(true),
     canExportCrm: ref(false),
+    canSeeSalesValues: ref(true),
     ...Object.fromEntries(
       Object.entries(overrides).map(([key, value]) => [key, ref(value)])
     ),
@@ -123,6 +124,7 @@ const setGetters = ({
   keys,
   menuNovo = false,
   agents = [],
+  filters = {},
 } = {}) => {
   Object.assign(storeGetters, {
     getCurrentRole: ref(role),
@@ -142,7 +144,7 @@ const setGetters = ({
     'crmKanban/getFollowUps': ref([]),
     'crmKanban/getCalendarEvents': ref([]),
     'crmKanban/getUIFlags': ref({}),
-    'crmKanban/getFilters': ref({}),
+    'crmKanban/getFilters': ref(filters),
     'crmKanban/getListPrefs': ref({}),
     'crmKanban/getListSort': ref({}),
     'crmKanban/getListGroupBy': ref(''),
@@ -429,6 +431,19 @@ describe('CrmKanbanPage', () => {
       });
       expect(wrapper.text()).toContain('CRM_FILTRO_DO_LINK.FECHADO_NO_MES');
       expect(replace).toHaveBeenLastCalledWith({ query: { view: 'list' } });
+    });
+
+    // #2150 — sem crm_manage_ai o servidor ignora "Pendente de IA": o chip não finge que o filtro vale.
+    it('o chip "Pendente de IA" só aparece com crm_manage_ai', async () => {
+      route.name = 'crm_kanban_index';
+      route.query = { pipeline_id: '1' };
+      const account = { filters: { aiPending: true } };
+      wrapper = await mountPage({ account });
+      expect(wrapper.text()).toContain('CRM_KANBAN.FILTERS.AI_PENDING');
+      wrapper.unmount();
+
+      wrapper = await mountPage({ account, perms: { canManageAi: false } });
+      expect(wrapper.text()).not.toContain('CRM_KANBAN.FILTERS.AI_PENDING');
     });
 
     it('sem filtro no link, a sessão segue com o filtro que já tinha', async () => {
@@ -935,6 +950,58 @@ it('loads all authorized stages for card details independently of board filters'
     wrapper.findComponent({ name: 'CardGaveta' }).attributes('stages')
   ).toBeTruthy();
   expect(wrapper.vm.cardDrawerStages).toEqual(STAGES);
+  wrapper.unmount();
+});
+
+it('#2710: o selo "Já é cliente" abre a compra só com o card completo, sem buscar duas vezes', async () => {
+  const wrapper = await mountPage();
+  const compra = {
+    id: 41,
+    title: 'Plano mensal',
+    pipeline_id: 1,
+    status: 'won',
+  };
+  let entregar;
+  dispatch.mockImplementation(async type => {
+    if (type === 'crmKanban/fetchCard')
+      return new Promise(resolve => {
+        entregar = resolve;
+      });
+    return [];
+  });
+
+  const abrindo = wrapper.vm.abrirCompra({ card_id: 41, desde: 1790000000 });
+  await flushPromises();
+  expect(wrapper.vm.showDrawer).toBe(false);
+  expect(wrapper.vm.abrindoCompra).toBe(true);
+
+  entregar(compra);
+  await abrindo;
+  await flushPromises();
+
+  expect(wrapper.vm.selectedCard).toMatchObject({
+    id: 41,
+    title: 'Plano mensal',
+  });
+  expect(wrapper.vm.showDrawer).toBe(true);
+  expect(wrapper.vm.abrindoCompra).toBe(false);
+  expect(
+    dispatch.mock.calls.filter(([type]) => type === 'crmKanban/fetchCard')
+  ).toHaveLength(1);
+  wrapper.unmount();
+});
+
+it('#2710: sem conseguir buscar a compra, avisa e não abre a gaveta', async () => {
+  const wrapper = await mountPage();
+  dispatch.mockImplementation(async type => {
+    if (type === 'crmKanban/fetchCard') throw new Error('forbidden');
+    return [];
+  });
+
+  await wrapper.vm.abrirCompra({ card_id: 41, desde: null });
+
+  expect(useAlert).toHaveBeenCalledWith('CRM_KANBAN.ALERTS.CARD_LOAD_ERROR');
+  expect(wrapper.vm.showDrawer).toBe(false);
   wrapper.unmount();
 });
 

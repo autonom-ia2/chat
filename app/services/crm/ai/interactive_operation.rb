@@ -20,17 +20,20 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'copilot_run', 'copilot_chat' then authorize_copilot!
     when 'copilot_text' then authorize_copilot_text!
     when 'agent_test', 'agent_suggest' then authorize_agent!
+    when 'agent_base_compare' then authorize_agent_base!
     when 'email_rewrite' then authorize_email!
-    when 'stage_criteria', 'stage_criteria_draft' then authorize_pipeline!
+    when 'stage_criteria', 'stage_criteria_draft', 'pipeline_when_to_use' then authorize_pipeline!
+    when 'stage_criteria_xray' then authorize_saved_pipeline!
     when 'meta_funnel_stages' then authorize_meta_funnel!
     when 'meta_ads_daily_action' then authorize_meta_ads_panel!
     when 'meta_ads_quote_message' then authorize_meta_ads_quote!
     when 'whatsapp_template_suggestion' then authorize_whatsapp_templates!
+    when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.autorizar!(@context, @inputs)
     else raise ArgumentError, 'unknown_interactive_operation'
     end
   end
 
-  def perform # rubocop:disable Metrics/CyclomaticComplexity, Metrics/AbcSize
+  def perform # rubocop:disable Metrics/CyclomaticComplexity, Metrics/AbcSize, Metrics/MethodLength
     case @data.fetch('operation')
     when 'meeting_times', 'meeting_invite', 'meeting_summary' then meeting_result
     when 'card_summary' then card_summary
@@ -40,13 +43,16 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'copilot_run', 'copilot_chat' then copilot_result
     when 'copilot_text' then Autonomia::Copilot::ConversationCopilot.new(account: @account, **@inputs).perform.to_h
     when 'agent_test', 'agent_suggest' then playground_result
+    when 'agent_base_compare' then agent_base_compare
     when 'email_rewrite' then EmailCampaigns::Ai::Rewriter.new(account: @account, **@inputs).perform
-    when 'stage_criteria', 'stage_criteria_draft'
-      Crm::Ai::StageCriteriaImprover.new(pipeline: pipeline, **@inputs.except(:pipeline_id, :pipeline_name)).perform
+    when 'stage_criteria', 'stage_criteria_draft' then stage_criteria_result
+    when 'stage_criteria_xray' then Crm::Ai::RaioXDasFrases.new(pipeline: pipeline, stages: @inputs.fetch(:stages), cards: cards_visiveis).perform
+    when 'pipeline_when_to_use' then when_to_use_result
     when 'meta_funnel_stages' then Crm::MetaAds::StageTypeSuggester.new(pipeline: meta_funnel, language: @inputs.fetch(:language)).perform
     when 'meta_ads_daily_action' then meta_ads_daily_action
     when 'meta_ads_quote_message' then meta_ads_quote_message
     when 'whatsapp_template_suggestion' then whatsapp_template_suggestion
+    when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.executar(@context, @inputs)
     end
   end
 
@@ -98,7 +104,27 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     Pundit.authorize(@context, pipeline, :manage_ai?)
   end
 
-  # Anúncios da Meta (#1047): só administrador, e só funil ligado ao WhatsApp oficial da conta.
+  # Funil salvo tem evidência (#1920): os cards que quem pediu pode ver; o rascunho não tem card.
+  def stage_criteria_result
+    evidencia = pipeline.persisted? ? { cards: cards_visiveis } : {}
+    Crm::Ai::StageCriteriaImprover.new(pipeline: pipeline, **evidencia, **@inputs.except(:pipeline_id, :pipeline_name)).perform
+  end
+
+  def when_to_use_result
+    Crm::Ai::WhenToUseImprover.new(pipeline: pipeline, cards: cards_visiveis, **@inputs.slice(:language, :funil)).perform
+  end
+
+  # #1920: a evidência e o raio-x leem conversas de cards; só dos que quem pediu pode ver no CRM.
+  def cards_visiveis = Crm::CardPolicy::Scope.new(@context, Crm::Card).resolve
+
+  # O raio-x (#1920) roda nos cards do funil: só funil salvo.
+  def authorize_saved_pipeline!
+    authorize_pipeline!
+    raise Pundit::NotAuthorizedError if pipeline.new_record?
+  end
+
+  # Anúncios da Meta (#1047): administrador ou `meta_ads_manage` (#2070, policy Crm::MetaAdsConnection :update?), e só
+  # funil ligado ao WhatsApp oficial da conta.
   def authorize_meta_funnel!
     raise Pundit::NotAuthorizedError unless Crm::Config.enabled? && Crm::Ai::Config.enabled?
 
@@ -146,8 +172,9 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
   def meta_ads_daily_action
     run = ::Crm::MetaAdvisorRun.find_by!(id: @inputs.fetch(:run_id), account_id: @account.id)
     Crm::MetaAds::Advisor::Analysis.write!(run)
-    advice = Crm::MetaAds::Advisor::Analysis.serialize(run.reload, @inputs.fetch(:language))
-    { daily_action: Crm::MetaAds::VisibleConversations.new(account: @account, account_user: @account_user).advice(advice) }
+    viewer = Crm::MetaAds::VisibleConversations.new(account: @account, account_user: @account_user)
+    advice = Crm::MetaAds::Advisor::Analysis.serialize(run.reload, @inputs.fetch(:language), visible: viewer)
+    { daily_action: viewer.advice(advice) }
   end
 
   def meta_ads_quote_message
@@ -176,6 +203,18 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     raise Pundit::NotAuthorizedError unless Autonomia::Agents::Config.enabled?(@account) && @account_user.permission_granted?('autonomia_view')
 
     agent
+  end
+
+  # #1429 (F3): o antes e depois da base de seguros é a porta do "atualizar": Fase 2, autonomia_manage e agente com linha.
+  def authorize_agent_base!
+    permitido = Autonomia::Agents::Config.enabled?(@account) && Autonomia::Agents::Fase2.ligada?(@account) &&
+                @account_user.permission_granted?('autonomia_manage')
+    raise Pundit::NotAuthorizedError unless permitido && Autonomia::Agents::BaseDeSeguros.elegivel?(agent)
+  end
+
+  # Quem pediu fica guardado como quem viu o antes e depois (só essa pessoa pode atualizar depois).
+  def agent_base_compare
+    Autonomia::Agents::BaseDeSeguros::Comparacao.new(agent, idioma: I18n.locale.to_s, account_user: @account_user).rodar
   end
 
   def copilot_result
@@ -240,10 +279,11 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
   end
 
   def suggestion_payload(suggestion)
-    return if suggestion.blank?
+    return if suggestion.blank? || suggestion.fechar_desligado?
 
     { id: suggestion.id, from_stage_id: suggestion.from_stage_id, to_stage_id: suggestion.to_stage_id,
       to_stage_name: suggestion.to_stage&.name, confidence: suggestion.confidence.to_f,
       reasoning: suggestion.reasoning, status: suggestion.status, created_at: suggestion.created_at }
+      .merge(suggestion.fechar ? { fechar: suggestion.fechar } : {})
   end
 end

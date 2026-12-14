@@ -46,6 +46,27 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
   // id do botão, para um <label for> visível de quem usa apontar para o campo.
   triggerId: { type: String, default: undefined },
+  // id do aviso de erro (ou ajuda) visível que fala deste campo; o botão o
+  // anuncia por aria-describedby, como o Input faz com a mensagem dele.
+  describedBy: { type: String, default: undefined },
+  // Largura só do texto mostrado agora, em vez da maior opção, e a lista se
+  // alinha pela direita do botão quando à direita não cabe (#2202: "Recentes ▾"
+  // e "Filtrar ▾" no topo estreito da lista de conversas). Sem a prop, nada muda.
+  fitSelected: { type: Boolean, default: false },
+  // O texto escolhido quebra linha no botão fechado, em vez de ser cortado com
+  // "…", e a altura cresce com ele (#2754: a condição longa em 390 px). Sem a
+  // prop, nada muda.
+  wrapSelected: { type: Boolean, default: false },
+  // #3273 — `campo`: o botão com a cara do campo de texto dos formulários do
+  // agente contratado (dashboard/routes/dashboard/autonomia/agentes/utils/
+  // campo.js): 44 px, cantos xl, texto base, fundo sólido e o mesmo contorno.
+  // Sem a prop, nada muda (sem padrão declarado: os snapshots com o stub do
+  // componente continuam iguais).
+  variante: {
+    type: String,
+    default: undefined,
+    validator: v => v === 'campo',
+  },
 });
 
 // Como o @change do select nativo: só quando a escolha muda, já com o
@@ -66,6 +87,9 @@ const OPTION_HEIGHT = 44;
 const LIST_PADDING_TOP = 4;
 const LIST_GAP = 4;
 const VIEWPORT_MARGIN = 8;
+// Com fitSelected: abaixo desta largura livre à direita, a lista se alinha pela
+// direita do botão (se do outro lado sobra mais).
+const LIST_MIN_WIDTH = 224;
 
 const id = useId();
 const listId = `${id}-list`;
@@ -78,9 +102,34 @@ const root = useTemplateRef('root');
 const trigger = useTemplateRef('trigger');
 const list = useTemplateRef('list');
 
+const campo = computed(() => props.variante === 'campo');
+// Altura dos campos do design system (h-10; compacto h-8). O pseudo-elemento
+// leva a área de toque a 44 px nos dois.
+const classesPadrao = computed(() => [
+  'rounded-lg bg-n-alpha-black2 outline-1',
+  props.compact
+    ? 'h-8 px-3 text-sm before:-inset-y-1.5'
+    : [
+        'px-3 text-sm before:-inset-y-0.5',
+        props.wrapSelected ? 'min-h-10 py-2' : 'h-10',
+      ],
+  props.invalid
+    ? 'outline-n-ruby-9 focus-visible:outline-n-ruby-9'
+    : 'outline-n-weak hover:enabled:outline-n-slate-6 focus-visible:outline-n-brand',
+]);
+// Já tem 44 px: a área de toque é o próprio botão.
+const classesDoCampo = computed(() => [
+  'min-h-11 px-3 py-2 rounded-xl text-base bg-n-solid-1',
+  props.invalid
+    ? 'outline-2 outline-n-ruby-9 focus-visible:outline-n-ruby-9'
+    : 'outline-1 outline-n-slate-7 focus-visible:outline-n-brand',
+]);
+
 const isOpen = ref(false);
 const active = ref(-1);
 const listStyle = ref({});
+// Onde o botão estava quando a lista foi posicionada (ver `triggerMoved`).
+let placedAt = null;
 const typed = { text: '', at: 0, from: -1 };
 
 // Seções da lista: um grupo por <optgroup>, ou uma seção sem rótulo.
@@ -120,7 +169,11 @@ const selectedLabel = computed(() => {
 // Todos os textos que o botão pode mostrar: medidos invisíveis na mesma célula,
 // dão ao campo a largura do maior, estável como a do select nativo.
 const medidas = computed(() =>
-  [props.placeholder, ...flatOptions.value.map(textoNoBotao)].filter(Boolean)
+  props.fitSelected
+    ? [selectedLabel.value].filter(Boolean)
+    : [props.placeholder, ...flatOptions.value.map(textoNoBotao)].filter(
+        Boolean
+      )
 );
 // O <label> em volta, se houver: clicar nele com a lista aberta fecha pelo
 // próprio botão (ativação do label), sem o clique-fora fechar antes e o botão
@@ -146,6 +199,7 @@ const halfRowHeight = limit => {
 const place = () => {
   const rect = trigger.value?.getBoundingClientRect();
   if (!rect) return;
+  placedAt = { top: rect.top, left: rect.left };
   const below = window.innerHeight - rect.bottom;
   const spaceBelow = below - LIST_GAP - VIEWPORT_MARGIN;
   const spaceAbove = rect.top - LIST_GAP - VIEWPORT_MARGIN;
@@ -161,8 +215,17 @@ const place = () => {
     Math.max(OPTION_HEIGHT, Math.min(LIST_MAX_HEIGHT, space))
   );
   // Em RTL a lista se alinha pela direita do botão e cresce para a esquerda.
+  // Com fitSelected, em LTR também, quando à direita não cabe a lista e do
+  // outro lado sobra mais (#2202: "Filtrar ▾" no canto da tela do celular).
   const rtl = getComputedStyle(trigger.value).direction === 'rtl';
-  const horizontal = rtl
+  const espacoADireita = window.innerWidth - rect.left - VIEWPORT_MARGIN;
+  const espacoAEsquerda = rect.right - VIEWPORT_MARGIN;
+  const alinhaPelaDireita =
+    rtl ||
+    (props.fitSelected &&
+      espacoADireita < LIST_MIN_WIDTH &&
+      espacoAEsquerda > espacoADireita);
+  const horizontal = alinhaPelaDireita
     ? {
         right: `${window.innerWidth - rect.right}px`,
         maxWidth: `${rect.right - VIEWPORT_MARGIN}px`,
@@ -298,16 +361,26 @@ watch(
   { flush: 'post' }
 );
 
-// Rolar a página ou uma seção com a lista aberta fecha, como o select nativo
-// (capture pega a rolagem das seções internas); assim a lista nunca fica
-// solta, apontando para um botão que saiu da vista. A rolagem da própria lista
-// não conta. Redimensionar só reposiciona.
+// Rolagem que tira o botão do lugar com a lista aberta fecha, como o select
+// nativo (capture pega a rolagem das seções internas); assim a lista nunca
+// fica solta, apontando para um botão que saiu da vista. A rolagem da própria
+// lista não conta. Redimensionar só reposiciona.
+// O botão precisa ter saído de onde estava quando a lista foi posicionada
+// (#2927): o foco (clique no rótulo, Tab) rola a tela para mostrar o botão e
+// só então a lista abre, mas o navegador entrega o evento dessa rolagem um
+// quadro depois, com a lista já aberta. Fechar em qualquer rolagem fazia a
+// lista abrir e fechar na hora.
+const triggerMoved = () => {
+  const rect = trigger.value?.getBoundingClientRect();
+  return !rect || rect.top !== placedAt?.top || rect.left !== placedAt?.left;
+};
 const openWindow = () => (isOpen.value ? window : null);
 useEventListener(
   openWindow,
   'scroll',
   event => {
-    if (!list.value?.contains(event.target)) close(false);
+    if (list.value?.contains(event.target) || !triggerMoved()) return;
+    close(false);
   },
   { capture: true, passive: true }
 );
@@ -320,6 +393,16 @@ onClickOutside(
   },
   { ignore: [list, ownLabel] }
 );
+
+// Abre a lista por quem usa (ex.: um botão de texto que vira a escolha, #2138),
+// sem simular clique: foca o botão e abre na opção escolhida, como o teclado.
+const abrir = () => {
+  if (props.disabled || isOpen.value) return;
+  trigger.value?.focus({ preventScroll: true });
+  show(selected.value >= 0 ? selected.value : 0);
+};
+
+defineExpose({ abrir });
 </script>
 
 <template>
@@ -349,23 +432,20 @@ onClickOutside(
         isOpen && active >= 0 ? optionId(active) : undefined
       "
       :aria-invalid="invalid || undefined"
+      :aria-describedby="describedBy"
       :disabled="disabled"
-      class="relative flex items-center justify-between w-full gap-2 [grid-area:1/1] rounded-lg text-start font-normal bg-n-alpha-black2 text-n-slate-12 outline outline-1 -outline-offset-1 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:inset-x-0"
-      :class="[
-        // Altura dos campos do design system (h-10; compacto h-8). O
-        // pseudo-elemento leva a área de toque a 44 px nos dois.
-        compact
-          ? 'h-8 px-3 text-sm before:-inset-y-1.5'
-          : 'h-10 px-3 text-sm before:-inset-y-0.5',
-        invalid
-          ? 'outline-n-ruby-9 focus-visible:outline-n-ruby-9'
-          : 'outline-n-weak hover:enabled:outline-n-slate-6 focus-visible:outline-n-brand',
-      ]"
+      class="relative flex items-center justify-between w-full gap-2 [grid-area:1/1] text-start font-normal text-n-slate-12 outline -outline-offset-1 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:inset-x-0"
+      :class="campo ? classesDoCampo : classesPadrao"
       @click="toggle"
       @keydown="onKeydown"
       @blur="onBlur"
     >
-      <span class="truncate" :class="{ 'text-n-slate-10': selected < 0 }">
+      <span
+        :class="[
+          wrapSelected ? 'break-words' : 'truncate',
+          { 'text-n-slate-10': selected < 0 },
+        ]"
+      >
         {{ selectedLabel }}
       </span>
       <span

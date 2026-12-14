@@ -93,6 +93,95 @@ describe('GuideExecucao', () => {
     );
   });
 
+  // #2889: o conflito que o servidor explica em frase aparece com a frase; a
+  // contagem genérica fica só para os sem frase.
+  it('mostra a frase de cada conflito explicado e conta só os outros', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 0,
+          conflitos: [
+            { motivo: 'changed_after' },
+            {
+              motivo: 'versao_mais_nova',
+              texto: 'Alguém salvou uma versão mais nova depois.',
+            },
+          ],
+        },
+      }),
+    });
+
+    expect(wrapper.text()).toContain(
+      'Alguém salvou uma versão mais nova depois.'
+    );
+    expect(wrapper.text()).toContain(
+      'AUTONOMIA_GUIDE.DONE.CONFLICTS:{"count":1}'
+    );
+  });
+
+  it('sem conflito sem frase, não mostra a contagem genérica', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 0,
+          conflitos: [{ motivo: 'ficou_desligada', texto: 'Ficou desligada.' }],
+        },
+      }),
+    });
+
+    expect(wrapper.text()).toContain('Ficou desligada.');
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+  });
+
+  // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".
+  const desfecho = wrapper => wrapper.find('[data-test="desfecho"]');
+  const fraseDoDesfecho = wrapper => desfecho(wrapper).text();
+  // O verde é o "deu tudo certo"; só aparece quando nada ficou.
+  const verde = wrapper => desfecho(wrapper).classes('text-n-teal-11');
+  const desfeita = relatorio =>
+    montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio,
+      }),
+    });
+
+  it('sem conflito, diz que tudo voltou', () => {
+    const wrapper = desfeita({ desfeitas: 2, conflitos: [] });
+
+    expect(fraseDoDesfecho(wrapper)).toBe('AUTONOMIA_GUIDE.DONE.UNDONE');
+    expect(verde(wrapper)).toBe(true);
+  });
+
+  it('com conflito e algo desfeito, diz que desfez só uma parte', () => {
+    const wrapper = desfeita({
+      desfeitas: 1,
+      conflitos: [{ motivo: 'has_children', texto: 'Isto ficou.' }],
+    });
+
+    expect(fraseDoDesfecho(wrapper)).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
+    );
+    expect(verde(wrapper)).toBe(false);
+    expect(wrapper.text()).toContain('Isto ficou.');
+  });
+
+  it('com conflito e nada desfeito, diz que não deu para desfazer', () => {
+    const wrapper = desfeita({
+      desfeitas: 0,
+      conflitos: [{ motivo: 'has_children', texto: 'Isto ficou.' }],
+    });
+
+    expect(fraseDoDesfecho(wrapper)).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_NONE');
+    expect(verde(wrapper)).toBe(false);
+    expect(wrapper.text()).toContain('Isto ficou.');
+  });
+
   it('avisa quando parte não tem volta', () => {
     const wrapper = montar({ execucao: execucao({ pendencias: ['labels'] }) });
 

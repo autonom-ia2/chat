@@ -11,9 +11,15 @@ export const buildCreatePayload = ({
   ccEmails = '',
   bccEmails = '',
   toEmails = '',
+  subject,
   templateParams,
   isVoiceMessage = false,
   documentIndexes = [],
+  ficarComAConversa,
+  ficarComAConversaDe,
+  reabrirAoEscrever = false,
+  emailHtmlContent,
+  forwardedAttachmentIds,
 }) => {
   let payload;
   if (files && files.length !== 0) {
@@ -32,6 +38,9 @@ export const buildCreatePayload = ({
     if (toEmails) {
       payload.append('to_emails', toEmails);
     }
+    if (subject) {
+      payload.append('subject', subject);
+    }
     if (contentAttributes) {
       payload.append('content_attributes', JSON.stringify(contentAttributes));
     }
@@ -43,6 +52,30 @@ export const buildCreatePayload = ({
     documentIndexes.forEach(indice => {
       payload.append('document_indexes[]', indice);
     });
+    // #2067: o ícone "ficar com a conversa" e o dono que a tela viu (só com a flag da conta).
+    if (typeof ficarComAConversa === 'boolean') {
+      payload.append('ficar_com_a_conversa', ficarComAConversa);
+      if (ficarComAConversaDe?.tipo) {
+        payload.append(
+          'ficar_com_a_conversa_de[tipo]',
+          ficarComAConversaDe.tipo
+        );
+      }
+      if (ficarComAConversaDe?.id) {
+        payload.append('ficar_com_a_conversa_de[id]', ficarComAConversaDe.id);
+      }
+    }
+    // #2216: a gaveta Nova conversa na conversa visível de caixa com "Reabrir a mesma
+    // conversa": o servidor reabre a resolvida ou adiada, sem mudar quem cuida.
+    if (reabrirAoEscrever) {
+      payload.append('reabrir_ao_escrever', true);
+    }
+    if (emailHtmlContent) {
+      payload.append('email_html_content', emailHtmlContent);
+    }
+    forwardedAttachmentIds?.forEach(id => {
+      payload.append('forwarded_attachment_ids[]', id);
+    });
   } else {
     payload = {
       content: message,
@@ -52,7 +85,16 @@ export const buildCreatePayload = ({
       cc_emails: ccEmails,
       bcc_emails: bccEmails,
       to_emails: toEmails,
+      subject,
       template_params: templateParams,
+      // #2067: o ícone "ficar com a conversa ao enviar" e o dono que a tela viu; sem eles
+      // (flag desligada), o servidor segue a regra de antes.
+      ficar_com_a_conversa: ficarComAConversa,
+      ficar_com_a_conversa_de: ficarComAConversaDe,
+      // #2216: só a gaveta Nova conversa manda (ver acima).
+      ...(reabrirAoEscrever ? { reabrir_ao_escrever: true } : {}),
+      email_html_content: emailHtmlContent,
+      forwarded_attachment_ids: forwardedAttachmentIds,
     };
   }
   return payload;
@@ -73,9 +115,15 @@ class MessageApi extends ApiClient {
     ccEmails = '',
     bccEmails = '',
     toEmails = '',
+    subject,
     templateParams,
     isVoiceMessage = false,
     documentIndexes = [],
+    ficarComAConversa,
+    ficarComAConversaDe,
+    reabrirAoEscrever = false,
+    emailHtmlContent,
+    forwardedAttachmentIds,
   }) {
     return axios({
       method: 'post',
@@ -89,9 +137,15 @@ class MessageApi extends ApiClient {
         ccEmails,
         bccEmails,
         toEmails,
+        subject,
         templateParams,
         isVoiceMessage,
         documentIndexes,
+        ficarComAConversa,
+        ficarComAConversaDe,
+        reabrirAoEscrever,
+        emailHtmlContent,
+        forwardedAttachmentIds,
       }),
     });
   }
@@ -106,11 +160,13 @@ class MessageApi extends ApiClient {
     );
   }
 
-  getPreviousMessages({ conversationId, after, before }) {
+  // byDate (#3352): pagina pela data, e não pelo número, para não pular a mensagem gravada com data antiga.
+  getPreviousMessages({ conversationId, after, before, byDate = false }) {
     const params = { before };
     if (after && Number(after) !== Number(before)) {
       params.after = after;
     }
+    if (byDate) params.by_date = true;
     return axios.get(`${this.url}/${conversationId}/messages`, { params });
   }
 
@@ -121,6 +177,12 @@ class MessageApi extends ApiClient {
         target_language: targetLanguage,
       }
     );
+  }
+
+  autoTranslate(conversationId, messageIds) {
+    return axios.post(`${this.url}/${conversationId}/messages/auto_translate`, {
+      message_ids: messageIds,
+    });
   }
 }
 

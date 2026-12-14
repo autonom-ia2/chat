@@ -16,28 +16,50 @@ RSpec.describe 'Webhooks::InstagramController', type: :request do
   end
 
   before do
-    InstallationConfig.where(name: %w[FB_APP_SECRET IG_VERIFY_TOKEN INSTAGRAM_APP_SECRET INSTAGRAM_VERIFY_TOKEN]).delete_all
+    InstallationConfig.where(
+      name: %w[FB_APP_SECRET IG_VERIFY_TOKEN INSTAGRAM_APP_SECRET INSTAGRAM_UNIFIED_APP_SECRET INSTAGRAM_VERIFY_TOKEN
+               INSTAGRAM_WEBHOOK_RELAY_URLS]
+    ).delete_all
     GlobalConfig.clear_cache
   end
 
-  describe 'GET /webhooks/verify' do
-    it 'returns 401 when valid params are not present' do
-      get '/webhooks/instagram/verify'
-      expect(response).to have_http_status(:not_found)
-    end
-
-    it 'returns 401 when invalid params' do
-      with_modified_env IG_VERIFY_TOKEN: '123456' do
-        get '/webhooks/instagram/verify', params: { 'hub.challenge' => '123456', 'hub.mode' => 'subscribe', 'hub.verify_token' => 'invalid' }
-        expect(response).to have_http_status(:not_found)
+  describe 'GET /webhooks/instagram' do
+    def verify_with(params, env)
+      with_modified_env env do
+        get '/webhooks/instagram', params: { 'hub.challenge' => 'test-challenge', 'hub.mode' => 'subscribe' }.merge(params)
       end
     end
 
-    it 'returns challenge when valid params' do
-      with_modified_env IG_VERIFY_TOKEN: '123456' do
-        get '/webhooks/instagram/verify', params: { 'hub.challenge' => '123456', 'hub.mode' => 'subscribe', 'hub.verify_token' => '123456' }
-        expect(response.body).to include '123456'
-      end
+    it 'returns the challenge when the token matches IG_VERIFY_TOKEN' do
+      verify_with({ 'hub.verify_token' => 'ig-token' }, { IG_VERIFY_TOKEN: 'ig-token' })
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include 'test-challenge'
+    end
+
+    it 'returns the challenge when the token matches INSTAGRAM_VERIFY_TOKEN' do
+      verify_with({ 'hub.verify_token' => 'instagram-token' }, { INSTAGRAM_VERIFY_TOKEN: 'instagram-token' })
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include 'test-challenge'
+    end
+
+    it 'returns unauthorized when the token is wrong' do
+      verify_with({ 'hub.verify_token' => 'invalid' }, { IG_VERIFY_TOKEN: 'ig-token' })
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'returns unauthorized when the token is missing and only one verify token is configured' do
+      verify_with({}, { IG_VERIFY_TOKEN: 'ig-token' })
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'returns unauthorized when no verify token is configured' do
+      verify_with({ 'hub.verify_token' => '' }, { IG_VERIFY_TOKEN: '', INSTAGRAM_VERIFY_TOKEN: '' })
+
+      expect(response).to have_http_status(:unauthorized)
     end
   end
 
@@ -102,6 +124,50 @@ RSpec.describe 'Webhooks::InstagramController', type: :request do
         expect(response).to have_http_status(:success)
         expect(Webhooks::InstagramEventsJob).to have_received(:set).with(wait: 2.seconds)
         expect(job_double).to have_received(:perform_later)
+      end
+    end
+
+    context 'when relaying to another stack (#2200)' do
+      let(:relay_url) { 'https://other-stack.example.com/webhooks/instagram' }
+      let(:comment_body) do
+        { object: 'instagram',
+          entry: [{ id: 'local-ig-1', time: 1, changes: [{ field: 'comments', value: { id: 'c1', text: 'oi' } }] }] }.to_json
+      end
+
+      before do
+        allow(Webhooks::InstagramEventsJob).to receive(:perform_later)
+        allow(Webhooks::InstagramRelayJob).to receive(:perform_later)
+        create(:channel_instagram, instagram_id: 'local-ig-1')
+      end
+
+      it 'relays every body with changes, even for an account connected here' do
+        post_instagram_webhook(comment_body, env: { INSTAGRAM_APP_SECRET: client_secret, INSTAGRAM_WEBHOOK_RELAY_URLS: relay_url })
+
+        expect(Webhooks::InstagramRelayJob).to have_received(:perform_later).with(relay_url, comment_body, signature_for(comment_body))
+      end
+
+      it 'does not relay the dashboard test event (each stack would write it into one of its inboxes)' do
+        test_body = { object: 'instagram', entry: [{ id: 'local-ig-1', time: 1, changes: [{ field: 'messages', value: { text: 'x' } }] }] }.to_json
+
+        post_instagram_webhook(test_body, env: { INSTAGRAM_APP_SECRET: client_secret, INSTAGRAM_WEBHOOK_RELAY_URLS: relay_url })
+
+        expect(Webhooks::InstagramRelayJob).not_to have_received(:perform_later)
+      end
+
+      it 'does not relay when no relay URL is configured' do
+        post_instagram_webhook(comment_body)
+
+        expect(Webhooks::InstagramRelayJob).not_to have_received(:perform_later)
+      end
+
+      it 'does not relay a body that was already relayed' do
+        with_modified_env INSTAGRAM_APP_SECRET: client_secret, INSTAGRAM_WEBHOOK_RELAY_URLS: relay_url do
+          post '/webhooks/instagram', params: comment_body,
+                                      headers: { 'CONTENT_TYPE' => 'application/json', 'X-Hub-Signature-256' => signature_for(comment_body),
+                                                 Webhooks::InstagramRelayJob::RELAY_HEADER => '1' }
+        end
+
+        expect(Webhooks::InstagramRelayJob).not_to have_received(:perform_later)
       end
     end
   end

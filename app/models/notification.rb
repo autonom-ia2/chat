@@ -47,10 +47,31 @@ class Notification < ApplicationRecord
     crm_followup_reminder: 9,
     conversation_handoff_request: 10,
     # #935 — aviso urgente do Guia da Plataforma (o ator é o `Autonomia::Guide::Aviso`).
-    guide_alert: 11
+    guide_alert: 11,
+    # #2277 — a search by conversation ended (the actor is the `ConversationAudienceSearch`). In-app only.
+    conversation_audience_ready: 12,
+    # #2931 — an automation asks for approval (the actor is the step's `Autonomia::Automacao::Registro`). In-app only.
+    automacao_aprovacao: 13,
+    # #2898 — insurance policies entered renewal today (the actor is the account's `Carteira::RenovacaoConfig`). In-app only.
+    carteira_renovacao: 14,
+    # Upgrade 4.19.1: the upstream uses 9 for this one, which the fork already gave to crm_followup_reminder.
+    voice_call_missed: 15,
+    # #3326 — the WhatsApp of a WAHA inbox went down or came back (the actor is the `Waha::Conexao`). In-app only.
+    whatsapp_conexao: 16,
+    # #3508 — the account's OpenAI key was refused or ran out of credit (the actor is the `crm_kanban_ai` hook). In-app only.
+    ia_da_conta: 17,
+    # #3719 PR 4 — the quote agent's last free day or pause (the actor is the account's `Autonomia::PlanoDeAgente`). In-app only.
+    cotacao_plano: 18
   }.freeze
 
-  enum notification_type: NOTIFICATION_TYPES
+  enum :notification_type, NOTIFICATION_TYPES
+
+  # #2898 — what the insurance renewal notification has of its own (title, body, in-app only) lives in its module.
+  prepend Carteira::NotificacaoDaRenovacao
+  # #3326 — the same for the WhatsApp connection of a WAHA inbox.
+  prepend Waha::NotificacaoDaConexao
+  # #3719 PR 4 — the same for the quote agent's plan.
+  prepend Autonomia::NotificacaoDoPlano
 
   before_create :set_last_activity_at
   after_create_commit :process_notification_delivery, :dispatch_create_event
@@ -105,6 +126,8 @@ class Notification < ApplicationRecord
     }
 
     return I18n.t('notifications.notification_title.guide_alert') if guide_alert?
+    return I18n.t('notifications.notification_title.conversation_audience_ready') if conversation_audience_ready?
+    return I18n.t('notifications.notification_title.automacao_aprovacao') if automacao_aprovacao?
 
     i18n_key = notification_title_map[notification_type]
     return '' unless i18n_key
@@ -128,10 +151,8 @@ class Notification < ApplicationRecord
       message_body(secondary_actor)
     when 'conversation_assignment', 'conversation_handoff_request', 'sla_missed_next_response', 'sla_missed_resolution'
       message_body((conversation.messages.incoming.last || conversation.messages.outgoing.last))
-    when 'guide_alert'
-      primary_actor.texto.to_s.truncate(200)
     else
-      ''
+      fork_message_body
     end
   end
 
@@ -140,6 +161,22 @@ class Notification < ApplicationRecord
   end
 
   private
+
+  # The fork's own notification types (the guide alert, #2277 the audience, #2931 the automation approval request).
+  def fork_message_body
+    case notification_type
+    when 'guide_alert' then primary_actor.texto.to_s.truncate(200)
+    when 'conversation_audience_ready' then conversation_audience_body
+    when 'automacao_aprovacao' then primary_actor&.automacao&.nome.to_s
+    else ''
+    end
+  end
+
+  # #2277: the audience's suggested name and how the search ended.
+  def conversation_audience_body
+    status = I18n.t("notifications.conversation_audience.#{primary_actor.status}", default: '')
+    [primary_actor.plan['name'].presence, status.presence].compact.join(': ')
+  end
 
   def message_body(actor)
     sender_name = sender_name(actor)
@@ -152,7 +189,8 @@ class Notification < ApplicationRecord
   end
 
   def message_content(actor)
-    content = actor.try(:content)
+    # #3355: in a WAHA group, only the name of who spoke, without the WhatsApp code.
+    content = actor.is_a?(Message) ? Waha::QuemFalouNoGrupo.texto(actor) : actor.try(:content)
     attachments = actor.try(:attachments)
 
     if content.present?
@@ -163,6 +201,10 @@ class Notification < ApplicationRecord
   end
 
   def process_notification_delivery
+    # #2277: the search-by-conversation bell is in-app only; push and e-mail are made for conversations. The same for the
+    # approval request of an automation (#2931).
+    return Notification::RemoveDuplicateNotificationJob.perform_later(self) if conversation_audience_ready? || automacao_aprovacao?
+
     Notification::PushNotificationJob.perform_later(self) if user_subscribed_to_notification?('push')
 
     # Should we do something about the case where user subscribed to both push and email ?
@@ -216,3 +258,5 @@ class Notification < ApplicationRecord
     }
   end
 end
+
+Notification.prepend_mod_with('Notification')

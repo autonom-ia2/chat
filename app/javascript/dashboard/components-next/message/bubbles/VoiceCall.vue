@@ -16,13 +16,16 @@ import { useCallActions } from 'dashboard/composables/useCallSession';
 import { useWhatsappCallSession } from 'dashboard/composables/useWhatsappCallSession';
 import { useCallsStore } from 'dashboard/stores/calls';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import { humanAssigneeId } from 'dashboard/helper/assigneeHelper';
 import { formatDuration } from 'shared/helpers/timeHelper';
 import { useAlert } from 'dashboard/composables';
+import { ExceptionWithMessage } from 'shared/helpers/CustomErrors';
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import BaseBubble from 'next/message/bubbles/Base.vue';
 import AudioChip from 'next/message/chips/Audio.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import { useSoLeitura } from 'dashboard/components-next/conversa-canal/conversaDaTela';
 
 const LABEL_MAP = {
   [VOICE_CALL_STATUS.IN_PROGRESS]: 'CONVERSATION.VOICE_CALL.CALL_IN_PROGRESS',
@@ -96,12 +99,12 @@ const wasDeclinedByAgent = computed(
     endReason.value === VOICE_CALL_END_REASON.AGENT_REJECTED
 );
 const acceptedByAgentId = computed(() => call.value?.acceptedByAgentId);
-const conversationAssignee = computed(() => {
-  const conversation = store.getters.getConversationById?.(
-    conversationId?.value
-  );
-  return conversation?.meta?.assignee || null;
-});
+const conversation = computed(() =>
+  store.getters.getConversationById?.(conversationId?.value)
+);
+const conversationAssignee = computed(
+  () => conversation.value?.meta?.assignee || null
+);
 const displayAgentName = computed(() => {
   if (call.value?.acceptedByAgentName) return call.value.acceptedByAgentName;
   if (acceptedByAgentId.value) {
@@ -170,6 +173,12 @@ const subtext = computed(() => {
     if (isOutbound.value) {
       return t('CONVERSATION.VOICE_CALL.NO_ANSWER_OUTBOUND_SUBTEXT');
     }
+    if (endReason.value === VOICE_CALL_END_REASON.OUTSIDE_WORKING_HOURS) {
+      return t('CONVERSATION.VOICE_CALL.MISSED_CALL_OUTSIDE_HOURS');
+    }
+    if (endReason.value === VOICE_CALL_END_REASON.NO_AGENTS_AVAILABLE) {
+      return t('CONVERSATION.VOICE_CALL.MISSED_CALL_NOBODY_ONLINE');
+    }
     if (wasDeclinedByAgent.value && displayAgentName.value) {
       return t('CONVERSATION.VOICE_CALL.MISSED_CALL_DECLINED_BY', {
         agentName: displayAgentName.value,
@@ -208,15 +217,19 @@ const iconContainerClass = computed(() => {
 
 const callSid = computed(() => call.value?.providerCallId);
 
+// #3165: quem só lê a conversa (o card do CRM) não liga nem atende por aqui.
+const soLeitura = useSoLeitura();
 const canJoinCall = computed(() => {
+  if (soLeitura.value) return false;
   if (status.value !== VOICE_CALL_STATUS.RINGING) return false;
   if (isOutbound.value) return false;
   if (acceptedByAgentId.value) return false;
   if (!callSid.value || !inboxId.value || !conversationId.value) return false;
   if (hasActiveCall.value && activeCall.value?.callSid === callSid.value)
     return false;
-  const assignee = conversationAssignee.value;
-  if (assignee?.id && assignee.id !== currentUserId.value) return false;
+  // Só pessoa: robô responsável com outro id não é "outro agente" (#2249).
+  const assigneeId = humanAssigneeId(conversation.value);
+  if (assigneeId && assigneeId !== currentUserId.value) return false;
   return true;
 });
 
@@ -262,7 +275,9 @@ const handleJoinCall = async () => {
 
 const canCallBack = computed(
   () =>
+    !soLeitura.value &&
     isMissedInbound.value &&
+    (isWhatsapp.value || !!sender.value?.phoneNumber) &&
     !!inboxId.value &&
     !!conversationId.value &&
     !hasActiveCall.value &&
@@ -307,9 +322,14 @@ const handleCallBack = async () => {
       conversationId: response?.conversation_id ?? conversationId.value,
       inboxId: inboxId.value,
       callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
+      provider: VOICE_CALL_PROVIDERS.TWILIO,
     });
   } catch (error) {
-    useAlert(error?.message || t('CONTACT_PANEL.CALL_FAILED'));
+    useAlert(
+      error instanceof ExceptionWithMessage
+        ? error.data
+        : error?.message || t('CONTACT_PANEL.CALL_FAILED')
+    );
   }
 };
 </script>

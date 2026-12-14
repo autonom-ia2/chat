@@ -2,12 +2,26 @@ import * as MutationHelpers from 'shared/helpers/vuex/mutationHelpers';
 import types from '../mutation-types';
 import AttributeAPI from '../../api/attributes';
 import camelcaseKeys from 'camelcase-keys';
+import {
+  chavesInternasDaConta,
+  semChavesInternas,
+} from 'dashboard/helper/chavesInternas';
+
+// Fork (#2138, #3176): as definições das chaves internas (WAHA e controle da
+// Prospecção; a lista vem do servidor, na resposta da conta) não saem para
+// nenhuma tela. Ficam em records (e no servidor), só os getters as deixam de
+// fora. Sem a lista (getters chamados sem os outros getters), nada a mais sai.
+const visiveis = (records, moduleGetters) =>
+  semChavesInternas(records, moduleGetters?.getChavesInternas);
 
 export const state = {
   records: [],
   revision: 0,
   uiFlags: {
     isFetching: false,
+    // Fork (#2744): a lista não veio. Quem diz "a conta não tem campo" precisa
+    // distinguir lista vazia de lista que não carregou.
+    fetchFailed: false,
     isCreating: false,
     isUpdating: false,
     isDeleting: false,
@@ -19,31 +33,36 @@ export const getters = {
   getUIFlags(_state) {
     return _state.uiFlags;
   },
-  getAttributes: _state => {
-    return _state.records;
+  // As chaves internas da conta aberta (helper/chavesInternas.js).
+  getChavesInternas: (_state, _getters, _rootState, rootGetters) =>
+    chavesInternasDaConta(
+      rootGetters?.['accounts/getAccount']?.(rootGetters?.getCurrentAccountId)
+    ),
+  getAttributes: (_state, _getters) => {
+    return visiveis(_state.records, _getters);
   },
-  getConversationAttributes: _state => {
-    return _state.records
+  getConversationAttributes: (_state, _getters) => {
+    return visiveis(_state.records, _getters)
       .filter(record => record.attribute_model === 'conversation_attribute')
       .map(camelcaseKeys);
   },
-  getContactAttributes: _state => {
-    return _state.records
+  getContactAttributes: (_state, _getters) => {
+    return visiveis(_state.records, _getters)
       .filter(record => record.attribute_model === 'contact_attribute')
       .map(camelcaseKeys);
   },
-  getCompanyAttributes: _state => {
-    return _state.records
+  getCompanyAttributes: (_state, _getters) => {
+    return visiveis(_state.records, _getters)
       .filter(record => record.attribute_model === 'company_attribute')
       .map(camelcaseKeys);
   },
-  getCardAttributes: _state => {
-    return _state.records
+  getCardAttributes: (_state, _getters) => {
+    return visiveis(_state.records, _getters)
       .filter(record => record.attribute_model === 'card_attribute')
       .map(camelcaseKeys);
   },
-  getAttributesByModel: _state => attributeModel => {
-    return _state.records.filter(
+  getAttributesByModel: (_state, _getters) => attributeModel => {
+    return visiveis(_state.records, _getters).filter(
       record => record.attribute_model === attributeModel
     );
   },
@@ -51,14 +70,17 @@ export const getters = {
 
 export const actions = {
   get: async function getAttributesByModel({ commit, state: currentState }) {
-    commit(types.SET_CUSTOM_ATTRIBUTE_UI_FLAG, { isFetching: true });
+    commit(types.SET_CUSTOM_ATTRIBUTE_UI_FLAG, {
+      isFetching: true,
+      fetchFailed: false,
+    });
     try {
       const revision = currentState.revision;
       const response = await AttributeAPI.getAttributesByModel();
       if (revision === currentState.revision)
         commit(types.SET_CUSTOM_ATTRIBUTE, response.data);
-    } catch (error) {
-      // Ignore error
+    } catch {
+      commit(types.SET_CUSTOM_ATTRIBUTE_UI_FLAG, { fetchFailed: true });
     } finally {
       commit(types.SET_CUSTOM_ATTRIBUTE_UI_FLAG, { isFetching: false });
     }

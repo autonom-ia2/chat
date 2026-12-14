@@ -38,8 +38,17 @@ class Webhooks::InstagramController < ActionController::API
 
   def relay_needed?
     return false if instagram_relay_urls.empty? || request.headers[::Webhooks::InstagramRelayJob::RELAY_HEADER].present?
+    # #2200: comentário e menção chegam em `changes`; cada stack ignora a conta que não conhece, então vão sempre. O
+    # evento de teste do painel (field `messages`) não vai: cada stack o gravaria numa caixa dela.
+    return true if comment_changes?
 
     payload_instagram_ids.any? { |instagram_id| !local_instagram_account?(instagram_id) }
+  end
+
+  def comment_changes?
+    Array(params.to_unsafe_hash[:entry]).any? do |entry|
+      Array(entry.with_indifferent_access[:changes]).any? { |change| ::Webhooks::InstagramEventsJob::COMMENT_FIELDS.include?(change[:field]) }
+    end
   end
 
   def instagram_relay_urls
@@ -67,14 +76,19 @@ class Webhooks::InstagramController < ActionController::API
   def valid_token?(token)
     # Validates against both IG_VERIFY_TOKEN (Instagram channel via Facebook page) and
     # INSTAGRAM_VERIFY_TOKEN (Instagram channel via direct Instagram login)
-    token == GlobalConfigService.load('IG_VERIFY_TOKEN', '') ||
-      token == GlobalConfigService.load('INSTAGRAM_VERIFY_TOKEN', '')
+    return false if token.blank?
+
+    %w[IG_VERIFY_TOKEN INSTAGRAM_VERIFY_TOKEN].any? do |key|
+      expected_token = GlobalConfigService.load(key, nil)
+      expected_token.present? && ActiveSupport::SecurityUtils.secure_compare(token.to_s, expected_token.to_s)
+    end
   end
 
   def meta_app_secrets
     [
       *instagram_channel_meta_app_secrets,
       GlobalConfigService.load('INSTAGRAM_APP_SECRET', nil),
+      GlobalConfigService.load('INSTAGRAM_UNIFIED_APP_SECRET', nil),
       GlobalConfigService.load('FB_APP_SECRET', nil)
     ]
   end
@@ -85,13 +99,11 @@ class Webhooks::InstagramController < ActionController::API
 
   def instagram_channels_from_payload
     Array(params.to_unsafe_hash[:entry]).flat_map do |entry|
+      # Todas as caixas com o Instagram, de todas as contas (#2781): qualquer uma pode ter o segredo que assinou.
       instagram_ids_from_entry(entry.with_indifferent_access).flat_map do |instagram_id|
-        [
-          Channel::Instagram.find_by(instagram_id: instagram_id),
-          Channel::FacebookPage.find_by(instagram_id: instagram_id)
-        ]
+        Channel::Instagram.where(instagram_id: instagram_id).to_a + Channel::FacebookPage.where(instagram_id: instagram_id).to_a
       end
-    end.compact.uniq
+    end.uniq
   end
 
   def instagram_ids_from_entry(entry)

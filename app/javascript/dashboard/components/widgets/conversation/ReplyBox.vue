@@ -1,5 +1,5 @@
 <script>
-import { getCurrentInstance, useTemplateRef, watch } from 'vue';
+import { getCurrentInstance, markRaw, useTemplateRef, watch } from 'vue';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -29,6 +29,11 @@ import MessageSignatureMissingAlert from './MessageSignatureMissingAlert.vue';
 import AvisoDeAssinatura from 'dashboard/components-next/conversa-canal/email/AvisoDeAssinatura.vue';
 import ReplyBoxBanner from './ReplyBoxBanner.vue';
 import WhatsappApiReplyHint from './WhatsappApiReplyHint.vue';
+import DevolverParaIa from 'dashboard/components-next/conversa-canal/atribuir/DevolverParaIa.vue';
+import {
+  camposDoEnvio,
+  useFicarComAConversa,
+} from 'dashboard/components-next/conversa-canal/atribuir/useFicarComAConversa';
 import QuotedEmailPreview from './QuotedEmailPreview.vue';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import WootMessageEditor from 'dashboard/components/widgets/WootWriter/Editor.vue';
@@ -46,6 +51,10 @@ import { MESSAGE_MAX_LENGTH } from 'shared/helpers/MessageTypeHelper';
 import inboxMixin, { INBOX_FEATURES } from 'shared/mixins/inboxMixin';
 import { trimContent, debounce, getRecipients } from '@chatwoot/utils';
 import { semQuemSaiuDaCopia } from 'dashboard/helper/semQuemSaiuDaCopia';
+import {
+  humanAssigneeId,
+  isAssignedToUser,
+} from 'dashboard/helper/assigneeHelper';
 import wootConstants from 'dashboard/constants/globals';
 import {
   extractQuotedEmailText,
@@ -72,8 +81,22 @@ import {
   indicesDeDocumento,
   usePeleDaResposta,
 } from 'dashboard/components-next/conversa-canal/usePeleDaResposta';
+import {
+  concluirTroca,
+  trocarAnexo,
+} from 'dashboard/components-next/conversa-canal/marcar-imagem/trocaDoAnexo';
+import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
+import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
+import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import {
+  ANOTAR_LIGACAO,
+  ESCREVER_PARA_O_CLIENTE,
+  notaDaLigacao,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
+import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
+import { useMarcarNoGrupo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoGrupo';
 import CabecaDaResposta from 'dashboard/components-next/conversa-canal/email/CabecaDaResposta.vue';
 import TopoDaResposta from 'dashboard/components-next/conversa-canal/email/TopoDaResposta.vue';
 import CitacaoDaResposta from 'dashboard/components-next/conversa-canal/email/CitacaoDaResposta.vue';
@@ -112,6 +135,7 @@ export default {
     AttachmentPreview,
     AudioRecorder,
     GravadorDoWhatsapp,
+    AvisoSemPessoas,
     CabecaDaResposta,
     TopoDaResposta,
     CitacaoDaResposta,
@@ -119,6 +143,7 @@ export default {
     JanelaDeEmojis,
     ReplyBoxBanner,
     WhatsappApiReplyHint,
+    DevolverParaIa,
     MessageSignatureMissingAlert,
     AvisoDeAssinatura,
     ReplyBottomPanel,
@@ -156,6 +181,13 @@ export default {
     // #1786: na conversa de e-mail nova, Responder / Responder a todos / Encaminhar.
     const { ligado: emailNovo, fecharResposta: fecharRespostaDoEmail } =
       useEmailDaConversa();
+    // #2079: na conversa do Instagram, o "Mensagem..." do Direct (a pílula vem de usePeleDaResposta).
+    const { ligado: instagram } = useInstagramDaConversa();
+    // #2067: ficar com a conversa ao enviar (com a flag da conta, no lugar da faixa
+    // "Atribuir a mim").
+    const ficar = useFicarComAConversa();
+    // #3329: marcar pessoas com @ em grupo do WhatsApp; null nas outras conversas.
+    const grupoParaMarcar = useMarcarNoGrupo();
 
     // Options API state and methods live on the instance proxy
     const { proxy } = getCurrentInstance();
@@ -186,8 +218,8 @@ export default {
       '$mod+KeyK': {
         action: e => {
           e.preventDefault();
-          const ninja = document.querySelector('ninja-keys');
-          ninja.open();
+          // ninja-keys skips its own hotkey inside the editor; the v2 bar binds its own.
+          document.querySelector('ninja-keys')?.open();
         },
         allowOnFocusedInput: true,
       },
@@ -222,12 +254,16 @@ export default {
       iaDoEmail,
       shortcutKey,
       macroExecution,
+      instagram,
+      GRAVADOR_DO_INSTAGRAM,
       classesDaResposta,
       ehWhatsapp,
       emailNovo,
       fecharRespostaDoEmail,
       textoDoCampo,
       FORA_DA_REGUA,
+      ficar,
+      grupoParaMarcar,
     };
   },
   data() {
@@ -238,6 +274,18 @@ export default {
       isFocused: false,
       showEmojiPicker: false,
       attachedFiles: [],
+      // #3328: com a janela "Marcar imagem" aberta, nada é enviado.
+      marcandoImagem: false,
+      // #3356: muda a cada troca de conversa e de Responder para Nota (ou o contrário),
+      // junto com a limpeza dos anexos. O arquivo que ainda sobe ou é lido guarda a visita
+      // em que foi escolhido.
+      visita: 0,
+      // #3367: a caixa continuou na nota por conta própria (ver conversaComORobo).
+      notaSegurada: false,
+      // #3367: o rascunho como foi aberto, para saber se a pessoa mexeu nele.
+      rascunhoAberto: '',
+      // #3367: os anexos do outro modo, à espera dele, como o rascunho do texto.
+      anexosDoOutroModo: [],
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
@@ -273,12 +321,17 @@ export default {
       // que a resposta montou (para a troca de tipo não apagar o que foi editado à mão).
       pedidoDoModelo: 0,
       destinatariosMontados: {},
-      // #1702: a seta do gravador do WhatsApp para e envia; o envio sai quando o áudio vira anexo.
-      enviarAudioAoAnexar: false,
+      // #3367: a gravação que está no gravador. Ela acompanha o arquivo até o fim, com o que a
+      // pessoa decidiu: descartar, ou enviar pela seta (#1702), com o destino dela.
+      voz: null,
       copilotAcceptedMessages: {},
     };
   },
   computed: {
+    // Só pessoa responsável (#2249): o repasse do assunto não aparece para robô com o meu id.
+    pessoaResponsavelId() {
+      return humanAssigneeId(this.currentChat);
+    },
     ...mapGetters({
       currentChat: 'getSelectedChat',
       messageSignature: 'getMessageSignature',
@@ -378,11 +431,37 @@ export default {
       );
       return !!stripped.trim();
     },
+    // #2067: o ícone aparece mesmo sem nada digitado (o modelo e o áudio também ficam com a
+    // conversa), nunca na nota privada nem na conversa que já é minha.
+    mostrarFicarComAConversa() {
+      return this.ficar.aplica && !this.isOnPrivateNote;
+    },
+    // #2067: a flag da conta; desligada, a tela fica como antes (faixa "Atribuir a mim").
+    ficarLigadoNaConta() {
+      return this.isFeatureEnabledonAccount(
+        this.accountId,
+        FEATURE_FLAGS.FICAR_COM_A_CONVERSA_AO_ENVIAR
+      );
+    },
     isBotOwnedPendingConversation() {
       return (
         this.currentChat?.status === wootConstants.STATUS_TYPE.PENDING &&
         this.currentChat?.meta?.assignee_type === 'AgentBot'
       );
+    },
+    enviaPorPartes() {
+      const isOnWhatsApp =
+        this.isATwilioWhatsAppChannel ||
+        this.isAWhatsAppCloudChannel ||
+        this.is360DialogWhatsAppChannel;
+      // Instagram and TikTok do not support sending text and attachments in the same message.
+      // For Instagram, combining them causes duplicate messages due to separate echo events per component.
+      // For TikTok, the API rejects messages that mix text and media.
+      // To handle both cases, text and attachments are always sent as separate messages.
+      return isOnWhatsApp || this.isAnInstagramChannel || this.isATiktokChannel;
+    },
+    conversaComORobo() {
+      return this.isBotOwnedPendingConversation ? this.conversationId : null;
     },
     inboxId() {
       return this.currentChat.inbox_id;
@@ -405,6 +484,9 @@ export default {
         return this.$t('CONVERSATION.FOOTER.MESSAGING_RESTRICTED');
       }
       if (!this.isPrivate && this.textoDoCampo) return this.textoDoCampo;
+      if (!this.isPrivate && this.instagram) {
+        return this.$t('CONVERSA_CANAL.INSTAGRAM.CAMPO');
+      }
       // #1786: no e-mail novo, uma frase simples no lugar do atalho técnico.
       if (!this.isPrivate && this.emailNovo) {
         return this.$t('CONVERSA_CANAL.EMAIL.ESCREVA');
@@ -420,7 +502,7 @@ export default {
       return this.maxLength - this.message.length;
     },
     isReplyButtonDisabled() {
-      if (this.isEditorDisabled) return true;
+      if (this.isEditorDisabled || this.marcandoImagem) return true;
       if (this.isATwitterInbox) return true;
       // #1786: endereço errado, ou Encaminhar sem Para (o envio cairia no cliente).
       if (this.emailNovo && !this.isPrivate && !this.destinatariosDoEmailOk)
@@ -706,6 +788,11 @@ export default {
         this.setCCAndToEmailsFromLastChat();
         // Reset Copilot editor state (includes cancelling ongoing generation)
         this.copilot.reset();
+        // #3367: a nota segurada é só daquela conversa.
+        if (this.notaSegurada) {
+          this.notaSegurada = false;
+          this.replyType = REPLY_EDITOR_MODES.REPLY;
+        }
       }
 
       if (this.isInstagramReplyRestricted) {
@@ -743,10 +830,30 @@ export default {
     },
     conversationIdByRoute(conversationId, oldConversationId) {
       if (conversationId !== oldConversationId) {
+        this.visita += 1;
         this.switchDraftContext(conversationId, this.effectiveReplyMode);
         this.resetRecorderAndClearAttachments();
         this.zerarRespostaDoEmail();
       }
+    },
+    // #3367: com o robô, a caixa só aceita nota. Se ele sai enquanto a pessoa escreve ou anexa
+    // na nota, ela continua na nota até a pessoa escolher Responder: senão, o próximo Enviar
+    // iria para o cliente. Rascunho antigo, sem mexer, não segura. `sync`: decide antes de o
+    // rascunho trocar de modo.
+    conversaComORobo: {
+      flush: 'sync',
+      handler(agora, antes) {
+        if (agora || antes !== this.conversationId) return;
+        if (this.replyType === REPLY_EDITOR_MODES.NOTE) return;
+        const escreveu =
+          this.hasMeaningfulEditorContent &&
+          this.message !== this.rascunhoAberto;
+        // O áudio é sempre da resposta: na nota não há gravador.
+        const anexou = this.attachedFiles.some(file => !file.isVoiceMessage);
+        if (!escreveu && !anexou) return;
+        this.notaSegurada = true;
+        this.replyType = REPLY_EDITOR_MODES.NOTE;
+      },
     },
     message() {
       // Autosave the current message draft.
@@ -763,6 +870,7 @@ export default {
         mode: updatedReplyType,
       });
       this.switchDraftContext(this.conversationIdByRoute, updatedReplyType);
+      this.trocarAnexosDeModo();
     },
   },
 
@@ -797,6 +905,8 @@ export default {
     emitter.on(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.on(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.on(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.on(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.on(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
 
     // A hacky fix to solve the drag and drop
     // Is showing on top of new conversation modal drag and drop
@@ -808,6 +918,7 @@ export default {
     emitter.on(CMD_AI_ASSIST, this.executeCopilotAction);
   },
   unmounted() {
+    this.soltarVoz();
     document.removeEventListener('paste', this.onPaste);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
     emitter.off(ABRIR_MODELOS_DO_WHATSAPP, this.openWhatsappTemplateModal);
@@ -815,6 +926,8 @@ export default {
     emitter.off(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.off(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.off(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.off(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.off(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
     emitter.off(
       BUS_EVENTS.NEW_CONVERSATION_MODAL,
       this.onNewConversationModalActive
@@ -896,6 +1009,19 @@ export default {
       this.resetAudioRecorderInput();
       // Reset attached files
       this.attachedFiles = [];
+      this.anexosDoOutroModo = [];
+    },
+    // #3367: quando a pessoa troca o modo, os anexos já foram limpos (setReplyMode); aqui
+    // só há o que guardar se a caixa mudou sozinha. O gravador fecha, e o áudio já
+    // gravado espera a volta do modo dele como os outros anexos.
+    trocarAnexosDeModo() {
+      const guardar = this.attachedFiles.map(this.semOGravador);
+      this.attachedFiles = this.anexosDoOutroModo;
+      this.anexosDoOutroModo = guardar;
+      if (this.isRecordingAudio) this.resetAudioRecorderInput();
+    },
+    semOGravador(anexo) {
+      return anexo.isVoiceMessage ? { ...anexo, semGravador: true } : anexo;
     },
     saveDraft(conversationId, replyType) {
       if (this.message || this.message === '') {
@@ -936,12 +1062,15 @@ export default {
 
         // ensure that the message has signature set based on the ui setting
         this.message = this.toggleSignatureForDraft(messageFromStore);
+        this.rascunhoAberto = this.message;
       }
     },
     toggleSignatureForDraft(message) {
       if (this.isPrivate) {
         return message;
       }
+      // #3327: a opção tocada na lista do WhatsApp sai sem assinatura, também ao reabrir.
+      if (respondeComOpcao(this.conversationIdByRoute, message)) return message;
 
       // Even when editor is disabled (e.g. WhatsApp/API can't reply), we must
       // still normalize stale signatures out of drafts when signature is off.
@@ -1050,48 +1179,53 @@ export default {
         return;
       }
       if (!this.showMentions) {
+        // #2067: uma decisão de "ficar com a conversa" para todas as partes deste envio.
+        const decisao = this.ficar.decidir({ privada: this.isPrivate });
+        let envios;
         const copilotAcceptedMessage = this.getCopilotAcceptedMessage();
-        const isOnWhatsApp =
-          this.isATwilioWhatsAppChannel ||
-          this.isAWhatsAppCloudChannel ||
-          this.is360DialogWhatsAppChannel;
-        // Instagram and TikTok do not support sending text and attachments in the same message.
-        // For Instagram, combining them causes duplicate messages due to separate echo events per component.
-        // For TikTok, the API rejects messages that mix text and media.
-        // To handle both cases, text and attachments are always sent as separate messages.
-        const isOnInstagram = this.isAnInstagramChannel;
-        const isOnTiktok = this.isATiktokChannel;
-        if ((isOnWhatsApp || isOnInstagram || isOnTiktok) && !this.isPrivate) {
-          this.sendMessageAsMultipleMessages(
+        if (this.enviaPorPartes && !this.isPrivate) {
+          envios = this.sendMessageAsMultipleMessages(
             this.message,
-            copilotAcceptedMessage
+            copilotAcceptedMessage,
+            decisao
           );
         } else {
           const messagePayload = this.getMessagePayload(this.message);
-          this.sendMessage(
-            messagePayload,
-            this.message,
-            copilotAcceptedMessage
-          );
+          envios = [
+            this.sendMessage(
+              messagePayload,
+              this.message,
+              copilotAcceptedMessage,
+              decisao
+            ),
+          ];
         }
+        this.depoisDoEnvio(decisao, envios);
 
         if (!this.isPrivate) {
           this.clearEmailField();
+          this.grupoParaMarcar?.limpar();
         }
 
         this.clearMessage();
         this.hideEmojiPicker();
       }
     },
-    sendMessageAsMultipleMessages(message, copilotAcceptedMessage = '') {
+    // #2067: devolve os envios (promessas), para decidir uma vez depois de todas as partes.
+    sendMessageAsMultipleMessages(
+      message,
+      copilotAcceptedMessage = '',
+      decisao = null
+    ) {
       const messages = this.getMultipleMessagesPayload(message);
-      messages.forEach(messagePayload => {
+      return messages.map(messagePayload =>
         this.sendMessage(
           messagePayload,
           messagePayload.message || '',
-          copilotAcceptedMessage
-        );
-      });
+          copilotAcceptedMessage,
+          decisao
+        )
+      );
     },
     sendMessageAnalyticsData(
       isPrivate,
@@ -1163,44 +1297,124 @@ export default {
         this.confirmOnSendReply();
       }
     },
+    // `decisao` (#2067): a de "ficar com a conversa" do envio de que esta mensagem é parte
+    // (todas as partes levam o mesmo pedido: saem em paralelo, e qualquer uma que chegue
+    // primeiro fica). Sem ela (modelo, mensagem pronta), o envio decide sozinho. Devolve
+    // { ok, data }.
     async sendMessage(
       messagePayload,
       editorMessage = '',
-      copilotAcceptedMessage = ''
+      copilotAcceptedMessage = '',
+      decisao = undefined
     ) {
+      const sozinho = decisao === undefined;
+      const daqui = sozinho
+        ? this.ficar.decidir({ privada: messagePayload.private })
+        : decisao;
+      const envio = this.enviarParte(
+        { ...messagePayload, ...camposDoEnvio(daqui) },
+        editorMessage,
+        copilotAcceptedMessage
+      );
+      if (sozinho) this.depoisDoEnvio(daqui, [envio]);
+      return envio;
+    },
+    // Como na main: dispara o envio e, na hora (sem esperar o servidor), rola, avisa que a
+    // mensagem saiu, apaga o rascunho desta conversa (chave tirada antes: trocar de conversa
+    // durante um envio lento não apaga o rascunho de outra) e manda a métrica. Só depois
+    // espera a resposta, para o #2067 saber se saiu ({ ok, data }). A falha do servidor só
+    // vira aviso com a flag ligada; desligada, fica como na main (a bolha mostra a falha).
+    async enviarParte(messagePayload, editorMessage, copilotAcceptedMessage) {
+      const chaveDoRascunho = this.conversationIdByRoute
+        ? this.getDraftKey()
+        : null;
+      let envio;
       try {
-        await this.$store.dispatch(
+        envio = this.$store.dispatch(
           'createPendingMessageAndSend',
           this.setCrmSubjectInPayload(messagePayload)
         );
-        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
-        emitter.emit(BUS_EVENTS.MESSAGE_SENT);
-        this.removeFromDraft();
-        this.sendMessageAnalyticsData(messagePayload.private, {
-          editorMessage,
-          copilotAcceptedMessage,
-        });
       } catch (error) {
-        const errorMessage =
-          error?.response?.data?.error || this.$t('CONVERSATION.MESSAGE_ERROR');
-        useAlert(errorMessage);
+        this.avisarFalhaDoEnvio(error);
+        return { ok: false };
+      }
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
+      emitter.emit(BUS_EVENTS.MESSAGE_SENT);
+      if (chaveDoRascunho) {
+        this.$store.dispatch('draftMessages/delete', { key: chaveDoRascunho });
+      }
+      this.sendMessageAnalyticsData(messagePayload.private, {
+        editorMessage,
+        copilotAcceptedMessage,
+      });
+      try {
+        return { ok: true, data: await envio };
+      } catch (error) {
+        if (this.ficarLigadoNaConta) this.avisarFalhaDoEnvio(error);
+        return { ok: false };
+      }
+    },
+    avisarFalhaDoEnvio(error) {
+      useAlert(
+        error?.response?.data?.error || this.$t('CONVERSATION.MESSAGE_ERROR')
+      );
+    },
+    // #2067: depois de todas as partes de um envio. Alguma não saiu: a escolha do ícone
+    // volta. Pediu para ficar e o servidor não conseguiu em NENHUMA parte: avisa (uma parte
+    // que ficou basta; as outras acham a conversa já minha). Ficou: a tela mostra o dono
+    // novo pelo evento ao vivo; se ele ainda não chegou, relê a conversa uma vez.
+    async depoisDoEnvio(
+      decisao,
+      envios,
+      conversationId = this.currentChat?.id
+    ) {
+      if (!decisao) return;
+      const resultados = await Promise.all(envios);
+      if (resultados.some(({ ok }) => !ok)) {
+        this.ficar.restaurar(decisao);
+        return;
+      }
+      if (!decisao.fica) return;
+      if (resultados.every(({ data }) => data?.ficar_com_a_conversa_nao_deu)) {
+        useAlert(this.$t('CONVERSA_CANAL.FICAR.NAO_DEU'));
+        return;
+      }
+      this.relerSeODonoNaoChegou(conversationId);
+    },
+    async relerSeODonoNaoChegou(conversationId) {
+      const conversa = this.$store.getters.getConversationById(conversationId);
+      const jaEMinha = isAssignedToUser(conversa, this.currentUser?.id);
+      if (!conversationId || jaEMinha) return;
+      try {
+        await this.$store.dispatch('getConversation', conversationId);
+      } catch {
+        // O evento ao vivo da troca de dono ainda atualiza a tela.
       }
     },
     // #1702: o "+" manda localização, contato, botão de link, opções e formulário pelo
     // envio do robô (#1473), com resposta citada e assunto do CRM como o texto. Espera o
     // servidor: a janela só fecha quando a mensagem foi aceita e mostra a recusa.
     async onSendRichMessage({ content, richMessage }) {
+      const decisao = this.ficar.decidir();
       const payload = this.setReplyToInPayload({
         conversationId: this.currentChat.id,
         message: content,
         private: false,
         sender: this.sender,
         contentAttributes: { rich_message: richMessage },
+        ...camposDoEnvio(decisao),
       });
-      await this.$store.dispatch(
-        'sendMessageWithData',
-        createPendingMessage(this.setCrmSubjectInPayload(payload))
-      );
+      let data;
+      try {
+        data = await this.$store.dispatch(
+          'sendMessageWithData',
+          createPendingMessage(this.setCrmSubjectInPayload(payload))
+        );
+      } catch (error) {
+        this.ficar.restaurar(decisao);
+        throw error;
+      }
+      this.depoisDoEnvio(decisao, [{ ok: true, data }]);
       this.resetReplyToMessage();
       emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       emitter.emit(BUS_EVENTS.MESSAGE_SENT);
@@ -1223,10 +1437,15 @@ export default {
       // Clear attachments when switching between private note and reply modes
       // This is to prevent from breaking the upload rules
       if (this.attachedFiles.length > 0) this.attachedFiles = [];
+      this.visita += 1;
 
       this.$store.dispatch('draftMessages/setReplyEditorMode', { mode });
-      if (this.canSendPublicReply) this.replyType = mode;
+      if (this.canSendPublicReply) {
+        this.replyType = mode;
+        this.notaSegurada = false;
+      }
       if (this.isRecordingAudio) {
+        this.soltarVoz();
         this.toggleAudioRecorder();
       }
     },
@@ -1274,22 +1493,120 @@ export default {
     toggleAudioRecorder() {
       this.isRecordingAudio = !this.isRecordingAudio;
       if (!this.isRecordingAudio) {
+        this.vozAtual().descartada = true;
         this.resetAudioRecorderInput();
       }
     },
     cancelarGravacao() {
       this.toggleAudioRecorder();
     },
-    enviarGravacao() {
-      this.enviarAudioAoAnexar = true;
-      this.$refs.audioRecorderInput?.stopRecording();
+    vozAtual() {
+      this.voz ||= markRaw({ descartada: false, falhou: false, destino: null });
+      return this.voz;
     },
-    // #1702: o áudio da seta só sai se ainda for a mesma conversa em que foi gravado.
-    enviarSeForAGravacao(file, chatId) {
-      if (!file?.isVoiceMessage || !this.enviarAudioAoAnexar) return;
-      this.enviarAudioAoAnexar = false;
-      if (chatId !== this.currentChat.id) return;
-      this.$nextTick(() => this.onSendReply());
+    // #3367: a seta guarda o destino inteiro do áudio. Com a conversa ainda aberta, ele sai
+    // pela caixa, como sempre. Se a pessoa saiu dela, ou a caixa virou nota, ele sai sozinho
+    // para a conversa em que foi gravado, e nada é lido da que estiver aberta.
+    enviarGravacao() {
+      const voz = this.vozAtual();
+      voz.destino ||= this.destinoDaVoz();
+      // A gravação parou sozinha (o microfone caiu) e o áudio já está na caixa.
+      if (this.attachedFiles.some(this.estaNoGravador)) {
+        this.enviarVozPelaCaixa();
+        return;
+      }
+      this.$refs.audioRecorderInput?.stopRecording(gravado => {
+        if (voz.descartada) return;
+        if (gravado) this.subirVoz(gravado, voz);
+        else this.vozNaoSaiu(voz);
+      });
+    },
+    destinoDaVoz() {
+      const envio = {
+        conversationId: this.currentChat.id,
+        message: '',
+        private: false,
+        sender: this.sender,
+        // Como no envio pela caixa: uma mensagem só, sem envio direto, não leva a marca.
+        ...((this.enviaPorPartes || this.globalConfig.directUploadsEnabled) && {
+          isVoiceMessage: true,
+        }),
+      };
+      return {
+        accountId: this.accountId,
+        conversationId: this.currentChat.id,
+        citada: this.inReplyTo?.id,
+        limite: { inbox: this.inbox, privada: false },
+        decisao: this.ficar.ver(),
+        envio: this.setCrmSubjectInPayload(this.setReplyToInPayload(envio)),
+      };
+    },
+    estaNoGravador(anexo) {
+      return Boolean(anexo?.isVoiceMessage && !anexo.semGravador);
+    },
+    subirVoz(gravado, voz) {
+      // Added a new key isVoiceMessage to the file to identify recorded audio
+      // Because to filter and show only non recorded audio and other attachments
+      this.onFileUpload({ ...gravado, isVoiceMessage: true, voz });
+    },
+    vozAindaAqui(voz) {
+      return (
+        voz === this.voz &&
+        voz.destino.accountId === this.accountId &&
+        voz.destino.conversationId === this.currentChat.id &&
+        !this.isPrivate
+      );
+    },
+    enviarVozPelaCaixa() {
+      this.voz = null;
+      // O prazo de resposta venceu: o áudio fica no gravador.
+      if (this.isEditorDisabled) this.avisarFalhaDoEnvio();
+      else this.onSendReply();
+    },
+    // O gravador fechou: daqui em diante a gravação segue sozinha. Com a seta, a escolha de
+    // ficar com a conversa e a citação já foram nela, como num envio.
+    soltarVoz() {
+      const { voz } = this;
+      this.voz = null;
+      if (!voz?.destino || voz.descartada || voz.falhou) return;
+      const { decisao, citada, conversationId } = voz.destino;
+      this.ficar.usar(decisao);
+      const chave = LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO;
+      const guardada = LocalStorage.getFromJsonStore(chave, conversationId);
+      if (!citada || guardada !== citada) return;
+      LocalStorage.deleteFromJsonStore(chave, conversationId);
+      if (conversationId === this.currentChat.id) {
+        emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+      }
+    },
+    enviarVozSozinha(voz, arquivo) {
+      const { accountId, conversationId, decisao, envio } = voz.destino;
+      if (accountId !== this.accountId) {
+        this.vozNaoSaiu(voz);
+        return;
+      }
+      const enviado = this.$store
+        .dispatch('createPendingMessageAndSend', {
+          ...envio,
+          files: [arquivo],
+          ...camposDoEnvio(decisao),
+        })
+        .then(data => ({ ok: true, data }))
+        .catch(error => {
+          this.avisarFalhaDoEnvio(error);
+          return { ok: false };
+        });
+      this.depoisDoEnvio(decisao, [enviado], conversationId);
+    },
+    // Não vai sair: a escolha de ficar com a conversa volta a valer para ela.
+    pararVoz(voz) {
+      voz.falhou = true;
+      if (voz === this.voz || voz.descartada || !voz.destino) return;
+      this.ficar.restaurar(voz.destino.decisao);
+    },
+    vozNaoSaiu(voz) {
+      this.pararVoz(voz);
+      if (!voz.descartada) this.avisarFalhaDoEnvio();
     },
     semMicrofone() {
       this.toggleAudioRecorder();
@@ -1327,13 +1644,7 @@ export default {
     onFinishRecorder(file) {
       this.recordingAudioState = 'stopped';
       this.hasRecordedAudio = true;
-      // Added a new key isVoiceMessage to the file to identify recorded audio
-      // Because to filter and show only non recorded audio and other attachments
-      const autoRecordedFile = {
-        ...file,
-        isVoiceMessage: true,
-      };
-      return file && this.onFileUpload(autoRecordedFile);
+      if (file) this.subirVoz(file, this.vozAtual());
     },
     onRecordError() {
       this.toggleAudioRecorder();
@@ -1353,14 +1664,41 @@ export default {
         isPrivate,
       });
     },
-    attachFile({ blob, file }) {
-      if (!this.showFileUpload && !this.isOnPrivateNote) return;
+    attachFile({
+      blob,
+      file,
+      visita = this.visita,
+      conversaId = this.currentChat.id,
+      modo = this.effectiveReplyMode,
+    }) {
+      const { voz } = file;
+      // #3367: a gravação descartada não entra, e a da seta segue sozinha se saiu daqui.
+      const vozNaoEntra = () => {
+        if (voz?.descartada) return true;
+        if (!voz?.destino || this.vozAindaAqui(voz)) return false;
+        this.enviarVozSozinha(voz, blob?.signed_id || file.file);
+        return true;
+      };
+      if (vozNaoEntra()) return;
+
+      if (!this.showFileUpload && modo !== REPLY_EDITOR_MODES.NOTE) {
+        file.troca?.falhar();
+        return;
+      }
 
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
-      const chatId = this.currentChat.id;
       reader.onloadend = () => {
-        this.attachedFiles.push({
+        if (vozNaoEntra()) return;
+        // #3356: a pessoa trocou de conversa ou de modo. O arquivo sai junto com os anexos
+        // que já estavam prontos, mesmo que ela volte: senão ele entraria no lugar errado,
+        // ou duas vezes se ela o escolhesse de novo. Passando pela lista, a caixa é
+        // desmontada e a visita para de contar: aí vale o id da conversa.
+        if (visita !== this.visita || conversaId !== this.currentChat.id) {
+          file.troca?.falhar();
+          return;
+        }
+        const anexo = {
           currentChatId: this.currentChat.id,
           resource: blob || file,
           isPrivate: this.isPrivate,
@@ -1368,9 +1706,25 @@ export default {
           blobSignedId: blob ? blob.signed_id : undefined,
           isVoiceMessage: file?.isVoiceMessage || false,
           comoDocumento: file?.comoDocumento || false,
-        });
-        this.enviarSeForAGravacao(file, chatId);
+          // #3367: o gravador dela já fechou. Aparece como os outros anexos.
+          ...(voz && voz !== this.voz && { semGravador: true }),
+        };
+        if (file.troca) {
+          concluirTroca(this.attachedFiles, anexo, file.troca);
+          return;
+        }
+        // #3367: a caixa mudou de modo sozinha enquanto o arquivo subia.
+        if (modo !== this.effectiveReplyMode) {
+          this.anexosDoOutroModo.push(this.semOGravador(anexo));
+          return;
+        }
+        this.attachedFiles.push(anexo);
+        if (voz?.destino) this.enviarVozPelaCaixa();
       };
+    },
+    // #3328: a imagem marcada entra no lugar da original.
+    trocarPelaMarcada(anexo, arquivo) {
+      return trocarAnexo({ anexo, arquivo, enviar: this.onFileUpload });
     },
     removeAttachment(attachments) {
       this.attachedFiles = attachments;
@@ -1491,7 +1845,22 @@ export default {
       if (this.toEmails && !this.isOnPrivateNote) {
         messagePayload.toEmails = this.toEmails;
       }
-      return this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload));
+      return this.comMarcacoesDoGrupo(
+        this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload))
+      );
+    },
+    // #3329: os códigos das pessoas marcadas vão ao lado do texto, que só tem os nomes.
+    comMarcacoesDoGrupo(payload) {
+      if (payload.private) return payload;
+      const marcacoes = this.grupoParaMarcar?.marcacoes(payload.message) || [];
+      if (!marcacoes.length) return payload;
+      return {
+        ...payload,
+        contentAttributes: {
+          ...payload.contentAttributes,
+          whatsapp_mentions: marcacoes,
+        },
+      };
     },
     // #1786: as ações da conversa de e-mail nova montam os destinatários (e o texto do
     // encaminhado) a partir do e-mail escolhido, e o envio segue o de sempre.
@@ -1734,7 +2103,46 @@ export default {
         return false;
       });
     },
-    onReplyToMessage() {
+    // #3508: "Anotar o que foi combinado" no cartão da ligação abre a nota privada já
+    // começada, com o cursor no fim. O que já estava escrito na nota fica.
+    anotarLigacao(inicio) {
+      if (!this.isPrivate) this.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      // A troca de modo carrega o rascunho da nota no próximo ciclo; o começo entra depois.
+      this.$nextTick(() => {
+        this.message = notaDaLigacao(this.message, inicio);
+        this.$nextTick(() =>
+          this.messageEditor?.focusEditorInputField?.('end')
+        );
+      });
+    },
+    // #3530: "Escrever para o cliente" (ligação) põe a mensagem pronta em "Responder". Na nota, sai dela antes: a
+    // troca carrega o rascunho da resposta no próximo ciclo, e o texto entra depois, sem apagar o que já estava ali.
+    // Com a resposta ao cliente travada (a conversa ainda com o atendimento automático), o texto não vai para a nota:
+    // a pessoa lê o passo que falta, e quem pediu (o cartão) continua com o botão.
+    escreverParaOCliente({ texto, aceito } = {}) {
+      if (!this.canSendPublicReply) {
+        useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.RESPOSTA_TRAVADA'));
+        return;
+      }
+      // Gravando um áudio, a caixa de escrever não está na tela: o áudio não é descartado e o cartão fica.
+      if (this.showAudioRecorderEditor) {
+        useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.GRAVANDO_AUDIO'));
+        return;
+      }
+      aceito?.();
+      const inserir = () =>
+        emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
+      if (!this.isPrivate) {
+        inserir();
+        return;
+      }
+      this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+      this.$nextTick(inserir);
+    },
+    onReplyToMessage({ responder = false } = {}) {
+      // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.
+      if (responder && this.isPrivate)
+        this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
       this.fetchAndSetReplyTo();
       if (this.inReplyTo) {
         this.$nextTick(() => {
@@ -1763,14 +2171,14 @@ export default {
       this.showArticleSearchPopover = !this.showArticleSearchPopover;
     },
     resetAudioRecorderInput() {
-      this.enviarAudioAoAnexar = false;
+      this.soltarVoz();
       this.recordingAudioDurationText = '00:00';
       this.isRecordingAudio = false;
       this.recordingAudioState = '';
       this.hasRecordedAudio = false;
       // Only clear the recorded audio when we click toggle button.
       this.attachedFiles = this.attachedFiles.filter(
-        file => !file?.isVoiceMessage
+        file => !this.estaNoGravador(file)
       );
     },
     toggleEditorSize() {
@@ -1787,15 +2195,23 @@ export default {
 </script>
 
 <template>
-  <ReplyBoxBanner :message="message" :is-on-private-note="isOnPrivateNote" />
+  <ReplyBoxBanner
+    :message="message"
+    :is-on-private-note="isOnPrivateNote"
+    :ficar-ao-enviar="ficarLigadoNaConta"
+  />
   <CrmRepasseDoAssunto
     v-if="crmReplySubjectEnabled"
     :conversation-id="currentChat.id"
-    :assignee-id="currentChat.meta?.assignee?.id || null"
+    :assignee-id="pessoaResponsavelId"
   />
   <WhatsappApiReplyHint
     :conversation="currentChat"
     :is-on-private-note="isOnPrivateNote"
+  />
+  <DevolverParaIa :conversation="currentChat" />
+  <AvisoSemPessoas
+    v-if="!isOnPrivateNote && grupoParaMarcar?.avisar(message)"
   />
   <div class="reply-box" :class="replyBoxClass">
     <TopoDaResposta
@@ -1821,6 +2237,13 @@ export default {
       @toggle-editor-size="toggleEditorSize"
       @toggle-copilot="copilot.toggleEditor"
       @execute-copilot-action="executeCopilotAction"
+    />
+    <!-- #2113: no Instagram, a citação numa linha própria no topo da pílula; dentro do campo, ela desalinhava o emoji. -->
+    <ReplyToMessage
+      v-if="shouldShowReplyToMessage && instagram"
+      :message="inReplyTo"
+      data-resposta-do-instagram
+      @dismiss="resetReplyToMessage"
     />
     <ArticleSearchPopover
       v-if="showArticleSearchPopover && connectedPortalSlug"
@@ -1854,7 +2277,7 @@ export default {
           @dismiss="resetReplyToMessage"
         />
         <ReplyToMessage
-          v-else-if="shouldShowReplyToMessage"
+          v-else-if="shouldShowReplyToMessage && !instagram"
           :message="inReplyTo"
           @dismiss="resetReplyToMessage"
         />
@@ -1879,10 +2302,13 @@ export default {
           v-model:to-emails="toEmails"
         />
         <GravadorDoWhatsapp
-          v-if="showAudioRecorderEditor && textoDoCampo && !isPrivate"
+          v-if="
+            showAudioRecorderEditor && (textoDoCampo || instagram) && !isPrivate
+          "
           ref="audioRecorderInput"
           :audio-record-format="audioRecordFormat"
           :duracao="recordingAudioDurationText"
+          :visual="instagram ? GRAVADOR_DO_INSTAGRAM : null"
           @recorder-progress-changed="onRecordProgressChanged"
           @finish-record="onFinishRecorder"
           @record-error="onRecordError"
@@ -1922,7 +2348,7 @@ export default {
           class="input popover-prosemirror-menu"
           :is-private="isOnPrivateNote"
           :placeholder="messagePlaceHolder"
-          :reload-on-placeholder-change="emailNovo"
+          :reload-on-placeholder-change="emailNovo || instagram"
           :hidden-menu-options="emailNovo ? FORA_DA_REGUA : []"
           :copilot-available="emailNovo ? iaDoEmail.disponivel.value : null"
           :update-selection-with="updateEditorSelectionWith"
@@ -1936,6 +2362,7 @@ export default {
           allow-signature
           :channel-type="channelType"
           :medium="inbox.medium"
+          :grupo="grupoParaMarcar"
           @typing-off="onTypingOff"
           @typing-on="onTypingOn"
           @focus="onFocus"
@@ -2004,6 +2431,8 @@ export default {
           <AttachmentPreview
             class="mt-2"
             :attachments="attachedFiles"
+            :trocar-pela-marcada="trocarPelaMarcada"
+            @marcando="marcandoImagem = $event"
             @remove-attachment="removeAttachment"
           />
         </div>
@@ -2075,6 +2504,8 @@ export default {
         :new-conversation-modal-active="newConversationModalActive"
         :enviar-rico="onSendRichMessage"
         :campo-vazio="!hasMeaningfulEditorContent && !hasAttachments"
+        :ficar="mostrarFicarComAConversa ? ficar : null"
+        :ficar-na-conta="ficarLigadoNaConta"
         @select-whatsapp-template="openWhatsappTemplateModal"
         @select-content-template="openContentTemplateModal"
         @toggle-insert-article="toggleInsertArticle"

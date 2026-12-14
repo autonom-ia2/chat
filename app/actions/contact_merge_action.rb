@@ -27,6 +27,7 @@ class ContactMergeAction
       merge_contact_notes
       merge_calls
       merge_prospecting_leads
+      merge_carteira_apolices
       merge_crm_records
       merge_and_remove_mergee_contact
     end
@@ -72,6 +73,13 @@ class ContactMergeAction
                                 .update_all(contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
+  # #2897: os seguros são da pessoa. Sem isto, o destroy! do absorvido apagaria as apólices dele, com o PDF e a história
+  # de cada uma (ContactCarteira). A apólice é única na conta, não por contato: passar para o que fica nunca colide.
+  def merge_carteira_apolices
+    Carteira::Apolice.where(account_id: @account.id, contact_id: @mergee_contact.id)
+                     .update_all(contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
   # O contato absorvido é apagado logo depois. Sem isto, os cards ficariam sem contato (o Rails anula o vínculo) e os
   # follow-ups e convidados de reunião seriam apagados em cascata pelo banco.
   def merge_crm_records
@@ -106,6 +114,9 @@ class ContactMergeAction
   def merge_crm_cards
     Crm::Card.where(account_id: @account.id, contact_id: @mergee_contact.id)
              .update_all(contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    # G22: o RH absorvido não perde as inclusões que pediu; o aviso de sexta passa a achá-las pelo que fica.
+    Crm::Card.where(account_id: @account.id, solicitante_contact_id: @mergee_contact.id)
+             .update_all(solicitante_contact_id: @base_contact.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     # chat#1325: o pedido de parar no follow-up marcado para o absorvido continua provando a recusa do que fica.
     Crm::FollowUps::CardOptOut.transfer_marks!(account: @account, from: @mergee_contact, to: @base_contact)
   end
@@ -132,7 +143,7 @@ class ContactMergeAction
     # attributes in base contact are given preference
     merged_attributes = mergee_contact_attributes.deep_merge(base_contact_attributes)
     @mergee_contact.reload
-    merged_attributes = merged_attributes.merge(inherited_opt_out).merge(inherited_customer)
+    merged_attributes = merged_attributes.merge(inherited_attributes).merge(inherited_labels)
 
     @mergee_contact.destroy!
     Rails.configuration.dispatcher.dispatch(CONTACT_MERGED, Time.zone.now, contact: @base_contact,
@@ -146,11 +157,38 @@ class ContactMergeAction
   end
 
   # #1144: cliente é da pessoa. Se um dos dois já era cliente, o que fica é cliente, com a data mais antiga.
+  # O que é da pessoa e passa do absorvido para o que fica: a recusa de mensagens, ser cliente e a marca "Este contato é".
+  def inherited_attributes
+    inherited_opt_out.merge(inherited_customer).merge(inherited_relacao)
+  end
+
+  # #3071: as etiquetas são da pessoa. Sem isto, as do absorvido sumiriam com o destroy! dele. O que fica passa a ter as
+  # dele e as do absorvido que ele não tinha, sem diferenciar maiúscula ("VIP" e "vip" são uma só), e grava junto com
+  # os outros atributos, num update só. Lidas depois do lock! dos dois, que relê as listas. Vale para todo merge, inclusive
+  # o automático do identify (contato que se identifica com o e-mail ou o telefone de outro): etiqueta não some em merge
+  # nenhum. O Contacts::NinthDigitMergeAction devolve {}, porque o Contacts::NinthDigitDuplicateMerger já juntou antes.
+  def inherited_labels
+    known = @base_contact.label_list.map(&:downcase)
+    extra = @mergee_contact.label_list.uniq(&:downcase).reject { |label| known.include?(label.downcase) }
+    return {} if extra.empty?
+
+    { 'label_list' => @base_contact.label_list + extra }
+  end
+
   def inherited_customer
     customers = [@base_contact, @mergee_contact].select(&:customer?)
     return {} if customers.empty?
 
     { 'contact_type' => 'customer', 'customer_since' => customers.filter_map(&:customer_since).min }
+  end
+
+  # #2084: "Este contato é" foi marcado por uma pessoa. Se o contato que fica é interessado (o padrão) e o absorvido
+  # foi marcado parceiro ou não é negócio, a marca passa para o que fica, junto com os cards dele. Se os dois foram
+  # marcados, vale a do que fica.
+  def inherited_relacao
+    return {} unless @base_contact.relacao_interessado? && !@mergee_contact.relacao_interessado?
+
+    { 'relacao' => @mergee_contact.relacao }
   end
 
   # chat#713: a recusa de mensagens ativas é da pessoa. Se só o contato absorvido tinha recusado, a recusa (data, origem

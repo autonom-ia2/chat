@@ -10,7 +10,6 @@ import PassoOQueFaz from './PassoOQueFaz.vue';
 import PassoParaOnde from './PassoParaOnde.vue';
 import PassoPreenche from './PassoPreenche.vue';
 import {
-  MAX_FERRAMENTAS,
   PASSOS,
   conteudoDoRascunho,
   paraRascunho,
@@ -130,7 +129,7 @@ const continuar = () => {
 const voltarPasso = () => irParaPasso(passo.value - 1);
 
 const aplicarExemplo = () => {
-  rascunho.value = rascunhoDeExemplo();
+  rascunho.value = rascunhoDeExemplo(t);
   exemploAplicado.value = true;
   erros.value = {};
   avisarQuando.value = false;
@@ -146,6 +145,16 @@ const salvar = async ({ desligar = false } = {}) => {
   const resultado = validarPasso(passo.value, rascunho.value, true);
   erros.value = resultado.erros;
   if (focarPrimeiroErro(resultado.erros)) return;
+  // Salvar de um passo só confere também a chave de acesso (passo 4): mudou o pedido, a chave guardada não vai junto,
+  // e o passo 4 abre pedindo a chave de novo antes de qualquer envio (sem isso, ela iria vazia e se perderia).
+  const daChave =
+    passo.value === 4 ? {} : validarPasso(4, rascunho.value, true).erros;
+  if (Object.keys(daChave).length) {
+    await irParaPasso(4);
+    erros.value = daChave;
+    focarPrimeiroErro(daChave);
+    return;
+  }
   if (segredosSemNome(rascunho.value).length) {
     salvarDepois.value = { desligar };
     confirmacaoDeRemover.value?.abrir();
@@ -188,7 +197,7 @@ const garantia = computed(() =>
   novo.value ? t(`${NS}.PASSOS.NADA_SALVO`) : t(`${NS}.PASSOS.CONTINUA_VALENDO`)
 );
 const passosDoErro = computed(() =>
-  passosProvaveisDoErro(erroAoSalvar.value?.mensagem)
+  passosProvaveisDoErro(erroAoSalvar.value?.campos)
 );
 </script>
 
@@ -238,12 +247,6 @@ const passosDoErro = computed(() =>
         :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
         :carregando="salvando"
         @acao="salvar(ultimaTentativa)"
-      />
-      <AgenteErro
-        v-else-if="erroAoSalvar?.tipo === 'LIMITE'"
-        data-erro-salvar
-        :titulo="t(`${NS}.PASSOS.LIMITE`, { max: MAX_FERRAMENTAS })"
-        :garantia="garantia"
       />
       <div
         v-else-if="erroAoSalvar"
@@ -300,19 +303,18 @@ const passosDoErro = computed(() =>
       :exemplo-aplicado="exemploAplicado"
       @exemplo="aplicarExemplo"
     />
-    <PassoParaOnde
+    <PassoPreenche
       v-else-if="passo === 2"
       v-model:rascunho="rascunho"
       :base="base"
       :erros="erros"
-      :novo="novo"
+      @anunciar="emit('anunciar', $event)"
     />
-    <PassoPreenche
+    <PassoParaOnde
       v-else-if="passo === 3"
       v-model:rascunho="rascunho"
       :base="base"
       :erros="erros"
-      @anunciar="emit('anunciar', $event)"
     />
     <PassoComoEntra
       v-else

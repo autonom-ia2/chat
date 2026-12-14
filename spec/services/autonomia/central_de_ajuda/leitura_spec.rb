@@ -34,6 +34,32 @@ RSpec.describe Autonomia::CentralDeAjuda::Leitura do
     end
   end
 
+  # #2897: o artigo da carteira de seguros segue o mesmo portão da tela (Carteira::Acesso): toda conta de seguros, sem
+  # chave desde a E9 (#2902), de qualquer perfil desde o #3053.
+  describe 'artigo que pede a carteira de seguros' do
+    before { artigo('09.20', 'Ver os seguros', 'requer' => 'carteira_de_seguros') }
+
+    it 'aparece para a corretora de seguros' do
+      Autonomia::Agents::Nicho.atribuir(conta, nicho: 'seguros', perfil: 'corretora')
+      conta.save!
+
+      expect(leitura.artigos.size).to eq(1)
+    end
+
+    it 'aparece para os outros perfis de seguros, como a seguradora (#3053)' do
+      Autonomia::Agents::Nicho.atribuir(conta, nicho: 'seguros', perfil: 'seguradora')
+      conta.save!
+
+      expect(leitura.artigos.size).to eq(1)
+    end
+
+    it 'não aparece para a conta que não é de seguros, mesmo com a flag antiga ligada' do
+      conta.enable_features!('carteira_seguros')
+
+      expect(leitura.artigos).to be_empty
+    end
+  end
+
   # A ferramenta ler_da_central monta o texto do modelo com campos escolhidos do resumo: as chaves novas
   # não chegam ao modelo, e o que ele recebe fica igual ao de antes.
   describe 'o que a ferramenta ler_da_central entrega ao modelo' do

@@ -58,10 +58,28 @@ RSpec.describe Crm::Cards::Closer do
     expect(activity.payload['closed_with']).to eq(snapshot(card, nil))
   end
 
+  # IA entende a conversa F3: o fechamento da IA leva quem fechou e o motivo; o desfecho e o responsável não mudam.
+  it 'leva o payload_extra na atividade, sem trocar o motivo nem o responsável' do
+    card = card_in(sale)
+    described_class.new(card: card, actor: nil, result: 'lost', lost_reason: 'Adiou',
+                        payload_extra: { by: 'ai', motivo: 'adiou', lost_reason: 'outro' }).perform
+
+    expect(card.activities.order(:id).last.payload)
+      .to include('by' => 'ai', 'motivo' => 'adiou', 'lost_reason' => 'Adiou', 'closed_with' => be_present)
+  end
+
   it 'não grava nada ao reabrir' do
     card = card_in(sale)
     close(card, 'won')
 
     expect(close(card, 'reopen').payload).not_to have_key('closed_with')
+  end
+
+  # G25: o fechamento pedido pela Automação livre leva a automação na atividade, como o Mover (#2428); sem ela, nada muda.
+  it 'grava a automação que fechou, e só quando foi ela', :aggregate_failures do
+    pela_automacao = described_class.new(card: card_in(sale), actor: admin, result: 'lost', automacao: { origem: 'livre', id: 7 }).perform
+    expect(pela_automacao.activities.order(:id).last.payload.slice('by', 'origem', 'automacao_id'))
+      .to eq('by' => 'automacao', 'origem' => 'livre', 'automacao_id' => 7)
+    expect(close(card_in(sale), 'won').payload).not_to include('by', 'automacao_id')
   end
 end

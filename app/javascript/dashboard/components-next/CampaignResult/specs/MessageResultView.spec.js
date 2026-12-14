@@ -3,14 +3,18 @@ import { createI18n } from 'vue-i18n';
 import { createStore } from 'vuex';
 import enResult from 'dashboard/i18n/locale/en/resultJourney.json';
 import enJourney from 'dashboard/i18n/locale/en/campaignJourney.json';
+import enDuasVersoes from 'dashboard/i18n/locale/en/duasVersoes.json';
+import enReenvio from 'dashboard/i18n/locale/en/reenvioHorario.json';
 
 const api = vi.hoisted(() => ({
   getResult: vi.fn(),
   getRecipients: vi.fn(),
   exportResult: vi.fn(),
+  escolherVersao: vi.fn(),
 }));
 vi.mock('dashboard/api/campaignResults', () => ({ default: api }));
-vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+const alert = vi.hoisted(() => vi.fn());
+vi.mock('dashboard/composables', () => ({ useAlert: alert }));
 vi.mock(
   'dashboard/components-next/Campaigns/EmailProtection/presentation',
   () => ({
@@ -65,7 +69,15 @@ const result = (overrides = {}) => ({
     'skipped',
     'replied',
   ],
-  crm: { source_id: 'campaign:whatsapp:11', enabled: true },
+  crm: {
+    source_id: 'campaign:whatsapp:11',
+    enabled: true,
+    deals: {
+      cards: 3,
+      won: 1,
+      won_value: [{ currency: 'BRL', cents: 180000 }],
+    },
+  },
 });
 
 const rows = [
@@ -109,7 +121,9 @@ const mountView = ({ channel = 'whatsapp_official', customRole } = {}) => {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: { ...enJourney, ...enResult } },
+    messages: {
+      en: { ...enJourney, ...enResult, ...enDuasVersoes, ...enReenvio },
+    },
     missingWarn: false,
     fallbackWarn: false,
   });
@@ -189,6 +203,13 @@ describe('message campaign result (#1007, PRD §6.5, O2)', () => {
 
     expect(wrapper.find('[data-crm-band]').text()).toContain(
       'Campaign: Renovação auto'
+    );
+    // #3063: what the campaign turned into in the CRM, with the R$ of the won cards.
+    expect(wrapper.find('[data-crm-deals]').text()).toContain(
+      '3 cards · 1 became a sale'
+    );
+    expect(wrapper.find('[data-crm-won-value]').text()).toBe(
+      'R$1,800 in closed sales'
     );
     expect(
       JSON.parse(wrapper.find('[data-crm-link]').attributes('data-to'))
@@ -300,5 +321,183 @@ describe('message campaign result (#1007, PRD §6.5, O2)', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-sms-partial]').exists()).toBe(true);
+  });
+
+  // #3099: o bloco das duas versões vem no resultado; escolher a versão do resto é disparo (campaign_send).
+  describe('duas versões da mensagem', () => {
+    const duasVersoes = {
+      estado: 'esperando_voce',
+      criterio: 'eu_escolho',
+      escolhe_em: 1795000000,
+      vencedora: null,
+      escolhida_por: null,
+      escolhida_em: null,
+      resto: 1080,
+      versoes: [
+        {
+          numero: 1,
+          texto: 'Oi! Seu seguro vence logo.',
+          receberam: 135,
+          responderam: 11,
+          compraram: 0,
+          valor: null,
+        },
+        {
+          numero: 2,
+          texto: 'Seu seguro vence: quer renovar?',
+          receberam: 135,
+          responderam: 24,
+          compraram: 0,
+          valor: null,
+        },
+      ],
+    };
+    const comVersoes = () => ({ ...result(), duas_versoes: duasVersoes });
+
+    it('mostra o resultado abaixo dos números e manda a versão escolhida para o resto', async () => {
+      api.getResult.mockResolvedValue({ data: { payload: comVersoes() } });
+      api.escolherVersao.mockResolvedValue({ data: { payload: duasVersoes } });
+      const { wrapper } = mountView();
+      await flushPromises();
+
+      const bloco = wrapper.find('[data-duas-versoes-resultado]');
+      expect(bloco.find('[data-situacao="esperando_voce"]').exists()).toBe(
+        true
+      );
+      const cartao = bloco.find('[data-cartao-versao="2"]');
+      await cartao.find('[data-escolher-versao]').trigger('click');
+      await cartao.find('[data-sim-mandar]').trigger('click');
+      await flushPromises();
+
+      expect(api.escolherVersao).toHaveBeenCalledWith(
+        'whatsapp_official',
+        '5',
+        2
+      );
+      // Mandou: o resultado é lido de novo, com a escolha gravada.
+      expect(api.getResult).toHaveBeenCalledTimes(2);
+    });
+
+    it('outra versão já escolhida (422): avisa e recarrega o resultado', async () => {
+      api.getResult.mockResolvedValue({ data: { payload: comVersoes() } });
+      api.escolherVersao.mockRejectedValue({ response: { status: 422 } });
+      const { wrapper } = mountView();
+      await flushPromises();
+
+      const cartao = wrapper.find('[data-cartao-versao="1"]');
+      await cartao.find('[data-escolher-versao]').trigger('click');
+      await cartao.find('[data-sim-mandar]').trigger('click');
+      await flushPromises();
+
+      expect(alert).toHaveBeenCalledWith(
+        enDuasVersoes.DUAS_VERSOES.RESULTADO.JA_ESCOLHIDA
+      );
+      expect(api.getResult).toHaveBeenCalledTimes(2);
+    });
+
+    it('sem a chave de disparar, vê os números mas não escolhe', async () => {
+      api.getResult.mockResolvedValue({ data: { payload: comVersoes() } });
+      const { wrapper } = mountView({ customRole: ['campaign_view'] });
+      await flushPromises();
+
+      expect(wrapper.find('[data-duas-versoes-resultado]').exists()).toBe(true);
+      expect(wrapper.find('[data-escolher-versao]').exists()).toBe(false);
+      expect(wrapper.find('[data-sem-permissao]').text()).toBe(
+        enDuasVersoes.DUAS_VERSOES.RESULTADO.SEM_PERMISSAO
+      );
+    });
+
+    it('campanha sem duas versões não mostra o bloco', async () => {
+      const { wrapper } = mountView();
+      await flushPromises();
+      expect(wrapper.find('[data-duas-versoes-resultado]').exists()).toBe(
+        false
+      );
+    });
+  });
+
+  // #3101: a segunda mensagem do "Mandar de novo" no resultado da primeira.
+  describe('segunda mensagem', () => {
+    it('mostra quantos receberam e responderam, com o caminho para a campanha nova', async () => {
+      api.getResult.mockResolvedValue({
+        data: {
+          payload: {
+            ...result(),
+            segunda_mensagem: {
+              status: 'enviado',
+              dias: 3,
+              quem: 'nao_respondeu',
+              previsto_em: 1764000000,
+              campanha: {
+                channel: 'whatsapp_official',
+                id: 9,
+                name: 'Renovação auto · second message',
+                processing: false,
+                receberam: 12,
+                responderam: 1,
+              },
+            },
+          },
+        },
+      });
+      const { wrapper } = mountView();
+      await flushPromises();
+
+      const bloco = wrapper.get('[data-segunda-mensagem="enviado"]');
+      expect(bloco.text()).toContain('Second message');
+      expect(bloco.get('[data-frase]').text()).toBe(
+        "Went out to people who didn't reply: 12 got it and 1 replied."
+      );
+      expect(
+        JSON.parse(bloco.get('[data-ver-segunda]').attributes('data-to'))
+      ).toEqual({
+        name: 'campaigns_journey_result',
+        params: { channel: 'whatsapp_official', campaignId: '9' },
+      });
+    });
+
+    // #3206: com a primeira terminada, a tela segue se atualizando enquanto a segunda sai.
+    it('continua se atualizando enquanto a segunda mensagem sai', async () => {
+      vi.useFakeTimers();
+      const segunda = processing => ({
+        status: 'enviado',
+        dias: 3,
+        quem: 'nao_respondeu',
+        previsto_em: null,
+        campanha: {
+          channel: 'whatsapp_official',
+          id: 9,
+          name: 'X · second message',
+          processing,
+          receberam: 3,
+          responderam: 0,
+        },
+      });
+      api.getResult.mockResolvedValue({
+        data: { payload: { ...result(), segunda_mensagem: segunda(true) } },
+      });
+      const { wrapper } = mountView();
+      await flushPromises();
+      expect(api.getResult).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(api.getResult).toHaveBeenCalledTimes(2);
+
+      api.getResult.mockResolvedValue({
+        data: { payload: { ...result(), segunda_mensagem: segunda(false) } },
+      });
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(api.getResult).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(api.getResult).toHaveBeenCalledTimes(3);
+      wrapper.unmount();
+      vi.useRealTimers();
+    });
+
+    it('campanha sem segunda mensagem não mostra o bloco', async () => {
+      const { wrapper } = mountView();
+      await flushPromises();
+      expect(wrapper.find('[data-segunda-mensagem]').exists()).toBe(false);
+    });
   });
 });

@@ -2,15 +2,16 @@
 // busca: o da pesquisa. O nome gravado antes dela (palpite da IA da E2, ou o
 // sócio de um CNPJ de uma pesquisa anterior) continua no lead, mas não aparece
 // como decisor quando a pesquisa terminou sem dono.
+import { useRoteadorDasFichas } from 'dashboard/composables/spec/fixtures/roteadorDasFichas';
 import { mount, flushPromises } from '@vue/test-utils';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
-import CampaignsAPI from 'dashboard/api/campaigns';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import ProspectingListsPage from '../pages/ProspectingListsPage.vue';
 import { ChoiceSelectStub, moonLead } from './support/searchPageHarness';
 import { researchBlock } from './support/researchFixtures';
 
 vi.mock('vue-router', () => ({
+  useRouter: () => useRoteadorDasFichas(),
   useRoute: () => ({ params: { accountId: '1' }, query: {} }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -27,7 +28,6 @@ vi.mock('dashboard/api/autonomiaProspecting', () => ({
     verifyLeadWhatsApp: vi.fn(),
   },
 }));
-vi.mock('dashboard/api/campaigns', () => ({ default: { get: vi.fn() } }));
 vi.mock('dashboard/api/crmKanban', () => ({
   default: { getPipelines: vi.fn(), getStages: vi.fn() },
 }));
@@ -50,7 +50,6 @@ const mountWith = async lead => {
   AutonomiaProspectingAPI.verifyLeadWhatsApp.mockResolvedValue({
     data: { payload: {} },
   });
-  CampaignsAPI.get.mockResolvedValue({ data: [] });
   CrmKanbanAPI.getPipelines.mockResolvedValue({ data: { payload: [] } });
   CrmKanbanAPI.getStages.mockResolvedValue({ data: { payload: [] } });
 

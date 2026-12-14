@@ -1,3 +1,6 @@
+# #2881: o modelo pronto de ramo desta conversa (nil sem modelo: conta sem o pacote `seguros`, flag desligada, a Lia, e
+# também depois que o agente começou a atender, quando as listas já não mudam por aqui).
+modelo_pronto = Autonomia::Agents::ModelosDeRamo::Rascunho.para_a_criacao(@thread)
 json.payload do
   json.id @thread.id
   json.agent_id @thread.autonomia_agent_id
@@ -20,17 +23,32 @@ json.payload do
     json.error_fields Array(@thread.state['error_fields'])
     json.truncated_fields Array(@thread.state['truncated_fields'])
     json.applied @thread.state['applied']
+    # #2490: o canal que o dono pediu na conversa (whatsapp, instagram… ou nenhum). Leitura do Construtor, não é IP.
+    json.canal_pedido @thread.state['canal_pedido'] if @thread.state.key?('canal_pedido')
+    # #2858 F3: as ferramentas prontas do agente novo ("já vem com" e "também combina", chaves do catálogo). Não é IP.
+    # #2881: com modelo pronto, as duas saem da marca do modelo (o que o dono tirou ou incluiu vale na hora).
+    if modelo_pronto
+      json.merge! modelo_pronto.chaves_das_prontas
+    else
+      json.ferramentas_sugeridas Array(@thread.state['ferramentas_sugeridas']) if @thread.state.key?('ferramentas_sugeridas')
+      json.ferramentas_tambem Array(@thread.state['ferramentas_tambem']) if @thread.state.key?('ferramentas_tambem')
+    end
     # #1428 (piloto): o ajuste aplicou parte e ainda falta algo ou pergunta. Só existe onde o piloto rodou.
     json.parcial @thread.state['parcial'] if @thread.state.key?('parcial')
     # #1428 (entrega C, piloto): as respostas prontas da pergunta aberta (do Construtor, ou os botões fixos do conflito).
-    # Só com o piloto ligado: desligado no meio da conversa (o rollback), as do último turno do piloto não aparecem.
-    if @thread.state.key?('opcoes_de_resposta') && Autonomia::Agents::Fase2.ligada?(@thread.account)
+    # No ajuste, só com o piloto ligado: desligado no meio da conversa (o rollback), as do último turno do piloto não
+    # aparecem. #3547: na criação (agente sem instrução) valem para toda conta.
+    criacao = @thread.agent.nil? || @thread.agent.instruction.blank?
+    if @thread.state.key?('opcoes_de_resposta') && (criacao || Autonomia::Agents::Fase2.ligada?(@thread.account))
       json.opcoes_de_resposta Array(@thread.state['opcoes_de_resposta'])
     end
     # #1428 (parte 3, piloto): o último ajuste pedido por pedido e se ainda dá para desfazer. Só textos que o Construtor
     # escreveu para o dono (`pedido`, `resumo`); nunca o campo, a conferência, a instrução ou o andaime.
     json.resultado Autonomia::Agents::ResultadoDoAjuste.new(@thread).to_h if Autonomia::Agents::ResultadoDoAjuste.mostrar?(@thread)
   end
+  # #2881: o que a tela mostra do modelo pronto (listas com o que o dono mudou, ferramentas liberadas com a frase "Use
+  # quando", cartões pagos sugeridos e perguntas de teste). Nulo sem modelo. O roteiro é dado nosso e não sai daqui.
+  json.modelo_pronto modelo_pronto&.para_tela
   json.created_at @thread.created_at
   json.updated_at @thread.updated_at
 end

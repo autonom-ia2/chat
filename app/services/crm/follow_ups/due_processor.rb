@@ -19,6 +19,7 @@ class Crm::FollowUps::DueProcessor
     follow_up.with_lock do
       next unless follow_up.pending? && follow_up.due_at <= @now
       next skip_paused_occurrence(follow_up) if follow_up.series&.paused?
+      next cancel_archived_card_follow_up(follow_up) if card_arquivado?(follow_up)
 
       dispatch(follow_up)
     end
@@ -49,6 +50,25 @@ class Crm::FollowUps::DueProcessor
   def skip_paused_occurrence(follow_up)
     follow_up.update!(status: :canceled, canceled_at: @now,
                       metadata: follow_up.metadata.merge('canceled_reason' => 'series_paused'))
+    finalize_follow_up(follow_up)
+  end
+
+  # Lembrete de card arquivado que o Crm::Cards::Archiver não pegou (estava travado aqui, ou nasceu depois): cancelado
+  # como o arquivamento cancela, em silêncio. O status vem da barreira do arquivamento, lida já com o lembrete travado
+  # (a ordem lembrete -> card de sempre): um arquivamento em curso termina antes, e o que começar depois espera este
+  # lembrete. O lembrete da reunião marcada fica: o arquivamento não cancela a reunião.
+  def card_arquivado?(follow_up)
+    return false if follow_up.card_id.nil?
+
+    Crm::Cards::Archiver.arquivado_sob_trava?(follow_up.card_id) &&
+      !Crm::Meeting.exists?(reminder_id: follow_up.id, status: :scheduled)
+  end
+
+  def cancel_archived_card_follow_up(follow_up)
+    follow_up.update!(status: :canceled, canceled_at: @now,
+                      metadata: follow_up.metadata.merge('canceled_reason' => Crm::Cards::Archiver::MOTIVO))
+    card = follow_up.card
+    card.update!(metadata: Crm::Cards::Archiver.metadata_sem_cadencia(card)) if ai_followup?(follow_up)
     finalize_follow_up(follow_up)
   end
 
@@ -102,6 +122,15 @@ class Crm::FollowUps::DueProcessor
       Crm::Ai::Config.pipeline_callback_enabled?(follow_up.card.pipeline)
   end
 
+  def lembrete_em_grupo?(follow_up)
+    service_reminder?(follow_up) && Crm::WhatsappGroupDetector.group_conversation?(follow_up.conversation)
+  end
+
+  def cancelar_lembrete_em_grupo(follow_up)
+    Crm::FollowUps::LembreteEmGrupo.cancelar(follow_up, now: @now)
+    Crm::Cards::Broadcaster.broadcast(follow_up.card, Events::Types::CRM_CARD_UPDATED)
+  end
+
   # Lembrete de Atender que deixou de valer (card fechou, mudou de etapa, vencimento ou interruptor mudou) não sai.
   def cancel_obsolete_service_reminder(follow_up, reason = 'no_longer_due')
     follow_up.update!(status: :canceled, canceled_at: @now,
@@ -123,6 +152,8 @@ class Crm::FollowUps::DueProcessor
     # disabled callbacks, leave the row pending (do nothing) so it resumes if
     # re-enabled — never dispatch the runner (which would spend an AI call).
     return unless ai_callback_enabled?(follow_up)
+    return cancelar_lembrete_em_grupo(follow_up) if lembrete_em_grupo?(follow_up)
+
     if service_reminder?(follow_up) && !Crm::FollowUps::ServiceReminderScheduler.wanted?(follow_up, now: @now)
       return cancel_obsolete_service_reminder(follow_up)
     end
@@ -319,8 +350,10 @@ class Crm::FollowUps::DueProcessor
       payload: {
         follow_up_id: follow_up.id,
         automation_mode: follow_up.automation_mode,
-        due_at: follow_up.due_at&.iso8601
-      }
+        due_at: follow_up.due_at&.iso8601,
+        # Por que a mensagem automática virou lembrete para a equipe (#3337).
+        reason: follow_up.metadata.to_h[Crm::FollowUps::CallbackFallback::FALLBACK_KEY]
+      }.compact
     ).perform
   end
 

@@ -98,6 +98,14 @@ class Autonomia::Agents::Tools::Native::Base
       false
     end
 
+    # A FERRAMENTA ESCREVE? (#2918) Cada nativa declara o seu (`base_escreve_declarado_spec` cobra de todas do
+    # `Registry`): escreve a que muda algo fora da leitura (marca horário, manda cartão ou arquivo ao cliente, abre
+    # cotação, grava na conta); lê a que só consulta. Nas rodadas das prontas, a que escreve roda uma vez por turno
+    # (`Tools::UmaEscritaPorTurno`). Sem declaração, vale escrita: a trava a mais é o lado seguro.
+    def escreve?
+      true
+    end
+
     # A ferramenta passa a conversa a outro atendente ou abre outro assunto (#1630)? O turno da passagem não a recebe:
     # sem cliente falando, uma passagem não pode gerar outra (vai e volta entre agentes).
     def passa_a_conversa?
@@ -126,6 +134,13 @@ class Autonomia::Agents::Tools::Native::Base
     # linha, não a ferramenta montada. -> false por padrão.
     def resultado_guardado?(_handle)
       false
+    end
+
+    # ATÉ QUANDO UMA EXECUÇÃO ENCERRADA DESTA FERRAMENTA AINDA CONTA COMO "ESTE PEDIDO JÁ FOI FEITO" (entrega 10).
+    # Lido por `ToolRun#conta_como_pedido?`, sem instância. -> por padrão, encerrada há menos de
+    # `ToolRun::PEDIDO_VALE_POR`. A cotação de seguro responde pelo dia (chat#3294).
+    def pedido_ainda_vale?(run)
+      run.encerrada_em > ::Autonomia::Agents::ToolRun::PEDIDO_VALE_POR.ago
     end
 
     # EM `strict: true` NÃO EXISTE CAMPO FORA DE `required`.
@@ -318,6 +333,34 @@ class Autonomia::Agents::Tools::Native::Base
   # -> Array de entregas de ARQUIVO. Vazio por padrão.
   def closing_deliveries(_handle, trabalho_novo: true) # rubocop:disable Lint/UnusedMethodArgument
     []
+  end
+
+  # DEPOIS DO FECHO AINDA VALE TENTAR UMA ENTREGA? (#3478.) O encerramento pergunta isto para agendar o
+  # `EntregaTardiaJob`, e o job pergunta de novo a cada tentativa. Falso por padrão.
+  def reentrega_tardia?(_handle)
+    false
+  end
+
+  # As entregas de arquivo que esta tentativa tardia conseguiu gerar. Vazio por padrão.
+  def entregas_tardias(_handle)
+    []
+  end
+
+  # A entrega tardia desta execução já foi aceita? O retry do job que caiu depois do aceite ainda deve a fala e a
+  # nota. Falso por padrão.
+  def entrega_tardia_feita?(_handle)
+    false
+  end
+
+  # A entrega tardia chegou ao cliente como mensagem pública? Falso por padrão.
+  def entrega_tardia_publica?(_handle)
+    false
+  end
+
+  # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou`,
+  # `:chegou_com_atendente` ou `:nao_saiu`. nil por padrão (sem nota).
+  def nota_da_entrega_tardia(_estado)
+    nil
   end
 
   # O CLIENTE JÁ TEM RESULTADO DESTA EXECUÇÃO? (entrega 8.)

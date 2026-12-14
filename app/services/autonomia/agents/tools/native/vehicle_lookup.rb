@@ -23,6 +23,9 @@ class Autonomia::Agents::Tools::Native::VehicleLookup < Autonomia::Agents::Tools
                  'cotação consulta de novo antes de enviar.'.freeze
 
   class << self
+    # #2918: LÊ (consulta a placa). Nas rodadas das prontas, a que escreve roda uma vez por turno.
+    def escreve? = false
+
     def slug
       'consultar_placa'
     end
@@ -86,7 +89,7 @@ class Autonomia::Agents::Tools::Native::VehicleLookup < Autonomia::Agents::Tools
   end
 
   def connection
-    @connection ||= ::Autonomia::Insurance::Connection.for_account(account).find(&:ready?) ||
+    @connection ||= ::Autonomia::Insurance::Connection.for_account(account).find(&:usable?) ||
                     raise(::Autonomia::Insurance::Connector::Error.new(:config, 'sem conexão pronta'))
   end
 

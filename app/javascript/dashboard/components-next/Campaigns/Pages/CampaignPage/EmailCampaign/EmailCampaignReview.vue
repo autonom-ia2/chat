@@ -3,6 +3,12 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
+// #1898: building is separate from sending (campaign_send).
+import {
+  guardarPronta,
+  listarProntas,
+} from 'dashboard/components-next/CampaignJourney/prontasParaDisparar';
+import { emptyDraft } from 'dashboard/components-next/CampaignJourney/campaignDraft';
 import { useAlert } from 'dashboard/composables';
 import {
   safeError,
@@ -13,13 +19,56 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import RecipientImportStatus from './RecipientImportStatus.vue';
+import { countPlaceholderImages } from './builder/sectionMarkup';
 
 const props = defineProps({ campaign: { type: Object, required: true } });
 const emit = defineEmits(['edit', 'recipients', 'sender', 'done']);
 const { t, locale } = useI18n();
 const store = useStore();
 const canManage = useCanManage('campaign_manage');
+const canSend = useCanManage('campaign_send');
+const PRONTA = 'CAMPAIGN_JOURNEY.NEW_CAMPAIGN.REVIEW.PRONTA';
+// The server draft that left this e-mail ready, if any. Sending it removes the draft on the server.
+const pronta = ref(null);
+// "Deixar pronta" waits for the list: without it, a click would create a second draft of the same e-mail.
+const prontaCarregada = ref(false);
+const loadPronta = async () => {
+  try {
+    const prontas = await listarProntas();
+    pronta.value =
+      prontas.find(item => item.draft?.emailCampaignId === props.campaign.id) ||
+      null;
+    prontaCarregada.value = true;
+  } catch {
+    pronta.value = null;
+    useAlert(t(`${PRONTA}.ERRO_LISTA`));
+  }
+};
 const UX = 'CAMPAIGN.EMAIL_CAMPAIGN.WORKSPACE';
+const isSavingPronta = ref(false);
+const deixarPronta = async () => {
+  isSavingPronta.value = true;
+  try {
+    // Keeps the saved draft: a second click updates it instead of creating another one.
+    pronta.value = await guardarPronta({
+      id: pronta.value?.id,
+      title: props.campaign.name,
+      channel: 'email',
+      draft: {
+        ...emptyDraft(),
+        title: props.campaign.name,
+        channel: 'email',
+        emailCampaignId: props.campaign.id,
+      },
+    });
+    useAlert(t(`${PRONTA}.SALVA`));
+    emit('done');
+  } catch {
+    useAlert(t(`${PRONTA}.ERRO`));
+  } finally {
+    isSavingPronta.value = false;
+  }
+};
 const stepNumbers = [1, 2, 3];
 const emptyValue = '—';
 const senderLabel = computed(
@@ -42,6 +91,10 @@ const preview = ref(null);
 const validation = ref(null);
 const readiness = computed(() => props.campaign.send_readiness);
 const checks = computed(() => readiness.value?.checks || {});
+// Image frames still waiting for the real picture (#2908): a warning before sending, not a block.
+const missingImages = computed(() =>
+  countPlaceholderImages(props.campaign.body_html)
+);
 const number = value => formatNumber(value, locale.value);
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const scheduledAt = computed(() => {
@@ -111,7 +164,10 @@ const send = async () => {
     isSending.value = false;
   }
 };
-onMounted(reload);
+onMounted(() => {
+  reload();
+  loadPronta();
+});
 </script>
 
 <template>
@@ -262,7 +318,11 @@ onMounted(reload);
                   {{ t('CAMPAIGN.EMAIL_CAMPAIGN.DIALOG.REPLY_TO_LABEL') }}
                 </p>
                 <p class="mb-0 break-words text-sm text-n-slate-12">
-                  {{ campaign.reply_to || campaign.from_email }}
+                  {{
+                    campaign.reply_to_address ||
+                    campaign.reply_to ||
+                    campaign.from_email
+                  }}
                 </p>
               </div>
             </div>
@@ -456,6 +516,27 @@ onMounted(reload);
               }}
             </div>
             <div
+              v-if="missingImages"
+              class="mt-4 rounded-xl bg-n-amber-3 p-3 text-xs leading-5 text-n-amber-11"
+            >
+              <p class="mb-0">
+                {{
+                  t(
+                    `${UX}.MISSING_IMAGES`,
+                    { count: missingImages },
+                    missingImages
+                  )
+                }}
+              </p>
+              <Button
+                :label="t(`${UX}.BACK_EDITOR`)"
+                variant="link"
+                amber
+                class="mt-2 !min-h-11 !text-n-amber-11"
+                @click="emit('edit')"
+              />
+            </div>
+            <div
               v-if="!isLoading && !readiness?.can_send"
               class="mt-5 rounded-xl bg-n-amber-3 p-4 text-xs leading-5 text-n-amber-11"
             >
@@ -469,13 +550,37 @@ onMounted(reload);
               />
             </div>
             <p
-              v-else
+              v-else-if="canSend"
               class="mb-0 mt-5 rounded-xl bg-n-blue-3 p-3 text-xs leading-5 text-n-blue-11"
             >
               {{ t(`${UX}.FINAL_CONFIRMATION_HINT`) }}
             </p>
+            <p
+              v-if="canManage && (!canSend || pronta)"
+              class="mb-0 mt-4 flex items-start gap-2 rounded-xl bg-n-alpha-1 p-3 text-sm text-n-slate-12"
+              data-test="aviso-pronta"
+            >
+              <span
+                class="i-lucide-send size-4 mt-0.5 shrink-0 text-n-slate-11"
+                aria-hidden="true"
+              />
+              {{
+                canSend
+                  ? t(`${PRONTA}.QUEM_DISPARA`, { nome: pronta.autor })
+                  : t(`${PRONTA}.QUEM_MONTA`)
+              }}
+            </p>
             <Button
-              v-if="canManage"
+              v-if="canManage && !canSend"
+              :label="t(`${PRONTA}.DEIXAR`)"
+              icon="i-lucide-send"
+              class="mt-4 !min-h-12 w-full !rounded-xl"
+              :disabled="!canConfirm || isSavingPronta || !prontaCarregada"
+              :is-loading="isSavingPronta"
+              @click="deixarPronta"
+            />
+            <Button
+              v-if="canManage && canSend"
               :label="
                 t(
                   `${UX}.${delivery === 'now' ? 'SEND_CAMPAIGN' : 'REVIEW_SCHEDULE'}`

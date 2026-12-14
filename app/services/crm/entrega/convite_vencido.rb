@@ -57,7 +57,7 @@ class Crm::Entrega::ConviteVencido
     # (Crm::Ai::RevalidacaoNaFila#falta_reler? só vale para a da IA do CRM).
     marca = Crm::Entrega::Marca.dados(@conversation)
     Crm::Entrega.new(conversation: @conversation, motivo: marca['motivo'], origem: 'fila', excluir: venceram, card: @card,
-                     pelo_card: @card.present?, exigir_releitura: true).call
+                     pelo_card: @card.present?, pedido: Crm::Entrega::Marca.pedido(marca).except(:sugestao), exigir_releitura: true).call
   end
 
   private
@@ -84,7 +84,8 @@ class Crm::Entrega::ConviteVencido
     return if venceram.empty?
 
     Crm::Entrega::Marca.marcar(@conversation, modo: Crm::Entrega::Marca::SEGURANDO, motivo: motivo(marca),
-                                              falha: Crm::Entrega::AvisoSemNinguem::CONVITE_VENCIDO, venceram: venceram, card: @card)
+                                              falha: Crm::Entrega::AvisoSemNinguem::CONVITE_VENCIDO, venceram: venceram, card: @card,
+                                              razao: marca['razao'], gatilho: marca['gatilho'])
     venceram
   end
 

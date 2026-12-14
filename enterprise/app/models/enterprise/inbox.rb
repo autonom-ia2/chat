@@ -13,7 +13,7 @@ module Enterprise::Inbox
   end
 
   def captain_active?
-    captain_assistant.present? && more_responses?
+    account.feature_enabled?('captain_integration') && captain_assistant.present? && more_responses?
   end
 
   private
@@ -23,7 +23,9 @@ module Enterprise::Inbox
   end
 
   def get_agent_ids_over_assignment_limit(limit)
+    # Fork (#3326): the ones a history import reopened do not count against the agent's limit.
     conversations
+      .fora_da_trazida
       .open
       .where(account_id: account_id)
       .select(:assignee_id)

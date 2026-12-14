@@ -8,9 +8,10 @@
 # nem é lido. A exceção é o esquema JSON da coluna (`Esquemas`): ele é a regra
 # declarada, e o tipo do campo sai dele.
 module Autonomia::Guide::Formatos::Modelo
-  # Acima disto a lista vira resumo, para não pôr no prompt listas como a de fusos (597). As permissões de cargo (41)
-  # e os idiomas (42) precisam ir inteiros: sem eles o Guia não sabe que valor gravar (#1833).
-  LISTA_GRANDE = 60
+  # Acima disto a lista vira resumo, para não pôr no prompt listas como a de fusos (598). As permissões de cargo (62
+  # com as da Fidelidade, #3100) e os idiomas (42) precisam ir inteiros: sem eles o Guia não sabe que valor gravar
+  # (#1833). Folga até 150 para a próxima permissão não cair no resumo; os fusos continuam muito acima.
+  LISTA_GRANDE = 150
   EXEMPLOS = 5
   TIPOS = {
     string: 'string', text: 'string', citext: 'string', uuid: 'string', integer: 'inteiro', bigint: 'inteiro',
@@ -58,11 +59,15 @@ module Autonomia::Guide::Formatos::Modelo
   def anotar(modelo, nome, campo, criando:)
     return {} unless modelo
 
-    esquema = Autonomia::Guide::Formatos::Esquemas.da_coluna(modelo, nome)
+    esquemas = Autonomia::Guide::Formatos::Esquemas
+    esquema = esquemas.da_coluna(modelo, nome)
+    referencia = esquemas.referencia_associada(modelo, nome) unless esquema
     {
-      'tipo' => (esquema && Autonomia::Guide::Formatos::Esquemas.tipo(esquema)) || tipo(modelo, nome, campo),
+      'tipo' => (esquema && esquemas.tipo(esquema)) || (referencia && esquemas.tipo(esquemas.da_referencia(referencia))) ||
+        tipo(modelo, nome, campo),
       'padrao' => padrao(modelo, nome),
-      'esquema' => esquema
+      'esquema' => esquema,
+      'esquema_de' => referencia
     }.compact.merge(validacoes(modelo, nome, criando)).compact
   end
 

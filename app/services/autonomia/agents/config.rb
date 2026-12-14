@@ -3,7 +3,7 @@ module Autonomia
     class Config
       BOOLEAN = ActiveModel::Type::Boolean.new
 
-      BUILDER_MODEL = Crm::Ai::Config::MODEL_EMAIL # gpt-6.1-sol
+      BUILDER_MODEL = Crm::Ai::Config::MODEL_EMAIL # gpt-6.2-sol
       # Construtor é um CHAT: chamada SÍNCRONA (ResponsesClient#create). O reasoning é ESCOLHIDO POR
       # FASE (Builder#run! decide) para atacar a latência (~24s/turno na campanha real):
       #   - COLETA (turnos de entrevista): 'low'. São perguntas curtas, sem geração da instruction
@@ -25,14 +25,14 @@ module Autonomia
       # Revisor v2 — IA Revisora de Qualidade (structured output por fonte + agregação da base).
       # Chamada SÍNCRONA dentro do ProcessJob (após embed). 'low' basta: structured output objetivo
       # sobre trechos curtos; mantém a ingestão rápida.
-      REVIEWER_MODEL = Crm::Ai::Config::MODEL_EMAIL # gpt-6.1-sol
+      REVIEWER_MODEL = Crm::Ai::Config::MODEL_EMAIL # gpt-6.2-sol
       # Fase 1 tuning: revisor sobe p/ 'medium' (julgamento de qualidade mais firme).
       REVIEWER_REASONING_EFFORT = 'medium'.freeze
 
       # #3 INSTRUÇÃO VIVA — Refresh automático da instrução quando a KB muda (add/remove). Reusa o
       # modelo do Construtor (redação de instrução, como o fechamento) com effort 'medium'. NÃO é
       # entrevista: só reescreve o bloco de escopo/conhecimento da instrução de agentes JÁ FECHADOS.
-      INSTRUCTION_REFRESH_MODEL = BUILDER_MODEL # gpt-6.1-sol
+      INSTRUCTION_REFRESH_MODEL = BUILDER_MODEL # gpt-6.2-sol
       INSTRUCTION_REFRESH_REASONING_EFFORT = BUILDER_REASONING_EFFORT_FINAL # 'medium'
 
       # KILL-SWITCH do refresh automático da instrução (#3). Default LIGADO; desligar via ENV
@@ -106,10 +106,10 @@ module Autonomia
       DEFAULT_CHUNK_PROFILE = { max: CHUNK_MAX, overlap: CHUNK_OVERLAP, merge_floor: 45 }.freeze
 
       # KB-quality Bloco B / B2.3 — CLASSIFICADOR de documento (1 chamada LLM por FONTE, não por chunk).
-      # Reusa o modelo/effort do Revisor (gpt-6.1-sol, structured output) p/ extrair topics/entities/style do
+      # Reusa o modelo/effort do Revisor (gpt-6.2-sol, structured output) p/ extrair topics/entities/style do
       # documento inteiro e carimbar em TODO chunk (metadata.doc) — mais recall por termo de negócio.
       # Best-effort: erro/credential ausente → classificação vazia, NUNCA derruba a ingestão.
-      DOCUMENT_CLASSIFIER_MODEL = REVIEWER_MODEL # gpt-6.1-sol
+      DOCUMENT_CLASSIFIER_MODEL = REVIEWER_MODEL # gpt-6.2-sol
       DOCUMENT_CLASSIFIER_REASONING_EFFORT = 'medium'.freeze
       # Teto do texto enviado ao classificador (custo/latência): amostra o começo do documento; o
       # objetivo é rotular o material, não lê-lo inteiro (o Revisor já faz amostra estratificada).
@@ -150,9 +150,9 @@ module Autonomia
       MAX_DOCUMENT_CHARS = 40_000
 
       # Fase B — motor de resposta (RAG + portão de confiança / Testar / Copiloto)
-      # Modelo fixado em gpt-6.1-sol (desacoplado de MODEL_AUTO_MOVE, que foi p/ mini na Fase 1 — o
+      # Modelo fixado em gpt-6.2-sol (desacoplado de MODEL_AUTO_MOVE, que foi p/ mini na Fase 1 — o
       # Answerer fala com o cliente e mantém o modelo forte).
-      ANSWERER_MODEL = 'gpt-6.1-sol'.freeze
+      ANSWERER_MODEL = 'gpt-6.2-sol'.freeze
       # #284 (2b) — extração de FAQ de conversas resolvidas: MESMO modelo/credencial que o agente usa
       # para responder (nenhuma chave nova); esforço baixo porque é sumarização, não raciocínio.
       FAQ_MODEL = ANSWERER_MODEL
@@ -196,6 +196,11 @@ module Autonomia
       #   - MAX_HISTORY_TOTAL_CHARS: orçamento TOTAL do histórico; preserva as mensagens MAIS RECENTES
       #     (as antigas saem primeiro quando o orçamento estoura).
       MAX_QUERY_CHARS = 6_000
+      # #2850 — prazo do embedding da PERGUNTA (Retriever), que trava o turno do cliente enquanto espera. Sem ele, o
+      # RubyLLM usa 300 s por tentativa e até 3 repetições. PRAZO_DO_EMBEDDING_S vale por tentativa; uma nova tentativa,
+      # no máximo, só se couber inteira no ORCAMENTO_DO_EMBEDDING_S. A ingestão em lote (fora do turno) não muda.
+      PRAZO_DO_EMBEDDING_S = 2.0
+      ORCAMENTO_DO_EMBEDDING_S = 4.5
       MAX_COMPOSED_QUERY_CHARS = 16_000
       MAX_HISTORY_ITEM_CHARS = 4_000
       MAX_HISTORY_TOTAL_CHARS = 40_000 # Bloco A: 24k→40k (janela ampla do modelo; conversa longa preserva mais contexto)
@@ -214,6 +219,8 @@ module Autonomia
       # mensagens do contato (ex.: várias linhas seguidas) vira UMA resposta sobre o
       # contexto mais recente. last-writer-wins sobre o token de debounce.
       OPERATE_DEBOUNCE_SECONDS = 6.seconds
+      # O teto da janela por agente (o clamp de debounce_seconds_for). Também entra no teto do turno (#2154).
+      OPERATE_DEBOUNCE_MAX_SECONDS = 30.seconds
 
       # Janela de debounce EFETIVA por agente (refino): default OPERATE_DEBOUNCE_SECONDS, mas o
       # agente pode sobrescrever via config['debounce_seconds'] (ex.: nicho que manda muitas linhas
@@ -223,7 +230,7 @@ module Autonomia
         secs = raw.respond_to?(:to_f) && raw.to_s.present? ? raw.to_f : nil
         return OPERATE_DEBOUNCE_SECONDS if secs.nil? || secs <= 0
 
-        secs.clamp(2.0, 30.0).seconds
+        secs.clamp(2.0, OPERATE_DEBOUNCE_MAX_SECONDS.to_f).seconds
       end
 
       # ENTREGA HUMANIZADA (chunk + delay + "digitando") — traz para o agente NATIVO o que antes só
@@ -246,6 +253,13 @@ module Autonomia
       # (decisão do PO); o flag existe só p/ rollback rápido caso um agente LIVE se comporte mal.
       def self.prompt_v2_enabled?
         BOOLEAN.cast(ENV.fetch('AI_AGENT_PROMPT_V2', true))
+      end
+
+      # DATA E HORA DO TURNO (#3211, P6): todo turno do agente (menos a Lia) leva um item `developer` "Agora: …" no fuso
+      # da conta, logo antes da pergunta. KILL-SWITCH da instalação (ENV, ausente = ligada): OFF tira o item no próximo
+      # turno, sem deploy. Não há opção por agente.
+      def self.data_do_turno_enabled?
+        BOOLEAN.cast(ENV.fetch('AI_AGENT_DATA_DO_TURNO', true))
       end
 
       # MÍDIA NO OPERATE (Onda 2 / Track B): liga o encanamento que faz a imagem/figurinha da última

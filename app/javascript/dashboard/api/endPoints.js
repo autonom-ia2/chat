@@ -19,6 +19,12 @@ const endPoints = {
   autoOffline: {
     url: '/api/v1/profile/auto_offline',
   },
+  ausencia: {
+    url: '/api/v1/profile/ausencia',
+  },
+  workPreferences: {
+    url: '/api/v1/profile/work_preferences',
+  },
   logout: {
     url: 'auth/sign_out',
   },

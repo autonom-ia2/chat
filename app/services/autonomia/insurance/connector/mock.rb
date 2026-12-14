@@ -4,6 +4,8 @@
 # Superclasse qualificada: na forma compacta o escopo léxico é o topo e `Base` seria o módulo global ::Base.
 class Autonomia::Insurance::Connector::Mock < Autonomia::Insurance::Connector::Client
   include Leituras
+  # A carteira da corretora (E7, #2900), com dados fictícios: `mock/carteira_da_corretora.rb`.
+  include CarteiraDaCorretora
 
   # Única operação que consome credencial, igual ao adapter real.
   def open_session(provider:, username:, password:)
@@ -192,7 +194,8 @@ class Autonomia::Insurance::Connector::Mock < Autonomia::Insurance::Connector::C
     require_provider!(provider)
     require_session!(session)
     nome = insurer_code.present? ? "proposta-#{insurer_code}" : 'comparativo'
-    { 'quote_id' => quote_id, 'url' => "https://exemplo.test/#{nome}-mock.pdf" }
+    # `official` como o adapter (chat#2886): o documento da seguradora só existe com `insurer_code`.
+    { 'quote_id' => quote_id, 'url' => "https://exemplo.test/#{nome}-mock.pdf", 'official' => insurer_code.present? }
   end
 
   private

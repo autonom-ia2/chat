@@ -1,0 +1,548 @@
+{
+  "META_ADS_COMMENTS_AI": {
+    "BADGE_ON": "Taking care of comments",
+    "BADGE_PAUSED": "Paused",
+    "BAND": {
+      "TITLE": "Taking care of comments on {count} post | Taking care of comments on {count} posts",
+      "PAUSED": "Comments paused on {count} post | Comments paused on {count} posts",
+      "SHOW": "See posts",
+      "HIDE": "Close list",
+      "PAUSE_ALL": "Pause all",
+      "RESUME_ALL": "Resume all",
+      "RESUME_CONFIRM": {
+        "TITLE": "Resume {count} post? | Resume {count} posts?",
+        "DESCRIPTION": "I'll reply to new comments again, like before you paused.",
+        "CONFIRM": "Resume",
+        "CANCEL": "Not now"
+      },
+      "LIST_LABEL": "Posts I take care of",
+      "ERROR": "Couldn't change it now. Try again."
+    },
+    "SCREEN": {
+      "TITLE": "Take care of comments",
+      "BACK_POSTS": "Back to Your posts",
+      "BACK_POST": "Back to the post",
+      "BACK_AD": "Back to the ad",
+      "FROM_POST": "Instagram post",
+      "FROM_AD": "Ad on Instagram",
+      "FROM_AD_FACEBOOK": "Ad on Facebook",
+      "FROM_AD_BOTH": "Ad on Instagram and Facebook",
+      "FROM_PAGE": "Facebook Page post",
+      "READING": "I'm reading your post…",
+      "ERROR": "I couldn't read the post right now.",
+      "ERROR_AD": "I couldn't read the ad right now.",
+      "RETRY": "Try again",
+      "PROBLEM": {
+        "no_post": "This ad doesn't run on a network where I look after comments.",
+        "no_inbox": "Connect the inbox of this ad's network (the Instagram account or the Facebook Page) so I can look after the comments.",
+        "needs_login": "The Meta connection expired. Sign in to Meta again so I can read the comments.",
+        "needs_permission": "Meta is missing a permission for me to read the comments.",
+        "not_connected": "The Meta ad account isn't connected.",
+        "ad_not_found": "I couldn't find this ad in your ad account.",
+        "meta_unavailable": "Meta didn't answer right now."
+      },
+      "PARTIAL": {
+        "instagram": "I could only read the Facebook comments. The Instagram ones are missing.",
+        "facebook": "I could only read the Instagram comments. The Facebook ones are missing."
+      },
+      "NO_ACCESS": "You don't have access to comment care on this post.",
+      "SAVE_ERROR": "I couldn't save it right now. Try again.",
+      "OFF_READONLY": {
+        "TITLE": "I'm not taking care of this post's comments yet.",
+        "TEXT": "Someone who manages the account's posts can turn it on."
+      }
+    },
+    "OLD_DIALOG": {
+      "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
+      "OLDER_FACEBOOK": "1 more comment is older than 7 days and can't get a Messenger message. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a Messenger message. They stay with you: reply in the comment.",
+      "OLDER_BOTH": "1 more comment is older than 7 days and can't get a message. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a message. They stay with you: reply in the comment."
+    },
+    "ON": {
+      "STARTED": "Done. I take care of new comments from now on.",
+      "STARTED_DONO": "Done. I'll send your message to: {who}.",
+      "RESULT": "{sent} got a DM",
+      "RESULT_FACEBOOK": "{sent} got a Messenger message",
+      "RESULT_BOTH": "{sent} got a message",
+      "RESULT_ONE": "1 got a DM",
+      "RESULT_FACEBOOK_ONE": "1 got a Messenger message",
+      "RESULT_BOTH_ONE": "1 got a message",
+      "REPLIED": "{replied} replied",
+      "REPLIED_ONE": "1 replied",
+      "NO_RESULT": "No new comments yet. The numbers show up here.",
+      "PAUSED_TEXT": "New comments stay with you in the inbox.",
+      "PAUSE": "Pause",
+      "RESUME": "Resume",
+      "INBOX": "See in inbox",
+      "TO_SEE": "Waiting for you ({count})",
+      "TO_SEE_TITLE": "Waiting for you",
+      "TO_SEE_EMPTY": "Nothing needs you right now.",
+      "BEFORE": "Came in before you turned it on ({count})",
+      "BEFORE_TITLE": "Came in before you turned it on",
+      "LEFT": "Didn't need a reply ({count})",
+      "HIDDEN": "Hidden by me ({count})",
+      "KIND": {
+        "complaint": "Complaint. I didn't reply. It's in your inbox, marked urgent.",
+        "hidden": "Spam. I hid it from the post.",
+        "failed": "I couldn't send the DM. Reply yourself, if you want.",
+        "already_sent": "This person already got the DM for this post. Continue in the inbox.",
+        "unread": "I didn't handle this comment. Reply yourself, if you want.",
+        "unsure": "I'm not sure the DM went out: Meta didn't answer. Check the inbox before you reply.",
+        "no_private": "A question. Sending a private message doesn't work here yet: reply in the comment.",
+        "no_permission": "A question. Meta didn't allow this private message from the Page: reply in the comment.",
+        "paused": "Came in while paused. Reply in the comment if you want.",
+        "waiting": "Came in before you turned it on. Reply in the comment if you want.",
+        "older": "Older than 7 days: I can't send a DM anymore. Reply in the comment.",
+        "skipped": "They didn't ask for what you offer. I didn't send anything: reply in the comment if you want.",
+        "not_caught": "I missed this comment. Please reply yourself.",
+        "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
+        "skipped_comment": "It wasn't a question. I left it as is.",
+        "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
+      },
+      "KIND_PRIVADO": {
+        "skipped": "It didn’t look like a request, so I didn’t send.",
+        "unread": "Commented and I never got to read it, so I sent nothing.",
+        "not_caught": "Commented and I didn’t see it in time, so I sent nothing.",
+        "no_private": "Asked a question and I left it to you. Tap “Message in private” or reply on the comment.",
+        "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
+        "waiting": "Commented before the care was turned on, so I sent nothing.",
+        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment."
+      },
+      "KIND_PRIVADO_SEM_CONEXAO": {
+        "skipped": "It didn’t look like a request, so I didn’t send.",
+        "unread": "Commented and I never got to read it, so I sent nothing.",
+        "not_caught": "Commented and I didn’t see it in time, so I sent nothing.",
+        "no_private": "Asked a question and I left it to you.",
+        "kept": "Asked a question I couldn’t answer, so I left it to you.",
+        "waiting": "Commented before the care was turned on, so I sent nothing.",
+        "failed": "I tried to send in private and it didn’t work."
+      },
+      "OPEN_INBOX": "Open in inbox",
+      "SEE_ON_POST": "See it on the post",
+      "CHANGE": "Change what I reply",
+      "SAVE_CHANGES": "Save changes",
+      "LEAVE_CHANGES": "Leave without changes",
+      "SAVED": "Done, I saved your changes.",
+      "RESOLVED_HINT": "What I handled myself doesn't need you.",
+      "READ_OLD": "Read and send",
+      "STARTED_OLD_QUEUED": "Done. I'm reading the comments that were already here and I'll send it only to the people who asked.",
+      "REPLIED_YOURS": "Whoever replied is in your inbox, waiting for you.",
+      "REPLIED_DIRECT": "Whoever replied continues with {direct}.",
+      "SEE_ON_AD": "See it on the ad",
+      "SAVE_AND_RESUME": "Save and resume",
+      "SAVE_PAUSED": "Save and keep paused",
+      "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again.",
+      "SEND_PRIVATE": {
+        "BUTTON": "Message in private",
+        "RETRY": "Try again",
+        "ARIA": "Message {nome} in private",
+        "QUEUED": "Sending to {nome}. In 1 minute it arrives, and this comment leaves here.",
+        "DONE": "Done. {nome} got the message in private.",
+        "GONE": "This comment no longer needs you: it was already answered or deleted.",
+        "NONE": "You can’t message in private here: reply on the comment.",
+        "DIALOG": {
+          "TITLE": "Message {nome} in private?",
+          "TITLE_FILE": "Message {nome} in private with “{material}”?",
+          "COMMENTED": "{nome} commented: “{comentario}”",
+          "ARRIVES": "In private, it arrives like this:",
+          "CHANNEL": "{rede} · message",
+          "IN_COMMENT": "On the comment, it shows: “{frase}”.",
+          "IN_COMMENT_MANY": "On the comment, a reply like this shows: “{frase}”.",
+          "MAY_CHANGE": "The agent may change a few words of the message to fit what the person wrote.",
+          "NO_UNDO": "Once sent, it can’t be deleted.",
+          "CONFIRM": "Send",
+          "BACK": "Back"
+        },
+        "ERRORS": {
+          "not_on": "Care is paused. Turn it back on and tap again.",
+          "no_private_mode": "This care replies only on the comment. To send DMs, tap “Change what I reply”.",
+          "too_old": "Older than 7 days and Meta no longer allows a private message. Tap “{ver}” and reply on the comment.",
+          "already_sent": "This person already got the message. Tap “See in inbox” to continue the conversation.",
+          "not_waiting": "This comment no longer needs you. The list was updated.",
+          "private_unavailable": "On this network a private message can’t be sent from here yet. Tap “{ver}” and reply on the comment.",
+          "ai_working": "The agent is looking at this comment right now. Tap “Try again” in a few minutes.",
+          "comment_not_found": "This comment is no longer here (deleted or already answered). The list was updated.",
+          "meta_unavailable": "Meta didn’t answer just now. Tap “Try again” in a few moments.",
+          "meta_recusou": "Meta didn’t let it through right now. Tap “Try again” or reply on the comment.",
+          "unsure": "I’m not sure it arrived: Meta didn’t answer. Tap “See in inbox” and check that the message is there.",
+          "nao_saiu": "The private message didn’t go out. Tap “Try again” or reply on the comment.",
+          "demorou": "I haven’t managed to send it yet. Tap “Try again” in a little while.",
+          "servidor": "We had a problem on our side. Tap “Try again”; if it continues, contact support.",
+          "outro": "I couldn’t send it just now. Tap “Try again”; if it continues, reply on the comment.",
+          "acesso": "Only people who can change the care message in private. Ask whoever manages the account.",
+          "rede": "I couldn’t send the request. Check your connection and tap “Try again”."
+        },
+        "CONNECT": {
+          "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Tap “Connect {rede}”. | The messages to {count} people didn’t go: {rede} disconnected. Tap “Connect {rede}”.",
+          "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
+          "AFTER": "Then come back here and tap “Message in private”.",
+          "BUTTON": "Connect {rede}"
+        },
+        "TOAST": "Done. {nome} got the private message."
+      }
+    },
+    "DONO": {
+      "STEP": "Step {step} of {total}",
+      "NEXT": "Continue",
+      "START": "Turn on",
+      "PHOTO": {
+        "LOOKING": "Looking at the photo…",
+        "SEEN": "What I saw in the photo:",
+        "FAILED": "I couldn't see the photo right now.",
+        "FIX": "Fix",
+        "WRITE": "Write",
+        "SAVE": "Save",
+        "CANCEL": "Cancel",
+        "SAVE_ERROR": "I couldn't save it right now. Try again."
+      },
+      "WHAT": {
+        "TITLE": "What should I send by DM?",
+        "TEXT": "Write the message people get. The file and the link go right below.",
+        "SUGGESTED": "I wrote a start based on the post. Change anything you want. The file and the link go right below.",
+        "WRITING": "I’m writing a start based on the post…",
+        "PLACEHOLDER": "E.g.: Hi! Here is the catalog with prices: studioacme.com/catalog. Use the coupon POST10 for 10% off.",
+        "TOO_LONG": "The message is too long for Meta. Make it a bit shorter.",
+        "ALL_IN_ONE": "Put everything in this message: the next one only goes out if the person replies.",
+        "ALL_IN_ONE_YOURS": "Put everything in this message. If the person replies, the conversation is yours.",
+        "ALL_IN_ONE_DIRECT": "Put everything in this message. If the person replies, {direct} continues."
+      },
+      "WHO": {
+        "PLACEHOLDER": "E.g.: people who ask for the link or the price",
+        "OWN": "Or write it your way:",
+        "TOO_LONG": "That's too long. Use up to {max} characters.",
+        "CHIP": "People who {parte}",
+        "PARTS": {
+          "PRICE": "ask the price",
+          "LINK": "ask for the link",
+          "CATALOG": "want the catalog",
+          "OFFER": "want what was offered"
+        },
+        "DEFAULT": "People who want what was offered"
+      },
+      "SEE": {
+        "TITLE": "See how it looks",
+        "GETS": "I send a DM",
+        "IN_DM": "Whoever comments like this gets by DM:",
+        "IN_COMMENT": "In the comment, I reply",
+        "SKIPS": "Doesn't apply",
+        "SKIPS_WHY": "Not what you asked for. I don't send anything.",
+        "SAMPLE": "Example: nobody asked for this on this post yet",
+        "SAMPLE_TEXT": "When someone comments what you asked for, they get this:",
+        "PHRASE_EDIT": "Change the reply",
+        "PHRASE_DONE": "Done",
+        "PHRASE_DEFAULT": "I sent you a DM 😊",
+        "LOADING": "I'm reading the post's comments…",
+        "PREVIEW_ERROR": "I couldn't read the post's comments right now. This is an example: you can turn it on anyway.",
+        "REPLY": "Reply inside this comment",
+        "REPLY_TRIES": "I try to send a DM; if the network doesn't allow it, I only reply here",
+        "WRITTEN_COMMENT": "In the comment, I reply:",
+        "WRITTEN_DM": "In private, I send:",
+        "KEPT": "I can’t answer this with what the business taught me. I don’t reply and leave it with you.",
+        "OWNER": "Stays with you",
+        "OWNER_WHY": "It is about “{assunto}”. I don’t reply and leave it with you."
+      },
+      "RULES": {
+        "ONCE": "Each person gets one message only on this post.",
+        "SEVEN_DAYS": "Comments older than 7 days can't get a DM.",
+        "MORE": "How it works",
+        "LIVE": "On a live, only while it's on air.",
+        "REQUESTS": "People who don't follow you get it in “Requests”, in Direct."
+      },
+      "PREVIOUS": "Previous step",
+      "OLD_NOTE": "The one already here: I'll ask after you turn it on. | The {count} already here: I'll ask after you turn it on.",
+      "OLD_DIALOG": {
+        "TITLE": "Also read the comment already here? | Also read the {count} comments already here?",
+        "TEXT": "I'll read it and send the message if the person asked. | I'll read the {count} and send the message only to the people who asked.",
+        "CONFIRM": "Read and send",
+        "BACK": "Not now"
+      },
+      "TONE": {
+        "PLACEHOLDER": "E.g.: more formal, no emoji"
+      }
+    },
+    "ENTRY": {
+      "TITLE": "I take care of the comments",
+      "TEXT": "I reply in the comment, by DM or both, and hide spam.",
+      "START": "Take care of comments",
+      "CHANGE": "See and change",
+      "SEE": "See",
+      "ERROR": "I couldn't check whether I already look after this ad."
+    },
+    "BADGE_STOPPED": "Not replying",
+    "MODO": {
+      "TITLE": "What do I do with the comments?",
+      "TEXT": "Pick one or both. You can change it later.",
+      "COMMENT": {
+        "TITLE": "I reply in the comment",
+        "TEXT": "I answer the question right there. Everyone sees it."
+      },
+      "PRIVATE": {
+        "TITLE": "I send a DM",
+        "TEXT": "I send your message, with a file and a link.",
+        "SOON": "Meta hasn't allowed Messenger on this Page yet. When it does, sign in with the Page again and pick it here."
+      },
+      "PATH": {
+        "ASKS": "Asks",
+        "ANSWERED": "I reply there",
+        "COMMENTS": "Asks for it",
+        "CALLED": "Gets a DM"
+      },
+      "NONE": "Pick at least one.",
+      "BADGE_COMMENT": "I reply in the comment",
+      "STARTED": "Done. I'll answer the questions in the comment itself.",
+      "STARTED_BOTH": "Done. I'll reply in the comment and send your message to: {who}.",
+      "STARTED_OLD": "Done. I'm reading the comments that were already here and I'll answer the ones I can.",
+      "OLD": {
+        "TEXT": "I'll read it and reply in the comment, if I know the answer. | I'll read the {count} and reply in the comment to the ones I can.",
+        "CONFIRM": "Read and reply"
+      },
+      "OLD_BOTH": {
+        "TEXT": "I'll read it and reply in the comment or by DM, if I know the answer. | I'll read the {count} and reply in the comment or by DM to the ones I can.",
+        "CONFIRM": "Read and reply"
+      },
+      "OLDER": "1 more comment is older than 7 days. It stays with you. | {count} more comments are older than 7 days. They stay with you.",
+      "RESULT": "{count} question answered in the comment | {count} questions answered in the comment",
+      "SEE": {
+        "TITLE": "The other questions",
+        "BADGE": "I reply here",
+        "SAMPLE_WHO": "Example comment",
+        "SAMPLE": "Do you ship nationwide?",
+        "SAMPLE_ANSWER": "Your agent's answer goes here, with what it knows about your business."
+      }
+    },
+    "QUEM": {
+      "TITLE": "Who replies to the comments?",
+      "CREATED": "Agent created. Who replies: {name}.",
+      "AGENT": "Who replies: {name}, with what it already knows about your business.",
+      "ONLY_COMMENTS": "Who replies: {name}, only in the comments.",
+      "ONLY_FIRST": "Who replies: {name}. By DM, only what you set up goes out. If the person replies, the conversation is yours.",
+      "OWNER_MESSAGE": "I send the message you write, the same for everyone.",
+      "CHANGE": "Change",
+      "KNOWS": "Change what the agent knows",
+      "KNOWS_REACH": "Applies to this agent's {n} posts and ads.",
+      "KNOWS_ALL": "Opens the agent's page: applies to everything it handles, not only comments.",
+      "KNOWS_ERROR": "It didn't open. Tap again.",
+      "KNOWS_ERROR_AGAIN": "Still not opening. Try again soon or open the agent's page.",
+      "KNOWS_OPEN_PAGE": "Open the page",
+      "CHOOSE": "Choose an agent",
+      "CREATE": "Create an agent for comments",
+      "HINT_DIRECT": "Also chats by DM",
+      "HINT_COMMENTS": "Only handles comments",
+      "MOTIVO": {
+        "sem_porta": "An agent is missing to write the replies.",
+        "porta_parada": "{name} isn't replying right now.",
+        "piloto": "{name} is being tested and doesn't reply yet.",
+        "lia": "{name} handles quotes and doesn't reply to comments.",
+        "sem_chave": "The account's AI isn't connected. Without it, I can't reply to anyone.",
+        "sem_caixa": "{rede} isn't connected. Without it, I can't reply to anyone.",
+        "outra_conta": "{rede} isn't connected. Without it, I can't reply to anyone.",
+        "agentes_desligados": "Agents are turned off in this account."
+      },
+      "NA_REDE": {
+        "AGENT": "On {rede}, who replies: {name}.",
+        "sem_porta": "On {rede}, an agent is missing.",
+        "porta_parada": "On {rede}, {name} isn't replying right now.",
+        "piloto": "On {rede}, {name} is being tested and doesn't reply yet.",
+        "lia": "On {rede}, {name} handles quotes and doesn't reply to comments.",
+        "sem_caixa": "{rede} isn't connected here yet. I don't reply to anyone there.",
+        "outra_conta": "{rede} isn't connected here yet. I don't reply to anyone there."
+      },
+      "OWNER_MESSAGE_THERE": "There, I send the message you write.",
+      "NO_COMMENT": "I can still send a DM.",
+      "NO_AGENT": "Without an agent, I send the message you write, the same for everyone.",
+      "ONLY_FIRST_DIRECT": "Who replies: {name}. By DM, only what you set up goes out. If the person replies, {direct} continues.",
+      "CHOOSE_OTHER": "Choose another agent",
+      "OPEN": "Go to {name}'s page",
+      "BOTH": "Whoever you choose replies on Instagram and Facebook.",
+      "CONNECT_KEY": "Connect the account's AI",
+      "CONNECT": "Connect {rede}",
+      "ONLY_PRIVATE": "Continue with DM only",
+      "ASK": "Ask whoever manages the account.",
+      "CREATED_STOPPED": "The agent you created isn't replying yet. Turn it on in its page and come back, or choose another one.",
+      "CHOSEN_STOPPED": "Your comments agent is off. Turn it on in its page and come back, or choose another one.",
+      "ASK_ADMIN": "Ask whoever manages the account to connect it.",
+      "CREATED_TITLE": "Agent created.",
+      "COMO": {
+        "porta_parada": "Turn it on in the agent's page and come back here.",
+        "piloto": "Finish the test in the agent's page and come back here."
+      },
+      "COMO_LIGADO": {
+        "porta_parada": "Turn it on in the agent's page.",
+        "piloto": "Finish the test in the agent's page."
+      },
+      "NOT_NOW": "This agent can't reply right now. Go back to the first step and choose another one."
+    },
+    "AJUSTES": {
+      "TITLE": "Want to change something?",
+      "CHANGE": "Change",
+      "DONE": "Done",
+      "WHO": "I send a DM to",
+      "TONE": "Writing style",
+      "TONE_EMPTY": "The usual",
+      "HINT": "Who gets a DM and the writing style.",
+      "HINT_COMMENT": "The writing style.",
+      "HINT_WHO": "Who gets a DM."
+    },
+    "NAO_RESPONDO": {
+      "TITLE": "What I don't answer",
+      "COMPLAINT": {
+        "WHAT": "Complaints:",
+        "THEN": "stay with you, marked urgent."
+      },
+      "UNKNOWN": {
+        "WHAT": "What I don't know:",
+        "THEN": "I don't make it up, it stays with you."
+      },
+      "PUBLIC": {
+        "WHAT": "Price, phone and personal data:",
+        "THEN": "I don't write it in the comment."
+      },
+      "SPAM": {
+        "WHAT": "Spam and scams:",
+        "THEN": "I hide them from the post."
+      },
+      "PRAISE": {
+        "WHAT": "Praise, emoji and tagging a friend:",
+        "THEN": "I leave it as is."
+      },
+      "YOURS": {
+        "WHAT": "{assunto}:",
+        "THEN": "you asked for it, it stays with you."
+      },
+      "ADD": "Keep another topic with you",
+      "CHANGE": "Change the topic you keep",
+      "LABEL": "Which topic do you want to answer yourself?",
+      "HINT": "Write it your way, one or more. I get the meaning, not just the word.",
+      "PLACEHOLDER": "E.g.: refund, job opening"
+    },
+    "ENTREGA": {
+      "TITLE": "Should I ask people to follow you?",
+      "TEXT": "Pick one way. You can change it later.",
+      "DIRECT": {
+        "TITLE": "I don't ask",
+        "TEXT": "Whoever asks gets your message right away."
+      },
+      "FOLLOWERS": {
+        "TITLE": "Only for people who follow you",
+        "TEXT": "I ask them to follow, check it, and only then send."
+      },
+      "PATH": {
+        "COMMENTED": "Asks for it",
+        "FOLLOWS": "Follows",
+        "GETS": "Gets it",
+        "INVITED": "Invitation"
+      },
+      "RISK": "Instagram does not approve requiring people to follow to get something, and it may limit your profile. When in doubt, pick “I invite them to follow”.",
+      "FACEBOOK": "This only works on Instagram. On Facebook, whoever asks gets it right away.",
+      "RECOMMENDED": "Recommended",
+      "INVITE": {
+        "TITLE": "I invite them to follow",
+        "TEXT": "Whoever asks gets it, even without following. Instagram accepts this way."
+      },
+      "FACEBOOK_INVITE": "The invitation to follow only goes out on Instagram. On Facebook, only the message goes out.",
+      "INVITE_LABEL": "The invitation to follow",
+      "INVITE_HINT": "It goes at the end of the message, with a button to your profile.",
+      "INVITE_DEFAULT": "If you liked it, follow our profile 😉",
+      "PROFILE_BUTTON": "See the profile"
+    },
+    "BOTAO": {
+      "CREATE": "Link",
+      "REMOVE": "Remove",
+      "LINK": "Paste the link",
+      "LINK_PLACEHOLDER": "E.g.: studioacme.com/catalog",
+      "LINK_WRONG": "This link doesn't look right. Copy it again and paste it here.",
+      "LABEL": "What the button says",
+      "DEFAULT": "Open the link",
+      "PREVIEW": "People see it like this:",
+      "PREVIEW_EMPTY": "Your message shows up here.",
+      "LINK_MISSING": "The link is missing. Paste it here or tap “Remove”.",
+      "CREATE_HINT": "Becomes a button",
+      "REMOVE_LABEL": "Remove the link"
+    },
+    "CAMINHO": {
+      "WHAT_TITLE": "What should I send to people who follow you?",
+      "TITLE": "Try the path",
+      "PHONE": "The Direct of who commented",
+      "ON_POST": "On your post",
+      "SAMPLE": "I want it!",
+      "TAP": "This is just a test: nobody gets anything. Tap “{botao}”.",
+      "AGAIN": "See it again",
+      "CHECK_NO": "I checked: they don't follow yet",
+      "CHECK_YES": "I checked: now they follow",
+      "CHANGE": "Change the text",
+      "DONE": "Done",
+      "OTHERS": "Who doesn't get it",
+      "PARTS": {
+        "BUTTON": {
+          "TITLE": "Gets a button",
+          "TEXT": "As soon as they ask, by DM."
+        },
+        "FOLLOW": {
+          "TITLE": "Follows you",
+          "TEXT": "People who already follow you skip this part."
+        },
+        "GETS": {
+          "TITLE": "Gets your message",
+          "TEXT": "As soon as I check that they follow."
+        }
+      },
+      "FIELDS": {
+        "OPENING": "First message",
+        "OPENING_BUTTON": "What the button says",
+        "ASK": "Request to follow",
+        "ASK_BUTTON": "What the button says",
+        "NOT_YET": "If they tap without following",
+        "PHRASE": "Reply in the comment"
+      },
+      "DEFAULTS": {
+        "OPENING": "Hi! I'm glad you liked it 😊\nTap below and I'll send it to you.",
+        "OPENING_BUTTON": "I want it",
+        "ASK": "Just one more step: follow our profile and then tap the button below.",
+        "ASK_BUTTON": "I follow you",
+        "NOT_YET": "I don't see you among the followers yet. Follow the profile and tap again 😉"
+      },
+      "RULES": {
+        "ONCE": "Each person goes through this path once on this post.",
+        "ALREADY": "People who already follow you get it right after the first tap.",
+        "UNKNOWN": "Sometimes Instagram doesn't tell me whether the person follows. In that case, I send it.",
+        "OTHER_TOPIC": "If they write something else, the conversation continues with you or with your agent.",
+        "ONCE_AD": "Each person goes through this path once on this ad."
+      },
+      "STARTED": "Done. Whoever asks gets a button. Your message goes out after the person follows you.",
+      "RESULT": {
+        "NEW": "{count} new person following you | {count} new people following you",
+        "NEW_HINT": "They didn't follow you when they commented. Now they do.",
+        "ASKED": "Got the button",
+        "TAPPED": "Tapped the button",
+        "RECEIVED": "Got your message",
+        "MISSING": "{count} person tapped and hasn't got it yet. If they follow and tap again, I send it. | {count} people tapped and haven't got it yet. If they follow and tap again, I send it.",
+        "NONE_NEW": "{count} person got your message | {count} people got your message",
+        "FACEBOOK": "On Facebook, {count} got it right away. | On Facebook, {count} got it right away.",
+        "NONE_YET": "The button is already reaching people"
+      },
+      "FACEBOOK": "On Facebook, whoever asks gets it right away.",
+      "ON_AD": "On your ad",
+      "ON_SAMPLE": "Example comment",
+      "END": "End of the test. This is what people get.",
+      "STARTED_OLD": "Done. I'm reading the comments that were already here. Whoever asked gets the button.",
+      "OLD_TEXT": "I'll read it and send the button if the person asked. Your message goes out after they follow you. | I'll read the {count} and send the button to whoever asked. Your message goes out after the person follows you.",
+      "END_ONLY_TEXT": "End of the test. People get only this text, with no file and no link.",
+      "OLD_TEXT_BOTH": "I'll read it and reply in the comment, if I know the answer, or send the button if the person asked. Your message goes out after they follow you. | I'll read the {count}, reply in the comment to the ones I can and send the button to whoever asked. Your message goes out after the person follows you."
+    },
+    "ARQUIVO": {
+      "TITLE": "Want to send something along?",
+      "ADD": "File",
+      "ADD_HINT": "Photo, video, PDF or other",
+      "REMOVE": "Remove",
+      "ARRIVES_CHAT": "Shows up in the chat",
+      "ARRIVES_BUTTON": "Opens with a button",
+      "OPEN": "Open the file",
+      "TOO_BIG": "This file is too big. Pick one up to {max} MB.",
+      "NONE": "If you promised a file or a link, put it here.",
+      "ONLY_TEXT": "Did you promise a file or a link? It is still missing.",
+      "REMOVE_LABEL": "Remove the file",
+      "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
+      "SENDING": "Sending the file…",
+      "FAILED": "I couldn't send the file. Try again."
+    }
+  }
+}

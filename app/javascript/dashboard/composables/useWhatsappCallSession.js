@@ -1,5 +1,5 @@
 import { readonly, ref } from 'vue';
-import Cookies from 'js-cookie';
+import { getDeviseAuthHeaders } from 'dashboard/helper/deviseAuthHeaders';
 import WhatsappCallsAPI from 'dashboard/api/channel/whatsapp/whatsappCallsAPI';
 import { remuxWebmToOgg } from 'dashboard/components/widgets/WootWriter/utils/webmOpusToOgg';
 import { VOICE_CALL_OUTBOUND_INIT_STATUS } from 'dashboard/components-next/message/constants';
@@ -7,6 +7,8 @@ import { VOICE_CALL_OUTBOUND_INIT_STATUS } from 'dashboard/components-next/messa
 // Module-level state lets the cable handlers and unload listeners reach the
 // live PeerConnection without prop-drilling refs through every composable.
 let pc = null;
+const isConnected = ref(false);
+export const isWhatsappCallConnected = readonly(isConnected);
 let localStream = null;
 let remoteStream = null;
 let remoteAudioEl = null;
@@ -127,6 +129,7 @@ const setupRecorder = () => {
 };
 
 const cleanup = () => {
+  isConnected.value = false;
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     try {
       mediaRecorder.stop();
@@ -157,6 +160,11 @@ const cleanup = () => {
 const buildPeerConnection = iceServers => {
   const config = iceServers && iceServers.length ? { iceServers } : {};
   pc = new RTCPeerConnection(config);
+  const connection = pc;
+  pc.onconnectionstatechange = () => {
+    if (pc !== connection) return;
+    isConnected.value = connection.connectionState === 'connected';
+  };
   remoteStream = new MediaStream();
   pc.ontrack = event => {
     // Reuse the same MediaStream object — the recorder's audioContext source
@@ -209,27 +217,6 @@ const stopRecorderAndUpload = async callId => {
     await WhatsappCallsAPI.uploadRecording(callId, blob, filename);
   } catch (_) {
     /* noop */
-  }
-};
-
-// devise-token-auth requires access-token / client / uid headers on every
-// request — navigator.sendBeacon can't set custom headers, so we rehydrate
-// the auth payload from the cw_d_session_info cookie that the dashboard sets
-// at login. Used by the page-close terminate path below.
-const getDeviseAuthHeaders = () => {
-  try {
-    const raw = Cookies.get('cw_d_session_info');
-    if (!raw) return null;
-    const session = JSON.parse(raw);
-    return {
-      'access-token': session['access-token'] || '',
-      client: session.client || '',
-      uid: session.uid || '',
-      expiry: session.expiry || '',
-      'token-type': session['token-type'] || 'Bearer',
-    };
-  } catch (_) {
-    return null;
   }
 };
 
@@ -476,6 +463,23 @@ export const setWhatsappCallMuted = muted => {
     track.enabled = !muted;
   });
   return muted;
+};
+
+export const sendWhatsappDigits = digit => {
+  if (!pc) return false;
+  const audioSender = pc
+    .getSenders()
+    .find(sender => sender.track?.kind === 'audio');
+  const dtmf = audioSender?.dtmf;
+  if (!dtmf?.canInsertDTMF) return false;
+
+  try {
+    dtmf.insertDTMF(`${dtmf.toneBuffer}${digit}`, 500, 100);
+    return true;
+  } catch (error) {
+    if (error.name === 'InvalidStateError') return false;
+    throw error;
+  }
 };
 
 export const sendWhatsappTerminateBeacon = () => {

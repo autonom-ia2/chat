@@ -176,6 +176,32 @@ describe Waha::RichNative::Inbound do
       expect(late.content_attributes).to include('c2y_hidden' => true)
     end
 
+    it 'keeps who answered on the panel when the connector rewrites the line (#3502)' do
+      flag_on!
+      ring = call('received', call_id: 'C6')
+      summary = ring.content_attributes['waha_call_summary'].merge('outcome' => 'accepted', 'agente' => 'Marina Alves')
+      described_class::Call.update_line!(ring, summary)
+      expect(ring.reload.content).to eq('Ligação atendida por Marina Alves')
+
+      call('rejected', call_id: 'C6')
+
+      expect(ring.reload.content_attributes['waha_call_summary']).to include('outcome' => 'accepted', 'ended' => true,
+                                                                             'agente' => 'Marina Alves')
+      expect(ring.content).to eq('Ligação atendida por Marina Alves')
+    end
+
+    it 'keeps what another writer saved on the line after it was read (#3759)' do
+      flag_on!
+      ring = call('received', call_id: 'C7')
+      lida_antes = Message.find(ring.id)
+      atendida = ring.content_attributes['waha_call_summary'].merge('outcome' => 'accepted', 'agente' => 'Marina Alves')
+      described_class::Call.update_line!(ring, atendida)
+
+      described_class::Call.update_line!(lida_antes) { |atual| atual.merge('duracao' => 30) }
+
+      expect(ring.reload.content_attributes['waha_call_summary']).to include('agente' => 'Marina Alves', 'duracao' => 30)
+    end
+
     it 'never reaches the AI or the inbox webhook' do
       flag_on!
 

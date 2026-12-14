@@ -15,6 +15,7 @@ import CampoLigarA from './CampoLigarA.vue';
 import LembreteSerie from './LembreteSerie.vue';
 import LembreteUnico from './LembreteUnico.vue';
 import { paredeDe } from './recorrencia';
+import { avisoAoSalvar } from './avisoAoSalvar';
 
 // #1460/#1461/#1462 — o lembrete fora do card, na mesma gaveta do card (topo
 // escuro, formulário à esquerda, prévia à direita, rodapé com uma ação azul).
@@ -35,6 +36,8 @@ const props = defineProps({
   // Pela ficha do cliente ou da empresa (Relacionamento): { id, name }.
   contato: { type: Object, default: null },
   empresa: { type: Object, default: null },
+  // #3071 — o "O que é" já escrito (a ficha nova da pessoa: "Falar com Ana").
+  titulo: { type: String, default: '' },
 });
 const emit = defineEmits(['close', 'salvou']);
 
@@ -59,8 +62,8 @@ const criarDeVerdade = async (_evento, payload) => {
     await store.dispatch('crmKanban/createFollowUp', payload);
     useAlert(t('CRM_LEMBRETE.SALVO'));
     salvou();
-  } catch {
-    useAlert(t('CRM_KANBAN.ALERTS.FOLLOW_UP_SAVE_ERROR'));
+  } catch (erro) {
+    useAlert(avisoAoSalvar(erro, t));
   } finally {
     salvando.value = false;
   }
@@ -132,6 +135,7 @@ watch(
     card.value = {};
     retorno.reiniciar();
     retorno.form.dueAt = inicioDoDia(props.dia);
+    if (props.titulo) retorno.form.title = props.titulo;
   },
   { immediate: true }
 );

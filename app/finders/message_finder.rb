@@ -25,6 +25,9 @@ class MessageFinder
   def current_messages
     return messages.none if oversized_message_id?(@params[:after])
 
+    por_data = messages_by_date
+    return por_data if por_data
+
     if @params[:after].present? && @params[:before].present?
       messages_between(normalized_message_id(@params[:after]), @params[:before].to_i)
     elsif @params[:before].present?
@@ -34,6 +37,13 @@ class MessageFinder
     else
       messages_latest
     end
+  end
+
+  # Fork (#3352): só quando o painel pede. Sem referência na conversa, vale a busca por número.
+  def messages_by_date
+    return unless ActiveModel::Type::Boolean.new.cast(@params[:by_date])
+
+    ConversaCanal::MensagensPorData.new(@conversation, messages, before: @params[:before], after: @params[:after]).perform
   end
 
   def messages_after(after_id)

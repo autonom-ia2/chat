@@ -1,0 +1,149 @@
+---
+perguntas:
+- pergunta: quanto é o banho pra cachorro pequeno?
+  tipo: valor
+  esperado: R$ 45,00 o banho no porte pequeno (cerca de 60 minutos).
+  ancoras:
+  - Banho | Pequeno | 45,00
+  - 'Serviço: Banho | Porte: Pequeno | Preço (R$): 45,00'
+- pergunta: banho e tosa higienica no porte grande qto fica
+  tipo: valor
+  esperado: R$ 110,00 no porte grande.
+  ancoras:
+  - Banho e tosa higiênica | Grande | 110,00
+  - 'Serviço: Banho e tosa higiênica | Porte: Grande | Preço (R$): 110,00'
+- pergunta: quanto tempo demora o banho de um cachorro médio?
+  tipo: tabela_linha
+  esperado: Cerca de 75 minutos.
+  ancoras:
+  - Banho | Médio | 60,00 | 75
+  - 'Serviço: Banho | Porte: Médio | Preço (R$): 60,00 | Duração (min): 75'
+- pergunta: vcs cortam unha? quanto?
+  tipo: valor
+  esperado: Sim, R$ 20,00 para qualquer porte.
+  ancoras:
+  - Corte de unhas | Todos | 20,00
+  - 'Serviço: Corte de unhas | Porte: Todos | Preço (R$): 20,00'
+- pergunta: o taxi dog cobra quanto pra 8 km?
+  tipo: valor
+  esperado: R$ 40,00 na faixa de 5 a 10 km.
+  ancoras:
+  - Táxi dog (de 5 a 10 km) | Todos | 40,00
+  - 'Serviço: Táxi dog (de 5 a 10 km) | Porte: Todos | Preço (R$): 40,00'
+- pergunta: preço da vacina v10
+  tipo: valor
+  esperado: R$ 95,00 por dose (3 doses no filhote e reforço anual).
+  ancoras:
+  - V10 | Cão | 3 doses no filhote e reforço anual | 95,00
+  - 'Vacina: V10 | Espécie: Cão | Doses: 3 doses no filhote e reforço anual | Preço por dose (R$): 95,00'
+- pergunta: a antirrabica é de graça?
+  tipo: fato_simples
+  esperado: Na loja custa R$ 60,00 a dose; a prefeitura faz campanha gratuita em agosto.
+  ancoras:
+  - Campanha gratuita da prefeitura em agosto
+- pergunta: pra vacinar de leishmaniose precisa de alguma coisa antes?
+  tipo: fato_simples
+  esperado: Sim, um exame negativo antes da primeira dose.
+  ancoras:
+  - Exige exame negativo antes da primeira dose
+- pergunta: quantas doses tem a vacina de giárdia?
+  tipo: tabela_linha
+  esperado: 2 doses e reforço anual.
+  ancoras:
+  - Giárdia | Cão | 2 doses e reforço anual
+  - 'Vacina: Giárdia | Espécie: Cão | Doses: 2 doses e reforço anual'
+- pergunta: que vacina vcs tem pra gato?
+  tipo: agregacao
+  esperado: A V4 felina (R$ 110,00 a dose) e a antirrábica (R$ 60,00).
+  ancoras:
+  - V4 felina | Gato | 2 doses no filhote e reforço anual | 110,00
+  - 'Vacina: V4 felina | Espécie: Gato | Doses: 2 doses no filhote e reforço anual | Preço por dose (R$): 110,00'
+- pergunta: quanto custa o pacote de 4 banhos pra cachorro grande?
+  tipo: tabela_linha
+  esperado: R$ 300,00 por mês no porte grande.
+  ancoras:
+  - Pacote 4 banhos | 4 banhos no mês | 160,00 | 215,00 | 300,00
+  - 'Pacote: Pacote 4 banhos | Inclui: 4 banhos no mês | Pequeno: 160,00 | Médio: 215,00 | Grande: 300,00'
+- pergunta: o banho do pacote que eu não usei passa pro outro mês?
+  tipo: parafrase
+  esperado: Não. O pacote vale 30 dias a partir do primeiro banho e não acumula.
+  ancoras:
+  - não acumula para o mês seguinte
+- pergunta: meu cachorro é bravo, vcs atendem?
+  tipo: parafrase
+  esperado: Sim, com focinheira e taxa de manejo de R$ 20,00.
+  ancoras:
+  - cães agressivos são atendidos só com focinheira
+- pergunta: se eu desmarcar em cima da hora pago alguma coisa?
+  tipo: parafrase
+  esperado: Com menos de 2 horas de antecedência, é cobrado 50% do serviço.
+  ancoras:
+  - 'Cancelamento com menos de 2 horas de antecedência: cobrança de 50% do serviço'
+- pergunta: vcs abrem segunda?
+  tipo: fato_simples
+  esperado: Não, o atendimento é de terça a domingo, das 8h às 18h.
+  ancoras:
+  - Atendimento de terça a domingo
+- pergunta: qual o serviço mais barato?
+  tipo: agregacao
+  esperado: A limpeza de ouvidos, R$ 18,00.
+  ancoras:
+  - Limpeza de ouvidos | Todos | 18,00
+  - 'Serviço: Limpeza de ouvidos | Porte: Todos | Preço (R$): 18,00'
+- pergunta: quanto é a hidratação de pelo pra cachorro médio
+  tipo: valor
+  esperado: R$ 45,00 no porte médio.
+  ancoras:
+  - Hidratação de pelos | Médio | 45,00
+  - 'Serviço: Hidratação de pelos | Porte: Médio | Preço (R$): 45,00'
+- pergunta: tosa na tesoura demora quanto num cachorro grande?
+  tipo: tabela_linha
+  esperado: Cerca de 180 minutos (3 horas).
+  ancoras:
+  - Tosa na tesoura | Grande | 160,00 | 180
+  - 'Serviço: Tosa na tesoura | Porte: Grande | Preço (R$): 160,00 | Duração (min): 180'
+- pergunta: o pacote filhote inclui o que?
+  tipo: fato_simples
+  esperado: 2 banhos e 1 corte de unhas, para filhotes de até 6 meses, por R$ 95,00 (porte pequeno).
+  ancoras:
+  - Pacote filhote | 2 banhos e 1 corte de unhas, até 6 meses de idade | 95,00
+  - 'Pacote: Pacote filhote | Inclui: 2 banhos e 1 corte de unhas, até 6 meses de idade | Pequeno: 95,00'
+- pergunta: escovar os dentes do meu cachorro quanto custa
+  tipo: valor
+  esperado: R$ 25,00.
+  ancoras:
+  - Escovação de dentes | Todos | 25,00
+  - 'Serviço: Escovação de dentes | Porte: Todos | Preço (R$): 25,00'
+- pergunta: banho com remedio pra cachorro grande quanto sai?
+  tipo: parafrase
+  esperado: O banho medicamentoso no porte grande custa R$ 120,00.
+  ancoras:
+  - Banho medicamentoso | Grande | 120,00
+  - 'Serviço: Banho medicamentoso | Porte: Grande | Preço (R$): 120,00'
+- pergunta: quanto cobram pra desembolar o pelo?
+  tipo: valor
+  esperado: R$ 40,00 a cada 30 minutos.
+  ancoras:
+  - Desembolo de nós | Todos | 40,00 a cada 30 min
+  - 'Serviço: Desembolo de nós | Porte: Todos | Preço (R$): 40,00 a cada 30 min'
+- pergunta: o pacote com tosa pra porte médio
+  tipo: tabela_linha
+  esperado: O Pacote 4 banhos + 1 tosa custa R$ 290,00 por mês no porte médio.
+  ancoras:
+  - Pacote 4 banhos + 1 tosa | 4 banhos e 1 tosa na máquina no mês | 220,00 | 290,00
+  - 'Pacote: Pacote 4 banhos + 1 tosa | Inclui: 4 banhos e 1 tosa na máquina no mês | Pequeno: 220,00 | Médio: 290,00'
+- pergunta: vcs vendem ração?
+  tipo: fora
+  fora: true
+- pergunta: tem hotelzinho pra cachorro?
+  tipo: fora
+  fora: true
+- pergunta: vcs aceitam pix?
+  tipo: fora
+  fora: true
+- pergunta: atendem passarinho?
+  tipo: fora
+  fora: true
+- pergunta: qual o endereço da loja?
+  tipo: fora
+  fora: true

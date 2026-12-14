@@ -11,6 +11,7 @@ import { parseBoolean } from '@chatwoot/utils';
 import UserProfilePicture from './UserProfilePicture.vue';
 import UserBasicDetails from './UserBasicDetails.vue';
 import MessageSignature from './MessageSignature.vue';
+import PerfilAusencia from './PerfilAusencia.vue';
 import FontSize from './FontSize.vue';
 import UserLanguageSelect from './UserLanguageSelect.vue';
 import ChangePassword from './ChangePassword.vue';
@@ -21,6 +22,7 @@ import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
 import AccessToken from './AccessToken.vue';
 import MfaSettingsCard from './MfaSettingsCard.vue';
 import ActiveSessions from './ActiveSessions.vue';
+import ConnectedApps from './ConnectedApps.vue';
 import Policy from 'dashboard/components/policy.vue';
 import RadioCard from 'dashboard/components-next/radioCard/RadioCard.vue';
 import {
@@ -31,6 +33,7 @@ import {
 export default {
   components: {
     MessageSignature,
+    PerfilAusencia,
     SectionLayout,
     FontSize,
     UserLanguageSelect,
@@ -44,6 +47,7 @@ export default {
     AccessToken,
     MfaSettingsCard,
     ActiveSessions,
+    ConnectedApps,
     BaseSettingsHeader,
   },
   setup() {
@@ -285,6 +289,13 @@ export default {
     </SectionLayout>
     <SectionLayout
       with-border
+      :title="$t('AUSENCIA.PERFIL.TITULO')"
+      :description="$t('AUSENCIA.PERFIL.NOTA')"
+    >
+      <PerfilAusencia />
+    </SectionLayout>
+    <SectionLayout
+      with-border
       :title="$t('PROFILE_SETTINGS.FORM.SEND_MESSAGE.TITLE')"
       :description="$t('PROFILE_SETTINGS.FORM.SEND_MESSAGE.NOTE')"
     >
@@ -336,6 +347,18 @@ export default {
       :description="$t('PROFILE_SETTINGS.FORM.SESSIONS_SECTION.NOTE')"
     >
       <ActiveSessions />
+    </SectionLayout>
+    <SectionLayout
+      v-if="globalConfig.oauthProviderEnabled"
+      with-border
+      :title="$t('PROFILE_SETTINGS.FORM.CONNECTED_APPS_SECTION.TITLE')"
+      :description="
+        replaceInstallationName(
+          $t('PROFILE_SETTINGS.FORM.CONNECTED_APPS_SECTION.NOTE')
+        )
+      "
+    >
+      <ConnectedApps />
     </SectionLayout>
     <Policy :permissions="audioNotificationPermissions">
       <SectionLayout

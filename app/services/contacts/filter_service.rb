@@ -8,13 +8,13 @@ class Contacts::FilterService < FilterService
     super(params, user)
   end
 
-  def perform
+  def perform(count: true)
     validate_query_operator
     @contacts = query_builder(@filters['contacts'])
 
     {
       contacts: @contacts,
-      count: @contacts.count
+      count: count ? @contacts.count : nil
     }
   end
 
@@ -24,6 +24,8 @@ class Contacts::FilterService < FilterService
       "+#{current_val&.delete('+')}"
     elsif query_hash['attribute_key'] == 'country_code'
       current_val.downcase
+    elsif query_hash['attribute_key'] == 'relacao'
+      relacao_value(query_hash['values'])
     else
       current_val.is_a?(String) ? current_val.downcase : current_val
     end
@@ -40,7 +42,22 @@ class Contacts::FilterService < FilterService
     }
   end
 
+  # #3151: "Criada em" e "Última atividade" contam o dia no fuso da conta.
+  def fuso_dos_filtros_de_data
+    @fuso_dos_filtros_de_data ||= Filters::DateFilterHelper.fuso_da_conta(@account)
+  end
+
   private
+
+  # Este contato é (#2084/#2085): a tela manda um nome ("parceiro"); a coluna guarda o número do enum. Só com a flag
+  # contato_relacao, e um valor só (o filtro é `=`, não `IN`): o resto dá InvalidValue em vez de filtrar pela metade.
+  def relacao_value(valores)
+    nomes = Array.wrap(valores)
+    invalido = -> { raise CustomExceptions::CustomFilter::InvalidValue.new(attribute_name: 'relacao') }
+    invalido.call unless nomes.one? && ::Crm::Relacao.ligada?(@account)
+
+    Contact.defined_enums.fetch('relacao').fetch(nomes.first.to_s.downcase) { invalido.call }
+  end
 
   def equals_to_filter_string(filter_operator, current_index)
     return "= :value_#{current_index}" if filter_operator == 'equal_to'

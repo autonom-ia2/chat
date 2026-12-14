@@ -4,6 +4,11 @@ import { useI18n } from 'vue-i18n';
 import { useToggle } from '@vueuse/core';
 import { vOnClickOutside } from '@vueuse/components';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useEmitter } from 'dashboard/composables/emitter';
+import {
+  CMD_SWITCH_SORT,
+  CMD_SWITCH_STATUS,
+} from 'dashboard/helper/commandbar/events';
 import { useMapGetter, useStore } from 'dashboard/composables/store.js';
 import wootConstants from 'dashboard/constants/globals';
 import SelectMenu from 'dashboard/components-next/selectmenu/SelectMenu.vue';
@@ -25,16 +30,12 @@ const emit = defineEmits(['changeFilter']);
 const store = useStore();
 const { t } = useI18n();
 
-const { updateUISettings } = useUISettings();
+const { uiSettings, updateUISettings } = useUISettings();
 
 const chatStatusFilter = useMapGetter('getChatStatusFilter');
 const chatSortFilter = useMapGetter('getChatSortFilter');
 
 const [showActionsDropdown, toggleDropdown] = useToggle();
-
-const currentStatusFilter = computed(() => {
-  return chatStatusFilter.value || wootConstants.STATUS_TYPE.OPEN;
-});
 
 const currentSortBy = computed(() => {
   return (
@@ -120,10 +121,15 @@ const activeChatSortLabel = computed(
     ''
 );
 
+// Trocar a ordem grava o status salvo, não o da tela: o filtro do link (Números, Seus posts) abre num status próprio
+// que não é escolha da pessoa. Sem status salvo, Abertas (o mesmo padrão do ChatList#setFiltersFromUISettings).
 const saveSelectedFilter = (type, value) => {
+  const statusSalvo =
+    uiSettings.value.conversations_filter_by?.status ||
+    wootConstants.STATUS_TYPE.OPEN;
   updateUISettings({
     conversations_filter_by: {
-      status: type === 'status' ? value : currentStatusFilter.value,
+      status: type === 'status' ? value : statusSalvo,
       order_by: type === 'sort' ? value : currentSortBy.value,
     },
   });
@@ -140,6 +146,9 @@ const handleSortChange = value => {
   store.dispatch('setChatSortFilter', value);
   saveSelectedFilter('sort', value);
 };
+
+useEmitter(CMD_SWITCH_STATUS, handleStatusChange);
+useEmitter(CMD_SWITCH_SORT, handleSortChange);
 </script>
 
 <template>

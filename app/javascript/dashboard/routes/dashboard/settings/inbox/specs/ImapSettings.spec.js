@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ImapSettings from '../ImapSettings.vue';
 
 vi.mock('dashboard/composables', () => ({
@@ -52,7 +53,7 @@ describe('ImapSettings', () => {
     const wrapper = montar({ updateInboxIMAP });
 
     await nextTick();
-    await wrapper.find('input[name="toggle-imap-enable"]').setValue(false);
+    await wrapper.findComponent(Checkbox).vm.$emit('update:modelValue', false);
     await wrapper.find('form').trigger('submit');
 
     expect(updateInboxIMAP).toHaveBeenCalledOnce();

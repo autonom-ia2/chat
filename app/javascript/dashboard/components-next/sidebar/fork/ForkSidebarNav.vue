@@ -1,6 +1,13 @@
 <script setup>
 import { basicoDaTrilhaConcluido, passosPendentes } from './trilhaBasica';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -18,6 +25,11 @@ import ForkSidebarItem from './ForkSidebarItem.vue';
 import ForkSidebarIcone from './ForkSidebarIcone.vue';
 import ForkSidebarRecolher from './ForkSidebarRecolher.vue';
 import ForkSidebarSeta from './ForkSidebarSeta.vue';
+import DestaqueNoMenu from './DestaqueNoMenu.vue';
+import { pilulaDaCotacao } from './pilulaDaCotacao';
+import { CHAVE_DOS_FECHADOS, destaqueParaMostrar } from './destaqueNoMenu';
+import { useAdmin } from 'dashboard/composables/useAdmin';
+import { LocalStorage } from 'shared/helpers/localStorage';
 import { TELA_MEDIA_DE, useLarguraDoMenu } from './useLarguraDoMenu';
 import { ehTelaDeTrabalho, useRecolherSozinho } from './useRecolherSozinho';
 import { usePainelDoContatoRecolhido } from './usePainelDoContatoRecolhido';
@@ -39,15 +51,16 @@ const ID_DA_LISTA = 'fork-menu-lista';
 const { t } = useI18n();
 const route = useRoute();
 const store = useStore();
-const { accountScopedRoute } = useAccount();
+const { accountScopedRoute, currentAccount } = useAccount();
+const { isAdmin } = useAdmin();
 const { uiSettings, updateUISettings } = useUISettings();
 const { isAllowed, resolvePath, isCollapsed, sidebarWidth } =
   useSidebarContext();
 const { brandedColor } = useBrandedSidebar();
 const tema = computed(() => temaDoMenu(Boolean(brandedColor.value)));
 
-// Primeiros passos: a pílula diz quantos faltam, e o item sai do topo quando o básico da trilha está feito (vira
-// cartão em Configurações; ver trilhaBasica.js).
+// Primeiros passos mora num cartão em Configurações (#3661). Enquanto o básico da trilha não está feito, a pílula
+// "Falta N passos" vai no item Configurações, que leva ao cartão (ver trilhaBasica.js).
 const trilha = useOnboardingTrail();
 const temPrimeirosPassos = computed(() =>
   props.itens.some(item => item.name === 'FirstSteps')
@@ -68,7 +81,6 @@ const organizado = computed(() =>
   organizeForkMenu(props.itens, {
     t,
     accountScopedRoute,
-    basicoConcluido: basicoConcluido.value,
   })
 );
 
@@ -112,13 +124,37 @@ const contagemDe = item => {
   return chave ? Number(store.getters[chave]) || 0 : 0;
 };
 const pendenciaDe = item =>
-  item.name === 'FirstSteps' && pendentes.value > 0
+  item.name === 'Settings' &&
+  temPrimeirosPassos.value &&
+  !basicoConcluido.value &&
+  pendentes.value > 0
     ? t(
         'FORK_SIDEBAR.FALTAM_PASSOS',
         { count: pendentes.value },
         pendentes.value
       )
     : '';
+
+// #3719 PR 4 (decisão 8): a pílula do item Cotação e o cartão "Destaque no menu" (pilulaDaCotacao.js,
+// destaqueNoMenu.js). A situação vem da conta; o cartão, do aviso da plataforma.
+const pilulaDe = item =>
+  item.name === 'Insurance'
+    ? pilulaDaCotacao(currentAccount.value?.autonomia_insurance_menu, t)
+    : null;
+const destaque = computed(() => {
+  const config = store.getters['globalConfig/get'] || {};
+  return destaqueParaMostrar({
+    destaques: config.menuHighlights,
+    conta: currentAccount.value,
+    administrador: isAdmin.value,
+    cotacaoNoAr: config.insuranceQuotingEnabled === true,
+    fechados: uiSettings.value?.[CHAVE_DOS_FECHADOS],
+  });
+});
+const fecharDestaque = id => {
+  const fechados = uiSettings.value?.[CHAVE_DOS_FECHADOS] || [];
+  updateUISettings({ [CHAVE_DOS_FECHADOS]: [...fechados, id] });
+};
 
 // Largura: 256px aberto, botão e atalho para recolher, recolhido sozinho em tela média sem escolha.
 // Nas telas de trabalho (#1781) o menu recolhe sozinho em 30 s; no celular vale a gaveta de sempre.
@@ -185,13 +221,19 @@ watch(
       quemAbriu = document.activeElement;
       document.addEventListener('keydown', aoTeclar);
       await nextTick();
-      raiz.value?.querySelector('a[href], button')?.focus();
+      // `preventScroll`: quem decide a rolagem da lista é a gaveta (a Cotação à vista), não o foco.
+      raiz.value
+        ?.querySelector('a[href], button')
+        ?.focus({ preventScroll: true });
       return;
     }
     document.removeEventListener('keydown', aoTeclar);
     if (quemAbriu?.isConnected) quemAbriu.focus();
     quemAbriu = null;
-  }
+  },
+  // `immediate`: o menu novo pode montar com a gaveta já aberta (`v-if="forkMenuOn"` no Sidebar.vue, no primeiro
+  // carregamento). Sem isso ela ficava sem Esc e sem o foco preso.
+  { immediate: true }
 );
 onBeforeUnmount(() => document.removeEventListener('keydown', aoTeclar));
 
@@ -204,6 +246,95 @@ useFocoDasSetas({
   lista,
   acima: setas.acima,
   abaixo: setas.abaixo,
+});
+
+// #3719 PR 4: ao abrir a gaveta do celular, o item Cotação fica à vista. Âmbar (último dia grátis, em pausa) pede
+// ação: sempre. Verde (dias grátis) só avisa: uma vez por situação neste aparelho (a oferta, cada dia da contagem), para não tirar Conversas e Contatos
+// da vista a cada abertura. É a pessoa abrindo o menu, não a troca de tela (#1781): a regra de não rolar sozinho continua.
+const CHAVE_COTACAO_VISTA = 'autonomia:menu:cotacao-verde-vista';
+// Rola depois que a gaveta para de deslizar (`transitionend` do `transform` dela) e procura o item na hora: no meio
+// do deslize, ou com um item guardado antes de o menu se redesenhar, não rolava nada no celular.
+const RESERVA_DO_DESLIZE = 600;
+// A situação, não o texto da pílula: no primeiro instante o painel ainda está no idioma padrão ("4 free days").
+const situacaoDaCotacao = computed(() => {
+  const menu = currentAccount.value?.autonomia_insurance_menu;
+  return menu?.pilula ? `${menu.pilula}:${menu.dias ?? ''}` : null;
+});
+let rolouNestaAbertura = false;
+let gavetaParada = false;
+let pararDeEsperar = () => {};
+const rolarAteACotacao = () => {
+  const caixa = lista.value;
+  const pilula = caixa?.querySelector('[data-pilula]');
+  const item = pilula?.closest('li');
+  if (!item || rolouNestaAbertura) return;
+  rolouNestaAbertura = true;
+  // Guarda a situação, não "já vi": a oferta e cada dia da contagem rolam uma vez cada.
+  const verde = pilula.dataset.tom !== 'ambar';
+  const situacao = situacaoDaCotacao.value;
+  if (verde && LocalStorage.get(CHAVE_COTACAO_VISTA) === situacao) return;
+  if (verde) LocalStorage.set(CHAVE_COTACAO_VISTA, situacao);
+  // Rola só a lista: `scrollIntoView` podia mexer na página de trás.
+  const c = caixa.getBoundingClientRect();
+  const r = item.getBoundingClientRect();
+  caixa.scrollTop += r.top - c.top - (c.height - r.height) / 2;
+};
+const quandoAGavetaParar = feito => {
+  const aside = gaveta();
+  const semAnimacao = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)'
+  )?.matches;
+  if (!aside || semAnimacao) {
+    nextTick(feito);
+    return () => {};
+  }
+  let reserva = null;
+  const terminou = evento => {
+    if (
+      evento &&
+      (evento.target !== aside || evento.propertyName !== 'transform')
+    )
+      return;
+    aside.removeEventListener('transitionend', terminou);
+    clearTimeout(reserva);
+    feito();
+  };
+  aside.addEventListener('transitionend', terminou);
+  // Reserva: se o `transitionend` não vier (transição cortada no meio), não fica sem rolar.
+  reserva = setTimeout(() => terminou(), RESERVA_DO_DESLIZE);
+  return () => {
+    aside.removeEventListener('transitionend', terminou);
+    clearTimeout(reserva);
+  };
+};
+watch(
+  () => props.gavetaAberta,
+  aberta => {
+    pararDeEsperar();
+    rolouNestaAbertura = false;
+    gavetaParada = false;
+    if (!aberta) return;
+    pararDeEsperar = quandoAGavetaParar(() => {
+      // A espera da animação reduzida (um nextTick) não se cancela: confere se ela ainda está aberta.
+      if (!props.gavetaAberta) return;
+      gavetaParada = true;
+      rolarAteACotacao();
+    });
+  },
+  // `immediate`: este menu só monta quando as funções da conta chegam (`v-if="forkMenuOn"` no Sidebar.vue). No
+  // primeiro carregamento a gaveta já pode estar aberta com o menu antigo, e aí ele nasce com ela aberta.
+  { immediate: true }
+);
+// A situação que chega com a gaveta já aberta (a conta ainda carregando no primeiro toque) também rola.
+watch(situacaoDaCotacao, () => {
+  if (gavetaParada) nextTick(rolarAteACotacao);
+});
+onBeforeUnmount(() => pararDeEsperar());
+
+// #3661: o Recolher vai para o topo (alvo no Sidebar.vue). Sem o alvo, fica aqui embaixo, sem quebrar.
+const temTopo = ref(false);
+onMounted(() => {
+  temTopo.value = Boolean(document.getElementById('fork-menu-topo'));
 });
 
 const navegou = () => {
@@ -303,6 +434,7 @@ const navegou = () => {
                   :ativa="ativa"
                   :tema="tema"
                   :contagem="contagemDe(item)"
+                  :pilula="pilulaDe(item)"
                 />
                 <ForkSidebarItem
                   v-else
@@ -311,6 +443,7 @@ const navegou = () => {
                   :tema="tema"
                   :aberto="abertoNome === item.name"
                   :contagem="contagemDe(item)"
+                  :pilula="pilulaDe(item)"
                   @alternar="alternar"
                   @navegou="navegou"
                 />
@@ -352,6 +485,15 @@ const navegou = () => {
         @rolar="setas.rolarParaBaixo"
       />
     </div>
+    <!-- Fixo acima do rodapé, fora da lista que rola: no fim da lista ele só aparecia para quem rolasse o menu. -->
+    <DestaqueNoMenu
+      v-if="destaque && !isCollapsed"
+      :destaque="destaque"
+      :destino="accountScopedRoute('autonomia_insurance')"
+      :tema="tema"
+      @fechar="fecharDestaque"
+      @navegou="navegou"
+    />
     <ul
       v-if="rodape.length"
       data-menu-rodape
@@ -367,15 +509,23 @@ const navegou = () => {
           :item="item"
           :ativa="ativa"
           :tema="tema"
+          :pendencia="pendenciaDe(item)"
         />
         <ForkSidebarItem
           v-else
           :item="item"
           :ativa="ativa"
           :tema="tema"
+          :pendencia="pendenciaDe(item)"
           @navegou="navegou"
         />
       </template>
+    </ul>
+    <!-- #3661: o Recolher mora no topo, ao lado do nome da conta (alvo no Sidebar.vue). `defer`: o Teleport
+      só procura o alvo uma vez; sem ele, a carga direta numa tela (o menu montado antes de entrar na página)
+      achava null e o botão sumia com erro do Vue. -->
+    <Teleport to="#fork-menu-topo" :disabled="!temTopo" defer>
+      <!-- Fora da raiz no DOM (Teleport), então repete aqui os eventos que pausam o "recolher sozinho". -->
       <ForkSidebarRecolher
         :recolhido="isCollapsed"
         :controla="ID_DA_LISTA"
@@ -383,8 +533,12 @@ const navegou = () => {
         :progresso="recolherSozinho.progresso.value"
         :sem-animacao="recolherSozinho.reduzido.value"
         @alternar="alternarLargura"
+        @mouseover="recolherSozinho.entrar"
+        @mouseleave="recolherSozinho.sair"
+        @focusin="recolherSozinho.focoEntrou"
+        @focusout="recolherSozinho.focoSaiu"
       />
-    </ul>
+    </Teleport>
     <p class="sr-only" aria-live="polite">{{ anuncio ? t(anuncio) : '' }}</p>
   </div>
 </template>

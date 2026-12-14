@@ -76,8 +76,19 @@ module Events::Types
   CRM_CARD_REOPENED = 'crm.card.reopened'
   CRM_CARD_ARCHIVED = 'crm.card.archived'
   CRM_FOLLOW_UP_DUE = 'crm.follow_up.due'
+  # reunião do card marcada, remarcada ou cancelada (#2499, G12): só a Automação livre ouve; os webhooks não recebem
+  CRM_MEETING_SCHEDULED = 'crm.meeting.scheduled'
+  CRM_MEETING_RESCHEDULED = 'crm.meeting.rescheduled'
+  CRM_MEETING_CANCELED = 'crm.meeting.canceled'
+  # o primeiro "Aconteceu" da reunião do card (G56): também só a Automação livre ouve
+  CRM_MEETING_OUTCOME_RECORDED = 'crm.meeting.outcome_recorded'
   # leitura do gasto de hoje dos anúncios da Meta terminou (#1073) — a tela troca os números
   CRM_META_ADS_INSIGHTS_UPDATED = 'crm.meta_ads.insights_updated'
+  # comentário novo num post da Meta, Instagram (#2196) ou Página (#2197), para quem cuida dos comentários (#2212).
+  # Payload só com ids (#2327): network, account_id, inbox_id, instagram_id|page_id, media_id|post_id, ad_id, comment_id,
+  # parent_id, from_id, created_time. O texto e o nome de quem comentou ficam fora (o payload vai aos argumentos do
+  # EventDispatcherJob, no Redis e no log): quem consome lê na Graph. Ninguém grava o comentário (dado de terceiro).
+  META_ADS_COMMENT_RECEIVED = 'meta_ads.comment_received'
 
   # geração de e-mail por IA (assíncrona) concluída/falhou — toast + selo na lista
   EMAIL_CAMPAIGN_AI_READY = 'email_campaign.ai.ready'
@@ -85,4 +96,16 @@ module Events::Types
 
   # lead da Prospecção mudou no servidor (enriquecimento, WhatsApp, varredor): o card e o painel se atualizam sozinhos
   PROSPECTING_LEAD_UPDATED = 'prospecting.lead.updated'
+  # as conversas do período em que o WhatsApp ficou desconectado chegaram (#3326): a lista e a conversa aberta se releem
+  WAHA_TRAZIDA_TERMINOU = 'waha.trazida.terminou'
+  # A ligação na conversa (#3637, item 2; Call::Eventos): o cliente ligou, ninguém atendeu, e o resumo da ligação ficou
+  # pronto. Uma vez por ligação e por tipo (a marca é de Call::Eventos, antes do despacho). Ouvem a Automação livre
+  # (gatilhos) e o CRM (reavalia o card); o `ligacao.encerrada_com_resumo` também vai ao webhook da conta que marcar
+  # `call_summary_ready` (#3641, só o resumo, sem as falas). Quem mais precisar do fato ouve estes mesmos eventos no
+  # seu listener, sem criar outro "ligação terminou".
+  # Payload: `call`.
+  LIGACAO_RECEBIDA = 'ligacao.recebida'
+  LIGACAO_PERDIDA = 'ligacao.perdida'
+  LIGACAO_ENCERRADA_COM_RESUMO = 'ligacao.encerrada_com_resumo'
+  COPILOT_MESSAGE_UPDATED = 'copilot.message.updated'
 end

@@ -178,6 +178,12 @@ const ACTIVITY_META = {
     icon: 'i-lucide-user-check',
     tone: 'info',
   },
+  // #2694: a automação ia trocar o dono, mas quem a pessoa escolheu fica.
+  automation_owner_kept: {
+    key: 'ACTIVITY_AUTOMATION_OWNER_KEPT',
+    icon: 'i-lucide-user-check',
+    tone: 'info',
+  },
   automation_stage_moved: {
     key: 'ACTIVITY_AUTOMATION_STAGE_MOVED',
     icon: 'i-lucide-arrow-right',
@@ -289,6 +295,25 @@ const ACTIVITY_META = {
   },
 };
 
+// #1922: o detalhe do card que a IA arquivou, pelo motivo dela (Crm::Ai::NaoENegocio::MOTIVOS).
+const NAO_E_NEGOCIO_DETAIL = {
+  fora_do_negocio: 'ACTIVITY_DETAIL_NAO_E_NEGOCIO',
+  duplicado: 'ACTIVITY_DETAIL_DUPLICADO',
+};
+
+// #2501: o pedido da API sem uma etapa do funil: o card entrou na etapa de
+// entrada dele (Crm::Cards::EtapaDeEntrada), e o histórico diz por quê.
+const ETAPA_DE_ENTRADA_DETAIL = {
+  move: {
+    etapa_nao_veio: 'ACTIVITY_DETAIL_ENTRADA_MOVE_SEM_ETAPA',
+    etapa_de_outro_funil: 'ACTIVITY_DETAIL_ENTRADA_MOVE_OUTRO_FUNIL',
+  },
+  create: {
+    etapa_nao_veio: 'ACTIVITY_DETAIL_ENTRADA_CREATE_SEM_ETAPA',
+    etapa_de_outro_funil: 'ACTIVITY_DETAIL_ENTRADA_CREATE_OUTRO_FUNIL',
+  },
+};
+
 const FALLBACK_META = { icon: 'i-lucide-history', tone: 'neutral' };
 
 const ACTIVITY_TONE_CLASSES = {
@@ -329,12 +354,50 @@ export const useCardHistorico = ({
 
   // AI work runs as a system actor (actor_type === 'system'). ai_dismissed is a
   // human action (actor_type === 'user'), so it is NOT keyed on the 'ai_' prefix.
+  // #1922: o card que a IA arquivou como "não é negócio" é um 'archive' com
+  // payload.by === 'ai' (o mesmo evento de quem arquiva à mão).
+  const isAiEvent = activity =>
+    activity.event_type?.startsWith('ai_') || activity.payload?.by === 'ai';
+  // #2509: o que uma automação fez (Mover/Closer gravam by: 'automacao', a
+  // origem e o id; o backend manda `automacao` com o nome) aparece como dela, e
+  // não da pessoa que a ligou nem do "sistema".
+  const isAutomacaoEvent = activity => activity.payload?.by === 'automacao';
+  const automacaoActor = activity => {
+    const nome = activity.automacao?.nome;
+    return nome
+      ? t('CRM_KANBAN.DRAWER.AUTOMACAO_ACTOR', { name: nome })
+      : t('CRM_KANBAN.DRAWER.AUTOMACAO_ACTOR_SEM_NOME');
+  };
+  // Para auditoria: quem ligou a automação. Só na Automação livre, onde o passo
+  // age como essa pessoa. Na de etapa o ator é quem moveu o card para a etapa
+  // (pessoa ou integração), e na regra é quem disparou o evento: dizer que essa
+  // pessoa ligou a automação seria falso.
+  const automacaoLigadaPor = activity =>
+    isAutomacaoEvent(activity) &&
+    activity.payload?.origem === 'livre' &&
+    activity.actor_type === 'user' &&
+    activity.actor_name
+      ? t('CRM_KANBAN.DRAWER.AUTOMACAO_LIGADA_POR', {
+          name: activity.actor_name,
+        })
+      : '';
+  // A tela da automação, só quando a pessoa pode abri-la (o backend confere).
+  const AUTOMACAO_ROTA = {
+    livre: 'automacoes_livre_editar',
+    regra: 'automacoes_editar',
+  };
+  const automacaoLink = activity => {
+    const automacao = activity.automacao;
+    const rota = automacao?.pode_abrir && AUTOMACAO_ROTA[automacao.origem];
+    return rota ? { name: rota, params: { id: automacao.id } } : null;
+  };
   const activityActor = activity => {
+    if (isAutomacaoEvent(activity)) return automacaoActor(activity);
     if (isClientBookingEvent(activity)) {
       return t('CRM_KANBAN.DRAWER.CLIENT_ACTOR');
     }
     if (activity.actor_type === 'system') {
-      return activity.event_type?.startsWith('ai_')
+      return isAiEvent(activity)
         ? t(proprio('AI_ACTOR') || 'CRM_KANBAN.DRAWER.AI_ACTOR')
         : t('CRM_KANBAN.DRAWER.SYSTEM_ACTOR');
     }
@@ -383,9 +446,33 @@ export const useCardHistorico = ({
     return details.filter(Boolean).join(' · ');
   };
 
+  // O funil vem gravado na atividade (to_pipeline_name no move, pipeline_name
+  // na criação); sem ele, o detalhe de sempre.
+  const etapaDeEntradaDetail = activity => {
+    const chave =
+      ETAPA_DE_ENTRADA_DETAIL[activity.event_type]?.[activity.payload?.motivo];
+    const funil =
+      activity.payload?.to_pipeline_name || activity.payload?.pipeline_name;
+    const etapa = activityLabelValue(
+      activity,
+      activity.event_type === 'move' ? 'to_stage_id' : 'stage_id'
+    );
+    return chave && funil && etapa ? detalhe(chave, { funil, etapa }) : '';
+  };
+
   // Builds a friendly one-line description for the activity. Returns '' when the
   // event type has no extra detail worth rendering.
   const activityDetail = activity => {
+    const entrada = etapaDeEntradaDetail(activity);
+    if (entrada) return entrada;
+    // #3337: o retorno da IA que não saiu porque a conversa é de grupo.
+    if (activity.payload?.reason === 'whatsapp_group')
+      return [
+        activity.payload?.title,
+        detalhe('ACTIVITY_DETAIL_FOLLOW_UP_GROUP'),
+      ]
+        .filter(Boolean)
+        .join(' · ');
     switch (activity.event_type) {
       case 'move':
       case 'ai_auto_moved':
@@ -404,7 +491,8 @@ export const useCardHistorico = ({
         const to = activityLabelValue(activity, 'target_stage_id');
         return to ? detalhe('ACTIVITY_DETAIL_STAGE_TO', { to }) : '';
       }
-      case 'automation_owner_assigned': {
+      case 'automation_owner_assigned':
+      case 'automation_owner_kept': {
         const owner = activityLabelValue(activity, 'owner_id');
         return owner ? detalhe('ACTIVITY_DETAIL_OWNER', { owner }) : '';
       }
@@ -534,6 +622,11 @@ export const useCardHistorico = ({
         }
         return title ? detalhe('ACTIVITY_DETAIL_MEETING', { title }) : '';
       }
+      // #1922: o motivo que a IA deu, em texto nosso (nunca o texto do modelo).
+      case 'archive': {
+        const motivo = NAO_E_NEGOCIO_DETAIL[activity.payload?.motivo];
+        return activity.payload?.by === 'ai' && motivo ? detalhe(motivo) : '';
+      }
       default:
         return '';
     }
@@ -561,6 +654,8 @@ export const useCardHistorico = ({
       toneClass:
         ACTIVITY_TONE_CLASSES[meta.tone] || ACTIVITY_TONE_CLASSES.neutral,
       actor: activityActor(activity),
+      ligadaPor: automacaoLigadaPor(activity),
+      automacaoLink: automacaoLink(activity),
       detail: activityDetail(activity),
       relativeTime: relativeTimeFromISO(activity.created_at, locale.value),
     };

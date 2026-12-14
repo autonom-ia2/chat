@@ -1,0 +1,30 @@
+pt_BR:
+  waha:
+    conexao:
+      curta: "%-d/%-m, às %-Hh%M"
+      hora: "%-Hh%M"
+      longa: "%{semana}, %{dia} de %{mes}, às %{hora}"
+      semana: [domingo, segunda-feira, terça-feira, quarta-feira, quinta-feira, sexta-feira, sábado]
+      meses: [janeiro, fevereiro, março, abril, maio, junho, julho, agosto, setembro, outubro, novembro, dezembro]
+      envio_suspenso: "Mensagem não enviada: o WhatsApp desta caixa está sendo reconectado. Quando conectar, envie de novo."
+      reacao_suspensa: "O WhatsApp desta caixa está sendo reconectado. Tente de novo em alguns minutos."
+      sino:
+        titulo: "Conexão do WhatsApp"
+        caiu: "%{caixa}: desconectado desde %{quando}. Mensagens de clientes não chegam aqui."
+        continua: "%{caixa}: continua desconectado, desde %{quando}. Mensagens de clientes não chegam aqui."
+        voltou: "%{caixa}: reconectado em %{quando}."
+        voltou_por: "%{caixa}: reconectado por %{quem} em %{quando}."
+      email:
+        caiu: "O WhatsApp da caixa %{caixa} desconectou"
+        continua: "O WhatsApp da caixa %{caixa} continua desconectado"
+        ola: "Olá, %{nome}."
+        desde: "O WhatsApp está desconectado desde %{quando}."
+        efeito: "Não dá para receber nem responder clientes pelo painel. Até reconectar, responda pelo celular deste WhatsApp. Essas respostas não aparecem no painel."
+        como_reconectar: "Para reconectar, abra este e-mail no computador e pegue o celular dessa caixa. Ele vai ler um QR Code na tela."
+        pedir: "Peça para %{nomes} reconectar."
+        pedir_a_administrador: "Peça a um administrador para reconectar."
+        ou: " ou "
+        ultimo: "Não vamos mandar outro e-mail sobre isso."
+        reconectar: "Reconectar o WhatsApp"
+        ver_a_caixa: "Ver a caixa"
+        rodape: "E-mail enviado por"

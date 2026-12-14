@@ -1,0 +1,261 @@
+{
+  "AUTOMACAO_LIVRE": {
+    "GATILHOS": {
+      "CONVERSA_CRIADA": "Quando uma conversa começa",
+      "CONVERSA_ABERTA": "Quando uma conversa é reaberta",
+      "CONVERSA_RESOLVIDA": "Quando uma conversa é resolvida",
+      "MENSAGEM_CRIADA": "Quando chega uma mensagem",
+      "MENSAGEM_FALHOU": "Quando uma mensagem ao cliente falha",
+      "LIGACAO_RECEBIDA": "Quando o cliente liga",
+      "LIGACAO_PERDIDA": "Quando o cliente liga e ninguém atende",
+      "LIGACAO_ENCERRADA_COM_RESUMO": "Quando o resumo de uma ligação fica pronto",
+      "CARD_CRIADO": "Quando um card é criado",
+      "CARD_ENTROU_NA_ETAPA": "Quando o card entra numa etapa",
+      "CARD_SAIU_DA_ETAPA": "Quando o card sai de uma etapa",
+      "CARD_GANHO": "Quando o card é ganho",
+      "CARD_PERDIDO": "Quando o card é perdido",
+      "CARD_ATUALIZADO": "Quando o card é atualizado",
+      "CARD_REUNIAO_MARCADA": "Quando uma reunião é marcada",
+      "CARD_REUNIAO_REMARCADA": "Quando uma reunião é remarcada",
+      "CARD_REUNIAO_CANCELADA": "Quando uma reunião é cancelada",
+      "CARD_RESPONSAVEL_MUDOU": "Quando muda quem cuida do card",
+      "CARD_TIME_MUDOU": "Quando muda o time do card",
+      "CARD_REUNIAO_ATENDIDA": "Quando uma reunião acontece",
+      "CARD_PARADO": "Quando o card fica parado numa etapa",
+      "CARD_DATA": "Perto de uma data do card",
+      "CONTATO_DATA": "Perto de uma data do contato",
+      "CARD_ANTES_DA_REUNIAO": "Antes de uma reunião",
+      "CARD_RECORRENTE": "Numa data ou de tempo em tempo, em cards",
+      "CONTATO_RECORRENTE": "Numa data ou de tempo em tempo, em contatos",
+      "CONTA_RECORRENTE": "Numa data ou de tempo em tempo, na conta",
+      "CONVERSA_RESPONSAVEL_MUDOU": "Quando muda quem atende a conversa",
+      "CONVERSA_TIME_MUDOU": "Quando muda o time da conversa",
+      "CONVERSA_ETIQUETA_POSTA": "Quando uma etiqueta é posta na conversa",
+      "CONVERSA_ETIQUETA_TIRADA": "Quando uma etiqueta é tirada da conversa",
+      "CONTATO_ETIQUETA_POSTA": "Quando uma etiqueta é posta no contato",
+      "CONTATO_ETIQUETA_TIRADA": "Quando uma etiqueta é tirada do contato",
+      "CONTATO_ENTROU_NO_GRUPO_DE_COMPRA": "Quando a pessoa entra num grupo de compra",
+      "CONTATO_COMPLETOU_CARTAO_FIDELIDADE": "Quando a pessoa completa o cartão fidelidade"
+    },
+    "ORIGEM": {
+      "CONVERSA": "Da conversa",
+      "CARD": "Do card do funil",
+      "ANTIGO": "Do jeito antigo",
+      "BLOCO": "Bloco"
+    },
+    "CONVERSA_NOVA": {
+      "CAIXA": "Caixa para falar com quem ainda não tem conversa",
+      "NENHUMA": "Nenhuma (sem conversa, a mensagem não sai)",
+      "NA_FRASE": "{frase} (sem conversa, abre uma em {caixa})",
+      "AJUDA": "Se o card ou o contato ainda não tem conversa, a primeira mensagem abre uma nesta caixa. No WhatsApp oficial, ela só sai com um modelo aprovado."
+    },
+    "SE_REPETIR": {
+      "ROTULO": "Se acontecer de novo enquanto ela ainda está esperando",
+      "IGNORA": "Não começa outra vez",
+      "COMECA_OUTRA": "Começa outra vez",
+      "AJUDA": "Com \"Começa outra vez\", cada nova vez roda os passos desde o começo, ao lado da que ainda está esperando.",
+      "NA_FRASE": "{frase} (começa outra vez a cada vez)"
+    },
+    "AGENDA_DE_RESERVA": {
+      "TITULO": "Página de agenda de reserva",
+      "NENHUMA": "Nenhuma (sem ninguém atendendo, o link da agenda fica vazio)",
+      "AJUDA": "Vai no link da agenda quando ninguém atende a conversa, ou o contato ainda não tem conversa. Quem atende sempre manda a própria página."
+    },
+    "VALOR_DA_MENSAGEM": {
+      "RECEBIDA": "do cliente",
+      "ENVIADA": "da equipe para o cliente",
+      "NOTA": "nota interna",
+      "TRUE": "sim",
+      "FALSE": "não",
+      "CLIENTE": "o cliente",
+      "EQUIPE": "a equipe",
+      "SAIU": "saiu, sem confirmação ainda",
+      "ENTREGUE": "entregue",
+      "LIDA": "lida",
+      "FALHOU": "falhou",
+      "FORMULARIO_DE_ANUNCIO": "um formulário de anúncio",
+      "CONVERSA": "uma conversa",
+      "AGENDA": "a agenda",
+      "PROSPECCAO": "a prospecção",
+      "OUTRO": "outro lugar"
+    },
+    "OPERADOR_DA_MENSAGEM": {
+      "IGUAL": "é",
+      "DIFERENTE": "não é"
+    },
+    "PARAMETROS_DO_GATILHO": {
+      "ETAPA_ID": "Etapa",
+      "FUNIL_ID": "Funil",
+      "DIAS": "Dias",
+      "CAMPO": "Campo de data",
+      "QUANDO": "Antes ou depois da data",
+      "HORA": "A partir de que hora",
+      "FREQUENCIA": "De quanto em quanto",
+      "DIA_DA_SEMANA": "Dia da semana",
+      "DIA_DO_MES": "Dia do mês",
+      "DATA": "Data",
+      "SELECAO": "Quais",
+      "MUDANCA": "Mudança",
+      "REPETE": "Repete",
+      "PAGINA_ID": "Página de agendamento",
+      "ANTES": "Quanto tempo antes do início",
+      "ETIQUETA": "Etiqueta",
+      "GRUPO_DE_COMPRA": "Grupo de compra"
+    },
+    "GRUPOS_DO_GATILHO": {
+      "CONVERSA": "Conversa e mensagem",
+      "LIGACAO": "Ligação",
+      "CARD": "Card do funil",
+      "REUNIAO": "Reunião",
+      "TEMPO": "Tempo",
+      "CONTATO": "Contato"
+    },
+    "GATILHO_COM": {
+      "CARD_CRIADO": "Quando um card é criado em {funil}",
+      "CARD_ENTROU_NA_ETAPA": "Quando o card entra em {etapa}",
+      "CARD_SAIU_DA_ETAPA": "Quando o card sai de {etapa}",
+      "CARD_GANHO": "Quando um card de {funil} é ganho",
+      "CARD_PERDIDO": "Quando um card de {funil} é perdido",
+      "CARD_REUNIAO_MARCADA": "Quando uma reunião é marcada num card de {funil}",
+      "CARD_REUNIAO_REMARCADA": "Quando uma reunião é remarcada num card de {funil}",
+      "CARD_REUNIAO_CANCELADA": "Quando uma reunião é cancelada num card de {funil}",
+      "CARD_RESPONSAVEL_MUDOU": "Quando muda quem cuida de um card de {funil}",
+      "CARD_TIME_MUDOU": "Quando muda o time de um card de {funil}",
+      "CARD_REUNIAO_ATENDIDA": "Quando uma reunião acontece num card de {funil}",
+      "CARD_PARADO": "Quando o card fica {dias} dias parado em {etapa}",
+      "CARD_DATA": "{dias} dias {quando} de {campo} do card, a partir das {hora}h",
+      "CONTATO_DATA": "{dias} dias {quando} de {campo} do contato, a partir das {hora}h",
+      "CARD_ANTES_DA_REUNIAO": "{antes} antes de uma reunião",
+      "CONVERSA_ETIQUETA_POSTA": "Quando a etiqueta {etiqueta} é posta na conversa",
+      "CONVERSA_ETIQUETA_TIRADA": "Quando a etiqueta {etiqueta} é tirada da conversa",
+      "CONTATO_ETIQUETA_POSTA": "Quando a etiqueta {etiqueta} é posta no contato",
+      "CONTATO_ETIQUETA_TIRADA": "Quando a etiqueta {etiqueta} é tirada do contato",
+      "CONTATO_ENTROU_NO_GRUPO_DE_COMPRA": "Quando a pessoa entra no grupo {grupo_de_compra}"
+    },
+    "GATILHO_NO_FUNIL": "{frase}, no funil {funil}",
+    "GATILHO_NA_PAGINA": "{frase}, pela página {pagina}",
+    "GATILHO_NAO_DISPARA": "Não dispara quando vários cards são arquivados de uma vez ou quando a etapa é apagada.",
+    "GATILHO_DO_CARD": {
+      "TODOS_OS_FUNIS": "Todos os funis",
+      "ERRO_FUNIS": "Não consegui carregar os funis e as etapas. Feche e abra de novo."
+    },
+    "GATILHO_NO_DIA": {
+      "CARD_DATA": "No dia de {campo} do card, a partir das {hora}h",
+      "CONTATO_DATA": "No dia de {campo} do contato, a partir das {hora}h"
+    },
+    "GATILHO_TODO_ANO": "{frase}, todo ano",
+    "REPETE_DA_DATA": {
+      "UMA_VEZ": "Só nessa data, com o ano",
+      "TODO_ANO": "Todo ano, no mesmo dia e mês (aniversário)"
+    },
+    "QUANDO_DA_DATA": {
+      "ANTES": "antes",
+      "DEPOIS": "depois"
+    },
+    "GATILHO_DE_TEMPO": {
+      "AVISO_PARADO": "Só entram os cards que chegarem ao prazo a partir de agora. Quem já passou do prazo há mais de 1 dia fica de fora.",
+      "AVISO_DATA": "Confere a cada 15 minutos, no fuso da conta. Data escrita em outro formato não conta.",
+      "SEM_CAMPO": "Não há campo de data aqui. Crie um em Configurações › Atributos personalizados.",
+      "HORA": "{hora}h",
+      "ERRO_CAMPOS": "Não consegui carregar os campos de data. Feche e abra de novo.",
+      "AVISO_LEMBRETE": "Se a reunião for remarcada, lembra no horário novo. Se for cancelada, não lembra. Se for marcada com menos antecedência do que isso, lembra logo."
+    },
+    "GATILHO_DE_COMPRA": {
+      "ERRO_FAIXAS": "Não consegui carregar os grupos de compra. Feche e abra de novo."
+    },
+    "GATILHO_DE_LIGACAO": {
+      "AVISO_RECEBIDA": "Começa assim que o telefone toca, antes de alguém atender. Uma mensagem posta aqui chega ao cliente com a ligação ainda tocando. Para falar com quem ficou sem resposta, escolha Quando o cliente liga e ninguém atende. Ligação de vídeo ou de grupo não conta.",
+      "AVISO_PERDIDA": "É a ligação que aparece como Ligação perdida na conversa: o cliente ligou e ninguém falou com ele. Também conta quando alguém recusa a ligação no painel. Não conta se alguém atendeu, pela equipe, pela agente de IA ou no celular da empresa.",
+      "AVISO_COM_RESUMO": "Vale para toda ligação que tem resumo na conversa: a atendida pela equipe ou pela agente de IA, recebida ou feita. Ligação de mais de um dia atrás não conta, mesmo que o resumo saia agora.",
+      "RESUMO_SEM_CHAVE": "Esta opção só funciona com o resumo das ligações ativado. Sem ele, a automação nunca começa.",
+      "RESUMO_SEM_CHAVE_EQUIPE": "Esta opção só funciona com o resumo das ligações ativado. Peça para {nome} ativar.",
+      "RESUMO_NOUTRA_ABA": "Abrimos a página da chave noutra aba. Cole a chave lá e volte para esta aba: o aviso some sozinho. Fechou aquela aba sem colar a chave? Toque em Abrir a página da chave de novo.",
+      "RESUMO_ABRIR_DE_NOVO": "Abrir a página da chave de novo"
+    },
+    "GATILHO_DE_REUNIAO": {
+      "QUALQUER_PAGINA": "Qualquer página",
+      "PAGINA_SEM_NOME": "uma página de agendamento",
+      "ERRO_PAGINAS": "Não consegui carregar as páginas de agendamento. Feche e abra de novo."
+    },
+    "GATILHO_RECORRENTE": {
+      "DIARIA": "Todo dia",
+      "SEMANAL": "Toda semana",
+      "MENSAL": "Todo mês",
+      "UMA_VEZ": "Uma vez só",
+      "DIAS_DA_SEMANA": {
+        "0": "domingo",
+        "1": "segunda",
+        "2": "terça",
+        "3": "quarta",
+        "4": "quinta",
+        "5": "sexta",
+        "6": "sábado"
+      },
+      "DIA_DO_MES": "Dia {dia}",
+      "AVISO": "Roda na hora escolhida, no fuso da conta, uma vez em cada card ou contato escolhido. No dia 29, 30 ou 31, os meses mais curtos usam o último dia. Se estiver desligada na hora, aquela vez não roda depois. Enquanto a vez anterior ainda estiver rodando (esperando), a nova não começa.",
+      "AVISO_CONTA": "Roda na hora escolhida, no fuso da conta, uma vez só (não em cada card ou contato). Cabem só esperar e disparar campanha. No dia 29, 30 ou 31, os meses mais curtos usam o último dia. Se estiver desligada na hora, aquela vez não roda depois. Enquanto a vez anterior ainda estiver rodando (esperando), a nova não começa.",
+      "AVISO_UMA_VEZ": "Roda uma vez só, no dia e na hora escolhidos, no fuso da conta, em cada card ou contato escolhido. Se estiver desligada na hora, não roda depois. Mudar só a hora depois que rodou não manda de novo.",
+      "AVISO_UMA_VEZ_CONTA": "Roda uma vez só, no dia e na hora escolhidos, no fuso da conta (não em cada card ou contato). Cabem só esperar e disparar campanha. Se estiver desligada na hora, não roda depois. Mudar só a hora depois que rodou não manda de novo.",
+      "CARDS": "nos cards escolhidos",
+      "CONTATOS": "nos contatos escolhidos",
+      "CONTA": "na conta",
+      "FRASE": {
+        "DIARIA": "Todo dia às {hora}h, {alvo}",
+        "SEMANAL": "Toda {dia} às {hora}h, {alvo}",
+        "MENSAL": "Todo mês no dia {dia}, às {hora}h, {alvo}",
+        "UMA_VEZ": "Uma vez, em {dia}, às {hora}h, {alvo}"
+      }
+    },
+    "SELECAO": {
+      "DICA_CARD": "Escolha pelo menos uma condição. Roda em cada card que bate com todas.",
+      "DICA_CONTATO": "Escolha pelo menos uma condição. Roda em cada contato que bate com todas.",
+      "QUALQUER": "Qualquer",
+      "FUNIL": "Funil",
+      "ETAPA": "Etapa",
+      "SITUACAO": "Situação",
+      "SITUACOES": {
+        "ABERTO": "Aberto",
+        "GANHO": "Ganho",
+        "PERDIDO": "Perdido"
+      },
+      "RESPONSAVEL": "Responsável",
+      "FECHADO_ENTRE": "Ganho ou perdido entre",
+      "FECHADO_DE": "De quantos dias atrás",
+      "FECHADO_ATE": "Até quantos dias atrás",
+      "E": "e",
+      "DIAS_ATRAS": "dias atrás",
+      "ETIQUETA": "Com a etiqueta",
+      "SEM_ETIQUETA": "Sem a etiqueta",
+      "ATRIBUTO": "Campo do contato igual a",
+      "VALOR": "Valor",
+      "SOLICITANTE": {
+        "FUNIL": "Pediu card no funil",
+        "DICA": "Contatos que pediram um card neste funil e ainda faltam campos marcados. Um contato por empresa.",
+        "ETAPA": "Só os cards na etapa",
+        "FALTANDO": "Falta quando algum destes não está marcado"
+      }
+    },
+    "MUDANCA": {
+      "CAMPO": "Campo",
+      "ESCOLHA_O_CAMPO": "Escolha o campo",
+      "VALOR_DE_VENDA": "Valor de venda",
+      "CONDICAO": "Quando ele",
+      "VALOR": "Valor",
+      "EM_REAIS": "Em reais, ex.: 50000",
+      "CONDICOES": {
+        "MUDOU": "mudar",
+        "IGUAL": "ficar igual a",
+        "MAIOR_QUE": "mudar e ficar acima de",
+        "PASSOU_DE": "passar de"
+      },
+      "FRASE": {
+        "MUDOU": "Quando o campo {campo} do card muda",
+        "IGUAL": "Quando o campo {campo} do card fica igual a {valor}",
+        "MAIOR_QUE": "Quando o campo {campo} do card muda e fica acima de {valor}",
+        "PASSOU_DE": "Quando o campo {campo} do card passa de {valor}"
+      },
+      "AVISO": "O card novo também conta: o card criado com R$ 80 mil \"passa de 50000\". Uma mudança feita por esta própria automação não a dispara de novo.",
+      "ERRO_CAMPOS": "Não consegui carregar os campos do card. Abra o editor de novo para tentar outra vez."
+    }
+  }
+}

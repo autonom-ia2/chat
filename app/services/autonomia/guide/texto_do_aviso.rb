@@ -33,12 +33,32 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t('whatsapp_api_caiu', caixa: inbox.name) }
   end
 
+  def whatsapp_oficial_sem_acesso(inbox)
+    I18n.with_locale(@locale) { t('whatsapp_oficial_sem_acesso', caixa: inbox.name) }
+  end
+
+  # #3793 PR 7 (D4): cada motivo diz o passo, com o nome do botão da tela do canal. Sem motivo (o contador de falhas),
+  # a caixa do Google ou da Microsoft pede para entrar de novo, como o cartão da tela.
+  MOTIVOS_DO_EMAIL = %w[chave_recusada acesso_revogado login_recusado servidor_recusado envio_recusado].freeze
+
+  def email_parado(inbox, motivo)
+    motivo = 'acesso_revogado' unless MOTIVOS_DO_EMAIL.include?(motivo)
+    provedor = inbox.channel.try(:microsoft?) ? 'microsoft' : 'google'
+    I18n.with_locale(@locale) { t("email_parado.#{motivo}", caixa: inbox.name, provedor: t("email_parado.provedor.#{provedor}")) }
+  end
+
   def whatsapp_api_limite(inbox, estado, fim_ciclo)
     I18n.with_locale(@locale) do
       fim = fim_ciclo.to_i.positive? ? I18n.l(Time.zone.at(fim_ciclo.to_i).to_date) : '—'
       chave = estado == 'CAPPED' ? 'whatsapp_api_bloqueado' : 'whatsapp_api_perto_do_limite'
       t(chave, caixa: inbox.name, fim: fim)
     end
+  end
+
+  # Com a data estimada ("Não sei" na tela), o aviso diz que pode vencer e pede para conferir no Azure.
+  def segredo_do_email_vencendo(vence_em, dias, estimado: false)
+    chave = estimado ? 'segredo_do_email_pode_vencer' : 'segredo_do_email_vencendo'
+    I18n.with_locale(@locale) { t(chave, count: dias, data: I18n.l(vence_em, format: t('formato_da_data'))) }
   end
 
   # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.

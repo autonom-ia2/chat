@@ -48,6 +48,13 @@ class AudiencesAPI extends ApiClient {
     return axios.get(`${this.url}/${id}/contacts`, { params: { page } });
   }
 
+  // Side panel "Baixar lista" (#2332): the audience's people as an Excel file.
+  peopleSheet(id) {
+    return axios.get(`${this.url}/${id}/people_sheet`, {
+      responseType: 'blob',
+    });
+  }
+
   sampleContact(id) {
     return axios.get(`${this.url}/${id}/sample_contact`);
   }
@@ -88,24 +95,33 @@ export const audiencesAPI = new AudiencesAPI();
 const campaignsClient = new ApiClient('campaign_journey/campaigns', {
   accountScoped: true,
 });
+// #3098: "Quem comprou depois" do e-mail, gravado logo antes de agendar ou enviar.
+const emailMedicoesClient = new ApiClient('campaign_journey/email_medicoes', {
+  accountScoped: true,
+});
 const previewsClient = new ApiClient('campaign_journey/recipient_previews', {
   accountScoped: true,
 });
 
-const appendCampaignField = (formData, key, value) => {
+// Nested objects go as campaign[key][inner][…] at any depth: `duas_versoes` (#3099) carries `segunda` with its own
+// `variable_defaults`.
+const appendField = (formData, name, value) => {
   if (value === null || value === undefined) return;
   if (value instanceof File) {
-    formData.append(`campaign[${key}]`, value);
+    formData.append(name, value);
     return;
   }
   if (typeof value === 'object') {
     Object.entries(value).forEach(([inner, innerValue]) =>
-      formData.append(`campaign[${key}][${inner}]`, innerValue)
+      appendField(formData, `${name}[${inner}]`, innerValue)
     );
     return;
   }
-  formData.append(`campaign[${key}]`, value);
+  formData.append(name, value);
 };
+
+const appendCampaignField = (formData, key, value) =>
+  appendField(formData, `campaign[${key}]`, value);
 
 export const journeyCampaignsAPI = {
   create: payload => campaignsClient.create(payload),
@@ -121,4 +137,6 @@ export const journeyCampaignsAPI = {
   },
   // "Vão receber" before creating (exact, each person once).
   preview: payload => previewsClient.create(payload),
+  medirEmail: (emailCampaignId, medicao) =>
+    emailMedicoesClient.update(emailCampaignId, medicao),
 };

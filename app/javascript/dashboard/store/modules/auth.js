@@ -56,6 +56,21 @@ export const getters = {
     return currentAccount.auto_offline;
   },
 
+  getCurrentUserAcceptsConversations(_, $getters) {
+    return $getters.getCurrentAccount.accepts_conversations;
+  },
+
+  getCurrentUserAcceptsCalls(_, $getters) {
+    return $getters.getCurrentAccount.accepts_calls;
+  },
+
+  getCurrentUserReceivesCalls($state, $getters) {
+    return (
+      $getters.getCurrentUserAvailability === 'online' &&
+      $getters.getCurrentUserAcceptsCalls
+    );
+  },
+
   getCurrentAccountId(_, __, rootState) {
     if (rootState.route.params && rootState.route.params.accountId) {
       return Number(rootState.route.params.accountId);
@@ -103,19 +118,27 @@ export const getters = {
   },
 };
 
+// Fork (#2308): o usuário de agora entra na store e é avisado ao widget e à análise (setUser), num lugar só. O
+// validityCheck e quem já tem o usuário em mãos (setCurrentUser, a gaveta de Funções) passam por aqui.
+const applyCurrentUser = (commit, currentUser) => {
+  setUser(currentUser);
+  commit(types.SET_CURRENT_USER, currentUser);
+};
+
 // actions
 export const actions = {
   async validityCheck(context) {
     try {
       const response = await authAPI.validityCheck();
-      const currentUser = response.data.payload.data;
-      setUser(currentUser);
-      context.commit(types.SET_CURRENT_USER, currentUser);
+      applyCurrentUser(context.commit, response.data.payload.data);
     } catch (error) {
       if (error?.response?.status === 401) {
         clearCookiesOnLogout();
       }
     }
+  },
+  setCurrentUser({ commit }, currentUser) {
+    applyCurrentUser(commit, currentUser);
   },
   async setUser({ commit, dispatch }) {
     if (authAPI.hasAuthCookie()) {
@@ -223,9 +246,36 @@ export const actions = {
     }
   },
 
+  updateWorkPreferences: async (
+    { commit, getters: _getters },
+    { accountId, ...preferences }
+  ) => {
+    const previousPreferences = {
+      accepts_conversations: _getters.getCurrentUserAcceptsConversations,
+      accepts_calls: _getters.getCurrentUserAcceptsCalls,
+    };
+
+    try {
+      commit(types.SET_CURRENT_USER_WORK_PREFERENCES, preferences);
+      const response = await authAPI.updateWorkPreferences(
+        accountId,
+        preferences
+      );
+      commit(types.SET_CURRENT_USER, response.data);
+    } catch (error) {
+      commit(types.SET_CURRENT_USER_WORK_PREFERENCES, previousPreferences);
+    }
+  },
+
   setCurrentUserAvailability({ commit, state: $state }, data) {
     if (data[$state.currentUser.id]) {
       commit(types.SET_CURRENT_USER_AVAILABILITY, data[$state.currentUser.id]);
+    }
+  },
+
+  setCurrentUserWorkPreferences({ commit }, preferences) {
+    if (preferences) {
+      commit(types.SET_CURRENT_USER_WORK_PREFERENCES, preferences);
     }
   },
 
@@ -274,6 +324,19 @@ export const mutations = {
     const accounts = _state.currentUser.accounts.map(account => {
       if (account.id === _state.currentUser.account_id) {
         return { ...account, autoOffline: autoOffline };
+      }
+      return account;
+    });
+
+    _state.currentUser = {
+      ..._state.currentUser,
+      accounts,
+    };
+  },
+  [types.SET_CURRENT_USER_WORK_PREFERENCES](_state, preferences) {
+    const accounts = _state.currentUser.accounts.map(account => {
+      if (account.id === _state.currentUser.account_id) {
+        return { ...account, ...preferences };
       }
       return account;
     });

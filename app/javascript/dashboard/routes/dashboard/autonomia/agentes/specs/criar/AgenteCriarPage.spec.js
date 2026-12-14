@@ -1,6 +1,7 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgenteCriarPage from '../../pages/AgenteCriarPage.vue';
+import BaseDaCriacao from '../../components/criar/BaseDaCriacao.vue';
 
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -33,12 +34,30 @@ vi.mock('@vueuse/core', async original => ({
 }));
 
 const alerta = vi.hoisted(() => vi.fn());
-const permissao = vi.hoisted(() => ({ gerenciar: true }));
+// `ferramentas` (#2881): a chave "Ferramentas dos agentes", quando o teste a separa da permissão de gerenciar.
+const permissao = vi.hoisted(() => ({ gerenciar: true, ferramentas: null }));
 vi.mock('dashboard/composables/useCanManage', async () => {
   const { computed } = await import('vue');
-  return { useCanManage: () => computed(() => permissao.gerenciar) };
+  return {
+    useCanManage: () => computed(() => permissao.gerenciar),
+    usePermissionGranted: () =>
+      computed(() => permissao.ferramentas ?? permissao.gerenciar),
+  };
 });
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
+// #2858 F3: o "Começar" inclui as prontas pela vitrine (a pessoa real, com a permissão dela).
+const vitrine = vi.hoisted(() => ({
+  carregar: vi.fn(),
+  tem: vi.fn(() => false),
+  incluir: vi.fn(),
+  fontes: { value: ['fipe', 'cep'] },
+  erro: { value: '' },
+}));
+vi.mock('../../vitrine/useVitrine', () => ({ useVitrine: () => vitrine }));
+const prontasApi = vi.hoisted(() => ({ dispensar: vi.fn() }));
+vi.mock('dashboard/api/autonomia/ferramentasProntas', () => ({
+  default: prontasApi,
+}));
 vi.mock('../../composables/usePermissoesDaJornada', async () => {
   const { computed } = await import('vue');
   return {
@@ -246,14 +265,42 @@ describe('AgenteCriarPage', () => {
     });
     expect(etapaAtual()).toBe('AGENTS.JORNADA.CRIAR.ETAPAS.CONTE');
     expect(wrapper.find('[data-exemplo]').exists()).toBe(true);
-    // #1369 — as ideias esperam a primeira pergunta do Construtor (não aparecem no "Pensando…").
-    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+    // #3547 — sem botões fixos: a pergunta chega sem respostas prontas e só o campo aparece.
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
     store.state['autonomiaBuildThreads/getMessages'] = [
       { role: 'assistant', content: 'Que tipo de negócio é o seu?' },
     ];
     store.state['autonomiaBuildThreads/getStatus'] = null;
     await flushPromises();
-    expect(wrapper.find('[data-ideias]').exists()).toBe(true);
+    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  // #3547 — as respostas prontas são as que o Construtor escreveu para a pergunta da vez; tocar numa envia.
+  it('offers the ready answers the Builder wrote for the question, and a tap sends it', async () => {
+    const wrapper = await montar({ query: { modelo: 'sdr' } });
+    store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+    store.state['autonomiaBuildThreads/getMessages'] = [
+      { role: 'assistant', content: 'Que tipo de negócio é o seu?' },
+    ];
+    store.state['autonomiaBuildThreads/getThreadState'] = {
+      opcoes_de_resposta: ['Loja de roupas', 'Clínica de estética'],
+    };
+    store.state['autonomiaBuildThreads/getStatus'] = null;
+    await flushPromises();
+
+    const botoes = wrapper.findAll('[data-opcoes] button');
+    expect(botoes.map(botao => botao.text())).toEqual([
+      'Loja de roupas',
+      'Clínica de estética',
+    ]);
+    await botoes[1].trigger('click');
+    await flushPromises();
+    expect(store.dispatch).toHaveBeenCalledWith(
+      'autonomiaBuildThreads/send',
+      expect.objectContaining({ content: 'Clínica de estética' })
+    );
     wrapper.unmount();
   });
 
@@ -400,6 +447,81 @@ describe('AgenteCriarPage', () => {
       expect.anything()
     );
     wrapper.unmount();
+  });
+
+  describe('ready-made tools chosen by the Builder (#2858 F3)', () => {
+    const ligarConstrutor = () => {
+      store.state['accounts/getAccount'] = () => ({
+        id: 1,
+        name: 'Loja da Ana',
+        features: {
+          agente_ferramentas_prontas: true,
+          agente_ferramentas_prontas_vitrine: true,
+          agente_ferramentas_prontas_construtor: true,
+        },
+      });
+    };
+    const abrirRascunho = async () => {
+      prepararStore({
+        agente: {
+          ...AGENTE,
+          config: { ferramentas_sugeridas: ['fipe', 'cep'] },
+        },
+      });
+      ligarConstrutor();
+      return montar({ query: { agente: '90' } });
+    };
+
+    beforeEach(() => {
+      vitrine.carregar.mockReset().mockResolvedValue();
+      vitrine.incluir.mockReset().mockResolvedValue({});
+      prontasApi.dispensar.mockReset().mockResolvedValue({});
+    });
+    afterEach(() => {
+      permissao.gerenciar = true;
+    });
+
+    it('Confira shows them with "Remove", and Começar includes what stayed', async () => {
+      const wrapper = await abrirRascunho();
+
+      expect(wrapper.findAll('[data-ja-vem-item]')).toHaveLength(2);
+      await wrapper
+        .get('[data-ja-vem-item="fipe"] [data-ja-vem-tirar]')
+        .trigger('click');
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+
+      expect(vitrine.incluir).toHaveBeenCalledTimes(1);
+      expect(vitrine.incluir).toHaveBeenCalledWith(
+        expect.objectContaining({ fonte: 'cep', agenteId: 90 })
+      );
+      expect(prontasApi.dispensar).toHaveBeenCalledWith(90, 'fipe');
+      expect(rota.atual.query.etapa).toBe('comece');
+      wrapper.unmount();
+    });
+
+    it('a failed include is told and the start goes on', async () => {
+      vitrine.incluir.mockRejectedValue(new Error('GERAL'));
+      const wrapper = await abrirRascunho();
+
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+
+      expect(alerta).toHaveBeenCalledWith('AGENTS.VITRINE.JA_VEM.FALHOU');
+      expect(rota.atual.query.etapa).toBe('comece');
+      wrapper.unmount();
+    });
+
+    it('without the tools key: a plain sentence, and the agent starts without them', async () => {
+      permissao.gerenciar = false;
+      const wrapper = await abrirRascunho();
+
+      expect(wrapper.find('[data-ja-vem]').text()).toContain(
+        'AGENTS.VITRINE.JA_VEM.SEM_PERMISSAO'
+      );
+      expect(wrapper.find('[data-ja-vem-tirar]').exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   it('continues a draft with instruction straight in Confira, without opening a thread', async () => {
@@ -724,6 +846,49 @@ describe('AgenteCriarPage', () => {
     wrapper.unmount();
   });
 
+  // #1427 — na Fase 2 o servidor confere a foto do teste: a recusada mostra o motivo, sai do celular e devolve o texto.
+  it('shows why the server refused the photo of the test and gives the written text back', async () => {
+    const recusa = Object.assign(new Error('422'), {
+      response: {
+        status: 422,
+        data: {
+          code: 'foto_recusada',
+          error: 'Mande uma foto parada. Foto animada não dá para ler.',
+        },
+      },
+    });
+    prepararStore({ teste: recusa });
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => {};
+    const wrapper = await montar({ query: { agente: '90' } });
+    const confira = wrapper.get('[data-confira]');
+    const seletor = confira.get('input[type="file"]');
+    Object.defineProperty(seletor.element, 'files', {
+      value: [new File(['x'], 'animada.gif', { type: 'image/gif' })],
+    });
+    await seletor.trigger('change');
+    await confira.get('textarea').setValue('Quanto custa este?');
+    await confira.get('form').trigger('submit');
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-erro-teste]').exists()).toBe(true)
+    );
+    await flushPromises();
+    const erro = wrapper.get('[data-erro-teste]');
+    expect(erro.text()).toContain(
+      'Mande uma foto parada. Foto animada não dá para ler.'
+    );
+    expect(erro.find('button').exists()).toBe(false);
+    expect(wrapper.find('[data-balao="cliente"]').exists()).toBe(false);
+    expect(wrapper.get('[data-confira] textarea').element.value).toBe(
+      'Quanto custa este?'
+    );
+    wrapper.unmount();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  });
+
   it('a photo without text in the test goes with a default text and shows in the customer bubble', async () => {
     // O jsdom não tem prévia de arquivo; o campo pede uma para mostrar a foto antes de mandar.
     const { createObjectURL, revokeObjectURL } = URL;
@@ -795,6 +960,75 @@ describe('AgenteCriarPage', () => {
     expect(corpo().textContent).toContain(
       'AGENTS.JORNADA.ONDE_QUANDO.SEM_LEITURA'
     );
+    wrapper.unmount();
+  });
+
+  // #2489 (5b): o dono pediu Instagram e a conta tem também um WhatsApp livre; sem certeza, a pessoa escolhe.
+  it('with more than one free inbox, the button says "choose channel" and Comece opens with none marked', async () => {
+    jornada.canaisOcupados.mockResolvedValue({
+      data: {
+        payload: [
+          ...L2,
+          {
+            inbox_id: 15,
+            name: 'Instagram da Loja',
+            channel_type: 'Channel::Instagram',
+            occupied_by: null,
+          },
+        ],
+      },
+    });
+    const wrapper = await montar({ query: { agente: '90' } });
+    await wrapper.get('[data-perguntas] button').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-comecar] button').text()).toBe(
+      'AGENTS.JORNADA.CRIAR.CONFIRA.ESCOLHER_CANAL'
+    );
+    expect(wrapper.find('[data-sem-canal]').exists()).toBe(false);
+    await wrapper.get('[data-comecar] button').trigger('click');
+    await flushPromises();
+
+    const comece = wrapper.findComponent({ name: 'EtapaComece' });
+    expect(comece.exists()).toBe(true);
+    expect(comece.props('ondeInicial')).toBeNull();
+    expect(canaisApi.connect).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('with only a busy inbox, the button says "choose channel" and nothing is marked', async () => {
+    jornada.canaisOcupados.mockResolvedValue({ data: { payload: [L2[1]] } });
+    const wrapper = await montar({ query: { agente: '90' } });
+    await wrapper.get('[data-perguntas] button').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-comecar] button').text()).toBe(
+      'AGENTS.JORNADA.CRIAR.CONFIRA.ESCOLHER_CANAL'
+    );
+    await wrapper.get('[data-comecar] button').trigger('click');
+    await flushPromises();
+    expect(
+      wrapper.findComponent({ name: 'EtapaComece' }).props('ondeInicial')
+    ).toBeNull();
+    wrapper.unmount();
+  });
+
+  // Achado do tester (#2489): uma livre e uma ocupada, as duas fora do alcance, abriam um Comece todo bloqueado.
+  it('with every inbox out of reach (one free, one busy), shows the notice and no empty button', async () => {
+    jornada.canaisOcupados.mockResolvedValue({
+      data: {
+        payload: [
+          { ...L2[0], alcanca: false },
+          { ...L2[1], alcanca: false },
+        ],
+      },
+    });
+    const wrapper = await montar({ query: { agente: '90' } });
+    await wrapper.get('[data-perguntas] button').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-comecar]').exists()).toBe(false);
+    expect(wrapper.find('[data-sem-canal]').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -1068,6 +1302,91 @@ describe('AgenteCriarPage', () => {
     const wrapper = await montar({ query: { agente: '90' } });
     expect(corpo().querySelector('select')).toBeNull();
     wrapper.unmount();
+  });
+
+  // #3547: o rascunho nasce "Novo agente"; o Construtor grava nele o nome que o dono deu, e a conversa relê o agente.
+  describe('Nome do agente durante a conversa (#3547)', () => {
+    const rascunho = nome => {
+      store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+      store.state['autonomiaBuildThreads/getStatus'] = null;
+      store.state['autonomiaAgents/getRecords'] = [{ ...AGENTE, name: nome }];
+    };
+    const legenda = wrapper =>
+      wrapper.get('[data-exemplo] [data-legenda-exemplo]').text();
+
+    it('with the temporary name, the page talks about "the agent", never "Novo agente"', async () => {
+      // A releitura do fim do turno também devolve o provisório.
+      prepararStore({ agente: { ...AGENTE, name: 'Novo agente' } });
+      const wrapper = await montar();
+      rascunho('Novo agente');
+      await flushPromises();
+
+      expect(legenda(wrapper)).toBe(
+        'AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME'
+      );
+      expect(wrapper.get('[data-exemplo] [data-base] h2').text()).toBe(
+        'AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME'
+      );
+      wrapper.unmount();
+    });
+
+    it('reads the agent again at the end of each interview turn and shows the name the owner gave', async () => {
+      const wrapper = await montar();
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+
+      // O servidor gravou o nome no rascunho; a releitura do fim do turno o traz para a lista.
+      const comNome = { ...AGENTE, name: 'Clara' };
+      store.dispatch.mockImplementation(async acao => {
+        if (acao !== 'autonomiaAgents/show') return null;
+        store.state['autonomiaAgents/getRecords'] = [comNome];
+        return comNome;
+      });
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
+      await flushPromises();
+
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/show', 90);
+      expect(legenda(wrapper)).toBe('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA');
+      const base = wrapper.findComponent(BaseDaCriacao);
+      expect(base.props('nome')).toBe('Clara');
+      expect(base.props('semNome')).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('does not read the agent again without a draft, nor on the turn that closes', async () => {
+      const wrapper = await montar();
+      // Turno da abertura, ainda sem rascunho (agent_id nulo).
+      store.state['autonomiaBuildThreads/getThread'] = {
+        id: 7,
+        agent_id: null,
+      };
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/show',
+        expect.anything()
+      );
+
+      // Turno que fecha: a fase já é `reviewing` quando o "pensando" acaba. Só a leitura do fechamento (a da
+      // conversa) acontece; a página não soma uma segunda.
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getPhase'] = 'reviewing';
+      store.state['autonomiaBuildThreads/getStatus'] = 'ready';
+      await flushPromises();
+      const leituras = store.dispatch.mock.calls.filter(
+        ([acao]) => acao === 'autonomiaAgents/show'
+      );
+      expect(leituras).toEqual([['autonomiaAgents/show', 90]]);
+      wrapper.unmount();
+    });
   });
 
   // #1503 — "Base de conhecimento de {nome}" só no Conte, a mesma lista do clipe da conversa.
@@ -2047,6 +2366,429 @@ describe('AgenteCriarPage', () => {
         'AGENTS.JORNADA.CRIAR.CONFIRA.COMECAR_COPILOTO'
       );
       expect(wrapper.find('[data-ajuda-criacao]').exists()).toBe(false);
+      wrapper.unmount();
+    });
+  });
+
+  // #2881 — agente pronto por ramo de seguro (`?ramo=<chave>`): a tela faz a primeira pergunta e a conversa abre com a
+  // resposta, levando `modelo`. No Confira entra o que o agente já traz, com as listas do servidor; cada mudança grava
+  // a lista inteira. Rascunho reaberto (sem conversa) lê o modelo do próprio agente e grava por ele.
+  describe('Agente pronto por ramo de seguro (#2881)', () => {
+    const MODELO = {
+      chave: 'seguro_garantia',
+      ramo: 'Seguro garantia',
+      nome_padrao: 'Assistente de Seguro Garantia',
+      seguradoras_sugeridas: 'Junto Seguros e Pottencial',
+      perguntas: [
+        { id: 'p1', texto: 'Qual o CNPJ da empresa?', tirada: false },
+        { id: 'p2', texto: 'Qual o valor da garantia?', tirada: false },
+      ],
+      documentos: [{ id: 'd1', texto: 'Edital ou contrato.', tirada: false }],
+      ferramentas: [
+        { fonte: 'cnpj', usar_quando: 'Use quando vier o CNPJ da empresa.' },
+        { fonte: 'cep', usar_quando: 'Use quando vier o CEP da obra.' },
+      ],
+      tambem: [{ fonte: 'cidades', usar_quando: 'Use quando vier a cidade.' }],
+      premium: ['certidoes_empresa'],
+      teste: ['O que é seguro garantia?', 'Quanto custa?'],
+    };
+    const fontesDeAntes = vitrine.fontes.value;
+    const ligarConstrutor = () => {
+      store.state['accounts/getAccount'] = () => ({
+        id: 1,
+        name: 'Loja da Ana',
+        features: {
+          agente_ferramentas_prontas: true,
+          agente_ferramentas_prontas_vitrine: true,
+          agente_ferramentas_prontas_construtor: true,
+        },
+      });
+    };
+    const modeloDaConversa = (modelo = MODELO) => {
+      store.state['autonomiaBuildThreads/getModeloPronto'] = modelo;
+    };
+    // A conversa de um ramo já fechada, com o modelo que o servidor mandou.
+    const noConfira = async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_garantia' } });
+      ligarConstrutor();
+      modeloDaConversa();
+      conversaFecha();
+      await flushPromises();
+      return wrapper;
+    };
+    const abrirLinha = async (wrapper, linha) => {
+      await wrapper.get(`[data-linha="${linha}"] button`).trigger('click');
+      return corpo().querySelector('[role="dialog"]');
+    };
+
+    beforeEach(() => {
+      vitrine.fontes.value = ['cnpj', 'cep', 'cidades'];
+      vitrine.carregar.mockReset().mockResolvedValue();
+      vitrine.incluir.mockReset().mockResolvedValue({});
+      vitrine.tem.mockReset().mockReturnValue(false);
+      prontasApi.dispensar.mockReset().mockResolvedValue({});
+    });
+    afterEach(() => {
+      vitrine.fontes.value = fontesDeAntes;
+      permissao.ferramentas = null;
+    });
+
+    it('the screen asks the first question itself, with the example of the line, and opens nothing on the server', async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_garantia' } });
+
+      expect(ordem).not.toContain('autonomiaBuildThreads/start');
+      expect(wrapper.get('h1').text()).toBe(
+        'AGENTS.JORNADA.RAMOS.CRIAR.TITULO'
+      );
+      expect(wrapper.get('[data-fala="assistente"]').text()).toContain(
+        'AGENTS.JORNADA.RAMOS.CRIAR.PERGUNTA_EMPRESA'
+      );
+      expect(
+        secaoDaConversa(wrapper).get('textarea').attributes('placeholder')
+      ).toBe('AGENTS.JORNADA.RAMOS.CRIAR.EXEMPLO_EMPRESA');
+      const exemplo = wrapper.get('[data-exemplo]');
+      expect(exemplo.text()).toContain(
+        'AGENTS.JORNADA.RAMOS.ITENS.GARANTIA.CLIENTE'
+      );
+      expect(exemplo.find('[data-ja-sabe]').exists()).toBe(true);
+      expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('the first answer opens the conversation as a sales agent carrying `modelo`', async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_garantia' } });
+      const secao = secaoDaConversa(wrapper);
+
+      await secao.get('textarea').setValue('Horizonte Seguros');
+      await secao.get('form').trigger('submit');
+      await flushPromises();
+
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaBuildThreads/start',
+        {
+          type: 'sdr',
+          actuation: 'external',
+          with_knowledge: true,
+          modelo: 'seguro_garantia',
+          message: 'Horizonte Seguros',
+        }
+      );
+      wrapper.unmount();
+    });
+
+    it('once the draft exists the query keeps only ?agente=, and the block of the line still comes from the conversation', async () => {
+      const wrapper = await noConfira();
+
+      expect(rota.atual.query.agente).toBe('90');
+      expect(rota.atual.query.ramo).toBeUndefined();
+      expect(wrapper.find('[data-pronto-do-ramo]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('on the second question, offers the insurers of the line and "decide later"', async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_garantia' } });
+      store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+      modeloDaConversa();
+      store.state['autonomiaBuildThreads/getMessages'] = [
+        { role: 'user', content: 'Horizonte Seguros' },
+        {
+          role: 'assistant',
+          content: 'Com quais seguradoras vocês trabalham?',
+        },
+      ];
+      await flushPromises();
+
+      expect(
+        wrapper
+          .get('[data-ideias]')
+          .findAll('button')
+          .map(botao => botao.text())
+      ).toEqual([
+        'Junto Seguros e Pottencial',
+        'AGENTS.JORNADA.RAMOS.CRIAR.DECIDO_DEPOIS',
+      ]);
+      wrapper.unmount();
+    });
+
+    it('Confira shows what the agent brings instead of the generic tools box, and tests with the questions of the line', async () => {
+      const wrapper = await noConfira();
+
+      expect(wrapper.find('[data-ja-vem]').exists()).toBe(false);
+      const bloco = wrapper.get('[data-pronto-do-ramo]');
+      expect(
+        bloco
+          .findAll('[data-linha]')
+          .map(linha => linha.attributes('data-linha'))
+      ).toEqual(['perguntas', 'documentos', 'ferramentas']);
+      expect(
+        wrapper
+          .get('[data-perguntas]')
+          .findAll('button')
+          .map(botao => botao.text())
+      ).toEqual(MODELO.teste);
+      wrapper.unmount();
+    });
+
+    it('removing a question patches the conversation with the whole list, and the screen follows the server answer', async () => {
+      const wrapper = await noConfira();
+      const gaveta = await abrirLinha(wrapper, 'perguntas');
+
+      gaveta.querySelector('[data-item="p1"] [data-tirar-item]').click();
+      await flushPromises();
+
+      const tirada = [
+        { ...MODELO.perguntas[0], tirada: true },
+        MODELO.perguntas[1],
+      ];
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaBuildThreads/mudarModeloPronto',
+        { threadId: 7, listas: { perguntas: tirada } }
+      );
+      // Só o servidor muda a tela: antes da resposta, a lista é a de antes.
+      expect(
+        gaveta.querySelector('[data-item="p1"] [data-texto-do-item]').className
+      ).not.toContain('line-through');
+      modeloDaConversa({ ...MODELO, perguntas: tirada });
+      await flushPromises();
+      expect(
+        gaveta.querySelector('[data-item="p1"] [data-texto-do-item]').className
+      ).toContain('line-through');
+      wrapper.unmount();
+    });
+
+    it('a refused change warns and leaves the list as the server has it', async () => {
+      const wrapper = await noConfira();
+      falharAcao(
+        'autonomiaBuildThreads/mudarModeloPronto',
+        Object.assign(new Error('422'), {
+          response: { status: 422, data: { motivo: 'texto_invalido' } },
+        })
+      );
+      const gaveta = await abrirLinha(wrapper, 'documentos');
+
+      gaveta.querySelector('[data-item="d1"] [data-tirar-item]').click();
+      await flushPromises();
+
+      expect(alerta).toHaveBeenCalledWith(
+        'AGENTS.JORNADA.RAMOS.CONFIRA.ERRO_AO_MUDAR'
+      );
+      expect(
+        gaveta.querySelector('[data-item="d1"] [data-texto-do-item]').className
+      ).not.toContain('line-through');
+      expect(
+        gaveta
+          .querySelector('[data-item="d1"] [data-tirar-item]')
+          .getAttribute('aria-disabled')
+      ).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('the tools drawer changes the "comes with" list: remove, change the sentence and add the "also fits"', async () => {
+      const wrapper = await noConfira();
+      const gaveta = await abrirLinha(wrapper, 'ferramentas');
+
+      expect(gaveta.querySelectorAll('[data-ferramenta]')).toHaveLength(2);
+      gaveta
+        .querySelector('[data-ferramenta="cnpj"] [data-tirar-ferramenta]')
+        .click();
+      await flushPromises();
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaBuildThreads/mudarModeloPronto',
+        { threadId: 7, listas: { ferramentas: [MODELO.ferramentas[1]] } }
+      );
+
+      gaveta.querySelector('[data-incluir-tambem]').click();
+      await flushPromises();
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaBuildThreads/mudarModeloPronto',
+        {
+          threadId: 7,
+          listas: { ferramentas: [...MODELO.ferramentas, ...MODELO.tambem] },
+        }
+      );
+      expect(
+        gaveta.querySelector('[data-quer-tambem] a').getAttribute('href')
+      ).toBe('/app/autonomia_agents_vitrine');
+      wrapper.unmount();
+    });
+
+    it('without the tools key, the tools are only read and no change carries the tools list', async () => {
+      permissao.ferramentas = false;
+      const wrapper = await noConfira();
+      const gaveta = await abrirLinha(wrapper, 'ferramentas');
+
+      expect(gaveta.querySelectorAll('[data-quando]')).toHaveLength(2);
+      expect(gaveta.querySelector('[data-tirar-ferramenta]')).toBeNull();
+      expect(gaveta.querySelector('[data-alterar-quando]')).toBeNull();
+      expect(gaveta.querySelector('[data-incluir-tambem]')).toBeNull();
+      gaveta.querySelector('[data-fechar]').click();
+      await flushPromises();
+
+      const perguntas = await abrirLinha(wrapper, 'perguntas');
+      perguntas.querySelector('[data-item="p1"] [data-tirar-item]').click();
+      await flushPromises();
+
+      const mudancas = store.dispatch.mock.calls.filter(
+        ([acao]) => acao === 'autonomiaBuildThreads/mudarModeloPronto'
+      );
+      expect(mudancas).toHaveLength(1);
+      expect(Object.keys(mudancas[0][1].listas)).toEqual(['perguntas']);
+      wrapper.unmount();
+    });
+
+    it('"Start" includes each tool with the sentence of the line', async () => {
+      const wrapper = await noConfira();
+
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+
+      expect(vitrine.incluir).toHaveBeenCalledTimes(2);
+      expect(vitrine.incluir).toHaveBeenCalledWith({
+        fonte: 'cnpj',
+        agenteId: 90,
+        usarQuando: 'Use quando vier o CNPJ da empresa.',
+      });
+      expect(vitrine.incluir).toHaveBeenCalledWith({
+        fonte: 'cep',
+        agenteId: 90,
+        usarQuando: 'Use quando vier o CEP da obra.',
+      });
+      // A do "Também combina" que nunca entrou não vira "Agora não": o cartão "pode ganhar" segue oferecendo.
+      expect(prontasApi.dispensar).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('"Start" records as "Not now" only the tool the owner removed, not the "also fits" one that never came in', async () => {
+      const wrapper = await noConfira();
+      modeloDaConversa({
+        ...MODELO,
+        ferramentas: [MODELO.ferramentas[1]],
+        tambem: [MODELO.ferramentas[0], ...MODELO.tambem],
+        tiradas: ['cnpj'],
+      });
+      await flushPromises();
+
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+
+      expect(vitrine.incluir).toHaveBeenCalledTimes(1);
+      expect(vitrine.incluir).toHaveBeenCalledWith(
+        expect.objectContaining({ fonte: 'cep', agenteId: 90 })
+      );
+      expect(prontasApi.dispensar.mock.calls).toEqual([[90, 'cnpj']]);
+      wrapper.unmount();
+    });
+
+    it('"Start" waits while a list of the line is still being saved', async () => {
+      const wrapper = await noConfira();
+      const original = store.dispatch.getMockImplementation();
+      let responder;
+      store.dispatch.mockImplementation((acao, dados) =>
+        acao === 'autonomiaBuildThreads/mudarModeloPronto'
+          ? new Promise(resolve => {
+              responder = resolve;
+            })
+          : original(acao, dados)
+      );
+      const gaveta = await abrirLinha(wrapper, 'perguntas');
+      gaveta.querySelector('[data-item="p1"] [data-tirar-item]').click();
+      await flushPromises();
+      gaveta.querySelector('[data-fechar]').click();
+      await flushPromises();
+
+      const comecar = () => wrapper.get('[data-comecar] button');
+      expect(comecar().attributes('aria-busy')).toBe('true');
+      await comecar().trigger('click');
+      await flushPromises();
+      expect(vitrine.incluir).not.toHaveBeenCalled();
+      expect(rota.atual.query.etapa).not.toBe('comece');
+
+      responder(null);
+      await flushPromises();
+      expect(comecar().attributes('aria-busy')).toBeUndefined();
+      await comecar().trigger('click');
+      await flushPromises();
+      expect(vitrine.incluir).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
+
+    it('a reopened draft (only ?agente=, no conversation) reads the model from the agent and saves through the agent', async () => {
+      prepararStore({ agente: { ...AGENTE, modelo_pronto: MODELO } });
+      ligarConstrutor();
+      const wrapper = await montar({ query: { agente: '90' } });
+
+      expect(ordem).not.toContain('autonomiaBuildThreads/start');
+      expect(wrapper.get('h1').text()).toBe(
+        'AGENTS.JORNADA.RAMOS.CRIAR.TITULO'
+      );
+      expect(wrapper.find('[data-ja-vem]').exists()).toBe(false);
+      expect(
+        wrapper
+          .get('[data-perguntas]')
+          .findAll('button')
+          .map(botao => botao.text())
+      ).toEqual(MODELO.teste);
+
+      const gaveta = await abrirLinha(wrapper, 'perguntas');
+      gaveta.querySelector('[data-item="p2"] [data-tirar-item]').click();
+      await flushPromises();
+
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaAgents/mudarModeloPronto',
+        {
+          agentId: 90,
+          listas: {
+            perguntas: [
+              MODELO.perguntas[0],
+              { ...MODELO.perguntas[1], tirada: true },
+            ],
+          },
+        }
+      );
+      expect(ordem).not.toContain('autonomiaBuildThreads/mudarModeloPronto');
+      wrapper.unmount();
+    });
+
+    it('a reopened draft also starts with the sentences of the line', async () => {
+      prepararStore({ agente: { ...AGENTE, modelo_pronto: MODELO } });
+      ligarConstrutor();
+      const wrapper = await montar({ query: { agente: '90' } });
+
+      await wrapper.get('[data-comecar] button').trigger('click');
+      await flushPromises();
+
+      expect(vitrine.incluir).toHaveBeenCalledWith({
+        fonte: 'cnpj',
+        agenteId: 90,
+        usarQuando: 'Use quando vier o CNPJ da empresa.',
+      });
+      wrapper.unmount();
+    });
+
+    it('when the server opens the conversation without the model, the creation goes on as any sales agent', async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_garantia' } });
+      ligarConstrutor();
+      modeloDaConversa(null);
+      store.state['autonomiaBuildThreads/getThreadState'] = {
+        ferramentas_sugeridas: ['cep'],
+      };
+      conversaFecha();
+      await flushPromises();
+
+      expect(wrapper.find('[data-pronto-do-ramo]').exists()).toBe(false);
+      expect(wrapper.findAll('[data-ja-vem-item]')).toHaveLength(1);
+      expect(wrapper.get('h1').text()).toBe('AGENTS.JORNADA.CRIAR.TITULO');
+      wrapper.unmount();
+    });
+
+    it('an unknown key in ?ramo= is not a line of insurance: the Builder opens as always', async () => {
+      const wrapper = await montar({ query: { ramo: 'seguro_de_vida' } });
+
+      expect(store.dispatch).toHaveBeenCalledWith(
+        'autonomiaBuildThreads/start',
+        { type: 'custom', actuation: 'external', with_knowledge: true }
+      );
+      expect(wrapper.find('[data-ja-sabe]').exists()).toBe(false);
       wrapper.unmount();
     });
   });

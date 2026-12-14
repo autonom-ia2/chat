@@ -10,19 +10,24 @@ import inboxMixin from 'shared/mixins/inboxMixin';
 import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFieldSection.vue';
 import SettingsToggleSection from 'dashboard/components-next/Settings/SettingsToggleSection.vue';
 import SettingsAccordion from 'dashboard/components-next/Settings/SettingsAccordion.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ImapSettings from '../ImapSettings.vue';
 import SmtpSettings from '../SmtpSettings.vue';
 import EmailCampaignDomainSettings from '../components/EmailCampaignDomainSettings.vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required } from '@vuelidate/validators';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Banner from 'dashboard/components-next/banner/Banner.vue';
 import TextArea from 'next/textarea/TextArea.vue';
 import { sanitizeAllowedDomains } from 'dashboard/helper/URLHelper';
 import WhatsappBusinessManagementToken from './WhatsappBusinessManagementToken.vue';
 import HmacSecretKey from './components/HmacSecretKey.vue';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
 
 export default {
   components: {
+    Checkbox,
     SettingsFieldSection,
     SettingsToggleSection,
     SettingsAccordion,
@@ -30,6 +35,7 @@ export default {
     SmtpSettings,
     EmailCampaignDomainSettings,
     NextButton,
+    Banner,
     TextArea,
     WhatsappBusinessManagementToken,
     HmacSecretKey,
@@ -43,13 +49,18 @@ export default {
   },
   setup() {
     const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
-    return { v$: useVuelidate(), runEmbeddedSignup };
+    // Trocar a credencial de uma caixa que já existe fica com integration_manage (#2027).
+    const canManageIntegrations = usePermissionGranted(
+      INTEGRATION_MANAGE_PERMISSION
+    );
+    return { v$: useVuelidate(), runEmbeddedSignup, canManageIntegrations };
   },
   data() {
     return {
       hmacMandatory: false,
       allowMobileWebview: false,
       whatsAppInboxAPIKey: '',
+      whatsAppAppSecret: '',
       isSyncingTemplates: false,
       isUpdatingWhatsappApiCampaigns: false,
       allowedDomains: '',
@@ -60,6 +71,7 @@ export default {
   },
   validations: {
     whatsAppInboxAPIKey: { required },
+    whatsAppAppSecret: { required },
   },
   computed: {
     ...mapGetters({
@@ -68,8 +80,17 @@ export default {
     isEmbeddedSignupWhatsApp() {
       return this.inbox.provider_config?.source === 'embedded_signup';
     },
+    isManualWhatsAppCloud() {
+      return (
+        this.inbox.provider === 'whatsapp_cloud' &&
+        !this.isEmbeddedSignupWhatsApp
+      );
+    },
+    isWhatsAppAppSecretMissing() {
+      return !this.inbox.provider_config?.app_secret;
+    },
     showWhatsAppReconfigure() {
-      return this.isEmbeddedSignupWhatsApp;
+      return this.isEmbeddedSignupWhatsApp && this.canManageIntegrations;
     },
     isForwardingEnabled() {
       return !!this.inbox.forwarding_enabled;
@@ -192,6 +213,26 @@ export default {
         };
 
         await this.$store.dispatch('inboxes/updateInbox', payload);
+        useAlert(this.$t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+      } catch (error) {
+        useAlert(this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE'));
+      }
+    },
+    async updateWhatsAppAppSecret() {
+      try {
+        const payload = {
+          id: this.inbox.id,
+          formData: false,
+          channel: {
+            provider_config: {
+              ...this.inbox.provider_config,
+              app_secret: this.whatsAppAppSecret,
+            },
+          },
+        };
+
+        await this.$store.dispatch('inboxes/updateInbox', payload);
+        this.whatsAppAppSecret = '';
         useAlert(this.$t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
       } catch (error) {
         useAlert(this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE'));
@@ -328,7 +369,9 @@ export default {
       :title="$t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.TITLE')"
       class="mt-6"
     >
+      <!-- O servidor só manda o token para administrador ou token_manage (#2027). -->
       <SettingsToggleSection
+        v-if="inbox.hmac_token"
         :header="$t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.TITLE')"
         :description="
           $t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.DESCRIPTION')
@@ -378,6 +421,7 @@ export default {
     </SettingsFieldSection>
 
     <SettingsFieldSection
+      v-if="inbox.hmac_token"
       :label="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_VERIFICATION')"
       :help-text="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_DESCRIPTION')"
     >
@@ -387,17 +431,12 @@ export default {
       :label="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_MANDATORY_VERIFICATION')"
       :help-text="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_MANDATORY_DESCRIPTION')"
     >
-      <div class="flex gap-2 items-center">
-        <input
-          id="hmacMandatory"
-          v-model="hmacMandatory"
-          type="checkbox"
-          @change="handleHmacFlag"
-        />
-        <label for="hmacMandatory" class="text-body-main text-n-slate-12">
-          {{ $t('INBOX_MGMT.EDIT.ENABLE_HMAC.LABEL') }}
-        </label>
-      </div>
+      <label
+        class="flex items-center gap-3 cursor-pointer min-h-11 w-fit text-body-main text-n-slate-12"
+      >
+        <Checkbox v-model="hmacMandatory" @change="handleHmacFlag" />
+        {{ $t('INBOX_MGMT.EDIT.ENABLE_HMAC.LABEL') }}
+      </label>
     </SettingsFieldSection>
     <SettingsToggleSection
       v-if="whatsappApiCampaignsEnabled"
@@ -470,8 +509,10 @@ export default {
         </div>
       </SettingsFieldSection>
     </div>
-    <ImapSettings v-if="!inbox.provider" :inbox="inbox" />
-    <SmtpSettings v-if="!inbox.provider" :inbox="inbox" />
+    <template v-if="canManageIntegrations">
+      <ImapSettings v-if="!inbox.provider" :inbox="inbox" />
+      <SmtpSettings v-if="!inbox.provider" :inbox="inbox" />
+    </template>
     <EmailCampaignDomainSettings
       v-if="emailCampaignEnabled && inbox.email"
       :inbox="inbox"
@@ -555,9 +596,42 @@ export default {
             </NextButton>
           </div>
         </SettingsFieldSection>
+        <SettingsFieldSection
+          v-if="isManualWhatsAppCloud"
+          :label="$t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_APP_SECRET_TITLE')"
+          :help-text="
+            $t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_APP_SECRET_SUBHEADER')
+          "
+        >
+          <Banner v-if="isWhatsAppAppSecretMissing" color="amber" class="mb-3">
+            {{ $t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_APP_SECRET_MISSING') }}
+          </Banner>
+          <div
+            class="flex flex-1 justify-between items-center whatsapp-settings--content"
+          >
+            <woot-input
+              v-model="whatsAppAppSecret"
+              type="password"
+              autocomplete="off"
+              class="flex-1 mr-2 [&>input]:!mb-0"
+              :placeholder="
+                $t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_APP_SECRET_PLACEHOLDER')
+              "
+            />
+            <NextButton
+              :disabled="v$.whatsAppAppSecret.$invalid"
+              @click="updateWhatsAppAppSecret"
+            >
+              {{
+                $t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_SECTION_UPDATE_BUTTON')
+              }}
+            </NextButton>
+          </div>
+        </SettingsFieldSection>
       </template>
       <WhatsappBusinessManagementToken
         v-if="
+          canManageIntegrations &&
           isOnChatwootCloud &&
           inbox.provider === 'whatsapp_cloud' &&
           isEmbeddedSignupWhatsApp

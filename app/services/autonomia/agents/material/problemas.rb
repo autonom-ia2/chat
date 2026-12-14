@@ -1,42 +1,53 @@
-# #1426 (tema 4b) — a lista "um problema por vez": o que as conferências e o autoteste acharam, na ordem em que a tela
-# mostra. Cada problema tem `id` estável, `tipo`, os materiais envolvidos (`fontes`) e o que o cartão precisa. O texto
-# leigo é da tela (i18n); daqui saem só dados. Nada aqui chama IA: lê o que já foi gravado.
+# #1426 (tema 4b) — a lista "um problema por vez": o que as conferências acharam, na ordem em que a tela mostra. Cada
+# problema tem `id` estável, `tipo`, os materiais envolvidos (`fontes`) e o que o cartão precisa. O texto leigo é da tela
+# (i18n); daqui saem só dados. Nada aqui chama IA: lê o que já foi gravado.
 #
-# Tipos: vazio · ocr · sem_cabecalho · duplicado · contradicao · paginas_de_fora · autoteste (resposta errada) ·
-# autoteste_fora (inventou numa pergunta de fora do material).
+# Tipos: vazio · ocr · sem_cabecalho · duplicado · contradicao · paginas_de_fora.
 class Autonomia::Agents::Material::Problemas
   ERRO_DE_VAZIO = 'empty_extraction'.freeze
   REPROVADOS = %w[ocr sem_cabecalho].freeze
 
   def initialize(agent)
     @agent = agent
-    @fontes = agent.sources.knowledge_sources.order(:id).to_a
+    @fontes = agent.sources.da_agente.knowledge_sources.order(:id).to_a
     @por_id = @fontes.index_by(&:id)
   end
 
   def lista
     return [] unless Autonomia::Agents::Material.conferir?(@agent)
 
-    vazios + reprovados + duplicados + contradicoes + paginas_de_fora + do_autoteste
+    vazios + reprovados + duplicados + contradicoes + paginas_de_fora
   end
 
   private
 
   def vazios
-    @fontes.select { |fonte| fonte.failed? && fonte.error == ERRO_DE_VAZIO }
+    # #3541 — pelo começo do erro: o link que levou a um arquivo diz qual ("empty_extraction: pdf").
+    @fontes.select { |fonte| fonte.failed? && fonte.error.to_s.split(':').first == ERRO_DE_VAZIO }
            .map { |fonte| { 'id' => "vazio-#{fonte.id}", 'tipo' => 'vazio', 'fontes' => [fonte.id], 'nome' => nome(fonte) } }
   end
 
-  # Leitura ruim e tabela sem cabeçalho: só enquanto a reprovação for a da conferência vigente.
+  # Leitura ruim e tabela sem cabeçalho: só enquanto a reprovação for a da conferência vigente. #1426 (t4e): no material
+  # grande, a tabela sem cabeçalho é aviso (`aviso` na conferência) e o material segue aceito; o cartão aparece do mesmo jeito.
   def reprovados
     @fontes.filter_map do |fonte|
-      problema = fonte.metadata.to_h.dig('conferencia', 'problema')
-      next unless fonte.ready? && fonte.review_status == 'needs_resend' && REPROVADOS.include?(problema)
+      conferencia = fonte.metadata.to_h['conferencia'].to_h
+      problema = conferencia['problema']
+      next unless fonte.ready? && REPROVADOS.include?(problema)
 
-      { 'id' => "#{problema}-#{fonte.id}", 'tipo' => problema, 'fontes' => [fonte.id], 'nome' => nome(fonte),
-        'foto' => fonte.source_type == Autonomia::Agents::Source::FOTO,
-        'amostra' => Array(fonte.metadata.to_h.dig('conferencia', 'amostra')) }
+      aviso = fonte.review_status == 'accepted' && conferencia['aviso'] == true
+      next unless fonte.review_status == 'needs_resend' || aviso
+
+      reprovado(fonte, problema, aviso)
     end
+  end
+
+  # No aviso, a tela troca o rodapé: o material continua em uso.
+  def reprovado(fonte, problema, aviso)
+    item = { 'id' => "#{problema}-#{fonte.id}", 'tipo' => problema, 'fontes' => [fonte.id], 'nome' => nome(fonte),
+             'foto' => fonte.source_type == Autonomia::Agents::Source::FOTO,
+             'amostra' => Array(fonte.metadata.to_h.dig('conferencia', 'amostra')) }
+    aviso ? item.merge('aviso' => true) : item
   end
 
   # Mesmo texto (resumo exato do texto lido): fica o mais antigo, o outro é o candidato a sair.
@@ -64,26 +75,28 @@ class Autonomia::Agents::Material::Problemas
   end
 
   # O material vale com o que foi lido: o cartão só avisa o que ficou de fora e por quê.
+  # #3543 — o site cujas páginas de fora já viraram outro material ("Ler as que faltaram") não tem mais cartão; #3540, nem
+  # o arquivo cujo resto já veio em outro ("Mandar o resto em outro arquivo") ou foi contado na conversa ("Já contei").
   def paginas_de_fora
+    continuados = fontes_continuadas
     @fontes.filter_map do |fonte|
       fora = fonte.metadata.to_h[Autonomia::Agents::Source::PAGINAS_DE_FORA]
-      next unless fonte.ready? && fora.is_a?(Hash) && fora.any?
+      next unless ainda_de_fora?(fonte, fora, continuados)
 
       { 'id' => "paginas-#{fonte.id}", 'tipo' => 'paginas_de_fora', 'fontes' => [fonte.id], 'nome' => nome(fonte) }
         .merge(Autonomia::Agents::Material::PaginasDeFora.resumo(fora))
     end
   end
 
-  def do_autoteste
-    estado = @agent.chave_do_material(Autonomia::Agents::Material::Autoteste::CHAVE).to_h
-    Array(estado['itens']).each_with_index.filter_map do |item, indice|
-      next if item['confirmada'] || %w[errado inventou].exclude?(item['veredito'])
+  def fontes_continuadas
+    @fontes.filter_map do |fonte|
+      fonte.metadata.to_h.dig('site', 'continua_de') || fonte.metadata.to_h[Autonomia::Agents::Source::CONTINUA_DE]
+    end.to_set
+  end
 
-      fonte = @por_id[item['fonte']]
-      { 'id' => "autoteste-#{estado['rodada_dos_itens']}-#{indice}", 'tipo' => item['origem'] == 'fora' ? 'autoteste_fora' : 'autoteste',
-        'fontes' => [], 'pergunta' => item['pergunta'], 'resposta' => item['resposta'], 'equipe' => item['equipe'] == true,
-        'esperado' => item['esperado'], 'onde' => fonte && nome(fonte) }.compact
-    end
+  def ainda_de_fora?(fonte, fora, continuados)
+    fonte.ready? && fora.is_a?(Hash) && fora.any? && continuados.exclude?(fonte.id) &&
+      fonte.metadata.to_h[Autonomia::Agents::Source::RESTO_CONTADO].blank?
   end
 
   def conferencia

@@ -161,10 +161,41 @@ RSpec.describe Instagram::CallbacksController do
         expect(response).to redirect_to(app_instagram_inbox_agents_url(account_id: account.id, inbox_id: Inbox.last.id))
       end
 
+      it 'grava no histórico quem conectou, que a volta da Meta não traz (#3717)' do
+        skip 'o histórico é do Enterprise' unless ChatwootApp.enterprise?
+
+        get :show, params: valid_params
+
+        criacao = Audited::Audit.find_by(auditable: Inbox.last, action: 'create')
+        expect(criacao.user).to eq(actor)
+        expect(Inbox.last.quem_conectou).to include(nome: actor.available_name, na_equipe: true)
+      end
+
       it 'stores the app-scoped id used by Meta deauthorize and data deletion callbacks' do
         get :show, params: valid_params
 
         expect(Channel::Instagram.last.app_scoped_user_id).to eq('98765')
+      end
+
+      # #2781: o mesmo Instagram já ligado em outra conta não impede ligar nesta; a caixa da outra fica como estava.
+      it 'creates the channel when the same Instagram is already connected in another account' do
+        other = create(:channel_instagram, instagram_id: '12345', access_token: 'other_token')
+
+        expect do
+          get :show, params: valid_params
+        end.to change(Channel::Instagram, :count).by(1).and change(Inbox, :count).by(1)
+
+        expect(Channel::Instagram.last.account).to eq(account)
+        expect(other.reload.access_token).to eq('other_token')
+      end
+
+      # #2406: entrar pelo login do Instagram numa caixa trocada para o login do Facebook a devolve.
+      it 'brings a Facebook-login inbox back to the Instagram login' do
+        existing = create(:channel_instagram, account: account, instagram_id: '12345', login: 'facebook', page_id: '104000000000001')
+
+        get :show, params: valid_params
+
+        expect(existing.reload).to have_attributes(login: 'instagram', page_id: nil, access_token: 'long_lived_test_token')
       end
 
       it 'updates existing channel with new token' do
@@ -267,6 +298,58 @@ RSpec.describe Instagram::CallbacksController do
       expect(Instagram::Testers::Configuration).not_to have_received(:new)
       expect(Instagram::Testers::Client).not_to have_received(:new)
       expect(response).to redirect_to(app_instagram_inbox_settings_url(account_id: account.id, inbox_id: channel.inbox.id))
+    end
+
+    it 'volta para Seus posts quando a reautorização saiu de lá (#2199)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'meta_ads_organico')
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('long_lived_test_token')
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads?aba=organico")
+    end
+
+    it 'volta para a página Seus posts quando a reautorização saiu de lá (#2304)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'seus_posts')
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('long_lived_test_token')
+      expect(response).to redirect_to("/app/accounts/#{account.id}/seus-posts")
+    end
+
+    it 'volta ao anúncio quando a reautorização veio dos comentários (#2196)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'meta_ads_comentarios_instagram',
+                                                                                 ad_id: '120254710382770416')
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('long_lived_test_token')
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads?aba=resultado&anuncio=120254710382770416")
+    end
+
+    it 'recusa anúncio de volta que não é só dígitos, sem trocar o token (#2196)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'meta_ads_comentarios_instagram',
+                                                                                 ad_id: '12?x=1')
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('old_token')
+      expect(response).to redirect_to('/app')
+    end
+
+    it 'recusa anúncio de volta num purpose que não volta a anúncio, sem trocar o token (#2196)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'meta_ads_organico', ad_id: '120254710382770416')
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('old_token')
+      expect(response).to redirect_to('/app')
     end
 
     it 'rejects a different returned Instagram profile without creating or updating a channel' do

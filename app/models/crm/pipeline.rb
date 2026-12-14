@@ -40,16 +40,18 @@ class Crm::Pipeline < ApplicationRecord
   has_many :inboxes, through: :pipeline_inboxes
   has_many :cards, class_name: 'Crm::Card', dependent: :restrict_with_error
 
-  enum status: { active: 0, archived: 1 }
+  enum :status, { active: 0, archived: 1 }
 
   before_validation :initialize_followup_days, on: :create
   before_save :turn_off_conversion_sync, unless: :counts_as_sale?
+  after_update :restart_lead_form_marks, if: -> { saved_change_to_status?(from: 'archived', to: 'active') }
 
   MAX_WHEN_TO_USE = 1_000
   # Modelo escolhido ao criar o funil (#1498), guardado em metadata['template']. De Vender: VENDAS e RENOVACAO; os outros
   # são de Atender. RENOVACAO, SINISTRO e ENDOSSO (#1802) só aparecem na tela para a corretora (camada
-  # seguros/corretora). Funil antigo não tem: a tela usa o primeiro modelo do tipo.
-  TEMPLATES = %w[VENDAS ATENDIMENTO POS_VENDA COBRANCA AGENDAMENTOS RENOVACAO SINISTRO ENDOSSO].freeze
+  # seguros/corretora); CARTEIRA (#2083), de Atender, só na tela da saúde (seguros/saude_beneficios). A lista vale para
+  # qualquer conta na API, como a dos modelos da corretora. Funil antigo não tem: a tela usa o primeiro modelo do tipo.
+  TEMPLATES = %w[VENDAS ATENDIMENTO POS_VENDA COBRANCA AGENDAMENTOS RENOVACAO SINISTRO ENDOSSO CARTEIRA].freeze
 
   validates :name, presence: true
   # Multifunil (#1145): o "Quando usar" que a IA lê para saber se um pedido é deste funil.
@@ -65,6 +67,19 @@ class Crm::Pipeline < ApplicationRecord
   def self.outcome_labels_valid?(labels)
     labels = labels.to_unsafe_h if labels.respond_to?(:to_unsafe_h)
     labels.is_a?(Hash) && (labels.keys.map(&:to_s) - OUTCOME_LABEL_KEYS).empty? && labels.values.all?(String)
+  end
+
+  # Por que este funil não pode ser arquivado agora, ou nil: a conta precisa de um funil ativo e, se este é o principal,
+  # de outro principal ativo (vários podem estar marcados como principal). Lê o que está gravado, não o que vai ser:
+  # o status a gravar é o próprio arquivamento, e desmarcar o principal na mesma mudança não tira a exigência. A API
+  # responde 422 com a mensagem crm.pipelines.archive_<motivo>.
+  def motivo_para_nao_arquivar
+    return if status_in_database == 'archived'
+
+    outros = account.crm_pipelines.active.where.not(id: id)
+    return 'last_active' unless outros.exists?
+
+    'only_default' if (is_default_in_database || is_default?) && !outros.exists?(is_default: true)
   end
 
   # Tipo do funil (#1498) para a IA: "sell" (Vender) ou "serve" (Atender).
@@ -86,6 +101,11 @@ class Crm::Pipeline < ApplicationRecord
     errors.add(:base, I18n.t('crm.pipelines.outcome_labels_invalid'))
   end
 
+  # Formulários da Meta com destino neste funil (#2804): reativado, o marco da reconciliação nasce de novo.
+  def restart_lead_form_marks
+    Crm::MetaAdsLeadForm.restart_marks!(id)
+  end
+
   # Funil que não conta como venda (#1144) não manda nada para Meta nem Google, nem mudança de etapa: a sincronização
   # é desligada ao salvar, para não virar conversão de anúncio por engano.
   def turn_off_conversion_sync
@@ -104,6 +124,7 @@ class Crm::Pipeline < ApplicationRecord
     }.merge(config['ai'] || {})
     config['ai']['auto_followup'] ||= {}
     config['ai']['auto_followup']['allowed_days'] ||= [1, 2, 3, 4, 5]
+    config['ai']['auto_followup']['format'] ||= Crm::Ai::Config::NEW_PIPELINE_FOLLOWUP_FORMAT
     self.metadata = config
   end
 end

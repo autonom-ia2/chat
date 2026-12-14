@@ -15,10 +15,10 @@ import { usePermissoesDaJornada } from '../composables/usePermissoesDaJornada';
 import { useFase2 } from '../composables/useFase2';
 import { useSalvarEquipe } from '../composables/useSalvarEquipe';
 import { useAjudanteNaCriacao } from '../composables/useAjudanteNaCriacao';
+import { useModeloDeRamo } from '../composables/useModeloDeRamo';
 import {
   ATUACAO,
   ETAPA,
-  IDEIAS_PARA_COMECAR,
   PAPEL_AJUDANTE_NA_QUERY,
   PAPEL_AREA_NA_QUERY,
   atuacaoDaQuery,
@@ -31,18 +31,24 @@ import {
   caixasDaQuery,
   caixasNaQuery,
   perguntasDeTeste,
+  perguntasDoAgente,
 } from '../constants/criacao';
 import { MODELO_DO_MEU_JEITO, MODELOS } from '../constants/modelos';
+import {
+  TIPO_DO_MODELO_DE_RAMO,
+  ramoDaQuery,
+} from '../constants/modelosDeRamo';
 import {
   TRABALHANDO,
   canaisDoAgente,
   estadoDeAtendimento,
 } from '../utils/estadoDoAgente';
 import { caixasDaEquipe } from '../utils/ondeTrabalha';
-import { fecharFrase } from '../utils/pagina';
+import { fecharFrase, MAX_FOTO } from '../utils/pagina';
 import {
   canalSugerido,
   horariosDasCaixas,
+  temCanalParaEscolher,
   tipoDoCanalParaTexto,
 } from '../utils/criacao';
 import AgenteBotao from '../components/AgenteBotao.vue';
@@ -56,9 +62,14 @@ import EtapaConfira from '../components/criar/EtapaConfira.vue';
 import EtapaComece from '../components/criar/EtapaComece.vue';
 import EtapaPronto from '../components/criar/EtapaPronto.vue';
 import BaseDaCriacao from '../components/criar/BaseDaCriacao.vue';
+import RamoJaSabe from '../components/criar/RamoJaSabe.vue';
+import RamoNaConfira from '../components/criar/RamoNaConfira.vue';
 import EquipeCanais from '../components/onde/EquipeCanais.vue';
 import ResumoOndeTrabalha from '../components/onde/ResumoOndeTrabalha.vue';
 import AjudanteNaCriacao from '../components/onde/AjudanteNaCriacao.vue';
+import { chaveDoTexto } from '../vitrine/catalogo';
+import VitrineJaVem from '../vitrine/components/VitrineJaVem.vue';
+import { useProntasDoConstrutor } from '../vitrine/useProntasDoConstrutor';
 
 // #1181 PR2 — criar agente: Conte · Confira · Comece · Pronto (protótipo T03–T06), atrás da flag
 // autonomia_agents_journey (o seletor da rota decide). A etapa vem da query (`?etapa=`), e só vale
@@ -90,6 +101,13 @@ import AjudanteNaCriacao from '../components/onde/AjudanteNaCriacao.vue';
 // Tema 14 (#1434) — "Ajuda outros agentes" (`?papel=ajudante`, só com a Fase 2), no mesmo molde: antes da
 // conversa, "Quem {nome} vai ajudar?" e "Quando chamar {nome}?" (useAjudanteNaCriacao). A conversa abre
 // com `papel: 'ajudante'`; "Começar a ajudar" grava o vínculo e liga o agente, sem canal.
+// #2881 — agente pronto por ramo de seguro (`?ramo=<chave>`, da fileira "Prontos para o seu ramo"): é um agente de
+// vendas com o modelo do ramo por cima (useModeloDeRamo). A tela faz a primeira pergunta (o nome da corretora) e a
+// conversa abre no servidor com a resposta, levando `modelo`; o Construtor só pergunta mais uma coisa (as seguradoras).
+// No Confira, no lugar do "Já vem com estas ferramentas", entra o que o agente já traz (perguntas, documentos e
+// ferramentas, que o dono pode mudar), e o teste usa as perguntas do ramo. Depois do rascunho a query fica só com
+// `?agente=`: o bloco do ramo vem do `modelo_pronto` da conversa (ou do próprio rascunho, quando ele é reaberto sem
+// conversa), não da URL.
 const props = defineProps({
   focarTitulo: { type: Boolean, default: false },
 });
@@ -98,9 +116,37 @@ const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const { t } = useI18n();
+
+// Chaves estáticas: o gate do e-mail não aceita chave de tradução montada em tempo de execução.
+const NOME_DO_CANAL = {
+  WHATSAPP: () => t('AGENTS.JORNADA.CRIAR.CANAL.WHATSAPP'),
+  INSTAGRAM: () => t('AGENTS.JORNADA.CRIAR.CANAL.INSTAGRAM'),
+  SITE: () => t('AGENTS.JORNADA.CRIAR.CANAL.SITE'),
+  EMAIL: () => t('AGENTS.JORNADA.CRIAR.CANAL.EMAIL'),
+  FACEBOOK: () => t('AGENTS.JORNADA.CRIAR.CANAL.FACEBOOK'),
+  TELEGRAM: () => t('AGENTS.JORNADA.CRIAR.CANAL.TELEGRAM'),
+};
+const CONVERSA_DO_MODELO = {
+  SUPPORT: () => ({
+    cliente: t('AGENTS.JORNADA.MODELOS.SUPPORT.CLIENTE'),
+    agente: t('AGENTS.JORNADA.MODELOS.SUPPORT.AGENTE'),
+  }),
+  SDR: () => ({
+    cliente: t('AGENTS.JORNADA.MODELOS.SDR.CLIENTE'),
+    agente: t('AGENTS.JORNADA.MODELOS.SDR.AGENTE'),
+  }),
+  RECEPTION: () => ({
+    cliente: t('AGENTS.JORNADA.MODELOS.RECEPTION.CLIENTE'),
+    agente: t('AGENTS.JORNADA.MODELOS.RECEPTION.AGENTE'),
+  }),
+};
+
 const celular = useMediaQuery('(max-width: 767px)');
 
-const modeloPedido = modeloDaQuery(route.query);
+const ramoPedido = ramoDaQuery(route.query);
+const modeloPedido = ramoPedido
+  ? TIPO_DO_MODELO_DE_RAMO
+  : modeloDaQuery(route.query);
 const idInicial = idDaQuery(route.query);
 const atuacaoPedida = atuacaoDaQuery(route.query);
 
@@ -111,11 +157,18 @@ const conversa = useConversaDeCriacao({
   atuacao: atuacaoPedida,
   papel: () =>
     ajudanteNaCriacao?.ajudante.value ? PAPEL_AJUDANTE_NA_QUERY : null,
+  ramo: ramoPedido,
 });
+const fase2 = useFase2();
 // O rascunho ainda está sendo escrito pelo Construtor: só o id; quem diz "incompleto" é o 422.
+// #1427 — na Fase 2 o servidor confere a foto (FotoConferida); a de mais de 5 MB nem sai do navegador. Fora dela, como
+// na main. Lido a cada envio: a Fase 2 da conta pode chegar à store depois do setup.
 const teste = useTesteDoAgente(
   computed(() => ({ id: conversa.agenteId.value })),
-  { textoSoFoto: t('AGENTS.JORNADA.CRIAR.CONFIRA.FOTO') }
+  {
+    textoSoFoto: t('AGENTS.JORNADA.CRIAR.CONFIRA.FOTO'),
+    tetoDaFoto: () => (fase2.value ? MAX_FOTO : 0),
+  }
 );
 // O copiloto não tem canal: as caixas só são lidas para quem atende clientes (#1494).
 const ocupacao = useCanaisOcupados({ aoMontar: false });
@@ -131,6 +184,8 @@ const registros = useMapGetter('autonomiaAgents/getRecords');
 const caixas = useMapGetter('inboxes/getInboxes');
 const contaId = useMapGetter('getCurrentAccountId');
 const contaDaStore = useMapGetter('accounts/getAccount');
+// #2490: o canal que o dono pediu na conversa com o Construtor.
+const estadoDaConversa = useMapGetter('autonomiaBuildThreads/getThreadState');
 
 const abrindo = ref(Boolean(idInicial));
 const falhouAoAbrir = ref(false);
@@ -153,26 +208,30 @@ const agente = computed(
     conversa.agenteGerado.value ||
     null
 );
-const nome = computed(
-  () => agente.value?.name || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
-);
-// O rascunho nasce com o nome provisório do backend (Builder#draft_agent: 'Novo agente') e só ganha
-// nome quando o Construtor fecha. Até lá a base fala "do agente" (comparação exata, sem regex).
+const ramo = useModeloDeRamo({ pedido: ramoPedido, conversa, agente });
+// O rascunho nasce com o nome provisório do backend (Builder::NOME_PROVISORIO: 'Novo agente'). #3547: o
+// Construtor grava nele o nome que o dono deu assim que o ouve, e a página relê o agente a cada turno.
+// Com o provisório, a tela fala "do agente" (comparação exata, sem regex).
 const NOME_DO_RASCUNHO = 'Novo agente';
-const semNome = computed(() =>
+const nomeProvisorio = valor =>
   [
     undefined,
     null,
     '',
     NOME_DO_RASCUNHO,
     t('AGENTS.JORNADA.COMUM.NOVO_AGENTE'),
-  ].includes(agente.value?.name)
+  ].includes(valor);
+const nomeDado = computed(() =>
+  nomeProvisorio(agente.value?.name) ? '' : agente.value.name
 );
+const nome = computed(
+  () => nomeDado.value || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
+);
+const semNome = computed(() => !nomeDado.value);
 const modelo = computed(() =>
   modeloDoTipo(agente.value?.agent_type, modeloPedido)
 );
 const empresa = computed(() => contaDaStore.value?.(contaId.value)?.name || '');
-const fase2 = useFase2();
 const irPara = (proxima, { empilhar = false } = {}) => {
   const query = { ...route.query, etapa: proxima };
   return empilhar ? router.push({ query }) : router.replace({ query });
@@ -249,8 +308,38 @@ const canais = computed(() =>
 const horarios = computed(() =>
   horariosDasCaixas(canais.value, caixas.value, t)
 );
+// A conversa na tela traz a leitura mais nova; um rascunho reaberto (sem a thread) lê a que ficou no agente.
+const canalPedido = computed(
+  () =>
+    estadoDaConversa.value?.canal_pedido ||
+    agente.value?.config?.canal_pedido ||
+    null
+);
+// #2858 F3: as ferramentas prontas que o Construtor escolheu (lista vazia = nenhuma combina). Mesma leitura do canal.
+// #2881: com modelo de ramo, as ferramentas e a frase "Use quando" de cada uma são as do modelo. As que o dono tirou
+// do "Já vem com" (`tiradas`, do servidor) viram "Agora não" no "Começar"; as que nunca entraram, não.
+const chavesDe = itens => itens.map(item => item.fonte);
+const prontas = useProntasDoConstrutor({
+  agenteId: computed(() => conversa.agenteId.value),
+  sugeridas: computed(() =>
+    ramo.modelo.value
+      ? chavesDe(ramo.ferramentas.value)
+      : (estadoDaConversa.value?.ferramentas_sugeridas ??
+        agente.value?.config?.ferramentas_sugeridas ??
+        [])
+  ),
+  tambem: computed(() =>
+    ramo.modelo.value
+      ? chavesDe(ramo.tambem.value)
+      : (estadoDaConversa.value?.ferramentas_tambem ??
+        agente.value?.config?.ferramentas_tambem ??
+        [])
+  ),
+  frases: ramo.frases,
+  ficaramFora: ramo.tiradas,
+});
 const sugerido = computed(() =>
-  canalSugerido(canais.value, conversa.agenteId.value)
+  canalSugerido(canais.value, conversa.agenteId.value, canalPedido.value)
 );
 
 const carregarElegiveis = async id => {
@@ -285,11 +374,15 @@ const rotuloComecar = computed(() => {
   if (ocupacao.estado.value === 'carregando') {
     return t('AGENTS.JORNADA.CRIAR.COMECE.COMECAR');
   }
-  if (!sugerido.value) return '';
+  // #2489 (5b): sem uma única caixa certa, a pessoa escolhe no Comece; sem caixa nenhuma, a Confira
+  // mostra o aviso de conectar um canal.
+  if (!sugerido.value) {
+    return temCanalParaEscolher(canais.value, conversa.agenteId.value)
+      ? t('AGENTS.JORNADA.CRIAR.CONFIRA.ESCOLHER_CANAL')
+      : '';
+  }
   const tipo = tipoDoCanalParaTexto(sugerido.value);
-  const canal = tipo.chave
-    ? t(`AGENTS.JORNADA.CRIAR.CANAL.${tipo.chave}`)
-    : tipo.nome;
+  const canal = tipo.chave ? NOME_DO_CANAL[tipo.chave]() : tipo.nome;
   return t('AGENTS.JORNADA.CRIAR.CONFIRA.COMECAR_NO', { canal });
 });
 
@@ -313,11 +406,9 @@ const carregandoComecar = computed(() => {
 });
 const tituloDaConfiraNoCelular = computed(() => {
   if (ajudante.value) return t('AGENTS.JORNADA.CRIAR.CONFIRA.TITULO_AJUDANTE');
-  return t(
-    interno.value
-      ? 'AGENTS.JORNADA.CRIAR.CONFIRA.TITULO_COPILOTO'
-      : 'AGENTS.JORNADA.CRIAR.CONFIRA.TITULO'
-  );
+  return interno.value
+    ? t('AGENTS.JORNADA.CRIAR.CONFIRA.TITULO_COPILOTO')
+    : t('AGENTS.JORNADA.CRIAR.CONFIRA.TITULO');
 });
 
 const etapaPedida = computed(() => etapaDaQuery(route.query));
@@ -347,6 +438,20 @@ const numeroDaEtapa = computed(
       [ETAPA.PRONTO]: 4,
     })[etapa.value]
 );
+const tituloDaPagina = computed(() => {
+  if (celular.value && etapa.value === ETAPA.CONFIRA) {
+    return tituloDaConfiraNoCelular.value;
+  }
+  return ramo.ativo.value
+    ? t('AGENTS.JORNADA.RAMOS.CRIAR.TITULO', { ramo: ramo.ramo.value })
+    : t('AGENTS.JORNADA.CRIAR.TITULO');
+});
+// #2881: com modelo de ramo, o teste usa as perguntas prontas do ramo.
+const perguntasProntasDoTeste = computed(() =>
+  ramo.perguntasDeTeste.value.length
+    ? ramo.perguntasDeTeste.value
+    : perguntasDoAgente(agente.value, ajudante.value)
+);
 
 // Computador: ao fechar a conversa, a URL acompanha (Confira) sem trocar de tela.
 watch(
@@ -367,6 +472,7 @@ watch(
       modelo: _modelo,
       type: _type,
       atuacao: _atuacao,
+      ramo: _ramo,
       ...resto
     } = route.query;
     router.replace({ query: { ...resto, agente: String(id) } });
@@ -378,6 +484,25 @@ watch(
   () => conversa.atualizacoes.value,
   () => teste.marcarAtualizado()
 );
+
+// #3547: o Construtor grava no rascunho o nome que o dono deu assim que o ouve. Ao fim de cada turno da
+// entrevista, relê o agente (a lista da loja) para a tela mostrar esse nome antes do fechamento. O turno que fecha
+// fica de fora: o status chega `ready` antes de a fase virar `reviewing`, e o fechamento já relê o agente.
+const faseDaConversa = useMapGetter('autonomiaBuildThreads/getPhase');
+watch(conversa.pensando, (agora, antes) => {
+  if (
+    agora ||
+    !antes ||
+    conversa.fechada.value ||
+    faseDaConversa.value === 'reviewing' ||
+    !conversa.agenteId.value
+  ) {
+    return;
+  }
+  store
+    .dispatch('autonomiaAgents/show', conversa.agenteId.value)
+    .catch(() => null);
+});
 
 // Tela nova leva o foco ao título, para teclado e leitor de tela acompanharem: Pronto sempre; no
 // celular, cada etapa (é outra tela). No computador, Conte e Confira são a mesma tela e o foco fica
@@ -392,44 +517,46 @@ watch(etapa, async nova => {
 });
 
 const exemplo = computed(() => {
-  const base = `AGENTS.JORNADA.MODELOS.${exemploDoModelo(modelo.value)}`;
-  const hora = (
-    MODELOS.find(item => item.i18n === exemploDoModelo(modelo.value)) || {}
-  ).horario;
+  if (ramo.exemplo.value) return ramo.exemplo.value;
+  const chave = exemploDoModelo(modelo.value);
+  const hora = (MODELOS.find(item => item.i18n === chave) || {}).horario;
+  const falas = CONVERSA_DO_MODELO[chave]();
   return [
-    { de: 'cliente', texto: t(`${base}.CLIENTE`), hora },
-    { de: 'agente', texto: t(`${base}.AGENTE`), hora },
+    { de: 'cliente', texto: falas.cliente, hora },
+    { de: 'agente', texto: falas.agente, hora },
   ];
 });
 const tituloDoExemplo = computed(() => {
   if (ajudante.value) return t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO_AJUDANTE');
-  return t(
-    interno.value
-      ? 'AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO_COPILOTO'
-      : 'AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO'
-  );
+  return interno.value
+    ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO_COPILOTO')
+    : t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO');
 });
+const legendaDoExemplo = computed(() =>
+  semNome.value
+    ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME')
+    : t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome: nome.value })
+);
 // O exemplo do agente que não fala com cliente é uma frase, não um celular.
 const exemploInterno = computed(() => {
   if (ajudante.value && semNome.value) {
     return t('AGENTS.JORNADA.CRIAR.EXEMPLO.AJUDANTE_SEM_NOME');
   }
-  return t(
-    ajudante.value
-      ? 'AGENTS.JORNADA.CRIAR.EXEMPLO.AJUDANTE'
-      : 'AGENTS.JORNADA.CRIAR.EXEMPLO.COPILOTO',
-    { nome: nome.value }
-  );
+  return ajudante.value
+    ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.AJUDANTE', { nome: nome.value })
+    : t('AGENTS.JORNADA.CRIAR.EXEMPLO.COPILOTO', { nome: nome.value });
 });
+// #2881: no agente de ramo, as ideias e o exemplo do campo são os da pergunta da vez (useModeloDeRamo).
 const ideias = computed(() =>
-  interno.value || modelo.value === MODELO_DO_MEU_JEITO || idInicial
-    ? []
-    : IDEIAS_PARA_COMECAR.map(chave =>
-        t(`AGENTS.JORNADA.CRIAR.CONTE.IDEIAS.${chave}`)
-      )
+  !idInicial && ramo.ativo.value ? ramo.ideias.value : []
+);
+// #3547: fora do ramo, as respostas prontas que o Construtor escreveu com a pergunta da vez (nunca botões fixos).
+const opcoes = computed(() =>
+  ramo.ativo.value ? [] : estadoDaConversa.value?.opcoes_de_resposta || []
 );
 const exemploDoCampo = computed(() => {
   if (idInicial) return '';
+  if (ramo.ativo.value) return ramo.exemploDoCampo.value;
   if (ajudante.value) return t('AGENTS.JORNADA.CRIAR.CONTE.EXEMPLO_AJUDANTE');
   if (interno.value) return t('AGENTS.JORNADA.CRIAR.CONTE.EXEMPLO_COPILOTO');
   return modelo.value === MODELO_DO_MEU_JEITO
@@ -445,7 +572,18 @@ const propsDaBase = computed(() => ({
   podeGerenciar: podeGerenciar.value,
   erroAoLer: conversa.erroDaBase.value,
   falhaAoTirar: conversa.falhaAoTirar.value,
+  fonteDoMaterial: conversa.fonteDoMaterial,
 }));
+// #3532 — o nome nos textos do material: "o agente" enquanto o rascunho não tem nome.
+const nomeNosMateriais = computed(() =>
+  semNome.value ? t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.O_AGENTE') : nome.value
+);
+// "Contar na conversa" na caixa da base: fecha a gaveta (no celular) e põe o cursor no campo da conversa.
+const contarNaConversa = async () => {
+  baseAberta.value = false;
+  await nextTick();
+  etapaConte.value?.focar();
+};
 const tituloDaBase = computed(() =>
   semNome.value
     ? t('AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME')
@@ -564,7 +702,44 @@ const comecarNaEquipe = async () => {
   }
 };
 
-const abrirComece = () => {
+// As que ficaram no "Já vem com" entram antes de o agente começar; a que falhar é avisada e a pessoa inclui depois
+// pela gaveta de ferramentas.
+// #2881: enquanto uma lista do ramo ainda está sendo gravada, o "Começar" espera. Sem isso a ferramenta entraria com
+// a frase "Use quando" de antes, e o que o dono acabou de tirar não viraria "Agora não".
+const gravandoListas = computed(() =>
+  Object.values(ramo.gravando.value).some(Boolean)
+);
+const incluindoProntas = ref(false);
+const incluirProntas = async () => {
+  incluindoProntas.value = true;
+  const falharam = await prontas.incluirTodas().finally(() => {
+    incluindoProntas.value = false;
+  });
+  if (!falharam.length) return;
+  useAlert(
+    t('AGENTS.VITRINE.JA_VEM.FALHOU', {
+      ferramentas: falharam
+        .map(id => t(`AGENTS.VITRINE.FERRAMENTAS.${chaveDoTexto(id)}.NOME`))
+        .join(', '),
+    })
+  );
+};
+
+// "Ver mais ferramentas": a vitrine já com este agente escolhido, numa aba nova, para a Confira continuar onde está.
+const linkDaVitrine = computed(
+  () =>
+    router.resolve({
+      name: 'autonomia_agents_vitrine',
+      query: { agente: conversa.agenteId.value },
+    }).href
+);
+const verMaisFerramentas = () =>
+  window.open(linkDaVitrine.value, '_blank', 'noopener');
+
+const abrirComece = async () => {
+  // Um clique só: o segundo, enquanto as ferramentas entram, não começa de novo.
+  if (incluindoProntas.value) return;
+  await incluirProntas();
   if (ajudante.value) {
     ajudanteNaCriacao.comecar();
     return;
@@ -725,6 +900,11 @@ onMounted(() => {
     return;
   }
   if (atuacaoPedida !== ATUACAO.INTERNA && !ajudante.value) ocupacao.carregar();
+  // #2881: no agente de ramo a tela pergunta primeiro; a conversa abre no servidor com a resposta.
+  if (ramoPedido) {
+    conversa.comecarComFala(ramo.falaDeAbertura.value);
+    return;
+  }
   // O agente da equipe e o ajudante escolhem antes: a conversa só começa depois (escolheuCanais, escolheuAjuda).
   if (!escolhendoCanais.value && !escolhendoAjuda.value) {
     conversa.comecar();
@@ -858,11 +1038,7 @@ onMounted(() => {
           tabindex="-1"
           class="m-0 text-2xl font-bold tracking-tight outline-none text-n-slate-12"
         >
-          {{
-            celular && etapa === ETAPA.CONFIRA
-              ? tituloDaConfiraNoCelular
-              : t('AGENTS.JORNADA.CRIAR.TITULO')
-          }}
+          {{ tituloDaPagina }}
         </h1>
         <AgentesEtapas :atual="numeroDaEtapa" />
       </div>
@@ -933,20 +1109,27 @@ onMounted(() => {
           v-model:rascunho="rascunhoDaConversa"
           :falas="conversa.falas.value"
           :estado-do-material="conversa.estadoDoMaterial"
+          :fonte-do-material="conversa.fonteDoMaterial"
+          :nome-do-agente="nomeNosMateriais"
           :pensando="conversa.pensando.value"
           :demorando="conversa.demorando.value"
           :falhou="conversa.falhou.value"
+          :sem-credito="conversa.semCredito.value"
           :aviso="conversa.aviso.value"
+          :falha-ao-subir="conversa.falhaAoSubir.value"
           :fechada="conversa.fechada.value"
           :respostas="conversa.respostas.value"
           :ideias="ideias"
+          :opcoes="opcoes"
           :exemplo-do-campo="exemploDoCampo"
+          :ideias-em-toda-pergunta="ramo.ativo.value"
           :celular="celular"
           :interno="interno"
           :ajudante="ajudante"
           @enviar="enviarNaConversa"
           @tentar-de-novo="conversa.tentarDeNovo"
           @tirar="conversa.tirar"
+          @trocar="conversa.anexarArquivo"
         >
           <template v-if="celular" #barra>
             <AgenteBotao
@@ -1003,11 +1186,13 @@ onMounted(() => {
           :nome="nome"
           :empresa="empresa"
           :perguntas="perguntasDeTeste(modelo, interno, ajudante)"
+          :perguntas-do-agente="perguntasProntasDoTeste"
           :interno="interno"
           :ajudante="ajudante"
           :mensagens="teste.mensagens.value"
           :digitando="teste.digitando.value"
           :problema="teste.aviso.value?.tipo ?? null"
+          :aviso="teste.aviso.value"
           :atualizado="teste.atualizado.value"
           :respondidas="teste.respondidas.value"
           :conversa-pensando="conversa.pensando.value"
@@ -1017,14 +1202,41 @@ onMounted(() => {
           :link-conectar-canal="linkConectarCanal"
           :celular="celular"
           :abrindo-ajustes="abrindoAjustes"
-          :carregando-canais="carregandoComecar"
+          :carregando-canais="
+            carregandoComecar || incluindoProntas || gravandoListas
+          "
           @perguntar="perguntarNoTeste"
           @tentar-de-novo="teste.tentarDeNovo"
           @limpar="teste.limpar"
           @respondeu-errado="respondeuErrado"
           @comecar="abrirComece"
           @ajustes="fazerAjustesAvancados"
-        />
+        >
+          <template #ferramentas>
+            <RamoNaConfira
+              v-if="ramo.modelo.value"
+              :ramo="ramo"
+              :prontas="prontas"
+              :nome="nome"
+              :pode-mudar="podeGerenciar"
+              :link-da-vitrine="linkDaVitrine"
+            />
+            <VitrineJaVem
+              v-else
+              :nome="nome"
+              :ids="
+                prontas.semPermissao.value
+                  ? prontas.escolhidas.value
+                  : prontas.visiveis.value
+              "
+              :sem-permissao="prontas.semPermissao.value"
+              :tambem="prontas.combinaTambem.value"
+              @tirar="prontas.tirar"
+              @incluir-tambem="prontas.incluirTambem"
+              @ver-mais="verMaisFerramentas"
+            />
+          </template>
+        </EtapaConfira>
 
         <aside
           v-else-if="!celular"
@@ -1052,8 +1264,9 @@ onMounted(() => {
               :selo="t('AGENTS.JORNADA.MODELOS.EXEMPLO')"
               :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
             />
-            <p class="m-0 text-sm text-n-slate-11">
-              {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+            <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
+            <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+              {{ legendaDoExemplo }}
             </p>
           </template>
           <template v-if="conversa.podeTestarAgora.value">
@@ -1076,6 +1289,7 @@ onMounted(() => {
             @site="conversa.anexarSite"
             @tirar="conversa.tirar"
             @reler="conversa.carregarBase"
+            @contar="contarNaConversa"
           />
         </aside>
       </div>
@@ -1111,8 +1325,9 @@ onMounted(() => {
           :selo="t('AGENTS.JORNADA.MODELOS.EXEMPLO')"
           :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
         />
-        <p class="m-0 text-sm text-n-slate-11">
-          {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+        <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
+        <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+          {{ legendaDoExemplo }}
         </p>
       </template>
       <template v-if="conversa.podeTestarAgora.value">
@@ -1144,6 +1359,7 @@ onMounted(() => {
         @site="conversa.anexarSite"
         @tirar="conversa.tirar"
         @reler="conversa.carregarBase"
+        @contar="contarNaConversa"
       />
     </AgenteGaveta>
 

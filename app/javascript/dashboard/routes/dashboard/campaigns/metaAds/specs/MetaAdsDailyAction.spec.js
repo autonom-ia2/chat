@@ -106,6 +106,14 @@ const ON_TRACK = {
   button: { target: 'none', step: null, url: null },
 };
 
+// #3488: nenhum anúncio de conversa, mas dinheiro gasto em anúncio que leva a outro lugar.
+const NO_DATA_OUTSIDE = {
+  ...ON_TRACK,
+  kind: 'no_data',
+  variant: 'outside',
+  facts: { spend: 24.69 },
+};
+
 const advice = (actions, writer = { status: 'rule', reason: null }) => ({
   run_id: 812,
   local_date: '2026-10-07',
@@ -186,6 +194,45 @@ describe('Anúncios da Meta · o que fazer hoje, até 3 ações (#1110, F5)', ()
     expect(CrmMetaAdsConnectionAPI.dailyAction).not.toHaveBeenCalled();
   });
 
+  it('without a conversation ad but with spend on ads outside a conversation, never says there is no spend (#3488)', async () => {
+    useRealI18n('pt_BR');
+    const wrapper = await mountAction({
+      advice: advice([NO_DATA_OUTSIDE]),
+      currency: 'BRL',
+    });
+
+    const text = wrapper.find('[data-daily-text]').text();
+    expect(text).toContain('Nos últimos 30 dias');
+    expect(text).toContain('24,69');
+    expect(text).toContain('nenhum leva ao WhatsApp');
+    expect(text).not.toContain('Ainda não há gasto');
+    expect(wrapper.find('[data-daily-why]').text()).toContain('Criar anúncio');
+  });
+
+  // O texto nunca manda tocar num botão que a pessoa não tem (regra de ouro: nenhum beco sem saída).
+  it('points to "Create ad" only when that button is on the screen (#3488)', async () => {
+    useRealI18n('pt_BR');
+    const whyOf = async props => {
+      const wrapper = await mountAction({
+        advice: advice([NO_DATA_OUTSIDE]),
+        currency: 'BRL',
+        ...props,
+      });
+      const why = wrapper.find('[data-daily-why]').text();
+      wrapper.unmount();
+      return why;
+    };
+
+    expect(await whyOf({ canCreate: true })).toContain('Criar anúncio');
+    expect(await whyOf({ canCreate: false })).toContain(
+      'Gerenciador de Anúncios da Meta'
+    );
+    expect(await whyOf({ canCreate: false })).not.toContain('Criar anúncio');
+    expect(await whyOf({ readOnly: true, canCreate: false })).toContain(
+      'Peça a quem cuida'
+    );
+  });
+
   // #1794: quem só tem meta_ads_view vê as ações e abre as listas, sem gesto do consultor nem passo da conexão.
   it('read-only: no Done, Dismiss, acknowledge or connection step, and opening a list records nothing', async () => {
     const withCards = {
@@ -247,6 +294,36 @@ describe('Anúncios da Meta · o que fazer hoje, até 3 ações (#1110, F5)', ()
     );
     expect(scale.find('[data-daily-why]').text()).toMatch(
       /R\$\s120.*R\$\s150.*há 2 semanas.*espere 3 dias/
+    );
+  });
+
+  // #2075 — sem a chave de valores de venda a soma não vem: o porquê das propostas paradas sai sem o valor.
+  it('without sales values, the stalled quotes "why" leaves the value out instead of breaking', async () => {
+    useRealI18n('pt_BR');
+    const facts = Object.fromEntries(
+      Object.entries(STALLED.facts).filter(([key]) => key !== 'value')
+    );
+    const wrapper = await mountAction({
+      advice: advice([{ ...STALLED, facts }]),
+      currency: 'BRL',
+    });
+
+    const why = item(wrapper, 11).find('[data-daily-why]').text();
+    expect(why).toBe(
+      'Por quê: retomar quem já pediu proposta custa menos que anunciar de novo.'
+    );
+    expect(why).not.toContain('R$');
+  });
+
+  it('with sales values, the stalled quotes "why" carries the sum', async () => {
+    useRealI18n('pt_BR');
+    const wrapper = await mountAction({
+      advice: advice([STALLED]),
+      currency: 'BRL',
+    });
+
+    expect(item(wrapper, 11).find('[data-daily-why]').text()).toMatch(
+      /somam R\$\s6\.200 em negociação/
     );
   });
 

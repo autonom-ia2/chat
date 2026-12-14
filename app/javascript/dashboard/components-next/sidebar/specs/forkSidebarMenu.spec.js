@@ -91,7 +91,7 @@ describe('organizeForkMenu', () => {
   it('organiza conforme o layout: grupos, ordem, nomes e filhos que mudam de lugar', () => {
     const menu = organizeForkMenu(upstream, ctx);
 
-    expect(nomes(menu.topo)).toEqual(['FirstSteps']);
+    expect(menu.topo).toEqual([]);
     expect(menu.grupos.map(grupo => grupo.id)).toEqual([
       'ATENDER',
       'ACOMPANHAR',
@@ -146,9 +146,10 @@ describe('organizeForkMenu', () => {
       ['Reports SLA', 'FORK_SIDEBAR.ITENS.RELATORIO_PRAZOS'],
     ]);
 
-    // Rodapé: Ajuda e Configurações, que abre a página de cartões e fica marcada nas telas que viraram cartão.
-    expect(nomes(menu.rodape)).toEqual(['CentralDeAjuda', 'Settings']);
-    const configuracoes = menu.rodape[1];
+    // Rodapé: só Configurações (#3661: Primeiros passos virou cartão e a Ajuda está no menu da foto), que abre a
+    // página de cartões e fica marcada nas telas que viraram cartão.
+    expect(nomes(menu.rodape)).toEqual(['Settings']);
+    const configuracoes = menu.rodape[0];
     expect(configuracoes.to).toEqual({ name: 'settings_inicio' });
     expect(configuracoes.children).toBeUndefined();
     expect(configuracoes.activeOn).toEqual(
@@ -185,11 +186,6 @@ describe('organizeForkMenu', () => {
     expect(outros.label).toBe('FORK_SIDEBAR.GRUPOS.OUTROS');
     expect(nomes(outros.itens)).toEqual(['Chatwoot Novidade']);
     expect(nomes(menu.configuracoesExtras)).toEqual(['Settings Coisa Nova']);
-  });
-
-  it('trilha concluída tira Primeiros passos do topo', () => {
-    const menu = organizeForkMenu(upstream, { ...ctx, basicoConcluido: true });
-    expect(menu.topo).toEqual([]);
   });
 
   it('sem o agendamento novo, a Agenda é o Calendário direto, e sem Relacionamentos chegam Contatos e Empresas', () => {
@@ -378,6 +374,8 @@ const estado = { relacionamentos: false };
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ fullPath: '/', params: {} }),
+  // #2211: o Sidebar instala o ⌘K da busca da lista (useAtalhoDaBusca).
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('vuex', () => ({ useStore: () => ({ dispatch: vi.fn() }) }));
 vi.mock('dashboard/composables/store', () => ({
@@ -436,6 +434,8 @@ const montar = ({
   papel = 'administrator',
   funcao = null,
   chaves = [],
+  prospeccaoNova = false,
+  vitrine = false,
 }) => {
   estado.relacionamentos = relacionamentos;
   window.globalConfig = {
@@ -463,9 +463,15 @@ const montar = ({
       autonomia_insurance_enabled: true,
       features: { crm_booking_v2: agendamento },
     })),
-    // Todas as flags de conta ligadas, menos a jornada dos agentes quando a variante pede o menu antigo.
+    // Todas as flags de conta ligadas, menos a jornada dos agentes quando a variante pede o menu antigo. A Prospecção
+    // nova (prospeccao_nova, #2692) fica desligada: o retrato abaixo é o menu de hoje no main, com a Prospecção de
+    // antes; o menu dela com a flag tem spec próprio (prospecting/achar/specs/acharMenu.spec.js).
+    // A vitrine de ferramentas prontas (#2858 F2) também fica fora do retrato; a variante `vitrine` liga.
     'accounts/isFeatureEnabledonAccount': ref(
-      (_id, flag) => jornadas || flag !== 'autonomia_agents_journey'
+      (_id, flag) =>
+        (vitrine || flag !== 'agente_ferramentas_prontas_vitrine') &&
+        (prospeccaoNova || flag !== 'prospeccao_nova') &&
+        (jornadas || flag !== 'autonomia_agents_journey')
     ),
     'inboxes/getInboxes': ref([]),
     'labels/getLabelsOnSidebar': ref([]),
@@ -579,6 +585,7 @@ const MENU_DE_SEMPRE = [
       'Reports Bot',
     ],
   },
+  { name: 'SeusPosts', children: [] },
   {
     name: 'Campaigns',
     children: [
@@ -588,8 +595,10 @@ const MENU_DE_SEMPRE = [
       'Campaign Links and QR codes',
       'Campaign Meta Ads',
       'Campaign Management',
+      'Campaign Message Limit',
     ],
   },
+  { name: 'Fidelidade', children: [] },
   { name: 'CentralDeAjuda', children: [] },
   {
     name: 'Settings',
@@ -627,6 +636,8 @@ const VARIANTES = [
     funcao: 7,
     chaves: ['crm_manage_ai', 'crm_view', 'agendamento_view'],
   },
+  { prospeccaoNova: true },
+  { vitrine: true },
 ];
 
 describe('camada do fork contra o Sidebar.vue de verdade', () => {
@@ -636,7 +647,7 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
 
   const listas = () => VARIANTES.map(montar);
 
-  it('com a flag ligada, o menu novo recebe a mesma lista do menu de sempre e a organiza', () => {
+  it('com menu_lateral_novo ligado (e prospeccao_nova desligada), o menu novo recebe a mesma lista do menu de sempre e a organiza', () => {
     const itens = montar({});
     expect(
       itens.map(item => ({
@@ -646,15 +657,15 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
     ).toEqual(MENU_DE_SEMPRE);
 
     const menu = organizeForkMenu(itens, ctx);
-    expect(nomes(menu.topo)).toEqual(['FirstSteps']);
+    expect(menu.topo).toEqual([]);
     expect(menu.grupos.map(grupo => [grupo.id, nomes(grupo.itens)])).toEqual([
       ['ATENDER', ['Conversation', 'Inbox', 'Calls', 'Prazos']],
       ['ACOMPANHAR', ['CRM', 'Prospecting', 'Contacts', 'Companies', 'Agenda']],
-      ['CRESCER', ['Campaigns', 'Insurance']],
+      ['CRESCER', ['SeusPosts', 'Campaigns', 'Fidelidade', 'Insurance']],
       ['AUTOMATICO', ['Agents', 'Automacoes']],
       ['RESULTADOS', ['Reports']],
     ]);
-    expect(nomes(menu.rodape)).toEqual(['CentralDeAjuda', 'Settings']);
+    expect(nomes(menu.rodape)).toEqual(['Settings']);
     expect(menu.configuracoesExtras).toEqual([]);
   });
 
@@ -684,6 +695,33 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
     expect([...new Set(semLugar)]).toEqual([]);
   });
 
+  it('com a vitrine ligada (#2858 F2), Ferramentas prontas fica em No automático, depois de Agentes', () => {
+    const menu = organizeForkMenu(montar({ vitrine: true }), ctx);
+    const automatico = menu.grupos.find(grupo => grupo.id === 'AUTOMATICO');
+    expect(nomes(automatico.itens)).toEqual([
+      'Agents',
+      'FerramentasProntas',
+      'Automacoes',
+    ]);
+  });
+
+  it('a vitrine é de quem cuida das ferramentas: o agente sem a chave não vê o item', () => {
+    const semChave = montar({
+      vitrine: true,
+      papel: 'agent',
+      funcao: 7,
+      chaves: ['autonomia_view'],
+    });
+    expect(semChave.map(item => item.name)).not.toContain('FerramentasProntas');
+    const comChave = montar({
+      vitrine: true,
+      papel: 'agent',
+      funcao: 7,
+      chaves: ['autonomia_view', 'autonomia_tools_manage'],
+    });
+    expect(comChave.map(item => item.name)).toContain('FerramentasProntas');
+  });
+
   it('todo nome citado no layout ainda existe no upstream', () => {
     const existentes = new Set(
       listas().flatMap(lista =>
@@ -701,6 +739,32 @@ describe('camada do fork contra o Sidebar.vue de verdade', () => {
       ...Object.values(FILHOS_CONHECIDOS).flat(),
     ].filter(nome => !existentes.has(nome));
     expect([...new Set(sumiram)]).toEqual([]);
+  });
+
+  it('com prospeccao_nova ligada, Prospecção fica em Acompanhar com "Achar empresas", "Suas buscas" e "Para chamar"; Listas sai (#2693, #2697, #2775)', () => {
+    const itens = montar({ prospeccaoNova: true });
+    const prospeccao = itens.find(item => item.name === 'Prospecting');
+    expect(prospeccao.children.map(filho => filho.name)).toEqual([
+      'Prospecting Achar',
+      'Prospecting Buscas',
+      'Prospecting Para Chamar',
+    ]);
+
+    const menu = organizeForkMenu(itens, ctx);
+    const acompanhar = menu.grupos.find(grupo => grupo.id === 'ACOMPANHAR');
+    expect(nomes(acompanhar.itens)).toEqual([
+      'CRM',
+      'Prospecting',
+      'Contacts',
+      'Companies',
+      'Agenda',
+    ]);
+    const noGrupo = acompanhar.itens.find(item => item.name === 'Prospecting');
+    expect(noGrupo.children.map(filho => filho.name)).toEqual([
+      'Prospecting Achar',
+      'Prospecting Buscas',
+      'Prospecting Para Chamar',
+    ]);
   });
 
   it('com a flag desligada, o menu de sempre continua igual ao do main (nomes e filhos)', () => {

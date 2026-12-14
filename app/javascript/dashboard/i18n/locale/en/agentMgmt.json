@@ -53,21 +53,21 @@
         "WHATSAPP_API_INBOX": {
           "CREATE": "Create a new WhatsApp API inbox when the agent accepts the invitation",
           "PHONE_LABEL": "New WhatsApp API inbox phone",
-          "PHONE_PLACEHOLDER": "E.g. 5511999999999",
-          "PHONE_ERROR": "Use the format 55 + area code + number, for example 5511999999999."
+          "PHONE_COUNTRY": "Number country",
+          "PHONE_ERROR": "Some digits are missing. Type the whole number, with the area code."
         },
         "SUBMIT": "Add Agent"
       },
       "API": {
         "SUCCESS_MESSAGE": "Agent added successfully",
-        "INVITATION_SENT": "Invitation sent successfully. The link expires in 6 hours. The agent will access the platform after accepting the invitation and signing in.",
-        "INVITATION_MANUAL_SHARE": "The invitation was created and expires in 6 hours. Copy the link below if you want to share it manually.",
+        "INVITATION_SENT": "Invitation sent successfully. The link is valid for 7 days. The agent will access the platform after accepting the invitation and signing in.",
+        "INVITATION_MANUAL_SHARE": "The invitation was created and is valid for 7 days. Copy the link below if you want to share it manually.",
         "EXIST_MESSAGE": "Agent email already in use, Please try another email address",
         "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later"
       },
       "MANUAL_INVITATION": {
         "TITLE": "Invitation link",
-        "DESC": "Share this link with the agent if they do not receive the email or need to finish registration through another channel. The link expires in 6 hours.",
+        "DESC": "Share this link with the agent if they do not receive the email or need to finish registration through another channel. The link is valid for 7 days.",
         "COPY": "Copy link",
         "COPY_SUCCESS": "Invitation link copied.",
         "COPY_ERROR": "Could not copy the link. Select it and copy manually."
@@ -113,13 +113,28 @@
       "CANCEL_BUTTON_TEXT": "Cancel",
       "API": {
         "SUCCESS_MESSAGE": "Agent updated successfully",
-        "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later"
+        "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later",
+        "OUT_OF_REACH": "This change is beyond your access. Ask the administrator."
       },
       "PASSWORD_RESET": {
         "ADMIN_RESET_BUTTON": "Reset Password",
         "ADMIN_SUCCESS_MESSAGE": "An email with reset password instructions has been sent to the agent",
         "SUCCESS_MESSAGE": "Agent password reset successfully",
-        "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later"
+        "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later",
+        "LOGIN_STEPS": {
+          "TITLE": "How to create a new password",
+          "DESC": "Only the person can change their own password. Copy these steps and send them to {name}, by WhatsApp, for example.",
+          "OPEN": "Open this link: {url}",
+          "FORGOT": "Click “Esqueci minha senha” (Forgot my password).",
+          "EMAIL": "Enter the email {email} and click “Enviar código” (Send code).",
+          "CODE": "Enter the code you receive by email. If you cannot find it, check your spam folder.",
+          "CHOOSE": "Choose the new password and click “Redefinir senha” (Reset password).",
+          "SIGN_IN": "Sign in with the new password.",
+          "SOCIAL": "Do you sign in with Google or GitHub? You do not need a password: open the link and click its button.",
+          "COPY": "Copy steps",
+          "COPY_SUCCESS": "Steps copied.",
+          "COPY_ERROR": "Could not copy. Select the steps and copy them."
+        }
       }
     },
     "SEARCH_PLACEHOLDER": "Search agents...",
@@ -152,7 +167,8 @@
       "SELF": "This is you",
       "ADMIN": "Only an administrator can change administrators",
       "ABOVE": "Above your access",
-      "ONLY_ADMIN_MAKES_ADMIN": "Only an administrator can make someone an administrator"
+      "ONLY_ADMIN_MAKES_ADMIN": "Only an administrator can make someone an administrator",
+      "ONLY_ADMIN_TAKES_OUT": "Only the administrator takes this person out of the role"
     }
   }
 }

@@ -40,10 +40,87 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(described_class::SEM_DESFAZER - para(admin).catalogo).to be_empty
     end
 
+    # #2896: o caderno do desfazer só enxerga o que passa por callback de model, e a conferência de "Trazer minha
+    # lista" grava com update_all, anexo e job. Toda escrita dela pede confirmação. O "Desfazer" de uma lista também:
+    # apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer.
+    it 'toda escrita de "Trazer minha lista" pede confirmação', :aggregate_failures do
+      do_trazer = [
+        'POST relacionamentos/trazer/leituras', 'POST relacionamentos/trazer/leituras/:id/trazer',
+        'PATCH relacionamentos/trazer/leituras/:id/respostas',
+        'PATCH relacionamentos/trazer/leituras/:leitura_id/colunas/:indice', 'PUT relacionamentos/trazer/leituras/:leitura_id/colunas/:indice',
+        'PATCH relacionamentos/trazer/leituras/:leitura_id/linhas/:linha', 'PUT relacionamentos/trazer/leituras/:leitura_id/linhas/:linha',
+        'POST relacionamentos/trazer/leituras/:leitura_id/linhas/:linha/deixar_de_fora',
+        'POST relacionamentos/trazer/leituras/:leitura_id/linhas/:linha/reabrir',
+        'POST relacionamentos/trazer/listas/:id/desfazer'
+      ]
+
+      expect(Relacionamentos::Trazer::Trazer::SEM_DESFAZER_DO_GUIA).to match_array(do_trazer)
+      expect(described_class::SEM_DESFAZER).to include(*do_trazer)
+      expect(do_trazer.map { |acao| para(admin).desfazivel?(acao) }).to eq([false] * 10)
+      # Não sobra escrita do Trazer no catálogo sem confirmação.
+      expect(para(admin).catalogo.select { |acao| acao.include?(' relacionamentos/trazer/') }).to match_array(do_trazer)
+    end
+
     # #1809: "Excluir para sempre" da Lixeira do e-mail apaga a conversa num job; o Guia pede confirmação.
     it 'excluir para sempre da Lixeira do e-mail pede confirmação, mover de pasta não' do
       expect(para(admin).desfazivel?('DELETE conversa_canal/pastas_do_email/:conversation_id')).to be(false)
       expect(para(admin).desfazivel?('PUT conversa_canal/pastas_do_email/:conversation_id')).to be(true)
+    end
+
+    # #2096: excluir de vez exige a confirmação digitada pela pessoa; o Guia não propõe (ele a preencheria sozinho).
+    # Arquivar continua com desfazer.
+    it 'deixa excluir de vez só na tela, e arquivar no catálogo', :aggregate_failures do
+      excluir_de_vez = ['POST crm/cards/permanent_delete', 'POST crm/pipelines/:id/permanent_delete',
+                        'POST crm/contacts/:contact_id/permanent_delete']
+      rotas = Rails.application.routes.routes.map { |rota| Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', '')) }
+      expect(rotas).to include(*excluir_de_vez.map { |acao| acao.split(' ', 2).last })
+
+      expect(para(admin).catalogo).not_to include(*excluir_de_vez)
+      expect(Autonomia::Guide::Formatos::RotasDeEscrita.todas.map(&:acao)).not_to include(*excluir_de_vez)
+      expect(para(admin).desfazivel?('DELETE crm/cards/:id')).to be(true)
+      I18n.with_locale(:pt_BR) do
+        expect { para(admin).conferir!('POST crm/cards/permanent_delete', {}) }
+          .to raise_error(described_class::Recusada, /Excluir de vez só se faz na tela/)
+      end
+    end
+
+    # #2096 (decisão do Rodrigo, 23/10): excluir contato só na tela; com a flag crm_arquivados, anonimiza os cards e
+    # cancela as reuniões futuras, com aviso ao cliente.
+    it 'deixa excluir contato só na tela', :aggregate_failures do
+      expect(described_class::SO_NA_TELA).to include('DELETE contacts/:id' => 'contact_delete')
+      expect(described_class::SO_NA_TELA).to include('POST relacionamentos/apagar' => 'contact_delete')
+      expect(para(admin).catalogo).not_to include('DELETE contacts/:id')
+      expect(Autonomia::Guide::Formatos::RotasDeEscrita.todas.map(&:acao)).not_to include('DELETE contacts/:id')
+      I18n.with_locale(:pt_BR) do
+        expect { para(admin).conferir!('DELETE contacts/:id', {}) }
+          .to raise_error(described_class::Recusada, 'Excluir contato só se faz na tela: Contatos › abra o contato › Excluir contato.')
+      end
+    end
+
+    # #2858 F7 (revisor, 12/11): o Experimente da vitrine faz consulta de verdade, e no card Premium usa as grátis do mês
+    # e, depois delas, cobra com o clique no preço (`confirmou_preco`). O Guia nunca manda esse clique: o teste é só na
+    # tela.
+    it 'deixa o Experimente das ferramentas prontas só na tela', :aggregate_failures do
+      acao = 'POST autonomia/ferramentas_prontas/experimentar'
+      expect(described_class::SO_NA_TELA).to include(acao => 'ready_tool_test')
+      expect(para(admin).catalogo).not_to include(acao)
+      expect(Autonomia::Guide::Formatos::RotasDeEscrita.todas.map(&:acao)).not_to include(acao)
+      I18n.with_locale(:pt_BR) do
+        expect { para(admin).conferir!(acao, { 'fonte' => 'certidoes_empresa', 'valor' => 'x', 'confirmou_preco' => true }) }
+          .to raise_error(described_class::Recusada,
+                          'O teste de uma ferramenta pronta só se faz na tela: No automático › Ferramentas prontas › abra o ' \
+                          'cartão › Experimente.')
+      end
+    end
+
+    # Revisor (ALTO 1, 12/11): o acompanhamento do pedido do Experimente Premium também é só da tela. O Guia nem lê.
+    it 'deixa fora do Guia a leitura do pedido do Experimente', :aggregate_failures do
+      leitura = 'autonomia/ferramentas_prontas/experimentar/:pedido'
+      expect(described_class::SO_NA_TELA).to include("GET #{leitura}" => 'ready_tool_test')
+      expect(Autonomia::Guide::Consulta.new(account: conta, user: admin).catalogo).not_to include(leitura)
+      expect(Autonomia::Guide::Formatos::RotasDeLeitura.todas.map(&:acao)).not_to include(leitura)
+      expect(Autonomia::Guide::Consulta.new(account: conta, user: admin).ler(leitura, { 'pedido' => SecureRandom.uuid }))
+        .to eq('Não sei consultar isso.')
     end
 
     # Dinheiro da conta na plataforma nunca entra no catálogo do Guia.
@@ -55,7 +132,7 @@ RSpec.describe Autonomia::Guide::Acoes do
 
     # #1586: o aceite do dono para o sistema criar modelos só vale dado na tela, onde o texto do aviso é mostrado.
     it 'deixa de fora o que só se faz na tela, também no formato das ações', :aggregate_failures do
-      expect(described_class::SO_NA_TELA.keys).to eq(['POST whatsapp_template_consent'])
+      expect(described_class::SO_NA_TELA.keys).to include('POST whatsapp_template_consent')
       expect(para(admin).catalogo).not_to include('POST whatsapp_template_consent')
       expect(Autonomia::Guide::Formatos::RotasDeEscrita.todas.map(&:acao)).not_to include('POST whatsapp_template_consent')
       I18n.with_locale(:pt_BR) do
@@ -155,18 +232,11 @@ RSpec.describe Autonomia::Guide::Acoes do
         .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.unknown_action'))
     end
 
-    it 'recusa agente comum, mesmo pedindo direto ao serviço' do
+    # #3117 (decisão do Rodrigo, 22/11): o Guia não recusa pelo papel. Quem decide é a plataforma, pelo token da pessoa.
+    it 'não recusa agente comum na descrição: a confirmação dele vai à plataforma como a do admin' do
       agente, = create_crm_agent(account: conta)
 
-      expect { para(agente).executar('POST labels', { corpo: { title: 'x' } }) }
-        .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.admin_only'))
-    end
-
-    it 'recusa agente comum já na descrição, antes de qualquer confirmação' do
-      agente, = create_crm_agent(account: conta)
-
-      expect { para(agente).descrever('POST labels', { corpo: { title: 'x' }, descricao: 'Criar.' }) }
-        .to raise_error(described_class::Recusada)
+      expect(para(agente).descrever('POST labels', { corpo: { title: 'x' }, descricao: 'Criar.' })[:frase]).to eq('Criar.')
     end
 
     # Rota com `:id` vazio atingiria o registro errado, ou nenhum.
@@ -228,6 +298,29 @@ RSpec.describe Autonomia::Guide::Acoes do
       alheia = outra_conta.labels.create!(title: 'alheia')
 
       expect(para(admin).executar('DELETE labels/:id', { caminho: { id: alheia.id } }).ok).to be(false)
+    end
+
+    # #3117: o Guia faz para quem não administra o que a policy deixa, com o token dele.
+    it 'faz para agente comum o que o perfil dele alcança', :aggregate_failures do
+      agente, = create_crm_agent(account: conta)
+      contato = create(:contact, account: conta, name: 'MARIA SOUZA')
+
+      resultado = para(agente).executar('PATCH contacts/:id', { caminho: { id: contato.id }, corpo: { name: 'Maria Souza' } })
+
+      expect(resultado.ok).to be(true)
+      expect(contato.reload.name).to eq('Maria Souza')
+    end
+
+    # O que o perfil não alcança, a policy nega (401): a pessoa lê a frase traduzida, nunca o "not authorized" da plataforma,
+    # e o motivo cru vai só para o modelo.
+    it 'quando a policy nega a agente comum, diz que o perfil não tem permissão', :aggregate_failures do
+      agente, = create_crm_agent(account: conta)
+
+      resultado = para(agente).executar('POST labels', { corpo: { title: 'x' } })
+
+      expect(resultado.ok).to be(false)
+      expect(resultado.mensagem).to eq(I18n.t('autonomia.guide.not_permitted'))
+      expect(conta.labels.find_by(title: 'x')).to be_nil
     end
 
     it 'não derruba a resposta quando a chamada interna estoura' do

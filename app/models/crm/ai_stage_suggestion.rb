@@ -39,7 +39,7 @@ class Crm::AiStageSuggestion < ApplicationRecord
   belongs_to :from_stage, class_name: 'Crm::PipelineStage'
   belongs_to :to_stage, class_name: 'Crm::PipelineStage'
 
-  enum status: { pending: 0, accepted: 1, dismissed: 2, auto_applied: 3, expired: 4 }
+  enum :status, { pending: 0, accepted: 1, dismissed: 2, auto_applied: 3, expired: 4 }
 
   validates :confidence, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :reasoning, length: { maximum: 500 }, allow_nil: true
@@ -48,6 +48,23 @@ class Crm::AiStageSuggestion < ApplicationRecord
   validate :stages_must_belong_to_account
 
   scope :current_pending, -> { where(status: :pending).order(created_at: :desc) }
+
+  # IA entende a conversa F3: a sugestão de FECHAR o card (Crm::Ai::FecharCard), com o resultado (perdido, resolvido ou
+  # arquivado), o motivo e a data de retorno. nil na sugestão de etapa.
+  def fechar
+    dados = metadata.to_h['fechar']
+    dados.slice('resultado', 'motivo', 'retorno_em') if dados.is_a?(Hash) && dados['resultado'].present?
+  end
+
+  # A sugestão de fechar de uma conta que desligou a flag: some da tela e não fecha nada (sem a flag, nada muda).
+  def fechar_desligado?
+    fechar.present? && !Crm::Ai::FecharCard.ligada?(account)
+  end
+
+  # A sugestão de fechar não vai à tela com a flag desligada nem num card que já não está aberto (não há o que encerrar).
+  def fechar_fora_da_tela?(card_atual)
+    fechar_desligado? || (fechar.present? && !card_atual.open?)
+  end
 
   private
 

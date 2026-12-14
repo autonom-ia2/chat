@@ -2,7 +2,9 @@ import financial from './financial.json';
 import relationships from './relationships.json';
 import richMessage from './richMessage.json';
 import conversaCanal from './conversaCanal.json';
+import ligacaoNoPainel from './ligacaoNoPainel.json';
 import prospecting from './prospecting.json';
+import prospectingAchar from './prospectingAchar.json';
 import advancedFilters from './advancedFilters.json';
 import agentBots from './agentBots.json';
 import agentMgmt from './agentMgmt.json';
@@ -17,8 +19,43 @@ import campaignImport from './campaignImport.json';
 import campaignJourney from './campaignJourney.json';
 import novaConversa from './novaConversa.json';
 import horarioDoCanal from './horarioDoCanal.json';
+import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
+import relacionamentos from './relacionamentos.json';
+import relacionamentosFicha from './relacionamentosFicha.json';
+import relacionamentosTrazer from './relacionamentosTrazer.json';
+import relacionamentosCarteira from './relacionamentosCarteira.json';
+import relacionamentosCompras from './relacionamentosCompras.json';
+import campanhaVendas from './campanhaVendas.json';
+import duasVersoes from './duasVersoes.json';
+import fidelidade from './fidelidade.json';
+import reenvioHorario from './reenvioHorario.json';
+import canaisDeAtendimento from './canaisDeAtendimento.json';
+import conectarEmail from './conectarEmail.json';
+import seusPosts from './seusPosts.json';
+import metaAdsComentariosIa from './metaAdsComentariosIa.json';
+import painelDoContato from './painelDoContato.json';
+import listaDeConversas from './listaDeConversas.json';
+import metaAdsOrganico from './metaAdsOrganico.json';
+import funcoesDaEquipe from './funcoesDaEquipe.json';
+import automacaoLivre from './automacaoLivre.json';
+import automacaoLivreGatilhos from './automacaoLivreGatilhos.json';
+import automacaoLivreIa from './automacaoLivreIa.json';
+import automacaoLivreReceitas from './automacaoLivreReceitas.json';
+import automacaoLivreEnsaio from './automacaoLivreEnsaio.json';
+import automacaoLivreCampanha from './automacaoLivreCampanha.json';
+import automacaoLivreProspeccao from './automacaoLivreProspeccao.json';
+import automacaoLivreParaCada from './automacaoLivreParaCada.json';
+import automacaoLivreRetorno from './automacaoLivreRetorno.json';
+import automacaoLivreListaDeEmail from './automacaoLivreListaDeEmail.json';
+import emailLists from './emailLists.json';
+import automacaoModelos from './automacaoModelos.json';
+import automacaoNoCrm from './automacaoNoCrm.json';
+import automacaoLivreOutroRegistro from './automacaoLivreOutroRegistro.json';
+import automacaoLivreWebhook from './automacaoLivreWebhook.json';
+import automacaoLivrePassosNovos from './automacaoLivrePassosNovos.json';
+import ausencia from './ausencia.json';
 import brandKits from './brandKits.json';
 import booking from './booking.json';
 import resultJourney from './resultJourney.json';
@@ -75,7 +112,9 @@ export default {
   ...relationships,
   ...richMessage,
   ...conversaCanal,
+  ...ligacaoNoPainel,
   ...prospecting,
+  ...prospectingAchar,
   ...advancedFilters,
   ...agentBots,
   ...agentMgmt,
@@ -90,8 +129,47 @@ export default {
   ...campaignJourney,
   ...novaConversa,
   ...horarioDoCanal,
+  ...canalDepoisDe24h,
   ...sidebarFork,
   ...telaInicial,
+  ...relacionamentos,
+  ...relacionamentosFicha,
+  ...relacionamentosTrazer,
+  ...relacionamentosCarteira,
+  ...relacionamentosCompras,
+  ...campanhaVendas,
+  ...duasVersoes,
+  ...fidelidade,
+  ...reenvioHorario,
+  ...canaisDeAtendimento,
+  ...conectarEmail,
+  ...seusPosts,
+  ...metaAdsComentariosIa,
+  ...painelDoContato,
+  ...listaDeConversas,
+  ...metaAdsOrganico,
+  ...funcoesDaEquipe,
+  // Automação livre (#2569): um namespace, um arquivo por área. As áreas não
+  // repetem chave entre si (automacaoLivrePorArea.spec.js confere).
+  AUTOMACAO_LIVRE: {
+    ...automacaoLivre.AUTOMACAO_LIVRE,
+    ...automacaoLivreGatilhos.AUTOMACAO_LIVRE,
+    ...automacaoLivreIa.AUTOMACAO_LIVRE,
+    ...automacaoLivreReceitas.AUTOMACAO_LIVRE,
+    ...automacaoLivreEnsaio.AUTOMACAO_LIVRE,
+    ...automacaoLivreCampanha.AUTOMACAO_LIVRE,
+    ...automacaoLivreProspeccao.AUTOMACAO_LIVRE,
+    ...automacaoLivreParaCada.AUTOMACAO_LIVRE,
+    ...automacaoLivreRetorno.AUTOMACAO_LIVRE,
+    ...automacaoLivreListaDeEmail.AUTOMACAO_LIVRE,
+    ...automacaoLivreOutroRegistro.AUTOMACAO_LIVRE,
+    ...automacaoLivreWebhook.AUTOMACAO_LIVRE,
+    ...automacaoLivrePassosNovos.AUTOMACAO_LIVRE,
+  },
+  ...emailLists,
+  ...automacaoModelos,
+  ...automacaoNoCrm,
+  ...ausencia,
   ...brandKits,
   ...booking,
   ...resultJourney,

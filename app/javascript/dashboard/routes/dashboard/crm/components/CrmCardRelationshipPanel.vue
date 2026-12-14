@@ -1,4 +1,5 @@
 <script setup>
+import { useFichaDoContato } from 'dashboard/composables/useFichaDoContato';
 import { computed, ref, watch, useId } from 'vue';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
@@ -17,7 +18,7 @@ import CrmRelationshipLinkForm from './CrmRelationshipLinkForm.vue';
 import CrmRelationshipResources from './CrmRelationshipResources.vue';
 import CrmRelationshipCompanyForm from './CrmRelationshipCompanyForm.vue';
 import RecordReadOnly from 'dashboard/components-next/Relationships/RecordReadOnly.vue';
-import { formatClientPhone } from '../helpers/meetingDay';
+import { telefoneParaLer } from 'dashboard/helper/telefoneParaLer';
 import { textosCom } from './card/textos';
 
 const props = defineProps({
@@ -35,6 +36,7 @@ const emit = defineEmits(['edit', 'linked', 'guard']);
 const { t, te } = useI18n();
 const label = textosCom({ t, te }, props.textos, 'CRM_KANBAN.RELATIONSHIP');
 const router = useRouter();
+const ficha = useFichaDoContato();
 const { accountId, currentAccount, isCloudFeatureEnabled } = useAccount();
 const companiesEnabled = computed(() =>
   Boolean(currentAccount.value?.id && isCloudFeatureEnabled('companies'))
@@ -168,13 +170,9 @@ const openProfile = (entity, recordId) => {
     recordId || (entity === 'contact' ? person.value?.id : company.value?.id);
   if (!id) return;
   // New tab preserves the current opportunity and any unsaved commercial draft.
-  const target = router.resolve({
-    name: entity === 'contact' ? 'contacts_edit' : 'companies_dashboard_show',
-    params: {
-      accountId: accountId.value,
-      [entity === 'contact' ? 'contactId' : 'companyId']: id,
-    },
-  });
+  const target = router.resolve(
+    entity === 'contact' ? ficha.pessoa(id) : ficha.empresa(id)
+  );
   window.open(target.href, '_blank', 'noopener,noreferrer');
 };
 const reset = () => {
@@ -202,9 +200,7 @@ const linked = card => {
 const details = computed(() => [
   {
     key: 'PHONE',
-    value:
-      formatClientPhone(person.value?.phone_number) ||
-      person.value?.phone_number,
+    value: telefoneParaLer(person.value?.phone_number),
     icon: 'i-lucide-phone',
   },
   { key: 'EMAIL', value: person.value?.email, icon: 'i-lucide-mail' },

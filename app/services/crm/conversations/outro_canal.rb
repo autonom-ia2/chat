@@ -92,7 +92,7 @@ class Crm::Conversations::OutroCanal
   def abriu_a_conversa?
     return false unless @message&.incoming?
 
-    @conversation.messages.where.not(message_type: :activity).reorder(:id).pick(:id) == @message.id
+    @conversation.messages.sem_importadas.where.not(message_type: :activity).reorder(:id).pick(:id) == @message.id
   end
 
   # O mesmo critério do CardSyncer para a caixa com o CRM desligado, mais um funil ativo ligado a ela.

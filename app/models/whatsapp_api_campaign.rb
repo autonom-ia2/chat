@@ -23,7 +23,7 @@
 #  created_at                       :datetime         not null
 #  updated_at                       :datetime         not null
 #  account_id                       :bigint           not null
-#  created_by_id                    :bigint           not null
+#  created_by_id                    :bigint
 #  inbox_id                         :bigint
 #  whatsapp_api_message_template_id :bigint
 #
@@ -50,13 +50,15 @@ class WhatsappApiCampaign < ApplicationRecord
 
   belongs_to :account
   belongs_to :inbox
-  belongs_to :created_by, class_name: 'User'
+  # Nulo só quando quem criou foi excluído da plataforma (#2135). Criar exige autor.
+  belongs_to :created_by, class_name: 'User', optional: true
+  validates :created_by, presence: true, on: :create
   belongs_to :whatsapp_api_message_template, optional: true
 
   has_many :whatsapp_api_campaign_recipients, dependent: :destroy
   has_one_attached :media_file
 
-  enum status: {
+  enum :status, {
     scheduled: 0,
     running: 1,
     paused: 2,
@@ -120,6 +122,11 @@ class WhatsappApiCampaign < ApplicationRecord
   # Usa a associação carregada quando a listagem já a trouxe, para não fazer uma consulta por linha.
   def opted_out_count
     skipped_count(WhatsappApiCampaignRecipient::OPTED_OUT_REASON)
+  end
+
+  # Destinatários pulados porque o contato está bloqueado (chat#2733; já contados em cancelled_count).
+  def blocked_count
+    skipped_count(WhatsappApiCampaignRecipient::BLOCKED_REASON)
   end
 
   # Destinatários tirados porque o lead da Prospecção foi descartado com a campanha em andamento (chat#713).

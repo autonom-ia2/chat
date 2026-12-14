@@ -74,16 +74,23 @@ export const perguntasDeTeste = (modelo, interno = false, ajudante = false) => {
   return PERGUNTAS[modelo] || PERGUNTAS.support;
 };
 
+// #2489 — o teste usa as perguntas que o Construtor escreveu para ESTE agente (`starter_questions`, ancoradas no que
+// o dono contou e no material): as do modelo e do pacote do segmento são iguais para todo negócio do ramo (uma
+// corretora de seguro viagem via perguntas de seguro de carro). Sem perguntas próprias, ficam as do modelo. O
+// ajudante é testado como o agente principal o consultaria, então mantém as dele. O copiloto da equipe usa as próprias:
+// para ele o Construtor já as escreve como pedidos do atendente (Builder#actuation_context).
+export const MAX_PERGUNTAS_DE_TESTE = 3;
+
+export const perguntasDoAgente = (agente, ajudante = false) => {
+  if (ajudante) return [];
+  const textos = (agente?.starter_questions || [])
+    .map(pergunta => String(pergunta ?? '').trim())
+    .filter(Boolean);
+  return [...new Set(textos)].slice(0, MAX_PERGUNTAS_DE_TESTE);
+};
+
 export const exemploDoModelo = modelo =>
   (MODELOS.find(item => item.chave === modelo) || MODELOS[0]).i18n;
-
-// "Ideias para começar" (DECISOES.md item 3): só no primeiro turno, preenchem o campo e a pessoa pode
-// editar. Não respondem pergunta nenhuma da IA. "Do meu jeito" não tem: a pessoa conta com as
-// palavras dela (o campo traz um exemplo).
-export const IDEIAS_PARA_COMECAR = ['ROUPAS', 'DOCES', 'ESTETICA', 'OFICINA'];
-
-// Arquivo da base: mesmo teto do backend (Source::MAX_FILE_BYTES, 25 MB).
-export const MAX_ARQUIVO_BYTES = 25 * 1024 * 1024;
 
 // #1433 (tema 13) — agente da equipe: a página "Criar agente" manda `?papel=area` (só com a Fase 2). A
 // conversa é a de sempre; no Comece ele escolhe canais que já têm principal e entra como área. A

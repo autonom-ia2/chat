@@ -894,6 +894,29 @@
      "fontes": [],
      "revisar": false,
      "nota": null
+    },
+    {
+     "id": "04.08",
+     "titulo": "Dar, tirar e criar as funções da equipe",
+     "para_que_serve": "Ver o que cada função pode, dar e tirar função das pessoas e criar funções respondendo perguntas, na tela nova das funções.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "funcoes_equipe_list",
+      "funcoes_equipe_new",
+      "funcoes_equipe_edit",
+      "funcoes_equipe_duplicate"
+     ],
+     "me_leve_ate_la": {
+      "rota": "funcoes_equipe_list",
+      "destaque": null
+     },
+     "requer": "funcoes_guiadas",
+     "prints": [],
+     "fontes": [],
+     "revisar": false,
+     "nota": "Tela nova das funções (#2308), só com a flag funcoes_guiadas ligada; sem ela vale o 04.06."
     }
    ]
   },
@@ -1572,6 +1595,75 @@
      ],
      "revisar": false,
      "nota": "WhatsApp Híbrido (#1067): aba WhatsApp API da caixa de WhatsApp Oficial. A aba só aparece nas contas liberadas pela instalação."
+    },
+    {
+     "id": "07.13",
+     "titulo": "Conectar o WhatsApp do celular em três passos",
+     "para_que_serve": "Ligar o WhatsApp do celular pela jornada nova: digitar o número, ler o QR Code, marcar quem atende e ver o resumo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inboxes_conectar",
+      "settings_inboxes_quem_atende",
+      "settings_inboxes_pronto"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_new",
+      "destaque": null
+     },
+     "requer": "conectar_whatsapp_novo",
+     "prints": [],
+     "fontes": [
+      "porques: Criar caixa de entrada"
+     ],
+     "revisar": false,
+     "nota": "#3651. requer = a flag da jornada nova (conectar_whatsapp_novo), não o portão das rotas em GUIDE_ROUTE_FEATURES (inbox_management): sem a flag, as três telas mandam para as configurações do canal, e quem vale é o 07.08. As rotas levam :inbox_id, então o Me leve até lá abre a escolha do canal. O caminho usa os nomes da lista e da escolha novas (canais_de_atendimento e adicionar_canal_novo). Quando a flag valer para todas as contas, este artigo substitui o 07.08."
+    },
+    {
+     "id": "07.14",
+     "titulo": "Conectar o WhatsApp oficial pelo Facebook",
+     "para_que_serve": "Ligar o WhatsApp oficial pela jornada nova: entrar com o Facebook (ou com os dados da Meta, ou com a Twilio), marcar quem atende e ver o resumo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inboxes_quem_atende",
+      "settings_inboxes_pronto"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_new",
+      "destaque": null
+     },
+     "requer": "conectar_whatsapp_oficial_novo",
+     "prints": [],
+     "fontes": [
+      "porques: Criar caixa de entrada"
+     ],
+     "revisar": false,
+     "nota": "#3651 PR 2. requer = a flag da jornada nova do oficial (conectar_whatsapp_oficial_novo); sem ela, valem as telas de sempre e o 07.02. Quem atende e Pronto são as mesmas telas do 07.13, que mudam os textos para o oficial. O Conectar do oficial é o settings_inboxes_page_channel (sub_page whatsapp), que já pertence ao 07.02. Quando a flag valer para todas as contas, este artigo substitui o 07.02."
+    },
+    {
+     "id": "07.15",
+     "titulo": "O e-mail parou: renovar a chave do Google ou da Microsoft",
+     "para_que_serve": "Renovar a chave que liga o e-mail do Google ou da Microsoft quando ela vence ou é recusada, sem conectar o e-mail de novo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inbox_renovar_chave"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_list",
+      "destaque": null
+     },
+     "requer": "canal_conectado_novo",
+     "prints": [],
+     "fontes": [
+      "porques: renovar_a_chave_do_e_mail_pelo_canal"
+     ],
+     "revisar": false,
+     "nota": "#3793 PR 7. A página abre pelo cartão do topo da caixa de e-mail (tela nova do canal, flag canal_conectado_novo). O endereço leva o id da caixa, por isso o Me leve até lá abre a lista de canais."
     }
    ]
   },
@@ -2268,7 +2360,8 @@
      "prioridade": "P1",
      "assuntos": [],
      "rotas": [
-      "contacts_import_journey"
+      "contacts_import_journey",
+      "contacts_imports_list"
      ],
      "me_leve_ate_la": {
       "rota": "contacts_import_journey",
@@ -2277,10 +2370,352 @@
      "requer": "crm",
      "prints": [],
      "fontes": [
-      "porques: Importar contatos com colunas, atributos e empresas"
+      "porques: Importar contatos com colunas, atributos e empresas",
+      "porques: Ver as importações de contatos (planilha e automação)"
      ],
      "revisar": false,
      "nota": null
+    },
+    {
+     "id": "09.14",
+     "titulo": "Ver suas pessoas e empresas e achar quem parou de falar com você",
+     "para_que_serve": "Usar a lista nova de Relacionamentos: a frase do topo, as abas Pessoas e Empresas, os grupos prontos, a busca, os filtros e as ações com várias pessoas de uma vez.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "relationships_home"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Ver a lista de pessoas e empresas (Relacionamentos novo)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2894 (E1 do épico #1240). A rota é a mesma do 09.11; desde a E9 (#2902) ela abre sempre a lista nova, sem a flag relacionamentos_novo. 'Falou há pouco' e 'Sumiu' contarem só mensagem que a pessoa mandou é decisão de produto registrada no porques.md. Desde a #2970, o Conversar da linha e o Mandar mensagem da barra ficam escondidos até serem de verdade."
+    },
+    {
+     "id": "09.15",
+     "titulo": "A ficha da pessoa: conversas, cards, notas e dados em um lugar",
+     "para_que_serve": "Abrir a ficha de uma pessoa, ver conversas, cards, notas e arquivos, marcar como cliente, alterar os dados e liberar quem pediu para não receber mensagens.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_pessoa"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Abrir a ficha da pessoa (Relacionamentos novo)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2894. A rota da ficha pede o id da pessoa, então o botão leva à lista, de onde se abre a ficha. Conversar abre a conversa mais recente. Desde a #2970, o que ainda só avisa fica escondido até ser de verdade: Conversar para quem nunca conversou, Lembrete, Ver todas, Juntar, Bloquear e Apagar."
+    },
+    {
+     "id": "09.16",
+     "titulo": "A ficha da empresa: as pessoas, as conversas e os cards dela",
+     "para_que_serve": "Abrir a ficha de uma empresa, ver as pessoas, as conversas e os cards dela e alterar nome, CNPJ e site.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_empresa"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Abrir a ficha da empresa (Relacionamentos novo)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2894. A rota da ficha pede o id da empresa, então o botão leva à lista. Desde a #2970, o que ainda só avisa fica escondido até ser de verdade: Mandar mensagem, o ícone de conversar de cada pessoa e Ver todas."
+    },
+    {
+     "id": "09.17",
+     "titulo": "Trazer minha lista: enviar uma planilha de pessoas, conferir e trazer",
+     "para_que_serve": "Enviar uma planilha Excel ou CSV, responder às perguntas, conferir o que a tela achou, trazer as pessoas, acompanhar o andamento e ver as listas já trazidas.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_trazer"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Trazer minha lista de pessoas (planilha)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2894. Dividido em 12/11/2026 (#2896) para caber no teto de 600 palavras: as linhas que precisam de você foram para o 09.18 e as colunas para o 09.19. O Desfazer ainda não existe fora da demonstração (em fonte/trazerFonte.js a fonte real diz temDesfazer: false, Fatia 3): a tela não mostra o botão e o artigo não fala dele. Quando o desfazer entrar, escrever o passo a passo."
+    },
+    {
+     "id": "09.18",
+     "titulo": "Trazer minha lista: corrigir as linhas que precisam de você",
+     "para_que_serve": "Corrigir telefone, e-mail ou nome de uma linha da planilha, escolher com qual linha repetida ficar, deixar uma linha de fora e voltar atrás, antes de trazer a lista.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_trazer"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Trazer minha lista de pessoas (planilha)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2896. Saiu do 09.17 em 12/11/2026. A parte Precisam de você só aparece depois de enviar a planilha, então o botão leva ao começo da tela."
+    },
+    {
+     "id": "09.19",
+     "titulo": "Trazer minha lista: escolher o que guardar de cada coluna",
+     "para_que_serve": "Conferir para onde vai cada coluna da planilha, mudar o destino, mandar não guardar e dar nome a uma informação nova, antes de trazer a lista.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_trazer"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "relationships_navigation",
+     "prints": [],
+     "fontes": [
+      "porques: Trazer minha lista de pessoas (planilha)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2896. Saiu do 09.17 em 12/11/2026. O que vou guardar só aparece depois de enviar a planilha, então o botão leva ao começo da tela."
+    },
+    {
+     "id": "09.20",
+     "titulo": "Ver os seguros da sua carteira e quem vence primeiro",
+     "para_que_serve": "Usar a aba Seguros de Relacionamentos: a frase do topo, os grupos por vencimento, a busca, a ordem e os filtros, e ver os seguros na ficha da pessoa e da empresa.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Ver a aba Seguros e quem vence primeiro (carteira de seguros)",
+      "porques: Ver os seguros de uma pessoa ou de uma empresa (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2897 (E4 do épico #1240). Não há rota nova: a aba é ?aba=seguros na rota da lista. A numeração pula de 09.17 para 09.20 de propósito. O portão é Carteira::Acesso: a conta ser corretora de seguros (sem chave desde a E9, #2902). A aba não marca seguros e não manda mensagem; quem pode trazer lista tem no topo o botão de trazer seguros (09.22)."
+    },
+    {
+     "id": "09.21",
+     "titulo": "Abrir um seguro: corrigir, marcar como cancelado e guardar o PDF",
+     "para_que_serve": "Abrir a gaveta de um seguro, ler os dados e o histórico, corrigir o que veio errado, marcar como cancelado ou desfazer o cancelamento, e guardar, ver, trocar ou apagar o PDF da apólice.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Corrigir os dados de um seguro ou marcar como cancelado (carteira de seguros)",
+      "porques: Guardar, ver, trocar ou apagar o PDF de um seguro (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2897. A gaveta abre com ?apolice=<id> na lista e nas fichas, por isso o botão leva à lista. Corrigir e mudar o PDF pedem poder alterar a pessoa; quem só pode ver lê os dados e abre o PDF."
+    },
+    {
+     "id": "09.22",
+     "titulo": "Trazer uma planilha com seguros",
+     "para_que_serve": "Trazer os seguros de uma planilha Excel ou CSV em Trazer minha lista: responder que a planilha tem seguros, confirmar a coluna que a tela achou para cada coisa do seguro, conferir quantos seguros e de quantas pessoas, resolver as linhas que não podem entrar, trazer e, se precisar, desfazer.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Trazer uma planilha com seguros (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2897 (E4, parte 5). Não há rota nova: é a tela de Trazer minha lista (09.17), que na conta com a carteira de seguros ganha a pergunta dos seguros, a confirmação das colunas que a tela sugere e o Conferir com seguros; o Desfazer da lista também tira os seguros dela. O portão é o da carteira (Carteira::Acesso), não o da rota."
+    },
+    {
+     "id": "09.23",
+     "titulo": "Ver os seguros de quem está na conversa",
+     "para_que_serve": "Ver, no painel do contato ao lado da conversa, os seguros de quem está sendo atendido: tipo, selo, seguradora e quando vence, abrir o PDF e o seguro sem sair do atendimento, e ir à ficha para mudar algo.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "home",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Ver os seguros de quem está na conversa (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2897 (E4, parte 7). Não há rota nova: o bloco mora no painel do contato da conversa, por isso o botão leva às conversas. A numeração pula o 09.22, que é da planilha com seguros. O bloco só aparece para quem pode ver contatos e quando a pessoa tem seguro; pelo painel é só leitura."
+    },
+    {
+     "id": "09.24",
+     "titulo": "Renovações: escolher o funil, dizer se renovou e guardar a apólice nova",
+     "para_que_serve": "Escolher em que funil e etapa as renovações aparecem e quantos dias antes do fim, ver os seguros em renovação, dizer se o cliente renovou ou não (com o motivo), guardar a apólice nova, desfazer e exportar o histórico do seguro.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_renovacoes"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_renovacoes",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Ajustar as renovações: funil, dias antes do fim e mensagens (carteira de seguros)",
+      "porques: Dizer se um seguro renovou ou não e guardar a apólice nova (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2898 (E5 do épico #1240). A tela Ajustar renovações é seguros/renovacoes; dizer se renovou acontece na gaveta do seguro (?apolice=<id>), por isso o botão leva aos ajustes. Mudar os ajustes é do administrador ou da função com contact_manage. A numeração pula de 09.21 para 09.24 de propósito: os números do meio estão em PRs abertos (#2980 e #2981)."
+    },
+    {
+     "id": "09.25",
+     "titulo": "Ver os resultados das renovações",
+     "para_que_serve": "Ler quantos seguros foram renovados entre os que venceram no período, os motivos de quem não renovou e quem renovou mais por tipo, seguradora e quem cuida, e abrir na lista os que não renovaram.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "relacionamentos_resultados"
+     ],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_resultados",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Ver os resultados das renovações (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2898 (E5 do épico #1240). A tela é seguros/resultados e só mostra números: não muda nenhum seguro. O botão do topo abre a aba Seguros com ?grupo=nao_renovaram_<dias>."
+    },
+    {
+     "id": "09.26",
+     "titulo": "Ler o PDF da apólice: ver o que mudou e trazer seguros por PDFs",
+     "para_que_serve": "Na conta com a leitura de PDF: guardar o PDF de um seguro vendo o que ele diz de diferente e escolhendo o que trazer, e trazer seguros por PDFs das apólices (enviar, conferir, trazer e desfazer).",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Anexar o PDF de um seguro e ver o que mudou (carteira de seguros com leitura de PDF)",
+      "porques: Trazer seguros por PDFs das apólices (carteira de seguros com leitura de PDF)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2899 (E6 do épico #1240). Não há rota nova: Trazer por PDFs é a tela de Trazer (?como=pdfs) e o que mudou aparece no diálogo de guardar o PDF da gaveta. Tudo só aparece na conta com a leitura de PDF liberada (resumo da carteira com leituraDePdf)."
+    },
+    {
+     "id": "09.27",
+     "titulo": "Seguro de outra corretora vira lembrete, e o seguro em palavras simples",
+     "para_que_serve": "Na conta com a leitura de PDF: guardar o seguro que a pessoa tem em outra corretora, a partir do PDF, com ou sem o lembrete da renovação, e apagá-lo; e escrever, alterar e mandar ao cliente o seguro dele em palavras simples, ou copiar o texto quando não dá para mandar.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relationships_home",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Guardar o seguro que a pessoa tem em outra corretora e lembrar da renovação (carteira de seguros com leitura de PDF)",
+      "porques: Mandar ao cliente o seguro dele em palavras simples (carteira de seguros com leitura de PDF)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2899 (E6.5 e E6.6 do épico #1240). Não há rota nova: a entrada do seguro de outra corretora fica no bloco Seguros da ficha e do painel da conversa, e as palavras simples ficam na gaveta do seguro. Tudo só aparece na conta com a leitura de PDF liberada (resumo da carteira com leituraDePdf)."
+    },
+    {
+     "id": "09.28",
+     "titulo": "Trazer seguros do Agger, com a busca de todo dia",
+     "para_que_serve": "Na conta que pode trazer do Agger: buscar os seguros da corretora direto no Agger com o login dela, conferir e trazer; depois, deixar a busca de todo dia trazer os seguros novos sozinha, e desfazer uma busca.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_trazer",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Trazer seguros do Agger, com a busca de todo dia (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2900 (E7 do épico #1240). Não há rota nova: Trazer do Agger é a tela de Trazer (?como=agger). Só aparece na conta que pode trazer do Agger (resumo da carteira com aggerDisponivel)."
+    },
+    {
+     "id": "09.29",
+     "titulo": "Cotação da renovação: o robô cota e você envia a proposta",
+     "para_que_serve": "Na conta com a cotação da renovação liberada: escolher quem faz a cotação, como a proposta sai, quem responde o cliente e por qual WhatsApp; ver em que pé está a cotação de cada seguro, o preço e quanto mudou em relação ao ano passado; enviar a proposta; e ver as cotações do mês.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "relacionamentos_renovacoes",
+      "destaque": null
+     },
+     "requer": "carteira_de_seguros",
+     "prints": [],
+     "fontes": [
+      "porques: Cotação da renovação: quem cota, como a proposta sai e quem responde o cliente (carteira de seguros)"
+     ],
+     "revisar": false,
+     "nota": "Issue #2901 (E8 do épico #1240). Não há rota nova: a escolha fica no cartão Cotação da renovação de Ajustar renovações (seguros/renovacoes) e a situação de cada seguro, com Enviar proposta, na gaveta do seguro (?apolice=<id>). Só aparece na conta com a cotação da renovação liberada (cotacaoLiberada nos ajustes)."
     }
    ]
   },
@@ -2759,6 +3194,28 @@
      ],
      "revisar": false,
      "nota": null
+    },
+    {
+     "id": "10.19",
+     "titulo": "De onde vieram os clientes e quanto rende cada anúncio",
+     "para_que_serve": "Ver, mês a mês e por funil, por onde chegaram os clientes novos, quantas vendas vieram de cada caminho e, em todos os funis, quanto custou cada venda nos anúncios.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "crm_numeros_origens"
+     ],
+     "me_leve_ate_la": {
+      "rota": "crm_numeros_origens",
+      "destaque": null
+     },
+     "requer": null,
+     "prints": [],
+     "fontes": [
+      "porques: Ver de onde vieram os clientes e quanto rende cada anúncio"
+     ],
+     "revisar": false,
+     "nota": null
     }
    ]
   },
@@ -2989,7 +3446,7 @@
     {
      "id": "11.10",
      "titulo": "Quando o agente chama um humano e como ajustar a instrução",
-     "para_que_serve": "Configurar a transferência e o limite de confiança, e escolher entre ajustar com IA ou escrever a instrução.",
+     "para_que_serve": "Dizer quando o agente chama a equipe, e escolher entre ajustar com IA ou escrever a instrução.",
      "publico": "admin",
      "prioridade": "P1",
      "assuntos": [
@@ -3054,6 +3511,94 @@
      ],
      "revisar": false,
      "nota": "Zero cobertura no estudo — 11.17-relatorios-do-bot (capítulo 14) já lia o resultado sem nunca apresentar a tela de configuração."
+    },
+    {
+     "id": "11.13",
+     "titulo": "Ver o desempenho do agente de IA: procuras, resultados e origem",
+     "para_que_serve": "Ler o que as pessoas pedem ao agente, quantos pedidos viraram resultado, de onde vieram e quanto confiar nos números; exportar o período em PDF ou Excel.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_agent_desempenho"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_agents_index",
+      "destaque": null
+     },
+     "requer": "autonomia_agents",
+     "prints": [],
+     "fontes": [
+      "porques: Ver o desempenho do agente"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "11.14",
+     "titulo": "Ensinar o agente a consultar CEP, CNPJ, valor do carro e mais",
+     "para_que_serve": "Achar na vitrine uma ferramenta pronta, experimentar antes, ensinar ao agente e depois desligar ou tirar.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_agents_vitrine"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_agents_vitrine",
+      "destaque": null
+     },
+     "requer": "agente_ferramentas_prontas_vitrine",
+     "prints": [],
+     "fontes": [
+      "porques: Ensinar uma ferramenta pronta ao agente"
+     ],
+     "revisar": false,
+     "nota": "Épico #2858 F2. requer = portão da tela em GUIDE_ROUTE_FEATURES; a tela também pede agente_ferramentas_prontas."
+    },
+    {
+     "id": "11.15",
+     "titulo": "Contratar o agente pronto que vende seguro viagem",
+     "para_que_serve": "Contratar o agente que vende o seguro viagem da Universal sozinho: os dados da corretora, o login do portal e o canal.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_contratado_modelo"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_agents_builder",
+      "destaque": null
+     },
+     "requer": "agente_seguro_viagem_universal",
+     "prints": [],
+     "fontes": [
+      "porques: Contratar o agente pronto de Seguro Viagem Universal"
+     ],
+     "revisar": false,
+     "nota": "#3211. requer = portão da tela em GUIDE_ROUTE_FEATURES. A rota do modelo leva :modelo, então o Me leve até lá abre Criar agente."
+    },
+    {
+     "id": "11.16",
+     "titulo": "Contratar o agente pronto que vende seguro auto",
+     "para_que_serve": "Contratar o agente que vende o seguro auto anual da Justos sozinho: os dados da corretora, o ID e o CNPJ na Justos, a comissão e o canal.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_contratado_justos"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_contratado_justos",
+      "destaque": null
+     },
+     "requer": "agente_seguro_auto_justos",
+     "prints": [],
+     "fontes": [
+      "porques: Contratar o agente pronto de Seguro Auto Justos"
+     ],
+     "revisar": false,
+     "nota": "#3273. requer = portão da tela em GUIDE_ROUTE_FEATURES. A rota do Justos é fixa (sem :modelo), então o Me leve até lá abre a página do modelo."
     }
    ]
   },
@@ -3074,7 +3619,8 @@
       "automation_list",
       "automacoes_lista",
       "automacoes_nova",
-      "automacoes_editar"
+      "automacoes_editar",
+      "automacoes_guia_editar"
      ],
      "me_leve_ate_la": {
       "rota": "automation_list",
@@ -3086,7 +3632,7 @@
       "porques: Criar automacoes"
      ],
      "revisar": true,
-     "nota": "Cobertura fraca no estudo: 03.16 só ensinava a condição 'Nome do Time'; ninguém ensinava a criar a regra do zero. #859 — Automações saiu das Configurações e virou item do menu principal (automacoes_lista, automacoes_nova, automacoes_editar), com a automação montada conversando com o Guia e o formulário antigo como modo manual. Estas rotas ficam aqui até o artigo próprio da tela nova ser escrito; o texto deste artigo ainda descreve o caminho por Configurações e precisa de revisão humana."
+     "nota": "Cobertura fraca no estudo: 03.16 só ensinava a condição 'Nome do Time'; ninguém ensinava a criar a regra do zero. #859 — Automações saiu das Configurações e virou item do menu principal (automacoes_lista, automacoes_nova, automacoes_editar), com a automação montada conversando com o Guia e o formulário antigo como modo manual. Estas rotas ficam aqui até o artigo próprio da tela nova ser escrito; o texto deste artigo ainda descreve o caminho por Configurações e precisa de revisão humana. #2889 — com a porta da Automação, a automação montada conversando é do motor novo e abre em automacoes_guia_editar; fica aqui pelo mesmo motivo."
     },
     {
      "id": "12.02",
@@ -3183,6 +3729,211 @@
      ],
      "revisar": false,
      "nota": "A aba 'Contato' era coberta no estudo; a aba 'Conversas' da mesma tela, não."
+    },
+    {
+     "id": "12.06",
+     "titulo": "Montar uma automação passo a passo",
+     "para_que_serve": "Montar a automação no editor: quando começa, só se, os passos, e ligar.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "automacoes_livre_nova",
+      "automacoes_livre_editar"
+     ],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#2414 F5 — editor da Automação livre, atrás da flag automacao_editor. #3788 — passava de 20 mil caracteres publicados (limite do Article) e não era regravado desde 12/11; cada tipo de passo foi para um artigo próprio (12.08 a 12.15)."
+    },
+    {
+     "id": "12.07",
+     "titulo": "Responder um pedido de aprovação de uma automação",
+     "para_que_serve": "Aprovar ou recusar o que uma automação pediu, pelo sino e pela tela Pedidos de aprovação.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "automacoes_aprovacoes"
+     ],
+     "me_leve_ate_la": {
+      "rota": "automacoes_aprovacoes",
+      "destaque": null
+     },
+     "requer": "automacao_passos_novos",
+     "prints": [],
+     "fontes": [
+      "porques: Responder um pedido de aprovacao de uma automacao"
+     ],
+     "revisar": false,
+     "nota": "#2931 — o lado de quem aprova do passo Pedir aprovação, atrás da flag automacao_passos_novos."
+    },
+    {
+     "id": "12.08",
+     "titulo": "Ensaiar uma automação antes de ligar",
+     "para_que_serve": "Ver o que a automação faria nas suas conversas, cards e contatos antes de ligar, sem mandar nem mudar nada.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_lista",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.09",
+     "titulo": "Mandar mensagem, e-mail ou campanha numa automação",
+     "para_que_serve": "Mandar mensagem ao cliente, com modelo fora da janela de 24 h, mandar e-mail e disparar campanha numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.10",
+     "titulo": "Avisar a equipe e passar a conversa numa automação",
+     "para_que_serve": "Avisar a equipe, criar um retorno e passar a conversa para a agente de IA ou para o responsável do card numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.11",
+     "titulo": "Usar o card do funil e a Prospecção numa automação",
+     "para_que_serve": "Criar card no funil, ler o card da conversa e buscar empresas na Prospecção numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.12",
+     "titulo": "Esperar uma resposta, uma mudança ou uma reunião numa automação",
+     "para_que_serve": "Esperar a resposta de quem atende, uma mudança no card ou uma reunião, com ou sem prazo, numa automação.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.13",
+     "titulo": "Usar a inteligência artificial numa automação",
+     "para_que_serve": "Usar os passos de IA (decidir, tirar dados, escrever, resumir, um card por item) e escolher o que a IA lê.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.14",
+     "titulo": "Testar um passo de IA e ver quanto a IA custa",
+     "para_que_serve": "Ver a resposta de verdade da IA em até 3 conversas antes de ligar, e quanto a IA de cada automação custa.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_lista",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
+    },
+    {
+     "id": "12.15",
+     "titulo": "Mandar dados para outro sistema numa automação",
+     "para_que_serve": "Mandar dados da conversa, do contato ou do card para outro sistema e guardar o que ele devolve.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [],
+     "me_leve_ate_la": {
+      "rota": "automacoes_livre_nova",
+      "destaque": null
+     },
+     "requer": "automacao_editor",
+     "prints": [],
+     "fontes": [
+      "porques: Montar uma automacao passo a passo no editor"
+     ],
+     "revisar": false,
+     "nota": "#3788 — saiu do 12.06, que passava do limite de 20 mil caracteres do artigo do portal."
     }
    ]
   },
@@ -3870,6 +4621,211 @@
      ],
      "revisar": false,
      "nota": null
+    },
+    {
+     "id": "13.30",
+     "titulo": "Ver se seus posts do Instagram e da Página estão dando resultado",
+     "para_que_serve": "Ler quantas vezes os posts apareceram sem anúncio, o que cada número conta e como cada post foi contra o normal do perfil.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "seus_posts_index"
+     ],
+     "me_leve_ate_la": {
+      "rota": "seus_posts_index",
+      "destaque": null
+     },
+     "requer": "seus_posts",
+     "prints": [],
+     "fontes": [
+      "porques: ver_como_seus_posts_estao_indo"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.31",
+     "titulo": "Responder os comentários dos seus posts sem sair da plataforma",
+     "para_que_serve": "Achar os comentários que esperam você em cada post e responder, esconder, apagar ou mandar no privado sem abrir o Instagram ou o Facebook.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "seus_posts_post"
+     ],
+     "me_leve_ate_la": {
+      "rota": "seus_posts_post",
+      "destaque": null
+     },
+     "requer": "seus_posts_comentarios",
+     "prints": [],
+     "fontes": [
+      "porques: responder_comentarios_dos_seus_posts"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.32",
+     "titulo": "Deixar a IA cuidar dos comentários de um post seu",
+     "para_que_serve": "Escrever a mensagem do privado e dizer para quem ela vai; a IA lê cada comentário novo e manda só para quem for o caso.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "seus_posts_cuidar"
+     ],
+     "me_leve_ate_la": {
+      "rota": "seus_posts_cuidar",
+      "destaque": null
+     },
+     "requer": "meta_ads_comentarios_ia",
+     "prints": [],
+     "fontes": [
+      "porques: ia_cuida_dos_comentarios_de_um_post"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.33",
+     "titulo": "Deixar a IA cuidar dos comentários de um anúncio",
+     "para_que_serve": "Escrever a mensagem do privado e dizer para quem ela vai; a IA lê cada comentário novo do anúncio e manda só para quem for o caso.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "campaigns_meta_ads_cuidar"
+     ],
+     "me_leve_ate_la": {
+      "rota": "campaigns_meta_ads_cuidar",
+      "destaque": null
+     },
+     "requer": "meta_ads_comentarios_ia",
+     "prints": [],
+     "fontes": [
+      "porques: ia_cuida_dos_comentarios_de_um_anuncio"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.34",
+     "titulo": "Ver e testar em Agentes os posts e anúncios que a IA cuida",
+     "para_que_serve": "Ver num lugar só os posts e anúncios que a IA cuida, quem responde por cada um, o que espera você, e testar uma pergunta antes.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_post_comments"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_agents_index",
+      "destaque": null
+     },
+     "requer": "meta_ads_comentarios_ia",
+     "prints": [],
+     "fontes": [
+      "porques: comentarios_do_post_em_agentes"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.35",
+     "titulo": "Limitar quantas mensagens cada cliente recebe, com que intervalo e em que horário",
+     "para_que_serve": "Escolher quantas mensagens a mesma pessoa recebe num período, quanto tempo no mínimo entre uma e outra e em que horário as campanhas e automações podem mandar.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "campaigns_journey_ritmo"
+     ],
+     "me_leve_ate_la": {
+      "rota": "campaigns_journey_ritmo",
+      "destaque": null
+     },
+     "requer": "campaigns",
+     "prints": [],
+     "fontes": [
+      "porques: limite_de_mensagens_por_cliente"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.36",
+     "titulo": "Criar o cartão fidelidade e ver quem está perto do prêmio",
+     "para_que_serve": "Criar o cartão de carimbos ou pontos que a venda fechada enche sozinha, ver os números e quem está perto do prêmio.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "fidelidade_index",
+      "fidelidade_montar"
+     ],
+     "me_leve_ate_la": {
+      "rota": "fidelidade_index",
+      "destaque": null
+     },
+     "requer": null,
+     "prints": [],
+     "fontes": [
+      "porques: ver_o_painel_da_fidelidade",
+      "porques: criar_o_cartao_fidelidade"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.37",
+     "titulo": "Criar, mandar e conferir cupons",
+     "para_que_serve": "Criar um cupom com código só de cada cliente, mandar pela automação, conferir no balcão e ver quanto vendeu.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "fidelidade_cupom_novo"
+     ],
+     "me_leve_ate_la": {
+      "rota": "fidelidade_cupom_novo",
+      "destaque": null
+     },
+     "requer": null,
+     "prints": [],
+     "fontes": [
+      "porques: criar_um_cupom",
+      "porques: conferir_e_usar_um_cupom",
+      "porques: ver_quanto_o_cupom_vendeu",
+      "porques: mandar_cupom_pela_automacao"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "13.38",
+     "titulo": "Mandar de novo para quem não respondeu e mandar no melhor horário",
+     "para_que_serve": "Mandar sozinho uma segunda mensagem, dias depois, para quem não respondeu à campanha, e fazer cada pessoa receber na hora em que costuma responder.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "campaigns_journey_new"
+     ],
+     "me_leve_ate_la": {
+      "rota": "campaigns_journey_new",
+      "destaque": null
+     },
+     "requer": "campaigns",
+     "prints": [],
+     "fontes": [
+      "porques: mandar_de_novo_para_quem_nao_respondeu",
+      "porques: mandar_no_melhor_horario_de_cada_cliente",
+      "porques: mandar_no_melhor_horario_na_automacao"
+     ],
+     "revisar": false,
+     "nota": null
     }
    ]
   },
@@ -4260,8 +5216,8 @@
     },
     {
      "id": "16.03",
-     "titulo": "Listas de leads e público de campanha",
-     "para_que_serve": "Juntar leads em listas e gerar, a partir delas, o público etiquetado de uma campanha.",
+     "titulo": "Listas de leads",
+     "para_que_serve": "Juntar leads em listas, mandá-las ao CRM e entender o selo dos segmentos por etiqueta criados antes.",
      "publico": "ambos",
      "prioridade": "P2",
      "assuntos": [
@@ -4277,7 +5233,7 @@
      "requer": "autonomia_prospecting",
      "prints": [],
      "fontes": [
-      "porques: Juntar leads em listas e preparar um publico de campanha"
+      "porques: Juntar leads em listas"
      ],
      "revisar": false,
      "nota": null
@@ -4428,8 +5384,8 @@
     },
     {
      "id": "16.10",
-     "titulo": "Colocar leads da busca numa campanha",
-     "para_que_serve": "Levar leads da busca para uma campanha nova ou existente e entender quem fica de fora.",
+     "titulo": "Levar leads da busca para uma campanha",
+     "para_que_serve": "Saber que Adicionar à campanha saiu, levar as empresas a um Público pela tela Achar empresas e o que acontece com os segmentos por etiqueta antigos.",
      "publico": "ambos",
      "prioridade": "P2",
      "assuntos": [
@@ -4445,7 +5401,7 @@
      "requer": "autonomia_prospecting",
      "prints": [],
      "fontes": [
-      "porques: Colocar leads da busca numa campanha"
+      "porques: Levar leads da busca para uma campanha"
      ],
      "revisar": false,
      "nota": null
@@ -4541,6 +5497,119 @@
      "requer": "autonomia_prospecting",
      "prints": [],
      "fontes": [],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "16.15",
+     "titulo": "Achar empresas e mandar para o funil de vendas",
+     "para_que_serve": "Achar empresas de um tipo num lugar na Prospecção nova, tirar as que não quer e mandar as outras para o funil de vendas.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_achar",
+      "autonomia_prospecting_achar_nova"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_achar",
+      "destaque": null
+     },
+     "requer": "prospeccao_nova",
+     "prints": [],
+     "fontes": [
+      "porques: Achar empresas na Prospeccao nova e mandar para o funil"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "16.16",
+     "titulo": "Ver, abrir e apagar as suas buscas de empresas",
+     "para_que_serve": "Reabrir uma busca da Prospecção nova, baixar a planilha dela ou apagá-la, e entender quem vê e apaga cada busca.",
+     "publico": "ambos",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_achar_buscas",
+      "autonomia_prospecting_achar_busca"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_achar_buscas",
+      "destaque": null
+     },
+     "requer": "prospeccao_nova",
+     "prints": [],
+     "fontes": [
+      "porques: Ver, abrir e apagar as suas buscas da Prospeccao nova"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "16.17",
+     "titulo": "Guardar as empresas achadas para mandar mensagem",
+     "para_que_serve": "Guardar as empresas da Prospecção nova num Público de Campanhas, entender quem fica de fora e abrir a Nova campanha com ele.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_achar_busca"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_achar_busca",
+      "destaque": null
+     },
+     "requer": "prospeccao_nova",
+     "prints": [],
+     "fontes": [
+      "porques: Guardar as empresas da Prospeccao nova para mandar mensagem"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "16.18",
+     "titulo": "Chamar as empresas uma por vez em Para chamar",
+     "para_que_serve": "Passar pelas empresas achadas e ainda não tratadas, uma por vez: mandar para o funil, chamar, marcar Não serve ou deixar para Depois.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_para_chamar"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_para_chamar",
+      "destaque": null
+     },
+     "requer": "prospeccao_nova",
+     "prints": [],
+     "fontes": [
+      "porques: Chamar as empresas uma por vez na fila Para chamar da Prospeccao nova"
+     ],
+     "revisar": false,
+     "nota": null
+    },
+    {
+     "id": "16.19",
+     "titulo": "Ver, abrir e mudar as suas listas para mensagem",
+     "para_que_serve": "Ver as listas guardadas pela Prospecção nova com os números de cada uma, tirar empresas com Desfazer e criar uma cópia da lista já enviada.",
+     "publico": "ambos",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_achar_listas",
+      "autonomia_prospecting_achar_lista"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_achar_listas",
+      "destaque": null
+     },
+     "requer": "prospeccao_nova",
+     "prints": [],
+     "fontes": [
+      "porques: Ver, abrir e mudar as listas para mensagem da Prospeccao nova"
+     ],
      "revisar": false,
      "nota": null
     }

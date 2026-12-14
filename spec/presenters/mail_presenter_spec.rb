@@ -98,6 +98,37 @@ RSpec.describe MailPresenter do
       expect(decorated_mail.from.first.eql?(mail.from.first.downcase)).to be true
     end
 
+    describe '#from' do
+      let(:mail_with_sender) { Mail.new { from 'Sender <SENDER@EXAMPLE.COM>' } }
+
+      it 'drops blank reply-to entries and keeps valid reply-to addresses' do
+        allow(mail_with_sender).to receive(:reply_to).and_return([nil, '', 'REPLY@EXAMPLE.COM'])
+
+        expect(described_class.new(mail_with_sender).from).to eq(['reply@example.com'])
+      end
+
+      it 'falls back to from when reply-to has no usable addresses' do
+        allow(mail_with_sender).to receive(:reply_to).and_return([nil, ''])
+
+        expect(described_class.new(mail_with_sender).from).to eq(['sender@example.com'])
+      end
+
+      it 'drops blank entries from the from list' do
+        allow(mail_with_sender).to receive(:reply_to).and_return(nil)
+        allow(mail_with_sender).to receive(:from).and_return([nil, '', 'SENDER@EXAMPLE.COM'])
+
+        expect(described_class.new(mail_with_sender).from).to eq(['sender@example.com'])
+      end
+
+      it 'returns no addresses when both lists lack a sender' do
+        empty_mail = Mail.new
+        allow(empty_mail).to receive(:reply_to).and_return([nil, ''])
+        allow(empty_mail).to receive(:from).and_return([nil, ''])
+
+        expect(described_class.new(empty_mail).from).to eq([])
+      end
+    end
+
     it 'parse html content in the mail' do
       decorated_html_mail = described_class.new(html_mail)
       expect(decorated_html_mail.subject).to eq('Fwd: How good are you in English? How did you improve your English?')
@@ -176,6 +207,16 @@ RSpec.describe MailPresenter do
       it 'includes auto_reply status in serialized_data' do
         expect(decorated_auto_reply_mail.serialized_data[:auto_reply]).to be true
         expect(decorated_mail.serialized_data[:auto_reply]).to be_falsey
+      end
+
+      # #2600: o DSN sem Auto-Submitted, pela estrutura do protocolo (multipart/report, RFC 3464) ou pelo X-Failed-Recipients.
+      it 'returns true for a bounce without Auto-Submitted, in both formats', :aggregate_failures do
+        %w[dsn_relatorio_sem_auto_submitted.eml dsn_x_failed_recipients_sem_auto_submitted.eml].each do |fixture|
+          mail = create_inbound_email_from_fixture(fixture).mail
+          expect(mail['Auto-Submitted']).to be_nil
+          expect(described_class.new(mail).auto_reply?).to be(true), fixture
+          expect(described_class.new(mail).serialized_data[:auto_reply]).to be(true), fixture
+        end
       end
     end
 

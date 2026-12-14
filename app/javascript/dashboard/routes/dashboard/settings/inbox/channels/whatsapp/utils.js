@@ -144,6 +144,8 @@ export const createMessageHandler = onEmbeddedSignupData => {
   };
 };
 
+export const EMBEDDED_SIGNUP_VERSION = 'v4';
+
 export const initWhatsAppEmbeddedSignup = configId => {
   return new Promise((resolve, reject) => {
     window.FB.login(
@@ -168,7 +170,12 @@ export const initWhatsAppEmbeddedSignup = configId => {
           // HistorySyncService right after the channel is created, and Meta
           // only honours that within a 24h window opened by this flow.
           featureType: 'whatsapp_business_app_onboarding',
-          sessionInfoVersion: '3',
+          // #3684: the flow version is pinned here. Meta retired Embedded Signup v2/v3 on 15/10/2026
+          // and ignores `sessionInfoVersion` since v4 (it was '3', now dropped). Left unset, the
+          // version is whatever Meta serves by default; v5 renames waba_id to
+          // messaging_account_ids in the FINISH payload, which isValidBusinessData and
+          // Whatsapp::EmbeddedSignupService do not read yet. Move to v5 with that change.
+          version: EMBEDDED_SIGNUP_VERSION,
         },
       }
     );

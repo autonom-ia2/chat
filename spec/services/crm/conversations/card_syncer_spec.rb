@@ -40,6 +40,157 @@ RSpec.describe Crm::Conversations::CardSyncer do
     expect(Crm::Cards::Broadcaster).not_to have_received(:broadcast)
   end
 
+  # #2084: contato marcado parceiro do mercado ou não é negócio não ganha card sozinho.
+  describe 'with contato_relacao' do
+    def cenario(relacao)
+      account, admin = create_account_and_user
+      account.enable_features!('contato_relacao')
+      inbox = create_crm_inbox(account: account, members: [admin])
+      contact = account.contacts.create!(name: 'Fornecedor', phone_number: '+5511987654321', relacao: relacao)
+      conversation = create_crm_conversation(account: account, inbox: inbox, contact: contact, assignee: admin)
+      pipeline, stage = create_crm_pipeline(account: account, user: admin)
+      account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, auto_create_card: true, created_by: admin)
+      [account, conversation, create_crm_message(conversation: conversation, sender: contact), pipeline, stage]
+    end
+
+    %i[parceiro nao_e_negocio].each do |relacao|
+      it "does not auto-create a card for a contact marked #{relacao}" do
+        account, conversation, message = cenario(relacao)
+
+        described_class.new(conversation: conversation, message: message).perform
+
+        expect(account.crm_cards).to be_blank
+      end
+    end
+
+    it 'keeps the card made by hand following the conversation of a contact marked parceiro' do
+      account, conversation, message, pipeline, stage = cenario(:parceiro)
+      feito_a_mao = account.crm_cards.create!(pipeline: pipeline, stage: stage, contact: conversation.contact,
+                                              inbox: conversation.inbox, title: 'Feito à mão')
+
+      described_class.new(conversation: conversation, message: message).perform
+
+      expect(account.crm_cards).to contain_exactly(feito_a_mao)
+      expect(Crm::CardConversation.where(card: feito_a_mao, conversation: conversation)).to exist
+    end
+
+    it 'still auto-creates the card for an interessado contact' do
+      account, conversation, message = cenario(:interessado)
+
+      described_class.new(conversation: conversation, message: message).perform
+
+      expect(account.crm_cards.count).to eq(1)
+    end
+  end
+
+  # #2395: o "não é negócio" da IA não volta a cada mensagem (do cliente, da equipe ou do robô); e a conversa do conector
+  # do WhatsApp (avisos de QR, vínculo) não vira card nem é ligada a um.
+  describe 'o que não cria card sozinho (#2395)' do
+    let(:account) { create_account_and_user.first }
+    let(:admin) { account.users.first }
+    let(:inbox) { create_crm_inbox(account: account, members: [admin]) }
+    let(:contact) { account.contacts.create!(name: 'Lead', phone_number: '+5511987654321') }
+    let(:conversation) { create_crm_conversation(account: account, inbox: inbox, contact: contact) }
+    let!(:pipeline_e_etapa) do
+      pipeline, stage = create_crm_pipeline(account: account, user: admin)
+      account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, auto_create_card: true, created_by: admin)
+      [pipeline, stage]
+    end
+
+    def sincronizar(message)
+      described_class.new(conversation: conversation, message: message).perform
+    end
+
+    def arquivar(card, payload)
+      Crm::Cards::Archiver.new(card: card, actor: payload.delete(:actor), payload: payload).perform
+    end
+
+    def card_arquivado(**payload)
+      card = sincronizar(create_crm_message(conversation: conversation, sender: contact))
+      arquivar(card, payload)
+      card
+    end
+
+    it 'não recria o card que a IA arquivou como "não é negócio", nem com a mensagem do cliente' do
+      card_arquivado(by: 'ai', motivo: 'fora_do_negocio')
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.not_to change(Crm::Card, :count)
+    end
+
+    it 'volta a criar quando o arquivamento da IA tem mais de 30 dias' do
+      card = card_arquivado(by: 'ai', motivo: 'fora_do_negocio')
+      Crm::Activity.where(card: card, event_type: 'archive').update_all(created_at: 31.days.ago) # rubocop:disable Rails/SkipsModelValidations
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.to change(Crm::Card, :count).by(1)
+    end
+
+    it 'cria de novo quando quem arquivou foi uma pessoa' do
+      card_arquivado(actor: admin)
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.to change(Crm::Card, :count).by(1)
+    end
+
+    it 'cria de novo quando a IA arquivou por repetido (o motivo é outro)' do
+      card_arquivado(by: 'ai', motivo: 'duplicado')
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.to change(Crm::Card, :count).by(1)
+    end
+
+    it 'cria de novo quando a pessoa reabriu e arquivou o card depois da IA' do
+      card = card_arquivado(by: 'ai', motivo: 'fora_do_negocio')
+      card.update!(status: :open)
+      arquivar(card, { actor: admin })
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.to change(Crm::Card, :count).by(1)
+    end
+
+    it 'volta a criar quando o card mais novo da conversa nasceu depois do arquivamento (o do assunto novo) e fechou' do
+      card_arquivado(by: 'ai', motivo: 'fora_do_negocio')
+      pipeline, stage = pipeline_e_etapa
+      novo = Crm::Cards::Creator.new(account: account, user: nil, conversation: conversation,
+                                     params: { pipeline_id: pipeline.id, stage_id: stage.id }).perform
+      novo.update!(status: :lost, closed_at: Time.current)
+
+      expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.to change(Crm::Card, :count).by(1)
+    end
+
+    it 'depois do arquivamento, nem a mensagem da equipe nem a do robô recriam o card' do
+      card_arquivado(by: 'ai', motivo: 'fora_do_negocio')
+      da_equipe = create_crm_message(conversation: conversation, sender: admin, message_type: :outgoing)
+      robo = AgentBot.create!(name: 'Robô', account: account)
+      do_robo = create_crm_message(conversation: conversation, sender: robo, message_type: :outgoing)
+
+      expect do
+        sincronizar(da_equipe)
+        sincronizar(do_robo)
+      end.not_to change(Crm::Card, :count)
+    end
+
+    it 'sem arquivamento, a mensagem da equipe cria card como antes' do
+      da_equipe = create_crm_message(conversation: conversation, sender: admin, message_type: :outgoing)
+
+      expect { sincronizar(da_equipe) }.to change(Crm::Card, :count).by(1)
+    end
+
+    describe 'conversa do conector do WhatsApp (avisos de QR e de vínculo)' do
+      before { contact.update!(identifier: Waha::IntegracaoDoConector::IDENTIFIER) }
+
+      it 'não cria card' do
+        expect { sincronizar(create_crm_message(conversation: conversation, sender: contact)) }.not_to change(Crm::Card, :count)
+      end
+
+      it 'não liga a conversa ao card aberto do contato' do
+        pipeline, stage = pipeline_e_etapa
+        aberto = account.crm_cards.create!(pipeline: pipeline, stage: stage, contact: contact, inbox: inbox, title: 'Feito à mão')
+
+        sincronizar(create_crm_message(conversation: conversation, sender: contact))
+
+        expect(Crm::CardConversation.where(card: aberto, conversation: conversation)).not_to exist
+        expect(aberto.reload.conversation_id).to be_nil
+      end
+    end
+  end
+
   it 'does not create cards for inboxes without auto-create binding' do
     account, admin = create_account_and_user
     inbox = create_crm_inbox(account: account, members: [admin])
@@ -231,6 +382,63 @@ RSpec.describe Crm::Conversations::CardSyncer do
     expect(card.reload.conversation_id).to eq(conversation.id)
     expect(account.crm_card_conversations.where(card: card, conversation: conversation)).to exist
     expect(card.activities.where(event_type: 'conversation_dedup_reuse')).to exist
+  end
+
+  # #2770: o card da prospecção nasce sem caixa. A resposta da empresa pela caixa do funil cai nele, que adota a caixa, em
+  # vez de abrir um segundo card, com ou sem o "Outro canal" (crm_outro_canal). Ele guarda a origem (`card.origem` das
+  # automações) e o dono escolhido na prospecção, que não passa a seguir quem atende a conversa.
+  describe 'resposta ao card da prospecção, que nasce sem caixa (#2770)' do
+    let(:conta_e_admin) { create_account_and_user }
+    let(:account) { conta_e_admin.first }
+    let(:admin) { conta_e_admin.last }
+    let(:agent) { create_crm_agent(account: account).first }
+    let(:inbox) { create_crm_inbox(account: account, members: [admin, agent]) }
+    let(:contact) { account.contacts.create!(name: 'Empresa Prospectada', phone_number: '+5511987650009') }
+    let(:pipeline_e_etapa) { create_crm_pipeline(account: account, user: admin) }
+    let!(:prospectado) do
+      pipeline, stage = pipeline_e_etapa
+      account.crm_pipeline_inboxes.create!(pipeline: pipeline, inbox: inbox, default_stage: stage, auto_create_card: true, created_by: admin)
+      account.crm_cards.create!(pipeline: pipeline, stage: stage, contact: contact, owner: admin, title: 'Padaria',
+                                source: 'autonomia_prospecting', last_activity_at: 1.day.ago)
+    end
+    let(:conversation) { create_crm_conversation(account: account, inbox: inbox, contact: contact) }
+
+    def responde
+      described_class.new(conversation: conversation, message: create_crm_message(conversation: conversation, sender: contact)).perform
+    end
+
+    it 'reuses the card without inbox, keeping its origin and owner, without crm_outro_canal' do
+      account.disable_features!(Crm::Conversations::OutroCanal::FLAG)
+
+      card = responde
+
+      expect(card.id).to eq(prospectado.id)
+      expect(account.crm_cards.where(contact: contact).count).to eq(1)
+      expect(card.reload).to have_attributes(inbox_id: inbox.id, conversation_id: conversation.id, source: 'autonomia_prospecting',
+                                             owner_id: admin.id)
+      expect(Autonomia::Automacao::OrigemDoCard.de(card.source)).to eq(Autonomia::Automacao::OrigemDoCard::PROSPECCAO)
+      expect(card.metadata).not_to have_key(described_class::AUTO_SYNC_METADATA)
+    end
+
+    it 'keeps the owner chosen in prospecting when someone else takes the conversation afterwards' do
+      account.disable_features!(Crm::Conversations::OutroCanal::FLAG)
+      responde
+
+      conversation.update!(assignee: agent)
+      described_class.new(conversation: conversation.reload).perform
+
+      expect(prospectado.reload).to have_attributes(owner_id: admin.id, source: 'autonomia_prospecting')
+    end
+
+    it 'keeps the origin and the owner with crm_outro_canal' do
+      account.enable_features!(Crm::Conversations::OutroCanal::FLAG)
+
+      card = responde
+
+      expect(card.id).to eq(prospectado.id)
+      expect(account.crm_cards.where(contact: contact).count).to eq(1)
+      expect(card.reload).to have_attributes(inbox_id: inbox.id, source: 'autonomia_prospecting', owner_id: admin.id)
+    end
   end
 
   it 'does not reuse contact/inbox/pipeline cards outside the configured dedup window' do

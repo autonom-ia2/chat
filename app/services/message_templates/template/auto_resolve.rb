@@ -3,6 +3,8 @@ class MessageTemplates::Template::AutoResolve
 
   def perform
     return if conversation.account.auto_resolve_message.blank?
+    # Fork (#3332): num grupo do WhatsApp, a mensagem iria para todos os participantes. A conversa segue sendo resolvida.
+    return if Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
     if within_messaging_window?
       conversation.messages.create!(auto_resolve_message_params)
@@ -17,7 +19,7 @@ class MessageTemplates::Template::AutoResolve
   delegate :inbox, to: :message
 
   def within_messaging_window?
-    conversation.can_reply?
+    conversation.can_reply_automatically?
   end
 
   def create_auto_resolve_not_sent_activity_message

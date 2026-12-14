@@ -28,6 +28,9 @@ class DashboardController < ActionController::Base
     DISABLE_META_MESSAGE_SENDING
     DEPLOYMENT_ENV
     INSTALLATION_PRICING_PLAN
+    OAUTH_PROVIDER_ENABLED
+    CAPTAIN_TOOLS_MANIFEST_ENABLED
+    CAPTAIN_TOOLS_CATALOG_URL
   ].freeze
 
   before_action :redirect_to_autonomia_sso_if_needed, only: [:index]
@@ -87,6 +90,8 @@ class DashboardController < ActionController::Base
       VAPID_PUBLIC_KEY: VapidService.public_key,
       ENABLE_ACCOUNT_SIGNUP: GlobalConfigService.load('ENABLE_ACCOUNT_SIGNUP', 'false'),
       FB_APP_ID: GlobalConfigService.load('FB_APP_ID', ''),
+      # Fork (upgrade 4.20.1, #3120): Instagram keeps the fork login (#2406); the unified login app id
+      # (Instagram::LoginConfiguration.app_id, #16645) stays inert.
       INSTAGRAM_APP_ID: GlobalConfigService.load('INSTAGRAM_APP_ID', ''),
       INSTAGRAM_TESTER_AUTOMATION_ENABLED: Instagram::Testers::Configuration.globally_enabled?.to_s,
       TIKTOK_APP_ID: GlobalConfigService.load('TIKTOK_APP_ID', ''),
@@ -106,20 +111,34 @@ class DashboardController < ActionController::Base
       INSURANCE_QUOTING_ENABLED: Autonomia::Insurance::Config.master_enabled?.to_s,
       BRAND_KITS_ENABLED: BrandKits::Config.enabled?.to_s,
       EMAIL_CAMPAIGN_ENABLED: ActiveModel::Type::Boolean.new.cast(ENV.fetch('EMAIL_CAMPAIGN_ENABLED', false)).to_s,
+      # #3407: o endereço da nossa equipe no "Pedir ajuda" do WhatsApp por QR Code. Cada instalação põe o seu; vazio abre a Central.
+      WHATSAPP_CONNECTION_HELP_EMAIL: ENV.fetch('WHATSAPP_CONNECTION_HELP_EMAIL', ''),
+      # #3719 PR 3c: o WhatsApp de vendas da Hub2You no "Fale com a gente" da Cotação. Vazio: o e-mail acima.
+      HUB2YOU_WHATSAPP_VENDAS: ENV.fetch('HUB2YOU_WHATSAPP_VENDAS', ''),
       SIDEBAR_BACKGROUND_COLOR: ENV['SIDEBAR_BACKGROUND_COLOR'].presence ||
         GlobalConfigService.load('SIDEBAR_BACKGROUND_COLOR', ''),
       IS_ENTERPRISE: ChatwootApp.enterprise?,
+      IS_COMPANY_ENRICHMENT_ENABLED: ChatwootApp.enterprise? && GlobalConfigService.load('CONTEXT_DEV_API_KEY', nil).present?,
       AZURE_APP_ID: GlobalConfigService.load('AZURE_APP_ID', ''),
       GIT_SHA: GIT_HASH,
       ALLOWED_LOGIN_METHODS: allowed_login_methods,
-      ACTIVE_PLATFORM_BANNERS: active_platform_banners
+      ACTIVE_PLATFORM_BANNERS: active_platform_banners,
+      ACTIVE_FEATURE_ANNOUNCEMENTS: active_feature_announcements,
+      MENU_HIGHLIGHTS: PlatformBanner.destaques_no_menu
     }
   end
 
   def active_platform_banners
     return [] unless ChatwootApp.chatwoot_cloud?
 
-    PlatformBanner.active.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
+    PlatformBanner.active.da_faixa.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
+  end
+
+  # Fork (#3148): os anúncios de novidade valem também no nosso self-hosted. O super admin cadastra no Super Admin
+  # (Platform Banners, tipo feature_announcement) e todos os usuários das contas da instalação veem no painel. Os avisos
+  # comuns (active_platform_banners) seguem só na nuvem do Chatwoot.
+  def active_feature_announcements
+    PlatformBanner.active.feature_announcement.order(created_at: :desc).as_json(only: %i[id title banner_message video_url updated_at])
   end
 
   def allowed_login_methods
@@ -184,17 +203,20 @@ class DashboardController < ActionController::Base
     value.match?(/\A[A-Za-z][A-Za-z0-9+\-.]*:/) || value.start_with?('//')
   end
 
+  # The login app (v3) owns /app/login and /app/auth/*; every other screen is the dashboard. Matching
+  # by prefix keeps /app/oauth/authorize (the OAuth consent, #3104) out of the login app, whose guard
+  # sends anyone already signed in to /app.
   def set_application_pack
-    @application_pack = if request.path.include?('/auth') || request.path.include?('/login')
-                          'v3app'
-                        else
-                          'dashboard'
-                        end
+    @application_pack = login_app_path?(request.path) ? 'v3app' : 'dashboard'
+  end
+
+  def login_app_path?(path)
+    path == '/app/login' || path.start_with?('/app/login/', '/app/auth/')
   end
 
   def sensitive_path?
     # dont load dashboard scripts on sensitive paths like password reset
-    sensitive_paths = [edit_user_password_path].freeze
+    sensitive_paths = [edit_user_password_path, '/accept-invitation'].freeze
 
     # remove app prefix
     current_path = request.path.gsub(%r{^/app}, '')

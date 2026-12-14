@@ -5,8 +5,10 @@ import AgenteAvatar from './AgenteAvatar.vue';
 import AgenteStatus from './AgenteStatus.vue';
 import AgenteBotao from './AgenteBotao.vue';
 import AgenteMenuMais from './AgenteMenuMais.vue';
+import AgenteEsperando from './AgenteEsperando.vue';
 import { ESTADO, TRABALHANDO, estadoDoAgente } from '../utils/estadoDoAgente';
 import { ehAjudante, nomesQueAjuda } from '../utils/ajudante';
+import { estadoDasLigacoes } from '../composables/useLigacoesDoAgente';
 
 // #1181 (protótipo T02) — cartão do agente na lista.
 // - Atendendo/Parado: o cartão inteiro abre o agente. Atendendo mostra onde responde (nome do canal
@@ -18,6 +20,7 @@ import { ehAjudante, nomesQueAjuda } from '../utils/ajudante';
 // L2, só o papel). Não mostra os números da semana do principal nem "Responde no".
 // Tema 14 (#1434) — o ajudante diz quem ajuda ("Ajuda: Clara, Bruno"), ligado ou parado, e não leva o selo
 // do Copiloto da equipe: ele é interno, mas ajuda agentes, não a equipe.
+// #3530 — quem atende ligações de verdade (regra ativa, chave da conta, sem parada) diz isso ao lado de onde responde.
 const props = defineProps({
   agente: { type: Object, required: true },
   numeros: { type: Object, default: null },
@@ -33,7 +36,13 @@ const props = defineProps({
   equipe: { type: Array, default: null },
 });
 
-const emit = defineEmits(['abrir', 'continuar', 'excluir', 'abrirCotacao']);
+const emit = defineEmits([
+  'abrir',
+  'continuar',
+  'excluir',
+  'abrirCotacao',
+  'abrirEsperando',
+]);
 
 const { t } = useI18n();
 const estado = computed(() => estadoDoAgente(props.agente));
@@ -63,6 +72,28 @@ const onde = computed(() => {
   return t('AGENTS.JORNADA.CARTAO.ONDE_N_CANAIS', { n: total }, total);
 });
 
+const ondeELigacoes = computed(() =>
+  estadoDasLigacoes(props.agente.ligacoes) === 'ligado'
+    ? t('AGENTS.JORNADA.CARTAO.ONDE_E_LIGACOES', { onde: onde.value })
+    : onde.value
+);
+
+// O agente que só responde comentários: de quantos posts e anúncios cuida. Os posts dele não viram cartão em "Todos".
+const cuida = computed(() =>
+  props.agente.so_comentarios ? props.agente.cuida || [] : []
+);
+const quantos = (kind, chave) => {
+  const n = cuida.value.filter(item => item.kind === kind).length;
+  return n ? t(`AGENTS.JORNADA.CARTAO.${chave}`, { n }, n) : '';
+};
+const alvos = computed(() => {
+  const posts = quantos('post', 'CUIDA_POSTS');
+  const anuncios = quantos('ad', 'CUIDA_ANUNCIOS');
+  return posts && anuncios
+    ? t('AGENTS.JORNADA.CARTAO.CUIDA_DOIS', { posts, anuncios })
+    : posts || anuncios;
+});
+
 const linha = computed(() => {
   // #1525 — a cotação nasce parada e sem canal: o cartão diz isso, e o clique leva à escolha de canal.
   if (cotacao.value) {
@@ -71,6 +102,11 @@ const linha = computed(() => {
       : t('AGENTS.JORNADA.CARTAO.COTACAO');
   }
   if (atendendo.value) return null;
+  if (props.agente.so_comentarios) {
+    return cuida.value.length
+      ? t('AGENTS.JORNADA.CARTAO.CUIDA', { alvos: alvos.value })
+      : t('AGENTS.JORNADA.CARTAO.COMENTARIOS_SEM_POST');
+  }
   if (ajudante.value && ajuda.value) {
     return t('AGENTS.JORNADA.ONDE.AJUDA', { agentes: ajuda.value });
   }
@@ -111,7 +147,7 @@ const itensDoMenu = computed(() => [
 </script>
 
 <template>
-  <li data-cartao class="list-none">
+  <li data-cartao class="relative list-none">
     <article
       v-if="rascunho"
       class="flex flex-col h-full gap-3 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
@@ -154,6 +190,7 @@ const itensDoMenu = computed(() => [
       data-abrir
       :href="href"
       class="flex flex-col w-full h-full gap-3 p-5 transition shadow-sm text-start rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 hover:ring-n-slate-7 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+      :class="{ 'pb-16': cuida.length }"
       @click="aoClicar"
     >
       <span class="flex items-start w-full gap-3">
@@ -186,10 +223,13 @@ const itensDoMenu = computed(() => [
         :data-equipe="naEquipe ? '' : undefined"
         :data-ajuda="ajudante && ajuda ? '' : undefined"
         class="text-sm text-n-slate-12"
-        >{{ linha }}</span
       >
+        {{ linha }}
+      </span>
       <template v-if="atendendo && !interno">
-        <span data-onde class="text-sm text-n-slate-12">{{ onde }}</span>
+        <span data-onde class="text-sm text-n-slate-12">{{
+          ondeELigacoes
+        }}</span>
         <span
           v-if="numeros && semConversas"
           data-semana
@@ -235,5 +275,12 @@ const itensDoMenu = computed(() => [
         </span>
       </template>
     </a>
+    <AgenteEsperando
+      v-if="cuida.length"
+      :key="cuida.map(item => item.id).join()"
+      :cuidados="cuida.map(item => item.id)"
+      class="absolute inset-x-2 bottom-2"
+      @abrir="emit('abrirEsperando', $event)"
+    />
   </li>
 </template>

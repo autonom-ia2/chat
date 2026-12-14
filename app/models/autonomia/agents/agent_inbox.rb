@@ -65,6 +65,8 @@ module Autonomia
       # Tenancy (defesa em profundidade): o runtime resolve o vínculo só por inbox_id
       # (Operate.eligible_agent_inbox), então um registro inconsistente cruzaria contas.
       validate :linked_records_must_belong_to_account
+      # #3306 — o agente que só responde comentários não entra em caixa por caminho nenhum.
+      validate :agente_atende_caixa, if: -> { deleted_at.nil? }
 
       # #1366 — o PONTO ÚNICO da parada automática: todo caminho que tira um vínculo da caixa passa por um destes dois
       # (arquivar: desvincular a área; destroy, abaixo: desconectar a porta, caixa apagada). Saiu o último, o agente
@@ -138,12 +140,14 @@ module Autonomia
       end
 
       # O turno desta mensagem ainda está em andamento: a marca do debounce do ReplyJob (a mesma que o settle confere)
-      # aponta para ela e é recente. Também refaz o turno quando o dono muda (Operate::ReenfileirarTurno, #1606).
+      # aponta para ela e é recente. Também refaz o turno quando o dono muda (Operate::ReenfileirarTurno, #1606). #3211: a
+      # janela é a do settle gravada na marca, com o teto da fila quando o agente a tem (EsperaDaFala.janela_do_settle).
       def turno_em_andamento?(conversation, mensagem)
         stamp = conversation.additional_attributes.to_h[::Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY]
         return false unless stamp.is_a?(Hash) && stamp['pending_message_id'] == mensagem.id
 
-        janela = ::Autonomia::Agents::Config.debounce_seconds_for(agent) + FOLGA_DO_TURNO
+        espera = ::Autonomia::Agents::Operate::EsperaDaFala
+        janela = espera.janela_do_settle(agent: agent, marca: stamp, inbox: conversation.inbox, com_a_fila: true) + FOLGA_DO_TURNO
         stamp['at'].to_f >= janela.ago.to_f
       end
 
@@ -226,6 +230,10 @@ module Autonomia
 
           errors.add(association_name, 'must belong to the same account')
         end
+      end
+
+      def agente_atende_caixa
+        errors.add(:agent, 'only answers comments') if agent&.so_comentarios?
       end
 
       def parar_agente_sem_onde_trabalhar

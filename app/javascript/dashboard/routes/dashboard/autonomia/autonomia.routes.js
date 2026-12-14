@@ -1,10 +1,19 @@
 import { frontendURL } from 'dashboard/helper/URLHelper.js';
 import {
   AUTONOMIA_PERMISSIONS,
+  AUTONOMIA_TOOLS_MANAGE_PERMISSION,
+  DESEMPENHO_VIEW_PERMISSION,
   PROSPECTING_PERMISSIONS,
   INSURANCE_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
+import store from 'dashboard/store';
 import { contaDaRota, ensureProspectingEnabled } from './contaDaRota';
+import { cotacaoAbre } from './insurance/cotacaoAbre';
+import { painelDesempenhoLigado } from './agentes/composables/usePainelDesempenho';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { comFlags } from 'dashboard/helper/comFlags';
+// #2692 — Prospecção nova (protótipo), atrás da flag prospeccao_nova.
+import { acharRoutes } from './prospecting/achar/acharRoutes';
 
 // Lazy-loaded pages (owned by HUB / CONSTRUTOR / PAINEL implementers).
 // Dynamic imports keep this NAV module self-contained and code-split the
@@ -17,6 +26,15 @@ const AgentesCriarEntrada = () =>
   import('./agentes/entrada/AgentesCriarEntrada.vue');
 const AgentePaginaEntrada = () =>
   import('./agentes/entrada/AgentePaginaEntrada.vue');
+// #2226 — painel de desempenho do agente (PR 1: protótipo com dados inventados).
+const DesempenhoPage = () => import('./agentes/pages/DesempenhoPage.vue');
+// #2858 F2 — a vitrine de ferramentas prontas.
+const VitrinePage = () => import('./agentes/vitrine/pages/VitrinePage.vue');
+// #2469 (PR 3a do #2436) — a página do cartão de um post ou anúncio com o cuidado dos comentários.
+const AgenteDoPostPage = () => import('./agentes/pages/AgenteDoPostPage.vue');
+// #3211 — a página do agente pronto que a pessoa contrata (Seguro Viagem Universal).
+const ContratadoModeloPage = () =>
+  import('./agentes/pages/ContratadoModeloPage.vue');
 const ProspectingSearchPage = () =>
   import('./prospecting/pages/ProspectingSearchPage.vue');
 const ProspectingListsPage = () =>
@@ -43,6 +61,10 @@ const agentsMeta = {
 const agentsManageMeta = {
   permissions: ['administrator', 'autonomia_manage'],
 };
+// #2251 — o painel de desempenho tem chave própria (só ver), independente de ver os agentes.
+const desempenhoMeta = {
+  permissions: ['administrator', DESEMPENHO_VIEW_PERMISSION],
+};
 
 // Gate POR CONTA (aditivo, ISOLADO): mantém o ENV master (kill-switch global,
 // exposto como window.globalConfig.AUTONOMIA_AGENTS_ENABLED) como pré-condição E
@@ -64,15 +86,37 @@ const ensureAutonomiaEnabled = async (to, _from, next) => {
   next({ name: 'home', params: to.params });
 };
 
+// #2226 — o painel de desempenho, além do ENV master, exige a nova jornada e a flag
+// agentes_painel_desempenho na conta. Quem abre: administrador ou função com desempenho_view (#2251).
+const ensureDesempenhoEnabled = async (to, _from, next) => {
+  const masterEnabled =
+    window.globalConfig?.AUTONOMIA_AGENTS_ENABLED === 'true';
+  const account = masterEnabled ? await contaDaRota(to) : null;
+  if (painelDesempenhoLigado(account)) {
+    next();
+    return;
+  }
+  next({ name: 'home', params: to.params });
+};
+
 // Módulo Cotação (Insurance): ENV master INSURANCE_QUOTING_ENABLED (kill-switch global,
-// window.globalConfig) E conta marcada pelo SuperAdmin (`autonomia_insurance_enabled` no
-// payload da conta -> Autonomia::Insurance::Config.enabled?). Mesmo contrato do backend.
-// Link direto / F5: espera a conta (contaDaRota), como os outros guardas.
+// window.globalConfig) E a página abre na conta (#3719 PR 3c, decisão 15): a marca do super admin ou o plano, inclusive
+// em pausa ou com a Cotação bloqueada (`autonomia_insurance_pagina`), ou a oferta para quem administra a conta
+// (`autonomia_insurance_oferta`). Mesmo contrato do backend.
+// Link direto / F5: espera a conta (contaDaRota), como os outros guardas. O papel vem da conta do endereço (`to`): no
+// guarda, a rota da store ainda é a de antes, e o `getCurrentRole` leria a conta errada (ou nenhuma, no F5).
+const papelNaConta = to =>
+  (store.getters.getCurrentUser?.accounts || []).find(
+    conta => conta.id === Number(to.params.accountId)
+  )?.role;
 const ensureInsuranceEnabled = async (to, _from, next) => {
   const masterEnabled =
     window.globalConfig?.INSURANCE_QUOTING_ENABLED === 'true';
   const account = masterEnabled ? await contaDaRota(to) : null;
-  const accountEnabled = account?.autonomia_insurance_enabled === true;
+  const accountEnabled = cotacaoAbre(
+    account,
+    papelNaConta(to) === 'administrator'
+  );
 
   if (masterEnabled && accountEnabled) {
     next();
@@ -83,7 +127,10 @@ const ensureInsuranceEnabled = async (to, _from, next) => {
 
 export const routes = [
   {
-    path: frontendURL('accounts/:accountId/autonomia/invite-connection'),
+    // Sem caixa no endereço, a de quem recebeu convite. Com ela, também a do membro que reconecta (#3326).
+    path: frontendURL(
+      'accounts/:accountId/autonomia/invite-connection/:inboxId?'
+    ),
     name: 'autonomia_invite_connection',
     meta: {
       permissions: ['administrator', 'agent', 'custom_role'],
@@ -98,11 +145,74 @@ export const routes = [
     component: AgentesListaEntrada,
   },
   {
+    // #2858 F2 — atrás das flags agente_ferramentas_prontas e agente_ferramentas_prontas_vitrine; quem vê é quem cuida
+    // das ferramentas (administrador ou a chave autonomia_tools_manage), a mesma regra do servidor.
+    path: frontendURL('accounts/:accountId/agents/ferramentas-prontas'),
+    name: 'autonomia_agents_vitrine',
+    meta: {
+      permissions: ['administrator', AUTONOMIA_TOOLS_MANAGE_PERMISSION],
+      featureFlag: FEATURE_FLAGS.AGENTE_FERRAMENTAS_PRONTAS_VITRINE,
+    },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(
+        FEATURE_FLAGS.AGENTE_FERRAMENTAS_PRONTAS,
+        FEATURE_FLAGS.AGENTE_FERRAMENTAS_PRONTAS_VITRINE
+      ),
+    ],
+    component: VitrinePage,
+  },
+  {
     path: frontendURL('accounts/:accountId/agents/new'),
     name: 'autonomia_agents_builder',
     meta: agentsManageMeta,
     beforeEnter: ensureAutonomiaEnabled,
     component: AgentesCriarEntrada,
+  },
+  {
+    // #2469: atrás da flag do cuidado (meta_ads_comentarios_ia, "Sem chave nova"). Quem vê qual post ou anúncio, o
+    // servidor decide (as guardas da tela do cuidado de cada um).
+    path: frontendURL('accounts/:accountId/agents/posts/:careId'),
+    name: 'autonomia_post_comments',
+    meta: { ...agentsMeta, featureFlag: FEATURE_FLAGS.META_ADS_COMENTARIOS_IA },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA),
+    ],
+    component: AgenteDoPostPage,
+    props: route => ({ careId: route.params.careId }),
+  },
+  {
+    // #3273 — a página do Seguro Auto Justos: a mesma página do modelo, atrás da flag do Justos. Caminho fixo e ANTES de
+    // `prontos/:modelo`, que só abre com a flag da Universal (R-P30, R-P31).
+    path: frontendURL('accounts/:accountId/agents/prontos/seguro_auto_justos'),
+    name: 'autonomia_contratado_justos',
+    meta: {
+      ...agentsManageMeta,
+      featureFlag: FEATURE_FLAGS.AGENTE_SEGURO_AUTO_JUSTOS,
+    },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(FEATURE_FLAGS.AGENTE_SEGURO_AUTO_JUSTOS),
+    ],
+    component: ContratadoModeloPage,
+    props: { modelo: 'seguro_auto_justos' },
+  },
+  {
+    // #3211 — atrás da flag agente_seguro_viagem_universal. Vem ANTES da página do agente: `prontos` não pode casar
+    // como `:agentId`. Contratar é escrever: quem pode é quem gerencia os agentes (o servidor confere de novo).
+    path: frontendURL('accounts/:accountId/agents/prontos/:modelo'),
+    name: 'autonomia_contratado_modelo',
+    meta: {
+      ...agentsManageMeta,
+      featureFlag: FEATURE_FLAGS.AGENTE_SEGURO_VIAGEM_UNIVERSAL,
+    },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(FEATURE_FLAGS.AGENTE_SEGURO_VIAGEM_UNIVERSAL),
+    ],
+    component: ContratadoModeloPage,
+    props: route => ({ modelo: route.params.modelo }),
   },
   {
     path: frontendURL(
@@ -116,6 +226,15 @@ export const routes = [
       agentId: route.params.agentId,
       tab: route.params.tab || 'test',
     }),
+  },
+  {
+    // Agente nosso e de outro sistema (`?origem=webhook`), como a página do agente (#1648).
+    path: frontendURL('accounts/:accountId/agents/:agentId/desempenho'),
+    name: 'autonomia_agent_desempenho',
+    meta: desempenhoMeta,
+    beforeEnter: ensureDesempenhoEnabled,
+    component: DesempenhoPage,
+    props: route => ({ agentId: route.params.agentId }),
   },
   {
     path: frontendURL('accounts/:accountId/autonomia/prospecting/search'),
@@ -141,6 +260,7 @@ export const routes = [
       params: to.params,
     }),
   },
+  ...acharRoutes,
   {
     path: frontendURL('accounts/:accountId/autonomia/insurance'),
     name: 'autonomia_insurance',

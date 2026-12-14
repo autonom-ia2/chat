@@ -50,6 +50,7 @@
 #  index_conversations_on_identifier_and_account_id     (identifier,account_id)
 #  index_conversations_on_inbox_id                      (inbox_id)
 #  index_conversations_on_priority                      (priority)
+#  index_conversations_on_sla_policy_id                 (sla_policy_id) WHERE (sla_policy_id IS NOT NULL)
 #  index_conversations_on_status_and_account_id         (status,account_id)
 #  index_conversations_on_status_and_priority           (status,priority)
 #  index_conversations_on_team_id                       (team_id)
@@ -64,7 +65,9 @@ class Conversation < ApplicationRecord
   include AutoAssignmentHandler
   include ConversationBotHandoff
   include ConversationPassagem
+  include ConversationRegistroDoAgente
   include ActivityMessageHandler
+  include ConversationAtividadeDaAutomacao
   include UrlHelper
   include SortHandler
   include PushDataHelper
@@ -72,7 +75,7 @@ class Conversation < ApplicationRecord
 
   # bot_handoff_waiting_since: a passagem do robô que fica à espera de pessoa só muda essa marca (#1377), e a conversa
   # precisa entrar na hora na aba "Não atribuídas" e na contagem dela.
-  CONVERSATION_UPDATED_ADDITIONAL_ATTRIBUTE_KEYS = %w[conversation_language bot_handoff_waiting_since].freeze
+  CONVERSATION_UPDATED_ADDITIONAL_ATTRIBUTE_KEYS = %w[conversation_language bot_handoff_waiting_since auto_translate_disabled].freeze
   WAHA_RESOLUTION_CYCLE_STARTED_AT_KEY = 'waha_resolution_cycle_started_at'.freeze
   FILTERED_UNREAD_COUNT_ADDITIONAL_ATTRIBUTE_KEYS = %w[browser_language conversation_language mail_subject referer].freeze
   FILTERED_UNREAD_COUNT_UPDATE_KEYS = %w[
@@ -85,14 +88,14 @@ class Conversation < ApplicationRecord
   validates :inbox_id, presence: true
   validates :contact_id, presence: true
   before_validation :validate_additional_attributes
-  before_validation :reset_agent_bot_when_assignee_present
+  before_validation :clear_invalid_ai_assignee
   validates :additional_attributes, jsonb_attributes_length: true
   validates :custom_attributes, jsonb_attributes_length: true
   validates :uuid, uniqueness: true
   validate :validate_referer_url
 
-  enum status: { open: 0, resolved: 1, pending: 2, snoozed: 3 }
-  enum priority: { low: 0, medium: 1, high: 2, urgent: 3 }
+  enum :status, { open: 0, resolved: 1, pending: 2, snoozed: 3 }
+  enum :priority, { low: 0, medium: 1, high: 2, urgent: 3 }
 
   scope :unassigned, -> { where(assignee_id: nil, assignee_agent_bot_id: nil) }
   scope :assigned, -> { where.not(assignee_id: nil).or(where.not(assignee_agent_bot_id: nil)) }
@@ -101,15 +104,22 @@ class Conversation < ApplicationRecord
     order(unread_messages_count_arel.desc).sort_on_last_activity_at('desc')
   }
   scope :unattended, -> { where(first_reply_created_at: nil).or(where.not(waiting_since: nil)) }
+  # #3326: sem as que a importação do histórico deixou abertas e em que ninguém falou depois. Fechar sozinha mandaria a
+  # mensagem de encerramento a um cliente de semanas atrás, e distribuir avisaria a equipe.
+  scope :fora_da_trazida, lambda {
+    where("conversations.additional_attributes ->> 'trazida_quieta_ate' IS DISTINCT FROM " \
+          'FLOOR(EXTRACT(EPOCH FROM conversations.last_activity_at))::bigint::text')
+  }
+  scope :nao_nasceu_da_trazida, -> { where("conversations.additional_attributes ->> 'trazida_id' IS NULL") }
   scope :resolvable_not_waiting, lambda { |auto_resolve_after|
     return none if auto_resolve_after.to_i.zero?
 
-    open.where('last_activity_at < ? AND waiting_since IS NULL', Time.now.utc - auto_resolve_after.minutes)
+    open.fora_da_trazida.where('last_activity_at < ? AND waiting_since IS NULL', Time.now.utc - auto_resolve_after.minutes)
   }
   scope :resolvable_all, lambda { |auto_resolve_after|
     return none if auto_resolve_after.to_i.zero?
 
-    open.where('last_activity_at < ?', Time.now.utc - auto_resolve_after.minutes)
+    open.fora_da_trazida.where('last_activity_at < ?', Time.now.utc - auto_resolve_after.minutes)
   }
 
   scope :last_user_message_at, lambda {
@@ -161,6 +171,14 @@ class Conversation < ApplicationRecord
     return false if inbox.nil?
 
     Conversations::MessageWindowService.new(self).can_reply?
+  end
+
+  # Janela de um envio automático (#2259). Só o Instagram e o Messenger mudam (sem os 7 dias da tag HUMAN_AGENT); nos
+  # outros canais é a mesma do can_reply?, inclusive o WhatsApp Híbrido.
+  def can_reply_automatically?
+    return can_reply? unless inbox&.channel_type.in?(%w[Channel::FacebookPage Channel::Instagram])
+
+    Conversations::MessageWindowService.new(self, automatic: true).can_reply?
   end
 
   def language
@@ -272,6 +290,11 @@ class Conversation < ApplicationRecord
     dispatcher_dispatch(CONVERSATION_UPDATED, previous_changes)
   end
 
+  # #3326: criada pela importação do histórico (Waha::Trazidas::Gravar). Nasce calada: sem robô, sem espera e sem rodízio.
+  def nasceu_da_trazida?
+    additional_attributes.to_h[Waha::Trazida::CHAVE].present?
+  end
+
   def waha_single_conversation?
     inbox.lock_to_single_conversation? && inbox.channel.is_a?(Channel::Api) && inbox.channel.waha_provider?
   end
@@ -318,20 +341,22 @@ class Conversation < ApplicationRecord
   end
 
   def ensure_waiting_since
-    self.waiting_since = created_at
+    self.waiting_since = created_at unless nasceu_da_trazida?
   end
 
   def validate_additional_attributes
     self.additional_attributes = {} unless additional_attributes.is_a?(Hash)
   end
 
-  def reset_agent_bot_when_assignee_present
-    return if assignee_id.blank?
-
-    self.ai_assignee = nil
+  # Fork (upgrade 4.20.1, #3120): only a human assignee clears the bot. Upstream #16584 also cleared it whenever the
+  # conversation turned Open; the fork keeps the bot on an open conversation while the handoff waits for a person (#1377).
+  def clear_invalid_ai_assignee
+    self.ai_assignee = nil if assignee_id.present?
   end
 
   def determine_conversation_status
+    return if nasceu_da_trazida?
+
     self.status = :resolved and return if contact.blocked?
 
     return handle_campaign_status if campaign.present?
@@ -352,6 +377,8 @@ class Conversation < ApplicationRecord
     # TODO (upstream): make this an inbox config instead of assuming bot conversations should start as pending
     self.status = :pending unless webhook_bot_inbox?
     return unless inbox.agent_bot_inbox&.active? && assignee_id.blank?
+    # Fork (#3332): em grupo do WhatsApp o agente da plataforma não fala, então o grupo não nasce no nome dele.
+    return if Autonomia::Agents::Operate::GrupoComAEquipe.robo_calado?(self, inbox.agent_bot)
 
     self.ai_assignee = inbox.agent_bot
   end

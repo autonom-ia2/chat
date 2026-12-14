@@ -21,6 +21,8 @@ class ConversationApi extends ApiClient {
       pasta,
       daIa,
       esperandoMin,
+      noFunil,
+      desdeDias,
     },
     options = {}
   ) {
@@ -42,6 +44,11 @@ class ConversationApi extends ApiClient {
         // #1883: filtros pelo link do Números (Crm::ConversationFinderComFiltrosDoLink).
         da_ia: daIa ? 1 : undefined,
         esperando_min: esperandoMin || undefined,
+        no_funil: noFunil ? 1 : undefined,
+        // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
+        desde_dias: desdeDias || undefined,
+        // #3363: as conversas que a pessoa fixou vêm na frente. Sem pedir, a ordem é a de sempre.
+        fixadas_primeiro: 1,
       },
     });
   }
@@ -52,6 +59,7 @@ class ConversationApi extends ApiClient {
       params: {
         page: payload.page,
         sort_by: payload.sortBy,
+        fixadas_primeiro: 1,
       },
     });
   }
@@ -126,6 +134,8 @@ class ConversationApi extends ApiClient {
     crmPipelineId,
     daIa,
     esperandoMin,
+    noFunil,
+    desdeDias,
   }) {
     return axios.get(`${this.url}/meta`, {
       params: {
@@ -138,12 +148,21 @@ class ConversationApi extends ApiClient {
         crm_pipeline_id: crmPipelineId,
         da_ia: daIa ? 1 : undefined,
         esperando_min: esperandoMin || undefined,
+        no_funil: noFunil ? 1 : undefined,
+        // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
+        desde_dias: desdeDias || undefined,
       },
     });
   }
 
   sendEmailTranscript({ conversationId, email }) {
     return axios.post(`${this.url}/${conversationId}/transcript`, { email });
+  }
+
+  getContactInfoRequestAvailability(conversationId, { signal } = {}) {
+    return axios.get(`${this.url}/${conversationId}/contact_info_request`, {
+      signal,
+    });
   }
 
   requestContactInfo(conversationId) {

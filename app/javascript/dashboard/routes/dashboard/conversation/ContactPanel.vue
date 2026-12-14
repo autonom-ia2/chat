@@ -7,6 +7,7 @@ import {
 } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useLayoutExpandidoDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/useLayoutDaLista';
 import { useCanOperateConversation } from 'dashboard/composables/useCanOperateConversation';
 import { useRelationshipPermissions } from 'dashboard/composables/useRelationshipPermissions';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -30,6 +31,12 @@ import SidebarActionsHeader from 'dashboard/components-next/SidebarActionsHeader
 import LinearIssuesList from 'dashboard/components/widgets/conversation/linear/IssuesList.vue';
 import LinearSetupCTA from 'dashboard/components/widgets/conversation/linear/LinearSetupCTA.vue';
 import ContactOriginsPanel from 'dashboard/components-next/CampaignJourney/ContactOriginsPanel.vue';
+// #2138: o painel novo do contato, com a chave painel_contato_enxuto da conta.
+import PainelDoContato from 'dashboard/components-next/painel-do-contato/PainelDoContato.vue';
+import { usePainelNovo } from 'dashboard/components-next/painel-do-contato/usePainelNovo';
+// #2897: os seguros de quem está na conversa, só na conta que tem a carteira de seguros.
+import { useSegurosNoPainel } from 'dashboard/routes/dashboard/relacionamentos/carteira/segurosNoPainel';
+import StripeCustomer from 'dashboard/components/widgets/conversation/StripeCustomer.vue';
 
 const props = defineProps({
   conversationId: {
@@ -47,8 +54,9 @@ const {
   isContactSidebarItemOpen,
   conversationSidebarItemsOrder,
   toggleSidebarUIState,
-  isOnExpandedLayout,
 } = useUISettings();
+// #2202: com a lista nova, o layout é sempre o condensado.
+const isOnExpandedLayout = useLayoutExpandidoDaLista();
 
 const dragging = ref(false);
 const conversationSidebarItems = ref([]);
@@ -63,6 +71,8 @@ const isShopifyFeatureEnabled = computed(
 );
 
 const { isCloudFeatureEnabled } = useAccount();
+const painelNovo = usePainelNovo();
+const { PainelDeSeguros, comSeguros } = useSegurosNoPainel();
 
 const isLinearFeatureEnabled = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.LINEAR)
@@ -82,6 +92,10 @@ const isLinearConnected = computed(
 );
 
 const store = useStore();
+const stripeIntegration = useFunctionGetter(
+  'integrations/getIntegration',
+  'stripe'
+);
 const currentChat = useMapGetter('getSelectedChat');
 // Quem só lê (#1800) não atribui, não mexe em participantes nem roda macro.
 const canOperate = useCanOperateConversation(currentChat);
@@ -150,13 +164,27 @@ onMounted(() => {
   conversationSidebarItems.value = conversationSidebarItemsOrder.value;
   getContactDetails();
   store.dispatch('attributes/get', 0);
-  // Load integrations to ensure linear integration state is available
-  store.dispatch('integrations/get', 'linear');
+  store.dispatch('integrations/get');
 });
 </script>
 
 <template>
-  <div class="w-full">
+  <!-- #2138: com a chave painel_contato_enxuto, o painel novo; sem ela, o de sempre. -->
+  <PainelDoContato
+    v-if="painelNovo"
+    class="w-full"
+    :conversation="currentChat"
+    :contact="contact"
+    :pode-ver-contatos="podeVerContatos"
+    :pode-operar="canOperate"
+    :conversation-attributes="conversationAdditionalAttributes"
+    @fechar="closeContactPanel"
+  >
+    <template v-if="comSeguros" #depois-do-contato>
+      <PainelDeSeguros :contact-id="contactId" />
+    </template>
+  </PainelDoContato>
+  <div v-else class="w-full">
     <SidebarActionsHeader
       :title="$t('CONVERSATION.SIDEBAR.CONTACT')"
       @close="closeContactPanel"
@@ -171,6 +199,7 @@ onMounted(() => {
       :contact="contact"
       :conversation-id="conversationId"
     />
+    <PainelDeSeguros v-if="comSeguros" :contact-id="contactId" />
     <ContactOriginsPanel
       :contact-id="contactId"
       :conversation-attributes="conversationAdditionalAttributes"
@@ -340,6 +369,28 @@ onMounted(() => {
               "
             >
               <ShopifyOrdersList :contact-id="contactId" />
+            </AccordionItem>
+          </div>
+          <div
+            v-else-if="
+              element.name === 'stripe_customer' &&
+              isCloudFeatureEnabled(FEATURE_FLAGS.STRIPE) &&
+              stripeIntegration.enabled
+            "
+          >
+            <AccordionItem
+              :title="$t('STRIPE_INTEGRATION.TITLE')"
+              :is-open="isContactSidebarItemOpen('is_stripe_customer_open')"
+              compact
+              @toggle="
+                value => toggleSidebarUIState('is_stripe_customer_open', value)
+              "
+            >
+              <StripeCustomer
+                v-if="isContactSidebarItemOpen('is_stripe_customer_open')"
+                :conversation-id="conversationId"
+                :contact-email="contact.email"
+              />
             </AccordionItem>
           </div>
           <div v-else-if="element.name === 'contact_notes' && podeVerContatos">

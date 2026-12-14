@@ -3,9 +3,26 @@
 // A `<module>_manage` key implies `<module>_view` on the backend, so only the highest key is stored.
 import {
   CUSTOM_ROLE_MANAGE_PERMISSION,
+  DESEMPENHO_VIEW_PERMISSION,
+  FINANCIAL_MANAGE_PERMISSION,
+  FINANCIAL_VIEW_PERMISSION,
   GRANT_ABOVE_OWN_PERMISSION,
+  INTEGRATION_MANAGE_PERMISSION,
+  KEY_DEPENDENCIES,
+  META_ADS_MANAGE_PERMISSION,
+  META_ADS_VIEW_PERMISSION,
   PEOPLE_MANAGE_PERMISSION,
+  SALES_VALUE_VIEW_PERMISSION,
+  TOKEN_MANAGE_PERMISSION,
 } from 'dashboard/constants/permissions';
+
+// Chaves do servidor que nenhuma tela de função mostra (#2352). knowledge_base_* guardam o portal de artigos para
+// clientes do Chatwoot, que não está no menu do produto; a Central de Ajuda da plataforma é aberta a todos e não
+// depende de chave. Funções que já têm essas chaves continuam com elas: o setLevel só mexe nas chaves da área que muda.
+export const KEYS_OUTSIDE_MATRIX = [
+  'knowledge_base_view',
+  'knowledge_base_manage',
+];
 
 export const LEVELS = { NONE: 'none', VIEW: 'view', MANAGE: 'manage' };
 // Conversas: só olha (conversation_view, #1800), ou atende as próprias (LIMITED) ou todas (ALL). Na tela, as duas
@@ -21,6 +38,8 @@ const CONVERSATION_ALL = 'conversation_manage';
 const CONVERSATION_UNASSIGNED = 'conversation_unassigned_manage';
 const CONVERSATION_PARTICIPATING = 'conversation_participating_manage';
 const CONVERSATION_VIEW = 'conversation_view';
+// Apagar mensagem é chave própria (#1893): só para quem atende, nas próprias ou em todas.
+const CONVERSATION_MESSAGE_DELETE = 'conversation_message_delete';
 const CONVERSATION_KEYS = [
   CONVERSATION_ALL,
   CONVERSATION_UNASSIGNED,
@@ -28,6 +47,8 @@ const CONVERSATION_KEYS = [
 ];
 
 const CRM_VIEW = 'crm_view';
+const AUTONOMIA_VIEW = 'autonomia_view';
+const AUTONOMIA_TOOLS_MANAGE = 'autonomia_tools_manage';
 const CRM_MANAGE_CARDS = 'crm_manage_cards';
 const CRM_MOVE_CARDS = 'crm_move_cards';
 const CRM_ADMIN = 'crm_admin';
@@ -37,6 +58,7 @@ export const CRM_EXTRAS_IMPLIED_BY_ADMIN = [
   'crm_manage_ai',
   'crm_export',
   'crm_delete_cards',
+  'crm_metas_manage',
 ];
 
 // Extras that touch personal data, money or other people's access. The editor asks
@@ -44,11 +66,20 @@ export const CRM_EXTRAS_IMPLIED_BY_ADMIN = [
 export const SENSITIVE_EXTRAS = [
   'crm_manage_ai',
   'crm_export',
+  // #1991: abre o R$ de cada pessoa da equipe e grava a meta de todos.
+  'crm_metas_manage',
+  // #2075: abre o R$ das vendas de toda a equipe.
+  SALES_VALUE_VIEW_PERMISSION,
   CRM_ADMIN,
   'contact_export',
   'contact_delete',
+  CONVERSATION_MESSAGE_DELETE,
+  'campaign_send',
   CUSTOM_ROLE_MANAGE_PERMISSION,
   GRANT_ABOVE_OWN_PERMISSION,
+  // #1430: quem tem a chave escolhe para onde vão dados das conversas. É nível, não ajuste: entra aqui para o
+  // resumo e o cartão da função contarem como sensível.
+  AUTONOMIA_TOOLS_MANAGE,
 ];
 
 export const MODULE_GROUPS = [
@@ -63,6 +94,7 @@ export const MODULE_GROUPS = [
           CONVERSATION_UNASSIGNED,
           CONVERSATION_PARTICIPATING,
           CONVERSATION_VIEW,
+          CONVERSATION_MESSAGE_DELETE,
         ],
       },
       {
@@ -72,14 +104,6 @@ export const MODULE_GROUPS = [
         // Exportar e excluir são chaves próprias (#1845). Excluir só aparece para quem edita.
         extras: ['contact_export', 'contact_delete'],
         manageOnlyExtras: ['contact_delete'],
-      },
-      {
-        key: 'KNOWLEDGE_BASE',
-        icon: 'i-lucide-book-open',
-        levels: {
-          view: 'knowledge_base_view',
-          manage: 'knowledge_base_manage',
-        },
       },
       {
         key: 'REPORTS',
@@ -106,6 +130,10 @@ export const MODULE_GROUPS = [
         extras: [
           CRM_MOVE_CARDS,
           'crm_delete_cards',
+          // Valores de venda em R$ (#2075); as metas do mês (#1991) precisam dela.
+          SALES_VALUE_VIEW_PERMISSION,
+          // Metas do mês de cada pessoa (#1991): o R$ dos colegas é número comercial (Decisão 1 do #1871).
+          'crm_metas_manage',
           'crm_view_reports',
           'crm_manage_pipelines',
           'crm_manage_ai',
@@ -122,7 +150,32 @@ export const MODULE_GROUPS = [
       {
         key: 'AUTONOMIA',
         icon: 'i-lucide-bot',
-        levels: { view: 'autonomia_view', manage: 'autonomia_manage' },
+        levels: { view: AUTONOMIA_VIEW, manage: 'autonomia_manage' },
+      },
+      {
+        // #1430 — linha própria, separada de Agentes: quem tem esta chave escolhe para onde vão dados das conversas.
+        // Nenhum modelo pronto a inclui e "Editar" em Agentes não a liga. Só aparece com a flag da conta (o editor
+        // filtra por `featureFlag`). O servidor grava autonomia_view junto (IMPLIED_VIEWS em custom_role.rb), porque
+        // as ferramentas ficam na página do agente; por isso não há item próprio no menu (`menu: false`).
+        // #2858 F2: a mesma chave inclui as ferramentas prontas da vitrine, então a linha aparece com o cadastro livre
+        // ou com a vitrine (que só vale junto com a flag das prontas).
+        key: 'AUTONOMIA_TOOLS',
+        icon: 'i-lucide-wrench',
+        sensitive: true,
+        menu: false,
+        featureFlag: [
+          'agente_ferramentas_delegadas',
+          ['agente_ferramentas_prontas', 'agente_ferramentas_prontas_vitrine'],
+        ],
+        levelLabels: [LEVELS.MANAGE],
+        levels: { manage: AUTONOMIA_TOOLS_MANAGE },
+        impliedView: AUTONOMIA_VIEW,
+      },
+      {
+        // #2251 — painel de desempenho do agente e a exportação dele. Só ver; independente de Agentes.
+        key: 'DESEMPENHO',
+        icon: 'i-lucide-chart-line',
+        levels: { view: DESEMPENHO_VIEW_PERMISSION },
       },
       {
         key: 'PROSPECTING',
@@ -147,6 +200,9 @@ export const MODULE_GROUPS = [
         key: 'CAMPAIGNS',
         icon: 'i-lucide-megaphone',
         levels: { view: 'campaign_view', manage: 'campaign_manage' },
+        // #1898: disparar é chave própria; sem ela, quem edita monta e deixa pronta.
+        extras: ['campaign_send'],
+        manageOnlyExtras: ['campaign_send'],
       },
       {
         // Modelos de mensagem do WhatsApp oficial (#1330, #1332). Editar cria, altera e
@@ -159,11 +215,29 @@ export const MODULE_GROUPS = [
         },
       },
       {
-        // Anúncios da Meta (#1794): só ver o painel. Conectar e configurar seguem do
-        // administrador até a chave protegida meta_ads_manage.
+        // Anúncios da Meta: ver o painel (#1794); editar conecta, configura e desconecta e age
+        // sobre o consultor (#2070). meta_ads_manage só o administrador entrega, ou quem tem o
+        // ajuste 'Pode entregar acima do próprio', que só o administrador liga (DELEGATION_KEYS).
         key: 'META_ADS',
         icon: 'i-lucide-chart-no-axes-combined',
-        levels: { view: 'meta_ads_view' },
+        levels: {
+          view: META_ADS_VIEW_PERMISSION,
+          manage: META_ADS_MANAGE_PERMISSION,
+        },
+      },
+      {
+        // Seus posts (#2302): ver os posts e os números do Instagram e da Página das caixas; editar (F2 #2305)
+        // responde, esconde, apaga e manda no privado. Os comentários só aparecem para quem vê a caixa.
+        key: 'POSTS',
+        icon: 'i-lucide-layout-grid',
+        levels: { view: 'posts_view', manage: 'posts_manage' },
+      },
+      {
+        // Fidelidade (#3100): ver o painel do cartão; editar cria e muda o cartão, pausa, dá ou tira carimbos à mão e
+        // põe o passo "Dar carimbos" nas automações. Dar o prêmio pela ficha é de quem edita o contato (D1).
+        key: 'LOYALTY',
+        icon: 'i-lucide-gift',
+        levels: { view: 'fidelidade_view', manage: 'fidelidade_manage' },
       },
     ],
   },
@@ -175,6 +249,24 @@ export const MODULE_GROUPS = [
         icon: 'i-lucide-inbox',
         settings: true,
         levels: { view: 'inbox_view', manage: 'inbox_manage' },
+      },
+      {
+        // Integrações (#2027): conectar, configurar e desconectar integrações, webhooks, robôs e importações, e
+        // reconectar um canal que já existe. Criar caixa nova fica com inbox_manage. Ver e trocar os tokens que a
+        // plataforma gera é ajuste fino de quem cuida das integrações: as telas deles (robôs, webhooks, CRM/n8n)
+        // ficam aqui. Só o administrador entrega as duas chaves, ou quem tem o ajuste 'Pode entregar
+        // acima do próprio', que só o administrador liga (DELEGATION_KEYS).
+        key: 'INTEGRATIONS',
+        icon: 'i-lucide-plug',
+        settings: true,
+        levels: { manage: INTEGRATION_MANAGE_PERMISSION },
+        extras: [TOKEN_MANAGE_PERMISSION],
+        // Reconectar um canal acontece dentro das configurações da caixa.
+        suggests: {
+          level: LEVELS.MANAGE,
+          module: 'INBOXES',
+          targetLevel: LEVELS.VIEW,
+        },
       },
     ],
   },
@@ -244,13 +336,40 @@ export const MODULE_GROUPS = [
       },
     ],
   },
+  {
+    key: 'FINANCE',
+    modules: [
+      {
+        // Financeiro (#1969): ver os custos da conta em dinheiro (uso de IA) e a autorização de
+        // cobranças da Meta; editar liga e desliga essa autorização. Plano e faturas ficam com o
+        // administrador. As duas chaves só o administrador entrega, ou quem tem o ajuste 'Pode
+        // entregar acima do próprio', que só o administrador liga (DELEGATION_KEYS).
+        key: 'FINANCE',
+        icon: 'i-lucide-wallet',
+        levels: {
+          view: FINANCIAL_VIEW_PERMISSION,
+          manage: FINANCIAL_MANAGE_PERMISSION,
+        },
+      },
+    ],
+  },
 ];
 
 export const MODULES = MODULE_GROUPS.flatMap(group => group.modules);
 
 export const moduleByKey = key => MODULES.find(module => module.key === key);
 
-const keysOf = module => [
+// As áreas que a conta mostra: uma área com `featureFlag` só aparece com a flag ligada. Com uma lista, qualquer item
+// basta; um item que é lista pede todas as flags dele.
+export const listedModules = (modules, hasFeature) =>
+  modules.filter(
+    module =>
+      !module.featureFlag ||
+      [module.featureFlag].flat().some(item => [item].flat().every(hasFeature))
+  );
+
+// As chaves de uma área: as dos níveis e os ajustes.
+export const keysOf = module => [
   ...Object.values(module.levels || {}),
   ...(module.extras || []),
 ];
@@ -260,12 +379,17 @@ const withoutKeys = (permissions, keys) =>
 
 const unique = permissions => [...new Set(permissions)];
 
-export const levelOptions = module => {
+// `current`: o nível que a função já tem. Um nível que a área ainda não oferece (laterLevels) só aparece para ela.
+export const levelOptions = (module, current = null) => {
   if (module.type === 'conversations')
     return Object.values(CONVERSATION_LEVELS);
+  const later = module.laterLevels || [];
   return [
     LEVELS.NONE,
-    ...[LEVELS.VIEW, LEVELS.MANAGE].filter(level => module.levels[level]),
+    ...[LEVELS.VIEW, LEVELS.MANAGE].filter(
+      level =>
+        module.levels[level] && (!later.includes(level) || level === current)
+    ),
   ];
 };
 
@@ -286,11 +410,21 @@ export const slotLevel = (module, level) =>
     ? LEVELS.MANAGE
     : level;
 
-export const levelSlots = module => {
+// Rótulo de um nível: "Sem acesso" vira o básico da área (baseline) e uma área pode dar nome próprio a um nível
+// (Ferramentas dos agentes: "Gerenciar" no lugar de "Editar").
+export const levelLabelKey = (module, option) => {
+  if (option === LEVELS.NONE && module.baseline)
+    return `CUSTOM_ROLE.MATRIX.BASELINE.${module.baseline}`;
+  if (module.levelLabels?.includes(option))
+    return `CUSTOM_ROLE.MATRIX.MODULES.${module.key}.LEVEL_LABEL_${option.toUpperCase()}`;
+  return `CUSTOM_ROLE.MATRIX.LEVELS.${option.toUpperCase()}`;
+};
+
+export const levelSlots = (module, current = null) => {
   if (module.type === 'conversations')
     return [LEVELS.NONE, LEVELS.VIEW, LEVELS.MANAGE];
   const slots = [null, null, null];
-  levelOptions(module).forEach(level => {
+  levelOptions(module, current).forEach(level => {
     slots[SLOT_BY_LEVEL[level]] = level;
   });
   return slots;
@@ -327,14 +461,22 @@ const setConversationLevel = (level, permissions) => {
     CONVERSATION_VIEW,
   ]);
   if (level === CONVERSATION_LEVELS.ALL) return [...rest, ...CONVERSATION_KEYS];
-  if (level === CONVERSATION_LEVELS.VIEW) return [...rest, CONVERSATION_VIEW];
+  // Quem deixa de atender deixa de apagar mensagens.
+  const notOperating = withoutKeys(rest, [CONVERSATION_MESSAGE_DELETE]);
+  if (level === CONVERSATION_LEVELS.VIEW)
+    return [...notOperating, CONVERSATION_VIEW];
   if (level === CONVERSATION_LEVELS.LIMITED || level === LEVELS.MANAGE) {
     if (
       isConversationManaging(getLevel({ type: 'conversations' }, permissions))
-    )
-      return level === LEVELS.MANAGE
-        ? permissions
-        : withoutKeys(permissions, [CONVERSATION_ALL]);
+    ) {
+      if (level === LEVELS.MANAGE) return permissions;
+      // Sair de todas para as próprias sem alcance guardado começa pelas próprias.
+      const limited = withoutKeys(permissions, [CONVERSATION_ALL]);
+      const hasScope = limited.some(
+        k => k === CONVERSATION_UNASSIGNED || k === CONVERSATION_PARTICIPATING
+      );
+      return hasScope ? limited : [...limited, CONVERSATION_PARTICIPATING];
+    }
     // Quem só olhava passa a atender as próprias e continua lendo as outras.
     const keepsReading = permissions.includes(CONVERSATION_VIEW);
     return [
@@ -343,13 +485,13 @@ const setConversationLevel = (level, permissions) => {
       ...(keepsReading ? [CONVERSATION_VIEW] : []),
     ];
   }
-  return rest;
+  return notOperating;
 };
 
 const setCrmLevel = (module, level, permissions) => {
   if (level === LEVELS.NONE) return withoutKeys(permissions, keysOf(module));
   const base = withoutKeys(permissions, [CRM_VIEW, CRM_MANAGE_CARDS]);
-  // The CRM backend checks each key on its own, so crm_view is always stored. Voltar para ver tira o que é só de quem mexe.
+  // Any CRM level stores crm_view; the backend adds it too for every editing key (#2124). Voltar para ver tira o que é só de quem mexe.
   if (level === LEVELS.VIEW)
     return unique([
       ...withoutKeys(base, module.manageOnlyExtras || []),
@@ -357,6 +499,24 @@ const setCrmLevel = (module, level, permissions) => {
     ]);
   return unique([...base, CRM_VIEW, CRM_MANAGE_CARDS, CRM_MOVE_CARDS]);
 };
+
+// Uma área com `impliedView` precisa do ver de outra área guardado junto, como o servidor grava
+// (IMPLIED_VIEWS em custom_role.rb, #1430); é o mesmo que o CRM faz com crm_view (#2124).
+const VIEW_DEPENDENTS = MODULES.filter(module => module.impliedView);
+
+const withImpliedViews = permissions =>
+  unique([
+    ...permissions,
+    ...VIEW_DEPENDENTS.filter(module =>
+      keysOf(module).some(key => permissions.includes(key))
+    ).map(module => module.impliedView),
+  ]);
+
+// Tirar o ver de que outra área precisa tira essa área junto (sem Agentes, sem ferramentas).
+const dependentKeys = removed =>
+  VIEW_DEPENDENTS.filter(module =>
+    removed.includes(module.impliedView)
+  ).flatMap(keysOf);
 
 export const setLevel = (module, level, permissions) => {
   if (module.type === 'conversations')
@@ -367,11 +527,11 @@ export const setLevel = (module, level, permissions) => {
   const manageOnly = level === LEVELS.VIEW ? module.manageOnlyExtras || [] : [];
   const cleared =
     level === LEVELS.NONE
-      ? keysOf(module)
+      ? [...keysOf(module), ...dependentKeys(keysOf(module))]
       : [...Object.values(module.levels), ...manageOnly];
   const rest = withoutKeys(permissions, cleared);
   const key = module.levels[level];
-  return key ? [...rest, key] : rest;
+  return withImpliedViews(key ? [...rest, key] : rest);
 };
 
 // Extras are the fine-grained toggles shown under a module once it has access.
@@ -381,8 +541,12 @@ export const visibleExtras = (module, permissions) => {
   // Sem acesso à área, só aparece o ajuste que ficou ligado (por exemplo, salvo pela API), para dar para desligar.
   if (level === LEVELS.NONE)
     return module.extras.filter(key => permissions.includes(key));
-  if (module.type === 'conversations')
-    return level === CONVERSATION_LEVELS.LIMITED ? module.extras : [];
+  if (module.type === 'conversations') {
+    if (level === CONVERSATION_LEVELS.LIMITED) return module.extras;
+    return level === CONVERSATION_LEVELS.ALL
+      ? [CONVERSATION_MESSAGE_DELETE]
+      : [];
+  }
   // Editing cards already includes moving them.
   if (level === LEVELS.MANAGE)
     return module.extras.filter(key => key !== CRM_MOVE_CARDS);
@@ -403,12 +567,24 @@ export const toggleExtra = (module, key, permissions) => {
   if (!permissions.includes(key)) {
     // Full CRM access switches every CRM option on, so the screen matches the backend.
     const implied = key === CRM_ADMIN ? CRM_EXTRAS_IMPLIED_BY_ADMIN : [];
-    return unique([...permissions, key, ...implied]);
+    // #2075: a meta do mês é dinheiro. Ligar as metas liga os valores em R$; desligar os valores desliga as metas.
+    const needed = KEY_DEPENDENCIES[key] ? [KEY_DEPENDENCIES[key]] : [];
+    return unique([...permissions, key, ...implied, ...needed]);
   }
-  const next = withoutKeys(permissions, [key]);
-  // A limited conversation level needs at least one scope.
+  // Um dependente que o crm_admin trava continua ligado.
+  const dependents = Object.keys(KEY_DEPENDENCIES).filter(
+    dependent =>
+      KEY_DEPENDENCIES[dependent] === key &&
+      !isExtraLocked(dependent, permissions)
+  );
+  const next = withoutKeys(permissions, [key, ...dependents]);
+  // A limited conversation level needs at least one scope. Só os dois alcances contam: desligar outro ajuste
+  // (ler as outras, apagar mensagens) nunca é barrado por isso.
+  const isScopeKey =
+    key === CONVERSATION_UNASSIGNED || key === CONVERSATION_PARTICIPATING;
   const lostConversationScope =
     module.type === 'conversations' &&
+    isScopeKey &&
     !next.some(
       k => k === CONVERSATION_UNASSIGNED || k === CONVERSATION_PARTICIPATING
     );
@@ -434,6 +610,15 @@ export const unmetSuggestion = (module, permissions) => {
 export const sensitiveExtrasOn = permissions =>
   SENSITIVE_EXTRAS.filter(key => permissions.includes(key));
 
+// As áreas que guardam alguma destas chaves (#2115): diz à pessoa onde um modelo ficou incompleto.
+export const modulesWithKeys = keys =>
+  MODULES.filter(module =>
+    [
+      ...keysOf(module),
+      ...(module.type === 'conversations' ? CONVERSATION_KEYS : []),
+    ].some(key => keys.includes(key))
+  );
+
 const build = levels =>
   Object.entries(levels).reduce(
     (permissions, [moduleKey, level]) =>
@@ -441,19 +626,21 @@ const build = levels =>
     []
   );
 
+// build() só guarda o nível de cada área; os ajustes finos que a frase do perfil promete entram à mão (#2115).
 export const PRESETS = {
-  AGENT: () =>
-    build({
+  AGENT: () => [
+    ...build({
       CONVERSATIONS: CONVERSATION_LEVELS.LIMITED,
       CONTACTS: LEVELS.VIEW,
-      KNOWLEDGE_BASE: LEVELS.VIEW,
       CRM: LEVELS.MANAGE,
     }),
+    // "Pegar da fila".
+    CONVERSATION_UNASSIGNED,
+  ],
   SUPERVISOR: () => [
     ...build({
       CONVERSATIONS: CONVERSATION_LEVELS.ALL,
       CONTACTS: LEVELS.MANAGE,
-      KNOWLEDGE_BASE: LEVELS.VIEW,
       REPORTS: LEVELS.VIEW,
       CANNED_RESPONSES: LEVELS.MANAGE,
       CRM: LEVELS.MANAGE,
@@ -488,6 +675,9 @@ export const PRESETS = {
     'crm_manage_pipelines',
     'crm_export',
     'prospecting_view_all_searches',
+    // Dono da meta (#2115): valores em R$ e as metas do mês da equipe. Chaves protegidas, saem para quem não as entrega.
+    SALES_VALUE_VIEW_PERMISSION,
+    'crm_metas_manage',
   ],
   MARKETING: () => [
     ...build({
@@ -500,9 +690,11 @@ export const PRESETS = {
       WHATSAPP_TEMPLATES: LEVELS.MANAGE,
     }),
     'crm_view_reports',
+    'campaign_send',
+    'contact_export',
   ],
   FINANCE: () => [
-    ...build({ REPORTS: LEVELS.VIEW, CRM: LEVELS.VIEW }),
+    ...build({ REPORTS: LEVELS.VIEW, CRM: LEVELS.VIEW, FINANCE: LEVELS.VIEW }),
     'crm_view_reports',
   ],
   OPERATIONS: () =>
@@ -521,7 +713,6 @@ export const PRESETS = {
   READ_ONLY: () => [
     ...build({
       CONTACTS: LEVELS.VIEW,
-      KNOWLEDGE_BASE: LEVELS.VIEW,
       REPORTS: LEVELS.VIEW,
       CRM: LEVELS.VIEW,
       AUTONOMIA: LEVELS.VIEW,
@@ -530,6 +721,9 @@ export const PRESETS = {
       INBOXES: LEVELS.VIEW,
       AUTOMATIONS: LEVELS.VIEW,
       WHATSAPP_TEMPLATES: LEVELS.VIEW,
+      META_ADS: LEVELS.VIEW,
+      SCHEDULING: LEVELS.VIEW,
+      INSURANCE: LEVELS.VIEW,
     }),
     'crm_view_reports',
   ],
@@ -548,7 +742,12 @@ export const PROFILE_GROUPS = [
       },
       {
         key: 'SUPERVISOR',
-        can: ['ALL_CONVERSATIONS', 'EDIT_CONTACTS', 'REPORTS', 'TEAM_SETUP'],
+        can: [
+          'ALL_CONVERSATIONS',
+          'EDIT_IMPORT_CONTACTS',
+          'REPORTS',
+          'TEAM_SETUP',
+        ],
         cannot: ['DELETE_DATA', 'BILLING_INTEGRATIONS'],
       },
     ],
@@ -568,6 +767,7 @@ export const PROFILE_GROUPS = [
           'EDIT_PIPELINES',
           'EXPORT_CRM',
           'ALL_SEARCHES',
+          'SET_GOALS',
         ],
         cannot: ['SEND_CAMPAIGNS', 'SETTINGS'],
       },

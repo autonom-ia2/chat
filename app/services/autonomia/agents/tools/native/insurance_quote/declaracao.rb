@@ -103,6 +103,9 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Declaracao
   # `module ClassMethods` em vez de `class_methods do`: mesmo efeito no concern, e um módulo não
   # tem o teto de linhas de bloco — o catálogo de textos cresce a cada ramo.
   module ClassMethods
+    # #2918: ESCREVE (abre a cotação na seguradora). Nas rodadas das prontas, roda uma vez por turno.
+    def escreve? = true
+
     def slug
       'cotar_seguro'
     end
@@ -189,7 +192,7 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Declaracao
     def schema_do_ramo(agent, produto)
       return nil if agent.nil?
 
-      connection = ::Autonomia::Insurance::Connection.for_account(agent.account).find(&:ready?)
+      connection = ::Autonomia::Insurance::Connection.for_account(agent.account).find(&:usable?)
       connection && schema_da_conexao(connection, produto)
     end
 
@@ -217,7 +220,7 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Declaracao
     def available_for?(agent)
       return false unless ::Autonomia::Insurance::Config.enabled?(agent.account)
 
-      ::Autonomia::Insurance::Connection.for_account(agent.account).any?(&:ready?)
+      ::Autonomia::Insurance::Connection.for_account(agent.account).any?(&:usable?)
     rescue StandardError
       false
     end

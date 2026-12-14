@@ -14,6 +14,8 @@ class Crm::Conversations::CardSyncer
     return unless Crm::Config.enabled?
     return unless load_conversation
     return if @conversation.inbox_id.blank?
+    # #2395: a conversa do conector do WhatsApp (avisos de QR e de vínculo) não é de cliente: nem cria, nem liga card.
+    return if Waha::IntegracaoDoConector.da_integracao?(@conversation)
 
     # Cliente com card aberto que escreve por outra caixa (#1150, R13): liga ao card antes de pensar em criar outro.
     Crm::Conversations::OutroCanal.new(conversation: @conversation, message: @message).perform
@@ -39,7 +41,7 @@ class Crm::Conversations::CardSyncer
     Crm::Conversations::SyncLock.new(account: @account, conversation: @conversation).perform do
       card = existing_card(pipeline_inbox)
       if card.present?
-        event_name = refresh_card(card) ? Events::Types::CRM_CARD_UPDATED : nil
+        event_name = refresh_card(card, auto_sync: !origem_propria?(card)) ? Events::Types::CRM_CARD_UPDATED : nil
         log_dedup_reuse(card)
       else
         card = create_card(pipeline_inbox)
@@ -83,8 +85,9 @@ class Crm::Conversations::CardSyncer
     refresh_card_without_message
   end
 
+  # A mensagem da pessoa da equipe também (#1923); quem decide o que conta é o CardEmFoco.
   def mensagem_no_card_em_foco
-    return unless Crm::Conversations::CardEmFoco.ligada?(@account) && @message.incoming?
+    return unless Crm::Conversations::CardEmFoco.ligada?(@account)
     return if foco_depois_do_assunto?
 
     Crm::Conversations::CardEmFoco.new(conversation: @conversation, message: @message).perform
@@ -165,7 +168,11 @@ class Crm::Conversations::CardSyncer
     result.card
   end
 
+  # #2084: contato fora do funil (parceiro, não é negócio) não ganha card sozinho. A reutilização do card aberto que já
+  # existe (o feito à mão, o de outra caixa) continua: ele segue a conversa.
   def create_card(pipeline_inbox)
+    return unless cria_card_sozinho?
+
     stage = default_stage_for(pipeline_inbox)
     return if stage.blank?
 
@@ -179,6 +186,14 @@ class Crm::Conversations::CardSyncer
         metadata: auto_sync_metadata
       }
     ).perform
+  end
+
+  # #2395: a conversa cujo card a IA arquivou como "não é negócio" não recria card por mensagem nenhuma (do cliente, da
+  # equipe ou do robô): espera a IA de assunto decidir um pedido novo, ou uma pessoa.
+  def cria_card_sozinho?
+    return false if Crm::Relacao.fora_do_funil?(@conversation.contact)
+
+    !Crm::Ai::NaoENegocio.conversa_fora_do_negocio?(@conversation)
   end
 
   def refresh_card(card, auto_sync: true)
@@ -205,11 +220,20 @@ class Crm::Conversations::CardSyncer
   # R13 do #1150, ou vínculo à mão) não o arrasta para a caixa dela: a caixa do card decide quem o vê no Kanban, e ele
   # pularia de caixa a cada mensagem de um canal ou do outro. Card sem principal adota a caixa de quem o adota.
   # Junto com a R13, atrás da flag `crm_outro_canal` (#1666): sem ela, a caixa do card segue a última conversa sincronizada.
+  # O canal (source) só acompanha a caixa no card de canal: o de origem própria guarda a origem (#2770).
   def caixa_attributes(card)
     da_caixa = card.conversation_id.blank? || own_conversation?(card)
     return {} unless da_caixa || !@account.feature_enabled?(Crm::Conversations::OutroCanal::FLAG)
 
-    { inbox_id: @conversation.inbox_id, source: @conversation.inbox&.channel_type }
+    { inbox_id: @conversation.inbox_id, source: (@conversation.inbox&.channel_type unless origem_propria?(card)) }
+  end
+
+  # Card de origem própria (prospecção, formulário de anúncio, agenda: Autonomia::Automacao::OrigemDoCard) adotado por uma
+  # conversa (#2770): guarda a origem, que as automações filtram (`card.origem`), e não vira card automático. Assim o dono
+  # escolhido na origem fica, em vez de passar a seguir quem atende a conversa, e o card não passa por card da chegada
+  # (Crm::Subjects::CardDaChegada). Card de canal, ou sem origem (o do quadro), segue o canal da conversa, como sempre.
+  def origem_propria?(card)
+    card.source.present? && !card.source.start_with?(Autonomia::Automacao::OrigemDoCard::DO_CANAL)
   end
 
   # Acesso por funil (#1148, decisão a): o atendente só vira dono se tiver o funil do card; senão o dono fica como está.

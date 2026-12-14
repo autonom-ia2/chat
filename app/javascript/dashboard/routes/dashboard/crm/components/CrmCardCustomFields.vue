@@ -7,6 +7,7 @@ import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { getUserPermissions } from 'dashboard/helper/permissionsHelper.js';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
+import { naTela } from 'dashboard/helper/atributosNaTela';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import CampoMemoria from './CampoMemoria.vue';
@@ -15,6 +16,8 @@ import ListAttribute from 'dashboard/components-next/CustomAttributes/ListAttrib
 import CheckboxAttribute from 'dashboard/components-next/CustomAttributes/CheckboxAttribute.vue';
 import DateAttribute from 'dashboard/components-next/CustomAttributes/DateAttribute.vue';
 import OtherAttribute from 'dashboard/components-next/CustomAttributes/OtherAttribute.vue';
+import CampoPessoa from './CampoPessoa.vue';
+import CampoContato from './CampoContato.vue';
 
 const props = defineProps({
   card: { type: Object, required: true },
@@ -55,7 +58,16 @@ const componentMap = {
   list: ListAttribute,
   checkbox: CheckboxAttribute,
   date: DateAttribute,
+  pessoa: CampoPessoa,
+  contato: CampoContato,
 };
+// G62: as pessoas da conta, para o campo do tipo pessoa da equipe.
+const pessoas = computed(() => store.getters['agents/getAgents'] || []);
+const nomeDaPessoa = id =>
+  pessoas.value.find(pessoa => pessoa.id === Number(id))?.name;
+// Decisão 16: o campo do tipo contato mostra o nome, não o id, também para quem
+// só lê.
+const ehContato = field => field.attributeDisplayType === 'contato';
 
 const values = ref({ ...(props.card.custom_attributes || {}) });
 watch(
@@ -74,8 +86,9 @@ const canCreateFields = computed(() => {
     'attribute_manage'
   );
 });
-const definitions = computed(
-  () => store.getters['attributes/getCardAttributes'] || []
+// #2435: o campo com "Mostrar na tela" desligado some do card; o valor fica.
+const definitions = computed(() =>
+  naTela(store.getters['attributes/getCardAttributes'])
 );
 const fields = computed(() =>
   definitions.value.map(definition => ({
@@ -98,6 +111,10 @@ const settingsRoute = computed(() => ({
 }));
 
 const readOnlyValue = field => {
+  if (field.attributeDisplayType === 'pessoa' && field.value !== '')
+    return (
+      nomeDaPessoa(field.value) || t('CRM_KANBAN.RELATIONSHIP.NOT_INFORMED')
+    );
   if (typeof field.value === 'boolean')
     return field.value
       ? t('CRM_KANBAN.RELATIONSHIP.VALUE_YES')
@@ -141,6 +158,14 @@ const clearField = field =>
   });
 
 watch(() => props.card.id, carregarFatos);
+// Só busca a equipe quando a conta tem campo de pessoa e a lista ainda não veio.
+watch(
+  () => definitions.value.some(item => item.attributeDisplayType === 'pessoa'),
+  temPessoa => {
+    if (temPessoa && !pessoas.value.length) store.dispatch('agents/get');
+  },
+  { immediate: true }
+);
 
 onMounted(() => {
   store.dispatch('attributes/get');
@@ -185,8 +210,12 @@ onMounted(() => {
         </span>
         <component
           :is="componentMap[field.attributeDisplayType] || OtherAttribute"
-          v-if="canManage"
+          v-if="canManage || ehContato(field)"
           :attribute="field"
+          :pessoas="
+            field.attributeDisplayType === 'pessoa' ? pessoas : undefined
+          "
+          :editavel="ehContato(field) ? canManage : undefined"
           is-editing-view
           @update="value => updateField(field, value)"
           @delete="clearField(field)"

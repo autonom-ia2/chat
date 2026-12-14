@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import SidebarSortMenu from '../SidebarSortMenu.vue';
 import ForkSidebarFolha from './ForkSidebarFolha.vue';
+import SinalDoWhatsapp from './SinalDoWhatsapp.vue';
 
 // Lista que cresce com a conta, dentro de Conversas (Pastas, Times, Canais, Etiquetas) e de Contatos (#1617).
 // Nasce fechada para o menu não virar uma parede; abre sozinha quando a tela de um filho está aberta.
@@ -38,8 +39,9 @@ const idDaLista = computed(
         :aria-controls="idDaLista"
         @click="aberto = !aberto"
       >
-        <span class="flex-1 min-w-0 truncate text-start">
-          {{ subgrupo.label }}
+        <span class="flex-1 min-w-0 text-start">
+          <span class="block truncate">{{ subgrupo.label }}</span>
+          <SinalDoWhatsapp v-if="subgrupo.name === 'Channels' && !aberto" />
         </span>
         <span
           class="i-lucide-chevron-down size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none"

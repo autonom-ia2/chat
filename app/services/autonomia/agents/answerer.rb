@@ -69,6 +69,9 @@ module Autonomia
         /\bcusta\s+R?\$?\s?\d/i
       ].freeze
 
+      # O que vem antes da mensagem que a pessoa mandou no meio do trabalho do Guia (`mensagens_novas_da_pessoa`).
+      AVISO_DE_MENSAGEM_NOVA = 'A pessoa mandou a mensagem a seguir enquanto você trabalhava no pedido dela. ' \
+                               'Leia junto com o que ela já tinha pedido e decida o que fazer a partir daqui.'.freeze
       # A prova do ajuste: o teto de cada resposta (entrega B do #1428).
       PROVA_TIMEOUT_S = 30
       # Na prova o agente roda sem ferramenta: ele é avisado para não afirmar o que não fez.
@@ -77,8 +80,12 @@ module Autonomia
       def initialize(agent:, query:, history: [], images: [], documents: [], allow_web_search: true,
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
-                     fixos: [], contexto_do_turno: nil, memoria: nil, prova: false)
+                     fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
+                     care_id: nil, uma_escrita_por_turno: false)
         @agent = agent
+        # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
+        # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
+        @uma_escrita = Tools::UmaEscritaPorTurno.new(agente: agent, delivery: delivery) if uma_escrita_por_turno
         # #1428 (parte 3, entrega B): a PROVA DO AJUSTE. Nenhuma ferramenta vai ao modelo (nem a busca na web, nem
         # especialista ou ajudante): sem `tools`, o ResponsesClient faz uma chamada só e nada pode ser executado. Teto
         # curto e sem nova tentativa: roda num job, e a tela espera.
@@ -87,12 +94,18 @@ module Autonomia
         @memoria = memoria
         # Regra do sistema para ESTE turno, repassada ao PromptBuilder (#1669: a equipe escreveu na conversa). nil:
         # nada muda.
-        @contexto_do_turno = contexto_do_turno
+        # #2458: a resposta a um comentário de post (FormatoDoComentario; formato desconhecido é ArgumentError). Na
+        # conversa (padrão), nada muda; no comentário, a regra do formato vai junto da regra do turno e nenhuma
+        # ferramenta vai ao modelo.
+        # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
+        guardar_o_turno(formato, contexto_do_turno, care_id)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
         # do embedding. O caller passa aqui só a pergunta, usada exclusivamente no retrieval.
-        @retrieval_query = retrieval_query.to_s.presence || @query
+        # Sem override, a busca procura com a mensagem e com ela reescrita com o assunto da conversa (#3590, uma lista); a
+        # pergunta ao modelo não muda.
+        @retrieval_query = retrieval_query.presence || RetrievalQuery.new(agent: agent, query: @query, history: history).call
         # Trechos que entram sempre, antes dos que a busca achar (o Guia: os fluxos da tela em que a
         # pessoa está). Vazio para os demais agentes: nada muda para eles.
         @fixos = Array(fixos)
@@ -140,10 +153,13 @@ module Autonomia
         @conferencia_da_fala = conferencia_da_fala
         # #1479: opções e botão de link na resposta ao cliente. Desligado, o pedido ao modelo fica o de antes.
         @interacao = @trust_instruction && Interacao.disponivel?(agent: @agent, delivery: @delivery, audience: @audience)
+        # #1479 F2: e o pedido de localização, com a flag da conta.
+        @localizacao = @interacao && Interacao::PedidoDeLocalizacao.no_turno?(@delivery.conversation)
         # Tema 14: o relógio do prazo da resposta começa aqui, e não na primeira consulta ao ajudante.
         @orcamento_dos_ajudantes = Ajudantes::Orcamento.new
         snippets = retrieve_snippets
         parsed = generate(snippets)
+        log_retrieval(snippets, parsed)
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
         return safe_handoff if parsed.nil?
 
@@ -176,6 +192,13 @@ module Autonomia
 
       private
 
+      # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
+      def guardar_o_turno(formato, contexto_do_turno, care_id)
+        @formato = FormatoDoComentario.conferido(formato)
+        @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
+        @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
+      end
+
       # #1479: a interação pedida pelo modelo; o endereço do link precisa ser um dos que o dono autorizou
       # (`Interacao::Enderecos.do_dono`): a instrução e a base, e a saída de ferramenta dentro de um endereço delas. O
       # link recusado vai à telemetria do turno (sem o endereço) e a resposta segue sem ele. Os endereços do dono só são
@@ -184,7 +207,7 @@ module Autonomia
         return unless @interacao
 
         pedido = parsed['interacao']
-        return Interacao.do_modelo(pedido, enderecos: Set.new) unless pedido.is_a?(Hash) && pedido['tipo'] == 'link'
+        return Interacao.do_modelo(pedido, enderecos: Set.new, localizacao: @localizacao) unless pedido.is_a?(Hash) && pedido['tipo'] == 'link'
 
         enderecos = Interacao::Enderecos.do_dono(dono: [@prompt.instructions, *snippets.map { |trecho| trecho.content.to_s }],
                                                  ferramentas: @saidas_do_turno.to_a)
@@ -304,9 +327,13 @@ module Autonomia
         # C3 (custo): agente declarado SEM base (`with_knowledge=false` explícito) pula o retrieval
         # inteiro — não paga embedding por mensagem nem usa entries residuais de uma base antiga.
         # Default histórico preservado: chave ausente = COM base (retrieval roda normalmente).
-        return [] if @agent.knowledge_disabled?
+        return [] if @agent.knowledge_disabled? && @care_id.nil?
 
-        com_fixos(Retriever.new(agent: @agent).retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K))
+        # #2487: o turno normal chama a busca como sempre; só a resposta a um comentário passa o cuidado.
+        retriever = @care_id ? Retriever.new(agent: @agent, care_id: @care_id) : Retriever.new(agent: @agent)
+        # #2850: sem o vetor da pergunta, aceita os trechos só pela palavra, sem distância. Quem decide se servem é o modelo:
+        # a resposta que ele diz vir da base mantém a confiança declarada (decisão do Rodrigo, 09/11).
+        com_fixos(retriever.retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K, por_palavra_sem_vetor: true))
       rescue Autonomia::Agents::Retriever::RetrievalError
         # #14 — falha de INFRA. Operate (instrução-dirigido): NÃO silencia o bot — degrada p/ [] e
         # segue pela instrução. Fluxo GATEADO (Guia/copiloto): re-levanta → `answer` faz handoff seguro.
@@ -326,7 +353,19 @@ module Autonomia
         (@fixos + achados.reject { |trecho| ids.include?(trecho.id) }).first(Config::ANSWER_TOP_K)
       end
 
-      # Roda o LLM (síncrono, schema, gpt-6.1-sol) e devolve o hash parseado, ou nil em qualquer
+      def log_retrieval(snippets, parsed)
+        ids = snippets.map(&:id)
+        Rails.logger.info({
+          event: 'autonomia.agents.retrieval', agent_id: @agent.id, feature: @feature,
+          retrieval_query_overridden: Array(@retrieval_query) != [@query],
+          retrieved_snippet_ids: ids, used_snippet_ids: ids & Array(parsed&.dig('used_snippet_ids')),
+          model_handoff: parsed&.dig('should_handoff') == true,
+          answered_from_knowledge: parsed&.dig('answered_from_knowledge') == true,
+          generation_failed: parsed.nil?
+        }.to_json)
+      end
+
+      # Roda o LLM (síncrono, schema, gpt-6.2-sol) e devolve o hash parseado, ou nil em qualquer
       # falha de IA (credencial vazia, erro do cliente, timeout, JSON inválido) -> handoff seguro.
       def generate(snippets)
         credential = Crm::Ai::CredentialResolver.new(account: @agent.account).resolve
@@ -344,12 +383,30 @@ module Autonomia
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova) }.compact
+          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno }.compact
         ) { |calls| execute_tool_calls(calls) }
-        parsed = JSON.parse(raw[:text])
-        parsed.is_a?(Hash) ? parsed : nil # JSON não-objeto (ex.: "[]") -> handoff seguro, nunca 500.
+        resposta_do_modelo(raw[:text])
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         ia_indisponivel(e)
+      end
+
+      # #3225: a leitura da mensagem que o cliente manda no meio do turno (`Operate::LeituraNoTurno`), que o Responder deixa
+      # no contexto de entrega, só no atendimento com a flag. Sem ela, o laço e o pedido ao modelo ficam os de antes.
+      def leitura_no_turno
+        @delivery&.leitura
+      end
+
+      # O texto do modelo como hash, ou nil se não for objeto JSON (ex.: "[]") -> handoff seguro, nunca 500.
+      # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
+      # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
+      # automática da busca, no meio da frase, sai inteira.
+      def resposta_do_modelo(texto)
+        parsed = JSON.parse(texto)
+        return nil unless parsed.is_a?(Hash)
+
+        sem_citacao = Contratados.sites_da_busca(@agent).present?
+        parsed.slice('reply').transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao) }
+              .then { |limpo| parsed.merge(limpo) }
       end
 
       # A entrada do PromptBuilder e, só na prova, o aviso de que é um teste sem ferramentas.
@@ -362,7 +419,8 @@ module Autonomia
       def montar_prompt(snippets)
         PromptBuilder.new(agent: @agent, query: @query, history: @history, snippets: snippets, images: @images,
                           documents: @documents, audience: @audience, contexto_do_turno: @contexto_do_turno,
-                          memoria: @memoria, interacao: @interacao == true)
+                          memoria: @memoria, interacao: @interacao == true, mensagem_do_dono: @trust_instruction == true,
+                          localizacao: @localizacao == true)
       end
 
       # Só a classe: a mensagem pode ecoar o prompt (a da OpenAI repete trecho do pedido), e o
@@ -377,14 +435,16 @@ module Autonomia
       def schema_da_resposta
         return ConferenciaDaFala::SCHEMA_DA_RESPOSTA if @conferencia_da_fala
 
+        return PromptBuilder::ANSWER_SCHEMA_COM_LOCALIZACAO if @localizacao
+
         @interacao ? PromptBuilder::ANSWER_SCHEMA_COM_INTERACAO : PromptBuilder::ANSWER_SCHEMA
       end
 
       def answer_tools
-        return if @prova
+        return if @prova || FormatoDoComentario.comentario?(@formato)
 
         tools = []
-        tools.concat(Array(Crm::Ai::WebSearch.tools)) if web_search_permitida?
+        tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
         tools.concat(enabled_agent_tools.map(&:openai_schema))
         tools.concat(enabled_specialists.map(&:openai_schema))
         tools.presence
@@ -410,8 +470,20 @@ module Autonomia
           reserved = enabled_specialists.flat_map(&:ferramentas_do_sistema).map(&:to_s).to_set
           # #1630: o turno da passagem não recebe as ferramentas que passam a conversa adiante.
           sem_passar = @delivery.try(:turno_da_passagem?)
-          Tools::Bound.for_agent(@agent).reject { |tool| reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) }
+          Tools::Bound.for_agent(@agent).reject do |tool|
+            reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) || fora_do_atendimento?(tool)
+          end
         end
+      end
+
+      # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
+      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
+      # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
+      def fora_do_atendimento?(tool)
+        return false unless tool.slug == Tools::Native::ConsultarHistorico::SLUG && tool.native?
+        return true unless @trust_instruction
+
+        @delivery.present? && !HistoricoDoCliente.disponivel?(@delivery.conversation)
       end
 
       # SÓ OS QUE ATENDEM NESTA CONTA (`Builder.disponivel?`): o especialista de um ramo que a corretora não cota
@@ -431,18 +503,50 @@ module Autonomia
         @ferramentas_no_turno = @ferramentas_no_turno.to_i + Array(calls).size
         tools_by_slug = enabled_agent_tools.index_by(&:slug)
         specialists_by_function = enabled_specialists.index_by(&:function_name)
+        repetidas = @uma_escrita&.repetidas(calls, tools_by_slug, specialists_by_function) || {}
+        disparar_consultas(Array(calls).reject { |call| repetidas.key?(call) }, tools_by_slug, specialists_by_function)
+        saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function) + mensagens_novas_da_pessoa
+      end
+
+      # O Guia (quem chama com `operador`) pode receber, no meio do trabalho, outra mensagem da pessoa. Ela entra
+      # depois das saídas desta rodada, como fala dela, e o modelo decide na próxima ida o que fazer — parar, mudar
+      # o caminho ou seguir. Atendimento não tem `operador`: nada muda.
+      def mensagens_novas_da_pessoa
+        return [] unless @operador.respond_to?(:mensagens_novas)
+
+        textos = @operador.mensagens_novas
+        return [] if textos.empty?
+
+        [PromptParts::Mensagem.montar('developer', AVISO_DE_MENSAGEM_NOVA)] +
+          textos.map { |texto| PromptParts::Mensagem.montar('user', texto) }
+      end
+
+      def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
         Array(calls).map do |call|
           inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          recusas_antes = Tools::Recusa.registradas
-          output = dispatch_tool_call(call, tools_by_slug, specialists_by_function)
-          anotar_leitura(tools_by_slug[call['name'].to_s], output, recusou: Tools::Recusa.registradas > recusas_antes)
+          output = executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
           registrar_chamada(call, output, inicio)
-          saida = output.to_s.truncate(8_000)
+          saida = output.to_s.truncate(Tools::Bound::MAX_OUTPUT_CHARS)
           # #1479: só a saída de ferramenta (HTTP, sistema) pode trazer endereço para o botão; a de especialista ou
           # ajudante não (pode repetir o que o cliente disse).
           (@saidas_do_turno ||= []) << saida if @interacao && ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
           { type: 'function_call_output', call_id: call['call_id'], output: saida }
         end
+      end
+
+      # Uma chamada do modelo -> a saída. #2918: a travada pela `UmaEscritaPorTurno` não roda e conta como recusa (o portão
+      # do Copiloto e de quem chama sem `trust_instruction` a vê); a que rodou só trava a próxima escrita sem recusa.
+      def executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
+        tool = tools_by_slug[call['name'].to_s]
+        return repetidas[call].tap { |saida| anotar_leitura(tool, saida, recusou: true) } if repetidas.key?(call)
+
+        recusas_antes = Tools::Recusa.registradas
+        output = dispatch_tool_call(call, tools_by_slug, specialists_by_function)
+        situacao = ler_saida_pronta(tool, output) if ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
+        recusou = Tools::Recusa.registradas > recusas_antes
+        anotar_leitura(tool, output, recusou: recusou, situacao: situacao)
+        @uma_escrita&.concluir(call, tools_by_slug, specialists_by_function, recusou: recusou)
+        output
       end
 
       # A chamada foi a uma ferramenta do agente, e não a um especialista ou ajudante (que tem a precedência no despacho).
@@ -451,12 +555,26 @@ module Autonomia
         specialists_by_function[nome].nil? && tools_by_slug.key?(nome)
       end
 
+      # Só a ferramenta direta do principal muda a leitura; o Guia e as consultas internas mantêm a regra anterior.
+      def ler_saida_pronta(tool, output)
+        return if @operador
+
+        situacao = tool.situacao_da_pronta(output)
+        if situacao == 'nao_consegui_consultar'
+          Tools::Recusa.registrar(
+            'consulta_pronta_indisponivel', slug: tool.slug, agente: @agent, conversa: Tools::Recusa.conversa_de(@delivery)
+          )
+        end
+        situacao
+      end
+
       # DADO DE SISTEMA NO TURNO (#1361). Quem diz que a chamada recusou é o registro de recusas (`Tools::Recusa`),
       # nunca o texto da saída. A promessa da ferramenta assíncrona ("consulta iniciada") não é dado, e saída vazia
       # ou com erro também não. A busca na web não passa por aqui: quem a executa é a OpenAI.
-      def anotar_leitura(tool, output, recusou:)
+      def anotar_leitura(tool, output, recusou:, situacao: nil)
         @recusa_no_turno = true if recusou
-        return if recusou || tool&.async? || saida_sem_dado?(output)
+        return if recusou || tool&.async? || tool&.consulta_em_andamento?(output) || saida_sem_dado?(output)
+        return if %w[pedido_invalido nao_consegui_consultar].include?(situacao)
 
         @dado_de_sistema = true
       end
@@ -471,6 +589,17 @@ module Autonomia
         dado.blank? || (dado.is_a?(Hash) && dado.key?('error'))
       rescue JSON::ParserError
         false
+      end
+
+      # #1430 (desenho D): as consultas HTTP em segundo plano da rodada saem TODAS antes de o turno esperar qualquer uma
+      # (`Tools::Bound#disparar`), numa janela que é desta rodada; a execução de cada chamada toma a sua. O especialista
+      # tem a precedência do despacho.
+      def disparar_consultas(calls, tools_by_slug, specialists_by_function)
+        Tools::ConsultaNoTurno.nova_rodada(@delivery) if @delivery
+        Array(calls).each do |call|
+          nome = call['name'].to_s
+          tools_by_slug[nome]&.disparar(call, turno: @delivery) unless specialists_by_function.key?(nome)
+        end
       end
 
       # O turno se apoia em dado que um sistema devolveu agora (agenda, estoque, especialista, HTTP) e nenhuma
@@ -702,8 +831,8 @@ module Autonomia
 
       # Cinto do conhecimento geral (Codex HIGH #118, 2ª rodada): reply que AFIRMA fato do negócio
       # sem estar ancorada (sem snippet usado, sem âncora, sem claim de conhecimento) força handoff
-      # DIRETO no portão — independente do confidence_threshold configurado no agente (um threshold
-      # <= 0.5 tornaria só o rebaixamento inócuo).
+      # DIRETO no portão — independente do limite de confiança (um limite <= 0.5 tornaria só o
+      # rebaixamento inócuo).
       def unanchored_business_claim?(parsed, used, reply_present, grounded_by_instruction)
         reply_present && parsed['answered_from_knowledge'] != true &&
           !grounded_by_instruction && used.empty? && !leu_a_conta? && !leu_dado_de_sistema? && business_claim?(parsed)
@@ -770,14 +899,10 @@ module Autonomia
           "trecho ##{snippet.id}"
       end
 
+      # Tema 6 (#1428, D3 de 30/10): o limite é o padrão, para todo agente. Ele só pesa no caminho com portão (copiloto,
+      # Guia e a Lia no Testar); o atendimento nunca o teve, e o campo saiu da tela e da Central.
       def threshold
-        raw = @agent.confidence_threshold.presence || Config::DEFAULT_CONFIDENCE_THRESHOLD
-        value = begin
-          Float(raw) # parse estrito: "abc" não vira 0.0 e desliga o portão; cai no DEFAULT.
-        rescue ArgumentError, TypeError
-          Config::DEFAULT_CONFIDENCE_THRESHOLD
-        end
-        clamp(value)
+        Config::DEFAULT_CONFIDENCE_THRESHOLD
       end
 
       def clamp(value)

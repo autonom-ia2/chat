@@ -2,7 +2,7 @@
 #
 # É o mesmo turno do atendimento — a mesma instrução, o mesmo histórico público, os mesmos especialistas, a
 # mesma conferência de preços e da fala, a mesma elegibilidade conferida com estado fresco e a mesma postagem
-# sob o lock —, com cinco diferenças, e cada uma tem motivo:
+# sob o lock —, com seis diferenças, e cada uma tem motivo:
 #
 #   1. A "pergunta" é a NOTA DO SISTEMA do evento (`Tools::Evento#nota_do_sistema`), escrita para deixar claro
 #      que não é a pessoa falando. Não há mídia do turno: ninguém mandou nada agora.
@@ -14,6 +14,9 @@
 #   4. A idempotência é a MARCA do evento na mensagem (`Tools::Evento::CHAVE`), não o id da mensagem de origem:
 #      um retry do job, ou um evento duplicado, encontra a mensagem e não posta de novo.
 #   5. A porta de engajamento não se aplica: o evento é continuação de um pedido que a pessoa já fez.
+#   6. O sinal de passar segue a flag `agente_so_informa` (#2154) como no turno do cliente (#3221, regra do Rodrigo de
+#      25/11): ligada, o agente só avisa, o turno registra o aviso com a mensagem do evento e a IA de Atribuição avalia
+#      depois da fala (sem ninguém para receber, a conversa fica com o agente); desligada, `bot_handoff!` como antes.
 #
 # O SILÊNCIO AQUI É FALHA, não decisão: IA indisponível, resposta vazia ou o sinal de silêncio voltam como
 # `silenced` com o motivo, e quem decide a nova tentativa e a escalada é o `EventoJob`.
@@ -33,7 +36,11 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
     return silencio(motivo) if motivo.present?
 
     outcome = classic_deliver(result)
-    handoff_if_signaled(result) if outcome.status == :replied
+    return outcome unless outcome.status == :replied
+
+    enfileirar_cartoes(outcome) # #1479 F3: os cartões marcados no turno, depois que a mensagem sair
+    @entrega = outcome # #3221: a fala do evento, para o aviso (Responder#avisou_que_chama_alguem)
+    handoff_if_signaled(result)
     outcome
   rescue StandardError => e
     Rails.logger.warn("[autonomia][evento] turno falhou agent=#{@agent.id} conv=#{@conversation.id} #{e.class}")
@@ -42,8 +49,14 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
 
   private
 
+  # A execução nasceu antes da pausa ou do bloqueio: o desfecho dela ainda sai (#3719, decisão 16).
+  def iniciado_em
+    @evento.run&.created_at
+  end
+
   def silencio(motivo)
     registrar_silencio(motivo)
+    descartar_cartoes(motivo) # #1479 F3: o cartão marcado num turno sem resposta não sai
     Result.new(status: :silenced, error: motivo)
   end
 
@@ -68,16 +81,19 @@ class Autonomia::Agents::Operate::ResponderAoEvento < Autonomia::Agents::Operate
     @evento.publicado?(@conversation)
   end
 
-  # `interacao` (#1479): a mesma do turno do cliente (`com_interacao`).
-  def post_reply!(text, interacao = nil)
+  # `interacao` (#1479): a mesma do turno do cliente (`com_interacao`). `cartoes` (#1479 F3): os do turno, que fazem desta
+  # mensagem a âncora deles (`Responder#ancora!`).
+  def post_reply!(text, interacao = nil, cartoes: {})
     content, formato = com_interacao(text, interacao)
-    Messages::MessageBuilder.new(
+    mensagem = Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
         content: content, message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @agent_inbox.agent_bot_id, private: false,
-        content_attributes: { 'autonomia_agent_id' => @agent.id, ::Autonomia::Agents::Tools::Evento::CHAVE => @evento.marca }.merge(formato)
+        content_attributes: { 'autonomia_agent_id' => @agent.id, ::Autonomia::Agents::Tools::Evento::CHAVE => @evento.marca }
+                              .merge(formato).merge(cartoes)
       )
     ).perform
+    ancora!(mensagem, cartoes)
   end
 end

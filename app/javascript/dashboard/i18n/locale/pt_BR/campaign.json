@@ -222,16 +222,6 @@
             "DESCRIPTION": "Nenhum dado de entrega foi registrado para esta campanha. Isso pode acontecer com campanhas enviadas antes da introdução das análises de campanha."
           }
         },
-        "PROCESSING_BANNER": {
-          "DEFAULT": "Esta campanha ainda está sendo processada. As análises serão atualizadas automaticamente.",
-          "BOTH": "Esta campanha ainda está sendo processada. {queued} mensagens estão na fila e {awaitingUpdate} aguardam uma atualização de entrega do WhatsApp.",
-          "BOTH_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagem está na fila e {awaitingUpdate} aguarda uma atualização de entrega do WhatsApp.",
-          "BOTH_QUEUED_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagem está na fila e {awaitingUpdate} aguardam uma atualização de entrega do WhatsApp.",
-          "BOTH_AWAITING_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagens estão na fila e {awaitingUpdate} aguarda uma atualização de entrega do WhatsApp.",
-          "QUEUED": "Esta campanha ainda está sendo processada. {count} mensagem está na fila. | Esta campanha ainda está sendo processada. {count} mensagens estão na fila.",
-          "AWAITING_UPDATE": "Esta campanha ainda está sendo processada. {count} mensagem aguarda uma atualização de entrega do WhatsApp. | Esta campanha ainda está sendo processada. {count} mensagens aguardam uma atualização de entrega do WhatsApp.",
-          "COMPLETING": "Esta campanha está sendo concluída. As análises serão atualizadas automaticamente."
-        },
         "RATE": "{value}% do público",
         "SENT_ON": "Enviada em {date}",
         "PAGE_INFO": "Exibindo {startItem} - {endItem} de {totalItems} contatos",
@@ -296,7 +286,115 @@
           "REASON": "Motivo",
           "ERROR_CODE": "Código {code}",
           "EMPTY_REASON": "-",
-          "REASON_OPTED_OUT": "Contato não quer receber mensagens ativas"
+          "REASON_OPTED_OUT": "Contato não quer receber mensagens ativas",
+          "REASON_BLOCKED": "Contato bloqueado"
+        },
+        "PROCESSING_NOTICE": "Esta campanha ainda está sendo enviada. As contagens, porcentagens e registros de entrega são parciais e incluem apenas os contatos processados até agora. Mais contatos aparecerão conforme o envio continuar.",
+        "PAYWALL": {
+          "TITLE": "Desbloquear análise da campanha",
+          "AVAILABLE_ON": "A análise de campanhas está disponível nos planos Business e Enterprise.",
+          "UPGRADE_PROMPT": "Faça upgrade para acompanhar a entrega da campanha, o status de leitura e as mensagens com falha.",
+          "UPGRADE_NOW": "Ver planos",
+          "CANCEL_ANYTIME": "Altere ou cancele seu plano a qualquer momento."
+        },
+        "ENTERPRISE_PAYWALL": {
+          "AVAILABLE_ON": "A análise de campanhas está disponível nos planos pagos auto-hospedados.",
+          "UPGRADE_PROMPT": "Faça upgrade da sua instalação para acompanhar a entrega da campanha, o status de leitura e as mensagens com falha.",
+          "ASK_ADMIN": "Entre em contato com o administrador da instância para fazer o upgrade."
+        },
+        "PROCESSING_BANNER": {
+          "DEFAULT": "Esta campanha ainda está sendo processada. As análises serão atualizadas automaticamente.",
+          "BOTH": "Esta campanha ainda está sendo processada. {queued} mensagens estão na fila e {awaitingUpdate} aguardam uma atualização de entrega do WhatsApp.",
+          "BOTH_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagem está na fila e {awaitingUpdate} aguarda uma atualização de entrega do WhatsApp.",
+          "BOTH_QUEUED_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagem está na fila e {awaitingUpdate} aguardam uma atualização de entrega do WhatsApp.",
+          "BOTH_AWAITING_SINGLE": "Esta campanha ainda está sendo processada. {queued} mensagens estão na fila e {awaitingUpdate} aguarda uma atualização de entrega do WhatsApp.",
+          "QUEUED": "Esta campanha ainda está sendo processada. {count} mensagem está na fila. | Esta campanha ainda está sendo processada. {count} mensagens estão na fila.",
+          "AWAITING_UPDATE": "Esta campanha ainda está sendo processada. {count} mensagem aguarda uma atualização de entrega do WhatsApp. | Esta campanha ainda está sendo processada. {count} mensagens aguardam uma atualização de entrega do WhatsApp.",
+          "COMPLETING": "Esta campanha está sendo concluída. As análises serão atualizadas automaticamente."
+        }
+      },
+      "FORM": {
+        "CREATE_TITLE": "Criar campanha",
+        "LIVE_TEST": "Teste real",
+        "LIVE_TEST_TOOLTIP": "O teste real estará disponível em breve",
+        "SCHEDULE": "Agendar campanha",
+        "SCHEDULED_FOR": "Agendada para {date}",
+        "RESCHEDULE": "Reagendar",
+        "DISCARD": "Descartar alterações",
+        "SAVE": "Salvar Alterações",
+        "BASIC_SETTINGS": {
+          "TITLE": "Configurações básicas",
+          "NAME": {
+            "LABEL": "Título",
+            "PLACEHOLDER": "Digite o título da campanha"
+          },
+          "INBOX": {
+            "LABEL": "Caixa de Entrada",
+            "PLACEHOLDER": "Selecione uma caixa de entrada"
+          }
+        },
+        "AUDIENCE": {
+          "TITLE": "Público",
+          "TIER_DESCRIPTION": "Sua conta do WhatsApp pode enviar mensagens para até {tier}.",
+          "TIER_UNKNOWN": "Selecione uma caixa de entrada para ver o limite de mensagens da sua conta do WhatsApp.",
+          "LEARN_MORE": "Saiba mais",
+          "LABELS": {
+            "LABEL": "Etiquetas",
+            "PLACEHOLDER": "Selecionar etiquetas dos clientes"
+          },
+          "SELECTED_COUNT": "{count} contatos selecionados",
+          "VIEW": "Visualizar",
+          "EMPTY_STATE": "Selecione pelo menos um marcador para definir o público.",
+          "CONTACTS": {
+            "TITLE": "Contatos",
+            "TAGGED_WITH": "marcado com",
+            "SEARCH_PLACEHOLDER": "Buscar por nome, e-mail ou número de telefone",
+            "EMPTY_STATE": "Nenhum contato encontrado"
+          }
+        },
+        "TEMPLATE": {
+          "TITLE": "Modelo",
+          "SELECT": {
+            "LABEL": "Modelo",
+            "PLACEHOLDER": "Selecione um modelo"
+          },
+          "EMPTY_STATE": "Selecione uma caixa de entrada para carregar os modelos aprovados dela",
+          "NO_TEMPLATES": "Esta caixa de entrada não tem modelos aprovados que possam ser usados em uma campanha",
+          "HEADER_LABEL": "Cabeçalho",
+          "INVALID_MEDIA_URL": "Digite uma URL HTTP ou HTTPS válida.",
+          "HEADER_PLACEHOLDER": "Digite o cabeçalho {type}",
+          "DOCUMENT_NAME_PLACEHOLDER": "Digite o nome do documento",
+          "BODY_LABEL": "Corpo",
+          "BUTTONS_LABEL": "Botões",
+          "VARIABLE_PLACEHOLDER": "Digite a variável {variable}",
+          "BUTTON_PLACEHOLDER": "Digite o parâmetro do botão {index}"
+        },
+        "ACCOUNT_INFORMATION": {
+          "TITLE": "Informações da conta",
+          "MESSAGING_TIER": "Nível de mensagens",
+          "ACCOUNT_STATUS": "Status da conta",
+          "ACCOUNT_HEALTH": "Saúde da conta",
+          "STATUS_DESCRIPTION": "Modo atual deste número do WhatsApp",
+          "HEALTH_DESCRIPTION": "Classificação de qualidade atribuída pela Meta",
+          "EMPTY_STATE": "Selecione uma caixa de entrada para ver as informações da conta do WhatsApp.",
+          "UNAVAILABLE": "Indisponível",
+          "OPEN": "Abrir no Gerenciador do WhatsApp"
+        },
+        "PREVIEW": {
+          "TITLE": "Pré-visualização da mensagem",
+          "EMPTY_STATE": "Selecione um modelo para pré-visualizar a mensagem.",
+          "FOOTNOTE": "Isso pode variar um pouco conforme o sistema operacional. Faça um teste real para confirmar. Os valores padrão das variáveis destacadas serão armazenados ao salvar."
+        },
+        "SCHEDULE_POPOVER": {
+          "LABEL": "Horário de atendimento",
+          "CANCEL": "Cancelar",
+          "CREATE": "Criar"
+        },
+        "API": {
+          "CREATE_SUCCESS": "Campanha do WhatsApp criada com sucesso",
+          "CREATE_ERROR": "Houve um erro. Por favor, tente novamente.",
+          "UPDATE_SUCCESS": "Campanha do WhatsApp atualizada com sucesso",
+          "UPDATE_ERROR": "Houve um erro. Por favor, tente novamente."
         }
       }
     },
@@ -335,6 +433,7 @@
         "MEDIA_ONLY": "Somente mídia",
         "FAILURES": "{count} falhas",
         "OPTED_OUT": "Recusaram mensagens ativas: {count}",
+        "BLOCKED": "Contatos bloqueados: {count}",
         "DISCARDED": "Descartados na Prospecção: {count}"
       },
       "ACTIONS": {
@@ -417,7 +516,8 @@
       "API": {
         "SUCCESS_MESSAGE": "Campanha excluída com sucesso",
         "ERROR_MESSAGE": "Houve um erro. Por favor, tente novamente."
-      }
+      },
+      "WHATSAPP_DESCRIPTION": "Excluir esta campanha também removerá o histórico de mensagens salvo e os detalhes de entrega. As mensagens já enviadas pelo WhatsApp permanecerão. Esta ação não pode ser desfeita."
     },
     "EMAIL_SENDER": {
       "HEADER_TITLE": "Domínios de envio de e-mail",
@@ -687,6 +787,7 @@
         "SEND_TEST_TOO_MANY": "No máximo 5 e-mails por teste.",
         "SEND_TEST_SUPPRESSED": "{email} não recebe e-mails desta conta. Use outro endereço.",
         "SEND_TEST_RATE_LIMITED": "Muitos testes para esta campanha. Tente de novo daqui a uma hora",
+        "SEND_TEST_NO_SUBJECT": "Inclua o assunto em Detalhes do e-mail.",
         "SAVE_TEMPLATE": "Salvar como modelo",
         "SAVE_TEMPLATE_NAME_LABEL": "Nome do modelo",
         "SAVE_TEMPLATE_NAME_PLACEHOLDER": "ex.: Convite para live",
@@ -755,6 +856,25 @@
             "FETCH_POSTER": "Buscar capa do vídeo",
             "POSTER_ERROR": "Não foi possível buscar a capa do vídeo. Verifique o link."
           }
+        },
+        "IMAGE_DROP": {
+          "UPLOADING": "Enviando imagem… | Enviando {count} imagens…",
+          "UPLOAD_FAILED": "Não foi possível enviar a imagem. Confira sua internet e tente de novo. | Não foi possível enviar {count} imagens. Confira sua internet e tente de novo.",
+          "TOO_LARGE": "Esta imagem passa de 10 MB, mesmo depois de reduzida. Use uma foto menor.",
+          "UNSUPPORTED": "Este arquivo não é uma imagem que dê para pôr no e-mail. Use uma foto JPG ou PNG.",
+          "UNREADABLE": "Não deu para abrir esta foto aqui. Salve como JPG ou PNG e tente de novo.",
+          "ONLY_IMAGES": "Aqui só entra imagem, como foto JPG ou PNG.",
+          "ONLY_IMAGES_VIDEO": "Aqui só entra imagem. Para vídeo, use o bloco Vídeo.",
+          "MISSING_PUBLIC": "1 imagem não veio junto. Clique no quadro \"Clique para subir sua imagem\" e suba o arquivo. | {count} imagens não vieram junto. Clique em cada quadro \"Clique para subir sua imagem\" e suba o arquivo.",
+          "RETRY": "Tentar de novo",
+          "CLOSE": "Fechar",
+          "LEAVE_TITLE": "Uma imagem ainda está subindo",
+          "LEAVE_CONFIRM": "Se sair agora, ela não entra no e-mail.",
+          "LEAVE_WAIT": "Esperar a imagem",
+          "LEAVE_ANYWAY": "Sair mesmo assim",
+          "PASTE_FAILED": "Não deu para colar aqui. Clique fora do texto e cole de novo.",
+          "DROP_HERE": "Solte a imagem para pôr no e-mail",
+          "CHOOSE_FIRST": "Primeiro escolha como começar. Depois é só arrastar a imagem para o e-mail."
         }
       },
       "AI": {
@@ -804,7 +924,7 @@
           "GENERATE": "Gerar",
           "CANCEL": "Cancelar",
           "ERROR": "Não foi possível gerar o e-mail. Tente novamente.",
-          "NOT_CONFIGURED": "Configure a chave de IA do CRM em Conexões para usar este recurso.",
+          "NOT_CONFIGURED": "Conecte a IA da conta em Configurações › Integrações › IA da conta para usar este recurso.",
           "ASSETS_LABEL": "Recursos",
           "ASSETS_HINT": "Adicione imagens, um logo, um PDF ou um vídeo para a IA usar. Diga como cada recurso deve ser usado.",
           "ADD_IMAGE": "Imagem / Logo",
@@ -844,7 +964,7 @@
           "PERSUASIVE": "Mais persuasivo",
           "NO_TEXT": "Selecione um bloco com texto para melhorar.",
           "ERROR": "Não foi possível reescrever o texto. Tente novamente.",
-          "NOT_CONFIGURED": "Configure a chave de IA do CRM em Conexões para usar este recurso.",
+          "NOT_CONFIGURED": "Conecte a IA da conta em Configurações › Integrações › IA da conta para usar este recurso.",
           "HINT": "Clique num texto ou botão do e-mail para melhorar com IA."
         },
         "ADJUST_PREVIEW": {
@@ -973,6 +1093,7 @@
         "TIME": "Horário do envio",
         "FINAL_AUDIENCE": "Destinatários finais",
         "UNKNOWN_VARIABLES": "Alguns campos de personalização não estão na sua lista: {fields}. Revise o conteúdo.",
+        "MISSING_IMAGES": "Falta subir 1 imagem. Volte ao editor, clique no quadro da imagem e suba a sua. | Faltam subir {count} imagens. Volte ao editor, clique em cada quadro de imagem e suba a sua.",
         "CORRECT_PENDING": "Resolva os itens indicados acima antes de enviar.",
         "FINAL_CONFIRMATION_HINT": "Você verá uma confirmação final antes do envio da campanha.",
         "SEND_CAMPAIGN": "Enviar campanha",
@@ -1047,10 +1168,17 @@
           "pos-atendimento": "Pós-atendimento e avaliação",
           "aniversario": "Aniversário do cliente",
           "comunicado-importante": "Comunicado importante",
-          "conteudo-educativo": "Conteúdo educativo"
+          "conteudo-educativo": "Conteúdo educativo",
+          "seguros-renovacao": "Renovação do seguro chegando",
+          "seguros-boas-vindas": "Boas-vindas ao segurado",
+          "seguros-parcela-em-aberto": "Parcela do seguro em aberto"
         },
         "IMPORT_FAILED": "A importação precisa de correção · abra os detalhes para corrigir ou substituir o arquivo"
       }
+    },
+    "HISTORY": {
+      "LABEL": "Campanha",
+      "LOAD_MORE": "Carregar campanhas anteriores"
     }
   }
 }

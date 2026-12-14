@@ -40,6 +40,38 @@ describe ContactMergeAction do
       expect(base_contact.custom_attributes['val_empty_new']).to eq('')
     end
 
+    # #3071: a ficha nova promete que as etiquetas do absorvido passam para o que fica.
+    context 'when mergee contact has labels' do
+      it 'keeps the base labels and adds the mergee ones, without repeating' do
+        base_contact.update!(label_list: %w[feira site])
+        mergee_contact.update!(label_list: %w[site indicacao])
+        contact_merge
+        expect(base_contact.reload.label_list).to match_array(%w[feira site indicacao])
+      end
+
+      it 'does not repeat a label that differs only in case' do
+        base_contact.update!(label_list: %w[VIP])
+        mergee_contact.update!(label_list: %w[vip lead Lead])
+        contact_merge
+        expect(base_contact.reload.label_list.map(&:downcase)).to match_array(%w[vip lead])
+      end
+
+      it 'leaves the base labels as they were when the mergee brings nothing new' do
+        base_contact.update!(label_list: %w[feira site])
+        mergee_contact.update!(label_list: %w[Site])
+        contact_merge
+        expect(base_contact.reload.label_list).to match_array(%w[feira site])
+      end
+    end
+
+    context 'when mergee contact has no labels' do
+      it 'keeps the base labels' do
+        base_contact.update!(label_list: %w[feira])
+        contact_merge
+        expect(base_contact.reload.label_list).to eq(%w[feira])
+      end
+    end
+
     context 'when base contact and merge contact are same' do
       it 'does not delete contact' do
         mergee_contact = base_contact
@@ -90,6 +122,33 @@ describe ContactMergeAction do
         base_contact.reload
         expect(base_contact).to be_customer
         expect(base_contact.customer_since).to eq(2.years.ago.beginning_of_day)
+      end
+    end
+
+    context 'when um dos contatos foi marcado fora do funil (#2084)' do
+      it 'o que fica, interessado, herda a marca do absorvido' do
+        mergee_contact.update!(relacao: :parceiro)
+
+        contact_merge
+
+        expect(base_contact.reload).to be_relacao_parceiro
+      end
+
+      it 'se os dois foram marcados, vale a do que fica' do
+        base_contact.update!(relacao: :nao_e_negocio)
+        mergee_contact.update!(relacao: :parceiro)
+
+        contact_merge
+
+        expect(base_contact.reload).to be_relacao_nao_e_negocio
+      end
+
+      it 'se só o que fica foi marcado, a marca continua' do
+        base_contact.update!(relacao: :parceiro)
+
+        contact_merge
+
+        expect(base_contact.reload).to be_relacao_parceiro
       end
     end
 

@@ -13,6 +13,22 @@ import InboxListHeader from './components/InboxListHeader.vue';
 import IntersectionObserver from 'dashboard/components/IntersectionObserver.vue';
 import CmdBarConversationSnooze from 'dashboard/routes/dashboard/commands/CmdBarConversationSnooze.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import {
+  AVISO_DA_RENOVACAO,
+  abrirAvisoDaCarteira,
+} from '../relacionamentos/carteira/avisoDaRenovacao';
+import {
+  AVISO_DA_CONEXAO,
+  abrirAvisoDaConexao,
+} from 'dashboard/components-next/conversa-canal/faixa-whatsapp/avisoDaConexao';
+import {
+  AVISO_DA_IA_DA_CONTA,
+  abrirAvisoDaIaDaConta,
+} from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
+import {
+  AVISO_DO_PLANO,
+  abrirAvisoDoPlano,
+} from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -186,9 +202,77 @@ const abrirAvisoDoGuia = async notificationItem => {
   }
 };
 
+// #2277 — the search by conversation ended: opens Novo público on that search.
+const abrirPublicoPelasConversas = async notificationItem => {
+  const { id, primaryActorId, primaryActorType } = notificationItem;
+  try {
+    await store.dispatch('notifications/read', {
+      id,
+      primaryActorId,
+      primaryActorType,
+      unreadCount: meta.value.unreadCount,
+    });
+    store.dispatch('notifications/unReadCount');
+  } catch {
+    // the screen opens anyway; marking as read waits for the next time
+  }
+  router.push({
+    name: 'campaigns_journey_audience_new',
+    query: { busca: String(primaryActorId) },
+  });
+};
+
+// #2931 — uma automação pede aprovação: abre "Pedidos de aprovação" nesse pedido.
+const abrirPedidoDeAprovacao = async notificationItem => {
+  const { id, primaryActorId, primaryActorType } = notificationItem;
+  try {
+    await store.dispatch('notifications/read', {
+      id,
+      primaryActorId,
+      primaryActorType,
+      unreadCount: meta.value.unreadCount,
+    });
+    store.dispatch('notifications/unReadCount');
+  } catch {
+    // a tela abre mesmo assim; marcar como lido fica para a próxima
+  }
+  router.push({
+    name: 'automacoes_aprovacoes',
+    query: { pedido: String(primaryActorId) },
+  });
+};
+
 const openConversation = async notificationItem => {
+  // #2898 — o aviso da carteira de seguros abre a aba Seguros, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DA_RENOVACAO) {
+    await abrirAvisoDaCarteira(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3326 — o aviso de WhatsApp desconectado abre a caixa, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DA_CONEXAO) {
+    await abrirAvisoDaConexao(notificationItem, { store, router, route, meta });
+    return;
+  }
+  // #3508 — o aviso da chave da OpenAI abre a página da chave, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DA_IA_DA_CONTA) {
+    await abrirAvisoDaIaDaConta(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3719 PR 4 — o último dia grátis e a pausa do Agente de Cotação abrem a Cotação.
+  if (notificationItem.notificationType === AVISO_DO_PLANO) {
+    await abrirAvisoDoPlano(notificationItem, { store, router, meta });
+    return;
+  }
+  if (notificationItem.notificationType === 'automacao_aprovacao') {
+    await abrirPedidoDeAprovacao(notificationItem);
+    return;
+  }
   if (notificationItem.notificationType === 'guide_alert') {
     await abrirAvisoDoGuia(notificationItem);
+    return;
+  }
+  if (notificationItem.notificationType === 'conversation_audience_ready') {
+    await abrirPublicoPelasConversas(notificationItem);
     return;
   }
   const {
@@ -268,6 +352,7 @@ onMounted(() => {
           :state-inbox="stateInbox(notificationItem.primaryActor?.inboxId)"
           class="inbox-card rounded-none hover:rounded-lg hover:bg-n-alpha-1 dark:hover:bg-n-alpha-3"
           :class="
+            notificationItem.primaryActorType === 'Conversation' &&
             currentConversationId === notificationItem.primaryActor?.id
               ? 'bg-n-alpha-1 dark:bg-n-alpha-3 !rounded-lg active'
               : ''

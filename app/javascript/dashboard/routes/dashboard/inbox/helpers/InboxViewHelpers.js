@@ -15,4 +15,15 @@ export const NOTIFICATION_TYPES_MAPPING = {
   SLA_MISSED_RESOLUTION: ['i-lucide-heart-crack', 'text-n-ruby-11'],
   // #935 — aviso urgente do Guia da Plataforma.
   GUIDE_ALERT: ['i-lucide-bell-ring', 'text-n-amber-11'],
+  // #2277 — a search by conversation ended (Campanhas › Novo público).
+  CONVERSATION_AUDIENCE_READY: ['i-lucide-users-round', 'text-n-blue-11'],
+  // #2898 — seguros entraram em renovação (carteira de seguros).
+  CARTEIRA_RENOVACAO: ['i-lucide-shield-check', 'text-n-blue-11'],
+  // #3326 — o WhatsApp de uma caixa caiu, continua fora ou voltou.
+  WHATSAPP_CONEXAO: ['i-lucide-plug', 'text-n-ruby-11'],
+  // #3508 — o resumo das ligações parou pela chave da OpenAI da conta.
+  IA_DA_CONTA: ['i-lucide-key-round', 'text-n-amber-11'],
+  // #3719 PR 4 — o último dia grátis ou a pausa do Agente de Cotação.
+  COTACAO_PLANO: ['i-lucide-shield-check', 'text-n-amber-11'],
+  VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

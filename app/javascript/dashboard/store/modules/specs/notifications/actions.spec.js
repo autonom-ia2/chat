@@ -72,6 +72,36 @@ describe('#actions', () => {
         [types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: false }],
       ]);
     });
+    it('o aviso da agente de IA (#3530) marca só ele como lido, não todos', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 9,
+          unreadCount: 2,
+          primaryActorId: 7,
+          primaryActorType: 'Autonomia::Agents::Agent',
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/9');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
+    it('o aviso do Agente de Cotação (#3719 PR 4) marca só ele como lido, não todos', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 12,
+          unreadCount: 3,
+          primaryActorId: 4,
+          primaryActorType: 'Autonomia::PlanoDeAgente',
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/12');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
     it('sends correct actions if API is error', async () => {
       axios.post.mockRejectedValue({ message: 'Incorrect header' });
       await expect(actions.read({ commit })).rejects.toThrow(Error);
@@ -83,6 +113,39 @@ describe('#actions', () => {
         [types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: true }],
         [types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: false }],
       ]);
+    });
+    it('reads an audience search notification by its own id', async () => {
+      axios.patch.mockResolvedValue({});
+      await actions.read(
+        { commit },
+        {
+          id: 7,
+          unreadCount: 2,
+          primaryActorType: 'ConversationAudienceSearch',
+          primaryActorId: 3,
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/7');
+      expect(commit.mock.calls[2]).toEqual([
+        types.READ_NOTIFICATION,
+        { id: 7, read_at: expect.any(Date) },
+      ]);
+    });
+
+    it('#3508: o aviso da chave da OpenAI também é lido pelo id, sem marcar os outros', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 8,
+          unreadCount: 2,
+          primaryActorType: 'Integrations::Hook',
+          primaryActorId: 3,
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/8');
+      expect(axios.post).not.toHaveBeenCalled();
     });
   });
 

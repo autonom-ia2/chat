@@ -42,6 +42,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(agent.knowledge_confidence.to_f).to eq(0.9)
     end
 
+    # #3536 — a base semeada do contratado nasce aceita, sem nota, com 480 trechos (Universal): na média, a confiança do
+    # material de 88 com 60 trechos caía de 0,88 para 0,10.
+    it 'leaves the base the system seeds out of the confidence' do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'txt', status: :ready,
+                                        review_status: 'accepted', quality_score: 88, metadata: { 'chunk_count' => 60 })
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'md', status: :ready, review_status: 'accepted',
+                                        metadata: { Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE => true,
+                                                    'chunk_count' => 480 })
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'md', status: :ready, review_status: 'accepted',
+                                        metadata: { 'guide_scope' => 'product', 'chunk_count' => 315 })
+
+      described_class.recompute_overall!(agent)
+
+      expect(agent.reload.knowledge_confidence.to_f).to eq(0.88)
+    end
+
+    it 'gives no confidence to an agent that has only the seeded base' do
+      seeded = Autonomia::Agents::Source.new(review_status: 'accepted',
+                                             metadata: { Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE => true,
+                                                         'chunk_count' => 480 })
+
+      expect(described_class.overall_confidence([seeded])).to eq(0)
+    end
+
     it 'excludes failed sources that were never accepted' do
       # Arrange — primeira ingestão falhou: previous_review_attributes restaura como needs_review
       # (nunca-revisada não é promovida) e a fonte não pode alimentar o agregado.
@@ -119,6 +143,140 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(text.length).to be <= described_class::SAMPLE_TOTAL_CHARS
       expect(text).to include('CHUNK-0 ')
       expect(text).to include('CHUNK-399 ')
+    end
+  end
+
+  # #1426 (t4e) — PDF grande: o Revisor lê também o índice por seção do material inteiro, não só a amostra.
+  describe '#review_input_text with the summary by section' do
+    let(:account) { conta_da_fase2 }
+    let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Agente Teste', agent_type: 'support') }
+
+    it 'lists the pages and the summary of every section' do
+      source = Autonomia::Agents::Source.create!(
+        account: account, agent: agent, source_type: 'pdf', status: :ready,
+        metadata: { Autonomia::Agents::Source::RESUMO_POR_SECAO => [
+          { 'paginas' => [1, 25], 'resumo' => 'Coberturas basicas.', 'temas' => ['Coberturas'] },
+          { 'paginas' => [201, 225], 'resumo' => 'Assistencia 24 horas.', 'temas' => ['Guincho'] }
+        ] }
+      )
+
+      text = described_class.new(source: source, token: 'tok').send(:review_input_text)
+
+      expect(text).to include('Páginas 1–25: Coberturas basicas. (temas: Coberturas)')
+      expect(text).to include('Páginas 201–225: Assistencia 24 horas. (temas: Guincho)')
+    end
+
+    it 'leaves the index out when the material has no sections' do
+      source = Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'pdf', status: :ready)
+
+      expect(described_class.new(source: source, token: 'tok').send(:review_input_text)).not_to include('Páginas')
+    end
+  end
+
+  # #3532 — decisão do Rodrigo (09/12/2026): "fraca legível passa com aviso". Reprova só defeito técnico.
+  describe '#review_source! (regra do §5)' do
+    let(:account) { create(:account) }
+    let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Agente Teste', agent_type: 'support') }
+    let(:token) { 'tok-3532' }
+    let(:source) do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', status: :ready,
+                                        reference: 'https://www.loja.com.br', sync_token: token,
+                                        metadata: { 'chunk_count' => 3 })
+    end
+
+    def parecer(**campos)
+      { 'quality_score' => 48, 'confidence' => 'media', 'label' => 'fraca', 'reason' => 'Fala pouco de preços.',
+        'recommendation' => 'aceitar', 'summary' => 'História da loja.', 'faltou' => %w[precos prazos] }.merge(campos.stringify_keys)
+    end
+
+    def revisar(resposta, fonte: source)
+      revisor = described_class.new(source: fonte, token: token)
+      allow(revisor).to receive(:request_review).and_return(resposta)
+      revisor.review_source!
+      fonte.reload
+    end
+
+    it 'accepts a weak but readable material and keeps what is missing' do
+      revisado = revisar(parecer)
+
+      expect(revisado.review_status).to eq('accepted')
+      expect(revisado.review_label).to eq('fraca')
+      expect(revisado.review_summary).to eq('História da loja.')
+      expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(%w[precos prazos])
+      expect(revisado.metadata['chunk_count']).to eq(3)
+      expect(revisado.metadata[Autonomia::Agents::Source::RECOMENDACAO]).to eq('aceitar')
+    end
+
+    it 'still asks for another material when the confidence is low, even if the model said accept' do
+      revisado = revisar(parecer('confidence' => 'baixa'))
+
+      expect(revisado.review_status).to eq('needs_resend')
+      expect(revisado.review_summary).to be_nil
+      expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
+    end
+
+    it 'asks for another material when the model asks for it, and keeps what the model recommended' do
+      revisado = revisar(parecer('recommendation' => 'reenviar'))
+
+      expect(revisado.review_status).to eq('needs_resend')
+      expect(revisado.metadata[Autonomia::Agents::Source::RECOMENDACAO]).to eq('reenviar')
+    end
+
+    it 'keeps only the known codes of what is missing and drops the old list on a new review' do
+      source.update!(metadata: source.metadata.merge(Autonomia::Agents::Source::FALTOU => ['horarios']))
+
+      revisado = revisar(parecer('label' => 'boa', 'faltou' => %w[precos inventado precos]))
+
+      expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(['precos'])
+    end
+
+    it 'drops the old list when the new review has nothing missing' do
+      source.update!(metadata: source.metadata.merge(Autonomia::Agents::Source::FALTOU => ['horarios']))
+
+      revisado = revisar(parecer('label' => 'otima', 'faltou' => []))
+
+      expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
+    end
+
+    # #3579 — decisão do Rodrigo (09/12/2026): a regra vale também para a Lia e os contratados (instrução mantida).
+    context 'when the instruction is kept by the platform' do
+      let(:lia) { Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote') }
+      let(:fonte_da_lia) do
+        Autonomia::Agents::Source.create!(account: account, agent: lia, source_type: 'txt', status: :ready,
+                                          sync_token: token, metadata: { 'chunk_count' => 1 })
+      end
+
+      def contratar!
+        agent.update_columns(config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } }) # rubocop:disable Rails/SkipsModelValidations
+      end
+
+      it 'accepts a weak but readable material of a hired agent, with what is missing' do
+        contratar!
+        revisado = revisar(parecer)
+
+        expect(revisado.review_status).to eq('accepted')
+        expect(revisado.review_label).to eq('fraca')
+        expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(%w[precos prazos])
+        expect(Autonomia::Agents::Material::Motivo.de(revisado)).to eq('aceito_com_aviso')
+      end
+
+      it 'accepts a weak but readable material of the Lia too' do
+        expect(revisar(parecer, fonte: fonte_da_lia).review_status).to eq('accepted')
+      end
+
+      it 'still turns down a material with low confidence, for the hired agent and the Lia' do
+        contratar!
+
+        expect(revisar(parecer('confidence' => 'baixa')).review_status).to eq('needs_resend')
+        expect(revisar(parecer('confidence' => 'baixa'), fonte: fonte_da_lia).review_status).to eq('needs_resend')
+      end
+
+      it 'still turns down an unreadable or empty material when the model asks for another one' do
+        contratar!
+
+        expect(revisar(parecer('recommendation' => 'reenviar', 'confidence' => 'baixa')).review_status).to eq('needs_resend')
+        expect(revisar(parecer('recommendation' => 'reenviar'), fonte: fonte_da_lia).review_status).to eq('needs_resend')
+      end
     end
   end
 end

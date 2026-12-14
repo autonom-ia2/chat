@@ -1,0 +1,25 @@
+en:
+  autonomia:
+    insurance:
+      # The email to the team when the Quoting connection goes down because of us, and when it comes back (#3736).
+      aviso_ao_suporte:
+        caiu:
+          assunto: "Quoting down because of us: account %{id} (%{conta})"
+          titulo: "The Quoting connection to Aggilizador went down because of us"
+          conta: "Account: %{id}, %{conta}"
+          causa: "Cause: %{causa}"
+          desde: "Down since: %{desde}"
+          o_que_fazer: "The broker cannot quote until this is fixed. Another email arrives when the connection is back."
+          botao: "Open the account connection"
+          super_admin: "In Super Admin:"
+          rodape: "Automatic platform notice for the support team."
+        voltou:
+          assunto: "Quoting is back: account %{id} (%{conta})"
+          titulo: "The Quoting connection is working again"
+          conta: "Account: %{id}, %{conta}"
+          causa: "Cause of the outage: %{causa}"
+          desde: "It was down since: %{desde}"
+          o_que_fazer: "The broker can quote again. Nothing to do."
+          botao: "Open the account connection"
+          super_admin: "In Super Admin:"
+          rodape: "Automatic platform notice for the support team."

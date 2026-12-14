@@ -46,6 +46,25 @@ RSpec.describe 'Journey recipient preview (#993)', :aggregate_failures, type: :r
                                'missing_by_variable' => { '1' => 1 })
   end
 
+  # chat#2733: blocked has its own reason, after refused, before missing variables.
+  it 'WhatsApp Oficial: a blocked person is counted once, as blocked' do
+    contact_named('Caio Reis').update!(blocked: true)
+
+    payload = preview(channel: 'whatsapp_cloud',
+                      variable_bindings: { '1' => { 'source' => 'column', 'value' => 'Vencimento' } })
+
+    expect(payload).to include('total' => 3, 'receive' => 1, 'reasons' => { 'opted_out' => 1, 'blocked' => 1 },
+                               'missing_by_variable' => {})
+  end
+
+  it 'e-mail: a blocked person is out, as blocked' do
+    contact_named('Caio Reis').update!(blocked: true)
+
+    payload = preview(channel: 'email')
+
+    expect(payload).to include('total' => 3, 'receive' => 1, 'reasons' => { 'opted_out' => 1, 'blocked' => 1 })
+  end
+
   it 'a default text brings the person back' do
     payload = preview(channel: 'whatsapp_cloud',
                       variable_bindings: { '1' => { 'source' => 'column', 'value' => 'Vencimento' } },
@@ -104,5 +123,16 @@ RSpec.describe 'Journey recipient preview (#993)', :aggregate_failures, type: :r
                         custom_role: create(:custom_role, account: account, permissions: ['campaign_view']))
     preview({ channel: 'email' }, agent)
     expect(response).to have_http_status(:unauthorized)
+  end
+
+  # #3101: quantos de quem recebe já têm o melhor horário aprendido (quem recusou fica de fora).
+  it 'conta quem de quem recebe já tem melhor horário' do
+    { 'Ana Souza' => 14, 'Bia Lima' => 9, 'Caio Reis' => nil }.each do |nome, hora|
+      Autonomia::HorarioDeResposta.create!(account: account, contact: contact_named(nome), por_hora: Array.new(24, 0),
+                                           hora: hora, calculado_em: Time.current)
+    end
+
+    expect(preview(channel: 'whatsapp_cloud')['melhor_horario']).to eq('conhecidos' => 1)
+    expect(preview(channel: 'email')['melhor_horario']).to eq('conhecidos' => 1)
   end
 end

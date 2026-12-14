@@ -9,7 +9,7 @@ import {
   ref,
   watch,
 } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
@@ -38,6 +38,11 @@ import BlocksPanel from 'dashboard/components-next/Campaigns/Pages/CampaignPage/
 import PropertiesPanel from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/PropertiesPanel.vue';
 import WelcomeChooser from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/WelcomeChooser.vue';
 import { useEmailEditor } from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/composables/useEmailEditor';
+import {
+  useImageDrop,
+  waitForImageUploads,
+} from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/composables/useImageDrop';
+import { usePageFileDrop } from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/composables/usePageFileDrop';
 import { STARTER_MJML } from 'dashboard/components-next/Campaigns/Pages/CampaignPage/EmailCampaign/builder/starterMjml';
 import EmailCampaignTemplatesAPI from 'dashboard/api/emailCampaignTemplates';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -114,6 +119,8 @@ const showTestPopover = ref(false);
 const testEmail = computed(() => testSendAddress(currentUser.value));
 const isSendingTest = ref(false);
 const testSendError = ref('');
+// "Detalhes do e-mail" (subject and preheader); a test without a subject opens it (#2545).
+const emailDetailsOpen = ref(false);
 const showSaveTemplatePopover = ref(false);
 const templateName = ref('');
 const isSavingTemplate = ref(false);
@@ -223,7 +230,10 @@ const reportSaveError = error => {
   useAlert(t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.SAVE_ERROR'));
 };
 
+// An image dropped/pasted on the canvas may still be uploading (#2908): every save waits for it, so
+// the saved e-mail has the real image, never a half-done one.
 const persist = async extra => {
+  await waitForImageUploads();
   await store.dispatch('emailCampaigns/update', {
     id: campaignId.value,
     ...getEditorBodyPayload(),
@@ -238,9 +248,10 @@ watch(
   value => {
     // Don't clobber the field while a save is in flight (the in-flight value is
     // the source of truth until it lands); only sync external changes otherwise.
-    if (isPersistingSubject.value) return;
-    if (value !== undefined && value !== subjectInput.value)
-      subjectInput.value = value;
+    // A draft may have no subject (null from the server): the field holds '', never null (#2545).
+    if (isPersistingSubject.value || value === undefined) return;
+    const subject = value ?? '';
+    if (subject !== subjectInput.value) subjectInput.value = subject;
   }
 );
 
@@ -278,6 +289,14 @@ const save = async () => {
 };
 
 const sendTest = async toEmails => {
+  // A test without a subject would go out blank (#2545): ask for it where it is written.
+  if (!subjectInput.value.trim()) {
+    testSendError.value = t(
+      'CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.SEND_TEST_NO_SUBJECT'
+    );
+    emailDetailsOpen.value = true;
+    return;
+  }
   isSendingTest.value = true;
   testSendError.value = '';
   try {
@@ -333,6 +352,48 @@ watch([isReady, contentVersion, showWelcome], () => {
   contentTimer = setTimeout(refreshCanvasContent, CONTENT_CHECK_MS);
 });
 onBeforeUnmount(() => clearTimeout(contentTimer));
+
+// Leaving while an image uploads loses it (#2908): ask first with the app's own dialog; closing the
+// tab can only use the browser's warning.
+const { isUploadingImages } = useImageDrop();
+const leaveDialog = ref(null);
+const leaveTarget = ref(null);
+let leaveConfirmed = false;
+onBeforeRouteLeave(to => {
+  if (!isUploadingImages.value || leaveConfirmed) return true;
+  leaveTarget.value = to.fullPath;
+  leaveDialog.value?.open();
+  return false;
+});
+const leaveAnyway = () => {
+  leaveDialog.value?.close();
+  if (!leaveTarget.value) return;
+  leaveConfirmed = true;
+  // The page lives in keep-alive: the next visit must ask again.
+  router.push(leaveTarget.value).finally(() => {
+    leaveConfirmed = false;
+  });
+};
+watch(isUploadingImages, uploading => {
+  if (uploading) return;
+  leaveConfirmed = false;
+  leaveDialog.value?.close();
+});
+// A file dropped anywhere on the page outside the canvas never makes the browser open it (#2908).
+usePageFileDrop({
+  isEditorOpen: () => isReady.value && !showWelcome.value,
+  onNotReady: () =>
+    useAlert(t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.IMAGE_DROP.CHOOSE_FIRST')),
+});
+const warnBeforeUnload = event => {
+  if (!isUploadingImages.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+};
+window.addEventListener('beforeunload', warnBeforeUnload);
+onBeforeUnmount(() =>
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+);
 const aiButtonLabel = computed(() =>
   canvasHasContent.value
     ? t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.AI_ADJUST')
@@ -570,7 +631,6 @@ const senderOpen = ref(false);
 const previewDialog = ref(null);
 const previewHtml = ref('');
 const importStatus = ref(null);
-const emailDetailsOpen = ref(false);
 const compactHeader = ref(false);
 const fullView = ref(false);
 const fitToView = ref(true);
@@ -1155,6 +1215,22 @@ const insertPlaceholder = key => {
           </p>
         </aside>
       </div>
+      <Dialog
+        ref="leaveDialog"
+        type="alert"
+        width="md"
+        :title="t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.IMAGE_DROP.LEAVE_TITLE')"
+        :description="
+          t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.IMAGE_DROP.LEAVE_CONFIRM')
+        "
+        :cancel-button-label="
+          t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.IMAGE_DROP.LEAVE_WAIT')
+        "
+        :confirm-button-label="
+          t('CAMPAIGN.EMAIL_CAMPAIGN.BUILDER.IMAGE_DROP.LEAVE_ANYWAY')
+        "
+        @confirm="leaveAnyway"
+      />
       <Dialog
         ref="previewDialog"
         :title="t(`${UX}.PREVIEW`)"

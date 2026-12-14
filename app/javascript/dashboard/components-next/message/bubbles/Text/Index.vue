@@ -14,13 +14,15 @@ import { ATTACHMENT_TYPES, MESSAGE_TYPES } from '../../constants';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import { useMessageContext } from '../../provider.js';
 import { useTranslations } from 'dashboard/composables/useTranslations';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import {
   hybridRecoveryNoteKey,
   hybridRecoveryHeaderKey,
 } from '../../helpers/hybridRecovery.js';
 
+const contexto = useMessageContext();
 const { content, attachments, contentAttributes, messageType, status } =
-  useMessageContext();
+  contexto;
 
 const { hasTranslations, translationContent } =
   useTranslations(contentAttributes);
@@ -46,6 +48,7 @@ const outrosAnexos = computed(() =>
 );
 
 const renderOriginal = ref(false);
+const textoDoGrupo = useTextoDoGrupo();
 
 const renderContent = computed(() => {
   if (renderOriginal.value) {
@@ -53,7 +56,7 @@ const renderContent = computed(() => {
   }
 
   if (hasTranslations.value) {
-    return translationContent.value;
+    return textoDoGrupo(contexto, translationContent.value);
   }
 
   return content.value;

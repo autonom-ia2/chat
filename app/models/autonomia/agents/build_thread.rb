@@ -36,7 +36,7 @@ module Autonomia
                          foreign_key: :autonomia_agent_id, optional: true
       belongs_to :created_by, class_name: 'User', optional: true
 
-      enum status: { open: 0, processing: 1, ready: 2, failed: 3 }
+      enum :status, { open: 0, processing: 1, ready: 2, failed: 3 }
 
       # Tenancy (defesa em profundidade): uma thread apontando para agente de OUTRA conta faria o
       # Construtor ler/editar config alheia. Erro claro na escrita, nunca cross-tenant no runtime.
@@ -72,6 +72,15 @@ module Autonomia
       end
 
       ACTUATIONS = %w[external internal both].freeze
+      # #2489 — teto do nome de um material a caminho no prompt do Construtor.
+      MAX_NOME_A_CAMINHO = 120
+
+      # Nomes de arquivo escritos pelo usuário, prontos para entrar no prompt como dado: uma linha (squish tira quebra
+      # de linha e tabulação), curtos, no máximo um por vaga da base.
+      def self.nomes_a_caminho(nomes)
+        Array(nomes).map { |nome| nome.to_s.squish.truncate(MAX_NOME_A_CAMINHO) }
+                    .compact_blank.first(::Autonomia::Agents::Source::MAX_KNOWLEDGE_SOURCES)
+      end
       PAPEL_AJUDANTE = ::Autonomia::Agents::OndeTrabalhar::PAPEL_AJUDANTE
 
       # V2.1 — grava as escolhas da abertura (tipo + atuação + base) num único merge no jsonb `state`.
@@ -81,12 +90,18 @@ module Autonomia
       #
       # `papel: 'ajudante'` (tema 14, #1434) — "Ajuda outros agentes": o agente nasce interno e com a marca de origem
       # (`config['papel']`, gravada pelo Builder no rascunho). É o único jeito de a marca nascer. Outro valor é ignorado.
-      def persist_start_options!(type:, actuation: nil, with_knowledge: nil, papel: nil)
+      #
+      # `modelo:` (#2881) — a chave de um modelo pronto de ramo (`ModelosDeRamo`). Só vale quando a chave existe e a
+      # conta pode usar (pacote `seguros` e a flag): aí a conversa guarda a marca do modelo em `state['modelo_pronto']` e
+      # o tipo passa a ser o do modelo. Chave desconhecida ou conta sem direito: segue como antes, sem erro. Com
+      # `papel: 'ajudante'` o modelo é ignorado: o roteiro do ramo é de atendimento ao cliente, não de ajudante interno.
+      def persist_start_options!(type:, actuation: nil, with_knowledge: nil, papel: nil, modelo: nil)
         persist_agent_type!(type)
-        merged = (state || {}).dup
+        ajudante = papel.to_s == PAPEL_AJUDANTE
+        merged = (state || {}).merge(ajudante ? {} : inicio_com_modelo_pronto(modelo))
 
         merged['actuation'] = ACTUATIONS.include?(actuation.to_s) ? actuation.to_s : 'external' unless actuation.nil?
-        merged = merged.merge('papel' => PAPEL_AJUDANTE, 'actuation' => 'internal') if papel.to_s == PAPEL_AJUDANTE
+        merged = merged.merge('papel' => PAPEL_AJUDANTE, 'actuation' => 'internal') if ajudante
 
         # with_knowledge=false NÃO semeia no_materials_declared: aquele flag é o portão de FECHAMENTO
         # ("sem material, feche") e fecharia o build no 1º turno sem coletar o essencial. A orientação de
@@ -134,11 +149,28 @@ module Autonomia
           return previous_state['pendencia_no_teto'] == true ? '' : previous_state['pergunta_pendente'].to_s.strip
         end
         return '' unless previous_state['needs_more_info'] == true
-        return '' if previous_state['so_pergunta'] == true
+        return '' if previous_state['so_pergunta'] == true || self.class.aviso_fixo?(previous_state)
 
         previous_state['next_question'].to_s.strip
       end
       private :pending_question_of
+
+      # #2984 — o `next_question` deste state é um aviso fixo do Construtor (o ajuste que não mudou nada no agente), não
+      # uma pergunta em aberto: nunca vira pendência nem nota de "pergunta sem resposta". A marca guarda o próprio texto,
+      # então deixa de valer sozinha quando outro turno grava outra pergunta.
+      def self.aviso_fixo?(estado)
+        aviso = estado.to_h['aviso_fixo'].to_s
+        aviso.present? && aviso == estado.to_h['next_question'].to_s
+      end
+
+      # #2881 — junta chaves ao `state` sem token e sem mudar o status: é escolha do dono na tela (as listas do modelo
+      # pronto), não uma transição da geração, e vale também com a geração em andamento. O merge é no banco, no próprio
+      # UPDATE (como o `guarded_update`): nunca regrava o state inteiro a partir da cópia em memória, e o que o turno
+      # gravar no meio não se perde. Não toca o `updated_at`, que mede a geração presa.
+      def juntar_ao_estado!(chaves)
+        self.class.where(id: id).update_all(expressao_do_estado(chaves, nil))
+        reload
+      end
 
       # #1428 — tira chaves do `state` (guardado pelo token, sem mudar o status). No-op quando nenhuma existe: fora do
       # piloto nada muda.
@@ -225,7 +257,10 @@ module Autonomia
       # MULTIMODAL (aditivo): `image_signed_ids` opcional guarda as referências ActiveStorage das imagens
       # anexadas a ESTE turno; default [] preserva o shape legado {role,content,at} (sem regressão). O
       # Builder resolve as imagens só do último turno user (Builder#image_parts_for).
-      def append_message!(role, content, image_signed_ids: [], client_message_id: nil)
+      # #2489 — `materiais_a_caminho`: nomes dos arquivos mandados junto com este turno que ainda não subiram para a
+      # base (o rascunho nasce depois da 1ª resposta). O Construtor lê do último turno para dizer que está lendo, e não
+      # que não chegou. O nome é escrito pelo usuário: vira uma linha só, curta (dado, nunca instrução).
+      def append_message!(role, content, image_signed_ids: [], client_message_id: nil, materiais_a_caminho: [])
         cid = client_message_id.to_s.presence
         # #17 — IDEMPOTÊNCIA (best-effort): se este turno já foi gravado com o mesmo client_message_id
         # (double-click / retry do front), é no-op — evita turno duplicado. Sem id (legado) não dedup.
@@ -233,8 +268,7 @@ module Autonomia
         return if cid && Array(messages).any? { |m| m['cid'] == cid }
 
         entry = { 'role' => role, 'content' => content.to_s, 'at' => Time.current.iso8601 }
-        ids = Array(image_signed_ids).map(&:to_s).compact_blank
-        entry['image_signed_ids'] = ids if ids.any?
+                .merge(anexos_do_turno(image_signed_ids, materiais_a_caminho))
         entry['cid'] = cid if cid
         # #17 — APPEND ATÔMICO no banco (jsonb `||` concatena; COALESCE cobre messages NULL). Substitui
         # o read-modify-write em Ruby (`messages = (messages||[]) + [entry]`), que sob concorrência
@@ -246,6 +280,24 @@ module Autonomia
       end
 
       private
+
+      # #2881 — o que a abertura acrescenta ao `state` com um modelo pronto: a marca, as ferramentas que saem dela (as
+      # chaves que a Confira lê) e o tipo do modelo. {} sem modelo. As ferramentas nascem aqui e depois só a edição do dono
+      # as muda (`ModelosDeRamo::Edicao`): o turno do Construtor não as regrava.
+      def inicio_com_modelo_pronto(chave)
+        rascunho = ::Autonomia::Agents::ModelosDeRamo::Rascunho.de_inicio(account: account, agent: agent, chave: chave)
+        return {} if rascunho.nil?
+
+        rascunho.para_guardar.merge('agent_type' => rascunho.modelo.tipo)
+      end
+
+      # Só as chaves com conteúdo: o turno sem anexo mantém o shape legado {role, content, at}.
+      def anexos_do_turno(image_signed_ids, materiais_a_caminho)
+        {
+          'image_signed_ids' => Array(image_signed_ids).map(&:to_s).compact_blank,
+          'materiais_a_caminho' => self.class.nomes_a_caminho(materiais_a_caminho)
+        }.reject { |_chave, lista| lista.empty? }
+      end
 
       def agent_must_belong_to_account
         return if account_id.blank? || agent.blank? || agent.account_id == account_id

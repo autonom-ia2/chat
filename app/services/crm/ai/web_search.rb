@@ -9,8 +9,13 @@ module Crm
     module WebSearch
       TOOL = [{ type: 'web_search' }].freeze
 
-      def self.tools
-        enabled? ? TOOL : nil
+      # `sites`: os domínios em que a busca pode procurar (subdomínios valem), no `filters.allowed_domains` da Responses
+      # API. Vazio ou nil = sem limite, a busca de sempre.
+      def self.tools(sites: nil)
+        return unless enabled?
+        return TOOL if sites.blank?
+
+        [{ type: 'web_search', filters: { allowed_domains: Array(sites) } }]
       end
 
       def self.enabled?

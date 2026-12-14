@@ -536,8 +536,10 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
   # vírgula, dois pontos ou ponto, sem mudar o sentido. "Frota" continua como estava, só sem o travessão.
   # Decisão do Rodrigo, 25/09/2026 (`cec07ea1…` -> `2d1558ba…`): frota é três veículos ou mais para o mesmo segurado;
   # um ou dois veículos são itens, cotados em paralelo pelo §B do comum.
+  # Decisão do Rodrigo, 02/11/2026, chat#2466 (`2d1558ba…` -> `376906d7…`): moto cota igual ao carro, sem perguntar
+  # associado nem frequência; os dois vão com padrão (não associado, até duas vezes por semana) no adapter.
   it 'o manual do ramo é o texto revisado — mudou? revise PROMESSAS e assine aqui' do
-    expect(Digest::MD5.hexdigest(ManualDoEspecialistaDeAuto::ARQUIVO.binread)).to eq('2d1558ba709c82d6fe9378b9fe22f21a')
+    expect(Digest::MD5.hexdigest(ManualDoEspecialistaDeAuto::ARQUIVO.binread)).to eq('376906d79cc07e74bd46bca5c285fb4a')
   end
 
   # chat#612 (23/09/2026): a §G e a §J não contam recusa nem motivo ao cliente; só a instabilidade.
@@ -576,8 +578,10 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
   # cliente, aqui e no manual do ramo, vão nessas partes. Promessas em `builder_voz_da_lia_promessas_spec`. Os manuais
   # de ramo não mudaram. Revisão adversarial no mesmo dia (`3f28fcc0…` -> `19980fb3…`): o pedido vira "o que foi pedido
   # às seguradoras" (o cotado de cada uma pode ser outro), e §H, §I e §L mandam dúvida, falha e escolha no que fez.
+  # Preço do dia, chat#3294 (`19980fb3…` -> `eff54f59…`, 01/12/2026, decisão do Rodrigo): na §J, pedir os preços não é
+  # pedir outra cotação, menos quando a cotação venceu. Promessa em `ManualDoPrincipalResultado::PROMESSAS`.
   it 'o bloco comum é o texto revisado — mudou? revise PROMESSAS e assine aqui' do
-    expect(Digest::MD5.hexdigest(ManualDoEspecialistaDeAuto::BLOCO_COMUM.binread)).to eq('19980fb3a39133615bfeafebef34e011')
+    expect(Digest::MD5.hexdigest(ManualDoEspecialistaDeAuto::BLOCO_COMUM.binread)).to eq('eff54f59689a2dabeb60fa158481e294')
   end
 
   # O BLOCO COMUM E O MANUAL DO RAMO (#525). A decisão do CEO foi que a regra que vale em qualquer

@@ -1,5 +1,6 @@
 <script setup>
-import { computed, provide, ref, useId } from 'vue';
+import { useFichaDoContato } from 'dashboard/composables/useFichaDoContato';
+import { computed, nextTick, provide, ref, useId, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -10,6 +11,7 @@ import CrmOpportunityForm from '../CrmOpportunityForm.vue';
 import CardHeroi from './CardHeroi.vue';
 import CardFaixa from './CardFaixa.vue';
 import CardProximoPasso from './CardProximoPasso.vue';
+import OrigemAnuncioMeta from './origem/OrigemAnuncioMeta.vue';
 import CardResumo from './CardResumo.vue';
 import CardLado from './CardLado.vue';
 import CardRodape from './CardRodape.vue';
@@ -39,6 +41,7 @@ import { passosDoCard } from './proximoPasso';
 import { payloadDoNegocio, useCardNegocio } from './useCardNegocio';
 import { useCardRetorno } from './useCardRetorno';
 import { useCardHistorico } from './useCardHistorico';
+import { useAvisoDeReuniao } from '../../composables/useAvisoDeReuniao';
 import { useCardDesfecho } from './useCardDesfecho';
 import { useCardTipo } from './useCardTipo';
 import { useCardConversao } from './useCardConversao';
@@ -51,6 +54,10 @@ import { useResumoConversa } from './useResumoConversa';
 import { useCardMoldura } from './useCardMoldura';
 import { useFormato } from './useFormato';
 import { useFocoPreso } from './useFocoPreso';
+import ArquivarCardDialogo from '../arquivados/ArquivarCardDialogo.vue';
+import CardArquivado from '../arquivados/CardArquivado.vue';
+import CardAutomacoes from '../automacaoNoCrm/CardAutomacoes.vue';
+import { usePodeVerAutomacoes } from '../automacaoNoCrm/useAutomacaoNoCrm';
 
 // #1423 — o card do funil ("Resumo primeiro"), no lugar da gaveta antiga
 // com abas. A página fala com ele por props, eventos e guardNavigation (o
@@ -80,6 +87,13 @@ const props = defineProps({
   isFetchingFollowUps: { type: Boolean, default: false },
   isSavingFollowUp: { type: Boolean, default: false },
   meetingsEnabled: { type: Boolean, default: false },
+  // #2095 (flag crm_arquivados): a janela nova de arquivar e o card arquivado com Restaurar.
+  arquivadosLigado: { type: Boolean, default: false },
+  erroArquivar: { type: String, default: '' },
+  restaurando: { type: Boolean, default: false },
+  erroRestaurar: { type: String, default: '' },
+  // #2710: a página está buscando a compra que o selo "Cliente desde…" abre.
+  abrindoCompra: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -92,12 +106,15 @@ const emit = defineEmits([
   'completeFollowUp',
   'cancelFollowUp',
   'refreshCard',
+  'restaurar',
+  'abrirCompra',
 ]);
 
 const { t, te, locale } = useI18n();
 const store = useStore();
 const route = useRoute();
 const router = useRouter();
+const ficha = useFichaDoContato();
 const { canManageRelationshipRecords, canViewRelationshipRecords } =
   useRelationshipPermissions();
 const formato = useFormato({ t, locale });
@@ -116,6 +133,9 @@ const iaLigada = computed(
 const podeIa = computed(
   () => props.canManageAi && (!editando.value || card.value.can_edit === true)
 );
+// #2150 — a sugestão de etapa da IA é de quem tem crm_manage_ai: sem a chave, a
+// gaveta nem pede ao servidor (que recusaria) e não mostra a leitura da IA.
+const leSugestao = computed(() => iaLigada.value && props.canManageAi);
 const podeGerenciar = computed(() => props.canManageCards);
 const podeMover = computed(() => props.canMoveCards);
 const podeArquivar = computed(() => props.canDeleteCards);
@@ -163,8 +183,10 @@ const { porDia } = useCardHistorico({
 const sugestao = useSugestaoEtapa({
   t,
   cardId,
-  inicial: computed(() => props.card?.ai_suggestion || null),
-  ligada: computed(() => iaLigada.value && editando.value && props.show),
+  inicial: computed(() =>
+    props.canManageAi ? props.card?.ai_suggestion || null : null
+  ),
+  ligada: computed(() => leSugestao.value && editando.value && props.show),
   aoMudar: () => emit('refreshCard'),
 });
 const reuniao = useProximaReuniao({
@@ -177,6 +199,20 @@ const conversas = computed(() => {
     return card.value.linked_conversations;
   return card.value.conversation ? [card.value.conversation] : [];
 });
+// #3165 — a conversa lida ao lado na seção Conversas: a escolhida na lista ou, sem
+// escolha, a mais recente (a lista já vem da mais recente para a mais antiga).
+const conversaEscolhida = ref(null);
+const conversaVista = computed(
+  () =>
+    conversas.value.find(
+      conversa => conversa.display_id === conversaEscolhida.value
+    ) ||
+    conversas.value[0] ||
+    null
+);
+watch(cardId, () => {
+  conversaEscolhida.value = null;
+});
 
 // Conversão para o Facebook e o Instagram (MT-01): só a linha deste card.
 const conversao = useCardConversao({
@@ -184,12 +220,22 @@ const conversao = useCardConversao({
   cardId,
 });
 
+// #2195 — quem chegou pelo formulário do anúncio da Meta e ainda não tem conversa: a origem e as respostas ficam
+// abertas no card, e o próximo passo é chamar no WhatsApp.
+const formularioMeta = computed(() => {
+  const formulario = card.value.metadata?.meta_lead_form;
+  return formulario?.fields?.length && !card.value.conversation?.display_id
+    ? formulario
+    : null;
+});
+
 const passos = computed(() =>
   passosDoCard({
     reuniao: reuniao.reuniao.value,
     retornos: props.followUps,
     esperaDesde: card.value.conversation?.waiting_since || null,
-    sugestao: iaLigada.value ? sugestao.sugestao.value : null,
+    sugestao: leSugestao.value ? sugestao.sugestao.value : null,
+    formulario: formularioMeta.value,
     status: status.value,
   })
 );
@@ -205,6 +251,11 @@ const resumoConversa = useResumoConversa({
   ligada: iaLigada,
   aberta: computed(() => tela.value === 'conversas'),
 });
+
+// #3165: na seção Conversas, com conversa, a direita mostra a conversa (altura da tela).
+const lendoConversa = computed(
+  () => tela.value === 'conversas' && Boolean(conversaVista.value)
+);
 
 const irPara = destino => {
   pilha.value = [...pilha.value, tela.value];
@@ -344,15 +395,7 @@ const abrirConversa = (numero = card.value.conversation?.display_id) => {
   );
 };
 const voltarAoContato = () =>
-  guardar(() =>
-    router.push({
-      name: 'contacts_edit',
-      params: {
-        accountId: route.params.accountId,
-        contactId: props.initialContact.id,
-      },
-    })
-  );
+  guardar(() => router.push(ficha.pessoa(props.initialContact.id)));
 
 // ——— Ações ———
 const dialogoGanhou = ref(null);
@@ -379,12 +422,71 @@ const perdeu = () =>
 const reabrir = () =>
   guardar(() => podeGerenciar.value && emit('closeDeal', { result: 'reopen' }));
 const fecharNegocio = dados => podeGerenciar.value && emit('closeDeal', dados);
+// #2710: no card que a página de agendamento criou para quem já comprou, o selo "Cliente desde…" do topo abre a
+// compra (o card ganho). Trocar de card pergunta antes de descartar rascunho: quem cuida disso é a página.
+const jaCliente = computed(() =>
+  editando.value ? card.value.ja_cliente || null : null
+);
+// A reunião marcada continua de pé ao arquivar (#2091): o diálogo avisa.
+// Arquivar espera o aviso chegar (carregando, com teto em useAvisoDeReuniao).
+const {
+  aviso: avisoDeReuniao,
+  carregando: carregandoAviso,
+  consultar: consultarReuniao,
+} = useAvisoDeReuniao();
 const arquivar = () =>
-  guardar(() => podeArquivar.value && dialogoArquivar.value?.open());
+  guardar(() => {
+    if (!podeArquivar.value) return;
+    consultarReuniao(cardId.value ? [cardId.value] : []);
+    dialogoArquivar.value?.open();
+  });
 const confirmarArquivar = () => {
+  if (carregandoAviso.value) return;
   dialogoArquivar.value?.close();
   if (podeArquivar.value) emit('archive');
 };
+// #2095: com a flag, a janela nova fica aberta até a página responder (erro aparece nela; o sucesso fecha o card).
+const arquivado = computed(
+  () => props.arquivadosLigado && status.value === 'archived'
+);
+// #2499 F6.3: "Automações deste card" só em card aberto e para quem pode ver automações (com o motor e os gatilhos).
+const podeVerAutomacoes = usePodeVerAutomacoes();
+const mostraAutomacoes = computed(
+  () =>
+    editando.value &&
+    podeVerAutomacoes.value &&
+    status.value === 'open' &&
+    !arquivado.value
+);
+const dialogoArquivarNovo = ref(null);
+const arquivarNovo = () =>
+  guardar(() => {
+    if (!podeArquivar.value) return;
+    consultarReuniao(cardId.value ? [cardId.value] : []);
+    dialogoArquivarNovo.value?.open();
+  });
+// O que o Archiver cancela: lembretes por vencer, menos o da reunião marcada.
+const retornosQueParam = computed(
+  () =>
+    props.followUps.filter(
+      item =>
+        ['pending', 'overdue'].includes(item.status) &&
+        item.follow_up_type !== 'meeting'
+    ).length
+);
+const confirmarArquivarNovo = () =>
+  podeArquivar.value && emit('archive', { retornos: retornosQueParam.value });
+const vendaQueContinua = computed(() =>
+  status.value === 'won' && venda.value && !card.value.value_hidden
+    ? formato.dinheiro(card.value.value_cents, card.value.currency)
+    : ''
+);
+watch(
+  () => props.show,
+  aberta => {
+    if (!aberta) dialogoArquivarNovo.value?.close();
+  }
+);
 const {
   dialogo: dialogoMover,
   pedida: etapaPedida,
@@ -446,6 +548,7 @@ const salvarNegocio = () => {
   if (!podeGerenciar.value || !negocio.valido.value) return;
   const payload = payloadDoNegocio(negocio.form, {
     cobranca: jeito.cobranca.value,
+    valorOculto: Boolean(card.value.value_hidden),
   });
   emit('save', payload, undefined, () => {
     negocio.carregar({ ...props.card, ...payload });
@@ -519,6 +622,16 @@ const voltarDoHeroi = () => {
 // ——— Abrir, re-hidratar e foco (DS-02, TK-02) ———
 const conteudo = ref(null);
 const raiz = ref(null);
+// No celular a conversa fica embaixo da lista: tocar leva até ela.
+const TELA_LARGA = '(min-width: 1024px)';
+const verConversa = async numero => {
+  conversaEscolhida.value = numero;
+  if (window.matchMedia(TELA_LARGA).matches) return;
+  await nextTick();
+  raiz.value
+    ?.querySelector('[data-visor-conversa]')
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 const { prender } = useFocoPreso({ raiz, mostrar: computed(() => props.show) });
 
 useCardAbertura({
@@ -559,15 +672,35 @@ defineExpose({
     @confirm="descarte.confirmar"
     @close="descarte.aberto.value = false"
   />
+  <ArquivarCardDialogo
+    v-if="arquivadosLigado"
+    ref="dialogoArquivarNovo"
+    :nome="nome"
+    :retornos="retornosQueParam"
+    :aviso-de-reuniao="avisoDeReuniao"
+    :venda-que-continua="vendaQueContinua"
+    :ocupado="isArchiving"
+    :erro="erroArquivar"
+    @confirmar="confirmarArquivarNovo"
+  />
   <Dialog
+    v-else
     ref="dialogoArquivar"
     type="alert"
     :title="t('CRM_CARD.ARQUIVAR.TITULO', { nome: titulo })"
     :description="t('CRM_CARD.ARQUIVAR.TEXTO')"
     :confirm-button-label="t('CRM_CARD.ARQUIVAR.BOTAO')"
-    :is-loading="isArchiving"
+    :is-loading="isArchiving || carregandoAviso"
     @confirm="confirmarArquivar"
-  />
+  >
+    <p
+      v-if="avisoDeReuniao"
+      data-aviso-reuniao
+      class="mb-0 text-sm text-n-amber-11"
+    >
+      {{ avisoDeReuniao }}
+    </p>
+  </Dialog>
   <Dialog
     ref="dialogoCliente"
     :type="cliente.virar.value ? 'edit' : 'alert'"
@@ -621,10 +754,13 @@ defineExpose({
       <CardHeroi
         v-bind="heroi"
         :contato="tela === 'resumo' ? card.contact : null"
+        :compra="tela === 'resumo' ? jaCliente : null"
+        :abrindo-compra="abrindoCompra"
         :titulo-id="`${gavetaId}-titulo`"
         :texto-id="`${gavetaId}-texto`"
         @voltar="voltarDoHeroi"
         @fechar="fechar"
+        @compra="emit('abrirCompra', jaCliente)"
       />
       <CardFaixa
         v-if="editando && tela === 'resumo'"
@@ -642,9 +778,17 @@ defineExpose({
 
       <div ref="conteudo" class="min-h-0 flex-1 overflow-y-auto">
         <div
-          class="grid min-h-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_32rem]"
+          class="grid min-h-full grid-cols-[minmax(0,1fr)]"
+          :class="
+            lendoConversa
+              ? 'lg:h-full lg:grid-cols-[minmax(0,1fr)_36rem] 2xl:grid-cols-[minmax(0,1fr)_40rem]'
+              : 'lg:grid-cols-[minmax(0,1fr)_32rem]'
+          "
         >
-          <main class="flex min-w-0 flex-col gap-3 px-5 py-3 sm:px-8">
+          <main
+            class="flex min-w-0 flex-col gap-3 px-5 py-3 sm:px-8"
+            :class="{ 'lg:min-h-0 lg:overflow-y-auto': lendoConversa }"
+          >
             <template v-if="!editando">
               <CrmOpportunityForm
                 :key="`${route.params.accountId}:${initialContact?.id || 'new'}`"
@@ -665,7 +809,18 @@ defineExpose({
             </template>
 
             <template v-else-if="tela === 'resumo'">
+              <CardArquivado
+                v-if="arquivado"
+                :card="card"
+                :funil="funil"
+                :formato="formato"
+                :pode-arquivar="podeArquivar"
+                :ocupado="restaurando"
+                :erro="erroRestaurar"
+                @restaurar="emit('restaurar')"
+              />
               <CardProximoPasso
+                v-else
                 :passos="passos"
                 :nome="nome"
                 :formato="formato"
@@ -675,6 +830,7 @@ defineExpose({
                 :ocupado="isSavingFollowUp || sugestao.respondendo.value"
                 :status="desfecho.status"
                 :venda="venda"
+                :contato-id="card.contact_id ? String(card.contact_id) : null"
                 @responder="abrirConversa()"
                 @feito="feito"
                 @retorno="novoRetorno"
@@ -682,6 +838,10 @@ defineExpose({
                 @aceitar="sugestao.aceitar"
                 @dispensar="sugestao.dispensar"
                 @reabrir="reabrir"
+              />
+              <OrigemAnuncioMeta
+                v-if="formularioMeta"
+                :formulario="formularioMeta"
               />
               <CardResumo
                 :card="card"
@@ -700,17 +860,25 @@ defineExpose({
                 :formato="formato"
                 :nome="nome"
                 :pode-gerenciar="podeGerenciar"
-                :pode-arquivar="podeArquivar"
+                :pode-arquivar="podeArquivar && !arquivado"
                 :pode-registros="canManageRelationshipRecords"
                 :pode-ver-contatos="canViewRelationshipRecords"
                 :arquivando="isArchiving"
                 :empresas="empresasLigadas"
                 :jeito="jeito"
                 @abrir="abrir"
-                @arquivar="arquivar"
+                @arquivar="arquivadosLigado ? arquivarNovo() : arquivar()"
                 @conversa="abrirConversa()"
                 @cliente="cliente.pedir"
-              />
+              >
+                <template v-if="mostraAutomacoes" #antes-dos-detalhes>
+                  <CardAutomacoes
+                    :card="card"
+                    :etapa="etapaDoCard"
+                    :pode-gerenciar="podeGerenciar"
+                  />
+                </template>
+              </CardResumo>
             </template>
 
             <TelaEtapa
@@ -719,7 +887,7 @@ defineExpose({
               :atual="card.stage_id"
               :pode-mover="podeMover"
               :movendo="isMovingCard"
-              :leitura="iaLigada"
+              :leitura="leSugestao"
               :pode-ia="podeIa"
               :sugestao="sugestao.sugestao.value"
               :carregando="sugestao.carregando.value"
@@ -767,6 +935,7 @@ defineExpose({
             <TelaConversas
               v-else-if="tela === 'conversas'"
               :conversas="conversas"
+              :vista="conversaVista?.display_id || null"
               :formato="formato"
               :carregando="isLoadingDetails"
               :resumo="{
@@ -779,6 +948,7 @@ defineExpose({
               :ia="iaLigada"
               :pode-ia="podeIa"
               @abrir="abrirConversa"
+              @ver="verConversa"
               @atualizar="resumoConversa.gerar"
             />
             <TelaRetornoNovo
@@ -870,6 +1040,7 @@ defineExpose({
           <aside
             data-card-lado
             class="min-w-0 border-t border-n-weak bg-n-alpha-1 px-5 py-7 sm:px-8 lg:border-s lg:border-t-0 lg:px-5"
+            :class="{ 'lg:min-h-0 lg:py-5': lendoConversa }"
           >
             <CardLado
               :tela="tela"
@@ -885,6 +1056,7 @@ defineExpose({
               :retorno="tela === 'retorno-novo' ? retorno.previa.value : null"
               :dono="donoNome"
               :reuniao="reuniao.reuniao.value"
+              :conversa="lendoConversa ? conversaVista : null"
               :criacao="editando ? null : criacao?.escolha || null"
               :funis="pipelines"
               :pode-mover="

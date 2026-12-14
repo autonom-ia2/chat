@@ -3,14 +3,20 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   before_action :fetch_inbox, except: [:index, :create]
   before_action :fetch_agent_bot, only: [:set_agent_bot]
   # we are already handling the authorization in fetch inbox
-  before_action :check_authorization, except: [:show]
+  before_action :check_authorization, except: [:show, :update]
+  before_action -> { authorize(Inbox, :update_connection?) }, only: [:update]
 
   include Api::V1::Accounts::Concerns::InboxHealthManagement
   include Api::V1::Accounts::Concerns::InboxSecretManagement
+  include Api::V1::Accounts::Concerns::InboxCredentialGuard
+  before_action :check_connector_link, only: [:create, :update]
+  before_action :check_credential_change, only: [:update]
+  include Api::V1::Accounts::Concerns::BandwidthConfiguration
+  before_action :prepare_bandwidth_configuration, only: [:create, :update]
 
   def index
-    @inboxes = inboxes_scope
-               .includes(:channel, :portal, :working_hours, { avatar_attachment: :blob })
+    @inboxes = inbox_scope
+               .includes(:channel, :portal, :working_hours, :waha_conexao_aberta, { avatar_attachment: :blob })
                .order_by_name
   end
 
@@ -31,6 +37,10 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   end
 
   def create
+    # #3793 (PR 5): o e-mail que já chega com a entrada e a saída (a tela nova pede só a senha) é conferido antes de
+    # existir, como na edição. Sem isto, a caixa nasceria com a senha errada e não receberia nada, em silêncio.
+    return if email_conferido_com_falha?
+
     ActiveRecord::Base.transaction do
       channel = create_channel
       @inbox = Current.account.inboxes.build(
@@ -43,6 +53,11 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       )
       @inbox.save!
     end
+  rescue ActiveRecord::RecordInvalid => e
+    raise unless email_ja_conectado?(e)
+
+    # #3793 (PR 5): o e-mail já é a caixa de outra conta da plataforma; a tela nova explica e leva à ajuda da equipe.
+    render json: { message: e.record.errors.full_messages.join(', '), codigo: 'email_ja_conectado' }, status: :unprocessable_entity
   end
 
   def update
@@ -55,8 +70,8 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       inbox_params = permitted_params.except(:channel, :csat_config)
       inbox_params[:csat_config] = format_csat_config(permitted_params[:csat_config]) if permitted_params[:csat_config].present?
       @inbox.update!(inbox_params)
-      update_inbox_working_hours
       update_channel if channel_update_required?
+      update_inbox_working_hours
     end
 
     return unless continue_update
@@ -104,8 +119,9 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   private
 
   # inbox_view (#452) lists every account inbox for the settings pages. The Inbox policy scope stays
-  # membership-based: it also decides which mailboxes feed the CRM calendar.
-  def inboxes_scope
+  # membership-based: it also decides which mailboxes feed the CRM calendar. Upgrade 4.19.1: keeps the upstream name
+  # (inbox_scope), which the Enterprise controller extends with super.
+  def inbox_scope
     return Current.account.inboxes if Current.account_user&.permission_granted?('inbox_view')
 
     policy_scope(Current.account.inboxes)
@@ -143,6 +159,8 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     return if permitted_params(channel_attributes)[:channel].blank?
 
     validate_and_update_email_channel(channel_attributes) if @inbox.inbox_type == 'Email'
+    # A mail server that failed the check is not saved (#2027).
+    raise ActiveRecord::Rollback if performed?
 
     reauthorize_and_update_channel(channel_attributes)
     update_channel_feature_flags
@@ -152,14 +170,31 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     permitted_params(get_channel_attributes(@inbox.channel_type))[:channel].present?
   end
 
-  def validate_and_update_email_channel(channel_attributes)
-    validate_email_channel(channel_attributes)
+  def email_conferido_com_falha?
+    channel = permitted_params(Channel::Email::EDITABLE_ATTRS)[:channel]
+    return false unless channel&.dig(:type) == 'email'
+
+    # Sem o teste de conexão (IMAP desligado), o servidor informado passa pela validação do mesmo jeito.
+    channel[:imap_enabled] ? validate_email_channel(Channel::Email::EDITABLE_ATTRS, channel) : conferir_servidores_informados(channel)
+    false
   rescue StandardError => e
-    render json: { message: e }, status: :unprocessable_entity and return
+    render json: { message: e.message, codigo: e.try(:codigo) || 'entrada_falhou' }, status: :unprocessable_entity
+    true
   end
 
-  def reauthorize_and_update_channel(channel_attributes)
-    @inbox.channel.update!(permitted_params(channel_attributes)[:channel])
+  def email_ja_conectado?(error)
+    error.record.is_a?(Channel::Email) && error.record.errors.of_kind?(:email, :taken)
+  end
+
+  def validate_and_update_email_channel(channel_attributes)
+    validate_email_channel(channel_attributes, channel_params_with_stored_secrets)
+  rescue StandardError => e
+    render json: { message: e.message, codigo: e.try(:codigo) }.compact, status: :unprocessable_entity and return
+  end
+
+  def reauthorize_and_update_channel(_channel_attributes)
+    # A blank password or token keeps the stored one: it only goes back to administrators (#2027).
+    @inbox.channel.update!(channel_update_params)
     @inbox.channel.reauthorized! if @inbox.channel.respond_to?(:reauthorized!)
   end
 

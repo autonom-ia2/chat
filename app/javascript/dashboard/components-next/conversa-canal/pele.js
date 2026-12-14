@@ -26,6 +26,12 @@ export const peleDaCaixa = (inbox, ligada) => {
   return null;
 };
 
+// Caixa WAHA: quem grava o que vem do aparelho (a mensagem recebida e a enviada pelo
+// celular) é o conector do WAHA. O texto já chega convertido para markdown (#1732) e o
+// remetente da enviada pelo celular é o dono da chave de conexão (#1941).
+export const caixaDoConector = inbox =>
+  inbox?.channel_type === INBOX_TYPES.API && Boolean(inbox?.waha_provider);
+
 export const fornecerPele = pele => provide(CHAVE_PELE, pele);
 
 // Fora da conversa (prévias, histórias, outras telas) não há pele.

@@ -43,6 +43,12 @@ import {
   loadDraft,
   saveDraft,
 } from 'dashboard/components-next/CampaignJourney/campaignDraft';
+// #1898: building is separate from sending (campaign_send).
+import { useCanManage } from 'dashboard/composables/useCanManage';
+import {
+  acharPronta,
+  guardarPronta,
+} from 'dashboard/components-next/CampaignJourney/prontasParaDisparar';
 import {
   BINDING_SOURCES,
   allBound,
@@ -57,7 +63,10 @@ import {
   accountTimeZone,
   scheduleToUtc,
 } from 'dashboard/components-next/CampaignJourney/scheduleTime';
-import { createErrorKey } from 'dashboard/components-next/CampaignJourney/journeyErrors';
+import {
+  createErrorKey,
+  duasVersoesErrorKey,
+} from 'dashboard/components-next/CampaignJourney/journeyErrors';
 import { useOnEnter } from 'dashboard/components-next/CampaignJourney/useOnEnter';
 import { JOURNEY_EDITOR_QUERY } from './journeyRedirects';
 import { smsStats } from 'dashboard/components-next/CampaignJourney/smsSegments';
@@ -89,8 +98,18 @@ import {
   buildEmailPayload,
   buildSmsPayload,
   buildWhatsappApiPayload,
+  medicaoDaCampanha,
   emailChecks,
 } from 'dashboard/components-next/CampaignJourney/journeyChannelPayloads';
+// #3099: duas versões da mensagem (cartão do passo Mensagem, resumo e linha do teste na revisão).
+import DuasVersoesMensagem from 'dashboard/components-next/CampaignJourney/DuasVersoesMensagem.vue';
+import ResumoDuasVersoes from 'dashboard/components-next/CampaignJourney/ResumoDuasVersoes.vue';
+import AgoraVaiOTeste from 'dashboard/components-next/CampaignJourney/AgoraVaiOTeste.vue';
+import { useDuasVersoesNaCampanha } from 'dashboard/components-next/CampaignJourney/useDuasVersoesNaCampanha';
+// #3101: melhor horário de cada cliente na revisão (quantos já têm hora e o horário de envio da conta).
+import { useHorarioPermitido } from 'dashboard/components-next/CampaignJourney/ritmo/useHorarioPermitido';
+// #3101: "Mandar de novo" na revisão (os modelos da segunda mensagem e o que vai para o servidor).
+import { useReenvioNaCampanha } from 'dashboard/components-next/CampaignJourney/reenvio/useReenvioNaCampanha';
 
 const COVERAGE_DELAY_MS = 400;
 const SEARCH_DELAY_MS = 300;
@@ -119,6 +138,9 @@ const inboxes = useMapGetter('inboxes/getInboxes');
 const filteredTemplates = useMapGetter('inboxes/getFilteredWhatsAppTemplates');
 
 const currentUser = useMapGetter('getCurrentUser');
+// #1898: without campaign_send, the last step leaves the campaign ready for who sends (server draft).
+const podeDisparar = useCanManage('campaign_send');
+const prontaAberta = ref(null);
 
 const draft = ref(emptyDraft());
 // A draft left unfinished, shown as a question before the journey (#1093).
@@ -305,12 +327,6 @@ const formatoPendente = computed(() =>
       })
     : []
 );
-const isMessageReady = computed(
-  () =>
-    Boolean(draft.value.title.trim()) &&
-    Boolean(MESSAGE_READY[draft.value.channel]?.()) &&
-    formatoPendente.value.length === 0
-);
 const isEmailChannel = computed(
   () => draft.value.channel === CAMPAIGN_CHANNELS.EMAIL
 );
@@ -318,6 +334,36 @@ const reach = computed(() =>
   audience.value && draft.value.channel
     ? reachOn(draft.value.channel, audience.value.channels)
     : 0
+);
+// #3099: o texto de cada modelo com as mesmas ligações da versão 1 (a versão 2 pede as mesmas informações, D3).
+const corpoDoModelo = modelo =>
+  previewMessage({
+    template: modelo,
+    bindings: draft.value.bindings,
+    defaults: cleanDefaults(draft.value.defaults),
+    sample: sample.value,
+    placeholder: binding => `[${sourceLabel(binding)}]`,
+  });
+const duasVersoes = useDuasVersoesNaCampanha({
+  draft,
+  update,
+  templates,
+  templateOptions,
+  template,
+  corpoDoModelo,
+  emailCampaign: forms.emailCampaign,
+  preview: forms.preview,
+  reach,
+});
+// A versão 1 pronta: com a versão 2 faltando, o cartão diz por que "Continuar" não anda.
+const isFirstVersionReady = computed(
+  () =>
+    Boolean(draft.value.title.trim()) &&
+    Boolean(MESSAGE_READY[draft.value.channel]?.()) &&
+    formatoPendente.value.length === 0
+);
+const isMessageReady = computed(
+  () => isFirstVersionReady.value && duasVersoes.pronta.value
 );
 // Fork (#1335): conversa aberta no WhatsApp oficial. O gate é só a flag
 // campaign_open_window_text (não depende da ponte de Modelos).
@@ -500,8 +546,18 @@ const onChannelLabel = computed(() =>
     ? t(`${NS}.REVIEW.ON_CHANNEL_EMAIL`)
     : t(`${NS}.REVIEW.ON_CHANNEL`)
 );
+// A campaign left ready with a WhatsApp API attachment: the file did not travel with it, so it is picked again.
+const anexoCheck = computed(() =>
+  podeDisparar.value &&
+  prontaAberta.value?.draft?.anexo &&
+  draft.value.channel === CAMPAIGN_CHANNELS.WHATSAPP_API
+    ? [{ key: 'anexo', ok: Boolean(forms.mediaFile.value) }]
+    : []
+);
 const reviewChecks = computed(() =>
-  isEmailChannel.value ? emailChecks(forms.emailCampaign.value) : []
+  isEmailChannel.value
+    ? emailChecks(forms.emailCampaign.value)
+    : anexoCheck.value
 );
 
 const reachable = computed(() => {
@@ -664,6 +720,33 @@ watch(nowBlockedReason, reason => {
   if (reason && draft.value.when === 'now') update({ when: 'later' });
 });
 
+// #3101: sem o horário da conta (ainda lendo, ou sem acesso), a opção não aparece: a tela não promete o que não sabe.
+const horarioPermitido = useHorarioPermitido();
+const melhorHorario = computed(() =>
+  horarioPermitido.value === null
+    ? null
+    : {
+        conhecidos: forms.preview.value?.melhor_horario?.conhecidos ?? null,
+        horarioPermitido: horarioPermitido.value,
+      }
+);
+
+// #3101: "Mandar de novo" (§3.1 do desenho): no WhatsApp Oficial, os outros modelos da caixa com as ligações da primeira
+// mensagem; no SMS e no WhatsApp API, um texto; no e-mail, o assunto.
+const { reenvio: reenvioNaRevisao, modeloParaEnvio: modeloDoReenvio } =
+  useReenvioNaCampanha({
+    draft,
+    ponte,
+    templates,
+    templateOptions,
+    variables,
+    sample,
+    columns,
+    placeholder: binding => `[${sourceLabel(binding)}]`,
+    pedeOferta: soModeloCompleto,
+    motivoDaOferta: t('REENVIO_HORARIO.REENVIO.MODELO_COM_OFERTA'),
+  });
+
 const cancel = () => {
   clearDraft(accountId.value);
   router.push({ name: 'campaigns_journey_index' });
@@ -674,32 +757,51 @@ const scheduledAtValue = () =>
     ? scheduleToUtc(draft.value.scheduledAt, timeZone.value)
     : null;
 
+// Sending a campaign left ready: the server removes its draft once the campaign exists.
+const withDraftId = payload =>
+  prontaAberta.value
+    ? { ...payload, draft_id: prontaAberta.value.id }
+    : payload;
+
 const SUBMITTERS = {
   [CAMPAIGN_CHANNELS.WHATSAPP_OFFICIAL]: () =>
     journeyCampaignsAPI.create(
-      buildCampaignPayload({
-        audienceId: draft.value.audienceId,
-        title: draft.value.title,
-        inboxId: draft.value.inboxId,
-        scheduledAt: scheduledAtValue(),
-        template: template.value,
-        bindings: draft.value.bindings,
-        defaults: draft.value.defaults,
-        extras: pedidoDoFormato.value
-          ? extrasParaEnvio(pedidoDoFormato.value, draft.value.formato || {}, {
-              timeZone: timeZone.value,
-            })
-          : {},
-        // Fork (#1335): a mensagem escrita para quem falou nas últimas 24 h.
-        freeText: textoDaConversaAberta.value,
-      })
+      withDraftId(
+        buildCampaignPayload({
+          audienceId: draft.value.audienceId,
+          title: draft.value.title,
+          inboxId: draft.value.inboxId,
+          scheduledAt: scheduledAtValue(),
+          template: template.value,
+          bindings: draft.value.bindings,
+          defaults: draft.value.defaults,
+          extras: pedidoDoFormato.value
+            ? extrasParaEnvio(
+                pedidoDoFormato.value,
+                draft.value.formato || {},
+                {
+                  timeZone: timeZone.value,
+                }
+              )
+            : {},
+          // Fork (#1335): a mensagem escrita para quem falou nas últimas 24 h.
+          freeText: textoDaConversaAberta.value,
+          medicao: medicaoDaCampanha(draft.value, {
+            modelo: duasVersoes.modeloDaSegunda.value,
+            modeloDoReenvio: modeloDoReenvio(),
+          }),
+        })
+      )
     ),
+
   [CAMPAIGN_CHANNELS.WHATSAPP_API]: () => {
-    const payload = buildWhatsappApiPayload({
-      audienceId: draft.value.audienceId,
-      draft: draft.value,
-      scheduledAt: scheduledAtValue(),
-    });
+    const payload = withDraftId(
+      buildWhatsappApiPayload({
+        audienceId: draft.value.audienceId,
+        draft: draft.value,
+        scheduledAt: scheduledAtValue(),
+      })
+    );
     const file = forms.mediaFile.value;
     return file
       ? journeyCampaignsAPI.createWithFile({
@@ -710,23 +812,55 @@ const SUBMITTERS = {
   },
   [CAMPAIGN_CHANNELS.SMS]: () =>
     journeyCampaignsAPI.create(
-      buildSmsPayload({
-        audienceId: draft.value.audienceId,
-        draft: draft.value,
-        scheduledAt: scheduledAtValue(),
-      })
+      withDraftId(
+        buildSmsPayload({
+          audienceId: draft.value.audienceId,
+          draft: draft.value,
+          scheduledAt: scheduledAtValue(),
+        })
+      )
     ),
-  // The e-mail draft exists since Passo 2: schedule it or send it now (engine endpoints).
-  [CAMPAIGN_CHANNELS.EMAIL]: () => {
+  // The e-mail draft exists since Passo 2: schedule it or send it now (engine endpoints). #3098: "Quem comprou depois"
+  // goes first, so the control group is drawn before the audience syncs.
+  [CAMPAIGN_CHANNELS.EMAIL]: async () => {
     const id = draft.value.emailCampaignId;
     const at = scheduledAtValue();
+    await journeyCampaignsAPI.medirEmail(id, medicaoDaCampanha(draft.value));
     return at
       ? EmailCampaignsAPI.schedule(id, at)
       : EmailCampaignsAPI.sendNow(id);
   },
 };
 
+const deixarPronta = async () => {
+  isSubmitting.value = true;
+  submitError.value = '';
+  try {
+    const { step, ...journey } = draft.value;
+    // The WhatsApp API attachment is a file in this browser: the draft keeps only its name, and who sends picks it again.
+    const anexo =
+      forms.mediaFile.value?.name || prontaAberta.value?.draft?.anexo || '';
+    await guardarPronta({
+      id: prontaAberta.value?.id,
+      title: draft.value.title,
+      channel: draft.value.channel,
+      draft: { ...journey, anexo },
+    });
+    clearDraft(accountId.value);
+    useAlert(t(`${NS}.REVIEW.PRONTA.${anexo ? 'SALVA_COM_ANEXO' : 'SALVA'}`));
+    router.push({ name: 'campaigns_journey_index' });
+  } catch {
+    submitError.value = t(`${NS}.REVIEW.PRONTA.ERRO`);
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
 const submit = async () => {
+  if (!podeDisparar.value) {
+    await deixarPronta();
+    return;
+  }
   isSubmitting.value = true;
   submitError.value = '';
   try {
@@ -737,7 +871,10 @@ const submit = async () => {
     useAlert(t(`${NS}.REVIEW.SUCCESS`));
     router.push({ name: 'campaigns_journey_index', query: { channel } });
   } catch (error) {
-    submitError.value = t(`${NS}.REVIEW.ERRORS.${createErrorKey(error)}`);
+    const versaoDois = duasVersoesErrorKey(error);
+    submitError.value = versaoDois
+      ? t(`DUAS_VERSOES.ERROS.${versaoDois}`)
+      : t(`${NS}.REVIEW.ERRORS.${createErrorKey(error)}`);
   } finally {
     isSubmitting.value = false;
   }
@@ -747,11 +884,14 @@ const createEmail = async () => {
   isCreatingEmail.value = true;
   submitError.value = '';
   try {
+    // A draft left ready gets linked to the new e-mail and goes once that e-mail is sent or scheduled.
     const { data } = await journeyCampaignsAPI.create(
-      buildEmailPayload({
-        audienceId: draft.value.audienceId,
-        draft: draft.value,
-      })
+      withDraftId(
+        buildEmailPayload({
+          audienceId: draft.value.audienceId,
+          draft: draft.value,
+        })
+      )
     );
     update({ emailCampaignId: data.id });
   } catch (error) {
@@ -902,6 +1042,20 @@ useOnEnter(async () => {
   isActive = true;
   submitError.value = '';
   returned.value = route.query.returned === '1';
+  // #1898: `?pronta=<id>` opens, at the review, the campaign someone left ready. Gone (already sent or removed):
+  // the journey starts as usual.
+  prontaAberta.value = route.query.pronta
+    ? await acharPronta(String(route.query.pronta)).catch(() => null)
+    : null;
+  if (prontaAberta.value) {
+    freshDraft.value = null;
+    await startJourney({
+      ...emptyDraft(),
+      ...prontaAberta.value.draft,
+      step: 3,
+    });
+    return;
+  }
   const entry = journeyEntry(route.query, loadDraft(accountId.value), {
     withTemplates: ponte.flagLigada.value,
   });
@@ -929,10 +1083,7 @@ onBeforeUnmount(() => {
   <section
     class="flex h-full w-full min-w-0 flex-col overflow-y-auto bg-n-slate-2"
   >
-    <!-- Fork: folga embaixo no celular para o botão flutuante do menu não cobrir "Voltar". -->
-    <div
-      class="mx-auto w-full max-w-[90rem] p-4 pb-24 sm:p-5 sm:pb-24 md:pb-5 lg:p-8"
-    >
+    <div class="mx-auto w-full max-w-[90rem] p-4 sm:p-5 lg:p-8">
       <nav
         class="mb-5 flex flex-wrap items-center gap-2 text-xs text-n-slate-11"
         :aria-label="t('CAMPAIGN_JOURNEY.LIST.BREADCRUMB')"
@@ -1090,6 +1241,25 @@ onBeforeUnmount(() => {
               @update="update"
             />
           </template>
+          <template v-if="duasVersoes.disponivel.value" #duas-versoes>
+            <DuasVersoesMensagem
+              :canal="draft.channel"
+              :versoes="duasVersoes.versoes.value"
+              :primeira="duasVersoes.primeira.value"
+              :publico="duasVersoes.publico.value"
+              :plano="duasVersoes.plano.value"
+              :modelos="duasVersoes.modelos.value"
+              :sugestoes-de-assunto="duasVersoes.email.value.sugestoes"
+              :remetente="duasVersoes.email.value.remetente"
+              :previa-do-email="duasVersoes.email.value.previa"
+              :extra-columns="columns"
+              :sample="sample"
+              :defaults="cleanDefaults(draft.defaults)"
+              :mostrar-falta="isFirstVersionReady"
+              @update="duasVersoes.mudar"
+              @criar-modelo="createTemplate"
+            />
+          </template>
           <template v-if="modeloDaPrevia" #previa>
             <PontePrevia
               :modelo="modeloDaPrevia"
@@ -1119,13 +1289,22 @@ onBeforeUnmount(() => {
           :is-submitting="isSubmitting"
           :error-message="submitError"
           :now-blocked-reason="nowBlockedReason"
+          :so-deixa-pronta="!podeDisparar"
+          :montada-por="podeDisparar && prontaAberta ? prontaAberta.autor : ''"
+          :melhor-horario="melhorHorario"
+          :reenvio="reenvioNaRevisao"
           @update="update"
           @go="goTo"
           @back="goTo(2)"
           @submit="submit"
           @test-send="sendTestToMe"
         >
-          <template v-if="modeloEscolhido || comConversaAberta" #modelo>
+          <template
+            v-if="
+              modeloEscolhido || comConversaAberta || duasVersoes.ligadas.value
+            "
+            #modelo
+          >
             <RevisaoDaConversaAberta
               v-if="comConversaAberta && conversaAberta.contagem.value"
               :janela="conversaAberta"
@@ -1139,6 +1318,21 @@ onBeforeUnmount(() => {
               :formato="draft.formato || {}"
               :pedido="pedidoDoFormato"
               :time-zone="timeZone"
+            />
+            <ResumoDuasVersoes
+              v-if="duasVersoes.ligadas.value"
+              :versoes="duasVersoes.resumo.value"
+              :regra="duasVersoes.regra.value"
+              :publico="duasVersoes.publico.value"
+              :plano="duasVersoes.plano.value"
+              @alterar="goTo(2)"
+            />
+          </template>
+          <template v-if="duasVersoes.ligadas.value" #vao-receber="{ quando }">
+            <AgoraVaiOTeste
+              :plano="duasVersoes.plano.value"
+              :espera="duasVersoes.regra.value.espera"
+              :quando="quando"
             />
           </template>
         </StepReview>

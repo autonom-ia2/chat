@@ -22,6 +22,8 @@ module Autonomia
           # é o caminho canônico do core; a conta certa é a dona da conversa/inbox.
           return unless ::Autonomia::Agents::Config.enabled?(message.account)
           return if recovery_pending?(message)
+          # #3306: quem responde esta mensagem é o caminho de "só para quem segue" dos comentários.
+          return if ::Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
 
           # vínculo (AgentInbox) + agent.enabled?/active? + conversa pending +
           # unassigned são checados no Job (precisam de DB). Aqui só o mínimo barato.
@@ -35,7 +37,9 @@ module Autonomia
             !message.incoming? ||      # ANTI-LOOP: só mensagens do contato disparam
             message.private? ||        # nunca processa notas privadas
             message.activity? ||       # eventos de atividade não são respondíveis
-            message.conversation_id.blank?
+            message.voice_call? ||     # o cartão da ligação (#3759): quem atende é a voz, e o turno de depois escreve
+            message.conversation_id.blank? ||
+            ::Imap::EmailAtrasado.marcado?(message) # #3794 (D14): e-mail com mais de 24 h fica com a equipe
         end
 
         # Aviso de "mensagem não suportada" do WhatsApp com recuperação em curso (chat#1489): a conta tem a flag

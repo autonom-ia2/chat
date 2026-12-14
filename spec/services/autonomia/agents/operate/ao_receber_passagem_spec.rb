@@ -86,6 +86,22 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
                                   'não assuma como suas as promessas', '`conversation_closed_for_now`')
     end
 
+    it '#1430: com a consulta em segundo plano, o turno da passagem abre a marca do turno em curso e a solta no fim' do
+      ligar_consulta_em_segundo_plano
+      chave = Autonomia::Agents::Operate::TurnoEmCurso.chave(conversation.id)
+      marcas = []
+      ia_grava!(durante: -> { marcas << Redis::Alfred.get(chave) })
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_passa!
+
+      rodar_turno!
+
+      marca = "passagem:#{Crm::Passagens.ultima_aberta(conversation).id}"
+      expect(respostas.sole.content).to eq(resposta_da_ia)
+      expect(marcas).to include(marca)
+      expect(Redis::Alfred.get(chave)).not_to eq(marca)
+    end
+
     it 'o evento repetido não abre outro turno (SET NX por passagem), e o mesmo job rodando de novo não posta de novo' do
       cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
       ana_passa!
@@ -144,6 +160,39 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
       enviado = pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s
       expect(enviado).not_to include('10% de desconto')
       expect(enviado).to include('Vou te passar para nossa especialista.')
+    end
+
+    # A regra de cima é o padrão. Com a opção do agente de ler as notas da equipe ligada (#3606, decisões do Rodrigo em
+    # 10/12), a nota vai ao modelo SÓ NEUTRALIZADA (o fato útil, NotaParaOAgente), no contexto do turno, marcada como
+    # nota interna e com a regra de nunca repeti-la nem citá-la ao cliente; nunca a crua, nunca no histórico nem na
+    # pergunta.
+    it 'com a opção do agente ligada, só a versão neutra da nota entra, no contexto do turno, como nota interna' do
+      area.update!(config: area.config.merge(Autonomia::Agents::Agent::NOTAS_DA_EQUIPE => true))
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      nota = ana_escreve('Cliente pediu 10% de desconto, não oferecer', private: true)
+      nota_neutralizada!(nota, 'Não oferecer desconto a este cliente.')
+      ana_escreve('Vou te passar para nossa especialista.')
+      ana_passa!
+
+      rodar_turno!
+
+      expect(pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s).not_to include('10% de desconto')
+      expect(pedidos.last.values_at(:query, :history).to_s).not_to include('Não oferecer desconto')
+      expect(contexto).to include('Nota interna da equipe, de Ana Souza: "Não oferecer desconto a este cliente."',
+                                  Autonomia::Agents::LinhaDoTempo::REGRA_DAS_NOTAS)
+      expect(pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s).to include('Vou te passar para nossa especialista.')
+    end
+
+    # Revisão do #3218 (item 2). Pega: com a espera pela fala (P1, ligada por padrão, #3211), a rajada do cliente fecha na
+    # fala da Ana e a pergunta do turno da passagem ia vazia; antes era a última mensagem do cliente.
+    it 'a Ana escreveu por último: a pergunta do turno da passagem é a última mensagem do cliente' do
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_escreve('Vou te passar para nossa especialista.')
+      ana_passa!
+
+      rodar_turno!
+
+      expect(pedidos.last[:query]).to include('Quero cotar o seguro do meu Onix 2022.')
     end
 
     it 'o cliente escreve antes de o turno rodar: o turno da passagem desiste e o turno da mensagem responde, com o contexto' do

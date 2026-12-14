@@ -77,14 +77,32 @@ class ConversaCanal::CopiaEncaminhada
 
   def comum
     arquivos = arquivos_guardados
-    return [] if @mensagem.content.blank? && arquivos.empty?
+    return [] if texto.blank? && arquivos.empty?
 
     [{
-      content: @mensagem.content, private: false, message_type: 'outgoing',
+      content: texto, private: false, message_type: 'outgoing',
       attachments: arquivos.map { |anexo| anexo.file.blob.signed_id },
       document_indexes: arquivos.each_index.select { |posicao| arquivos[posicao].file_type == 'file' },
       is_voice_message: arquivos.any? { |anexo| anexo.meta.to_h['is_voice_message'] == true }
     }]
+  end
+
+  # Mandada pelo celular (#1941): o eco antigo do WAHA comum foi gravado com o prefixo do conector; ele não vai junto.
+  # Recebida em grupo (#3355): vai só o que a pessoa escreveu, sem o nome, o código e o telefone de quem falou.
+  # Lista ou botões que chegaram (#3327): vai o texto que o balão mostra, sem as opções escritas no fim. Se a mensagem
+  # era só as opções, vão elas.
+  def texto
+    return Waha::EcoDoCelular.sem_prefixo(@mensagem.content).presence if eco_com_prefixo?
+
+    original = Waha::RichNative::Inbound::Options.original_text(@mensagem)
+    escrito = Waha::QuemFalouNoGrupo.sem_quem_falou(@mensagem, original)
+    return escrito if escrito.present? || arquivos_guardados.any?
+
+    Waha::QuemFalouNoGrupo.sem_quem_falou(@mensagem)
+  end
+
+  def eco_com_prefixo?
+    atributos['external_echo'].present? && @mensagem.content.to_s.start_with?(Waha::EcoDoCelular::PREFIXO)
   end
 
   def arquivos_guardados

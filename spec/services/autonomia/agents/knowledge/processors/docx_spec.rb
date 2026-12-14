@@ -7,7 +7,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
   # do corpo XML dado — exercita o caminho real de leitura do zip + parsing Nokogiri.
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'doc.docx', source_type: 'docx', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: docx_bytes) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(docx_bytes) }
   let(:body_xml) { '' }
   let(:docx_bytes) { build_docx(body_xml) }
 

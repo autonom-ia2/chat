@@ -14,10 +14,12 @@ import {
 } from './helpers/actionHelpers';
 import messageReadActions from './actions/messageReadActions';
 import messageTranslateActions from './actions/messageTranslateActions';
+import messageWindowActions from './actions/messageWindowActions';
 import * as Sentry from '@sentry/vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import {
+  filtroDoLinkLigado,
   filtrosDoEndereco,
   naCaixa,
 } from 'dashboard/composables/chatlist/useFiltrosDoLinkNaCaixa';
@@ -30,11 +32,47 @@ import {
   handleVoiceCallUpdated,
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
+import { trocouDeConversa } from 'dashboard/composables/useAoFicar';
+import { applyRoleFilter } from './helpers';
+import { jaGravada, primeiraGravada } from './mensagemAtualizada';
+import {
+  getUserPermissions,
+  getUserRole,
+} from 'dashboard/helper/permissionsHelper';
 
 // Page size MessageFinder uses when walking backwards through a conversation.
 const MESSAGES_PER_PAGE = 20;
 
 const pendingHistoryRequests = new Map();
+
+// Busca a primeira página do histórico de uma conversa aberta. #3561: quando falha, a conversa fica marcada
+// (`historicoFalhou`), e a tela troca o carregando, que girava para sempre, pelo aviso com a nova tentativa.
+const carregarHistorico = async ({ commit, dispatch }, data, after) => {
+  // A conversation created without an initial message has nothing to anchor on.
+  const referencia = after
+    ? data.messages.findLast(jaGravada)
+    : primeiraGravada(data);
+  try {
+    const serviu = await dispatch('fetchPreviousMessages', {
+      after,
+      before: referencia?.id,
+      conversationId: data.id,
+    });
+    if (serviu === false) await dispatch('relerDoFim', data.id);
+    commit(types.SET_CHAT_DATA_FETCHED, data.id);
+    return true;
+  } catch (error) {
+    // Com o histórico já na tela (só a mensagem do link não veio), não há carregando preso a trocar.
+    if (data.dataFetched !== true) {
+      commit(types.SET_CHAT_HISTORY_FAILED, {
+        id: data.id,
+        falhou: true,
+        after,
+      });
+    }
+    return false;
+  }
+};
 
 const TERMINAL_CONTACT_INFO_REQUEST_STATES = ['shared', 'identity_conflict'];
 
@@ -101,15 +139,15 @@ export const TEMPO_LIMITE_DA_RELEITURA_MS = 20000;
 // Até 5 páginas carregadas, a releitura relê todas e troca a lista no lugar (a paginação fica, a rolagem não vai ao
 // topo); acima disso, volta à página 1.
 export const PAGINAS_RELIDAS_NO_MAXIMO = 5;
-const filtroDoLinkNosParametros = params =>
-  Boolean(params?.daIa || params?.esperandoMin);
 // Ligado = a lista pediu com o filtro, sem filtro avançado por cima, e quem está na tela é a caixa com o link. Fora da
 // caixa (CRM, Contatos) os filtros guardados no store não fazem a lista ser relida por baixo.
 const filtroDoLinkAtivo = (state, rootState) =>
-  filtroDoLinkNosParametros(state?.conversationFilters) &&
+  filtroDoLinkLigado(state?.conversationFilters) &&
   !state.appliedFilters?.length &&
   naCaixa(rootState?.route) &&
-  filtroDoLinkNosParametros(filtrosDoEndereco(rootState.route));
+  filtroDoLinkLigado(filtrosDoEndereco(rootState.route));
+const soDesdeDias = filtros =>
+  Boolean(filtros?.desdeDias && !filtros.daIa && !filtros.esperandoMin);
 let releituraAgendada = null;
 
 // Geração da lista: sobe a cada leitura, esvaziamento ou troca de aba. A releitura das páginas e a leitura comum
@@ -397,7 +435,7 @@ const actions = {
         }
 
         // Filtros pelo link (#1883): quem decide o que entra é o servidor; guarda o que ele mandou.
-        if (filtroDoLinkNosParametros(params)) {
+        if (filtroDoLinkLigado(params)) {
           commit(types.SET_IDS_DO_FILTRO_DO_LINK, {
             ids: data.payload.map(({ id }) => id),
             substituir: replaceExisting,
@@ -471,7 +509,9 @@ const actions = {
     commit(types.CLEAR_CURRENT_CHAT_WINDOW);
   },
 
-  fetchPreviousMessages: ({ commit }, data) => {
+  // Devolve false quando o que veio não serve: a mensagem do link não está na resposta, ou a lista mudou enquanto a API
+  // respondia e a página colada nela pularia as do meio (#3359).
+  fetchPreviousMessages: ({ commit, dispatch, state }, data) => {
     const requestKey = JSON.stringify([
       MessageApi.url,
       data.conversationId,
@@ -482,23 +522,39 @@ const actions = {
       return pendingHistoryRequests.get(requestKey);
     }
 
-    const request = MessageApi.getPreviousMessages(data)
+    const request = MessageApi.getPreviousMessages({ ...data, byDate: true })
       .then(({ data: { meta, payload } }) => {
         commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
           id: data.conversationId,
           data: meta,
         });
-        commit(types.SET_PREVIOUS_CONVERSATIONS, {
-          id: data.conversationId,
-          data: payload,
-        });
-        // A short backward page means the start is reached; `after` requests only prove it when empty.
-        const hasReachedFirstMessage = data.after
-          ? !payload.length
-          : payload.length < MESSAGES_PER_PAGE;
-        if (hasReachedFirstMessage) {
-          commit(types.SET_ALL_MESSAGES_LOADED, data.conversationId);
+        const chat = state.allConversations.find(
+          ({ id }) => id === data.conversationId
+        );
+        if (data.after) {
+          const veioADoLink =
+            payload.some(({ id }) => id === Number(data.after)) &&
+            chat?.messages.some(({ id }) => id === data.before);
+          if (!veioADoLink) return false;
+          commit(types.SET_MESSAGE_WINDOW, {
+            id: data.conversationId,
+            data: payload,
+            todas: false,
+            intervalo: true,
+          });
+        } else {
+          if (!chat || primeiraGravada(chat)?.id !== data.before) return false;
+          commit(types.SET_PREVIOUS_CONVERSATIONS, {
+            id: data.conversationId,
+            data: payload,
+          });
+          // A short backward page means the start is reached.
+          if (payload.length < MESSAGES_PER_PAGE) {
+            commit(types.SET_ALL_MESSAGES_LOADED, data.conversationId);
+          }
         }
+        dispatch('autoTranslateMessages', data.conversationId);
+        return true;
       })
       .finally(() => pendingHistoryRequests.delete(requestKey));
 
@@ -529,44 +585,19 @@ const actions = {
   },
 
   syncActiveConversationMessages: async (
-    { commit, state, dispatch, getters },
+    { state, dispatch, getters },
     { conversationId }
   ) => {
-    const { allConversations, syncConversationsMessages } = state;
-    const lastMessageId = syncConversationsMessages[conversationId];
-    const selectedChat = allConversations.find(
+    const selectedChat = state.allConversations.find(
       conversation => conversation.id === conversationId
     );
     if (!selectedChat) return;
     try {
-      const { messages } = selectedChat;
-      // Fetch all the messages after the last message id
-      const {
-        data: { meta, payload },
-      } = await MessageApi.getPreviousMessages({
+      const releuDoFim = await dispatch('conferirNaVolta', conversationId);
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
         conversationId,
-        after: lastMessageId,
-      });
-      commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
-        id: conversationId,
-        data: meta,
-      });
-      // Find the messages that are not already present in the store
-      const missingMessages = payload.filter(
-        message => !messages.find(item => item.id === message.id)
-      );
-      selectedChat.messages.push(...missingMessages);
-      // Sort the messages by created_at
-      const sortedMessages = selectedChat.messages.sort((a, b) => {
-        return new Date(a.created_at) - new Date(b.created_at);
-      });
-      commit(types.SET_MISSING_MESSAGES, {
-        id: conversationId,
-        data: sortedMessages,
-      });
-      commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
-        conversationId,
-        messageId: null,
+        voltaDaConexao: true,
+        releuDoFim,
       });
       // Quem só lê não marca como lida (#1800).
       if (getters.canOperateConversation(selectedChat)) {
@@ -577,41 +608,42 @@ const actions = {
     }
   },
 
-  setConversationLastMessageId: async (
-    { commit, state },
-    { conversationId }
-  ) => {
-    const { allConversations } = state;
-    const selectedChat = allConversations.find(
-      conversation => conversation.id === conversationId
-    );
-    if (!selectedChat) return;
-    const { messages } = selectedChat;
-    const lastMessage = messages.last();
-    if (!lastMessage) return;
-    commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
-      conversationId,
-      messageId: lastMessage.id,
-    });
+  async setActiveChat({ commit, dispatch }, { data, after }) {
+    trocouDeConversa();
+    commit(types.SET_CURRENT_CHAT_WINDOW, data);
+    // #3359: a mensagem do link que já está na memória aparece sem busca própria: basta o histórico antes dela.
+    const buscarADoLink =
+      after && !data.messages.some(({ id }) => id === Number(after));
+    if (data.dataFetched === undefined || buscarADoLink) {
+      // Reset only when refetching — a re-activated short conversation has no scroll to earn it back.
+      if (data.dataFetched === undefined) {
+        commit(types.CLEAR_ALL_MESSAGES_LOADED, data.id);
+      }
+      // #3561: reabrir a conversa é tentativa nova: o carregando volta no lugar do aviso de erro.
+      if (data.historicoFalhou) {
+        commit(types.SET_CHAT_HISTORY_FAILED, { id: data.id, falhou: false });
+      }
+      await carregarHistorico(
+        { commit, dispatch },
+        data,
+        buscarADoLink ? after : undefined
+      );
+    }
   },
 
-  async setActiveChat({ commit, dispatch }, { data, after }) {
-    commit(types.SET_CURRENT_CHAT_WINDOW, data);
-    if (data.dataFetched === undefined) {
-      // Reset only when refetching — a re-activated short conversation has no scroll to earn it back.
-      commit(types.CLEAR_ALL_MESSAGES_LOADED, data.id);
-      try {
-        await dispatch('fetchPreviousMessages', {
-          after,
-          // A conversation created without an initial message has nothing to anchor on.
-          before: data.messages[0]?.id,
-          conversationId: data.id,
-        });
-        commit(types.SET_CHAT_DATA_FETCHED, data.id);
-      } catch (error) {
-        // Ignore error
-      }
+  // #3561: o histórico que não veio (erro no servidor, internet caída) é buscado de novo, sem trocar de conversa.
+  // Chamado pelo aviso da conversa, sozinho de tempos em tempos ou pelo botão. Devolve true quando carregou.
+  async tentarHistoricoDeNovo({ commit, dispatch, state }, conversationId) {
+    const chat = state.allConversations.find(({ id }) => id === conversationId);
+    if (!chat?.historicoFalhou) return true;
+    const { after } = chat.historicoFalhou;
+    const carregou = await carregarHistorico({ commit, dispatch }, chat, after);
+    // Mesmo aviso de quem abriu a conversa, sem mensagem: a tela vai para o fim ou, com a pele, até a mensagem pedida
+    // que ficou guardada esperando o histórico (a mais recente, se a pessoa escolheu outra nesse meio tempo).
+    if (carregou) {
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { conversationId });
     }
+    return carregou;
   },
 
   assignAgent: async (
@@ -696,9 +728,11 @@ const actions = {
     }
   },
 
+  // #2067: devolve a promessa do envio, para a caixa de resposta saber se saiu (e desfazer a
+  // escolha de "ficar com a conversa" quando não saiu).
   createPendingMessageAndSend: async ({ dispatch }, data) => {
     const pendingMessage = createPendingMessage(data);
-    dispatch('sendMessageWithData', pendingMessage);
+    return dispatch('sendMessageWithData', pendingMessage);
   },
 
   sendMessageWithData: async ({ commit }, pendingMessage) => {
@@ -719,6 +753,8 @@ const actions = {
         ...response.data,
         status: MESSAGE_STATUS.SENT,
       });
+      // #2067: a resposta do envio diz se "ficar com a conversa" não deu.
+      return response.data;
     } catch (error) {
       const errorMessage = error.response
         ? error.response.data.error
@@ -734,13 +770,23 @@ const actions = {
     }
   },
 
+  getContactInfoRequestAvailability: async (_, { conversationId, signal }) => {
+    const { data } = await ConversationApi.getContactInfoRequestAvailability(
+      conversationId,
+      {
+        signal,
+      }
+    );
+    return data;
+  },
+
   requestContactInfo: async ({ commit }, conversationId) => {
     const { data } = await ConversationApi.requestContactInfo(conversationId);
     commit(types.ADD_MESSAGE, data);
     return data;
   },
 
-  addMessage({ commit, rootGetters }, message) {
+  addMessage({ commit, dispatch, rootGetters }, message) {
     commit(types.ADD_MESSAGE, message);
     if (message.message_type === MESSAGE_TYPE.INCOMING) {
       commit(types.SET_CONVERSATION_CAN_REPLY, {
@@ -748,16 +794,24 @@ const actions = {
         canReply: true,
       });
       commit(types.ADD_CONVERSATION_ATTACHMENTS, message);
+      dispatch('autoTranslateMessages', message.conversation_id);
+    }
+    // Fork (#3306): o toque no botão do privado de um comentário é uma atividade, e também abre a janela de resposta.
+    if (message.content_attributes?.opens_reply_window) {
+      commit(types.SET_CONVERSATION_CAN_REPLY, {
+        conversationId: message.conversation_id,
+        canReply: true,
+      });
     }
     handleVoiceCallCreated(
       message,
       rootGetters?.getCurrentUserID,
-      rootGetters?.getCurrentUserAvailability
+      rootGetters?.getCurrentUserReceivesCalls
     );
   },
 
   updateMessage({ commit, dispatch, rootGetters, state }, message) {
-    commit(types.ADD_MESSAGE, message);
+    commit(types.UPDATE_MESSAGE, message);
 
     const contactInfoRequest =
       message.content_attributes?.whatsapp_contact_info;
@@ -779,7 +833,7 @@ const actions = {
       commit,
       message,
       rootGetters?.getCurrentUserID,
-      rootGetters?.getCurrentUserAvailability
+      rootGetters?.getCurrentUserReceivesCalls
     );
   },
 
@@ -854,13 +908,37 @@ const actions = {
     { commit, dispatch, state, rootState, rootGetters },
     conversation
   ) {
-    agendarReleituraDoFiltroDoLink({ state, rootState, dispatch });
+    // Com só o desde_dias (Seus posts, #2209), a lista depende da data de criação, que não muda: só conversa nova relê.
+    if (!soDesdeDias(state?.conversationFilters)) {
+      agendarReleituraDoFiltroDoLink({ state, rootState, dispatch });
+    }
     const sender = conversation.meta?.sender;
     const needsFunnel = needsCrmFunnel(state, conversation.id);
 
     commit(types.UPDATE_CONVERSATION, conversation);
-    syncConversationCallVisibility(conversation, rootGetters?.getCurrentUserID);
+    syncConversationCallVisibility(
+      conversation,
+      rootGetters?.getCurrentUserID,
+      () => {
+        const currentUser = rootGetters.getCurrentUser;
+        const accountId = rootGetters.getCurrentAccountId;
+        const permissions = getUserPermissions(currentUser, accountId);
+        // Participants keep access once assigned away, and the client does not know who they
+        // are, so the card stays; joining or dismissing it drops it if the server refuses
+        return (
+          permissions.includes('conversation_participating_manage') ||
+          applyRoleFilter(
+            conversation,
+            getUserRole(currentUser, accountId),
+            permissions,
+            rootGetters.getCurrentUserID
+          )
+        );
+      }
+    );
     if (needsFunnel) dispatch('refreshConversationFunnel', conversation.id);
+    // The contact language can change after a message arrived; the action skips anything already handled.
+    dispatch('autoTranslateMessages', conversation.id);
 
     dispatch('conversationLabels/setConversationLabel', {
       id: conversation.id,
@@ -1017,6 +1095,7 @@ const actions = {
 
   ...messageReadActions,
   ...messageTranslateActions,
+  ...messageWindowActions,
 };
 
 export default actions;

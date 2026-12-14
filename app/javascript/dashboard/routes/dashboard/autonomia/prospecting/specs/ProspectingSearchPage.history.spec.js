@@ -1,5 +1,6 @@
 // Caracterização do histórico de buscas (#677): listar, abrir, configurar CRM,
 // apagar e carregar mais, antes da quebra da página em componentes.
+import { useRoteadorDasFichas } from 'dashboard/composables/spec/fixtures/roteadorDasFichas';
 import { flushPromises } from '@vue/test-utils';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
@@ -23,6 +24,7 @@ import {
 const permission = vi.hoisted(() => ({ canManage: true }));
 
 vi.mock('vue-router', () => ({
+  useRouter: () => useRoteadorDasFichas(),
   useRoute: () => ({ params: { accountId: '1' }, query: {} }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -37,8 +39,8 @@ vi.mock('dashboard/api/crmKanban', async () =>
   (await import('./support/searchPageMocks')).crmKanbanApiMock()
 );
 
-const thirdSearch = () =>
-  bakerySearch({ id: 13, query: 'mercado', location: 'Maringá, PR' });
+const thirdSearch = (extra = {}) =>
+  bakerySearch({ id: 13, query: 'mercado', location: 'Maringá, PR', ...extra });
 
 const configModal = wrapper =>
   wrapper
@@ -341,6 +343,20 @@ describe('ProspectingSearchPage · histórico de buscas', () => {
 
     expect(useAlert).toHaveBeenCalledWith('PROSPECTING.ERRORS.UPDATE_SEARCH');
     expect(configModal(wrapper)).toBeTruthy();
+  });
+
+  it('só a busca de quem está logado tem "Apagar"; a de outra pessoa e a sem dono, não', async () => {
+    const wrapper = await mountSearchPage({
+      searches: [
+        bakerySearch(),
+        gymSearch({ user_id: 99 }),
+        thirdSearch({ user_id: null }),
+      ],
+    });
+    const temApagar = card =>
+      card.find('button[title="PROSPECTING.SEARCH.DELETE_SEARCH"]').exists();
+
+    expect(historyCards(wrapper).map(temApagar)).toEqual([true, false, false]);
   });
 
   it('sem permissão de gerenciar esconde configurar e apagar', async () => {

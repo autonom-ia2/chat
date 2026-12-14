@@ -13,8 +13,6 @@ module Crm::Entrega::Marca
   # Conversas que o rodízio nativo pode pegar.
   AUSENTE_SQL = "(conversations.additional_attributes ->> '#{CHAVE}') IS NULL".freeze
   PRESENTE_SQL = "(conversations.additional_attributes ->> '#{CHAVE}') IS NOT NULL".freeze
-  # O motivo da IA do CRM guardado na marca, no mesmo tamanho do "reason" do classificador.
-  RAZAO_MAX = 300
   # A releitura da IA do CRM (#1975): o job em curso (sai quando ele termina ou a resposta é descartada). O prazo total
   # dela (`revalidacao_comecou_em`) só sai com a marca (pessoa atribuída, pedido retirado) ou com uma espera nova.
   RELEITURA_EM_CURSO = %w[revalidando_desde reenfileirado_em revalidacao_iniciada_em].freeze
@@ -23,6 +21,11 @@ module Crm::Entrega::Marca
 
   def presente?(conversation)
     dados(conversation).present?
+  end
+
+  # O que a IA da Atribuição pediu, guardado na marca, para a Entrega da fila: a sugestão e o porquê (#3299).
+  def pedido(marca)
+    { sugestao: marca['sugestao'], razao: marca['razao'], gatilho: marca['gatilho'] }
   end
 
   def dados(conversation)
@@ -39,11 +42,11 @@ module Crm::Entrega::Marca
   # foi convidado) e `venceram` (ids de quem deixou um convite desta espera vencer, #1694; sobrevive às novas
   # tentativas, como `desde`). `decidido_em`: com `venceram`, quando a regra decidiu por último (a fila espaça a espera sem ninguém); sem
   # ele, a marca não muda a cada tentativa. `card`: o card cuja regra vale, quando o pedido foi ligado a um assunto que
-  # não é o foco (#1693). `razao`: o motivo que a IA do CRM deu ao pedir a pessoa (#1975), que vai junto na entrega pela
-  # fila. `revalidado_ate`: a última mensagem que a reavaliação da fila leu (Crm::Ai::RevalidacaoNaFila; 0 se não havia
-  # nenhuma); sobrevive às novas tentativas, para a fila não pagar outra reavaliação sem mensagem nova. O prazo total da
-  # releitura (`revalidacao_comecou_em`) sobrevive enquanto a espera é a mesma (mesmo `desde`). O job em curso
-  # (RELEITURA_EM_CURSO) não sobrevive: uma marca regravada pede outra releitura, e o job antigo vira nada.
+  # não é o foco (#1693). `razao` e `gatilho` (#3299): o porquê do pedido da IA da Atribuição, para a passagem que a fila
+  # fizer depois (antes, a fila entregava sem ele). `revalidado_ate`: a última mensagem que a reavaliação da fila leu
+  # (Crm::Ai::RevalidacaoNaFila, #1975; 0 se não havia nenhuma); sobrevive às novas tentativas, para a fila não pagar outra
+  # reavaliação sem mensagem nova. O prazo total da releitura (`revalidacao_comecou_em`) sobrevive enquanto a espera é a
+  # mesma (mesmo `desde`). O job em curso (RELEITURA_EM_CURSO) não sobrevive: uma marca regravada pede outra releitura.
   def marcar(conversation, modo:, motivo:, falha: nil, **detalhes)
     anterior = dados(conversation) || {}
     desde = desde_para(anterior, modo)
@@ -54,12 +57,15 @@ module Crm::Entrega::Marca
       'desde' => desde,
       'avisado_em' => anterior['avisado_em'].presence,
       'tentado_em' => anterior['tentado_em'].presence,
-      'dono_id' => detalhes[:dono]&.id,
-      'ate' => detalhes[:ate]&.iso8601,
-      'convidado_id' => detalhes[:convidado]&.id,
-      'card_id' => detalhes[:card]&.id
-    }.merge(vencimentos(anterior, detalhes[:venceram]), pedido(anterior, detalhes, desde)).compact
+      **do_pedido(detalhes)
+    }.merge(vencimentos(anterior, detalhes[:venceram]), releitura(anterior, desde)).compact
     conversation.additional_attributes = (conversation.additional_attributes || {}).merge(CHAVE => valor)
+  end
+
+  def do_pedido(detalhes)
+    { 'sugestao' => detalhes[:sugestao].presence, 'dono_id' => detalhes[:dono]&.id, 'ate' => detalhes[:ate]&.iso8601,
+      'convidado_id' => detalhes[:convidado]&.id, 'card_id' => detalhes[:card]&.id, 'razao' => detalhes[:razao].presence,
+      'gatilho' => detalhes[:gatilho] }
   end
 
   # Quem deixou vencer (sobrevive às tentativas) e, com isso, quando a regra decidiu por último.
@@ -68,12 +74,10 @@ module Crm::Entrega::Marca
     { 'venceram' => venceram, 'decidido_em' => venceram && Time.current.iso8601 }
   end
 
-  # O que a IA do CRM pediu: o nome sugerido, o motivo e a última mensagem que a fila releu (#1975), que sobrevive às
-  # tentativas; e o prazo total da releitura, que sobrevive enquanto a espera é a mesma (uma nova tentativa sem
-  # ninguém disponível não o zera).
-  def pedido(anterior, detalhes, desde)
-    { 'sugestao' => detalhes[:sugestao].presence, 'razao' => detalhes[:razao].to_s.first(RAZAO_MAX).presence,
-      'revalidado_ate' => anterior['revalidado_ate'].presence,
+  # A releitura da fila (#1975): a última mensagem relida sobrevive às tentativas; o prazo total sobrevive enquanto a
+  # espera é a mesma (uma nova tentativa sem ninguém disponível não o zera).
+  def releitura(anterior, desde)
+    { 'revalidado_ate' => anterior['revalidado_ate'].presence,
       'revalidacao_comecou_em' => (anterior['revalidacao_comecou_em'].presence if anterior['desde'] == desde) }
   end
 
@@ -96,7 +100,7 @@ module Crm::Entrega::Marca
   # Só na memória: quem chama grava, sob a trava.
   def revalidada!(conversation, ate:, razao:, falhou: false)
     valor = (dados(conversation) || {}).except(*RELEITURA_EM_CURSO).merge('revalidado_ate' => ate)
-    valor['razao'] = razao.to_s.first(RAZAO_MAX) if razao.present?
+    valor['razao'] = razao.to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA) if razao.present?
     valor['revalidacao_falhou'] = true if falhou
     conversation.additional_attributes = conversation.additional_attributes.merge(CHAVE => valor)
   end

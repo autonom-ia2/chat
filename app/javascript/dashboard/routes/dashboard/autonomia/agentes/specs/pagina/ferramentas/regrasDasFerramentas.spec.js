@@ -16,7 +16,12 @@ import {
   novoCabecalho,
   novaInformacao,
   rascunhoVazio,
+  enderecoDeExemplo,
 } from '../../../utils/ferramentas';
+import ptBR from 'dashboard/i18n/locale/pt_BR/agents.json';
+import { composeMessages } from 'dashboard/i18n/pacotesDoPainel';
+import segurosPtBR from 'dashboard/i18n/pacotes/seguros/pt_BR.json';
+import corretoraPtBR from 'dashboard/i18n/pacotes/seguros/corretora/pt_BR.json';
 import {
   lerResposta,
   montarChamada,
@@ -26,6 +31,11 @@ import {
 
 // #1301 — regras das Ferramentas (protótipo ferramentas.html). Tudo por métodos de string: nada de
 // regex para ler endereço, nome ou erro.
+
+// Tradutor mínimo, como o vue-i18n: busca a chave no catálogo.
+const tradutor = mensagens => chave =>
+  chave.split('.').reduce((nivel, parte) => nivel?.[parte], mensagens);
+const t = tradutor(ptBR);
 
 const FERRAMENTA = {
   id: 3,
@@ -113,12 +123,39 @@ describe('regras das Ferramentas', () => {
   });
 
   it('starts from a generic example, never a real customer address', () => {
-    const exemplo = rascunhoDeExemplo();
+    const exemplo = rascunhoDeExemplo(t);
     expect(exemplo.endereco).toBe(
-      'https://api.sualoja.com.br/estoque/busca?termo={{ termo | url_encode }}'
+      'https://api.sualoja.com.br/estoque/busca?termo={{termo}}'
     );
     expect(exemplo.informacoes.map(i => i.nome)).toEqual(['termo']);
+    expect(exemplo.informacoes[0].rotulo).toBe('O que a pessoa procura');
     expect(JSON.stringify(exemplo)).not.toContain('gira');
+  });
+
+  // #1802: o exemplo vem do i18n. O geral fica como era; a corretora ganha um exemplo de seguro.
+  it('keeps the general example exactly as it was', () => {
+    const exemplo = rascunhoDeExemplo(t);
+    expect(exemplo).toMatchObject({
+      nome: 'Busca no estoque',
+      quando:
+        'Use quando a pessoa perguntar se uma peça tem em estoque ou quanto custa. Traz nome, preço e quantidade.',
+    });
+    expect(exemplo.informacoes[0].descricao).toBe(
+      'A peça que a pessoa procura, do jeito que ela falou.'
+    );
+    expect(enderecoDeExemplo(t)).toBe(exemplo.endereco);
+  });
+
+  it('uses the brokerage example from the pack, with a generic address', () => {
+    const exemplo = rascunhoDeExemplo(
+      tradutor(composeMessages(ptBR, [segurosPtBR, corretoraPtBR]))
+    );
+    expect(exemplo.nome).toBe('Consulta de apólice');
+    expect(exemplo.endereco).toBe(
+      'https://api.suacorretora.com.br/apolices/busca?termo={{termo}}'
+    );
+    expect(exemplo.informacoes.map(i => i.nome)).toEqual(['termo']);
+    expect(conferirEndereco(exemplo.endereco)).toBe('');
   });
 
   describe('rascunho ↔ API', () => {
@@ -161,11 +198,18 @@ describe('regras das Ferramentas', () => {
       expect(api.param_schema).toEqual([
         {
           name: 'termo',
+          label: 'termo',
           type: 'string',
           description: 'A peça',
           required: true,
         },
-        { name: 'ano', type: 'integer', description: 'Ano', required: false },
+        {
+          name: 'ano',
+          label: 'ano',
+          type: 'integer',
+          description: 'Ano',
+          required: false,
+        },
       ]);
       expect(api.response_mapping).toEqual({
         template: '{{ response.total }}',
@@ -211,7 +255,7 @@ describe('regras das Ferramentas', () => {
   });
 
   describe('validarPasso', () => {
-    const base = () => ({ ...rascunhoDeExemplo(), nome: 'Estoque' });
+    const base = () => ({ ...rascunhoDeExemplo(t), nome: 'Estoque' });
 
     it('step 1: name is required; empty "Quando usar" only warns once', () => {
       expect(validarPasso(1, { ...base(), nome: ' ' }, false).erros).toEqual({
@@ -227,21 +271,22 @@ describe('regras das Ferramentas', () => {
       });
     });
 
-    it('step 2: address and technical name', () => {
+    // #1430: o passo 3 é o link; o 2, o que o agente descobre.
+    it('step 3: address and technical name', () => {
       expect(
-        validarPasso(2, { ...base(), endereco: 'http://x.com' }).erros
+        validarPasso(3, { ...base(), endereco: 'http://x.com' }).erros
       ).toEqual({ endereco: 'HTTPS' });
-      expect(validarPasso(2, { ...base(), slug: 'com espaço' }).erros).toEqual({
+      expect(validarPasso(3, { ...base(), slug: 'com espaço' }).erros).toEqual({
         slug: 'SLUG',
       });
     });
 
-    it('step 3: each information name', () => {
+    it('step 2: each information name', () => {
       const r = {
         ...base(),
         informacoes: [{ nome: 'ano carro', tipo: 'string', descricao: '' }],
       };
-      expect(validarPasso(3, r).erros).toEqual({ i0: 'FORMATO' });
+      expect(validarPasso(2, r).erros).toEqual({ i0: 'FORMATO' });
     });
 
     it('step 4: a secret needs a value; a renamed saved one needs it again', () => {
@@ -289,17 +334,12 @@ describe('regras das Ferramentas', () => {
     });
   });
 
-  it('guesses the step from the API message, by its start', () => {
-    expect(passosProvaveisDoErro('Endpoint url deve usar HTTPS')).toEqual([2]);
-    expect(
-      passosProvaveisDoErro('Param schema possui nomes inválidos')
-    ).toEqual([3]);
-    expect(
-      passosProvaveisDoErro('Headers config possui cabeçalhos inválidos')
-    ).toEqual([4]);
-    expect(passosProvaveisDoErro('Nome não pode ficar em branco')).toEqual([
-      2, 3,
-    ]);
+  // #1430: pelo campo recusado (`campos` do 422), não pelo texto traduzido.
+  it('guesses the step from the refused fields', () => {
+    expect(passosProvaveisDoErro(['endpoint_url'])).toEqual([3]);
+    expect(passosProvaveisDoErro(['param_schema'])).toEqual([2]);
+    expect(passosProvaveisDoErro(['headers_config'])).toEqual([4]);
+    expect(passosProvaveisDoErro([])).toEqual([2, 3]);
   });
 
   describe('teste da ferramenta', () => {
@@ -331,17 +371,23 @@ describe('regras das Ferramentas', () => {
         'ENDERECO',
         false,
       ],
-      ['tool_execution_error: corpo_json_invalido', 'CORPO', 'PREENCHE', false],
+      ['tool_execution_error: corpo_json_invalido', 'CORPO', 'ONDE', false],
       ['tool_execution_error: cabecalho_invalido', 'CABECALHO', 'CHAVE', false],
       ['tool_execution_error: parametro_invalido', 'VALOR', 'PREENCHE', false],
       ['tool_execution_error: corpo_sem_escape', 'TIPO_DO_CORPO', null, false],
-      ['tool_execution_error: parser_error', 'NAO_JSON', 'PREENCHE', false],
+      ['tool_execution_error: parser_error', 'NAO_JSON', 'ONDE', false],
       [
         'tool_execution_error: endereco_invalido',
         'URL_INVALIDA',
         'ENDERECO',
         false,
       ],
+      ['tool_execution_error: argument_error', 'VALOR', 'PREENCHE', false],
+      ['tool_execution_error: zero_division_error', 'VALOR', 'PREENCHE', false],
+      ['tool_execution_error: faixa_grande', 'FAIXA', 'ONDE', false],
+      ['tool_execution_error: memory_error', 'FAIXA', 'ONDE', false],
+      ['tool_execution_error: limite_do_modelo', 'FAIXA', 'ONDE', false],
+      ['tool_execution_error: internal_error', 'GENERICO', null, false],
       ['outra coisa', 'GENERICO', null, false],
     ])('%s → %s', (erro, chave, corrigir, ambar) => {
       expect(traduzirErroDoTeste(erro)).toEqual({
@@ -590,22 +636,22 @@ describe('regras das Ferramentas', () => {
       expect(nomeTecnico('123 estoque')).toBe('f_123_estoque');
       expect(nomeTecnico('Estoque')).toBe('estoque');
       expect(
-        validarPasso(2, { ...rascunhoDeExemplo(), slug: '1abc' }).erros
+        validarPasso(3, { ...rascunhoDeExemplo(t), slug: '1abc' }).erros
       ).toEqual({ slug: 'SLUG' });
       expect(
-        validarPasso(2, { ...rascunhoDeExemplo(), slug: '_abc' }).erros
+        validarPasso(3, { ...rascunhoDeExemplo(t), slug: '_abc' }).erros
       ).toEqual({ slug: 'SLUG' });
       expect(
-        validarPasso(2, { ...rascunhoDeExemplo(), slug: 'a'.repeat(65) }).erros
+        validarPasso(3, { ...rascunhoDeExemplo(t), slug: 'a'.repeat(65) }).erros
       ).toEqual({ slug: 'SLUG' });
       expect(
-        paraApi({ ...rascunhoDeExemplo(), nome: '123 estoque', slug: '' }).slug
+        paraApi({ ...rascunhoDeExemplo(t), nome: '123 estoque', slug: '' }).slug
       ).toBe('f_123_estoque');
     });
 
     it('checks the header name: letters, numbers and hyphen', () => {
       const r = {
-        ...rascunhoDeExemplo(),
+        ...rascunhoDeExemplo(t),
         cabecalhos: [{ ...novoCabecalho(), chave: 'x api_key', valor: 'v' }],
       };
       expect(validarPasso(4, r).erros).toEqual({ c0: 'CHAVE' });

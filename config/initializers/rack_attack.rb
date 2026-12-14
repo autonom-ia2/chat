@@ -85,6 +85,18 @@ class Rack::Attack
     req.ip if req.post? && req.path.include?('/messages/') && req.path.end_with?('/translate')
   end
 
+  # Pedido em uma frase da Prospecção (#2696): cada um é uma chamada paga na IA da conta. Contra defeito ou script, não
+  # contra uso: uma pessoa escrevendo e conferindo não chega a isso.
+  throttle('prospeccao_frase/ip', limit: 30, period: 1.minute) do |req|
+    req.ip if req.post? && req.path.include?('/autonomia/prospecting/searches/interpret')
+  end
+
+  # Experimente da vitrine de ferramentas prontas (#2858): na FIPE, nas cidades e nos feriados cada clique chama a IA da
+  # conta e faz até 6 consultas. Contra script, não contra uso: uma pessoa experimentando não chega a isso.
+  throttle('ferramentas_prontas_experimente/ip', limit: 30, period: 1.minute) do |req|
+    req.ip if req.post? && req.path.include?('/autonomia/ferramentas_prontas/experimentar')
+  end
+
   # Abrir um modelo de e-mail (#1786) pode chamar a IA da conta para sugerir os campos. A prévia (miniatura) não chama.
   throttle('conversa_canal_modelos_de_email/ip', limit: 30, period: 1.minute) do |req|
     req.ip if req.get? && req.path.include?('/conversa_canal/modelos_de_email/') && !req.path.end_with?('/previa')
@@ -94,6 +106,19 @@ class Rack::Attack
   throttle('conversa_canal_acoes/ip', limit: 60, period: 1.minute) do |req|
     req.ip if req.post? && (req.path.include?('/conversa_canal/reacoes') || req.path.include?('/conversa_canal/encaminhamentos'))
   end
+
+  # Conferir cupom (#3100): contra quem tenta adivinhar códigos. Por login: o token do painel (access-token) ou o da API
+  # (api_access_token), guardado em hash. O uid não serve: é o e-mail, e quem mandasse o uid de outra pessoa gastaria a
+  # cota dela antes da autenticação. Sem token o pedido não passa da autenticação e não conta. No balcão ninguém
+  # confere 20 códigos num minuto nem 200 numa hora.
+  fidelidade_conferir = lambda do |req|
+    next unless req.post? && req.path.include?('/fidelidade/cupons/conferir')
+
+    token = req.get_header('HTTP_ACCESS_TOKEN').presence || req.get_header('HTTP_API_ACCESS_TOKEN').presence
+    Digest::SHA256.hexdigest(token) if token
+  end
+  throttle('fidelidade_conferir/minuto', limit: 20, period: 1.minute, &fidelidade_conferir)
+  throttle('fidelidade_conferir/hora', limit: 200, period: 1.hour, &fidelidade_conferir)
 
   throttle('public_tracked_links/ip', limit: 60, period: 1.minute) do |req|
     req.ip if req.get? && req.path_without_extensions.start_with?('/l/')
@@ -223,6 +248,27 @@ class Rack::Attack
   ## Prevent Brute-Force Signup Attacks ###
   throttle('accounts/ip', limit: 5, period: 30.minutes) do |req|
     req.ip if req.path_without_extensions == '/api/v1/accounts' && req.post?
+  end
+
+  ## Client registration is open to anyone and each call stores a row ###
+  throttle('oauth/register/ip', limit: ENV.fetch('RATE_LIMIT_OAUTH_REGISTRATION', '100').to_i, period: 1.hour) do |req|
+    req.ip if req.path_without_extensions == '/oauth/register' && req.post?
+  end
+
+  ## MCP and token endpoints (#3089): a frequency limit against abuse, never a daily cap on the user ###
+  # Per IP and client together: Claude and ChatGPT renew for all their users from the same servers (one client per
+  # user via DCR), and a public client_id alone would let anyone use up the quota of an app (CIMD has one client).
+  throttle('oauth/token/ip_client', limit: ENV.fetch('RATE_LIMIT_OAUTH_TOKEN', '60').to_i, period: 1.minute) do |req|
+    "#{req.ip}:#{req.params['client_id']}" if req.path_without_extensions == '/oauth/token' && req.post?
+  end
+
+  # The consent API may fetch a client's metadata document (CIMD) from the internet
+  throttle('oauth/authorization/ip', limit: ENV.fetch('RATE_LIMIT_OAUTH_AUTHORIZATION', '60').to_i, period: 1.minute) do |req|
+    req.ip if req.path_without_extensions == '/api/v1/oauth/authorization'
+  end
+
+  throttle('mcp/token', limit: ENV.fetch('RATE_LIMIT_MCP', '300').to_i, period: 1.minute) do |req|
+    Digest::SHA256.hexdigest(req.get_header('HTTP_AUTHORIZATION').to_s) if req.path_without_extensions == '/mcp'
   end
 
   ##-----------------------------------------------##

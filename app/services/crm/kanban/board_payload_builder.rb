@@ -8,6 +8,9 @@ class Crm::Kanban::BoardPayloadBuilder
     @pipeline = pipeline
     @cards_scope = cards_scope
     @params = context.params
+    @account_user = context.account_user
+    @account = context.account
+    @user = context.user
     @conversation_visibility = Crm::Conversations::Visibility.new(
       account: context.account,
       user: context.user,
@@ -21,11 +24,14 @@ class Crm::Kanban::BoardPayloadBuilder
     cards_by_stage = stage_list.index_with do |stage|
       cards_for_stage(filtered_cards.where(stage_id: stage.id), stage)
     end
-    @company_by_card_id = Crm::Cards::CompanyResolver.for_cards(
-      cards_by_stage.values.flat_map { |cards, _has_more| cards }
-    )
+    board_cards = cards_by_stage.values.flat_map { |cards, _has_more| cards }
+    @company_by_card_id = Crm::Cards::CompanyResolver.for_cards(board_cards)
+    # #2710: o selo "Já é cliente" de todos os cards do quadro numa consulta só.
+    @ja_cliente_por_card = Crm::Cards::JaECliente.new(user: @user, account: @account, account_user: @account_user).para(board_cards)
     # Acesso por funil (#1148, parte C): a visibilidade das conversas do quadro (principais e vinculadas) numa consulta só.
-    @conversation_visibility.preload_cards(cards_by_stage.values.flat_map { |cards, _has_more| cards })
+    @conversation_visibility.preload_cards(board_cards)
+    # O selo de SLA lê a conta de cada card (#2295): a da requisição já está carregada, então nenhum SELECT por card.
+    ActiveRecord::Associations::Preloader.new(records: board_cards, associations: :account, available_records: [@account]).call
 
     {
       pipeline: pipeline_payload,
@@ -134,13 +140,15 @@ class Crm::Kanban::BoardPayloadBuilder
     Crm::Kanban::CardPayloadBuilder.new(
       card: card,
       conversation_visibility: @conversation_visibility,
+      account_user: @account_user,
       pending_suggestion: pending_suggestions[card.id],
-      company: @company_by_card_id.fetch(card.id)
+      company: @company_by_card_id.fetch(card.id),
+      ja_cliente: @ja_cliente_por_card[card.id]
     ).perform
   end
 
   def board_pending_suggestions
-    return {} unless Crm::Ai::Config.enabled?
+    return {} unless Crm::Ai::Config.enabled? && Crm::SugestaoDeEtapa.le?(@account_user)
 
     card_ids = filtered_cards.pluck(:id)
     return {} if card_ids.blank?

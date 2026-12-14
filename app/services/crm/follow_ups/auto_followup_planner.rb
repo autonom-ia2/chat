@@ -60,7 +60,7 @@ module Crm
         return false unless Crm::FollowUps::MessagingWindow.new(conversation, at: @now).whatsapp_capable?
         return false if cadence_active?(card) || cadence_spent?(card) || opted_out?(card) || opt_out_undecided?(card)
         return false if pending_callback?(card) || Crm::FollowUps::UmaMensagemPorVez.new(card, now: @now).automatico_espera?
-        return false if Crm::Ai::Config.contact_followup_disabled?(conversation.contact)
+        return false if Crm::Ai::Config.contact_followup_disabled?(conversation.contact) || grupo_calado?(conversation)
         return false unless sufficient_two_way_exchange?(conversation)
 
         anchor_at = Crm::FollowUps::CadenceAnchor.new(conversation).at
@@ -70,14 +70,22 @@ module Crm
         create_first_touch(card, anchor_at).present?
       end
 
+      # Em grupo do WhatsApp a IA não escreve (#3337): a cadência não começa. No modo lembrete nada vai ao grupo, só à equipe.
+      def grupo_calado?(conversation)
+        @config[:mode] != 'ai_reminder' && Crm::WhatsappGroupDetector.group_conversation?(conversation)
+      end
+
       # Só inicia se a conversa principal teve mão dupla real: >= 2 mensagens do cliente E >= 2 do
       # agente. "Agente" = mensagens outgoing (humano OU IA/bot); ignora notas privadas, eventos de
       # sistema (activity) e templates automáticos — só conta troca real com o cliente. Usa os scopes
       # do enum (WHERE message_type = 0/1), sem depender de como group(:message_type) chaveia.
+      # #3637: cada ligação atendida é uma troca dos dois lados (uma do cliente e uma nossa). O cartão da ligação da API
+      # oficial (#3759) não conta de novo como mensagem do cliente.
       def sufficient_two_way_exchange?(conversation)
-        non_private = conversation.messages.where(private: false)
-        non_private.incoming.count >= MIN_CONTACT_MESSAGES &&
-          non_private.outgoing.count >= MIN_AGENT_MESSAGES
+        non_private = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.where(private: false))
+        ligacoes = Crm::Ai::Ligacoes.atendidas(conversation.account_id, conversation.id)
+        non_private.incoming.count + ligacoes >= MIN_CONTACT_MESSAGES &&
+          non_private.outgoing.count + ligacoes >= MIN_AGENT_MESSAGES
       end
 
       # GUARDA: NÃO inicia a cadência genérica de auto-followup se o card tem um RETORNO POR DATA
@@ -127,7 +135,24 @@ module Crm
         decision.present? && Crm::FollowUps::OptOutDecision::CLEARED.exclude?(decision)
       end
 
+      # Com o card travado e relido (#2100): a varredura leu o card sem trava, e um arquivamento (Crm::Cards::Archiver)
+      # que terminasse no meio deixava a 1ª vez criada e o estado `active: true` gravado num card arquivado. Relido, o
+      # card que não está mais aberto, que mudou de funil, cujo funil foi arquivado ("Guardar junto", que segura o card até confirmar), que
+      # outra varredura já armou ou cujo cliente pediu para sair fica como está (o write_state regrava o estado inteiro:
+      # com o card lido antes, apagava um opted_out gravado no meio). Criar a vez com o card travado é o que o
+      # arquivamento espera (2ª passagem dele). Nenhum lembrete é travado antes: sem ciclo com o DueProcessor.
+      # FOR NO KEY UPDATE: só colunas comuns mudam, e o INSERT com chave para o card (atividade, lembrete) não espera.
       def create_first_touch(card, anchor_at)
+        Crm::Card.transaction do
+          card.lock!('FOR NO KEY UPDATE')
+          next unless card.open? && card.pipeline_id == @pipeline.id && card.pipeline.active?
+          next if cadence_active?(card) || cadence_spent?(card) || opted_out?(card) || opt_out_undecided?(card)
+
+          arm_first_touch(card, anchor_at)
+        end
+      end
+
+      def arm_first_touch(card, anchor_at)
         timezone = resolved_timezone(card)
         due_at = compute_first_due(anchor_at, timezone)
 
@@ -206,16 +231,17 @@ module Crm
       # 'customer' when the conversation's most recent non-activity message is
       # inbound (they asked, we went silent); 'agent' when it is outgoing/template
       # (we asked, they went silent). Drives the composer stall-type prompt.
+      # #3637: a ligação encerrada também conta; a que o cliente fez sem ninguém atender é 'customer', as outras 'agent'.
       def last_message_role(conversation)
-        last = conversation.messages
-                           .where(message_type: [Message.message_types[:incoming],
-                                                  Message.message_types[:outgoing],
-                                                  Message.message_types[:template]])
-                           .reorder(id: :desc)
-                           .first
+        last = Crm::Ai::Ligacoes.com_linhas(conversation.messages.sem_importadas, conversation.account_id, conversation.id,
+                                            tipos: %i[incoming outgoing template])
+                                .reorder(id: :desc)
+                                .first
         return 'customer' if last.nil?
+        return last.incoming? ? 'customer' : 'agent' unless Crm::Ai::Ligacoes.cartao?(last)
 
-        last.incoming? ? 'customer' : 'agent'
+        call = last.call
+        call.incoming? && !Crm::Ai::Ligacoes.atendida?(call) ? 'customer' : 'agent'
       end
 
       # The first send interval drives BOTH the radar (eligibility) and touch #1's

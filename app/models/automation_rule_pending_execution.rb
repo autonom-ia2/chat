@@ -39,7 +39,7 @@ class AutomationRulePendingExecution < ApplicationRecord
   # `processing` is claimed but not yet acting, so it is safe to reclaim and retry. `executing`
   # means the actions are running: a row that dies there is never replayed, because the actions
   # are customer-facing (messages, emails, webhooks) and repeating them is worse than dropping them.
-  enum status: { pending: 0, processing: 1, executed: 2, skipped: 3, executing: 4 }
+  enum :status, { pending: 0, processing: 1, executed: 2, skipped: 3, executing: 4 }
 
   # Processing rows whose worker died: the claim renews updated_at, so a lock past the timeout is abandoned.
   scope :stale_processing, -> { processing.where(updated_at: ...STALE_PROCESSING_TIMEOUT.ago) }
@@ -130,7 +130,7 @@ class AutomationRulePendingExecution < ApplicationRecord
     else
       # Count only the replies that predate the agent message being chased. A customer reply that
       # landed while this job queued must end the episode at fire time, not be baked into its key.
-      "reply_chase:#{conversation.messages.incoming.where(id: ...message.id).maximum(:id) || 0}"
+      "reply_chase:#{conversation.messages.sem_importadas.incoming.where(id: ...message.id).maximum(:id) || 0}"
     end
   end
 
@@ -154,7 +154,7 @@ class AutomationRulePendingExecution < ApplicationRecord
       "awaiting_agent:#{microsecond_stamp(conversation.waiting_since)}"
     else
       # A new customer message changes the max incoming id, invalidating this episode.
-      "reply_chase:#{conversation.messages.incoming.maximum(:id) || 0}"
+      "reply_chase:#{conversation.messages.sem_importadas.incoming.maximum(:id) || 0}"
     end
   end
 

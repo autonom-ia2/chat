@@ -175,6 +175,7 @@
       "PARADA": "parada pelo modelo",
       "SISTEMA": {
         "agendamento": "Usado pelo sistema nos avisos do agendamento.",
+        "carteira": "Usado pelo sistema nas renovações de seguro.",
         "anuncios": "Usado pelo sistema nos avisos de Anúncios.",
         "cobranca": "Usado pelo sistema nos avisos de cobrança do funil.",
         "satisfacao": "Usado pelo sistema na pesquisa de satisfação depois do atendimento."
@@ -278,6 +279,16 @@
         "PARA": "Para voltar a falar com quem sumiu.",
         "TEXTO": "Oi, [nome_cliente]! Aqui é da [nome_empresa]. Ficou alguma dúvida da nossa última conversa? É só responder aqui que a gente continua."
       },
+      "renovacao": {
+        "TITULO": "Renovação chegando",
+        "PARA": "Para avisar que o contrato vai vencer e precisa renovar.",
+        "TEXTO": "Olá, [nome_cliente]. Aviso de [nome_empresa]: o seu contrato vence em [data]. Quer renovar? Toque em uma das opções abaixo."
+      },
+      "andamento": {
+        "TITULO": "Andamento do pedido",
+        "PARA": "Para contar ao cliente que o pedido dele andou.",
+        "TEXTO": "Olá, [nome_cliente]. Atualização de [nome_empresa]: o seu pedido teve andamento. Quer saber os detalhes? Toque no botão abaixo."
+      },
       "em_branco": {
         "TITULO": "Começar do zero",
         "PARA": "Escreva tudo do seu jeito."
@@ -294,7 +305,10 @@
       "COPIAR_CODIGO": "Copiar código",
       "QUERO_CONTINUAR": "Quero continuar",
       "SEGUNDA_VIA": "Quero a segunda via",
-      "JA_PAGUEI": "Já paguei"
+      "JA_PAGUEI": "Já paguei",
+      "QUERO_RENOVAR": "Quero renovar",
+      "FALAR_COM_ALGUEM": "Falar com alguém",
+      "VER_DETALHES": "Ver detalhes"
     },
     "CAMPOS": {
       "nome_cliente": {
@@ -437,12 +451,12 @@
       "LIMITE_DO_BOTAO": "{n} de {limite} letras",
       "ARQUIVO_ERRADO": {
         "foto": "Escolha uma foto JPG ou PNG.",
-        "video": "Escolha um vídeo MP4.",
+        "video": "Escolha um vídeo MP4 ou MOV.",
         "documento": "Escolha um arquivo PDF."
       },
       "ARQUIVO_GRANDE": {
         "foto": "A foto pode ter até 5 MB.",
-        "video": "O vídeo pode ter até 16 MB.",
+        "video": "O vídeo pode ter até 100 MB.",
         "documento": "O PDF pode ter até 100 MB."
       },
       "TOPO_AJUDA": "Opcional. O mesmo arquivo vai para todas as pessoas que receberem. Use para algo igual para todos (cardápio, catálogo, regulamento). Boleto, comprovante ou documento de cada cliente não vão aqui."
@@ -703,7 +717,8 @@
         "oferta_vencida": "O prazo da oferta passou antes do envio. Nada foi enviado.",
         "produto_indisponivel": "O produto “{produto}” acabou ou saiu do catálogo. Nada foi enviado.",
         "sem_catalogo": "A conta do WhatsApp não tem mais catálogo de produtos conectado. Nada foi enviado.",
-        "produtos_desligados": "Campanha com produtos do catálogo não está mais liberada para esta conta. Nada foi enviado."
+        "produtos_desligados": "Campanha com produtos do catálogo não está mais liberada para esta conta. Nada foi enviado.",
+        "etiqueta_excluida_apagada": "Uma etiqueta que esta campanha da automação deixa de fora foi apagada. Nada foi mandado, e ninguém dessa etiqueta recebeu. Edite a automação e escolha as etiquetas de novo."
       },
       "ACOES": {
         "ABRIR_MODELO": "Ver o modelo",
@@ -723,13 +738,14 @@
       "NOVA_DATA": "Crie a campanha de novo com uma data à frente.",
       "AGUARDE_PRODUTO": "Quando o produto voltar ao catálogo, toque em Retomar. Ou crie a campanha de novo com outro produto.",
       "FALE_COM_SUPORTE": "Fale com o suporte para liberar os produtos do catálogo e toque em Retomar.",
-      "CONECTE_CATALOGO": "Conecte o catálogo de novo no WhatsApp e toque em Retomar."
+      "CONECTE_CATALOGO": "Conecte o catálogo de novo no WhatsApp e toque em Retomar.",
+      "EDITE_AUTOMACAO": "Esta campanha não sai mais. Edite a automação e escolha as etiquetas de novo: ela cria uma campanha nova."
     },
     "PONTE": {
       "CAIXA_RECONECTAR": "{nome} · precisa reconectar",
       "RECONECTAR_MOTIVO": "{nome} precisa ser reconectado ao WhatsApp para enviar campanhas.",
       "RECONECTAR": "Reconectar",
-      "SEM_MODELO": "Esta conta do WhatsApp ainda não tem modelo pronto para campanha.",
+      "SEM_MODELO": "Esta conta do WhatsApp ainda não tem mensagem aprovada para campanha.",
       "NAO_VAI": {
         "FORMATO_NAO_VAI": "ainda não vai em campanha",
         "RECUSADO": "recusado",
@@ -1153,7 +1169,7 @@
         "LIGADA_TUDO": "Ligada para Aviso de serviço e Divulgação.",
         "ABRIR": "Ver autorização"
       },
-      "SO_ADMIN": "Só quem administra a conta pode mudar."
+      "SO_ADMIN": "Só quem administra a conta, ou tem Financeiro em Editar na função, pode mudar."
     },
     "CONVERSA": {
       "SELO": {

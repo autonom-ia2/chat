@@ -46,6 +46,22 @@ describe('loadScript', () => {
     expect(result).toBe(false);
   });
 
+  it('removes a script that failed, so the next call downloads it again', async () => {
+    const src = 'https://example.com/failing-script.js';
+    const first = loadScript(src, {});
+    document
+      .querySelector(`script[src="${src}"]`)
+      .dispatchEvent(new window.Event('error'));
+    await expect(first).rejects.toThrow();
+    expect(document.querySelector(`script[src="${src}"]`)).toBeNull();
+
+    const second = loadScript(src, {});
+    const retried = document.querySelector(`script[src="${src}"]`);
+    expect(retried).toBeTruthy();
+    retried.dispatchEvent(new window.Event('load'));
+    await expect(second).resolves.toBe(retried);
+  });
+
   it('should use an existing script if already present', async () => {
     const src = 'https://example.com/existing-script.js';
     const existingScript = document.createElement('script');

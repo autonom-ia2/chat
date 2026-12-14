@@ -3,8 +3,8 @@ require 'rails_helper'
 RSpec.describe Crm::Ai::ResponsesClient do
   let(:client) { described_class.new(credential: { api_key: 'test-key' }) }
   let(:url) { 'https://api.openai.com/v1/responses' }
-  let(:payload) { { output_text: 'ok', model: 'gpt-6.1-sol', output: [] }.to_json }
-  let(:params) { { model: 'gpt-6.1-sol', instructions: 'instruction', input: 'input' } }
+  let(:payload) { { output_text: 'ok', model: 'gpt-6.2-sol', output: [] }.to_json }
+  let(:params) { { model: 'gpt-6.2-sol', instructions: 'instruction', input: 'input' } }
 
   before do
     allow(Resolv).to receive(:getaddresses).with('api.openai.com').and_return(['104.18.1.1'])
@@ -56,11 +56,33 @@ RSpec.describe Crm::Ai::ResponsesClient do
   end
 
   it 'recovers from a timeout without changing the request' do
-    request = stub_request(:post, url).with { |r| JSON.parse(r.body)['model'] == 'gpt-6.1-sol' }
+    request = stub_request(:post, url).with { |r| JSON.parse(r.body)['model'] == 'gpt-6.2-sol' }
                                       .to_raise(Net::ReadTimeout).then
                                       .to_return(body: payload, headers: { 'Content-Type' => 'application/json' })
     expect(client.create(**params)[:text]).to eq('ok')
     expect(request).to have_been_requested.twice
+  end
+
+  # #2109: quem chama (o leitor de mídia) decide tentar de novo mais tarde pela natureza da falha.
+  it 'tells the caller when the failure is transient (429 after the retries) and keeps the status', :aggregate_failures do
+    stub_request(:post, url).to_return(status: 429)
+    expect { client.create(**params) }.to raise_error(described_class::Error) { |e|
+      expect(e.status).to eq(429)
+      expect(e.passageira?).to be(true)
+    }
+  end
+
+  it 'tells the caller when the failure is permanent (400)', :aggregate_failures do
+    stub_request(:post, url).to_return(status: 400, body: '{"error":{"message":"rejected"}}', headers: { 'Content-Type' => 'application/json' })
+    expect { client.create(**params) }.to raise_error(described_class::Error) { |e|
+      expect(e.status).to eq(400)
+      expect(e.passageira?).to be(false)
+    }
+  end
+
+  it 'a network failure after the retries is transient' do
+    stub_request(:post, url).to_raise(Net::ReadTimeout)
+    expect { client.create(**params) }.to raise_error(described_class::Error) { |e| expect(e.passageira?).to be(true) }
   end
 
   it 'does not retry a successful HTTP response with unusable output' do

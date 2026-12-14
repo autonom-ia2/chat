@@ -14,6 +14,9 @@
 # você" com o Confirmar logo abaixo). Agora quem propõe é quem escreve.
 class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Native::Base
   class << self
+    # #2918: ESCREVE (propõe uma mudança na conta (o cartão com o Confirmar)). Nas rodadas das prontas, a que escreve roda uma vez por turno.
+    def escreve? = true
+
     def slug
       'propor_acao'
     end
@@ -27,7 +30,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
       'Prepara, para a pessoa confirmar na tela, uma ação que NÃO tem desfazer: enviar mensagem a cliente, ' \
         'disparar campanha, trocar credencial, importar em lote. NÃO executa: a tela mostra o resumo com ' \
         'Confirmar e Cancelar logo abaixo da sua resposta. Todo o resto você faz direto com executar_acao. ' \
-        'Só funciona para quem administra a conta.'
+        'Vale para qualquer pessoa da conta: a plataforma confirma com a permissão de quem clica.'
     end
 
     def params

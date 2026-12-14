@@ -23,6 +23,7 @@ RSpec.describe 'Callbacks API', type: :request do
   let!(:facebook_page) { create(:channel_facebook_page, inbox: inbox, account: account) }
   let(:valid_params) { attributes_for(:channel_facebook_page).merge(inbox_name: 'Test Inbox') }
   let(:inbox) { create(:inbox, account: account) }
+  let(:agent) { create(:user, account: account, role: :agent) }
 
   # Doubles
   let(:koala_api) { instance_double(Koala::Facebook::API) }
@@ -32,6 +33,19 @@ RSpec.describe 'Callbacks API', type: :request do
     context 'when it is an unauthenticated user' do
       it 'returns unauthorized' do
         post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page"
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context 'when it is an agent' do
+      it 'returns unauthorized' do
+        expect do
+          post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+               headers: agent.create_new_auth_token,
+               params: valid_params,
+               as: :json
+        end.not_to change(Channel::FacebookPage, :count)
 
         expect(response).to have_http_status(:unauthorized)
       end
@@ -90,6 +104,16 @@ RSpec.describe 'Callbacks API', type: :request do
       end
     end
 
+    context 'when it is an agent' do
+      it 'returns unauthorized' do
+        post "/api/v1/accounts/#{account.id}/callbacks/facebook_pages",
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
     context 'when it is an authenticated user' do
       let(:admin) { create(:user, account: account, role: :administrator) }
 
@@ -108,6 +132,19 @@ RSpec.describe 'Callbacks API', type: :request do
     context 'when it is an unauthenticated user' do
       it 'returns unauthorized' do
         post "/api/v1/accounts/#{account.id}/callbacks/reauthorize_page"
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context 'when it is an agent' do
+      it 'returns unauthorized' do
+        expect do
+          post "/api/v1/accounts/#{account.id}/callbacks/reauthorize_page",
+               headers: agent.create_new_auth_token,
+               params: { inbox_id: inbox.id },
+               as: :json
+        end.not_to(change { facebook_page.reload.page_access_token })
 
         expect(response).to have_http_status(:unauthorized)
       end
@@ -143,6 +180,30 @@ RSpec.describe 'Callbacks API', type: :request do
 
         expect(response).to have_http_status(:unprocessable_entity)
       end
+    end
+  end
+
+  # #2027: listing pages and registering one create a Facebook inbox, and reauthorizing swaps the page token: admin or
+  # inbox_manage only, like any other inbox.
+  describe 'agent without inbox_manage' do
+    let(:agent) { create(:user, account: account, role: :agent) }
+
+    it 'cannot list pages, register a page or reauthorize one', :aggregate_failures do
+      token_antes = facebook_page.page_access_token
+
+      expect do
+        post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page", headers: agent.create_new_auth_token,
+                                                                                params: valid_params, as: :json
+      end.not_to change(Inbox, :count)
+      expect(response).to have_http_status(:unauthorized)
+
+      post "/api/v1/accounts/#{account.id}/callbacks/facebook_pages", headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unauthorized)
+
+      post "/api/v1/accounts/#{account.id}/callbacks/reauthorize_page", headers: agent.create_new_auth_token,
+                                                                        params: { inbox_id: inbox.id }, as: :json
+      expect(response).to have_http_status(:unauthorized)
+      expect(facebook_page.reload.page_access_token).to eq(token_antes)
     end
   end
 end

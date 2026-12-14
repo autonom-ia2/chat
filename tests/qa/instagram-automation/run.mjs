@@ -65,8 +65,6 @@ const sourcePaths = [
   'app/services/instagram/automation/metadata.rb',
   'app/views/super_admin/instagram_automation/show.html.erb',
   'app/controllers/super_admin/accounts_controller.rb',
-  'app/fields/instagram_assisted_onboarding_field.rb',
-  'app/views/fields/instagram_assisted_onboarding_field/_form.html.erb',
   'config/locales/en.yml',
   'config/locales/pt_BR.yml',
   'config/routes.rb',
@@ -165,10 +163,6 @@ const saveForm = () =>
 const reconnectButton = () =>
   page.locator(
     'form[action="/super_admin/instagram_automation/reconnect"] button'
-  );
-const accountCheckbox = () =>
-  page.locator(
-    'input[type="checkbox"][name="account[feature_instagram_assisted_onboarding]"], input[type="checkbox"][name="enabled_features[feature_instagram_assisted_onboarding]"]'
   );
 async function submit(form) {
   const wait = page.waitForNavigation({ waitUntil: 'load' });
@@ -803,65 +797,6 @@ try {
         'successful control outcome still does not prove remote Meta'
       );
       await screenshot('desktop-succeeded-light');
-    }
-  );
-  await scenario(
-    '14 Account toggle OFF and ON persist; existing Instagram channel kept',
-    async () => {
-      for (const enabled of [false, true]) {
-        const response = await page.goto(
-          `${base}/super_admin/accounts/${bootstrap.account_id}/edit`
-        );
-        equal(response.status(), 200, 'real account edit page');
-        const checkbox = accountCheckbox();
-        equal(
-          await checkbox.count(),
-          1,
-          'native account feature has a single checkbox'
-        );
-        await checkbox.setChecked(enabled);
-        await submit(checkbox.locator('xpath=ancestor::form'));
-        const receipt = await fixture('receipt');
-        equal(
-          receipt.account_enabled,
-          enabled,
-          `account flag ${enabled ? 'ON' : 'OFF'} persisted`
-        );
-        check(
-          receipt.channel_preserved && receipt.inbox_preserved,
-          'existing Instagram channel and inbox preserved'
-        );
-        await page.goto(
-          `${base}/super_admin/accounts/${bootstrap.account_id}/edit`
-        );
-        equal(await checkbox.isChecked(), enabled, 'checkbox survives reload');
-      }
-      await accountCheckbox().scrollIntoViewIfNeeded();
-      await screenshot('account-toggle-on-desktop');
-      const checkbox = accountCheckbox();
-      await checkbox.focus();
-      check(
-        await checkbox.evaluate(input => document.activeElement === input),
-        'account feature accepts keyboard focus'
-      );
-      const target = await checkbox.evaluate(input => {
-        const labels = [...input.labels];
-        const bounds = [input, ...labels].map(element =>
-          element.getBoundingClientRect()
-        );
-        return {
-          labeled: labels.some(label => label.textContent.trim().length > 0),
-          has44pxTarget: bounds.some(
-            rect => rect.width >= 44 && rect.height >= 44
-          ),
-        };
-      });
-      currentCase.touch_target = target;
-      check(target.labeled, 'account feature has associated visible label');
-      check(
-        target.has44pxTarget,
-        'account feature or associated label provides 44px touch target'
-      );
     }
   );
   await scenario(

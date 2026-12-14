@@ -1,7 +1,23 @@
 require Rails.root.join('lib/redis/config')
 require Rails.root.join('lib/captain_response_dequeued_logger')
+require Rails.root.join('lib/agent_tools_queue')
+require Rails.root.join('lib/demo_crons')
 
 schedule_file = 'config/schedule.yml'
+# Parsed the same way as sidekiq-cron's own startup loader
+agenda = -> { Sidekiq::Cron::Support.load_yaml(ERB.new(File.read(schedule_file)).result) }
+
+# Kit de demo (#3557, lib/demo_crons.rb): só os crons de DEMO_CRONS, cada um uma vez ao subir, e as sobras dos outros
+# saem das filas. Fora da demo, nada muda.
+if DemoCrons.ativo?
+  Sidekiq::Cron.configure { |cron| cron.cron_schedule_file = DemoCrons::SEM_AGENDA }
+  Sidekiq.configure_server do |config|
+    config.on(:startup) do
+      DemoCrons.limpar_sobras(agenda.call)
+      DemoCrons.nomes.each { |nome| Sidekiq::Cron::Job.find(nome)&.enqueue! }
+    end
+  end
+end
 
 Sidekiq.configure_client do |config|
   config.redis = Redis::Config.app
@@ -24,6 +40,9 @@ Sidekiq.configure_server do |config|
 
     chain.add ChatwootDequeuedLogger if ActiveModel::Type::Boolean.new.cast(ENV.fetch('ENABLE_SIDEKIQ_DEQUEUE_LOGGER', false))
   end
+
+  # #1430: a fila própria das ferramentas HTTP assíncronas, com threads só dela (lib/agent_tools_queue.rb).
+  AgentToolsQueue.configurar(config)
 
   # skip the default start stop logging
   if Rails.env.production?
@@ -76,7 +95,7 @@ Rails.application.reloader.to_prepare do
   # jobs that share the same source tag but are no longer in the file.
   # This ensures deleted schedule entries are cleaned up on deploy.
   if File.exist?(schedule_file) && Sidekiq.server?
-    schedule = YAML.load_file(schedule_file)
+    schedule = DemoCrons.filtrar(agenda.call)
 
     # Cron entries removed from schedule.yml but possibly still in Redis
     # with source:'dynamic' (predating the source tag). load_from_hash!
@@ -84,6 +103,7 @@ Rails.application.reloader.to_prepare do
     # Remove names from this list once they've been through a deploy cycle.
     %w[bulk_auto_assignment_job].each { |name| Sidekiq::Cron::Job.destroy(name) }
 
-    Sidekiq::Cron::Job.load_from_hash!(schedule, source: 'schedule')
+    errors = Sidekiq::Cron::Job.load_from_hash!(schedule, source: 'schedule')
+    Sidekiq.logger.error("Invalid cron schedule entries: #{errors}") if errors.present?
   end
 end

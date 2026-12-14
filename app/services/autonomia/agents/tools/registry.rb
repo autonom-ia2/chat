@@ -27,7 +27,10 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::InsuranceGeneralConditions,
     # #1196 — a agenda da IA: ligadas ao escolher a página de agendamento do agente (`config['booking_page_id']`).
     Autonomia::Agents::Tools::Native::HorariosDisponiveis,
-    Autonomia::Agents::Tools::Native::AgendarReuniao
+    Autonomia::Agents::Tools::Native::AgendarReuniao,
+    # #1479 F3 — o mapa e o cartão de contato da mesma página, ligados sozinhos com a flag (`CartaoDaPagina`).
+    Autonomia::Agents::Tools::Native::EnviarLocalizacao,
+    Autonomia::Agents::Tools::Native::EnviarContato
   ].freeze
 
   DO_GUIA = [
@@ -56,10 +59,38 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::GuiaLembrar,
     Autonomia::Agents::Tools::Native::GuiaEsquecer,
     # #936 — o Guia planeja um trabalho grande: receita, amostra e o botão Começar para a pessoa.
-    Autonomia::Agents::Tools::Native::GuiaTarefa
+    Autonomia::Agents::Tools::Native::GuiaTarefa,
+    # #3158 — os números da tela Relatórios, com gráfico quando a pessoa pede.
+    Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento
   ].freeze
 
-  TOOLS = (DE_ATENDIMENTO + DO_GUIA).freeze
+  DO_CONTRATADO = [
+    # #3211 — o agente contratado Seguro Viagem Universal. Fora de `DE_ATENDIMENTO` de propósito: aquela lista é o
+    # catálogo que a API aceita gravar em `native_tool_slugs`, e estas nunca aparecem para agente comum. Quem as recebe
+    # é só o contratado com acesso conferido (`available_for?`, `Tools::Native::PortaDoContratado`).
+    Autonomia::Agents::Tools::Native::CotarSeguroViagem,
+    Autonomia::Agents::Tools::Native::DetalhesDaCotacao,
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem,
+    # #3246 — o pagamento da proposta: a situação e a segunda via do voucher.
+    Autonomia::Agents::Tools::Native::SituacaoDoPagamento,
+    Autonomia::Agents::Tools::Native::SegundaViaDoVoucher,
+    # #3249 — as coberturas dos planos pelo catálogo, antes da cotação.
+    Autonomia::Agents::Tools::Native::CoberturasDosPlanos,
+    # #3273 — o agente contratado Seguro Auto Justos: a cotação anual, a simulação sobre um plano dela (só lê), a
+    # escolha de outro plano (grava o anual e manda o PDF) e a proposta (o convert e o link do app).
+    Autonomia::Agents::Tools::Native::CotarSeguroAuto,
+    Autonomia::Agents::Tools::Native::SimularSeguroAuto,
+    Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto,
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
+  ].freeze
+
+  # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de
+  # `permitidas_para`, e a API recusa o slug em `native_tool_slugs`. A memória sob demanda (#3824).
+  PELA_FLAG = [
+    Autonomia::Agents::Tools::Native::ConsultarHistorico
+  ].freeze
+
+  TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO + PELA_FLAG).freeze
 
   module_function
 
@@ -83,6 +114,10 @@ module Autonomia::Agents::Tools::Registry
     do_guia?(agent) ? DO_GUIA : DE_ATENDIMENTO
   end
 
+  def do_contratado?(agent)
+    agent.respond_to?(:contratado?) && agent.contratado?
+  end
+
   def do_guia?(agent)
     agent.config.to_h['system_key'] == ::Autonomia::Guide::Seed::SYSTEM_KEY
   end
@@ -95,7 +130,15 @@ module Autonomia::Agents::Tools::Registry
     enabled = Array(agent.ferramentas_nativas).map(&:to_s)
     return [] if enabled.empty?
 
-    permitidas = permitidas_para(agent)
+    permitidas = permitidas_no_turno(agent)
     enabled.filter_map { |slug| find(slug) }.uniq.select { |tool| permitidas.include?(tool) && tool.available_for?(agent) }
+  end
+
+  # As do contratado não entram em `permitidas_para` (a API grava `native_tool_slugs` por ela): vêm do modelo do catálogo.
+  # As da flag, também não: vêm de `Agent#ferramentas_nativas`, e nunca no Guia.
+  def permitidas_no_turno(agent)
+    permitidas = permitidas_para(agent)
+    permitidas += DO_CONTRATADO if do_contratado?(agent)
+    do_guia?(agent) ? permitidas : permitidas + PELA_FLAG
   end
 end

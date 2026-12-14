@@ -53,6 +53,7 @@ class Crm::IntegrationToken < ApplicationRecord
     crm_manage_ai
     crm_view_reports
     crm_admin
+    sales_value_view
   ].freeze
 
   belongs_to :account
@@ -60,7 +61,7 @@ class Crm::IntegrationToken < ApplicationRecord
   belongs_to :account_user, optional: true
   belongs_to :created_by, class_name: 'User', optional: true
 
-  enum status: { active: 0, revoked: 1 }
+  enum :status, { active: 0, revoked: 1 }
 
   # Virtual: the crm_* scopes chosen at creation time. Persisted onto the managed
   # CustomRole, not on this row.
@@ -75,7 +76,8 @@ class Crm::IntegrationToken < ApplicationRecord
     name
   end
 
-  # Permissions currently granted to this token (via its managed CustomRole).
+  # Permissions currently granted to this token (via its managed CustomRole). A CRM editing scope brings crm_view along
+  # (CustomRole::CRM_EDITING_KEYS, #2124): the card policies already needed it to edit. Nothing else is added.
   def granted_scopes
     custom_role&.permissions || []
   end

@@ -1,17 +1,19 @@
 /* global axios */
 import ApiClient from '../ApiClient';
+import {
+  TIPOS_DE_MATERIAL,
+  extensaoDe,
+} from 'dashboard/helper/tiposDeMaterial';
 
 // Knowledge sources (RAG) for a given agent. The backend requires the params
 // to be wrapped under `source` (`params.require(:source)`) with a valid
-// `source_type` (link | pdf | xlsx | docx | json | txt | md). File uploads go
+// `source_type` (link or one of TIPOS_DE_MATERIAL). File uploads go
 // as a top-level multipart `file` alongside the wrapped `source[...]` keys.
-const FILE_SOURCE_TYPES = ['pdf', 'xlsx', 'docx', 'json', 'txt', 'md'];
-
 // Infers the backend source_type from a file name extension, defaulting to
 // `txt` for unknown/plain content (the backend re-validates the attachment).
 const inferFileSourceType = name => {
-  const ext = (name || '').split('.').pop()?.toLowerCase();
-  return FILE_SOURCE_TYPES.includes(ext) ? ext : 'txt';
+  const ext = extensaoDe(name);
+  return TIPOS_DE_MATERIAL.includes(ext) ? ext : 'txt';
 };
 
 class AutonomiaSourcesAPI extends ApiClient {
@@ -21,6 +23,10 @@ class AutonomiaSourcesAPI extends ApiClient {
 
   get(agentId) {
     return axios.get(`${this.url}/${agentId}/sources`);
+  }
+
+  getFile(agentId, sourceId) {
+    return axios.get(`${this.url}/${agentId}/sources/${sourceId}/file`);
   }
 
   // `descriptor` is either { url } for a link or { file } for an upload. Both
@@ -39,6 +45,9 @@ class AutonomiaSourcesAPI extends ApiClient {
       // saber/enviar group (backend gap #2). Sent when present; the backend
       // ignores it until the `kind` column exists.
       if (descriptor.kind) formData.append('source[kind]', descriptor.kind);
+      // #3540 — "Mandar o resto em outro arquivo": o material lido em parte que este continua.
+      if (descriptor.continuaDe)
+        formData.append('source[continua_de]', descriptor.continuaDe);
       formData.append('file', descriptor.file);
       return axios.post(endpoint, formData);
     }
@@ -49,6 +58,8 @@ class AutonomiaSourcesAPI extends ApiClient {
         reference: descriptor.url,
         external_link: descriptor.url,
         ...(descriptor.kind && { kind: descriptor.kind }),
+        // #3543 — "Ler as que faltaram": um site novo só com as páginas que ficaram de fora deste (utils/siteLido.js).
+        ...(descriptor.continuaDe && { continua_de: descriptor.continuaDe }),
       },
     });
   }
@@ -57,8 +68,11 @@ class AutonomiaSourcesAPI extends ApiClient {
     return axios.delete(`${this.url}/${agentId}/sources/${sourceId}`);
   }
 
-  resync(agentId, sourceId) {
-    return axios.post(`${this.url}/${agentId}/sources/${sourceId}/resync`);
+  // #3543 — `soAColada` (só site): true lê só a página colada ("Usar só a página que colei"); false volta ao site todo.
+  resync(agentId, sourceId, { soAColada } = {}) {
+    const endpoint = `${this.url}/${agentId}/sources/${sourceId}/resync`;
+    if (soAColada === undefined) return axios.post(endpoint);
+    return axios.post(endpoint, { so_a_colada: soAColada });
   }
 }
 

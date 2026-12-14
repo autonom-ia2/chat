@@ -5,17 +5,19 @@ import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { convertToAttributeSlug } from 'dashboard/helper/commons.js';
 import { normalizeRegexPattern } from 'shared/helpers/Validators';
-import { ATTRIBUTE_MODELS, ATTRIBUTE_TYPES } from './constants';
+import { ATTRIBUTE_MODELS, tiposDoModelo } from './constants';
 
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import TagInput from 'dashboard/components-next/taginput/TagInput.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import MostrarNaTela from 'dashboard/components-next/CustomAttributes/MostrarNaTela.vue';
 
 export default {
   components: {
     NextButton,
     TagInput,
     ChoiceSelect,
+    MostrarNaTela,
   },
   props: {
     onClose: {
@@ -52,6 +54,8 @@ export default {
       values: [],
       show: true,
       tagInputTouched: false,
+      // #2435: o atributo novo nasce na tela.
+      mostrarNaTela: true,
     };
   },
 
@@ -74,7 +78,7 @@ export default {
       }));
     },
     types() {
-      return ATTRIBUTE_TYPES.map(item => ({
+      return tiposDoModelo(this.attributeModel).map(item => ({
         ...item,
         option: this.$t(`ATTRIBUTES_MGMT.ATTRIBUTE_TYPES.${item.key}`),
       }));
@@ -134,6 +138,11 @@ export default {
       this.tagInputTouched = false;
       this.values = [];
     },
+    // G62: trocar para um modelo sem o tipo escolhido volta ao texto.
+    attributeModel() {
+      if (!this.types.some(type => type.id === this.attributeType))
+        this.attributeType = 0;
+    },
   },
 
   methods: {
@@ -162,6 +171,7 @@ export default {
           attribute_values: this.attributeListValues,
           regex_pattern: normalizeRegexPattern(this.regexPattern),
           regex_cue: this.regexCue,
+          oculto_na_tela: !this.mostrarNaTela,
         });
         this.alertMessage = this.$t('ATTRIBUTES_MGMT.ADD.API.SUCCESS_MESSAGE');
         this.onClose();
@@ -296,6 +306,7 @@ export default {
             type="text"
             :placeholder="$t('ATTRIBUTES_MGMT.ADD.FORM.REGEX_CUE.PLACEHOLDER')"
           />
+          <MostrarNaTela v-model="mostrarNaTela" class="mb-2" />
           <div class="flex flex-row justify-end w-full gap-2 px-0 py-2">
             <NextButton
               faded

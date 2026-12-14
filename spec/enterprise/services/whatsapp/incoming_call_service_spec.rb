@@ -86,6 +86,45 @@ describe Whatsapp::IncomingCallService do
         hash_including(data: hash_including(recording_enabled: false))
       )
     end
+
+    # Fork (upgrade 4.20.1, #3120): the upstream call routing (#16637, #16711) is left to Twilio calls; a WhatsApp call
+    # rings as on the fork whatever the routing settings saved on the inbox
+    context 'with the upstream call routing settings saved on the inbox' do
+      let(:params) { call_payload(event: 'connect', session: { sdp: sdp_offer, sdp_type: 'offer' }) }
+
+      before { allow(ActionCable.server).to receive(:broadcast) }
+
+      it 'rings out of business hours too, without declining the call at Meta' do
+        channel.update!(provider_config: channel.provider_config.merge('business_hours_calls_enabled' => true))
+        inbox.update!(working_hours_enabled: true)
+        inbox.working_hours.each { |hours| hours.update!(closed_all_day: true, open_all_day: false) }
+
+        expect { described_class.new(inbox: inbox, params: params).perform }.not_to have_enqueued_job(Whatsapp::DeclineCallJob)
+
+        expect(Call.last).to have_attributes(status: 'ringing', end_reason: nil)
+        expect(ActionCable.server).to have_received(:broadcast).with(agent.pubsub_token, hash_including(event: 'voice_call.incoming'))
+      end
+
+      it 'rings once, with no ring steps and no ring named on the message' do
+        channel.update!(provider_config: channel.provider_config.merge('ring_strategy' => 'sequential'))
+
+        expect { described_class.new(inbox: inbox, params: params).perform }.not_to have_enqueued_job(Voice::RingNextAgentJob)
+
+        call = Call.last
+        expect(call.ring_state).not_to have_key('ring_recipient_ids')
+        expect(call.message.content_attributes['data']).not_to have_key('ring_user_ids')
+      end
+
+      it 'leaves a new caller to the auto-assignment, which does not wait for the ring' do
+        inbox.update!(enable_auto_assignment: true)
+        OnlineStatusTracker.update_presence(account.id, 'User', agent.id)
+        OnlineStatusTracker.set_status(account.id, agent.id, 'online')
+
+        described_class.new(inbox: inbox, params: params).perform
+
+        expect(Call.last.conversation.reload.assignee).to eq(agent)
+      end
+    end
   end
 
   describe 'inbound connect from a username (BSUID) caller' do
@@ -340,6 +379,56 @@ describe Whatsapp::IncomingCallService do
     end
   end
 
+  # #3759: a agente de voz atende pela porta oficial.
+  describe 'with the AI voice agent' do
+    let(:sdp_offer) { "v=0\r\n...sdp..." }
+
+    it 'lets the agent decide before ringing the team (Ia::Decisao)' do
+      create(:inbox_member, inbox: inbox, user: create(:user, account: account))
+      allow(ActionCable.server).to receive(:broadcast)
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+      allow(decisao).to receive(:agendar) { |antes_de_atender:| antes_de_atender.call }
+
+      params = call_payload(event: 'connect', session: { sdp: sdp_offer, sdp_type: 'offer' })
+      described_class.new(inbox: inbox, params: params).perform
+
+      expect(Waha::Ligacoes::Ia::Decisao).to have_received(:new).with(Call.last)
+      expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
+    end
+
+    it 'drops the porta leg and asks for the summary when the customer hangs up on the agent' do
+      allow(ActionCable.server).to receive(:broadcast)
+      conversation = create(:conversation, account: account, inbox: inbox)
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                           provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id,
+                           meta: { 'agente_ia' => 7, Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }] })
+      porta = instance_double(Whatsapp::Ligacoes::PortaOficial, largar: nil)
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive_messages(configurada?: true, new: porta)
+
+      params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
+      expect { described_class.new(inbox: inbox, params: params).perform }
+        .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+        .and have_enqueued_job(Whatsapp::Ligacoes::GravacoesDaPortaJob)
+
+      expect(porta).to have_received(:largar).with(provider_call_id)
+      expect(call.reload.status).to eq('completed')
+    end
+
+    it 'leaves the porta alone on a call the team answered' do
+      allow(ActionCable.server).to receive(:broadcast)
+      conversation = create(:conversation, account: account, inbox: inbox)
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
+                    provider: :whatsapp, direction: :incoming, status: 'in_progress', provider_call_id: provider_call_id)
+      allow(Whatsapp::Ligacoes::PortaOficial).to receive(:new)
+
+      params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
+      described_class.new(inbox: inbox, params: params).perform
+
+      expect(Whatsapp::Ligacoes::PortaOficial).not_to have_received(:new)
+    end
+  end
+
   describe 'terminate with no local row yet' do
     # Unique per example: the 60s tombstone isn't rolled back between specs.
     let(:tombstone_call_id) { "wacid.#{SecureRandom.hex(6)}" }
@@ -407,6 +496,14 @@ describe Whatsapp::IncomingCallService do
       expect(call.reload).to have_attributes(status: 'ringing')
       expect(Rails.logger).to have_received(:info).with(/Duplicate inbound connect/)
       expect(ActionCable.server).not_to have_received(:broadcast)
+    end
+
+    it 'queues the ring of a call that recorded who it rings but never rang them' do
+      call.update!(ring_state: { 'ring_recipient_ids' => [1] })
+      params = call_payload(event: 'connect', session: { sdp: 'sdp_x', sdp_type: 'offer' })
+
+      expect { described_class.new(inbox: inbox, params: params).perform }
+        .to have_enqueued_job(Voice::VoipPushJob).with(call.id, 'ring')
     end
   end
 

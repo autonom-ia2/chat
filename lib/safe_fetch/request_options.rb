@@ -3,9 +3,15 @@ class SafeFetch::RequestOptions
     method: :get,
     body: nil,
     max_bytes: nil,
+    # Teto por tipo anunciado (#3541): { prefixo do Content-Type => bytes }, no lugar de `max_bytes` (SafeFetch::BodyLimit).
+    max_bytes_by_content_type: {},
     open_timeout: SafeFetch::DEFAULT_OPEN_TIMEOUT,
     read_timeout: SafeFetch::DEFAULT_READ_TIMEOUT,
     total_timeout: SafeFetch::DEFAULT_TOTAL_TIMEOUT,
+    # Quantas vezes o `Net::HTTP` repete um GET que caiu antes do corpo (o `ReadTimeout` esperando os cabeçalhos, a
+    # conexão quebrada): nil deixa o padrão dele (1). Cada repetição abre conexão nova e espera o `read_timeout`
+    # inteiro de novo, então quem tem prazo para cumprir passa 0 — com 1, o prazo vira o dobro (#2906).
+    max_retries: nil,
     max_redirects: SafeFetch::DEFAULT_MAX_REDIRECTS,
     # false: um redirecionamento para outra origem é recusado (`CrossOriginRedirectError`), em vez de
     # seguido com os cabeçalhos sensíveis removidos. O padrão segue, como sempre seguiu.
@@ -25,11 +31,14 @@ class SafeFetch::RequestOptions
     allowed_ports: nil,
     # true: o corpo acima de `max_bytes` é cortado no limite (o tempfile traz só o começo) em vez de recusado com
     # `FileTooLargeError`, e o `Content-Length` anunciado não reprova. Para quem só precisa do começo (o <head>).
-    truncate_at_max_bytes: false
+    truncate_at_max_bytes: false,
+    # O proxy de saída (`SafeFetch::Proxy`, #2942): o pedido sai por ele, com a mesma conferência de endereço em cada
+    # salto. nil: direto, como sempre. Só com `schemes: %w[https]` (ver `SafeFetch::Proxy.checked`).
+    proxy: nil
   }.freeze
 
-  attr_reader :allowed_content_type_prefixes, :allowed_content_types, :body, :error_body_bytes, :headers,
-              :http_basic_authentication, :max_redirects, :method, :open_timeout, :read_timeout, :resolver, :schemes,
+  attr_reader :allowed_content_type_prefixes, :allowed_content_types, :body, :body_limit, :error_body_bytes, :headers,
+              :http_basic_authentication, :max_redirects, :max_retries, :method, :open_timeout, :read_timeout, :resolver, :schemes,
               :sensitive_headers, :total_timeout, :uri, :url, :allowed_ports
 
   def initialize(url:, **options)
@@ -43,12 +52,10 @@ class SafeFetch::RequestOptions
     @resolver = config[:resolver]
     @http_basic_authentication = config[:http_basic_authentication]
     @schemes = config[:schemes]&.map(&:to_s)
+    @proxy = SafeFetch::Proxy.checked(config[:proxy], schemes: @schemes, uri: @uri)
     apply_limits(config)
+    apply_body_limit(config)
     apply_content_type_rules(config)
-  end
-
-  def effective_max_bytes
-    @effective_max_bytes ||= @max_bytes || default_max_bytes
   end
 
   def filename
@@ -63,7 +70,7 @@ class SafeFetch::RequestOptions
       resolver: resolver,
       sensitive_headers: sensitive_headers,
       max_redirects: max_redirects,
-      http_options: { open_timeout: bounded_by_total(open_timeout), read_timeout: bounded_by_total(read_timeout) }
+      http_options: http_options
     }
     schemes ? options.merge(scheme_whitelist: schemes) : options
   end
@@ -108,6 +115,12 @@ class SafeFetch::RequestOptions
 
   private
 
+  def http_options
+    timeouts = { open_timeout: bounded_by_total(open_timeout), read_timeout: bounded_by_total(read_timeout) }
+    timeouts = timeouts.merge(max_retries: max_retries) unless max_retries.nil?
+    @proxy ? timeouts.merge(@proxy.http_options) : timeouts
+  end
+
   # Caminho relativo sem barra ("outra") não é montado pelo ssrf_filter: recusado aqui, como antes do #1702.
   def resolve_location(location)
     destino = URI.parse(location.to_s)
@@ -117,16 +130,20 @@ class SafeFetch::RequestOptions
   end
 
   def apply_limits(config)
-    @max_bytes = config[:max_bytes]
     @open_timeout = config[:open_timeout]
     @read_timeout = config[:read_timeout]
     @total_timeout = normalize_total_timeout(config[:total_timeout])
     @max_redirects = normalize_max_redirects(config[:max_redirects])
+    @max_retries = normalize_max_retries(config[:max_retries])
     @cross_origin_redirects = config[:cross_origin_redirects] != false
     @error_body_bytes = [config[:error_body_bytes].to_i, 0].max
     @allowed_ports = config[:allowed_ports]&.map(&:to_i)
     @truncate_at_max_bytes = config[:truncate_at_max_bytes] == true
     raise SafeFetch::UnsafeUrlError, "port #{uri.port} not allowed" if @allowed_ports&.exclude?(uri.port)
+  end
+
+  def apply_body_limit(config)
+    @body_limit = SafeFetch::BodyLimit.new(max_bytes: config[:max_bytes], by_content_type: config[:max_bytes_by_content_type])
   end
 
   def apply_content_type_rules(config)
@@ -158,10 +175,10 @@ class SafeFetch::RequestOptions
     raise ArgumentError, "max_redirects must be a non-negative Integer, got #{value.inspect}"
   end
 
-  def default_max_bytes
-    limit_mb = GlobalConfigService.load('MAXIMUM_FILE_UPLOAD_SIZE', SafeFetch::DEFAULT_MAX_BYTES_FALLBACK_MB).to_i
-    limit_mb = SafeFetch::DEFAULT_MAX_BYTES_FALLBACK_MB if limit_mb <= 0
-    limit_mb.megabytes
+  def normalize_max_retries(value)
+    return value if value.nil? || (value.is_a?(Integer) && value >= 0)
+
+    raise ArgumentError, "max_retries must be nil or a non-negative Integer, got #{value.inspect}"
   end
 
   def parse_and_validate_url!(value)

@@ -7,6 +7,9 @@
 # Subclasses give the channel rules: #validate_inbox!, #validate_feature!, #validate_message!,
 # #campaign_attributes and #link_attributes, and #audience_available? when the channel has its own
 # audience badge (SMS: `channels.sms`; WhatsApp: `channels.whatsapp`).
+#
+# #3099: `duas_versoes` ({ criterio, divisao, espera_horas, segunda }) liga as duas versões da mensagem; cada canal
+# confere a sua versão 2 em #segunda_versao! (CampaignJourney::DuasVersoes::Segunda).
 class CampaignJourney::AudienceCampaignCreator
   class Error < StandardError
     attr_reader :code, :details
@@ -22,11 +25,14 @@ class CampaignJourney::AudienceCampaignCreator
   # A schedule a little in the past (clock skew, slow form) still counts as "now".
   SCHEDULE_TOLERANCE = 5.minutes
 
-  def initialize(account:, campaign_import:, channel:, attributes:)
+  # `sender`: who the campaign speaks as (Campaign#sender; each sent message carries it). Optional: the campaigns
+  # screen does not set it; the automation (G58) passes who turned it on.
+  def initialize(account:, campaign_import:, channel:, attributes:, sender: nil)
     @account = account
     @campaign_import = campaign_import
     @channel = channel.to_s
     @attributes = attributes.to_h.with_indifferent_access
+    @sender = sender
   end
 
   def perform
@@ -57,14 +63,41 @@ class CampaignJourney::AudienceCampaignCreator
     validate_schedule!
     validate_audience!
     validate_message!
+    validate_duas_versoes!
   end
 
   def validate_feature!; end
 
+  def duas_versoes_params
+    @attributes[:duas_versoes].to_h.with_indifferent_access.presence
+  end
+
+  def validate_duas_versoes!
+    return if duas_versoes_params.nil?
+
+    CampaignJourney::DuasVersoes.conferir!(duas_versoes_params)
+    @segunda = segunda_versao!(duas_versoes_params[:segunda].to_h.with_indifferent_access)
+  rescue CampaignJourney::DuasVersoes::Invalida => e
+    raise Error.new(e.code, 'The second version of the message cannot be used', e.details)
+  end
+
+  def segunda_versao!(_dados)
+    raise CampaignJourney::DuasVersoes::Invalida, 'duas_versoes_indisponivel'
+  end
+
   def create_campaign_and_link!
-    campaign = @account.campaigns.create!(campaign_attributes)
-    CampaignAudienceLink.create!(account: @account, campaign: campaign, campaign_import: @campaign_import, **link_attributes)
+    campaign = @account.campaigns.create!(campaign_attributes.merge({ sender: @sender }.compact))
+    link = CampaignAudienceLink.create!(account: @account, campaign: campaign, campaign_import: @campaign_import, **link_attributes)
+    medir!(link)
     campaign
+  end
+
+  # #3098: a janela de compra e o grupo de controle escolhidos na revisão, com o sorteio, na mesma transação: o envio
+  # nunca vê a campanha sem o grupo já separado.
+  def medir!(link)
+    CampaignJourney::Medicao.new(link).aplicar!(@attributes, duas_versoes: duas_versoes_params, segunda: @segunda) do
+      CampaignJourney::Medicao.publico(link, @channel)
+    end
   end
 
   def inbox

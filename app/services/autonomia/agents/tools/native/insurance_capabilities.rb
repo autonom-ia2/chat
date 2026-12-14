@@ -19,6 +19,9 @@ class Autonomia::Agents::Tools::Native::InsuranceCapabilities < Autonomia::Agent
   PARAMETRO_DO_RAMO = 'ramo_pedido'.freeze
 
   class << self
+    # #2918: LÊ (lê os ramos que a corretora cota). Nas rodadas das prontas, a que escreve roda uma vez por turno.
+    def escreve? = false
+
     def slug
       'consultar_produtos_cotacao'
     end
@@ -61,7 +64,7 @@ class Autonomia::Agents::Tools::Native::InsuranceCapabilities < Autonomia::Agent
       return [] unless agent.agent_type == 'insurance_quote'
 
       cota = ::Autonomia::Insurance::QuoteAgent::Builder.ramos_que_a_ia_cota(agent.account)
-      connection = ::Autonomia::Insurance::Connection.for_account(agent.account).find(&:ready?)
+      connection = ::Autonomia::Insurance::Connection.for_account(agent.account).find(&:usable?)
       return [] if connection.blank?
 
       # Sem repetição: o `enum` repetido não é garantido no modo strict, e schema recusado cala o turno inteiro.
@@ -77,14 +80,14 @@ class Autonomia::Agents::Tools::Native::InsuranceCapabilities < Autonomia::Agent
     def available_for?(agent)
       return false unless Autonomia::Insurance::Config.enabled?(agent.account)
 
-      Autonomia::Insurance::Connection.for_account(agent.account).any?(&:ready?)
+      Autonomia::Insurance::Connection.for_account(agent.account).any?(&:usable?)
     rescue StandardError
       false
     end
   end
 
   def call
-    connection = Autonomia::Insurance::Connection.for_account(account).find(&:ready?)
+    connection = Autonomia::Insurance::Connection.for_account(account).find(&:usable?)
     return 'A corretora ainda não conectou a conta do AGGER.' if connection.blank?
 
     products = self.class.habilitados(connection)

@@ -75,7 +75,8 @@ module Crm
           'max_touches' => cfg[:max_touches].to_i,
           'intervals_hours' => Array(cfg[:intervals_hours]).map(&:to_i),
           'quiet_hours' => normalize_quiet_hours(cfg[:quiet_hours]),
-          'tone_instructions' => cfg[:tone_instructions].to_s.strip
+          'tone_instructions' => cfg[:tone_instructions].to_s.strip,
+          'format' => Config.auto_followup_format(cfg[:format], current[:format])
         }
       end
 

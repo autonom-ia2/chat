@@ -1,8 +1,8 @@
 # #1630: o RESPONDER no turno da passagem para a IA (Operate::AoReceberPassagem: por uma pessoa, pela Atribuição do CRM
 # ou por outro agente), sem mensagem nova do cliente. É o mesmo turno do atendimento, pelo mesmo `perform` (a mesma
-# instrução, o mesmo histórico público — nota privada nunca vai ao modelo —, a mesma pergunta, as mesmas limpezas da
-# resposta, a mesma elegibilidade conferida com estado fresco e a mesma postagem sob o lock), com estas diferenças, e
-# cada uma tem motivo:
+# instrução, o mesmo histórico público — nota privada nunca vai ao modelo, salvo a versão neutra com a opção do agente
+# (#3606) —, a mesma pergunta, as mesmas limpezas da resposta, a mesma elegibilidade conferida com estado fresco e a
+# mesma postagem sob o lock), com estas diferenças, e cada uma tem motivo:
 #
 #   1. O contexto do turno diz ao modelo quem acabou de passar a conversa, e ensina o sinal de silêncio: o agente pode
 #      não ter nada útil a dizer (quem atendia já resolveu tudo). O silêncio aqui é decisão.
@@ -21,6 +21,9 @@
 #      (AoReceberPassagem: a próxima tentativa só viria de outra passagem, com outra chave).
 #   7. Sem as ferramentas que passam a conversa (`passa_a_conversa?`): o turno da passagem não abre assunto nem passa a
 #      conversa adiante, então não há vai e volta entre agentes sem o cliente (Tools::Delivery#turno_da_passagem?).
+#   8. A marca do turno em curso (`Operate::TurnoEmCurso`), aberta e solta aqui como o ReplyJob faz no turno da
+#      mensagem, com o valor da passagem: o resultado de uma consulta em segundo plano (#1430) que chega por evento não
+#      fala antes do "estou consultando" deste turno.
 class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operate::Responder
   CHAVE = 'autonomia_passagem_id'.freeze
 
@@ -34,7 +37,12 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
     return silencio_da_passagem('cliente_escreveu') if cliente_escreveu_depois?
     return silencio_da_passagem('turno_em_curso') unless posse_da_ultima_mensagem?
 
-    super
+    abrir_marca_do_turno
+    begin
+      super
+    ensure
+      soltar_marca_do_turno
+    end
   end
 
   private
@@ -65,6 +73,20 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
 
   def valor_da_posse
     "passagem:#{@passagem.id}"
+  end
+
+  def abrir_marca_do_turno
+    return unless ::Autonomia::Agents::Operate::TurnoEmCurso.marcar?(@conversation.account)
+
+    ::Autonomia::Agents::Operate::TurnoEmCurso.abrir(@conversation.id, valor_da_posse)
+  end
+
+  # Sempre, e só se a marca ainda é desta passagem (compare-and-delete): o turno da passagem não tem cadeia de pedaços, e
+  # o turno refeito por outro dono é o de uma mensagem, que abre a marca dele.
+  def soltar_marca_do_turno
+    return unless ::Autonomia::Agents::Operate::TurnoEmCurso.marcar?(@conversation.account)
+
+    ::Autonomia::Agents::Operate::TurnoEmCurso.soltar(@conversation.id, valor_da_posse)
   end
 
   # O turno falhou (Responder#falha_no_turno, SILENCIOS_DE_FALHA): solta a posse da última mensagem que este turno tomou,
@@ -124,17 +146,19 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
                  .any? { |message| message.content_attributes.to_h[CHAVE].to_s == @passagem.id.to_s }
   end
 
-  # #1479: as mesmas opções e o mesmo link do turno normal (Responder#com_interacao), com a chave da passagem.
-  def post_reply!(text, interacao = nil)
+  # #1479: as mesmas opções e o mesmo link do turno normal (Responder#com_interacao), com a chave da passagem. F3: e os
+  # cartões do turno, que fazem desta mensagem a âncora deles (`Responder#ancora!`).
+  def post_reply!(text, interacao = nil, cartoes: {})
     content, formato = com_interacao(text, interacao)
-    Messages::MessageBuilder.new(
+    mensagem = Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
         content: content, message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @agent_inbox.agent_bot_id, private: false,
-        content_attributes: { 'autonomia_agent_id' => @agent.id, CHAVE => @passagem.id }.merge(formato),
+        content_attributes: { 'autonomia_agent_id' => @agent.id, CHAVE => @passagem.id }.merge(formato).merge(cartoes),
         **destinatarios_do_email # #1828: no e-mail, a resposta da passagem também mantém a cópia.
       )
     ).perform
+    ancora!(mensagem, cartoes)
   end
 end

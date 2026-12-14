@@ -78,18 +78,13 @@ class Inbox < ApplicationRecord
 
   has_one :inbox_assignment_policy, dependent: :destroy
   has_one :assignment_policy, through: :inbox_assignment_policy
-  has_one :agent_bot_inbox, dependent: :destroy_async
-  has_one :agent_bot, through: :agent_bot_inbox
-  # Conserto "caixa deletada" (Autonomia Agents): a FK autonomia_agent_inboxes.inbox_id (sem
-  # ON DELETE CASCADE) barrava o Inbox#destroy quando havia agente conectado. dependent: :destroy
-  # (síncrono, NÃO _async) remove o vínculo ANTES da deleção do Inbox → some a FK; e o
-  # after_destroy de cada AgentInbox limpa o AgentBot-espelho + AgentBotInbox. Agente vira "sem caixa".
-  # Inerte em instalações sem o módulo (tabela ausente ⇒ nenhuma linha associada).
-  has_many :autonomia_agent_inboxes, class_name: 'Autonomia::Agents::AgentInbox', dependent: :destroy
+  # agent_bot_inbox e agent_bot ficam em InboxBotStatus.
+  # A caixa dos agentes de IA e o cuidado dos comentários (#2487) saem pela app: InboxDoFork.
+  include InboxDoFork
   has_many :webhooks, dependent: :destroy_async
   has_many :hooks, dependent: :destroy_async, class_name: 'Integrations::Hook'
 
-  enum sender_name_type: { friendly: 0, professional: 1 }
+  enum :sender_name_type, { friendly: 0, professional: 1 }
 
   before_destroy :capture_filtered_unread_count_user_ids, prepend: true
   after_destroy :delete_round_robin_agents
@@ -104,16 +99,16 @@ class Inbox < ApplicationRecord
   # @param user_ids [Array<Integer>] Array of user IDs to add as members
   # @return [void]
   def add_members(user_ids)
-    inbox_members.create!(user_ids.map { |user_id| { user_id: user_id } })
-    update_account_cache
+    created_members = inbox_members.create!(user_ids.map { |user_id| { user_id: user_id } })
+    update_account_cache if created_members.any?
   end
 
   # Removes multiple members from the inbox
   # @param user_ids [Array<Integer>] Array of user IDs to remove
   # @return [void]
   def remove_members(user_ids)
-    inbox_members.where(user_id: user_ids).destroy_all
-    update_account_cache
+    removed_members = inbox_members.where(user_id: user_ids).destroy_all
+    update_account_cache if removed_members.any?
   end
 
   # Sanitizes inbox name for balanced email provider compatibility

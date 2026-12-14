@@ -1,4 +1,5 @@
 json.settings resource.settings
+json.reporting_timezone ActiveSupport::TimeZone[resource.reporting_timezone].tzinfo.name if resource.reporting_timezone.present?
 json.created_at resource.created_at
 if resource.custom_attributes.present?
   json.custom_attributes do
@@ -37,9 +38,19 @@ json.status @account.status
 json.autonomia_agents_enabled Autonomia::Agents::Config.enabled?(@account)
 json.autonomia_prospecting_enabled Autonomia::Prospecting::Config.enabled?(@account)
 json.autonomia_insurance_enabled Autonomia::Insurance::Config.enabled?(@account)
+# #3719 PR 3a (decisão 15): a oferta do Agente de Cotação aparece (quem administra, a tela confere) e a página dele abre
+# (com o plano em pausa também, para o botão de voltar).
+json.autonomia_insurance_oferta Autonomia::Insurance::Config.oferta?(@account)
+json.autonomia_insurance_pagina Autonomia::Insurance::Config.pagina?(@account)
+json.autonomia_insurance_bloqueada Autonomia::Insurance::Config.bloqueada?(@account)
+# #3719 PR 4 (decisão 8): a pílula do item Cotação no menu ({ pilula, dias } ou nil), com a regra da faixa da página.
+json.autonomia_insurance_menu Autonomia::Insurance::Menu.para(@account)
 # #1433 (tema 13) — Fase 2 dos Agentes ligada na conta (piloto): a página "Criar agente" oferece o agente da equipe.
 json.autonomia_agents_fase2 Autonomia::Agents::Config.enabled?(@account) && Autonomia::Agents::Fase2.ligada?(@account)
 json.autonomia_pacote Autonomia::Segmentos::Pacotes.nome(@account)
+# #2897 — a conta tem a carteira de seguros (conta corretora, Carteira::Acesso; sem chave desde a E9, #2902): a tela mostra a aba e o
+# bloco Seguros.
+json.carteira_seguros Carteira::Acesso.liberada?(@account)
 # #1648 — aba "Agente de IA" por caixa e agentes de outro sistema na lista de Agentes (piloto 1, 16 e 18).
 json.autonomia_agente_ia_por_caixa Autonomia::Agents::AgenteIaPorCaixa.ligada?(@account)
 # Guia da Plataforma: gate EXATO do backend (Config.enabled? + credencial de IA resolvível) — o widget
@@ -51,3 +62,6 @@ rescue StandardError
   false
 end)
 json.cache_keys @account.cache_keys
+# #3176 — as chaves de custom_attributes que são do sistema (WAHA, controle da Prospecção): o painel as esconde de toda
+# tela. A lista é a do servidor (Relationships::ChavesInternas); o painel não tem cópia.
+json.chaves_internas Relationships::ChavesInternas::LISTA

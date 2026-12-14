@@ -1,0 +1,45 @@
+name: Brakeman e bundle-audit
+
+# Informativos (continue-on-error), saidos do testes.yml (#3422): rodavam em todo push de todo PR, ~630 min a cada
+# 14 dias, para repetir os mesmos achados antigos que ninguem triou. Agora: uma vez por semana na main, quando o PR
+# muda as gems e por disparo manual.
+on:
+  schedule:
+    - cron: '43 6 * * 1' # segunda, 03:43 em Brasilia, sem disputa por maquina
+  pull_request:
+    paths:
+      - 'Gemfile'
+      - 'Gemfile.lock'
+      - '.bundler-audit.yml'
+      - '.github/workflows/seguranca.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-scan:
+    name: Brakeman e bundle-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Brakeman
+        # Nao bloqueia ainda: o upstream tambem mantem Brakeman informativo
+        # (35 achados pre-existentes sem triagem). Vira gate depois da triagem.
+        continue-on-error: true
+        run: bundle exec brakeman -q --no-pager
+      - name: bundle-audit
+        # Informativo ate o merge da 4.17.1: o Gemfile.lock atual (4.15.1) carrega
+        # CVEs que o upstream ja corrigiu (ex.: crass 1.0.7). Vira gate no PR de merge.
+        continue-on-error: true
+        run: |
+          bundle exec bundle-audit update
+          bundle exec bundle-audit check

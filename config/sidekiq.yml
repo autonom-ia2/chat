@@ -19,6 +19,7 @@
   - high
   - medium
   - default
+  - monitors_live
   - mailers
   - action_mailbox_routing
   - low
@@ -33,12 +34,10 @@
   - housekeeping
   - async_database_migration
   - bulk_reindex_low
+  - monitors_backfill
   - active_storage_analysis
   - active_storage_purge
   - action_mailbox_incineration
 
-# you can override concurrency based on environment
-production:
-  :concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 10) %>
-staging:
-  :concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 10) %>
+# A concorrência é a do topo (`:concurrency:`), em todos os ambientes: uma fonte só, que o pool do banco do worker
+# também lê (lib/agent_tools_queue.rb, #1430).

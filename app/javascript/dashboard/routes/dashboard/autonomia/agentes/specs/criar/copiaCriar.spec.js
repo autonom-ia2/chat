@@ -61,10 +61,10 @@ describe('cópia da criação em pt_BR', () => {
       },
     });
     expect(wrapper.text()).toContain(
-      'Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.'
     );
     expect(wrapper.get('[data-linha-anexo]').text()).toBe(
-      'Tem um cardápio, uma tabela ou o seu site? Mande aqui. Não é obrigatório.'
+      'Tem uma tabela de preços, um folheto ou o seu site? Mande aqui. Não é obrigatório.'
     );
     semProibidas(wrapper.text());
   });
@@ -120,13 +120,13 @@ describe('cópia da criação em pt_BR', () => {
       'Duda passa a responder as mensagens dos seus clientes.'
     );
     expect(respondida.get('[data-aviso]').text()).toBe(
-      'Aqui Duda passaria a conversa para a equipe.'
+      'Aqui Duda avisaria que vai chamar alguém da equipe.'
     );
     expect(respondida.get('[data-ajustes]').text()).toContain(
       'Fazer ajustes avançados'
     );
     expect(respondida.get('[data-ajustes]').text()).toContain(
-      'Duda fica parado até você ligar.'
+      'Duda só começa a trabalhar quando você ligar.'
     );
     semProibidas(respondida.text());
   });
@@ -202,7 +202,7 @@ describe('cópia da criação em pt_BR', () => {
       props: { falas: [], estadoDoMaterial: () => 'lendo', interno: true },
     });
     expect(conte.get('[data-intro]').text()).toBe(
-      'Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe no fim, quando você tocar em Começar.'
     );
     semAtender(conte.text());
 
@@ -329,7 +329,7 @@ describe('cópia da criação em pt_BR', () => {
       props: { falas: [], estadoDoMaterial: () => 'lendo' },
     });
     expect(conte.get('[data-intro]').text()).toBe(
-      'Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.'
     );
     const confira = mount(EtapaConfira, {
       props: { nome: 'Duda', mensagens: respondido },

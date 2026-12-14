@@ -2,6 +2,7 @@
 import { mapGetters } from 'vuex';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { useLayoutExpandidoDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/useLayoutDaLista';
 import ChatList from '../../../components/ChatList.vue';
 import ConversationBox from '../../../components/widgets/conversation/ConversationBox.vue';
 import wootConstants from 'dashboard/constants/globals';
@@ -10,6 +11,12 @@ import CmdBarConversationSnooze from 'dashboard/routes/dashboard/commands/CmdBar
 import { emitter } from 'shared/helpers/mitt';
 import SidepanelSwitch from 'dashboard/components-next/Conversation/SidepanelSwitch.vue';
 import ConversationSidebar from 'dashboard/components/widgets/conversation/ConversationSidebar.vue';
+import { useWindowSize } from '@vueuse/core';
+import ConversaVazia from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ConversaVazia.vue';
+import { pedidoDeConversaVazia } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/caixasDaConversaVazia';
+import { usePodeComecarConversa } from 'dashboard/components-next/NovaConversa/usePodeComecarConversa';
+import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import { useBuscaNaConversa } from 'dashboard/components-next/conversa-canal/busca/useBuscaNaConversa';
 
 export default {
   components: {
@@ -18,6 +25,7 @@ export default {
     CmdBarConversationSnooze,
     SidepanelSwitch,
     ConversationSidebar,
+    ConversaVazia,
   },
   beforeRouteLeave(to, from, next) {
     // Clear selected state if navigating away from a conversation to a route without a conversationId to prevent stale data issues
@@ -54,20 +62,34 @@ export default {
     },
   },
   setup() {
-    const { uiSettings, updateUISettings, isOnExpandedLayout } =
-      useUISettings();
+    const { uiSettings, updateUISettings } = useUISettings();
+    // #2202: com a lista nova, o layout é sempre o condensado (a preferência salva fica como está).
+    const isOnExpandedLayout = useLayoutExpandidoDaLista();
+    // #2211: a conversa vazia pelo resultado da busca da lista (?comecar=<contato> ou
+    // ?telefone=<número novo> ou ?email=<e-mail novo>). Quem só lê conversas (#1800) não começa conversa.
+    const listaNova = useListaNova();
+    const podeComecar = usePodeComecarConversa();
+    const { width: larguraDaJanela } = useWindowSize();
     const { accountId } = useAccount();
+    // #3408: com o "Buscar mensagens" aberto, o painel do contato dá lugar a ele (como no WhatsApp Web).
+    const { aberta: buscaAberta } = useBuscaNaConversa();
 
     return {
+      buscaAberta,
       uiSettings,
       updateUISettings,
       isOnExpandedLayout,
       accountId,
+      listaNova,
+      podeComecar,
+      larguraDaJanela,
     };
   },
   data() {
     return {
       showSearchModal: false,
+      // #3408: o ?messageId= que a tela já atendeu na conversa aberta.
+      mensagemPedida: null,
     };
   },
   computed: {
@@ -75,7 +97,18 @@ export default {
       chatList: 'getAllConversations',
       currentChat: 'getSelectedChat',
     }),
+    conversaVazia() {
+      if (!this.listaNova || !this.podeComecar || this.conversationId) {
+        return null;
+      }
+      return pedidoDeConversaVazia(this.$route.query);
+    },
+    noCelular() {
+      return this.larguraDaJanela < wootConstants.SMALL_SCREEN_BREAKPOINT;
+    },
     showConversationList() {
+      // No celular, a conversa vazia ocupa a tela; o "Voltar" traz a lista de volta como estava.
+      if (this.conversaVazia && this.noCelular) return false;
       return this.isOnExpandedLayout ? !this.conversationId : true;
     },
     showMessageView() {
@@ -87,7 +120,7 @@ export default {
       }
 
       const { is_contact_sidebar_open: isContactSidebarOpen } = this.uiSettings;
-      return isContactSidebarOpen;
+      return isContactSidebarOpen && !this.buscaAberta;
     },
   },
   watch: {
@@ -156,26 +189,42 @@ export default {
     setActiveChat() {
       if (this.conversationId) {
         const selectedConversation = this.findConversation();
-        // If conversation doesn't exist or selected conversation is same as the active
-        // conversation, don't set active conversation.
-        if (
-          !selectedConversation ||
-          selectedConversation.id === this.currentChat.id
-        ) {
+        if (!selectedConversation) return;
+        const { messageId } = this.$route.query;
+        // A conversa já está aberta: não abre de novo. #3408: resultado da busca da lista que é desta conversa
+        // (?messageId= novo): a conversa vai até a mensagem.
+        if (selectedConversation.id === this.currentChat.id) {
+          // Sem ?messageId= (tocou na conversa pela lista): o próximo resultado, mesmo repetido, vale de novo.
+          if (!messageId) this.mensagemPedida = null;
+          if (messageId && messageId !== this.mensagemPedida) {
+            this.mensagemPedida = messageId;
+            emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+              messageId,
+              conversationId: selectedConversation.id,
+            });
+          }
           return;
         }
-        const { messageId } = this.$route.query;
+        this.mensagemPedida = messageId;
         this.$store
           .dispatch('setActiveChat', {
             data: selectedConversation,
             after: messageId,
           })
           .then(() => {
-            emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { messageId });
+            // #2211: diz de qual conversa é o pedido; se já trocaram, a tela ignora.
+            emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+              messageId,
+              conversationId: selectedConversation.id,
+            });
           });
       } else {
         this.$store.dispatch('clearSelectedState');
       }
+    },
+    voltarDaConversaNova() {
+      const { comecar, telefone, email, livre, ...resto } = this.$route.query;
+      this.$router.replace({ query: resto });
     },
     onSearch() {
       this.showSearchModal = true;
@@ -199,8 +248,17 @@ export default {
       :is-on-expanded-layout="isOnExpandedLayout"
       @conversation-load="onConversationLoad"
     />
+    <ConversaVazia
+      v-if="conversaVazia"
+      :contato-id="conversaVazia.contatoId"
+      :telefone="conversaVazia.telefone"
+      :email="conversaVazia.email"
+      :caixas-livres="conversaVazia.caixasLivres"
+      :caixas-permitidas="conversaVazia.caixasPermitidas"
+      @voltar="voltarDaConversaNova"
+    />
     <ConversationBox
-      v-if="showMessageView"
+      v-else-if="showMessageView"
       :inbox-id="inboxId"
       :is-on-expanded-layout="isOnExpandedLayout"
     >

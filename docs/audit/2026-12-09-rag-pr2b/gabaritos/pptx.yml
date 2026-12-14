@@ -1,0 +1,132 @@
+perguntas:
+  - pergunta: "quanto é a mensalidade do inglês?"
+    tipo: valor
+    esperado: "R$ 389,00 por mês no inglês regular (2 aulas de 1h30 por semana), mais o material de R$ 280,00 por semestre."
+    ancoras: ["Inglês regular 2 aulas de 1h30 R$ 389,00", "Curso: Inglês regular | Aulas por semana: 2 aulas de 1h30 | Mensalidade: R$ 389,00"]
+  - pergunta: "o material de espanhol é cobrado a parte?"
+    tipo: tabela_linha
+    esperado: "Sim, R$ 240,00 por semestre."
+    ancoras: ["Espanhol 2 aulas de 1h30 R$ 349,00 R$ 240,00 por semestre", "Curso: Espanhol | Aulas por semana: 2 aulas de 1h30 | Mensalidade: R$ 349,00 | Material didático: R$ 240,00 por semestre"]
+  - pergunta: "o curso de ingles pra empresa já vem com material?"
+    tipo: parafrase
+    esperado: "Sim, no inglês para negócios o material está incluso na mensalidade de R$ 459,00."
+    ancoras: ["Inglês para negócios 2 aulas de 1h30 R$ 459,00 incluso na mensalidade", "Curso: Inglês para negócios | Aulas por semana: 2 aulas de 1h30 | Mensalidade: R$ 459,00 | Material didático: incluso na mensalidade"]
+  - pergunta: "quanto custa uma aula particular?"
+    tipo: valor
+    esperado: "R$ 120,00 por hora, com agendamento."
+    ancoras: ["Aula particular sob agendamento R$ 120,00 por hora", "Curso: Aula particular | Aulas por semana: sob agendamento | Mensalidade: R$ 120,00 por hora"]
+  - pergunta: "qual o curso mais barato de vcs?"
+    tipo: agregacao
+    esperado: "O Kids, R$ 299,00 por mês (para crianças de 7 a 11 anos)."
+    ancoras: ["Kids 2 aulas de 1h R$ 299,00", "Curso: Kids | Aulas por semana: 2 aulas de 1h | Mensalidade: R$ 299,00"]
+  - pergunta: "o francês tem aula em que dia?"
+    tipo: fato_simples
+    esperado: "Só aos sábados, numa aula de 3 horas por semana."
+    ancoras: ["Francês: 4 níveis, com turmas só aos sábados"]
+  - pergunta: "quantos niveis tem o ingles?"
+    tipo: fato_simples
+    esperado: "6 níveis, de um semestre cada."
+    ancoras: ["Inglês: do básico ao avançado, em 6 níveis de um semestre cada"]
+  - pergunta: "minha filha tem 8 anos, tem curso pra ela?"
+    tipo: parafrase
+    esperado: "Sim, o Kids, de 7 a 11 anos, com aulas lúdicas de 1 hora."
+    ancoras: ["Kids (7 a 11 anos): inglês com aulas lúdicas de 1 hora"]
+  - pergunta: "posso fazer o ingles de negocios sem ter feito o basico?"
+    tipo: parafrase
+    esperado: "Não: o módulo é para quem já concluiu o nível 4 de inglês."
+    ancoras: ["módulo de 3 meses para quem já concluiu o nível 4 de inglês"]
+  - pergunta: "quanto custa a matrícula?"
+    tipo: valor
+    esperado: "R$ 150,00, isenta para quem paga o semestre à vista."
+    ancoras: ["A matrícula custa R$ 150,00 e é isenta para quem paga o semestre à vista"]
+  - pergunta: "tem desconto pra irmão?"
+    tipo: fato_simples
+    esperado: "Sim, 10% para o segundo irmão matriculado."
+    ancoras: ["Irmãos: 10% de desconto para o segundo irmão matriculado"]
+  - pergunta: "se eu pagar o semestre inteiro de uma vez tem desconto?"
+    tipo: parafrase
+    esperado: "Sim, 8% de desconto e isenção da matrícula."
+    ancoras: ["Pagamento do semestre à vista: 8% de desconto e isenção da matrícula"]
+  - pergunta: "eu e meu irmão pagando a vista, os descontos somam?"
+    tipo: secao_longa
+    esperado: "Não, os descontos não se acumulam: vale sempre o maior."
+    ancoras: ["Os descontos não se acumulam: vale sempre o maior"]
+  - pergunta: "já fui aluno ano passado, pago matrícula de novo?"
+    tipo: parafrase
+    esperado: "Não, quem volta em até 1 ano tem matrícula grátis."
+    ancoras: ["Ex-alunos que voltam em até 1 ano: matrícula grátis"]
+  - pergunta: "tem turma de manhã no batel?"
+    tipo: tabela_linha
+    esperado: "Sim, das 9h às 10h30."
+    ancoras: ["Batel 9h às 10h30", "Unidade: Batel | Manhã: 9h às 10h30"]
+  - pergunta: "qual unidade tem aula no sabado?"
+    tipo: agregacao
+    esperado: "Centro e Batel, das 9h às 12h. O Portão não tem turma no sábado."
+    ancoras: ["19h às 20h30 9h às 12h", "Noite: 19h às 20h30 | Sábado: 9h às 12h"]
+  - pergunta: "horario da noite no portão"
+    tipo: tabela_linha
+    esperado: "Das 19h30 às 21h."
+    ancoras: ["Portão sem turma 15h às 16h30 19h30 às 21h", "Unidade: Portão | Manhã: sem turma | Tarde: 15h às 16h30 | Noite: 19h30 às 21h"]
+  - pergunta: "o teste de nivel é pago?"
+    tipo: fato_simples
+    esperado: "Não, é gratuito, online, e dura 40 minutos."
+    ancoras: ["Teste de nivelamento gratuito e online, de 40 minutos"]
+  - pergunta: "preciso de quanto de presença pra ganhar o certificado?"
+    tipo: parafrase
+    esperado: "Frequência mínima de 75% em cada nível."
+    ancoras: ["Certificado ao fim de cada nível, com frequência mínima de 75%"]
+  - pergunta: "vcs tem preparatorio pro toefl? qto custa"
+    tipo: valor
+    esperado: "Sim, turma de 10 semanas para TOEFL e IELTS, R$ 1.290,00 à vista."
+    ancoras: ["Preparatório para TOEFL e IELTS: turma de 10 semanas, R$ 1.290,00 à vista"]
+  - pergunta: "se eu faltar consigo repor a aula?"
+    tipo: fato_simples
+    esperado: "Sim, até 2 reposições por semestre, agendadas com 48 horas de antecedência. Aula perdida sem aviso não é reposta."
+    ancoras: ["Até 2 reposições de aula por semestre, agendadas com 48 horas de antecedência"]
+  - pergunta: "fiquei doente e faltei, perco a aula?"
+    tipo: parafrase
+    esperado: "Não: com atestado a reposição não conta no limite do semestre."
+    ancoras: ["Falta por doença, com atestado, tem reposição que não conta no limite do semestre"]
+  - pergunta: "quero cancelar o curso, tem multa?"
+    tipo: fato_simples
+    esperado: "Sim: aviso com 30 dias e multa de 10% sobre as mensalidades que faltam."
+    ancoras: ["Cancelamento com aviso de 30 dias e multa de 10% sobre as mensalidades que faltam"]
+  - pergunta: "posso parar uns meses e voltar depois?"
+    tipo: parafrase
+    esperado: "Sim, dá para trancar a matrícula por até 6 meses, sem custo."
+    ancoras: ["Trancamento da matrícula por até 6 meses, sem custo"]
+  - pergunta: "qual o whatsapp de vcs?"
+    tipo: fato_simples
+    esperado: "(41) 3333-0000, da secretaria."
+    ancoras: ["WhatsApp da secretaria: (41) 3333-0000"]
+  - pergunta: "a secretaria abre sabado?"
+    tipo: fato_simples
+    esperado: "Sim, das 8h às 12h. De segunda a sexta, das 8h às 21h."
+    ancoras: ["e no sábado das 8h às 12h"]
+  - pergunta: "tem aula online?"
+    tipo: fato_simples
+    esperado: "Sim: as turmas da noite podem ser assistidas ao vivo pela internet."
+    ancoras: ["as turmas da noite podem ser assistidas ao vivo pela internet"]
+  - pergunta: "consigo mudar de turma no meio do semestre?"
+    tipo: fato_simples
+    esperado: "Sim, se houver vaga numa turma do mesmo nível."
+    ancoras: ["Sim, se houver vaga numa turma do mesmo nível"]
+  - pergunta: "a escola existe faz quanto tempo?"
+    tipo: fato_simples
+    esperado: "Desde 2009."
+    ancoras: ["Escola fundada em 2009"]
+  - pergunta: "vcs tem curso de alemão?"
+    tipo: fora
+    fora: true
+  - pergunta: "tem estacionamento na unidade?"
+    tipo: fora
+    fora: true
+  - pergunta: "aceitam cartão de crédito?"
+    tipo: fora
+    fora: true
+  - pergunta: "fazem intercâmbio?"
+    tipo: fora
+    fora: true
+  - pergunta: "tem curso de japonês?"
+    tipo: fora
+    fora: true

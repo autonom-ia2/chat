@@ -89,6 +89,10 @@ module Autonomia
             if ch.try(:google?) || ch.try(:microsoft?) || ch.try(:legacy_google?)
               findings << "E-mail \"#{label}\": a conta Google/Microsoft perdeu a autorização (OAuth) — reconecte refazendo o login." if (ch.provider_config || {}).to_h.empty? || reauth?(ch)
             else
+              # #3836: o servidor informado caiu na rede interna, na leitura ou no envio; a caixa fica parada até o endereço mudar.
+              findings << "E-mail \"#{label}\": o endereço do servidor de e-mail não é aceito — a caixa pode ter parado de receber ou de enviar e-mails. Confira com o provedor o endereço do servidor de entrada (IMAP) e de saída (SMTP) e salve o certo nas Configurações da caixa." if ch.motivo_da_queda == 'servidor_recusado'
+              # #3715: a leitura segue, mas o servidor de saída recusou a senha; as respostas não saem.
+              findings << "E-mail \"#{label}\": as respostas não estão saindo — o e-mail não aceitou a senha de envio (os e-mails continuam chegando). Na tela do canal, toque em Colocar a senha de envio, salve a certa e depois toque em Enviar de novo nas respostas marcadas." if ch.motivo_do_aviso == 'envio_recusado'
               findings << "E-mail \"#{label}\": recebimento por IMAP desligado — novos e-mails não entram. Ative o IMAP nas Configurações da caixa." if ch.try(:imap_enabled) != true
               findings << "E-mail \"#{label}\": envio não configurado (SMTP desligado e não verificado) — dá pra receber mas não responder. Ative o SMTP." if ch.try(:smtp_enabled) != true && ch.try(:verified_for_sending) != true
             end
@@ -143,10 +147,12 @@ module Autonomia
         active = agent.kept.where(account_id: @account.id, enabled: true, status: agent.statuses[:active])
         operable = active.where(actuation: [agent.actuations[:external], agent.actuations[:both]])
                          .where("COALESCE(config->>'system_key','') = ''")
+                         .where("COALESCE(config->>'papel','') <> ?", agent::PAPEL_COMENTARIOS) # #3306: nunca tem caixa
         if !active.exists?
           findings << 'Nenhum agente habilitado E ativo nesta conta — agentes em rascunho/pausados não respondem.'
         elsif !operable.exists?
-          findings << 'Há agente ativo, mas nenhum apto a atender o cliente: todos são internos (copiloto) ou de sistema. Mude a atuação para Externo/Ambos.'
+          findings << 'Há agente ativo, mas nenhum apto a atender o cliente: todos são internos (copiloto), de sistema ou só respondem comentários. ' \
+                      'Mude a atuação de um interno para Externo/Ambos ou crie um agente para atender nos canais.'
         elsif !::Autonomia::Agents::AgentInbox.kept.where(account_id: @account.id, autonomia_agent_id: operable.select(:id)).exists?
           findings << 'Existe agente apto, mas ele não está conectado a nenhuma caixa de entrada — conecte-o a uma caixa (aba Canais do agente).'
         end

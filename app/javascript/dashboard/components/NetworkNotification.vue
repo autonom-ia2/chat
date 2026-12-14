@@ -104,36 +104,35 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<!-- #3397: sem <transition>. Ela espera o navegador desenhar, e na aba em segundo plano o aviso ficava preso. -->
 <template>
-  <transition name="network-notification-fade" tag="div">
-    <div v-show="showNotification" class="fixed z-50 top-2 left-2 group">
-      <div
-        class="relative flex items-center justify-between w-full px-2 py-1 bg-n-amber-4 dark:bg-n-amber-8 rounded-lg shadow-lg"
-      >
-        <fluent-icon :icon="iconName" class="text-n-amber-12" size="18" />
-        <span class="px-2 text-xs font-medium tracking-wide text-n-amber-12">
-          {{ bannerText }}
-        </span>
-        <Button
-          v-if="canRefresh"
-          ghost
-          sm
-          amber
-          icon="i-lucide-refresh-ccw"
-          :title="$t('NETWORK.BUTTON.REFRESH')"
-          class="!text-n-amber-12 dark:!text-n-amber-9"
-          @click="refreshPage"
-        />
+  <div v-show="showNotification" class="fixed z-50 top-2 left-2 group">
+    <div
+      class="relative flex items-center justify-between w-full px-2 py-1 bg-n-amber-4 dark:bg-n-amber-8 rounded-lg shadow-lg"
+    >
+      <fluent-icon :icon="iconName" class="text-n-amber-12" size="18" />
+      <span class="px-2 text-xs font-medium tracking-wide text-n-amber-12">
+        {{ bannerText }}
+      </span>
+      <Button
+        v-if="canRefresh"
+        ghost
+        sm
+        amber
+        icon="i-lucide-refresh-ccw"
+        :title="$t('NETWORK.BUTTON.REFRESH')"
+        class="!text-n-amber-12 dark:!text-n-amber-9"
+        @click="refreshPage"
+      />
 
-        <Button
-          ghost
-          sm
-          amber
-          icon="i-lucide-x"
-          class="!text-n-amber-12 dark:!text-n-amber-9"
-          @click="closeNotification"
-        />
-      </div>
+      <Button
+        ghost
+        sm
+        amber
+        icon="i-lucide-x"
+        class="!text-n-amber-12 dark:!text-n-amber-9"
+        @click="closeNotification"
+      />
     </div>
-  </transition>
+  </div>
 </template>

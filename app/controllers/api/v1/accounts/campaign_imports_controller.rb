@@ -60,7 +60,7 @@ class Api::V1::Accounts::CampaignImportsController < Api::V1::Accounts::BaseCont
     error_code = nil
     @campaign_import.with_lock do
       @campaign_import.reload
-      unless @campaign_import.ready_to_confirm?
+      unless @campaign_import.ready_to_confirm? || @campaign_import.import_resumable? # #2921: a writing that broke goes on
         error_code = 'campaign_import.not_ready'
         next
       end
@@ -110,14 +110,12 @@ class Api::V1::Accounts::CampaignImportsController < Api::V1::Accounts::BaseCont
   end
 
   def download
-    attachment = attachment_for(params[:file])
-    return render_bad_request('campaign_import.download_not_available') unless attachment&.attached?
+    return render json: { error: 'campaign_import.contacts_hidden' }, status: :forbidden unless policy(@campaign_import).download_file?(params[:file])
 
-    blob = attachment.blob
-    send_data attachment.download,
-              filename: blob.filename.to_s,
-              type: blob.content_type || 'application/octet-stream',
-              disposition: 'attachment'
+    file = CampaignImports::DownloadFile.new(@campaign_import, params[:file], Current.account_user)
+    return render_bad_request('campaign_import.download_not_available') unless file.available?
+
+    send_data file.data, filename: file.filename, type: file.content_type, disposition: 'attachment'
   end
 
   private
@@ -203,15 +201,6 @@ class Api::V1::Accounts::CampaignImportsController < Api::V1::Accounts::BaseCont
       default_country: 'BR',
       requested_batch_count: normalized_batch_count
     }
-  end
-
-  def attachment_for(kind)
-    {
-      'original' => @campaign_import.original_file,
-      'normalized_csv' => @campaign_import.normalized_csv,
-      'error_csv' => @campaign_import.error_csv,
-      'report_csv' => @campaign_import.report_csv
-    }[kind.to_s]
   end
 
   def render_audience_in_use(campaigns)

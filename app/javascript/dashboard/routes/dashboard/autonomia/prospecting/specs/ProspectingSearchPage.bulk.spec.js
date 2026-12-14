@@ -1,6 +1,7 @@
 // Caracterização das ações em lote (#677): seleção, envio ao CRM e exportação. O
 // envio em si (janela, lotes e resumo) está em ProspectingSearchPage.crmSend e
 // CrmSendModal (#680).
+import { useRoteadorDasFichas } from 'dashboard/composables/spec/fixtures/roteadorDasFichas';
 import { flushPromises } from '@vue/test-utils';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
 import { useAlert } from 'dashboard/composables';
@@ -21,6 +22,7 @@ import { captureCsvDownload, leadCheckbox } from './support/resultsHelpers';
 const permission = vi.hoisted(() => ({ canManage: true }));
 
 vi.mock('vue-router', () => ({
+  useRouter: () => useRoteadorDasFichas(),
   useRoute: () => ({ params: { accountId: '1' }, query: {} }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -140,6 +142,17 @@ describe('ProspectingSearchPage · ações em lote', () => {
       buttonWithText(wrapper, 'PROSPECTING.SEARCH.EXPORT_XLSX')
     ).toBeTruthy();
     expect(AutonomiaProspectingAPI.exportSearch).not.toHaveBeenCalled();
+  });
+
+  // O servidor só exporta com prospecting_manage (#2147): sem ela, não há botão.
+  it('sem prospecting_manage não há botão de download', async () => {
+    permission.canManage = false;
+    const wrapper = await mountSearchPage();
+
+    expect(leadCards(wrapper).length).toBeGreaterThan(0);
+    expect(
+      buttonWithTitle(wrapper, 'PROSPECTING.SEARCH.CSV_EXPORT').exists()
+    ).toBe(false);
   });
 
   it('exporta CSV de todos os leads visíveis, na ordem da tela', async () => {

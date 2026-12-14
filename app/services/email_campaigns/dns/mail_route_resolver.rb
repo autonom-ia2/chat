@@ -65,13 +65,23 @@ class EmailCampaigns::Dns::MailRouteResolver
       answer[:status] = :ok
       answer[:ttl] = [answer[:ttl], *response_ttls(reply)].min
       dns.extract_resources(reply, name, typeclass) do |record|
-        answer[:records] << (type == :MX ? [record.preference, record.exchange.to_s] : record.address.to_s)
+        answer[:records] << registro(type, record)
       end
     end
     answer[:status] ||= dns.observed_config.failure || :resolver_error
     # NXDOMAIN's negative packet TTL is consumed by Resolv; do not invent one.
     answer[:ttl] = 0 if answer[:status] == :nxdomain
     answer
+  end
+
+  # TXT e SRV servem a descoberta do provedor de e-mail (#3793): o SPF e os servidores que o domínio publica.
+  def registro(type, record)
+    case type
+    when :MX then [record.preference, record.exchange.to_s]
+    when :TXT then record.strings.join
+    when :SRV then [record.priority, record.weight, record.port, record.target.to_s]
+    else record.address.to_s
+    end
   end
 
   def response_ttls(reply)

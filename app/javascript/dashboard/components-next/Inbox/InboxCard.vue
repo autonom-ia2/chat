@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, onBeforeMount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getInboxIconByType } from 'dashboard/helper/inbox';
+import { getInboxIconByType, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 import { dynamicTime, shortTimestamp } from 'shared/helpers/timeHelper';
 import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
 import {
@@ -9,6 +9,9 @@ import {
   shortenSnoozeTime,
 } from 'dashboard/helper/snoozeHelpers';
 import { NOTIFICATION_TYPES_MAPPING } from 'dashboard/routes/dashboard/inbox/helpers/InboxViewHelpers';
+import { AVISO_DA_CONEXAO } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/avisoDaConexao';
+import { AVISO_DA_IA_DA_CONTA } from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
+import { AVISO_DO_PLANO } from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -50,11 +53,33 @@ const meta = computed(() => primaryActor.value?.meta);
 // #935 — o aviso do Guia não é de uma conversa: não tem remetente.
 const assigneeMeta = computed(() => meta.value?.sender || {});
 const isUnread = computed(() => !props.inboxItem?.readAt);
+// #3326 — nem o da conexão do WhatsApp: no lugar da foto vai o ícone da caixa, e o texto precisa de uma linha a mais.
+const daConexao = computed(
+  () => props.inboxItem?.notificationType === AVISO_DA_CONEXAO
+);
+// #3508 — nem o da chave da OpenAI da conta: no lugar da foto vai o ícone da chave.
+const daIaDaConta = computed(
+  () => props.inboxItem?.notificationType === AVISO_DA_IA_DA_CONTA
+);
+// #3719 PR 4 — nem o do Agente de Cotação: no lugar da foto vai o escudo da Cotação.
+const daCotacao = computed(
+  () => props.inboxItem?.notificationType === AVISO_DO_PLANO
+);
+// Os avisos da conta (sem conversa nem caixa): ícone próprio no lugar da foto, texto de três linhas.
+const iconeDaConta = computed(() => {
+  if (daCotacao.value) return 'i-lucide-shield-check';
+  return daIaDaConta.value ? 'i-lucide-key-round' : '';
+});
 const inbox = computed(() => props.stateInbox);
 
 const inboxIcon = computed(() => {
-  const { channelType, medium, voiceEnabled } = inbox.value;
-  return getInboxIconByType(channelType, medium, 'fill', voiceEnabled);
+  const { medium, voiceEnabled } = inbox.value;
+  return getInboxIconByType(
+    tipoDoIconeDaCaixa(inbox.value),
+    medium,
+    'fill',
+    voiceEnabled
+  );
 });
 
 const hasSlaThreshold = computed(() => {
@@ -84,22 +109,15 @@ const messageClasses = computed(() => ({
     : getMessageClasses.normal,
 }));
 
-const formatPushMessage = message => {
-  if (message.startsWith(': ')) {
-    return message.slice(2);
+const messageParts = computed(() => {
+  const body = props.inboxItem?.pushMessageBody || '';
+  if (body.startsWith(': ')) {
+    return { senderLabel: '', message: body.slice(2) };
   }
 
-  return message.replace(/^([^:]+):/g, (match, name) => {
-    return `<span class="${messageClasses.value.emphasis}">${name}:</span>`;
-  });
-};
-
-const formattedMessage = computed(() => {
-  const messageContent = `<span class="${messageClasses.value.normal}">${formatPushMessage(props.inboxItem?.pushMessageBody || '')}</span>`;
-
-  return isUnread.value
-    ? `<span class="inline-flex flex-shrink-0 w-2 h-2 mb-px rounded-full bg-n-iris-10 ltr:mr-1 rtl:ml-1"></span> ${messageContent}`
-    : messageContent;
+  const match = body.match(/^[^:]+:/);
+  const senderLabel = match ? match[0] : '';
+  return { senderLabel, message: body.slice(senderLabel.length) };
 });
 
 const notificationDetails = computed(() => {
@@ -163,14 +181,47 @@ onBeforeMount(contextMenuActions.close);
     @click="emit('click')"
   >
     <div class="flex items-start gap-2">
+      <span
+        v-if="daConexao"
+        class="grid mt-1 rounded-full shrink-0 place-content-center size-5 bg-n-alpha-2"
+      >
+        <Icon :icon="inboxIcon" class="size-3 text-n-slate-11" />
+      </span>
+      <span
+        v-else-if="iconeDaConta"
+        class="grid mt-1 rounded-full shrink-0 place-content-center size-5 bg-n-alpha-2"
+        :data-aviso-da-ia-da-conta="daIaDaConta || undefined"
+        :data-aviso-da-cotacao="daCotacao || undefined"
+      >
+        <Icon :icon="iconeDaConta" class="size-3 text-n-slate-11" />
+      </span>
       <Avatar
+        v-else
         :name="assigneeMeta.name"
         :src="assigneeMeta.thumbnail"
         :size="20"
         rounded-full
         class="mt-1"
       />
-      <p v-dompurify-html="formattedMessage" class="mb-0 line-clamp-2" />
+      <p
+        class="mb-0"
+        :class="daConexao || iconeDaConta ? 'line-clamp-3' : 'line-clamp-2'"
+      >
+        <template v-if="isUnread">
+          <span
+            class="inline-flex flex-shrink-0 w-2 h-2 mb-px rounded-full bg-n-iris-10 ltr:mr-1 rtl:ml-1"
+          />{{ ' ' }}
+        </template>
+        <span :class="messageClasses.normal">
+          <span
+            v-if="messageParts.senderLabel"
+            :class="messageClasses.emphasis"
+          >
+            {{ messageParts.senderLabel }}
+          </span>
+          <span>{{ messageParts.message }}</span>
+        </span>
+      </p>
     </div>
     <div class="flex items-center justify-between h-6 gap-2">
       <div class="flex items-center flex-1 min-w-0 gap-1">
@@ -228,7 +279,7 @@ onBeforeMount(contextMenuActions.close);
           class="[&>svg]:size-4"
         />
         <div
-          v-if="inboxIcon"
+          v-if="inboxIcon && !iconeDaConta"
           v-tooltip.left="inbox?.name"
           class="flex items-center justify-center flex-shrink-0 rounded-full bg-n-alpha-2 size-4"
         >

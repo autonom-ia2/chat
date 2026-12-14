@@ -14,7 +14,7 @@
 # SEM contexto (Testar, Copiloto, playground) a ferramenta continua no catálogo e devolve erro
 # nomeado. Sumir do catálogo faria o Testar mentir sobre o agente de produção.
 class Autonomia::Agents::Tools::Delivery
-  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem
+  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem, :ligacao
 
   # `origin_message_id` é a mensagem do cliente que abriu o turno. Ela entra na execução no momento
   # da criação (e não na promoção) porque é a chave que distingue um PEDIDO NOVO de um RETRY do
@@ -30,14 +30,19 @@ class Autonomia::Agents::Tools::Delivery
   #
   # `passagem` é o id da passagem que abriu o turno da passagem (#1630, `Operate::ResponderAPassagem`), ou nil. Com ele
   # o principal não recebe as ferramentas que passam a conversa (`Answerer#enabled_agent_tools`).
+  #
+  # `marca_do_evento` é o `turno` do evento que não vem de uma execução (#3246b, o aviso de pagamento do Seguro Viagem,
+  # `Tools::EventoDaViagem#marca`). Sem ela, o turno de evento é o de sempre (`evento:<execução>:<tipo>`).
   # rubocop:disable Metrics/ParameterLists
-  def initialize(conversation:, agent_inbox:, origin_message_id: nil, evento: nil, execucao_do_evento: nil, passagem: nil)
+  def initialize(conversation:, agent_inbox:, origin_message_id: nil, evento: nil, execucao_do_evento: nil, passagem: nil,
+                 marca_do_evento: nil)
     @conversation = conversation
     @agent_inbox = agent_inbox
     @origin_message_id = origin_message_id
     @evento = evento
     @execucao_do_evento = execucao_do_evento
     @passagem = passagem
+    @marca_do_evento = marca_do_evento
     @runs = []
   end
   # rubocop:enable Metrics/ParameterLists
@@ -50,6 +55,18 @@ class Autonomia::Agents::Tools::Delivery
     @evento.present?
   end
 
+  # #3642 A1: as ferramentas de uma ligação de voz (Voz::Ferramentas). A consulta HTTP roda na hora, sem ir para segundo
+  # plano (`ConsultaNoTurno.aplica?`): quem espera por ela, fala enquanto espera e entrega o resultado tardio é a Ponte.
+  # `ligacao`: o registro da ligação (Call), onde a memória sob demanda deixa o rastro (#3824). nil fora dela.
+  def na_ligacao!(ligacao = nil)
+    @na_ligacao = true
+    @ligacao = ligacao
+  end
+
+  def na_ligacao?
+    @na_ligacao == true
+  end
+
   # -> o que identifica ESTE TURNO nos dois caminhos (revisão da chat#718): a mensagem do cliente que o abriu, ou, no
   # turno de evento, que não tem mensagem de origem, a marca do evento (a execução e o tipo, a mesma de
   # `Tools::Evento#marca`). A nova tentativa do mesmo turno (o retry do `ReplyJob`, a segunda do `EventoJob`) dá o
@@ -58,12 +75,60 @@ class Autonomia::Agents::Tools::Delivery
     @turno ||= if @origin_message_id.present?
                  "mensagem:#{@origin_message_id}"
                elsif turno_de_evento?
-                 "evento:#{@execucao_do_evento&.id}:#{@evento}"
+                 @marca_do_evento.presence || "evento:#{@execucao_do_evento&.id}:#{@evento}"
                elsif turno_da_passagem?
                  "passagem:#{@passagem}"
                else
                  "entrega:#{SecureRandom.uuid}"
                end
+  end
+
+  # Quantas vezes ESTE turno já fez a mesma chamada COM SUCESSO (`pedido`: o resumo da ferramenta com os mesmos
+  # argumentos), a partir de 0 (#1430, decisão A). "1 T42" e depois "mais um igual" são dois pedidos; o retry do turno
+  # cria outro objeto e conta de novo do zero, então cada chamada reproduz o mesmo número. Só a resposta 2xx avança
+  # (`concluir`): repetir depois de tempo esgotado, erro ou recusa é a MESMA tentativa, e leva a mesma chave — o tempo
+  # esgotado pode ter gravado o pedido lá.
+  def ocorrencia(pedido)
+    ocorrencias[pedido]
+  end
+
+  def concluir(pedido)
+    ocorrencias[pedido] += 1
+  end
+
+  # #1430 (desenho D): A JANELA DAS CONSULTAS HTTP EM SEGUNDO PLANO É DA RODADA. Cada pré-disparo
+  # (`ConsultaNoTurno.nova_rodada`, uma vez por rodada de chamadas do modelo) abre uma janela nova; as consultas da
+  # mesma rodada esperam juntas a mesma janela, sem somar. Sem pré-disparo (quem executa a chamada direto), a janela abre no primeiro disparo
+  # e vale para as seguintes. `agora` e `espera` vêm de quem dispara (o relógio monotônico e
+  # `ConsultaNoTurno::ESPERA_DO_TURNO`). -> [início, prazo].
+  def abrir_janela_das_consultas(agora, espera)
+    @reservas_da_rodada = Hash.new(0)
+    @janela_das_consultas = [agora, agora + espera]
+  end
+
+  def janela_das_consultas(agora, espera)
+    @janela_das_consultas ||= [agora, agora + espera]
+  end
+
+  # A ocorrência de uma chamada no PRÉ-DISPARO da rodada: duas chamadas idênticas na mesma rodada são dois pedidos, como
+  # no síncrono, onde a primeira conclui antes de a segunda sair. Conta a partir da ocorrência atual do turno.
+  def reservar_ocorrencia(pedido)
+    @reservas_da_rodada ||= Hash.new(0)
+    numero = ocorrencia(pedido) + @reservas_da_rodada[pedido]
+    @reservas_da_rodada[pedido] += 1
+    numero
+  end
+
+  # A resposta 2xx de UMA execução avança a ocorrência uma vez só, venha ela na janela ou já entregue por evento.
+  def concluir_execucao(pedido, run_id)
+    @execucoes_concluidas ||= Set.new
+    concluir(pedido) if @execucoes_concluidas.add?(run_id)
+  end
+
+  # Os disparos deste turno que ainda não foram lidos, pela chamada do modelo (`call_id`) ou, sem ela, pela
+  # Idempotency-Key. A execução da chamada TOMA o seu (`ConsultaNoTurno#resultado`): repetir a chamada depois não o reusa.
+  def consultas
+    @consultas ||= {}
   end
 
   def register(run)
@@ -93,5 +158,52 @@ class Autonomia::Agents::Tools::Delivery
 
   def registrar_resultado(dados)
     @resultado_do_turno = @resultado_do_turno ? @resultado_do_turno + dados : dados
+  end
+
+  # O MAPA E O CARTÃO DE CONTATO DO TURNO (#1479 F3): `enviar_localizacao` e `enviar_contato` marcam aqui, e o Responder
+  # manda cada um numa mensagem própria depois do texto (`Operate::CartoesDoTurno`). Idempotente pelo tipo e pela chave:
+  # o modelo que chama duas vezes no turno marca um cartão só. -> { 'tipo', 'chave', 'rich_message' }
+  def marcar_cartao(cartao)
+    @cartoes ||= {}
+    @cartoes["#{cartao['tipo']}:#{cartao['chave']}"] ||= cartao
+  end
+
+  # UM CARTÃO DO TIPO POR TURNO (#3223): o novo substitui o do mesmo tipo marcado antes. O comparativo do Seguro Viagem:
+  # duas cotações no mesmo turno mandam só o PDF da última.
+  def trocar_cartao(cartao)
+    @cartoes = @cartoes.to_h.reject { |_, marcado| marcado['tipo'] == cartao['tipo'] }
+    marcar_cartao(cartao)
+  end
+
+  # Os cartões marcados no turno, na ordem em que foram marcados.
+  def cartoes
+    @cartoes.to_h.values
+  end
+
+  # AS MENSAGENS DO CLIENTE QUE ESTE TURNO LEU NO MEIO (#3225, `Operate::LeituraNoTurno`): só os ids, em memória, pelo
+  # tempo do turno. É por aqui que a hora de postar e a ferramenta que confere o turno (`cotar_seguro_viagem`) sabem que a
+  # mensagem mais nova do cliente já está com este turno (`ReplyJob.turno_superado?`). Vazio sem a leitura.
+  def lidas_no_turno
+    @lidas_no_turno.to_a
+  end
+
+  # O leitor do turno (`Operate::LeituraNoTurno`), que o Responder deixa aqui para o `Answerer` passar ao laço. nil sem a
+  # leitura (a flag desligada, o turno sem âncora, o Testar, o Copiloto).
+  attr_accessor :leitura
+
+  # Os ids das mensagens que o agente recebe neste turno (`Responder#answer`, também na passagem e no evento): a memória
+  # sob demanda (#3824) não os devolve de novo. Na ligação e no Testar, vazio.
+  attr_writer :janela
+
+  def janela = @janela || []
+
+  def ler_no_turno(ids)
+    @lidas_no_turno = (lidas_no_turno + Array(ids)).uniq
+  end
+
+  private
+
+  def ocorrencias
+    @ocorrencias ||= Hash.new(0)
   end
 end

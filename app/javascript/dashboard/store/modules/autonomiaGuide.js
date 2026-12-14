@@ -35,7 +35,7 @@ let nextArquivoId = 1;
 export const MAX_ANEXOS_POR_CONVERSA = 5;
 // O que o Guia lê: o campo do chat e o campo da tela de Automações aceitam o mesmo.
 export const TIPOS_DE_ANEXO =
-  '.pdf,.docx,.xlsx,.csv,.txt,.md,.json,image/png,image/jpeg,image/webp,image/gif';
+  '.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,image/png,image/jpeg,image/webp,image/gif';
 
 let nextId = 1;
 
@@ -68,6 +68,11 @@ const temStatusHttp = texto => {
 // e às vezes é a tradução de um status para quem nunca vai olhar um log ("A
 // plataforma respondeu 422."). Só o primeiro tipo ajuda. Devolve '' quando o
 // motivo não serve, e aí quem chama mostra o texto genérico.
+// Um passo que deu certo: o Guia mexeu na conta. Aí não tem "Tentar de novo" —
+// repetir faria tudo outra vez (o contato em dobro).
+export const fezAlgo = execucao =>
+  Boolean(execucao?.passos?.some(passo => passo.ok));
+
 export const motivoUtilizavel = motivo => {
   if (typeof motivo !== 'string') return '';
 
@@ -158,9 +163,13 @@ const addAssistantMessage = ({
   lembrancas = null,
   aviso = null,
   tarefa = null,
+  graficos = null,
   pedidoId = null,
   acaoEstado = null,
   acaoResultado = null,
+  repetir = null,
+  retomar = null,
+  antesDosPedidos = null,
 } = {}) => {
   const record = {
     id: nextId,
@@ -186,11 +195,58 @@ const addAssistantMessage = ({
     aviso,
     // #936 — a tarefa longa planejada neste turno: o cartão busca o resto pelo id.
     tarefa,
+    // #3158 — os gráficos do relatório, com os números da ferramenta. O balão
+    // põe cada um no lugar do marcador `[grafico:<id>]`.
+    graficos: Array.isArray(graficos) ? [...graficos] : [],
+    // A pergunta que o "Tentar de novo" manda outra vez, quando a resposta não
+    // veio (falha, Guia fora do ar ou resposta retida) e o Guia não fez nada.
+    repetir,
+    // A resposta se perdeu no caminho: o "Tentar de novo" volta a buscar a
+    // do mesmo pedido ({ id, pergunta }), em vez de pedir outra vez.
+    retomar,
+    // Os pedidos das mensagens que vieram depois desta resposta (`seguinte`).
+    antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
+  // A pessoa escreveu depois da última rodada do Guia: essas mensagens viram a
+  // pergunta seguinte (`seguinte`), e esta resposta fica antes delas, no lugar
+  // em que aconteceu.
+  const antes = (antesDosPedidos || []).length
+    ? state.messages.findIndex(m => antesDosPedidos.includes(m.pedidoJunto))
+    : -1;
+  if (antes >= 0) {
+    state.messages.splice(antes, 0, record);
+    return state.messages[antes];
+  }
   state.messages.push(record);
   return record;
 };
+
+// A mensagem que a pessoa mandou enquanto o Guia trabalhava ganha o pedido
+// dela, para a resposta saber se fica antes ou depois.
+//
+// Se a resposta que devia ficar antes dela chegou primeiro, a mensagem desce
+// para depois da resposta.
+const marcarJunto = (id, pedidoId) => {
+  const indice = state.messages.findIndex(m => m.id === id);
+  if (indice < 0) return;
+  const registro = state.messages[indice];
+  registro.pedidoJunto = pedidoId;
+  const resposta = state.messages.findIndex(m =>
+    m.antesDosPedidos?.includes(pedidoId)
+  );
+  if (resposta <= indice) return;
+  state.messages.splice(indice, 1);
+  state.messages.splice(resposta, 0, registro);
+};
+
+// O texto das mensagens que viraram a pergunta seguinte, como o servidor a
+// montou: é o que o "Tentar de novo" dela manda outra vez.
+const textoDosPedidos = pedidos =>
+  state.messages
+    .filter(m => (pedidos || []).includes(m.pedidoJunto))
+    .map(m => m.message.content)
+    .join('\n\n') || null;
 
 const revogar = url => {
   if (url) URL.revokeObjectURL(url);
@@ -215,9 +271,16 @@ const definirConversa = id => {
 
 const conversaAtual = () => state.conversaId;
 
+// O turno que não trouxe resposta: se o Guia mexeu na conta, diz isso e não
+// oferece repetir; senão, o aviso de sempre com o "Tentar de novo".
+const semResposta = (turno, aviso, avisos, pergunta) =>
+  fezAlgo(turno.execucao)
+    ? { content: avisos.fezSemResposta, repetir: null }
+    : { content: aviso, repetir: pergunta };
+
 // #861 — a resposta de um turno guardado, no formato de `addAssistantMessage`.
 // Retida e falha mostram o mesmo aviso que a tela mostrou na hora.
-const respostaDoTurno = (turno, avisos) => {
+const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
   if (turno.status === 'done') {
     return {
       content: turno.resposta,
@@ -228,19 +291,60 @@ const respostaDoTurno = (turno, avisos) => {
       acaoResultado: turno.acao_resultado,
       execucao: turno.execucao,
       tarefa: turno.tarefa || null,
+      graficos: turno.graficos || null,
       pedidoId: turno.pedido_id,
       aviso: turno.aviso_id ? { id: turno.aviso_id } : null,
     };
   }
   if (turno.status === 'retido') {
     return {
-      content: avisos.retido,
+      navigations: turno.navegacoes,
+      artigos: turno.artigos,
+      acao: turno.acao,
+      acaoEstado: turno.acao_estado,
+      acaoResultado: turno.acao_resultado,
       execucao: turno.execucao,
       tarefa: turno.tarefa || null,
+      // #3158 — o número veio da ferramenta, não do modelo: o gráfico fica.
+      graficos: turno.graficos || null,
+      pedidoId: turno.pedido_id,
+      // O Guia mexeu na conta: o cartão mostra, e repetir faria duas vezes.
+      ...semResposta(turno, avisos.retido, avisos, pergunta),
     };
   }
-  if (turno.status === 'failed') return { content: avisos.falhou };
+  if (turno.status === 'failed') {
+    return {
+      execucao: turno.execucao || null,
+      graficos: turno.graficos || null,
+      ...semResposta(
+        turno,
+        turno.fora_do_ar ? avisos.indisponivel : avisos.falhou,
+        avisos,
+        pergunta
+      ),
+    };
+  }
   return null;
+};
+
+const mensagemDaPessoa = turno => {
+  const id = nextId;
+  nextId += 1;
+  state.messages.push({
+    id,
+    message_type: 'user',
+    message: { content: turno.pergunta },
+    texto: turno.pergunta,
+    // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
+    pedidoJunto: turno.junto_de ? turno.pedido_id : null,
+    anexos: (turno.anexos || []).map((anexo, indice) => ({
+      id: `${turno.pedido_id}-${indice}`,
+      nome: anexo.nome,
+      tipo: anexo.tipo,
+      previa: null,
+    })),
+    voz: null,
+  });
 };
 
 // #861 — reabre uma conversa guardada: os turnos viram as mesmas mensagens
@@ -261,29 +365,29 @@ const hidratar = (conversa, avisos = {}) => {
   // A pergunta que esperava resposta era da conversa que saiu (#859).
   state.pendente = null;
   let pendente = null;
-  (conversa?.turnos || []).forEach(turno => {
+  const turnos = conversa?.turnos || [];
+  // A mensagem que a pessoa mandou enquanto o Guia trabalhava aparece no lugar
+  // do turno que a respondeu, na ordem em que ela escreveu, antes da resposta.
+  // A junta cujo turno não está na conversa aparece sozinha.
+  const pais = new Set(turnos.filter(t => !t.junto_de).map(t => t.pedido_id));
+  turnos.forEach(turno => {
+    if (turno.junto_de && pais.has(turno.junto_de)) return;
+    if (turno.junto_de) {
+      mensagemDaPessoa(turno);
+      return;
+    }
     // #935 — o aviso do Guia não tem pergunta: só a fala dele entra.
     if (turno.aviso_id) {
       const resposta = respostaDoTurno(turno, avisos);
       if (resposta) addAssistantMessage(resposta);
       return;
     }
-    const id = nextId;
-    nextId += 1;
-    state.messages.push({
-      id,
-      message_type: 'user',
-      message: { content: turno.pergunta },
-      texto: turno.pergunta,
-      anexos: (turno.anexos || []).map((anexo, indice) => ({
-        id: `${turno.pedido_id}-${indice}`,
-        nome: anexo.nome,
-        tipo: anexo.tipo,
-        previa: null,
-      })),
-      voz: null,
-    });
-    const resposta = respostaDoTurno(turno, avisos);
+    const grupo = turnos.filter(
+      t => t === turno || t.junto_de === turno.pedido_id
+    );
+    grupo.forEach(mensagemDaPessoa);
+    const pergunta = grupo.map(t => t.pergunta).join('\n\n');
+    const resposta = respostaDoTurno(turno, avisos, pergunta);
     if (resposta) addAssistantMessage(resposta);
     pendente = turno.status === 'pending' ? turno.pedido_id : null;
   });
@@ -302,9 +406,15 @@ const abrirPendente = (conta, dono) => {
 
 const pendenteAtivo = chave => state.pendente?.chave === chave;
 
-const registrarPedidoPendente = (chave, id) => {
-  if (pendenteAtivo(chave)) state.pendente.id = id;
+// `pergunta`: o que foi perguntado neste pedido, para o "Tentar de novo".
+const registrarPedidoPendente = (chave, id, pergunta = null) => {
+  if (!pendenteAtivo(chave)) return;
+  state.pendente.id = id;
+  if (pergunta) state.pendente.pergunta = pergunta;
 };
+
+const perguntaPendente = chave =>
+  pendenteAtivo(chave) ? state.pendente.pergunta || null : null;
 
 const soltarPendente = dono => {
   if (state.pendente?.dono === dono) state.pendente.dono = null;
@@ -403,6 +513,9 @@ export const useAutonomiaGuideStore = () => ({
   addUserMessage,
   marcarVoz,
   addAssistantMessage,
+  marcarJunto,
+  textoDosPedidos,
+  perguntaPendente,
   marcarAcao,
   esquecerLembranca,
   reset,
