@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, useId, useSlots } from 'vue';
+import { ref, computed, useId } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
 import { useI18n } from 'vue-i18n';
 
@@ -79,9 +79,10 @@ const props = defineProps({
 const emit = defineEmits(['confirm', 'close']);
 
 const { t } = useI18n();
-const slots = useSlots();
 
 // #3871: o leitor de tela anuncia o título (e a descrição padrão) ao abrir a janela.
+// Os ids ficam fixos no <dialog>: id ausente é ignorado pelo leitor de tela, e um
+// atributo que muda de valor faz o stub de teleport dos specs recriar o elemento.
 const titleId = useId();
 const descriptionId = useId();
 
@@ -172,10 +173,8 @@ defineExpose({ open, close });
         positionClass,
         overflowYAuto ? 'overflow-y-auto' : 'overflow-visible',
       ]"
-      :aria-labelledby="title ? titleId : undefined"
-      :aria-describedby="
-        description && !slots.description ? descriptionId : undefined
-      "
+      :aria-labelledby="titleId"
+      :aria-describedby="descriptionId"
       @close.prevent="handleDialogClose"
       @cancel="handleDialogCancel"
     >
