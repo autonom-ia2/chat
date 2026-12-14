@@ -223,7 +223,8 @@ class Autonomia::PlanosDeAgente::Cobranca
     ate = atende_ate(atual)
     valores = { nome: @agent.name, atende_ate: data(ate) }
     janela('parar', { 'titulo' => t(gratis ? 'parar.titulo_gratis' : 'parar.titulo', **valores), 'subtitulo' => nil,
-                      'itens' => [item(chave_do_ate(atual, gratis, ate), **valores), item('parar.depois', **valores)],
+                      'itens' => [item(chave_do_ate(atual, gratis, ate), **valores), item('parar.depois', **valores),
+                                  item('parar.voltar', **valores)],
                       'botao' => t(gratis ? 'parar.botao_gratis' : 'parar.botao', **valores) },
            ->(agora) { t('parar.registro', **registro_de(agora)) }, atual)
   end

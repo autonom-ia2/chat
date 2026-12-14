@@ -320,9 +320,11 @@ defineExpose({ abrir, fechar });
       </p>
     </template>
     <template #footer>
-      <div data-botoes class="flex flex-wrap justify-end gap-2">
+      <!-- #3896: o par de botões ocupa a largura da janela, como nas outras janelas; sozinho, o Fechar também. -->
+      <div data-botoes class="flex w-full gap-3">
         <AgenteBotao
           data-janela-fechar
+          class="flex-1 text-center"
           variante="contorno"
           :desabilitado="guardando"
           @click="fechar"
@@ -338,6 +340,7 @@ defineExpose({ abrir, fechar });
         <AgenteBotao
           v-if="janela && ['pronta', 'guardando', 'falhou'].includes(estado)"
           data-janela-confirmar
+          class="flex-1 text-center"
           :variante="parar ? 'perigo' : 'primario'"
           :carregando="guardando"
           :rotulo-carregando="t(parar ? `${J}.PARANDO` : `${J}.GUARDANDO`)"
