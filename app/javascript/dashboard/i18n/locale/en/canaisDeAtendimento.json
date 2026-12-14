@@ -1716,7 +1716,8 @@
         "APAGAR": {
           "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
           "TROCAR": "Change phone or number",
-          "BOTAO": "Delete channel"
+          "BOTAO": "Delete channel",
+          "MESMO_NUMERO": "This channel uses the same number as another of your channels. If you no longer use this one, delete it here."
         }
       },
       "VOLTAR": "Back to Service channels"

@@ -11,11 +11,10 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 const push = vi.fn();
+// #3762: a query muda por teste (?apagar=1 vem do aviso do mesmo número).
+const rota = { params: { accountId: '1', inboxId: '9' }, query: {} };
 vi.mock('vue-router', () => ({
-  useRouter: () => ({
-    push,
-    currentRoute: { value: { params: { accountId: '1', inboxId: '9' } } },
-  }),
+  useRouter: () => ({ push, currentRoute: { value: rota } }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 const mostrarCaixa = vi.fn();
@@ -38,6 +37,7 @@ const montar = ({
   updateInbox,
   slots,
   portais = PORTAIS,
+  attachTo,
 } = {}) => {
   const atualizar = updateInbox || vi.fn();
   const apagarFoto = vi.fn();
@@ -56,6 +56,7 @@ const montar = ({
   const wrapper = mount(MaisAjustes, {
     props: { inbox: caixa, podeMudar: true, ...props },
     slots,
+    attachTo,
     global: {
       plugins: [store],
       mocks: { $t: chave => chave },
@@ -533,6 +534,52 @@ describe('MaisAjustes', () => {
     });
     expect(campo.element.value).toBe('');
     expect(wrapper.get('[data-nome-do-canal]').element.value).toBe('Site');
+  });
+
+  describe('vindo do aviso do mesmo número (?apagar=1, #3762)', () => {
+    afterEach(() => {
+      rota.query = {};
+    });
+
+    it('o Apagar já aparece em foco, em destaque e com o porquê', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar({ attachTo: document.body });
+      await flushPromises();
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').text()).toBe(
+        'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.APAGAR.MESMO_NUMERO'
+      );
+      expect(document.activeElement).toBe(
+        cartao.find('[data-apagar-canal]').element
+      );
+      wrapper.unmount();
+    });
+
+    it('outro canal na mesma tela: o destaque não vai junto', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar();
+      await flushPromises();
+      await wrapper.setProps({ inbox: { ...CAIXA, id: 10, name: 'Outro' } });
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
+    });
+
+    it('quem só vê não tem o Apagar, nem com o pedido no endereço', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar({ props: { podeMudar: false } });
+      await flushPromises();
+      expect(wrapper.find('[data-cartao="apagar"]').exists()).toBe(false);
+    });
+
+    it('sem o pedido no endereço, nada muda no Apagar', async () => {
+      const { wrapper } = montar();
+      await flushPromises();
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
+    });
   });
 
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {

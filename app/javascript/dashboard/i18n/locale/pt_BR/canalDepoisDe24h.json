@@ -134,9 +134,11 @@
       "META_RECUSOU_TEXTO": "Chegaram normalmente."
     },
     "AVISO": {
-      "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, apague-o em Canais de atendimento.",
-      "MESMO_NUMERO_BOTAO": "Abrir Canais de atendimento",
+      "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal",
+      "MESMO_NUMERO_TITULO_VARIOS": "Este número também está conectado em mais {n} canais",
+      "MESMO_NUMERO_TEXTO": "Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Não usa mais o outro? Abra e apague.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "Vários canais no mesmo número aumentam o risco de o WhatsApp bloquear. Abra o que você não usa mais e apague.",
+      "MESMO_NUMERO_ABRIR": "Abrir {nome}",
       "LIMITE_LINHA": "Contatos novos limitados pelo WhatsApp até {data}. Quem já conversa com você continua recebendo.",
       "LIMITE_LINHA_SEM_DATA": "Contatos novos limitados pelo WhatsApp por um tempo. Quem já conversa com você continua recebendo.",
       "PERTO_LINHA": "O WhatsApp pediu calma com gente nova: diminuímos o ritmo sozinhos."
@@ -177,7 +179,8 @@
         "FORA_DO_AR": "o celular que responde depois de 24 horas está fora do ar do lado de vocês há mais de 10 minutos",
         "SEM_BUSINESS": "o número não está no WhatsApp Business de nenhum celular",
         "PREPARANDO": "a conexão do celular está em preparo há muito tempo",
-        "SO_VER": "quem só vê o canal precisa de quem cuida do celular que responde depois de 24 horas, e não achou um administrador para pedir"
+        "SO_VER": "quem só vê o canal precisa de quem cuida do celular que responde depois de 24 horas, e não achou um administrador para pedir",
+        "MESMO_NUMERO_SO_VER": "quem só vê o canal precisa apagar outro canal ligado no mesmo número, e não achou um administrador para pedir"
       }
     },
     "TOPO": {
@@ -225,7 +228,11 @@
       "DESLIGADO": "O celular continua conectado. Para voltar a responder por ele, peça a {nomes}: não precisa ler QR Code.",
       "PAUSADO": "Nada sai por ele. Para voltar, peça a {nomes}: não precisa ler QR Code.",
       "PAUSADO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, peça a {nomes}: não precisa ler QR Code.",
-      "MESMO_NUMERO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, peça a {nomes} para apagá-lo.",
+      "MESMO_NUMERO": "Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Se o outro não é mais usado, peça para apagar.",
+      "MESMO_NUMERO_VARIOS": "Vários canais no mesmo número aumentam o risco de o WhatsApp bloquear. Peça para apagar o que não é mais usado.",
+      "PEDIR_PARA_APAGAR": "Pedir a {nome} para apagar",
+      "APAGAR_ASSUNTO": "Apagar o canal que usa o mesmo número",
+      "APAGAR_CORPO": "Oi, {nome}. O número do canal “{canal}” também está conectado em {outros}. Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Se não usamos mais, pode apagar?",
       "VOLTAR_A_TOCAR": "Para as ligações voltarem a tocar aqui, peça a {nomes}.",
       "LIBERAR_LIGACOES": "Para liberar as ligações neste número, peça a {nomes}."
     }

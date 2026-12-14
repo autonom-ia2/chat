@@ -726,7 +726,7 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
         available: true,
         status: 'not_connected',
         connected: false,
-        same_number_inboxes: ['Vendas WhatsApp'],
+        same_number_inboxes: [{ id: 12, nome: 'Vendas WhatsApp' }],
       },
     });
     WhatsappHybridAPI.connect.mockResolvedValue({
