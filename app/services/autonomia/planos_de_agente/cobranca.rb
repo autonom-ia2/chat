@@ -25,10 +25,9 @@
 class Autonomia::PlanosDeAgente::Cobranca
   Gratis = Autonomia::Agents::Contratados::Gratis
   VERSAO = 'v1'.freeze
-  ESCOPO = 'autonomia.planos_de_agente'.freeze
-  # #3896: o marcador de cada item da janela, por nome curto; a tela troca o nome pelo ícone (`JanelaDaCobranca.vue`).
-  ICONES = { 'aceitar.preco' => 'preco', 'aceitar.quando' => 'quando', 'aceitar.parar' => 'parar', 'parar.ate' => 'ate',
-             'parar.depois' => 'pausa', 'parar.voltar' => 'voltar' }.freeze
+  # O texto da janela (itens com ícone, datas e preço): `TextoDaJanela` (#3896).
+  Texto = Autonomia::PlanosDeAgente::TextoDaJanela
+  delegate :t, :item, :data, to: :Texto, private: true
   # Aceitar e parar a cobrança é dinheiro da conta: só o administrador, tocando na janela que leu na tela. O Guia não
   # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
@@ -192,7 +191,7 @@ class Autonomia::PlanosDeAgente::Cobranca
     cobra = cobra_desde(atual)
     quando = chave_do_quando(atual)
     espera = { 'sem_conexao_gratis' => '_espera_gratis' }.fetch(quando, quando.start_with?('sem_conexao') ? '_espera' : '')
-    valores = { nome: @agent.name, preco: preco_formatado, cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
+    valores = { nome: @agent.name, preco: Texto.preco(preco), cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
                 fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
                         'itens' => itens_de_aceitar(quando, espera, valores), 'botao' => t('aceitar.botao') },
@@ -256,36 +255,9 @@ class Autonomia::PlanosDeAgente::Cobranca
     linhas.compact.join("\n")
   end
 
-  def item(chave, **valores)
-    { 'titulo' => t("#{chave}.titulo", **valores), 'texto' => t("#{chave}.texto", **valores), 'icone' => icone_do(chave) }
-  end
-
-  # #3896: o nome curto do ícone do item (`ICONES`).
-  def icone_do(chave)
-    ICONES.find { |prefixo, _| chave.start_with?(prefixo) }&.last
-  end
-
   def registro_de(agora)
     local = agora.in_time_zone(Gratis.fuso_da_conta(@account))
     { quem: @quem.to_s, data: data(local.to_date), hora: local.strftime(t('formato_hora')), conta: @account.name }
-  end
-
-  def data(dia)
-    dia.strftime(t('formato_data'))
-  end
-
-  def t(chave, **valores)
-    I18n.t("#{ESCOPO}.#{chave}", **valores)
-  end
-
-  def preco_formatado
-    centavos = preco.preco_mensal_centavos
-    portugues = I18n.locale.to_s.start_with?('pt')
-    ActiveSupport::NumberHelper.number_to_currency(
-      BigDecimal(centavos) / 100, unit: preco.moeda == 'BRL' ? 'R$' : preco.moeda, precision: 2,
-                                  separator: portugues ? ',' : '.', delimiter: portugues ? '.' : ',',
-                                  format: portugues ? "%u\u00A0%n" : '%u%n'
-    )
   end
 
   # Quem pode tocar em OK: os administradores da conta (sem os usuários de integração), para quem não administra saber
