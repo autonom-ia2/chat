@@ -59,9 +59,10 @@ module Crm
         # alguém recebe, pela regra do foco. A linha deixa contar quantas vezes isso acontece.
         registrar('desvio', motivo: 'pedido_card_fechado_foco') if @pelo_card && !Crm::Assunto.da_conversa?(@card, @conversation)
         motivo = promessa_a_cumprir? || depois_da_fala_do_agente? ? MOTIVO_DA_PROMESSA : MOTIVO_DA_ENTREGA
-        pedido_registrado!(motivo)
+        ja_esperava = Crm::Entrega::Marca.dados(@conversation)&.dig('motivo') == motivo
         entrega = Crm::Entrega.new(conversation: @conversation, card: @card, motivo: motivo, origem: @trigger, pelo_card: @pelo_card,
                                    pedido: { sugestao: @handoff[:suggested_agent], razao: @handoff[:reason], gatilho: settings[:trigger] }).call
+        pedido_registrado!(entrega) unless ja_esperava
         depois_da_entrega(entrega)
       end
 
@@ -92,13 +93,13 @@ module Crm
         nil
       end
 
-      # #1975: o rastro do pedido NA HORA da decisão, e não só na entrega (que pode vir horas depois, ou nunca): a atividade
-      # no card com o motivo que o modelo deu (qual problema ficou aberto) e a linha com o id da avaliação. A fila
-      # (trigger drain) não decide nada novo, e a conversa que já espera pelo pedido da IA do CRM não repete a atividade a
-      # cada mensagem.
-      def pedido_registrado!(motivo)
+      # #1975: o rastro do pedido NA HORA da decisão, quando a entrega não sai agora (segura ou convida e pode vir horas
+      # depois, ou nunca): a atividade no card com o motivo que o modelo deu (qual problema ficou aberto) e a linha com o
+      # id da avaliação. Entregue na hora, a passagem já leva o porquê (#3299). A fila (trigger drain) não decide nada
+      # novo, e a conversa que já esperava pelo mesmo pedido não repete a atividade a cada mensagem.
+      def pedido_registrado!(entrega)
         return if @trigger == 'drain'
-        return if Crm::Entrega::Marca.dados(@conversation)&.dig('motivo') == motivo
+        return unless %i[segurando convidado].include?(entrega&.status)
 
         Crm::ActivityLogger.new(
           card: @card, actor: nil, event_type: 'ai_handoff_requested', conversation: @conversation,

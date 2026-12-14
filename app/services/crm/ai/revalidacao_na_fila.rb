@@ -116,8 +116,10 @@ class Crm::Ai::RevalidacaoNaFila
     comecou.present? && Time.current - Time.zone.parse(comecou) > VENCE_DEPOIS
   end
 
+  # As mesmas que a releitura lê (ContextBuilder#historico_da_conversa): sem importadas nem falhas.
   def mensagens_reais
-    @conversation.messages.where(private: false, message_type: %i[incoming outgoing])
+    @conversation.messages.sem_importadas.where(private: false, message_type: %i[incoming outgoing])
+                 .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
   end
 
   # Até qual mensagem a reavaliação vai ler, ou nil quando não há o que reler. Espera ainda não relida: a mensagem real
@@ -276,7 +278,7 @@ class Crm::Ai::RevalidacaoNaFila
   def atividade!(resposta)
     Crm::ActivityLogger.new(
       card: card, actor: nil, event_type: 'ai_handoff_withdrawn', conversation: @conversation,
-      payload: { reason: resposta[:motivo].to_s.first(300), decision: resposta[:decisao] }
+      payload: { reason: resposta[:motivo].to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA), decision: resposta[:decisao] }
     ).perform
   end
 

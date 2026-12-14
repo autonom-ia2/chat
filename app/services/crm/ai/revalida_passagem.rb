@@ -152,7 +152,7 @@ class Crm::Ai::RevalidaPassagem
     return resultado if resultado[:passa] || !@historico[:truncado]
 
     Rails.logger.info("[crm][revalida] conversa=#{@conversation.id} card=#{@card.id} desfecho=revalidacao_truncada")
-    { passa: true, motivo: @motivo_do_pedido.to_s.first(300), decisao: 'truncado' }
+    { passa: true, motivo: @motivo_do_pedido.to_s.first(Crm::Passagens::Razao::RAZAO_MAXIMA), decisao: 'truncado' }
   end
 
   private
@@ -179,7 +179,7 @@ class Crm::Ai::RevalidaPassagem
       conversation_summary: contexto[:summary],
       conversation_state: contexto[:conversation_state],
       handoff_trigger: Crm::Ai::Config.handoff_settings(@card.stage, @card.pipeline)[:trigger],
-      motivo_do_pedido: @motivo_do_pedido.to_s.first(300),
+      motivo_do_pedido: @motivo_do_pedido.to_s.first(Crm::Passagens::Razao::RAZAO_MAXIMA),
       now: Time.current.iso8601
     }
   end
@@ -193,7 +193,7 @@ class Crm::Ai::RevalidaPassagem
     decisao = resposta['decisao'] if resposta.is_a?(Hash)
     raise RespostaInvalida, 'fora_do_schema' unless DECISOES.include?(decisao) && listas?(resposta)
 
-    decidir(decisao, resposta['falhas'].grep(Hash), resposta['pedidos'].grep(Hash), resposta['motivo'].to_s.first(300))
+    decidir(decisao, resposta['falhas'].grep(Hash), resposta['pedidos'].grep(Hash), resposta['motivo'].to_s.first(Crm::Passagens::Razao::RAZAO_MAXIMA))
   rescue JSON::ParserError
     raise RespostaInvalida, 'json_invalido'
   end
@@ -210,7 +210,7 @@ class Crm::Ai::RevalidaPassagem
     registrar(decisao, falhas, pedidos, incoerente: aberto.present?)
     return { passa: decisao != NAO_PASSA, motivo: motivo, decisao: decisao } if aberto.blank?
 
-    { passa: true, motivo: aberto.compact_blank.join(': ').first(300), decisao: 'problema_em_aberto' }
+    { passa: true, motivo: aberto.compact_blank.join(': ').first(Crm::Passagens::Razao::RAZAO_MAXIMA), decisao: 'problema_em_aberto' }
   end
 
   # [o que, como] da primeira falha sem solução, ou do primeiro pedido aberto; nil quando nada ficou aberto.
