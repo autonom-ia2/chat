@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import microsoftClient from 'dashboard/api/channel/microsoftClient';
 import googleClient from 'dashboard/api/channel/googleClient';
 import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
 import { haQuantoTempo } from './haQuantoTempo';
 import { ESTADOS, plataformaDoLogin } from './estadoDoCanal';
 import { provedorDoEmail } from '../canal/avisoDoEmail';
@@ -129,7 +130,7 @@ export const useConsertoDoCanal = alvo => {
   );
 
   // #3794: na caixa de e-mail que pede login, o toque abre o mesmo login do topo da tela do canal; o provedor devolve a
-  // pessoa à tela do canal. Se o pedido falhar, leva à tela do canal, cujo cartão diz o que fazer: nunca fica parado.
+  // pessoa à tela do canal. Se o pedido falhar, avisa e leva à tela do canal, cujo cartão tem o mesmo botão.
   const abrindo = ref(false);
   const resolver = async router => {
     const { caixa, estado } = alvo();
@@ -149,6 +150,7 @@ export const useConsertoDoCanal = alvo => {
       window.location.href = url;
     } catch {
       abrindo.value = false;
+      useAlert(t('CANAIS_DE_ATENDIMENTO.CARTAO.LOGIN_NAO_ABRIU'));
       router.push(destino.value);
     }
     return undefined;

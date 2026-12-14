@@ -68,6 +68,45 @@ RSpec.describe Channel::Email do
       expect(senha.reauthorization_required?).to be false
     end
 
+    # #3794: a caixa marcada antes de o aviso existir (pelo contador antigo) recebe o aviso uma vez, pelo vigia.
+    describe '#avisar_queda_pendente!' do
+      def marcar_sem_aviso(canal)
+        Redis::Alfred.set(format(Redis::Alfred::REAUTHORIZATION_REQUIRED, obj_type: 'channel_email', obj_id: canal.id), true)
+      end
+
+      it 'avisa uma vez a caixa marcada sem aviso, com o passo de entrar de novo' do
+        marcar_sem_aviso(caixa)
+
+        2.times { caixa.avisar_queda_pendente! }
+
+        expect(avisos.where(user: admin).count).to eq(1)
+        expect(avisos.find_by(user: admin).texto).to include('Entrar com a Microsoft', caixa.email)
+      end
+
+      it 'não repete o aviso da queda que já avisou' do
+        caixa.queda!('acesso_revogado')
+
+        caixa.avisar_queda_pendente!
+
+        expect(avisos.where(user: admin).count).to eq(1)
+      end
+
+      it 'não avisa a caixa que funciona' do
+        caixa.avisar_queda_pendente!
+
+        expect(avisos).to be_empty
+      end
+
+      it 'deixa de fora a caixa de senha marcada sem motivo' do
+        senha = create(:channel_email, account: conta, imap_enabled: true)
+        marcar_sem_aviso(senha)
+
+        senha.avisar_queda_pendente!
+
+        expect(avisos).to be_empty
+      end
+    end
+
     it 'marca a caixa mesmo quando o aviso falha' do
       allow(Autonomia::Guide::Entrega).to receive(:new).and_raise('quebrou')
 

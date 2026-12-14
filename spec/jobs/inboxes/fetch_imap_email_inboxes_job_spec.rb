@@ -66,6 +66,18 @@ RSpec.describe Inboxes::FetchImapEmailInboxesJob do
     end
   end
 
+  # #3794 — a caixa que parou antes de o aviso do Guia existir recebe o aviso uma vez, pelo vigia.
+  it 'warns once about a Google or Microsoft mailbox stopped before the Guide warning existed' do
+    antiga = create(:channel_email, :microsoft_email, account: account)
+    Redis::Alfred.set(format(Redis::Alfred::REAUTHORIZATION_REQUIRED, obj_type: antiga.class.table_name.singularize, obj_id: antiga.id), true)
+    entrega = instance_double(Autonomia::Guide::Entrega, email_parado!: nil)
+    allow(Autonomia::Guide::Entrega).to receive(:new).and_return(entrega)
+
+    2.times { described_class.perform_now }
+
+    expect(entrega).to have_received(:email_parado!).with(antiga.inbox, nil).once
+  end
+
   # #3794 — a caixa de senha recusada é testada de novo, no máximo a cada 15 min.
   it 'retests the login of a password mailbox the server refused, once per 15 minutes' do
     imap_email_channel.queda!('login_recusado')

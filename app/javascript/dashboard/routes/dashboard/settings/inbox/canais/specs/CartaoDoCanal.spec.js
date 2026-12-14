@@ -9,6 +9,8 @@ vi.mock('vue-i18n', () => ({
 const push = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 const generateAuthorization = vi.fn();
+const alerta = vi.fn();
+vi.mock('dashboard/composables', () => ({ useAlert: m => alerta(m) }));
 vi.mock('dashboard/api/channel/microsoftClient', () => ({
   default: { generateAuthorization: (...a) => generateAuthorization(...a) },
 }));
@@ -111,6 +113,9 @@ describe('caixa de e-mail que pede login', () => {
       name: 'settings_inbox_show',
       params: { inboxId: 7 },
     });
+    expect(alerta).toHaveBeenCalledWith(
+      'CANAIS_DE_ATENDIMENTO.CARTAO.LOGIN_NAO_ABRIU'
+    );
   });
 
   it('diz a quem só vê o nome de quem resolve', () => {

@@ -120,6 +120,7 @@
       "PEDE_LOGIN_EMAIL": "{OProvedor} pediu para entrar de novo. Até lá, os e-mails novos não chegam.",
       "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta. Até lá, as mensagens novas não chegam.",
       "SEM_PERMISSAO": "Peça a quem cuida da conta na sua empresa para resolver.",
+      "LOGIN_NAO_ABRIU": "Não abriu a página para entrar. Tente pelo botão da tela do canal.",
       "SEM_PERMISSAO_NA_LISTA": "Toque no canal para ver quem resolve e escrever para essa pessoa.",
       "CONECTAR_DE_NOVO": "Conectar de novo",
       "CONECTAR": "Conectar",
@@ -140,7 +141,7 @@
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
       "SEM_PERMISSAO": "Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui.",
-      "SEM_PERMISSAO_COM_NOME": "Quem resolve é {nomes}. Avise essa pessoa: ela vê este mesmo aviso aqui."
+      "SEM_PERMISSAO_COM_NOME": "Quem resolve é {nomes}. Avise: quem resolve vê este mesmo aviso aqui."
     },
     "HEROI": {
       "PRECISAM": "{count} canal precisa de você | {count} canais precisam de você",

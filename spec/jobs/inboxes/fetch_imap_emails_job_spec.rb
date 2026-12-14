@@ -102,10 +102,22 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(Redis::Alfred.get(marca).to_i).to be_within(5).of(Time.current.to_i)
       end
 
-      it 'never reads back more than 30 days' do
-        Redis::Alfred.set(marca, 90.days.ago.to_i)
+      it 'never reads back more than 90 days' do
+        Redis::Alfred.set(marca, 200.days.ago.to_i)
 
-        expect(imap_email_channel.dias_para_ler).to eq(30)
+        expect(imap_email_channel.dias_para_ler).to eq(90)
+      end
+
+      # #3794: a caixa que parou antes de a marca existir lê desde o último e-mail que chegou nela.
+      it 'reads back to the last email received when there is no mark' do
+        create(:message, inbox: imap_email_channel.inbox, account: imap_email_channel.account, message_type: :incoming,
+                         created_at: 45.days.ago)
+
+        expect(imap_email_channel.dias_para_ler).to eq(46)
+      end
+
+      it 'reads one day back on a new mailbox' do
+        expect(imap_email_channel.dias_para_ler).to eq(1)
       end
 
       it 'keeps the mark when the round stopped at the message cap' do

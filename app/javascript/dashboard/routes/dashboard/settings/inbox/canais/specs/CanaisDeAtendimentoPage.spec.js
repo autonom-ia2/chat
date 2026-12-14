@@ -285,7 +285,7 @@ describe('CanaisDeAtendimentoPage', () => {
     ];
     const wrapper = await montar();
     expect(wrapper.find('[data-sem-permissao-geral]').text()).toBe(
-      'Quem resolve é Ana Souza. Avise essa pessoa: ela vê este mesmo aviso aqui.'
+      'Quem resolve é Ana Souza. Avise: quem resolve vê este mesmo aviso aqui.'
     );
   });
 
