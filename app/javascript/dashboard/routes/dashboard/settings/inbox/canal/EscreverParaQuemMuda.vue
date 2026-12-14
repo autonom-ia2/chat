@@ -11,7 +11,7 @@ defineProps({
 <template>
   <a
     :href="pedido.endereco"
-    class="inline-flex items-center self-start gap-1 -my-2 font-medium underline min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+    class="inline-flex items-center self-start gap-1 -my-2 text-base font-semibold underline min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
     data-pedir-ao-admin
   >
     <span class="i-lucide-mail size-4" aria-hidden="true" />

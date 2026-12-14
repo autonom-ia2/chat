@@ -13,6 +13,9 @@ const ACOES = {
   [ESTADOS.BLOQUEADO]: { chave: 'VER_O_QUE_FAZER', aba: 'connection' },
   [ESTADOS.OUTRO_NUMERO]: { chave: 'CONECTAR_CERTO', aba: 'connection' },
   [ESTADOS.PEDE_LOGIN]: { chave: 'ENTRAR' },
+  // #3793 PR 7: o caminho de cada motivo está no cartão do topo da tela do canal, em qualquer parte. Mais ajustes já
+  // abre a senha e o endereço do servidor; com a tela de abas de sempre (sem canal_conectado_novo), é a aba deles.
+  [ESTADOS.EMAIL_PARADO]: { chave: 'VER_O_QUE_FAZER', aba: 'configuration' },
   // A saúde da conta mora na Visão geral, logo abaixo do topo.
   [ESTADOS.VER_SAUDE]: { chave: 'VER_O_QUE_FAZER', aba: 'visao-geral' },
   // A saúde não abriu: o botão pergunta de novo, ali mesmo. Qualquer pessoa pode.
@@ -58,6 +61,8 @@ export const useConsertoDoCanal = alvo => {
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.BLOQUEADO');
       case ESTADOS.OUTRO_NUMERO:
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.OUTRO_NUMERO');
+      case ESTADOS.EMAIL_PARADO:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.EMAIL_PARADO');
       case ESTADOS.VER_SAUDE:
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.VER_SAUDE');
       case ESTADOS.SAUDE_SEM_RESPOSTA:

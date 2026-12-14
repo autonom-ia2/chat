@@ -68,6 +68,20 @@ class Autonomia::Guide::Entrega
     end
   end
 
+  # #3793 PR 7 (D4): a caixa de e-mail parou e não volta sozinha. Urgente (conversa do Guia, sino e push) para quem pode
+  # resolver: o administrador e a função com integration_manage, como a chave que vence. Uma vez por queda: só chega
+  # aqui quando a caixa acabou de ser marcada (Channel::Email#prompt_reauthorization!), e a `chave` leva o instante. A falha
+  # com uma pessoa não tira o aviso das outras.
+  def email_parado!(inbox, motivo)
+    texto = @texto.email_parado(inbox, motivo)
+    quem_cuida_das_integracoes.each do |user|
+      entregar(user, chave: "email_parado:#{user.id}:#{inbox.id}:#{@agora.to_i}", gravidade: AVISO::URGENTE,
+                     sinal: { 'inbox_id' => inbox.id }, texto: texto)
+    rescue StandardError => e
+      Rails.logger.error("[EMAIL] aviso da queda falhou user_id=#{user.id} inbox_id=#{inbox.id}: #{e.class}")
+    end
+  end
+
   # O WhatsApp avisou que o número está perto (ou no) limite de conversas novas (chat#1067).
   # Uma vez por estado e ciclo; urgente só no bloqueio.
   def whatsapp_api_limite!(inbox, estado, inicio_ciclo, fim_ciclo)

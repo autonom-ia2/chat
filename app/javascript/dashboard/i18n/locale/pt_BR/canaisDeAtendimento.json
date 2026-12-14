@@ -19,7 +19,10 @@
       "PRONTO_PARA_O_SITE": "Pronto para o site",
       "QUALIDADE_BAIXA": "Funcionando, qualidade baixa",
       "VER_SAUDE": "Precisa de atenção",
-      "CONFERINDO": "Conferindo…"
+      "CONFERINDO": "Conferindo…",
+      "EMAIL_PARADO": "E-mail parado",
+      "RECONECTANDO": "Reconectando sozinho",
+      "CHAVE_VENCE": "A chave vence logo"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -127,7 +130,8 @@
       "CONFERIR_DE_NOVO": "Conferir de novo",
       "SAUDE_SEM_RESPOSTA": "A Meta não respondeu agora. O canal continua funcionando; só não sabemos a nota da Meta. A tela pergunta de novo sozinha a cada minuto.",
       "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
-      "CONFERINDO": "Conferindo…"
+      "CONFERINDO": "Conferindo…",
+      "EMAIL_PARADO": "O e-mail parou. Os e-mails novos não estão chegando."
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
@@ -1505,6 +1509,70 @@
           "TITULO": "A Meta limitou este número",
           "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Peça a revisão no Gerenciador do WhatsApp, em Qualidade da conta. Se outra pessoa cuida do WhatsApp da empresa, mande este aviso para ela.",
           "BOTAO": "Abrir o Gerenciador do WhatsApp"
+        },
+        "EMAIL": {
+          "PROVEDOR": {
+            "GOOGLE": {
+              "O": "o Google",
+              "O_INICIO": "O Google",
+              "NO": "no Google",
+              "COM": "com o Google",
+              "SITE": "no Gmail"
+            },
+            "MICROSOFT": {
+              "O": "a Microsoft",
+              "O_INICIO": "A Microsoft",
+              "NO": "na Microsoft",
+              "COM": "com a Microsoft",
+              "SITE": "no Outlook"
+            }
+          },
+          "ENTRAR": {
+            "TITULO": "{OProvedor} pediu para entrar de novo",
+            "TEXTO": "Os e-mails novos de {email} estão guardados {noProvedor}. Entre de novo com a conta desse e-mail e trazemos todos para cá.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails novos de {email} estão guardados {noProvedor}. Quando alguém entrar de novo com a conta desse e-mail, trazemos todos para cá.",
+            "BOTAO": "Entrar {comOProvedor}"
+          },
+          "CHAVE": {
+            "RECUSADA": "{OProvedor} não aceita mais a chave deste e-mail",
+            "VENCEU": "A chave da Microsoft venceu em {data}",
+            "TEXTO": "Os e-mails novos de {email} estão guardados {noProvedor}. Renove a chave: leva 2 minutos, no computador, e trazemos todos para cá.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails novos de {email} estão guardados {noProvedor}. Quando alguém renovar a chave, trazemos todos para cá.",
+            "BOTAO": "Renovar a chave"
+          },
+          "SENHA": {
+            "TITULO": "O e-mail não aceitou a senha salva aqui",
+            "TEXTO": "Se a senha de {email} mudou, coloque a nova aqui. Trazemos tudo o que chegou enquanto estava parado.",
+            "TEXTO_SEM_PERMISSAO": "Se a senha de {email} mudou, alguém precisa colocar a nova aqui. Aí trazemos tudo o que chegou enquanto estava parado.",
+            "BOTAO": "Colocar a senha nova"
+          },
+          "SERVIDOR": {
+            "TITULO": "Os e-mails pararam",
+            "TEXTO": "O servidor de entrada ou de saída salvo aqui não é aceito. Peça os certos a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui. Os e-mails de {email} voltam na hora.",
+            "TEXTO_SEM_PERMISSAO": "O servidor de entrada ou de saída salvo aqui não é aceito e precisa ser corrigido.",
+            "BOTAO": "Corrigir o servidor"
+          },
+          "INSTAVEL": {
+            "TITULO": "{OProvedor} está demorando para responder",
+            "TITULO_SERVIDOR": "O servidor de e-mail está demorando para responder",
+            "TEXTO": "{desde}, tentamos de novo sozinhos. Nenhum e-mail fica para trás, e você não precisa fazer nada.",
+            "DESDE_HOJE": "Desde as {hora}",
+            "DESDE_ONTEM": "Desde ontem, às {hora}",
+            "DESDE_DIA": "Desde {dia}, às {hora}",
+            "LONGO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados {noProvedor}, mas os novos só chegam aqui quando {oProvedor} voltar. Enquanto isso, veja os urgentes direto {noSite}. Se lá abre normal, peça ajuda ao suporte.",
+            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada: confira ou peça ajuda ao suporte.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada, e é preciso conferir.",
+            "BOTAO_SERVIDOR": "Conferir o servidor"
+          },
+          "VENCE": {
+            "TITULO": "A chave da Microsoft vence em {data}",
+            "TITULO_ESTIMADO": "A chave da Microsoft pode vencer perto de {data}",
+            "TEXTO": "Depois disso, os e-mails param de chegar. Renovar leva 2 minutos, no computador.",
+            "TEXTO_SEM_PERMISSAO": "Depois disso, os e-mails param de chegar. Renovar leva 2 minutos.",
+            "TEXTO_ESTIMADO": "Não sabemos a data exata. Renove agora para os e-mails não pararem: leva 2 minutos, no computador.",
+            "TEXTO_ESTIMADO_SEM_PERMISSAO": "Não sabemos a data exata. Renovar agora evita que os e-mails parem, e leva 2 minutos.",
+            "BOTAO": "Renovar a chave"
+          }
         }
       },
       "CODIGO": {
@@ -1537,7 +1605,9 @@
           "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
           "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
           "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
-          "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial"
+          "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
+          "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
+          "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo"
         }
       },
       "MAIS_AJUSTES": {
@@ -1658,6 +1728,10 @@
         "LISTA_NAO_CARREGA": "a lista de canais não abre, nem tocando em Carregar de novo",
         "TRAZER_CONVERSAS": "não consegui trazer as conversas antigas do WhatsApp para o painel"
       }
+    },
+    "CANAL_SUMIU": {
+      "TITULO": "Esse canal não existe mais",
+      "TEXTO": "Ele pode ter sido apagado. Aqui estão os seus canais."
     }
   }
 }

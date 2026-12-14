@@ -22,7 +22,7 @@ defineProps({
       { 'size-14': grande, 'size-10 sm:size-12': pequeno },
       grande || pequeno ? '' : 'size-12',
       noEscuro
-        ? 'bg-white text-n-slate-11'
+        ? 'bg-white text-n-heroi'
         : 'bg-n-alpha-2 text-n-slate-11 ring-1 ring-inset ring-n-weak',
     ]"
     aria-hidden="true"

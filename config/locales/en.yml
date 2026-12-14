@@ -1060,6 +1060,14 @@ en:
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
         whatsapp_oficial_sem_acesso: 'The inbox "%{caixa}" lost its connection to the WhatsApp account at Meta and needs to be reconnected. Until then, messages through this inbox may not arrive or be sent. Do you want me to show you how to reconnect?'
+        email_parado:
+          chave_recusada: 'Emails for the inbox "%{caixa}" stopped arriving and sending: %{provedor} refused the company key (the secret may have expired). Signing in again does not fix it. On the channel screen, tap "Renew the key": it takes 2 minutes on a computer, and we bring in everything that arrived meanwhile. Do you want me to show you how?'
+          acesso_revogado: 'Emails for the inbox "%{caixa}" stopped arriving: %{provedor} asked to sign in again (the account password changed or access was removed). On the channel screen, tap "Sign in with %{provedor}" and use that email account. We bring in everything that arrived meanwhile. Do you want me to show you how?'
+          login_recusado: 'Emails for the inbox "%{caixa}" stopped arriving: the email server refused the password (it may have been changed). On the channel screen, tap "Enter the new password" and save it. We bring in everything that arrived meanwhile. Do you want me to show you how?'
+          provedor:
+            google: 'Google'
+            microsoft: 'Microsoft'
+          servidor_recusado: 'Emails for the inbox "%{caixa}" stopped: the incoming or outgoing server saved for it is not accepted. On the channel screen, tap "Fix the server" and enter the right servers, which whoever handles your email can give you. Do you want me to show you how?'
         formato_da_data: '%m/%d/%Y'
         segredo_do_email_vencendo:
           zero: 'The Microsoft secret that connects this account''s email expires today (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'

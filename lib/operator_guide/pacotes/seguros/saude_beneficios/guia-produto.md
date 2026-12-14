@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (327 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (328 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -1652,8 +1652,19 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - perfil: `administrator` ou funcao personalizada com `integration_manage` troca a chave e recebe o aviso de vencimento. `agent` nao troca; diga para pedir a quem administra a conta.
 - pre_requisitos: acesso ao portal do Azure (Microsoft Entra) da empresa, no aplicativo que a conta usa para o e-mail.
 - passos: 0. Se nao foi voce quem criou o aplicativo na Microsoft, mande este passo a passo para quem criou; 1. No portal do Azure, abra Registros de aplicativo e o aplicativo da conta; 2. Em Certificados e segredos, toque em Novo segredo do cliente, escolha 730 dias (24 meses) e copie o Valor na hora (ele some depois); 3. No painel, abra Novo canal > E-mail > Microsoft e toque em Editar credenciais; 4. Cole o Valor em Segredo do cliente, em Quando este segredo vence?, escolha o mesmo prazo do Azure (24 meses, se seguiu o passo 2) e toque em Salvar e continuar; 5. Pronto: a tela mostra a data em que o segredo novo vence. Nao precisa tocar em Entrar com a Microsoft: as caixas de e-mail que ja existem continuam funcionando.
-- gotchas: o painel avisa 30 e 7 dias antes de vencer, pelo Guia e, perto do fim, no sino; com "Nao sei", o painel conta 6 meses (o prazo que o Azure sugere) e avisa que o segredo pode vencer, pedindo para conferir no Azure; quem tem acesso as caixas mas nao as integracoes ve na tela a quem pedir; o segredo antigo pode ser apagado no Azure depois que o novo estiver salvo; o ID do aplicativo e o ID do diretorio nao mudam.
+- gotchas: o painel avisa 30 e 7 dias antes de vencer, pelo Guia e, perto do fim, no sino; com "Nao sei", o painel conta 6 meses (o prazo que o Azure sugere) e avisa que o segredo pode vencer, pedindo para conferir no Azure; quem tem acesso as caixas mas nao as integracoes ve na tela a quem pedir; o segredo antigo pode ser apagado no Azure depois que o novo estiver salvo; o ID do aplicativo e o ID do diretorio nao mudam; com a flag canal_conectado_novo, a tela da caixa de e-mail mostra o aviso e leva direto a Renovar a chave (fluxo renovar_a_chave_do_e_mail_pelo_canal).
 - nav_target: `settings_inbox_new`
+
+### Renovar a chave do Google ou da Microsoft de uma caixa de e-mail parada
+- intent: Meu e-mail parou e o aviso diz que a chave foi recusada; A chave da Microsoft venceu, como renovo?; O cartão do canal mandou renovar a chave; Como troco a chave secreta do Google do e-mail?
+- onde_fica: Configurações > Canais de atendimento > tocar na caixa de e-mail > Renovar a chave (o botão do cartão no topo, quando o Google ou a Microsoft recusou a chave da empresa ou quando a chave da Microsoft vence nos próximos 30 dias)
+- rota: `settings_inbox_renovar_chave` - `/app/accounts/:accountId/settings/inboxes/:inboxId/renovar-chave`
+- gate: feature flag `inbox_management`; papel `administrator` ou `integration_manage`
+- perfil: `administrator` ou função personalizada com `integration_manage` renova. Quem só vê o canal lê o mesmo aviso e a quem pedir, com o botão Escrever para (o nome de quem renova).
+- pre_requisitos: acesso ao console do provedor no app que a conta usa para o e-mail (Microsoft Entra ou Google Cloud); o passo é no computador, e no celular a tela manda o link para o próprio e-mail.
+- passos: 1. Na tela do canal, toque em Renovar a chave; 2. Toque em Abrir o cadastro na Microsoft (ou no Google): ele abre o app certo no console, em Certificados e segredos na Microsoft e na chave do app no Google; 3. Crie um segredo novo (na Microsoft, escolha 24 meses) e copie o Valor na hora; 4. Cole na tela (a do Google começa com GOCSPX-) e toque em Salvar a chave nova; 5. Pronto: as caixas paradas pela chave voltam a ler sozinhas e trazem tudo o que chegou enquanto estavam paradas. Ninguém precisa entrar de novo.
+- gotchas: só com a flag canal_conectado_novo; é o mesmo app: só a chave secreta muda; na Microsoft, a coluna ao lado do Valor é a ID do segredo, e a tela avisa se colarem a ID; se a chave salva for de outro app (ID novo), as caixas passam a pedir Entrar de novo; se o app foi apagado no console, o link Criar a chave do zero abre a jornada de conectar o e-mail com o endereço preenchido; caixa que entra com senha não tem chave: o cartão dela leva a Colocar a senha nova ou Corrigir o servidor, e quem abre esta página numa caixa de senha volta à tela do canal; quando o provedor só demora a responder, o cartão é âmbar e nada precisa ser feito, e passadas 2 horas ele traz o pedido ao suporte; a chave da plataforma (sem chave da conta) não se renova aqui: a página tem o botão Escrever para a equipe, que abre um e-mail já escrito; se a caixa foi apagada, a página volta à lista de canais com o aviso de que o canal não existe mais.
+- nav_target: `settings_inbox_renovar_chave`
 
 ### Usar o proprio Guia da Plataforma
 - intent: O que o Guia faz?; Voce consegue me levar para uma tela?; O Guia pode configurar por mim?; Como pergunto onde fica uma funcao?; Onde vejo minhas conversas anteriores com o Guia?; Como apago uma conversa com o Guia?
