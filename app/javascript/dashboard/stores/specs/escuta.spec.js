@@ -373,6 +373,18 @@ describe('useEscutaStore (#3890)', () => {
     expect(escuta.estado).toBe(E.OUVINDO);
   });
 
+  it('a faixa que falhou no primeiro pedido continua sem resposta, para a página tentar de novo', async () => {
+    CallsAPI.agora.mockRejectedValueOnce(new Error('503'));
+    await escuta.carregarAgora();
+    expect(escuta.agora).toMatchObject({ carregou: true, respondeu: false });
+
+    CallsAPI.agora.mockResolvedValueOnce({
+      data: { pode_ouvir: true, ligacoes: [] },
+    });
+    await escuta.carregarAgora();
+    expect(escuta.agora).toMatchObject({ respondeu: true, podeOuvir: true });
+  });
+
   it('só a resposta do último pedido da faixa vale', async () => {
     let soltar;
     CallsAPI.agora.mockReturnValueOnce(

@@ -140,6 +140,12 @@ const quemOuve = computed(() =>
       )
     : ''
 );
+// O que o leitor de tela anuncia: quem começou a ouvir, ou que o último saiu (o texto vazio não seria lido).
+const anuncioDeOuvintes = ref(quemOuve.value);
+watch(quemOuve, (novo, antigo) => {
+  anuncioDeOuvintes.value =
+    novo || (antigo ? t('LIGACAO_NO_PAINEL.ESCUTA.NINGUEM_MAIS_OUVINDO') : '');
+});
 const abrindo = computed(() => e.value === ESTADOS.ABRINDO_MICROFONE);
 const emLigacao = computed(() => e.value === ESTADOS.EM_LIGACAO);
 const reconectando = computed(() => e.value === ESTADOS.RECONECTANDO);
@@ -728,7 +734,7 @@ const BOTAO = 'flex-1 !h-11';
       {{ duracao }}
     </span>
     <!-- Avisa o leitor de tela quando alguém começa ou para de ouvir -->
-    <p class="sr-only" aria-live="polite">{{ quemOuve }}</p>
+    <p class="sr-only" aria-live="polite">{{ anuncioDeOuvintes }}</p>
     <Icon
       v-if="silenciado"
       icon="i-ph-microphone-slash-bold"
@@ -1453,6 +1459,6 @@ const BOTAO = 'flex-1 !h-11';
     </div>
     <!-- #3890: o aviso de quem começou a ouvir, numa região sempre montada (a que nasce junto com o texto pode não ser
          lida) -->
-    <p class="sr-only" aria-live="polite">{{ quemOuve }}</p>
+    <p class="sr-only" aria-live="polite">{{ anuncioDeOuvintes }}</p>
   </div>
 </template>

@@ -55,7 +55,13 @@ const voiceInboxes = computed(() => inboxes.value.filter(isVoiceCallEnabled));
 // #3890: a caixa de WhatsApp com as ligações pelo painel (WAHA, um canal API) também abre a página: é nela que fica
 // "Em ligação agora".
 const comLigacoesWaha = computed(() =>
-  inboxes.value.some(inbox => inbox.waha_ligacoes_na_conta)
+  inboxes.value.some(
+    inbox =>
+      inbox.waha_ligacoes_na_conta ||
+      // a caixa do Híbrido atende pelo mesmo motor (Waha::Ligacoes::Caixa.de_ligacao?)
+      (inbox.whatsapp_hibrido &&
+        isFeatureEnabledonAccount.value(accountId.value, 'ligacoes_no_painel'))
+  )
 );
 
 const isVoiceEnabled = computed(
@@ -143,17 +149,18 @@ const { width } = useWindowSize();
 const celular = computed(() => width.value < 768);
 const visibilidade = useDocumentVisibility();
 const ATUALIZAR_A_FAIXA_MS = 10000;
+// Sem a chave a faixa nem aparece: não há o que atualizar. Enquanto o servidor não respondeu (a rede falhou no
+// primeiro pedido), tenta de novo, para a faixa não sumir de vez nesta visita.
+const faixaVale = () => escuta.agora.podeOuvir || !escuta.agora.respondeu;
 const { resume: atualizarAFaixa } = useIntervalFn(
   () => {
-    // sem a chave a faixa nem aparece: não há o que atualizar
-    if (visibilidade.value === 'visible' && escuta.agora.podeOuvir)
-      escuta.carregarAgora();
+    if (visibilidade.value === 'visible' && faixaVale()) escuta.carregarAgora();
   },
   ATUALIZAR_A_FAIXA_MS,
   { immediate: false }
 );
 watch(visibilidade, estado => {
-  if (estado === 'visible' && escuta.agora.podeOuvir) escuta.carregarAgora();
+  if (estado === 'visible' && faixaVale()) escuta.carregarAgora();
 });
 const comFaixa = computed(
   () => escuta.agora.podeOuvir && escuta.agora.ligacoes.length > 0
@@ -179,9 +186,8 @@ onMounted(async () => {
     if (saiu || !isVoiceEnabled.value) return;
     // Admins filter by agent; everyone reads in the summary notice whom to ask (#3508).
     store.dispatch('agents/get');
-    escuta.carregarAgora().then(() => {
-      if (!saiu && escuta.agora.podeOuvir) atualizarAFaixa();
-    });
+    escuta.carregarAgora();
+    atualizarAFaixa();
     await fetchCalls();
   } finally {
     isInitializing.value = false;

@@ -554,6 +554,7 @@
       "ATENDEU_TITULO": "You stopped listening to answer",
       "ATENDEU_TEXTO": "{cliente}'s call goes on as usual. To listen again, finish yours.",
       "NO_CARTAO": "{nomes} is listening, without speaking. | {nomes} are listening, without speaking.",
+      "NINGUEM_MAIS_OUVINDO": "Nobody is listening anymore.",
       "FILTRAR": "Filter",
       "FILTRAR_TITULO": "Filter the history",
       "FILTRO_LIGACOES": "Which calls",

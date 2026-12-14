@@ -273,6 +273,20 @@ describe('CartaoDaLigacao: quem está ouvindo (#3890)', () => {
     );
   });
 
+  it('o último ouvinte sai: o leitor de tela ouve que ninguém mais está ouvindo', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.EM_LIGACAO,
+      duracao: '04:18',
+      pequeno: true,
+      ouvintes: ['Marina'],
+    });
+    const anuncio = () => wrapper.find('[aria-live="polite"]').text();
+    expect(anuncio()).toBe('Marina is listening, without speaking.');
+
+    await wrapper.setProps({ ouvintes: [] });
+    expect(anuncio()).toBe('Nobody is listening anymore.');
+  });
+
   it('sem ninguém ouvindo, nada muda', () => {
     const wrapper = montar({ estado: ESTADOS.EM_LIGACAO, duracao: '00:10' });
     expect(wrapper.text()).not.toContain('listening');

@@ -45,7 +45,8 @@ const chamadas = useCallsStore();
 // Quem só tem "Ouvir ligações ao vivo" na função não abre a conversa: o botão nem aparece (a rota o mandaria embora).
 const podeVerConversa = computed(() =>
   hasPermissions(
-    [...ROLES, ...CONVERSATION_PERMISSIONS],
+    // as mesmas da rota da conversa: quem só lê as conversas da caixa (#1800) também abre
+    [...ROLES, ...CONVERSATION_PERMISSIONS, 'conversation_view'],
     getUserPermissions(usuario.value, accountId.value)
   )
 );

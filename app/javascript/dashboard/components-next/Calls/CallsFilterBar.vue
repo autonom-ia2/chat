@@ -229,8 +229,9 @@ const filtrosLigados = computed(
     <!-- Celular: um botão "Filtrar" e a gaveta com as escolhas -->
     <template v-if="celular">
       <div class="flex items-center gap-3">
+        <!-- com um filtro escolhido, o nome dele fica no lugar do título: o filtro não some de vista -->
         <span
-          v-if="titulo"
+          v-if="titulo && !activity"
           class="text-sm font-medium text-n-slate-12 flex-1 min-w-0 truncate"
         >
           {{ titulo }}

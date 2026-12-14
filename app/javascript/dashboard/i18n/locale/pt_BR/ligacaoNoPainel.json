@@ -554,6 +554,7 @@
       "ATENDEU_TITULO": "Você parou de ouvir para atender",
       "ATENDEU_TEXTO": "A ligação de {cliente} segue normal. Para ouvir de novo, termine a sua.",
       "NO_CARTAO": "{nomes} está ouvindo, sem falar. | {nomes} estão ouvindo, sem falar.",
+      "NINGUEM_MAIS_OUVINDO": "Ninguém mais está ouvindo.",
       "FILTRAR": "Filtrar",
       "FILTRAR_TITULO": "Filtrar o histórico",
       "FILTRO_LIGACOES": "Quais ligações",

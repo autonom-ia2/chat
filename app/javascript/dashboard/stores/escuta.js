@@ -115,7 +115,14 @@ const estadoInicial = () => ({
 
 export const useEscutaStore = defineStore('escuta', {
   state: () => ({
-    agora: { carregou: false, podeOuvir: false, maximo: 3, ligacoes: [] },
+    // respondeu: o servidor já disse se a pessoa pode ouvir (carregou também vale depois de uma falha)
+    agora: {
+      carregou: false,
+      respondeu: false,
+      podeOuvir: false,
+      maximo: 3,
+      ligacoes: [],
+    },
     volume: 1,
     // sobe a cada ação da pessoa que deve levar o foco ao player (ver acima)
     focar: 0,
@@ -143,6 +150,7 @@ export const useEscutaStore = defineStore('escuta', {
         if (meu !== pedidoDaFaixa) return;
         this.agora = {
           carregou: true,
+          respondeu: true,
           podeOuvir: data.pode_ouvir === true,
           maximo: data.maximo || 3,
           ligacoes: (data.ligacoes || []).map(daLinha),
