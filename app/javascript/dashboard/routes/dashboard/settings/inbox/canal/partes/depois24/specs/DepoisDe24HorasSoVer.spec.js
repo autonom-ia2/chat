@@ -50,7 +50,7 @@ const LIGADO = {
 const PEDIDO = { nome: 'Bruno', endereco: 'mailto:bruno@exemplo.com' };
 const montar = (
   dados,
-  { soVer = true, quem = 'Bruno Lima', pedido = PEDIDO } = {}
+  { soVer = true, quem = 'Bruno Lima', pedido = PEDIDO, somar } = {}
 ) => {
   if (dados instanceof Error) WhatsappHybridAPI.show.mockRejectedValue(dados);
   else WhatsappHybridAPI.show.mockResolvedValue({ data: dados });
@@ -61,6 +61,7 @@ const montar = (
         canalSoPodeVer: soVer,
         canalQuemMuda: quem,
         canalPedidoAoAdmin: pedido,
+        ...(somar ? { canalPecaNaParte: somar } : {}),
       },
       stubs: {
         RouterLink: RouterLinkStub,
@@ -127,6 +128,8 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
       'Para conectar o celular, peça a Bruno Lima.'
     );
+    // #3763: "Esse número não está no WhatsApp Business?" é de quem conecta.
+    expect(wrapper.find('[data-sem-business]').exists()).toBe(false);
     semNadaQueMude(wrapper);
   });
 
@@ -146,8 +149,9 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     await flushPromises();
     expect(wrapper.find('[data-caiu]').exists()).toBe(true);
     expect(wrapper.find('[data-conectar-de-novo]').exists()).toBe(false);
-    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toContain(
-      'peça a Bruno Lima'
+    // #3763: sem "Leva 1 minuto": quem lê não é quem conecta.
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'Para conectar de novo, peça a Bruno Lima.'
     );
     semNadaQueMude(wrapper);
     nadaMudou();
@@ -161,9 +165,13 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     });
     await flushPromises();
     expect(wrapper.find('[data-celular-certo]').exists()).toBe(false);
-    expect(wrapper.find('[data-outro-numero]').text()).toContain(
-      'Peça a Bruno Lima para ler o QR Code com o celular certo.'
+    // #3763: o pedido com o caminho logo abaixo, como nos outros estados.
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'Para ler o QR Code com o celular certo, peça a Bruno Lima.'
     );
+    expect(
+      wrapper.find('[data-outro-numero] [data-peca-escrever]').exists()
+    ).toBe(true);
     semNadaQueMude(wrapper);
     nadaMudou();
   });
@@ -194,7 +202,7 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     const wrapper = montar({ ...LIGADO, risk_accepted: false });
     await flushPromises();
     expect(wrapper.find('[data-falta-aceite-card]').text()).toContain(
-      'Para começar, peça a Bruno Lima: falta confirmar e tocar em Começar a responder.'
+      'Para começar, peça a Bruno Lima para confirmar e ligar a resposta pelo celular.'
     );
     expect(wrapper.find('[data-comecar]').exists()).toBe(false);
     semNadaQueMude(wrapper);
@@ -333,6 +341,29 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     });
   });
 
+  // #3763: a tela conta os "Peça a…" montados, para o aviso do cabeçalho não repetir o "Escrever para".
+  it.each([
+    ['caiu', { ...LIGADO, connected: false, status: 'failed' }, 1],
+    [
+      'outro número',
+      { ...LIGADO, same_number: false, phone: '+5511900000002' },
+      1,
+    ],
+    ['falta o aceite', { ...LIGADO, risk_accepted: false }, 1],
+    ['ligado', LIGADO, 0],
+  ])('conta o pedido na tela (%s)', async (_nome, dados, total) => {
+    let contados = 0;
+    const wrapper = montar(dados, {
+      somar: passo => {
+        contados += passo;
+      },
+    });
+    await flushPromises();
+    expect(contados).toBe(total);
+    wrapper.unmount();
+    expect(contados).toBe(0);
+  });
+
   it('quem muda continua com tudo (a mesma tela, sem só ver)', async () => {
     const wrapper = montar(
       { available: true, status: 'not_connected' },
@@ -341,5 +372,6 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     await flushPromises();
     expect(wrapper.find('[data-botao-conectar]').exists()).toBe(true);
     expect(wrapper.find('[data-peca-a-quem-muda]').exists()).toBe(false);
+    expect(wrapper.find('[data-sem-business]').exists()).toBe(true);
   });
 });

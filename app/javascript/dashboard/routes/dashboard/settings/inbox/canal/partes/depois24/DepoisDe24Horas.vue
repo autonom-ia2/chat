@@ -32,7 +32,7 @@ import UltimosSeteDias from './UltimosSeteDias.vue';
 import DesconectarCelular from './DesconectarCelular.vue';
 import BotaoAjustar from './BotaoAjustar.vue';
 import PecaAQuemMuda from './PecaAQuemMuda.vue';
-import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
+import { useSoPodeVerOCanal } from './soPodeVerOCanal';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -50,7 +50,6 @@ const ajustesAbertos = ref(false);
 // botão de conectar, desistir ou confirmar, nem o QR Code, e lê a quem pedir no lugar deles. Pedir ajuda, Tentar agora e
 // Ver os últimos 7 dias continuam para ela.
 const soPodeVer = useSoPodeVerOCanal();
-const quemMuda = useQuemMudaOCanal();
 const seteDiasAbertos = ref(false);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`INBOX_MGMT.WHATSAPP_HYBRID.${chave}`);
@@ -412,12 +411,9 @@ const soPausar = () => mudarChave(false);
         "
         :texto="
           soPodeVer
-            ? t(
-                numero
-                  ? 'CANAL_24H.SO_VER.OUTRO_NUMERO'
-                  : 'CANAL_24H.SO_VER.OUTRO_NUMERO_SEM_NUMERO',
-                { numero, nomes: quemMuda }
-              )
+            ? numero
+              ? t('CANAL_24H.SO_VER.OUTRO_NUMERO', { numero })
+              : ''
             : t(
                 isBusy
                   ? 'CANAL_24H.OUTRO_NUMERO.TEXTO'
@@ -426,6 +422,12 @@ const soPausar = () => mudarChave(false);
               )
         "
       >
+        <!-- #3763: o pedido e o caminho juntos, no mesmo desenho dos outros estados de quem só vê. -->
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          :chave="numero ? 'OUTRO_NUMERO_PECA' : 'OUTRO_NUMERO_SEM_NUMERO'"
+          :caixa="inbox"
+        />
         <template v-if="!isBusy && !soPodeVer" #acoes>
           <BotaoDaJornada
             data-celular-certo

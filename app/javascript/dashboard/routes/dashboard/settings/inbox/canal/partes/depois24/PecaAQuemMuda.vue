@@ -3,7 +3,12 @@
 // abaixo o caminho: o "Escrever para…" com o e-mail pronto ao administrador (o mesmo do aviso do cabeçalho da parte).
 // Sem administrador com e-mail na lista, o pedido de ajuda à equipe da plataforma, para ninguém ficar sem ter onde tocar.
 import PedirAjudaAEquipe from '../../../canais/conectar/PedirAjudaAEquipe.vue';
-import { useQuemMudaOCanal, usePedidoAoAdmin } from './soPodeVerOCanal';
+import BotaoDaJornada from '../../../canais/conectar/BotaoDaJornada.vue';
+import {
+  useQuemMudaOCanal,
+  usePedidoAoAdmin,
+  useContarPecaNaParte,
+} from './soPodeVerOCanal';
 
 defineProps({
   // a chave em CANAL_24H.SO_VER, com o {nomes}
@@ -14,6 +19,7 @@ defineProps({
 });
 const nomes = useQuemMudaOCanal();
 const pedido = usePedidoAoAdmin();
+useContarPecaNaParte();
 </script>
 
 <template>
@@ -29,17 +35,18 @@ const pedido = usePedidoAoAdmin();
       <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
       {{ $t(`CANAL_24H.SO_VER.${chave}`, { nomes }) }}
     </p>
-    <a
+    <!-- #3763: o único passo de quem só vê é um botão, não uma linha de link. -->
+    <BotaoDaJornada
       v-if="pedido"
-      :href="pedido.endereco"
+      secundario
+      icone="i-lucide-mail"
+      class="self-start mt-2 ltr:ml-6 rtl:mr-6"
       data-peca-escrever
-      class="inline-flex items-center self-start gap-1 -my-1 text-sm font-medium underline ltr:ml-6 rtl:mr-6 min-h-11 text-n-blue-11 underline-offset-2 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-    >
-      <span class="i-lucide-mail size-4" aria-hidden="true" />
-      {{
+      :href="pedido.endereco"
+      :rotulo="
         $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.ESCREVER', { nome: pedido.nome })
-      }}
-    </a>
+      "
+    />
     <div v-else class="ltr:ml-6 rtl:mr-6" data-peca-pedir-ajuda>
       <PedirAjudaAEquipe
         motivo="SO_VER"

@@ -250,12 +250,16 @@ describe('LigacoesDaCaixa no híbrido (#3748)', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it('sem as ligações na conta (404): o bloco some e avisa a parte', async () => {
-    LigacoesWahaAPI.chave.mockRejectedValue({ response: { status: 404 } });
-    const wrapper = await montar();
-    expect(cartao(wrapper).exists()).toBe(false);
-    expect(wrapper.emitted('semLigacoes')).toHaveLength(1);
-  });
+  // #3763: 403 é quem só vê a caixa pelas configurações, sem ser membro; não fica num erro que não abre.
+  it.each([404, 403])(
+    'sem as ligações para esta pessoa (%s): o bloco some e avisa a parte',
+    async status => {
+      LigacoesWahaAPI.chave.mockRejectedValue({ response: { status } });
+      const wrapper = await montar();
+      expect(cartao(wrapper).exists()).toBe(false);
+      expect(wrapper.emitted('semLigacoes')).toHaveLength(1);
+    }
+  );
 
   it('número já atendido por outro canal: mostra qual e troca em um toque', async () => {
     LigacoesWahaAPI.chave.mockResolvedValue({

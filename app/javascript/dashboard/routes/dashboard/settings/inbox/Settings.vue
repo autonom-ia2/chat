@@ -90,6 +90,7 @@ import {
   CANAL_SO_PODE_VER,
   CANAL_QUEM_MUDA,
   CANAL_PEDIDO_AO_ADMIN,
+  CANAL_PECA_NA_PARTE,
 } from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
@@ -191,6 +192,9 @@ export default {
       [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer),
       [CANAL_QUEM_MUDA]: computed(() => this.quemMuda),
       [CANAL_PEDIDO_AO_ADMIN]: computed(() => this.pedidoAoAdmin),
+      [CANAL_PECA_NA_PARTE]: passo => {
+        this.pecasNaParte += passo;
+      },
     };
   },
   setup() {
@@ -212,6 +216,8 @@ export default {
   },
   data() {
     return {
+      // #3763: quantos "Peça a…" a parte aberta mostra (PecaAQuemMuda soma ao montar e tira ao sair).
+      pecasNaParte: 0,
       hybridAvailable: false,
       // #3669: o último estado do celular de depois de 24 horas (a consulta da abertura e a parte, quando aberta).
       celular24h: null,
@@ -344,6 +350,14 @@ export default {
       // "Já colou o código?" é o próximo passo de quem olha o canal todo: fica na Visão geral. Nas outras partes ele
       // disputaria com a tarefa da parte (e em "No seu site" repetiria o cartão do código), então fica só o selo.
       if (aviso?.acao === 'codigo' && !this.ehVisaoGeral) return null;
+      // #3763: quem só vê, dentro da parte Depois de 24 horas, já lê ali o que houve e a quem pedir: o cartão só
+      // repetiria. O selo continua "com alerta".
+      if (
+        aviso?.aba === PARTE_24H &&
+        this.soPodeVer &&
+        this.parteAtual === PARTE_24H
+      )
+        return null;
       return aviso?.estado === this.estadoNoTopo ? aviso : null;
     },
     // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
@@ -521,13 +535,20 @@ export default {
       const caiu = fase === 'stopped' && stoppedKeyFor(dados) !== 'EXPIRED';
       if (!caiu && fase !== 'wrong_number') return null;
       const chave = caiu ? 'CAIU' : 'OUTRO';
+      // #3763: quem só vê não conecta. No lugar do botão, a quem pedir (o "Escrever para" do cartão).
+      const pode = this.podeConectar;
       return {
         estado: ESTADOS.COM_ALERTA,
         tom: 'ambar',
         icone: caiu ? 'i-lucide-unplug' : 'i-lucide-smartphone',
         titulo: this.$t(`CANAL_24H.TOPO.${chave}_TITULO`),
-        texto: this.$t(`CANAL_24H.TOPO.${chave}_TEXTO`),
-        rotulo: this.$t(`CANAL_24H.TOPO.${chave}_BOTAO`),
+        texto: this.$t(
+          caiu && !pode
+            ? 'CANAL_24H.TOPO.CAIU_TEXTO_SO_VER'
+            : `CANAL_24H.TOPO.${chave}_TEXTO`
+        ),
+        rotulo: pode ? this.$t(`CANAL_24H.TOPO.${chave}_BOTAO`) : '',
+        semPermissao: !pode,
         acao: 'parte',
         aba: PARTE_24H,
       };
@@ -566,6 +587,10 @@ export default {
     },
     soPodeVer() {
       return this.canalConectadoNovo && !this.podeConectar;
+    },
+    // #3763: quem lê o celular de depois de 24 horas: a tela nova (quem só vê inclusive) ou quem pode conectar.
+    leCelular24h() {
+      return this.canalConectadoNovo || this.podeConectar;
     },
     // "Ana Souza ou Bruno Lima": os administradores da conta, a quem pedir. Até três nomes.
     quemMuda() {
@@ -836,7 +861,7 @@ export default {
       // desenho novo; a aba antiga só tem botões de mudar, e para essa pessoa continua fora.
       if (
         this.hybridAvailable &&
-        (this.canalConectadoNovo || this.podeConectar) &&
+        this.leCelular24h &&
         (this.inbox.coexistencia !== false || this.celularJaConectado)
       ) {
         visibleToAllChannelTabs = [
@@ -1108,6 +1133,10 @@ export default {
     },
   },
   watch: {
+    // #3763: a flag da tela nova ou a permissão chegou depois da abertura: agora a consulta vale.
+    leCelular24h(le) {
+      if (le && !this.celular24h) this.checkHybridAvailability();
+    },
     // #3669: a lista que outra parte da tela pediu chegou (ou não): a tela nova sai da espera.
     'uiFlags.isFetching'(buscando, antes) {
       if (!this.canalConectadoNovo || buscando || !antes) return;
@@ -1177,6 +1206,8 @@ export default {
       this.hybridAvailable = false;
       this.celular24h = null;
       if (!this.isAWhatsAppCloudChannel) return;
+      // #3763: na tela antiga, quem só vê não tem a aba; a consulta ao motor (e o que ela grava) seria à toa.
+      if (!this.leCelular24h) return;
       try {
         const { data } = await WhatsappHybridAPI.show(this.inbox.id);
         this.hybridAvailable = Boolean(data.available);
@@ -1920,7 +1951,7 @@ export default {
               class="lg:mt-4"
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
-              :sem-quem="topoDizQuemResolve"
+              :sem-quem="topoDizQuemResolve || pecasNaParte > 0"
             />
           </header>
           <DepoisDe24Horas

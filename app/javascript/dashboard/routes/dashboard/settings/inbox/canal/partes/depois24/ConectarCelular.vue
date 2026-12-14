@@ -110,7 +110,7 @@ const aoMarcar = valor => {
       <div v-show="comoSaiAberto" id="d24-como-sai">
         <ComoSaiAResposta />
       </div>
-      <SemWhatsappBusiness :inbox="inbox" />
+      <SemWhatsappBusiness v-if="!soPodeVer" :inbox="inbox" />
     </div>
   </CartaoDaParte>
 </template>
