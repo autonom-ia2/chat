@@ -4774,7 +4774,7 @@
           "NAO_PARAR": "Não parar",
           "FECHAR": "Fechar",
           "TENTAR_DE_NOVO": "Tentar de novo",
-          "NAO_ABRIU_TITULO": "Não consegui abrir a confirmação agora",
+          "NAO_ABRIU_TITULO": "Não consegui abrir agora",
           "NAO_ABRIU": "Nada mudou. Toque em \"Tentar de novo\".",
           "ERRO_ACEITAR_TITULO": "Ainda não consegui registrar o seu OK",
           "ERRO_ACEITAR": "Nada foi cobrado e {nome} continua atendendo.",

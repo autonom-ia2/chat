@@ -4774,7 +4774,7 @@
           "NAO_PARAR": "Don't stop",
           "FECHAR": "Close",
           "TENTAR_DE_NOVO": "Try again",
-          "NAO_ABRIU_TITULO": "I could not open the confirmation right now",
+          "NAO_ABRIU_TITULO": "I could not open it right now",
           "NAO_ABRIU": "Nothing changed. Tap \"Try again\".",
           "ERRO_ACEITAR_TITULO": "I could not record your OK yet",
           "ERRO_ACEITAR": "Nothing was charged and {nome} keeps answering.",

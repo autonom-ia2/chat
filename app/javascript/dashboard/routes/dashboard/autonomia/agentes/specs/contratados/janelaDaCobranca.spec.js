@@ -356,6 +356,31 @@ describe('JanelaDaCobranca (#3719)', () => {
     );
   });
 
+  it('each item shows the icon the server names; an unknown name shows none (#3896)', async () => {
+    api.plano.mockResolvedValue({
+      data: {
+        payload: payload({
+          janelas: {
+            aceitar: janela({
+              itens: [
+                {
+                  titulo: 'Depois, entra em pausa',
+                  texto: 'x',
+                  icone: 'pausa',
+                },
+                { titulo: 'Outro', texto: 'y', icone: 'nao-existe' },
+              ],
+            }),
+          },
+        }),
+      },
+    });
+    await montar();
+    const itens = document.querySelectorAll('[data-janela-itens] li');
+    expect(itens[0].querySelector('.i-lucide-circle-pause')).not.toBeNull();
+    expect(itens[1].querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
   it('stop uses the stop window and the stop call', async () => {
     const parar = janela({ versao: 'v1:parar:xyz', botao: 'Parar a cobrança' });
     api.plano.mockResolvedValue({

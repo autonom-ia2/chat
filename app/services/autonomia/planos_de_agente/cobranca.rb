@@ -26,6 +26,9 @@ class Autonomia::PlanosDeAgente::Cobranca
   Gratis = Autonomia::Agents::Contratados::Gratis
   VERSAO = 'v1'.freeze
   ESCOPO = 'autonomia.planos_de_agente'.freeze
+  # #3896: o marcador de cada item da janela, por nome curto; a tela troca o nome pelo ícone (`JanelaDaCobranca.vue`).
+  ICONES = { 'aceitar.preco' => 'preco', 'aceitar.quando' => 'quando', 'aceitar.parar' => 'parar', 'parar.ate' => 'ate',
+             'parar.depois' => 'pausa', 'parar.voltar' => 'voltar' }.freeze
   # Aceitar e parar a cobrança é dinheiro da conta: só o administrador, tocando na janela que leu na tela. O Guia não
   # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
@@ -254,7 +257,12 @@ class Autonomia::PlanosDeAgente::Cobranca
   end
 
   def item(chave, **valores)
-    { 'titulo' => t("#{chave}.titulo", **valores), 'texto' => t("#{chave}.texto", **valores) }
+    { 'titulo' => t("#{chave}.titulo", **valores), 'texto' => t("#{chave}.texto", **valores), 'icone' => icone_do(chave) }
+  end
+
+  # #3896: o nome curto do ícone do item (`ICONES`).
+  def icone_do(chave)
+    ICONES.find { |prefixo, _| chave.start_with?(prefixo) }&.last
   end
 
   def registro_de(agora)

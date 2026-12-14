@@ -1290,9 +1290,9 @@ en:
           titulo: 'Changed your mind?'
           texto: 'After you stop, a "Continue with %{nome}" button shows here.'
       errors:
-        somente_administrador: 'Nothing changed in the charge. To change it, talk to whoever manages the account: %{quem}.'
+        somente_administrador: 'Nothing changed. Ask %{quem} to make this change.'
         lista_e: ' and '
-        somente_administrador_sem_nome: 'Nothing changed in the charge. To change it, talk to whoever manages the account.'
+        somente_administrador_sem_nome: 'Nothing changed. Ask whoever manages the account to make this change.'
         aviso_mudou: 'The price, the dates or the situation changed while the window was open. Check it again before confirming.'
         liberado: 'This account is already released at no charge. There is nothing to confirm.'
         nada_a_parar: 'There is no confirmed charge to stop.'

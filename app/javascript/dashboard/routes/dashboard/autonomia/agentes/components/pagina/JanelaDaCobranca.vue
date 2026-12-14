@@ -46,6 +46,16 @@ const J = 'AGENTS.CONTRATADOS.PLANO.JANELA';
 const ESPERAS = [5000, 15000, 30000];
 // #3896: a busca da janela que falha tenta mais uma vez sozinha antes de mostrar o erro.
 const ESPERA_AO_ABRIR = 1500;
+// #3896: o servidor diz o marcador de cada item por nome curto (`Cobranca::ICONES`); a classe fica aqui, onde o
+// Tailwind a enxerga.
+const ICONES = {
+  preco: 'i-lucide-receipt',
+  quando: 'i-lucide-calendar',
+  parar: 'i-lucide-hand',
+  ate: 'i-lucide-calendar-check',
+  pausa: 'i-lucide-circle-pause',
+  voltar: 'i-lucide-undo-2',
+};
 
 const dialogo = ref(null);
 const tipo = ref('aceitar');
@@ -277,6 +287,7 @@ defineExpose({ abrir, fechar });
     <AgenteErro
       v-else-if="estado === 'nao_abriu'"
       data-janela-nao-abriu
+      tom="ambar"
       :titulo="t(`${J}.NAO_ABRIU_TITULO`)"
       :garantia="t(`${J}.NAO_ABRIU`)"
     />
@@ -301,12 +312,20 @@ defineExpose({ abrir, fechar });
         <li
           v-for="(item, indice) in janela.itens"
           :key="indice"
-          class="flex flex-col gap-0.5 text-sm text-n-slate-11"
+          class="flex gap-3 text-sm text-n-slate-11"
         >
-          <strong class="text-sm font-medium text-n-slate-12">
-            {{ item.titulo }}
-          </strong>
-          {{ item.texto }}
+          <span
+            v-if="ICONES[item.icone]"
+            :class="ICONES[item.icone]"
+            class="mt-0.5 size-5 shrink-0 text-n-slate-11"
+            aria-hidden="true"
+          />
+          <span class="flex flex-col gap-0.5">
+            <strong class="text-sm font-medium text-n-slate-12">
+              {{ item.titulo }}
+            </strong>
+            {{ item.texto }}
+          </span>
         </li>
       </ul>
       <AgenteErro

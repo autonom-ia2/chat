@@ -2696,9 +2696,9 @@ pt_BR:
           titulo: 'Mudou de ideia?'
           texto: 'Depois de parar, aparece aqui o botão "Continuar com %{nome}".'
       errors:
-        somente_administrador: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta: %{quem}.'
+        somente_administrador: 'Nada mudou. Peça para %{quem} fazer essa mudança.'
         lista_e: ' e '
-        somente_administrador_sem_nome: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta.'
+        somente_administrador_sem_nome: 'Nada mudou. Peça para quem administra a conta fazer essa mudança.'
         aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
         liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
         nada_a_parar: 'Não há cobrança confirmada para parar.'
