@@ -91,6 +91,8 @@ module Autonomia
             else
               # #3836: o servidor informado caiu na rede interna, na leitura ou no envio; a caixa fica parada até o endereço mudar.
               findings << "E-mail \"#{label}\": o endereço do servidor de e-mail não é aceito — a caixa pode ter parado de receber ou de enviar e-mails. Confira com o provedor o endereço do servidor de entrada (IMAP) e de saída (SMTP) e salve o certo nas Configurações da caixa." if ch.motivo_da_queda == 'servidor_recusado'
+              # #3715: a leitura segue, mas o servidor de saída recusou a senha; as respostas não saem.
+              findings << "E-mail \"#{label}\": as respostas não estão saindo — o e-mail não aceitou a senha de envio (os e-mails continuam chegando). Na tela do canal, toque em Colocar a senha de envio, salve a certa e depois toque em Enviar de novo nas respostas marcadas." if ch.motivo_do_aviso == 'envio_recusado'
               findings << "E-mail \"#{label}\": recebimento por IMAP desligado — novos e-mails não entram. Ative o IMAP nas Configurações da caixa." if ch.try(:imap_enabled) != true
               findings << "E-mail \"#{label}\": envio não configurado (SMTP desligado e não verificado) — dá pra receber mas não responder. Ative o SMTP." if ch.try(:smtp_enabled) != true && ch.try(:verified_for_sending) != true
             end

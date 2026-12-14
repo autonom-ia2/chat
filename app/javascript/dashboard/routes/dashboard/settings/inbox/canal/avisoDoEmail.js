@@ -100,6 +100,22 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
       campo: 'servidor',
     };
   }
+  // #3715: o servidor de saída recusou a senha. Os e-mails chegam; as respostas não saem. A senha de envio fica logo
+  // abaixo da de entrada, em "Para quem cuida da tecnologia".
+  if (motivo === 'envio_recusado') {
+    return {
+      estado: ESTADOS.EMAIL_NAO_SAI,
+      tom: 'vermelho',
+      icone: 'i-lucide-mail-x',
+      titulo: tx('ENVIO.TITULO'),
+      texto: quemVe('ENVIO.TEXTO', 'ENVIO.TEXTO_SEM_PERMISSAO'),
+      rotulo: pode ? tx('ENVIO.BOTAO') : '',
+      semPermissao: !pode,
+      suporte: 'EMAIL_ENVIO',
+      aba: 'configuration',
+      campo: 'senha_de_envio',
+    };
+  }
   // O provedor recusou a chave da empresa (q9): entrar de novo não resolve, renovar a chave resolve (r1).
   if (motivo === 'chave_recusada' && provedor) {
     const venceu = provedor === 'MICROSOFT' && dias !== null && dias <= 0;

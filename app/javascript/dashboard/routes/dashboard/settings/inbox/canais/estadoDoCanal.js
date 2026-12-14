@@ -38,6 +38,8 @@ export const ESTADOS = {
   CONFERINDO_SAUDE: 'conferindo_saude',
   // #3793 PR 7: o e-mail parou por um motivo que não é entrar de novo (a chave, a senha, o endereço do servidor).
   EMAIL_PARADO: 'email_parado',
+  // #3715: os e-mails chegam, mas as respostas não saem (o servidor de saída recusou a senha).
+  EMAIL_NAO_SAI: 'email_nao_sai',
   // Só no topo: a leitura do e-mail falha há 15 minutos de um jeito que volta sozinho (q1).
   EMAIL_INSTAVEL: 'email_instavel',
   // Só no topo: a leitura falha há mais de 2 horas; esperar já não é o caminho, e o cartão traz o que fazer (q1).
@@ -57,6 +59,7 @@ export const estadoDoCanal = caixa => {
   // #3793 PR 7: o e-mail diz por que parou. Só o login que perdeu a validade se resolve entrando de novo; a caixa de
   // senha não traz o `reauthorization_required`, então o motivo é o que a mostra parada.
   const motivoDoEmail = caixa?.email_motivo_da_queda;
+  if (motivoDoEmail === 'envio_recusado') return ESTADOS.EMAIL_NAO_SAI;
   if (motivoDoEmail && motivoDoEmail !== 'acesso_revogado')
     return ESTADOS.EMAIL_PARADO;
   if (caixa?.reauthorization_required) return ESTADOS.PEDE_LOGIN;
@@ -68,6 +71,7 @@ const PRIORIDADE = [
   ESTADOS.CAIU,
   ESTADOS.PEDE_LOGIN,
   ESTADOS.EMAIL_PARADO,
+  ESTADOS.EMAIL_NAO_SAI,
   ESTADOS.NUNCA_CONECTOU,
   ESTADOS.BLOQUEADO,
   ESTADOS.EM_CONSERTO,
@@ -94,6 +98,7 @@ export const SELOS = {
   [ESTADOS.CAIU]: { chave: 'DESCONECTADO', ...VERMELHO },
   [ESTADOS.PEDE_LOGIN]: { chave: 'PEDE_ENTRAR', ...VERMELHO },
   [ESTADOS.EMAIL_PARADO]: { chave: 'EMAIL_PARADO', ...VERMELHO },
+  [ESTADOS.EMAIL_NAO_SAI]: { chave: 'EMAIL_NAO_SAI', ...VERMELHO },
   [ESTADOS.EMAIL_INSTAVEL]: { chave: 'RECONECTANDO', ...AMBAR },
   [ESTADOS.EMAIL_DEMORANDO]: { chave: 'VER_SAUDE', ...AMBAR },
   [ESTADOS.CHAVE_VENCE]: { chave: 'CHAVE_VENCE', ...AMBAR },

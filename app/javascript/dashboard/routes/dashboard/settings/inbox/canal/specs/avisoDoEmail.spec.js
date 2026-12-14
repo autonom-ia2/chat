@@ -88,6 +88,23 @@ describe('avisoDoEmail', () => {
     });
   });
 
+  // #3715: os e-mails chegam, mas a senha de envio foi recusada.
+  it('leva à senha de envio quando só as respostas não saem', () => {
+    const naoSai = aviso(senha({ email_motivo_da_queda: 'envio_recusado' }));
+    expect(naoSai).toMatchObject({
+      estado: ESTADOS.EMAIL_NAO_SAI,
+      campo: 'senha_de_envio',
+      aba: 'configuration',
+      rotulo: 'Colocar a senha de envio',
+      titulo: 'As respostas não estão saindo',
+      suporte: 'EMAIL_ENVIO',
+    });
+    expect(naoSai.texto).toContain('continuam chegando');
+    expect(
+      aviso(senha({ email_motivo_da_queda: 'envio_recusado' }), false)
+    ).toMatchObject({ rotulo: '', semPermissao: true });
+  });
+
   it('diz o mesmo fato a quem só vê, sem botão, e marca para o cartão dizer a quem pedir', () => {
     const soVe = aviso(
       microsoft({

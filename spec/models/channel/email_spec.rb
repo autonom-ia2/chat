@@ -57,6 +57,17 @@ RSpec.describe Channel::Email do
       expect(avisos.find_by(user: admin).texto).to include('Colocar a senha nova')
     end
 
+    # #3715: a senha de envio recusada avisa uma vez, com o passo da senha de envio, sem parar a leitura.
+    it 'diz o passo da senha de envio quando só as respostas não saem' do
+      senha = create(:channel_email, account: conta, imap_enabled: true, smtp_enabled: true)
+      senha.envio_recusado!
+      senha.envio_recusado!
+
+      expect(avisos.where(user: admin).count).to eq(1)
+      expect(avisos.find_by(user: admin).texto).to include('não estão saindo', 'Colocar a senha de envio')
+      expect(senha.reauthorization_required?).to be false
+    end
+
     it 'marca a caixa mesmo quando o aviso falha' do
       allow(Autonomia::Guide::Entrega).to receive(:new).and_raise('quebrou')
 
@@ -84,6 +95,56 @@ RSpec.describe Channel::Email do
       channel.instavel!
       channel.conexao_ok!
       channel.conexao_ok!
+    end
+  end
+
+  # #3715: a resposta que não sai aparece na tela, atrás da queda da leitura, e some com um envio bom ou ao salvar.
+  describe '#envio_recusado!' do
+    it 'mostra o motivo, e o envio que passa apaga' do
+      channel.envio_recusado!
+      expect(channel.motivo_do_aviso).to eq('envio_recusado')
+
+      channel.envio_ok!
+      expect(channel.envio_recusado?).to be false
+      expect(channel.motivo_do_aviso).to be_nil
+    end
+
+    it 'fica atrás da queda da leitura, e a leitura que volta não apaga' do
+      channel.envio_recusado!
+      channel.queda!('login_recusado')
+      expect(channel.motivo_do_aviso).to eq('login_recusado')
+
+      channel.reauthorized!
+      expect(channel.motivo_do_aviso).to eq('envio_recusado')
+    end
+
+    it 'a leitura boa do IMAP não apaga' do
+      channel.envio_recusado!
+      channel.conexao_ok!
+
+      expect(channel.motivo_do_aviso).to eq('envio_recusado')
+    end
+
+    it 'não aparece depois que a caixa passa a entrar pelo Google ou pela Microsoft' do
+      channel.envio_recusado!
+      channel.provider = 'microsoft'
+
+      expect(channel.motivo_do_aviso).to be_nil
+    end
+
+    it 'sai quando a senha de saída é salva' do
+      channel.envio_recusado!
+      channel.update!(smtp_password: 'senha-nova')
+
+      expect(channel.envio_recusado?).to be false
+    end
+
+    it 'renova o cache das caixas só quando a marca começa e quando sai' do
+      expect(channel.inbox).to receive(:update_account_cache).twice
+      channel.envio_recusado!
+      channel.envio_recusado!
+      channel.envio_ok!
+      channel.envio_ok!
     end
   end
 

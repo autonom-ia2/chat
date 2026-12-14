@@ -206,6 +206,7 @@ pt_BR:
       connector_link: A conexão da caixa com o WhatsApp API é feita pela plataforma e não pode ser alterada aqui.
       password_needed: Digite de novo a senha do servidor de e-mail para apontar a caixa para outro servidor.
       servidor_recusado: Esse endereço de servidor não é aceito. Confira com o seu provedor.
+      envio_recusado: 'A resposta não saiu: o e-mail não aceitou a senha de envio. Quem cuida do canal coloca a certa na tela do canal; depois, toque em Enviar de novo.'
       imap:
         socket_error: Por favor, verifique a conexão de rede, endereço IMAP e tente novamente.
         no_response_error: Por favor, verifique as credenciais de IMAP e tente novamente.
@@ -2171,6 +2172,7 @@ pt_BR:
           provedor:
             google: 'o Google'
             microsoft: 'a Microsoft'
+          envio_recusado: 'As respostas da caixa "%{caixa}" não estão saindo: o e-mail não aceitou a senha de envio. Os e-mails continuam chegando. Na tela do canal, toque em "Colocar a senha de envio" e coloque a certa. Quer que eu mostre como?'
           servidor_recusado: 'Os e-mails da caixa "%{caixa}" pararam: o servidor de entrada ou de saída salvo nela não é aceito. Na tela do canal, toque em "Corrigir o servidor" e coloque os servidores certos, que quem cuida do seu e-mail informa. Quer que eu mostre como?'
         formato_da_data: '%d/%m/%Y'
         segredo_do_email_vencendo:

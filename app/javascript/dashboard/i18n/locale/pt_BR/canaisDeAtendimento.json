@@ -21,6 +21,7 @@
       "VER_SAUDE": "Precisa de atenção",
       "CONFERINDO": "Conferindo…",
       "EMAIL_PARADO": "E-mail parado",
+      "EMAIL_NAO_SAI": "Respostas não saem",
       "RECONECTANDO": "Reconectando sozinho",
       "CHAVE_VENCE": "A chave vence logo"
     },
@@ -131,7 +132,8 @@
       "SAUDE_SEM_RESPOSTA": "A Meta não respondeu agora. O canal continua funcionando; só não sabemos a nota da Meta. A tela pergunta de novo sozinha a cada minuto.",
       "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
       "CONFERINDO": "Conferindo…",
-      "EMAIL_PARADO": "O e-mail parou. Os e-mails novos não estão chegando."
+      "EMAIL_PARADO": "O e-mail parou. Os e-mails novos não estão chegando.",
+      "EMAIL_NAO_SAI": "As respostas não estão saindo. Os e-mails continuam chegando."
     },
     "RESUMO": {
       "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
@@ -1546,6 +1548,12 @@
             "TEXTO_SEM_PERMISSAO": "Se a senha de {email} mudou, alguém precisa colocar a nova aqui. Aí trazemos tudo o que chegou enquanto estava parado.",
             "BOTAO": "Colocar a senha nova"
           },
+          "ENVIO": {
+            "TITULO": "As respostas não estão saindo",
+            "TEXTO": "Os e-mails continuam chegando, mas as suas respostas não saem: o e-mail não aceitou a senha de envio. Coloque a senha certa e depois toque em Enviar de novo nas respostas marcadas.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails para {email} continuam chegando, mas as respostas não saem: o e-mail não aceitou a senha de envio salva aqui.",
+            "BOTAO": "Colocar a senha de envio"
+          },
           "SERVIDOR": {
             "TITULO": "Os e-mails pararam",
             "TEXTO": "O servidor de entrada ou de saída salvo aqui não é aceito. Peça os certos a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui. Os e-mails de {email} voltam na hora.",
@@ -1607,7 +1615,9 @@
           "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
           "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
           "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
-          "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo"
+          "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo",
+          "EMAIL_ENVIO": "as respostas da caixa de e-mail não saem, porque o e-mail não aceita a senha de envio",
+          "EMAIL_ENVIO_SENHA": "o e-mail não aceita a senha de envio que tentei salvar na caixa de e-mail"
         }
       },
       "MAIS_AJUSTES": {

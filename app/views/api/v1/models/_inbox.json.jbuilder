@@ -140,8 +140,9 @@ if resource.email?
   if resource.channel.try(:microsoft?) || resource.channel.try(:google?) || resource.channel.try(:legacy_google?)
     json.reauthorization_required resource.channel.try(:provider_config).empty? || resource.channel.try(:reauthorization_required?)
   end
-  # #3794 — por que caiu: `chave_recusada` leva à troca da chave, não a entrar de novo.
-  json.email_motivo_da_queda resource.channel.motivo_da_queda
+  # #3794 — por que caiu: `chave_recusada` leva à troca da chave, não a entrar de novo. #3715: `envio_recusado`
+  # quando só as respostas não saem.
+  json.email_motivo_da_queda resource.channel.motivo_do_aviso
   # #3793 PR 7 (q1): desde quando a leitura falha de um jeito que volta sozinho. A tela só avisa depois de 15 minutos.
   json.email_instavel_desde resource.channel.instavel_desde&.iso8601
   # #3793 PR 7 (q8, q9): o dia em que vence o segredo da chave da Microsoft da conta (só a data, nunca a chave).
