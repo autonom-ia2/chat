@@ -41,8 +41,9 @@ export const intervaloDoPeriodo = (periodo, agora, fuso) => {
 
 // Quando (em segundos) foi a última mensagem do cliente ou do atendente: sem atividade e sem nota interna, como o
 // servidor filtra (Message.chat). Olha as mensagens que o painel já tem e a última que a API mandou; null se nenhuma
-// delas conta.
-const contaComoMensagem = m => Boolean(m) && m.message_type !== 2 && !m.private;
+// delas conta. A provisória (envio ainda sem resposta, id uuid) não conta: pode nunca chegar ao servidor.
+export const contaComoMensagem = m =>
+  Boolean(m) && Number.isInteger(m.id) && m.message_type !== 2 && !m.private;
 export const ultimaMensagemEm = chat => {
   const datas = [...(chat.messages || []), chat.last_non_activity_message]
     .filter(contaComoMensagem)

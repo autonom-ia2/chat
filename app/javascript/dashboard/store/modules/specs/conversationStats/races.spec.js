@@ -33,6 +33,24 @@ describe('conversation count refresh races', () => {
     vi.useRealTimers();
   });
 
+  // #3901: a contagem pedida por um evento chega antes da lista falhar; a tela ainda diz "A lista não carregou".
+  it('uma contagem que chega antes não apaga a falha da lista', async () => {
+    const pedido = actions.onListRequestStarted({ commit }, { status: 'open' });
+    actions.set(
+      { commit },
+      {
+        meta: { mine_count: 2, all_count: 2, unassigned_count: 0 },
+        request: { view: pedido.view, id: pedido.id + 1 },
+      }
+    );
+    actions.falhou({ commit }, pedido);
+    expect(state).toMatchObject({
+      allCount: 2,
+      atual: true,
+      listaFalhou: true,
+    });
+  });
+
   it('does not send a queued open-count request after filtered counts arrive', async () => {
     axios.get.mockResolvedValue({ data: { meta: { all_count: 30 } } });
     actions.get({ commit, state }, { status: 'open' });

@@ -172,3 +172,39 @@ describe('#filterByUnattended', () => {
     expect(filterByUnattended(true, 'mentions', 123)).toEqual(true);
   });
 });
+
+// #3901: o filtro "Última mensagem" na lista ao vivo.
+describe('#applyPageFilters com o período da última mensagem', () => {
+  const filtros = {
+    status: 'open',
+    ultimaMensagemDe: '2026-12-07',
+    ultimaMensagemAte: '2026-12-07',
+    fuso: 'America/Sao_Paulo',
+  };
+  // 7/12 e 14/12 às 15:00 em São Paulo.
+  const DIA_7 = Date.UTC(2026, 11, 7, 18) / 1000;
+  const DIA_14 = Date.UTC(2026, 11, 14, 18) / 1000;
+  const conversa = mensagens => ({
+    status: 'open',
+    meta: {},
+    timestamp: DIA_14,
+    messages: mensagens,
+  });
+
+  it('a última mensagem conhecida decide', () => {
+    const doDia7 = { id: 1, message_type: 0, created_at: DIA_7 };
+    const doDia14 = { id: 2, message_type: 1, created_at: DIA_14 };
+    expect(applyPageFilters(conversa([doDia7]), filtros)).toBe(true);
+    expect(applyPageFilters(conversa([doDia14]), filtros)).toBe(false);
+  });
+
+  it('com só uma nota interna conhecida, a conversa que o servidor mandou fica', () => {
+    const nota = { id: 3, message_type: 1, private: true, created_at: DIA_14 };
+    expect(
+      applyPageFilters(
+        { ...conversa([nota]), last_non_activity_message: nota },
+        filtros
+      )
+    ).toBe(true);
+  });
+});

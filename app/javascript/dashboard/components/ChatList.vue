@@ -273,6 +273,13 @@ const userPermissions = computed(() => {
 
 // #2202: a lista nova (chave lista_quem_espera).
 const listaNova = useListaNova();
+// #3901: nas abas novas, contagem que não é da visão na tela (trocou o período ou falhou) aparece como "—", nunca
+// "0" nem o número da visão anterior.
+const contagemDaAba = countKey => {
+  const { atual, [countKey]: numero } = conversationStats.value;
+  if (!listaNova.value) return numero || 0;
+  return atual ? (numero ?? null) : null;
+};
 const assigneeTabItems = computed(() => {
   return filterItemsByPermission(
     ASSIGNEE_TYPE_TAB_PERMISSIONS,
@@ -281,10 +288,7 @@ const assigneeTabItems = computed(() => {
   ).map(({ key, count: countKey }) => ({
     key,
     name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${key}`),
-    // #3901: nas abas novas, contagem que falhou (null) aparece como "—", nunca "0".
-    count: listaNova.value
-      ? (conversationStats.value[countKey] ?? null)
-      : conversationStats.value[countKey] || 0,
+    count: contagemDaAba(countKey),
   }));
 });
 
@@ -501,7 +505,13 @@ const filtroDoPeriodo = computed(() =>
         ultimaMensagemAte: intervaloDaLista.value.ate,
         fuso: fusoDosFiltros.value,
       }
-    : {}
+    : // Sem período, as três chaves vão vazias: o filtro da lista no store é somado, não trocado, e as datas antigas
+      // continuariam indo ao servidor depois do ✕.
+      {
+        ultimaMensagemDe: undefined,
+        ultimaMensagemAte: undefined,
+        fuso: undefined,
+      }
 );
 // O card diz "escreveu de novo hoje" quando a espera começou antes do período.
 provide(
@@ -899,7 +909,12 @@ function onToggleAdvanceFiltersModal() {
   showAdvancedFilters.value = true;
 }
 
+// #3901: o período que foi ao servidor na última leitura da lista.
+let periodoPedido = null;
+const chaveDoPeriodo = computed(() => JSON.stringify(filtroDoPeriodo.value));
+
 function fetchConversations() {
+  periodoPedido = chaveDoPeriodo.value;
   store.dispatch('updateChatListFilters', conversationFilters.value);
   store.dispatch('fetchAllConversations').then(emitConversationLoaded);
 }
@@ -962,9 +977,11 @@ function mudarPeriodo(valor) {
   resetAndFetchData();
 }
 const limparPeriodo = () => mudarPeriodo(PERIODO.QUALQUER);
-// Virou o dia com "Hoje", 7 ou 30 dias ligado: a lista e as contagens vêm de novo, já com o período andado.
-watch(hojeDaLista, (hoje, antes) => {
-  if (hoje && antes && typeof periodo.value === 'string') resetAndFetchData();
+// O período mudou sem a pessoa tocar (virou o dia com "Hoje", 7 ou 30 dias; a conta e o fuso chegaram depois da
+// primeira leitura; o fuso mudou): a lista e as contagens vêm de novo. Quando a pessoa escolhe, a leitura já saiu
+// com o período novo e aqui nada acontece.
+watch(chaveDoPeriodo, chave => {
+  if (periodoPedido !== null && chave !== periodoPedido) resetAndFetchData();
 });
 
 const escolherAsDatas = ref(null);

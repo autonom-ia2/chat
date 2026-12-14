@@ -20,9 +20,10 @@ describe('#mutations', () => {
     });
   });
 
-  // #3901: contagem que falhou fica null (a aba mostra "—"), e troca de visão marca as contagens como velhas.
+  // #3901: contagem que falhou ou de outra visão fica com atual false (a aba nova mostra "—"); o número fica
+  // guardado para a lista antiga, que continua como antes.
   describe('#CONTAGEM_FALHOU e #CONTAGEM_DESATUALIZADA', () => {
-    it('falhou: null em todas; nova visão: atual false até a resposta', () => {
+    it('falhou ou nova visão: atual false até a resposta, número guardado', () => {
       const state = {
         mineCount: 3,
         unAssignedCount: 1,
@@ -31,13 +32,9 @@ describe('#mutations', () => {
       };
       mutations.CONTAGEM_DESATUALIZADA(state);
       expect(state).toMatchObject({ allCount: 9, atual: false });
+      state.atual = true;
       mutations.CONTAGEM_FALHOU(state);
-      expect(state).toMatchObject({
-        mineCount: null,
-        unAssignedCount: null,
-        allCount: null,
-        atual: false,
-      });
+      expect(state).toMatchObject({ mineCount: 3, allCount: 9, atual: false });
     });
 
     it('só a lista que falhou acende "não carregou"; o próximo pedido apaga', () => {
@@ -45,7 +42,7 @@ describe('#mutations', () => {
       mutations.CONTAGEM_FALHOU(state);
       expect(state.listaFalhou).toBe(false);
       mutations.LISTA_FALHOU(state);
-      expect(state).toMatchObject({ allCount: null, listaFalhou: true });
+      expect(state.listaFalhou).toBe(true);
       mutations.LISTA_PEDIDA(state);
       expect(state.listaFalhou).toBe(false);
     });

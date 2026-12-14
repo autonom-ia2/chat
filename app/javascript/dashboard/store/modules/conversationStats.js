@@ -6,8 +6,8 @@ const state = {
   mineCount: 0,
   unAssignedCount: 0,
   allCount: 0,
-  // #3901: as contagens são da visão (status, período…) que está na tela. Troca de visão desliga até a resposta
-  // chegar; contagem que falhou fica null, e a aba mostra "—", nunca "0" nem o número da visão anterior.
+  // #3901: as contagens são da visão (status, período…) que está na tela. Troca de visão ou contagem que falhou
+  // desliga até a próxima resposta, e a aba nova mostra "—" (a lista antiga continua com o último número).
   atual: false,
   // #3901: a última página da lista falhou (não só a contagem): a tela diz "A lista não carregou".
   listaFalhou: false,
@@ -35,6 +35,7 @@ const getViewKey = ({
   desdeDias,
   ultimaMensagemDe,
   ultimaMensagemAte,
+  fuso,
 }) =>
   JSON.stringify([
     ConversationApi.url,
@@ -49,14 +50,17 @@ const getViewKey = ({
       esperandoMin,
       noFunil,
       desdeDias,
-      // #3901: o período da última mensagem também muda as contagens.
+      // #3901: o período da última mensagem (e o fuso dos dias) também muda as contagens.
       ultimaMensagemDe,
       ultimaMensagemAte,
+      fuso,
     },
   ]);
 
 let activeView = { key: null, params: {}, committedRequestId: 0 };
 let requestId = 0;
+// #3901: a última leitura da lista. Uma contagem que chega antes não apaga a falha dela.
+let pedidoDaLista = null;
 
 const isCurrentRequest = request =>
   request.view === activeView && request.id >= activeView.committedRequestId;
@@ -102,7 +106,6 @@ const metaDebouncers = {
 // allCount is 0 until a meta request succeeds; under load it stays 0, so treat
 // the unknown case as a large account and poll slowest instead of fastest.
 export const getMetaDebounceKey = allCount => {
-  // null: a última contagem falhou (#3901), também desconhecida.
   if (!allCount || allCount > 2000) return 'superLong';
   if (allCount > 100) return 'long';
   return 'default';
@@ -126,14 +129,15 @@ export const actions = {
     }
     commit(LISTA_PEDIDA);
     requestId += 1;
-    return { view: activeView, id: requestId };
+    pedidoDaLista = { view: activeView, id: requestId };
+    return pedidoDaLista;
   },
   set({ commit }, { meta, request }) {
     commitCounts(commit, meta, request);
   },
   // #3901: a lista (que traz as contagens junto) falhou.
   falhou({ commit }, request) {
-    if (request && isCurrentRequest(request)) commit(LISTA_FALHOU);
+    if (request && request === pedidoDaLista) commit(LISTA_FALHOU);
   },
 };
 
@@ -156,16 +160,12 @@ export const mutations = {
     $state.atual = false;
   },
   [CONTAGEM_FALHOU]($state) {
-    $state.mineCount = null;
-    $state.allCount = null;
-    $state.unAssignedCount = null;
     $state.atual = false;
   },
   [LISTA_PEDIDA]($state) {
     $state.listaFalhou = false;
   },
   [LISTA_FALHOU]($state) {
-    mutations[CONTAGEM_FALHOU]($state);
     $state.listaFalhou = true;
   },
 };

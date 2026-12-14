@@ -58,15 +58,27 @@ describe('periodoDaUltimaMensagem (#3901)', () => {
   it('a última mensagem é a do cliente ou do atendente, sem atividade e sem nota interna', () => {
     const chat = {
       messages: [
-        { message_type: 0, created_at: 100 },
-        { message_type: 1, private: true, created_at: 300 },
-        { message_type: 2, created_at: 400 },
+        { id: 1, message_type: 0, created_at: 100 },
+        { id: 3, message_type: 1, private: true, created_at: 300 },
+        { id: 4, message_type: 2, created_at: 400 },
       ],
-      last_non_activity_message: { message_type: 1, created_at: 200 },
+      last_non_activity_message: { id: 2, message_type: 1, created_at: 200 },
     };
     expect(ultimaMensagemEm(chat)).toBe(200);
     expect(
-      ultimaMensagemEm({ messages: [{ message_type: 2, created_at: 9 }] })
+      ultimaMensagemEm({
+        messages: [{ id: 5, message_type: 2, created_at: 9 }],
+      })
     ).toBeNull();
+  });
+
+  it('o envio provisório (ainda sem resposta) não conta', () => {
+    const chat = {
+      messages: [
+        { id: 1, message_type: 0, created_at: 100 },
+        { id: 'uuid-do-envio', message_type: 1, created_at: 900 },
+      ],
+    };
+    expect(ultimaMensagemEm(chat)).toBe(100);
   });
 });

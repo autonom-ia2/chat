@@ -41,7 +41,7 @@ const partesDoMes = chave => chave.split('-').map(Number);
 const dataUtc = (ano, mesNumero, dia) =>
   new Date(Date.UTC(ano, mesNumero - 1, dia));
 
-const abrir = periodo => {
+const abrir = async periodo => {
   hoje.value = diaDaMensagem(Math.floor(Date.now() / 1000), props.fuso);
   if (periodoPersonalizado(periodo)) {
     const { de, ate } = intervaloDoPeriodo(periodo);
@@ -55,6 +55,9 @@ const abrir = periodo => {
   }
   foco.value = ultimo.value || hoje.value;
   janela.value?.open();
+  // Quem abriu pelo teclado já está no dia escolhido, e as setas andam dali.
+  await nextTick();
+  grade.value?.querySelector(`[data-dia="${foco.value}"]`)?.focus();
 };
 
 const formatar = (opcoes, data) =>
