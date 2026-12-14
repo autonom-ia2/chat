@@ -113,10 +113,14 @@ const candidatoAApagar = canal =>
 // Quem só vê não apaga: a frase fala do que acontece se o canal for apagado por quem pode.
 const oQueSePerde = canal => {
   if (!candidatoAApagar(canal)) return '';
-  const quem = soPodeVer.value ? 'SO_VER' : 'AVISO';
-  return ultimaEm(canal) === null
-    ? t(`CANAL_24H.${quem}.MESMO_NUMERO_NADA_SE_PERDE`)
-    : t(`CANAL_24H.${quem}.MESMO_NUMERO_PERDE_CONVERSAS`);
+  const semConversa = ultimaEm(canal) === null;
+  if (soPodeVer.value)
+    return semConversa
+      ? t('CANAL_24H.SO_VER.MESMO_NUMERO_NADA_SE_PERDE')
+      : t('CANAL_24H.SO_VER.MESMO_NUMERO_PERDE_CONVERSAS');
+  return semConversa
+    ? t('CANAL_24H.AVISO.MESMO_NUMERO_NADA_SE_PERDE')
+    : t('CANAL_24H.AVISO.MESMO_NUMERO_PERDE_CONVERSAS');
 };
 // O nome quebra só depois de cada "_" (WhatsApp_LojaCentro_Unidade2), nunca no meio de uma palavra.
 const partesDoNome = nome =>
@@ -170,7 +174,7 @@ const textoDoMesmoNumero = computed(() => {
     ? t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO_VARIOS')
     : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO');
 });
-// O Apagar já rolado e em destaque só no canal a apagar (o sugerido, ou os empatados no topo sem sugestão): o canal em uso abre
+// O Apagar já rolado e em destaque só no canal a apagar (o sugerido, o único ou um sem conversa): o canal em uso abre
 // em Mais ajustes sem o destaque vermelho, para ninguém apagar por engano o que usa hoje.
 const paraOCanal = canal => {
   const params = { accountId: props.contaId, inboxId: canal.id };
@@ -179,7 +183,7 @@ const paraOCanal = canal => {
     name: 'settings_inbox_show',
     params: { ...params, tab: 'mais-ajustes' },
   };
-  if (menosUsadoPrimeiro(canal, outrosCanais.value[0]) === 0)
+  if (candidatoAApagar(canal) || diasParado(canal) === Infinity)
     destino.query = { apagar: '1' };
   return destino;
 };
@@ -248,16 +252,17 @@ const pedidoParaApagar = computed(() => {
             class="i-ri-whatsapp-line size-5 shrink-0 text-n-slate-11"
             aria-hidden="true"
           />
-          <span class="flex flex-col flex-1 min-w-0 gap-1">
-            <span class="text-base font-semibold text-n-slate-12 break-words">
-              <!-- Cada parte é um bloco: a linha só quebra entre elas, e uma parte maior que a linha ainda quebra dentro. -->
-              <span
+          <div class="flex flex-col flex-1 min-w-0 gap-1">
+            <!-- Cada parte é um bloco: a linha só quebra entre elas, e uma parte maior que a linha ainda quebra dentro. -->
+            <div class="text-base font-semibold text-n-slate-12 break-words">
+              <div
                 v-for="(parte, ordem) in partesDoNome(canal.nome)"
                 :key="ordem"
                 class="inline-block max-w-full"
-                >{{ parte }}</span
               >
-            </span>
+                {{ parte }}
+              </div>
+            </div>
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
                 v-if="canal.id === sugeridoId"
@@ -296,7 +301,7 @@ const pedidoParaApagar = computed(() => {
               />
               {{ oQueSePerde(canal) }}
             </span>
-          </span>
+          </div>
           <span
             class="i-lucide-arrow-right size-5 shrink-0 text-n-slate-11 rtl:rotate-180"
             aria-hidden="true"

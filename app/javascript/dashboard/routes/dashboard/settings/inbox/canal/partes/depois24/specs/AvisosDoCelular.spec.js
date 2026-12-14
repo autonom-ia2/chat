@@ -212,6 +212,12 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       'Última conversa hoje',
     ]);
     expect(quadro.find('[data-sugerido-para-apagar]').exists()).toBe(false);
+    // Os dois estão em uso: abrem em Mais ajustes sem o Apagar em destaque.
+    expect(
+      quadro
+        .findAllComponents(RouterLinkStub)
+        .every(link => link.props('to').query === undefined)
+    ).toBe(true);
   });
 
   it('conta dias de calendário no fuso da conta: a conversa de ontem à noite é ontem', () => {
