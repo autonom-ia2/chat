@@ -128,8 +128,11 @@ class Whatsapp::Ligacoes::PortaOficial
     pedir(Net::HTTP::Get, "/pernas/#{caminho(call_id)}", aceita: [404])
   end
 
-  def endereco_do_audio(call_id)
-    token = Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id, segredo: self.class.segredo(SEGREDO_DO_AUDIO))
+  # `ouvinte` (#3890): o som de quem ouve a ligação da agente, que só sai da porta. A porta deixa ouvir quando anuncia
+  # "listen" (Whatsapp::Ligacoes::SaudeDaPorta.ouve?).
+  def endereco_do_audio(call_id, ouvinte: nil)
+    segredo = self.class.segredo(SEGREDO_DO_AUDIO)
+    token = Waha::Ligacoes::TokenDoAudio.emitir_para(sessao: sessao, call_id: call_id, ouvinte: ouvinte, segredo: segredo)
     uri = URI.parse(ENV.fetch(URL))
     URI::Generic.build(scheme: uri.scheme == 'https' ? 'wss' : 'ws', host: uri.host, port: uri.port,
                        path: "#{uri.path.to_s.chomp('/')}/audio", query: URI.encode_www_form(token: token)).to_s

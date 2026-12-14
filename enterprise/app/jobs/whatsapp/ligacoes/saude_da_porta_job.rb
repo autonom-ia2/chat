@@ -11,9 +11,11 @@ class Whatsapp::Ligacoes::SaudeDaPortaJob < ApplicationJob
 
   private
 
-  # nil quando a porta está bem; senão, o motivo curto que vai para o log.
+  # nil quando a porta está bem; senão, o motivo curto que vai para o log. Os recursos que ela anuncia ("listen", #3890)
+  # ficam guardados a cada resposta.
   def motivo
     corpo = Whatsapp::Ligacoes::PortaOficial.new(nil).saude
+    Whatsapp::Ligacoes::SaudeDaPorta.guardar_recursos!(corpo.to_h['recursos'])
     return 'parando' if corpo.to_h['parando'] == true
 
     'nao_ok' unless corpo.to_h['ok'] == true

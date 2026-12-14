@@ -13,6 +13,9 @@ module Whatsapp::Ligacoes::SaudeDaPorta
   class PortaFora < StandardError; end
 
   CHAVE = 'whatsapp:porta_oficial:saude'.freeze
+  # Os recursos que a porta anuncia no `GET /saude` ("listen", #3890), do último batimento que respondeu.
+  RECURSOS = 'whatsapp:porta_oficial:recursos'.freeze
+  OUVIR = 'listen'.freeze
   FALHAS_PARA_CAIR = 3
   BOAS_PARA_VOLTAR = 2
   PRAZO = 3
@@ -28,6 +31,27 @@ module Whatsapp::Ligacoes::SaudeDaPorta
   # -> { 'fora', 'desde', 'motivo', 'falhas', 'boas' }, ou {} sem batimento recente.
   def estado
     ler(Redis::Alfred.get(CHAVE))
+  end
+
+  # A porta deixa ouvir a ligação ao vivo (#3890): no ar e com "listen" nos recursos.
+  def ouve?
+    no_ar? && recursos.include?(OUVIR)
+  end
+
+  # Sem batimento há VALIDADE, nenhum: a porta antiga, que não anuncia nada, também fica sem.
+  def recursos
+    ler_lista(Redis::Alfred.get(RECURSOS)).grep(String)
+  end
+
+  def guardar_recursos!(lista)
+    Redis::Alfred.setex(RECURSOS, Array(lista).grep(String).uniq.to_json, VALIDADE)
+  end
+
+  def ler_lista(valor)
+    dados = JSON.parse(valor.to_s)
+    dados.is_a?(Array) ? dados : []
+  rescue JSON::ParserError
+    []
   end
 
   # O batimento: `motivo` nil quando a porta respondeu bem.

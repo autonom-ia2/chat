@@ -19,6 +19,7 @@
 # (Waha::Ligacoes::LinhaDeSaida). O aviso que chega antes do registro fica guardado em ordem
 # (Waha::Ligacoes::AvisosDeSaida) e quem grava o registro o aplica: o Ligar pode levar mais de 30 s.
 # Ligação de vídeo ou de grupo não é atendida pelo motor e não chega aqui com toque.
+# Quem está ouvindo a ligação (#3890, `listeners`) vai para Waha::Ligacoes::Ouvintes.
 class Waha::Ligacoes::Status
   TERMINAIS = Call::TERMINAL_STATUSES
   # O atendente caiu e não voltou, ou a ligação ficou sem som: na conversa, "A ligação caiu".
@@ -37,6 +38,7 @@ class Waha::Ligacoes::Status
 
     resultado = seguir_a_ligacao
     registrar_gravacao
+    registrar_ouvintes
     resultado
   end
 
@@ -225,6 +227,14 @@ class Waha::Ligacoes::Status
     return if estado.nil? || call.nil? || Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call))
 
     Waha::Ligacoes::Gravacao.marcar!(call, estado: estado)
+  end
+
+  # #3890: quem está ouvindo, como o motor diz (`listeners`). Na ligação encerrada, ninguém.
+  def registrar_ouvintes
+    call = registro
+    return if call.nil? || !(@evento.key?('listeners') || call.terminal?)
+
+    Waha::Ligacoes::Ouvintes.registrar!(call, @evento['listeners'])
   end
 
   def marcar_conversa(call)

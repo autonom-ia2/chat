@@ -95,6 +95,9 @@
 # - 'financial_view': the account's costs in money: AI usage values (R$/US$, CSV, live push) and the Meta charge
 #   authorization screen (#1969). 'financial_manage': turn the Meta charge authorization on and off. Plan, invoices and
 #   payments (Financeiro module) stay with administrators.
+# - 'call_listen': listen live to a call in progress, on the Calls page, in the inboxes one sees, muted (#3890). The
+#   person on the call sees who is listening; the customer is not told. A delegation key: listening to the team is
+#   supervision, so only an administrator hands it out, and every listen goes to the audit log.
 # - 'integration_manage': connect, configure and disconnect integrations (Slack, Linear, Notion, Shopify, dashboard apps,
 #   imports), webhooks and agent bots, and swap the credentials of an existing inbox (#2027). Creating an inbox stays
 #   with inbox_manage. Credentials pasted from other systems are never shown back to it.
@@ -184,11 +187,12 @@ class CustomRole < ApplicationRecord
     integration_manage
     token_manage
     sales_value_view
+    call_listen
   ].freeze
 
   # Delegable keys only an administrator hands out, unless the giver has grant_above_own (CLAUDE.md, #1931).
   DELEGATION_KEYS = %w[people_manage custom_role_manage grant_above_own financial_view financial_manage integration_manage
-                       token_manage meta_ads_manage sales_value_view autonomia_tools_manage].freeze
+                       token_manage meta_ads_manage sales_value_view autonomia_tools_manage call_listen].freeze
 
   # Editing the CRM needs seeing it (#2124). crm_view_reports and sales_value_view stay apart.
   CRM_EDITING_KEYS = %w[crm_manage_cards crm_move_cards crm_manage_pipelines crm_manage_ai crm_delete_cards crm_metas_manage

@@ -21,6 +21,7 @@ module Waha::Ligacoes::Fim
     pedir_o_resumo_das_falas(call)
     Whatsapp::Ligacoes::GravacoesDaPortaJob.depois_da_ligacao(call)
     Waha::Ligacoes::LinhaDoHibrido.sem_conversa!(call)
+    Waha::Ligacoes::Ouvintes.acabou!(call)
   end
 
   # #3606 (P6): a ligação da agente de IA já tem as falas dos dois lados: o resumo sai delas logo depois do fim, sem

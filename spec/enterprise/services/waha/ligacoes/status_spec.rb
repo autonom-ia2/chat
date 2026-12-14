@@ -132,6 +132,19 @@ describe Waha::Ligacoes::Status do
                                                                       'agente' => 'Marina Alves', 'duracao' => 192)
     end
 
+    it 'grava quem está ouvindo (#3890) e esvazia a lista no fim' do
+      call
+      supervisora = create(:user, account: account, role: :administrator, name: 'Ana', display_name: 'Ana')
+      allow(Waha::Ligacoes::Passagem).to receive(:do_motor)
+
+      processar('in_progress', 'listeners' => ["u#{supervisora.id}"])
+      expect(Waha::Ligacoes::Ouvintes.dados(call.reload)).to eq([{ user_id: supervisora.id, nome: 'Ana' }])
+
+      processar('completed', 'reason' => 'hangup_remote', 'listeners' => ["u#{supervisora.id}"])
+      expect(Waha::Ligacoes::Ouvintes.de(call.reload)).to eq([])
+      expect(Enterprise::AuditLog.where(auditable: call, action: 'listen_end').count).to eq(1)
+    end
+
     it 'marca na linha a ligação que caiu' do
       call
       processar('failed', 'reason' => 'agent_disconnected')

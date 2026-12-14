@@ -84,6 +84,19 @@ RSpec.describe Waha::EngineCapabilities do
     expect(described_class.hold_calls?(engine)).to be(false)
   end
 
+  # #3890: ouvir ao vivo também vem em `callsFeatures`, só de quem atende ligações.
+  it 'lets a supervisor listen only with "listen" in callsFeatures' do
+    expect(described_class.listen_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-1', callsFeatures: %w[recording hold] })
+    described_class.refresh!(engine)
+    expect(described_class.listen_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-1', callsFeatures: %w[recording hold listen] })
+    described_class.refresh!(engine)
+    expect(described_class.listen_calls?(engine)).to be(true)
+  end
+
   # #3509: ligar para o cliente vem em `callsFeatures`; a versão continua c2y-calls-1 (trocar desligaria quem atende).
   it 'answers calls with c2y-calls-1 and places them only with "place" in callsFeatures' do
     expect(described_class.outgoing_calls?(nil)).to be(false)

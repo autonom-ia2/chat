@@ -1,0 +1,72 @@
+require 'rails_helper'
+
+describe Waha::Ligacoes::Ouvintes do
+  let(:account) { create(:account) }
+  let(:inbox) { create(:inbox, account: account) }
+  let(:conversation) { create(:conversation, inbox: inbox, account: account) }
+  let(:marina) { create(:user, account: account, role: :administrator, name: 'Marina', display_name: 'Marina') }
+  let(:paulo) { create(:user, account: account, role: :agent, name: 'Paulo', display_name: 'Paulo') }
+  let(:call) do
+    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                  status: 'in_progress')
+  end
+
+  before { allow(ActionCable.server).to receive(:broadcast) }
+
+  it 'grava quem entrou com o nome e avisa quem vê a conversa' do
+    described_class.registrar!(call, ["u#{marina.id}", "u#{paulo.id}"])
+
+    expect(described_class.dados(call.reload)).to eq([{ user_id: marina.id, nome: 'Marina' }, { user_id: paulo.id, nome: 'Paulo' }])
+    expect(ActionCable.server).to have_received(:broadcast)
+      .with(anything, hash_including(event: 'voice_call.ouvintes', data: hash_including(ouvintes: described_class.dados(call))))
+      .at_least(:once)
+  end
+
+  it 'quem saiu ganha listen_end no histórico, com quanto ouviu; quem ficou guarda a hora em que entrou' do
+    travel_to(Time.zone.at(1_800_000_000)) { described_class.registrar!(call, ["u#{marina.id}", "u#{paulo.id}"]) }
+
+    travel_to(Time.zone.at(1_800_000_090)) { described_class.registrar!(call, ["u#{paulo.id}"]) }
+
+    ficou = { 'id' => "u#{paulo.id}", 'user_id' => paulo.id, 'nome' => 'Paulo', 'desde' => 1_800_000_000 }
+    expect(described_class.de(call.reload)).to eq([ficou])
+    linha = Enterprise::AuditLog.find_by(auditable: call, action: 'listen_end')
+    expect(linha.user).to eq(marina)
+    expect(linha.audited_changes).to include('duracao' => 90, 'display_id' => conversation.display_id)
+  end
+
+  it 'a mesma lista não grava nem avisa de novo; id que não é de pessoa da conta fica de fora' do
+    allow(call).to receive(:broadcast_voice_call_event)
+    described_class.registrar!(call, ["u#{marina.id}"])
+
+    described_class.registrar!(call, ["u#{marina.id}", 'u999999', 'x'])
+
+    expect(call).to have_received(:broadcast_voice_call_event).once
+    expect(described_class.de(call.reload).pluck('id')).to eq(["u#{marina.id}"])
+  end
+
+  it 'a ligação que acabou fica sem ninguém ouvindo' do
+    described_class.registrar!(call, ["u#{marina.id}"])
+    call.update!(status: 'completed')
+
+    described_class.acabou!(call)
+
+    expect(described_class.de(call.reload)).to eq([])
+    expect(Enterprise::AuditLog.where(auditable: call, action: 'listen_end').count).to eq(1)
+  end
+
+  it 'sem ninguém antes e sem ninguém agora, nem trava a ligação' do
+    allow(call).to receive(:with_lock)
+
+    described_class.acabou!(call)
+    described_class.registrar!(call, nil)
+
+    expect(call).not_to have_received(:with_lock)
+  end
+
+  it 'lê a lista do status do socket, e nil quando ele não traz' do
+    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => ['u1', 2] } })).to eq(%w[u1 2])
+    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => nil } })).to eq([])
+    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'status' => 'in_progress' } })).to be_nil
+    expect(described_class.do_status({ 'type' => 'other', 'call' => { 'listeners' => [] } })).to be_nil
+  end
+end

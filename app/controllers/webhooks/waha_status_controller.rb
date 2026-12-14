@@ -22,9 +22,9 @@ class Webhooks::WahaStatusController < ActionController::API
   # (WHATSAPP_HOOK_EVENTS=session.status,call.status,call.recording) e só no Enterprise, que tem o registro de ligação.
   EVENTO_DA_LIGACAO = 'call.status'.freeze
   # Espera e passagem (#3512): onHold, heldAt, audioAttached (o socket principal), sideAttached, handoverAt e music.
-  # #3508: `recording`, o estado da gravação.
+  # #3508: `recording`, o estado da gravação. #3890: `listeners`, quem está ouvindo a ligação (Waha::Ligacoes::Ouvintes).
   CAMPOS_DA_LIGACAO = %w[id from direction isVideo isGroup status reason durationSeconds startedAt answeredAt endedAt recording
-                         onHold heldAt audioAttached sideAttached handoverAt music].freeze
+                         onHold heldAt audioAttached sideAttached handoverAt music listeners].freeze
   # #3508: a gravação de uma ligação está pronta no motor (ou não deu para gravar). Sem o `from`: o painel não precisa do
   # número para buscar o arquivo, e o job não o carrega.
   EVENTO_DA_GRAVACAO = 'call.recording'.freeze

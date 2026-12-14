@@ -1,6 +1,7 @@
 # O que o navegador recebe de uma ligação da caixa WAHA (#3502): no toque (voice_call.incoming), ao atender, ao
 # recarregar a página no meio da ligação e na ligação em curso que impede outra (#3509). A direção diz ao painel se a
-# ligação foi feita pelo atendente: retomada, ela volta como feita, com as ações dela ("Tentar de novo").
+# ligação foi feita pelo atendente: retomada, ela volta como feita, com as ações dela ("Tentar de novo"). `ouvintes`
+# (#3890): quem está ouvindo, para o cartão de quem atende dizer "Marina está ouvindo" também depois de recarregar.
 module Waha::Ligacoes::Dados
   module_function
 
@@ -12,8 +13,13 @@ module Waha::Ligacoes::Dados
       inbox_id: call.inbox_id, inbox_name: call.inbox.name, status: call.display_status, direction: call.direction_label,
       started_at: call.started_at&.to_i, accepted_by_agent_id: call.accepted_by_agent_id,
       caller: { name: contato&.name, phone: contato&.phone_number, avatar: contato&.avatar_url },
-      passada_por: call.meta.to_h['passada_por']
+      **da_equipe(call)
     }.merge(Waha::Ligacoes::Espera.dados(call)).merge(promessa_da_agente(call))
+  end
+
+  # Quem passou a ligação e quem a está ouvindo (#3890).
+  def da_equipe(call)
+    { passada_por: call.meta.to_h['passada_por'], ouvintes: Waha::Ligacoes::Ouvintes.dados(call) }
   end
 
   # #3530: enquanto toca, a agente de IA que atende se ninguém atender e quando (epoch, s). C6 (#3606): com a dona da

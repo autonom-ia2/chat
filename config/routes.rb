@@ -1204,7 +1204,11 @@ Rails.application.routes.draw do
           resources :reporting_events, only: [:index] if ChatwootApp.enterprise?
 
           if ChatwootApp.enterprise?
-            resources :calls, only: [:index]
+            # #3890: ouvir uma ligação em andamento (a faixa "Em ligação agora" e o pedido de escuta).
+            resources :calls, only: [:index] do
+              member { post :escuta }
+              collection { get :agora }
+            end
             resources :whatsapp_calls, only: [:show] do
               member do
                 post :accept
