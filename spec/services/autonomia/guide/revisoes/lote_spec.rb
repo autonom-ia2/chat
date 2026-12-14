@@ -98,6 +98,22 @@ RSpec.describe Autonomia::Guide::Revisoes::Lote do
     expect(revisao.reload).to have_attributes(status: 'falhou', motivo: 'ia', falhas_seguidas: 5)
   end
 
+  it 'com a quinta falha na última conversa da vez, conclui com as que abriram' do
+    allow(revisor).to receive(:revisar).and_raise(Autonomia::Guide::Revisoes::Revisor::Falhou, 'Timeout')
+    revisao.update!(falhas_seguidas: 2)
+
+    described_class.new(revisao).rodar
+    expect(revisao.reload).to have_attributes(status: 'concluida', falhas: 3)
+  end
+
+  it 'para sem ler quando a dona saiu da conta', :aggregate_failures do
+    AccountUser.where(account: account, user: user).destroy_all
+
+    expect(described_class.new(revisao).rodar).to eq(described_class::FIM)
+    expect(revisor).not_to have_received(:revisar)
+    expect(revisao.reload).to have_attributes(status: 'falhou', motivo: 'sem_acesso')
+  end
+
   it 'zera as falhas seguidas quando a IA volta a responder' do
     revisao.update!(falhas_seguidas: 4)
 

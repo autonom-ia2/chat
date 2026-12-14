@@ -43,6 +43,7 @@ const erro = ref('');
 let relogio = null;
 let desmontado = false;
 let errosSeguidos = 0;
+const desatualizada = ref(false);
 
 const status = computed(() => revisao.value?.status);
 const andando = computed(() => ANDANDO.includes(status.value));
@@ -71,9 +72,22 @@ const cabecalho = computed(() =>
 
 const categorias = computed(() => revisao.value?.categorias || []);
 const falhou = computed(() => status.value === 'falhou');
+// Número com separador de milhar ("1.200").
+const num = valor => Number(valor || 0).toLocaleString();
+// Depois de "Ler mais", o andamento diz também quantas foram escolhidas.
+const chaveLendo = computed(() =>
+  revisao.value.total > revisao.value.limite
+    ? 'AUTONOMIA_GUIDE.REVISAO.LENDO_DE_TOTAL'
+    : 'AUTONOMIA_GUIDE.REVISAO.LENDO'
+);
+// A plataforma desligou os agentes de IA da conta: continuar não adianta.
+const desligada = computed(
+  () => falhou.value && revisao.value.motivo === 'desligada'
+);
 const semIa = computed(
   () => falhou.value && revisao.value.motivo === 'sem_chave'
 );
+const ligarPrimeiro = computed(() => semIa.value && ligaAIa.value);
 
 // Uma linha de situação, na voz do Guia, com a cor e o ícone do desfecho.
 const ATENCAO = { cor: 'text-n-amber-11', icone: 'i-lucide-circle-alert' };
@@ -82,10 +96,10 @@ const ERRO = { cor: 'text-n-ruby-11', icone: 'i-lucide-circle-x' };
 const desfecho = computed(() => {
   const r = revisao.value;
   const n = {
-    lidas: r.lidas,
-    lidos: lidos.value,
-    limite: r.limite,
-    total: r.total,
+    lidas: num(r.lidas),
+    lidos: num(lidos.value),
+    limite: num(r.limite),
+    total: num(r.total),
   };
   if (status.value === 'parada')
     return {
@@ -97,6 +111,8 @@ const desfecho = computed(() => {
     const chave = ligaAIa.value ? 'SEM_CHAVE_ADMIN' : 'SEM_CHAVE';
     return { texto: t(`AUTONOMIA_GUIDE.REVISAO.DESFECHO.${chave}`), ...ERRO };
   }
+  if (desligada.value)
+    return { texto: t('AUTONOMIA_GUIDE.REVISAO.DESFECHO.DESLIGADA'), ...ERRO };
   if (falhou.value) {
     const chave = categorias.value.length ? 'FALHOU' : 'FALHOU_NO_COMECO';
     return {
@@ -137,7 +153,6 @@ const conclusao = computed(() => {
   const quantos = ['UM', 'DOIS', 'TRES'][nomes.length - 1];
   return {
     chave: `AUTONOMIA_GUIDE.REVISAO.${prefixo}_${quantos}`,
-    lidas: r.lidas,
     nomes: NOMES_DA_CONCLUSAO.slice(0, nomes.length).map((slot, i) => ({
       slot,
       nome: nomes[i],
@@ -181,6 +196,7 @@ const buscar = async () => {
     revisao.value = data;
     falhaAoCarregar.value = '';
     errosSeguidos = 0;
+    desatualizada.value = false;
   } catch (error) {
     // Sem a revisão, ou sem volta (4xx): diz o que houve. Sem isto o cartão
     // seguiria girando "Lendo" para sempre.
@@ -192,6 +208,9 @@ const buscar = async () => {
     }
     if (!revisao.value) falhaAoCarregar.value = 'rede';
     errosSeguidos += 1;
+    // Três falhas seguidas com o cartão na tela: o número parou de andar, e a
+    // pessoa precisa saber que é a conexão, e que o cartão tenta sozinho.
+    desatualizada.value = errosSeguidos >= 3;
     intervalo = Math.min(INTERVALO * 2 ** errosSeguidos, INTERVALO_MAXIMO);
   } finally {
     carregando.value = false;
@@ -294,9 +313,10 @@ onBeforeUnmount(() => {
           {{
             naFila
               ? t('AUTONOMIA_GUIDE.REVISAO.NA_FILA')
-              : t('AUTONOMIA_GUIDE.REVISAO.LENDO', {
-                  lidas: lidos,
-                  limite: revisao.limite,
+              : t(chaveLendo, {
+                  lidas: num(lidos),
+                  limite: num(revisao.limite),
+                  total: num(revisao.total),
                 })
           }}
         </p>
@@ -316,10 +336,17 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-xs text-n-slate-11">
           {{ t('AUTONOMIA_GUIDE.REVISAO.PODE_FECHAR') }}
         </p>
+        <p
+          v-if="desatualizada"
+          class="mb-0 text-xs text-n-amber-11"
+          role="status"
+        >
+          {{ t('AUTONOMIA_GUIDE.REVISAO.DESATUALIZADA') }}
+        </p>
       </template>
       <template v-else>
         <p
-          class="flex items-start gap-2 mb-0 text-sm font-medium"
+          class="flex items-start gap-2 mb-0 text-sm"
           :class="desfecho.cor"
           role="status"
         >
@@ -330,12 +357,12 @@ onBeforeUnmount(() => {
           />
           {{ desfecho.texto }}
         </p>
-        <div v-if="falhou" class="flex flex-wrap gap-2">
+        <!-- IA desligada, para quem liga: ligar vem primeiro, e continuar
+        antes disso pararia de novo. -->
+        <div v-if="falhou && !desligada" class="flex flex-wrap gap-2">
           <Button
-            v-if="semIa && ligaAIa"
+            v-if="ligarPrimeiro"
             sm
-            slate
-            faded
             class="min-h-11"
             icon="i-lucide-settings"
             :label="t('AUTONOMIA_GUIDE.REVISAO.ABRIR_IA')"
@@ -343,6 +370,8 @@ onBeforeUnmount(() => {
           />
           <Button
             sm
+            :slate="ligarPrimeiro"
+            :faded="ligarPrimeiro"
             class="min-h-11"
             icon="i-lucide-play"
             :label="t('AUTONOMIA_GUIDE.REVISAO.CONTINUAR_DE_ONDE_PAROU')"
@@ -350,6 +379,13 @@ onBeforeUnmount(() => {
             @click="continuar"
           />
         </div>
+        <p
+          v-if="falhou && erro"
+          class="mb-0 text-sm text-n-ruby-11"
+          role="alert"
+        >
+          {{ erro }}
+        </p>
         <p
           v-if="status === 'parada' && categorias.length"
           class="mb-0 text-sm leading-6 text-n-slate-12"
@@ -361,9 +397,8 @@ onBeforeUnmount(() => {
           :keypath="conclusao.chave"
           tag="p"
           scope="global"
-          class="mb-0 text-sm leading-6 text-n-slate-12"
+          class="mb-0 text-base leading-6 font-medium text-n-slate-12"
         >
-          <template #lidas>{{ conclusao.lidas }}</template>
           <template
             v-for="item in conclusao.nomes"
             :key="item.slot"
@@ -402,8 +437,8 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-sm leading-6 text-n-slate-12">
           {{
             t('AUTONOMIA_GUIDE.REVISAO.FALTAM_PERGUNTA', {
-              faltam: revisao.faltam,
-              n: aLer,
+              faltam: num(revisao.faltam),
+              n: num(aLer),
             })
           }}
         </p>
@@ -415,7 +450,11 @@ onBeforeUnmount(() => {
           @click="continuar"
         />
       </template>
-      <p v-if="erro" class="mb-0 text-sm text-n-ruby-11" role="alert">
+      <p
+        v-if="!falhou && erro"
+        class="mb-0 text-sm text-n-ruby-11"
+        role="alert"
+      >
         {{ erro }}
       </p>
     </template>

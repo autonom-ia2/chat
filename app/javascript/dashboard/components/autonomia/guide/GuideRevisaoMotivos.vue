@@ -37,19 +37,23 @@ const nome = categoria =>
 const largura = categoria =>
   `${Math.round((categoria.conversas.length / maior.value) * 100)}%`;
 
-const alternar = indice => {
-  aberto.value = aberto.value === indice ? null : indice;
+// O motivo aberto é guardado pelo nome, e não pela posição: enquanto lê, a
+// ordem muda (do mais comum ao menos) e a lista aberta não pode trocar sozinha.
+const chave = categoria => (categoria.outros ? '__outros' : categoria.nome);
+
+const alternar = categoria => {
+  aberto.value = aberto.value === chave(categoria) ? null : chave(categoria);
   vistas.value = PRIMEIRAS;
 };
 
 // O botão "Fechar a lista" some com a lista: o foco volta ao motivo, para
 // quem usa teclado ou leitor de tela não perder o lugar.
-const botoes = ref([]);
+const botoes = ref({});
 const fechar = async () => {
-  const indice = aberto.value;
+  const qual = aberto.value;
   aberto.value = null;
   await nextTick();
-  botoes.value[indice]?.focus();
+  botoes.value[qual]?.focus();
 };
 
 const verMais = () => {
@@ -78,12 +82,12 @@ const linkDaConversa = numero =>
     <ul class="flex flex-col m-0 p-0 list-none">
       <li v-for="(categoria, indice) in categorias" :key="indice">
         <button
-          :ref="el => (botoes[indice] = el)"
+          :ref="el => (botoes[chave(categoria)] = el)"
           type="button"
           class="w-full min-h-11 px-0 py-2 flex flex-col gap-1 text-left rounded-lg hover:bg-n-alpha-1"
-          :aria-expanded="aberto === indice ? 'true' : 'false'"
+          :aria-expanded="aberto === chave(categoria) ? 'true' : 'false'"
           :aria-controls="`revisao-${revisao.id}-motivo-${indice}`"
-          @click="alternar(indice)"
+          @click="alternar(categoria)"
         >
           <span class="w-full flex items-center gap-2 text-sm text-n-slate-12">
             <span class="flex-1 min-w-0 break-words">{{
@@ -95,7 +99,7 @@ const linkDaConversa = numero =>
             <span
               class="size-4 shrink-0 text-n-slate-10"
               :class="
-                aberto === indice
+                aberto === chave(categoria)
                   ? 'i-lucide-chevron-down'
                   : 'i-lucide-chevron-right'
               "
@@ -110,7 +114,7 @@ const linkDaConversa = numero =>
           </span>
         </button>
         <ul
-          v-if="aberto === indice"
+          v-if="aberto === chave(categoria)"
           :id="`revisao-${revisao.id}-motivo-${indice}`"
           class="flex flex-col gap-1 m-0 ml-1 mb-3 pl-3 border-l-2 border-n-weak list-none"
         >

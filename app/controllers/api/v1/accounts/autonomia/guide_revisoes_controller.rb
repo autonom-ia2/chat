@@ -5,7 +5,9 @@
 # catálogo do próprio Guia (`Rotas::DO_PROPRIO_GUIA`): começar e parar são da ferramenta `revisar_conversas`.
 # "Ler as que faltam" é clique da pessoa, sem confirmação (decisão do Rodrigo em 23/11: o uso é do cliente).
 class Api::V1::Accounts::Autonomia::GuideRevisoesController < Api::V1::Accounts::BaseController
-  before_action :ensure_guide_enabled
+  # Ver a revisão não depende do Guia estar no ar: sem a IA da conta, o cartão precisa mostrar por que parou e o que
+  # já leu. Continuar, sim (`continuar` chama a IA de novo).
+  before_action :ensure_guide_enabled, only: :continuar
   before_action :carregar_revisao
 
   def show

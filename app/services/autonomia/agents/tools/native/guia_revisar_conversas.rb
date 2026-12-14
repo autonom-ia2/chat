@@ -42,7 +42,7 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
           'description' => 'O que a pessoa quer saber de cada conversa, com as palavras dela.' },
         { 'name' => 'de', 'type' => 'string', 'required' => false, 'description' => 'Primeiro dia, AAAA-MM-DD.' },
         { 'name' => 'ate', 'type' => 'string', 'required' => false, 'description' => 'Último dia, incluído, AAAA-MM-DD.' },
-        { 'name' => 'notas', 'type' => 'array', 'items' => { 'type' => 'integer' }, 'required' => false,
+        { 'name' => 'notas', 'type' => 'array', 'items' => 'integer', 'required' => false,
           'description' => 'Só conversas com estas notas de satisfação (1 a 5). Aí o período vale para a data da nota.' },
         { 'name' => 'etiqueta', 'type' => 'string', 'required' => false, 'description' => 'O nome lido da etiqueta.' },
         { 'name' => 'caixa_id', 'type' => 'string', 'required' => false, 'description' => 'O id lido da caixa.' },

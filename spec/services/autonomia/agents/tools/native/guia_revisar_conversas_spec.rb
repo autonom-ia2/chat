@@ -38,6 +38,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(contexto.revisao).to eq({ 'id' => revisao.id, 'status' => 'na_fila' })
   end
 
+  it 'pede as notas ao modelo como lista de números' do
+    notas = described_class.openai_schema.dig(:parameters, :properties, 'notas')
+
+    expect(notas['items']).to eq({ 'type' => 'integer' })
+  end
+
   it 'não começa sem a IA da conta, e diz onde ligar', :aggregate_failures do
     conversa
     allow(ia).to receive(:configured?).and_return(false)

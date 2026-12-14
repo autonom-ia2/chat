@@ -22,6 +22,10 @@ RSpec.describe Autonomia::Guide::Revisoes::Mascara do
     expect(mascara.call('ou +55 11 98765 4321')).to eq('ou [telefone]')
   end
 
+  it 'troca o número dentro de um link do WhatsApp' do
+    expect(mascara.call('me chama em https://wa.me/5511987654321 hoje')).to eq('me chama em [telefone] hoje')
+  end
+
   it 'não junta números curtos de uma lista' do
     expect(mascara.call('itens 1 2 3 e 10 20 30')).to eq('itens 1 2 3 e 10 20 30')
   end

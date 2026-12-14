@@ -28,6 +28,11 @@ class Autonomia::Guide::Revisoes::Lote
   end
 
   def rodar
+    # A cada lote: a dona ainda está na conta e a Autonomia da conta segue ligada. Cada conversa é uma chamada paga,
+    # e o acesso de quem saiu da conta não pode seguir lendo.
+    return falhar('sem_acesso') && FIM unless dona_na_conta?
+    return falhar('desligada') && FIM unless ::Autonomia::Agents::Config.enabled?(@revisao.account)
+
     inicio = Time.current
     POR_LOTE.times do
       parada = passo
@@ -51,9 +56,15 @@ class Autonomia::Guide::Revisoes::Lote
     return CONTINUAR unless SEMAFORO.entrar(@revisao)
     return FIM unless ler(@revisao.proximo_id)
     return nil if @seguidas < FALHAS_SEGUIDAS
+    # A quinta falha foi a última conversa da vez: não há de onde continuar, a revisão terminou com as que abriram.
+    return terminar if @revisao.proximo_id.nil?
 
     falhar('ia')
     FIM
+  end
+
+  def dona_na_conta?
+    AccountUser.exists?(account_id: @revisao.account_id, user_id: @revisao.user_id)
   end
 
   # -> o que `avancar` devolveu: false quando a revisão parou ou outra cadeia já avançou.
@@ -88,7 +99,9 @@ class Autonomia::Guide::Revisoes::Lote
     FIM
   end
 
+  # -> true, para `falhar(...) && FIM`.
   def falhar(motivo)
     @revisao.mudar!(REVISAO::RODANDO, REVISAO::FALHOU, motivo: motivo)
+    true
   end
 end

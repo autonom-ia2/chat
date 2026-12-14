@@ -16,6 +16,8 @@ class Autonomia::Guide::Revisoes::Mascara
   MIN_DIGITOS = 8
   GRUPOS = 4
   DIGITOS_EM_GRUPOS = (10..13)
+  # Link do WhatsApp leva o número inteiro ("wa.me/5511987654321"), e a barra o faria passar por data.
+  LINKS_DE_TELEFONE = %w[wa.me/ whatsapp.com/send api.whatsapp.com/].freeze
 
   def initialize(literais: [])
     @literais = literais.map(&:to_s).map(&:strip).select { |literal| literal.size >= 6 }
@@ -85,6 +87,7 @@ class Autonomia::Guide::Revisoes::Mascara
   def mascarar(palavra)
     nucleo = nucleo(palavra)
     return palavra if nucleo.empty?
+    return TELEFONE if LINKS_DE_TELEFONE.any? { |link| nucleo.downcase.include?(link) }
     return EMAIL if email?(nucleo)
     return TELEFONE if telefone?(nucleo)
 

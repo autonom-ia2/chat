@@ -5,7 +5,7 @@
 # outras, e a mensagem cortada guarda o começo e o fim.
 #
 # Entram as mensagens do cliente e da equipe (e do robô). Ficam de fora as notas privadas (decisão do desenho do
-# B8b), as encaminhadas e as apagadas. E-mail e telefone saem pela `Revisoes::Mascara`.
+# B8b), as encaminhadas, as apagadas (também as que o cliente apagou no WhatsApp) e as sem texto. E-mail e telefone saem pela `Revisoes::Mascara`.
 class Autonomia::Guide::Revisoes::Leitor
   PRIMEIRAS = 3
   ULTIMAS = 5
@@ -32,8 +32,12 @@ class Autonomia::Guide::Revisoes::Leitor
 
   private
 
+  # Sem texto (só áudio ou imagem) não entra: a IA leria uma mensagem vazia, e a conversa toda vazia nem é cobrada.
+  # A que o cliente apagou no WhatsApp guarda o texto original com `deleted_by_contact_at`: também fica de fora.
   def legiveis
     escopo = @conversa.messages.where(message_type: %w[incoming outgoing], private: false).not_forwarded
+                      .where.not(content: [nil, ''])
+                      .where("((messages.content_attributes #>> '{}')::jsonb ->> 'deleted_by_contact_at') IS NULL")
     escopo.respond_to?(:not_deleted) ? escopo.not_deleted : escopo
   end
 

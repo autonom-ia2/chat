@@ -102,7 +102,7 @@ describe('GuideRevisao', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.LENDO:{"lidas":120,"limite":214}'
+      'AUTONOMIA_GUIDE.REVISAO.LENDO:{"lidas":"120","limite":"214","total":"214"}'
     );
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.PODE_FECHAR');
     expect(
@@ -187,7 +187,7 @@ describe('GuideRevisao', () => {
       .findAll('button')
       .find(item => item.text().includes('LER_MAIS'));
     expect(ler.text()).toContain('{"count":300}');
-    expect(wrapper.text()).toContain('{"faltam":900,"n":300}');
+    expect(wrapper.text()).toContain('{"faltam":"900","n":"300"}');
   });
 
   it('acima de 300, oferece ler as que faltam e volta a acompanhar', async () => {
@@ -208,7 +208,7 @@ describe('GuideRevisao', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.NO_MAXIMO:{"lidas":300,"lidos":300,"limite":300,"total":386}'
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.NO_MAXIMO:{"lidas":"300","lidos":"300","limite":"300","total":"386"}'
     );
     expect(wrapper.find('[data-conclusao]').text()).toContain('PARCIAL_TRES');
     const ler = wrapper
@@ -229,7 +229,7 @@ describe('GuideRevisao', () => {
     const parada = montar();
     await flushPromises();
     expect(parada.text()).toContain(
-      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.PARADA:{"lidas":120,"lidos":120,"limite":214,"total":214}'
+      'AUTONOMIA_GUIDE.REVISAO.DESFECHO.PARADA:{"lidas":"120","lidos":"120","limite":"214","total":"214"}'
     );
     expect(parada.find('[data-conclusao]').exists()).toBe(false);
     // Quem pediu para parar não vê convite a continuar (mockup c2).
@@ -436,6 +436,62 @@ describe('GuideRevisao', () => {
     vi.advanceTimersByTime(3000);
     await flushPromises();
     expect(AutonomiaGuideAPI.revisao).toHaveBeenCalledTimes(3);
+  });
+
+  it('com três falhas seguidas, avisa que o número está parado e segue tentando', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValueOnce({ data: revisao() });
+    AutonomiaGuideAPI.revisao.mockRejectedValue({ response: { status: 503 } });
+    const wrapper = montar();
+    await flushPromises();
+
+    // Cada nova busca só é marcada depois da anterior falhar: 3 s, 6 s, 12 s.
+    // eslint-disable-next-line no-restricted-syntax
+    for (const espera of [3000, 6000, 12000]) {
+      vi.advanceTimersByTime(espera);
+      // eslint-disable-next-line no-await-in-loop
+      await flushPromises();
+    }
+
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.DESATUALIZADA');
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.REVISAO.LENDO');
+  });
+
+  it('agentes desligados na conta: diz o porquê, sem botão de continuar', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({ status: 'falhou', motivo: 'desligada', categorias }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('DESFECHO.DESLIGADA');
+    expect(wrapper.text()).not.toContain('CONTINUAR_DE_ONDE_PAROU');
+  });
+
+  it('o motivo aberto continua aberto quando a ordem muda enquanto lê', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValueOnce({
+      data: revisao({ categorias: categorias.slice(0, 2) }),
+    });
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({
+        categorias: [categorias[1], categorias[0]].map((c, i) =>
+          i === 0
+            ? {
+                ...c,
+                conversas: [...c.conversas, ...c.conversas, ...c.conversas],
+              }
+            : c
+        ),
+      }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    await wrapper.findAll('button[aria-expanded]')[0].trigger('click');
+    vi.advanceTimersByTime(3000);
+    await flushPromises();
+
+    const aberto = wrapper.find('button[aria-expanded="true"]');
+    expect(aberto.text()).toContain('Demora na resposta');
   });
 
   it('tem os textos em inglês e em português', () => {
