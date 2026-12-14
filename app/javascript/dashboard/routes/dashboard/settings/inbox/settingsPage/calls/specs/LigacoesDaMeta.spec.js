@@ -424,6 +424,7 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
   afterEach(() => {
     vi.useRealTimers();
     InboxesAPI.show.mockImplementation(() => new Promise(() => {}));
+    dispatch.mockImplementation(() => Promise.resolve());
   });
   const daqui = minutos => new Date(Date.now() + minutos * 60000).toISOString();
   const comPedido = (pedido, provide) =>
@@ -489,6 +490,17 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
       'ESPERANDO_SEM_RESPOSTA_TITULO'
     );
     expect(semResposta.find('[data-pedir-de-novo]').exists()).toBe(false);
+  });
+
+  it('a hora marcada passou há pouco: diz que está pedindo agora, sem prometer uma hora que já foi', () => {
+    const wrapper = comPedido({
+      status: 'no_answer',
+      at: daqui(-6),
+      retry_at: daqui(-1),
+    });
+    const aviso = wrapper.find('[data-meta-esperando]');
+    expect(aviso.text()).toContain('ESPERANDO_AGORA_TEXTO');
+    expect(aviso.text()).not.toContain('CANAL_LIGACOES.ESPERANDO_TEXTO');
   });
 
   it('a nova tentativa que se perdeu (hora passada há mais de 10 min) volta a oferecer "Pedir de novo"', () => {
@@ -589,7 +601,6 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     await flushPromises();
     expect(wrapper.find('[data-meta-esperando]').exists()).toBe(true);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(false);
-    dispatch.mockImplementation(() => Promise.resolve());
   });
 
   it('a nova tentativa do servidor liberou: relê a caixa para a chave ligar sem F5', async () => {
@@ -609,6 +620,11 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     await flushPromises();
     expect(wrapper.find('[data-meta-esperando]').exists()).toBe(false);
     expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
+    // Sem o provider_config (quem não é administrador), a chave não liga: não relê de novo a cada minuto.
+    dispatch.mockClear();
+    vi.advanceTimersByTime(60000);
+    await flushPromises();
+    expect(dispatch).not.toHaveBeenCalledWith('inboxes/getItem', 5);
     wrapper.unmount();
   });
 });

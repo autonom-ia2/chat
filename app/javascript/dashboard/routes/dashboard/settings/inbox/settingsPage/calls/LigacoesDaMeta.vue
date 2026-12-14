@@ -149,6 +149,8 @@ const desligar = async () => {
   if (mudando.value) return;
   confirmandoDesligar.value = false;
   naoDesligou.value = false;
+  // Uma releitura que saiu antes de desligar não traz o pedido de antes de volta.
+  pedidos += 1;
   mudando.value = 'desligando';
   try {
     await InboxesAPI.disableWhatsappCalling(props.inbox.id);
@@ -269,6 +271,10 @@ const resposta = computed(() => {
   if (status === 'no_answer' || naoPediu.value) return 'naoPediu';
   return '';
 });
+// A hora marcada já passou (a resposta da nova tentativa ainda não chegou): a frase fala de agora, não de uma hora.
+const pedindoAgora = computed(
+  () => Date.parse(pedidoGuardado.value.retry_at) <= agora.value
+);
 const idioma = computed(() => String(locale.value).replace('_', '-'));
 const horaDaNovaTentativa = computed(() =>
   new Date(pedidoGuardado.value.retry_at).toLocaleTimeString(idioma.value, {
@@ -317,8 +323,15 @@ const relerAPorta = () => {
       agenteSemPorta.value = data.porta_fora || null;
       agora.value = Date.now();
       if (mudando.value || vez !== pedidos) return;
+      const antes = pedidoGuardado.value.status;
       pedidoGuardado.value = data.calling_request || {};
-      if (data.calling_request?.status === 'enabled' && !ligadas.value)
+      // Só na passagem para liberado: quem não é administrador não recebe o provider_config, e a chave nunca liga
+      // por ele; reler a cada minuto não mudaria nada.
+      if (
+        data.calling_request?.status === 'enabled' &&
+        antes !== 'enabled' &&
+        !ligadas.value
+      )
         store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
     })
     .catch(() => {});
@@ -441,7 +454,9 @@ const resumoDosAjustes = computed(() => {
             : tl('ESPERANDO_SEM_RESPOSTA_TITULO')
         "
         :texto="
-          t('CANAL_LIGACOES.ESPERANDO_TEXTO', { hora: horaDaNovaTentativa })
+          pedindoAgora
+            ? tl('ESPERANDO_AGORA_TEXTO')
+            : t('CANAL_LIGACOES.ESPERANDO_TEXTO', { hora: horaDaNovaTentativa })
         "
       />
       <AvisoDaJornada

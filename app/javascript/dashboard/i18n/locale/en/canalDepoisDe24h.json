@@ -293,6 +293,7 @@
     "ESPERANDO_RECUSA_TITULO": "WhatsApp asked for a moment before allowing calls",
     "ESPERANDO_SEM_RESPOSTA_TITULO": "WhatsApp didn't answer just now",
     "ESPERANDO_TEXTO": "We'll ask again on our own at {hora}. You don't need to do anything: once WhatsApp allows it, calls turn on here.",
+    "ESPERANDO_AGORA_TEXTO": "We're asking again right now. You don't need to do anything: once WhatsApp allows it, calls turn on here.",
     "RECUSOU_RESPOSTA": "What WhatsApp answered on {quando}:",
     "FALHOU_TITULO": "The request didn't go out from here",
     "FALHOU_TEXTO": "Something in this inbox's setup stopped the request to WhatsApp. Tap Ask again. If it still doesn't work, our team will sort it out with you."
