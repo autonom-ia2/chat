@@ -21,7 +21,9 @@ class Crm::Cards::Anonimizador::Historico
   TEXTO_POR_EVENTO = {
     'ai_subject_opened' => %w[motivo reason],
     'ai_handoff' => %w[reason],
-    'ai_handoff_invite' => %w[reason]
+    'ai_handoff_invite' => %w[reason],
+    'ai_handoff_requested' => %w[reason],
+    'ai_handoff_withdrawn' => %w[reason]
   }.freeze
   # Metadata que fica: a origem do retorno (relatório de retornos, Crm::Reports::FollowUps) e o motivo do cancelamento;
   # na reunião, o perfil e o link de agendamento (relatório de atenção) e a marca de teste (scope :real).

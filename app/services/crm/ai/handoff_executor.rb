@@ -37,9 +37,11 @@ module Crm
       # pelo_card (#1693, decisão 1a do Rodrigo, 16/10): numa mensagem de vários assuntos, o pedido vai pela regra do card
       # a que o cliente o ligou, mesmo fora do foco, enquanto ele seguir aberto nesta conversa; senão, pela regra do foco.
       # tentativa (#2154): a da avaliação depois da fala do agente, para o teto do reagendamento.
-      def initialize(card:, handoff:, trigger: 'message', pelo_card: false, tentativa: 0)
+      # avaliacao (#1975): o id da resposta do modelo que pediu a pessoa, para o rastro (log e atividade no card).
+      def initialize(card:, handoff:, trigger: 'message', pelo_card: false, tentativa: 0, avaliacao: nil) # rubocop:disable Metrics/ParameterLists
         @tentativa = tentativa
         @card = card
+        @avaliacao = avaliacao
         @handoff = normalize(handoff)
         @trigger = trigger
         @pelo_card = pelo_card
@@ -57,8 +59,10 @@ module Crm
         # alguém recebe, pela regra do foco. A linha deixa contar quantas vezes isso acontece.
         registrar('desvio', motivo: 'pedido_card_fechado_foco') if @pelo_card && !Crm::Assunto.da_conversa?(@card, @conversation)
         motivo = promessa_a_cumprir? || depois_da_fala_do_agente? ? MOTIVO_DA_PROMESSA : MOTIVO_DA_ENTREGA
-        entrega = Crm::Entrega.new(conversation: @conversation, card: @card, motivo: motivo, origem: @trigger, pelo_card: @pelo_card,
-                                   pedido: { sugestao: @handoff[:suggested_agent], razao: @handoff[:reason], gatilho: settings[:trigger] }).call
+        entrega = registrando_pedido(motivo) do
+          Crm::Entrega.new(conversation: @conversation, card: @card, motivo: motivo, origem: @trigger, pelo_card: @pelo_card,
+                           pedido: { sugestao: @handoff[:suggested_agent], razao: @handoff[:reason], gatilho: settings[:trigger] }).call
+        end
         depois_da_entrega(entrega)
       end
 
@@ -87,6 +91,28 @@ module Crm
         return 'cooldown' if registro.intervalo_ativo?
 
         nil
+      end
+
+      # #1975: o rastro do pedido NA HORA da decisão, quando a entrega segura (pode vir horas depois, ou nunca; o convite
+      # já tem a linha dele, com o motivo): a atividade no card com o motivo que o modelo deu (qual problema ficou aberto) e a linha com o
+      # id da avaliação. Entregue na hora, a passagem já leva o porquê (#3299). A fila (trigger drain) não decide nada
+      # novo, e a conversa que já esperava pelo mesmo pedido não repete a atividade a cada mensagem.
+      # A conversa que já esperava pelo mesmo pedido não repete a atividade (lido antes da entrega, que regrava a marca).
+      def registrando_pedido(motivo)
+        ja_esperava = Crm::Entrega::Marca.dados(@conversation)&.dig('motivo') == motivo
+        yield.tap { |entrega| pedido_registrado!(entrega) unless ja_esperava }
+      end
+
+      def pedido_registrado!(entrega)
+        return if @trigger == 'drain'
+        return unless entrega&.status == :segurando
+
+        Crm::ActivityLogger.new(
+          card: @card, actor: nil, event_type: 'ai_handoff_requested', conversation: @conversation,
+          payload: { reason: @handoff[:reason].to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA), trigger: @trigger,
+                     evaluation_id: @avaliacao }.compact
+        ).perform
+        registrar('pedido', motivo: "avaliacao_#{@avaliacao || '-'}")
       end
 
       def agente_nosso_segura?
