@@ -171,6 +171,21 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762)', () => {
     expect(um.find('[data-sugerido-para-apagar]').exists()).toBe(false);
   });
 
+  it('conta dias de calendário no fuso da conta: a conversa de ontem à noite é ontem', () => {
+    const quadro = aviso(
+      montar([
+        {
+          id: 12,
+          nome: 'Loja Sul',
+          ultima_conversa_em: '2026-12-13T23:00:00Z',
+        },
+      ])
+    );
+    expect(quadro.find('[data-sinal-do-canal]').text()).toBe(
+      'Última conversa ontem'
+    );
+  });
+
   it('quem só vê também vê a última conversa e o sugerido', () => {
     const quadro = aviso(
       montar(

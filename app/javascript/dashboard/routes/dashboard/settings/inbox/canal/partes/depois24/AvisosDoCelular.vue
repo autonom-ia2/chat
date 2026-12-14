@@ -61,6 +61,16 @@ const limite = computed(() => {
 // #3886: cada canal traz a última conversa, para a pessoa saber qual apagar. O sem conversa vem primeiro, depois o
 // parado há mais tempo; com dois ou mais, o primeiro é o sugerido, se for mesmo o menos usado (empate não sugere).
 const DIA = 24 * 60 * 60 * 1000;
+// Dias de calendário no fuso da conta: a conversa de ontem às 23h é "ontem" às 8h de hoje, não "hoje".
+const diaDoCalendario = (instante, timeZone) =>
+  Date.parse(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(instante)
+  );
 const ultimaEm = canal =>
   canal.ultima_conversa_em ? Date.parse(canal.ultima_conversa_em) : null;
 const menosUsadoPrimeiro = (a, b) => {
@@ -81,7 +91,13 @@ const sugeridoId = computed(() => {
 const sinalDoCanal = canal => {
   const em = ultimaEm(canal);
   if (em === null) return t('CANAL_24H.AVISO.MESMO_NUMERO_SEM_CONVERSA');
-  const dias = Math.max(0, Math.floor((props.agora - em) / DIA));
+  const fuso = opcoesDeData.value.timeZone;
+  const dias = Math.max(
+    0,
+    Math.round(
+      (diaDoCalendario(props.agora, fuso) - diaDoCalendario(em, fuso)) / DIA
+    )
+  );
   const quando = new Intl.RelativeTimeFormat(locale.value.replace('_', '-'), {
     numeric: 'auto',
   }).format(-dias, 'day');
