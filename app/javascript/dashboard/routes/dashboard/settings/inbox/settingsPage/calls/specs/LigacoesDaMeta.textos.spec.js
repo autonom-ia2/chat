@@ -112,7 +112,7 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
       at: '2026-12-13T14:05:00Z',
     }).find('[data-meta-recusou]');
     expect(recusa.find('[data-meta-recusou-motivo]').text()).toContain(
-      'Resposta do WhatsApp em'
+      'Ver a resposta do WhatsApp ('
     );
     expect(vezesMeta(recusa.text())).toBe(1);
 

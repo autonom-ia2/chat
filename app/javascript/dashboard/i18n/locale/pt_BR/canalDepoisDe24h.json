@@ -294,11 +294,11 @@
     "ESPERANDO_SEM_RESPOSTA_TITULO": "O WhatsApp não respondeu",
     "ESPERANDO_TEXTO": "Vamos pedir de novo sozinhos às {hora}. Você não precisa fazer nada: quando o WhatsApp liberar, a chave acima liga sozinha.",
     "ESPERANDO_AGORA_TEXTO": "Estamos pedindo de novo agora. Você não precisa fazer nada: quando o WhatsApp liberar, a chave acima liga sozinha.",
-    "RECUSOU_RESPOSTA": "Resposta do WhatsApp em {quando}:",
     "FALHOU_TITULO": "O pedido não saiu do painel",
-    "FALHOU_TEXTO": "Um ajuste deste canal impediu o pedido. Não é nada que você fez. Toque em Pedir ajuda ao suporte e a nossa equipe resolve com você.",
+    "FALHOU_TEXTO": "Um ajuste deste canal impediu o pedido. Não é nada que você fez. A nossa equipe resolve com você: é só pedir ajuda abaixo.",
     "FALHOU_SO_VER": "Um ajuste deste canal impediu o pedido. Quem cuida do canal resolve com a nossa equipe.",
     "JA_PEDIMOS_TEXTO": "Já pedimos algumas vezes sozinhos e não veio resposta. Toque em Pedir de novo. Se não der, a nossa equipe resolve com você.",
-    "AGUARDANDO": "Aguardando"
+    "AGUARDANDO": "Aguardando",
+    "RECUSOU_VER_RESPOSTA": "Ver a resposta do WhatsApp ({quando})"
   }
 }

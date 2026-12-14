@@ -92,11 +92,19 @@ const avisarQueAtende = () => {
 
 // Como a caixa estava quando a pessoa chegou: a volta ao agente não depende de uma tentativa anterior (DA, 12/12).
 const chegouPausada = props.inbox.inbound_calls_enabled === false;
+// A Meta recusou nesta visita (422). Sem resposta dela (internet, tempo, erro nosso), é outro aviso: nada mudou.
+const recusa = ref(false);
+const naoPediu = ref(false);
 const ligadas = ref(!!props.inbox.provider_config?.calling_enabled);
 watch(
   () => props.inbox.provider_config?.calling_enabled,
   valor => {
     ligadas.value = !!valor;
+    // Ligou (a pessoa ou a nova tentativa do servidor): o que esta visita viu antes não vale mais.
+    if (valor) {
+      recusa.value = false;
+      naoPediu.value = false;
+    }
   }
 );
 
@@ -111,9 +119,6 @@ watch(
     pedidoGuardado.value = valor || {};
   }
 );
-// A Meta recusou nesta visita (422). Sem resposta dela (internet, tempo, erro nosso), é outro aviso: nada mudou.
-const recusa = ref(false);
-const naoPediu = ref(false);
 const naoDesligou = ref(false);
 
 const pedir = async () => {
@@ -155,6 +160,8 @@ const desligar = async () => {
   try {
     await InboxesAPI.disableWhatsappCalling(props.inbox.id);
     ligadas.value = false;
+    recusa.value = false;
+    naoPediu.value = false;
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
   } catch (_) {
     naoDesligou.value = true;
@@ -266,9 +273,12 @@ const resposta = computed(() => {
     Date.parse(retryAt) + ESPERA_VENCIDA > agora.value
   )
     return 'esperando';
-  if (status === 'refused' || recusa.value) return 'recusou';
+  // A resposta guardada vale mais que o que esta visita viu: o 422 vem também da falha nossa (Codex).
+  if (status === 'refused') return 'recusou';
   if (status === 'failed') return 'falhou';
-  if (status === 'no_answer' || naoPediu.value) return 'naoPediu';
+  if (status === 'no_answer') return 'naoPediu';
+  if (recusa.value) return 'recusou';
+  if (naoPediu.value) return 'naoPediu';
   return '';
 });
 // A hora marcada já passou (a resposta da nova tentativa ainda não chegou): a frase fala de agora, não de uma hora.
@@ -335,7 +345,8 @@ const portaFora = computed(
 const RELER_A_PORTA = 60000;
 let relendo = null;
 const relerAPorta = () => {
-  const vez = pedidos;
+  // Saiu durante um pedido ou um desligar: o pedido que ela traz é o de antes, e fica de fora (Codex).
+  const vez = mudando.value ? -1 : pedidos;
   return InboxesAPI.show(props.inbox.id)
     .then(({ data }) => {
       agenteSemPorta.value = data.porta_fora || null;
@@ -421,6 +432,7 @@ const resumoDosAjustes = computed(() => {
       :travada="Boolean(mudando) || resposta === 'esperando'"
       :esperando="mudando === 'pedindo'"
       :palavra="palavraDaChave"
+      :palavra-no-celular="resposta !== 'esperando'"
       @update:ligada="mudarChave"
     >
       <AvisoDaJornada
@@ -499,26 +511,32 @@ const resumoDosAjustes = computed(() => {
             />
             {{ tl('RECUSOU_ONDE') }}
           </p>
-          <!-- #3761: a frase que a Meta escreveu para a pessoa, com a data, porque pode ser de outra visita. Abaixo da nossa
-               frase simples e menor que ela: a da Meta pode vir técnica (DA). -->
-          <figure
+          <!-- #3761: a frase que a Meta escreveu para a pessoa, com a data, porque pode ser de outra visita. Recolhida,
+               abaixo da nossa frase simples: a da Meta pode vir técnica (DA). Quem precisa dela abre com um toque. -->
+          <details
             v-if="motivoDaRecusa"
             data-meta-recusou-motivo
-            class="flex flex-col gap-1 m-0 ps-3 border-s-2 border-n-amber-7"
+            class="text-sm text-n-slate-11"
           >
-            <figcaption class="text-sm text-n-slate-11">
+            <summary
+              class="flex items-center gap-1.5 cursor-pointer min-h-11 hover:text-n-slate-12"
+            >
+              <span
+                class="i-lucide-message-square-quote size-4 shrink-0"
+                aria-hidden="true"
+              />
               {{
-                t('CANAL_LIGACOES.RECUSOU_RESPOSTA', {
+                t('CANAL_LIGACOES.RECUSOU_VER_RESPOSTA', {
                   quando: quandoRespondeu,
                 })
               }}
-            </figcaption>
+            </summary>
             <blockquote
-              class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty break-words"
+              class="mt-1 mb-0 leading-relaxed ps-3 border-s-2 border-n-amber-7 text-pretty break-words"
             >
               {{ motivoDaRecusa }}
             </blockquote>
-          </figure>
+          </details>
           <p
             v-if="!soPodeVer"
             data-meta-recusou-o-que-fazer

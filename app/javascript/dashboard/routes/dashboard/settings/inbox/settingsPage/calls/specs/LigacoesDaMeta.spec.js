@@ -613,6 +613,44 @@ describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(false);
   });
 
+  it('o 422 desta visita com a falha nossa guardada: vale a guardada, não a recusa da Meta', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 422 },
+    });
+    let wrapper;
+    dispatch.mockImplementation(acao =>
+      acao === 'inboxes/getItem'
+        ? wrapper.setProps({
+            inbox: {
+              id: 5,
+              provider_config: {},
+              calling_request: { status: 'failed', at: daqui(0) },
+            },
+          })
+        : Promise.resolve()
+    );
+    wrapper = comPedido({});
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-falhou]').exists()).toBe(true);
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
+  });
+
+  it('a recusa desta visita some quando as ligações ligam', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 422 },
+    });
+    const wrapper = comPedido({});
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(true);
+    await wrapper.setProps({
+      inbox: { id: 5, provider_config: { calling_enabled: true } },
+    });
+    await wrapper.setProps({ inbox: { id: 5, provider_config: {} } });
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
+  });
+
   it('a nova tentativa do servidor liberou: relê a caixa para a chave ligar sem F5', async () => {
     vi.useFakeTimers();
     InboxesAPI.show.mockResolvedValue({
