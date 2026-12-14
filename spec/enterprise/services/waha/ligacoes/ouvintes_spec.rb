@@ -48,19 +48,34 @@ describe Waha::Ligacoes::Ouvintes do
     described_class.registrar!(call, ["u#{marina.id}"])
     call.update!(status: 'completed')
 
-    described_class.acabou!(call)
+    perform_enqueued_jobs(only: Waha::Ligacoes::OuvintesDoFimJob) { described_class.acabou!(call) }
 
     expect(described_class.de(call.reload)).to eq([])
     expect(Enterprise::AuditLog.where(auditable: call, action: 'listen_end').count).to eq(1)
   end
 
-  it 'o fim sem ninguém ouvindo nem trava a ligação' do
+  it 'o fim sem ninguém ouvindo nem trava a ligação nem chama o job' do
     call.update!(status: 'completed')
     allow(call).to receive(:with_lock)
 
-    described_class.acabou!(call)
-
+    expect { described_class.acabou!(call) }.not_to have_enqueued_job(Waha::Ligacoes::OuvintesDoFimJob)
     expect(call).not_to have_received(:with_lock)
+  end
+
+  # O fim roda com a linha travada, dentro da transação de quem encerra: um erro do ouvinte ali voltaria o fim inteiro.
+  it 'a ligação fecha mesmo com a saída dos ouvintes dando erro' do
+    described_class.registrar!(call, ["u#{marina.id}"])
+    allow(described_class).to receive(:registrar!).and_raise(ActiveRecord::StatementInvalid, 'falhou')
+    tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+    perform_enqueued_jobs(only: Waha::Ligacoes::OuvintesDoFimJob) do
+      call.with_lock { Waha::Ligacoes::Fim.encerrar!(call, 'completed') }
+    end
+
+    expect(call.reload.status).to eq('completed')
+    expect(call.meta['ended_at']).to be_present
+    expect(tracker).to have_received(:capture_exception)
   end
 
   it 'a lista vazia confere a leitura travada: o ouvinte gravado por outro aviso sai' do

@@ -76,9 +76,13 @@ module Waha::Ligacoes::Ouvintes
     [Array(chamada['listeners']).map(&:to_s), chamada['listenersSeq']]
   end
 
-  # A ligação acabou: quem ainda ouvia sai (o motor fecha os sockets, e o último status pode não trazer a lista).
+  # A ligação acabou: quem ainda ouvia sai (o motor fecha os sockets, e o último status pode não trazer a lista). Num
+  # job: quem encerra está dentro da transação da trava (Waha::Ligacoes::Fim), e um erro aqui voltaria o fim inteiro.
+  # Sem ninguém ouvindo, nem o job.
   def acabou!(call)
-    registrar!(call, [])
+    return if de(call).empty?
+
+    Waha::Ligacoes::OuvintesDoFimJob.perform_later(call.id)
   end
 
   # Quem já estava fica como estava (com o `desde`); quem chegou entra com o nome da pessoa. Id que não é de uma pessoa
