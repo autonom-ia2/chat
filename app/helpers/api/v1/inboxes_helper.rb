@@ -16,7 +16,8 @@ module Api::V1::InboxesHelper
 
   FALHAS_DA_SAIDA = [
     [[Net::SMTPAuthenticationError], 'errors.inboxes.smtp.authentication_error', 'saida_senha'],
-    [[SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Net::OpenTimeout],
+    # Upgrade 4.20.3 (#3617): como no upstream, tempo de leitura esgotado e conexão caída também são o servidor.
+    [[SocketError, SystemCallError, IOError, Net::OpenTimeout, Net::ReadTimeout],
      'errors.inboxes.smtp.connection_error', 'saida_servidor'],
     [[OpenSSL::SSL::SSLError], 'errors.inboxes.smtp.ssl_error', 'saida_servidor'],
     [[Net::SMTPServerBusy, Net::SMTPSyntaxError, Net::SMTPFatalError], 'errors.inboxes.smtp.smtp_error', 'saida_recusou']
