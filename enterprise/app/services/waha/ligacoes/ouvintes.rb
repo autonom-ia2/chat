@@ -29,8 +29,10 @@ module Waha::Ligacoes::Ouvintes
 
   # A lista que o motor diz agora (ids "u<id>"). Com a ligação encerrada, ninguém ouve mais. Grava só a mudança, avisa
   # quem vê a conversa e escreve no histórico quem saiu.
+  # Só o fim sem ninguém ouvindo dispensa a trava: quem encerra acabou de ler a ligação dentro dela. Fora isso, a lista
+  # em memória pode estar velha (outro aviso gravou um ouvinte depois da leitura), e quem decide é a leitura travada.
   def registrar!(call, lista)
-    return if de(call).empty? && Array(lista).empty?
+    return if call.terminal? && de(call).empty?
 
     saiu = call.with_lock { trocar!(call, Array(lista).map(&:to_s).uniq) }
     return if saiu.nil?

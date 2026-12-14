@@ -54,13 +54,21 @@ describe Waha::Ligacoes::Ouvintes do
     expect(Enterprise::AuditLog.where(auditable: call, action: 'listen_end').count).to eq(1)
   end
 
-  it 'sem ninguém antes e sem ninguém agora, nem trava a ligação' do
+  it 'o fim sem ninguém ouvindo nem trava a ligação' do
+    call.update!(status: 'completed')
     allow(call).to receive(:with_lock)
 
     described_class.acabou!(call)
-    described_class.registrar!(call, nil)
 
     expect(call).not_to have_received(:with_lock)
+  end
+
+  it 'a lista vazia confere a leitura travada: o ouvinte gravado por outro aviso sai' do
+    described_class.registrar!(Call.find(call.id), ["u#{marina.id}"])
+
+    described_class.registrar!(call, [])
+
+    expect(described_class.de(call.reload)).to eq([])
   end
 
   it 'lê a lista do status do socket, e nil quando ele não traz' do
